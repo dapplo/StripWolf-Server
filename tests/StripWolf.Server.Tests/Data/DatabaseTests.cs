@@ -1,0 +1,156 @@
+using StripWolf.Server.Data;
+using StripWolf.Server.Data.Migrations;
+using StripWolf.Server.Data.Sql;
+
+namespace StripWolf.Server.Tests.Data;
+
+public sealed class DatabaseTests
+{
+    private static CancellationToken Ct => TestDatabase.Ct;
+
+    [Fact]
+    public async Task Migrations_are_idempotent_and_recorded()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "stripwolf-tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            string libraryId;
+            await using (var first = await Database.OpenAsync(new DatabaseOptions { DataPath = folder }, Ct))
+            {
+                Assert.Equal(MigrationRunner.All[^1].Version, first.SchemaVersion);
+                libraryId = (await new StripWolf.Server.Data.Repositories.LibraryRepository(first)
+                    .CreateAsync(new() { Name = "Comics", Root = "/c" }, Ct)).Id;
+            }
+            // reopening applies nothing again and keeps the data
+            await using var second = await Database.OpenAsync(new DatabaseOptions { DataPath = folder }, Ct);
+            Assert.Equal(MigrationRunner.All[^1].Version, second.SchemaVersion);
+            var rows = await second.ReadAsync(s => s.Command("SELECT COUNT(*) FROM schema_version").ScalarLong(), Ct);
+            Assert.Equal(MigrationRunner.All.Count, rows);
+            var library = await new StripWolf.Server.Data.Repositories.LibraryRepository(second).GetAsync(libraryId, LibraryAccess.All, Ct);
+            Assert.NotNull(library);
+
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
+    public async Task Pragmas_are_set_on_writer_and_readers()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        Assert.Equal("wal", await db.Database.ReadAsync(s => s.Command("PRAGMA journal_mode").ScalarString(), Ct));
+        Assert.Equal(1L, await db.Database.ReadAsync(s => s.Command("PRAGMA foreign_keys").ScalarLong(), Ct));
+        Assert.Equal(1L, await db.Database.WriteAsync(s => s.Command("PRAGMA synchronous").ScalarLong(), Ct));
+        Assert.Equal(1L, await db.Database.ReadAsync(s => s.Command("PRAGMA query_only").ScalarLong(), Ct));
+        Assert.Equal(0L, await db.Database.WriteAsync(s => s.Command("PRAGMA query_only").ScalarLong(), Ct));
+    }
+
+    [Fact]
+    public async Task Readers_cannot_write()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        await Assert.ThrowsAnyAsync<Exception>(() => db.Database.ReadAsync(s => s.Exec("INSERT INTO meta (key, value) VALUES ('x', 'y')"), Ct));
+    }
+
+    [Fact]
+    public async Task Failed_write_rolls_back()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => db.Database.WriteAsync(s =>
+        {
+            s.Exec("INSERT INTO meta (key, value) VALUES ('rollback', 'y')");
+            throw new InvalidOperationException("boom");
+        }, Ct));
+        Assert.Equal(0L, await db.Database.ReadAsync(s => s.Command("SELECT COUNT(*) FROM meta WHERE key = 'rollback'").ScalarLong(), Ct));
+    }
+
+    [Fact]
+    public async Task Concurrent_reads_and_writes_work()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var library = await db.AddLibraryAsync();
+        var tasks = new List<Task>();
+        for (var i = 0; i < 20; i++)
+        {
+            var n = i;
+            tasks.Add(db.AddSeriesAsync(library, $"Series {n}", 3, "1", "2"));
+            tasks.Add(db.Series.SearchAsync(StripWolf.Server.Contracts.Komga.Search.SearchRequest.Empty, "u", LibraryAccess.All, PageRequest.Of(0, 50), Ct));
+        }
+        await Task.WhenAll(tasks);
+        var all = await db.Series.SearchAsync(StripWolf.Server.Contracts.Komga.Search.SearchRequest.Empty, "u", LibraryAccess.All, PageRequest.Of(0, 50), Ct);
+        Assert.Equal(20, all.TotalElements);
+    }
+
+    [Fact]
+    public async Task In_memory_database_works()
+    {
+        await using var database = await Database.OpenAsync(new DatabaseOptions { InMemoryName = "mem-" + Guid.NewGuid().ToString("N") }, Ct);
+        Assert.True(database.IsInMemory);
+        var libraries = new StripWolf.Server.Data.Repositories.LibraryRepository(database);
+        var created = await libraries.CreateAsync(new() { Name = "M", Root = "/m" }, Ct);
+        Assert.Single(await libraries.ListAsync(LibraryAccess.All, Ct));
+        Assert.Equal("M", (await libraries.GetAsync(created.Id, LibraryAccess.All, Ct))!.Name);
+    }
+
+    [Fact]
+    public void Tsids_are_unique_sortable_and_valid()
+    {
+        var ids = Enumerable.Range(0, 10_000).Select(_ => Tsid.New()).ToList();
+        Assert.Equal(ids.Count, ids.Distinct().Count());
+        Assert.Equal(ids, ids.Order(StringComparer.Ordinal));
+        Assert.All(ids, id =>
+        {
+            Assert.Equal(13, id.Length);
+            Assert.True(Tsid.IsValid(id));
+        });
+        Assert.False(Tsid.IsValid("not-an-id"));
+        Assert.False(Tsid.IsValid("0000000000000'"));
+    }
+
+    [Theory]
+    [InlineData("Éléonore", "eleonore")]
+    [InlineData("Straße", "strasse")]
+    [InlineData("ÆON Flux", "aeon flux")]
+    [InlineData("Ångström", "angstrom")]
+    [InlineData("plain", "plain")]
+    public void Text_keys_fold_case_and_accents(string input, string expected)
+    {
+        Assert.Equal(expected, TextKey.Fold(input));
+    }
+
+    [Fact]
+    public void Natural_order_sorts_numbers_by_value()
+    {
+        string[] names = ["Vol 10", "Vol 2", "vol 1", "Vol 1.5", "Annual"];
+        var sorted = names.Order(NaturalComparer.Instance).ToArray();
+        Assert.Equal(["Annual", "vol 1", "Vol 1.5", "Vol 2", "Vol 10"], sorted);
+    }
+
+    [Theory]
+    [InlineData(null, null, 0, 20)]
+    [InlineData("-1", "0", 0, 20)]
+    [InlineData("abc", "x", 0, 20)]
+    [InlineData("3", "50", 3, 50)]
+    [InlineData("1", "99999", 1, 2000)]
+    public void Page_requests_follow_spring(string? page, string? size, int expectedPage, int expectedSize)
+    {
+        var request = PageRequest.FromQuery(page, size, null);
+        Assert.Equal(expectedPage, request.Page);
+        Assert.Equal(expectedSize, request.Size);
+    }
+
+    [Fact]
+    public void Sort_parameters_follow_spring()
+    {
+        var sort = PageRequest.ParseSort(["metadata.titleSort,desc", "createdDate", "a,b,asc", "name,desc,ignorecase", "", null]);
+        Assert.Equal([
+            SortOrder.Desc("metadata.titleSort"),
+            SortOrder.Asc("createdDate"),
+            SortOrder.Asc("a"),
+            SortOrder.Asc("b"),
+            SortOrder.Desc("name"),
+        ], sort);
+    }
+}

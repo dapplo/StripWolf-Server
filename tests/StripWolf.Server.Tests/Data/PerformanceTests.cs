@@ -1,0 +1,173 @@
+using System.Diagnostics;
+using StripWolf.Server.Contracts.Komga.Search;
+using StripWolf.Server.Data;
+using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Data.Sql;
+
+namespace StripWolf.Server.Tests.Data;
+
+/// <summary>
+/// Speed on a large library: 5,000 series with 10 books each (50,000 books), 10 pages per book, one user who touched 2,000 series.
+/// The data is seeded with set-based SQL (the scanner path is covered elsewhere). Bounds are generous so slow CI machines pass; the
+/// measured times are written to the test output.
+/// </summary>
+public sealed class PerformanceTests(ITestOutputHelper output)
+{
+    private const int SeriesCount = 5_000;
+    private const int BooksPerSeries = 10;
+    private static readonly TimeSpan Bound = TimeSpan.FromSeconds(2);
+    private static CancellationToken Ct => TestDatabase.Ct;
+
+    [Fact]
+    public async Task Large_library_queries_are_fast()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var library = await db.AddLibraryAsync();
+        var user = await db.AddUserAsync();
+        var seed = Stopwatch.StartNew();
+        await db.Database.WriteAsync(s =>
+        {
+            s.Command("""
+                WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < $count)
+                INSERT INTO series (id, library_id, name, url, file_last_modified, book_count, created_date, last_modified_date)
+                SELECT printf('S%012d', i), $lib, 'Series ' || i, '/data/Series ' || i, '2024-01-01T00:00:00.000Z', $books,
+                       strftime('%Y-%m-%dT%H:%M:%S.000Z', '2024-01-01', '+' || i || ' minutes'), '2024-01-01T00:00:00.000Z'
+                FROM n
+                """).P("$count", SeriesCount).P("$lib", library.Id).P("$books", BooksPerSeries).ExecuteNonQuery();
+            s.Exec("""
+                INSERT INTO series_metadata (series_id, title, title_key, title_sort, title_sort_key, publisher, language, age_rating,
+                    books_created_date, books_last_modified_date, created_date, last_modified_date)
+                SELECT id, name, lower(name), name, lower(name), 'Publisher ' || (rowid % 50), CASE WHEN rowid % 2 = 0 THEN 'de' ELSE 'en' END,
+                    rowid % 18, created_date, created_date, created_date, created_date
+                FROM series
+                """);
+            s.Exec("INSERT INTO series_genre (series_id, genre) SELECT id, 'Genre ' || (rowid % 20) FROM series");
+            s.Exec("""
+                WITH RECURSIVE k(j) AS (SELECT 1 UNION ALL SELECT j + 1 FROM k WHERE j < 10)
+                INSERT INTO book (id, series_id, library_id, name, url, number, file_size, file_last_modified, created_date, last_modified_date)
+                SELECT 'B' || substr(s.id, 2) || printf('%02d', j), s.id, s.library_id, s.name || ' #' || j, s.url || '/' || j || '.cbz', j, 1000000 + j,
+                    '2024-01-01T00:00:00.000Z', s.created_date, s.created_date
+                FROM series s, k
+                """);
+            s.Exec("""
+                INSERT INTO book_metadata (book_id, title, title_key, number, number_sort, created_date, last_modified_date, release_date)
+                SELECT id, name, lower(name), CAST(number AS TEXT), number, created_date, created_date, printf('%04d-01-01', 1950 + (rowid % 70)) FROM book
+                """);
+            s.Exec("INSERT INTO book_author (book_id, position, name, role) SELECT id, 0, 'Author ' || (rowid % 300), 'writer' FROM book");
+            s.Exec("""
+                INSERT INTO series_books_author (series_id, position, name, role)
+                SELECT b.series_id, ROW_NUMBER() OVER (PARTITION BY b.series_id ORDER BY a.name) - 1, a.name, a.role
+                FROM book_author a JOIN book b ON b.id = a.book_id GROUP BY b.series_id, a.name, a.role
+                """);
+            s.Exec("INSERT INTO media (book_id, status, media_type, page_count, created_date, last_modified_date) SELECT id, 'READY', 'application/zip', 10, created_date, created_date FROM book");
+            s.Exec("""
+                WITH RECURSIVE pg(p) AS (SELECT 1 UNION ALL SELECT p + 1 FROM pg WHERE p < 10)
+                INSERT INTO media_page (book_id, number, file_name, media_type, width, height, file_size)
+                SELECT b.id, p, printf('%03d.jpg', p), 'image/jpeg', 1000, 1500, 200000 FROM book b, pg
+                """);
+            // the user read book 1 of the first 2,000 series and is on page 3 of book 2 in every tenth of them
+            s.Command("""
+                INSERT INTO read_progress (user_id, book_id, page, completed, read_date, created_date, last_modified_date)
+                SELECT $u, b.id, 10, 1, strftime('%Y-%m-%dT%H:%M:%S.000Z', '2024-03-01', '+' || b.rowid || ' seconds'), '2024-03-01T00:00:00.000Z', '2024-03-01T00:00:00.000Z'
+                FROM book b WHERE b.number = 1 AND b.series_id <= 'S000000002000'
+                """).P("$u", user.Id).ExecuteNonQuery();
+            s.Command("""
+                INSERT INTO read_progress (user_id, book_id, page, completed, read_date, created_date, last_modified_date)
+                SELECT $u, b.id, 3, 0, '2024-03-02T00:00:00.000Z', '2024-03-02T00:00:00.000Z', '2024-03-02T00:00:00.000Z'
+                FROM book b WHERE b.number = 2 AND b.series_id <= 'S000000002000' AND CAST(substr(b.series_id, 2) AS INTEGER) % 10 = 0
+                """).P("$u", user.Id).ExecuteNonQuery();
+            s.Exec("""
+                INSERT INTO read_progress_series (user_id, series_id, read_count, in_progress_count, most_recent_read_date)
+                SELECT r.user_id, b.series_id, SUM(r.completed = 1), SUM(r.completed = 0), MAX(r.read_date)
+                FROM read_progress r JOIN book b ON b.id = r.book_id GROUP BY r.user_id, b.series_id
+                """);
+            s.Exec("INSERT INTO search_doc (kind, entity_id) SELECT 'series', id FROM series");
+            s.Exec("INSERT INTO search_doc (kind, entity_id) SELECT 'book', id FROM book");
+            s.Exec("""
+                INSERT INTO search_fts (rowid, title, extra)
+                SELECT d.rowid, sm.title || ' ' || sm.title_sort, sm.publisher FROM search_doc d JOIN series_metadata sm ON sm.series_id = d.entity_id WHERE d.kind = 'series'
+                """);
+            s.Exec("""
+                INSERT INTO search_fts (rowid, title, extra)
+                SELECT d.rowid, bm.title, bm.number FROM search_doc d JOIN book_metadata bm ON bm.book_id = d.entity_id WHERE d.kind = 'book'
+                """);
+            s.Exec("INSERT INTO change_log (kind, entity_id, created_date) SELECT 'book', id, created_date FROM book");
+        }, Ct);
+        await db.Database.OptimizeAsync(Ct);
+        output.WriteLine($"seeded in {seed.ElapsedMilliseconds} ms");
+
+        var all = LibraryAccess.All;
+        var restricted = LibraryAccess.Only([library.Id], new ContentRestrictions(12, false, [], ["mature"]));
+
+        async Task<T> Timed<T>(string name, Func<Task<T>> query)
+        {
+            await query(); // warm the statement and page caches
+            var watch = Stopwatch.StartNew();
+            var result = await query();
+            watch.Stop();
+            output.WriteLine($"{name}: {watch.Elapsed.TotalMilliseconds:F1} ms");
+            Assert.True(watch.Elapsed < Bound, $"{name} took {watch.Elapsed.TotalMilliseconds} ms");
+            return result;
+        }
+
+        var first = await Timed("series page 0 by title", () => db.Series.SearchAsync(SearchRequest.Empty, user.Id, all, PageRequest.Of(0, 20, SortOrder.Asc("metadata.titleSort")), Ct));
+        Assert.Equal(SeriesCount, first.TotalElements);
+        Assert.Equal(20, first.Content.Count);
+        Assert.Equal(BooksPerSeries, first.Content[0].BooksCount);
+
+        var deep = await Timed("series last page, restricted", () => db.Series.SearchAsync(SearchRequest.Empty, user.Id, restricted, PageRequest.Of(100, 20, SortOrder.Desc("createdDate")), Ct));
+        Assert.NotEmpty(deep.Content);
+
+        var filtered = await Timed("series complex filter", () => db.Series.SearchAsync(new SearchRequest(new AllOfCondition([
+            new StringCondition(SearchField.Genre, SearchOperator.Is, "Genre 3"),
+            new AnyOfCondition([new StringCondition(SearchField.Language, SearchOperator.Is, "de"), new NumericCondition(SearchField.AgeRating, SearchOperator.LessThan, 6)]),
+            new StringCondition(SearchField.ReadStatus, SearchOperator.IsNot, "READ"),
+            new StringCondition(SearchField.Title, SearchOperator.Contains, "9"),
+        ]), null), user.Id, all, PageRequest.Of(0, 50, SortOrder.Asc("metadata.titleSort")), Ct));
+        Assert.NotEmpty(filtered.Content);
+
+        var fts = await Timed("series full text", () => db.Series.SearchAsync(new SearchRequest(null, "series 42"), user.Id, all, PageRequest.Of(0, 20), Ct));
+        Assert.NotEmpty(fts.Content);
+        var bookFts = await Timed("book full text", () => db.Books.SearchAsync(new SearchRequest(null, "series 4"), user.Id, all, PageRequest.Of(0, 20), Ct));
+        Assert.NotEmpty(bookFts.Content);
+
+        var books = await Timed("books page sorted by release", () => db.Books.SearchAsync(new SearchRequest(new AuthorCondition(SearchOperator.Is, "Author 7", null), null),
+            user.Id, all, PageRequest.Of(2, 50, SortOrder.Desc("metadata.releaseDate")), Ct));
+        Assert.Equal(50, books.Content.Count);
+        Assert.Equal(167, books.TotalElements);
+
+        var ofSeries = await Timed("books of a series", () => db.Books.OfSeriesAsync("S000000002500", null, user.Id, all, PageRequest.Of(0, 100), Ct));
+        Assert.Equal(BooksPerSeries, ofSeries.Content.Count);
+
+        var deck = await Timed("on deck", () => db.Books.OnDeckAsync(user.Id, restricted, PageRequest.Of(0, 20), cancellationToken: Ct));
+        // 1,800 series qualify (read one, none in progress); the restriction hides age ratings 12 to 17 (a third)
+        Assert.Equal(1200, deck.TotalElements);
+        Assert.All(deck.Content, b => Assert.Equal(2, b.Number));
+
+        var reading = await Timed("in progress", () => db.Books.InProgressAsync(user.Id, all, PageRequest.Of(0, 20), Ct));
+        Assert.Equal(200, reading.TotalElements);
+
+        var unread = await Timed("unread series count", () => db.Series.SearchAsync(new SearchRequest(new StringCondition(SearchField.ReadStatus, SearchOperator.Is, "UNREAD"), null),
+            user.Id, all, PageRequest.Of(0, 1), Ct));
+        Assert.Equal(3000, unread.TotalElements);
+
+        var groups = await Timed("alphabetical groups", () => db.Series.AlphabeticalGroupsAsync(SearchRequest.Empty, user.Id, all, Ct));
+        Assert.Equal(SeriesCount, groups.Sum(g => g.Count));
+
+        var rows = await Timed("library series rows (client cache)", () => db.Series.ListLibraryRowsAsync(library.Id, user.Id, all, Ct));
+        Assert.Equal(SeriesCount, rows!.Series.Count);
+
+        var many = await Timed("200 books by id", () => db.Books.GetManyAsync(Enumerable.Range(1, 200).Select(i => $"B{i:000000000000}01").ToList(), user.Id, all, Ct));
+        Assert.Equal(200, many.Count);
+
+        var sync = await Timed("sync 500 changes", () => db.Sync.GetChangesAsync(0, user.Id, all, cancellationToken: Ct));
+        Assert.Equal(500, sync.Books.Count);
+        Assert.True(sync.HasMore);
+
+        var authors = await Timed("authors", () => db.Referential.AuthorsAsync("author 1", null, ReferentialScope.None, all, Ct));
+        Assert.NotEmpty(authors);
+
+        await Timed("sibling", () => db.Books.SiblingInSeriesAsync("B00000000300005", true, user.Id, all, Ct));
+        await Timed("pages", () => db.Books.GetPagesAsync("B00000000300005", all, Ct));
+    }
+}
