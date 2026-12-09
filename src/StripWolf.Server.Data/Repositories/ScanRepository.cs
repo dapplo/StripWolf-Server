@@ -1,0 +1,697 @@
+using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Data.Sql;
+
+namespace StripWolf.Server.Data.Repositories;
+
+/// <summary>
+/// What the scanner and the analyzer write. Each call is one transaction; all of them keep book numbering, series aggregates,
+/// read counters, the full-text index and the change log up to date.
+/// </summary>
+public sealed class ScanRepository(Database database)
+{
+    /// <summary>All series of a library (including soft-deleted ones), for diffing with the file system</summary>
+    public Task<List<SeriesFileRow>> ListSeriesFilesAsync(string libraryId, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command("SELECT id, url, name, file_last_modified, deleted_date FROM series WHERE library_id = $l");
+            command.P("$l", libraryId);
+            var list = new List<SeriesFileRow>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add(new SeriesFileRow(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.Time(3), !reader.IsDBNull(4)));
+            }
+            return list;
+        }, cancellationToken);
+    }
+
+    /// <summary>All books of a library (including soft-deleted ones), for diffing with the file system</summary>
+    public Task<List<BookFileRow>> ListBookFilesAsync(string libraryId, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command("""
+                SELECT b.id, b.series_id, b.url, b.file_size, b.file_last_modified, b.deleted_date, md.status, b.file_hash
+                FROM book b JOIN media md ON md.book_id = b.id WHERE b.library_id = $l
+                """);
+            command.P("$l", libraryId);
+            var list = new List<BookFileRow>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add(new BookFileRow(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.Long(3), reader.Time(4),
+                    !reader.IsDBNull(5), reader.GetString(6), reader.GetString(7)));
+            }
+            return list;
+        }, cancellationToken);
+    }
+
+    /// <summary>A series by its path, null when unknown</summary>
+    public Task<SeriesFileRow?> FindSeriesByUrlAsync(string libraryId, string url, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command("SELECT id, url, name, file_last_modified, deleted_date FROM series WHERE library_id = $l AND url = $u");
+            command.P("$l", libraryId).P("$u", url);
+            using var reader = command.ExecuteReader();
+            return reader.Read() ? new SeriesFileRow(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.Time(3), !reader.IsDBNull(4)) : null;
+        }, cancellationToken);
+    }
+
+    /// <summary>A book by its path, null when unknown</summary>
+    public Task<BookFileRow?> FindBookByUrlAsync(string libraryId, string url, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command("""
+                SELECT b.id, b.series_id, b.url, b.file_size, b.file_last_modified, b.deleted_date, md.status, b.file_hash
+                FROM book b JOIN media md ON md.book_id = b.id WHERE b.library_id = $l AND b.url = $u
+                """);
+            command.P("$l", libraryId).P("$u", url);
+            using var reader = command.ExecuteReader();
+            return reader.Read()
+                ? new BookFileRow(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.Long(3), reader.Time(4), !reader.IsDBNull(5), reader.GetString(6), reader.GetString(7))
+                : null;
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Synchronizes one series folder: creates or updates (and restores) the series, adds/updates/restores its books by path,
+    /// soft-deletes its books that are gone, renumbers the books (natural order of names) and refreshes the aggregates.
+    /// A book found under a different series' folder before is moved here (same library and path never happens twice).
+    /// A changed file (size or modification time) gets media status OUTDATED and an empty hash.
+    /// </summary>
+    public Task<SeriesScanResult> ScanSeriesAsync(string libraryId, ScannedSeries series, IReadOnlyList<ScannedBook> books, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var now = session.Now();
+            var (seriesId, created) = UpsertSeries(session, libraryId, series, now);
+            var added = new List<string>();
+            var changed = new List<string>();
+            var restored = new List<string>();
+            var touchedSeries = new HashSet<string>(StringComparer.Ordinal) { seriesId };
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+
+            var find = session.Command("SELECT id, series_id, file_size, file_last_modified, deleted_date, name, oneshot FROM book WHERE library_id = $l AND url = $u");
+            foreach (var book in books)
+            {
+                if (!seen.Add(book.Url))
+                {
+                    continue;
+                }
+                find.Parameters.Clear();
+                find.P("$l", libraryId).P("$u", book.Url);
+                string? id = null;
+                string? oldSeries = null;
+                long size = 0;
+                string? modified = null;
+                var deleted = false;
+                var name = "";
+                var oneshot = false;
+                using (var reader = find.ExecuteReader())
+                {
+                    if (reader.Read())
+                    {
+                        id = reader.GetString(0);
+                        oldSeries = reader.GetString(1);
+                        size = reader.GetInt64(2);
+                        modified = reader.GetString(3);
+                        deleted = !reader.IsDBNull(4);
+                        name = reader.GetString(5);
+                        oneshot = reader.Bool(6);
+                    }
+                }
+                if (id is null)
+                {
+                    added.Add(InsertBook(session, libraryId, seriesId, book, now));
+                    continue;
+                }
+                var fileChanged = size != book.FileSize || modified != Db.Ts(book.FileLastModified);
+                if (!fileChanged && !deleted && oldSeries == seriesId && name == book.Name && oneshot == book.Oneshot)
+                {
+                    continue;
+                }
+                var update = session.Command("""
+                    UPDATE book SET series_id = $s, name = $n, file_size = $size, file_last_modified = $m, oneshot = $o, deleted_date = NULL,
+                        file_hash = CASE WHEN $changed THEN '' ELSE file_hash END, last_modified_date = $now
+                    WHERE id = $id
+                    """);
+                update.P("$s", seriesId).P("$n", book.Name).P("$size", book.FileSize).P("$m", book.FileLastModified).P("$o", book.Oneshot)
+                    .P("$changed", fileChanged).P("$now", now).P("$id", id);
+                update.ExecuteNonQuery();
+                if (fileChanged)
+                {
+                    var media = session.Command("UPDATE media SET status = 'OUTDATED', last_modified_date = $now WHERE book_id = $id AND status <> 'UNKNOWN'");
+                    media.P("$now", now).P("$id", id);
+                    media.ExecuteNonQuery();
+                    changed.Add(id);
+                }
+                if (deleted)
+                {
+                    restored.Add(id);
+                }
+                if (oldSeries != seriesId)
+                {
+                    touchedSeries.Add(oldSeries!);
+                }
+                Writes.IndexBook(session, id);
+                Writes.Log(session, ChangeKind.Book, id);
+            }
+
+            // books of this series that are gone
+            var gone = session.Command("SELECT id, url FROM book WHERE series_id = $s AND deleted_date IS NULL");
+            gone.P("$s", seriesId);
+            var deletedBooks = new List<string>();
+            using (var reader = gone.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    if (!seen.Contains(reader.GetString(1)))
+                    {
+                        deletedBooks.Add(reader.GetString(0));
+                    }
+                }
+            }
+            SoftDeleteBooks(session, deletedBooks, now);
+
+            foreach (var touched in touchedSeries)
+            {
+                SortBooks(session, touched);
+                MetadataWrites.RefreshSeriesAggregates(session, touched);
+            }
+            return new SeriesScanResult(seriesId, created, added, changed, restored, deletedBooks);
+        }, cancellationToken);
+    }
+
+    /// <summary>Soft-deletes the library's series (and their books) whose path is not in <paramref name="presentSeriesUrls"/>; returns their ids</summary>
+    public Task<List<string>> SoftDeleteMissingSeriesAsync(string libraryId, IReadOnlyCollection<string> presentSeriesUrls, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var present = new HashSet<string>(presentSeriesUrls, StringComparer.Ordinal);
+            var command = session.Command("SELECT id, url FROM series WHERE library_id = $l AND deleted_date IS NULL");
+            command.P("$l", libraryId);
+            var ids = new List<string>();
+            using (var reader = command.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    if (!present.Contains(reader.GetString(1)))
+                    {
+                        ids.Add(reader.GetString(0));
+                    }
+                }
+            }
+            SoftDeleteSeries(session, ids, session.Now());
+            return ids;
+        }, cancellationToken);
+    }
+
+    /// <summary>Soft-deletes series and all their books</summary>
+    public Task SoftDeleteSeriesAsync(IReadOnlyCollection<string> seriesIds, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session => SoftDeleteSeries(session, seriesIds, session.Now()), cancellationToken);
+    }
+
+    /// <summary>Soft-deletes books (and refreshes their series)</summary>
+    public Task SoftDeleteBooksAsync(IReadOnlyCollection<string> bookIds, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var series = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var id in bookIds)
+            {
+                if (Writes.SeriesOfBook(session, id) is { } s)
+                {
+                    series.Add(s);
+                }
+            }
+            SoftDeleteBooks(session, bookIds, session.Now());
+            foreach (var s in series)
+            {
+                SortBooks(session, s);
+                MetadataWrites.RefreshSeriesAggregates(session, s);
+            }
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Empties the trash of a library (or of all libraries when null): hard-deletes soft-deleted books and series (progress,
+    /// thumbnails rows, list memberships go with them). Returns the thumbnail file names to delete from disk.
+    /// </summary>
+    public Task<List<string>> EmptyTrashAsync(string? libraryId, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var files = new List<string>();
+            var select = session.Command("""
+                SELECT file_name FROM thumbnail
+                WHERE (owner_kind = 'book' AND owner_id IN (SELECT id FROM book WHERE ($l IS NULL OR library_id = $l) AND (deleted_date IS NOT NULL OR series_id IN (SELECT id FROM series WHERE deleted_date IS NOT NULL))))
+                   OR (owner_kind = 'series' AND owner_id IN (SELECT id FROM series WHERE ($l IS NULL OR library_id = $l) AND deleted_date IS NOT NULL))
+                """);
+            select.P("$l", libraryId);
+            using (var reader = select.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    files.Add(reader.GetString(0));
+                }
+            }
+            var series = session.Command("SELECT DISTINCT series_id FROM book WHERE ($l IS NULL OR library_id = $l) AND deleted_date IS NOT NULL AND series_id IN (SELECT id FROM series WHERE deleted_date IS NULL)");
+            series.P("$l", libraryId);
+            var touched = new List<string>();
+            using (var reader = series.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    touched.Add(reader.GetString(0));
+                }
+            }
+            var deleteBooks = session.Command("DELETE FROM book WHERE ($l IS NULL OR library_id = $l) AND deleted_date IS NOT NULL");
+            deleteBooks.P("$l", libraryId);
+            deleteBooks.ExecuteNonQuery();
+            var deleteSeries = session.Command("DELETE FROM series WHERE ($l IS NULL OR library_id = $l) AND deleted_date IS NOT NULL");
+            deleteSeries.P("$l", libraryId);
+            deleteSeries.ExecuteNonQuery();
+            foreach (var s in touched)
+            {
+                MetadataWrites.RefreshSeriesAggregates(session, s);
+            }
+            return files;
+        }, cancellationToken);
+    }
+
+    /// <summary>Non-deleted books whose media is UNKNOWN or OUTDATED (need analysis), oldest first</summary>
+    public Task<List<string>> ListBooksToAnalyzeAsync(string? libraryId, int limit = 10_000, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command("""
+                SELECT b.id FROM media md JOIN book b ON b.id = md.book_id
+                WHERE md.status IN ('UNKNOWN', 'OUTDATED') AND b.deleted_date IS NULL AND ($l IS NULL OR b.library_id = $l)
+                ORDER BY b.created_date LIMIT $n
+                """);
+            command.P("$l", libraryId).P("$n", limit);
+            var list = new List<string>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add(reader.GetString(0));
+            }
+            return list;
+        }, cancellationToken);
+    }
+
+    /// <summary>Stores the result of analyzing a book (media and pages); false when the book does not exist</summary>
+    public Task<bool> SaveAnalysisAsync(string bookId, MediaAnalysis analysis, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var now = session.Now();
+            var media = session.Command("""
+                UPDATE media SET status = $status, media_type = $type, page_count = $count, comment = $comment,
+                    epub_divina_compatible = $divina, epub_is_kepub = $kepub, last_modified_date = $now
+                WHERE book_id = $b
+                """);
+            media.P("$status", analysis.Status).P("$type", analysis.MediaType).P("$count", analysis.Pages.Count).P("$comment", analysis.Comment)
+                .P("$divina", analysis.EpubDivinaCompatible).P("$kepub", analysis.EpubIsKepub).P("$now", now).P("$b", bookId);
+            if (media.ExecuteNonQuery() == 0)
+            {
+                return false;
+            }
+            var delete = session.Command("DELETE FROM media_page WHERE book_id = $b");
+            delete.P("$b", bookId);
+            delete.ExecuteNonQuery();
+            var insert = session.Command("""
+                INSERT INTO media_page (book_id, number, file_name, media_type, width, height, file_size, file_hash)
+                VALUES ($b, $n, $f, $t, $w, $h, $s, $hash)
+                """);
+            var number = 1;
+            foreach (var page in analysis.Pages)
+            {
+                insert.Parameters.Clear();
+                insert.P("$b", bookId).P("$n", number++).P("$f", page.FileName).P("$t", page.MediaType).P("$w", page.Width).P("$h", page.Height)
+                    .P("$s", page.FileSize).P("$hash", page.FileHash);
+                insert.ExecuteNonQuery();
+            }
+            Touch(session, bookId, now);
+            if (Writes.SeriesOfBook(session, bookId) is { } seriesId)
+            {
+                // progress pages may now be out of range; counts stay valid. The series DTO does not embed media.
+                Writes.Log(session, ChangeKind.Series, seriesId);
+            }
+            return true;
+        }, cancellationToken);
+    }
+
+    /// <summary>Stores the file hash (XXH128 hex) of a book</summary>
+    public Task<bool> SetFileHashAsync(string bookId, string fileHash, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var command = session.Command("UPDATE book SET file_hash = $h, last_modified_date = $now WHERE id = $b AND file_hash <> $h");
+            command.P("$h", fileHash).P("$now", session.Now()).P("$b", bookId);
+            var changed = command.ExecuteNonQuery() > 0;
+            if (changed)
+            {
+                Writes.Log(session, ChangeKind.Book, bookId);
+            }
+            return changed;
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Applies metadata read from the book file, field by field unless locked. An imported number/numberSort is kept on later
+    /// renumbering. Refreshes the series aggregates. false when the book does not exist.
+    /// </summary>
+    public Task<bool> ApplyBookMetadataAsync(string bookId, BookMetadataInput input, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var locks = session.Command("""
+                SELECT title_lock, summary_lock, number_lock, number_sort_lock, release_date_lock, authors_lock, tags_lock, isbn_lock, links_lock
+                FROM book_metadata WHERE book_id = $b
+                """);
+            locks.P("$b", bookId);
+            bool[] l;
+            using (var reader = locks.ExecuteReader())
+            {
+                if (!reader.Read())
+                {
+                    return false;
+                }
+                l = [reader.Bool(0), reader.Bool(1), reader.Bool(2), reader.Bool(3), reader.Bool(4), reader.Bool(5), reader.Bool(6), reader.Bool(7), reader.Bool(8)];
+            }
+            var now = session.Now();
+            var title = !l[0] && !string.IsNullOrWhiteSpace(input.Title) ? input.Title.Trim() : null;
+            var update = session.Command("""
+                UPDATE book_metadata SET
+                    title = COALESCE($title, title), title_key = COALESCE($titleKey, title_key),
+                    summary = COALESCE($summary, summary),
+                    number = COALESCE($number, number),
+                    number_sort = COALESCE($numberSort, number_sort),
+                    number_source = CASE WHEN $number IS NOT NULL OR $numberSort IS NOT NULL THEN 1 ELSE number_source END,
+                    release_date = CASE WHEN $hasRelease THEN $release ELSE release_date END,
+                    isbn = COALESCE($isbn, isbn),
+                    last_modified_date = $now
+                WHERE book_id = $b
+                """);
+            update.P("$title", title).P("$titleKey", title is null ? null : TextKey.Fold(title))
+                .P("$summary", l[1] ? null : input.Summary)
+                .P("$number", l[2] || string.IsNullOrWhiteSpace(input.Number) ? null : input.Number.Trim())
+                .P("$numberSort", l[3] ? null : input.NumberSort)
+                .P("$hasRelease", !l[4] && input.ReleaseDate is not null).P("$release", input.ReleaseDate)
+                .P("$isbn", l[7] ? null : input.Isbn)
+                .P("$now", now).P("$b", bookId);
+            update.ExecuteNonQuery();
+            if (!l[5] && input.Authors is { } authors)
+            {
+                MetadataWrites.ReplaceBookAuthors(session, bookId, authors);
+            }
+            if (!l[6] && input.Tags is { } tags)
+            {
+                MetadataWrites.ReplaceBookTags(session, bookId, tags);
+            }
+            if (!l[8] && input.Links is { } links)
+            {
+                MetadataWrites.ReplaceBookLinks(session, bookId, links);
+            }
+            Touch(session, bookId, now);
+            Writes.IndexBook(session, bookId);
+            if (Writes.SeriesOfBook(session, bookId) is { } seriesId)
+            {
+                MetadataWrites.RefreshSeriesAggregates(session, seriesId);
+            }
+            return true;
+        }, cancellationToken);
+    }
+
+    /// <summary>Applies series metadata read from files, field by field unless locked; false when the series does not exist</summary>
+    public Task<bool> ApplySeriesMetadataAsync(string seriesId, SeriesMetadataInput input, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var locks = session.Command("""
+                SELECT status_lock, title_lock, title_sort_lock, summary_lock, reading_direction_lock, publisher_lock, age_rating_lock, language_lock,
+                       genres_lock, tags_lock, total_book_count_lock, sharing_labels_lock, links_lock, alternate_titles_lock
+                FROM series_metadata WHERE series_id = $s
+                """);
+            locks.P("$s", seriesId);
+            bool[] l;
+            using (var reader = locks.ExecuteReader())
+            {
+                if (!reader.Read())
+                {
+                    return false;
+                }
+                l = new bool[14];
+                for (var i = 0; i < l.Length; i++)
+                {
+                    l[i] = reader.Bool(i);
+                }
+            }
+            var now = session.Now();
+            var title = !l[1] && !string.IsNullOrWhiteSpace(input.Title) ? input.Title.Trim() : null;
+            var titleSort = !l[2] && !string.IsNullOrWhiteSpace(input.TitleSort) ? input.TitleSort.Trim() : null;
+            var update = session.Command("""
+                UPDATE series_metadata SET
+                    status = COALESCE($status, status),
+                    title = COALESCE($title, title), title_key = COALESCE($titleKey, title_key),
+                    title_sort = COALESCE($titleSort, title_sort), title_sort_key = COALESCE($titleSortKey, title_sort_key),
+                    summary = COALESCE($summary, summary),
+                    reading_direction = COALESCE($direction, reading_direction),
+                    publisher = COALESCE($publisher, publisher),
+                    age_rating = COALESCE($age, age_rating),
+                    language = COALESCE($language, language),
+                    total_book_count = COALESCE($total, total_book_count),
+                    last_modified_date = $now
+                WHERE series_id = $s
+                """);
+            update.P("$status", l[0] || input.Status is null ? null : KomgaEnumNames.Of(input.Status.Value))
+                .P("$title", title).P("$titleKey", title is null ? null : TextKey.Fold(title))
+                .P("$titleSort", titleSort).P("$titleSortKey", titleSort is null ? null : TextKey.Fold(titleSort))
+                .P("$summary", l[3] ? null : input.Summary)
+                .P("$direction", l[4] || input.ReadingDirection is null ? null : KomgaEnumNames.Of(input.ReadingDirection.Value))
+                .P("$publisher", l[5] ? null : input.Publisher)
+                .P("$age", l[6] ? null : input.AgeRating)
+                .P("$language", l[7] ? null : input.Language)
+                .P("$total", l[10] ? null : input.TotalBookCount)
+                .P("$now", now).P("$s", seriesId);
+            update.ExecuteNonQuery();
+            if (!l[8] && input.Genres is { } genres) MetadataWrites.ReplaceSeriesSet(session, seriesId, MetadataWrites.SeriesSet.Genres, genres);
+            if (!l[9] && input.Tags is { } tags) MetadataWrites.ReplaceSeriesSet(session, seriesId, MetadataWrites.SeriesSet.Tags, tags);
+            if (!l[11] && input.SharingLabels is { } labels) MetadataWrites.ReplaceSeriesSet(session, seriesId, MetadataWrites.SeriesSet.SharingLabels, labels);
+            if (!l[12] && input.Links is { } links) MetadataWrites.ReplaceSeriesLinks(session, seriesId, links);
+            if (!l[13] && input.AlternateTitles is { } alternates) MetadataWrites.ReplaceAlternateTitles(session, seriesId, alternates);
+            var touch = session.Command("UPDATE series SET last_modified_date = $now WHERE id = $s");
+            touch.P("$now", now).P("$s", seriesId);
+            touch.ExecuteNonQuery();
+            Writes.IndexSeries(session, seriesId);
+            Writes.Log(session, ChangeKind.Series, seriesId);
+            if (title is not null)
+            {
+                // books embed seriesTitle
+                Writes.LogBooksOfSeries(session, seriesId);
+            }
+            return true;
+        }, cancellationToken);
+    }
+
+    /// <summary>Renumbers the books of a series and refreshes its aggregates (normally done by <see cref="ScanSeriesAsync"/>)</summary>
+    public Task SortBooksAsync(string seriesId, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            SortBooks(session, seriesId);
+            MetadataWrites.RefreshSeriesAggregates(session, seriesId);
+        }, cancellationToken);
+    }
+
+    /// <summary>Recomputes booksCount, the books metadata aggregation and the read counters of a series</summary>
+    public Task RefreshSeriesAggregatesAsync(string seriesId, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session => MetadataWrites.RefreshSeriesAggregates(session, seriesId), cancellationToken);
+    }
+
+    private static (string Id, bool Created) UpsertSeries(DbSession session, string libraryId, ScannedSeries series, DateTime now)
+    {
+        var find = session.Command("SELECT id, name, file_last_modified, deleted_date, oneshot FROM series WHERE library_id = $l AND url = $u");
+        find.P("$l", libraryId).P("$u", series.Url);
+        string? id = null;
+        var same = false;
+        using (var reader = find.ExecuteReader())
+        {
+            if (reader.Read())
+            {
+                id = reader.GetString(0);
+                same = reader.GetString(1) == series.Name && reader.GetString(2) == Db.Ts(series.FileLastModified) && reader.IsDBNull(3) && reader.Bool(4) == series.Oneshot;
+            }
+        }
+        if (id is not null)
+        {
+            if (!same)
+            {
+                var update = session.Command("""
+                    UPDATE series SET name = $n, file_last_modified = $m, oneshot = $o, deleted_date = NULL, last_modified_date = $now WHERE id = $id
+                    """);
+                update.P("$n", series.Name).P("$m", series.FileLastModified).P("$o", series.Oneshot).P("$now", now).P("$id", id);
+                update.ExecuteNonQuery();
+                Writes.Log(session, ChangeKind.Series, id);
+            }
+            return (id, false);
+        }
+
+        id = Tsid.New();
+        var insert = session.Command("""
+            INSERT INTO series (id, library_id, name, url, file_last_modified, book_count, oneshot, created_date, last_modified_date)
+            VALUES ($id, $l, $n, $u, $m, 0, $o, $now, $now)
+            """);
+        insert.P("$id", id).P("$l", libraryId).P("$n", series.Name).P("$u", series.Url).P("$m", series.FileLastModified).P("$o", series.Oneshot).P("$now", now);
+        insert.ExecuteNonQuery();
+        var metadata = session.Command("""
+            INSERT INTO series_metadata (series_id, title, title_key, title_sort, title_sort_key, books_created_date, books_last_modified_date, created_date, last_modified_date)
+            VALUES ($id, $t, $k, $t, $k, $now, $now, $now, $now)
+            """);
+        metadata.P("$id", id).P("$t", series.Name).P("$k", TextKey.Fold(series.Name)).P("$now", now);
+        metadata.ExecuteNonQuery();
+        Writes.IndexSeries(session, id);
+        Writes.Log(session, ChangeKind.Series, id);
+        return (id, true);
+    }
+
+    private static string InsertBook(DbSession session, string libraryId, string seriesId, ScannedBook book, DateTime now)
+    {
+        var id = Tsid.New();
+        var insert = session.Command("""
+            INSERT INTO book (id, series_id, library_id, name, url, number, file_size, file_last_modified, oneshot, created_date, last_modified_date)
+            VALUES ($id, $s, $l, $n, $u, 0, $size, $m, $o, $now, $now)
+            """);
+        insert.P("$id", id).P("$s", seriesId).P("$l", libraryId).P("$n", book.Name).P("$u", book.Url).P("$size", book.FileSize)
+            .P("$m", book.FileLastModified).P("$o", book.Oneshot).P("$now", now);
+        insert.ExecuteNonQuery();
+        var metadata = session.Command("""
+            INSERT INTO book_metadata (book_id, title, title_key, created_date, last_modified_date) VALUES ($id, $t, $k, $now, $now)
+            """);
+        metadata.P("$id", id).P("$t", book.Name).P("$k", TextKey.Fold(book.Name)).P("$now", now);
+        metadata.ExecuteNonQuery();
+        var media = session.Command("INSERT INTO media (book_id, created_date, last_modified_date) VALUES ($id, $now, $now)");
+        media.P("$id", id).P("$now", now);
+        media.ExecuteNonQuery();
+        Writes.IndexBook(session, id);
+        Writes.Log(session, ChangeKind.Book, id);
+        return id;
+    }
+
+    private static void SoftDeleteBooks(DbSession session, IEnumerable<string> bookIds, DateTime now)
+    {
+        var command = session.Command("UPDATE book SET deleted_date = $now, last_modified_date = $now WHERE id = $id AND deleted_date IS NULL");
+        foreach (var id in bookIds)
+        {
+            command.Parameters.Clear();
+            command.P("$now", now).P("$id", id);
+            if (command.ExecuteNonQuery() > 0)
+            {
+                Writes.Log(session, ChangeKind.Book, id);
+            }
+        }
+    }
+
+    private static void SoftDeleteSeries(DbSession session, IEnumerable<string> seriesIds, DateTime now)
+    {
+        var series = session.Command("UPDATE series SET deleted_date = $now, last_modified_date = $now WHERE id = $id AND deleted_date IS NULL");
+        var books = session.Command("UPDATE book SET deleted_date = $now, last_modified_date = $now WHERE series_id = $id AND deleted_date IS NULL RETURNING id");
+        foreach (var id in seriesIds)
+        {
+            series.Parameters.Clear();
+            series.P("$now", now).P("$id", id);
+            if (series.ExecuteNonQuery() == 0)
+            {
+                continue;
+            }
+            Writes.Log(session, ChangeKind.Series, id);
+            books.Parameters.Clear();
+            books.P("$now", now).P("$id", id);
+            var bookIds = new List<string>();
+            using (var reader = books.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    bookIds.Add(reader.GetString(0));
+                }
+            }
+            foreach (var bookId in bookIds)
+            {
+                Writes.Log(session, ChangeKind.Book, bookId);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Komga's sortBooks: non-deleted books in natural order of their names get number = position (1-based); metadata number and
+    /// numberSort follow the position unless locked or imported from the file.
+    /// </summary>
+    internal static void SortBooks(DbSession session, string seriesId)
+    {
+        var select = session.Command("""
+            SELECT b.id, b.name, b.number, bm.number, bm.number_sort, bm.number_lock, bm.number_sort_lock, bm.number_source
+            FROM book b JOIN book_metadata bm ON bm.book_id = b.id WHERE b.series_id = $s AND b.deleted_date IS NULL
+            """);
+        select.P("$s", seriesId);
+        var rows = new List<(string Id, string Key, int Number, string MetaNumber, double NumberSort, bool NumberLock, bool SortLock, bool Imported)>();
+        using (var reader = select.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                rows.Add((reader.GetString(0), NaturalComparer.Normalize(reader.GetString(1)), reader.GetInt32(2), reader.GetString(3), reader.GetDouble(4),
+                    reader.Bool(5), reader.Bool(6), reader.Bool(7)));
+            }
+        }
+        rows.Sort((a, b) =>
+        {
+            var c = NaturalComparer.Instance.Compare(a.Key, b.Key);
+            return c != 0 ? c : string.CompareOrdinal(a.Id, b.Id);
+        });
+        var now = session.Now();
+        var updateBook = session.Command("UPDATE book SET number = $n, last_modified_date = $now WHERE id = $id");
+        var updateMeta = session.Command("UPDATE book_metadata SET number = $num, number_sort = $sort, last_modified_date = $now WHERE book_id = $id");
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            var position = i + 1;
+            var changed = false;
+            if (row.Number != position)
+            {
+                updateBook.Parameters.Clear();
+                updateBook.P("$n", position).P("$now", now).P("$id", row.Id);
+                updateBook.ExecuteNonQuery();
+                changed = true;
+            }
+            if (!row.Imported)
+            {
+                var number = row.NumberLock ? row.MetaNumber : position.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                var sort = row.SortLock ? row.NumberSort : position;
+                if (number != row.MetaNumber || Math.Abs(sort - row.NumberSort) > 0.0001)
+                {
+                    updateMeta.Parameters.Clear();
+                    updateMeta.P("$num", number).P("$sort", sort).P("$now", now).P("$id", row.Id);
+                    updateMeta.ExecuteNonQuery();
+                    changed = true;
+                }
+            }
+            if (changed)
+            {
+                Writes.Log(session, ChangeKind.Book, row.Id);
+            }
+        }
+    }
+
+    private static void Touch(DbSession session, string bookId, DateTime now)
+    {
+        var command = session.Command("UPDATE book SET last_modified_date = $now WHERE id = $b");
+        command.P("$now", now).P("$b", bookId);
+        command.ExecuteNonQuery();
+        Writes.Log(session, ChangeKind.Book, bookId);
+    }
+}
