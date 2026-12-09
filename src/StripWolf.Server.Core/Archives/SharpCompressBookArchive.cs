@@ -1,0 +1,247 @@
+using SharpCompress.Archives;
+using SharpCompress.Archives.Rar;
+using SharpCompress.Archives.SevenZip;
+using SharpCompress.Archives.Tar;
+using SharpCompress.Common;
+using SharpCompress.Readers;
+using StripWolf.Server.Core.Formats;
+
+namespace StripWolf.Server.Core.Archives;
+
+/// <summary>
+/// RAR (CBR), 7-Zip (CB7) and TAR (CBT) archives through SharpCompress. Solid archives are read sequentially
+/// (see <see cref="IBookArchive.IsSolid"/>). SharpCompress exceptions are mapped to <see cref="ArchiveException"/>s
+/// (<see cref="ArchiveEncryptedException"/>, <see cref="ArchiveMultiVolumeException"/>). Not thread-safe.
+/// </summary>
+internal sealed class SharpCompressBookArchive : IBookArchive
+{
+    private readonly FileStream _file;
+    private readonly IArchive _archive;
+    private readonly ArchiveLimits _limits;
+    private readonly List<IArchiveEntry> _archiveEntries = [];
+    private readonly List<BookArchiveEntry> _entries = [];
+    private readonly Dictionary<string, BookArchiveEntry> _byName = new(StringComparer.Ordinal);
+
+    public SharpCompressBookArchive(string path, BookFormat format, ArchiveLimits limits)
+    {
+        Format = format;
+        _limits = limits;
+        _file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 16 * 1024, FileOptions.RandomAccess);
+        try
+        {
+            _archive = Map(() => Open(_file, format));
+            Map(() =>
+            {
+                if (_archive is IRarArchive rar && rar.IsMultipartVolume())
+                {
+                    throw new ArchiveMultiVolumeException("Multi-volume RAR archives are not supported.");
+                }
+
+                IsSolid = _archive.IsSolid;
+                var count = 0;
+                foreach (var archiveEntry in _archive.Entries)
+                {
+                    if (++count > limits.MaxEntries)
+                    {
+                        throw new ArchiveLimitExceededException($"The archive has more than {limits.MaxEntries} entries.");
+                    }
+
+                    if (archiveEntry.IsEncrypted)
+                    {
+                        throw new ArchiveEncryptedException("The archive contains encrypted entries.");
+                    }
+
+                    var name = archiveEntry.Key;
+                    if (archiveEntry.IsDirectory || string.IsNullOrEmpty(name) || name.Length > limits.MaxEntryNameLength)
+                    {
+                        continue;
+                    }
+
+                    var entry = new BookArchiveEntry(_entries.Count, name, Math.Max(0, archiveEntry.Size));
+                    _entries.Add(entry);
+                    _archiveEntries.Add(archiveEntry);
+                    _byName.TryAdd(name, entry);
+                }
+
+                return true;
+            });
+        }
+        catch
+        {
+            _archive?.Dispose();
+            _file.Dispose();
+            throw;
+        }
+    }
+
+    public BookFormat Format { get; }
+
+    public bool IsSolid { get; private set; }
+
+    public IReadOnlyList<BookArchiveEntry> Entries => _entries;
+
+    public BookArchiveEntry? FindEntry(string name) => _byName.GetValueOrDefault(name);
+
+    public Stream OpenEntry(BookArchiveEntry entry)
+    {
+        var archiveEntry = GetArchiveEntry(entry);
+        CheckDeclared(entry, archiveEntry);
+        return Map(() =>
+        {
+            if (!IsSolid)
+            {
+                return new LimitedReadStream(archiveEntry.OpenEntryStream(), _limits.MaxEntrySize, entry.Size);
+            }
+
+            // Solid: decompress sequentially up to the entry; the reader lives as long as the returned stream
+            var reader = _archive.ExtractAllEntries();
+            try
+            {
+                var position = -1;
+                while (reader.MoveToNextEntry())
+                {
+                    if (reader.Entry.IsDirectory || string.IsNullOrEmpty(reader.Entry.Key) || reader.Entry.Key.Length > _limits.MaxEntryNameLength)
+                    {
+                        continue;
+                    }
+
+                    position++;
+                    if (position == entry.Index && reader.Entry.Key == entry.Name)
+                    {
+                        return new LimitedReadStream(reader.OpenEntryStream(), _limits.MaxEntrySize, entry.Size, reader);
+                    }
+                }
+
+                throw new ArchiveException("The entry was not found in the solid archive.");
+            }
+            catch
+            {
+                reader.Dispose();
+                throw;
+            }
+        });
+    }
+
+    public void ReadEntries(Func<BookArchiveEntry, bool> predicate, Action<BookArchiveEntry, Stream> visitor, CancellationToken cancellationToken = default)
+    {
+        if (!IsSolid)
+        {
+            foreach (var entry in _entries)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!predicate(entry))
+                {
+                    continue;
+                }
+
+                using var stream = OpenEntry(entry);
+                Map(() =>
+                {
+                    visitor(entry, stream);
+                    return true;
+                });
+            }
+
+            return;
+        }
+
+        Map(() =>
+        {
+            using var reader = _archive.ExtractAllEntries();
+            var position = -1;
+            while (reader.MoveToNextEntry())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (reader.Entry.IsDirectory || string.IsNullOrEmpty(reader.Entry.Key) || reader.Entry.Key.Length > _limits.MaxEntryNameLength)
+                {
+                    continue;
+                }
+
+                position++;
+                if (position >= _entries.Count)
+                {
+                    break;
+                }
+
+                var entry = _entries[position];
+                if (reader.Entry.Key != entry.Name)
+                {
+                    throw new ArchiveException("The solid archive's entries changed while reading it.");
+                }
+
+                if (!predicate(entry))
+                {
+                    continue;
+                }
+
+                CheckDeclared(entry, _archiveEntries[position]);
+                using var stream = new LimitedReadStream(reader.OpenEntryStream(), _limits.MaxEntrySize, entry.Size);
+                visitor(entry, stream);
+            }
+
+            return true;
+        });
+    }
+
+    public void Dispose()
+    {
+        _archive.Dispose();
+        _file.Dispose();
+    }
+
+    private void CheckDeclared(BookArchiveEntry entry, IArchiveEntry archiveEntry)
+    {
+        if (entry.Size > _limits.MaxEntrySize)
+        {
+            throw new ArchiveLimitExceededException($"The entry declares {entry.Size} bytes, more than the limit of {_limits.MaxEntrySize}.");
+        }
+
+        if (archiveEntry.IsEncrypted)
+        {
+            throw new ArchiveEncryptedException("The archive entry is encrypted.");
+        }
+    }
+
+    private IArchiveEntry GetArchiveEntry(BookArchiveEntry entry)
+    {
+        if ((uint)entry.Index >= (uint)_entries.Count || _entries[entry.Index] != entry)
+        {
+            throw new ArgumentException("The entry does not belong to this archive.", nameof(entry));
+        }
+
+        return _archiveEntries[entry.Index];
+    }
+
+    private static IArchive Open(FileStream file, BookFormat format)
+    {
+        var options = new ReaderOptions { LeaveStreamOpen = true };
+        return format switch
+        {
+            BookFormat.Cbr => RarArchive.OpenArchive(file, options),
+            BookFormat.Cb7 => SevenZipArchive.OpenArchive(file, options),
+            BookFormat.Cbt => TarArchive.OpenArchive(file, options),
+            _ => throw new ArgumentOutOfRangeException(nameof(format), format, "Not a SharpCompress archive format."),
+        };
+    }
+
+    /// <summary>Runs an archive operation, translating SharpCompress exceptions into <see cref="ArchiveException"/>s.</summary>
+    private static T Map<T>(Func<T> operation)
+    {
+        try
+        {
+            return operation();
+        }
+        catch (CryptographicException exception)
+        {
+            throw new ArchiveEncryptedException("The archive is encrypted.", exception);
+        }
+        catch (Exception exception) when (exception is MultiVolumeExtractionException or MultipartStreamRequiredException)
+        {
+            throw new ArchiveMultiVolumeException("Multi-volume archives are not supported.");
+        }
+        catch (SharpCompressException exception)
+        {
+            throw new ArchiveException("The archive could not be read: " + exception.Message, exception);
+        }
+    }
+}

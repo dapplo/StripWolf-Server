@@ -1,0 +1,220 @@
+using System.IO.Compression;
+using StripWolf.Server.Core.Archives;
+using StripWolf.Server.Core.Formats;
+
+namespace StripWolf.Server.Tests.Core;
+
+public class BookArchiveTests
+{
+    private static readonly string[] FixturePages = ["page10.jpg", "page2.png", "page1.jpg", "page3-4.jpg"];
+
+    [Theory]
+    [InlineData("comic.cbr", BookFormat.Cbr, false)]
+    [InlineData("comic_solid.cbr", BookFormat.Cbr, true)]
+    [InlineData("comic.cb7", BookFormat.Cb7, false)]
+    [InlineData("comic_solid.cb7", BookFormat.Cb7, true)]
+    public void Reads_rar_and_7z_fixtures(string fixture, BookFormat format, bool solid)
+    {
+        using var archive = BookArchive.Open(CoreTestFiles.Fixture(fixture));
+
+        Assert.Equal(format, archive.Format);
+        Assert.Equal(solid, archive.IsSolid);
+        foreach (var name in FixturePages)
+        {
+            Assert.Contains(archive.Entries, e => e.Name == name);
+        }
+
+        // Random access (sequential under the hood for solid archives), last entry first
+        var page = archive.FindEntry("page3-4.jpg")!;
+        using (var stream = archive.OpenEntry(page))
+        {
+            var bytes = ReadAll(stream);
+            Assert.Equal(page.Size, bytes.Length);
+            Assert.Equal("image/jpeg", PageMediaTypes.Sniff(bytes));
+        }
+
+        var seen = new List<string>();
+        archive.ReadEntries(e => FixturePages.Contains(e.Name), (entry, stream) =>
+        {
+            Assert.Equal(entry.Size, ReadAll(stream).Length);
+            seen.Add(entry.Name);
+        }, TestContext.Current.CancellationToken);
+        Assert.Equal(FixturePages.Order(), seen.Order());
+    }
+
+    [Theory]
+    [InlineData("rar4-encrypted.rar")]
+    [InlineData("7zip-encrypted.7z")]
+    public void Encrypted_archives_are_refused(string fixture)
+    {
+        var exception = Record.Exception(() =>
+        {
+            using var archive = BookArchive.Open(CoreTestFiles.Fixture(fixture));
+            foreach (var entry in archive.Entries)
+            {
+                using var stream = archive.OpenEntry(entry);
+                ReadAll(stream);
+            }
+        });
+
+        Assert.IsType<ArchiveEncryptedException>(exception);
+    }
+
+    [Fact]
+    public void Reads_zip_and_tar()
+    {
+        using var temp = new TempFolder();
+        var zip = temp.File("a.cbz");
+        var tar = temp.File("a.cbt");
+        (string, byte[])[] entries = [("b/2.jpg", CoreTestFiles.Jpeg(5, 5)), ("dir/", []), ("1.png", CoreTestFiles.Png(3, 3))];
+        CoreTestFiles.WriteZip(zip, entries);
+        CoreTestFiles.WriteTar(tar, entries.Where(e => !e.Item1.EndsWith('/')));
+
+        foreach (var path in new[] { zip, tar })
+        {
+            using var archive = BookArchive.Open(path);
+            Assert.Equal(["b/2.jpg", "1.png"], archive.Entries.Select(e => e.Name));
+            Assert.Equal([0, 1], archive.Entries.Select(e => e.Index));
+            using var stream = archive.OpenEntry(archive.Entries[1]);
+            Assert.Equal(entries[2].Item2, ReadAll(stream));
+        }
+    }
+
+    [Fact]
+    public void Too_many_entries_are_refused_before_listing()
+    {
+        using var temp = new TempFolder();
+        var zip = temp.File("many.cbz");
+        var tar = temp.File("many.cbt");
+        var entries = Enumerable.Range(0, 30).Select(i => ($"{i}.jpg", new byte[] { 1 })).ToList();
+        CoreTestFiles.WriteZip(zip, entries);
+        CoreTestFiles.WriteTar(tar, entries);
+        var limits = new ArchiveLimits { MaxEntries = 20 };
+
+        Assert.Throws<ArchiveLimitExceededException>(() => BookArchive.Open(zip, limits));
+        Assert.Throws<ArchiveLimitExceededException>(() => BookArchive.Open(tar, limits));
+        using var ok = BookArchive.Open(zip, new ArchiveLimits { MaxEntries = 30 });
+        Assert.Equal(30, ok.Entries.Count);
+    }
+
+    [Fact]
+    public void Oversized_entries_are_refused_up_front()
+    {
+        using var temp = new TempFolder();
+        var zip = temp.File("big.cbz");
+        CoreTestFiles.WriteZip(zip, [("big.jpg", new byte[5000])]);
+        using var archive = BookArchive.Open(zip, new ArchiveLimits { MaxEntrySize = 4096 });
+
+        Assert.Throws<ArchiveLimitExceededException>(() => archive.OpenEntry(archive.Entries[0]));
+    }
+
+    [Fact]
+    public void A_lying_size_header_cannot_get_past_the_limit()
+    {
+        using var temp = new TempFolder();
+        var zip = temp.File("liar.cbz");
+        var payload = new byte[100_000];
+        CoreTestFiles.WriteZip(zip, [("bomb.jpg", payload)], CompressionLevel.SmallestSize);
+        PatchDeclaredSize(zip, 10);
+
+        using var archive = BookArchive.Open(zip, new ArchiveLimits { MaxEntrySize = 1000 });
+        Assert.Equal(10, archive.Entries[0].Size);
+        var exception = Record.Exception(() =>
+        {
+            using var stream = archive.OpenEntry(archive.Entries[0]);
+            ReadAll(stream);
+        });
+
+        // ZipArchive's own size check stops it first (our limit is the second line of defense, tested below)
+        Assert.True(exception is ArchiveLimitExceededException or InvalidDataException, exception?.ToString());
+    }
+
+    [Fact]
+    public async Task Limited_stream_throws_once_more_than_the_limit_is_read()
+    {
+        var buffer = new byte[4096];
+        using var tooLong = new LimitedReadStream(new MemoryStream(new byte[2048]), maxBytes: 1024, declaredLength: 10);
+        Assert.Throws<ArchiveLimitExceededException>(() => tooLong.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false));
+
+        using var tooLongAsync = new LimitedReadStream(new MemoryStream(new byte[2048]), maxBytes: 1024, declaredLength: 10);
+        await Assert.ThrowsAsync<ArchiveLimitExceededException>(() => tooLongAsync.CopyToAsync(Stream.Null, TestContext.Current.CancellationToken));
+
+        using var exact = new LimitedReadStream(new MemoryStream(new byte[1024]), maxBytes: 1024, declaredLength: 1024);
+        Assert.Equal(1024, exact.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false));
+        Assert.Equal(0, exact.Read(buffer));
+    }
+
+    [Fact]
+    public void An_entry_of_exactly_the_limit_is_read()
+    {
+        using var temp = new TempFolder();
+        var zip = temp.File("exact.cbz");
+        CoreTestFiles.WriteZip(zip, [("exact.bin", new byte[4096])]);
+        using var archive = BookArchive.Open(zip, new ArchiveLimits { MaxEntrySize = 4096 });
+        using var stream = archive.OpenEntry(archive.Entries[0]);
+
+        Assert.Equal(4096, ReadAll(stream).Length);
+    }
+
+    [Fact]
+    public void Path_traversal_names_are_only_names()
+    {
+        using var temp = new TempFolder();
+        var inner = Directory.CreateDirectory(temp.File("inner")).FullName;
+        var zip = Path.Combine(inner, "evil.cbz");
+        string[] names = ["../../escaped.jpg", "/etc/absolute.jpg", "..\\..\\windows.jpg", "C:/drive.jpg"];
+        CoreTestFiles.WriteZip(zip, names.Select(n => (n, CoreTestFiles.Jpeg(2, 2))));
+
+        using (var archive = BookArchive.Open(zip))
+        {
+            Assert.Equal(names, archive.Entries.Select(e => e.Name));
+            archive.ReadEntries(_ => true, (_, stream) => ReadAll(stream), TestContext.Current.CancellationToken);
+            foreach (var name in names)
+            {
+                using var stream = archive.OpenEntry(archive.FindEntry(name)!);
+                Assert.Equal("image/jpeg", PageMediaTypes.Sniff(ReadAll(stream)));
+            }
+        }
+
+        // Nothing was written anywhere
+        Assert.Equal([zip], Directory.GetFiles(temp.Path, "*", SearchOption.AllDirectories));
+        Assert.False(File.Exists("/etc/absolute.jpg"));
+    }
+
+    [Fact]
+    public void Pdf_is_not_an_archive()
+    {
+        using var temp = new TempFolder();
+        var pdf = temp.File("a.pdf");
+        File.WriteAllText(pdf, "%PDF-1.4\n%%EOF\n");
+
+        Assert.Throws<NotSupportedException>(() => BookArchive.Open(pdf));
+    }
+
+    internal static byte[] ReadAll(Stream stream)
+    {
+        using var memory = new MemoryStream();
+        stream.CopyTo(memory);
+        return memory.ToArray();
+    }
+
+    /// <summary>Rewrites the uncompressed size in the local and central headers of a single-entry ZIP.</summary>
+    private static void PatchDeclaredSize(string zip, uint size)
+    {
+        var bytes = File.ReadAllBytes(zip);
+        for (var i = 0; i + 4 <= bytes.Length; i++)
+        {
+            var signature = BitConverter.ToUInt32(bytes, i);
+            if (signature == 0x04034B50)
+            {
+                BitConverter.GetBytes(size).CopyTo(bytes, i + 22);
+            }
+            else if (signature == 0x02014B50)
+            {
+                BitConverter.GetBytes(size).CopyTo(bytes, i + 24);
+            }
+        }
+
+        File.WriteAllBytes(zip, bytes);
+    }
+}

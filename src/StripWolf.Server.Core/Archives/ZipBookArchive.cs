@@ -1,0 +1,180 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
+using StripWolf.Server.Core.Formats;
+
+namespace StripWolf.Server.Core.Archives;
+
+/// <summary>ZIP (CBZ) archives through <see cref="ZipArchive"/>. Not thread-safe (see <see cref="IBookArchive"/>).</summary>
+internal sealed class ZipBookArchive : IBookArchive
+{
+    private readonly FileStream _file;
+    private readonly ZipArchive _zip;
+    private readonly ArchiveLimits _limits;
+    private readonly List<ZipArchiveEntry> _zipEntries = [];
+    private readonly List<BookArchiveEntry> _entries = [];
+    private readonly Dictionary<string, BookArchiveEntry> _byName = new(StringComparer.Ordinal);
+
+    public ZipBookArchive(string path, BookFormat format, ArchiveLimits limits)
+    {
+        Format = format;
+        _limits = limits;
+        _file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 16 * 1024, FileOptions.RandomAccess);
+        try
+        {
+            // ZipArchive reads the whole central directory up front: check the declared entry count before letting it
+            var declared = ReadDeclaredEntryCount(_file);
+            if (declared > limits.MaxEntries)
+            {
+                throw new ArchiveLimitExceededException($"The archive declares {declared} entries, more than the limit of {limits.MaxEntries}.");
+            }
+
+            _file.Position = 0;
+            _zip = new ZipArchive(_file, ZipArchiveMode.Read, leaveOpen: true);
+            var count = 0;
+            foreach (var zipEntry in _zip.Entries)
+            {
+                if (++count > limits.MaxEntries)
+                {
+                    throw new ArchiveLimitExceededException($"The archive has more than {limits.MaxEntries} entries.");
+                }
+
+                if (zipEntry.IsEncrypted)
+                {
+                    throw new ArchiveEncryptedException("The archive contains encrypted entries.");
+                }
+
+                var name = zipEntry.FullName;
+                if (name.Length == 0 || name.Length > limits.MaxEntryNameLength || name.EndsWith('/') || name.EndsWith('\\'))
+                {
+                    continue;
+                }
+
+                var entry = new BookArchiveEntry(_entries.Count, name, zipEntry.Length);
+                _entries.Add(entry);
+                _zipEntries.Add(zipEntry);
+                _byName.TryAdd(name, entry);
+            }
+        }
+        catch
+        {
+            _zip?.Dispose();
+            _file.Dispose();
+            throw;
+        }
+    }
+
+    public BookFormat Format { get; }
+
+    public bool IsSolid => false;
+
+    public IReadOnlyList<BookArchiveEntry> Entries => _entries;
+
+    public BookArchiveEntry? FindEntry(string name) => _byName.GetValueOrDefault(name);
+
+    public Stream OpenEntry(BookArchiveEntry entry)
+    {
+        var zipEntry = GetZipEntry(entry);
+        if (entry.Size > _limits.MaxEntrySize)
+        {
+            throw new ArchiveLimitExceededException($"The entry declares {entry.Size} bytes, more than the limit of {_limits.MaxEntrySize}.");
+        }
+
+        if (zipEntry.IsEncrypted)
+        {
+            throw new ArchiveEncryptedException("The archive entry is encrypted.");
+        }
+
+        return new LimitedReadStream(zipEntry.Open(), _limits.MaxEntrySize, entry.Size);
+    }
+
+    public void ReadEntries(Func<BookArchiveEntry, bool> predicate, Action<BookArchiveEntry, Stream> visitor, CancellationToken cancellationToken = default)
+    {
+        foreach (var entry in _entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!predicate(entry))
+            {
+                continue;
+            }
+
+            using var stream = OpenEntry(entry);
+            visitor(entry, stream);
+        }
+    }
+
+    public void Dispose()
+    {
+        _zip.Dispose();
+        _file.Dispose();
+    }
+
+    private ZipArchiveEntry GetZipEntry(BookArchiveEntry entry)
+    {
+        if ((uint)entry.Index >= (uint)_entries.Count || _entries[entry.Index] != entry)
+        {
+            throw new ArgumentException("The entry does not belong to this archive.", nameof(entry));
+        }
+
+        return _zipEntries[entry.Index];
+    }
+
+    /// <summary>
+    /// Reads the total entry count from the end of central directory record (or its ZIP64 variant).
+    /// Returns -1 when no record is found (ZipArchive then reports the damage).
+    /// </summary>
+    internal static long ReadDeclaredEntryCount(FileStream file)
+    {
+        const int eocdSize = 22;
+        const int zip64LocatorSize = 20;
+        var length = file.Length;
+        if (length < eocdSize)
+        {
+            return -1;
+        }
+
+        var tailLength = (int)Math.Min(length, eocdSize + ushort.MaxValue + zip64LocatorSize);
+        var tail = new byte[tailLength];
+        file.Position = length - tailLength;
+        file.ReadExactly(tail);
+
+        for (var position = tailLength - eocdSize; position >= 0; position--)
+        {
+            if (tail[position] != 0x50 || BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(position)) != 0x06054B50)
+            {
+                continue;
+            }
+
+            long total = BinaryPrimitives.ReadUInt16LittleEndian(tail.AsSpan(position + 10));
+            if (total != ushort.MaxValue)
+            {
+                return total;
+            }
+
+            // ZIP64: the locator right before the record points to the ZIP64 end of central directory record
+            var locator = position - zip64LocatorSize;
+            if (locator < 0 || BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(locator)) != 0x07064B50)
+            {
+                return total;
+            }
+
+            var recordOffset = BinaryPrimitives.ReadUInt64LittleEndian(tail.AsSpan(locator + 8));
+            if (recordOffset > (ulong)(length - 56))
+            {
+                return long.MaxValue;
+            }
+
+            Span<byte> record = stackalloc byte[56];
+            file.Position = (long)recordOffset;
+            file.ReadExactly(record);
+            if (BinaryPrimitives.ReadUInt32LittleEndian(record) != 0x06064B50)
+            {
+                return long.MaxValue;
+            }
+
+            var total64 = BinaryPrimitives.ReadUInt64LittleEndian(record[32..]);
+            return total64 > long.MaxValue ? long.MaxValue : (long)total64;
+        }
+
+        return -1;
+    }
+}
