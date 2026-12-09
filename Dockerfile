@@ -1,0 +1,44 @@
+# syntax=docker/dockerfile:1
+
+# Native AOT compiles for the architecture it runs on, so each platform is built on a runner of its own
+# architecture (see .github/workflows/docker.yml) instead of cross-publishing.
+# The "aot" SDK image brings clang and the other native build tools.
+FROM mcr.microsoft.com/dotnet/sdk:11.0-resolute-aot AS build
+WORKDIR /src
+
+# Restore first so the package layer stays cached as long as no project file changes
+COPY global.json Directory.Build.props Directory.Packages.props sixlabors.lic ./
+COPY src/StripWolf.Server.Contracts/StripWolf.Server.Contracts.csproj src/StripWolf.Server.Contracts/
+COPY src/StripWolf.Server.Core/StripWolf.Server.Core.csproj src/StripWolf.Server.Core/
+COPY src/StripWolf.Server.Data/StripWolf.Server.Data.csproj src/StripWolf.Server.Data/
+COPY src/StripWolf.Server.Client/StripWolf.Server.Client.csproj src/StripWolf.Server.Client/
+COPY src/StripWolf.Server.ServiceDefaults/StripWolf.Server.ServiceDefaults.csproj src/StripWolf.Server.ServiceDefaults/
+COPY src/StripWolf.Server/StripWolf.Server.csproj src/StripWolf.Server/
+RUN dotnet restore src/StripWolf.Server/StripWolf.Server.csproj -r linux-$(dotnet --info | sed -n 's/^ *Architecture: *//p' | head -1)
+
+COPY src/ src/
+# Shown on the about page and in the log; declared after the restore so they don't invalidate its cache.
+# Not named VERSION: build args are environment variables, and MSBuild would take that as $(Version).
+ARG APP_VERSION=dev
+ARG APP_REVISION=
+ARG APP_BUILD_DATE=
+RUN dotnet publish src/StripWolf.Server/StripWolf.Server.csproj --no-restore -c Release -o /app \
+    -r linux-$(dotnet --info | sed -n 's/^ *Architecture: *//p' | head -1) \
+    -p:InformationalVersion=$APP_VERSION -p:SourceRevisionId=$APP_REVISION -p:BuildDate=$APP_BUILD_DATE
+# The final image has no shell; create the folders here so they can be copied with the right owner
+RUN mkdir /data /comics
+
+# Chiseled runtime-deps: no .NET runtime (the app is a native binary), no shell, no package manager,
+# runs as the non-root user "app" (uid 1654).
+FROM mcr.microsoft.com/dotnet/runtime-deps:11.0-resolute-chiseled
+WORKDIR /app
+COPY --from=build /app ./
+# Owned by the app user, so a new named volume starts writable (a bind mount still needs chown 1654)
+COPY --from=build --chown=1654:1654 /data /data
+COPY --from=build /comics /comics
+
+ENV ASPNETCORE_HTTP_PORTS=25600 \
+    StripWolf__DataPath=/data
+VOLUME /data
+EXPOSE 25600
+ENTRYPOINT ["/app/StripWolf.Server"]

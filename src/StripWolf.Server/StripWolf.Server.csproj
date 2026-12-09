@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- The host and composition root: HTTP API (Komga-compatible + StripWolf extensions), authentication, library scanning, and the Blazor client's files -->
+
+  <PropertyGroup>
+    <PublishAot>true</PublishAot>
+    <!-- Low memory on a NAS: workstation, non-concurrent GC keeps one small heap instead of one per core -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <!-- The debug symbols (.dbg) are twice the size of the binary and of no use in the image -->
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <StripSymbols>true</StripSymbols>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StripWolf.Server.Client\StripWolf.Server.Client.csproj" />
+    <ProjectReference Include="..\StripWolf.Server.Contracts\StripWolf.Server.Contracts.csproj" />
+    <ProjectReference Include="..\StripWolf.Server.Core\StripWolf.Server.Core.csproj" />
+    <ProjectReference Include="..\StripWolf.Server.Data\StripWolf.Server.Data.csproj" />
+    <ProjectReference Include="..\StripWolf.Server.ServiceDefaults\StripWolf.Server.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="StripWolf.Server.Tests" />
+  </ItemGroup>
+
+</Project>
