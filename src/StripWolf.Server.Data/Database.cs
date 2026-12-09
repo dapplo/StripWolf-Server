@@ -1,0 +1,257 @@
+using System.Collections.Concurrent;
+using Microsoft.Data.Sqlite;
+using StripWolf.Server.Data.Migrations;
+
+namespace StripWolf.Server.Data;
+
+/// <summary>Where and how to open the database</summary>
+public sealed record DatabaseOptions
+{
+    /// <summary>Folder of <c>stripwolf.db</c> (created when missing). Ignored when <see cref="InMemoryName"/> is set.</summary>
+    public string DataPath { get; init; } = "./data";
+
+    /// <summary>The database file name inside <see cref="DataPath"/></summary>
+    public string FileName { get; init; } = "stripwolf.db";
+
+    /// <summary>For tests: a named shared in-memory database instead of a file (lives while the <see cref="Database"/> is open)</summary>
+    public string? InMemoryName { get; init; }
+
+    /// <summary>Maximum concurrent read connections</summary>
+    public int MaxReaders { get; init; } = 4;
+
+    /// <summary>Page cache per connection in KiB (SQLite <c>cache_size</c>)</summary>
+    public int CacheSizeKib { get; init; } = 4096;
+
+    /// <summary>How long a connection waits for a lock held by another process (SQLite <c>busy_timeout</c>)</summary>
+    public TimeSpan BusyTimeout { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>The clock for timestamps (tests use a fake one)</summary>
+    public TimeProvider Clock { get; init; } = TimeProvider.System;
+}
+
+/// <summary>
+/// The SQLite database: one writer connection serialized by an async lock (every write runs in a transaction) and a small
+/// pool of read-only connections (WAL lets them read while the writer writes). Migrations run when it opens.
+/// Repositories take this in their constructor; register one instance as a singleton.
+/// </summary>
+public sealed class Database : IAsyncDisposable, IDisposable
+{
+    private readonly SemaphoreSlim _writeLock = new(1, 1);
+    private readonly SemaphoreSlim _readSlots;
+    private readonly ConcurrentBag<DbSession> _readers = [];
+    private readonly string _connectionString;
+    private readonly DatabaseOptions _options;
+    private readonly DbSession _writer;
+    private bool _disposed;
+
+    static Database()
+    {
+        // Explicit provider initialization: Microsoft.Data.Sqlite would otherwise look the bundle up by reflection, which Native AOT trims
+        SQLitePCL.Batteries_V2.Init();
+    }
+
+    private Database(DatabaseOptions options, string connectionString, SqliteConnection writer)
+    {
+        _options = options;
+        _connectionString = connectionString;
+        _readSlots = new SemaphoreSlim(Math.Max(1, options.MaxReaders));
+        _writer = new DbSession(writer, this);
+        Clock = options.Clock;
+    }
+
+    /// <summary>The clock used for every timestamp the repositories write</summary>
+    public TimeProvider Clock { get; }
+
+    /// <summary>true for an in-memory database</summary>
+    public bool IsInMemory => _options.InMemoryName is not null;
+
+    /// <summary>The schema version after the migrations ran</summary>
+    public int SchemaVersion { get; private set; }
+
+    /// <summary>Opens (and creates) the database and applies pending migrations</summary>
+    public static Task<Database> OpenAsync(DatabaseOptions options, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        string connectionString;
+        if (options.InMemoryName is { } name)
+        {
+            connectionString = new SqliteConnectionStringBuilder
+            {
+                DataSource = name,
+                Mode = SqliteOpenMode.Memory,
+                Cache = SqliteCacheMode.Shared,
+                Pooling = false,
+            }.ToString();
+        }
+        else
+        {
+            Directory.CreateDirectory(options.DataPath);
+            connectionString = new SqliteConnectionStringBuilder
+            {
+                DataSource = Path.Combine(options.DataPath, options.FileName),
+                Mode = SqliteOpenMode.ReadWriteCreate,
+                Cache = SqliteCacheMode.Private,
+                Pooling = false,
+                DefaultTimeout = 30,
+            }.ToString();
+        }
+
+        var writer = new SqliteConnection(connectionString);
+        writer.Open();
+        var database = new Database(options, connectionString, writer);
+        try
+        {
+            if (options.InMemoryName is null)
+            {
+                database._writer.Exec("PRAGMA journal_mode=WAL;");
+            }
+            database.ConfigureConnection(writer, readOnly: false);
+            database.SchemaVersion = MigrationRunner.Apply(database._writer);
+            database._writer.Exec("PRAGMA optimize=0x10002;");
+        }
+        catch
+        {
+            writer.Dispose();
+            throw;
+        }
+        return Task.FromResult(database);
+    }
+
+    private void ConfigureConnection(SqliteConnection connection, bool readOnly)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            $"""
+            PRAGMA foreign_keys=ON;
+            PRAGMA synchronous=NORMAL;
+            PRAGMA busy_timeout={(int)_options.BusyTimeout.TotalMilliseconds};
+            PRAGMA cache_size=-{Math.Max(256, _options.CacheSizeKib)};
+            PRAGMA temp_store=MEMORY;
+            {(readOnly ? "PRAGMA query_only=1;" : "")}
+            {(readOnly && IsInMemory ? "PRAGMA read_uncommitted=1;" : "")}
+            """;
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>Runs <paramref name="work"/> on a pooled read-only connection</summary>
+    public async Task<T> ReadAsync<T>(Func<DbSession, T> work, CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        await _readSlots.WaitAsync(cancellationToken).ConfigureAwait(false);
+        DbSession? session = null;
+        try
+        {
+            if (!_readers.TryTake(out session))
+            {
+                var connection = new SqliteConnection(_connectionString);
+                connection.Open();
+                ConfigureConnection(connection, readOnly: true);
+                session = new DbSession(connection, this);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            if (IsInMemory)
+            {
+                // shared-cache readers see uncommitted data; keep them from overlapping a write in tests
+                await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    return work(session);
+                }
+                finally
+                {
+                    _writeLock.Release();
+                }
+            }
+            return work(session);
+        }
+        finally
+        {
+            if (session is not null)
+            {
+                if (_disposed)
+                {
+                    session.Dispose();
+                }
+                else
+                {
+                    _readers.Add(session);
+                }
+            }
+            _readSlots.Release();
+        }
+    }
+
+    /// <summary>Runs <paramref name="work"/> on the writer connection inside a transaction (committed when it returns, rolled back when it throws)</summary>
+    public async Task<T> WriteAsync<T>(Func<DbSession, T> work, CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return _writer.InTransaction(work);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    /// <summary>Runs <paramref name="work"/> on the writer connection inside a transaction</summary>
+    public Task WriteAsync(Action<DbSession> work, CancellationToken cancellationToken = default)
+    {
+        return WriteAsync(session =>
+        {
+            work(session);
+            return true;
+        }, cancellationToken);
+    }
+
+    /// <summary>Runs SQLite's <c>PRAGMA optimize</c> and a passive WAL checkpoint (call it now and then, e.g. after a scan)</summary>
+    public async Task OptimizeAsync(CancellationToken cancellationToken = default)
+    {
+        await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            _writer.Exec("PRAGMA optimize;");
+            if (!IsInMemory)
+            {
+                _writer.Exec("PRAGMA wal_checkpoint(PASSIVE);");
+            }
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        _disposed = true;
+        while (_readers.TryTake(out var reader))
+        {
+            reader.Dispose();
+        }
+        try
+        {
+            _writer.Exec("PRAGMA optimize;");
+        }
+        catch (SqliteException)
+        {
+            // best effort
+        }
+        _writer.Dispose();
+        _writeLock.Dispose();
+        _readSlots.Dispose();
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
+        return ValueTask.CompletedTask;
+    }
+}
