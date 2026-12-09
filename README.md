@@ -9,3 +9,21 @@ Built with .NET 11 (Native AOT), ASP.NET Core, Blazor, Aspire and SQLite. Work i
 ## License
 
 GPL-3.0, see [LICENSE](LICENSE). The API design follows Komga (MIT, © Gauthier Roebroeck).
+
+## Development
+
+```bash
+dotnet tool install -g Aspire.Cli --version 17.0.1   # once, for the Aspire app host
+dotnet build -c Release
+dotnet test -c Release
+dotnet run --project src/StripWolf.Server            # http://localhost:25600
+dotnet run --project src/StripWolf.Server.AppHost    # the same, with the Aspire dashboard
+```
+
+See [docs/architecture.md](docs/architecture.md).
+
+## Docker
+
+```bash
+docker run -d -p 25600:25600 -v stripwolf-data:/data -v /path/to/comics:/comics:ro ghcr.io/dapplo/stripwolf-server:latest
+```
