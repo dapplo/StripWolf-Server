@@ -27,6 +27,8 @@
                 <span id="lib-include-text-hint" class="hint">@Text.IncludeTextBooksHint</span>
                 <label class="check"><input type="checkbox" role="switch" @bind="_convert" aria-describedby="lib-convert-hint" data-testid="convert-switch" /> @Text.ConvertToCbz</label>
                 <span id="lib-convert-hint" class="hint">@Text.ConvertToCbzHint</span>
+                <label class="check"><input type="checkbox" role="switch" @bind="_convertSolid" aria-describedby="lib-convert-solid-hint" data-testid="convert-solid-switch" /> @Text.ConvertSolidArchives</label>
+                <span id="lib-convert-solid-hint" class="hint">@Text.ConvertSolidArchivesHint</span>
                 @if (_convert)
                 {
                     <div class="field"><label for="lib-convert-target">@Text.ConvertTarget</label>
@@ -83,7 +85,7 @@
 
     private string _name = "", _root = "", _interval = "EVERY_6H", _cover = "FIRST", _exclusions = "", _oneshots = "";
     private bool _scanOnStartup, _forceModified, _emptyTrash, _hashFiles = true, _dimensions = true, _cbx = true, _pdf = true, _epub = true,
-        _ciBook = true, _ciSeries = true, _ciCollection = true, _ciReadList = true, _ciAppendVolume = true, _artwork = true, _writable, _convert, _convertText, _includeText;
+        _ciBook = true, _ciSeries = true, _ciCollection = true, _ciReadList = true, _ciAppendVolume = true, _artwork = true, _writable, _convert, _convertText, _includeText, _convertSolid = true;
     private string _convertTarget = "";
     private List<LibraryDto> _targets = [];
     private string? _error;
@@ -140,6 +142,7 @@
         _convertTarget = l.ConvertTargetLibraryId ?? "";
         _convertText = l.ConvertTextBooks;
         _includeText = l.IncludeTextBooks;
+        _convertSolid = l.ConvertSolidArchives;
     }
 
     private async Task SaveAsync()
@@ -170,6 +173,7 @@
                 ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries, ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList,
                 ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportLocalArtwork = _artwork, Writable = _writable,
                 ConvertToCbz = _convert, ConvertTargetLibraryId = target, ConvertTextBooks = _convertText, IncludeTextBooks = _includeText,
+                ConvertSolidArchives = _convertSolid,
             };
             ok = await TryAsync(() => Api.CreateLibraryAsync(body), Text.Saved);
         }
@@ -183,7 +187,7 @@
                 AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub, ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries,
                 ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList, ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportLocalArtwork = _artwork,
                 Writable = _writable, ConvertToCbz = _convert, ConvertTargetLibraryId = new Optional<string?>(target), ConvertTextBooks = _convertText,
-                IncludeTextBooks = _includeText,
+                IncludeTextBooks = _includeText, ConvertSolidArchives = _convertSolid,
             };
             ok = await TryAsync(() => Api.UpdateLibraryAsync(Library.Id, body), Text.Saved);
         }

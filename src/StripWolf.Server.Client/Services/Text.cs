@@ -187,12 +187,23 @@ public static class Text
     public const string DownloadCbz = "Download as CBZ";
     public const string PrepareCbz = "Prepare CBZ download";
     public const string CbzFailed = "The conversion to CBZ failed.";
-    public const string ConvertedNote = "This CBZ was converted by the server from a PDF or EPUB; the original stays in its library.";
+    public const string ConvertedNote = "This CBZ was converted by the server from a PDF, an EPUB or a solid archive; the original stays in its library.";
+
+    /// <summary>The conversion state of a solid archive, shown in its format line: "Solid archive (converted)"</summary>
+    public static string SolidState(string? state) => state switch
+    {
+        "ready" => "converted",
+        "queued" => "waiting for conversion",
+        "running" => "converting",
+        "failed" => "conversion failed, read from the original",
+        _ => "not converted",
+    };
     public static string Converting(int done, int total) => total > 0 ? $"Converting to CBZ: {done} of {total} pages…" : "Converting to CBZ…";
 
     /// <summary>The format line of a book: "Comic archive", "PDF (comic)", "Book (text)" …</summary>
     public static string FormatName(MediaDto media) => (media.MediaProfile, media.ContentKind) switch
     {
+        ("DIVINA", _) when media.Solid => "Solid archive",
         ("DIVINA", _) => "Comic archive",
         ("PDF", "COMIC") => "PDF (comic)",
         ("PDF", "TEXT") => "PDF (text)",
@@ -440,7 +451,7 @@ public static class Text
     public const string ReadOnly = "Read-only";
     public const string ReadOnlyHint = "StripWolf never changes files in this library";
     public const string WritableBadge = "Writable";
-    public const string ConvertLegend = "PDF and EPUB";
+    public const string ConvertLegend = "PDF, EPUB and solid archives";
     public const string ConvertToCbz = "Convert PDFs and comic EPUBs to CBZ";
     public const string ConvertToCbzHint = "After each scan the server converts them, one at a time in the background, and stores each CBZ as a book of its own that replaces the original in lists. Originals are never changed or deleted. Needs a writable place to store the CBZ files.";
     public const string ConvertTarget = "Store the CBZ files in";
@@ -448,6 +459,8 @@ public static class Text
     public const string ConvertTargetHint = "Next to the originals needs this library to be writable; otherwise choose a writable library.";
     public const string ConvertTextBooks = "Convert text PDFs too";
     public const string ConvertTextBooksHint = "PDFs that are mostly text become images of their pages. Text EPUBs are never converted.";
+    public const string ConvertSolidArchives = "Convert solid CBR and CB7 archives to CBZ";
+    public const string ConvertSolidArchivesHint = "Solid RAR and 7z archives must be unpacked from the start for every page, which is slow; the server converts them once in the background (stored as books with the option above, otherwise in its conversion cache). Originals are never changed.";
     public const string ConvertNeedsTarget = "Converting to CBZ needs a writable place: make this library writable or choose a writable library to store the CBZ files in.";
     public const string Upload = "Upload";
     public const string UploadTitle = "Upload comics";
@@ -572,7 +585,7 @@ public static class Text
 
     // conversions (administration)
     public const string Conversions = "Conversions";
-    public const string ConversionsIntro = "PDFs and comic EPUBs are converted to CBZ in the background, one at a time, after each scan: into the library's conversion target when it has one, otherwise ahead of time into the server's conversion cache. Readers always come first.";
+    public const string ConversionsIntro = "PDFs, comic EPUBs and solid RAR and 7z archives are converted to CBZ in the background, one at a time, after each scan: into the library's conversion target when it has one, otherwise ahead of time into the server's conversion cache. Readers always come first.";
     public const string ConvertOnScanOff = "Conversion after scans is off (StripWolf:ConvertOnScan); books are converted when they are first read or downloaded as CBZ.";
     public static string NotPreConverted(int n) => (n == 1 ? "1 book" : $"{n} books") + " not pre-converted: the conversion cache is full; raise ConvertedCacheMaxBytes or set a writable target library. They are converted when first read.";
     public const string ConversionNow = "Now";
@@ -588,6 +601,12 @@ public static class Text
     public const string ConversionNoFailures = "No conversion failed.";
     public const string UnknownBook = "(book gone)";
     public static string ConversionQueuedToast(string name) => $"{name} is converted next";
+    public static string ConversionSource(string source) => source switch
+    {
+        "SOLID_RAR" => "Solid RAR",
+        "SOLID_7Z" => "Solid 7z",
+        _ => source,
+    };
     public static string ConversionKind(string kind) => kind switch
     {
         "LIBRARY" => "Into the library",
