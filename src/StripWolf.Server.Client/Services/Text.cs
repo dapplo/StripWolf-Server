@@ -232,6 +232,9 @@ public static class Text
     public const string BgGray = "Gray";
     public const string BgWhite = "White";
     public const string CoverAlone = "Show cover alone";
+    public const string SkipAds = "Skip advertisements";
+    public const string Bookmarks = "Bookmarks";
+    public static string BookmarkItem(int page, string title) => $"{title} (page {page})";
     public const string ShowThumbnails = "Show page thumbnails";
     public const string Fullscreen = "Fullscreen";
     public const string GoToPage = "Go to page";
@@ -259,8 +262,61 @@ public static class Text
         ("R", "Change reading direction"),
         ("W", "Change fit"),
         ("G", "Go to page"),
+        ("B", "Bookmarks"),
         ("Esc", "Close the reader"),
     ];
+
+    /// <summary>Short label of a ComicInfo page type (thumbnail strip, details)</summary>
+    public static string PageType(string type) => type switch
+    {
+        "FrontCover" => "Cover",
+        "InnerCover" => "Inner cover",
+        "Roundup" => "Recap",
+        "Story" => "Story",
+        "Advertisement" => "Ad",
+        "Editorial" => "Editorial",
+        "Letters" => "Letters",
+        "Preview" => "Preview",
+        "BackCover" => "Back cover",
+        "Deleted" => "Deleted",
+        _ => "Other",
+    };
+
+    // book details from ComicInfo
+    public const string Details = "Details";
+    public const string Characters = "Characters";
+    public const string Teams = "Teams";
+    public const string Locations = "Locations";
+    public const string MainCharacterOrTeam = "Main character or team";
+    public const string Imprint = "Imprint";
+    public const string BookFormat = "Format (ComicInfo)";
+    public const string StoryArc = "Story arc";
+    public const string SeriesGroup = "Series group";
+    public const string AlternateSeries = "Alternate series";
+    public const string Volume = "Volume";
+    public const string IssueCount = "Issues in series";
+    public const string CommunityRating = "Community rating";
+    public static string Rating(decimal rating) => rating.ToString("0.##", CultureInfo.InvariantCulture) + " / 5";
+    public const string BlackAndWhite = "Black and white";
+    public const string Manga = "Manga";
+    public static string YesNo(string value) => value switch
+    {
+        "Yes" => "Yes",
+        "No" => "No",
+        "YesAndRightToLeft" => "Yes, right to left",
+        _ => "Unknown",
+    };
+    public const string Notes = "Notes";
+    public const string Review = "Review";
+    public const string ScanInformation = "Scan information";
+    public const string DeclaredPages = "Pages (ComicInfo)";
+    public const string Gtin = "GTIN";
+    public static string BooksWith(string kind, string value) => kind switch
+    {
+        "character" => $"Books with the character “{value}”",
+        "team" => $"Books with the team “{value}”",
+        _ => $"Books set in “{value}”",
+    };
 
     // search
     public static string SearchResults(string q) => $"Results for “{q}”";

@@ -3,7 +3,7 @@
 // Rendering stays in Blazor; this module only reports actions to .NET (DotNetObjectReference).
 
 const FORWARDED_KEYS = new Set(['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', ' ', 'PageDown', 'PageUp', 'Home', 'End',
-    'f', 'F', 'm', 'M', 'Escape', 'd', 'D', 'c', 'C', 'r', 'R', 'w', 'W', 'g', 'G', '?', 'h', 'H']);
+    'f', 'F', 'm', 'M', 'Escape', 'd', 'D', 'c', 'C', 'r', 'R', 'w', 'W', 'g', 'G', 'b', 'B', '?', 'h', 'H']);
 const SCROLL_DOWN_KEYS = new Set([' ', 'PageDown', 'ArrowDown']);
 const SCROLL_UP_KEYS = new Set(['PageUp', 'ArrowUp']);
 const MAX_PRELOADED = 6;
@@ -240,6 +240,14 @@ export function createReader(root, dotnet) {
         },
 
         flushProgress() { sendProgress(true); },
+
+        /** Places the bookmark marks over the page slider (CSSOM: the CSP forbids style attributes) */
+        layoutMarks() {
+            for (const mark of root.querySelectorAll('.bm-mark[data-pos]')) {
+                const pos = Math.min(1, Math.max(0, Number(mark.dataset.pos) || 0));
+                mark.style.setProperty('--pos', String(pos));
+            }
+        },
 
         focus() { root.focus({ preventScroll: true }); },
 

@@ -56,10 +56,24 @@ Besides the routes in `komga-compatibility.md` the client uses:
 - `unpaged=true` on series books, collections, read lists and their content; `search=` on collections and read lists
 - `POST /api/v1/libraries/{id}/scan?deep=true`
 - `GET /api/stripwolf/v1/capabilities` (optional, 404 is fine)
+- `metadata.comicInfo`, the page fields `type`, `doublePage`, `bookmark` and the book search conditions `character`, `team`,
+  `location` (StripWolf additions; against Komga they are absent and the features stay hidden)
 - `PATCH /api/v1/books/{id}/read-progress` is also sent with `fetch(..., { keepalive: true })` when the tab closes
 - Deep links need an SPA fallback to `index.html` for every non-API path
 - A missing cover (`thumbnail` answers 404, as Komga does for a book without pages, e.g. an unsupported PDF) is hidden by
   `js/theme.js` (`img.img-missing`), so the card shows its empty placeholder instead of a broken image
+
+## ComicInfo in the client
+
+- The reader uses each page's `type`, `doublePage` and `bookmark` (`GET /api/v1/books/{id}/pages`, see `docs/comicinfo.md`):
+  pages typed `Deleted` are always skipped (they stay in the page numbering, the slider and the URL), pages typed
+  `Advertisement` with the setting "Skip advertisements" (off by default, saved per series); a book whose pages would all be
+  skipped shows them all. In double-page mode a declared double page stands alone, otherwise a landscape page does. Bookmarks
+  are a list in the toolbar (key B) and marks on the page slider (placed by `reader.js` through CSSOM). The thumbnail strip
+  labels every page that is not a plain story page. Reaching the last shown page completes the book.
+- The book page shows `metadata.comicInfo` in a collapsed "Details" block; characters, teams and locations link to
+  `/search?character=…`, `?team=…`, `?location=…`, which lists the books found with the StripWolf search conditions.
+- Pure logic: `ReaderPages` and `Spreads` in `Logic/ReaderLogic.cs` (tested in `tests/StripWolf.Server.Tests/Client/`).
 
 ## End-to-end tests
 

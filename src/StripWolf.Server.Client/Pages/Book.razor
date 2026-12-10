@@ -102,6 +102,33 @@ else
             {
                 <p class="summary">@m.Summary</p>
             }
+            @if (m.ComicInfo is { } ci && HasDetails(ci))
+            {
+                <details class="details-block">
+                    <summary>@Text.Details</summary>
+                    <dl class="meta">
+                        @NameLinks(Text.Characters, "character", ci.Characters)
+                        @NameLinks(Text.Teams, "team", ci.Teams)
+                        @NameLinks(Text.Locations, "location", ci.Locations)
+                        @Row(Text.MainCharacterOrTeam, ci.MainCharacterOrTeam)
+                        @Row(Text.StoryArc, Join(ci.StoryArc, ci.StoryArcNumber))
+                        @Row(Text.AlternateSeries, Join(ci.AlternateSeries, ci.AlternateNumber, ci.AlternateCount))
+                        @Row(Text.SeriesGroup, ci.SeriesGroup)
+                        @Row(Text.Volume, ci.Volume?.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                        @Row(Text.IssueCount, ci.Count?.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                        @Row(Text.Imprint, ci.Imprint)
+                        @Row(Text.BookFormat, ci.Format)
+                        @Row(Text.CommunityRating, ci.CommunityRating is { } rating ? Text.Rating(rating) : null)
+                        @Row(Text.BlackAndWhite, ci.BlackAndWhite is { } bw ? Text.YesNo(bw) : null)
+                        @Row(Text.Manga, ci.Manga is { } manga ? Text.YesNo(manga) : null)
+                        @Row(Text.Gtin, ci.Gtin is { } gtin && gtin != m.Isbn ? gtin : null)
+                        @Row(Text.DeclaredPages, ci.PageCount is { } declared && declared != pages ? declared.ToString(System.Globalization.CultureInfo.InvariantCulture) : null)
+                        @Row(Text.Notes, ci.Notes, true)
+                        @Row(Text.Review, ci.Review, true)
+                        @Row(Text.ScanInformation, ci.ScanInformation, true)
+                    </dl>
+                </details>
+            }
         </div>
     </div>
 
@@ -129,6 +156,48 @@ else
     private string? _loadedKey;
 
     private static string Esc(string v) => Uri.EscapeDataString(v);
+
+    private static bool HasDetails(BookComicInfoDto ci) =>
+        ci.Characters.Count + ci.Teams.Count + ci.Locations.Count > 0
+        || new[] { ci.MainCharacterOrTeam, ci.StoryArc, ci.AlternateSeries, ci.SeriesGroup, ci.Imprint, ci.Format, ci.BlackAndWhite, ci.Manga,
+                   ci.Gtin, ci.Notes, ci.Review, ci.ScanInformation }.Any(v => !string.IsNullOrWhiteSpace(v))
+        || ci.Volume is not null || ci.Count is not null || ci.CommunityRating is not null || ci.PageCount is not null;
+
+    private static string? Join(string? value, string? number, int? count = null)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+        var text = value;
+        if (!string.IsNullOrWhiteSpace(number))
+        {
+            text += " #" + number;
+        }
+        if (count is { } c)
+        {
+            text += " / " + c.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        return text;
+    }
+
+    private static RenderFragment Row(string label, string? value, bool longText = false) => __builder =>
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            <dt>@label</dt><dd class="@(longText ? "long" : null)">@value</dd>
+        }
+    };
+
+    /// <summary>Characters, teams, locations: each a link to the books with that value (StripWolf search conditions)</summary>
+    private static RenderFragment NameLinks(string label, string kind, IReadOnlyList<string> names) => __builder =>
+    {
+        if (names.Count > 0)
+        {
+            <dt>@label</dt>
+            <dd><ul class="chips">@foreach (var name in names) { <li><a class="chip" href="@($"search?{kind}={Esc(name)}")">@name</a></li> }</ul></dd>
+        }
+    };
 
     private bool Readable => _book is { Media.Status: "READY", Media.PagesCount: > 0 } && _book.Media.MediaProfile is "DIVINA" or "";
 

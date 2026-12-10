@@ -40,7 +40,10 @@
                 <div class="strip">
                     @foreach (var page in _pages)
                     {
-                        @PageView(page, true)
+                        if (!IsHidden(page.Number))
+                        {
+                            @PageView(page, true)
+                        }
                     }
                 </div>
             }
@@ -63,6 +66,10 @@
                 <span>@_book.SeriesTitle · #@_book.Metadata.Number</span>
             </div>
             <button type="button" class="icon-btn @(_settings.Mode == ReaderMode.Double ? "on" : "")" aria-pressed="@(_settings.Mode == ReaderMode.Double ? "true" : "false")" aria-label="@Text.ModeDouble" title="@Text.ModeDouble (D)" @onclick="ToggleDouble"><Icon Name="double" /></button>
+            @if (_bookmarks.Count > 0)
+            {
+                <button type="button" class="icon-btn @(_panel == Panel.Bookmarks ? "on" : "")" aria-expanded="@(_panel == Panel.Bookmarks ? "true" : "false")" aria-label="@Text.Bookmarks" title="@Text.Bookmarks (B)" @onclick="() => TogglePanel(Panel.Bookmarks)"><Icon Name="bookmark" /></button>
+            }
             <button type="button" class="icon-btn @(_panel == Panel.Settings ? "on" : "")" aria-expanded="@(_panel == Panel.Settings ? "true" : "false")" aria-label="@Text.Settings" title="@Text.Settings" @onclick="() => TogglePanel(Panel.Settings)"><Icon Name="tune" /></button>
             <button type="button" class="icon-btn" aria-label="@Text.Fullscreen" title="@Text.Fullscreen (F)" @onclick="ToggleFullscreen"><Icon Name="@(_fullscreen ? "fullscreen-exit" : "fullscreen")" /></button>
             <button type="button" class="icon-btn @(_panel == Panel.Help ? "on" : "")" aria-label="@Text.Shortcuts" title="@Text.Shortcuts (?)" @onclick="() => TogglePanel(Panel.Help)"><Icon Name="help" /></button>
@@ -72,8 +79,19 @@
             <div class="slider-row @(_settings.Direction == ReaderDirection.RightToLeft ? "rtl" : "")">
                 <button type="button" class="icon-btn" aria-label="@Text.PreviousBook" title="@Text.PreviousBook" @onclick="() => OpenSiblingAsync(false)"><Icon Name="@(_settings.Direction == ReaderDirection.RightToLeft ? "last" : "first")" /></button>
                 <label class="visually-hidden" for="page-slider">@Text.PageSlider</label>
-                <input id="page-slider" type="range" min="1" max="@PageCount" step="1" value="@_sliderValue"
-                       aria-valuetext="@Text.ProgressText(_sliderValue, PageCount)" @oninput="SliderInput" @onchange="SliderChange" />
+                <div class="slider-wrap">
+                    <input id="page-slider" type="range" min="1" max="@PageCount" step="1" value="@_sliderValue"
+                           aria-valuetext="@Text.ProgressText(_sliderValue, PageCount)" @oninput="SliderInput" @onchange="SliderChange" />
+                    @if (_bookmarks.Count > 0)
+                    {
+                        <div class="bm-marks" aria-hidden="true">
+                            @foreach (var bookmark in _bookmarks)
+                            {
+                                <span class="bm-mark" data-pos="@ReaderPages.SliderPosition(bookmark.Page, PageCount).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)" title="@bookmark.Title" @key="bookmark.Page"></span>
+                            }
+                        </div>
+                    }
+                </div>
                 <button type="button" class="link-btn page-no" title="@Text.GoToPage (G)" @onclick="() => TogglePanel(Panel.GoTo)">@PageLabel / @PageCount</button>
                 <button type="button" class="icon-btn" aria-label="@Text.NextBook" title="@Text.NextBook" @onclick="() => OpenSiblingAsync(true)"><Icon Name="@(_settings.Direction == ReaderDirection.RightToLeft ? "first" : "last")" /></button>
             </div>
@@ -83,8 +101,17 @@
                     @foreach (var page in _pages)
                     {
                         var n = page.Number;
-                        <button type="button" role="listitem" class="@(IsCurrent(n) ? "current" : "")" aria-label="@Text.PageThumb(n)" aria-current="@(IsCurrent(n) ? "page" : null)" @onclick="() => GoToPage(n)" @key="n">
+                        if (IsHidden(n))
+                        {
+                            continue;
+                        }
+                        var label = ReaderPages.LabelType(page.Type);
+                        <button type="button" role="listitem" class="@(IsCurrent(n) ? "current" : "")" aria-label="@(label is null ? Text.PageThumb(n) : $"{Text.PageThumb(n)} ({Text.PageType(label)})")" aria-current="@(IsCurrent(n) ? "page" : null)" @onclick="() => GoToPage(n)" @key="n">
                             <img src="@PageImages.ThumbnailUrl(_book.Id, n)" alt="" width="54" height="76" loading="lazy" decoding="async" />
+                            @if (label is not null)
+                            {
+                                <span class="thumb-type" aria-hidden="true">@Text.PageType(label)</span>
+                            }
                         </button>
                     }
                 </div>
@@ -132,7 +159,25 @@
                         @SegOption("bg", Text.BgWhite, _settings.Background == ReaderBackground.White, () => SetBackground(ReaderBackground.White))
                     </div>
                 </fieldset>
+                <label class="check"><input type="checkbox" checked="@_settings.SkipAds" @onchange="ToggleSkipAds" /> @Text.SkipAds</label>
                 <label class="check"><input type="checkbox" checked="@_thumbs" @onchange="() => _thumbs = !_thumbs" /> @Text.ShowThumbnails</label>
+            </div>
+        }
+        else if (_panel == Panel.Bookmarks)
+        {
+            <div class="reader-panel no-zone" role="dialog" aria-label="@Text.Bookmarks">
+                <h2>@Text.Bookmarks</h2>
+                <ul class="bookmark-list">
+                    @foreach (var bookmark in _bookmarks)
+                    {
+                        var target = bookmark.Page;
+                        <li @key="target">
+                            <button type="button" class="link-btn @(IsCurrent(target) ? "current" : "")" @onclick="() => JumpTo(target)">
+                                <span class="bm-title">@bookmark.Title</span> <span class="bm-page">@target</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
             </div>
         }
         else if (_panel == Panel.Help)
@@ -195,7 +240,7 @@
 </div>
 
 @code {
-    private enum Panel { None, Settings, Help, GoTo }
+    private enum Panel { None, Settings, Help, GoTo, Bookmarks }
     private enum Overlay { None, End, Start }
 
     [Parameter] public string Id { get; set; } = "";
@@ -212,6 +257,8 @@
     private ReaderSettings _settings = new();
     private string _seriesId = "";
     private IReadOnlyList<int[]> _spreads = [];
+    private List<PageSize> _layout = [];
+    private IReadOnlyList<ReaderBookmark> _bookmarks = [];
     private int _spreadIndex;
     private int _continuousPage = 1;
     private int _sliderValue = 1;
@@ -252,7 +299,13 @@
 
     private bool IsCurrent(int n) => _settings.Mode == ReaderMode.Continuous ? n == _continuousPage : _spreads.Count > 0 && Array.IndexOf(_spreads[_spreadIndex], n) >= 0;
 
-    private bool IsWide(int n) => n >= 1 && n <= _pages.Count && new PageSize(_pages[n - 1].Width, _pages[n - 1].Height).IsWide;
+    private bool IsWide(int n) => n >= 1 && n <= _layout.Count && _layout[n - 1].IsSpread;
+
+    /// <summary>Skipped by the reader: typed Deleted, or Advertisement with "skip advertisements" on</summary>
+    private bool IsHidden(int n) => n >= 1 && n <= _layout.Count && _layout[n - 1].Hidden;
+
+    /// <summary>On the last spread (hidden pages after it do not count): the book is complete</summary>
+    private bool AtEnd => _spreads.Count > 0 && Spreads.IndexOf(_spreads, LastVisiblePage) >= _spreads.Count - 1;
 
     private string BgClass => _settings.Background switch { ReaderBackground.Gray => "bg-gray", ReaderBackground.White => "bg-white", _ => "bg-black" };
 
@@ -301,6 +354,8 @@
         _book = null;
         _pages = [];
         _spreads = [];
+        _layout = [];
+        _bookmarks = [];
         _spreadIndex = 0;
         _readable = false;
         await FlushProgressAsync();
@@ -325,6 +380,7 @@
             _seriesId = book.SeriesId;
             _settings = await Prefs.ReaderSettingsAsync(book.SeriesId, readingDirection);
             _pages = pages;
+            _bookmarks = ReaderPages.Bookmarks(pages.Select(p => (p.Number, p.Bookmark)).ToList());
             _readable = _readable && _pages.Count > 0;
             _book = book;
             RebuildSpreads();
@@ -387,12 +443,16 @@
             _resetScroll = false;
             await Interop.CallOnAsync(_reader, "resetScroll", false);
         }
+        if (_bookmarks.Count > 0 && _chrome)
+        {
+            await Interop.CallOnAsync(_reader, "layoutMarks");
+        }
     }
 
     private void RebuildSpreads()
     {
-        var sizes = _pages.Select(p => new PageSize(p.Width, p.Height)).ToList();
-        _spreads = Spreads.Build(sizes, _settings.Mode == ReaderMode.Double, _settings.CoverAlone);
+        _layout = ReaderPages.Layout(_pages.Select(p => (p.Width, p.Height, p.DoublePage, p.Type)).ToList(), _settings.SkipAds);
+        _spreads = Spreads.Build(_layout, _settings.Mode == ReaderMode.Double, _settings.CoverAlone);
     }
 
     // ---------- navigation ----------
@@ -409,7 +469,8 @@
         _overlay = Overlay.None;
         if (_settings.Mode == ReaderMode.Continuous)
         {
-            _continuousPage = page;
+            // a skipped page: the next page that is shown
+            _continuousPage = _spreads.Count == 0 ? page : _spreads[Spreads.IndexOf(_spreads, page)][0];
             _scrollToCurrent = true;
         }
         else
@@ -444,12 +505,13 @@
         }
         if (_settings.Mode == ReaderMode.Continuous)
         {
-            if (_continuousPage >= PageCount)
+            var index = Spreads.IndexOf(_spreads, _continuousPage);
+            if (index >= _spreads.Count - 1)
             {
                 _ = ShowOverlayAsync(Overlay.End);
                 return;
             }
-            GoToPage(_continuousPage + 1);
+            GoToPage(_spreads[index + 1][0]);
             return;
         }
         if (_spreadIndex >= _spreads.Count - 1)
@@ -476,12 +538,13 @@
         }
         if (_settings.Mode == ReaderMode.Continuous)
         {
-            if (_continuousPage <= 1)
+            var index = Spreads.IndexOf(_spreads, _continuousPage);
+            if (index <= 0)
             {
                 _ = ShowOverlayAsync(Overlay.Start);
                 return;
             }
-            GoToPage(_continuousPage - 1);
+            GoToPage(_spreads[index - 1][0]);
             return;
         }
         if (_spreadIndex == 0)
@@ -599,6 +662,21 @@
         _ = SaveSettingsAsync();
     }
 
+    private void ToggleSkipAds()
+    {
+        var page = CurrentPage;
+        _settings = _settings with { SkipAds = !_settings.SkipAds };
+        RebuildSpreads();
+        GoToPage(page, updateUrl: false, saveProgress: false);
+        _ = SaveSettingsAsync();
+    }
+
+    private void JumpTo(int page)
+    {
+        GoToPage(page);
+        _panel = Panel.None;
+    }
+
     private void SetDirection(ReaderDirection direction)
     {
         _settings = _settings with { Direction = direction };
@@ -681,8 +759,10 @@
         {
             return;
         }
-        var page = LastVisiblePage;
-        await Interop.CallOnAsync(_reader, "queueProgress", $"api/v1/books/{Esc(Id)}/read-progress", page, page >= PageCount);
+        // skipped pages after the last shown one do not keep a book from being complete
+        var completed = AtEnd;
+        var page = completed ? PageCount : LastVisiblePage;
+        await Interop.CallOnAsync(_reader, "queueProgress", $"api/v1/books/{Esc(Id)}/read-progress", page, completed);
     }
 
     private Task FlushProgressAsync() => Interop.CallOnAsync(_reader, "flushProgress");
@@ -769,6 +849,7 @@
             case ReaderAction.CycleFit: SetFit(_settings.Fit switch { ReaderFit.Screen => ReaderFit.Width, ReaderFit.Width => ReaderFit.Height, ReaderFit.Height => ReaderFit.Original, _ => ReaderFit.Screen }); break;
             case ReaderAction.GoTo: TogglePanel(Panel.GoTo); break;
             case ReaderAction.Help: TogglePanel(Panel.Help); break;
+            case ReaderAction.Bookmarks when _bookmarks.Count > 0: TogglePanel(Panel.Bookmarks); break;
             default: return;
         }
         StateHasChanged();

@@ -3,9 +3,26 @@
 
 <PageTitle>@Text.Search · @Text.AppName</PageTitle>
 
-<div class="page-head"><h1 tabindex="-1">@(string.IsNullOrWhiteSpace(Q) ? Text.Search : Text.SearchResults(Q))</h1></div>
+<div class="page-head"><h1 tabindex="-1">@(Filter is { } f ? Text.BooksWith(f.Kind, f.Value) : string.IsNullOrWhiteSpace(Q) ? Text.Search : Text.SearchResults(Q))</h1></div>
 
-@if (string.IsNullOrWhiteSpace(Q) || Q.Trim().Length < 2)
+@if (Filter is not null)
+{
+    @if (_loading)
+    {
+        <div class="grid"><SkeletonCards Count="12" /></div>
+    }
+    else if (_books.Count == 0)
+    {
+        <div class="empty">@Text.NoResults</div>
+    }
+    else
+    {
+        <section class="section"><h2>@Text.Books <span class="muted small">(@_booksTotal)</span></h2>
+            <div class="grid">@foreach (var b in _books) { <BookCard Book="b" ShowSeries="true" @key="b.Id" /> }</div>
+        </section>
+    }
+}
+else if (string.IsNullOrWhiteSpace(Q) || Q.Trim().Length < 2)
 {
     <p class="muted">@Text.SearchHint</p>
 }
@@ -47,6 +64,15 @@ else
 
 @code {
     [SupplyParameterFromQuery(Name = "q")] public string? Q { get; set; }
+    // StripWolf search conditions (links from the book details): books with this character, team or location
+    [SupplyParameterFromQuery(Name = "character")] public string? Character { get; set; }
+    [SupplyParameterFromQuery(Name = "team")] public string? Team { get; set; }
+    [SupplyParameterFromQuery(Name = "location")] public string? Location { get; set; }
+
+    private (string Kind, string Value)? Filter =>
+        Clean(Character) is { } c ? ("character", c) : Clean(Team) is { } t ? ("team", t) : Clean(Location) is { } l ? ("location", l) : null;
+
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) || value.Length > 500 ? null : value.Trim();
 
     private bool _loading;
     private IReadOnlyList<SeriesDto> _series = [];
@@ -58,6 +84,26 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
+        if (Filter is { } filter)
+        {
+            var key = filter.Kind + "\n" + filter.Value;
+            if (key == _loadedQ)
+            {
+                return;
+            }
+            _loadedQ = key;
+            _loading = true;
+            var filterToken = RestartToken();
+            await TryAsync(async () =>
+            {
+                var body = new SearchBody().Is(filter.Kind, filter.Value).ToJson();
+                var books = await Api.BooksListAsync(body, 0, 200, null, filterToken);
+                _books = books.Content;
+                _booksTotal = books.TotalElements;
+            });
+            _loading = false;
+            return;
+        }
         var q = Q?.Trim() ?? "";
         if (q == _loadedQ || q.Length < 2)
         {

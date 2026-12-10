@@ -542,3 +542,25 @@ table.table { width: 100%; border-collapse: collapse; }
 .grid-2 { align-items: start; }
 .field { align-content: start; }
 .check input { flex: none; }
+
+/* ---------- ComicInfo: bookmarks, page types, book details ---------- */
+.slider-wrap { position: relative; flex: 1; display: flex; align-items: center; min-width: 0; }
+.slider-wrap input[type="range"] { flex: 1; width: 100%; min-height: 28px; }
+.bm-marks { position: absolute; inset: 0; pointer-events: none; }
+/* --pos (0..1) is set from reader.js; 8px is half the range thumb, so marks line up with the thumb's centre */
+.bm-mark { position: absolute; top: 1px; width: 4px; height: 9px; margin-left: -2px; border-radius: 2px; background: #ffc94a; box-shadow: 0 0 0 1px rgb(0 0 0 / 60%); left: calc(8px + var(--pos, 0) * (100% - 16px)); }
+.slider-row.rtl .bm-mark { left: auto; margin-left: 0; margin-right: -2px; right: calc(8px + var(--pos, 0) * (100% - 16px)); }
+.thumbs button { position: relative; }
+.thumb-type {
+    position: absolute; left: 2px; right: 2px; bottom: 2px; padding: 1px 2px; border-radius: 2px; background: rgb(0 0 0 / 78%); color: #fff;
+    font-size: .6rem; line-height: 1.15; text-align: center; overflow: hidden; overflow-wrap: anywhere;
+}
+.bookmark-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.bookmark-list .link-btn { display: flex; width: 100%; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 6px; border-radius: 6px; text-align: left; color: #eee; text-decoration: none; }
+.bookmark-list .link-btn:hover, .bookmark-list .link-btn.current { background: #2a2a32; }
+.bm-title { min-width: 0; overflow-wrap: anywhere; }
+.bm-page { flex: none; color: #b8b8c2; font-variant-numeric: tabular-nums; }
+.details-block { margin: 4px 0 14px; max-width: 75ch; border-top: 1px solid var(--border); padding-top: 8px; }
+.details-block > summary { cursor: pointer; color: var(--text-muted); font-weight: 600; padding: 4px 0; width: max-content; }
+.details-block .meta { margin: 8px 0 0; }
+.details-block .long { white-space: pre-line; }
