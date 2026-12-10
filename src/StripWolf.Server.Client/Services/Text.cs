@@ -343,6 +343,7 @@ public static class Text
     public const string RoleStreaming = "Page streaming";
     public const string RoleKoboSync = "Kobo sync";
     public const string RoleKoreaderSync = "KOReader sync";
+    public const string RoleUpload = "Upload comics";
 
     /// <summary>The display name of a Komga role; unknown roles are shown as sent.</summary>
     public static string RoleName(string role) => role switch
@@ -352,6 +353,7 @@ public static class Text
         UserRoles.PageStreaming => RoleStreaming,
         UserRoles.KoboSync => RoleKoboSync,
         UserRoles.KoreaderSync => RoleKoreaderSync,
+        UserRoles.Upload => RoleUpload,
         _ => role,
     };
     public const string LibraryAccess = "Library access";
@@ -405,6 +407,100 @@ public static class Text
         "LAST" => "Last book",
         _ => "First book",
     };
+
+    // writable libraries and uploads
+    public const string Writable = "Writable (uploads)";
+    public const string WritableHint = "StripWolf may store uploaded and replaced files in this folder, and delete files uploaded there. Leave it off for folders it must never change; the server then only reads them. The folder must be writable by the server (in Docker, e.g. the /library volume).";
+    public const string ReadOnly = "Read-only";
+    public const string ReadOnlyHint = "StripWolf never changes files in this library";
+    public const string WritableBadge = "Writable";
+    public const string Upload = "Upload";
+    public const string UploadTitle = "Upload comics";
+    public const string UploadIntro = "Add CBZ, CBR, CB7, CBT, PDF or EPUB files to a writable library. Uploads keep running while you browse; do not close the tab until they are done.";
+    public const string UploadNoLibrary = "There is no writable library you can upload to. An administrator can make a library writable in Manage libraries.";
+    public const string UploadNotAllowed = "Uploading needs the Upload role. Ask an administrator.";
+    public const string UploadLibrary = "Library";
+    public const string UploadSeries = "Series folder";
+    public const string UploadSeriesHint = "An existing folder or a new name. Empty: the files become one-shots.";
+    public const string UploadSeriesKeep = "Empty: the series folder of the original";
+    public const string UploadDrop = "Drop comic files here";
+    public const string UploadPick = "Choose files…";
+    public const string UploadPickOne = "Choose the new file…";
+    public const string QueueHeading = "Queue";
+    public const string UploadQueueEmpty = "No uploads yet.";
+    public const string ClearFinished = "Clear finished";
+    public const string Pause = "Pause";
+    public const string Resume = "Resume";
+    public static string UploadStateName(UploadState state) => state switch
+    {
+        Services.UploadState.Queued => "Waiting",
+        Services.UploadState.Uploading => "Uploading",
+        Services.UploadState.Paused => "Paused",
+        Services.UploadState.Verifying => "Checking the file…",
+        Services.UploadState.Done => "Done",
+        _ => "Failed",
+    };
+    public static string UploadProgress(long sent, long size) => $"{Bytes(sent)} of {Bytes(size)}";
+    public const string OpenBook = "Open book";
+    public const string UploadReplaced = "Replaced";
+    public const string UploadUnsupported = "Unsupported format: only CBZ, CBR, CB7, CBT, PDF and EPUB files can be uploaded.";
+    public const string UploadEmpty = "The file is empty.";
+    public static string UploadLimit(long max) => $"Up to {Bytes(max)} per file.";
+    public static string UploadTooLarge(long max) => $"Too large: files are limited to {Bytes(max)}.";
+    public const string UploadFileGone = "The file is no longer available in this tab (the page was reloaded). Choose it again.";
+    public const string UploadExpired = "The upload expired on the server. Retry starts it again.";
+    public const string UploadLeaving = "Uploads are still running.";
+
+    /// <summary>A clear reason for a refused upload; the server's message adds the details</summary>
+    public static string UploadError(System.Net.HttpStatusCode status, string message)
+    {
+        var reason = (int)status switch
+        {
+            0 => ErrorNetwork,
+            400 => "The request was refused",
+            401 => "You are signed out",
+            403 => "Not allowed",
+            404 => "Not found (the library, book or upload no longer exists)",
+            409 => "Conflict",
+            411 or 413 => "Too large",
+            415 => "Unsupported format",
+            422 => "The file is damaged or unsafe",
+            429 => "Too many uploads at once; retry when one is done",
+            507 => "Not enough free space on the server",
+            >= 500 => "Server error",
+            _ => "Refused",
+        };
+        return string.IsNullOrWhiteSpace(message) || message.StartsWith(((int)status).ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            ? reason.TrimEnd('.') + "."
+            : reason.TrimEnd('.') + ": " + message.TrimEnd('.') + ".";
+    }
+
+    public static string Bytes(long bytes) => bytes switch
+    {
+        < 1024 => $"{bytes} B",
+        < 1024 * 1024 => (bytes / 1024d).ToString("0.#", CultureInfo.InvariantCulture) + " KB",
+        < 1024L * 1024 * 1024 => (bytes / 1024d / 1024).ToString("0.#", CultureInfo.InvariantCulture) + " MB",
+        _ => (bytes / 1024d / 1024 / 1024).ToString("0.##", CultureInfo.InvariantCulture) + " GB",
+    };
+
+    // book files
+    public const string ReplaceFile = "Replace file…";
+    public const string DeleteFile = "Delete file";
+    public const string DeleteFileTitle = "Delete this file?";
+    public static string DeleteFileMessage(string file) => $"{file} is deleted from the server's disk, with its read progress. This cannot be undone.";
+    public const string FileDeleted = "File deleted.";
+    public const string ReplaceTitle = "Replace the file?";
+    public static string ReplaceWritableMessage(string title, string file) =>
+        $"The file of “{title}” is replaced by {file}. The book keeps its place, metadata and read progress.";
+    public static string ReplaceReadOnlyMessage(string title, string file) =>
+        $"“{title}” is in a read-only library, so its file stays untouched: {file} is stored in the chosen writable library and is shown instead of it. Read progress carries over.";
+    public const string ReplaceConfirm = "Replace";
+    public static string Replacing(string title) => $"Replacing the file of “{title}”";
+    public const string SupersedesNote = "This file replaces a book of a read-only library, which is hidden while this one exists.";
+    public const string ShowOriginal = "Show the original";
+    public const string SupersededNote = "This book was replaced by an upload and is hidden from lists.";
+    public const string ShowReplacement = "Show the replacement";
+    public const string UploadedOn = "Uploaded";
 
     public static string Date(DateTime value) => value == default ? "" : value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 

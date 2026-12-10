@@ -292,6 +292,52 @@ public sealed class ApiClient(HttpClient http)
     public Task<StripWolf.Server.Contracts.StripWolf.CapabilitiesDto?> CapabilitiesAsync(CancellationToken ct = default) =>
         GetOrNullAsync("api/stripwolf/v1/capabilities", StripWolfJsonContext.Default.CapabilitiesDto, ct);
 
+    // ---------- uploads (StripWolf extension, docs/stripwolf-api.md "Uploads") ----------
+
+    private static StripWolfJsonContext Sw => StripWolfJsonContext.Default;
+
+    public Task<StripWolf.Server.Contracts.StripWolf.UploadSessionDto> CreateUploadAsync(StripWolf.Server.Contracts.StripWolf.UploadCreateDto body, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, "api/stripwolf/v1/uploads", body, Sw.UploadCreateDto, Sw.UploadSessionDto, ct);
+
+    public Task<StripWolf.Server.Contracts.StripWolf.UploadSessionDto?> UploadAsync(string id, CancellationToken ct = default) =>
+        GetOrNullAsync($"api/stripwolf/v1/uploads/{Esc(id)}", Sw.UploadSessionDto, ct);
+
+    public async Task CancelUploadAsync(string id)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Delete, $"api/stripwolf/v1/uploads/{Esc(id)}");
+        using var _ = await http.SendAsync(request);
+    }
+
+    /// <summary>Completes an upload: the stored book (201 new, 200 replaced)</summary>
+    public async Task<BookDto> CompleteUploadAsync(string id, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"api/stripwolf/v1/uploads/{Esc(id)}/complete");
+        using var response = await http.SendAsync(request, ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(Sw.BookDto, ct))!;
+    }
+
+    public Task<StripWolf.Server.Contracts.StripWolf.LibraryFoldersDto?> LibraryFoldersAsync(string libraryId, CancellationToken ct = default) =>
+        GetOrNullAsync($"api/stripwolf/v1/libraries/{Esc(libraryId)}/folders", Sw.LibraryFoldersDto, ct);
+
+    /// <summary>Where a book's file lives and what the caller may do; null against a server without uploads</summary>
+    public async Task<StripWolf.Server.Contracts.StripWolf.BookFileStateDto?> BookFileStateAsync(string bookId, CancellationToken ct = default)
+    {
+        try
+        {
+            return await GetOrNullAsync($"api/stripwolf/v1/books/{Esc(bookId)}/file", Sw.BookFileStateDto, ct);
+        }
+        catch (ApiException exception) when (exception.Status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        {
+            return null;
+        }
+    }
+
+    public Task DeleteBookFileAsync(string bookId) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/books/{Esc(bookId)}");
+
+    /// <summary>Admins: the books hidden because an upload superseded them</summary>
+    public Task<KomgaPage<BookDto>> SupersededBooksAsync(CancellationToken ct = default) => GetAsync("api/v1/books?superseded=true&unpaged=true", Json.KomgaPageBookDto, ct);
+
     // ---------- helpers ----------
 
     public static string Esc(string value) => Uri.EscapeDataString(value);

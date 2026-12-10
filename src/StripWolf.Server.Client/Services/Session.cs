@@ -28,6 +28,15 @@ public sealed class Session
 
     public bool CanDownload => User?.Roles.Contains(UserRoles.FileDownload) == true || IsAdmin;
 
+    /// <summary>The user has the UPLOAD role (admins implicitly)</summary>
+    public bool HasUploadRole => User?.Roles.Contains(UserRoles.Upload) == true || IsAdmin;
+
+    /// <summary>The writable libraries the user can see (the server checks again on every upload)</summary>
+    public IEnumerable<LibraryDto> UploadLibraries => HasUploadRole ? Libraries.Where(l => l.Writable && !l.Unavailable) : [];
+
+    /// <summary>Show the Upload entry: the role and at least one writable library</summary>
+    public bool CanUpload => UploadLibraries.Any();
+
     /// <summary>Raised when the user or the libraries change</summary>
     public event Action? Changed;
 

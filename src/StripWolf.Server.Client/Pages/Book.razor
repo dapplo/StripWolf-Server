@@ -62,7 +62,23 @@ else
                 {
                     <button type="button" class="btn" @onclick="() => _editing = true"><Icon Name="edit" /> @Text.EditMetadata</button>
                 }
+                @if (_file is { CanReplace: true } && Session.CanUpload)
+                {
+                    <a class="btn" href="@($"upload?replace={Esc(_book.Id)}")"><Icon Name="upload" /> @Text.ReplaceFile</a>
+                }
+                @if (_file is { CanDelete: true })
+                {
+                    <button type="button" class="btn danger" @onclick="() => _deletingFile = true"><Icon Name="delete" /> @Text.DeleteFile</button>
+                }
             </div>
+            @if (_file is { Supersedes: { } original } && Session.IsAdmin)
+            {
+                <p class="panel small" role="note">@Text.SupersedesNote <a href="@($"book/{Esc(original)}")">@Text.ShowOriginal</a></p>
+            }
+            @if (_file is { SupersededBy: { } replacement })
+            {
+                <p class="panel small" role="note">@Text.SupersededNote <a href="@($"book/{Esc(replacement)}")">@Text.ShowReplacement</a></p>
+            }
             @if (!Readable)
             {
                 <p class="panel" role="status">@Text.NotReadable @Text.NotReadableReason(_book.Media.Status, _book.Media.MediaProfile)</p>
@@ -79,7 +95,11 @@ else
                 <dt>@Text.Pages</dt><dd>@pages</dd>
                 <dt>@Text.Size</dt><dd>@_book.Size</dd>
                 <dt>@Text.Format</dt><dd>@FormatName (@Text.MediaStatus(_book.Media.Status))</dd>
-                <dt>@Text.File</dt><dd class="small mono">@_book.Url</dd>
+                <dt>@Text.File</dt><dd class="small mono">@if (_file is { Writable: false }) { <span class="lock-note" title="@Text.ReadOnlyHint"><Icon Name="lock" /></span> }@_book.Url</dd>
+                @if (_file?.UploadedDate is { } uploaded)
+                {
+                    <dt>@Text.UploadedOn</dt><dd>@Text.Date(uploaded)</dd>
+                }
                 @if (m.Isbn.Length > 0)
                 {
                     <dt>@Text.Isbn</dt><dd>@m.Isbn</dd>
@@ -136,6 +156,11 @@ else
     {
         <BookMetadataEditor Book="_book" OnClose="() => _editing = false" OnSaved="LoadAsync" />
     }
+    @if (_deletingFile)
+    {
+        <ConfirmDialog Title="@Text.DeleteFileTitle" ConfirmLabel="@Text.DeleteFile" Message="@Text.DeleteFileMessage(_book.Url)"
+                       OnCancel="() => _deletingFile = false" OnConfirm="DeleteFileAsync" />
+    }
     @if (_addToReadList)
     {
         <AddToReadListDialog BookId="@_book.Id" OnClose="() => _addToReadList = false" OnAdded="LoadAsync" />
@@ -153,6 +178,8 @@ else
     private bool _notFound;
     private bool _editing;
     private bool _addToReadList;
+    private bool _deletingFile;
+    private StripWolf.Server.Contracts.StripWolf.BookFileStateDto? _file;
     private string? _loadedKey;
 
     private static string Esc(string v) => Uri.EscapeDataString(v);
@@ -232,12 +259,25 @@ else
             var previous = Api.SiblingAsync(Id, false, ReadListId, token);
             var next = Api.SiblingAsync(Id, true, ReadListId, token);
             var lists = Api.BookReadListsAsync(Id, token);
+            // only uploaders and admins can act on the file or need the supersede links
+            var file = Session.HasUploadRole ? Api.BookFileStateAsync(Id, token) : Task.FromResult<StripWolf.Server.Contracts.StripWolf.BookFileStateDto?>(null);
             _book = await book;
             _notFound = _book is null;
             _previous = await previous;
             _next = await next;
             _readLists = await lists;
+            _file = await file;
         });
+    }
+
+    private async Task DeleteFileAsync()
+    {
+        _deletingFile = false;
+        var book = _book;
+        if (book is not null && await TryAsync(() => Api.DeleteBookFileAsync(book.Id), Text.FileDeleted))
+        {
+            Nav.NavigateTo($"libraries/{Esc(book.LibraryId)}");
+        }
     }
 
     private string Context => ReadListId is null ? "" : "readlist=" + Esc(ReadListId);

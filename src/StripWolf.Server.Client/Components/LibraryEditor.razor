@@ -17,6 +17,10 @@
                         @foreach (var v in new[] { "FIRST", "FIRST_UNREAD_OR_FIRST", "FIRST_UNREAD_OR_LAST", "LAST" }) { <option value="@v">@Text.Cover(v)</option> }
                     </select></div>
             </div>
+            <div class="field writable-switch">
+                <label class="check"><input type="checkbox" role="switch" @bind="_writable" aria-describedby="lib-writable-hint" /> @Text.Writable</label>
+                <span id="lib-writable-hint" class="hint">@Text.WritableHint</span>
+            </div>
             <div class="grid-2">
                 <fieldset>
                     <legend>@Text.Scan</legend>
@@ -61,7 +65,7 @@
 
     private string _name = "", _root = "", _interval = "EVERY_6H", _cover = "FIRST", _exclusions = "", _oneshots = "";
     private bool _scanOnStartup, _forceModified, _emptyTrash, _hashFiles = true, _dimensions = true, _cbx = true, _pdf = true, _epub = true,
-        _ciBook = true, _ciSeries = true, _ciCollection = true, _ciReadList = true, _ciAppendVolume = true, _artwork = true;
+        _ciBook = true, _ciSeries = true, _ciCollection = true, _ciReadList = true, _ciAppendVolume = true, _artwork = true, _writable;
     private string? _error;
     private bool _busy;
 
@@ -91,6 +95,7 @@
         _ciReadList = l.ImportComicInfoReadList;
         _ciAppendVolume = l.ImportComicInfoSeriesAppendVolume;
         _artwork = l.ImportLocalArtwork;
+        _writable = l.Writable;
     }
 
     private async Task SaveAsync()
@@ -113,7 +118,7 @@
                 ScanDirectoryExclusions = exclusions, OneshotsDirectory = oneshots, ScanOnStartup = _scanOnStartup, ScanForceModifiedTime = _forceModified,
                 EmptyTrashAfterScan = _emptyTrash, HashFiles = _hashFiles, AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub,
                 ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries, ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList,
-                ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportLocalArtwork = _artwork,
+                ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportLocalArtwork = _artwork, Writable = _writable,
             };
             ok = await TryAsync(() => Api.CreateLibraryAsync(body), Text.Saved);
         }
@@ -126,6 +131,7 @@
                 ScanOnStartup = _scanOnStartup, ScanForceModifiedTime = _forceModified, EmptyTrashAfterScan = _emptyTrash, HashFiles = _hashFiles,
                 AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub, ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries,
                 ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList, ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportLocalArtwork = _artwork,
+                Writable = _writable,
             };
             ok = await TryAsync(() => Api.UpdateLibraryAsync(Library.Id, body), Text.Saved);
         }
