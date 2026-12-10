@@ -634,3 +634,21 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
     .ignored-table .label-sm { display: inline; color: var(--text-muted); }
     .ignored-table .detail { max-width: none; }
 }
+
+/* ---------- conversions (administration) ---------- */
+.notice { border-left: 4px solid var(--accent); background: var(--bg-raised); border-radius: var(--radius); padding: 10px 14px; margin: 0 0 16px; max-width: 75ch; }
+.notice.warn { border-left-color: var(--danger); }
+.conv-current { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 240px) auto; gap: 8px 16px; align-items: center; }
+.conv-current progress { width: 100%; }
+.conv-book { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.conv-book .file-name { font-weight: 600; overflow-wrap: anywhere; }
+.conv-list { list-style: none; margin: 0; padding: 0; }
+.conv-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.conv-list li:last-child { border-bottom: 0; }
+.conv-reason { flex-basis: 100%; color: var(--danger); overflow-wrap: anywhere; }
+.conv-cache { margin-top: 12px; }
+@media (max-width: 600px) {
+    .conv-current { grid-template-columns: 1fr; }
+    .conv-list li { flex-direction: column; align-items: flex-start; }
+}
+

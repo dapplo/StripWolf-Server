@@ -67,7 +67,7 @@ public sealed class LibraryRepository(Database database)
                 .P("$a9", c.ImportLocalArtwork).P("$a10", c.ImportBarcodeIsbn).P("$a11", c.ScanForceModifiedTime).P("$interval", KomgaEnumNames.Of(c.ScanInterval))
                 .P("$a12", c.ScanOnStartup).P("$a13", c.ScanCbx).P("$a14", c.ScanPdf).P("$a15", c.ScanEpub)
                 .P("$exclusions", JsonSerializer.Serialize(c.ScanDirectoryExclusions, KomgaJsonContext.Default.IReadOnlyListString))
-                .P("$a16", c.RepairExtensions).P("$a17", c.ConvertToCbz).P("$a18", c.EmptyTrashAfterScan).P("$cover", KomgaEnumNames.Of(c.SeriesCover))
+                .P("$a16", c.RepairExtensions).P("$a17", c.ConvertToCbz ?? false).P("$a18", c.EmptyTrashAfterScan).P("$cover", KomgaEnumNames.Of(c.SeriesCover))
                 .P("$a19", c.HashFiles).P("$a20", c.HashPages).P("$a21", c.HashKoreader).P("$a22", c.AnalyzeDimensions).P("$oneshots", c.OneshotsDirectory)
                 .P("$writable", c.Writable).P("$target", c.ConvertTargetLibraryId).P("$text", c.ConvertTextBooks).P("$includeText", c.IncludeTextBooks).P("$now", now);
             command.ExecuteNonQuery();

@@ -1,3 +1,4 @@
+using StripWolf.Server.Configuration;
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
@@ -31,14 +32,17 @@ public static class LibraryEndpoints
 
         var admin = group.MapGroup("").RequireAuthorization(Composition.Policies.Admin);
 
-        admin.MapPost("", async (HttpContext context, LibraryRepository libraries, LibraryRoots roots, TaskQueue queue) =>
+        admin.MapPost("", async (HttpContext context, LibraryRepository libraries, LibraryRoots roots, TaskQueue queue, StripWolfOptions options) =>
         {
             var creation = await Http.ReadJsonAsync<LibraryCreationDto>(context);
             ValidateName(creation.Name);
             var root = await roots.ValidateAsync(creation.Root, null, context.RequestAborted, creation.Writable);
-            await ValidateConversionAsync(null, creation.ConvertToCbz, creation.Writable, creation.ConvertTargetLibraryId, libraries, context.RequestAborted);
+            // absent convertToCbz: on when the server converts on scan and the CBZs have a writable place (validated below)
+            var convert = creation.ConvertToCbz ?? (options.ConvertOnScan && (creation.Writable || !string.IsNullOrEmpty(creation.ConvertTargetLibraryId)));
+            await ValidateConversionAsync(null, convert, creation.Writable, creation.ConvertTargetLibraryId, libraries, context.RequestAborted);
             var library = await libraries.CreateAsync(creation with
             {
+                ConvertToCbz = convert,
                 Name = creation.Name.Trim(),
                 Root = root,
                 OneshotsDirectory = string.IsNullOrWhiteSpace(creation.OneshotsDirectory) ? null : creation.OneshotsDirectory,

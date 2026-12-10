@@ -70,6 +70,7 @@
                         <li><NavLink class="nav-item" href="admin/libraries"><Icon Name="settings" /><span>@Text.AdminLibraries</span></NavLink></li>
                         <li><NavLink class="nav-item" href="admin/users"><Icon Name="users" /><span>@Text.AdminUsers</span></NavLink></li>
                         <li><NavLink class="nav-item" href="admin/ignored"><Icon Name="filter" /><span>@Text.IgnoredFiles</span>@if (Session.IgnoredAttention > 0) { <span class="nav-count" title="@Text.IgnoredAttention(Session.IgnoredAttention)" data-testid="ignored-badge">@Session.IgnoredAttention</span> }</NavLink></li>
+                        <li><NavLink class="nav-item" href="admin/conversions"><Icon Name="refresh" /><span>@Text.Conversions</span></NavLink></li>
                         <li><NavLink class="nav-item" href="admin/server"><Icon Name="server" /><span>@Text.AdminServer</span></NavLink></li>
                     </ul>
                 }

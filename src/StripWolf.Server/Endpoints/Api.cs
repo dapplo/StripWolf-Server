@@ -17,6 +17,7 @@ public static class Api
         UploadEndpoints.Map(app);
         ConversionEndpoints.Map(app);
         IgnoredEndpoints.Map(app);
+        ConversionAdminEndpoints.Map(app);
         return app;
     }
 }

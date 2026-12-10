@@ -71,6 +71,7 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, SyncRepo
                 await services.GetRequiredService<Conversion.ConversionService>().QueueLibraryAsync(convert.LibraryId, cancellationToken);
                 break;
             case MaintenanceTask:
+                await services.GetRequiredService<Conversion.ConversionService>().PruneAheadOfTimeAsync(cancellationToken);
                 var pruned = await sync.PruneAsync(TimeSpan.FromDays(30), cancellationToken: cancellationToken);
                 await database.OptimizeAsync(cancellationToken);
                 logger.LogInformation("Maintenance: pruned {Count} change log rows", pruned);
@@ -105,6 +106,11 @@ public sealed class Scheduler(
                 if (options.ScanOnStartup || library.ScanOnStartup)
                 {
                     queue.Enqueue(new ScanLibraryTask(library.Id));
+                }
+                if (options.ConvertOnScan || library.ConvertToCbz)
+                {
+                    // resume the conversions a restart interrupted (books converted already are skipped); low priority, after the scans
+                    queue.Enqueue(new ConvertLibraryTask(library.Id));
                 }
             }
 

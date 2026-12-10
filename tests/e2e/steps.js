@@ -897,6 +897,11 @@ step('documents', async (state) => {
   await page.getByRole('button', { name: 'New library' }).click();
   await page.fill('#lib-name', 'Documents');
   await page.fill('#lib-root', docsRoot);
+  // the only writable library (Uploads) is preselected as conversion target; this library converts ahead of time into the cache instead
+  const convertSwitch = page.getByRole('dialog').getByTestId('convert-switch');
+  await waitFor(async () => await convertSwitch.isChecked(), 'the preselected conversion');
+  assert.equal(await page.getByRole('dialog').getByTestId('convert-target').inputValue(), state.uploadsLibrary);
+  await convertSwitch.uncheck();
   const [created] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
     page.getByRole('button', { name: 'Create' }).click(),
@@ -1049,6 +1054,40 @@ step('documents', async (state) => {
     return r.status === 200 && r;
   }, 'the EPUB as CBZ', 60000);
   assert.ok(epubCbz.size > 1000);
+});
+
+step('conversions', async (state) => {
+  const page = state.page;
+  // the comic PDF and EPUB of Documents were converted ahead of time (StripWolf:ConvertOnScan), into the cache
+  const overview = await waitFor(async () => {
+    const o = (await api(page, 'GET', '/api/stripwolf/v1/conversions')).json;
+    return o && o.waiting === 0 && o.current === null && o.pinnedBytes > 0 && o;
+  }, 'the conversions ahead of time', 120000);
+  assert.equal(overview.convertOnScan, true);
+  assert.equal(overview.notPreConverted, 0);
+  assert.deepEqual(overview.failures, []);
+  for (const name of ['Paper Planes 01', 'Paper Planes 02']) {
+    const book = (await api(page, 'GET', `/api/v1/books?library_id=${state.docsLibrary}&unpaged=true`)).json.content.find((b) => b.name === name);
+    assert.equal((await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}/conversion`)).json.state, 'ready', name);
+  }
+  // a text book that cannot be converted is refused by "convert now"
+  const ignored = (await api(page, 'GET', `/api/stripwolf/v1/ignored?library_id=${state.docsLibrary}&search=Night`)).json.content[0];
+  const undo409 = allow(409, /^\/api\/stripwolf\/v1\/conversions\/[^/]+$/);
+  assert.equal((await api(page, 'POST', `/api/stripwolf/v1/conversions/${ignored.id}`)).status, 409);
+  undo409();
+
+  await page.goto('/admin/conversions');
+  await page.getByTestId('conversion-current').getByText('Nothing to convert right now.').waitFor();
+  await page.getByText('No conversion failed.').waitFor();
+  await page.getByTestId('conversion-waiting').getByText('No book is waiting.').waitFor();
+  await shot(page, 'conversions');
+  const mobile = await newPage(state.browser, 'conversions-mobile', { width: 390, height: 844 });
+  await signIn(mobile, admin);
+  await mobile.goto('/admin/conversions');
+  await mobile.getByTestId('conversion-current').waitFor();
+  await shot(mobile, 'conversions');
+  await assertNoOverflow(mobile, 'conversions');
+  await mobile.context().close();
 });
 
 step('library-convert', async (state) => {

@@ -16,12 +16,13 @@ using StripWolf.Server.Uploads;
 
 namespace StripWolf.Server.Conversion;
 
-/// <summary>Who waits for a conversion: an explicit request first, then a reader who opened the book, then library conversions</summary>
+/// <summary>Who waits for a conversion: an explicit request first, then a reader who opened the book, then library conversions, then conversions ahead of time</summary>
 public enum ConversionPriority
 {
     Requested = 0,
     Reading = 1,
     Library = 2,
+    AheadOfTime = 3,
 }
 
 /// <summary>
@@ -35,10 +36,14 @@ public enum ConversionPriority
 /// converted and stored as a real book through <see cref="LibraryFiles"/>: next to the original in a writable library, else in the
 /// library's <c>convertTargetLibraryId</c>. The CBZ supersedes its source (hidden, never deleted). The source's file state is
 /// recorded, so rescans do not convert twice; a changed source is converted again, replacing the old CBZ.</item>
+/// <item><b>Conversions ahead of time</b> (StripWolf:ConvertOnScan, libraries without a conversion target): after a scan every comic
+/// PDF/EPUB is converted into the cache as <c>{bookId}-{stamp}.pinned.cbz</c>. Pinned CBZs use at most
+/// <see cref="CacheFolders.PinnedBudget"/> and are never evicted for other files; when that share is full the remaining books are
+/// counted (<see cref="ConversionOverviewDto.NotPreConverted"/>) and converted on first use instead, so nothing churns.</item>
 /// </list>
 /// A CBZ stores the page images uncompressed (they are compressed already) plus a ComicInfo.xml from the book's metadata (for PDFs:
 /// the outline as page bookmarks, the PDF title and author when the book has none). Jobs and failures are in memory: a restart
-/// forgets them (a reader or the next scan starts them again).
+/// forgets them; the scheduler queues every library again at startup, and books that are already converted are skipped.
 /// </summary>
 public sealed class ConversionService(
     PdfService pdf,
@@ -64,17 +69,33 @@ public sealed class ConversionService(
 
     private static readonly TimeSpan FailureMemory = TimeSpan.FromMinutes(10);
 
+    /// <summary>Background jobs (library and ahead of time) waiting at most; a library pass beyond it is picked up by the next scan</summary>
+    private const int BackgroundJobsMax = 100_000;
+
+    /// <summary>Failures kept for the admin view</summary>
+    private const int FailureLogMax = 200;
+
     private readonly object _lock = new();
     private readonly Dictionary<string, Job> _jobs = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (DateTime Time, string Reason)> _failures = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ConversionFailureDto> _failureLog = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _notPreConverted = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _signal = new(0);
     private long _sequence;
+    private long _reserved;
+    private int _onDemand;
 
-    private sealed class Job(string key, string bookId, bool library, ConversionPriority priority, long sequence)
+    private sealed class Job(string key, string bookId, string libraryId, string kind, ConversionPriority priority, long sequence, long estimate = 0)
     {
         public readonly string Key = key;
         public readonly string BookId = bookId;
-        public readonly bool Library = library;
+        public readonly string LibraryId = libraryId;
+
+        /// <summary>One of <see cref="ConversionKinds"/></summary>
+        public readonly string Kind = kind;
+
+        /// <summary>Bytes reserved in the pinned share while an ahead-of-time job waits (the source file's size)</summary>
+        public readonly long Estimate = estimate;
         public ConversionPriority Priority = priority;
         public long Sequence = sequence;
         public bool Running;
@@ -120,7 +141,9 @@ public sealed class ConversionService(
     /// A failure is remembered for ten minutes; an explicit request (<see cref="ConversionPriority.Requested"/>) retries it.
     /// </summary>
     /// <exception cref="ApiException">503 when too many conversions are waiting.</exception>
-    public ConversionStatusDto Request(BookFileInfo info, ConversionPriority priority)
+    public ConversionStatusDto Request(BookFileInfo info, ConversionPriority priority) => Request(info, priority, ConversionKinds.OnDemand);
+
+    private ConversionStatusDto Request(BookFileInfo info, ConversionPriority priority, string kind)
     {
         if (!CanConvert(info) || pdfPages.ConvertedFile(info) is not null)
         {
@@ -143,31 +166,87 @@ public sealed class ConversionService(
                     return GetStatus(info);
                 }
                 _failures.Remove(key);
-                if (_jobs.Count >= Math.Max(1, options.ConversionQueueMax))
+                if (kind == ConversionKinds.OnDemand && _onDemand >= Math.Max(1, options.ConversionQueueMax))
                 {
                     throw new ApiException(StatusCodes.Status503ServiceUnavailable, "Too many conversions are waiting, try again later");
                 }
-                _jobs[key] = new Job(key, info.Id, library: false, priority, _sequence++);
-                _signal.Release();
+                Add(new Job(key, info.Id, info.LibraryId, kind, priority, _sequence++));
             }
         }
         return GetStatus(info);
     }
 
-    /// <summary>Queues the library conversions of every PDF/comic EPUB of a library that has no current CBZ (library option convertToCbz)</summary>
+    /// <summary>
+    /// "Convert now" and "retry" of the admin view: forgets an earlier failure and puts the book at the front, as a library conversion
+    /// when its library converts to CBZ, else into the cache (pinned when it fits the ahead-of-time share). Null when the book is
+    /// unknown.
+    /// </summary>
+    public async Task<ConversionStatusDto?> ConvertNowAsync(string bookId, CancellationToken cancellationToken)
+    {
+        var info = await books.GetFileInfoAsync(bookId, LibraryAccess.System, cancellationToken);
+        if (info is null || info.Deleted)
+        {
+            return null;
+        }
+        lock (_lock)
+        {
+            _failures.Remove(CacheKey(bookId));
+            _failures.Remove(LibraryKey(bookId));
+            _failureLog.Remove(bookId);
+        }
+        if (!CanConvert(info))
+        {
+            return GetStatus(info);
+        }
+        var library = await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken);
+        if (library is { ConvertToCbz: true } && await TargetLibraryAsync(library, cancellationToken) is not null)
+        {
+            lock (_lock)
+            {
+                var key = LibraryKey(bookId);
+                if (_jobs.TryGetValue(key, out var existing))
+                {
+                    existing.Priority = ConversionPriority.Requested;
+                }
+                else
+                {
+                    Add(new Job(key, bookId, info.LibraryId, ConversionKinds.Library, ConversionPriority.Requested, _sequence++));
+                }
+            }
+            return GetStatus(info);
+        }
+        return Request(info, ConversionPriority.Requested, options.ConvertOnScan ? ConversionKinds.AheadOfTime : ConversionKinds.OnDemand);
+    }
+
+    /// <summary>
+    /// After a scan: queues the library conversions of every PDF/comic EPUB of a library that has no current CBZ (library option
+    /// convertToCbz with a writable target), or else, with StripWolf:ConvertOnScan, the conversions ahead of time into the cache
+    /// </summary>
     public async Task QueueLibraryAsync(string libraryId, CancellationToken cancellationToken)
     {
         var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);
-        if (library is not { ConvertToCbz: true, Unavailable: false })
+        if (library is not { Unavailable: false })
         {
             return;
         }
-        if (await TargetLibraryAsync(library, cancellationToken) is null)
+        if (library.ConvertToCbz)
         {
-            logger.LogWarning("Library {Library} converts to CBZ but has no writable target library; nothing is converted", library.Name);
-            return;
+            if (await TargetLibraryAsync(library, cancellationToken) is not null)
+            {
+                await QueueLibraryConversionsAsync(library, cancellationToken);
+                return;
+            }
+            logger.LogWarning("Library {Library} converts to CBZ but has no writable target library; nothing is stored as a book", library.Name);
         }
-        var candidates = await conversions.ListCandidatesAsync(libraryId, library.ConvertTextBooks, cancellationToken);
+        if (options.ConvertOnScan)
+        {
+            await QueueAheadOfTimeAsync(library, cancellationToken);
+        }
+    }
+
+    private async Task QueueLibraryConversionsAsync(LibraryDto library, CancellationToken cancellationToken)
+    {
+        var candidates = await conversions.ListCandidatesAsync(library.Id, library.ConvertTextBooks, cancellationToken);
         var queued = 0;
         lock (_lock)
         {
@@ -178,8 +257,11 @@ public sealed class ConversionService(
                 {
                     continue;
                 }
-                _jobs[key] = new Job(key, candidate.BookId, library: true, ConversionPriority.Library, _sequence++);
-                _signal.Release();
+                if (_jobs.Count >= BackgroundJobsMax)
+                {
+                    break;
+                }
+                Add(new Job(key, candidate.BookId, library.Id, ConversionKinds.Library, ConversionPriority.Library, _sequence++));
                 queued++;
             }
         }
@@ -187,6 +269,94 @@ public sealed class ConversionService(
         {
             logger.LogInformation("Library {Library}: {Count} books queued for conversion to CBZ", library.Name, queued);
         }
+    }
+
+    /// <summary>
+    /// Queues the comic PDFs and EPUBs of a library without a CBZ in the cache, as long as their sizes fit the pinned share of the
+    /// converted cache (what is already pinned plus what is queued); the rest is counted as not pre-converted
+    /// </summary>
+    private async Task QueueAheadOfTimeAsync(LibraryDto library, CancellationToken cancellationToken)
+    {
+        var convertText = library.ConvertTextBooks && library.IncludeTextBooks;
+        var candidates = await conversions.ListCandidatesAsync(library.Id, convertText, cancellationToken);
+        var pending = new List<BookFileInfo>();
+        foreach (var candidate in candidates)
+        {
+            var wanted = candidate.ContentKind == BookContentKinds.Comic
+                || (convertText && candidate.ContentKind == BookContentKinds.Text && candidate.MediaType == "application/pdf");
+            if (!wanted)
+            {
+                continue;
+            }
+            var info = await books.GetFileInfoAsync(candidate.BookId, LibraryAccess.System, cancellationToken);
+            if (info is not null && CanConvert(info) && !pdfPages.HasConverted(info))
+            {
+                pending.Add(info);
+            }
+        }
+        int queued = 0, skipped = 0;
+        var budget = caches.PinnedBudget;
+        lock (_lock)
+        {
+            foreach (var bookId in _notPreConverted.Where(pair => pair.Value == library.Id).Select(pair => pair.Key).ToList())
+            {
+                _notPreConverted.Remove(bookId);
+            }
+            foreach (var info in pending)
+            {
+                var key = CacheKey(info.Id);
+                if (_jobs.ContainsKey(key) || (_failures.TryGetValue(key, out var failure) && DateTime.UtcNow - failure.Time < FailureMemory))
+                {
+                    continue;
+                }
+                if (caches.Converted.PinnedBytes + _reserved + info.FileSize > budget)
+                {
+                    _notPreConverted[info.Id] = library.Id;
+                    skipped++;
+                    continue;
+                }
+                if (_jobs.Count >= BackgroundJobsMax)
+                {
+                    break;
+                }
+                Add(new Job(key, info.Id, library.Id, ConversionKinds.AheadOfTime, ConversionPriority.AheadOfTime, _sequence++, info.FileSize));
+                queued++;
+            }
+        }
+        if (queued > 0)
+        {
+            logger.LogInformation("Library {Library}: {Count} books queued for conversion to CBZ ahead of time", library.Name, queued);
+        }
+        if (skipped > 0)
+        {
+            logger.LogWarning("Library {Library}: {Count} books not pre-converted: the conversion cache is full (ConvertedCacheMaxBytes)", library.Name, skipped);
+        }
+    }
+
+    /// <summary>The admin view: queue, current job, recent failures and the cache</summary>
+    public async Task<ConversionOverviewDto> GetOverviewAsync(Func<string, bool> libraryVisible, CancellationToken cancellationToken)
+    {
+        List<(Job Job, bool Running, int Done, int Total)> shown;
+        int waiting, notPreConverted;
+        List<ConversionFailureDto> failures;
+        lock (_lock)
+        {
+            var running = _jobs.Values.FirstOrDefault(job => job.Running);
+            var next = _jobs.Values.Where(job => !job.Running && libraryVisible(job.LibraryId)).OrderBy(job => job.Priority).ThenBy(job => job.Sequence).Take(10);
+            shown = (running is null || !libraryVisible(running.LibraryId) ? next : next.Prepend(running)).Select(job => (job, job.Running, job.PagesDone, job.PagesTotal)).ToList();
+            waiting = _jobs.Count - (running is null ? 0 : 1);
+            failures = _failureLog.Values.Where(failure => libraryVisible(failure.LibraryId)).OrderByDescending(failure => failure.Time).ToList();
+            notPreConverted = _notPreConverted.Count;
+        }
+        var jobs = new List<ConversionJobDto>(shown.Count);
+        foreach (var (job, running, done, total) in shown)
+        {
+            var info = await books.GetFileInfoAsync(job.BookId, LibraryAccess.System, cancellationToken);
+            jobs.Add(new ConversionJobDto(job.BookId, info?.Name ?? "", job.LibraryId, job.Kind, running, done, total > 0 ? total : info?.PageCount ?? 0));
+        }
+        var current = jobs.FirstOrDefault(job => job.Running);
+        return new ConversionOverviewDto(options.ConvertOnScan, waiting, current, jobs.Where(job => !job.Running).ToList(), failures, notPreConverted,
+            caches.Converted.TotalBytes, caches.Converted.MaxBytes, caches.Converted.PinnedBytes, caches.PinnedBudget);
     }
 
     /// <summary>Completes when no conversion is waiting or running (tests)</summary>
@@ -205,8 +375,36 @@ public sealed class ConversionService(
         }
     }
 
+    /// <summary>Deletes pinned CBZs of books that are gone or changed (their budget share would otherwise stay taken)</summary>
+    public async Task PruneAheadOfTimeAsync(CancellationToken cancellationToken)
+    {
+        var removed = 0;
+        foreach (var name in caches.Converted.Names(static name => name.EndsWith(CacheFolders.PinnedSuffix, StringComparison.Ordinal)))
+        {
+            var dash = name.IndexOf('-', StringComparison.Ordinal);
+            var info = dash > 0 ? await books.GetFileInfoAsync(name[..dash], LibraryAccess.System, cancellationToken) : null;
+            if (info is null || info.Deleted || pdfPages.PinnedName(info) != name)
+            {
+                caches.Converted.Remove(name);
+                removed++;
+            }
+        }
+        if (removed > 0)
+        {
+            logger.LogInformation("Removed {Count} CBZs converted ahead of time of books that are gone or changed", removed);
+        }
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        try
+        {
+            await PruneAheadOfTimeAsync(stoppingToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning("Pruning the converted cache failed: {Reason}", exception.Message);
+        }
         while (!stoppingToken.IsCancellationRequested)
         {
             try
@@ -229,13 +427,17 @@ public sealed class ConversionService(
             }
             try
             {
-                if (job.Library)
+                if (job.Kind == ConversionKinds.Library)
                 {
                     await RunLibraryJobAsync(job, stoppingToken);
                 }
                 else
                 {
                     await RunCacheJobAsync(job, stoppingToken);
+                }
+                lock (_lock)
+                {
+                    _failureLog.Remove(job.BookId);
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -246,9 +448,19 @@ public sealed class ConversionService(
             {
                 var reason = exception is PdfException or IOException or ApiException or InvalidDataException ? exception.Message : exception.GetType().Name;
                 logger.LogWarning("Converting book {BookId} to CBZ failed: {Reason}", job.BookId, exception.Message);
+                var name = "";
+                try
+                {
+                    name = (await books.GetFileInfoAsync(job.BookId, LibraryAccess.System, CancellationToken.None))?.Name ?? "";
+                }
+                catch (Exception lookup) when (lookup is not OperationCanceledException)
+                {
+                    // the name is for display only
+                }
                 lock (_lock)
                 {
                     _failures[job.Key] = (DateTime.UtcNow, reason);
+                    _failureLog[job.BookId] = new ConversionFailureDto(job.BookId, name, job.LibraryId, job.Kind, reason, DateTime.UtcNow);
                     PruneFailures();
                 }
             }
@@ -256,8 +468,31 @@ public sealed class ConversionService(
             {
                 lock (_lock)
                 {
-                    _jobs.Remove(job.Key);
+                    Remove(job);
                 }
+            }
+        }
+    }
+
+    private void Add(Job job)
+    {
+        _jobs[job.Key] = job;
+        _reserved += job.Estimate;
+        if (job.Kind == ConversionKinds.OnDemand)
+        {
+            _onDemand++;
+        }
+        _signal.Release();
+    }
+
+    private void Remove(Job job)
+    {
+        if (_jobs.Remove(job.Key))
+        {
+            _reserved -= job.Estimate;
+            if (job.Kind == ConversionKinds.OnDemand)
+            {
+                _onDemand--;
             }
         }
     }
@@ -265,7 +500,7 @@ public sealed class ConversionService(
     private async Task RunCacheJobAsync(Job job, CancellationToken cancellationToken)
     {
         var book = await ResolveAsync(job.BookId, cancellationToken);
-        if (!CanConvert(book.Info) || pdfPages.ConvertedFile(book.Info) is not null)
+        if (!CanConvert(book.Info) || pdfPages.HasConverted(book.Info))
         {
             return;
         }
@@ -275,13 +510,31 @@ public sealed class ConversionService(
             await WriteCbzAsync(book, temp, job, cancellationToken);
             // Older CBZs of this book (an earlier state of its file) go
             caches.Converted.RemoveByPrefix(book.Info.Id + "-");
-            if (!caches.Converted.Commit(pdfPages.ConvertedName(book.Info), temp))
+            var pinned = job.Kind == ConversionKinds.AheadOfTime && caches.Converted.TryCommitPinned(pdfPages.PinnedName(book.Info), temp, caches.PinnedBudget);
+            if (!pinned)
             {
-                throw new IOException("The CBZ is larger than the whole conversion cache (ConvertedCacheMaxBytes)");
+                if (job.Kind == ConversionKinds.AheadOfTime && job.Priority > ConversionPriority.Reading)
+                {
+                    // nobody waits for it: keep the cache as it is and convert on first use
+                    lock (_lock)
+                    {
+                        _notPreConverted[book.Info.Id] = job.LibraryId;
+                    }
+                    logger.LogInformation("Book {BookId} not pre-converted: the conversion cache is full", book.Info.Id);
+                    return;
+                }
+                if (!caches.Converted.Commit(pdfPages.ConvertedName(book.Info), temp))
+                {
+                    throw new IOException("The CBZ is larger than the whole conversion cache (ConvertedCacheMaxBytes)");
+                }
+            }
+            lock (_lock)
+            {
+                _notPreConverted.Remove(book.Info.Id);
             }
             // The pages now come from the CBZ
             caches.Pages.RemoveByPrefix(book.Info.Id + "-");
-            logger.LogInformation("Book {BookId} converted to CBZ ({Pages} pages)", book.Info.Id, book.Info.PageCount);
+            logger.LogInformation("Book {BookId} converted to CBZ ({Pages} pages{Pinned})", book.Info.Id, book.Info.PageCount, pinned ? ", ahead of time" : "");
         }
         finally
         {
@@ -514,6 +767,10 @@ public sealed class ConversionService(
 
     private void PruneFailures()
     {
+        while (_failureLog.Count > FailureLogMax)
+        {
+            _failureLog.Remove(_failureLog.Values.MinBy(failure => failure.Time)!.BookId);
+        }
         if (_failures.Count < 1000)
         {
             return;

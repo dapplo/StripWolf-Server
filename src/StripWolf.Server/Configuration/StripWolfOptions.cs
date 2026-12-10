@@ -105,8 +105,15 @@ public sealed class StripWolfOptions
     /// <summary>Size limit of the CBZ files made from PDFs and EPUBs (<c>DataPath/cache/converted</c>), least recently used deleted beyond it</summary>
     public long ConvertedCacheMaxBytes { get; set; } = 5L * 1024 * 1024 * 1024;
 
-    /// <summary>Conversions waiting at most; more requests answer 503</summary>
+    /// <summary>Conversions requested by readers and clients waiting at most; more requests answer 503 (background conversions do not count)</summary>
     public int ConversionQueueMax { get; set; } = 100;
+
+    /// <summary>
+    /// Convert every comic PDF and EPUB to CBZ right after a scan (one at a time, at the lowest priority): into the library's
+    /// conversion target when it has one (<c>convertToCbz</c>, the default for new libraries with a writable target), else ahead of
+    /// time into the converted cache. False: only on demand, and new libraries do not convert to CBZ unless asked.
+    /// </summary>
+    public bool ConvertOnScan { get; set; } = true;
 
     /// <summary>Reverse proxy support (<c>X-Forwarded-For</c>, <c>X-Forwarded-Proto</c>); off by default</summary>
     public ForwardedHeadersSettings ForwardedHeaders { get; set; } = new();

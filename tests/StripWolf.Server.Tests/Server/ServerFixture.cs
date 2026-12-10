@@ -63,6 +63,8 @@ public class TestServer : WebApplicationFactory<Program>
     {
         builder.UseSetting("StripWolf:DataPath", DataPath);
         builder.UseSetting("StripWolf:ScanOnStartup", "false");
+        // conversions ahead of time are tested on their own (ConvertOnScanTests); elsewhere they would race the assertions
+        builder.UseSetting("StripWolf:ConvertOnScan", "false");
         builder.UseSetting("StripWolf:PasswordIterations", "1000");
         builder.UseSetting("StripWolf:ImageWorkers", "1");
         builder.UseSetting("Logging:LogLevel:Default", "Warning");

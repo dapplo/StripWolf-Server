@@ -370,6 +370,18 @@ public sealed class ApiClient(HttpClient http)
     public Task<StripWolf.Server.Contracts.StripWolf.IgnoredSummaryDto> IgnoredSummaryAsync(CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/ignored/summary", Sw.IgnoredSummaryDto, ct);
 
+    /// <summary>The conversion worker at a glance (admins)</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.ConversionOverviewDto> ConversionsAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/conversions", Sw.ConversionOverviewDto, ct);
+
+    /// <summary>"Convert now" / "Retry" (admins): puts the book at the front of the conversion queue</summary>
+    public async Task<StripWolf.Server.Contracts.StripWolf.ConversionStatusDto> ConvertNowAsync(string bookId, CancellationToken ct = default)
+    {
+        using var response = await http.PostAsync($"api/stripwolf/v1/conversions/{Esc(bookId)}", null, ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(Sw.ConversionStatusDto, ct))!;
+    }
+
     /// <summary>"Treat as a comic anyway"</summary>
     public Task IncludeFileAsync(string bookId) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/ignored/{Esc(bookId)}/include");
 

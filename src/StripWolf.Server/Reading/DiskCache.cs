@@ -11,6 +11,9 @@ namespace StripWolf.Server.Reading;
 /// modification time at most every ten minutes, so the order survives a restart approximately.</item>
 /// <item>Beyond <c>maxBytes</c> the least recently used files are deleted down to 90 %. A file deleted while a response streams it
 /// stays readable for that response (Linux keeps an open file).</item>
+/// <item>Optionally some files are <b>pinned</b> (recognized by name, so this survives a restart; the converted CBZs made ahead of
+/// time): they are stored only with <see cref="TryCommitPinned"/> within a budget below <c>maxBytes</c>, and trimming takes the
+/// unpinned files first. A pinned file goes only when the pinned files alone exceed <c>maxBytes</c> (the limit was lowered).</item>
 /// </list>
 /// Thread-safe.
 /// </summary>
@@ -22,20 +25,24 @@ public sealed class DiskCache
     private readonly object _lock = new();
     private readonly Dictionary<string, Item> _items = new(StringComparer.Ordinal);
     private readonly ILogger _logger;
+    private readonly Func<string, bool> _isPinned;
     private long _total;
+    private long _pinnedTotal;
 
-    private sealed class Item(long size, DateTime lastUse)
+    private sealed class Item(long size, DateTime lastUse, bool pinned)
     {
         public long Size = size;
         public DateTime LastUse = lastUse;
         public DateTime Touched = lastUse;
+        public readonly bool Pinned = pinned;
     }
 
-    public DiskCache(string folder, long maxBytes, ILogger logger)
+    public DiskCache(string folder, long maxBytes, ILogger logger, Func<string, bool>? isPinned = null)
     {
         Folder = folder;
         MaxBytes = Math.Max(0, maxBytes);
         _logger = logger;
+        _isPinned = isPinned ?? (static _ => false);
         Directory.CreateDirectory(folder);
         Sweep();
     }
@@ -53,6 +60,36 @@ public sealed class DiskCache
             {
                 return _total;
             }
+        }
+    }
+
+    /// <summary>Bytes of pinned files</summary>
+    public long PinnedBytes
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _pinnedTotal;
+            }
+        }
+    }
+
+    /// <summary>True when a file of that name is cached (its use is not recorded)</summary>
+    public bool Contains(string name)
+    {
+        lock (_lock)
+        {
+            return _items.ContainsKey(name);
+        }
+    }
+
+    /// <summary>The names of the cached files that match <paramref name="filter"/></summary>
+    public List<string> Names(Func<string, bool> filter)
+    {
+        lock (_lock)
+        {
+            return _items.Keys.Where(filter).ToList();
         }
     }
 
@@ -138,28 +175,56 @@ public sealed class DiskCache
     /// Moves a finished temp file (from <see cref="NewTempPath"/>) into the cache under <paramref name="name"/>, replacing an older
     /// file of that name; false (and the temp file deleted) when it is larger than the whole cache
     /// </summary>
-    public bool Commit(string name, string tempPath)
+    public bool Commit(string name, string tempPath) => CommitCore(name, tempPath, pinnedBudget: null);
+
+    /// <summary>
+    /// Like <see cref="Commit"/> for a pinned name: stored only when all pinned files together stay within
+    /// <paramref name="budget"/> bytes; otherwise false and the temp file is left for the caller (it may <see cref="Commit"/> it
+    /// unpinned under another name). Never evicts another pinned file.
+    /// </summary>
+    public bool TryCommitPinned(string name, string tempPath, long budget) => CommitCore(name, tempPath, Math.Min(budget, MaxBytes));
+
+    private bool CommitCore(string name, string tempPath, long? pinnedBudget)
     {
         if (!IsValidName(name))
         {
             throw new ArgumentException("Invalid cache file name", nameof(name));
         }
-        var size = new FileInfo(tempPath).Length;
-        if (size > MaxBytes)
+        var pinned = _isPinned(name);
+        if (pinned != pinnedBudget.HasValue)
         {
-            DeleteQuietly(tempPath);
-            return false;
+            throw new ArgumentException(pinned ? "Pinned names are stored with TryCommitPinned" : "Not a pinned name", nameof(name));
         }
+        var size = new FileInfo(tempPath).Length;
         var path = Path.Join(Folder, name);
-        File.Move(tempPath, path, overwrite: true);
         lock (_lock)
         {
+            var replaced = _items.TryGetValue(name, out var existing) && existing.Pinned ? existing.Size : 0;
+            if (pinnedBudget is { } budget && _pinnedTotal - replaced + size > budget)
+            {
+                // the caller keeps the temp file (it may store it unpinned instead)
+                return false;
+            }
+            if (size > MaxBytes)
+            {
+                DeleteQuietly(tempPath);
+                return false;
+            }
+            File.Move(tempPath, path, overwrite: true);
             if (_items.Remove(name, out var old))
             {
                 _total -= old.Size;
+                if (old.Pinned)
+                {
+                    _pinnedTotal -= old.Size;
+                }
             }
-            _items[name] = new Item(size, DateTime.UtcNow);
+            _items[name] = new Item(size, DateTime.UtcNow, pinned);
             _total += size;
+            if (pinned)
+            {
+                _pinnedTotal += size;
+            }
         }
         Trim(keep: name);
         return true;
@@ -207,10 +272,16 @@ public sealed class DiskCache
         {
             _items.Clear();
             _total = 0;
+            _pinnedTotal = 0;
             foreach (var (name, size, time) in files)
             {
-                _items[name] = new Item(size, time);
+                var pinned = _isPinned(name);
+                _items[name] = new Item(size, time, pinned);
                 _total += size;
+                if (pinned)
+                {
+                    _pinnedTotal += size;
+                }
             }
         }
         Trim(keep: null);
@@ -226,9 +297,10 @@ public sealed class DiskCache
                 return;
             }
             var target = MaxBytes / 10 * 9;
-            foreach (var (name, item) in _items.OrderBy(pair => pair.Value.LastUse).ToList())
+            // unpinned files first (least recently used first); pinned ones only while the cache is still over its limit
+            foreach (var (name, item) in _items.OrderBy(pair => pair.Value.Pinned).ThenBy(pair => pair.Value.LastUse).ToList())
             {
-                if (_total <= target)
+                if (_total <= (item.Pinned ? MaxBytes : target))
                 {
                     break;
                 }
@@ -238,6 +310,10 @@ public sealed class DiskCache
                 }
                 _items.Remove(name);
                 _total -= item.Size;
+                if (item.Pinned)
+                {
+                    _pinnedTotal -= item.Size;
+                }
                 evicted.Add(name);
             }
         }
@@ -258,6 +334,10 @@ public sealed class DiskCache
             if (_items.Remove(name, out var item))
             {
                 _total -= item.Size;
+                if (item.Pinned)
+                {
+                    _pinnedTotal -= item.Size;
+                }
             }
         }
     }

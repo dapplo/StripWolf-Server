@@ -1,6 +1,8 @@
 using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Infrastructure;
+using StripWolf.Server.Scanning;
 using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Endpoints;
@@ -58,6 +60,12 @@ public static class IgnoredEndpoints
         if (!await ignored.SetOverrideAsync(id, action, user.Id, user.Access, context.RequestAborted))
         {
             throw ApiException.NotFound();
+        }
+        // a book that joins the catalogue is converted like the others (ConvertOnScan or convertToCbz)
+        var services = context.RequestServices;
+        if (await services.GetRequiredService<BookRepository>().GetFileInfoAsync(id, LibraryAccess.System, context.RequestAborted) is { } info)
+        {
+            services.GetRequiredService<TaskQueue>().Enqueue(new ConvertLibraryTask(info.LibraryId));
         }
         return TypedResults.NoContent();
     }

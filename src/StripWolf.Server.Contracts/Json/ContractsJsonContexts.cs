@@ -104,6 +104,7 @@ public sealed partial class KomgaJsonContext : JsonSerializerContext;
 [JsonSerializable(typeof(LibraryFoldersDto))]
 [JsonSerializable(typeof(KomgaPage<IgnoredFileDto>))]
 [JsonSerializable(typeof(IgnoredSummaryDto))]
+[JsonSerializable(typeof(ConversionOverviewDto))]
 [JsonSerializable(typeof(BookDto))]
 [JsonSerializable(typeof(KomgaErrorDto))]
 public sealed partial class StripWolfJsonContext : JsonSerializerContext;

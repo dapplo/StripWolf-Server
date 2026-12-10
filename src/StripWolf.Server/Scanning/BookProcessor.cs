@@ -117,7 +117,7 @@ public sealed class BookProcessor(
             // a text EPUB keeps its cover image
             await GenerateCoverAsync(book.Id, path, BookFormat.Epub, coverEntry, cancellationToken);
         }
-        if (ready && library.ConvertToCbz && analysis.Format is BookFormat.Pdf or BookFormat.Epub)
+        if (ready && (library.ConvertToCbz || options.ConvertOnScan) && analysis.Format is BookFormat.Pdf or BookFormat.Epub)
         {
             queue.Enqueue(new ConvertLibraryTask(library.Id));
         }

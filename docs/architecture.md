@@ -45,8 +45,9 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `PdfMaxPages` | 5 000 | PDFs with more pages are not read (status ERROR) |
 | `PdfRenderTimeoutSeconds` | 30 | A page that takes longer to render is refused (404 for that page) |
 | `PageCacheMaxBytes` | 2 GiB | On-disk cache of rendered PDF pages (`DataPath/cache/pages`, least recently used go first) |
-| `ConvertedCacheMaxBytes` | 5 GiB | On-disk cache of CBZs made from PDFs and EPUBs (`DataPath/cache/converted`) |
-| `ConversionQueueMax` | 100 | Conversions waiting at most (503 beyond) |
+| `ConvertedCacheMaxBytes` | 5 GiB | On-disk cache of CBZs made from PDFs and EPUBs (`DataPath/cache/converted`); at most 80 % of it holds CBZs converted ahead of time |
+| `ConversionQueueMax` | 100 | Conversions requested by readers and clients waiting at most (503 beyond); background conversions do not count |
+| `ConvertOnScan` | `true` | Convert every comic PDF and EPUB to CBZ right after a scan (see "PDF and EPUB"); `false`: only on demand, and new libraries do not default to `convertToCbz` |
 | `ForwardedHeaders:Enabled`, `KnownProxies`, `KnownNetworks` | off | Honour `X-Forwarded-For`/`-Proto` from these proxies (loopback is always trusted), for HTTPS termination in a reverse proxy |
 
 Libraries are created through the API/UI (a name and a root folder inside the container, e.g. `/comics`), as in Komga.
@@ -191,7 +192,28 @@ process: a crash in it (malformed input that its own checks miss) would end the 
 and series metadata, the PDF's title/author/subject/keywords as defaults, page types, the PDF outline as bookmarks). Requested
 conversions (`?format=cbz`, a reader opening the PDF) go to `DataPath/cache/converted/{bookId}-{hash}.cbz` (atomic: temp file and
 rename; a changed source gets a new name and the old file goes); library conversions (`convertToCbz`) are stored as books (see
-"Read-only and writable libraries"). Both caches are bounded LRUs (`Reading/DiskCache.cs`): names are made by the server and
+"Read-only and writable libraries").
+
+**Conversion right after the scan** (`ConvertOnScan`, default on): when a scan has analyzed a library, a low-priority task (after
+every queued analysis and its covers, alongside hashing) queues every READY comic PDF and comic EPUB (text PDFs only with
+`includeTextBooks` and `convertTextBooks`; PDFs of kind `UNKNOWN` wait for a reader) that has no current CBZ. Where it goes:
+
+- the library has a conversion target (`convertToCbz` with `convertTargetLibraryId` or a writable library itself): a library
+  conversion, stored as a book as above. `convertToCbz` defaults to `true` for a new library whose creation request does not send
+  it, when such a writable place exists (the library editor preselects the only writable library as target);
+- otherwise the converted cache, **ahead of time**: `{bookId}-{hash}.pinned.cbz`. Pinned files may fill 80 % of
+  `ConvertedCacheMaxBytes`; trimming takes unpinned files first, so conversions ahead of time never evict each other and readers'
+  conversions on demand never evict them while there is room (only a lowered limit does). Before a book is queued, its source size
+  is reserved against that share; when it is full, the remaining books stay unconverted (converted on first use, as before, into the
+  unpinned part) and are counted for the admin view ("N books not pre-converted"), so nothing churns. Pinned files of deleted or
+  changed books are removed at startup and by the daily maintenance.
+
+The conversion worker runs one job at a time in priority order: requested (`?format=cbz`, "convert now"), a reader who opened the
+book, library conversions, conversions ahead of time; PDF rendering for it uses PDFium's lowest priority, so readers always come
+first. It stops with the server (the half-written temp file is deleted). Jobs are in memory; at startup the scheduler queues every
+library again, and books with a current CBZ are skipped, so a restart resumes without converting anything twice. While a comic EPUB
+waits, it is read from the EPUB as before. Admins see the queue, the running book with its progress, recent failures (the latest
+200, in memory) with "retry", and the cache in the "Conversions" view (`/api/stripwolf/v1/conversions`). Both caches are bounded LRUs (`Reading/DiskCache.cs`): names are made by the server and
 checked against `[A-Za-z0-9._-]`, leftovers are swept and the size trimmed at startup, a file in use by a response stays readable
 when evicted.
 
@@ -207,9 +229,10 @@ when evicted.
   - `uploads` (resumable, chunked), `libraries/{id}/books` (one multipart request), `books/{id}/file`, `DELETE books/{id}`: upload, replace and delete book files of writable libraries (`UPLOAD` role).
   - `books/{id}/file?format=cbz`, `GET`/`POST books/{id}/conversion`: PDFs and comic EPUBs as CBZ, converted by the server.
   - `ignored`, `ignored/summary`, `ignored/{id}/include`, `books/{id}/ignore` (admins): the ignored files list and per-file overrides.
+  - `conversions`, `conversions/{bookId}` (admins): the conversion queue, failures, "convert now" and "retry".
   - Wire formats and examples: `docs/stripwolf-api.md`.
 - **OPDS**: later.
 
 ## Client (browser)
 
-Blazor WebAssembly, served as static files by the server, talking to the same API with the session cookie. Pages: first-run setup (claim), sign in, home (keep reading, on deck, recently added), libraries, series, book, reader (single/double page, continuous scroll, left-to-right and right-to-left, fit modes, keyboard/touch/click zones, preloading, progress sync), search, collections, read lists, metadata editing, uploads (queue with pause, resume and retry, replace and delete files), administration (libraries, users, API keys, tasks, ignored files).
+Blazor WebAssembly, served as static files by the server, talking to the same API with the session cookie. Pages: first-run setup (claim), sign in, home (keep reading, on deck, recently added), libraries, series, book, reader (single/double page, continuous scroll, left-to-right and right-to-left, fit modes, keyboard/touch/click zones, preloading, progress sync), search, collections, read lists, metadata editing, uploads (queue with pause, resume and retry, replace and delete files), administration (libraries, users, API keys, tasks, ignored files, conversions).

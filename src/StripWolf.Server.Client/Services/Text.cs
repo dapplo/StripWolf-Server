@@ -537,6 +537,33 @@ public static class Text
 
     public static string Date(DateOnly? value) => value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
 
+    // conversions (administration)
+    public const string Conversions = "Conversions";
+    public const string ConversionsIntro = "PDFs and comic EPUBs are converted to CBZ in the background, one at a time, after each scan: into the library's conversion target when it has one, otherwise ahead of time into the server's conversion cache. Readers always come first.";
+    public const string ConvertOnScanOff = "Conversion after scans is off (StripWolf:ConvertOnScan); books are converted when they are first read or downloaded as CBZ.";
+    public static string NotPreConverted(int n) => (n == 1 ? "1 book" : $"{n} books") + " not pre-converted: the conversion cache is full; raise ConvertedCacheMaxBytes or set a writable target library. They are converted when first read.";
+    public const string ConversionNow = "Now";
+    public const string ConversionIdle = "Nothing to convert right now.";
+    public static string ConversionWaiting(int n) => n switch { 0 => "No book is waiting.", 1 => "1 book is waiting.", _ => $"{n} books are waiting." };
+    public static string PagesOf(int done, int total) => $"{done} of {total} pages";
+    public const string ConvertedCache = "Conversion cache";
+    public const string ConvertedAhead = "Converted ahead of time";
+    public static string BytesOf(long used, long max) => $"{Bytes(used)} of {Bytes(max)}";
+    public const string ConversionNext = "Up next";
+    public const string ConvertNow = "Convert now";
+    public const string ConversionFailures = "Failed conversions";
+    public const string ConversionNoFailures = "No conversion failed.";
+    public const string UnknownBook = "(book gone)";
+    public static string ConversionQueuedToast(string name) => $"{name} is converted next";
+    public static string ConversionKind(string kind) => kind switch
+    {
+        "LIBRARY" => "Into the library",
+        "AHEAD_OF_TIME" => "Ahead of time",
+        "ON_DEMAND" => "On request",
+        _ => kind,
+    };
+    public static string DateAndTime(System.DateTime value) => value.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+
     // ignored files (administration)
     public const string IgnoredFiles = "Ignored files";
     public static string IgnoredAttention(int n) => n == 1 ? "1 file needs a look" : $"{n} files need a look";

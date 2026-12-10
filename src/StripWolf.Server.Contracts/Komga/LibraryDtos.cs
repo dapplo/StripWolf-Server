@@ -108,7 +108,12 @@ public sealed record LibraryCreationDto
     public bool ScanEpub { get; init; } = true;
     public IReadOnlyList<string> ScanDirectoryExclusions { get; init; } = [];
     public bool RepairExtensions { get; init; }
-    public bool ConvertToCbz { get; init; }
+    /// <summary>
+    /// Komga's flag (see <see cref="LibraryDto.ConvertToCbz"/>). Absent (null): true when the server converts on scan
+    /// (StripWolf:ConvertOnScan) and a writable place for the CBZs exists (<see cref="ConvertTargetLibraryId"/> or
+    /// <see cref="Writable"/>), else false.
+    /// </summary>
+    public bool? ConvertToCbz { get; init; }
     public bool EmptyTrashAfterScan { get; init; }
     public SeriesCover SeriesCover { get; init; } = SeriesCover.First;
     public bool HashFiles { get; init; } = true;

@@ -60,7 +60,10 @@ Deliberate additions for PDF and EPUB (`docs/stripwolf-api.md`, "CBZ from PDF an
   supersedes the original (Komga converts other archive formats to CBZ in place). New fields after `writable`:
   `convertTargetLibraryId` (string or `null`: the writable library the CBZs go to; `null` = next to the originals) and
   `convertTextBooks` (bool, default `false`: text PDFs too), also in `LibraryCreationDto` and `LibraryUpdateDto` (absent keeps the
-  value, `null` clears the target). `convertToCbz: true` without a writable place is 400.
+  value, `null` clears the target). `convertToCbz: true` without a writable place is 400. **Default**: Komga's default is `false`;
+  here a `LibraryCreationDto` without `convertToCbz` gets `true` when the server option `StripWolf:ConvertOnScan` is on (default)
+  and the CBZs have a writable place (`writable: true` or a valid `convertTargetLibraryId`), else `false`. Komga clients that send
+  the field explicitly get exactly what they send.
 - Text books (`contentKind` `TEXT`) are not part of the catalogue unless the library has the StripWolf field
   `includeTextBooks` (bool, last field of `LibraryDto`, default `false`; also in `LibraryCreationDto` and `LibraryUpdateDto`,
   absent keeps the value): the Komga API does not list, count, search or serve them (404 by id, except for admins), and a series of
@@ -142,6 +145,7 @@ Deliberate additions for writable libraries and uploads (`docs/stripwolf-api.md`
 | `POST libraries/{id}/books` (multipart) | `UploadService.UploadDirectAsync` | done (`UPLOAD` role) |
 | `GET libraries/{id}/folders` | `LibraryFoldersDto`, `UploadRepository.ListSeriesFoldersAsync` | done (`UPLOAD` role) |
 | `GET ignored`, `GET ignored/summary`, `POST`/`DELETE ignored/{id}/include`, `POST`/`DELETE books/{id}/ignore` | `IgnoredFileDto`, `IgnoredSummaryDto`, `IgnoredFileRepository` | done (admins) |
+| `GET conversions`, `POST conversions/{bookId}` | `ConversionOverviewDto`, `ConversionService.GetOverviewAsync`, `ConvertNowAsync` | done (admins) |
 | `GET books/{id}/file`, `DELETE books/{id}` | `BookFileStateDto`, `UploadRepository.GetFileStateAsync`, `DeleteBookAsync` | done |
 
 Wire formats with examples: `docs/stripwolf-api.md`.

@@ -16,7 +16,17 @@ public sealed class CacheFolders(ServerPaths paths, StripWolfOptions options, IL
 {
     public DiskCache Pages { get; } = new(paths.PageCachePath, options.PageCacheMaxBytes, loggers.CreateLogger("StripWolf.Server.Reading.PageCache"));
 
-    public DiskCache Converted { get; } = new(paths.ConvertedPath, options.ConvertedCacheMaxBytes, loggers.CreateLogger("StripWolf.Server.Reading.ConvertedCache"));
+    /// <summary>The suffix of the CBZs converted ahead of time (StripWolf:ConvertOnScan): pinned in the converted cache</summary>
+    public const string PinnedSuffix = ".pinned.cbz";
+
+    public DiskCache Converted { get; } = new(paths.ConvertedPath, options.ConvertedCacheMaxBytes, loggers.CreateLogger("StripWolf.Server.Reading.ConvertedCache"),
+        static name => name.EndsWith(PinnedSuffix, StringComparison.Ordinal));
+
+    /// <summary>
+    /// The share of the converted cache that CBZs converted ahead of time may fill (80 %): the rest stays for conversions on demand, so
+    /// those never have to evict a pinned CBZ
+    /// </summary>
+    public long PinnedBudget => Converted.MaxBytes / 5 * 4;
 }
 
 /// <summary>A page's bytes: in memory, or a cached file to stream</summary>
@@ -56,11 +66,17 @@ public sealed class PdfPages(PdfService pdf, ImageService images, CacheFolders c
     /// <summary>Cache name of the CBZ made from a book in its current state</summary>
     public string ConvertedName(BookFileInfo info) => $"{info.Id}-{Stamp(info)}.cbz";
 
+    /// <summary>Cache name of the CBZ converted ahead of time (pinned, see <see cref="CacheFolders.PinnedSuffix"/>)</summary>
+    public string PinnedName(BookFileInfo info) => $"{info.Id}-{Stamp(info)}{CacheFolders.PinnedSuffix}";
+
+    /// <summary>True when the CBZ of the book's current state is in the cache (its use is not recorded)</summary>
+    public bool HasConverted(BookFileInfo info) => caches.Converted.Contains(ConvertedName(info)) || caches.Converted.Contains(PinnedName(info));
+
     /// <summary>The entry name of page <paramref name="number"/> in a CBZ made from a PDF</summary>
     public static string PdfEntryName(int number) => number.ToString("D4", CultureInfo.InvariantCulture) + ".jpg";
 
     /// <summary>The converted CBZ of a book when it is in the cache (its use is recorded)</summary>
-    public string? ConvertedFile(BookFileInfo info) => caches.Converted.TryGet(ConvertedName(info));
+    public string? ConvertedFile(BookFileInfo info) => caches.Converted.TryGet(PinnedName(info)) ?? caches.Converted.TryGet(ConvertedName(info));
 
     /// <summary>One PDF page (1-based) as JPEG</summary>
     public async Task<PageContent> GetAsync(ReadableBook book, int number, PdfPriority priority, CancellationToken cancellationToken)
@@ -83,6 +99,7 @@ public sealed class PdfPages(PdfService pdf, ImageService images, CacheFolders c
             {
                 logger.LogWarning("The converted CBZ of book {BookId} is unreadable, it is dropped: {Reason}", book.Info.Id, exception.Message);
                 caches.Converted.Remove(ConvertedName(book.Info));
+                caches.Converted.Remove(PinnedName(book.Info));
             }
         }
         var name = PageCacheName(book.Info, number);

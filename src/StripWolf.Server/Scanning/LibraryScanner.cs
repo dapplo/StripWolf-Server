@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using StripWolf.Server.Configuration;
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Core.Formats;
 using StripWolf.Server.Core.Library;
@@ -24,6 +25,7 @@ public sealed class LibraryScanner(
     BookProcessor processor,
     ThumbnailFiles thumbnailFiles,
     TaskQueue queue,
+    StripWolfOptions options,
     TimeProvider clock,
     ILogger<LibraryScanner> logger)
 {
@@ -160,8 +162,9 @@ public sealed class LibraryScanner(
         {
             queue.Enqueue(new HashLibraryTask(libraryId));
         }
-        if (library.ConvertToCbz)
+        if (library.ConvertToCbz || options.ConvertOnScan)
         {
+            // low priority: after the covers of every queued analysis, alongside hashing
             queue.Enqueue(new ConvertLibraryTask(libraryId));
         }
         logger.LogInformation("Scanned library {Library} in {Seconds:0.0} s: {Series} series folders, {Analyzed} books analyzed, {Deleted} series gone",

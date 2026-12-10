@@ -72,6 +72,11 @@ Besides the routes in `komga-compatibility.md` the client uses:
   phones), a count badge next to "Ignored files" in the admin navigation (`ignored/summary`: `needsALook` + `failed`), the
   library editor's "Include text books" switch (`includeTextBooks`; "Convert text books too" is disabled while it is off) and
   "Ignore this file" on the book page for admins. Against a server without the list the badge stays hidden.
+- The conversions view (`docs/stripwolf-api.md`, "Conversions"): the admin page `/admin/conversions` shows the running book with
+  a progress bar, the number of waiting books and the next ten ("Convert now"), failures with their reason ("Retry"), the
+  converted cache and the notice "N books not pre-converted" when its share for conversions ahead of time is full; it refreshes
+  every 2 s while open. The library editor preselects the only writable library as conversion target for a new library (switch
+  on when the server converts on scan) and sends no target while the switch is off.
 - A missing cover (`thumbnail` answers 404, as Komga does for a book without pages, e.g. an unsupported PDF) is hidden by
   `js/theme.js` (`img.img-missing`), so the card shows its empty placeholder instead of a broken image
 

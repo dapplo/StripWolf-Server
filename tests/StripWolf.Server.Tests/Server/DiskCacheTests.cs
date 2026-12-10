@@ -42,6 +42,50 @@ public class DiskCacheTests
         Assert.Empty(Directory.GetFiles(temp.Path));
     }
 
+    [Fact]
+    public async Task Pinned_files_stay_within_their_budget_and_are_evicted_last()
+    {
+        using var temp = new TempFolder();
+        static bool Pinned(string name) => name.EndsWith(".pinned.cbz", StringComparison.Ordinal);
+        var cache = new DiskCache(temp.Path, 1000, NullLogger.Instance, Pinned);
+
+        string Temp(int size)
+        {
+            var path = cache.NewTempPath();
+            File.WriteAllBytes(path, new byte[size]);
+            return path;
+        }
+        Assert.True(cache.TryCommitPinned("a.pinned.cbz", Temp(300), 800));
+        Assert.True(cache.TryCommitPinned("b.pinned.cbz", Temp(300), 800));
+        // over the budget: refused, the temp file is left to the caller, nothing evicted
+        var refused = Temp(300);
+        Assert.False(cache.TryCommitPinned("c.pinned.cbz", refused, 800));
+        Assert.True(File.Exists(refused));
+        Assert.Equal(600, cache.PinnedBytes);
+        // a pinned name needs TryCommitPinned, an unpinned one Commit
+        Assert.Throws<ArgumentException>(() => cache.Commit("c.pinned.cbz", refused));
+        Assert.Throws<ArgumentException>(() => cache.TryCommitPinned("c.cbz", refused, 800));
+
+        // unpinned files come and go; the pinned ones stay, although they were used least recently
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.True(await cache.WriteAsync($"u{i}.cbz", new byte[300], Ct));
+            await Task.Delay(5, Ct);
+        }
+        Assert.NotNull(cache.TryGet("a.pinned.cbz"));
+        Assert.NotNull(cache.TryGet("b.pinned.cbz"));
+        Assert.NotNull(cache.TryGet("u3.cbz"));
+        Assert.True(cache.TotalBytes <= 1000);
+
+        // the pinned state survives a restart (it comes from the name)
+        var restarted = new DiskCache(temp.Path, 1000, NullLogger.Instance, Pinned);
+        Assert.Equal(600, restarted.PinnedBytes);
+        // a lowered limit is the only thing that evicts pinned files
+        var smaller = new DiskCache(temp.Path, 400, NullLogger.Instance, Pinned);
+        Assert.True(smaller.TotalBytes <= 400);
+        Assert.Equal(300, smaller.PinnedBytes);
+    }
+
     [Theory]
     [InlineData("../evil.jpg")]
     [InlineData("a/b.jpg")]

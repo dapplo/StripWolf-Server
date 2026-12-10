@@ -532,7 +532,9 @@ The app currently converts PDFs to CBZ on the device. Against this server (featu
 
 ### Library conversions (`convertToCbz`)
 
-Komga's library field `convertToCbz` (default `false`) means here: after each scan, the server converts the library's READY PDFs
+Komga's library field `convertToCbz` (default here: `true` for a new library with a writable place for the CBZs when the server
+option `StripWolf:ConvertOnScan` is on and the creation request does not send the field; else `false`) means here: after each
+scan, the server converts the library's READY PDFs
 and comic EPUBs (text PDFs only with the StripWolf field `convertTextBooks`; text EPUBs never) in the background, at the lowest
 priority, and stores each CBZ as a real book through the same path as uploads:
 
@@ -544,6 +546,49 @@ priority, and stores each CBZ as a real book through the same path as uploads:
 - The source's file state (size and modification time) is recorded: rescans never convert a book twice, and a changed source is
   converted again, replacing the earlier CBZ (same book id). A source that an upload already supersedes is not converted; an
   existing file of the same name in the target folder is never overwritten (the conversion fails and is retried later).
+
+## Conversions
+
+With the server option `StripWolf:ConvertOnScan` (default on), every comic PDF and comic EPUB is converted to CBZ right after a
+scan: into the library's conversion target (`convertToCbz`, above), or, for a library without one, **ahead of time** into the
+server's conversion cache, so `GET books/{id}/file?format=cbz` usually answers 200 at once. The CBZs converted ahead of time use at
+most 80 % of `ConvertedCacheMaxBytes` and are never evicted for other cache files; when that share is full, the remaining books are
+converted on first use instead (and counted below). A client sees no difference except that `GET`/`POST books/{id}/conversion`
+answers `ready` more often.
+
+### GET conversions
+
+Admins (**403** otherwise), `Cache-Control: no-store`:
+
+```json
+{
+  "convertOnScan": true,
+  "waiting": 41,
+  "current": {"bookId": "0SG4XXGXSPHTY", "name": "Paper Planes 01", "libraryId": "0SG4X9P7Q1AB2", "kind": "AHEAD_OF_TIME",
+              "running": true, "pagesDone": 3, "pagesTotal": 8},
+  "next": [{"bookId": "...", "name": "...", "libraryId": "...", "kind": "LIBRARY", "running": false, "pagesDone": 0, "pagesTotal": 120}],
+  "failures": [{"bookId": "...", "name": "Broken", "libraryId": "...", "kind": "AHEAD_OF_TIME", "reason": "A page of the EPUB is missing",
+                "time": "2026-12-10T08:15:30Z"}],
+  "notPreConverted": 0,
+  "cacheBytes": 363417, "cacheMaxBytes": 5368709120, "pinnedBytes": 363417, "pinnedMaxBytes": 4294967296
+}
+```
+
+`kind` is `ON_DEMAND` (a reader or `?format=cbz`), `AHEAD_OF_TIME` (into the cache after a scan) or `LIBRARY` (`convertToCbz`).
+`waiting` counts every waiting job; `next` lists the first ten in the order they run (requested, reading, library, ahead of
+time), and `current` the running one. `failures` holds the latest 200 failures, newest first (in memory: a restart forgets them,
+and a failed book is tried again by the next scan after ten minutes). `notPreConverted` counts comic PDFs and EPUBs that were not
+converted ahead of time because the pinned share (`pinnedMaxBytes`) is full: raise `ConvertedCacheMaxBytes` or give the library a
+writable conversion target. Books and failures of libraries outside the admin's own access are left out of `next`, `current` and
+`failures`.
+
+### POST conversions/{bookId}
+
+"Convert now" and "retry" (admins): forgets an earlier failure and puts the book at the front of the queue, as a library conversion
+when its library has a conversion target, else into the cache (pinned when it fits the share, otherwise as a normal cache entry).
+Answers like `POST books/{id}/conversion`: **202** with the state (`Location`, `Retry-After`), **200** when the CBZ is ready, **409**
+for a book that cannot be converted (a text EPUB, an unreadable file), **404** for an unknown book or one outside the admin's
+access. Not counted against `ConversionQueueMax`.
 
 ## Ignored files
 

@@ -11,7 +11,9 @@ library and bringing it back, deleting files, the upload page on a phone), PDFs 
 text PDF, a comic EPUB and a text EPUB: the text books kept out of the catalogue and listed on the "Ignored files" page
 (filters, download link, "Treat as comic" and undo, the page on a phone), the format labels, the PDF and the EPUB in the reader, the text EPUB's download-only
 note, "Download as CBZ" with the ComicInfo.xml and bookmarks checked, the original still sent by the Komga download, and
-the library option `convertToCbz` storing CBZs in the writable library that supersede their sources, once), with
+the conversions ahead of time into the cache and the "Conversions" admin page, the library editor preselecting the writable
+library as conversion target, the library option `convertToCbz` storing CBZs in the writable library that supersede their sources,
+once), with
 screenshots at 1280x800 and 390x844.
 
 Every step fails on a console error, a CSP violation, a failed request or an HTTP error that the step did not provoke on

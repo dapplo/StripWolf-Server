@@ -94,6 +94,19 @@
         InitializeFields();
         var token = Token;
         await TryAsync(async () => _targets = (await Api.LibrariesAsync(token)).Where(l => l.Writable && l.Id != Library?.Id).OrderBy(l => l.Name).ToList());
+        if (Library is null && _targets.Count == 1)
+        {
+            // a new library converts into the only writable library, as the server does by default (StripWolf:ConvertOnScan)
+            _convertTarget = _targets[0].Id;
+            try
+            {
+                _convert = (await Api.ConversionsAsync(token)).ConvertOnScan;
+            }
+            catch (Exception e) when (e is ApiException or HttpRequestException)
+            {
+                _convert = false;
+            }
+        }
     }
 
     private void InitializeFields()
@@ -142,7 +155,7 @@
             _error = Text.ConvertNeedsTarget;
             return;
         }
-        var target = _convertTarget.Length == 0 ? null : _convertTarget;
+        var target = !_convert || _convertTarget.Length == 0 ? null : _convertTarget; // a target without conversion means nothing
         var exclusions = EditField.SplitLines(_exclusions);
         var oneshots = string.IsNullOrWhiteSpace(_oneshots) ? null : _oneshots.Trim();
         _busy = true;
