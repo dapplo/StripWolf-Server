@@ -1,0 +1,174 @@
+using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Data.Sql;
+
+namespace StripWolf.Server.Data.Repositories;
+
+/// <summary>What an admin decided about one file (<c>file_override.action</c>)</summary>
+public enum FileOverride
+{
+    /// <summary>Treat the file as a comic anyway: it is part of the catalogue whatever its classification</summary>
+    Include,
+
+    /// <summary>Keep the file out of the catalogue (reason IGNORED_BY_ADMIN)</summary>
+    Ignore,
+}
+
+/// <summary>
+/// The ignored files list (admins): files that are not part of the catalogue (<c>book.ignored_reason</c>, see <see cref="IgnoreSql"/>),
+/// unclassified PDFs/EPUBs that need a look, and files an admin included by hand; plus the per-file overrides
+/// (<c>file_override</c>, keyed by library and relative path so they survive rescans and recreated book rows).
+/// </summary>
+public sealed class IgnoredFileRepository(Database database)
+{
+    private static readonly string Reason = $"""
+        CASE WHEN b.ignored_reason IS NOT NULL THEN b.ignored_reason
+             WHEN fo.action = 'INCLUDE' THEN '{IgnoredReasons.Included}'
+             WHEN md.status IN ('ERROR', 'UNSUPPORTED') AND md.comment LIKE 'ERR_1002%' THEN '{IgnoredReasons.Encrypted}'
+             WHEN md.status = 'ERROR' THEN '{IgnoredReasons.Unreadable}'
+             WHEN md.status = 'UNSUPPORTED' THEN '{IgnoredReasons.Unsupported}'
+             ELSE '{IgnoredReasons.NeedsALook}' END
+        """;
+
+    private static readonly string Rows = $"""
+        SELECT b.id, b.library_id, l.name AS library_name, {IgnoreSql.RelativePath("b", "l")} AS path, b.name, b.file_size, md.media_type, b.url,
+            md.status, {Reason} AS reason, md.comment, md.content_kind, fo.action, b.created_date,
+            CASE WHEN l.last_scan_date > b.created_date THEN l.last_scan_date ELSE b.created_date END AS last_seen
+        FROM book b JOIN media md ON md.book_id = b.id JOIN library l ON l.id = b.library_id
+        JOIN series_metadata sm ON sm.series_id = b.series_id
+        LEFT JOIN file_override fo ON fo.library_id = b.library_id AND fo.path = {IgnoreSql.RelativePath("b", "l")}
+        WHERE b.deleted_date IS NULL
+          AND (b.ignored_reason IS NOT NULL OR fo.action = 'INCLUDE'
+               OR (fo.action IS NULL AND (md.content_kind = 'UNKNOWN'
+                   OR (md.status IN ('ERROR', 'UNSUPPORTED') AND md.content_kind IS NOT 'TEXT'))))
+        """;
+
+    /// <summary>
+    /// One page of the list, ordered by library name and path. <paramref name="reason"/> filters by one of
+    /// <see cref="IgnoredReasons"/>, <paramref name="search"/> by a part of the file name or path (case-insensitive).
+    /// Only files of libraries (and series) <paramref name="access"/> can see are listed.
+    /// </summary>
+    public Task<KomgaPage<IgnoredFileDto>> ListAsync(LibraryAccess access, PageRequest page, string? libraryId = null, string? reason = null, string? search = null,
+        CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var p = new SqlParams();
+            var where = new List<string> { AccessSql.Books(access.WithIgnored(), p) };
+            var outer = new List<string>();
+            if (!string.IsNullOrEmpty(libraryId))
+            {
+                where.Add($"b.library_id = {p.Add(libraryId)}");
+            }
+            if (!string.IsNullOrEmpty(reason))
+            {
+                outer.Add($"reason = {p.Add(reason)}");
+            }
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                outer.Add($"instr(lower(path), lower({p.Add(search.Trim())})) > 0");
+            }
+            var sql = $"SELECT * FROM ({Rows} AND {string.Join(" AND ", where)}) x" + (outer.Count > 0 ? " WHERE " + string.Join(" AND ", outer) : "");
+            long total;
+            using (var count = session.NewCommand($"SELECT COUNT(*) FROM ({sql})"))
+            {
+                p.ApplyTo(count);
+                total = count.ScalarLong();
+            }
+            var limit = page.Unpaged ? "" : $" LIMIT {page.Size} OFFSET {(long)page.Page * page.Size}";
+            using var command = session.NewCommand($"{sql} ORDER BY library_name COLLATE NOCASE, library_id, path{limit}");
+            p.ApplyTo(command);
+            var content = new List<IgnoredFileDto>();
+            using (var reader = command.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    content.Add(new IgnoredFileDto(
+                        reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4), reader.GetInt64(5),
+                        Format(reader.GetString(6), reader.GetString(7)), reader.GetString(8), reader.GetString(9),
+                        reader.GetString(9) == IgnoredReasons.TextBook ? null : IgnoredReasons.Describe(reader.Str(10)), reader.StrOrNull(11), reader.StrOrNull(12), reader.Time(13), reader.Time(14),
+                        !IgnoredReasons.OutOfCatalogue(reader.GetString(9))));
+                }
+            }
+            return page.Unpaged
+                ? KomgaPage.Create<IgnoredFileDto>(content, 0, (int)Math.Max(total, 20), total, true)
+                : KomgaPage.Create<IgnoredFileDto>(content, page.Page, page.Size, total, true);
+        }, cancellationToken);
+    }
+
+    /// <summary>Counts per reason of the files <paramref name="access"/> can see</summary>
+    public Task<IgnoredSummaryDto> SummaryAsync(LibraryAccess access, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var p = new SqlParams();
+            using var command = session.NewCommand($"SELECT reason, COUNT(*) FROM ({Rows} AND {AccessSql.Books(access.WithIgnored(), p)}) GROUP BY reason");
+            p.ApplyTo(command);
+            var counts = IgnoredReasons.All.ToDictionary(reason => reason, _ => 0, StringComparer.Ordinal);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                counts[reader.GetString(0)] = reader.GetInt32(1);
+            }
+            var ignored = counts.Where(pair => IgnoredReasons.OutOfCatalogue(pair.Key)).Sum(pair => pair.Value);
+            var failed = counts[IgnoredReasons.Unreadable] + counts[IgnoredReasons.Encrypted] + counts[IgnoredReasons.Unsupported];
+            return new IgnoredSummaryDto(ignored, counts[IgnoredReasons.NeedsALook], failed, counts);
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Sets (or with null removes) the admin's decision for the file of a book that <paramref name="access"/> can see, ignored or not,
+    /// and applies it at once (the book joins or leaves the catalogue). False when there is no such book.
+    /// </summary>
+    public Task<bool> SetOverrideAsync(string bookId, FileOverride? action, string? userId, LibraryAccess access, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var p = new SqlParams();
+            using var find = session.NewCommand($"""
+                SELECT b.library_id, {IgnoreSql.RelativePath("b", "l")} FROM book b JOIN library l ON l.id = b.library_id
+                JOIN series_metadata sm ON sm.series_id = b.series_id
+                WHERE b.id = {p.Add(bookId)} AND b.deleted_date IS NULL AND {AccessSql.Books(access.WithIgnored(), p)}
+                """);
+            p.ApplyTo(find);
+            string libraryId, path;
+            using (var reader = find.ExecuteReader())
+            {
+                if (!reader.Read())
+                {
+                    return false;
+                }
+                (libraryId, path) = (reader.GetString(0), reader.GetString(1));
+            }
+            if (action is { } value)
+            {
+                var upsert = session.Command("""
+                    INSERT INTO file_override (library_id, path, action, created_by, created_date) VALUES ($l, $p, $a, $u, $now)
+                    ON CONFLICT (library_id, path) DO UPDATE SET action = excluded.action, created_by = excluded.created_by, created_date = excluded.created_date
+                    """);
+                upsert.P("$l", libraryId).P("$p", path).P("$a", value == FileOverride.Include ? "INCLUDE" : "IGNORE").P("$u", userId).P("$now", session.Now());
+                upsert.ExecuteNonQuery();
+            }
+            else
+            {
+                var delete = session.Command("DELETE FROM file_override WHERE library_id = $l AND path = $p");
+                delete.P("$l", libraryId).P("$p", path);
+                delete.ExecuteNonQuery();
+            }
+            IgnoreSql.Refresh(session, $"b.library_id = $l AND {IgnoreSql.RelativePath("b", "l")} = $p", command => command.P("$l", libraryId).P("$p", path));
+            return true;
+        }, cancellationToken);
+    }
+
+    /// <summary>The display format of a file: from the detected media type, else the extension</summary>
+    public static string Format(string mediaType, string url) => mediaType switch
+    {
+        "application/pdf" => "PDF",
+        "application/epub+zip" => "EPUB",
+        "application/zip" or "application/x-zip-compressed" => "CBZ",
+        "application/x-rar-compressed" or "application/x-rar-compressed; version=4" or "application/vnd.rar" => "CBR",
+        "application/x-7z-compressed" => "CB7",
+        "application/x-tar" => "CBT",
+        _ => Path.GetExtension(url).TrimStart('.').ToUpperInvariant() is { Length: > 0 and <= 8 } extension ? extension : "?",
+    };
+}

@@ -150,6 +150,7 @@ public sealed class LibraryScanner(
             ? (await scans.ListBookFilesAsync(libraryId, cancellationToken)).Where(book => !book.Deleted).Select(book => book.Id).ToList()
             : await scans.ListBooksToAnalyzeAsync(libraryId, cancellationToken: cancellationToken);
         var analyzed = await AnalyzeBooksAsync(library, toAnalyze, cancellationToken);
+        await libraries.SetLastScanAsync(libraryId, cancellationToken);
 
         if (library.EmptyTrashAfterScan)
         {
@@ -274,7 +275,7 @@ public sealed class LibraryScanner(
         foreach (var row in pending)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (await books.GetFileInfoAsync(row.Id, LibraryAccess.All, cancellationToken) is { } info)
+            if (await books.GetFileInfoAsync(row.Id, LibraryAccess.System, cancellationToken) is { } info)
             {
                 await processor.HashAsync(info, library, cancellationToken);
             }
@@ -290,7 +291,7 @@ public sealed class LibraryScanner(
         foreach (var bookId in bookIds)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (await books.GetFileInfoAsync(bookId, LibraryAccess.All, cancellationToken) is not { Deleted: false } info)
+            if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, cancellationToken) is not { Deleted: false } info)
             {
                 continue;
             }

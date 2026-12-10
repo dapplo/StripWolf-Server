@@ -23,6 +23,8 @@
             </div>
             <fieldset class="convert-options">
                 <legend>@Text.ConvertLegend</legend>
+                <label class="check"><input type="checkbox" role="switch" @bind="_includeText" aria-describedby="lib-include-text-hint" data-testid="include-text-switch" /> @Text.IncludeTextBooks</label>
+                <span id="lib-include-text-hint" class="hint">@Text.IncludeTextBooksHint</span>
                 <label class="check"><input type="checkbox" role="switch" @bind="_convert" aria-describedby="lib-convert-hint" data-testid="convert-switch" /> @Text.ConvertToCbz</label>
                 <span id="lib-convert-hint" class="hint">@Text.ConvertToCbzHint</span>
                 @if (_convert)
@@ -33,8 +35,8 @@
                             @foreach (var target in _targets) { <option value="@target.Id">@target.Name</option> }
                         </select>
                         <span id="lib-convert-target-hint" class="hint">@Text.ConvertTargetHint</span></div>
-                    <label class="check"><input type="checkbox" role="switch" @bind="_convertText" aria-describedby="lib-convert-text-hint" /> @Text.ConvertTextBooks</label>
-                    <span id="lib-convert-text-hint" class="hint">@Text.ConvertTextBooksHint</span>
+                    <label class="check @(_includeText ? "" : "disabled")"><input type="checkbox" role="switch" @bind="_convertText" disabled="@(!_includeText)" aria-describedby="lib-convert-text-hint" data-testid="convert-text-switch" /> @Text.ConvertTextBooks</label>
+                    <span id="lib-convert-text-hint" class="hint">@(_includeText ? Text.ConvertTextBooksHint : Text.ConvertTextBooksNeedsInclude)</span>
                 }
             </fieldset>
             <div class="grid-2">
@@ -81,7 +83,7 @@
 
     private string _name = "", _root = "", _interval = "EVERY_6H", _cover = "FIRST", _exclusions = "", _oneshots = "";
     private bool _scanOnStartup, _forceModified, _emptyTrash, _hashFiles = true, _dimensions = true, _cbx = true, _pdf = true, _epub = true,
-        _ciBook = true, _ciSeries = true, _ciCollection = true, _ciReadList = true, _ciAppendVolume = true, _artwork = true, _writable, _convert, _convertText;
+        _ciBook = true, _ciSeries = true, _ciCollection = true, _ciReadList = true, _ciAppendVolume = true, _artwork = true, _writable, _convert, _convertText, _includeText;
     private string _convertTarget = "";
     private List<LibraryDto> _targets = [];
     private string? _error;
@@ -124,6 +126,7 @@
         _convert = l.ConvertToCbz;
         _convertTarget = l.ConvertTargetLibraryId ?? "";
         _convertText = l.ConvertTextBooks;
+        _includeText = l.IncludeTextBooks;
     }
 
     private async Task SaveAsync()
@@ -153,7 +156,7 @@
                 EmptyTrashAfterScan = _emptyTrash, HashFiles = _hashFiles, AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub,
                 ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries, ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList,
                 ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportLocalArtwork = _artwork, Writable = _writable,
-                ConvertToCbz = _convert, ConvertTargetLibraryId = target, ConvertTextBooks = _convertText,
+                ConvertToCbz = _convert, ConvertTargetLibraryId = target, ConvertTextBooks = _convertText, IncludeTextBooks = _includeText,
             };
             ok = await TryAsync(() => Api.CreateLibraryAsync(body), Text.Saved);
         }
@@ -167,6 +170,7 @@
                 AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub, ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries,
                 ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList, ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportLocalArtwork = _artwork,
                 Writable = _writable, ConvertToCbz = _convert, ConvertTargetLibraryId = new Optional<string?>(target), ConvertTextBooks = _convertText,
+                IncludeTextBooks = _includeText,
             };
             ok = await TryAsync(() => Api.UpdateLibraryAsync(Library.Id, body), Text.Saved);
         }

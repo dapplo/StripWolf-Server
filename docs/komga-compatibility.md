@@ -61,6 +61,12 @@ Deliberate additions for PDF and EPUB (`docs/stripwolf-api.md`, "CBZ from PDF an
   `convertTargetLibraryId` (string or `null`: the writable library the CBZs go to; `null` = next to the originals) and
   `convertTextBooks` (bool, default `false`: text PDFs too), also in `LibraryCreationDto` and `LibraryUpdateDto` (absent keeps the
   value, `null` clears the target). `convertToCbz: true` without a writable place is 400.
+- Text books (`contentKind` `TEXT`) are not part of the catalogue unless the library has the StripWolf field
+  `includeTextBooks` (bool, last field of `LibraryDto`, default `false`; also in `LibraryCreationDto` and `LibraryUpdateDto`,
+  absent keeps the value): the Komga API does not list, count, search or serve them (404 by id, except for admins), and a series of
+  only text books does not exist for it. Komga lists them. `convertTextBooks` only has an effect when `includeTextBooks` is on.
+  Unreadable and unsupported files stay listed with their `media.status`, as in Komga; admins see them on the ignored files list
+  as well (`docs/stripwolf-api.md`, "Ignored files").
 - `GET /api/v1/books/{id}/file` always sends the original file; the CBZ is a StripWolf endpoint
   (`/api/stripwolf/v1/books/{id}/file?format=cbz`).
 
@@ -135,6 +141,7 @@ Deliberate additions for writable libraries and uploads (`docs/stripwolf-api.md`
 | `POST uploads`, `GET`/`HEAD`/`PATCH`/`DELETE uploads/{id}`, `POST uploads/{id}/complete` | `UploadCreateDto`, `UploadSessionDto`, `UploadRepository`, host `UploadService` | done (`UPLOAD` role) |
 | `POST libraries/{id}/books` (multipart) | `UploadService.UploadDirectAsync` | done (`UPLOAD` role) |
 | `GET libraries/{id}/folders` | `LibraryFoldersDto`, `UploadRepository.ListSeriesFoldersAsync` | done (`UPLOAD` role) |
+| `GET ignored`, `GET ignored/summary`, `POST`/`DELETE ignored/{id}/include`, `POST`/`DELETE books/{id}/ignore` | `IgnoredFileDto`, `IgnoredSummaryDto`, `IgnoredFileRepository` | done (admins) |
 | `GET books/{id}/file`, `DELETE books/{id}` | `BookFileStateDto`, `UploadRepository.GetFileStateAsync`, `DeleteBookAsync` | done |
 
 Wire formats with examples: `docs/stripwolf-api.md`.

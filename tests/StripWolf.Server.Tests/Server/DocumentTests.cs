@@ -49,7 +49,8 @@ public sealed class DocumentServer : TestServer, IAsyncLifetime
 
         AdminKey = await UploadServer.ClaimAndKeyAsync(this);
         using var admin = WithApiKey(AdminKey);
-        DocsId = (await JsonAsync(await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Docs", root = LibraryPath })))["id"]!.GetValue<string>();
+        // text books listed as before (includeTextBooks); IgnoredFileTests cover the default
+        DocsId = (await JsonAsync(await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Docs", root = LibraryPath, includeTextBooks = true })))["id"]!.GetValue<string>();
         var otherId = (await JsonAsync(await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Other", root = OtherLibraryPath })))["id"]!.GetValue<string>();
         ReaderKey = await DocumentTests.UserAsync(this, admin, "reader@example.com", ["PAGE_STREAMING", "FILE_DOWNLOAD"], [otherId]);
         NoDownloadKey = await DocumentTests.UserAsync(this, admin, "nodownload@example.com", ["PAGE_STREAMING"], null);
@@ -386,9 +387,10 @@ public class LibraryConversionTests
         var targetBooks = await BooksAsync(admin, target);
         Assert.Equal(2, targetBooks.Count);
         Assert.All(targetBooks, book => Assert.Equal("READY", book!["media"]!["status"]!.GetValue<string>()));
-        // the sources are superseded (hidden from lists) but stay on disk
-        var sourceBooks = (await BooksAsync(admin, source)).Select(book => book!["name"]!.GetValue<string>()).Order().ToList();
-        Assert.Equal(["Notes", "Novel"], sourceBooks);
+        // the sources are superseded (hidden from lists) but stay on disk; the text books are ignored files
+        Assert.Empty(await BooksAsync(admin, source));
+        var ignored = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/ignored?library_id={source}", Ct)))["content"]!.AsArray();
+        Assert.Equal(["Saga/Notes.pdf", "Saga/Novel.epub"], ignored.Select(file => file!["path"]!.GetValue<string>()).Order());
         Assert.True(File.Exists(pdfPath));
         var cbzId = targetBooks.Single(book => book!["name"]!.GetValue<string>() == "Saga 1")!["id"]!.GetValue<string>();
         var state = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{cbzId}/file", Ct));
@@ -436,9 +438,13 @@ public class LibraryConversionTests
         Assert.True(File.Exists(Path.Combine(server.LibraryPath, "Solo", "Solo.pdf")));
         Assert.False(File.Exists(Path.Combine(server.LibraryPath, "Solo", "Words.cbz")));
         var books = (await BooksAsync(admin, library)).Select(book => (book!["name"]!.GetValue<string>(), book["media"]!["mediaType"]!.GetValue<string>())).Order().ToList();
-        Assert.Equal([("Solo", "application/zip"), ("Words", "application/pdf")], books);
+        Assert.Equal([("Solo", "application/zip")], books); // the text PDF is an ignored file
 
+        // convertTextBooks alone does nothing: text books are not in the catalogue
         (await admin.PatchAsJsonAsync($"/api/v1/libraries/{library}", new { convertTextBooks = true }, Ct)).EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(server);
+        Assert.False(File.Exists(Path.Combine(server.LibraryPath, "Solo", "Words.cbz")));
+        (await admin.PatchAsJsonAsync($"/api/v1/libraries/{library}", new { includeTextBooks = true }, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         Assert.True(File.Exists(Path.Combine(server.LibraryPath, "Solo", "Words.cbz")));
         Assert.Equal(2, (await BooksAsync(admin, library)).Count);

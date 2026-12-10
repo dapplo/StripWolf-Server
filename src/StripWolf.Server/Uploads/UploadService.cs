@@ -491,7 +491,7 @@ public sealed class UploadService(
             logger.LogInformation("Upload by {User} stored as book {Book} in library {Library} ({Format}, {Pages} pages)",
                 user.Id, registered.BookId, library.Name, format, analysis.Pages.Count);
             var book = await books.GetAsync(registered.BookId, user.Id, user.Access, CancellationToken.None)
-                ?? await books.GetAsync(registered.BookId, user.Id, LibraryAccess.All, CancellationToken.None)
+                ?? await books.GetAsync(registered.BookId, user.Id, LibraryAccess.System, CancellationToken.None)
                 ?? throw new InvalidOperationException("The stored book is gone");
             return (book, created);
         }

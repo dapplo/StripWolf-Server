@@ -147,7 +147,7 @@ public sealed class BookProcessor(
     /// </summary>
     public async Task RefreshPagesAsync(string bookId, string path, ComicInfo comicInfo, LibraryDto library, CancellationToken cancellationToken)
     {
-        if (!library.ImportComicInfoBook || await books.GetPageInfosAsync(bookId, LibraryAccess.All, cancellationToken) is not { Count: > 0 } pages)
+        if (!library.ImportComicInfoBook || await books.GetPageInfosAsync(bookId, LibraryAccess.System, cancellationToken) is not { Count: > 0 } pages)
         {
             return;
         }

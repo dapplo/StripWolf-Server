@@ -544,3 +544,58 @@ priority, and stores each CBZ as a real book through the same path as uploads:
 - The source's file state (size and modification time) is recorded: rescans never convert a book twice, and a changed source is
   converted again, replacing the earlier CBZ (same book id). A source that an upload already supersedes is not converted; an
   existing file of the same name in the target folder is never overwritten (the conversion fails and is retried later).
+
+## Ignored files
+
+The catalogue is for comics. Text books (`contentKind` `TEXT`) are kept out of it unless their library has `includeTextBooks`
+(`docs/komga-compatibility.md`): they are absent from every list, search, count, read list, collection and from `sync` (a book
+that becomes ignored arrives in `deleted.books`, a series that only holds ignored books in `deleted.series`; both come back as
+changes when included). By id only admins reach them. Admins see these files, and the ones that need a look, on a list and can
+override the decision per file. All endpoints below need the `ADMIN` role (**403** otherwise) and see only the libraries the
+admin's own access covers (an id outside it is **404**).
+
+Reasons (`reason`):
+
+| Reason | In the catalogue | Meaning |
+|---|---|---|
+| `TEXT_BOOK` | no | a PDF or EPUB of text, library without `includeTextBooks` |
+| `IGNORED_BY_ADMIN` | no | an admin chose "Ignore" for the file |
+| `NEEDS_A_LOOK` | yes | a PDF or EPUB the classification could not decide (`UNKNOWN`) |
+| `UNREADABLE` | yes | analysis failed (`media.status` `ERROR`) |
+| `ENCRYPTED` | yes | a password-protected PDF |
+| `UNSUPPORTED` | yes | a file the server cannot show (`media.status` `UNSUPPORTED`) |
+| `INCLUDED` | yes | an admin chose "Treat as comic"; listed so it can be undone |
+
+A failed or unclassified file disappears from the list once an admin decides (include or ignore).
+
+### GET ignored
+
+Query: `library_id` (optional), `reason` (optional, one of the above, else **400**), `search` (part of the relative path, case
+insensitive, at most 200 characters), `page`, `size` (default 20, at most 2000). Ordered by library name, then path. Answers a
+Komga page (`Cache-Control: no-store`) of:
+
+```json
+{
+  "id": "0SG4XXGXSPHTY", "libraryId": "0SG4X9P7Q1AB2", "libraryName": "Comics", "path": "Novels/Night Train.epub",
+  "name": "Night Train", "size": 412337, "format": "EPUB", "mediaStatus": "UNSUPPORTED", "reason": "TEXT_BOOK",
+  "detail": null, "contentKind": "TEXT", "override": null,
+  "firstSeen": "2026-12-01T08:15:30Z", "lastSeen": "2026-12-10T03:00:12Z", "inCatalogue": false
+}
+```
+
+`id` is the book id (download with `GET /api/v1/books/{id}/file`); `detail` explains a failure in words (Komga's comment codes such
+as `ERR_1002` translated); `override` is `INCLUDE`, `IGNORE` or `null`; `lastSeen` is the end of the library's last scan.
+
+### GET ignored/summary
+
+`{"ignored": 2, "needsALook": 1, "failed": 0, "reasons": {"TEXT_BOOK": 2, "IGNORED_BY_ADMIN": 0, ...}}`: `ignored` counts the files
+out of the catalogue, `needsALook` and `failed` the ones that still need a decision (the admin navigation badge shows the sum of
+these two).
+
+### POST / DELETE ignored/{id}/include, POST / DELETE books/{id}/ignore
+
+`POST ignored/{id}/include` treats the file as a comic: it joins the catalogue at once (its series appears, sync sends it).
+`POST books/{id}/ignore` takes any book out of the catalogue. `DELETE` on either removes the decision, and the automatic one
+applies again. The decision is stored by library and path relative to the library root, so it survives rescans, re-analysis and a
+changed or re-added file; it goes with the library. **204**, or **404** for an unknown id.
+

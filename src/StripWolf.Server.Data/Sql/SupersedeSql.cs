@@ -20,14 +20,19 @@ internal static class SupersedeSql
             """;
     }
 
-    /// <summary>The negation of <see cref="HiddenFor"/>: the book is listed for the caller</summary>
-    public static string ListedFor(LibraryAccess access, SqlParams p, string alias = "b") => "NOT " + HiddenFor(access, p, alias);
+    /// <summary>
+    /// The book is listed for the caller: not hidden by a replacement (the negation of <see cref="HiddenFor"/>) and not an ignored
+    /// file (for book aliases that do not go through <see cref="AccessSql.Books"/>, such as the next book of on-deck)
+    /// </summary>
+    public static string ListedFor(LibraryAccess access, SqlParams p, string alias = "b") =>
+        (access.IncludeIgnored ? "" : $"{alias}.ignored_reason IS NULL AND ") + "NOT " + HiddenFor(access, p, alias);
 
     /// <summary>
-    /// For the series aggregates (book count, read counters) that do not depend on the user: the book has no live replacement at all.
+    /// For the series aggregates (book count, read counters) that do not depend on the user: the book is part of the catalogue (not an
+    /// ignored file) and has no live replacement at all.
     /// </summary>
-    public static string NotSuperseded(string alias) =>
-        $"NOT EXISTS (SELECT 1 FROM book sup WHERE sup.supersedes_book_id = {alias}.id AND sup.deleted_date IS NULL)";
+    public static string Counted(string alias) =>
+        $"{alias}.ignored_reason IS NULL AND NOT EXISTS (SELECT 1 FROM book sup WHERE sup.supersedes_book_id = {alias}.id AND sup.deleted_date IS NULL)";
 
     /// <summary>
     /// After replacements were added, deleted or restored: refreshes the series of their originals (counts, read counters) and logs

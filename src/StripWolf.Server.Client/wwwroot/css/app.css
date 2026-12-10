@@ -603,3 +603,34 @@ label.btn { cursor: pointer; }
 .writable-switch .check { font-weight: 600; }
 .lock-note { display: inline-flex; vertical-align: -2px; margin-right: 4px; color: var(--text-muted); }
 .lock-note svg { width: 14px; height: 14px; }
+
+/* ---------- ignored files (administration) ---------- */
+.page-intro { max-width: 75ch; margin-top: -8px; }
+.ignored-filters { display: grid; grid-template-columns: minmax(160px, 260px) minmax(200px, 1fr); gap: 0 12px; max-width: 720px; }
+.reason-chips { margin-bottom: 14px; }
+button.chip { border: 1px solid transparent; cursor: pointer; font: inherit; font-size: .85rem; min-height: 30px; }
+button.chip:hover { background: var(--border); }
+button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.chip .count { opacity: .75; font-variant-numeric: tabular-nums; }
+.tag-warn { background: color-mix(in srgb, var(--danger) 18%, transparent); color: var(--danger); }
+.ignored-table .file-cell { min-width: 0; }
+.ignored-table .file-name { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.ignored-table .file-path { display: block; overflow-wrap: anywhere; }
+.ignored-table .detail { display: block; margin-top: 4px; max-width: 40ch; }
+.ignored-table td.actions { display: table-cell; white-space: nowrap; text-align: right; }
+.ignored-table td.nowrap { white-space: nowrap; }
+.ignored-table td.actions .btn { margin-left: 4px; vertical-align: middle; }
+.ignored-table .label-sm { display: none; }
+.pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 16px 0; }
+.check.disabled { opacity: .55; }
+@media (max-width: 700px) {
+    .ignored-filters { grid-template-columns: 1fr; }
+    .ignored-table thead { display: none; }
+    .ignored-table, .ignored-table tbody, .ignored-table tr, .ignored-table td { display: block; width: 100%; }
+    .ignored-table tr { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 10px; background: var(--bg-raised); }
+    .ignored-table td { border: 0; padding: 3px 0; }
+    .ignored-table td.actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-start; padding-top: 8px; white-space: normal; }
+    .ignored-table td.actions .btn { margin-left: 0; }
+    .ignored-table .label-sm { display: inline; color: var(--text-muted); }
+    .ignored-table .detail { max-width: none; }
+}

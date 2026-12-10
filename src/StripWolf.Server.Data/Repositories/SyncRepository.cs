@@ -217,7 +217,8 @@ public sealed class SyncRepository(Database database)
         var p = new SqlParams();
         using var command = session.NewCommand($"""
             SELECT b.id FROM book b JOIN series_metadata sm ON sm.series_id = b.series_id
-            WHERE b.id IN (SELECT value FROM json_each({p.Add(Db.JsonArray(bookIds))})) AND {AccessSql.Books(access, p)} AND {SupersedeSql.HiddenFor(access, p)}
+            WHERE b.id IN (SELECT value FROM json_each({p.Add(Db.JsonArray(bookIds))})) AND {AccessSql.Books(access.WithIgnored(), p)}
+              AND (b.ignored_reason IS NOT NULL OR {SupersedeSql.HiddenFor(access, p)})
             """);
         p.ApplyTo(command);
         using var reader = command.ExecuteReader();
@@ -226,6 +227,28 @@ public sealed class SyncRepository(Database database)
             hidden.Add(reader.GetString(0));
         }
         return hidden;
+    }
+
+    /// <summary>Series the caller could see that are made only of ignored files: they left the catalogue "as if deleted"</summary>
+    private static HashSet<string> IgnoredSeries(DbSession session, IReadOnlyCollection<string> seriesIds, LibraryAccess access)
+    {
+        var ignored = new HashSet<string>(StringComparer.Ordinal);
+        if (seriesIds.Count == 0)
+        {
+            return ignored;
+        }
+        var p = new SqlParams();
+        using var command = session.NewCommand($"""
+            SELECT s.id FROM series s JOIN series_metadata sm ON sm.series_id = s.id
+            WHERE s.id IN (SELECT value FROM json_each({p.Add(Db.JsonArray(seriesIds))})) AND {AccessSql.Series(access.WithIgnored(), p)} AND s.ignored = 1
+            """);
+        p.ApplyTo(command);
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            ignored.Add(reader.GetString(0));
+        }
+        return ignored;
     }
 
     private static long MinimumCursor(DbSession session)
@@ -293,7 +316,15 @@ public sealed class SyncRepository(Database database)
             (deleted ? gone : live).Add(id);
         }
 
-        // Books superseded by a replacement the caller sees are hidden "as if deleted": listed as deletions
+        // Series of only ignored files left the catalogue: listed as deletions
+        var ignoredSeries = IgnoredSeries(session, series, access);
+        if (ignoredSeries.Count > 0)
+        {
+            series.RemoveAll(ignoredSeries.Contains);
+            deletedSeries.AddRange(ignoredSeries);
+        }
+
+        // Books superseded by a replacement the caller sees, and ignored files, are hidden "as if deleted": listed as deletions
         var hidden = HiddenBooks(session, books, access);
         if (hidden.Count > 0)
         {

@@ -1,0 +1,205 @@
+@page "/admin/ignored"
+@inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
+
+<PageTitle>@Text.IgnoredFiles · @Text.AppName</PageTitle>
+
+<AdminOnly>
+    <div class="page-head"><h1 tabindex="-1">@Text.IgnoredFiles</h1></div>
+    <p class="muted page-intro">@Text.IgnoredIntro</p>
+
+    <div class="ignored-filters">
+        <div class="field"><label for="ignored-library">@Text.Library</label>
+            <select id="ignored-library" @bind="_libraryId" @bind:after="ReloadAsync">
+                <option value="">@Text.AllLibraries</option>
+                @foreach (var library in Session.Libraries) { <option value="@library.Id">@library.Name</option> }
+            </select></div>
+        <div class="field"><label for="ignored-search">@Text.SearchByName</label>
+            <input id="ignored-search" type="search" @bind="_search" @bind:event="oninput" @bind:after="SearchChangedAsync" maxlength="200" placeholder="@Text.IgnoredSearchPlaceholder" /></div>
+    </div>
+    <div class="chips reason-chips" role="group" aria-label="@Text.IgnoredReason">
+        <button type="button" class="chip @(_reason is null ? "accent" : "")" aria-pressed="@(_reason is null ? "true" : "false")" data-testid="reason-ALL" @onclick="() => SetReasonAsync(null)">
+            @Text.AllReasons @if (_summary is not null) { <span class="count">@_summary.Reasons.Values.Sum()</span> }
+        </button>
+        @foreach (var reason in IgnoredReasons.All)
+        {
+            var count = _summary?.Reasons.GetValueOrDefault(reason) ?? 0;
+            if (count == 0 && _reason != reason)
+            {
+                continue;
+            }
+            <button type="button" class="chip @(_reason == reason ? "accent" : "")" aria-pressed="@(_reason == reason ? "true" : "false")" data-testid="@($"reason-{reason}")" @onclick="() => SetReasonAsync(_reason == reason ? null : reason)">
+                @Text.IgnoredReasonName(reason) <span class="count">@count</span>
+            </button>
+        }
+    </div>
+
+    @if (_page is null)
+    {
+        <div class="spinner"></div>
+    }
+    else if (_page.Content.Count == 0)
+    {
+        <div class="empty">@(_reason is null && string.IsNullOrWhiteSpace(_search) && _libraryId.Length == 0 ? Text.IgnoredNone : Text.NothingFound)</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table ignored-table" data-testid="ignored-table">
+                <thead>
+                    <tr>
+                        <th scope="col">@Text.File</th>
+                        <th scope="col">@Text.IgnoredReason</th>
+                        <th scope="col">@Text.Format</th>
+                        <th scope="col">@Text.Seen</th>
+                        <th scope="col"><span class="visually-hidden">@Text.Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var file in _page.Content)
+                    {
+                        <tr @key="file.Id" data-path="@file.Path">
+                            <td class="file-cell">
+                                <span class="file-name">@file.Name</span>
+                                <span class="muted small mono file-path">@file.LibraryName: @file.Path</span>
+                            </td>
+                            <td>
+                                <span class="chip @ReasonClass(file.Reason)">@Text.IgnoredReasonName(file.Reason)</span>
+                                @if (file.Detail is { } detail)
+                                {
+                                    <span class="muted small detail">@detail</span>
+                                }
+                            </td>
+                            <td class="small nowrap"><span class="label-sm">@Text.Format: </span>@file.Format · @Text.Bytes(file.Size)</td>
+                            <td class="small nowrap"><span class="label-sm">@Text.Seen: </span>@Seen(file)</td>
+                            <td class="actions">
+                                @if (file.Override is null && file.Reason != IgnoredReasons.Included)
+                                {
+                                    @if (!file.InCatalogue)
+                                    {
+                                        <button type="button" class="btn small primary" data-testid="include" disabled="@_busy" @onclick="() => IncludeAsync(file)"><Icon Name="check" /> @Text.Include</button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="btn small" data-testid="keep" disabled="@_busy" title="@Text.KeepHint" @onclick="() => IncludeAsync(file)"><Icon Name="check" /> @Text.Keep</button>
+                                        <button type="button" class="btn small" data-testid="ignore" disabled="@_busy" @onclick="() => IgnoreAsync(file)">@Text.IgnoreFile</button>
+                                    }
+                                }
+                                else
+                                {
+                                    <button type="button" class="btn small" data-testid="undo" disabled="@_busy" title="@Text.UndoDecisionHint" @onclick="() => ResetAsync(file)"><Icon Name="undo" /> @Text.UndoDecision</button>
+                                }
+                                <a class="btn small" href="@ApiClient.FileUrl(file.Id)" download="@System.IO.Path.GetFileName(file.Path)" aria-label="@($"{Text.Download}: {file.Name}")" title="@Text.Download"><Icon Name="download" /></a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (_page.TotalPages > 1)
+        {
+            <nav class="pager" aria-label="@Text.Pages">
+                <button type="button" class="btn small" disabled="@_page.First" @onclick="() => GoAsync(_pageNumber - 1)"><Icon Name="chevron-left" /> @Text.Previous</button>
+                <span class="muted small">@Text.PageOf(_pageNumber + 1, _page.TotalPages)</span>
+                <button type="button" class="btn small" disabled="@_page.Last" @onclick="() => GoAsync(_pageNumber + 1)">@Text.Next <Icon Name="chevron-right" /></button>
+            </nav>
+        }
+    }
+</AdminOnly>
+
+@code {
+    private static string Seen(IgnoredFileDto file)
+    {
+        var first = Text.Date(file.FirstSeen);
+        var last = Text.Date(file.LastSeen);
+        return first == last ? first : $"{first} – {last}";
+    }
+
+    private const int PageSize = 50;
+    private KomgaPage<IgnoredFileDto>? _page;
+    private IgnoredSummaryDto? _summary;
+    private string _libraryId = "";
+    private string _search = "";
+    private string? _reason;
+    private int _pageNumber;
+    private bool _busy;
+    private CancellationTokenSource? _debounce;
+
+    protected override Task OnInitializedAsync() => Session.IsAdmin ? ReloadAsync() : Task.CompletedTask;
+
+    private async Task ReloadAsync()
+    {
+        _pageNumber = 0;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var token = RestartToken();
+        await TryAsync(async () =>
+        {
+            var page = await Api.IgnoredFilesAsync(_libraryId, _reason, _search, _pageNumber, PageSize, token);
+            var summary = await Api.IgnoredSummaryAsync(token);
+            _page = page;
+            _summary = summary;
+        });
+        await Session.RefreshIgnoredAsync();
+    }
+
+    private async Task SearchChangedAsync()
+    {
+        _debounce?.Cancel();
+        var debounce = _debounce = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(300, debounce.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        await ReloadAsync();
+    }
+
+    private Task SetReasonAsync(string? reason)
+    {
+        _reason = reason;
+        return ReloadAsync();
+    }
+
+    private Task GoAsync(int page)
+    {
+        _pageNumber = Math.Max(0, page);
+        return LoadAsync();
+    }
+
+    private Task IncludeAsync(IgnoredFileDto file) => ChangeAsync(() => Api.IncludeFileAsync(file.Id), Text.IncludedToast(file.Name));
+
+    private Task IgnoreAsync(IgnoredFileDto file) => ChangeAsync(() => Api.IgnoreBookAsync(file.Id), Text.IgnoredToast(file.Name));
+
+    private Task ResetAsync(IgnoredFileDto file) => ChangeAsync(() => Api.ResetFileAsync(file.Id), Text.UndoneToast(file.Name));
+
+    private async Task ChangeAsync(Func<Task> action, string message)
+    {
+        _busy = true;
+        if (await TryAsync(action, message))
+        {
+            await LoadAsync();
+        }
+        _busy = false;
+    }
+
+    private static string ReasonClass(string reason) => reason switch
+    {
+        IgnoredReasons.Included => "tag-ok",
+        IgnoredReasons.NeedsALook => "accent",
+        IgnoredReasons.Unreadable or IgnoredReasons.Encrypted or IgnoredReasons.Unsupported => "tag-warn",
+        _ => "",
+    };
+
+    public override void Dispose()
+    {
+        _debounce?.Cancel();
+        base.Dispose();
+    }
+}

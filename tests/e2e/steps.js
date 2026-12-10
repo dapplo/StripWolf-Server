@@ -903,11 +903,50 @@ step('documents', async (state) => {
   ]);
   assert.equal(created.status(), 200);
   const library = state.docsLibrary = (await created.json()).id;
-  const books = await waitFor(async () => {
+  // text books are not part of the catalogue: only the comic PDF and the comic EPUB are listed
+  const comics = await waitFor(async () => {
     const r = await api(page, 'GET', `/api/v1/books?library_id=${library}&unpaged=true`);
     const list = r.json?.content ?? [];
-    return list.length === 4 && list.every((b) => !['UNKNOWN', 'OUTDATED'].includes(b.media.status)) && list;
+    const ignored = (await api(page, 'GET', `/api/stripwolf/v1/ignored?library_id=${library}&reason=TEXT_BOOK`)).json?.content ?? [];
+    return list.length === 2 && ignored.length === 2 && list.every((b) => !['UNKNOWN', 'OUTDATED'].includes(b.media.status)) && list;
   }, 'the document scan', 60000);
+  assert.deepEqual(comics.map((b) => b.name).sort(), ['Paper Planes 01', 'Paper Planes 02']);
+  const search = (await api(page, 'POST', '/api/v1/books/list', { fullTextSearch: 'Night Train' })).json;
+  assert.equal(search.content.length, 0, 'an ignored text book is not found by search');
+
+  // the Ignored files page lists them; "Treat as comic" brings them into the catalogue
+  await page.goto('/admin/ignored');
+  const table = page.getByTestId('ignored-table');
+  const novelRow = table.locator('tr[data-path="Reading/Night Train.epub"]');
+  const guideRow = table.locator('tr[data-path="Reading/Field Guide.pdf"]');
+  await novelRow.waitFor();
+  await guideRow.waitFor();
+  await novelRow.getByText('Text book').waitFor();
+  await page.getByTestId('reason-TEXT_BOOK').click();
+  await waitFor(async () => (await table.locator('tbody tr').count()) === 2, 'the text book filter');
+  await page.getByTestId('reason-TEXT_BOOK').click();
+  await shot(page, 'ignored-files');
+  const mobile = await newPage(state.browser, 'ignored-mobile', { width: 390, height: 844 });
+  await signIn(mobile, admin);
+  await mobile.goto('/admin/ignored');
+  await mobile.getByTestId('ignored-table').locator('tr[data-path="Reading/Night Train.epub"]').waitFor();
+  await shot(mobile, 'ignored-files');
+  await assertNoOverflow(mobile, 'ignored files');
+  await mobile.context().close();
+  // the download link of an ignored file works for admins
+  const novelId = (await api(page, 'GET', `/api/stripwolf/v1/ignored?library_id=${library}&search=Night`)).json.content[0].id;
+  const href = await novelRow.getByRole('link', { name: /Download/ }).getAttribute('href');
+  const fileStatus = await page.evaluate(async (url) => (await fetch(url)).status, href);
+  assert.equal(fileStatus, 200);
+  await novelRow.getByTestId('include').click();
+  await novelRow.getByText('Treated as comic').waitFor();
+  await guideRow.getByTestId('include').click();
+  await guideRow.getByText('Treated as comic').waitFor();
+  const books = await waitFor(async () => {
+    const list = (await api(page, 'GET', `/api/v1/books?library_id=${library}&unpaged=true`)).json?.content ?? [];
+    return list.length === 4 && list;
+  }, 'the included text books');
+  assert.ok(books.some((b) => b.id === novelId));
   const media = Object.fromEntries(books.map((b) => [b.name, [b.media.status, b.media.mediaProfile, b.media.contentKind, b.media.pagesCount]]));
   assert.deepEqual(media['Paper Planes 01'], ['READY', 'PDF', 'COMIC', 8]);
   assert.deepEqual(media['Paper Planes 02'], ['READY', 'EPUB', 'COMIC', 6]);
@@ -964,6 +1003,19 @@ step('documents', async (state) => {
   await page.goto(`/book/${guide.id}`);
   await page.getByTestId('format').getByText('PDF (text)').waitFor();
   await page.getByText('This PDF is mostly text.').waitFor();
+
+  // undo: the text books leave the catalogue again
+  await page.goto('/admin/ignored');
+  for (const path of ['Reading/Night Train.epub', 'Reading/Field Guide.pdf']) {
+    const row = page.getByTestId('ignored-table').locator(`tr[data-path="${path}"]`);
+    await row.getByTestId('undo').click();
+    await row.getByText('Text book').waitFor();
+  }
+  await waitFor(async () => (await api(page, 'GET', `/api/v1/books?library_id=${library}&unpaged=true`)).json.content.length === 2, 'the text books gone again');
+  const undo404 = allow(404, new RegExp(`^/api/v1/books/${novel.id}$`));
+  await page.goto('/');
+  await page.waitForTimeout(200);
+  undo404();
 
   // download as CBZ: prepared on request (or already, because the reader opened the PDF), then a real download
   await page.goto(`/book/${pdf.id}`);
@@ -1027,7 +1079,7 @@ step('library-convert', async (state) => {
   assert.ok(fs.existsSync(path.join(uploadRoot, 'Paper Planes', 'Paper Planes 01.cbz')));
   assert.ok(fs.existsSync(path.join(docsRoot, 'Paper Planes', 'Paper Planes 01.pdf')), 'the original stays');
   const left = (await api(page, 'GET', `/api/v1/books?library_id=${state.docsLibrary}&unpaged=true`)).json.content.map((b) => b.name).sort();
-  assert.deepEqual(left, ['Field Guide', 'Night Train']);
+  assert.deepEqual(left, [], 'the comics are superseded by their CBZs and the text books are ignored files');
   const cbz = converted.find((b) => b.name === 'Paper Planes 01');
   assert.equal(cbz.media.pagesCount, 8);
   await page.goto(`/book/${cbz.id}`);

@@ -67,6 +67,11 @@ Besides the routes in `komga-compatibility.md` the client uses:
   every 2 s until `ready`, then a plain link to `file?format=cbz`); the library editor sets `convertToCbz`,
   `convertTargetLibraryId` (writable libraries only) and `convertTextBooks`. Against Komga the fields are absent: PDFs and EPUBs
   behave as before.
+- The ignored files list (`docs/stripwolf-api.md`, "Ignored files"): the admin page `/admin/ignored` (filters by library,
+  reason chips and a name search; "Treat as comic", "Keep", "Ignore" and "Undo" per file; a download link; a card layout on
+  phones), a count badge next to "Ignored files" in the admin navigation (`ignored/summary`: `needsALook` + `failed`), the
+  library editor's "Include text books" switch (`includeTextBooks`; "Convert text books too" is disabled while it is off) and
+  "Ignore this file" on the book page for admins. Against a server without the list the badge stays hidden.
 - A missing cover (`thumbnail` answers 404, as Komga does for a book without pages, e.g. an unsupported PDF) is hidden by
   `js/theme.js` (`img.img-missing`), so the card shows its empty placeholder instead of a broken image
 

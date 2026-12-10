@@ -48,6 +48,10 @@ internal static class M0001Initial
             -- (NULL: next to the original, which needs this library to be writable); convert_text_books: text PDFs too
             convert_target_library_id TEXT NULL REFERENCES library (id) ON DELETE SET NULL,
             convert_text_books INTEGER NOT NULL DEFAULT 0,
+            -- 0: text books (TEXT PDFs and EPUBs) are kept out of the catalogue and listed as ignored files; 1: listed like comics
+            include_text_books INTEGER NOT NULL DEFAULT 0,
+            -- end of the last completed scan (the "last seen" of the files on the ignored files list)
+            last_scan_date TEXT NULL,
             unavailable_date TEXT NULL,
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL
@@ -61,6 +65,8 @@ internal static class M0001Initial
             file_last_modified TEXT NOT NULL,
             book_count INTEGER NOT NULL DEFAULT 0,
             oneshot INTEGER NOT NULL DEFAULT 0,
+            -- 1: every book of the series is an ignored file (book.ignored_reason): the series is not part of the catalogue
+            ignored INTEGER NOT NULL DEFAULT 0,
             deleted_date TEXT NULL,
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL
@@ -183,9 +189,13 @@ internal static class M0001Initial
             -- (size:modification time), so a rescan converts again only when the source changed
             converted_from_book_id TEXT NULL REFERENCES book (id) ON DELETE SET NULL,
             converted_source_stamp TEXT NULL,
+            -- not NULL: the file is not part of the catalogue (an ignored file): TEXT_BOOK (a text PDF/EPUB) or
+            -- IGNORED_BY_ADMIN; maintained by Sql/IgnoreSql.cs from the media, the library and file_override
+            ignored_reason TEXT NULL,
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL
         );
+        CREATE INDEX ix_book_ignored ON book (library_id, ignored_reason) WHERE ignored_reason IS NOT NULL;
         CREATE INDEX ix_book_supersedes ON book (supersedes_book_id) WHERE supersedes_book_id IS NOT NULL;
         CREATE INDEX ix_book_converted_from ON book (converted_from_book_id) WHERE converted_from_book_id IS NOT NULL;
         CREATE INDEX ix_book_uploaded_by ON book (uploaded_by) WHERE uploaded_by IS NOT NULL;
@@ -314,6 +324,7 @@ internal static class M0001Initial
             last_modified_date TEXT NOT NULL
         );
         CREATE INDEX ix_media_status ON media (status) WHERE status <> 'READY';
+        CREATE INDEX ix_media_content_kind ON media (content_kind) WHERE content_kind IS NOT NULL;
 
         CREATE TABLE media_page (
             book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
@@ -376,6 +387,17 @@ internal static class M0001Initial
             last_modified_date TEXT NOT NULL
         );
         CREATE INDEX ix_api_key_user ON api_key (user_id);
+
+        -- an admin's decision about one file, keyed by library and path relative to the root so it survives rescans and the
+        -- book row being recreated: INCLUDE (treat as a comic anyway) or IGNORE (keep it out of the catalogue)
+        CREATE TABLE file_override (
+            library_id TEXT NOT NULL REFERENCES library (id) ON DELETE CASCADE,
+            path TEXT NOT NULL,
+            action TEXT NOT NULL CHECK (action IN ('INCLUDE', 'IGNORE')),
+            created_by TEXT NULL REFERENCES "user" (id) ON DELETE SET NULL,
+            created_date TEXT NOT NULL,
+            PRIMARY KEY (library_id, path)
+        ) WITHOUT ROWID;
 
         -- resumable upload sessions; the bytes are in DataPath/uploads/{id}.part until the upload is completed
         CREATE TABLE upload (

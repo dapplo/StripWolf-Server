@@ -8,7 +8,8 @@ page, bookmarks, a FrontCover that is not the first image, the book details bloc
 writable library created by the server, the Upload role in the users admin, a ~30 MB comic sent in chunks with pause and
 resume, a file refused by name and one refused by content, replacing a file in place, superseding a book of the read-only
 library and bringing it back, deleting files, the upload page on a phone), PDFs and EPUBs (a library of a comic PDF, a
-text PDF, a comic EPUB and a text EPUB: the format labels, the PDF and the EPUB in the reader, the text EPUB's download-only
+text PDF, a comic EPUB and a text EPUB: the text books kept out of the catalogue and listed on the "Ignored files" page
+(filters, download link, "Treat as comic" and undo, the page on a phone), the format labels, the PDF and the EPUB in the reader, the text EPUB's download-only
 note, "Download as CBZ" with the ComicInfo.xml and bookmarks checked, the original still sent by the Komga download, and
 the library option `convertToCbz` storing CBZs in the writable library that supersede their sources, once), with
 screenshots at 1280x800 and 390x844.

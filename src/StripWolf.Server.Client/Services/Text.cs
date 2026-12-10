@@ -536,4 +536,46 @@ public static class Text
     public static string Date(DateTime value) => value == default ? "" : value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     public static string Date(DateOnly? value) => value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
+
+    // ignored files (administration)
+    public const string IgnoredFiles = "Ignored files";
+    public static string IgnoredAttention(int n) => n == 1 ? "1 file needs a look" : $"{n} files need a look";
+    public const string IgnoredIntro = "Files the server keeps out of the comic catalogue (text books, files an admin ignored), and files that need a decision: PDFs it could not classify and files it could not read. Readers never see the ignored ones.";
+    public const string Library = "Library";
+    public const string SearchByName = "Search by name or path";
+    public const string IgnoredSearchPlaceholder = "File name or folder";
+    public const string IgnoredReason = "Reason";
+    public const string AllReasons = "All";
+    public const string IgnoredNone = "No ignored files: everything the scanner found is in the catalogue.";
+    public const string NothingFound = "Nothing matches these filters.";
+    public const string Seen = "Seen";
+    public const string Actions = "Actions";
+    public const string Include = "Treat as comic";
+    public const string Keep = "Keep";
+    public const string KeepHint = "Keep it in the catalogue as it is and stop asking";
+    public const string IgnoreFile = "Ignore";
+    public const string UndoDecision = "Undo";
+    public const string UndoDecisionHint = "Forget the decision for this file: the server classifies it again";
+    public const string Previous = "Previous";
+    public const string Next = "Next";
+    public static string PageOf(int page, int total) => $"Page {page} of {total}";
+    public static string IncludedToast(string name) => $"{name} is now part of the catalogue.";
+    public static string IgnoredToast(string name) => $"{name} is now on the ignored files list.";
+    public static string UndoneToast(string name) => $"The decision for {name} was undone.";
+    public const string IgnoreThisFile = "Ignore this file";
+    public const string IgnoreThisFileHint = "Keep this file out of the catalogue (Administration, Ignored files can bring it back).";
+    public static string IgnoredReasonName(string reason) => reason switch
+    {
+        "TEXT_BOOK" => "Text book",
+        "IGNORED_BY_ADMIN" => "Ignored by an admin",
+        "NEEDS_A_LOOK" => "Needs a look",
+        "UNREADABLE" => "Unreadable",
+        "ENCRYPTED" => "Encrypted",
+        "UNSUPPORTED" => "Unsupported",
+        "INCLUDED" => "Treated as comic",
+        _ => reason,
+    };
+    public const string IncludeTextBooks = "List text books";
+    public const string IncludeTextBooksHint = "Text PDFs and EPUBs (novels, manuals) are kept out of the comic catalogue and shown under Administration, Ignored files. Turn this on to list them here as \"Book (text)\", for download only.";
+    public const string ConvertTextBooksNeedsInclude = "Needs \"List text books\": text books that are not listed are never converted.";
 }

@@ -123,18 +123,19 @@ internal static class MetadataWrites
         var now = session.Now();
         var update = session.Command($"""
             UPDATE series SET book_count = (SELECT COUNT(*) FROM book bc WHERE bc.series_id = $s AND bc.deleted_date IS NULL
-                AND {SupersedeSql.NotSuperseded("bc")}), last_modified_date = $now WHERE id = $s
+                AND {SupersedeSql.Counted("bc")}), last_modified_date = $now WHERE id = $s
             """);
         update.P("$s", seriesId).P("$now", now);
         update.ExecuteNonQuery();
+        IgnoreSql.RefreshSeriesFlag(session, seriesId);
 
         var metadata = session.Command("""
             UPDATE series_metadata SET
-                books_release_date = (SELECT MIN(bm.release_date) FROM book b JOIN book_metadata bm ON bm.book_id = b.id WHERE b.series_id = $s AND b.deleted_date IS NULL),
+                books_release_date = (SELECT MIN(bm.release_date) FROM book b JOIN book_metadata bm ON bm.book_id = b.id WHERE b.series_id = $s AND b.deleted_date IS NULL AND b.ignored_reason IS NULL),
                 books_summary = COALESCE((SELECT bm.summary FROM book b JOIN book_metadata bm ON bm.book_id = b.id
-                    WHERE b.series_id = $s AND b.deleted_date IS NULL AND trim(bm.summary) <> '' ORDER BY bm.number_sort, b.number LIMIT 1), ''),
+                    WHERE b.series_id = $s AND b.deleted_date IS NULL AND b.ignored_reason IS NULL AND trim(bm.summary) <> '' ORDER BY bm.number_sort, b.number LIMIT 1), ''),
                 books_summary_number = COALESCE((SELECT bm.number FROM book b JOIN book_metadata bm ON bm.book_id = b.id
-                    WHERE b.series_id = $s AND b.deleted_date IS NULL AND trim(bm.summary) <> '' ORDER BY bm.number_sort, b.number LIMIT 1), ''),
+                    WHERE b.series_id = $s AND b.deleted_date IS NULL AND b.ignored_reason IS NULL AND trim(bm.summary) <> '' ORDER BY bm.number_sort, b.number LIMIT 1), ''),
                 books_last_modified_date = $now
             WHERE series_id = $s
             """);
@@ -149,7 +150,7 @@ internal static class MetadataWrites
             SELECT $s, ROW_NUMBER() OVER (ORDER BY first_sort, first_position) - 1, name, role FROM (
                 SELECT a.name AS name, a.role AS role, MIN(bm.number_sort) AS first_sort, MIN(a.position) AS first_position
                 FROM book b JOIN book_metadata bm ON bm.book_id = b.id JOIN book_author a ON a.book_id = b.id
-                WHERE b.series_id = $s AND b.deleted_date IS NULL
+                WHERE b.series_id = $s AND b.deleted_date IS NULL AND b.ignored_reason IS NULL
                 GROUP BY a.name, a.role)
             """);
         insertAuthors.P("$s", seriesId);
@@ -160,7 +161,7 @@ internal static class MetadataWrites
         deleteTags.ExecuteNonQuery();
         var insertTags = session.Command("""
             INSERT OR IGNORE INTO series_books_tag (series_id, tag)
-            SELECT $s, t.tag FROM book b JOIN book_tag t ON t.book_id = b.id WHERE b.series_id = $s AND b.deleted_date IS NULL
+            SELECT $s, t.tag FROM book b JOIN book_tag t ON t.book_id = b.id WHERE b.series_id = $s AND b.deleted_date IS NULL AND b.ignored_reason IS NULL
             """);
         insertTags.P("$s", seriesId);
         insertTags.ExecuteNonQuery();

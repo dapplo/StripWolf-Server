@@ -63,7 +63,7 @@ public sealed class ReadProgressRepository(Database database)
                 INSERT INTO read_progress (user_id, book_id, page, completed, read_date, device_id, device_name, created_date, last_modified_date)
                 SELECT $u, b.id, MAX(md.page_count, 1), 1, $now, '', '', $now, $now
                 FROM book b JOIN media md ON md.book_id = b.id
-                WHERE b.series_id = $s AND b.deleted_date IS NULL
+                WHERE b.series_id = $s AND b.deleted_date IS NULL AND b.ignored_reason IS NULL
                   AND NOT EXISTS (SELECT 1 FROM read_progress x WHERE x.user_id = $u AND x.book_id = b.id AND x.completed = 1)
                 ON CONFLICT (user_id, book_id) DO UPDATE SET page = excluded.page, completed = 1, read_date = excluded.read_date, last_modified_date = excluded.last_modified_date
                 RETURNING book_id

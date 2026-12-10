@@ -110,7 +110,7 @@ and recorded with `book.converted_from_book_id` and the source's file state (`co
 
 SQLite in WAL mode, `synchronous=NORMAL`, `foreign_keys=ON`, one writer connection guarded by a lock and pooled read connections. Ids are 13-character time-sortable TSIDs (Crockford base32), like Komga's.
 
-Tables (see `StripWolf.Server.Data/Migrations`): `library` (with `writable`, `convert_target_library_id`, `convert_text_books`), `series`, `series_metadata` (+ `series_genre`, `series_tag`, `series_sharing_label`, `series_link`, `series_alternate_title`), `book` (with `uploaded_by`, `uploaded_date`, `supersedes_book_id`, `converted_from_book_id`, `converted_source_stamp`), `book_metadata` (+ `book_author`, `book_tag`, `book_link`), `book_comicinfo` (+ `book_character`, `book_team`, `book_location`: the ComicInfo values Komga does not keep, see `docs/comicinfo.md`), `media` (status, media type, page count, comment, content kind of PDFs and EPUBs), `media_page` (number, file name, media type, width, height, size, ComicInfo page type, double page, bookmark), `user`, `user_library`, `api_key`, `read_progress` (user, book, page, completed, read date, device), `collection` + `collection_series`, `readlist` + `readlist_book`, `thumbnail` (owner type and id, kind, selected, file name, size, dimensions), `search_fts` (FTS5 over series and book titles), `change_log` (monotonic sequence of changed entities, feeding the StripWolf sync endpoint), `upload` (resumable upload sessions: owner, target library, sanitized series and file name, size, optional XXH128, replaced book, bytes received).
+Tables (see `StripWolf.Server.Data/Migrations`): `library` (with `writable`, `convert_target_library_id`, `convert_text_books`, `include_text_books`, `last_scan_date`), `series` (with `ignored`), `series_metadata` (+ `series_genre`, `series_tag`, `series_sharing_label`, `series_link`, `series_alternate_title`), `book` (with `uploaded_by`, `uploaded_date`, `supersedes_book_id`, `converted_from_book_id`, `converted_source_stamp`, `ignored_reason`), `file_override` (an admin's include/ignore decision per library and relative path), `book_metadata` (+ `book_author`, `book_tag`, `book_link`), `book_comicinfo` (+ `book_character`, `book_team`, `book_location`: the ComicInfo values Komga does not keep, see `docs/comicinfo.md`), `media` (status, media type, page count, comment, content kind of PDFs and EPUBs), `media_page` (number, file name, media type, width, height, size, ComicInfo page type, double page, bookmark), `user`, `user_library`, `api_key`, `read_progress` (user, book, page, completed, read date, device), `collection` + `collection_series`, `readlist` + `readlist_book`, `thumbnail` (owner type and id, kind, selected, file name, size, dimensions), `search_fts` (FTS5 over series and book titles), `change_log` (monotonic sequence of changed entities, feeding the StripWolf sync endpoint), `upload` (resumable upload sessions: owner, target library, sanitized series and file name, size, optional XXH128, replaced book, bytes received).
 
 Thumbnails are files under `DataPath/thumbnails/` (served with `ETag`/`If-None-Match`), not blobs, so SQLite stays small and responses can stream from disk.
 
@@ -125,6 +125,29 @@ As in Komga: each folder under a library root that directly contains book files 
 3. **Metadata**: ComicInfo fields fill book metadata (title, number, summary, release date, authors by role, tags, links, ISBN/GTIN) and series metadata (series title, publisher, age rating, language, genres, reading direction from `Manga`, total book count from `Count`), unless that field is locked by a manual edit. `SeriesGroup` feeds collections, `StoryArc`/`StoryArcNumber` and `AlternateSeries` feed read lists (as Komga). Every other ComicInfo element is kept too (read-only `metadata.comicInfo`), and the `Pages` list gives each page its types, double-page flag and bookmark; the cover is the first `FrontCover` page. The mapping of every element: `docs/comicinfo.md`.
 
 One background worker processes tasks from a bounded channel; image work is limited by `ImageWorkers`. A scan runs at startup, on demand (`POST /api/v1/libraries/{id}/scan`) and on each library's interval.
+
+### Text books and the ignored files list
+
+The catalogue is for comics. A PDF or EPUB classified `TEXT` (see "PDF and EPUB") is **not part of the catalogue** unless its
+library has `includeTextBooks` (default `false`): it is not in series or book lists, search, on-deck, latest, counts, read lists,
+collections, the Komga API or the StripWolf sync (a client that synced it earlier receives it as deleted), and a series folder that
+holds only such files does not appear. The scanner still records the file (`book.ignored_reason` = `TEXT_BOOK`), so nothing is
+analyzed twice. An admin can override the decision per file (`file_override`, keyed by library and relative path, so it survives
+rescans, re-analysis, a changed file and a deleted and re-found row): `INCLUDE` puts the file into the catalogue,
+`IGNORE` takes any book out of it (`IGNORED_BY_ADMIN`).
+
+The exclusion lives in one place in the data layer: `LibraryAccess` (the caller's access) is part of every query, and
+`AccessSql.Series/Books` and `SupersedeSql.ListedFor/Counted` add `series.ignored = 0` / `book.ignored_reason IS NULL` to it, so every
+list, search, aggregate, sibling, by-id lookup and sync query filters ignored files the same way. `Sql/IgnoreSql.cs` computes
+`ignored_reason` (overrides first, then content kind and the library switch) after each analysis, override and library change and
+refreshes the series aggregates and the series' `ignored` flag. Only admins reach an ignored book by id
+(`LibraryAccess.WithIgnored()`: its page, file and cover, for the download link of the list); everyone else gets 404.
+Internal work (scanner, conversions, uploads) uses `LibraryAccess.System`.
+
+Unreadable (`ERROR`), encrypted and `UNSUPPORTED` files and PDFs/EPUBs of kind `UNKNOWN` **stay in the catalogue** (Komga shows
+them too, with their media status) but are **listed** for a look, until an admin decides. The admin page "Ignored files" and
+`/api/stripwolf/v1/ignored` (`docs/stripwolf-api.md`, "Ignored files") show the list with library, path, size, format, reason, first
+and last seen; the admin navigation shows the number of entries that need a decision.
 
 ## Reading
 
@@ -183,9 +206,10 @@ when evicted.
   - `PUT read-progress`: a batch of progress updates, each resolved with last-writer-wins on its timestamp.
   - `uploads` (resumable, chunked), `libraries/{id}/books` (one multipart request), `books/{id}/file`, `DELETE books/{id}`: upload, replace and delete book files of writable libraries (`UPLOAD` role).
   - `books/{id}/file?format=cbz`, `GET`/`POST books/{id}/conversion`: PDFs and comic EPUBs as CBZ, converted by the server.
+  - `ignored`, `ignored/summary`, `ignored/{id}/include`, `books/{id}/ignore` (admins): the ignored files list and per-file overrides.
   - Wire formats and examples: `docs/stripwolf-api.md`.
 - **OPDS**: later.
 
 ## Client (browser)
 
-Blazor WebAssembly, served as static files by the server, talking to the same API with the session cookie. Pages: first-run setup (claim), sign in, home (keep reading, on deck, recently added), libraries, series, book, reader (single/double page, continuous scroll, left-to-right and right-to-left, fit modes, keyboard/touch/click zones, preloading, progress sync), search, collections, read lists, metadata editing, uploads (queue with pause, resume and retry, replace and delete files), administration (libraries, users, API keys, tasks).
+Blazor WebAssembly, served as static files by the server, talking to the same API with the session cookie. Pages: first-run setup (claim), sign in, home (keep reading, on deck, recently added), libraries, series, book, reader (single/double page, continuous scroll, left-to-right and right-to-left, fit modes, keyboard/touch/click zones, preloading, progress sync), search, collections, read lists, metadata editing, uploads (queue with pause, resume and retry, replace and delete files), administration (libraries, users, API keys, tasks, ignored files).

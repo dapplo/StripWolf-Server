@@ -85,6 +85,10 @@ else
                 {
                     <button type="button" class="btn danger" @onclick="() => _deletingFile = true"><Icon Name="delete" /> @Text.DeleteFile</button>
                 }
+                @if (Session.IsAdmin)
+                {
+                    <button type="button" class="btn" title="@Text.IgnoreThisFileHint" data-testid="ignore-book" @onclick="() => _ignoring = true">@Text.IgnoreThisFile</button>
+                }
             </div>
             @if (_file is { Supersedes: { } original } && Session.IsAdmin)
             {
@@ -192,6 +196,11 @@ else
         <ConfirmDialog Title="@Text.DeleteFileTitle" ConfirmLabel="@Text.DeleteFile" Message="@Text.DeleteFileMessage(_book.Url)"
                        OnCancel="() => _deletingFile = false" OnConfirm="DeleteFileAsync" />
     }
+    @if (_ignoring)
+    {
+        <ConfirmDialog Title="@Text.IgnoreThisFile" ConfirmLabel="@Text.IgnoreFile" Message="@Text.IgnoreThisFileHint"
+                       OnCancel="() => _ignoring = false" OnConfirm="IgnoreAsync" />
+    }
     @if (_addToReadList)
     {
         <AddToReadListDialog BookId="@_book.Id" OnClose="() => _addToReadList = false" OnAdded="LoadAsync" />
@@ -210,6 +219,7 @@ else
     private bool _editing;
     private bool _addToReadList;
     private bool _deletingFile;
+    private bool _ignoring;
     private StripWolf.Server.Contracts.StripWolf.BookFileStateDto? _file;
     private string? _loadedKey;
 
@@ -344,6 +354,17 @@ else
         if (book is not null && await TryAsync(() => Api.DeleteBookFileAsync(book.Id), Text.FileDeleted))
         {
             Nav.NavigateTo($"libraries/{Esc(book.LibraryId)}");
+        }
+    }
+
+    private async Task IgnoreAsync()
+    {
+        _ignoring = false;
+        var book = _book;
+        if (book is not null && await TryAsync(() => Api.IgnoreBookAsync(book.Id), Text.IgnoredToast(book.Name)))
+        {
+            await Session.RefreshIgnoredAsync();
+            Nav.NavigateTo("admin/ignored");
         }
     }
 

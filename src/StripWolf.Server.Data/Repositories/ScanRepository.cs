@@ -175,6 +175,11 @@ public sealed class ScanRepository(Database database)
                 }
             }
             SoftDeleteBooks(session, deletedBooks, now);
+            if (added.Count > 0)
+            {
+                // a file the admin decided about before (file_override) keeps that decision when its book row is new
+                IgnoreSql.Refresh(session, "b.id IN (SELECT value FROM json_each($ids))", command => command.P("$ids", Db.JsonArray(added)), refreshSeries: false);
+            }
 
             foreach (var touched in touchedSeries)
             {
@@ -342,7 +347,9 @@ public sealed class ScanRepository(Database database)
                 insert.ExecuteNonQuery();
             }
             Touch(session, bookId, now);
-            if (Writes.SeriesOfBook(session, bookId) is { } seriesId)
+            // a text book, an unreadable or encrypted file leaves the catalogue (or comes back after a fix)
+            var refreshed = IgnoreSql.Refresh(session, "b.id = $b", command => command.P("$b", bookId));
+            if (Writes.SeriesOfBook(session, bookId) is { } seriesId && !refreshed.Contains(seriesId))
             {
                 // progress pages may now be out of range; counts stay valid. The series DTO does not embed media.
                 Writes.Log(session, ChangeKind.Series, seriesId);

@@ -72,8 +72,17 @@ public sealed record LibraryDto
     /// </summary>
     public string? ConvertTargetLibraryId { get; init; }
 
-    /// <summary>StripWolf addition used with <see cref="ConvertToCbz"/>: convert text PDFs too (text EPUBs never are)</summary>
+    /// <summary>
+    /// StripWolf addition used with <see cref="ConvertToCbz"/>: convert text PDFs too (text EPUBs never are). Only meaningful with
+    /// <see cref="IncludeTextBooks"/>: text books that are not included are not in the catalogue, so they are never converted.
+    /// </summary>
     public bool ConvertTextBooks { get; init; }
+
+    /// <summary>
+    /// StripWolf addition: list text books (text PDFs and EPUBs) like comics (labelled as text, download only). False (the default)
+    /// keeps them out of the catalogue: they are on the admins' ignored files list instead.
+    /// </summary>
+    public bool IncludeTextBooks { get; init; }
 }
 
 /// <summary>Body of <c>POST /api/v1/libraries</c>; omitted fields take Komga's defaults</summary>
@@ -116,6 +125,9 @@ public sealed record LibraryCreationDto
 
     /// <summary>StripWolf addition: see <see cref="LibraryDto.ConvertTextBooks"/> (default false)</summary>
     public bool ConvertTextBooks { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.IncludeTextBooks"/> (default false)</summary>
+    public bool IncludeTextBooks { get; init; }
 }
 
 /// <summary>
@@ -170,4 +182,7 @@ public sealed record LibraryUpdateDto
 
     /// <summary>StripWolf addition: see <see cref="LibraryDto.ConvertTextBooks"/></summary>
     public bool? ConvertTextBooks { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.IncludeTextBooks"/></summary>
+    public bool? IncludeTextBooks { get; init; }
 }

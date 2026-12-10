@@ -29,7 +29,7 @@ public sealed class ConversionRepository(Database database)
             var command = session.Command($"""
                 SELECT b.id, b.series_id, b.url, md.media_type, md.content_kind, {Stamp}
                 FROM book b JOIN media md ON md.book_id = b.id
-                WHERE b.library_id = $l AND b.deleted_date IS NULL AND b.converted_from_book_id IS NULL AND md.status = 'READY'
+                WHERE b.library_id = $l AND b.deleted_date IS NULL AND b.ignored_reason IS NULL AND b.converted_from_book_id IS NULL AND md.status = 'READY'
                   AND md.page_count > 0
                   AND (md.media_type = 'application/epub+zip' AND md.content_kind = 'COMIC'
                        OR md.media_type = 'application/pdf' AND (COALESCE(md.content_kind, 'UNKNOWN') <> 'TEXT' OR $text))

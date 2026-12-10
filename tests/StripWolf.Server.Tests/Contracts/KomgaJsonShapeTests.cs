@@ -237,7 +237,7 @@ public class KomgaJsonShapeTests
         Assert.Equal("FIRST_UNREAD_OR_LAST", library["seriesCover"]!.GetValue<string>());
         Assert.True(library.ContainsKey("oneshotsDirectory"));
         // StripWolf additions after Komga's fields
-        Assert.Equal(["writable", "convertTargetLibraryId", "convertTextBooks"], Keys(library)[^3..]);
+        Assert.Equal(["writable", "convertTargetLibraryId", "convertTextBooks", "includeTextBooks"], Keys(library)[^4..]);
         Assert.False(library["writable"]!.GetValue<bool>());
 
         var user = ToJson(new UserDto { Id = "U", Email = "a@b.c", Roles = ["ADMIN", "USER"] }, KomgaJsonContext.Default.UserDto);

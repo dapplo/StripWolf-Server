@@ -355,6 +355,33 @@ public sealed class ApiClient(HttpClient http)
 
     // ---------- helpers ----------
 
+    // ---------- ignored files (admins) ----------
+
+    public Task<KomgaPage<StripWolf.Server.Contracts.StripWolf.IgnoredFileDto>> IgnoredFilesAsync(string? libraryId, string? reason, string? search, int page, int size,
+        CancellationToken ct = default)
+    {
+        var query = $"api/stripwolf/v1/ignored?page={page}&size={size}";
+        if (!string.IsNullOrEmpty(libraryId)) query += "&library_id=" + Esc(libraryId);
+        if (!string.IsNullOrEmpty(reason)) query += "&reason=" + Esc(reason);
+        if (!string.IsNullOrWhiteSpace(search)) query += "&search=" + Esc(search.Trim());
+        return GetAsync(query, Sw.KomgaPageIgnoredFileDto, ct);
+    }
+
+    public Task<StripWolf.Server.Contracts.StripWolf.IgnoredSummaryDto> IgnoredSummaryAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/ignored/summary", Sw.IgnoredSummaryDto, ct);
+
+    /// <summary>"Treat as a comic anyway"</summary>
+    public Task IncludeFileAsync(string bookId) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/ignored/{Esc(bookId)}/include");
+
+    /// <summary>Removes the admin's decision for the file (back to automatic)</summary>
+    public Task ResetFileAsync(string bookId) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/ignored/{Esc(bookId)}/include");
+
+    /// <summary>Puts a book on the ignored files list</summary>
+    public Task IgnoreBookAsync(string bookId) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/books/{Esc(bookId)}/ignore");
+
+    /// <summary>The original file of a book (admins also reach ignored files)</summary>
+    public static string FileUrl(string bookId) => $"api/v1/books/{Esc(bookId)}/file";
+
     public static string Esc(string value) => Uri.EscapeDataString(value);
 
     /// <summary>"metadata.titleSort,asc" (one Komga sort parameter)</summary>

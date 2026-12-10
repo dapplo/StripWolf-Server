@@ -15,7 +15,7 @@ internal static class ThumbnailSql
                 JOIN book_metadata cbm ON cbm.book_id = cb.id
                 JOIN thumbnail t ON t.owner_kind = 'book' AND t.owner_id = cb.id AND t.selected = 1
                 LEFT JOIN read_progress crp ON crp.book_id = cb.id AND crp.user_id = {userParam}
-                WHERE cb.series_id = s.id AND cb.deleted_date IS NULL
+                WHERE cb.series_id = s.id AND cb.deleted_date IS NULL AND cb.ignored_reason IS NULL
                 ORDER BY
                     CASE WHEN l.series_cover IN ('FIRST_UNREAD_OR_FIRST', 'FIRST_UNREAD_OR_LAST') THEN COALESCE(crp.completed, 0) ELSE 0 END,
                     CASE WHEN l.series_cover = 'LAST' OR (l.series_cover = 'FIRST_UNREAD_OR_LAST' AND COALESCE(crp.completed, 0) = 1)

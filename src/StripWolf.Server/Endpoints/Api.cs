@@ -16,6 +16,7 @@ public static class Api
         StripWolfEndpoints.Map(app);
         UploadEndpoints.Map(app);
         ConversionEndpoints.Map(app);
+        IgnoredEndpoints.Map(app);
         return app;
     }
 }

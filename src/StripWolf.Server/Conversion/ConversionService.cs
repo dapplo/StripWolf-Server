@@ -370,7 +370,7 @@ public sealed class ConversionService(
 
     private async Task<ReadableBook> ResolveAsync(string bookId, CancellationToken cancellationToken)
     {
-        var info = await books.GetFileInfoAsync(bookId, LibraryAccess.All, cancellationToken) ?? throw new IOException("The book is gone");
+        var info = await books.GetFileInfoAsync(bookId, LibraryAccess.System, cancellationToken) ?? throw new IOException("The book is gone");
         var library = await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken) ?? throw new IOException("The library is gone");
         var path = LibraryRoots.ResolveBookPath(info.Url, library.Root);
         if (path is null || !File.Exists(path))
@@ -383,7 +383,7 @@ public sealed class ConversionService(
     /// <summary>Writes the CBZ of a book: pages in order (stored, not deflated), then ComicInfo.xml</summary>
     private async Task WriteCbzAsync(ReadableBook book, string destination, Job job, CancellationToken cancellationToken)
     {
-        var pages = await books.GetPageInfosAsync(book.Info.Id, LibraryAccess.All, cancellationToken) ?? throw new IOException("The book is gone");
+        var pages = await books.GetPageInfosAsync(book.Info.Id, LibraryAccess.System, cancellationToken) ?? throw new IOException("The book is gone");
         job.PagesTotal = pages.Count;
         var isPdf = PdfPages.IsPdf(book.Info);
         PdfDocumentInfo? pdfInfo = null;
@@ -439,8 +439,8 @@ public sealed class ConversionService(
     /// <summary>ComicInfo of the CBZ: the book's (and its series') metadata as stored, page types and bookmarks (for PDFs: the outline)</summary>
     private async Task<ComicInfo> BuildComicInfoAsync(BookFileInfo info, IReadOnlyList<BookPageInfo> pages, PdfDocumentInfo? pdfInfo, CancellationToken cancellationToken)
     {
-        var book = await books.GetAsync(info.Id, "", LibraryAccess.All, cancellationToken);
-        var seriesDto = await series.GetAsync(info.SeriesId, "", LibraryAccess.All, cancellationToken);
+        var book = await books.GetAsync(info.Id, "", LibraryAccess.System, cancellationToken);
+        var seriesDto = await series.GetAsync(info.SeriesId, "", LibraryAccess.System, cancellationToken);
         var metadata = book?.Metadata;
         string? Authors(string role)
         {

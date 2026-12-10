@@ -71,6 +71,7 @@ public static class Composition
         services.AddSingleton<SyncRepository>();
         services.AddSingleton<UploadRepository>();
         services.AddSingleton<ConversionRepository>();
+        services.AddSingleton<IgnoredFileRepository>();
 
         // Core
         services.AddSingleton(_ => new ImageService(new ImageServiceOptions

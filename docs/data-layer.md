@@ -41,11 +41,18 @@ Until the first release the schema is a single migration, `M0001Initial`, edited
 - `read_progress_series` keeps per-user read and in-progress counts per series. Every progress change updates it, so series lists, read-status filters and on-deck never aggregate `read_progress` at query time. No row means unread.
 - Notable entities are not stored. DTOs return `[]`, the `notableEntity` condition matches nothing for `is` and is neutral for `isNot`, and patch values are accepted and ignored.
 - ComicInfo values beyond Komga's (`docs/comicinfo.md`): `book_comicinfo` (one row per book whose file has a ComicInfo.xml; no row means `metadata.comicInfo = null`), `book_character`, `book_team`, `book_location` (ordered, case-insensitive names; filterable), and `media_page.page_type` (canonical ComicInfo page types separated by single spaces), `double_page`, `bookmark`. They are read-only (no lock columns): `ScanRepository.SaveComicInfoAsync` replaces the whole block, `SaveAnalysisAsync` and `ApplyPageMetadataAsync` the page data.
-- Writable libraries and uploads: `library.writable`; `book.uploaded_by` / `uploaded_date` (who stored the file through the API; `NULL` for files found by the scanner, `uploaded_by` set to `NULL` when that user is deleted); `book.supersedes_book_id` (an upload into a writable library that replaces a book of a read-only library). `Sql/SupersedeSql.cs` builds the predicates: `HiddenFor(access)` hides an original from a caller who can see a live replacement (lists, search, on-deck, siblings, sync), `NotSuperseded` (global) keeps superseded books out of the series aggregates (`booksCount`, read counts). `RefreshOriginalsOf` re-aggregates the originals' series and logs them for sync whenever a replacement is added, soft-deleted, restored or deleted. The `upload` table holds resumable upload sessions (`UploadRepository`); the bytes live in `DataPath/uploads/{id}.part`.
+- Writable libraries and uploads: `library.writable`; `book.uploaded_by` / `uploaded_date` (who stored the file through the API; `NULL` for files found by the scanner, `uploaded_by` set to `NULL` when that user is deleted); `book.supersedes_book_id` (an upload into a writable library that replaces a book of a read-only library). `Sql/SupersedeSql.cs` builds the predicates: `HiddenFor(access)` hides an original from a caller who can see a live replacement (lists, search, on-deck, siblings, sync), `Counted` (global) keeps superseded and ignored books out of the series aggregates (`booksCount`, read counts). `RefreshOriginalsOf` re-aggregates the originals' series and logs them for sync whenever a replacement is added, soft-deleted, restored or deleted. The `upload` table holds resumable upload sessions (`UploadRepository`); the bytes live in `DataPath/uploads/{id}.part`.
 - PDF and EPUB: `media.content_kind` (`COMIC`/`TEXT`/`UNKNOWN`, `NULL` for archives). Library conversions (`convertToCbz`):
   `library.convert_target_library_id` (`ON DELETE SET NULL`) and `convert_text_books`; the CBZ book has `converted_from_book_id`
   (the source, `ON DELETE SET NULL`, indexed), `converted_source_stamp` (the source's `file_size:file_last_modified` when it was
   converted) and `supersedes_book_id` = the source, so the supersede predicates hide the source like an uploaded replacement.
+- Text books and ignored files: `library.include_text_books`, `library.last_scan_date` (end of the last completed scan, the
+  "last seen" of the ignored files list), `book.ignored_reason` (`TEXT_BOOK`, `IGNORED_BY_ADMIN` or `NULL`; partial index
+  `ix_book_ignored`), `series.ignored` (1 when the series has books and all of them are ignored), `file_override` (`library_id`,
+  `path` relative to the library root, `action` `INCLUDE`/`IGNORE`, creator, date; `WITHOUT ROWID`, cascades with the library).
+  `Sql/IgnoreSql.cs` recomputes `ignored_reason` (`Refresh(session, where, bind)`) after `SaveAnalysisAsync`, new books in
+  `ScanSeriesAsync`, an override and a change of `include_text_books`, logs changed books for sync and refreshes the series
+  aggregates (`RefreshSeriesAggregates` → `RefreshSeriesFlag`). Ignored books never count in aggregates (`SupersedeSql.Counted`).
 - `book_metadata.number_source` records whether `number`/`numberSort` came from the position in the series (renumbered on every scan, as Komga's `sortBooks`) or from ComicInfo or a manual patch (kept).
 
 ## Access control
@@ -60,6 +67,11 @@ LibraryAccess access = UserRepository.ToAccess(userDto);   // shared libraries +
 ```
 
 The access predicate (shared libraries plus Komga's content restrictions: `(ageAllowed OR labelAllowed) AND ageDenied AND labelDenied`) is part of every SQL statement, including `GetAsync(id)`. A hidden series or book behaves exactly like a missing one: `null`, `false` or `NotFound`. The host maps that to 404 and needs no separate check. Admin-only writes (libraries, users, scanner, thumbnails, collection and read list management) take no access. The host checks the role.
+
+Ignored files (text books and files an admin ignored) are filtered by the same predicate: `AccessSql.Series` adds
+`s.ignored = 0`, `AccessSql.Books` and `SupersedeSql.ListedFor` add `b.ignored_reason IS NULL`, unless the access says
+`IncludeIgnored` (`access.WithIgnored()` for admins' by-id lookups, `LibraryAccess.System` for the scanner and conversions). A new
+query that uses `AccessSql` gets the filter for free; one that does not must add it.
 
 Collections and read lists list only the members the caller can see. `filtered = true` tells the client some were hidden, as in Komga. A list with no visible member is hidden entirely.
 
@@ -93,6 +105,7 @@ GET list endpoints with query filters (`/api/v1/series?library_id=&genre=...`) s
 | `ThumbnailRepository` | `AddAsync(owner, ownerId, NewThumbnail, select, replaceSameType)` → removed files, `ListAsync`, `GetAsync`, `GetSelectedAsync`, `SelectAsync`, `DeleteAsync` → file, `GetBookCoverAsync`, `GetSeriesCoverAsync`, `GetCoversAsync` (batch) |
 | `UploadRepository` | sessions: `CreateAsync` (per-user and total limits checked in the same transaction), `GetAsync`, `SetReceivedAsync`, `DeleteAsync`, `DeleteExpiredAsync`, `ListIdsAsync`; `ListSeriesFoldersAsync`, `GetFileStateAsync(bookId, access)`, `FindLiveReplacementAsync`, `RecordUploadAsync` (uploader, supersede link, read progress carried over from the original), `MoveBookFileAsync`, `DeleteBookAsync` → thumbnail files |
 | `ConversionRepository` | `ListCandidatesAsync(libraryId, includeText)` (READY PDFs and comic EPUBs without a CBZ of their current file state and not superseded by an upload), `GetStampAsync`, `FindConvertedAsync`, `RecordAsync` (converted-from link, stamp, supersede link, read progress carried over) |
+| `IgnoredFileRepository` | `ListAsync(access, page, libraryId, reason, search)`, `SummaryAsync(access)`, `SetOverrideAsync(bookId, action, userId, access)` (`INCLUDE`, `IGNORE` or `null` to undo; re-evaluates the book) |
 | `SyncRepository` | `CurrentCursorAsync`, `MinimumCursorAsync`, `GetChangesAsync(since, userId, access, limit)`, `GetSnapshotAsync(position, userId, access, limit)`, `MarkAccessChangedAsync`, `PruneAsync(maxAge, maxRows)` |
 
 Secrets: `UserRepository` stores only what it is given. The host hashes passwords and API keys before calling it. `CreateApiKeyAsync` returns the DTO with an empty `key`; the host fills in the plain key once in the response. `FindByApiKeyHashAsync` expects the same hash. Use a deterministic keyed hash such as HMAC-SHA256 with a server secret, so the hash can be looked up.

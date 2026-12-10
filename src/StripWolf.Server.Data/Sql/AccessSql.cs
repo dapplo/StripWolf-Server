@@ -44,9 +44,20 @@ internal static class AccessSql
         return parts.Count == 0 ? "1" : string.Join(" AND ", parts);
     }
 
-    /// <summary>For series queries with aliases s / sm</summary>
-    public static string Series(LibraryAccess access, SqlParams p) => Predicate(access, p, "s.library_id", "s.id", "sm");
+    /// <summary>
+    /// For series queries with aliases s / sm. Also the catalogue filter: a series of only ignored files is left out unless
+    /// <see cref="LibraryAccess.IncludeIgnored"/> (every series query goes through here, so lists, search, counts and sync agree).
+    /// </summary>
+    public static string Series(LibraryAccess access, SqlParams p) =>
+        Catalogue(Predicate(access, p, "s.library_id", "s.id", "sm"), access, "s.ignored = 0");
 
-    /// <summary>For book queries with aliases b / sm (sm = metadata of the book's series)</summary>
-    public static string Books(LibraryAccess access, SqlParams p) => Predicate(access, p, "b.library_id", "b.series_id", "sm");
+    /// <summary>
+    /// For book queries with aliases b / sm (sm = metadata of the book's series). Also the catalogue filter: ignored files
+    /// (<c>b.ignored_reason</c>) are left out unless <see cref="LibraryAccess.IncludeIgnored"/>.
+    /// </summary>
+    public static string Books(LibraryAccess access, SqlParams p) =>
+        Catalogue(Predicate(access, p, "b.library_id", "b.series_id", "sm"), access, "b.ignored_reason IS NULL");
+
+    private static string Catalogue(string predicate, LibraryAccess access, string listed) =>
+        access.IncludeIgnored ? predicate : predicate == "1" ? listed : $"{listed} AND {predicate}";
 }

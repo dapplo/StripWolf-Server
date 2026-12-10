@@ -228,7 +228,7 @@ public sealed class CollectionRepository(Database database)
         using var members = session.NewCommand($"""
             SELECT cs.series_id, CASE WHEN {AccessSql.Series(access, p)} THEN 1 ELSE 0 END
             FROM collection_series cs JOIN series s ON s.id = cs.series_id JOIN series_metadata sm ON sm.series_id = s.id
-            WHERE cs.collection_id = {c} ORDER BY cs.number
+            WHERE cs.collection_id = {c}{(access.IncludeIgnored ? "" : " AND s.ignored = 0")} ORDER BY cs.number
             """);
         p.ApplyTo(members);
         var ids = new List<string>();
