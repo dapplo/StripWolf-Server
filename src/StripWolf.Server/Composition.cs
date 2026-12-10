@@ -72,6 +72,7 @@ public static class Composition
         services.AddSingleton<UploadRepository>();
         services.AddSingleton<ConversionRepository>();
         services.AddSingleton<IgnoredFileRepository>();
+        services.AddSingleton<PairingRepository>();
 
         // Core
         services.AddSingleton(_ => new ImageService(new ImageServiceOptions
@@ -94,6 +95,8 @@ public static class Composition
         services.AddSingleton<ApiKeyService>();
         services.AddSingleton<BasicAuthCache>();
         services.AddSingleton<LoginThrottle>();
+        services.AddSingleton<PairingCodes>();
+        services.AddSingleton<ShortCodeGuard>();
         services.AddSingleton<SessionTokens>();
         services.AddSingleton<UserAdministration>();
         services.AddAuthentication(StripWolfAuthenticationHandler.SchemeName)
@@ -189,6 +192,11 @@ public static class Composition
         if (!PdfService.IsAvailable)
         {
             app.Logger.LogWarning("PDF support is not available ({Reason}): PDFs stay download-only", PdfService.UnavailableReason);
+        }
+        var publicUrl = services.GetRequiredService<StripWolfOptions>().PublicUrl;
+        if (!string.IsNullOrWhiteSpace(publicUrl) && !Contracts.StripWolf.PairingAddress.TryNormalize(publicUrl, out _, out var error))
+        {
+            app.Logger.LogWarning("StripWolf:PublicUrl is ignored: {Error}", error);
         }
     }
 

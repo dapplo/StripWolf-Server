@@ -93,7 +93,7 @@ Deliberate additions for writable libraries and uploads (`docs/stripwolf-api.md`
 | `GET /api/v2/users/me` | `UserDto`, `UserRepository.GetAsync` | done | |
 | `GET/POST /api/v2/users`, `PATCH/DELETE /api/v2/users/{id}` | `UserCreationDto`, `UserUpdateDto`, `UserRepository` | done | admin |
 | `PATCH /api/v2/users/me/password`, `PATCH /api/v2/users/{id}/password` | `PasswordUpdateDto`, `UpdatePasswordAsync` | done | host hashes |
-| `GET/POST /api/v2/users/me/api-keys`, `DELETE .../{keyId}` | `ApiKeyDto`, `ApiKeyRequestDto`, `UserRepository` API key methods | done | only the hash is stored; key shown once |
+| `GET/POST /api/v2/users/me/api-keys`, `DELETE .../{keyId}` | `ApiKeyDto`, `ApiKeyRequestDto`, `UserRepository` API key methods | done | only the hash is stored; key shown once; StripWolf addition `lastUsedDate` (last field, recorded at most hourly, `null` when never used) |
 | `GET /api/v1/libraries`, `GET /api/v1/libraries/{id}` | `LibraryDto`, `LibraryRepository.ListAsync/GetAsync` | done | |
 | `POST /api/v1/libraries`, `PATCH/DELETE /api/v1/libraries/{id}` | `LibraryCreationDto`, `LibraryUpdateDto`, `LibraryRepository` | done | admin; host validates the root |
 | `POST /api/v1/libraries/{id}/scan`, `/analyze`, `/metadata/refresh` (and `/refresh-metadata`), `/empty-trash` | `ScanRepository` | done | background tasks |
@@ -145,6 +145,7 @@ Deliberate additions for writable libraries and uploads (`docs/stripwolf-api.md`
 | `POST libraries/{id}/books` (multipart) | `UploadService.UploadDirectAsync` | done (`UPLOAD` role) |
 | `GET libraries/{id}/folders` | `LibraryFoldersDto`, `UploadRepository.ListSeriesFoldersAsync` | done (`UPLOAD` role) |
 | `GET ignored`, `GET ignored/summary`, `POST`/`DELETE ignored/{id}/include`, `POST`/`DELETE books/{id}/ignore` | `IgnoredFileDto`, `IgnoredSummaryDto`, `IgnoredFileRepository` | done (admins) |
+| `POST pairing`, `GET`/`DELETE pairing/{id}`, `POST pairing/redeem` (anonymous) | `PairingDto`, `PairingStatusDto`, `PairingResultDto`, `PairingRepository`, host `PairingCodes`, `ShortCodeGuard` | done |
 | `GET conversions`, `POST conversions/{bookId}` | `ConversionOverviewDto`, `ConversionService.GetOverviewAsync`, `ConvertNowAsync` | done (admins) |
 | `GET books/{id}/file`, `DELETE books/{id}` | `BookFileStateDto`, `UploadRepository.GetFileStateAsync`, `DeleteBookAsync` | done |
 

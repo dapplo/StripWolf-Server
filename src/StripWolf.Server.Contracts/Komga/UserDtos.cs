@@ -92,6 +92,9 @@ public sealed record ApiKeyDto
     public string Comment { get; init; } = "";
     public DateTime CreatedDate { get; init; }
     public DateTime LastModifiedDate { get; init; }
+
+    /// <summary>StripWolf addition (last field): when the key was last used (recorded at most hourly), null when never</summary>
+    public DateTime? LastUsedDate { get; init; }
 }
 
 /// <summary>Body of <c>POST /api/v2/users/me/api-keys</c></summary>

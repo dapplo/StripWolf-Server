@@ -1,0 +1,157 @@
+using System.Net;
+using System.Net.Sockets;
+
+namespace StripWolf.Server.Contracts.StripWolf;
+
+/// <summary>Body of <c>POST /api/stripwolf/v1/pairing</c> (both fields optional)</summary>
+/// <param name="DeviceName">A name for the device to connect (used when the app sends none)</param>
+/// <param name="BaseUrl">The address the app should use, when not the server's default (validated, see <see cref="PairingAddress"/>)</param>
+public sealed record PairingRequestDto(string? DeviceName = null, string? BaseUrl = null);
+
+/// <summary>A new pairing (answer of <c>POST /api/stripwolf/v1/pairing</c>; the codes are shown once)</summary>
+/// <param name="Id">For <c>GET</c>/<c>DELETE pairing/{id}</c></param>
+/// <param name="Code">The one-time code in the QR code (256 random bits, base64url)</param>
+/// <param name="ShortCode">The same pairing for typing: 8 characters of <see cref="PairingAddress.ShortCodeAlphabet"/>, shown as XXXX-XXXX</param>
+/// <param name="Expires">When both codes stop working</param>
+/// <param name="Uri"><c>stripwolf://pair?url=&lt;base url&gt;&amp;code=&lt;code&gt;</c> (what the QR code holds)</param>
+/// <param name="BaseUrl">The server address the app will use</param>
+/// <param name="DeviceName">The device name given, or null</param>
+public sealed record PairingDto(string Id, string Code, string ShortCode, DateTime Expires, string Uri, string BaseUrl, string? DeviceName);
+
+/// <summary><c>GET /api/stripwolf/v1/pairing/{id}</c>: whether the app has connected</summary>
+/// <param name="State"><c>pending</c>, <c>connected</c> or <c>expired</c></param>
+/// <param name="DeviceName">The connected device's name (as used in the API key's comment)</param>
+/// <param name="ApiKeyId">The API key the pairing created (revocable on the account page)</param>
+/// <param name="ConnectedDate">When the app redeemed the code</param>
+public sealed record PairingStatusDto(string Id, string State, DateTime Expires, string? DeviceName, string? ApiKeyId, DateTime? ConnectedDate);
+
+/// <summary>Body of <c>POST /api/stripwolf/v1/pairing/redeem</c> (anonymous)</summary>
+/// <param name="Code">The code from the QR code, or the short code as typed (case, spaces and dashes do not matter)</param>
+/// <param name="DeviceName">The app's device name (for the API key's comment "StripWolf on &lt;device&gt;")</param>
+public sealed record PairingRedeemDto(string? Code, string? DeviceName);
+
+/// <summary>The account a redeemed pairing connects to</summary>
+public sealed record PairingUserDto(string Email);
+
+/// <summary>Answer of a redeemed pairing: everything the app needs to connect (the API key is shown only here)</summary>
+public sealed record PairingResultDto(string BaseUrl, string ApiKey, PairingUserDto User, string ServerName, string ServerVersion);
+
+/// <summary>States of <see cref="PairingStatusDto.State"/></summary>
+public static class PairingStates
+{
+    public const string Pending = "pending";
+    public const string Connected = "connected";
+    public const string Expired = "expired";
+}
+
+/// <summary>Warnings about a pairing address (<see cref="PairingAddress.Warnings"/>)</summary>
+public static class PairingWarnings
+{
+    /// <summary>localhost or a loopback address: only this machine reaches it</summary>
+    public const string Localhost = "LOCALHOST";
+
+    /// <summary>A private, link-local or carrier-grade NAT address (or <c>.local</c>): reachable only from that network or VPN</summary>
+    public const string PrivateNetwork = "PRIVATE_NETWORK";
+
+    /// <summary>http: the API key would travel unencrypted</summary>
+    public const string PlainHttp = "PLAIN_HTTP";
+}
+
+/// <summary>
+/// The pairing address and link rules shared by the server and the browser: validation of a base URL, the warnings shown for it,
+/// the <c>stripwolf://pair</c> link and the short code format.
+/// </summary>
+public static class PairingAddress
+{
+    /// <summary>Longest accepted base URL</summary>
+    public const int MaxLength = 512;
+
+    /// <summary>The 32 characters of short codes: digits and capitals without 0, 1, I and O (easily confused)</summary>
+    public const string ShortCodeAlphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+
+    /// <summary>Characters of a short code (8 × 5 bits = 40 bits)</summary>
+    public const int ShortCodeLength = 8;
+
+    /// <summary>
+    /// Checks a base URL: absolute http or https, a host, no user name or password, no query or fragment, at most
+    /// <see cref="MaxLength"/> characters. Gives it without a trailing slash (a path such as <c>/comics</c> is kept).
+    /// </summary>
+    public static bool TryNormalize(string? input, out string normalized, out string? error)
+    {
+        normalized = "";
+        error = null;
+        var text = input?.Trim() ?? "";
+        if (text.Length is 0 or > MaxLength)
+        {
+            error = $"The address must have 1 to {MaxLength} characters";
+            return false;
+        }
+        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) || uri.Host.Length == 0)
+        {
+            error = "The address must be an absolute http or https URL";
+            return false;
+        }
+        if (uri.UserInfo.Length > 0 || text.Contains('@', StringComparison.Ordinal))
+        {
+            error = "The address must not contain a user name or password";
+            return false;
+        }
+        if (text.Contains('?', StringComparison.Ordinal) || text.Contains('#', StringComparison.Ordinal))
+        {
+            error = "The address must not contain a query or fragment";
+            return false;
+        }
+        normalized = uri.GetLeftPart(UriPartial.Path).TrimEnd('/');
+        return true;
+    }
+
+    /// <summary>The warnings for a valid base URL (see <see cref="PairingWarnings"/>)</summary>
+    public static IReadOnlyList<string> Warnings(string baseUrl)
+    {
+        if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri))
+        {
+            return [];
+        }
+        var warnings = new List<string>();
+        var host = uri.IdnHost.Trim('[', ']');
+        if (host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
+            || (IPAddress.TryParse(host, out var loopback) && IPAddress.IsLoopback(loopback)))
+        {
+            warnings.Add(PairingWarnings.Localhost);
+        }
+        else if (host.EndsWith(".local", StringComparison.OrdinalIgnoreCase) || (IPAddress.TryParse(host, out var address) && IsPrivate(address)))
+        {
+            warnings.Add(PairingWarnings.PrivateNetwork);
+        }
+        if (uri.Scheme == Uri.UriSchemeHttp)
+        {
+            warnings.Add(PairingWarnings.PlainHttp);
+        }
+        return warnings;
+    }
+
+    /// <summary>The link in the QR code: <c>stripwolf://pair?url=&lt;base url, percent-encoded&gt;&amp;code=&lt;code&gt;</c></summary>
+    public static string Link(string baseUrl, string code) => $"stripwolf://pair?url={Uri.EscapeDataString(baseUrl)}&code={Uri.EscapeDataString(code)}";
+
+    /// <summary>A short code as shown: XXXX-XXXX</summary>
+    public static string Display(string shortCode) => shortCode.Length == ShortCodeLength ? shortCode[..4] + "-" + shortCode[4..] : shortCode;
+
+    private static bool IsPrivate(IPAddress address)
+    {
+        if (address.IsIPv4MappedToIPv6)
+        {
+            address = address.MapToIPv4();
+        }
+        if (address.AddressFamily == AddressFamily.InterNetwork)
+        {
+            var b = address.GetAddressBytes();
+            return b[0] == 10
+                || (b[0] == 172 && b[1] >= 16 && b[1] <= 31)
+                || (b[0] == 192 && b[1] == 168)
+                || (b[0] == 169 && b[1] == 254)
+                || (b[0] == 100 && b[1] >= 64 && b[1] <= 127); // carrier-grade NAT, e.g. Tailscale
+        }
+        var bytes = address.GetAddressBytes();
+        return (bytes[0] & 0xFE) == 0xFC || address.IsIPv6LinkLocal || address.IsIPv6SiteLocal;
+    }
+}

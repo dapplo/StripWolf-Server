@@ -48,6 +48,9 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `ConvertedCacheMaxBytes` | 5 GiB | On-disk cache of CBZs made from PDFs and EPUBs (`DataPath/cache/converted`); at most 80 % of it holds CBZs converted ahead of time |
 | `ConversionQueueMax` | 100 | Conversions requested by readers and clients waiting at most (503 beyond); background conversions do not count |
 | `ConvertOnScan` | `true` | Convert every comic PDF and EPUB to CBZ right after a scan (see "PDF and EPUB"); `false`: only on demand, and new libraries do not default to `convertToCbz` |
+| `PublicUrl` | unset | The address apps use to reach the server (`https://comics.example.org`): the default of pairing links and `publicUrl` of `capabilities`; unset: the address the browser used. Absolute http(s), no user info, query or fragment (an invalid value is logged and ignored) |
+| `PairingMinutes` | 5 | How long a pairing code works (1 to 60) |
+| `ServerName` | `StripWolf Server` | The name an app shows after pairing |
 | `ForwardedHeaders:Enabled`, `KnownProxies`, `KnownNetworks` | off | Honour `X-Forwarded-For`/`-Proto` from these proxies (loopback is always trusted), for HTTPS termination in a reverse proxy |
 
 Libraries are created through the API/UI (a name and a root folder inside the container, e.g. `/comics`), as in Komga.
@@ -100,10 +103,18 @@ and recorded with `book.converted_from_book_id` and the source's file state (`co
   1. `X-API-Key` header.
   2. `Authorization: Basic` (Komga clients). Verified credentials are cached for a few minutes, keyed by an HMAC of the header with a per-process random key, so PBKDF2 does not run on every request.
   3. Session cookie `stripwolf_session` for the browser (`HttpOnly`, `SameSite=Strict`, `Secure` when the request is HTTPS), issued when a Basic-authenticated request to `GET /api/v2/users/me` asks for it, removed by `POST /api/logout`. The value is a token signed with HMAC-SHA256 (no server-side session store) and bound to the user's security stamp and password hash, so a password change or `POST /api/stripwolf/v1/users/me/logout-everywhere` ends every session. Details and request examples: `docs/api-auth.md`.
+- **Pairing** (connecting the StripWolf app with a QR code, `docs/stripwolf-api.md`, "Pairing"): a signed-in user creates a
+  one-time pairing (5 minutes, at most 3 unused per user); its long code (256 random bits) goes into the QR code, its short code
+  (8 characters, 40 bits) can be typed. Only HMACs of both are stored, keyed with a key derived from `secret.key`. Redeeming it
+  (anonymous) creates an ordinary API key of that user, returned once. A pairing is bound to the user's security stamp, so a
+  password change or "log out everywhere" ends every unused one; it works only once. Wrong codes count like failed logins per
+  address; wrong short codes are also limited server-wide (20 per 10 minutes, then only the QR code works). The QR code holds no
+  long-lived secret. The address in it is the request's choice (validated), else `PublicUrl`, else the browser's origin (Host
+  header and the scheme after forwarded-headers handling); Host is used for nothing else.
 - **OIDC** will be added later as a fourth scheme; nothing else should assume passwords exist.
 - **Brute force**: failed logins are rate limited per client address (IPv6 per /64) and per account, in memory and bounded: 5 free attempts, then an exponential delay (at most 15 minutes per address, 1 minute per account). A blocked client gets 429 with `Retry-After` and its credentials are not checked. Unknown emails cost the same PBKDF2 work as wrong passwords.
 - **CSRF**: cookie-authenticated unsafe methods must carry the header `X-Requested-With: XMLHttpRequest`; API-key and Basic requests are not affected.
-- **Public endpoints** (everything else needs an authenticated user): `/health`, `/alive`, the static client files, `GET /api/v1/claim`, `POST /api/v1/claim` (only while no user exists).
+- **Public endpoints** (everything else needs an authenticated user): `/health`, `/alive`, the static client files, `GET /api/v1/claim`, `POST /api/v1/claim` (only while no user exists), `POST /api/stripwolf/v1/pairing/redeem` (a one-time pairing code; rate limited, see "Pairing" above).
 - **Headers**: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, and a Content-Security-Policy that allows only same-origin scripts (plus `wasm-unsafe-eval` for Blazor), images from `self`/`blob:`/`data:`.
 - **Untrusted input**: library roots are canonicalized; a book path must stay under its library root; archive entry names are never used as file-system paths; entry counts, entry sizes and image dimensions are bounded. Uploaded file and series names are reduced to one sanitized path component (`Core/Library/FileNameSanitizer.cs`); the stored extension comes from the detected content, never from the client.
 
@@ -111,7 +122,7 @@ and recorded with `book.converted_from_book_id` and the source's file state (`co
 
 SQLite in WAL mode, `synchronous=NORMAL`, `foreign_keys=ON`, one writer connection guarded by a lock and pooled read connections. Ids are 13-character time-sortable TSIDs (Crockford base32), like Komga's.
 
-Tables (see `StripWolf.Server.Data/Migrations`): `library` (with `writable`, `convert_target_library_id`, `convert_text_books`, `include_text_books`, `last_scan_date`), `series` (with `ignored`), `series_metadata` (+ `series_genre`, `series_tag`, `series_sharing_label`, `series_link`, `series_alternate_title`), `book` (with `uploaded_by`, `uploaded_date`, `supersedes_book_id`, `converted_from_book_id`, `converted_source_stamp`, `ignored_reason`), `file_override` (an admin's include/ignore decision per library and relative path), `book_metadata` (+ `book_author`, `book_tag`, `book_link`), `book_comicinfo` (+ `book_character`, `book_team`, `book_location`: the ComicInfo values Komga does not keep, see `docs/comicinfo.md`), `media` (status, media type, page count, comment, content kind of PDFs and EPUBs), `media_page` (number, file name, media type, width, height, size, ComicInfo page type, double page, bookmark), `user`, `user_library`, `api_key`, `read_progress` (user, book, page, completed, read date, device), `collection` + `collection_series`, `readlist` + `readlist_book`, `thumbnail` (owner type and id, kind, selected, file name, size, dimensions), `search_fts` (FTS5 over series and book titles), `change_log` (monotonic sequence of changed entities, feeding the StripWolf sync endpoint), `upload` (resumable upload sessions: owner, target library, sanitized series and file name, size, optional XXH128, replaced book, bytes received).
+Tables (see `StripWolf.Server.Data/Migrations`): `library` (with `writable`, `convert_target_library_id`, `convert_text_books`, `include_text_books`, `last_scan_date`), `series` (with `ignored`), `series_metadata` (+ `series_genre`, `series_tag`, `series_sharing_label`, `series_link`, `series_alternate_title`), `book` (with `uploaded_by`, `uploaded_date`, `supersedes_book_id`, `converted_from_book_id`, `converted_source_stamp`, `ignored_reason`), `file_override` (an admin's include/ignore decision per library and relative path), `book_metadata` (+ `book_author`, `book_tag`, `book_link`), `book_comicinfo` (+ `book_character`, `book_team`, `book_location`: the ComicInfo values Komga does not keep, see `docs/comicinfo.md`), `media` (status, media type, page count, comment, content kind of PDFs and EPUBs), `media_page` (number, file name, media type, width, height, size, ComicInfo page type, double page, bookmark), `user`, `user_library`, `api_key`, `pairing` (one-time codes connecting an app: HMACs of the codes, address, expiry, the security stamp it is bound to, the API key it created), `read_progress` (user, book, page, completed, read date, device), `collection` + `collection_series`, `readlist` + `readlist_book`, `thumbnail` (owner type and id, kind, selected, file name, size, dimensions), `search_fts` (FTS5 over series and book titles), `change_log` (monotonic sequence of changed entities, feeding the StripWolf sync endpoint), `upload` (resumable upload sessions: owner, target library, sanitized series and file name, size, optional XXH128, replaced book, bytes received).
 
 Thumbnails are files under `DataPath/thumbnails/` (served with `ETag`/`If-None-Match`), not blobs, so SQLite stays small and responses can stream from disk.
 
@@ -230,6 +241,7 @@ when evicted.
   - `books/{id}/file?format=cbz`, `GET`/`POST books/{id}/conversion`: PDFs and comic EPUBs as CBZ, converted by the server.
   - `ignored`, `ignored/summary`, `ignored/{id}/include`, `books/{id}/ignore` (admins): the ignored files list and per-file overrides.
   - `conversions`, `conversions/{bookId}` (admins): the conversion queue, failures, "convert now" and "retry".
+  - `pairing`, `pairing/{id}`, `pairing/redeem`: connecting the StripWolf app with a QR code or short code.
   - Wire formats and examples: `docs/stripwolf-api.md`.
 - **OPDS**: later.
 

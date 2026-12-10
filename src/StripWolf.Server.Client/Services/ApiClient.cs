@@ -370,6 +370,17 @@ public sealed class ApiClient(HttpClient http)
     public Task<StripWolf.Server.Contracts.StripWolf.IgnoredSummaryDto> IgnoredSummaryAsync(CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/ignored/summary", Sw.IgnoredSummaryDto, ct);
 
+    /// <summary>A one-time code that connects the StripWolf app to this account (QR code and short code)</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.PairingDto> CreatePairingAsync(StripWolf.Server.Contracts.StripWolf.PairingRequestDto request, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, "api/stripwolf/v1/pairing", request, Sw.PairingRequestDto, Sw.PairingDto, ct);
+
+    /// <summary>Whether the app has used the code yet; null when the pairing is gone (replaced, cancelled, invalidated)</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.PairingStatusDto?> PairingAsync(string id, CancellationToken ct = default) =>
+        GetOrNullAsync($"api/stripwolf/v1/pairing/{Esc(id)}", Sw.PairingStatusDto, ct);
+
+    /// <summary>Cancels an unused pairing code</summary>
+    public Task CancelPairingAsync(string id, CancellationToken ct = default) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/pairing/{Esc(id)}", ct);
+
     /// <summary>The conversion worker at a glance (admins)</summary>
     public Task<StripWolf.Server.Contracts.StripWolf.ConversionOverviewDto> ConversionsAsync(CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/conversions", Sw.ConversionOverviewDto, ct);

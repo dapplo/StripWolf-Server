@@ -1,0 +1,186 @@
+@inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
+
+<section class="panel pairing" aria-labelledby="pair-head" data-testid="pairing-panel">
+    <h2 id="pair-head">@Text.ConnectApp</h2>
+    <p class="muted">@Text.ConnectAppIntro</p>
+    <form class="pairing-form" @onsubmit="CreateAsync" @onsubmit:preventDefault>
+        <div class="field">
+            <label for="pair-url">@Text.ServerAddress</label>
+            <input id="pair-url" type="url" @bind="_address" @bind:event="oninput" @bind:after="Check" maxlength="@PairingAddress.MaxLength" aria-describedby="pair-url-hint" autocomplete="url" />
+            <span id="pair-url-hint" class="hint">@Text.ServerAddressHint</span>
+            @if (_addressError is not null)
+            {
+                <span class="form-error small" role="alert">@_addressError</span>
+            }
+            @foreach (var warning in _warnings)
+            {
+                <span class="pairing-warning small" data-testid="@($"warning-{warning}")"><Icon Name="help" /> @Text.PairingWarning(warning)</span>
+            }
+        </div>
+        <div class="field">
+            <label for="pair-device">@Text.DeviceNameOptional</label>
+            <input id="pair-device" @bind="_device" maxlength="40" placeholder="@Text.DeviceNamePlaceholder" />
+        </div>
+        <button type="submit" class="btn primary" disabled="@(_busy || _addressError is not null)" data-testid="show-qr"><Icon Name="grid" /> @(_pairing is null ? Text.ShowQrCode : Text.NewCode)</button>
+    </form>
+
+    @if (_pairing is { } pairing)
+    {
+        <div class="pairing-code" role="group" aria-label="@Text.ConnectApp" data-testid="pairing-code">
+            @if (_status?.State == PairingStates.Connected)
+            {
+                <p class="pairing-connected" role="status" data-testid="pairing-connected"><Icon Name="check" /> @Text.Connected(_status.DeviceName)</p>
+            }
+            else if (Remaining <= TimeSpan.Zero || _status?.State == PairingStates.Expired || _gone)
+            {
+                <p class="muted" role="status" data-testid="pairing-expired">@Text.CodeExpired</p>
+            }
+            else
+            {
+                <QrSvg Value="@pairing.Uri" Label="@Text.QrCodeLabel" TestId="pairing-qr" />
+                <div class="pairing-side">
+                    <p class="small muted">@Text.ScanWithApp</p>
+                    <p class="small muted">@Text.OrTypeCode</p>
+                    <p class="short-code" data-testid="short-code">@pairing.ShortCode</p>
+                    <p class="small muted">@Text.PairingFor(pairing.BaseUrl)</p>
+                    <p class="small" aria-live="off" data-testid="pairing-countdown">@Text.ExpiresIn(Remaining)</p>
+                    <button type="button" class="btn small" @onclick="CancelAsync">@Text.Cancel</button>
+                </div>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private string _address = "";
+    private string _device = "";
+    private string? _addressError;
+    private IReadOnlyList<string> _warnings = [];
+    private PairingDto? _pairing;
+    private PairingStatusDto? _status;
+    private bool _gone;
+    private bool _busy;
+    private CancellationTokenSource? _watch;
+
+    /// <summary>Called when the app has connected (the API key list changed)</summary>
+    [Parameter] public EventCallback OnConnected { get; set; }
+
+    private TimeSpan Remaining => _pairing is null ? TimeSpan.Zero : _pairing.Expires - DateTime.UtcNow;
+
+    protected override async Task OnInitializedAsync()
+    {
+        string? publicUrl = null;
+        try
+        {
+            publicUrl = (await Api.CapabilitiesAsync(Token))?.PublicUrl;
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            publicUrl = null;
+        }
+        _address = publicUrl ?? Nav.BaseUri.TrimEnd('/');
+        Check();
+    }
+
+    private void Check()
+    {
+        if (PairingAddress.TryNormalize(_address, out var url, out var error))
+        {
+            _addressError = null;
+            _warnings = PairingAddress.Warnings(url);
+        }
+        else
+        {
+            _addressError = error;
+            _warnings = [];
+        }
+    }
+
+    private async Task CreateAsync()
+    {
+        Check();
+        if (_addressError is not null)
+        {
+            return;
+        }
+        _busy = true;
+        PairingDto? created = null;
+        if (_pairing is { } previous && _status?.State != PairingStates.Connected)
+        {
+            // the old code stops working at once
+            try
+            {
+                await Api.CancelPairingAsync(previous.Id, Token);
+            }
+            catch (Exception e) when (e is ApiException or HttpRequestException)
+            {
+                // it expires anyway
+            }
+        }
+        if (await TryAsync(async () => created = await Api.CreatePairingAsync(new PairingRequestDto(string.IsNullOrWhiteSpace(_device) ? null : _device.Trim(), _address.Trim()), Token)))
+        {
+            _pairing = created;
+            _status = null;
+            _gone = false;
+            _watch?.Cancel();
+            _watch = CancellationTokenSource.CreateLinkedTokenSource(Token);
+            _ = WatchAsync(created!, _watch.Token);
+        }
+        _busy = false;
+    }
+
+    private async Task CancelAsync()
+    {
+        if (_pairing is { } pairing)
+        {
+            _watch?.Cancel();
+            await TryAsync(() => Api.CancelPairingAsync(pairing.Id, Token));
+            _pairing = null;
+            _status = null;
+        }
+    }
+
+    /// <summary>Counts down every second and asks every two seconds whether the app has connected, until it has or the code expired</summary>
+    private async Task WatchAsync(PairingDto pairing, CancellationToken token)
+    {
+        try
+        {
+            for (var tick = 1; !token.IsCancellationRequested; tick++)
+            {
+                await Task.Delay(1000, token);
+                if (tick % 2 == 0 || Remaining <= TimeSpan.Zero)
+                {
+                    var status = await Api.PairingAsync(pairing.Id, token);
+                    _status = status;
+                    _gone = status is null;
+                    if (status?.State == PairingStates.Connected)
+                    {
+                        StateHasChanged();
+                        await OnConnected.InvokeAsync();
+                        return;
+                    }
+                    if (status is null || status.State == PairingStates.Expired)
+                    {
+                        StateHasChanged();
+                        return;
+                    }
+                }
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            // the next "New code" starts again
+        }
+    }
+
+    public override void Dispose()
+    {
+        _watch?.Cancel();
+        base.Dispose();
+    }
+}

@@ -46,11 +46,12 @@ public static class StripWolfEndpoints
                 1,
                 Core.Pdf.PdfService.IsAvailable
                     ? [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
-                        StripWolfFeatures.PdfPages, StripWolfFeatures.CbzConversion]
+                        StripWolfFeatures.PdfPages, StripWolfFeatures.CbzConversion, StripWolfFeatures.Pairing]
                     : [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
-                        StripWolfFeatures.CbzConversion],
+                        StripWolfFeatures.CbzConversion, StripWolfFeatures.Pairing],
                 new CapabilitiesLimitsDto(SyncRepository.DefaultLimit, SyncMaxLimit, ThumbnailBatchMaxItems, ReadProgressBatchMaxItems, options.ThumbnailUploadMaxBytes),
-                new UploadCapabilitiesDto(targets.Select(library => library.Id).ToList(), uploads.MaxBytes, uploads.ChunkBytes, Math.Max(1, options.UploadSessionsPerUser))));
+                new UploadCapabilitiesDto(targets.Select(library => library.Id).ToList(), uploads.MaxBytes, uploads.ChunkBytes, Math.Max(1, options.UploadSessionsPerUser)),
+                PairingEndpoints.PublicUrl(options)));
         });
 
         group.MapGet("/sync", async (HttpContext context, SyncRepository sync) =>

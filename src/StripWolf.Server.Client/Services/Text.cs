@@ -537,6 +537,34 @@ public static class Text
 
     public static string Date(DateOnly? value) => value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
 
+    // connecting the StripWolf app (account)
+    public const string ConnectApp = "Connect the StripWolf app";
+    public const string ConnectAppIntro = "Scan the QR code with the StripWolf app, or type the short code in the app. The app gets its own API key for this account; you can revoke it below at any time.";
+    public const string ServerAddress = "Server address for the app";
+    public const string ServerAddressHint = "The address your phone uses to reach this server. Change it if the app connects from elsewhere, e.g. through a VPN or a domain.";
+    public const string DeviceNameOptional = "Device name (optional)";
+    public const string DeviceNamePlaceholder = "e.g. Pixel 9";
+    public const string ShowQrCode = "Show QR code";
+    public const string NewCode = "New code";
+    public const string QrCodeLabel = "QR code for the StripWolf app";
+    public const string ScanWithApp = "Scan this code with the StripWolf app.";
+    public const string OrTypeCode = "Or type this code in the app:";
+    public static string PairingFor(string url) => $"Connects to {url}";
+    public static string ExpiresIn(TimeSpan left) => left <= TimeSpan.Zero
+        ? "Expired"
+        : $"Expires in {(int)left.TotalMinutes}:{left.Seconds.ToString("00", CultureInfo.InvariantCulture)}";
+    public const string CodeExpired = "This code has expired or was replaced. Make a new one.";
+    public static string Connected(string? device) => $"Connected: StripWolf on {device ?? "your device"}";
+    public static string PairingWarning(string code) => code switch
+    {
+        "LOCALHOST" => "This address only works on this computer. Enter the address your phone uses.",
+        "PRIVATE_NETWORK" => "A home-network address: the app connects only from that network or through your VPN.",
+        "PLAIN_HTTP" => "Not encrypted (http): the app's key would travel in clear text. Prefer https.",
+        _ => code,
+    };
+    public const string LastUsed = "Last used";
+    public const string Never = "never";
+
     // conversions (administration)
     public const string Conversions = "Conversions";
     public const string ConversionsIntro = "PDFs and comic EPUBs are converted to CBZ in the background, one at a time, after each scan: into the library's conversion target when it has one, otherwise ahead of time into the server's conversion cache. Readers always come first.";

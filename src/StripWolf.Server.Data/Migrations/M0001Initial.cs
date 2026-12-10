@@ -388,6 +388,25 @@ internal static class M0001Initial
         );
         CREATE INDEX ix_api_key_user ON api_key (user_id);
 
+        -- one-time codes that connect an app to an account (QR code); only HMACs of the codes are stored. A pairing is bound to
+        -- the user's security stamp (a password change or "log out everywhere" ends it) and redeemed at most once.
+        CREATE TABLE pairing (
+            id TEXT PRIMARY KEY NOT NULL,
+            user_id TEXT NOT NULL REFERENCES "user" (id) ON DELETE CASCADE,
+            code_hash TEXT NOT NULL UNIQUE,
+            short_hash TEXT NOT NULL,
+            device_name TEXT NULL,
+            base_url TEXT NOT NULL,
+            security_stamp TEXT NOT NULL,
+            expires_date TEXT NOT NULL,
+            created_date TEXT NOT NULL,
+            redeemed_date TEXT NULL,
+            redeemed_device TEXT NULL,
+            api_key_id TEXT NULL REFERENCES api_key (id) ON DELETE SET NULL
+        );
+        CREATE INDEX ix_pairing_user ON pairing (user_id);
+        CREATE INDEX ix_pairing_short ON pairing (short_hash);
+
         -- an admin's decision about one file, keyed by library and path relative to the root so it survives rescans and the
         -- book row being recreated: INCLUDE (treat as a comic anyway) or IGNORE (keep it out of the catalogue)
         CREATE TABLE file_override (

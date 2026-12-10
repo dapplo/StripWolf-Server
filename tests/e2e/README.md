@@ -3,7 +3,7 @@
 A Playwright script that drives the real browser client against a running, published server: claim, sign-in, a library
 scan, home, the library grid with filters and sorting, series and book pages, the reader (keys, click zones, double
 page, right-to-left, continuous, progress resume, next book), search, collections and read lists, the metadata editors,
-the account page (password change, API key), a restricted user and sign-out, ComicInfo page data (types, a declared double
+the account page (password change, API key), connecting the app by pairing (the QR code decoded from the page's SVG by `qrdecode.js`, the short code, redeeming it over HTTP, "Connected", the key's revocation), a restricted user and sign-out, ComicInfo page data (types, a declared double
 page, bookmarks, a FrontCover that is not the first image, the book details block and the character search), uploads (a
 writable library created by the server, the Upload role in the users admin, a ~30 MB comic sent in chunks with pause and
 resume, a file refused by name and one refused by content, replacing a file in place, superseding a book of the read-only

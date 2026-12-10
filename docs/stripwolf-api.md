@@ -35,7 +35,7 @@ X-API-Key: 4f0c...
   "server": "StripWolf",
   "version": "0.1.0",
   "api": 1,
-  "features": ["sync", "librarySeries", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion"],
+  "features": ["sync", "librarySeries", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing"],
   "limits": {
     "syncDefaultLimit": 500,
     "syncMaxLimit": 5000,
@@ -48,10 +48,12 @@ X-API-Key: 4f0c...
     "maxFileBytes": 2147483648,
     "chunkBytes": 8388608,
     "maxSessionsPerUser": 3
-  }
+  },
+  "publicUrl": "https://comics.example.org"
 }
 ```
 
+`publicUrl` is the server option `StripWolf:PublicUrl` (normalized, `null` when unset): the address the server wants apps to use.
 `uploads.libraryIds` are the writable libraries the caller may upload to (empty without the `UPLOAD` role or without a
 writable library). The response is not cached (`Cache-Control: no-store`): it depends on the caller's roles.
 
@@ -546,6 +548,87 @@ priority, and stores each CBZ as a real book through the same path as uploads:
 - The source's file state (size and modification time) is recorded: rescans never convert a book twice, and a changed source is
   converted again, replacing the earlier CBZ (same book id). A source that an upload already supersedes is not converted; an
   existing file of the same name in the target folder is never overwritten (the conversion fails and is retried later).
+
+## Pairing
+
+Connecting the StripWolf app without typing a password or an API key: a signed-in user asks for a one-time pairing, the browser
+shows it as a QR code (and a short code to type), and the app redeems it for an ordinary API key of that user. The app side
+(scanning, storing the key) is up to the app; this section is its contract.
+
+### The link in the QR code
+
+```
+stripwolf://pair?url=<base url>&code=<code>
+```
+
+- `url`: the server's base URL, percent-encoded (RFC 3986 `encodeURIComponent` rules), e.g.
+  `stripwolf://pair?url=https%3A%2F%2Fcomics.example.org%2Fsw&code=q2Zr8x0...`. Absolute `http` or `https`, no user name or
+  password, no query or fragment, no trailing slash, at most 512 characters; it may have a path (a server behind a reverse proxy
+  under `/sw`). The app sends every request to `<url>/api/...`.
+- `code`: the long code, 43 characters of base64url (`A-Z a-z 0-9 - _`, 256 random bits). It is valid for 5 minutes
+  (`StripWolf:PairingMinutes`), works once, and is the only secret in the QR code; the API key itself never appears in it.
+- **Manual entry** (no camera): the app asks for the server address (the same `url`, typed) and the **short code** shown next to
+  the QR code: 8 characters of `23456789ABCDEFGHJKLMNPQRSTUVWXYZ`, shown as `XXXX-XXXX`. Case, spaces and dashes do not matter
+  (`gvk8 y68r` works). It belongs to the same pairing and expires with it.
+
+### POST pairing
+
+Any signed-in user, for their own account. Body (optional, JSON): `{"deviceName": "Pixel 9", "baseUrl": "https://comics.example.org"}`.
+**201**, `Location: /api/stripwolf/v1/pairing/{id}`, `Cache-Control: no-store`, never compressed:
+
+```json
+{"id": "0SG5A1B2C3D4E", "code": "q2Zr8x0-aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789", "shortCode": "GVK8-Y68R",
+ "expires": "2026-12-10T08:20:30Z", "uri": "stripwolf://pair?url=https%3A%2F%2Fcomics.example.org&code=q2Zr8x0-...",
+ "baseUrl": "https://comics.example.org", "deviceName": "Pixel 9"}
+```
+
+`baseUrl` is the body's `baseUrl` (validated as above, **400** otherwise), else `StripWolf:PublicUrl`, else the origin of this
+request (its scheme after forwarded-headers handling, the `Host` header and the path base). The browser shows it before making a
+code and warns about addresses an app elsewhere cannot use (localhost, private, link-local and Tailscale/CGNAT addresses, `.local`)
+and about plain http. A user has at most 3 unused pairings; a fourth replaces the oldest.
+
+### GET / DELETE pairing/{id}
+
+`GET` (the owner only; **404** for anyone else, an unknown id, or a pairing that was replaced, cancelled or invalidated):
+`{"id": "...", "state": "pending" | "connected" | "expired", "expires": "...", "deviceName": "Pixel 9", "apiKeyId": "...",
+"connectedDate": "..."}` (`deviceName`, `apiKeyId`, `connectedDate` once connected). The browser polls it every 2 s while the
+code is shown. `DELETE` cancels the pairing (**204**).
+
+### POST pairing/redeem
+
+The only anonymous StripWolf endpoint. `Content-Type: application/json` is required (**415** otherwise):
+
+```http
+POST /api/stripwolf/v1/pairing/redeem
+Content-Type: application/json
+
+{"code": "q2Zr8x0-aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789", "deviceName": "Pixel 9"}
+```
+
+**200** (`Cache-Control: no-store`, never compressed):
+
+```json
+{"baseUrl": "https://comics.example.org", "apiKey": "4f0c…64 hex…", "user": {"email": "kim@example.com"},
+ "serverName": "StripWolf Server", "serverVersion": "0.1.0"}
+```
+
+The API key is a normal key of the user (`X-API-Key`), listed on their account page with the comment
+"StripWolf on <deviceName>" (control characters removed, at most 40 characters, made unique with " (2)", " (3)"…; without a
+`deviceName` the one given when the code was made) and revocable there like any key. It is returned only in this response.
+
+Every unknown, expired, used, cancelled or invalidated code, and anything that is not a code, answers the same **400**
+`"The pairing code is invalid or has expired"`, so the endpoint tells nothing about which codes or accounts exist. Codes are
+looked up by their HMAC (no comparison loop over secrets). A pairing ends when it is redeemed, after 5 minutes, when the user
+makes a fourth, cancels it, changes their password or uses "log out everywhere".
+
+**Attempt limits.** Every failed redeem counts like a failed login for the client address (IPv6 per /64): five free attempts,
+then an exponential delay up to 15 minutes, answered **429** with `Retry-After` without checking the code. Wrong short codes are
+also counted server-wide: after 20 within 10 minutes (from any addresses) short codes are refused with **429** for the rest of the
+window, while QR codes keep working. In numbers: a short code has 2^40 ≈ 1.1 × 10^12 values and lives 5 minutes; with even 100
+unused codes on the server, an attacker limited to 20 guesses per 10 minutes (2 880 a day, however many addresses they use) has
+a chance of about 2.6 × 10^-7 per day, 10^-4 per year. The long code (256 bits) cannot be guessed. The cost of the server-wide
+limit: someone who sends 20 wrong short codes every 10 minutes keeps manual entry unavailable for everyone (the QR code still
+works).
 
 ## Conversions
 

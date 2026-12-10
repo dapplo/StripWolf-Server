@@ -652,3 +652,20 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
     .conv-list li { flex-direction: column; align-items: flex-start; }
 }
 
+/* ---------- connecting the app (account) ---------- */
+.pairing-form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 0 12px; align-items: start; }
+.pairing-form .btn { margin-top: 24px; }
+.pairing-warning { display: flex; gap: 6px; align-items: flex-start; color: var(--danger); margin-top: 4px; }
+.pairing-warning svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.pairing-code { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: center; margin-top: 12px; }
+.pairing-code .qr { width: min(240px, 100%); height: auto; border-radius: 8px; border: 1px solid var(--border); background: #fff; }
+.pairing-side p { margin: 4px 0; }
+.short-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.6rem; font-weight: 700; letter-spacing: .12em; margin: 4px 0 8px; }
+.pairing-connected { display: flex; flex-basis: 100%; gap: 8px; align-items: center; color: var(--ok); font-weight: 600; margin: 0; }
+.pairing-connected svg { flex: none; width: 20px; height: 20px; }
+@media (max-width: 700px) {
+    .pairing-form { grid-template-columns: 1fr; }
+    .pairing-form .btn { margin-top: 4px; justify-self: start; }
+    .pairing-code { flex-direction: column; align-items: flex-start; }
+}
+

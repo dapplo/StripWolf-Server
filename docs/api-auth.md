@@ -121,6 +121,10 @@ Content-Type: application/json
 {"id":"0SFXV7Z3W9Q1K","userId":"0SFXV7V0WNQGA","key":"4f0c...64 hex characters...","comment":"StripWolf on my tablet","createdDate":"2026-12-10T00:21:40Z","lastModifiedDate":"2026-12-10T00:21:40Z"}
 ```
 
+The StripWolf app usually gets its key by **pairing** instead: the account page shows a QR code (or a short code to type), and
+the app redeems it at `POST /api/stripwolf/v1/pairing/redeem` for a key with the comment "StripWolf on <device>"
+(`docs/stripwolf-api.md`, "Pairing").
+
 The key is shown only in this response (sent with `Cache-Control: no-store`, never compressed). The server stores only an HMAC of it. `GET /api/v2/users/me/api-keys` lists the keys with the secret redacted; `DELETE /api/v2/users/me/api-keys/{id}` revokes one (204).
 
 Use it:

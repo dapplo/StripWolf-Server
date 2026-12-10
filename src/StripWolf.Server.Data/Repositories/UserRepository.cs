@@ -147,7 +147,9 @@ public sealed class UserRepository(Database database)
         {
             var command = session.Command("UPDATE \"user\" SET password = $p, security_stamp = $stamp, last_modified_date = $now WHERE id = $id");
             command.P("$p", passwordHash).P("$stamp", NewStamp()).P("$now", session.Now()).P("$id", userId);
-            return command.ExecuteNonQuery() > 0;
+            var changed = command.ExecuteNonQuery() > 0;
+            PairingRepository.DeletePending(session, userId);
+            return changed;
         }, cancellationToken);
     }
 
@@ -158,7 +160,9 @@ public sealed class UserRepository(Database database)
         {
             var command = session.Command("UPDATE \"user\" SET security_stamp = $stamp WHERE id = $id");
             command.P("$stamp", NewStamp()).P("$id", userId);
-            return command.ExecuteNonQuery() > 0;
+            var changed = command.ExecuteNonQuery() > 0;
+            PairingRepository.DeletePending(session, userId);
+            return changed;
         }, cancellationToken);
     }
 
@@ -223,7 +227,7 @@ public sealed class UserRepository(Database database)
     {
         return database.ReadAsync(session =>
         {
-            var command = session.Command("SELECT id, comment, created_date, last_modified_date FROM api_key WHERE user_id = $u ORDER BY created_date DESC");
+            var command = session.Command("SELECT id, comment, created_date, last_modified_date, last_used_date FROM api_key WHERE user_id = $u ORDER BY created_date DESC");
             command.P("$u", userId);
             var list = new List<ApiKeyDto>();
             using var reader = command.ExecuteReader();
@@ -237,6 +241,7 @@ public sealed class UserRepository(Database database)
                     Comment = reader.GetString(1),
                     CreatedDate = reader.Time(2),
                     LastModifiedDate = reader.Time(3),
+                    LastUsedDate = reader.IsDBNull(4) ? null : reader.Time(4),
                 });
             }
             return list;

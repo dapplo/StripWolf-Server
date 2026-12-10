@@ -115,6 +115,18 @@ public sealed class StripWolfOptions
     /// </summary>
     public bool ConvertOnScan { get; set; } = true;
 
+    /// <summary>
+    /// The address apps should use to reach this server (e.g. <c>https://comics.example.org</c>): the default of pairing links and
+    /// <c>publicUrl</c> of <c>capabilities</c>. Unset: the address the browser used.
+    /// </summary>
+    public string? PublicUrl { get; set; }
+
+    /// <summary>How long a pairing code works (1 to 60 minutes)</summary>
+    public int PairingMinutes { get; set; } = 5;
+
+    /// <summary>The server's name shown to apps after pairing</summary>
+    public string ServerName { get; set; } = "StripWolf Server";
+
     /// <summary>Reverse proxy support (<c>X-Forwarded-For</c>, <c>X-Forwarded-Proto</c>); off by default</summary>
     public ForwardedHeadersSettings ForwardedHeaders { get; set; } = new();
 }

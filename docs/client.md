@@ -72,6 +72,15 @@ Besides the routes in `komga-compatibility.md` the client uses:
   phones), a count badge next to "Ignored files" in the admin navigation (`ignored/summary`: `needsALook` + `failed`), the
   library editor's "Include text books" switch (`includeTextBooks`; "Convert text books too" is disabled while it is off) and
   "Ignore this file" on the book page for admins. Against a server without the list the badge stays hidden.
+- Pairing (`docs/stripwolf-api.md`, "Pairing"): the account page's "Connect the StripWolf app" panel prefills the address with
+  `capabilities.publicUrl` or the browser's origin (editable; warnings for localhost, private and Tailscale addresses and plain
+  http, from `PairingAddress.Warnings` in Contracts), takes an optional device name, and shows the QR code, the short code, a
+  countdown and "New code"; it polls `GET pairing/{id}` every 2 s and shows "Connected: StripWolf on <device>", then reloads the
+  API keys (with their last-used dates) for revocation. The QR code is made by `Logic/QrCode.cs`, a C# encoder (byte mode,
+  level M, versions 1 to 40, mask by penalty score), and drawn by `Components/QrSvg.razor` as one SVG path with presentation
+  attributes only: no JavaScript, no style attribute (CSP). `QrCodeTests` compare it module by module with the QRCoder package
+  (tests only); the e2e run decodes the rendered SVG with its own decoder (`tests/e2e/qrdecode.js`: format BCH, Reed-Solomon
+  syndromes, byte mode).
 - The conversions view (`docs/stripwolf-api.md`, "Conversions"): the admin page `/admin/conversions` shows the running book with
   a progress bar, the number of waiting books and the next ten ("Convert now"), failures with their reason ("Retry"), the
   converted cache and the notice "N books not pre-converted" when its share for conversions ahead of time is full; it refreshes

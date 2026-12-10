@@ -1,5 +1,6 @@
 'use strict';
-const { step, api, waitFor, signIn, shot, newPage, allow, timings, admin, reader, libraryRoot, kidsRoot, assert } = require('./e2e.js');
+const { step, api, waitFor, signIn, shot, newPage, allow, timings, admin, reader, base, libraryRoot, kidsRoot, assert } = require('./e2e.js');
+const qr = require('./qrdecode.js');
 
 const EXPECTED_BOOKS = 22; // 19 generated CBZ + CBR + CB7 + a PDF without pages
 const state0 = {};
@@ -604,6 +605,90 @@ step('account', async (state) => {
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await page.waitForURL('**/login**');
   await signIn(page, admin);
+});
+
+/** Reads the pairing QR code the page shows (SVG path) and decodes it */
+async function readPairingQr(page) {
+  const svg = page.getByTestId('pairing-qr');
+  await svg.waitFor();
+  const size = Number(await svg.getAttribute('data-modules'));
+  const d = await svg.locator('path').getAttribute('d');
+  return qr.decode(qr.matrixFromPath(d, size));
+}
+
+step('pairing', async (state) => {
+  const page = state.page;
+  await page.goto('/account');
+  const panel = page.getByTestId('pairing-panel');
+  await panel.getByRole('heading', { name: 'Connect the StripWolf app' }).waitFor();
+  // the address is prefilled with the browser's; a loopback http address gets both warnings
+  assert.equal(await page.inputValue('#pair-url'), base);
+  await panel.getByTestId('warning-LOCALHOST').waitFor();
+  await panel.getByTestId('warning-PLAIN_HTTP').waitFor();
+  // an invalid address cannot be used
+  await page.fill('#pair-url', 'ftp://example.org');
+  await panel.getByRole('alert').waitFor();
+  assert.ok(await panel.getByTestId('show-qr').isDisabled());
+  await page.fill('#pair-url', base);
+  await page.fill('#pair-device', 'E2E phone');
+  const [created] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/stripwolf/v1/pairing') && r.request().method() === 'POST'),
+    panel.getByTestId('show-qr').click(),
+  ]);
+  assert.equal(created.status(), 201);
+  const pairing = await created.json();
+  // the QR code holds exactly the pairing link, and no long-lived secret
+  const decoded = await readPairingQr(page);
+  assert.equal(decoded.text, pairing.uri);
+  const link = new URL(decoded.text);
+  assert.equal(link.protocol, 'stripwolf:');
+  assert.equal(link.searchParams.get('url'), base);
+  assert.equal(link.searchParams.get('code'), pairing.code);
+  assert.equal((await panel.getByTestId('short-code').textContent()).trim(), pairing.shortCode);
+  assert.match(await panel.getByTestId('pairing-countdown').textContent(), /Expires in [45]:\d\d/);
+  await panel.getByTestId('pairing-code').scrollIntoViewIfNeeded();
+  await shot(page, 'pairing');
+
+  const mobile = await newPage(state.browser, 'pairing-mobile', { width: 390, height: 844 });
+  await signIn(mobile, admin);
+  await mobile.goto('/account');
+  await mobile.getByTestId('show-qr').click();
+  const mobileDecoded = await readPairingQr(mobile);
+  assert.ok(mobileDecoded.text.startsWith('stripwolf://pair?url='));
+  await mobile.getByTestId('pairing-qr').scrollIntoViewIfNeeded();
+  await shot(mobile, 'pairing');
+  await assertNoOverflow(mobile, 'pairing');
+  await mobile.context().close();
+
+  // the app redeems the code (anonymous, JSON) and gets an API key of this account
+  const redeem = await fetch(`${base}/api/stripwolf/v1/pairing/redeem`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: link.searchParams.get('code'), deviceName: 'E2E phone' }),
+  });
+  assert.equal(redeem.status, 200);
+  const result = await redeem.json();
+  assert.equal(result.baseUrl, base);
+  assert.equal(result.user.email, admin.email);
+  const me = await fetch(`${base}/api/v2/users/me`, { headers: { 'X-API-Key': result.apiKey } });
+  assert.equal(me.status, 200);
+  // a second redeem is refused like an unknown code
+  const again = await fetch(`${base}/api/stripwolf/v1/pairing/redeem`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: pairing.code }),
+  });
+  assert.equal(again.status, 400);
+
+  // the page notices, and the key is listed for revocation
+  await panel.getByTestId('pairing-connected').getByText('Connected: StripWolf on E2E phone').waitFor({ timeout: 10000 });
+  const row = page.getByTestId('api-key-row').filter({ hasText: 'StripWolf on E2E phone' });
+  await row.waitFor();
+  await panel.getByTestId('pairing-connected').scrollIntoViewIfNeeded();
+  await shot(page, 'pairing-connected');
+  await row.getByRole('button', { name: /Delete/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /Delete|OK|Confirm/ }).click();
+  await row.waitFor({ state: 'detached' });
+  const revoked = await fetch(`${base}/api/v2/users/me`, { headers: { 'X-API-Key': result.apiKey } });
+  assert.equal(revoked.status, 401);
 });
 
 step('restricted-user', async (state) => {

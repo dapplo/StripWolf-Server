@@ -11,7 +11,9 @@ namespace StripWolf.Server.Contracts.StripWolf;
 /// <param name="Features">Feature flags, see <see cref="StripWolfFeatures"/></param>
 /// <param name="Limits">Bounds of the batch endpoints</param>
 /// <param name="Uploads">What the caller may upload (feature <c>uploads</c>)</param>
-public sealed record CapabilitiesDto(string Server, string Version, int Api, IReadOnlyList<string> Features, CapabilitiesLimitsDto Limits, UploadCapabilitiesDto? Uploads = null);
+/// <param name="PublicUrl">The server's public address (StripWolf:PublicUrl) when configured, else null</param>
+public sealed record CapabilitiesDto(string Server, string Version, int Api, IReadOnlyList<string> Features, CapabilitiesLimitsDto Limits, UploadCapabilitiesDto? Uploads = null,
+    string? PublicUrl = null);
 
 /// <summary>Bounds of the StripWolf endpoints (requests beyond them are answered 400)</summary>
 /// <param name="SyncDefaultLimit">Entities per <c>sync</c> page when <c>limit</c> is absent</param>
@@ -37,6 +39,9 @@ public static class StripWolfFeatures
 
     /// <summary>PDFs and comic EPUBs as CBZ: <c>GET books/{id}/file?format=cbz</c>, <c>GET</c>/<c>POST books/{id}/conversion</c></summary>
     public const string CbzConversion = "cbzConversion";
+
+    /// <summary>Connecting an app with a one-time code (QR code): <c>pairing</c>, <c>pairing/redeem</c></summary>
+    public const string Pairing = "pairing";
 }
 
 /// <summary>
