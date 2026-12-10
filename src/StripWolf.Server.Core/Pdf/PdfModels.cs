@@ -68,6 +68,12 @@ public sealed class PdfOptions
 
     /// <summary>An open document unused this long is closed</summary>
     public TimeSpan DocumentIdle { get; init; } = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// An open document is closed once this much image data was read through it (PDFium keeps loaded stream data until the
+    /// document closes; a conversion reads every page). The next request opens it again, which costs a few milliseconds.
+    /// </summary>
+    public long DocumentLoadedBytes { get; init; } = 48L * 1024 * 1024;
 }
 
 /// <summary>A PDF outline entry (bookmark) flattened in document order</summary>

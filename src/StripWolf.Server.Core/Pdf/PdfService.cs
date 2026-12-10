@@ -314,6 +314,30 @@ public sealed class PdfService : IDisposable
         public readonly string Key = key;
         public readonly IntPtr Handle = handle;
         public long LastUsed = Environment.TickCount64;
+
+        /// <summary>Stream data read through this handle (PDFium keeps what it loaded until the document is closed)</summary>
+        public long Loaded;
+    }
+
+    /// <summary>
+    /// Counts data PDFium loaded for a document; past <see cref="PdfOptions.DocumentLoadedBytes"/> the document is closed (and opened
+    /// again by the next request), so reading a large PDF from start to end (a conversion) does not keep all of it in memory
+    /// </summary>
+    private void Charge(IntPtr handle, long bytes)
+    {
+        for (var i = 0; i < _documents.Count; i++)
+        {
+            if (_documents[i].Handle == handle)
+            {
+                _documents[i].Loaded += bytes;
+                if (_documents[i].Loaded > _options.DocumentLoadedBytes)
+                {
+                    Native.CloseDocument(handle);
+                    _documents.RemoveAt(i);
+                }
+                return;
+            }
+        }
     }
 
     /// <summary>Opens (or reuses) a document; the key includes size and modification time, so a changed file is opened anew</summary>
@@ -613,10 +637,13 @@ public sealed class PdfService : IDisposable
         {
             throw new PdfException("The page cannot be read");
         }
+        // what PDFium loads for this page: the passed-through JPEG, else an estimate of the page's images
+        long loaded = 0;
         try
         {
             var stats = new ObjectStats(_options.MaxPageObjects);
             Walk(page, IntPtr.Zero, 0, ref stats);
+            loaded = Math.Min(stats.LargestImagePixels, _options.MaxImagePixels) / 4;
             if (stats.Exceeded)
             {
                 throw new PdfRenderLimitException($"The page has more than {_options.MaxPageObjects} objects");
@@ -627,6 +654,7 @@ public sealed class PdfService : IDisposable
             }
             if (allowPassthrough && PassthroughJpeg(page) is { } jpeg)
             {
+                loaded = jpeg.Length;
                 return new PdfPageImage { Jpeg = jpeg };
             }
             return Render(page, longEdge, cancellationToken);
@@ -634,6 +662,7 @@ public sealed class PdfService : IDisposable
         finally
         {
             Native.ClosePage(page);
+            Charge(document, loaded);
         }
     }
 
