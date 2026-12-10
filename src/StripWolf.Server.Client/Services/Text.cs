@@ -1,4 +1,5 @@
 using System.Globalization;
+using StripWolf.Server.Contracts.Komga;
 
 namespace StripWolf.Server.Client.Services;
 
@@ -284,6 +285,19 @@ public static class Text
     public const string RoleAdmin = "Administrator";
     public const string RoleDownload = "Download files";
     public const string RoleStreaming = "Page streaming";
+    public const string RoleKoboSync = "Kobo sync";
+    public const string RoleKoreaderSync = "KOReader sync";
+
+    /// <summary>The display name of a Komga role; unknown roles are shown as sent.</summary>
+    public static string RoleName(string role) => role switch
+    {
+        UserRoles.Admin => RoleAdmin,
+        UserRoles.FileDownload => RoleDownload,
+        UserRoles.PageStreaming => RoleStreaming,
+        UserRoles.KoboSync => RoleKoboSync,
+        UserRoles.KoreaderSync => RoleKoreaderSync,
+        _ => role,
+    };
     public const string LibraryAccess = "Library access";
     public const string AllLibrariesAccess = "All libraries (including future ones)";
     public const string NewUser = "New user";

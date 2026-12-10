@@ -10,7 +10,7 @@
     <section class="panel">
         <dl class="meta">
             <dt>@Text.Email</dt><dd>@user.Email</dd>
-            <dt>@Text.Roles</dt><dd><ul class="chips">@foreach (var r in user.Roles) { <li><span class="chip">@r</span></li> }</ul></dd>
+            <dt>@Text.Roles</dt><dd><ul class="chips">@foreach (var r in user.Roles.Where(r => r != UserRoles.User)) { <li><span class="chip">@Text.RoleName(r)</span></li> }</ul></dd>
         </dl>
     </section>
 }

@@ -16,7 +16,7 @@ else
     var m = _book.Metadata;
     var pages = _book.Media.PagesCount;
     <nav class="btn-row section" aria-label="@Text.Books">
-        <a class="btn ghost" href="@($"series/{Esc(_book.SeriesId)}")"><Icon Name="back" /> @_book.SeriesTitle</a>
+        <a class="btn ghost back-link" href="@($"series/{Esc(_book.SeriesId)}")"><Icon Name="back" /> <span class="ellipsis">@_book.SeriesTitle</span></a>
         <span class="spacer"></span>
         <a class="btn ghost @(_previous is null ? "hidden" : "")" href="@(_previous is null ? null : BookHref(_previous))" aria-label="@Text.PreviousBook"><Icon Name="chevron-left" /> <span class="nowrap">@Text.PreviousBook</span></a>
         <a class="btn ghost @(_next is null ? "hidden" : "")" href="@(_next is null ? null : BookHref(_next))" aria-label="@Text.NextBook"><span class="nowrap">@Text.NextBook</span> <Icon Name="chevron-right" /></a>

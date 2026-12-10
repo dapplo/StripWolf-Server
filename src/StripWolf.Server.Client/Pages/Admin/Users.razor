@@ -23,7 +23,7 @@
                         var self = user.Id == Session.User?.Id;
                         <tr @key="user.Id">
                             <td>@user.Email @(self ? $"({Text.You})" : "")</td>
-                            <td><ul class="chips">@foreach (var r in user.Roles.Where(r => r != UserRoles.User)) { <li><span class="chip">@RoleName(r)</span></li> }</ul></td>
+                            <td><ul class="chips">@foreach (var r in user.Roles.Where(r => r != UserRoles.User)) { <li><span class="chip">@Text.RoleName(r)</span></li> }</ul></td>
                             <td class="small">@(user.SharedAllLibraries ? Text.AllLibraries : string.Join(", ", user.SharedLibrariesIds.Select(Session.LibraryName).Where(n => n.Length > 0)))</td>
                             <td class="actions">
                                 <button type="button" class="btn small" aria-label="@($"{Text.Edit}: {user.Email}")" @onclick="() => { _editing = user; _editorOpen = true; }"><Icon Name="edit" /></button>
@@ -76,14 +76,6 @@
         await TryAsync(async () => _users = (await Api.UsersAsync(Token)).OrderBy(u => u.Email, StringComparer.OrdinalIgnoreCase).ToList());
         _users ??= [];
     }
-
-    private static string RoleName(string role) => role switch
-    {
-        UserRoles.Admin => Text.RoleAdmin,
-        UserRoles.FileDownload => Text.RoleDownload,
-        UserRoles.PageStreaming => Text.RoleStreaming,
-        _ => role,
-    };
 
     private async Task DeleteAsync()
     {

@@ -121,6 +121,14 @@ export function createReader(root, dotnet) {
     };
     root.addEventListener('load', onLoad, true);
     root.addEventListener('error', onError, true);
+    // pages rendered before the reader existed may already have loaded (or failed): their events are gone
+    for (const img of root.querySelectorAll('img.page-img')) {
+        if (!img.complete) continue;
+        const page = img.closest('.page');
+        if (!page) continue;
+        if (img.naturalWidth > 0) page.classList.add('loaded');
+        else if (img.currentSrc) onError({ target: img });
+    }
 
     // ---------- continuous mode: which page is at the top third of the screen ----------
     let scrollQueued = false;

@@ -295,9 +295,15 @@
             }
             return;
         }
-        await FlushProgressAsync();
+        // Reset the state before the first await: Blazor renders during the flush, and the old
+        // book's pages must not be requested under the new book id (page numbers out of range).
         _loadedId = Id;
         _book = null;
+        _pages = [];
+        _spreads = [];
+        _spreadIndex = 0;
+        _readable = false;
+        await FlushProgressAsync();
         _error = null;
         _overlay = Overlay.None;
         _panel = Panel.None;

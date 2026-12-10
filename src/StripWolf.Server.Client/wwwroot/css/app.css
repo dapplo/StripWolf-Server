@@ -132,6 +132,8 @@ img { max-width: 100%; }
 .btn.danger { color: var(--danger); }
 .btn.ghost { background: transparent; border-color: transparent; }
 .btn.ghost:hover { background: var(--bg-hover); }
+/* a long series title in the back link shrinks with an ellipsis instead of widening the page */
+.btn.back-link { min-width: 0; max-width: 100%; flex: 0 1 auto; }
 .btn.small { min-height: 30px; padding: 0 10px; font-size: .875rem; }
 .btn svg { width: 18px; height: 18px; flex: none; }
 
@@ -290,6 +292,7 @@ a.chip:hover { text-decoration: none; background: var(--border); }
     background: var(--bg-sunken); box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
 }
 .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+img.img-missing { visibility: hidden; }
 .card-title { margin: 6px 0 0; font-size: .875rem; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .card-sub { font-size: .8rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .badge {
