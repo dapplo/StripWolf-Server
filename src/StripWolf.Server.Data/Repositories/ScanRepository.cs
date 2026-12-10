@@ -325,15 +325,15 @@ public sealed class ScanRepository(Database database)
             delete.P("$b", bookId);
             delete.ExecuteNonQuery();
             var insert = session.Command("""
-                INSERT INTO media_page (book_id, number, file_name, media_type, width, height, file_size, file_hash)
-                VALUES ($b, $n, $f, $t, $w, $h, $s, $hash)
+                INSERT INTO media_page (book_id, number, file_name, media_type, width, height, file_size, file_hash, page_type, double_page, bookmark)
+                VALUES ($b, $n, $f, $t, $w, $h, $s, $hash, $type, $double, $bookmark)
                 """);
             var number = 1;
             foreach (var page in analysis.Pages)
             {
                 insert.Parameters.Clear();
                 insert.P("$b", bookId).P("$n", number++).P("$f", page.FileName).P("$t", page.MediaType).P("$w", page.Width).P("$h", page.Height)
-                    .P("$s", page.FileSize).P("$hash", page.FileHash);
+                    .P("$s", page.FileSize).P("$hash", page.FileHash).P("$type", page.PageType).P("$double", page.DoublePage).P("$bookmark", page.Bookmark);
                 insert.ExecuteNonQuery();
             }
             Touch(session, bookId, now);
@@ -344,6 +344,126 @@ public sealed class ScanRepository(Database database)
             }
             return true;
         }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Applies ComicInfo's page information to the stored pages of a book (metadata refresh without a new analysis): every page's
+    /// type, double page and bookmark are replaced (pages not listed are cleared); declared dimensions only fill unknown ones.
+    /// Returns the cover page (first FrontCover, else 1) before and after, so the host can regenerate the cover.
+    /// </summary>
+    public Task<PageMetadataResult> ApplyPageMetadataAsync(string bookId, IReadOnlyList<PageMetadataInput> pages, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var exists = session.Command("SELECT 1 FROM media WHERE book_id = $b");
+            exists.P("$b", bookId);
+            if (exists.ExecuteScalar() is null)
+            {
+                return new PageMetadataResult(false, 1, 1);
+            }
+            var before = CoverPage(session, bookId);
+            var clear = session.Command("UPDATE media_page SET page_type = NULL, double_page = 0, bookmark = NULL WHERE book_id = $b");
+            clear.P("$b", bookId);
+            clear.ExecuteNonQuery();
+            var update = session.Command("""
+                UPDATE media_page SET page_type = $type, double_page = $double, bookmark = $bookmark,
+                    width = COALESCE(width, $w), height = COALESCE(height, $h)
+                WHERE book_id = $b AND number = $n
+                """);
+            foreach (var page in pages)
+            {
+                update.Parameters.Clear();
+                update.P("$type", page.PageType).P("$double", page.DoublePage).P("$bookmark", page.Bookmark).P("$w", page.Width).P("$h", page.Height)
+                    .P("$b", bookId).P("$n", page.Number);
+                update.ExecuteNonQuery();
+            }
+            var after = CoverPage(session, bookId);
+            Touch(session, bookId, session.Now());
+            return new PageMetadataResult(true, before, after);
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Replaces the ComicInfo values of a book that Komga's metadata does not hold (<see cref="ComicInfoInput"/>); null removes them
+    /// (the file has no ComicInfo.xml, or the library does not import it). false when the book does not exist.
+    /// </summary>
+    public Task<bool> SaveComicInfoAsync(string bookId, ComicInfoInput? input, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            if (Writes.SeriesOfBook(session, bookId) is null)
+            {
+                return false;
+            }
+            var now = session.Now();
+            var find = session.Command("SELECT created_date FROM book_comicinfo WHERE book_id = $b");
+            find.P("$b", bookId);
+            var created = find.ScalarString();
+            foreach (var table in ComicInfoListTables)
+            {
+                var deleteList = session.Command($"DELETE FROM {table} WHERE book_id = $b");
+                deleteList.P("$b", bookId);
+                deleteList.ExecuteNonQuery();
+            }
+            var delete = session.Command("DELETE FROM book_comicinfo WHERE book_id = $b");
+            delete.P("$b", bookId);
+            delete.ExecuteNonQuery();
+            if (input is not null)
+            {
+                var insert = session.Command("""
+                    INSERT INTO book_comicinfo (book_id, series, volume, count, alternate_series, alternate_number, alternate_count, story_arc, story_arc_number,
+                        series_group, imprint, format, notes, scan_information, review, community_rating, black_and_white, manga, age_rating, language_iso,
+                        gtin, main_character_or_team, page_count, created_date, last_modified_date)
+                    VALUES ($b, $series, $volume, $count, $altSeries, $altNumber, $altCount, $arc, $arcNumber,
+                        $group, $imprint, $format, $notes, $scan, $review, $rating, $bw, $manga, $age, $lang,
+                        $gtin, $main, $pages, COALESCE($created, $now), $now)
+                    """);
+                insert.P("$b", bookId).P("$series", input.Series).P("$volume", input.Volume).P("$count", input.Count)
+                    .P("$altSeries", input.AlternateSeries).P("$altNumber", input.AlternateNumber).P("$altCount", input.AlternateCount)
+                    .P("$arc", input.StoryArc).P("$arcNumber", input.StoryArcNumber).P("$group", input.SeriesGroup).P("$imprint", input.Imprint)
+                    .P("$format", input.Format).P("$notes", input.Notes).P("$scan", input.ScanInformation).P("$review", input.Review)
+                    .P("$rating", input.CommunityRating is { } rating ? (double?)(double)rating : null).P("$bw", input.BlackAndWhite).P("$manga", input.Manga)
+                    .P("$age", input.AgeRating).P("$lang", input.LanguageIso).P("$gtin", input.Gtin).P("$main", input.MainCharacterOrTeam)
+                    .P("$pages", input.PageCount).P("$created", created).P("$now", now);
+                insert.ExecuteNonQuery();
+                InsertNames(session, "book_character", bookId, input.Characters);
+                InsertNames(session, "book_team", bookId, input.Teams);
+                InsertNames(session, "book_location", bookId, input.Locations);
+            }
+            Touch(session, bookId, now);
+            Writes.IndexBook(session, bookId);
+            return true;
+        }, cancellationToken);
+    }
+
+    private static readonly string[] ComicInfoListTables = ["book_character", "book_team", "book_location"];
+
+    private static void InsertNames(DbSession session, string table, string bookId, IReadOnlyList<string> names)
+    {
+        // table is one of ComicInfoListTables (never user input)
+        var insert = session.Command($"INSERT INTO {table} (book_id, position, name) VALUES ($b, $p, $n)");
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var position = 0;
+        foreach (var name in names)
+        {
+            var trimmed = name.Trim();
+            if (trimmed.Length == 0 || !seen.Add(trimmed))
+            {
+                continue;
+            }
+            insert.Parameters.Clear();
+            insert.P("$b", bookId).P("$p", position++).P("$n", trimmed);
+            insert.ExecuteNonQuery();
+        }
+    }
+
+    private static int CoverPage(DbSession session, string bookId)
+    {
+        var command = session.Command("""
+            SELECT MIN(number) FROM media_page WHERE book_id = $b AND page_type IS NOT NULL AND instr(' ' || page_type || ' ', ' FrontCover ') > 0
+            """);
+        command.P("$b", bookId);
+        return command.ExecuteScalar() is long number ? (int)number : 1;
     }
 
     /// <summary>Stores the file hash (XXH128 hex) of a book</summary>

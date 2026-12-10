@@ -17,6 +17,13 @@ Common rules:
 
 Detect the server first: `GET /api/stripwolf/v1/capabilities` answers 200 here and 404 on Komga.
 
+ComicInfo data (`docs/comicinfo.md`) needs no extra endpoint: every `BookDto` (also in `sync`) carries `metadata.comicInfo`
+(`null` without ComicInfo.xml), and `GET /api/v1/books/{id}/pages` carries each page's `type`, `doublePage` and `bookmark`.
+Pages are deliberately not part of `sync` (too large); fetch them per book when a book is opened. A server without these
+additions simply does not send the fields: treat a missing `comicInfo` like `null` and a missing `type`/`doublePage`/`bookmark`
+like `null`/`false`/`null`. Books can be searched by `character`, `team`, `location` and `pageType` with
+`POST /api/v1/books/list` (see `docs/komga-compatibility.md`).
+
 ## GET capabilities
 
 ```http

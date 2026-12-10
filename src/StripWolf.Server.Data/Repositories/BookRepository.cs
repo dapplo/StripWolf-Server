@@ -19,8 +19,9 @@ public sealed record BookFileInfo(
     int PageCount,
     bool Deleted);
 
-/// <summary>One stored page of a book (1-based number)</summary>
-public sealed record BookPageInfo(int Number, string FileName, string MediaType, int? Width, int? Height, long? FileSize);
+/// <summary>One stored page of a book (1-based number), with ComicInfo's page types (space separated), double page and bookmark</summary>
+public sealed record BookPageInfo(int Number, string FileName, string MediaType, int? Width, int? Height, long? FileSize,
+    string? PageType = null, bool DoublePage = false, string? Bookmark = null);
 
 /// <summary>Book queries returning Komga DTOs, always for one user (read progress) and within a <see cref="LibraryAccess"/></summary>
 public sealed class BookRepository(Database database)
@@ -229,6 +230,9 @@ public sealed class BookRepository(Database database)
             Height = page.Height ?? 0,
             SizeBytes = page.FileSize ?? 0,
             Size = ByteSize.Format(page.FileSize ?? 0),
+            Type = page.PageType,
+            DoublePage = page.DoublePage,
+            Bookmark = page.Bookmark,
         }).ToList();
     }
 
@@ -244,13 +248,17 @@ public sealed class BookRepository(Database database)
             {
                 return null;
             }
-            var command = session.Command("SELECT number, file_name, media_type, width, height, file_size FROM media_page WHERE book_id = $id ORDER BY number");
+            var command = session.Command("""
+                SELECT number, file_name, media_type, width, height, file_size, page_type, double_page, bookmark
+                FROM media_page WHERE book_id = $id ORDER BY number
+                """);
             command.P("$id", bookId);
             var list = new List<BookPageInfo>();
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
-                list.Add(new BookPageInfo(reader.GetInt32(0), reader.GetString(1), reader.GetString(2), reader.IntOrNull(3), reader.IntOrNull(4), reader.LongOrNull(5)));
+                list.Add(new BookPageInfo(reader.GetInt32(0), reader.GetString(1), reader.GetString(2), reader.IntOrNull(3), reader.IntOrNull(4), reader.LongOrNull(5),
+                    reader.StrOrNull(6), reader.Bool(7), reader.StrOrNull(8)));
             }
             return list;
         }, cancellationToken);

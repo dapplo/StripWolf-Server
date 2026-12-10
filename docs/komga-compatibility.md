@@ -30,6 +30,25 @@ Deliberate deviations:
 - Anonymous requests to unknown `/api/...` paths answer 401 (authentication comes first); authenticated ones get a 404 error body. Other unknown paths serve the browser client's `index.html`.
 - Archives are read as ZIP/CBZ, RAR/CBR and 7z/CB7. PDF and EPUB pages are not served. Solid RAR and 7z archives have to be decompressed from the start up to the requested page, so random page access in them is slow; CBZ is recommended.
 
+Deliberate additions (from ComicInfo.xml, see `docs/comicinfo.md`). New fields come after Komga's, existing fields are unchanged;
+clients that ignore unknown properties (the StripWolf client, Komga's own clients) are not affected, only a client that rejects
+unknown properties would be:
+
+- `PageDto` (`GET /api/v1/books/{id}/pages`): `type` (ComicInfo page types separated by spaces, e.g. `"FrontCover"` or
+  `"Story Advertisement"`, or `null`), `doublePage` (bool), `bookmark` (string or `null`).
+- `BookMetadataDto` (every `BookDto`, including the StripWolf sync): `comicInfo`, last, `null` when the book has no ComicInfo.xml,
+  else an object with `series`, `volume`, `count`, `alternateSeries`, `alternateNumber`, `alternateCount`, `storyArc`,
+  `storyArcNumber`, `seriesGroup`, `imprint`, `format`, `notes`, `scanInformation`, `review`, `communityRating` (0-5),
+  `blackAndWhite` (`Yes`/`No`/`Unknown`), `manga` (`Yes`/`No`/`YesAndRightToLeft`/`Unknown`), `ageRating`, `languageIso`, `gtin`
+  (all string or number or `null`), `characters`, `teams`, `locations` (string arrays, `[]` when absent), `mainCharacterOrTeam`,
+  `pageCount`. Read-only: `PATCH /api/v1/books/{id}/metadata` ignores it; a rescan or metadata refresh replaces it.
+- Book search conditions (`POST /api/v1/books/list`): `character`, `team`, `location` (`is`, `isNot`, `isNull`, `isNotNull`,
+  case-insensitive, like `tag`) and `pageType` (`is`, `isNot`; the value is a page type, matched case-insensitively: books with at
+  least one page of that type). They are books only (400 for series) and Komga answers 400 for them; every Komga condition behaves
+  as before.
+- The book cover is generated from the first page typed `FrontCover` (else the first image, as Komga).
+- Full-text search of books also matches ComicInfo characters, teams, locations and story arcs.
+
 ## Endpoints
 
 | Endpoint | Contracts/Data | Endpoint | Notes |
@@ -58,13 +77,13 @@ Deliberate deviations:
 | `GET /api/v1/books/latest`, `/ondeck` | `LatestAsync`, `OnDeckAsync` | done | on-deck as Komga |
 | `GET /api/v1/books/{id}` | `BookRepository.GetAsync` | done | |
 | `GET /api/v1/books/{id}/previous`, `/next` | `SiblingInSeriesAsync` | done | |
-| `GET /api/v1/books/{id}/pages` | `PageDto`, `GetPagesAsync` | done | |
+| `GET /api/v1/books/{id}/pages` | `PageDto`, `GetPagesAsync` | done | plus `type`, `doublePage`, `bookmark` (see deliberate additions) |
 | `GET /api/v1/books/{id}/pages/{n}`, `/thumbnail` | `GetPageInfosAsync`, `GetFileInfoAsync` | done | Core reads the archive |
 | `GET /api/v1/books/{id}/file` | `GetFileInfoAsync` | done | streamed with Range |
 | `GET /api/v1/books/{id}/thumbnail`, `GET/POST .../thumbnails`, `GET/DELETE .../thumbnails/{tid}`, `PUT .../thumbnails/{tid}/selected` | `ThumbnailRepository` | done | as for series |
 | `POST /api/v1/books/{id}/analyze`, `/metadata/refresh` | `AnalyzeSeriesTask`, `RefreshSeriesMetadataTask` | done | admin, 202 |
 | `DELETE /api/v1/books/{id}/file`, `DELETE /api/v1/series/{id}/file` | - | not planned | destructive file deletion is deliberately not offered |
-| `PATCH /api/v1/books/{id}/metadata` | `BookMetadataUpdateDto`, `PatchBookAsync` | done | admin |
+| `PATCH /api/v1/books/{id}/metadata` | `BookMetadataUpdateDto`, `PatchBookAsync` | done | admin; `metadata.comicInfo` is read-only (ignored) |
 | `PATCH/DELETE /api/v1/books/{id}/read-progress` | `ReadProgressUpdateDto`, `ReadProgressRepository.UpdateAsync/DeleteAsync` | done | `Invalid` → 400 |
 | `GET /api/v1/books/{id}/readlists` | `ReadListRepository.ListForBookAsync` | done | |
 | `GET/POST /api/v1/collections`, `GET/PATCH/DELETE /api/v1/collections/{id}` | `CollectionDto`, `CollectionRepository` | done | writes admin; `search`, `library_id`, `unpaged` |

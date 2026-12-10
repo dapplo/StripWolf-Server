@@ -50,7 +50,7 @@ internal static class Writes
         insert.ExecuteNonQuery();
     }
 
-    /// <summary>Re-indexes a book for full-text search (title, file name, number, ISBN, tags, authors)</summary>
+    /// <summary>Re-indexes a book for full-text search (title, file name, number, ISBN, tags, authors; ComicInfo characters, teams, locations, story arc)</summary>
     public static void IndexBook(DbSession session, string bookId)
     {
         var doc = EnsureDoc(session, "book", bookId);
@@ -63,6 +63,10 @@ internal static class Writes
                    bm.number || ' ' || bm.isbn
                    || COALESCE((SELECT ' ' || group_concat(tag, ' ') FROM book_tag WHERE book_id = $b), '')
                    || COALESCE((SELECT ' ' || group_concat(name, ' ') FROM book_author WHERE book_id = $b), '')
+                   || COALESCE((SELECT ' ' || group_concat(name, ' ') FROM book_character WHERE book_id = $b), '')
+                   || COALESCE((SELECT ' ' || group_concat(name, ' ') FROM book_team WHERE book_id = $b), '')
+                   || COALESCE((SELECT ' ' || group_concat(name, ' ') FROM book_location WHERE book_id = $b), '')
+                   || COALESCE((SELECT ' ' || story_arc FROM book_comicinfo WHERE book_id = $b AND story_arc IS NOT NULL), '')
             FROM book b JOIN book_metadata bm ON bm.book_id = b.id WHERE b.id = $b
             """);
         insert.P("$r", doc).P("$b", bookId);

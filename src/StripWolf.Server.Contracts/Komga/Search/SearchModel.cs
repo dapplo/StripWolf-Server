@@ -34,6 +34,12 @@ public enum SearchField
     Author,
     NotableEntity,
     Poster,
+
+    // StripWolf extensions (books only), from ComicInfo.xml
+    Character,
+    Team,
+    Location,
+    PageType,
 }
 
 /// <summary>Komga's <c>SearchOperator</c>s (JSON names in <see cref="SearchFields"/>)</summary>
@@ -77,7 +83,8 @@ public sealed record AnyOfCondition(IReadOnlyList<SearchCondition> Conditions) :
 /// <summary>
 /// String-valued leaves: ids (libraryId, seriesId, ...), title/titleSort (all string operators), tag/genre/sharingLabel
 /// (also isNull/isNotNull, then <see cref="Value"/> is null), publisher/language, and the enum-valued readStatus,
-/// mediaStatus, seriesStatus, mediaProfile (value normalized to upper case and validated).
+/// mediaStatus, seriesStatus, mediaProfile (value normalized to upper case and validated). StripWolf extensions for books:
+/// character/team/location (like tag) and pageType (is/isNot, value normalized to the ComicInfo spelling, e.g. <c>FrontCover</c>).
 /// </summary>
 public sealed record StringCondition(SearchField Field, SearchOperator Operator, string? Value) : SearchCondition;
 
@@ -128,6 +135,10 @@ public static class SearchFields
         SearchField.Author => "author",
         SearchField.NotableEntity => "notableEntity",
         SearchField.Poster => "poster",
+        SearchField.Character => "character",
+        SearchField.Team => "team",
+        SearchField.Location => "location",
+        SearchField.PageType => "pageType",
         _ => throw new ArgumentOutOfRangeException(nameof(field)),
     };
 
@@ -166,5 +177,25 @@ public static class SearchFields
         }
         op = default;
         return false;
+    }
+}
+
+/// <summary>ComicInfo's page types (<c>ComicPageType</c>), as the <c>pageType</c> search condition and <c>PageDto.type</c> spell them</summary>
+public static class PageTypeNames
+{
+    public static IReadOnlyList<string> All { get; } =
+        ["FrontCover", "InnerCover", "Roundup", "Story", "Advertisement", "Editorial", "Letters", "Preview", "BackCover", "Other", "Deleted"];
+
+    /// <summary>The canonical spelling (case-insensitive match), or null for an unknown name</summary>
+    public static string? Canonical(string? name)
+    {
+        foreach (var type in All)
+        {
+            if (string.Equals(type, name, StringComparison.OrdinalIgnoreCase))
+            {
+                return type;
+            }
+        }
+        return null;
     }
 }

@@ -6,6 +6,7 @@ using StripWolf.Server.Core.Formats;
 using StripWolf.Server.Core.Hashing;
 using StripWolf.Server.Core.Images;
 using StripWolf.Server.Core.Metadata;
+using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Reading;
 
@@ -21,6 +22,7 @@ public sealed record BookProcessResult(bool Ready, SeriesPatch? SeriesPatch);
 /// </summary>
 public sealed class BookProcessor(
     ScanRepository scans,
+    BookRepository books,
     ThumbnailRepository thumbnails,
     ReadListRepository readLists,
     ThumbnailFiles thumbnailFiles,
@@ -48,11 +50,14 @@ public sealed class BookProcessor(
             logger.LogWarning("Book {BookId} ({Name}) is {Status}: {Comment} {Detail}", book.Id, book.Name, analysis.Status.ToKomgaName(), analysis.Comment, analysis.Detail);
         }
 
+        // ComicInfo's <Pages>: types, double page, bookmark; declared dimensions only where the server measured none
+        var pageData = ComicInfoPages.Map(analysis.Pages.Count, library.ImportComicInfoBook ? analysis.ComicInfo : null);
         await scans.SaveAnalysisAsync(book.Id, new MediaAnalysis(
             analysis.Status.ToKomgaName(),
             analysis.MediaType ?? "",
             analysis.Comment ?? "",
-            analysis.Pages.Select(page => new MediaPageInput(page.FileName, page.MediaType, page.Width, page.Height, page.Size)).ToList()), cancellationToken);
+            analysis.Pages.Select((page, i) => new MediaPageInput(page.FileName, page.MediaType, page.Width ?? pageData[i].Width, page.Height ?? pageData[i].Height,
+                page.Size, PageType: pageData[i].Type, DoublePage: pageData[i].DoublePage, Bookmark: pageData[i].Bookmark)).ToList()), cancellationToken);
 
         SeriesPatch? seriesPatch = null;
         if (analysis.ComicInfo is { } comicInfo)
@@ -60,11 +65,17 @@ public sealed class BookProcessor(
             await ApplyBookMetadataAsync(book.Id, comicInfo, library, cancellationToken);
             seriesPatch = ComicInfoMapping.ToSeriesPatch(comicInfo, library.ImportComicInfoSeriesAppendVolume);
         }
+        if (analysis.ComicInfo is null || !library.ImportComicInfoBook)
+        {
+            await scans.SaveComicInfoAsync(book.Id, null, cancellationToken);
+        }
 
         var ready = analysis.Status == MediaStatus.Ready && analysis.Pages.Count > 0;
         if (ready && path is not null && analysis.Format is { } format)
         {
-            await GenerateCoverAsync(book.Id, path, format, analysis.Pages[0].FileName, cancellationToken);
+            // the first page typed FrontCover, else the first image
+            var cover = ComicInfoPages.CoverPage(pageData.Select(data => data.Type).ToList());
+            await GenerateCoverAsync(book.Id, path, format, analysis.Pages[cover - 1].FileName, cancellationToken);
         }
         return new BookProcessResult(ready, seriesPatch);
     }
@@ -75,6 +86,7 @@ public sealed class BookProcessor(
         if (library.ImportComicInfoBook)
         {
             await scans.ApplyBookMetadataAsync(bookId, ComicInfoMapping.ToBookMetadata(comicInfo), cancellationToken);
+            await scans.SaveComicInfoAsync(bookId, ComicInfoMapping.ToComicInfoInput(comicInfo), cancellationToken);
         }
         if (library.ImportComicInfoReadList)
         {
@@ -82,6 +94,23 @@ public sealed class BookProcessor(
             {
                 await readLists.AddBookByNameAsync(entry.Name, bookId, entry.Number, cancellationToken);
             }
+        }
+    }
+
+    /// <summary>
+    /// Metadata refresh of an analyzed book: applies ComicInfo's page information to the stored pages and regenerates the cover
+    /// when the FrontCover page changed (per the library's ComicInfo book import flag)
+    /// </summary>
+    public async Task RefreshPagesAsync(string bookId, string path, ComicInfo comicInfo, LibraryDto library, CancellationToken cancellationToken)
+    {
+        if (!library.ImportComicInfoBook || await books.GetPageInfosAsync(bookId, LibraryAccess.All, cancellationToken) is not { Count: > 0 } pages)
+        {
+            return;
+        }
+        var result = await scans.ApplyPageMetadataAsync(bookId, ComicInfoMapping.ToPageMetadata(pages.Count, comicInfo), cancellationToken);
+        if (result.Found && result.CoverPage != result.PreviousCoverPage && result.CoverPage <= pages.Count)
+        {
+            await GenerateCoverAsync(bookId, path, null, pages[result.CoverPage - 1].FileName, cancellationToken);
         }
     }
 
@@ -127,14 +156,14 @@ public sealed class BookProcessor(
         }
     }
 
-    private async Task GenerateCoverAsync(string bookId, string path, BookFormat format, string entryName, CancellationToken cancellationToken)
+    private async Task GenerateCoverAsync(string bookId, string path, BookFormat? format, string entryName, CancellationToken cancellationToken)
     {
         try
         {
             var thumbnail = await thumbnailFiles.WriteAsync("b", bookId, ThumbnailType.Generated, async destination =>
             {
                 using var archive = BookArchive.Open(path, null, format);
-                var entry = archive.FindEntry(entryName) ?? throw new InvalidDataException("The first page is gone");
+                var entry = archive.FindEntry(entryName) ?? throw new InvalidDataException("The cover page is gone");
                 await using var source = archive.OpenEntry(entry);
                 return await images.CreateThumbnailAsync(source, destination, options.ThumbnailWidth, options.ThumbnailHeight, cancellationToken);
             }, cancellationToken);

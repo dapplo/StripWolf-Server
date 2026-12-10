@@ -49,6 +49,7 @@ public static class SearchRequestParser
         Author,
         NotableEntity,
         Poster,
+        PageType,
     }
 
     private sealed record FieldSpec(SearchField Field, Family Family, bool Series, bool Book, string[]? EnumValues = null);
@@ -79,6 +80,11 @@ public static class SearchRequestParser
         new(SearchField.Author, Family.Author, true, true),
         new(SearchField.NotableEntity, Family.NotableEntity, true, true),
         new(SearchField.Poster, Family.Poster, false, true),
+        // StripWolf extensions (books only); Komga answers 400 for them, as for any unknown condition
+        new(SearchField.Character, Family.NullableEquality, false, true),
+        new(SearchField.Team, Family.NullableEquality, false, true),
+        new(SearchField.Location, Family.NullableEquality, false, true),
+        new(SearchField.PageType, Family.PageType, false, true),
     ];
 
     private static readonly string[] PosterTypes = ["GENERATED", "SIDECAR", "USER_UPLOADED"];
@@ -302,6 +308,14 @@ public static class SearchRequestParser
                     _ => throw new SearchRequestException($"{path}.value.selected must be a boolean"),
                 };
                 return new PosterCondition(op, type, selected);
+            }
+
+            case Family.PageType:
+            {
+                RequireOperator(op, path, SearchOperator.Is, SearchOperator.IsNot);
+                var value = PageTypeNames.Canonical(GetString(element, "value", path))
+                    ?? throw new SearchRequestException($"{path}.value must be one of {string.Join(", ", PageTypeNames.All)}");
+                return new StringCondition(field, op, value);
             }
 
             default:

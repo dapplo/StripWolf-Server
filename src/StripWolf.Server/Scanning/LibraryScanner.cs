@@ -177,6 +177,10 @@ public sealed class LibraryScanner(
             if (comicInfo is not null)
             {
                 await processor.ApplyBookMetadataAsync(book.Id, comicInfo, library, cancellationToken);
+                if (book.MediaStatus == "READY")
+                {
+                    await processor.RefreshPagesAsync(book.Id, path, comicInfo, library, cancellationToken);
+                }
             }
         }
         await RefreshSeriesAsync(library, stored.Select(book => book.SeriesId).ToHashSet(StringComparer.Ordinal), patches, cancellationToken);

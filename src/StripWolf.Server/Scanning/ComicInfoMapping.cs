@@ -64,6 +64,86 @@ public static partial class ComicInfoMapping
         };
     }
 
+    /// <summary>Longest stored short text value (names, numbers, formats); longer values are cut</summary>
+    public const int MaxShortText = 500;
+
+    /// <summary>Longest stored long text value (Notes, Review, ScanInformation); longer values are cut</summary>
+    public const int MaxLongText = 10_000;
+
+    /// <summary>Most entries kept of a Characters, Teams or Locations list</summary>
+    public const int MaxListEntries = 200;
+
+    /// <summary>
+    /// The ComicInfo values Komga's book metadata does not hold, as written (trimmed, bounded): see docs/comicinfo.md.
+    /// A community rating outside 0..5 is dropped; BlackAndWhite and Manga use the schema's spelling.
+    /// </summary>
+    public static ComicInfoInput ToComicInfoInput(ComicInfo info) => new()
+    {
+        Series = Short(info.Series),
+        Volume = info.Volume,
+        Count = info.Count,
+        AlternateSeries = Short(info.AlternateSeries),
+        AlternateNumber = Short(info.AlternateNumber),
+        AlternateCount = info.AlternateCount,
+        StoryArc = Short(info.StoryArc),
+        StoryArcNumber = Short(info.StoryArcNumber),
+        SeriesGroup = Short(info.SeriesGroup),
+        Imprint = Short(info.Imprint),
+        Format = Short(info.Format),
+        Notes = Bound(info.Notes, MaxLongText),
+        ScanInformation = Bound(info.ScanInformation, MaxLongText),
+        Review = Bound(info.Review, MaxLongText),
+        CommunityRating = info.CommunityRating is >= 0 and <= 5 ? Math.Round(info.CommunityRating.Value, 2) : null,
+        BlackAndWhite = info.BlackAndWhite?.ToString(),
+        Manga = info.Manga?.ToString(),
+        AgeRating = Short(info.AgeRating),
+        LanguageIso = Short(info.LanguageISO),
+        Gtin = Short(info.GTIN),
+        MainCharacterOrTeam = Short(info.MainCharacterOrTeam),
+        PageCount = info.PageCount is >= 0 ? info.PageCount : null,
+        Characters = BoundList(info.Characters),
+        Teams = BoundList(info.Teams),
+        Locations = BoundList(info.Locations),
+    };
+
+    /// <summary>
+    /// ComicInfo's page information for the stored pages of a book (see <see cref="ComicInfoPages.Map"/>); only pages ComicInfo says
+    /// something about are listed.
+    /// </summary>
+    public static IReadOnlyList<PageMetadataInput> ToPageMetadata(int pageCount, ComicInfo info)
+    {
+        var mapped = ComicInfoPages.Map(pageCount, info);
+        var list = new List<PageMetadataInput>();
+        for (var i = 0; i < mapped.Length; i++)
+        {
+            if (!mapped[i].IsEmpty)
+            {
+                list.Add(new PageMetadataInput(i + 1, mapped[i].Type, mapped[i].DoublePage, mapped[i].Bookmark, mapped[i].Width, mapped[i].Height));
+            }
+        }
+        return list;
+    }
+
+    private static string? Short(string? value) => Bound(value, MaxShortText);
+
+    private static string? Bound(string? value, int max)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+        var trimmed = value.Trim();
+        if (trimmed.Length <= max)
+        {
+            return trimmed;
+        }
+        var length = char.IsHighSurrogate(trimmed[max - 1]) ? max - 1 : max;
+        return trimmed[..length].TrimEnd();
+    }
+
+    private static IReadOnlyList<string> BoundList(string? value) =>
+        ComicInfo.SplitList(value).Select(Short).OfType<string>().Take(MaxListEntries).ToList();
+
     /// <summary>Read lists of a book: AlternateSeries (+AlternateNumber) and each StoryArc, numbered by StoryArcNumber when given</summary>
     public static IReadOnlyList<ReadListEntry> ToReadLists(ComicInfo info)
     {

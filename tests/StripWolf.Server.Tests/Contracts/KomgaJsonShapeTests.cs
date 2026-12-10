@@ -61,8 +61,36 @@ public class KomgaJsonShapeTests
             Keys(json["media"]!.AsObject()));
         Assert.Equal(
             ["title", "titleLock", "summary", "summaryLock", "number", "numberLock", "numberSort", "numberSortLock", "releaseDate", "releaseDateLock",
-             "authors", "authorsLock", "notableEntities", "notableEntitiesLock", "tags", "tagsLock", "isbn", "isbnLock", "links", "linksLock", "created", "lastModified"],
+             "authors", "authorsLock", "notableEntities", "notableEntitiesLock", "tags", "tagsLock", "isbn", "isbnLock", "links", "linksLock", "created", "lastModified",
+             // StripWolf addition, always last
+             "comicInfo"],
             Keys(json["metadata"]!.AsObject()));
+        // a book without ComicInfo.xml: an explicit null
+        Assert.True(json["metadata"]!.AsObject().ContainsKey("comicInfo"));
+        Assert.Null(json["metadata"]!["comicInfo"]);
+    }
+
+    [Fact]
+    public void ComicInfo_addition_shape()
+    {
+        var book = SampleBook() with
+        {
+            Metadata = SampleBook().Metadata with
+            {
+                ComicInfo = new BookComicInfoDto { Imprint = "Vertigo", CommunityRating = 4.5m, BlackAndWhite = "No", Characters = ["Ada"] },
+            },
+        };
+        var json = ToJson(book, KomgaJsonContext.Default.BookDto)["metadata"]!["comicInfo"]!.AsObject();
+        Assert.Equal(
+            ["series", "volume", "count", "alternateSeries", "alternateNumber", "alternateCount", "storyArc", "storyArcNumber", "seriesGroup",
+             "imprint", "format", "notes", "scanInformation", "review", "communityRating", "blackAndWhite", "manga", "ageRating", "languageIso",
+             "gtin", "characters", "teams", "locations", "mainCharacterOrTeam", "pageCount"],
+            Keys(json));
+        Assert.Equal("Vertigo", json["imprint"]!.GetValue<string>());
+        Assert.Equal(4.5m, json["communityRating"]!.GetValue<decimal>());
+        Assert.Null(json["volume"]);
+        Assert.Equal(["Ada"], json["characters"]!.AsArray().Select(c => c!.GetValue<string>()));
+        Assert.Empty(json["teams"]!.AsArray());
     }
 
     [Fact]
@@ -136,7 +164,11 @@ public class KomgaJsonShapeTests
     {
         var page = new PageDto { Number = 1, FileName = "page1.jpg", MediaType = "image/jpeg", Width = 300, Height = 450, SizeBytes = 5448, Size = ByteSize.Format(5448) };
         var json = JsonNode.Parse(JsonSerializer.Serialize(new List<PageDto> { page, new() { Number = 2, Size = ByteSize.Format(0) } }, KomgaJsonContext.Default.ListPageDto))!.AsArray();
-        Assert.Equal(["number", "fileName", "mediaType", "width", "height", "sizeBytes", "size"], Keys(json[0]!.AsObject()));
+        // Komga's fields first, then the StripWolf additions from ComicInfo
+        Assert.Equal(["number", "fileName", "mediaType", "width", "height", "sizeBytes", "size", "type", "doublePage", "bookmark"], Keys(json[0]!.AsObject()));
+        Assert.Null(json[0]!["type"]);
+        Assert.False(json[0]!["doublePage"]!.GetValue<bool>());
+        Assert.Null(json[0]!["bookmark"]);
         Assert.Equal("5.3 KiB", json[0]!["size"]!.GetValue<string>());
         Assert.Equal(0, json[1]!["width"]!.GetValue<int>());
         Assert.Equal("0 B", json[1]!["size"]!.GetValue<string>());

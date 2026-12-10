@@ -1,0 +1,70 @@
+# ComicInfo.xml
+
+StripWolf Server reads every element of the [ComicInfo v2.1 schema](https://github.com/anansi-project/comicinfo) from a book's
+`ComicInfo.xml` (`StripWolf.Server.Core/Metadata/ComicInfoParser.cs`: no DTD, at most 2 MiB, at most 20 000 `Page` elements,
+`Page` attributes cut to 256 characters). What Komga maps goes where Komga puts it; everything else is kept as well, in
+`book_comicinfo` (one row per book that has a ComicInfo.xml), the side tables `book_character`, `book_team`, `book_location`, and
+the columns `page_type`, `double_page`, `bookmark` of `media_page`.
+
+Rules:
+
+- **When**: on every analysis (new or changed file) and every metadata refresh (`POST .../metadata/refresh`), if the library's
+  "import ComicInfo book metadata" flag is on. With the flag off, or without a ComicInfo.xml, `metadata.comicInfo` is `null` and the
+  pages carry no ComicInfo data.
+- **Komga fields** follow Komga's rules and locks: a field locked by a manual edit is never overwritten.
+- **The `comicInfo` block is read-only**: no locks, not patchable (`PATCH /api/v1/books/{id}/metadata` ignores a `comicInfo`
+  property); it is replaced as a whole whenever the file's ComicInfo is read, so it always says what the file says.
+- **Bounds** (untrusted input): text values are trimmed and cut (500 characters; Notes, Review, ScanInformation 10 000), lists keep
+  200 distinct entries (case-insensitive), a community rating outside 0..5 is dropped, declared page dimensions outside
+  1..100 000 are ignored.
+- **Pages**: `Image` is the 0-based index into the archive's naturally sorted image list, which is the server's page order, so page
+  number = `Image` + 1. A `Page` without a numeric `Image`, with an index outside the book or repeating an index (the first one
+  wins) is ignored. `Type` is a space separated list (`xs:list`): entries are matched case-insensitively to the enumeration
+  (FrontCover, InnerCover, Roundup, Story, Advertisement, Editorial, Letters, Preview, BackCover, Other, Deleted), unknown ones
+  are dropped, duplicates removed, and the canonical names are stored separated by single spaces.
+
+| ComicInfo element | Stored in | Exposed as | Used for |
+|---|---|---|---|
+| `Title` | `book_metadata.title` | `metadata.title` | book title, full-text search |
+| `Series` | series title (most frequent of the books; Komga's volume rule) and `book_comicinfo.series` | `series.metadata.title`, `metadata.comicInfo.series` | series title |
+| `Number` | `book_metadata.number`, `number_sort` | `metadata.number`, `numberSort` | book order |
+| `Count` | `series_metadata.total_book_count` (highest) and `book_comicinfo.count` | `series.metadata.totalBookCount`, `metadata.comicInfo.count` | "complete" series condition; book details |
+| `Volume` | series title suffix ("Series (2)") and `book_comicinfo.volume` | `metadata.comicInfo.volume` | series title; book details |
+| `AlternateSeries`, `AlternateNumber` | read list membership and `book_comicinfo.alternate_series`, `alternate_number` | read lists, `metadata.comicInfo.alternateSeries`, `alternateNumber` | read lists; book details |
+| `AlternateCount` | `book_comicinfo.alternate_count` | `metadata.comicInfo.alternateCount` | book details |
+| `Summary` | `book_metadata.summary` | `metadata.summary` | book page |
+| `Notes` | `book_comicinfo.notes` | `metadata.comicInfo.notes` | book details |
+| `Year`, `Month`, `Day` | `book_metadata.release_date` | `metadata.releaseDate` | release date conditions and sorts |
+| `Writer`, `Penciller`, `Inker`, `Colorist`, `Letterer`, `CoverArtist`, `Editor`, `Translator` | `book_author` (roles writer, penciller, inker, colorist, letterer, cover, editor, translator) | `metadata.authors` | author condition, full-text search |
+| `Publisher` | `series_metadata.publisher` (most frequent) | `series.metadata.publisher` | publisher filter |
+| `Imprint` | `book_comicinfo.imprint` | `metadata.comicInfo.imprint` | book details |
+| `Genre` | `series_genre` (union, lower case) | `series.metadata.genres` | genre filter |
+| `Tags` | `book_tag` (lower case) | `metadata.tags` | tag condition, full-text search |
+| `Web` | `book_link` (http/https only, at most 50) | `metadata.links` | book page links |
+| `PageCount` | `book_comicinfo.page_count` | `metadata.comicInfo.pageCount` | book details when it differs from the counted pages (`media.pagesCount` is what the server counted) |
+| `LanguageISO` | `series_metadata.language` (normalized BCP 47) and `book_comicinfo.language_iso` (as written) | `series.metadata.language`, `metadata.comicInfo.languageIso` | language filter |
+| `Format` | `book_comicinfo.format` | `metadata.comicInfo.format` | book details |
+| `BlackAndWhite` | `book_comicinfo.black_and_white` (`Yes`/`No`/`Unknown`) | `metadata.comicInfo.blackAndWhite` | book details |
+| `Manga` | series reading direction (`No` → LEFT_TO_RIGHT, `YesAndRightToLeft` → RIGHT_TO_LEFT) and `book_comicinfo.manga` (raw) | `series.metadata.readingDirection`, `metadata.comicInfo.manga` | reader direction; book details |
+| `Characters` | `book_character` | `metadata.comicInfo.characters` | `character` search condition, full-text search, book details (links to the search) |
+| `Teams` | `book_team` | `metadata.comicInfo.teams` | `team` search condition, full-text search, book details (links) |
+| `Locations` | `book_location` | `metadata.comicInfo.locations` | `location` search condition, full-text search, book details (links) |
+| `MainCharacterOrTeam` | `book_comicinfo.main_character_or_team` | `metadata.comicInfo.mainCharacterOrTeam` | book details |
+| `ScanInformation` | `book_comicinfo.scan_information` | `metadata.comicInfo.scanInformation` | book details |
+| `StoryArc`, `StoryArcNumber` | read lists (one per arc, numbered) and `book_comicinfo.story_arc`, `story_arc_number` (raw) | read lists, `metadata.comicInfo.storyArc`, `storyArcNumber` | read lists, full-text search (arc), book details |
+| `SeriesGroup` | collections and `book_comicinfo.series_group` (raw) | collections, `metadata.comicInfo.seriesGroup` | collections; book details |
+| `AgeRating` | `series_metadata.age_rating` (minimum age, highest of the books) and `book_comicinfo.age_rating` (as written) | `series.metadata.ageRating`, `metadata.comicInfo.ageRating` | age restrictions, age filter |
+| `CommunityRating` | `book_comicinfo.community_rating` (0..5) | `metadata.comicInfo.communityRating` | book details |
+| `Review` | `book_comicinfo.review` | `metadata.comicInfo.review` | book details |
+| `GTIN` | `book_metadata.isbn` (only a valid ISBN, as ISBN-13) and `book_comicinfo.gtin` (as written) | `metadata.isbn`, `metadata.comicInfo.gtin` | full-text search; book details when it is not the ISBN |
+| `Pages/Page@Image` | the page number (Image + 1) | `GET /api/v1/books/{id}/pages` (`number`) | mapping of the attributes below |
+| `Pages/Page@Type` | `media_page.page_type` (normalized, space separated) | `PageDto.type` | cover (first `FrontCover`, else the first image); the browser reader skips `Deleted` pages and, with "skip advertisements", `Advertisement` pages; thumbnail labels; `pageType` search condition |
+| `Pages/Page@DoublePage` | `media_page.double_page` | `PageDto.doublePage` | browser reader: a declared double page is shown alone in double-page mode (else a landscape page is) |
+| `Pages/Page@Bookmark` | `media_page.bookmark` | `PageDto.bookmark` | browser reader: bookmark list (toolbar, key B) and marks on the page slider |
+| `Pages/Page@ImageWidth`, `ImageHeight` | `media_page.width`, `height`, only where the server measured none | `PageDto.width`, `height` | page layout |
+| `Pages/Page@ImageSize` | not stored (the archive's own entry size is used) | `PageDto.sizeBytes` is the archive's | - |
+| `Pages/Page@Key` | not stored (no known use) | - | - |
+| `PageProgressionDirection` (not in the schema; some tools write it) | not stored (`Manga` gives the direction) | - | - |
+
+Page numbers are never changed by ComicInfo: a `Deleted` page stays in the page list, so page *n* is the same image for every
+client (StripWolf, Komga clients, the browser), and read progress stays comparable.

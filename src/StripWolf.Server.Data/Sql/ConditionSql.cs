@@ -139,6 +139,17 @@ internal sealed class ConditionSql(SearchTarget target, SqlParams p, DateTime no
                 return NullableMembership("s.id", op, value, v => $"SELECT series_id FROM series_sharing_label WHERE label = {v}", "SELECT series_id FROM series_sharing_label");
             case SearchField.ReadStatus:
                 return IsSeries ? SeriesReadStatus(op, value!) : BookReadStatus(op, value!);
+            // StripWolf extensions (books only)
+            case SearchField.Character when !IsSeries:
+                return NullableMembership("b.id", op, value, v => $"SELECT book_id FROM book_character WHERE name = {v}", "SELECT book_id FROM book_character");
+            case SearchField.Team when !IsSeries:
+                return NullableMembership("b.id", op, value, v => $"SELECT book_id FROM book_team WHERE name = {v}", "SELECT book_id FROM book_team");
+            case SearchField.Location when !IsSeries:
+                return NullableMembership("b.id", op, value, v => $"SELECT book_id FROM book_location WHERE name = {v}", "SELECT book_id FROM book_location");
+            case SearchField.PageType when !IsSeries:
+                // page_type holds canonical names separated by single spaces
+                return Membership("b.id", op,
+                    $"SELECT book_id FROM media_page WHERE page_type IS NOT NULL AND instr(' ' || page_type || ' ', ' ' || {p.Add(value)} || ' ') > 0");
             default:
                 throw Unsupported(condition.Field);
         }

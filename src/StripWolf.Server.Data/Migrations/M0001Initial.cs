@@ -1,6 +1,9 @@
 namespace StripWolf.Server.Data.Migrations;
 
-/// <summary>The initial schema (see docs/data-layer.md for the design)</summary>
+/// <summary>
+/// The initial schema (see docs/data-layer.md for the design). Until the first release this migration is edited in place; from
+/// then on every schema change is a new numbered migration.
+/// </summary>
 internal static class M0001Initial
 {
     public static readonly Migration Migration = new(1, "initial", """
@@ -209,6 +212,61 @@ internal static class M0001Initial
         ) WITHOUT ROWID;
         CREATE INDEX ix_book_author_name ON book_author (name, role, book_id);
 
+        -- ComicInfo.xml values beyond Komga's book metadata (read-only, replaced on every analysis/metadata refresh);
+        -- a row exists only for books whose file had a ComicInfo.xml (docs/comicinfo.md)
+        CREATE TABLE book_comicinfo (
+            book_id TEXT PRIMARY KEY NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            series TEXT NULL,
+            volume INTEGER NULL,
+            count INTEGER NULL,
+            alternate_series TEXT NULL,
+            alternate_number TEXT NULL,
+            alternate_count INTEGER NULL,
+            story_arc TEXT NULL,
+            story_arc_number TEXT NULL,
+            series_group TEXT NULL,
+            imprint TEXT NULL,
+            format TEXT NULL,
+            notes TEXT NULL,
+            scan_information TEXT NULL,
+            review TEXT NULL,
+            community_rating REAL NULL,
+            black_and_white TEXT NULL,
+            manga TEXT NULL,
+            age_rating TEXT NULL,
+            language_iso TEXT NULL,
+            gtin TEXT NULL,
+            main_character_or_team TEXT NULL,
+            page_count INTEGER NULL,
+            created_date TEXT NOT NULL,
+            last_modified_date TEXT NOT NULL
+        );
+
+        -- ComicInfo Characters, Teams, Locations (filterable: search conditions character, team, location)
+        CREATE TABLE book_character (
+            book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            name TEXT NOT NULL COLLATE NOCASE,
+            PRIMARY KEY (book_id, position)
+        ) WITHOUT ROWID;
+        CREATE INDEX ix_book_character_name ON book_character (name, book_id);
+
+        CREATE TABLE book_team (
+            book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            name TEXT NOT NULL COLLATE NOCASE,
+            PRIMARY KEY (book_id, position)
+        ) WITHOUT ROWID;
+        CREATE INDEX ix_book_team_name ON book_team (name, book_id);
+
+        CREATE TABLE book_location (
+            book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            name TEXT NOT NULL COLLATE NOCASE,
+            PRIMARY KEY (book_id, position)
+        ) WITHOUT ROWID;
+        CREATE INDEX ix_book_location_name ON book_location (name, book_id);
+
         CREATE TABLE book_tag (
             book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
             tag TEXT NOT NULL COLLATE NOCASE,
@@ -246,8 +304,13 @@ internal static class M0001Initial
             height INTEGER NULL,
             file_size INTEGER NULL,
             file_hash TEXT NOT NULL DEFAULT '',
+            -- from ComicInfo <Pages>: normalized page types separated by spaces (FrontCover, Story, Deleted, ...), double page, bookmark
+            page_type TEXT NULL,
+            double_page INTEGER NOT NULL DEFAULT 0,
+            bookmark TEXT NULL,
             PRIMARY KEY (book_id, number)
         ) WITHOUT ROWID;
+        CREATE INDEX ix_media_page_typed ON media_page (book_id) WHERE page_type IS NOT NULL;
 
         CREATE TABLE "user" (
             id TEXT PRIMARY KEY NOT NULL,
@@ -256,6 +319,8 @@ internal static class M0001Initial
             shared_all_libraries INTEGER NOT NULL DEFAULT 1,
             age_restriction INTEGER NULL,
             age_restriction_mode TEXT NULL,
+            -- browser session tokens embed (a MAC of) it: rotating it signs the user out everywhere
+            security_stamp TEXT NOT NULL DEFAULT '',
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL
         );
@@ -378,28 +443,32 @@ internal static class M0001Initial
         );
         CREATE VIRTUAL TABLE search_fts USING fts5 (title, extra, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');
 
-        -- monotonic log of changes for the StripWolf sync endpoint (user_id null: visible to everyone with access)
+        -- monotonic log of changes for the StripWolf sync endpoint (user_id null: visible to everyone with access);
+        -- hard deletions of series and books record their library_id, so /sync lists a deleted id only to users who could see it
         CREATE TABLE change_log (
             seq INTEGER PRIMARY KEY AUTOINCREMENT,
             kind TEXT NOT NULL,
             entity_id TEXT NOT NULL,
             user_id TEXT NULL,
             deleted INTEGER NOT NULL DEFAULT 0,
-            created_date TEXT NOT NULL
+            created_date TEXT NOT NULL,
+            library_id TEXT NULL
         );
+        -- a library's own change cursor (strong ETag of GET /api/stripwolf/v1/libraries/{id}/series)
+        CREATE INDEX ix_change_log_entity ON change_log (entity_id, seq);
 
         -- hard deletes: clean thumbnails, search documents and log the deletion
         CREATE TRIGGER tr_book_deleted AFTER DELETE ON book BEGIN
             DELETE FROM thumbnail WHERE owner_kind = 'book' AND owner_id = OLD.id;
             DELETE FROM search_fts WHERE rowid = (SELECT rowid FROM search_doc WHERE kind = 'book' AND entity_id = OLD.id);
             DELETE FROM search_doc WHERE kind = 'book' AND entity_id = OLD.id;
-            INSERT INTO change_log (kind, entity_id, user_id, deleted, created_date) VALUES ('book', OLD.id, NULL, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+            INSERT INTO change_log (kind, entity_id, user_id, deleted, created_date, library_id) VALUES ('book', OLD.id, NULL, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), OLD.library_id);
         END;
         CREATE TRIGGER tr_series_deleted AFTER DELETE ON series BEGIN
             DELETE FROM thumbnail WHERE owner_kind = 'series' AND owner_id = OLD.id;
             DELETE FROM search_fts WHERE rowid = (SELECT rowid FROM search_doc WHERE kind = 'series' AND entity_id = OLD.id);
             DELETE FROM search_doc WHERE kind = 'series' AND entity_id = OLD.id;
-            INSERT INTO change_log (kind, entity_id, user_id, deleted, created_date) VALUES ('series', OLD.id, NULL, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+            INSERT INTO change_log (kind, entity_id, user_id, deleted, created_date, library_id) VALUES ('series', OLD.id, NULL, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), OLD.library_id);
         END;
         CREATE TRIGGER tr_readlist_deleted AFTER DELETE ON readlist BEGIN
             DELETE FROM thumbnail WHERE owner_kind = 'readlist' AND owner_id = OLD.id;

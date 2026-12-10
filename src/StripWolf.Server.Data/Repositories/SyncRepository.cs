@@ -221,7 +221,7 @@ public sealed class SyncRepository(Database database)
             return new SyncResponseDto { Cursor = max, Resync = true };
         }
 
-        // Deletions are listed only for libraries the user can see (rows from before migration 3 have no library and are listed)
+        // Deletions are listed only for libraries the user can see (rows without a library are listed)
         var sp = new SqlParams();
         var libraryFilter = access.LibraryIds is { } ids ? $"library_id IN (SELECT value FROM json_each({sp.Add(Db.JsonArray(ids))}))" : "1";
         var command = session.NewCommand($"""
