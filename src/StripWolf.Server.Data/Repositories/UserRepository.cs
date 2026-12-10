@@ -7,6 +7,9 @@ namespace StripWolf.Server.Data.Repositories;
 public sealed record UserRecord(UserDto User, string PasswordHash)
 {
     public bool IsAdmin => User.Roles.Contains(UserRoles.Admin);
+
+    /// <summary>Random value that changes on every password change and on <see cref="UserRepository.RotateSecurityStampAsync"/>; session tokens are bound to it</summary>
+    public string SecurityStamp { get; init; } = "";
 }
 
 /// <summary>An API key found by its hash</summary>
@@ -40,11 +43,11 @@ public sealed class UserRepository(Database database)
             var now = session.Now();
             var age = creation.AgeRestriction is { Restriction: not "NONE" } a ? a : null;
             var insert = session.Command("""
-                INSERT INTO "user" (id, email, password, shared_all_libraries, age_restriction, age_restriction_mode, created_date, last_modified_date)
-                VALUES ($id, $e, $p, $all, $age, $mode, $now, $now)
+                INSERT INTO "user" (id, email, password, shared_all_libraries, age_restriction, age_restriction_mode, created_date, last_modified_date, security_stamp)
+                VALUES ($id, $e, $p, $all, $age, $mode, $now, $now, $stamp)
                 """);
             insert.P("$id", id).P("$e", creation.Email.Trim()).P("$p", passwordHash).P("$all", creation.SharedLibraries?.All ?? true)
-                .P("$age", age?.Age).P("$mode", age is null ? null : ValidRestriction(age.Restriction)).P("$now", now);
+                .P("$age", age?.Age).P("$mode", age is null ? null : ValidRestriction(age.Restriction)).P("$now", now).P("$stamp", NewStamp());
             insert.ExecuteNonQuery();
             SetRoles(session, id, roles);
             SetLibraries(session, id, creation.SharedLibraries?.LibraryIds ?? []);
@@ -142,11 +145,24 @@ public sealed class UserRepository(Database database)
     {
         return database.WriteAsync(session =>
         {
-            var command = session.Command("UPDATE \"user\" SET password = $p, last_modified_date = $now WHERE id = $id");
-            command.P("$p", passwordHash).P("$now", session.Now()).P("$id", userId);
+            var command = session.Command("UPDATE \"user\" SET password = $p, security_stamp = $stamp, last_modified_date = $now WHERE id = $id");
+            command.P("$p", passwordHash).P("$stamp", NewStamp()).P("$now", session.Now()).P("$id", userId);
             return command.ExecuteNonQuery() > 0;
         }, cancellationToken);
     }
+
+    /// <summary>Gives the user a new security stamp (signs out every browser session); false when the user does not exist</summary>
+    public Task<bool> RotateSecurityStampAsync(string userId, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var command = session.Command("UPDATE \"user\" SET security_stamp = $stamp WHERE id = $id");
+            command.P("$stamp", NewStamp()).P("$id", userId);
+            return command.ExecuteNonQuery() > 0;
+        }, cancellationToken);
+    }
+
+    private static string NewStamp() => Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
 
     /// <summary>Deletes a user with their progress and API keys; false when the user does not exist</summary>
     public Task<bool> DeleteAsync(string userId, CancellationToken cancellationToken = default)
@@ -278,10 +294,10 @@ public sealed class UserRepository(Database database)
     private static UserRecord? Get(DbSession session, string column, string value)
     {
         var command = session.Command(column == "id"
-            ? "SELECT id, email, password, shared_all_libraries, age_restriction, age_restriction_mode FROM \"user\" WHERE id = $v"
-            : "SELECT id, email, password, shared_all_libraries, age_restriction, age_restriction_mode FROM \"user\" WHERE email = $v");
+            ? "SELECT id, email, password, shared_all_libraries, age_restriction, age_restriction_mode, security_stamp FROM \"user\" WHERE id = $v"
+            : "SELECT id, email, password, shared_all_libraries, age_restriction, age_restriction_mode, security_stamp FROM \"user\" WHERE email = $v");
         command.P("$v", value);
-        string id, email, password, mode;
+        string id, email, password, mode, stamp;
         bool all;
         int? age;
         using (var reader = command.ExecuteReader())
@@ -296,6 +312,7 @@ public sealed class UserRepository(Database database)
             all = reader.Bool(3);
             age = reader.IntOrNull(4);
             mode = reader.Str(5);
+            stamp = reader.Str(6);
         }
         var children = session.Command("""
             SELECT 0, role FROM user_role WHERE user_id = $id
@@ -326,7 +343,7 @@ public sealed class UserRepository(Database database)
             LabelsAllow = allow,
             LabelsExclude = exclude,
             AgeRestriction = age is { } a && mode.Length > 0 ? new AgeRestrictionDto(a, mode) : null,
-        }, password);
+        }, password) { SecurityStamp = stamp };
     }
 
     private static List<string> ValidRoles(IEnumerable<string> roles)

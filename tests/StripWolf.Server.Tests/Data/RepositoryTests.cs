@@ -85,8 +85,15 @@ public sealed class RepositoryTests
 
         updated = await db.Users.UpdateAsync(reader.Id, new UserUpdateDto { AgeRestriction = new Optional<AgeRestrictionUpdateDto?>(null) }, Ct);
         Assert.Null(updated!.AgeRestriction);
+        var stampBefore = (await db.Users.GetRecordAsync(reader.Id, Ct))!.SecurityStamp;
+        Assert.Equal(32, stampBefore.Length);
         Assert.True(await db.Users.UpdatePasswordAsync(reader.Id, "new-hash", Ct));
-        Assert.Equal("new-hash", (await db.Users.GetRecordAsync(reader.Id, Ct))!.PasswordHash);
+        var afterPassword = (await db.Users.GetRecordAsync(reader.Id, Ct))!;
+        Assert.Equal("new-hash", afterPassword.PasswordHash);
+        Assert.NotEqual(stampBefore, afterPassword.SecurityStamp);
+        Assert.True(await db.Users.RotateSecurityStampAsync(reader.Id, Ct));
+        Assert.NotEqual(afterPassword.SecurityStamp, (await db.Users.GetRecordAsync(reader.Id, Ct))!.SecurityStamp);
+        Assert.False(await db.Users.RotateSecurityStampAsync("missing", Ct));
 
         // API keys: only the hash is stored, listing redacts, lookup by hash, per-user delete
         var key = await db.Users.CreateApiKeyAsync(reader.Id, "hash-1", "Tablet", Ct);
