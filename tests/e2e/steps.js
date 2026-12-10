@@ -181,6 +181,149 @@ step('book-page', async (state) => {
   await shot(page, 'book');
 });
 
+/** Average colour of an image URL (same origin), drawn into a small canvas */
+async function averageColor(page, url) {
+  return page.evaluate(async (url) => {
+    const blob = await (await fetch(url)).blob();
+    const bitmap = await createImageBitmap(blob);
+    const canvas = new OffscreenCanvas(16, 16);
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(bitmap, 0, 0, 16, 16);
+    const data = ctx.getImageData(0, 0, 16, 16).data;
+    const sum = [0, 0, 0];
+    for (let i = 0; i < data.length; i += 4) { sum[0] += data[i]; sum[1] += data[i + 1]; sum[2] += data[i + 2]; }
+    return sum.map((v) => v / (data.length / 4));
+  }, url);
+}
+
+const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+step('comicinfo-book-details', async (state) => {
+  const page = state.page;
+  const harbor = await seriesByTitle(page, 'Quiet Harbor');
+  const book = (await booksOf(page, harbor.id))[1];
+  state.harborBook = book;
+  // the pages endpoint carries ComicInfo's page data; page numbers stay aligned with the archive (Deleted page 7 is listed)
+  const pages = (await api(page, 'GET', `/api/v1/books/${book.id}/pages`)).json;
+  assert.equal(pages.length, 18);
+  assert.equal(pages[0].type, 'InnerCover');
+  assert.equal(pages[1].type, 'FrontCover');
+  assert.equal(pages[3].type, 'Advertisement');
+  assert.equal(pages[5].doublePage, true);
+  assert.equal(pages[6].type, 'Deleted');
+  assert.equal(pages[15].type, 'Letters Editorial');
+  assert.deepEqual(pages.filter((p) => p.bookmark).map((p) => `${p.number}:${p.bookmark}`),
+    ['2:Cover', '3:Chapter One: The Storm', '12:Chapter Two: Calm Water']);
+  assert.equal(book.metadata.comicInfo.imprint, 'Nordlicht Noir');
+  assert.deepEqual(book.metadata.comicInfo.characters, ['Ada Harbor', 'Old Fisher']);
+  const other = (await booksOf(page, harbor.id))[0];
+  assert.equal(other.metadata.comicInfo.imprint, null, 'a book without the extra elements still has a comicInfo block');
+  // the cover is the FrontCover page (2), not the first image
+  const cover = await averageColor(page, `/api/v1/books/${book.id}/thumbnail`);
+  const first = await averageColor(page, `/api/v1/books/${book.id}/pages/1/thumbnail`);
+  const second = await averageColor(page, `/api/v1/books/${book.id}/pages/2/thumbnail`);
+  assert.ok(distance(cover, second) < distance(cover, first), `cover ${cover} should look like page 2 ${second}, not page 1 ${first}`);
+
+  // the book page: a collapsed Details block with the ComicInfo values
+  await page.goto(`/book/${book.id}`);
+  await page.getByRole('heading', { name: book.metadata.title }).waitFor();
+  const details = page.locator('details.details-block');
+  assert.equal(await details.getAttribute('open'), null);
+  await details.locator('summary').click();
+  const text = await details.textContent();
+  for (const expected of ['Ada Harbor', 'Harbor Watch', 'Nordhafen', 'Lighthouse Point', 'Nordlicht Noir', 'Trade Paperback', '4.5 / 5',
+    'Tagged for the end-to-end run.', 'Generated, 800x1200', 'A quiet, moving story.']) {
+    assert.ok(text.includes(expected), `details lack ${expected}: ${text}`);
+  }
+  await waitFor(() => imagesLoaded(page, '.detail .cover img'), 'book cover');
+  await shot(page, 'book-details');
+  // a character links to the books with that character
+  await details.getByRole('link', { name: 'Old Fisher' }).click();
+  await page.waitForURL('**/search?character=Old%20Fisher');
+  await page.getByRole('heading', { name: /Books with the character .Old Fisher./ }).waitFor();
+  await waitFor(async () => (await page.locator('.grid .card').count()) === 1, 'one book with Old Fisher');
+  // and a location
+  await page.goto('/search?location=Nordhafen');
+  await waitFor(async () => (await page.locator('.grid .card').count()) === 1, 'one book in Nordhafen');
+});
+
+step('comicinfo-reader', async (state) => {
+  const page = state.page;
+  const book = state.harborBook;
+  await page.goto(`/book/${book.id}/read?page=1`);
+  await page.locator('.viewport .page-img').first().waitFor();
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'first page');
+  // bookmarks: marks on the slider (positioned by reader.js) and a jump list
+  assert.equal(await page.locator('.bm-mark').count(), 3);
+  await waitFor(() => page.evaluate(() => [...document.querySelectorAll('.bm-mark')].every((m) => m.style.getPropertyValue('--pos') !== '')), 'marks placed');
+  await page.keyboard.press('b');
+  const list = page.getByRole('dialog', { name: 'Bookmarks' });
+  assert.deepEqual((await list.locator('.bm-title').allTextContents()).map((t) => t.trim()), ['Cover', 'Chapter One: The Storm', 'Chapter Two: Calm Water']);
+  await shot(page, 'reader-bookmarks');
+  await list.getByRole('button', { name: /Chapter Two/ }).click();
+  await waitFor(async () => (await readerState(page)).label === '12 / 18', 'jumped to bookmark page 12');
+  // thumbnail labels for non-story types; the Deleted page has no thumbnail
+  if (await page.locator('.reader.chrome-hidden').count()) {
+    await page.keyboard.press('m'); // shows the toolbars until the next toggle
+  }
+  await page.locator('.thumbs').waitFor();
+  const labels = await page.locator('.thumbs .thumb-type').allTextContents();
+  assert.deepEqual(labels, ['Inner cover', 'Cover', 'Ad', 'Letters', 'Back cover']);
+  assert.equal(await page.locator('.thumbs button').count(), 17);
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'page 12 image');
+  await shot(page, 'reader-thumb-labels');
+  // the Deleted page 7 is skipped
+  await page.goto(`/book/${book.id}/read?page=6`);
+  await waitFor(async () => (await readerState(page)).label === '6 / 18', 'page 6');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => (await readerState(page)).label === '8 / 18', 'skipped deleted page 7');
+  // double page: the declared double page 6 stands alone (it is portrait), pairs continue after the skipped page
+  await page.keyboard.press('d');
+  await page.waitForTimeout(300); // the mode is saved to localStorage
+  await page.goto(`/book/${book.id}/read?page=4`);
+  await waitFor(async () => JSON.stringify((await readerState(page)).visible) === '[4,5]', 'pages 4-5');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => JSON.stringify((await readerState(page)).visible) === '[6]', 'declared double page 6 alone');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => JSON.stringify((await readerState(page)).visible) === '[8,9]', 'pages 8-9 after the deleted page');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => JSON.stringify((await readerState(page)).visible) === '[10]', 'landscape page 10 alone');
+  await page.keyboard.press('d');
+  await page.waitForTimeout(300);
+  // skip advertisements (off by default): page 4 is skipped once it is on
+  await page.goto(`/book/${book.id}/read?page=3`);
+  await waitFor(async () => (await readerState(page)).label === '3 / 18', 'page 3');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => (await readerState(page)).label === '4 / 18', 'the ad is shown by default');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByLabel('Skip advertisements').check();
+  await page.keyboard.press('Escape');
+  await waitFor(async () => (await readerState(page)).label === '5 / 18', 'the ad page is left');
+  await page.keyboard.press('ArrowLeft');
+  await waitFor(async () => (await readerState(page)).label === '3 / 18', 'back over the skipped ad');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByLabel('Skip advertisements').uncheck();
+  await page.keyboard.press('Escape');
+
+  // the same screens on a phone
+  const mobile = await newPage(state.browser, 'mobile-comicinfo', { width: 390, height: 844 });
+  await signIn(mobile, admin);
+  await mobile.goto(`/book/${book.id}`);
+  await mobile.getByRole('heading', { name: book.metadata.title }).waitFor();
+  await mobile.locator('details.details-block summary').click();
+  await waitFor(() => imagesLoaded(mobile, '.detail .cover img'), 'mobile book cover');
+  await mobile.locator('details.details-block').scrollIntoViewIfNeeded();
+  await shot(mobile, 'book-details');
+  await assertNoOverflow(mobile, 'book details');
+  await mobile.goto(`/book/${book.id}/read?page=2`);
+  await mobile.locator('.viewport .page-img').first().waitFor();
+  await waitFor(() => imagesLoaded(mobile, '.viewport .page-img'), 'mobile reader');
+  await mobile.keyboard.press('b');
+  await mobile.getByRole('dialog', { name: 'Bookmarks' }).waitFor();
+  await shot(mobile, 'reader-bookmarks');
+  await mobile.context().close();
+});
+
 async function readerState(page) {
   return page.evaluate(() => {
     const visible = [...document.querySelectorAll('.viewport .page-img')].map((img) => Number(img.dataset.page));

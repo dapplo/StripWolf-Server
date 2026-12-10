@@ -79,7 +79,7 @@ void WriteCbz(string path, string comicInfo, int series, int book, int pages, Fu
 }
 
 string Info(string series, int number, string title, string summary, string writer, string genre, string publisher, int year,
-    string? manga = null, string? arc = null, int? arcNumber = null, string? group = null, string language = "en", int? count = null) => $"""
+    string? manga = null, string? arc = null, int? arcNumber = null, string? group = null, string language = "en", int? count = null, string extra = "") => $"""
     <?xml version="1.0" encoding="utf-8"?>
     <ComicInfo xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
       <Title>{title}</Title>
@@ -97,7 +97,37 @@ string Info(string series, int number, string title, string summary, string writ
       {(manga is null ? "" : $"<Manga>{manga}</Manga>")}
       {(arc is null ? "" : $"<StoryArc>{arc}</StoryArc><StoryArcNumber>{arcNumber}</StoryArcNumber>")}
       {(group is null ? "" : $"<SeriesGroup>{group}</SeriesGroup>")}
+      {extra}
     </ComicInfo>
+    """;
+
+// Quiet Harbor 002 (18 pages, page 10 landscape): every other ComicInfo element and a <Pages> list with types, a declared double
+// page (6, portrait), a Deleted page (7), an advertisement (4), bookmarks (2, 3, 12) and a FrontCover that is not the first image (2)
+const string HarborExtra = """
+      <Imprint>Nordlicht Noir</Imprint>
+      <Format>Trade Paperback</Format>
+      <Notes>Tagged for the end-to-end run.</Notes>
+      <ScanInformation>Generated, 800x1200</ScanInformation>
+      <CommunityRating>4.5</CommunityRating>
+      <BlackAndWhite>No</BlackAndWhite>
+      <Characters>Ada Harbor, Old Fisher</Characters>
+      <Teams>Harbor Watch</Teams>
+      <Locations>Nordhafen, Lighthouse Point</Locations>
+      <MainCharacterOrTeam>Ada Harbor</MainCharacterOrTeam>
+      <Review>A quiet, moving story.</Review>
+      <PageCount>18</PageCount>
+      <Pages>
+        <Page Image="0" Type="InnerCover" />
+        <Page Image="1" Type="FrontCover" Bookmark="Cover" />
+        <Page Image="2" Type="Story" Bookmark="Chapter One: The Storm" />
+        <Page Image="3" Type="Advertisement" />
+        <Page Image="5" Type="Story" DoublePage="True" />
+        <Page Image="6" Type="Deleted" />
+        <Page Image="11" Type="Story" Bookmark="Chapter Two: Calm Water" />
+        <Page Image="15" Type="Letters Editorial" />
+        <Page Image="17" Type="BackCover" />
+        <Page Image="99" Type="Story" Bookmark="out of range, ignored" />
+      </Pages>
     """;
 
 var plan = new[]
@@ -117,7 +147,8 @@ for (var s = 0; s < plan.Length; s++)
         var title = b == 3 && s == 0 ? "An Extraordinarily Long Chapter Title That Keeps Going To Test Wrapping" : $"Chapter {b}";
         var info = Info(p.Folder == "Moonlit Blade" ? "Moonlit Blade" : p.Folder, b, title,
             $"Summary of {p.Folder} #{b}: our heroes face trial number {b}.", p.Writer, p.Genre, p.Publisher, p.Year + b / 3,
-            p.Manga, p.Arc ? "The Grand Crossover" : null, p.Arc ? s * 10 + b : null, p.Group ? "Wolf Universe" : null, p.Lang, p.Books);
+            p.Manga, p.Arc ? "The Grand Crossover" : null, p.Arc ? s * 10 + b : null, p.Group ? "Wolf Universe" : null, p.Lang, p.Books,
+            s == 3 && b == 2 ? HarborExtra : "");
         // landscape spreads in Paper Kites (pages 5 and 9) and Quiet Harbor (page 10)
         Func<int, bool> spread = s == 2 ? (n => n is 5 or 9) : s == 3 ? (n => n == 10) : (_ => false);
         WriteCbz(Path.Combine(dir, $"{p.Folder} {b:000}.cbz"), info, s + 1, b, p.Pages - (b % 3), spread);

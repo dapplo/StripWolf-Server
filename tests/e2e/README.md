@@ -3,7 +3,9 @@
 A Playwright script that drives the real browser client against a running, published server: claim, sign-in, a library
 scan, home, the library grid with filters and sorting, series and book pages, the reader (keys, click zones, double
 page, right-to-left, continuous, progress resume, next book), search, collections and read lists, the metadata editors,
-the account page (password change, API key), a restricted user and sign-out, with screenshots at 1280x800 and 390x844.
+the account page (password change, API key), a restricted user and sign-out, ComicInfo page data (types, a declared double
+page, bookmarks, a FrontCover that is not the first image, the book details block and the character search), with
+screenshots at 1280x800 and 390x844.
 
 Every step fails on a console error, a CSP violation, a failed request or an HTTP error that the step did not provoke on
 purpose (`allow(status, pathPattern)` in `steps.js` lists the expected ones, each with the reason).
@@ -13,7 +15,7 @@ It is not part of `dotnet test`: it needs a published server, a generated librar
 ## Run
 
 ```sh
-# 1. a library: 4 generated series (19 CBZ with ComicInfo, a manga, spreads), the CBR/CB7 fixtures, a PDF, and a kids library
+# 1. a library: 4 generated series (19 CBZ with ComicInfo, a manga, spreads, one book with a ComicInfo <Pages> list), the CBR/CB7 fixtures, a PDF, and a kids library
 dotnet run --project tests/e2e/libgen -c Release -- /tmp/e2e-lib/comics /tmp/e2e-lib/kids tests/StripWolf.Server.Tests/Core/Fixtures
 
 # 2. a fresh server (an unclaimed data directory) that may read /tmp/e2e-lib
