@@ -1,0 +1,124 @@
+@inherits AppComponent
+@using StripWolf.Server.Contracts.Json
+
+<Modal Title="@(User is null ? Text.NewUser : User.Email)" OnClose="OnClose">
+    <ChildContent>
+        <form id="user-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+            @if (_error is not null) { <p class="form-error" role="alert">@_error</p> }
+            @if (User is null)
+            {
+                <div class="field"><label for="u-email">@Text.Email</label><input id="u-email" type="email" autocomplete="off" @bind="_email" required autofocus /></div>
+                <div class="field"><label for="u-pw">@Text.Password</label><input id="u-pw" type="password" autocomplete="new-password" minlength="8" @bind="_password" required /><span class="hint">@Text.PasswordTooShort</span></div>
+            }
+            <fieldset>
+                <legend>@Text.Roles</legend>
+                <label class="check"><input type="checkbox" @bind="_admin" disabled="@IsSelf" /> @Text.RoleAdmin</label>
+                <label class="check"><input type="checkbox" @bind="_download" /> @Text.RoleDownload</label>
+                <label class="check"><input type="checkbox" @bind="_streaming" /> @Text.RoleStreaming</label>
+            </fieldset>
+            <fieldset>
+                <legend>@Text.LibraryAccess</legend>
+                <label class="check"><input type="checkbox" @bind="_all" /> @Text.AllLibrariesAccess</label>
+                @if (!_all)
+                {
+                    @foreach (var library in Session.Libraries)
+                    {
+                        var id = library.Id;
+                        <label class="check"><input type="checkbox" checked="@_libraries.Contains(id)" @onchange="() => ToggleLibrary(id)" /> @library.Name</label>
+                    }
+                }
+            </fieldset>
+        </form>
+    </ChildContent>
+    <Footer>
+        <button type="button" class="btn" @onclick="OnClose">@Text.Cancel</button>
+        <button type="submit" form="user-form" class="btn primary" disabled="@_busy">@(User is null ? Text.Create : Text.Save)</button>
+    </Footer>
+</Modal>
+
+@code {
+    [Parameter] public UserDto? User { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private string _email = "", _password = "";
+    private bool _admin, _download, _streaming = true, _all = true, _busy;
+    private HashSet<string> _libraries = [];
+    private string? _error;
+
+    private bool IsSelf => User is not null && User.Id == Session.User?.Id;
+
+    protected override void OnInitialized()
+    {
+        if (User is not { } u)
+        {
+            return;
+        }
+        _admin = u.Roles.Contains(UserRoles.Admin);
+        _download = u.Roles.Contains(UserRoles.FileDownload);
+        _streaming = u.Roles.Contains(UserRoles.PageStreaming);
+        _all = u.SharedAllLibraries;
+        _libraries = [.. u.SharedLibrariesIds];
+    }
+
+    private void ToggleLibrary(string id)
+    {
+        if (!_libraries.Remove(id))
+        {
+            _libraries.Add(id);
+        }
+    }
+
+    private List<string> Roles()
+    {
+        var roles = new List<string>();
+        if (_admin) roles.Add(UserRoles.Admin);
+        if (_download) roles.Add(UserRoles.FileDownload);
+        if (_streaming) roles.Add(UserRoles.PageStreaming);
+        return roles;
+    }
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        var shared = new SharedLibrariesUpdateDto(_all, _all ? [] : _libraries.ToList());
+        bool ok;
+        _busy = true;
+        if (User is null)
+        {
+            if (!PasswordStrength.LooksLikeEmail(_email.Trim()))
+            {
+                _error = Text.EmailInvalid;
+                _busy = false;
+                return;
+            }
+            if (_password.Length < PasswordStrength.MinLength)
+            {
+                _error = Text.PasswordTooShort;
+                _busy = false;
+                return;
+            }
+            var body = new UserCreationDto { Email = _email.Trim(), Password = _password, Roles = Roles(), SharedLibraries = shared };
+            ok = await TryAsync(() => Api.CreateUserAsync(body), Text.Saved);
+            if (ok)
+            {
+                _password = "";
+            }
+        }
+        else
+        {
+            var body = new UserUpdateDto
+            {
+                Roles = new Optional<IReadOnlyList<string>?>(Roles()),
+                SharedLibraries = new Optional<SharedLibrariesUpdateDto?>(shared),
+            };
+            ok = await TryAsync(() => Api.UpdateUserAsync(User.Id, body), Text.Saved);
+        }
+        _busy = false;
+        if (ok)
+        {
+            await OnSaved.InvokeAsync();
+            await OnClose.InvokeAsync();
+        }
+    }
+}

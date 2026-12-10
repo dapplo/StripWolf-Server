@@ -1,0 +1,301 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
+using StripWolf.Server.Contracts.Json;
+using StripWolf.Server.Contracts.Komga;
+
+namespace StripWolf.Server.Client.Services;
+
+/// <summary>Adds <c>X-Requested-With: XMLHttpRequest</c> to every request (required by the server for cookie-authenticated writes)</summary>
+public sealed class XhrHeaderHandler : DelegatingHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        request.Headers.TryAddWithoutValidation("X-Requested-With", "XMLHttpRequest");
+        return base.SendAsync(request, cancellationToken);
+    }
+}
+
+/// <summary>A non-success answer of the API</summary>
+public sealed class ApiException(HttpStatusCode status, string message, TimeSpan? retryAfter = null) : Exception(message)
+{
+    public HttpStatusCode Status { get; } = status;
+
+    /// <summary>From <c>Retry-After</c> on 429</summary>
+    public TimeSpan? RetryAfter { get; } = retryAfter;
+}
+
+/// <summary>
+/// Typed access to the Komga-compatible API. All JSON goes through the source-generated <see cref="KomgaJsonContext"/>
+/// (trimming-safe). A 401 anywhere except sign-in raises <see cref="Unauthorized"/> so the shell can redirect to the login page.
+/// </summary>
+public sealed class ApiClient(HttpClient http)
+{
+    private static KomgaJsonContext Json => KomgaJsonContext.Default;
+
+    /// <summary>Raised when a request answers 401 (session expired or signed out elsewhere)</summary>
+    public event Action? Unauthorized;
+
+    // ---------- plumbing ----------
+
+    public async Task<T> GetAsync<T>(string url, JsonTypeInfo<T> type, CancellationToken ct = default)
+    {
+        using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(type, ct))!;
+    }
+
+    /// <summary>GET that answers null on 404 (e.g. no next book)</summary>
+    public async Task<T?> GetOrNullAsync<T>(string url, JsonTypeInfo<T> type, CancellationToken ct = default) where T : class
+    {
+        using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+        await EnsureSuccessAsync(response, ct);
+        return await response.Content.ReadFromJsonAsync(type, ct);
+    }
+
+    public async Task<TResult> SendAsync<TBody, TResult>(HttpMethod method, string url, TBody body, JsonTypeInfo<TBody> bodyType, JsonTypeInfo<TResult> resultType, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(method, url) { Content = JsonContent.Create(body, bodyType) };
+        using var response = await http.SendAsync(request, ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(resultType, ct))!;
+    }
+
+    public async Task SendAsync<TBody>(HttpMethod method, string url, TBody body, JsonTypeInfo<TBody> bodyType, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(method, url) { Content = JsonContent.Create(body, bodyType) };
+        using var response = await http.SendAsync(request, ct);
+        await EnsureSuccessAsync(response, ct);
+    }
+
+    public async Task SendAsync(HttpMethod method, string url, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(method, url);
+        using var response = await http.SendAsync(request, ct);
+        await EnsureSuccessAsync(response, ct);
+    }
+
+    /// <summary>POST of an already serialized JSON body (search requests, see <see cref="SearchBody"/>)</summary>
+    public async Task<T> PostJsonTextAsync<T>(string url, string json, JsonTypeInfo<T> type, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+            Content = new StringContent(json, Encoding.UTF8, "application/json"),
+        };
+        using var response = await http.SendAsync(request, ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(type, ct))!;
+    }
+
+    private async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken ct, bool signIn = false)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            return;
+        }
+        if (response.StatusCode == HttpStatusCode.Unauthorized && !signIn)
+        {
+            Unauthorized?.Invoke();
+        }
+        var message = "";
+        try
+        {
+            var text = await response.Content.ReadAsStringAsync(ct);
+            if (text.Length is > 0 and < 8192 && text.TrimStart().StartsWith('{'))
+            {
+                var error = JsonSerializer.Deserialize(text, Json.KomgaErrorDto);
+                message = error?.Message ?? "";
+            }
+        }
+        catch (JsonException)
+        {
+            // not a Spring error body: the status text is enough
+        }
+        TimeSpan? retryAfter = response.Headers.RetryAfter switch
+        {
+            { Delta: { } delta } => delta,
+            { Date: { } date } => date - DateTimeOffset.UtcNow,
+            _ => null,
+        };
+        throw new ApiException(response.StatusCode, string.IsNullOrWhiteSpace(message) ? $"{(int)response.StatusCode} {response.ReasonPhrase}" : message, retryAfter);
+    }
+
+    // ---------- claim and sign-in ----------
+
+    public Task<ClaimStatusDto> ClaimStatusAsync(CancellationToken ct = default) => GetAsync("api/v1/claim", Json.ClaimStatusDto, ct);
+
+    public async Task<UserDto> ClaimAsync(string email, string password, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/v1/claim");
+        request.Headers.TryAddWithoutValidation("X-Komga-Email", email);
+        request.Headers.TryAddWithoutValidation("X-Komga-Password", password);
+        using var response = await http.SendAsync(request, ct);
+        await EnsureSuccessAsync(response, ct, signIn: true);
+        return (await response.Content.ReadFromJsonAsync(Json.UserDto, ct))!;
+    }
+
+    /// <summary>Signs in with Basic credentials once; the server answers with the session cookie used from then on</summary>
+    public async Task<UserDto> SignInAsync(string email, string password, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "api/v2/users/me?remember-me=true");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(email + ":" + password)));
+        using var response = await http.SendAsync(request, ct);
+        await EnsureSuccessAsync(response, ct, signIn: true);
+        return (await response.Content.ReadFromJsonAsync(Json.UserDto, ct))!;
+    }
+
+    /// <summary>The current user from the cookie session, null when not signed in (no redirect event)</summary>
+    public async Task<UserDto?> MeOrNullAsync(CancellationToken ct = default)
+    {
+        using var response = await http.GetAsync("api/v2/users/me", ct);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            return null;
+        }
+        await EnsureSuccessAsync(response, ct, signIn: true);
+        return await response.Content.ReadFromJsonAsync(Json.UserDto, ct);
+    }
+
+    public async Task LogoutAsync()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/logout");
+        using var _ = await http.SendAsync(request);
+    }
+
+    // ---------- libraries ----------
+
+    public Task<List<LibraryDto>> LibrariesAsync(CancellationToken ct = default) => GetAsync("api/v1/libraries", Json.ListLibraryDto, ct);
+
+    public Task<LibraryDto> CreateLibraryAsync(LibraryCreationDto body) => SendAsync(HttpMethod.Post, "api/v1/libraries", body, Json.LibraryCreationDto, Json.LibraryDto);
+
+    public Task UpdateLibraryAsync(string id, LibraryUpdateDto body) => SendAsync(HttpMethod.Patch, $"api/v1/libraries/{Esc(id)}", body, Json.LibraryUpdateDto);
+
+    public Task DeleteLibraryAsync(string id) => SendAsync(HttpMethod.Delete, $"api/v1/libraries/{Esc(id)}");
+
+    /// <summary>action: scan, analyze, refresh-metadata, empty-trash</summary>
+    public Task LibraryActionAsync(string id, string action, bool deep = false) =>
+        SendAsync(HttpMethod.Post, $"api/v1/libraries/{Esc(id)}/{action}" + (deep ? "?deep=true" : ""));
+
+    // ---------- series ----------
+
+    public Task<KomgaPage<SeriesDto>> SeriesListAsync(string searchJson, int page, int size, string? sort, CancellationToken ct = default) =>
+        PostJsonTextAsync($"api/v1/series/list?page={page}&size={size}" + SortQuery(sort), searchJson, Json.KomgaPageSeriesDto, ct);
+
+    public Task<List<GroupCountDto>> SeriesAlphabeticalGroupsAsync(string searchJson, CancellationToken ct = default) =>
+        PostJsonTextAsync("api/v1/series/list/alphabetical-groups", searchJson, Json.ListGroupCountDto, ct);
+
+    public Task<KomgaPage<SeriesDto>> SeriesNewAsync(int size, CancellationToken ct = default) => GetAsync($"api/v1/series/new?size={size}", Json.KomgaPageSeriesDto, ct);
+
+    public Task<KomgaPage<SeriesDto>> SeriesUpdatedAsync(int size, CancellationToken ct = default) => GetAsync($"api/v1/series/updated?size={size}", Json.KomgaPageSeriesDto, ct);
+
+    public Task<SeriesDto?> SeriesAsync(string id, CancellationToken ct = default) => GetOrNullAsync($"api/v1/series/{Esc(id)}", Json.SeriesDto, ct);
+
+    public Task<KomgaPage<BookDto>> SeriesBooksAsync(string id, CancellationToken ct = default) =>
+        GetAsync($"api/v1/series/{Esc(id)}/books?unpaged=true&sort=metadata.numberSort,asc", Json.KomgaPageBookDto, ct);
+
+    public Task<List<CollectionDto>> SeriesCollectionsAsync(string id, CancellationToken ct = default) => GetAsync($"api/v1/series/{Esc(id)}/collections", Json.ListCollectionDto, ct);
+
+    public Task MarkSeriesAsync(string id, bool read) => SendAsync(read ? HttpMethod.Post : HttpMethod.Delete, $"api/v1/series/{Esc(id)}/read-progress");
+
+    public Task PatchSeriesMetadataAsync(string id, SeriesMetadataUpdateDto body) => SendAsync(HttpMethod.Patch, $"api/v1/series/{Esc(id)}/metadata", body, Json.SeriesMetadataUpdateDto);
+
+    // ---------- books ----------
+
+    public Task<KomgaPage<BookDto>> BooksListAsync(string searchJson, int page, int size, string? sort, CancellationToken ct = default) =>
+        PostJsonTextAsync($"api/v1/books/list?page={page}&size={size}" + SortQuery(sort), searchJson, Json.KomgaPageBookDto, ct);
+
+    public Task<KomgaPage<BookDto>> BooksLatestAsync(int size, CancellationToken ct = default) => GetAsync($"api/v1/books/latest?size={size}", Json.KomgaPageBookDto, ct);
+
+    public Task<KomgaPage<BookDto>> BooksOnDeckAsync(int size, CancellationToken ct = default) => GetAsync($"api/v1/books/ondeck?size={size}", Json.KomgaPageBookDto, ct);
+
+    public Task<BookDto?> BookAsync(string id, CancellationToken ct = default) => GetOrNullAsync($"api/v1/books/{Esc(id)}", Json.BookDto, ct);
+
+    /// <summary>The previous/next book in the series, or in the read list when <paramref name="readListId"/> is set; null at the ends</summary>
+    public Task<BookDto?> SiblingAsync(string bookId, bool next, string? readListId, CancellationToken ct = default) =>
+        GetOrNullAsync(readListId is null
+            ? $"api/v1/books/{Esc(bookId)}/{(next ? "next" : "previous")}"
+            : $"api/v1/readlists/{Esc(readListId)}/books/{Esc(bookId)}/{(next ? "next" : "previous")}", Json.BookDto, ct);
+
+    public Task<List<PageDto>> PagesAsync(string id, CancellationToken ct = default) => GetAsync($"api/v1/books/{Esc(id)}/pages", Json.ListPageDto, ct);
+
+    public Task<List<ReadListDto>> BookReadListsAsync(string id, CancellationToken ct = default) => GetAsync($"api/v1/books/{Esc(id)}/readlists", Json.ListReadListDto, ct);
+
+    public Task MarkBookReadAsync(string id) => SendAsync(HttpMethod.Patch, $"api/v1/books/{Esc(id)}/read-progress", new ReadProgressUpdateDto(null, true), Json.ReadProgressUpdateDto);
+
+    public Task MarkBookUnreadAsync(string id) => SendAsync(HttpMethod.Delete, $"api/v1/books/{Esc(id)}/read-progress");
+
+    public Task PatchBookMetadataAsync(string id, BookMetadataUpdateDto body) => SendAsync(HttpMethod.Patch, $"api/v1/books/{Esc(id)}/metadata", body, Json.BookMetadataUpdateDto);
+
+    // ---------- collections and read lists ----------
+
+    public Task<KomgaPage<CollectionDto>> CollectionsAsync(string? search = null, CancellationToken ct = default) =>
+        GetAsync("api/v1/collections?unpaged=true" + (string.IsNullOrWhiteSpace(search) ? "" : "&search=" + Esc(search)), Json.KomgaPageCollectionDto, ct);
+
+    public Task<CollectionDto?> CollectionAsync(string id, CancellationToken ct = default) => GetOrNullAsync($"api/v1/collections/{Esc(id)}", Json.CollectionDto, ct);
+
+    public Task<KomgaPage<SeriesDto>> CollectionSeriesAsync(string id, CancellationToken ct = default) => GetAsync($"api/v1/collections/{Esc(id)}/series?unpaged=true", Json.KomgaPageSeriesDto, ct);
+
+    public Task<CollectionDto> CreateCollectionAsync(CollectionCreationDto body) => SendAsync(HttpMethod.Post, "api/v1/collections", body, Json.CollectionCreationDto, Json.CollectionDto);
+
+    public Task UpdateCollectionAsync(string id, CollectionUpdateDto body) => SendAsync(HttpMethod.Patch, $"api/v1/collections/{Esc(id)}", body, Json.CollectionUpdateDto);
+
+    public Task DeleteCollectionAsync(string id) => SendAsync(HttpMethod.Delete, $"api/v1/collections/{Esc(id)}");
+
+    public Task<KomgaPage<ReadListDto>> ReadListsAsync(string? search = null, CancellationToken ct = default) =>
+        GetAsync("api/v1/readlists?unpaged=true" + (string.IsNullOrWhiteSpace(search) ? "" : "&search=" + Esc(search)), Json.KomgaPageReadListDto, ct);
+
+    public Task<ReadListDto?> ReadListAsync(string id, CancellationToken ct = default) => GetOrNullAsync($"api/v1/readlists/{Esc(id)}", Json.ReadListDto, ct);
+
+    public Task<KomgaPage<BookDto>> ReadListBooksAsync(string id, CancellationToken ct = default) => GetAsync($"api/v1/readlists/{Esc(id)}/books?unpaged=true", Json.KomgaPageBookDto, ct);
+
+    public Task<ReadListDto> CreateReadListAsync(ReadListCreationDto body) => SendAsync(HttpMethod.Post, "api/v1/readlists", body, Json.ReadListCreationDto, Json.ReadListDto);
+
+    public Task UpdateReadListAsync(string id, ReadListUpdateDto body) => SendAsync(HttpMethod.Patch, $"api/v1/readlists/{Esc(id)}", body, Json.ReadListUpdateDto);
+
+    public Task DeleteReadListAsync(string id) => SendAsync(HttpMethod.Delete, $"api/v1/readlists/{Esc(id)}");
+
+    // ---------- referential ----------
+
+    /// <summary>kind: genres, tags/series, publishers, languages, age-ratings</summary>
+    public Task<List<string>> ReferentialAsync(string kind, string? libraryId, CancellationToken ct = default) =>
+        GetAsync($"api/v1/{kind}" + (libraryId is null ? "" : "?library_id=" + Esc(libraryId)), Json.ListString, ct);
+
+    // ---------- users, account, server ----------
+
+    public Task<List<UserDto>> UsersAsync(CancellationToken ct = default) => GetAsync("api/v2/users", Json.ListUserDto, ct);
+
+    public Task<UserDto> CreateUserAsync(UserCreationDto body) => SendAsync(HttpMethod.Post, "api/v2/users", body, Json.UserCreationDto, Json.UserDto);
+
+    public Task UpdateUserAsync(string id, UserUpdateDto body) => SendAsync(HttpMethod.Patch, $"api/v2/users/{Esc(id)}", body, Json.UserUpdateDto);
+
+    public Task DeleteUserAsync(string id) => SendAsync(HttpMethod.Delete, $"api/v2/users/{Esc(id)}");
+
+    /// <summary>userId null: the caller's own password</summary>
+    public Task ChangePasswordAsync(string? userId, string password) =>
+        SendAsync(HttpMethod.Patch, userId is null ? "api/v2/users/me/password" : $"api/v2/users/{Esc(userId)}/password", new PasswordUpdateDto(password), Json.PasswordUpdateDto);
+
+    public Task<List<ApiKeyDto>> ApiKeysAsync(CancellationToken ct = default) => GetAsync("api/v2/users/me/api-keys", Json.ListApiKeyDto, ct);
+
+    public Task<ApiKeyDto> CreateApiKeyAsync(string comment) => SendAsync(HttpMethod.Post, "api/v2/users/me/api-keys", new ApiKeyRequestDto(comment), Json.ApiKeyRequestDto, Json.ApiKeyDto);
+
+    public Task DeleteApiKeyAsync(string id) => SendAsync(HttpMethod.Delete, $"api/v2/users/me/api-keys/{Esc(id)}");
+
+    public Task<ActuatorInfoDto> ServerInfoAsync(CancellationToken ct = default) => GetAsync("api/v1/actuator/info", Json.ActuatorInfoDto, ct);
+
+    public Task<StripWolf.Server.Contracts.StripWolf.CapabilitiesDto?> CapabilitiesAsync(CancellationToken ct = default) =>
+        GetOrNullAsync("api/stripwolf/v1/capabilities", StripWolfJsonContext.Default.CapabilitiesDto, ct);
+
+    // ---------- helpers ----------
+
+    public static string Esc(string value) => Uri.EscapeDataString(value);
+
+    /// <summary>"metadata.titleSort,asc" (one Komga sort parameter)</summary>
+    private static string SortQuery(string? sort) => string.IsNullOrEmpty(sort) ? "" : "&sort=" + Uri.EscapeDataString(sort).Replace("%2C", ",");
+}

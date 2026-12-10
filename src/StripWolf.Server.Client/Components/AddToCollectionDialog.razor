@@ -1,0 +1,71 @@
+@inherits AppComponent
+
+<Modal Title="@Text.AddToCollection" OnClose="OnClose">
+    <form class="field" @onsubmit="CreateAsync" @onsubmit:preventDefault>
+        <label for="new-collection">@Text.NewCollection</label>
+        <div class="field-row">
+            <input id="new-collection" @bind="_name" @bind:event="oninput" maxlength="200" autofocus />
+            <button type="submit" class="btn primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_name))">@Text.CreateAndAdd</button>
+        </div>
+    </form>
+    @if (_collections is null)
+    {
+        <div class="spinner"></div>
+    }
+    else if (_collections.Count > 0)
+    {
+        <p class="muted">@Text.OrPickExisting</p>
+        <ul class="member-list">
+            @foreach (var c in _collections)
+            {
+                var already = c.SeriesIds.Contains(SeriesId);
+                <li>
+                    <span class="grow">@c.Name <span class="muted small">· @Text.SeriesCount(c.SeriesIds.Count)@(already ? " · " + Text.AlreadyContains : "")</span></span>
+                    <button type="button" class="btn small" disabled="@(already || _busy)" @onclick="() => AddAsync(c)"><Icon Name="plus" /> @Text.AddToCollection</button>
+                </li>
+            }
+        </ul>
+    }
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public string SeriesId { get; set; } = "";
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnAdded { get; set; }
+
+    private IReadOnlyList<CollectionDto>? _collections;
+    private string _name = "";
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await TryAsync(async () => _collections = (await Api.CollectionsAsync(null, Token)).Content);
+        _collections ??= [];
+    }
+
+    private async Task AddAsync(CollectionDto c)
+    {
+        _busy = true;
+        if (await TryAsync(() => Api.UpdateCollectionAsync(c.Id, new CollectionUpdateDto(null, null, [.. c.SeriesIds, SeriesId])), Text.Added))
+        {
+            await OnAdded.InvokeAsync();
+            await OnClose.InvokeAsync();
+        }
+        _busy = false;
+    }
+
+    private async Task CreateAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_name))
+        {
+            return;
+        }
+        _busy = true;
+        if (await TryAsync(() => Api.CreateCollectionAsync(new CollectionCreationDto { Name = _name.Trim(), Ordered = false, SeriesIds = [SeriesId] }), Text.Added))
+        {
+            await OnAdded.InvokeAsync();
+            await OnClose.InvokeAsync();
+        }
+        _busy = false;
+    }
+}

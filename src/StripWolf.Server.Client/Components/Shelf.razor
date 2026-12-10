@@ -1,0 +1,23 @@
+@inject Interop Interop
+@* A titled horizontal row of cards with scroll buttons *@
+<section class="shelf" aria-labelledby="@_id">
+    <div class="shelf-head">
+        <h2 id="@_id">@Title</h2>
+        <button type="button" class="icon-btn" aria-label="@Text.ScrollLeft" @onclick="() => Scroll(-1)"><Icon Name="chevron-left" /></button>
+        <button type="button" class="icon-btn" aria-label="@Text.ScrollRight" @onclick="() => Scroll(1)"><Icon Name="chevron-right" /></button>
+    </div>
+    <div class="shelf-track" @ref="_track">
+        @ChildContent
+    </div>
+</section>
+
+@code {
+    private static int _counter;
+    private readonly string _id = "shelf-" + Interlocked.Increment(ref _counter);
+    private ElementReference _track;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private Task Scroll(int direction) => Interop.CallAsync("scrollShelf", _track, direction);
+}

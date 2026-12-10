@@ -1,0 +1,139 @@
+@inherits AppComponent
+@using StripWolf.Server.Contracts.Json
+
+<Modal Title="@(Library is null ? Text.NewLibrary : Text.Edit + ": " + Library.Name)" OnClose="OnClose" Wide="true">
+    <ChildContent>
+        <form id="library-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+            @if (_error is not null) { <p class="form-error" role="alert">@_error</p> }
+            <div class="grid-2">
+                <div class="field"><label for="lib-name">@Text.Name</label><input id="lib-name" @bind="_name" @bind:event="oninput" maxlength="200" required autofocus /></div>
+                <div class="field"><label for="lib-root">@Text.Root</label><input id="lib-root" @bind="_root" maxlength="1000" required placeholder="/comics" aria-describedby="lib-root-hint" /><span id="lib-root-hint" class="hint">@Text.RootHint</span></div>
+                <div class="field"><label for="lib-interval">@Text.ScanInterval</label>
+                    <select id="lib-interval" @bind="_interval">
+                        @foreach (var v in new[] { "DISABLED", "HOURLY", "EVERY_6H", "EVERY_12H", "DAILY", "WEEKLY" }) { <option value="@v">@Text.Interval(v)</option> }
+                    </select></div>
+                <div class="field"><label for="lib-cover">@Text.SeriesCover</label>
+                    <select id="lib-cover" @bind="_cover">
+                        @foreach (var v in new[] { "FIRST", "FIRST_UNREAD_OR_FIRST", "FIRST_UNREAD_OR_LAST", "LAST" }) { <option value="@v">@Text.Cover(v)</option> }
+                    </select></div>
+            </div>
+            <div class="grid-2">
+                <fieldset>
+                    <legend>@Text.Scan</legend>
+                    <label class="check"><input type="checkbox" @bind="_scanOnStartup" /> @Text.ScanOnStartup</label>
+                    <label class="check"><input type="checkbox" @bind="_forceModified" /> @Text.ScanForceModifiedTime</label>
+                    <label class="check"><input type="checkbox" @bind="_emptyTrash" /> @Text.EmptyTrashAfterScan</label>
+                    <label class="check"><input type="checkbox" @bind="_hashFiles" /> @Text.HashFiles</label>
+                    <label class="check"><input type="checkbox" @bind="_dimensions" /> @Text.AnalyzeDimensions</label>
+                </fieldset>
+                <fieldset>
+                    <legend>@Text.ScanFormats</legend>
+                    <label class="check"><input type="checkbox" @bind="_cbx" /> CBZ / CBR / CB7 / CBT</label>
+                    <label class="check"><input type="checkbox" @bind="_pdf" /> PDF</label>
+                    <label class="check"><input type="checkbox" @bind="_epub" /> EPUB</label>
+                </fieldset>
+                <fieldset>
+                    <legend>@Text.ImportOptions</legend>
+                    <label class="check"><input type="checkbox" @bind="_ciBook" /> @Text.ImportComicInfoBook</label>
+                    <label class="check"><input type="checkbox" @bind="_ciSeries" /> @Text.ImportComicInfoSeries</label>
+                    <label class="check"><input type="checkbox" @bind="_ciCollection" /> @Text.ImportComicInfoCollection</label>
+                    <label class="check"><input type="checkbox" @bind="_ciReadList" /> @Text.ImportComicInfoReadList</label>
+                    <label class="check"><input type="checkbox" @bind="_ciAppendVolume" /> @Text.ImportComicInfoSeriesAppendVolume</label>
+                    <label class="check"><input type="checkbox" @bind="_artwork" /> @Text.ImportLocalArtwork</label>
+                </fieldset>
+                <div>
+                    <div class="field"><label for="lib-excl">@Text.Exclusions</label><textarea id="lib-excl" @bind="_exclusions"></textarea><span class="hint">@Text.OnePerLine</span></div>
+                    <div class="field"><label for="lib-oneshots">@Text.OneshotsDirectory</label><input id="lib-oneshots" @bind="_oneshots" maxlength="300" placeholder="_oneshots" /></div>
+                </div>
+            </div>
+        </form>
+    </ChildContent>
+    <Footer>
+        <button type="button" class="btn" @onclick="OnClose">@Text.Cancel</button>
+        <button type="submit" form="library-form" class="btn primary" disabled="@_busy">@(Library is null ? Text.Create : Text.Save)</button>
+    </Footer>
+</Modal>
+
+@code {
+    [Parameter] public LibraryDto? Library { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private string _name = "", _root = "", _interval = "EVERY_6H", _cover = "FIRST", _exclusions = "", _oneshots = "";
+    private bool _scanOnStartup, _forceModified, _emptyTrash, _hashFiles = true, _dimensions = true, _cbx = true, _pdf = true, _epub = true,
+        _ciBook = true, _ciSeries = true, _ciCollection = true, _ciReadList = true, _ciAppendVolume = true, _artwork = true;
+    private string? _error;
+    private bool _busy;
+
+    protected override void OnInitialized()
+    {
+        if (Library is not { } l)
+        {
+            return;
+        }
+        _name = l.Name;
+        _root = l.Root;
+        _interval = KomgaEnumNames.Of(l.ScanInterval);
+        _cover = KomgaEnumNames.Of(l.SeriesCover);
+        _exclusions = EditField.JoinLines(l.ScanDirectoryExclusions);
+        _oneshots = l.OneshotsDirectory ?? "";
+        _scanOnStartup = l.ScanOnStartup;
+        _forceModified = l.ScanForceModifiedTime;
+        _emptyTrash = l.EmptyTrashAfterScan;
+        _hashFiles = l.HashFiles;
+        _dimensions = l.AnalyzeDimensions;
+        _cbx = l.ScanCbx;
+        _pdf = l.ScanPdf;
+        _epub = l.ScanEpub;
+        _ciBook = l.ImportComicInfoBook;
+        _ciSeries = l.ImportComicInfoSeries;
+        _ciCollection = l.ImportComicInfoCollection;
+        _ciReadList = l.ImportComicInfoReadList;
+        _ciAppendVolume = l.ImportComicInfoSeriesAppendVolume;
+        _artwork = l.ImportLocalArtwork;
+    }
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        if (string.IsNullOrWhiteSpace(_name) || string.IsNullOrWhiteSpace(_root))
+        {
+            _error = Text.Name + " / " + Text.Root + ": required";
+            return;
+        }
+        var exclusions = EditField.SplitLines(_exclusions);
+        var oneshots = string.IsNullOrWhiteSpace(_oneshots) ? null : _oneshots.Trim();
+        _busy = true;
+        bool ok;
+        if (Library is null)
+        {
+            var body = new LibraryCreationDto
+            {
+                Name = _name.Trim(), Root = _root.Trim(), ScanInterval = KomgaEnumNames.ParseScanInterval(_interval), SeriesCover = KomgaEnumNames.ParseSeriesCover(_cover),
+                ScanDirectoryExclusions = exclusions, OneshotsDirectory = oneshots, ScanOnStartup = _scanOnStartup, ScanForceModifiedTime = _forceModified,
+                EmptyTrashAfterScan = _emptyTrash, HashFiles = _hashFiles, AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub,
+                ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries, ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList,
+                ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportLocalArtwork = _artwork,
+            };
+            ok = await TryAsync(() => Api.CreateLibraryAsync(body), Text.Saved);
+        }
+        else
+        {
+            var body = new LibraryUpdateDto
+            {
+                Name = _name.Trim(), Root = _root.Trim(), ScanInterval = KomgaEnumNames.ParseScanInterval(_interval), SeriesCover = KomgaEnumNames.ParseSeriesCover(_cover),
+                ScanDirectoryExclusions = new Optional<IReadOnlyList<string>?>(exclusions), OneshotsDirectory = new Optional<string?>(oneshots),
+                ScanOnStartup = _scanOnStartup, ScanForceModifiedTime = _forceModified, EmptyTrashAfterScan = _emptyTrash, HashFiles = _hashFiles,
+                AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub, ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries,
+                ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList, ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportLocalArtwork = _artwork,
+            };
+            ok = await TryAsync(() => Api.UpdateLibraryAsync(Library.Id, body), Text.Saved);
+        }
+        _busy = false;
+        if (ok)
+        {
+            await OnSaved.InvokeAsync();
+            await OnClose.InvokeAsync();
+        }
+    }
+}

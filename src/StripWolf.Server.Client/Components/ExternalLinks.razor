@@ -1,0 +1,18 @@
+@* Metadata links: only http/https become clickable, the rest is shown as text *@
+<ul class="chips">
+    @foreach (var (label, url) in Links)
+    {
+        @if (SafeLinks.TryGet(url, out var safe))
+        {
+            <li><a class="chip" href="@safe" target="_blank" rel="noopener noreferrer">@(string.IsNullOrWhiteSpace(label) ? safe : label) <Icon Name="external" /></a></li>
+        }
+        else
+        {
+            <li><span class="chip" title="@url">@label</span></li>
+        }
+    }
+</ul>
+
+@code {
+    [Parameter] public IReadOnlyList<(string Label, string Url)> Links { get; set; } = [];
+}

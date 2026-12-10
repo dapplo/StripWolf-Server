@@ -1,0 +1,70 @@
+@page "/admin/libraries"
+@inherits AppComponent
+
+<PageTitle>@Text.AdminLibraries · @Text.AppName</PageTitle>
+
+<AdminOnly>
+    <div class="page-head">
+        <h1 tabindex="-1">@Text.AdminLibraries</h1>
+        <button type="button" class="btn primary" @onclick="() => { _editing = null; _editorOpen = true; }"><Icon Name="plus" /> @Text.NewLibrary</button>
+    </div>
+    @if (Session.Libraries.Count == 0)
+    {
+        <div class="empty">@Text.NoLibraries @Text.NoLibrariesAdmin</div>
+    }
+    else
+    {
+        @foreach (var library in Session.Libraries)
+        {
+            <section class="panel" @key="library.Id" aria-labelledby="@($"lib-{library.Id}")">
+                <div class="page-head">
+                    <h2 id="@($"lib-{library.Id}")"><a href="@($"libraries/{Uri.EscapeDataString(library.Id)}")">@library.Name</a></h2>
+                    @if (library.Unavailable)
+                    {
+                        <span class="chip error-text">@Text.Unavailable</span>
+                    }
+                </div>
+                <p class="muted small mono">@library.Root · @Text.Interval(KomgaEnumNames.Of(library.ScanInterval))</p>
+                <div class="btn-row">
+                    <button type="button" class="btn small" @onclick='() => ActionAsync(library, "scan", false)'><Icon Name="refresh" /> @Text.Scan</button>
+                    <button type="button" class="btn small" @onclick='() => ActionAsync(library, "scan", true)'>@Text.ScanDeep</button>
+                    <button type="button" class="btn small" @onclick='() => ActionAsync(library, "analyze", false)'>@Text.Analyze</button>
+                    <button type="button" class="btn small" @onclick='() => ActionAsync(library, "refresh-metadata", false)'>@Text.RefreshMetadata</button>
+                    <button type="button" class="btn small" @onclick='() => ActionAsync(library, "empty-trash", false)'>@Text.EmptyTrash</button>
+                    <span class="spacer"></span>
+                    <button type="button" class="btn small" @onclick="() => { _editing = library; _editorOpen = true; }"><Icon Name="edit" /> @Text.Edit</button>
+                    <button type="button" class="btn small danger" @onclick="() => _deleting = library"><Icon Name="delete" /> @Text.Delete</button>
+                </div>
+            </section>
+        }
+    }
+
+    @if (_editorOpen)
+    {
+        <LibraryEditor Library="_editing" OnClose="() => _editorOpen = false" OnSaved="Session.ReloadLibrariesAsync" />
+    }
+    @if (_deleting is { } deleting)
+    {
+        <ConfirmDialog Message="@($"{deleting.Name} ({deleting.Root}). The files stay on disk; series, read progress and metadata in StripWolf are removed.")" OnCancel="() => _deleting = null" OnConfirm="DeleteAsync" />
+    }
+</AdminOnly>
+
+@code {
+    private bool _editorOpen;
+    private LibraryDto? _editing;
+    private LibraryDto? _deleting;
+
+    protected override Task OnInitializedAsync() => Session.IsAdmin ? Session.ReloadLibrariesAsync() : Task.CompletedTask;
+
+    private Task ActionAsync(LibraryDto library, string action, bool deep) => TryAsync(() => Api.LibraryActionAsync(library.Id, action, deep), Text.TaskQueued);
+
+    private async Task DeleteAsync()
+    {
+        var library = _deleting;
+        _deleting = null;
+        if (library is not null && await TryAsync(() => Api.DeleteLibraryAsync(library.Id)))
+        {
+            await Session.ReloadLibrariesAsync();
+        }
+    }
+}

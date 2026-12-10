@@ -1,0 +1,36 @@
+@* Shows its content only to a signed-in user; otherwise Session redirects to /login or /claim *@
+@implements IDisposable
+@inject Session Session
+
+@if (_ready)
+{
+    @ChildContent
+}
+else
+{
+    <div class="spinner" role="status"><span class="visually-hidden">@Text.Loading</span></div>
+}
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private bool _ready;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Session.Changed += OnChanged;
+        _ready = await Session.EnsureAsync();
+    }
+
+    private void OnChanged()
+    {
+        var ready = Session.User is not null;
+        if (ready != _ready)
+        {
+            _ready = ready;
+        }
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Session.Changed -= OnChanged;
+}

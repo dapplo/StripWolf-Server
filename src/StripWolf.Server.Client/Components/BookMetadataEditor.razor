@@ -1,0 +1,111 @@
+@inherits AppComponent
+@using System.Globalization
+@using StripWolf.Server.Contracts.Json
+
+<Modal Title="@Text.EditMetadata" OnClose="OnClose" Wide="true">
+    <ChildContent>
+        <form id="book-edit" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+            @if (_error is not null) { <p class="form-error" role="alert">@_error</p> }
+            <div class="grid-2">
+                <div class="field"><label for="be-title">@Text.Title</label><div class="field-row"><input id="be-title" @bind="_title.Value" @bind:event="oninput" maxlength="500" /><LockToggle Field="_title" /></div></div>
+                <div class="field"><label for="be-number">@Text.Number</label><div class="field-row"><input id="be-number" @bind="_number.Value" @bind:event="oninput" maxlength="20" /><LockToggle Field="_number" /></div></div>
+                <div class="field"><label for="be-numbersort">@Text.Number (sort)</label><div class="field-row"><input id="be-numbersort" type="number" step="any" @bind="_numberSort.Value" @bind:event="oninput" /><LockToggle Field="_numberSort" /></div></div>
+                <div class="field"><label for="be-release">@Text.ReleaseDate</label><div class="field-row"><input id="be-release" type="date" value="@_release.Value" @onchange="@(e => _release.Value = e.Value as string ?? "")" /><LockToggle Field="_release" /></div></div>
+                <div class="field"><label for="be-isbn">@Text.Isbn</label><div class="field-row"><input id="be-isbn" @bind="_isbn.Value" @bind:event="oninput" maxlength="20" /><LockToggle Field="_isbn" /></div></div>
+            </div>
+            <div class="field"><label for="be-summary">@Text.Summary</label><textarea id="be-summary" @bind="_summary.Value" @bind:event="oninput" maxlength="20000"></textarea><LockToggle Field="_summary" /></div>
+            <div class="grid-2">
+                <div class="field"><label for="be-authors">@Text.Authors</label><textarea id="be-authors" @bind="_authors.Value" @bind:event="oninput" aria-describedby="be-authors-hint"></textarea><span id="be-authors-hint" class="hint">@Text.AuthorsHint</span><LockToggle Field="_authors" /></div>
+                <div class="field"><label for="be-tags">@Text.Tags</label><textarea id="be-tags" @bind="_tags.Value" @bind:event="oninput"></textarea><span class="hint">@Text.OnePerLine</span><LockToggle Field="_tags" /></div>
+                <div class="field"><label for="be-links">@Text.Links</label><textarea id="be-links" @bind="_links.Value" @bind:event="oninput"></textarea><span class="hint">@Text.LinksHint</span><LockToggle Field="_links" /></div>
+            </div>
+        </form>
+    </ChildContent>
+    <Footer>
+        <button type="button" class="btn" @onclick="OnClose">@Text.Cancel</button>
+        <button type="submit" form="book-edit" class="btn primary" disabled="@_busy">@Text.Save</button>
+    </Footer>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public BookDto Book { get; set; } = default!;
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private EditField _title = default!, _number = default!, _numberSort = default!, _release = default!, _isbn = default!, _summary = default!,
+        _authors = default!, _tags = default!, _links = default!;
+    private string? _error;
+    private bool _busy;
+
+    protected override void OnInitialized()
+    {
+        var m = Book.Metadata;
+        _title = new(m.Title, m.TitleLock);
+        _number = new(m.Number, m.NumberLock);
+        _numberSort = new(m.NumberSort.ToString(CultureInfo.InvariantCulture), m.NumberSortLock);
+        _release = new(Text.Date(m.ReleaseDate), m.ReleaseDateLock);
+        _isbn = new(m.Isbn, m.IsbnLock);
+        _summary = new(m.Summary, m.SummaryLock);
+        _authors = new(EditField.JoinLines(m.Authors.Select(a => $"{a.Name} | {a.Role}")), m.AuthorsLock);
+        _tags = new(EditField.JoinLines(m.Tags), m.TagsLock);
+        _links = new(EditField.JoinLines(m.Links.Select(l => $"{l.Label} | {l.Url}")), m.LinksLock);
+    }
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        float? numberSort = null;
+        if (_numberSort.Changed)
+        {
+            if (!float.TryParse(_numberSort.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var ns) || !float.IsFinite(ns))
+            {
+                _error = Text.Number + ": not a number";
+                return;
+            }
+            numberSort = ns;
+        }
+        DateOnly? release = null;
+        if (_release.Changed && _release.Value.Trim().Length > 0)
+        {
+            if (!DateOnly.TryParseExact(_release.Value.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
+            {
+                _error = Text.ReleaseDate + ": yyyy-mm-dd";
+                return;
+            }
+            release = d;
+        }
+        if ((_title.Changed && string.IsNullOrWhiteSpace(_title.Value)) || (_number.Changed && string.IsNullOrWhiteSpace(_number.Value)))
+        {
+            _error = Text.Title + " / " + Text.Number + ": required";
+            return;
+        }
+        var patch = new BookMetadataUpdateDto
+        {
+            Title = _title.Changed ? _title.Value.Trim() : null,
+            TitleLock = _title.LockPatch,
+            Number = _number.Changed ? _number.Value.Trim() : null,
+            NumberLock = _number.LockPatch,
+            NumberSort = numberSort,
+            NumberSortLock = _numberSort.LockPatch,
+            ReleaseDate = _release.Changed ? new Optional<DateOnly?>(release) : default,
+            ReleaseDateLock = _release.LockPatch,
+            Isbn = _isbn.Changed ? new Optional<string?>(_isbn.Value.Trim().Length == 0 ? null : _isbn.Value.Trim()) : default,
+            IsbnLock = _isbn.LockPatch,
+            Summary = _summary.Changed ? new Optional<string?>(_summary.Value.Trim().Length == 0 ? null : _summary.Value.Trim()) : default,
+            SummaryLock = _summary.LockPatch,
+            Authors = _authors.Changed ? new Optional<IReadOnlyList<AuthorUpdateDto>?>(_authors.Pairs.Select(p => new AuthorUpdateDto(p.Left.Length > 0 ? p.Left : p.Right, p.Left.Length > 0 ? p.Right.ToLowerInvariant() : "writer")).ToList()) : default,
+            AuthorsLock = _authors.LockPatch,
+            Tags = _tags.Changed ? new Optional<IReadOnlyList<string>?>(_tags.Lines) : default,
+            TagsLock = _tags.LockPatch,
+            Links = _links.Changed ? new Optional<IReadOnlyList<WebLinkUpdateDto>?>(_links.Pairs.Select(p => new WebLinkUpdateDto(p.Left.Length > 0 ? p.Left : p.Right, p.Right)).ToList()) : default,
+            LinksLock = _links.LockPatch,
+        };
+        _busy = true;
+        if (await TryAsync(() => Api.PatchBookMetadataAsync(Book.Id, patch), Text.Saved))
+        {
+            await OnSaved.InvokeAsync();
+            await OnClose.InvokeAsync();
+        }
+        _busy = false;
+    }
+}

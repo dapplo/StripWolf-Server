@@ -1,0 +1,54 @@
+@implements IAsyncDisposable
+@inject Interop Interop
+@* Calls OnLoadMore when scrolled near; a button is the keyboard/no-JS fallback *@
+
+<div class="sentinel" @ref="_el"></div>
+@if (HasMore)
+{
+    <div class="btn-row"><button type="button" class="btn" @onclick="LoadMore" disabled="@Busy">@Text.LoadMore</button></div>
+}
+
+@code {
+    private ElementReference _el;
+    private IJSObjectReference? _observer;
+    private DotNetObjectReference<InfiniteSentinel>? _self;
+
+    [Parameter, EditorRequired] public EventCallback OnLoadMore { get; set; }
+    [Parameter] public bool HasMore { get; set; }
+    [Parameter] public bool Busy { get; set; }
+
+    private bool _disposed;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !_disposed)
+        {
+            _self = DotNetObjectReference.Create(this);
+            _observer = await Interop.CallForObjectAsync("observeSentinel", _el, _self);
+            if (_disposed)
+            {
+                await Interop.DisposeObjectAsync(_observer);
+            }
+        }
+        else if (_observer is not null && HasMore && !Busy)
+        {
+            await Interop.CallOnAsync(_observer, "recheck");
+        }
+    }
+
+    [JSInvokable]
+    public async Task LoadMore()
+    {
+        if (HasMore && !Busy)
+        {
+            await OnLoadMore.InvokeAsync();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        await Interop.DisposeObjectAsync(_observer);
+        _self?.Dispose();
+    }
+}

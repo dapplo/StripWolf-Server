@@ -1,6 +1,118 @@
 @page "/"
+@inherits AppComponent
 
-<PageTitle>StripWolf</PageTitle>
+<PageTitle>@Text.Home · @Text.AppName</PageTitle>
 
-<h1>StripWolf Server</h1>
-<p>The server is running. The library browser and reader are on their way.</p>
+<h1 class="visually-hidden" tabindex="-1">@Text.Home</h1>
+
+@if (_loading)
+{
+    @for (var s = 0; s < 3; s++)
+    {
+        <section class="shelf" aria-hidden="true">
+            <div class="skeleton line short"></div>
+            <div class="shelf-track"><SkeletonCards Count="8" /></div>
+        </section>
+    }
+}
+else if (_keepReading.Count + _onDeck.Count + _latestBooks.Count + _newSeries.Count + _updatedSeries.Count == 0)
+{
+    <div class="empty">
+        <p>@(Session.Libraries.Count == 0 ? Text.NoLibraries : Text.NothingHereYet)</p>
+        @if (Session.IsAdmin && Session.Libraries.Count == 0)
+        {
+            <a class="btn primary" href="admin/libraries">@Text.NoLibrariesAdmin</a>
+        }
+    </div>
+}
+else
+{
+    @if (_keepReading.Count > 0)
+    {
+        <Shelf Title="@Text.KeepReading">
+            @foreach (var book in _keepReading)
+            {
+                <BookCard Book="book" ShowSeries="true" OpenReader="true" @key="book.Id" />
+            }
+        </Shelf>
+    }
+    @if (_onDeck.Count > 0)
+    {
+        <Shelf Title="@Text.OnDeck">
+            @foreach (var book in _onDeck)
+            {
+                <BookCard Book="book" ShowSeries="true" @key="book.Id" />
+            }
+        </Shelf>
+    }
+    @if (_latestBooks.Count > 0)
+    {
+        <Shelf Title="@Text.RecentlyAddedBooks">
+            @foreach (var book in _latestBooks)
+            {
+                <BookCard Book="book" ShowSeries="true" @key="book.Id" />
+            }
+        </Shelf>
+    }
+    @if (_newSeries.Count > 0)
+    {
+        <Shelf Title="@Text.RecentlyAddedSeries">
+            @foreach (var series in _newSeries)
+            {
+                <SeriesCard Series="series" @key="series.Id" />
+            }
+        </Shelf>
+    }
+    @if (_updatedSeries.Count > 0)
+    {
+        <Shelf Title="@Text.RecentlyUpdatedSeries">
+            @foreach (var series in _updatedSeries)
+            {
+                <SeriesCard Series="series" @key="series.Id" />
+            }
+        </Shelf>
+    }
+}
+
+@code {
+    private const int ShelfSize = 20;
+    private bool _loading = true;
+    private IReadOnlyList<BookDto> _keepReading = [];
+    private IReadOnlyList<BookDto> _onDeck = [];
+    private IReadOnlyList<BookDto> _latestBooks = [];
+    private IReadOnlyList<SeriesDto> _newSeries = [];
+    private IReadOnlyList<SeriesDto> _updatedSeries = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var token = Token;
+        // all five in parallel; one failing shelf does not hide the others
+        var keep = Load(() => Api.BooksListAsync(new SearchBody().Is("readStatus", "IN_PROGRESS").ToJson(), 0, ShelfSize, "readProgress.readDate,desc", token));
+        var deck = Load(() => Api.BooksOnDeckAsync(ShelfSize, token));
+        var latest = Load(() => Api.BooksLatestAsync(ShelfSize, token));
+        var added = Load(() => Api.SeriesNewAsync(ShelfSize, token));
+        var updated = Load(() => Api.SeriesUpdatedAsync(ShelfSize, token));
+        _keepReading = await keep;
+        _onDeck = await deck;
+        _latestBooks = await latest;
+        _newSeries = await added;
+        _updatedSeries = await updated;
+        _loading = false;
+    }
+
+    private async Task<IReadOnlyList<T>> Load<T>(Func<Task<KomgaPage<T>>> call)
+    {
+        try
+        {
+            return (await call()).Content;
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException or OperationCanceledException)
+        {
+            if (!Token.IsCancellationRequested)
+            {
+                Toaster.Error(e);
+            }
+            return [];
+        }
+    }
+}

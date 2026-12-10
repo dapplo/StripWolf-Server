@@ -1,0 +1,17 @@
+@inherits LayoutComponentBase
+@* The reader: full screen, authenticated, no app chrome *@
+<AuthGate>
+    <ErrorBoundary @ref="_boundary">
+        <ChildContent>@Body</ChildContent>
+        <ErrorContent>
+            <div class="auth"><div class="auth-card"><p>@Text.SomethingWrong</p><a class="btn" href="">@Text.BackHome</a></div></div>
+        </ErrorContent>
+    </ErrorBoundary>
+</AuthGate>
+<ToastHost />
+
+@code {
+    private ErrorBoundary? _boundary;
+
+    protected override void OnParametersSet() => _boundary?.Recover();
+}

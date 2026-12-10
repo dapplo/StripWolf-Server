@@ -1,0 +1,12 @@
+@for (var i = 0; i < Count; i++)
+{
+    <div class="card" aria-hidden="true">
+        <div class="skeleton cover"></div>
+        <div class="skeleton line"></div>
+        <div class="skeleton line short"></div>
+    </div>
+}
+
+@code {
+    [Parameter] public int Count { get; set; } = 8;
+}

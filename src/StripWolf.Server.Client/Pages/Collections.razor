@@ -1,0 +1,69 @@
+@page "/collections"
+@inherits AppComponent
+
+<PageTitle>@Text.Collections · @Text.AppName</PageTitle>
+
+<div class="page-head">
+    <h1 tabindex="-1">@Text.Collections</h1>
+    <button type="button" class="btn primary" @onclick="() => _creating = true"><Icon Name="plus" /> @Text.NewCollection</button>
+</div>
+
+@if (_items is null)
+{
+    <div class="grid"><SkeletonCards Count="8" /></div>
+}
+else if (_items.Count == 0)
+{
+    <div class="empty">@Text.NoCollections</div>
+}
+else
+{
+    <div class="grid">
+        @foreach (var c in _items)
+        {
+            <ListCard Href="@($"collections/{Uri.EscapeDataString(c.Id)}")" Thumbnail="@($"api/v1/collections/{Uri.EscapeDataString(c.Id)}/thumbnail")" Title="@c.Name" Sub="@Text.SeriesCount(c.SeriesIds.Count)" @key="c.Id" />
+        }
+    </div>
+}
+
+@if (_creating)
+{
+    <Modal Title="@Text.NewCollection" OnClose="() => _creating = false">
+        <ChildContent>
+            <form id="new-collection-form" @onsubmit="CreateAsync" @onsubmit:preventDefault>
+                <div class="field"><label for="nc-name">@Text.Name</label><input id="nc-name" @bind="_name" @bind:event="oninput" maxlength="200" required autofocus /></div>
+                <label class="check"><input type="checkbox" @bind="_ordered" /> @Text.Ordered</label>
+            </form>
+        </ChildContent>
+        <Footer>
+            <button type="button" class="btn" @onclick="() => _creating = false">@Text.Cancel</button>
+            <button type="submit" form="new-collection-form" class="btn primary" disabled="@string.IsNullOrWhiteSpace(_name)">@Text.Create</button>
+        </Footer>
+    </Modal>
+}
+
+@code {
+    private IReadOnlyList<CollectionDto>? _items;
+    private bool _creating;
+    private string _name = "";
+    private bool _ordered;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await TryAsync(async () => _items = (await Api.CollectionsAsync(null, Token)).Content);
+        _items ??= [];
+    }
+
+    private async Task CreateAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_name))
+        {
+            return;
+        }
+        CollectionDto? created = null;
+        if (await TryAsync(async () => created = await Api.CreateCollectionAsync(new CollectionCreationDto { Name = _name.Trim(), Ordered = _ordered })) && created is not null)
+        {
+            Nav.NavigateTo($"collections/{Uri.EscapeDataString(created.Id)}");
+        }
+    }
+}
