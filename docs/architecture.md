@@ -22,12 +22,19 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 
 | Key | Default | Meaning |
 |---|---|---|
-| `DataPath` | `./data` (`/data` in the image) | `stripwolf.db`, `thumbnails/`, `keys/` (cookie encryption keys) |
+| `DataPath` | `./data` (`/data` in the image) | `stripwolf.db`, `thumbnails/`, `secret.key` (64 random bytes, mode 600: signs session cookies and keys the API-key HMAC; back it up with the database, losing it invalidates every API key and session) |
 | `AdminEmail`, `AdminPassword` | unset | Creates the first admin on an empty database; otherwise the first visitor claims the server in the browser (like Komga) |
 | `ScanOnStartup` | `true` | Scan all libraries when the server starts |
 | `ThumbnailWidth`, `ThumbnailHeight` | 300 × 400 | Bounding box of generated covers (same as the StripWolf client) |
 | `MaxImagePixels` | 100 000 000 | Larger pages are refused for decoding (decompression-bomb guard) |
 | `ImageWorkers` | 2 | Concurrent image decode/encode operations |
+| `LibraryRoots` | empty | When set (`StripWolf__LibraryRoots__0=/comics`), library roots must be inside one of these folders |
+| `OpenArchives`, `ArchiveIdleSeconds` | 4, 120 | Archives kept open for page streaming, and when an unused one is closed |
+| `SessionHours`, `RememberMeDays` | 12, 30 | Lifetime of a browser session cookie without / with "remember me" |
+| `MinPasswordLength` | 8 | Minimum length of new passwords |
+| `PasswordIterations` | 600 000 | PBKDF2 iterations for new hashes (existing hashes keep theirs) |
+| `MaxRequestBodyBytes` | 1 MiB | Request body limit (JSON bodies only; there are no uploads yet) |
+| `ForwardedHeaders:Enabled`, `KnownProxies`, `KnownNetworks` | off | Honour `X-Forwarded-For`/`-Proto` from these proxies (loopback is always trusted), for HTTPS termination in a reverse proxy |
 
 Libraries are created through the API/UI (a name and a root folder inside the container, e.g. `/comics`), as in Komga.
 
@@ -35,13 +42,13 @@ Libraries are created through the API/UI (a name and a root folder inside the co
 
 - **Users** have an email, a password and roles: `ADMIN`, `FILE_DOWNLOAD`, `PAGE_STREAMING` (Komga's role names; `USER` is implicit). A user sees all libraries or a chosen subset; every repository query takes the caller's `LibraryAccess` so restricted users can never reach other libraries by id.
 - **Passwords**: PBKDF2-HMAC-SHA256, 600 000 iterations, per-user random salt, stored as `pbkdf2-sha256$iterations$salt$hash`. Compared in constant time.
-- **API keys** (what StripWolf uses): 32 random bytes, shown once; only the SHA-256 hash is stored. Sent as `X-API-Key`.
+- **API keys** (what StripWolf uses): 32 random bytes as 64 hex characters, shown once; only an HMAC-SHA256 of the key (keyed with a value derived from `secret.key`) is stored. Sent as `X-API-Key`.
 - **Authentication schemes**, all resolved by one handler:
   1. `X-API-Key` header.
   2. `Authorization: Basic` (Komga clients). Verified credentials are cached for a few minutes, keyed by an HMAC of the header with a per-process random key, so PBKDF2 does not run on every request.
-  3. Session cookie for the browser (`HttpOnly`, `SameSite=Strict`, `Secure` when the request is HTTPS), issued when a Basic-authenticated request to `GET /api/v2/users/me` asks for it, removed by `POST /api/logout`.
+  3. Session cookie `stripwolf_session` for the browser (`HttpOnly`, `SameSite=Strict`, `Secure` when the request is HTTPS), issued when a Basic-authenticated request to `GET /api/v2/users/me` asks for it, removed by `POST /api/logout`. The value is a token signed with HMAC-SHA256 (no server-side session store) and bound to the user's security stamp and password hash, so a password change or `POST /api/stripwolf/v1/users/me/logout-everywhere` ends every session. Details and request examples: `docs/api-auth.md`.
 - **OIDC** will be added later as a fourth scheme; nothing else should assume passwords exist.
-- **Brute force**: failed logins are rate limited per client address and per account (in memory, exponential delay).
+- **Brute force**: failed logins are rate limited per client address (IPv6 per /64) and per account, in memory and bounded: 5 free attempts, then an exponential delay (at most 15 minutes per address, 1 minute per account). A blocked client gets 429 with `Retry-After` and its credentials are not checked. Unknown emails cost the same PBKDF2 work as wrong passwords.
 - **CSRF**: cookie-authenticated unsafe methods must carry the header `X-Requested-With: XMLHttpRequest`; API-key and Basic requests are not affected.
 - **Public endpoints** (everything else needs an authenticated user): `/health`, `/alive`, the static client files, `GET /api/v1/claim`, `POST /api/v1/claim` (only while no user exists).
 - **Headers**: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, and a Content-Security-Policy that allows only same-origin scripts (plus `wasm-unsafe-eval` for Blazor), images from `self`/`blob:`/`data:`.
@@ -71,7 +78,9 @@ One background worker processes tasks from a bounded channel; image work is limi
 
 `GET /api/v1/books/{id}/pages/{n}` streams one page straight from the archive entry (1-based, `zero_based=true` supported). `convert=jpeg|png` and the `Accept` header trigger conversion only when needed (e.g. TIFF for a browser). A small LRU keeps the last few archives open so consecutive pages do not reopen the file. Page thumbnails and book files (`/file`, with `Range`, `ETag`, `If-Range`) are streamed, never buffered whole.
 
-PDF pages are rendered server-side (PDFium) and EPUB is served for download; both come after the comic-archive path.
+Solid RAR and 7z archives can only be decompressed from the start, so reading page *n* decompresses every page before it: page access in large solid archives is slow and costs CPU on a NAS. CBZ (or non-solid RAR) is recommended; the archive cache (`OpenArchives`) helps only within one archive.
+
+PDF pages (server-side rendering) and EPUB are not served yet; such books are analyzed as `UNSUPPORTED`.
 
 ## APIs
 

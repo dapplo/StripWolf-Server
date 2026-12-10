@@ -1,0 +1,154 @@
+# API authentication
+
+How clients sign in to StripWolf Server. Three credentials are accepted on every authenticated endpoint, checked in this order by one handler (`src/StripWolf.Server/Security/AuthenticationHandler.cs`):
+
+| Credential | Header | Used by |
+|---|---|---|
+| API key | `X-API-Key: <64 hex characters>` | the StripWolf app, scripts |
+| Basic | `Authorization: Basic base64(email:password)` | Komga clients, the browser sign-in request |
+| Session cookie | `Cookie: stripwolf_session=...` | the browser client after sign-in |
+
+Public without credentials: `/health`, `/alive`, the static client files (and `index.html` for client routes), `GET /api/v1/claim` and `POST /api/v1/claim` (the latter only while no user exists). Everything else answers **401** without valid credentials.
+
+The examples use `https://comics.example` as the server.
+
+## First start: claim
+
+A new server has no users. Either set `StripWolf__AdminEmail` and `StripWolf__AdminPassword` (the admin is created at startup) or let the first visitor claim it, as in Komga:
+
+```http
+GET /api/v1/claim
+```
+```json
+{"isClaimed":false}
+```
+
+```http
+POST /api/v1/claim
+X-Komga-Email: admin@example.com
+X-Komga-Password: a-long-password
+```
+
+**200** with the new user (`UserDto`, all roles). The email must be valid and the password at least `MinPasswordLength` (8) characters, otherwise **400**. Once a user exists every further claim is **400**, so claim the server right after starting it.
+
+## Browser sign-in
+
+The browser sends the credentials once, with Basic, to `GET /api/v2/users/me`, and asks for a cookie:
+
+```http
+GET /api/v2/users/me?remember-me=true
+Authorization: Basic YWRtaW5AZXhhbXBsZS5jb206YS1sb25nLXBhc3N3b3Jk
+X-Requested-With: XMLHttpRequest
+```
+
+**200** with the `UserDto` and:
+
+```http
+Set-Cookie: stripwolf_session=v1....; expires=...; path=/; secure; samesite=strict; httponly
+```
+
+- A cookie is issued only to a Basic-authenticated request that has `remember-me=true` or `X-Requested-With: XMLHttpRequest`. A plain Komga client calling `users/me` with Basic gets no cookie.
+- `remember-me=true`: persistent cookie, valid `RememberMeDays` (30). Without it: a browser-session cookie (no `expires`), valid `SessionHours` (12).
+- `Secure` is set when the request is HTTPS (behind a reverse proxy, enable `StripWolf__ForwardedHeaders__Enabled` so `X-Forwarded-Proto` counts).
+- The cookie is renewed automatically (new `Set-Cookie`) once more than half of its lifetime has passed.
+- JavaScript cannot read it (`HttpOnly`). To know whether the user is signed in, call `GET /api/v2/users/me` with `X-Requested-With: XMLHttpRequest`: 200 with the user, or 401.
+
+The value is a token signed with HMAC-SHA256 by the server secret (`DataPath/secret.key`). It names the user and is bound to the user's password hash and security stamp; nothing is stored on the server.
+
+## The CSRF rule
+
+A request authenticated **by the cookie** with an unsafe method (anything but GET, HEAD, OPTIONS) must carry:
+
+```http
+X-Requested-With: XMLHttpRequest
+```
+
+Without it the answer is **403**, even with a valid cookie. Cross-site forms cannot set this header, and `SameSite=Strict` already keeps the cookie off cross-site requests. Requests with an API key or Basic are not affected.
+
+Send the header on **every** request from the browser client, GETs included: a 401 to a request with this header has no `WWW-Authenticate: Basic` header, so the browser does not pop up its own login dialog.
+
+```http
+POST /api/v1/libraries/0SFXV8STHA79N/scan
+Cookie: stripwolf_session=v1....
+X-Requested-With: XMLHttpRequest
+```
+
+## Sign-out
+
+```http
+POST /api/logout
+Cookie: stripwolf_session=v1....
+X-Requested-With: XMLHttpRequest
+```
+
+**204** and a `Set-Cookie` that deletes the cookie. This token is revoked in memory (until it expires or the server restarts; the cookie is deleted in the browser either way). `POST /api/v1/users/logout` does the same (Komga's path).
+
+End **every** session of the user (all browsers and devices):
+
+```http
+POST /api/stripwolf/v1/users/me/logout-everywhere
+Cookie: stripwolf_session=v1....
+X-Requested-With: XMLHttpRequest
+```
+
+**204**. It rotates the user's security stamp, which invalidates all of their cookies. API keys stay valid (delete them separately).
+
+## Password change
+
+```http
+PATCH /api/v2/users/me/password
+Cookie: stripwolf_session=v1....
+X-Requested-With: XMLHttpRequest
+Content-Type: application/json
+
+{"password":"the-new-password"}
+```
+
+**204**. Every other session of the user ends; when the request came with the cookie, a fresh cookie for this browser is in the response, so the user stays signed in here. Basic credentials cached by the server for the old password are dropped at once. Admins set another user's password with `PATCH /api/v2/users/{id}/password` (same body).
+
+## API keys
+
+Create (any authenticated user, for themselves):
+
+```http
+POST /api/v2/users/me/api-keys
+Authorization: Basic YWRtaW5AZXhhbXBsZS5jb206YS1sb25nLXBhc3N3b3Jk
+Content-Type: application/json
+
+{"comment":"StripWolf on my tablet"}
+```
+```json
+{"id":"0SFXV7Z3W9Q1K","userId":"0SFXV7V0WNQGA","key":"4f0c...64 hex characters...","comment":"StripWolf on my tablet","createdDate":"2026-12-10T00:21:40Z","lastModifiedDate":"2026-12-10T00:21:40Z"}
+```
+
+The key is shown only in this response (sent with `Cache-Control: no-store`, never compressed). The server stores only an HMAC of it. `GET /api/v2/users/me/api-keys` lists the keys with the secret redacted; `DELETE /api/v2/users/me/api-keys/{id}` revokes one (204).
+
+Use it:
+
+```http
+GET /api/v1/series?page=0&size=20&sort=metadata.titleSort,asc
+X-API-Key: 4f0c...
+```
+
+## Failures
+
+| Situation | Answer |
+|---|---|
+| No or wrong credentials | **401**, Komga error body `{"timestamp","status":401,"error":"Unauthorized","message","path"}`, `WWW-Authenticate: Basic realm="Realm"` unless the request has `X-Requested-With: XMLHttpRequest` |
+| Too many failed sign-ins from one address or for one account | **429** with `Retry-After: <seconds>`; while blocked, credentials are not even checked. 5 attempts are free, then the delay doubles (at most 15 minutes per address, 1 minute per account) |
+| Authenticated, but the role is missing (`ADMIN`, `FILE_DOWNLOAD` for `/file`, `PAGE_STREAMING` for pages) | **403** |
+| Cookie request with an unsafe method and no `X-Requested-With` | **403** |
+| An item in a library the user may not see | **404**, exactly like a missing one |
+| Any unknown `/api/...` path | **401** when anonymous, **404** JSON when authenticated |
+
+## curl
+
+```sh
+# claim, then create an API key
+curl -X POST -H 'X-Komga-Email: admin@example.com' -H 'X-Komga-Password: a-long-password' https://comics.example/api/v1/claim
+curl -u admin@example.com:a-long-password -H 'Content-Type: application/json' -d '{"comment":"cli"}' https://comics.example/api/v2/users/me/api-keys
+
+# browser-style sign-in with a cookie jar, then an unsafe request
+curl -c jar -u admin@example.com:a-long-password -H 'X-Requested-With: XMLHttpRequest' 'https://comics.example/api/v2/users/me?remember-me=true'
+curl -b jar -X POST -H 'X-Requested-With: XMLHttpRequest' https://comics.example/api/logout
+```
