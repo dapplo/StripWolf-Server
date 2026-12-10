@@ -10,6 +10,10 @@ public static class Api
         SeriesEndpoints.Map(app);
         BookEndpoints.Map(app);
         ReadListEndpoints.Map(app);
+        CollectionEndpoints.Map(app);
+        ReferentialEndpoints.Map(app);
+        ThumbnailEndpoints.Map(app);
+        StripWolfEndpoints.Map(app);
         return app;
     }
 }

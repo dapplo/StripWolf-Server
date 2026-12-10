@@ -225,11 +225,15 @@ public sealed class ReferentialRepository(Database database)
         return database.ReadAsync(session =>
         {
             var p = new SqlParams();
-            var where = ScopeWhere(scope, access, p);
+            var where = ScopeWhere(scope with { ReadListId = null }, access, p);
             if (!string.IsNullOrWhiteSpace(search)) where.Add($"instr(lower(x.name), lower({p.Add(search.Trim())})) > 0");
             if (!string.IsNullOrWhiteSpace(role)) where.Add($"x.role = {p.Add(role.Trim())}");
+            // with a read list: the authors of its books (book_author), otherwise the per-series aggregation
+            var source = scope.ReadListId is { } readList
+                ? $"(SELECT ba.name, ba.role, b.series_id FROM book_author ba JOIN book b ON b.id = ba.book_id JOIN readlist_book rb ON rb.book_id = b.id WHERE rb.readlist_id = {p.Add(readList)} AND b.deleted_date IS NULL)"
+                : "series_books_author";
             using var command = session.NewCommand($"""
-                SELECT DISTINCT x.name, x.role FROM series_books_author x JOIN series s ON s.id = x.series_id JOIN series_metadata sm ON sm.series_id = s.id
+                SELECT DISTINCT x.name, x.role FROM {source} x JOIN series s ON s.id = x.series_id JOIN series_metadata sm ON sm.series_id = s.id
                 WHERE {string.Join(" AND ", where)} ORDER BY x.name COLLATE NOCASE, x.role LIMIT 10000
                 """);
             p.ApplyTo(command);
@@ -282,6 +286,8 @@ public sealed class ReferentialRepository(Database database)
         if (scope.LibraryId is { } l) where.Add($"s.library_id = {p.Add(l)}");
         if (scope.CollectionId is { } c) where.Add($"s.id IN (SELECT series_id FROM collection_series WHERE collection_id = {p.Add(c)})");
         if (scope.SeriesId is { } s) where.Add($"s.id = {p.Add(s)}");
+        // series lists scoped by a read list: the series of its books (authors therefore come from those series' books)
+        if (scope.ReadListId is { } r) where.Add($"s.id IN (SELECT b.series_id FROM readlist_book rb JOIN book b ON b.id = rb.book_id WHERE rb.readlist_id = {p.Add(r)})");
         return where;
     }
 

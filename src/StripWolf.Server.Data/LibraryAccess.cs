@@ -36,6 +36,15 @@ public sealed record LibraryAccess
     /// <summary>Whether the library itself is visible (content restrictions apply to series, not libraries)</summary>
     public bool CanSeeLibrary(string libraryId) => LibraryIds is null || LibraryIds.Contains(libraryId);
 
+    /// <summary>A stable text form of this access (for cache keys and ETags; never parsed)</summary>
+    public string Fingerprint()
+    {
+        var libraries = LibraryIds is null ? "*" : string.Join(',', LibraryIds.Order(StringComparer.Ordinal));
+        var r = Restrictions;
+        return string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"{libraries}|{r.AgeRestriction}|{r.AgeAllowOnly}|{string.Join(',', r.LabelsAllow.Order(StringComparer.Ordinal))}|{string.Join(',', r.LabelsExclude.Order(StringComparer.Ordinal))}");
+    }
+
     /// <summary>The intersection of this access with a library filter (e.g. <c>library_id</c> query parameters)</summary>
     public LibraryAccess Narrow(IReadOnlyCollection<string>? libraryIds)
     {

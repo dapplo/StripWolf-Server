@@ -27,6 +27,18 @@ public sealed record RefreshMetadataTask(string LibraryId) : ServerTask
     public override string Key => "metadata:" + LibraryId;
 }
 
+/// <summary>Re-analyze the books of one series, or one book (<see cref="BookId"/> set)</summary>
+public sealed record AnalyzeSeriesTask(string LibraryId, string SeriesId, string? BookId = null) : ServerTask
+{
+    public override string Key => BookId is null ? "analyze-series:" + SeriesId : "analyze-book:" + BookId;
+}
+
+/// <summary>Re-read ComicInfo.xml of the books of one series, or of one book (<see cref="BookId"/> set)</summary>
+public sealed record RefreshSeriesMetadataTask(string LibraryId, string SeriesId, string? BookId = null) : ServerTask
+{
+    public override string Key => BookId is null ? "metadata-series:" + SeriesId : "metadata-book:" + BookId;
+}
+
 /// <summary>Hard-delete the soft-deleted series and books of a library</summary>
 public sealed record EmptyTrashTask(string LibraryId) : ServerTask
 {

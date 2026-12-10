@@ -133,6 +133,24 @@ public sealed class ImageService : IDisposable
     }
 
     /// <summary>
+    /// Verifies that <paramref name="source"/> is a complete, decodable image within the pixel and byte limits by decoding its
+    /// first frame (for uploads that are stored as they are). Nothing is written.
+    /// </summary>
+    /// <returns>The dimensions and the media type of the image.</returns>
+    /// <exception cref="ImageTooLargeException">The image exceeds the pixel or byte limit.</exception>
+    /// <exception cref="InvalidDataException">The content is not an image ImageSharp can decode, or it is truncated or corrupt.</exception>
+    public async Task<ImageDetails> VerifyAsync(Stream source, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return await RunAsync(source, Stream.Null, cancellationToken, (input, info, _) =>
+        {
+            var decoderOptions = new DecoderOptions { Configuration = _configuration, MaxFrames = 1 };
+            using var image = Image.Load<Rgba32>(decoderOptions, input);
+            return new ImageDetails(image.Width, image.Height, info.MediaType);
+        }).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Composes up to four images into a 2×2 mosaic of <paramref name="width"/> × <paramref name="height"/> (Komga's read list and
     /// collection posters): each image is scaled to fit a quarter (keeping its aspect ratio) and drawn at the top-left of its quarter
     /// on a black background. Images that cannot be decoded or exceed the limits leave their quarter empty. Written as JPEG.

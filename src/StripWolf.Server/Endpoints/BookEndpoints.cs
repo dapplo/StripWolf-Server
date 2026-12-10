@@ -6,6 +6,7 @@ using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
+using StripWolf.Server.Scanning;
 using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Endpoints;
@@ -139,6 +140,21 @@ public static class BookEndpoints
             var user = context.CurrentUser();
             return await progress.DeleteAsync(user.Id, id, user.Access, context.RequestAborted) ? Results.NoContent() : throw ApiException.NotFound();
         });
+
+        // Komga's per-book tasks (202); destructive file deletion is deliberately not offered
+        group.MapPost("/{id}/analyze", async (string id, HttpContext context, BookRepository books, TaskQueue queue) =>
+        {
+            var info = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound();
+            queue.Enqueue(new AnalyzeSeriesTask(info.LibraryId, info.SeriesId, info.Id));
+            return Results.Accepted();
+        }).RequireAuthorization(Composition.Policies.Admin);
+
+        group.MapPost("/{id}/metadata/refresh", async (string id, HttpContext context, BookRepository books, TaskQueue queue) =>
+        {
+            var info = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound();
+            queue.Enqueue(new RefreshSeriesMetadataTask(info.LibraryId, info.SeriesId, info.Id));
+            return Results.Accepted();
+        }).RequireAuthorization(Composition.Policies.Admin);
 
         group.MapMethods("/{id}/metadata", [HttpMethods.Patch], async (string id, HttpContext context, MetadataRepository metadata) =>
         {

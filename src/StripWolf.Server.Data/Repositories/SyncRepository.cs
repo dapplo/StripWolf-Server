@@ -1,5 +1,6 @@
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Contracts.StripWolf;
+using System.Globalization;
 using StripWolf.Server.Data.Sql;
 
 namespace StripWolf.Server.Data.Repositories;
@@ -24,6 +25,47 @@ public sealed class SyncRepository(Database database)
     public Task<long> MinimumCursorAsync(CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(MinimumCursor, cancellationToken);
+    }
+
+    /// <summary>
+    /// Records that a user's access (shared libraries or content restrictions) changed: every cursor the user's clients hold from
+    /// before now answers <c>resync = true</c>, so they drop entities they may no longer see.
+    /// </summary>
+    public Task MarkAccessChangedAsync(string userId, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            Writes.Log(session, ChangeKind.Access, userId, userId);
+            var seq = session.Command("SELECT MAX(seq) FROM change_log").ScalarLong();
+            var meta = session.Command("INSERT INTO meta (key, value) VALUES ($k, $v) ON CONFLICT (key) DO UPDATE SET value = excluded.value");
+            meta.P("$k", AccessKey(userId)).P("$v", seq.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            meta.ExecuteNonQuery();
+            return 0;
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// One page of a full sync pass: every entity the user can see as it is now, in the order series, books, read progress, read lists,
+    /// collections (each by id), at most <paramref name="limit"/> entities. Start with <paramref name="position"/> null; each page returns
+    /// the position to continue from in <see cref="SyncResponseDto.Continuation"/> while <see cref="SyncResponseDto.HasMore"/> is true.
+    /// <see cref="SyncResponseDto.Cursor"/> is the change-log cursor taken when the pass started: after the last page the client
+    /// continues with <c>since</c> = that cursor (changes made during the pass are then delivered again, which is harmless).
+    /// </summary>
+    public Task<SyncResponseDto> GetSnapshotAsync(SyncPosition? position, string userId, LibraryAccess access, int limit = DefaultLimit, CancellationToken cancellationToken = default)
+    {
+        limit = Math.Clamp(limit, 1, 5000);
+        return database.ReadAsync(session =>
+        {
+            session.Exec("BEGIN");
+            try
+            {
+                return GetSnapshot(session, position, userId, access, limit);
+            }
+            finally
+            {
+                session.Exec("COMMIT");
+            }
+        }, cancellationToken);
     }
 
     /// <summary>
@@ -76,6 +118,95 @@ public sealed class SyncRepository(Database database)
         }, cancellationToken);
     }
 
+    private static string AccessKey(string userId) => "access_cursor:" + userId;
+
+    /// <summary>The cursor of the user's last access change (0 when never changed)</summary>
+    private static long AccessCursor(DbSession session, string userId)
+    {
+        var command = session.Command("SELECT value FROM meta WHERE key = $k");
+        command.P("$k", AccessKey(userId));
+        return long.TryParse(command.ScalarString(), System.Globalization.CultureInfo.InvariantCulture, out var cursor) ? cursor : 0;
+    }
+
+    private static SyncResponseDto GetSnapshot(DbSession session, SyncPosition? position, string userId, LibraryAccess access, int limit)
+    {
+        var max = session.Command("SELECT COALESCE(MAX(seq), 0) FROM change_log").ScalarLong();
+        var snapshot = position?.Cursor ?? max;
+        if (snapshot > max || snapshot < MinimumCursor(session) || snapshot < AccessCursor(session, userId))
+        {
+            // the change log no longer covers the start of this pass (or access changed meanwhile): start over
+            return new SyncResponseDto { Cursor = max, Resync = true };
+        }
+        var phase = position?.Phase ?? SyncPhase.Series;
+        var after = position?.AfterId ?? "";
+        var ids = new Dictionary<SyncPhase, List<string>>();
+        var remaining = limit;
+        SyncPosition? next = null;
+        while (phase <= SyncPhase.Collections)
+        {
+            var batch = SnapshotIds(session, phase, after, userId, access, remaining);
+            ids[phase] = batch;
+            remaining -= batch.Count;
+            if (remaining == 0)
+            {
+                // the page is full: continue after the last id of this phase (the next page may find nothing more)
+                next = new SyncPosition(snapshot, phase, batch[^1]);
+                break;
+            }
+            phase++;
+            after = "";
+        }
+        List<string> Of(SyncPhase p) => ids.TryGetValue(p, out var list) ? list : [];
+
+        var progress = new List<SyncReadProgressDto>();
+        foreach (var bookId in Of(SyncPhase.ReadProgress))
+        {
+            if (ReadProgressRepository.Get(session, userId, bookId, access) is { } current)
+            {
+                progress.Add(new SyncReadProgressDto(bookId, current));
+            }
+        }
+        return new SyncResponseDto
+        {
+            Cursor = snapshot,
+            HasMore = next is not null,
+            Full = true,
+            Continuation = next?.ToString(),
+            Series = SeriesRepository.GetMany(session, Of(SyncPhase.Series), userId, access).OrderBy(s => s.Id, StringComparer.Ordinal).ToList(),
+            Books = BookRepository.GetMany(session, Of(SyncPhase.Book), userId, access).OrderBy(b => b.Id, StringComparer.Ordinal).ToList(),
+            ReadProgress = progress,
+            ReadLists = Of(SyncPhase.ReadLists).Select(id => ReadListRepository.Get(session, id, access)).OfType<ReadListDto>().ToList(),
+            Collections = Of(SyncPhase.Collections).Select(id => CollectionRepository.Get(session, id, access)).OfType<CollectionDto>().ToList(),
+        };
+    }
+
+    private static List<string> SnapshotIds(DbSession session, SyncPhase phase, string after, string userId, LibraryAccess access, int limit)
+    {
+        var p = new SqlParams();
+        var a = p.Add(after);
+        var sql = phase switch
+        {
+            SyncPhase.Series => $"SELECT s.id FROM series s JOIN series_metadata sm ON sm.series_id = s.id WHERE s.id > {a} AND {AccessSql.Series(access, p)} ORDER BY s.id",
+            SyncPhase.Book => $"SELECT b.id FROM book b JOIN series_metadata sm ON sm.series_id = b.series_id WHERE b.id > {a} AND {AccessSql.Books(access, p)} ORDER BY b.id",
+            SyncPhase.ReadProgress => $"""
+                SELECT rp.book_id FROM read_progress rp JOIN book b ON b.id = rp.book_id JOIN series_metadata sm ON sm.series_id = b.series_id
+                WHERE rp.user_id = {p.Add(userId)} AND rp.book_id > {a} AND {AccessSql.Books(access, p)} ORDER BY rp.book_id
+                """,
+            // read lists and collections are filtered per item (a list is visible when one of its members is)
+            SyncPhase.ReadLists => $"SELECT id FROM readlist WHERE id > {a} ORDER BY id",
+            _ => $"SELECT id FROM collection WHERE id > {a} ORDER BY id",
+        };
+        using var command = session.NewCommand(sql + $" LIMIT {p.Add(limit)}");
+        p.ApplyTo(command);
+        var list = new List<string>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            list.Add(reader.GetString(0));
+        }
+        return list;
+    }
+
     private static long MinimumCursor(DbSession session)
     {
         var value = session.Command("SELECT value FROM meta WHERE key = 'change_log_min_cursor'").ScalarString();
@@ -85,19 +216,23 @@ public sealed class SyncRepository(Database database)
     private static SyncResponseDto GetChanges(DbSession session, long? since, string userId, LibraryAccess access, int limit)
     {
         var max = session.Command("SELECT COALESCE(MAX(seq), 0) FROM change_log").ScalarLong();
-        if (since is not { } cursor || cursor < MinimumCursor(session) || cursor > max)
+        if (since is not { } cursor || cursor < MinimumCursor(session) || cursor > max || cursor < AccessCursor(session, userId))
         {
             return new SyncResponseDto { Cursor = max, Resync = true };
         }
 
-        var command = session.Command("""
+        // Deletions are listed only for libraries the user can see (rows from before migration 3 have no library and are listed)
+        var sp = new SqlParams();
+        var libraryFilter = access.LibraryIds is { } ids ? $"library_id IN (SELECT value FROM json_each({sp.Add(Db.JsonArray(ids))}))" : "1";
+        var command = session.NewCommand($"""
             SELECT kind, entity_id, MAX(seq) AS last, deleted FROM change_log
-            WHERE seq > $since AND seq <= $max AND (user_id IS NULL OR user_id = $u)
+            WHERE seq > {sp.Add(cursor)} AND seq <= {sp.Add(max)} AND (user_id IS NULL OR user_id = {sp.Add(userId)}) AND kind <> '{ChangeKind.Access}'
+              AND (deleted = 0 OR library_id IS NULL OR {libraryFilter})
             GROUP BY kind, entity_id
             ORDER BY last
-            LIMIT $limit
+            LIMIT {sp.Add(limit + 1)}
             """);
-        command.P("$since", cursor).P("$max", max).P("$u", userId).P("$limit", limit + 1);
+        sp.ApplyTo(command);
         var rows = new List<(string Kind, string Id, long Seq, bool Deleted)>();
         using (var reader = command.ExecuteReader())
         {
@@ -131,7 +266,8 @@ public sealed class SyncRepository(Database database)
                 ChangeKind.Book => (books, deletedBooks),
                 ChangeKind.ReadProgress => (progress, deletedProgress),
                 ChangeKind.ReadList => (readLists, deletedReadLists),
-                _ => (collections, deletedCollections),
+                ChangeKind.Collection => (collections, deletedCollections),
+                _ => (new List<string>(), new List<string>()),
             };
             (deleted ? gone : live).Add(id);
         }
@@ -167,5 +303,44 @@ public sealed class SyncRepository(Database database)
                 Collections = deletedCollections,
             },
         };
+    }
+}
+
+/// <summary>The parts of a full sync pass, in order</summary>
+public enum SyncPhase
+{
+    Series = 0,
+    Book = 1,
+    ReadProgress = 2,
+    ReadLists = 3,
+    Collections = 4,
+}
+
+/// <summary>
+/// Where a full sync pass continues: the cursor the pass started at, the phase and the last id returned. Its text form
+/// (<c>cursor.phase.afterId</c>) is the opaque <c>continuation</c> token of <c>GET /api/stripwolf/v1/sync</c>.
+/// </summary>
+public sealed record SyncPosition(long Cursor, SyncPhase Phase, string AfterId)
+{
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{Cursor}.{(int)Phase}.{AfterId}");
+
+    /// <summary>Parses a continuation token; null when it is malformed</summary>
+    public static SyncPosition? Parse(string? token)
+    {
+        if (string.IsNullOrEmpty(token) || token.Length > 64)
+        {
+            return null;
+        }
+        var parts = token.Split('.');
+        if (parts.Length != 3
+            || !long.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var cursor)
+            || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var phase)
+            || phase is < 0 or > (int)SyncPhase.Collections
+            || parts[2].Length is 0 or > 32
+            || !parts[2].All(char.IsAsciiLetterOrDigit))
+        {
+            return null;
+        }
+        return new SyncPosition(cursor, (SyncPhase)phase, parts[2]);
     }
 }

@@ -33,7 +33,8 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `SessionHours`, `RememberMeDays` | 12, 30 | Lifetime of a browser session cookie without / with "remember me" |
 | `MinPasswordLength` | 8 | Minimum length of new passwords |
 | `PasswordIterations` | 600 000 | PBKDF2 iterations for new hashes (existing hashes keep theirs) |
-| `MaxRequestBodyBytes` | 1 MiB | Request body limit (JSON bodies only; there are no uploads yet) |
+| `MaxRequestBodyBytes` | 1 MiB | Request body limit (JSON bodies) |
+| `ThumbnailUploadMaxBytes` | 5 MiB | Size limit of an uploaded poster (`POST .../thumbnails`, admins); the body limit is raised for that endpoint only |
 | `ForwardedHeaders:Enabled`, `KnownProxies`, `KnownNetworks` | off | Honour `X-Forwarded-For`/`-Proto` from these proxies (loopback is always trusted), for HTTPS termination in a reverse proxy |
 
 Libraries are created through the API/UI (a name and a root folder inside the container, e.g. `/comics`), as in Komga.
@@ -86,11 +87,12 @@ PDF pages (server-side rendering) and EPUB are not served yet; such books are an
 
 - **Komga-compatible**: `/api/v1/...` and `/api/v2/users/...` with Komga's field names, paging object, sort syntax (`sort=metadata.titleSort,asc`) and search conditions (`POST /api/v1/series/list`, `POST /api/v1/books/list`). `docs/komga-compatibility.md` lists every endpoint and its state. `GET /api/v1/actuator/info` returns `build.version` (StripWolf reads it).
 - **StripWolf extensions** under `/api/stripwolf/v1/`: designed for few round trips and small payloads.
-  - `GET capabilities`: server version and feature flags, so the client can detect this server.
-  - `GET sync?since={cursor}`: every series, book, read-progress change and deletion since the cursor in one response, with the next cursor (replaces one `GET /books/{id}` per book).
+  - `GET capabilities`: server version, feature flags and limits, so the client can detect this server.
+  - `GET sync`: without a cursor a paged full pass over everything the user can see; with `since={cursor}` every series, book, read-progress change and deletion since the cursor, with the next cursor (replaces one `GET /books/{id}` per book). A too old cursor or an access change answers `resync`.
   - `GET libraries/{id}/series`: the whole library as compact rows (id, title, sort title, counts, cover ETag) in one compressed response.
-  - `POST thumbnails`: several covers by id in one response (skipping the ones whose ETag the client already has).
+  - `POST thumbnails`: several covers by id in one streamed binary response (skipping the ones whose ETag the client already has).
   - `PUT read-progress`: a batch of progress updates, each resolved with last-writer-wins on its timestamp.
+  - Wire formats and examples: `docs/stripwolf-api.md`.
 - **OPDS**: later.
 
 ## Client (browser)

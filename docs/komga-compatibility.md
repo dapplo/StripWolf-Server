@@ -51,7 +51,8 @@ Deliberate deviations:
 | `GET /api/v1/series/{id}/books` | `BookRepository.OfSeriesAsync` | done | |
 | `PATCH /api/v1/series/{id}/metadata` | `SeriesMetadataUpdateDto`, `MetadataRepository.PatchSeriesAsync` | done | admin |
 | `POST/DELETE /api/v1/series/{id}/read-progress` | `MarkSeriesReadAsync`, `MarkSeriesUnreadAsync` | done | |
-| `GET /api/v1/series/{id}/thumbnail`, `/thumbnails`, `POST/PUT/DELETE .../thumbnails/{tid}` | `ThumbnailRepository` | partial | `GET .../thumbnail` done (strong ETag, 304); listing, upload, select and delete of `/thumbnails` todo |
+| `GET /api/v1/series/{id}/thumbnail`, `GET/POST .../thumbnails`, `GET/DELETE .../thumbnails/{tid}`, `PUT .../thumbnails/{tid}/selected` | `ThumbnailRepository` | done | strong ETag, 304; uploads admin only (multipart `file`, `selected`), max `ThumbnailUploadMaxBytes` (5 MB), decoded to verify, JPEG/PNG/WebP/GIF only (else 415), stored unchanged; select/delete answer 202; generated covers cannot be deleted (400) |
+| `POST /api/v1/series/{id}/analyze`, `/metadata/refresh` | `AnalyzeSeriesTask`, `RefreshSeriesMetadataTask` | done | admin, 202 |
 | `GET /api/v1/series/{id}/collections` | `CollectionRepository.ListForSeriesAsync` | done | |
 | `GET /api/v1/books` (query filters), `POST /api/v1/books/list` | `BookRepository.SearchAsync` | done | |
 | `GET /api/v1/books/latest`, `/ondeck` | `LatestAsync`, `OnDeckAsync` | done | on-deck as Komga |
@@ -60,24 +61,31 @@ Deliberate deviations:
 | `GET /api/v1/books/{id}/pages` | `PageDto`, `GetPagesAsync` | done | |
 | `GET /api/v1/books/{id}/pages/{n}`, `/thumbnail` | `GetPageInfosAsync`, `GetFileInfoAsync` | done | Core reads the archive |
 | `GET /api/v1/books/{id}/file` | `GetFileInfoAsync` | done | streamed with Range |
-| `GET /api/v1/books/{id}/thumbnail`, `/thumbnails`, ... | `ThumbnailRepository` | partial | `GET .../thumbnail` done (strong ETag, 304); listing, upload, select and delete of `/thumbnails` todo |
+| `GET /api/v1/books/{id}/thumbnail`, `GET/POST .../thumbnails`, `GET/DELETE .../thumbnails/{tid}`, `PUT .../thumbnails/{tid}/selected` | `ThumbnailRepository` | done | as for series |
+| `POST /api/v1/books/{id}/analyze`, `/metadata/refresh` | `AnalyzeSeriesTask`, `RefreshSeriesMetadataTask` | done | admin, 202 |
+| `DELETE /api/v1/books/{id}/file`, `DELETE /api/v1/series/{id}/file` | - | not planned | destructive file deletion is deliberately not offered |
 | `PATCH /api/v1/books/{id}/metadata` | `BookMetadataUpdateDto`, `PatchBookAsync` | done | admin |
 | `PATCH/DELETE /api/v1/books/{id}/read-progress` | `ReadProgressUpdateDto`, `ReadProgressRepository.UpdateAsync/DeleteAsync` | done | `Invalid` → 400 |
 | `GET /api/v1/books/{id}/readlists` | `ReadListRepository.ListForBookAsync` | done | |
-| `GET/POST /api/v1/collections`, `GET/PATCH/DELETE /api/v1/collections/{id}` | `CollectionDto`, `CollectionRepository` | todo | |
-| `GET /api/v1/collections/{id}/series` | `SeriesRepository.SearchAsync` with `collectionId` | todo | `collection.number` sort |
+| `GET/POST /api/v1/collections`, `GET/PATCH/DELETE /api/v1/collections/{id}` | `CollectionDto`, `CollectionRepository` | done | writes admin; `search`, `library_id`, `unpaged` |
+| `GET /api/v1/collections/{id}/series` | `SeriesRepository.SearchAsync` with `collectionId` | done | Komga's series filters; sort fixed as Komga (`collection.number` when ordered, else title) |
+| `GET /api/v1/collections/{id}/thumbnail`, `GET/POST .../thumbnails`, `GET/DELETE .../thumbnails/{tid}`, `PUT .../selected` | `ThumbnailRepository` | done | selected poster or a mosaic of the first four series covers; Komga has no previous/next for collections |
 | `GET/POST /api/v1/readlists`, `GET/PATCH/DELETE /api/v1/readlists/{id}` | `ReadListDto`, `ReadListRepository` | done | |
 | `GET /api/v1/readlists/{id}/books`, `.../books/{bookId}/previous|next` | `OfReadListAsync`, `SiblingInReadListAsync` | done | |
-| `GET /api/v1/genres`, `/tags`, `/tags/series`, `/tags/book`, `/sharing-labels`, `/publishers`, `/languages`, `/age-ratings`, `/series/release-dates` | `ReferentialRepository` | todo | scope by `library_id`, `collection_id`, `series_id`, `readlist_id` |
-| `GET /api/v2/authors`, `/api/v1/authors/names`, `/api/v1/authors/roles` | `AuthorsAsync`, `AuthorNamesAsync`, `AuthorRolesAsync` | todo | host pages the list |
+| `GET /api/v1/readlists/{id}/thumbnail`, `GET/POST .../thumbnails`, `GET/DELETE .../thumbnails/{tid}`, `PUT .../selected` | `ThumbnailRepository` | done | selected poster or a mosaic of the first four book covers |
+| `GET /api/v1/genres`, `/tags`, `/tags/series`, `/tags/book`, `/sharing-labels`, `/publishers`, `/languages`, `/age-ratings`, `/series/release-dates` | `ReferentialRepository` | done | `library_id` (repeatable, narrows the access), `collection_id`, `series_id` and `readlist_id` (`tags/book`); one id each for the latter three |
+| `GET /api/v1/authors`, `/api/v1/authors/names`, `/api/v1/authors/roles` | `AuthorsAsync`, `AuthorNamesAsync`, `AuthorRolesAsync` | done | deprecated v1 lists |
+| `GET /api/v2/authors`, `/api/v2/authors/names`, `/api/v2/authors/roles` | `AuthorsAsync` | done | paged in the host (at most 10 000 authors), `search` (contains), `role`, `library_id`, `collection_id`, `series_id`, `readlist_id`; the other v2 referential lists (`/api/v2/genres` ...) are todo |
 | OPDS | - | later | |
 
 ## StripWolf extensions (`/api/stripwolf/v1/`)
 
 | Endpoint | Contracts/Data | Endpoint |
 |---|---|---|
-| `GET capabilities` | `CapabilitiesDto`, `StripWolfFeatures` | todo |
-| `GET sync?since={cursor}&limit=` | `SyncResponseDto`, `SyncRepository.GetChangesAsync` | done |
-| `GET libraries/{id}/series` | `LibrarySeriesListDto`, `SeriesRepository.ListLibraryRowsAsync` | done |
-| `POST thumbnails` | `ThumbnailBatchRequestDto`, `ThumbnailBatchEntryDto`, `ThumbnailRepository.GetCoversAsync` | done |
+| `GET capabilities` | `CapabilitiesDto`, `StripWolfFeatures` | done |
+| `GET sync?since={cursor}&limit=`, `GET sync?continuation=` | `SyncResponseDto`, `SyncRepository.GetChangesAsync`, `GetSnapshotAsync` | done |
+| `GET libraries/{id}/series` | `LibrarySeriesListDto`, `SeriesRepository.ListLibraryRowsAsync`, `LibraryCursorAsync` | done (strong ETag, 304) |
+| `POST thumbnails` | `ThumbnailBatchRequestDto`, `ThumbnailRepository.GetCoversAsync` | done (binary `application/vnd.stripwolf.thumbnails`) |
 | `PUT read-progress` | `ReadProgressBatchRequestDto`, `ReadProgressRepository.ApplyBatchAsync` | done |
+
+Wire formats with examples: `docs/stripwolf-api.md`.

@@ -1,0 +1,293 @@
+# StripWolf extension API
+
+Endpoints under `/api/stripwolf/v1/` that exist only on StripWolf Server. They let the StripWolf app keep a local copy of the
+collection in sync with few requests and small payloads. Everything else (books, pages, metadata edits) stays on the
+Komga-compatible API.
+
+Common rules:
+
+- **Authentication** as for every API call (`docs/api-auth.md`): `X-API-Key`, Basic, or the browser cookie. Anonymous requests get 401.
+- **Access**: a user restricted to some libraries (or by age rating / sharing labels) never receives anything outside their access
+  from these endpoints, not even ids. An item they cannot see behaves exactly like an item that does not exist.
+- **JSON** uses the Komga conventions: camelCase, nulls written, timestamps `yyyy-MM-ddTHH:mm:ssZ` (UTC). Requests may send
+  timestamps with a fraction or an offset (`2026-12-10T08:15:30.250+01:00`); they are converted to UTC.
+- **Errors** are Komga/Spring error bodies: `{"timestamp":"...","status":400,"error":"Bad Request","message":"...","path":"..."}`.
+- Server objects inside responses (`SeriesDto`, `BookDto`, `ReadProgressDto`, `ReadListDto`, `CollectionDto`) are exactly the
+  Komga DTOs of `/api/v1/...`; for non-admins `series.url` is `""` and `book.url` is the file name only, as in Komga.
+
+Detect the server first: `GET /api/stripwolf/v1/capabilities` answers 200 here and 404 on Komga.
+
+## GET capabilities
+
+```http
+GET /api/stripwolf/v1/capabilities
+X-API-Key: 4f0c...
+```
+```json
+{
+  "server": "StripWolf",
+  "version": "0.1.0",
+  "api": 1,
+  "features": ["sync", "librarySeries", "thumbnailBatch", "readProgressBatch"],
+  "limits": {
+    "syncDefaultLimit": 500,
+    "syncMaxLimit": 5000,
+    "thumbnailBatchMaxItems": 100,
+    "readProgressBatchMaxItems": 1000,
+    "thumbnailUploadMaxBytes": 5242880
+  }
+}
+```
+
+`api` changes only with incompatible changes. A client should check `features` before using an endpoint and stay within `limits`.
+
+## GET sync
+
+Everything the user can see, then only what changed. A **cursor** is a number (a position in the server's change log).
+
+### First run: a full pass
+
+```http
+GET /api/stripwolf/v1/sync?limit=500
+```
+```json
+{
+  "cursor": 18342,
+  "hasMore": true,
+  "resync": false,
+  "full": true,
+  "continuation": "18342.1.0SFXZ4M8W2K7T",
+  "series": [ { "id": "0SFXV9...", "libraryId": "...", "name": "...", "metadata": { ... }, ... } ],
+  "books": [ { "id": "0SFXZ4M8W2K7T", "seriesId": "...", "media": { ... }, "metadata": { ... }, "readProgress": null, ... } ],
+  "readProgress": [],
+  "readLists": [],
+  "collections": [],
+  "deleted": { "series": [], "books": [], "readProgress": [], "readLists": [], "collections": [] }
+}
+```
+
+- Without `since`, the server starts a **full pass**: every series, then every book, then the user's read progress, then read
+  lists, then collections (each ordered by id), at most `limit` entities per page (default 500, larger values are capped at 5000,
+  `limit=0` or garbage is 400).
+- While `hasMore` is true, ask for the next page **at once** with the opaque `continuation` token:
+  `GET /api/stripwolf/v1/sync?continuation=18342.1.0SFXZ4M8W2K7T&limit=500`. Do not parse or build the token.
+- A page may hold fewer than `limit` entities (read lists and collections the user cannot see are skipped) or even none; only
+  `hasMore` says whether the pass is complete.
+- `cursor` is the same on every page of a pass: the change-log position when the pass started. After the last page
+  (`hasMore: false`, `continuation: null`) store it and continue with `since`. Changes made while the pass ran are delivered again
+  by the next `since` call, which is harmless because every entity carries its full current state.
+- Series and books include soft-deleted ones (`"deleted": true`), as Komga's lists do with `deleted=true`.
+
+### Afterwards: changes since a cursor
+
+```http
+GET /api/stripwolf/v1/sync?since=18342&limit=500
+```
+```json
+{
+  "cursor": 18398,
+  "hasMore": false,
+  "resync": false,
+  "full": false,
+  "continuation": null,
+  "series": [ { "id": "0SFXV9...", ... } ],
+  "books": [ { "id": "0SFXZ4M8W2K7T", ... } ],
+  "readProgress": [
+    { "bookId": "0SFXZ4M8W2K7T", "progress": { "page": 12, "completed": false, "readDate": "2026-12-10T08:15:30Z", "created": "2026-12-09T19:02:11Z", "lastModified": "2026-12-10T08:15:30Z", "deviceId": "tablet-1", "deviceName": "Tablet" } }
+  ],
+  "readLists": [],
+  "collections": [],
+  "deleted": { "series": [], "books": ["0SFY0A1B2C3D4"], "readProgress": ["0SFXZ9Q8R7S6T"], "readLists": [], "collections": [] }
+}
+```
+
+- Each changed entity appears **once** with its **current** state (several changes are merged). Apply them as upserts.
+- `deleted.*` are ids to remove locally: hard-deleted series and books (after "empty trash"; soft deletions arrive as updates with
+  `deleted: true`), deleted read lists and collections, and `deleted.readProgress` holds **book ids** whose progress was removed
+  (marked unread). Deletions in libraries the user cannot see are never listed.
+- `readProgress` contains only the caller's own progress; another user's reading never appears.
+- `series` changes also carry the caller's read counters (`booksReadCount`, ...), so progress changes update them.
+- With `hasMore: true` call again immediately with `since` = the returned `cursor`. With `hasMore: false` store `cursor` and poll
+  later (on app start, pull to refresh, or every few minutes).
+- `since` must be a number this server returned; anything else is 400. `since` and `continuation` together are 400.
+
+### Resync
+
+```json
+{ "cursor": 20511, "hasMore": false, "resync": true, "full": false, "continuation": null, "series": [], "books": [], "readProgress": [], "readLists": [], "collections": [], "deleted": { ... } }
+```
+
+`resync: true` means the server cannot tell what changed since your cursor: the cursor is older than the retained change log (the
+log keeps 30 days), it comes from another server or a restored database, or the user's access (shared libraries, restrictions)
+changed. **Drop the local state** for this server and start a full pass with `GET sync` (no `since`). A `continuation` can also
+answer `resync: true` (when the log was pruned during a very long pass); start over in the same way.
+
+### Client loop
+
+```text
+cursor = load()
+if cursor is null: full pass (continuation loop), cursor = last page's cursor
+loop:
+    r = GET sync?since=cursor
+    if r.resync: clear local data; full pass; continue
+    apply r (upserts, then deletions); cursor = r.cursor; save(cursor)
+    if not r.hasMore: break
+```
+
+## GET libraries/{libraryId}/series
+
+The whole library as compact rows, for a fast first screen (one request instead of paging through `/api/v1/series`).
+
+```http
+GET /api/stripwolf/v1/libraries/0SFXV8STHA79N/series
+X-API-Key: 4f0c...
+If-None-Match: "6d0f3c2a9b8e41d7a1c5e4f3b2a19087"
+```
+
+**304** (no body) when nothing in the library changed for this user since that ETag; otherwise **200**:
+
+```http
+ETag: "1e7a0b9c6d5f4e3a2b1c0d9e8f7a6b5c"
+Cache-Control: private, no-cache
+Content-Type: application/json; charset=utf-8
+```
+```json
+{
+  "libraryId": "0SFXV8STHA79N",
+  "cursor": 18342,
+  "series": [
+    { "id": "0SFXV9A0B1C2D", "title": "Alpha Saga", "titleSort": "Alpha Saga", "books": 12, "read": 3, "inProgress": 1, "lastModified": "2026-12-09T19:02:11Z", "coverETag": "0SFXV9Q7W1E2R", "oneshot": false }
+  ]
+}
+```
+
+- Rows are the non-deleted series sorted by `titleSort`. `read` and `inProgress` are the caller's counters.
+- `coverETag` is the id of the thumbnail the series shows (null before the first cover exists). It is the ETag that
+  `GET /api/v1/series/{id}/thumbnail` sends (with quotes there) and that `POST thumbnails` compares.
+- The **ETag is strong** and per user: it changes when a series or book of this library changes (metadata, covers, scans,
+  deletions), when the caller's progress in it changes, when the library's series-cover setting changes or when the caller's
+  access changes. Changes in other libraries or other users' reading do not change it.
+- `cursor` is a valid `since` for `GET sync`: load the rows, then follow `sync` from there.
+- 404 when the library does not exist or the caller cannot see it.
+
+## POST thumbnails
+
+Several covers in one response. Request (JSON, at most 100 items, otherwise 400):
+
+```http
+POST /api/stripwolf/v1/thumbnails
+X-API-Key: 4f0c...
+Content-Type: application/json
+
+{"items":[
+  {"kind":"series","id":"0SFXV9A0B1C2D"},
+  {"kind":"book","id":"0SFXZ4M8W2K7T","etag":"0SFXZ5K2J3H4G"},
+  {"kind":"series","id":"0SFY0000NOPE0"}
+]}
+```
+
+- `kind` is `series` (the cover the series shows) or `book`. `id` is the entity id (letters and digits). `etag` is optional: the
+  cover id the client already has (`coverETag`, or an ETag header with or without quotes).
+
+Response: **200**, `Content-Type: application/vnd.stripwolf.thumbnails`, `Cache-Control: no-store`, streamed. Framing:
+
+```text
+response := magic record*            (exactly one record per request item, in request order)
+magic    := "SWT1"                   (4 ASCII bytes: format version 1)
+record   := status kind id etag mediaType length bytes
+status   := u8                       0 = ok (bytes follow), 1 = unchanged (your etag is current), 2 = missing
+kind     := str                      the request's kind ("series" or "book")
+id       := str                      the request's id
+etag     := str                      the cover's current ETag (ok, unchanged); empty when missing
+mediaType:= str                      e.g. "image/jpeg" (ok); empty otherwise
+length   := u32 big-endian           number of image bytes (0 unless ok)
+bytes    := length bytes             the image file, unchanged
+str      := u8 n, then n ASCII bytes
+```
+
+`missing` covers unknown ids, ids the caller cannot see and entities without a cover yet; the client cannot tell them apart
+(on purpose). There is no trailer: the response ends after the last record. A reader must read records until it has as many as it
+sent items; a shorter stream means the connection broke (retry the missing ones).
+
+Example: the request above with the first cover a 3 120-byte JPEG, the second unchanged, the third missing:
+
+```text
+53 57 54 31                                  "SWT1"
+00                                           status ok
+06 73 65 72 69 65 73                         "series"
+0d 30 53 46 58 56 39 41 30 42 31 43 32 44    "0SFXV9A0B1C2D"
+0d 30 53 46 58 56 39 51 37 57 31 45 32 52    etag "0SFXV9Q7W1E2R"
+0a 69 6d 61 67 65 2f 6a 70 65 67             "image/jpeg"
+00 00 0c 30                                  length 3120
+ff d8 ff e0 ... (3120 bytes)
+01                                           status unchanged
+04 62 6f 6f 6b                               "book"
+0d 30 53 46 58 5a 34 4d 38 57 32 4b 37 54    "0SFXZ4M8W2K7T"
+0d 30 53 46 58 5a 35 4b 32 4a 33 48 34 47    etag "0SFXZ5K2J3H4G"
+00                                           media type ""
+00 00 00 00                                  length 0
+02                                           status missing
+06 73 65 72 69 65 73                         "series"
+0d 30 53 46 59 30 30 30 30 4e 4f 50 45 30    "0SFY0000NOPE0"
+00 00                                        etag "", media type ""
+00 00 00 00                                  length 0
+```
+
+Parsing sketch (C#):
+
+```csharp
+var magic = await ReadExactly(stream, 4);           // "SWT1"
+for (var i = 0; i < items.Count; i++)
+{
+    var status = (await ReadExactly(stream, 1))[0];
+    string Str() { var n = ReadExactly(stream, 1)[0]; return Encoding.ASCII.GetString(ReadExactly(stream, n)); }
+    var kind = Str(); var id = Str(); var etag = Str(); var mediaType = Str();
+    var length = BinaryPrimitives.ReadUInt32BigEndian(ReadExactly(stream, 4));
+    var bytes = length > 0 ? ReadExactly(stream, (int)length) : [];
+}
+```
+
+Errors (whole request): 400 for more than 100 items, an unknown `kind`, an id that is not letters and digits, or a malformed body.
+
+## PUT read-progress
+
+A batch of progress changes made offline, each resolved with **last writer wins** on the time the client made it.
+
+```http
+PUT /api/stripwolf/v1/read-progress
+X-API-Key: 4f0c...
+Content-Type: application/json
+
+{"items":[
+  {"bookId":"0SFXZ4M8W2K7T","page":12,"timestamp":"2026-12-10T08:15:30.250Z","deviceId":"tablet-1","deviceName":"Tablet"},
+  {"bookId":"0SFXZ9Q8R7S6T","completed":true,"timestamp":"2026-12-10T08:20:00Z"},
+  {"bookId":"0SFY0A1B2C3D4","deleted":true,"timestamp":"2026-12-10T08:21:00Z"}
+]}
+```
+
+- One of `page` (1-based), `completed: true` (the last page) or `deleted: true` (mark unread) per item, like Komga's
+  `PATCH /api/v1/books/{id}/read-progress`. Reaching the last page completes the book, as in Komga.
+- `timestamp` (required) is when the change was made on the device. It wins only when it is newer than (or equal to) the stored
+  progress's last modification, so an old offline change never overwrites newer reading on another device. Timestamps in the future
+  are treated as "now" (a fast device clock must not win every later conflict).
+- `deviceId` and `deviceName` are optional and returned in `ReadProgressDto`.
+- At most 1000 items (400 otherwise). Items are applied in order in one transaction.
+
+Response **200**, one result per item in request order:
+
+```json
+{"results":[
+  {"bookId":"0SFXZ4M8W2K7T","status":"applied","current":{"page":12,"completed":false,"readDate":"2026-12-10T08:15:30Z","created":"2026-12-09T19:02:11Z","lastModified":"2026-12-10T08:15:30Z","deviceId":"tablet-1","deviceName":"Tablet"}},
+  {"bookId":"0SFXZ9Q8R7S6T","status":"stale","current":{"page":40,"completed":true,"readDate":"2026-12-10T09:00:00Z","created":"...","lastModified":"2026-12-10T09:00:00Z","deviceId":"phone","deviceName":"Phone"}},
+  {"bookId":"0SFY0A1B2C3D4","status":"applied","current":null}
+]}
+```
+
+| `status` | Meaning | `current` |
+|---|---|---|
+| `applied` | the change was stored | the state after it (null when unread) |
+| `stale` | the server has a newer change | the winning state: adopt it locally |
+| `notFound` | no such book for this user | null |
+| `invalid` | page out of range or neither page nor completed | the stored state (may be null) |
+
+The changes also appear in `GET sync` (as `readProgress` and updated series counters) for the user's other devices.

@@ -93,7 +93,49 @@ public sealed class SeriesRepository(Database database)
             {
                 return null;
             }
-            var cursor = session.Command("SELECT COALESCE(MAX(seq), 0) FROM change_log").ScalarLong();
+            // one read transaction: the cursor and the rows come from the same snapshot
+            session.Exec("BEGIN");
+            try
+            {
+                return ListLibraryRows(session, libraryId, userId, access);
+            }
+            finally
+            {
+                session.Exec("COMMIT");
+            }
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// The change cursor of a library as seen by a user: the last change to one of its series or books (including the user's own read
+    /// progress and deletions), raised to the oldest retained cursor and to the user's last access change. It changes whenever the
+    /// rows of <see cref="ListLibraryRowsAsync"/> can change, so it makes a strong ETag; it is also a valid <c>since</c> for sync.
+    /// Null when the library is not accessible.
+    /// </summary>
+    public Task<long?> LibraryCursorAsync(string libraryId, string userId, LibraryAccess access, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session => access.CanSeeLibrary(libraryId) ? LibraryCursor(session, libraryId, userId) : (long?)null, cancellationToken);
+    }
+
+    private static long LibraryCursor(DbSession session, string libraryId, string userId)
+    {
+        var command = session.Command("""
+            SELECT MAX(
+                COALESCE((SELECT MAX(c.seq) FROM change_log c
+                          WHERE c.entity_id IN (SELECT id FROM series WHERE library_id = $lib UNION ALL SELECT id FROM book WHERE library_id = $lib)
+                            AND (c.user_id IS NULL OR c.user_id = $u)), 0),
+                COALESCE((SELECT MAX(seq) FROM change_log WHERE deleted = 1 AND library_id = $lib), 0),
+                COALESCE((SELECT CAST(value AS INTEGER) FROM meta WHERE key = 'change_log_min_cursor'), 0),
+                COALESCE((SELECT CAST(value AS INTEGER) FROM meta WHERE key = 'access_cursor:' || $u), 0))
+            """);
+        command.P("$lib", libraryId).P("$u", userId);
+        return command.ScalarLong();
+    }
+
+    private static LibrarySeriesListDto ListLibraryRows(DbSession session, string libraryId, string userId, LibraryAccess access)
+    {
+        {
+            var cursor = LibraryCursor(session, libraryId, userId);
             var p = new SqlParams();
             var user = p.Add(userId);
             var lib = p.Add(libraryId);
@@ -117,7 +159,7 @@ public sealed class SeriesRepository(Database database)
                     reader.Int(4), reader.Int(5), reader.Time(6), reader.StrOrNull(8), reader.Bool(7)));
             }
             return new LibrarySeriesListDto(libraryId, cursor, rows);
-        }, cancellationToken);
+        }
     }
 
     internal static List<SeriesDto> GetMany(DbSession session, IReadOnlyCollection<string> seriesIds, string userId, LibraryAccess access)

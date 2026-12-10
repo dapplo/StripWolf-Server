@@ -11,14 +11,15 @@ namespace StripWolf.Server.Reading;
 /// </summary>
 public sealed class ThumbnailFiles(ServerPaths paths, ILogger<ThumbnailFiles> logger)
 {
-    /// <summary>Writes a JPEG produced by <paramref name="write"/> and returns the row to store</summary>
-    public async Task<NewThumbnail> WriteAsync(string prefix, string ownerId, string type, Func<Stream, Task<ImageDetails>> write, CancellationToken cancellationToken)
+    /// <summary>Writes an image produced by <paramref name="write"/> (JPEG unless <paramref name="extension"/> says otherwise) and returns the row to store</summary>
+    public async Task<NewThumbnail> WriteAsync(string prefix, string ownerId, string type, Func<Stream, Task<ImageDetails>> write, CancellationToken cancellationToken,
+        string extension = "jpg")
     {
-        if (!IsSafeToken(prefix) || !IsSafeToken(ownerId))
+        if (!IsSafeToken(prefix) || !IsSafeToken(ownerId) || !IsSafeToken(extension))
         {
             throw new ArgumentException("Invalid thumbnail owner");
         }
-        var fileName = $"{prefix}-{ownerId}-{Tsid.New()}.jpg";
+        var fileName = $"{prefix}-{ownerId}-{Tsid.New()}.{extension}";
         var (details, size) = await WriteRawAsync(fileName, write, cancellationToken);
         return new NewThumbnail(type, fileName, details.MediaType, size, details.Width, details.Height);
     }

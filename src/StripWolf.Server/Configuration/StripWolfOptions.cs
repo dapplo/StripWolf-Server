@@ -39,8 +39,11 @@ public sealed class StripWolfOptions
     /// </summary>
     public List<string> LibraryRoots { get; set; } = [];
 
-    /// <summary>Maximum request body size in bytes (the API has no upload endpoints yet)</summary>
+    /// <summary>Maximum request body size in bytes (JSON bodies; poster uploads have their own limit)</summary>
     public long MaxRequestBodyBytes { get; set; } = 1024 * 1024;
+
+    /// <summary>Maximum size of an uploaded poster image (<c>POST .../thumbnails</c>, admins only)</summary>
+    public long ThumbnailUploadMaxBytes { get; set; } = 5 * 1024 * 1024;
 
     /// <summary>Archives kept open for page streaming</summary>
     public int OpenArchives { get; set; } = 4;

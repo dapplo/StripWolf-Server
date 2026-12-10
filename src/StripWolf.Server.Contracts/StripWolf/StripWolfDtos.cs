@@ -3,13 +3,22 @@ using StripWolf.Server.Contracts.Komga;
 namespace StripWolf.Server.Contracts.StripWolf;
 
 /// <summary>
-/// <c>GET /api/stripwolf/v1/capabilities</c>: lets a client detect this server and its optional features.
+/// <c>GET /api/stripwolf/v1/capabilities</c>: lets a client detect this server, its optional features and its limits.
 /// </summary>
 /// <param name="Server">Always <c>StripWolf</c></param>
 /// <param name="Version">The server version (same as <c>actuator/info</c>)</param>
 /// <param name="Api">The StripWolf extension API version (1)</param>
 /// <param name="Features">Feature flags, see <see cref="StripWolfFeatures"/></param>
-public sealed record CapabilitiesDto(string Server, string Version, int Api, IReadOnlyList<string> Features);
+/// <param name="Limits">Bounds of the batch endpoints</param>
+public sealed record CapabilitiesDto(string Server, string Version, int Api, IReadOnlyList<string> Features, CapabilitiesLimitsDto Limits);
+
+/// <summary>Bounds of the StripWolf endpoints (requests beyond them are answered 400)</summary>
+/// <param name="SyncDefaultLimit">Entities per <c>sync</c> page when <c>limit</c> is absent</param>
+/// <param name="SyncMaxLimit">Largest accepted <c>limit</c> of <c>sync</c> (larger values are capped)</param>
+/// <param name="ThumbnailBatchMaxItems">Items per <c>POST thumbnails</c></param>
+/// <param name="ReadProgressBatchMaxItems">Items per <c>PUT read-progress</c></param>
+/// <param name="ThumbnailUploadMaxBytes">Size limit of an uploaded poster (<c>POST /api/v1/.../thumbnails</c>)</param>
+public sealed record CapabilitiesLimitsDto(int SyncDefaultLimit, int SyncMaxLimit, int ThumbnailBatchMaxItems, int ReadProgressBatchMaxItems, long ThumbnailUploadMaxBytes);
 
 /// <summary>Feature flags of <see cref="CapabilitiesDto"/></summary>
 public static class StripWolfFeatures
@@ -21,16 +30,23 @@ public static class StripWolfFeatures
 }
 
 /// <summary>
-/// <c>GET /api/stripwolf/v1/sync?since={cursor}</c>: what changed for the caller after <c>since</c>.
-/// When <see cref="Resync"/> is true (no cursor, or a cursor older than the retained change log), the lists are empty and
-/// the client must reload everything (e.g. with <c>libraries/{id}/series</c>) and continue with <see cref="Cursor"/>.
-/// When <see cref="HasMore"/> is true, call again with <see cref="Cursor"/> right away.
+/// <c>GET /api/stripwolf/v1/sync</c>. Without <c>since</c> (or with <c>continuation</c>) one page of a full pass over everything the
+/// caller can see (<see cref="Full"/> true); with <c>since</c> what changed after that cursor. When <see cref="Resync"/> is true (the
+/// cursor is older than the retained change log, or the caller's access changed) the lists are empty: drop local state and start a
+/// full pass. When <see cref="HasMore"/> is true, call again at once (with <see cref="Continuation"/> in a full pass, otherwise with
+/// <c>since</c> = <see cref="Cursor"/>). See docs/stripwolf-api.md.
 /// </summary>
 public sealed record SyncResponseDto
 {
     public long Cursor { get; init; }
     public bool HasMore { get; init; }
     public bool Resync { get; init; }
+
+    /// <summary>true for a page of a full pass</summary>
+    public bool Full { get; init; }
+
+    /// <summary>The token of the next page of a full pass (null otherwise)</summary>
+    public string? Continuation { get; init; }
     public IReadOnlyList<SeriesDto> Series { get; init; } = [];
     public IReadOnlyList<BookDto> Books { get; init; } = [];
     public IReadOnlyList<SyncReadProgressDto> ReadProgress { get; init; } = [];
@@ -114,16 +130,10 @@ public static class ReadProgressBatchStatus
 }
 
 /// <summary>
-/// <c>POST /api/stripwolf/v1/thumbnails</c>: covers of several series or books (<see cref="Kind"/> <c>series</c> or <c>book</c>).
-/// Items whose <see cref="ThumbnailBatchItemDto.ETag"/> still matches are skipped by the server.
+/// <c>POST /api/stripwolf/v1/thumbnails</c>: covers of several series or books in one binary response (framing in
+/// docs/stripwolf-api.md). Items whose <see cref="ThumbnailBatchItemDto.ETag"/> still matches are answered without bytes.
 /// </summary>
-public sealed record ThumbnailBatchRequestDto(string Kind, IReadOnlyList<ThumbnailBatchItemDto> Items);
+public sealed record ThumbnailBatchRequestDto(IReadOnlyList<ThumbnailBatchItemDto> Items);
 
-/// <summary>One requested cover and the ETag the client already has (if any)</summary>
-public sealed record ThumbnailBatchItemDto(string Id, string? ETag);
-
-/// <summary>
-/// Describes one cover in a thumbnail batch response (the host decides the framing, e.g. a JSON header per entry followed by
-/// <see cref="Length"/> bytes). <see cref="Status"/>: <c>ok</c>, <c>notModified</c> or <c>notFound</c>.
-/// </summary>
-public sealed record ThumbnailBatchEntryDto(string Id, string Status, string? ETag, string? MediaType, long Length);
+/// <summary>One requested cover: <see cref="Kind"/> <c>series</c> or <c>book</c>, its id, and the ETag the client already has (if any)</summary>
+public sealed record ThumbnailBatchItemDto(string Kind, string Id, string? ETag = null);

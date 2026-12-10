@@ -8,6 +8,9 @@ internal static class ChangeKind
     public const string ReadProgress = "readProgress";
     public const string ReadList = "readlist";
     public const string Collection = "collection";
+
+    /// <summary>A user's access changed (only used to force their clients to resync, never listed)</summary>
+    public const string Access = "access";
 }
 
 /// <summary>Write helpers shared by repositories (all run inside a write transaction)</summary>

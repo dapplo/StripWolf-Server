@@ -101,11 +101,20 @@ public static class UserEndpoints
             return TypedResults.Created($"/api/v2/users/{user.Id}", user);
         });
 
-        admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, UserRepository users) =>
+        admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, UserRepository users, SyncRepository sync) =>
         {
             NotSelf(context, id);
             var update = await Http.ReadJsonAsync<UserUpdateDto>(context);
-            return await users.UpdateAsync(id, update, context.RequestAborted) is null ? throw ApiException.NotFound() : Results.NoContent();
+            if (await users.UpdateAsync(id, update, context.RequestAborted) is null)
+            {
+                throw ApiException.NotFound();
+            }
+            if (update.SharedLibraries.IsSet || update.AgeRestriction.IsSet || update.LabelsAllow.IsSet || update.LabelsExclude.IsSet)
+            {
+                // the user's StripWolf clients must drop what they may no longer see
+                await sync.MarkAccessChangedAsync(id, context.RequestAborted);
+            }
+            return Results.NoContent();
         });
 
         admin.MapDelete("/{id}", async (string id, HttpContext context, UserAdministration administration) =>

@@ -138,28 +138,31 @@ public sealed class LibraryScanner(
             library.Name, watch.Elapsed.TotalSeconds, walk.Series.Count + walk.OneShots.Count, analyzed, deleted.Count);
     }
 
-    /// <summary>Re-analyzes every book of a library</summary>
-    public async Task AnalyzeAsync(string libraryId, CancellationToken cancellationToken)
+    /// <summary>Re-analyzes every book of a library, or of one series, or one book</summary>
+    public async Task AnalyzeAsync(string libraryId, CancellationToken cancellationToken, string? seriesId = null, string? bookId = null)
     {
         var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);
         if (library is null || library.Unavailable)
         {
             return;
         }
-        var ids = (await scans.ListBookFilesAsync(libraryId, cancellationToken)).Where(book => !book.Deleted).Select(book => book.Id).ToList();
+        var ids = (await scans.ListBookFilesAsync(libraryId, cancellationToken))
+            .Where(book => !book.Deleted && Matches(book, seriesId, bookId))
+            .Select(book => book.Id)
+            .ToList();
         logger.LogInformation("Analyzing {Count} books of library {Library}", ids.Count, library.Name);
         await AnalyzeBooksAsync(library, ids, cancellationToken);
     }
 
-    /// <summary>Re-reads ComicInfo.xml of every book and refreshes the series (Komga's metadata refresh)</summary>
-    public async Task RefreshMetadataAsync(string libraryId, CancellationToken cancellationToken)
+    /// <summary>Re-reads ComicInfo.xml of every book (of the library, one series or one book) and refreshes the series (Komga's metadata refresh)</summary>
+    public async Task RefreshMetadataAsync(string libraryId, CancellationToken cancellationToken, string? seriesId = null, string? bookId = null)
     {
         var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);
         if (library is null || library.Unavailable)
         {
             return;
         }
-        var stored = (await scans.ListBookFilesAsync(libraryId, cancellationToken)).Where(book => !book.Deleted).ToList();
+        var stored = (await scans.ListBookFilesAsync(libraryId, cancellationToken)).Where(book => !book.Deleted && Matches(book, seriesId, bookId)).ToList();
         logger.LogInformation("Refreshing metadata of {Count} books of library {Library}", stored.Count, library.Name);
         var patches = new Dictionary<string, SeriesPatch?>(StringComparer.Ordinal);
         foreach (var book in stored)
@@ -295,6 +298,9 @@ public sealed class LibraryScanner(
 
     private static DataScannedBook ToData(Core.Library.ScannedBook book, bool oneshot) =>
         new(book.Path, Path.GetFileNameWithoutExtension(book.FileName), book.Size, book.LastWriteUtc, oneshot);
+
+    private static bool Matches(BookFileRow book, string? seriesId, string? bookId) =>
+        (seriesId is null || book.SeriesId == seriesId) && (bookId is null || book.Id == bookId);
 
     private static DateTime FolderTime(string path)
     {

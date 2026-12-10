@@ -83,7 +83,7 @@ GET list endpoints with query filters (`/api/v1/series?library_id=&genre=...`) s
 | `UserRepository` | `CountAsync`, `CreateAsync(dto, passwordHash)`, `GetAsync`, `GetRecordAsync`, `FindByEmailAsync`, `ListAsync`, `UpdateAsync`, `UpdatePasswordAsync`, `DeleteAsync`, `GetAccessAsync`, `ToAccess`, API keys: `CreateApiKeyAsync(userId, keyHash, comment)`, `ListApiKeysAsync`, `DeleteApiKeyAsync`, `FindByApiKeyHashAsync`, `TouchApiKeyAsync` |
 | `CollectionRepository` / `ReadListRepository` | `ListAsync(access, page, search, libraryIds)`, `GetAsync`, `ListForSeriesAsync` / `ListForBookAsync`, `CreateAsync`, `UpdateAsync`, `DeleteAsync`, `AddSeriesByNameAsync` / `AddBookByNameAsync` (ComicInfo import) |
 | `ThumbnailRepository` | `AddAsync(owner, ownerId, NewThumbnail, select, replaceSameType)` → removed files, `ListAsync`, `GetAsync`, `GetSelectedAsync`, `SelectAsync`, `DeleteAsync` → file, `GetBookCoverAsync`, `GetSeriesCoverAsync`, `GetCoversAsync` (batch) |
-| `SyncRepository` | `CurrentCursorAsync`, `MinimumCursorAsync`, `GetChangesAsync(since, userId, access, limit)`, `PruneAsync(maxAge, maxRows)` |
+| `SyncRepository` | `CurrentCursorAsync`, `MinimumCursorAsync`, `GetChangesAsync(since, userId, access, limit)`, `GetSnapshotAsync(position, userId, access, limit)`, `MarkAccessChangedAsync`, `PruneAsync(maxAge, maxRows)` |
 
 Secrets: `UserRepository` stores only what it is given. The host hashes passwords and API keys before calling it. `CreateApiKeyAsync` returns the DTO with an empty `key`; the host fills in the plain key once in the response. `FindByApiKeyHashAsync` expects the same hash. Use a deterministic keyed hash such as HMAC-SHA256 with a server secret, so the hash can be looked up.
 
@@ -104,9 +104,13 @@ Locked fields (`*Lock` set by a manual patch) are never overwritten by steps 2 t
 Every write that changes what a client sees appends `(seq, kind, entity_id, user_id, deleted)` to `change_log`. `user_id` is set for per-user changes: read progress, and the series counters that progress changes. `GetChangesAsync(since, ...)` returns the entities changed after `since`, each once with its current DTO, at most `limit` of them (default 500). Deletions are listed as ids.
 
 - `cursor`: pass it back as `since`. With `hasMore = true`, call again at once.
-- `resync = true` (cursor null, older than `MinimumCursorAsync()`, or newer than the log): the client reloads everything and continues from the returned cursor.
+- `resync = true` (cursor null, older than `MinimumCursorAsync()`, newer than the log, or older than the user's last access change): the client drops its state and starts a full pass.
+- `GetSnapshotAsync(position, ...)` is the full pass: series, books, the user's read progress, read lists, collections, each by id, `limit` entities per page; `SyncPosition` (text form `cursor.phase.afterId`) is the continuation. The cursor is taken when the pass starts.
+- `MarkAccessChangedAsync(userId)` (the host calls it when an admin changes a user's libraries or restrictions) logs an `access` row and stores its sequence in `meta` (`access_cursor:{userId}`); older cursors of that user answer `resync`.
+- Hard deletions of series and books record their `library_id` in the log (migration 3), so deleted ids are listed only to users who can see that library.
+- `SeriesRepository.LibraryCursorAsync` is the last change of one library's series and books (plus the user's progress there, the minimum cursor and the user's access cursor); the host builds the strong ETag of `libraries/{id}/series` from it.
 - Run `PruneAsync(TimeSpan.FromDays(30))` daily. It deletes old rows and raises the minimum cursor.
-- Entities the user cannot see are skipped. If the user's access later shrinks, stale entries stay on the client until it resyncs. The host should force a resync (for example by remembering an access version per user) when it changes a user's libraries or restrictions.
+- Entities the user cannot see are skipped.
 
 `ListLibraryRowsAsync` returns compact rows of a whole library with the current cursor, so a client can load the rows and then follow `/sync`.
 

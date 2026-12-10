@@ -1,10 +1,5 @@
-using System.IO.Hashing;
-using System.Text;
-using Microsoft.Net.Http.Headers;
-using StripWolf.Server.Configuration;
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Contracts.Komga.Search;
-using StripWolf.Server.Core.Images;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Infrastructure;
@@ -81,12 +76,8 @@ public static class ReadListEndpoints
         });
     }
 
-    /// <summary>
-    /// The selected read list poster, otherwise Komga's mosaic of the first four books' covers (repeated when fewer), cached on disk
-    /// under a name derived from the read list id and the cover ids, so it is rebuilt only when a cover changes.
-    /// </summary>
-    private static async Task<IResult> Thumbnail(string id, HttpContext context, ReadListRepository readLists, ThumbnailRepository thumbnails,
-        ThumbnailFiles files, ServerPaths paths, ImageService images, StripWolfOptions options)
+    /// <summary>The selected read list poster, otherwise Komga's mosaic of the first four books' covers</summary>
+    private static async Task<IResult> Thumbnail(string id, HttpContext context, ReadListRepository readLists, ThumbnailRepository thumbnails)
     {
         var user = context.CurrentUser();
         var readList = await readLists.GetAsync(id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
@@ -94,40 +85,7 @@ public static class ReadListEndpoints
         {
             return Thumbnails.Serve(context, selected);
         }
-        var bookIds = new List<string>();
-        while (readList.BookIds.Count > 0 && bookIds.Count < 4)
-        {
-            bookIds.AddRange(readList.BookIds.Take(4 - bookIds.Count));
-        }
-        var covers = await thumbnails.GetCoversAsync(ThumbnailOwner.Book, bookIds.Distinct().ToList(), user.Id, user.Access, context.RequestAborted);
-        var height = Math.Clamp(options.ThumbnailHeight, 50, 2000);
-        var width = (int)Math.Round(height * 0.7066666667);
-        var key = string.Join('|', bookIds.Select(bookId => covers.TryGetValue(bookId, out var cover) ? cover.Id : "-")) + $"|{width}x{height}";
-        var hash = Convert.ToHexStringLower(XxHash128.Hash(Encoding.UTF8.GetBytes(key)));
-        var fileName = $"rlm-{id}-{hash}.jpg";
-        var path = paths.ThumbnailFile(fileName) ?? throw ApiException.NotFound();
-        if (!File.Exists(path))
-        {
-            var sources = new List<byte[]>();
-            foreach (var bookId in bookIds)
-            {
-                if (covers.TryGetValue(bookId, out var cover) && files.Find(cover.FileName) is { } coverPath)
-                {
-                    sources.Add(await File.ReadAllBytesAsync(coverPath, context.RequestAborted));
-                }
-                else
-                {
-                    sources.Add([]);
-                }
-            }
-            foreach (var old in Directory.EnumerateFiles(paths.ThumbnailsPath, $"rlm-{id}-*.jpg"))
-            {
-                files.Delete([Path.GetFileName(old)]);
-            }
-            await files.WriteRawAsync(fileName, destination => images.CreateMosaicAsync(sources, destination, width, height, context.RequestAborted), context.RequestAborted);
-        }
-        context.Response.Headers.CacheControl = "private, max-age=3600";
-        return TypedResults.PhysicalFile(path, "image/jpeg", entityTag: new EntityTagHeaderValue("\"" + hash + "\""));
+        return await Thumbnails.MosaicAsync(context, "rlm", id, ThumbnailOwner.Book, readList.BookIds);
     }
 
     private static async Task<IResult> Sibling(string readListId, string bookId, bool next, HttpContext context, BookRepository books)

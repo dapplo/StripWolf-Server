@@ -3,6 +3,7 @@ using StripWolf.Server.Contracts.Komga.Search;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Infrastructure;
+using StripWolf.Server.Scanning;
 using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Endpoints;
@@ -105,6 +106,20 @@ public static class SeriesEndpoints
             var user = context.CurrentUser();
             return await progress.MarkSeriesUnreadAsync(user.Id, id, user.Access, context.RequestAborted) ? Results.NoContent() : throw ApiException.NotFound();
         });
+
+        group.MapPost("/{id}/analyze", async (string id, HttpContext context, SeriesRepository series, TaskQueue queue) =>
+        {
+            var libraryId = await series.GetLibraryIdAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound();
+            queue.Enqueue(new AnalyzeSeriesTask(libraryId, id));
+            return Results.Accepted();
+        }).RequireAuthorization(Composition.Policies.Admin);
+
+        group.MapPost("/{id}/metadata/refresh", async (string id, HttpContext context, SeriesRepository series, TaskQueue queue) =>
+        {
+            var libraryId = await series.GetLibraryIdAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound();
+            queue.Enqueue(new RefreshSeriesMetadataTask(libraryId, id));
+            return Results.Accepted();
+        }).RequireAuthorization(Composition.Policies.Admin);
 
         group.MapMethods("/{id}/metadata", [HttpMethods.Patch], async (string id, HttpContext context, MetadataRepository metadata) =>
         {

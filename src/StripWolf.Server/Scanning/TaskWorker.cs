@@ -54,6 +54,12 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, SyncRepo
             case RefreshMetadataTask refresh:
                 await scanner.RefreshMetadataAsync(refresh.LibraryId, cancellationToken);
                 break;
+            case AnalyzeSeriesTask analyzeSeries:
+                await scanner.AnalyzeAsync(analyzeSeries.LibraryId, cancellationToken, analyzeSeries.SeriesId, analyzeSeries.BookId);
+                break;
+            case RefreshSeriesMetadataTask refreshSeries:
+                await scanner.RefreshMetadataAsync(refreshSeries.LibraryId, cancellationToken, refreshSeries.SeriesId, refreshSeries.BookId);
+                break;
             case EmptyTrashTask trash:
                 await scanner.EmptyTrashAsync(trash.LibraryId, cancellationToken);
                 break;

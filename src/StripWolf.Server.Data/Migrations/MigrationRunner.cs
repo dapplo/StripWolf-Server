@@ -14,6 +14,7 @@ internal static class MigrationRunner
     [
         M0001Initial.Migration,
         M0002SecurityStamp.Migration,
+        M0003SyncScope.Migration,
     ];
 
     public static int Apply(DbSession session)
