@@ -125,9 +125,9 @@ public class StripWolfApiTests(ScannedServer server) : IClassFixture<ScannedServ
         Assert.Empty(readerChanges["series"]!.AsArray());
         Assert.Empty(readerChanges["books"]!.AsArray());
 
-        // a full pass includes the admin's progress
+        // a full pass includes the admin's progress (other tests of this class share the server and add their own)
         var (_, _, _, passProgress, _) = await FullPassAsync(admin, 500);
-        Assert.Equal(book, passProgress.Single()["bookId"]!.GetValue<string>());
+        Assert.Contains(passProgress, p => p["bookId"]!.GetValue<string>() == book);
 
         // a deleted book: listed for the admin, never for the reader (another library)
         var lonely = (await server.SeriesAsync("Lonely"))["id"]!.GetValue<string>();
