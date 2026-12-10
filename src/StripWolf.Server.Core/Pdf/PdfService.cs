@@ -1,0 +1,791 @@
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Text;
+using StripWolf.Server.Core.Images;
+using Native = StripWolf.Server.Core.Pdf.PdfiumNative;
+
+namespace StripWolf.Server.Core.Pdf;
+
+/// <summary>
+/// PDF analysis and page rendering with PDFium.
+/// <para>
+/// <b>Threading</b>: PDFium keeps global state and is not thread-safe, not even for different documents. Every PDFium call
+/// therefore runs on one dedicated thread owned by this service; callers queue work items with a <see cref="PdfPriority"/> and
+/// await them. The reader's page (<see cref="PdfPriority.Interactive"/>) is taken before analysis, analysis before conversions. A
+/// cancelled item that has not started is dropped; a running render checks the cancellation and its time limit between PDFium's
+/// progressive render steps (<c>FPDF_RenderPage_Continue</c> with a pause callback every 50 ms).
+/// </para>
+/// <para>
+/// <b>Limits</b> (hostile input): page count (<see cref="PdfOptions.MaxPages"/>), objects per page, the pixel size of every image in
+/// a page before it is rendered, the rendered size (long edge and pixel count), the render time and the queue length. The open
+/// documents are an LRU of <see cref="PdfOptions.OpenDocuments"/>, closed when idle.
+/// </para>
+/// <para>
+/// Encoding the rendered pixels (JPEG) is left to the caller (<see cref="ImageService.EncodeBgraAsJpegAsync"/>), so the PDFium
+/// thread can start on the next page meanwhile. A singleton; disposing it stops the thread.
+/// </para>
+/// </summary>
+public sealed class PdfService : IDisposable
+{
+    private static readonly Lazy<string?> LoadError = new(TryLoadLibrary);
+
+    /// <summary>
+    /// PDFium is a process-wide library and not thread-safe: every call from any PdfService (one in the server; tests make many)
+    /// holds this lock. In the server only its single PDFium thread takes it, so it is never contended.
+    /// </summary>
+    private static readonly object NativeLock = new();
+    private static bool _libraryInitialized;
+
+    /// <summary>End of the current progressive render slice (Stopwatch ticks); only the PDFium thread renders</summary>
+    private static long _sliceEnd;
+
+    private readonly PdfOptions _options;
+    private readonly ImageService _images;
+    private readonly object _lock = new();
+    private readonly PriorityQueue<WorkItem, (int Priority, long Sequence)> _queue = new();
+    private readonly List<OpenDocument> _documents = [];
+    private Thread? _thread;
+    private long _sequence;
+    private bool _disposed;
+    private unsafe Native.Pause* _pause;
+
+    public PdfService(PdfOptions? options = null, ImageService? images = null)
+    {
+        _options = options ?? new PdfOptions();
+        _images = images ?? new ImageService();
+    }
+
+    /// <summary>The settings in use</summary>
+    public PdfOptions Options => _options;
+
+    /// <summary>True when the native PDFium library can be loaded (else PDFs stay download-only)</summary>
+    public static bool IsAvailable => LoadError.Value is null;
+
+    /// <summary>Why PDFium is not available (null when it is)</summary>
+    public static string? UnavailableReason => LoadError.Value;
+
+    /// <summary>Requests waiting for the PDFium thread (for tests and diagnostics)</summary>
+    public int Queued
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _queue.Count;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Page count, page sizes, content kind (from up to <see cref="PdfOptions.ClassificationSamples"/> pages spread over the
+    /// document), document information and outline. Nothing is rendered.
+    /// </summary>
+    /// <exception cref="PdfEncryptedException">A password is needed.</exception>
+    /// <exception cref="PdfException">Damaged, no pages or too many pages.</exception>
+    public Task<PdfDocumentInfo> InspectAsync(string path, PdfPriority priority = PdfPriority.Background, CancellationToken cancellationToken = default) =>
+        EnqueueAsync(priority, cancellationToken, token => Inspect(path, token));
+
+    /// <summary>
+    /// One page (0-based): the page's own JPEG when the page is exactly one upright JPEG image covering it (served without
+    /// re-encoding: lossless and fast), else the page rendered with its long edge at <paramref name="longEdge"/> pixels (white
+    /// background, annotations drawn).
+    /// </summary>
+    /// <exception cref="PdfRenderLimitException">Too many objects, a too large image, or the time limit was hit.</exception>
+    public async Task<PdfPageImage> GetPageImageAsync(string path, int pageIndex, int longEdge, PdfPriority priority, CancellationToken cancellationToken = default)
+    {
+        var image = await EnqueueAsync(priority, cancellationToken, token => GetPage(path, pageIndex, longEdge, allowPassthrough: true, token)).ConfigureAwait(false);
+        if (image.Jpeg is { } jpeg && !_images.IsPlainJpeg(jpeg))
+        {
+            image = await EnqueueAsync(priority, cancellationToken, token => GetPage(path, pageIndex, longEdge, allowPassthrough: false, token)).ConfigureAwait(false);
+        }
+        return image;
+    }
+
+    /// <summary>
+    /// <see cref="GetPageImageAsync"/> written as a JPEG to <paramref name="destination"/>; true when the page's own JPEG was passed
+    /// through (false: rendered and encoded with <paramref name="jpegQuality"/>)
+    /// </summary>
+    public async Task<bool> WritePageJpegAsync(string path, int pageIndex, int longEdge, int jpegQuality, PdfPriority priority, Stream destination,
+        CancellationToken cancellationToken = default)
+    {
+        var image = await GetPageImageAsync(path, pageIndex, longEdge, priority, cancellationToken).ConfigureAwait(false);
+        if (image.Jpeg is { } jpeg)
+        {
+            await destination.WriteAsync(jpeg, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        await _images.EncodeBgraAsJpegAsync(image.Pixels!, image.Width, image.Height, jpegQuality, destination, cancellationToken).ConfigureAwait(false);
+        return false;
+    }
+
+    /// <summary>
+    /// Proves that PDF support works in this installation (native library and its dependencies loaded, a page rendered): opens a
+    /// built-in one-page PDF and renders it. Used by <c>StripWolf.Server --self-check</c> (the Docker build runs it in the final image).
+    /// </summary>
+    /// <returns>A one-line description of what was checked.</returns>
+    /// <exception cref="PdfException">PDF support does not work.</exception>
+    /// <param name="folder">Where the check file is written (default: the temp folder)</param>
+    public async Task<string> SelfCheckAsync(string? folder = null, CancellationToken cancellationToken = default)
+    {
+        var path = Path.Join(folder ?? Path.GetTempPath(), "stripwolf-selfcheck-" + Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            await File.WriteAllBytesAsync(path, SelfCheckPdf(), cancellationToken).ConfigureAwait(false);
+            var info = await InspectAsync(path, PdfPriority.Interactive, cancellationToken).ConfigureAwait(false);
+            var page = await GetPageImageAsync(path, 0, 300, PdfPriority.Interactive, cancellationToken).ConfigureAwait(false);
+            if (info.PageCount != 1 || page.Pixels is null || page.Width != 200 || page.Height != 300)
+            {
+                throw new PdfException("The check page was not rendered as expected");
+            }
+            // the rectangle is red, the rest white (BGRA)
+            var center = ((150 * page.Width) + 100) * 4;
+            if (page.Pixels[center + 2] < 200 || page.Pixels[center + 1] > 60)
+            {
+                throw new PdfException("The check page rendered with wrong colors");
+            }
+            return $"PDFium works: {info.PageCount} page inspected, rendered {page.Width}x{page.Height}";
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>A minimal valid PDF: one 200 × 300 pt page with a red rectangle in the middle</summary>
+    private static byte[] SelfCheckPdf()
+    {
+        var content = "1 0 0 rg 50 100 100 100 re f";
+        string[] objects =
+        [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 300] /Contents 4 0 R >>",
+            $"<< /Length {content.Length} >>\nstream\n{content}\nendstream",
+        ];
+        var text = new StringBuilder("%PDF-1.4\n");
+        var offsets = new List<int>();
+        for (var i = 0; i < objects.Length; i++)
+        {
+            offsets.Add(text.Length);
+            text.Append(System.Globalization.CultureInfo.InvariantCulture, $"{i + 1} 0 obj\n{objects[i]}\nendobj\n");
+        }
+        var xref = text.Length;
+        text.Append(System.Globalization.CultureInfo.InvariantCulture, $"xref\n0 {objects.Length + 1}\n0000000000 65535 f \n");
+        foreach (var offset in offsets)
+        {
+            text.Append(System.Globalization.CultureInfo.InvariantCulture, $"{offset:D10} 00000 n \n");
+        }
+        text.Append(System.Globalization.CultureInfo.InvariantCulture, $"trailer\n<< /Size {objects.Length + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
+        return Encoding.ASCII.GetBytes(text.ToString());
+    }
+
+    public void Dispose()
+    {
+        Thread? thread;
+        lock (_lock)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+            _disposed = true;
+            thread = _thread;
+            Monitor.PulseAll(_lock);
+        }
+        thread?.Join(TimeSpan.FromSeconds(5));
+    }
+
+    // ---------------------------------------------------------------- the PDFium thread
+
+    private Task<T> EnqueueAsync<T>(PdfPriority priority, CancellationToken cancellationToken, Func<CancellationToken, T> work)
+    {
+        if (LoadError.Value is { } reason)
+        {
+            return Task.FromException<T>(new PdfUnavailableException("PDFium is not available: " + reason));
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        var item = new WorkItem<T>(work, cancellationToken);
+        lock (_lock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_queue.Count >= _options.MaxQueuedRequests)
+            {
+                throw new PdfBusyException();
+            }
+            _queue.Enqueue(item, ((int)priority, _sequence++));
+            if (_thread is null)
+            {
+                // A large stack: PDFium recurses over nested objects (it has its own depth limits)
+                _thread = new Thread(Run, 16 * 1024 * 1024) { IsBackground = true, Name = "pdfium" };
+                _thread.Start();
+            }
+            Monitor.Pulse(_lock);
+        }
+        if (cancellationToken.CanBeCanceled)
+        {
+            // Not started yet: complete as cancelled right away (the thread skips it later)
+            var registration = cancellationToken.Register(static state => ((WorkItem)state!).TryCancel(), item);
+            item.Task.ContinueWith(static (_, state) => ((CancellationTokenRegistration)state!).Dispose(), registration, CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        }
+        return item.Task;
+    }
+
+    private unsafe void Run()
+    {
+        lock (NativeLock)
+        {
+            if (!_libraryInitialized)
+            {
+                var config = new Native.LibraryConfig { Version = 2 };
+                Native.InitLibraryWithConfig(&config);
+                _libraryInitialized = true;
+            }
+        }
+        _pause = (Native.Pause*)NativeMemory.AllocZeroed((nuint)sizeof(Native.Pause));
+        _pause->Version = 1;
+        _pause->NeedToPauseNow = &NeedToPauseNow;
+        try
+        {
+            while (true)
+            {
+                WorkItem? item;
+                lock (_lock)
+                {
+                    if (_queue.Count == 0 && !_disposed)
+                    {
+                        Monitor.Wait(_lock, TimeSpan.FromSeconds(5));
+                    }
+                    if (_disposed)
+                    {
+                        break;
+                    }
+                    _queue.TryDequeue(out item, out _);
+                }
+                lock (NativeLock)
+                {
+                    CloseIdleDocuments();
+                    item?.Execute();
+                }
+            }
+        }
+        finally
+        {
+            lock (_lock)
+            {
+                while (_queue.TryDequeue(out var pending, out _))
+                {
+                    pending.Fail(new ObjectDisposedException(nameof(PdfService)));
+                }
+            }
+            lock (NativeLock)
+            {
+                foreach (var document in _documents)
+                {
+                    Native.CloseDocument(document.Handle);
+                }
+            }
+            _documents.Clear();
+            NativeMemory.Free(_pause);
+            _pause = null;
+            // The library stays initialized for the life of the process (another PdfService may use it; FPDF_DestroyLibrary is
+            // only safe when nothing else ever calls PDFium again)
+        }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private unsafe static int NeedToPauseNow(Native.Pause* pause) => Stopwatch.GetTimestamp() >= Volatile.Read(ref _sliceEnd) ? 1 : 0;
+
+    private static string? TryLoadLibrary()
+    {
+        try
+        {
+            return NativeLibrary.TryLoad("pdfium", typeof(PdfService).Assembly, null, out _) ? null : "libpdfium could not be loaded";
+        }
+        catch (Exception exception)
+        {
+            return exception.Message;
+        }
+    }
+
+    private sealed class OpenDocument(string key, IntPtr handle)
+    {
+        public readonly string Key = key;
+        public readonly IntPtr Handle = handle;
+        public long LastUsed = Environment.TickCount64;
+    }
+
+    /// <summary>Opens (or reuses) a document; the key includes size and modification time, so a changed file is opened anew</summary>
+    private IntPtr Open(string path)
+    {
+        var file = new FileInfo(path);
+        if (!file.Exists)
+        {
+            throw new FileNotFoundException("The PDF file does not exist", Path.GetFileName(path));
+        }
+        var key = string.Concat(file.FullName, "|", file.Length.ToString(System.Globalization.CultureInfo.InvariantCulture), "|",
+            file.LastWriteTimeUtc.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        for (var i = 0; i < _documents.Count; i++)
+        {
+            if (_documents[i].Key == key)
+            {
+                var hit = _documents[i];
+                hit.LastUsed = Environment.TickCount64;
+                _documents.RemoveAt(i);
+                _documents.Insert(0, hit);
+                return hit.Handle;
+            }
+        }
+        var handle = Native.LoadDocument(file.FullName, null);
+        if (handle == IntPtr.Zero)
+        {
+            var error = (int)Native.GetLastError().Value;
+            throw error is Native.ErrorPassword or Native.ErrorSecurity
+                ? new PdfEncryptedException("The PDF is protected by a password")
+                : new PdfException($"The PDF cannot be read (PDFium error {error})");
+        }
+        _documents.Insert(0, new OpenDocument(key, handle));
+        while (_documents.Count > Math.Max(1, _options.OpenDocuments))
+        {
+            Native.CloseDocument(_documents[^1].Handle);
+            _documents.RemoveAt(_documents.Count - 1);
+        }
+        return handle;
+    }
+
+    private void CloseIdleDocuments()
+    {
+        var now = Environment.TickCount64;
+        for (var i = _documents.Count - 1; i >= 0; i--)
+        {
+            if (now - _documents[i].LastUsed > _options.DocumentIdle.TotalMilliseconds)
+            {
+                Native.CloseDocument(_documents[i].Handle);
+                _documents.RemoveAt(i);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- analysis
+
+    private unsafe PdfDocumentInfo Inspect(string path, CancellationToken cancellationToken)
+    {
+        var document = Open(path);
+        var count = Native.GetPageCount(document);
+        if (count <= 0)
+        {
+            throw new PdfException("The PDF has no pages");
+        }
+        if (count > _options.MaxPages)
+        {
+            throw new PdfException($"The PDF has {count} pages, more than the limit of {_options.MaxPages}");
+        }
+        var sizes = new PdfPageSize[count];
+        for (var i = 0; i < count; i++)
+        {
+            Native.SizeF size;
+            sizes[i] = Native.GetPageSizeByIndexF(document, i, &size) != 0 && float.IsFinite(size.Width) && float.IsFinite(size.Height)
+                ? new PdfPageSize(Math.Clamp(size.Width, 1f, 200_000f), Math.Clamp(size.Height, 1f, 200_000f))
+                : new PdfPageSize(612, 792);
+        }
+
+        var samples = Math.Clamp(_options.ClassificationSamples, 1, count);
+        int imagePages = 0, textPages = 0, sampled = 0;
+        var seen = new HashSet<int>();
+        for (var s = 0; s < samples; s++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var index = samples == 1 ? 0 : (int)Math.Round(s * (count - 1) / (double)(samples - 1));
+            if (!seen.Add(index))
+            {
+                continue;
+            }
+            switch (ClassifyPage(document, index))
+            {
+                case BookContentKind.Comic:
+                    imagePages++;
+                    break;
+                case BookContentKind.Text:
+                    textPages++;
+                    break;
+            }
+            sampled++;
+        }
+        var kind = sampled == 0 ? BookContentKind.Unknown
+            : imagePages >= sampled * 0.8 ? BookContentKind.Comic
+            : imagePages <= sampled * 0.2 && textPages >= sampled * 0.5 ? BookContentKind.Text
+            : BookContentKind.Unknown;
+
+        var metadata = new PdfMetadata(MetaText(document, "Title"), MetaText(document, "Author"), MetaText(document, "Subject"), MetaText(document, "Keywords"));
+        return new PdfDocumentInfo(count, sizes, kind, metadata, Outline(document, count));
+    }
+
+    /// <summary>Comic: one image covers most of the page and there is (almost) no text; Text: a lot of text; Unknown otherwise</summary>
+    private unsafe BookContentKind ClassifyPage(IntPtr document, int index)
+    {
+        var page = Native.LoadPage(document, index);
+        if (page == IntPtr.Zero)
+        {
+            return BookContentKind.Unknown;
+        }
+        try
+        {
+            var area = Math.Max(1.0, (double)Native.GetPageWidthF(page) * Native.GetPageHeightF(page));
+            var stats = new ObjectStats(Math.Min(_options.MaxPageObjects, 20_000));
+            Walk(page, IntPtr.Zero, 0, ref stats);
+            var chars = 0;
+            var text = Native.LoadTextPage(page);
+            if (text != IntPtr.Zero)
+            {
+                chars = Native.CountChars(text);
+                Native.CloseTextPage(text);
+            }
+            if (stats.LargestImageArea >= area * 0.85 && chars <= 40)
+            {
+                return BookContentKind.Comic;
+            }
+            return chars >= 200 ? BookContentKind.Text : BookContentKind.Unknown;
+        }
+        finally
+        {
+            Native.ClosePage(page);
+        }
+    }
+
+    private struct ObjectStats(int limit)
+    {
+        public readonly int Limit = limit;
+        public int Objects;
+        public double LargestImageArea;
+        public long LargestImagePixels;
+        public bool Exceeded;
+    }
+
+    /// <summary>Visits the objects of a page (<paramref name="form"/> zero) or a form object, depth-first, bounded</summary>
+    private unsafe static void Walk(IntPtr page, IntPtr form, int depth, ref ObjectStats stats)
+    {
+        var count = form == IntPtr.Zero ? Native.CountPageObjects(page) : Native.CountFormObjects(form);
+        for (var i = 0; i < count; i++)
+        {
+            if (++stats.Objects > stats.Limit)
+            {
+                stats.Exceeded = true;
+                return;
+            }
+            var item = form == IntPtr.Zero ? Native.GetPageObject(page, i) : Native.GetFormObject(form, new CULong((nuint)i));
+            if (item == IntPtr.Zero)
+            {
+                continue;
+            }
+            var type = Native.GetObjectType(item);
+            if (type == Native.ObjectImage)
+            {
+                uint width = 0, height = 0;
+                if (Native.GetImagePixelSize(item, &width, &height) != 0)
+                {
+                    stats.LargestImagePixels = Math.Max(stats.LargestImagePixels, (long)width * height);
+                }
+                float l, b, r, t;
+                if (Native.GetObjectBounds(item, &l, &b, &r, &t) != 0)
+                {
+                    stats.LargestImageArea = Math.Max(stats.LargestImageArea, Math.Max(0, (double)(r - l)) * Math.Max(0, (double)(t - b)));
+                }
+            }
+            else if (type == Native.ObjectForm && depth < 8)
+            {
+                Walk(page, item, depth + 1, ref stats);
+                if (stats.Exceeded)
+                {
+                    return;
+                }
+            }
+        }
+    }
+
+    private unsafe static string? MetaText(IntPtr document, string tag)
+    {
+        var name = Encoding.ASCII.GetBytes(tag + "\0");
+        fixed (byte* tagPointer = name)
+        {
+            var length = (long)Native.GetMetaText(document, tagPointer, null, default).Value;
+            if (length <= 2 || length > 64 * 1024)
+            {
+                return null;
+            }
+            var buffer = new byte[length];
+            fixed (byte* pointer = buffer)
+            {
+                Native.GetMetaText(document, tagPointer, pointer, new CULong((nuint)length));
+            }
+            return CleanText(Encoding.Unicode.GetString(buffer, 0, (int)length - 2));
+        }
+    }
+
+    /// <summary>The outline flattened depth-first, at most 1000 entries and 16 levels, protected against cycles</summary>
+    private unsafe static List<PdfOutlineEntry> Outline(IntPtr document, int pageCount)
+    {
+        var entries = new List<PdfOutlineEntry>();
+        var visited = new HashSet<IntPtr>();
+        var stack = new Stack<(IntPtr Bookmark, int Depth)>();
+        var first = Native.GetFirstChildBookmark(document, IntPtr.Zero);
+        if (first != IntPtr.Zero)
+        {
+            stack.Push((first, 0));
+        }
+        while (stack.Count > 0 && entries.Count < 1000 && visited.Count < 10_000)
+        {
+            var (bookmark, depth) = stack.Pop();
+            if (!visited.Add(bookmark))
+            {
+                continue;
+            }
+            var title = BookmarkTitle(bookmark);
+            var dest = Native.GetBookmarkDest(document, bookmark);
+            if (dest == IntPtr.Zero && Native.GetBookmarkAction(bookmark) is var action && action != IntPtr.Zero
+                && Native.GetActionType(action).Value == Native.ActionGoTo)
+            {
+                dest = Native.GetActionDest(document, action);
+            }
+            var index = dest == IntPtr.Zero ? -1 : Native.GetDestPageIndex(document, dest);
+            if (title is not null)
+            {
+                entries.Add(new PdfOutlineEntry(title, index >= 0 && index < pageCount ? index : -1, depth));
+            }
+            // siblings after the children: push the sibling first
+            var sibling = Native.GetNextSiblingBookmark(document, bookmark);
+            if (sibling != IntPtr.Zero)
+            {
+                stack.Push((sibling, depth));
+            }
+            var child = Native.GetFirstChildBookmark(document, bookmark);
+            if (child != IntPtr.Zero && depth < 15)
+            {
+                stack.Push((child, depth + 1));
+            }
+        }
+        return entries;
+    }
+
+    private unsafe static string? BookmarkTitle(IntPtr bookmark)
+    {
+        var length = (long)Native.GetBookmarkTitle(bookmark, null, default).Value;
+        if (length <= 2 || length > 8 * 1024)
+        {
+            return null;
+        }
+        var buffer = new byte[length];
+        fixed (byte* pointer = buffer)
+        {
+            Native.GetBookmarkTitle(bookmark, pointer, new CULong((nuint)length));
+        }
+        return CleanText(Encoding.Unicode.GetString(buffer, 0, (int)length - 2));
+    }
+
+    /// <summary>Trimmed, control characters removed, at most 500 characters; null when empty</summary>
+    internal static string? CleanText(string value)
+    {
+        var builder = new StringBuilder(Math.Min(value.Length, 500));
+        foreach (var c in value)
+        {
+            if (builder.Length >= 500)
+            {
+                break;
+            }
+            builder.Append(char.IsControl(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format ? ' ' : c);
+        }
+        var text = builder.ToString().Trim();
+        return text.Length == 0 ? null : text;
+    }
+
+    // ---------------------------------------------------------------- pages
+
+    private unsafe PdfPageImage GetPage(string path, int pageIndex, int longEdge, bool allowPassthrough, CancellationToken cancellationToken)
+    {
+        var document = Open(path);
+        var count = Native.GetPageCount(document);
+        if (pageIndex < 0 || pageIndex >= count || pageIndex >= _options.MaxPages)
+        {
+            throw new PdfException("The page does not exist");
+        }
+        var page = Native.LoadPage(document, pageIndex);
+        if (page == IntPtr.Zero)
+        {
+            throw new PdfException("The page cannot be read");
+        }
+        try
+        {
+            var stats = new ObjectStats(_options.MaxPageObjects);
+            Walk(page, IntPtr.Zero, 0, ref stats);
+            if (stats.Exceeded)
+            {
+                throw new PdfRenderLimitException($"The page has more than {_options.MaxPageObjects} objects");
+            }
+            if (stats.LargestImagePixels > _options.MaxImagePixels)
+            {
+                throw new PdfRenderLimitException($"An image of the page has {stats.LargestImagePixels} pixels, more than the limit of {_options.MaxImagePixels}");
+            }
+            if (allowPassthrough && PassthroughJpeg(page) is { } jpeg)
+            {
+                return new PdfPageImage { Jpeg = jpeg };
+            }
+            return Render(page, longEdge, cancellationToken);
+        }
+        finally
+        {
+            Native.ClosePage(page);
+        }
+    }
+
+    /// <summary>
+    /// The raw JPEG of a page that consists of exactly one upright image covering (nearly) all of it, stored with the single filter
+    /// DCTDecode; null otherwise
+    /// </summary>
+    private unsafe byte[]? PassthroughJpeg(IntPtr page)
+    {
+        if (Native.GetPageRotation(page) != 0 || Native.CountPageObjects(page) != 1)
+        {
+            return null;
+        }
+        var image = Native.GetPageObject(page, 0);
+        if (image == IntPtr.Zero || Native.GetObjectType(image) != Native.ObjectImage)
+        {
+            return null;
+        }
+        float width = Native.GetPageWidthF(page), height = Native.GetPageHeightF(page);
+        float l, b, r, t;
+        Native.Matrix matrix;
+        if (width <= 0 || height <= 0 || Native.GetObjectBounds(image, &l, &b, &r, &t) == 0 || Native.GetObjectMatrix(image, &matrix) == 0)
+        {
+            return null;
+        }
+        // upright and not mirrored: no rotation or skew, positive scale
+        if (matrix.A <= 0 || matrix.D <= 0 || Math.Abs(matrix.B) > 1e-3 || Math.Abs(matrix.C) > 1e-3)
+        {
+            return null;
+        }
+        var covers = (r - l) * (double)(t - b) >= 0.97 * width * height
+            && l <= width * 0.02 && b <= height * 0.02 && r >= width * 0.98 && t >= height * 0.98;
+        if (!covers || Native.GetImageFilterCount(image) != 1 || ImageFilter(image) != "DCTDecode")
+        {
+            return null;
+        }
+        var length = (long)Native.GetImageDataRaw(image, null, default).Value;
+        if (length <= 0 || length > _options.MaxPassthroughBytes)
+        {
+            return null;
+        }
+        var data = new byte[length];
+        fixed (byte* pointer = data)
+        {
+            Native.GetImageDataRaw(image, pointer, new CULong((nuint)length));
+        }
+        return data;
+    }
+
+    private unsafe static string? ImageFilter(IntPtr image)
+    {
+        var length = (long)Native.GetImageFilter(image, 0, null, default).Value;
+        if (length <= 0 || length > 256)
+        {
+            return null;
+        }
+        var buffer = new byte[length];
+        fixed (byte* pointer = buffer)
+        {
+            Native.GetImageFilter(image, 0, pointer, new CULong((nuint)length));
+        }
+        return Encoding.ASCII.GetString(buffer, 0, (int)length - 1);
+    }
+
+    private unsafe PdfPageImage Render(IntPtr page, int longEdge, CancellationToken cancellationToken)
+    {
+        var size = new PdfPageSize(Native.GetPageWidthF(page), Native.GetPageHeightF(page));
+        var (width, height) = size.Scaled(Math.Clamp(longEdge, 16, 16_384), _options.MaxImagePixels);
+        // Pinned: PDFium writes into it directly; freed by the GC once the caller encoded it
+        var pixels = GC.AllocateUninitializedArray<byte>(width * height * 4, pinned: true);
+        var deadline = Stopwatch.GetTimestamp() + (long)(_options.RenderTimeout.TotalSeconds * Stopwatch.Frequency);
+        var slice = Stopwatch.Frequency / 20;
+        fixed (byte* pointer = pixels)
+        {
+            var bitmap = Native.CreateBitmap(width, height, Native.BitmapBgra, pointer, width * 4);
+            if (bitmap == IntPtr.Zero)
+            {
+                throw new PdfRenderLimitException("The page bitmap could not be created");
+            }
+            try
+            {
+                Native.FillRect(bitmap, 0, 0, width, height, new CULong(0xFFFFFFFF));
+                Volatile.Write(ref _sliceEnd, Stopwatch.GetTimestamp() + slice);
+                var status = Native.RenderStart(bitmap, page, 0, 0, width, height, 0, Native.RenderAnnotations | Native.RenderLimitedImageCache, _pause);
+                try
+                {
+                    while (status == Native.RenderToBeContinued)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        if (Stopwatch.GetTimestamp() > deadline)
+                        {
+                            throw new PdfRenderLimitException($"Rendering the page took longer than {_options.RenderTimeout.TotalSeconds:0} s");
+                        }
+                        Volatile.Write(ref _sliceEnd, Stopwatch.GetTimestamp() + slice);
+                        status = Native.RenderContinue(page, _pause);
+                    }
+                }
+                finally
+                {
+                    Native.RenderClose(page);
+                }
+                if (status != Native.RenderDone)
+                {
+                    throw new PdfException("The page could not be rendered");
+                }
+            }
+            finally
+            {
+                Native.DestroyBitmap(bitmap);
+            }
+        }
+        return new PdfPageImage { Pixels = pixels, Width = width, Height = height };
+    }
+
+    // ---------------------------------------------------------------- work items
+
+    private abstract class WorkItem
+    {
+        public abstract void Execute();
+        public abstract void Fail(Exception exception);
+        public abstract void TryCancel();
+    }
+
+    private sealed class WorkItem<T>(Func<CancellationToken, T> work, CancellationToken cancellationToken) : WorkItem
+    {
+        private readonly TaskCompletionSource<T> _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task<T> Task => _completion.Task;
+
+        public override void Execute()
+        {
+            if (cancellationToken.IsCancellationRequested || _completion.Task.IsCompleted)
+            {
+                _completion.TrySetCanceled(cancellationToken);
+                return;
+            }
+            try
+            {
+                _completion.TrySetResult(work(cancellationToken));
+            }
+            catch (OperationCanceledException)
+            {
+                _completion.TrySetCanceled(cancellationToken);
+            }
+            catch (Exception exception)
+            {
+                _completion.TrySetException(exception);
+            }
+        }
+
+        public override void Fail(Exception exception) => _completion.TrySetException(exception);
+
+        public override void TryCancel() => _completion.TrySetCanceled(cancellationToken);
+    }
+}

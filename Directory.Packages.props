@@ -8,6 +8,8 @@
     <PackageVersion Include="SixLabors.ImageSharp" Version="4.1.4" />
     <PackageVersion Include="SharpCompress" Version="0.50.12" />
     <PackageVersion Include="System.IO.Hashing" Version="11.0.1" />
+    <!-- Native PDFium binaries (Apache-2.0; PDFium itself BSD-3-Clause), see THIRD-PARTY-NOTICES.md -->
+    <PackageVersion Include="bblanchon.PDFium.Linux" Version="161.0.8206" />
     <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly" Version="11.0.1" />
     <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="11.0.1" />
   </ItemGroup>

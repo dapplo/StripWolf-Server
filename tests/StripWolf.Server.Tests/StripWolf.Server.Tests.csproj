@@ -17,6 +17,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Fixture generators shared with tests/e2e/libgen -->
+    <Compile Include="..\Shared\TestDocuments.cs" Link="Shared\TestDocuments.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 

@@ -1,0 +1,57 @@
+# Third-party notices
+
+StripWolf Server ships native and managed components made by others. This file lists those whose licenses ask for a notice in
+binary distributions (the Docker image copies it to `/app/THIRD-PARTY-NOTICES.md`). The licenses of the other NuGet packages are
+in the packages themselves (see `Directory.Packages.props`); ImageSharp is used under the Six Labors Split License (`sixlabors.lic`).
+
+## PDFium
+
+PDF pages are read and rendered with [PDFium](https://pdfium.googlesource.com/pdfium/), loaded as the native library
+`libpdfium.so` next to the server binary. The binaries come from the NuGet package
+[`bblanchon.PDFium.Linux`](https://github.com/bblanchon/pdfium-binaries) 161.0.8206 (Chromium branch 8206; the build scripts and
+package are licensed under the Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0).
+
+```
+Copyright 2014 The PDFium Authors
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * Neither the name of Google Inc. nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+PDFium's original code is copyright 2014 Foxit Software Inc. The library statically includes third-party code under these
+licenses (which of them depends on the build options; libtiff only comes with XFA builds) (the full texts are in PDFium's source tree, `third_party/*/LICENSE` of the branch above):
+
+| Component | License |
+|---|---|
+| FreeType | FreeType License (FTL) |
+| libjpeg-turbo | IJG License, BSD-3-Clause, zlib License |
+| libpng | libpng License (PNG Reference Library License v2) |
+| zlib | zlib License |
+| OpenJPEG | BSD-2-Clause |
+| Little CMS (lcms2) | MIT |
+| Anti-Grain Geometry 2.3 | AGG License (BSD-style) |
+| libtiff | libtiff License (BSD-style) |
+| Abseil | Apache License 2.0 |

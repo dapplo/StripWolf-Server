@@ -1,0 +1,249 @@
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
+using StripWolf.Server.Core.Analysis;
+using StripWolf.Server.Core.Formats;
+using StripWolf.Server.Core.Pdf;
+using StripWolf.Server.Tests.Shared;
+
+namespace StripWolf.Server.Tests.Core;
+
+/// <summary>PDF inspection, classification and page images with PDFium (the native library ships with the tests)</summary>
+public class PdfServiceTests
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private static string Write(TempFolder temp, string name, byte[] content)
+    {
+        var path = temp.File(name);
+        File.WriteAllBytes(path, content);
+        return path;
+    }
+
+    public static byte[] ComicPdf(int pages = 3, IReadOnlyList<TestOutline>? outline = null) =>
+        TestPdf.Images([.. Enumerable.Range(0, pages).Select(i => (CoreTestFiles.Jpeg(600, 900, new Rgba32((byte)(40 * i), 90, 200)), 600, 900))],
+            "Comic Title", "Ann Author", outline);
+
+    [Fact]
+    public void Pdfium_is_available()
+    {
+        Assert.True(PdfService.IsAvailable, PdfService.UnavailableReason);
+    }
+
+    [Fact]
+    public async Task The_self_check_renders_its_page()
+    {
+        using var pdf = new PdfService();
+        Assert.StartsWith("PDFium works", await pdf.SelfCheckAsync(cancellationToken: Token), StringComparison.Ordinal);
+        Assert.Equal(0, await StripWolf.Server.SelfCheck.RunAsync());
+    }
+
+    [Fact]
+    public async Task An_image_pdf_is_a_comic_with_page_sizes_metadata_and_outline()
+    {
+        using var temp = new TempFolder();
+        var path = Write(temp, "comic.pdf", ComicPdf(3, [new TestOutline("Chapter 1", 0, [new TestOutline("Scene", 1)]), new TestOutline("Chapter 2", 2)]));
+        using var pdf = new PdfService();
+
+        var info = await pdf.InspectAsync(path, cancellationToken: Token);
+
+        Assert.Equal(3, info.PageCount);
+        Assert.Equal(BookContentKind.Comic, info.ContentKind);
+        Assert.All(info.PageSizes, size => Assert.Equal((600f, 900f), (size.Width, size.Height)));
+        Assert.Equal(("Comic Title", "Ann Author"), (info.Metadata.Title, info.Metadata.Author));
+        Assert.Equal([new PdfOutlineEntry("Chapter 1", 0, 0), new PdfOutlineEntry("Scene", 1, 1), new PdfOutlineEntry("Chapter 2", 2, 0)], info.Outline);
+    }
+
+    [Fact]
+    public async Task A_text_pdf_is_text_and_a_vector_pdf_is_unknown()
+    {
+        using var temp = new TempFolder();
+        using var pdf = new PdfService();
+
+        var text = await pdf.InspectAsync(Write(temp, "text.pdf", TestPdf.Text(12)), cancellationToken: Token);
+        var vector = await pdf.InspectAsync(Write(temp, "vector.pdf", TestPdf.Vector(2, 50)), cancellationToken: Token);
+
+        Assert.Equal((12, BookContentKind.Text), (text.PageCount, text.ContentKind));
+        Assert.Equal((2, BookContentKind.Unknown), (vector.PageCount, vector.ContentKind));
+    }
+
+    [Fact]
+    public async Task A_page_that_is_one_jpeg_is_passed_through_byte_for_byte()
+    {
+        using var temp = new TempFolder();
+        var jpeg = CoreTestFiles.Jpeg(600, 900, new Rgba32(200, 30, 30));
+        var path = Write(temp, "one.pdf", TestPdf.Images([(jpeg, 600, 900)]));
+        using var pdf = new PdfService();
+        using var output = new MemoryStream();
+
+        var passed = await pdf.WritePageJpegAsync(path, 0, 2000, 88, PdfPriority.Interactive, output, Token);
+
+        Assert.True(passed);
+        Assert.Equal(jpeg, output.ToArray());
+    }
+
+    [Fact]
+    public async Task Other_pages_are_rendered_with_the_long_edge_asked_for()
+    {
+        using var temp = new TempFolder();
+        var path = Write(temp, "text.pdf", TestPdf.Text(2));
+        using var pdf = new PdfService();
+        using var output = new MemoryStream();
+
+        var passed = await pdf.WritePageJpegAsync(path, 1, 1000, 80, PdfPriority.Interactive, output, Token);
+
+        Assert.False(passed);
+        output.Position = 0;
+        using var image = Image.Load<Rgb24>(output);
+        Assert.Equal((707, 1000), (image.Width, image.Height)); // 595 × 842 pt scaled to a 1000 px long edge
+        Assert.True(image[5, 5].R > 240 && image[5, 5].G > 240, "white background");
+    }
+
+    [Fact]
+    public void Page_sizes_scale_to_the_long_edge_within_the_pixel_limit()
+    {
+        Assert.Equal((1333, 2000), new PdfPageSize(600, 900).Scaled(2000, 100_000_000));
+        Assert.Equal((2000, 1413), new PdfPageSize(842, 595).Scaled(2000, 100_000_000));
+        Assert.Equal((1000, 1000), new PdfPageSize(14400, 14400).Scaled(2000, 1_000_000));
+    }
+
+    [Fact]
+    public async Task An_encrypted_pdf_is_refused()
+    {
+        using var temp = new TempFolder();
+        using var pdf = new PdfService();
+        await Assert.ThrowsAsync<PdfEncryptedException>(() => pdf.InspectAsync(Write(temp, "locked.pdf", TestPdf.Encrypted()), cancellationToken: Token));
+    }
+
+    [Fact]
+    public async Task Garbage_and_truncated_files_fail_cleanly()
+    {
+        using var temp = new TempFolder();
+        using var pdf = new PdfService();
+        var full = ComicPdf(3);
+
+        await Assert.ThrowsAnyAsync<PdfException>(() => pdf.InspectAsync(Write(temp, "garbage.pdf", "%PDF-1.7\nthis is not a pdf"u8.ToArray()), cancellationToken: Token));
+        // PDFium repairs what it can of a cut file: it either fails or finds at most the pages that are there; it never crashes
+        try
+        {
+            var info = await pdf.InspectAsync(Write(temp, "cut.pdf", full[..(full.Length / 2)]), cancellationToken: Token);
+            Assert.InRange(info.PageCount, 1, 3);
+        }
+        catch (PdfException)
+        {
+        }
+        await Assert.ThrowsAsync<FileNotFoundException>(() => pdf.InspectAsync(temp.File("missing.pdf"), cancellationToken: Token));
+    }
+
+    [Fact]
+    public async Task Too_many_pages_are_refused()
+    {
+        using var temp = new TempFolder();
+        using var pdf = new PdfService(new PdfOptions { MaxPages = 100 });
+        var path = Write(temp, "many.pdf", TestPdf.ManyPages(150));
+
+        var exception = await Assert.ThrowsAsync<PdfException>(() => pdf.InspectAsync(path, cancellationToken: Token));
+        Assert.Contains("limit", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Thousands_of_pages_inspect_quickly()
+    {
+        using var temp = new TempFolder();
+        using var pdf = new PdfService();
+        var path = Write(temp, "many.pdf", TestPdf.ManyPages(3000));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        var info = await pdf.InspectAsync(path, cancellationToken: Token);
+
+        Assert.Equal(3000, info.PageCount);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), $"took {watch.Elapsed}");
+    }
+
+    [Fact]
+    public async Task A_huge_page_is_rendered_at_the_long_edge_and_a_decompression_bomb_image_is_refused()
+    {
+        using var temp = new TempFolder();
+        using var pdf = new PdfService();
+        var huge = Write(temp, "huge.pdf", TestPdf.HugePage(CoreTestFiles.Jpeg(1, 1)));
+        var bomb = Write(temp, "bomb.pdf", TestPdf.HugeImage());
+
+        var page = await pdf.GetPageImageAsync(huge, 0, 800, PdfPriority.Interactive, Token);
+        Assert.Equal((800, 800), (page.Width, page.Height));
+        await Assert.ThrowsAsync<PdfRenderLimitException>(() => pdf.GetPageImageAsync(bomb, 0, 800, PdfPriority.Interactive, Token));
+    }
+
+    [Fact]
+    public async Task Rendering_stops_at_the_time_limit()
+    {
+        using var temp = new TempFolder();
+        using var pdf = new PdfService(new PdfOptions { RenderTimeout = TimeSpan.FromMilliseconds(1) });
+        var path = Write(temp, "heavy.pdf", TestPdf.Vector(1, 30_000));
+
+        await Assert.ThrowsAsync<PdfRenderLimitException>(() => pdf.GetPageImageAsync(path, 0, 4000, PdfPriority.Interactive, Token));
+        // the worker is still alive afterwards
+        var info = await pdf.InspectAsync(path, cancellationToken: Token);
+        Assert.Equal(1, info.PageCount);
+    }
+
+    [Fact]
+    public async Task Too_many_page_objects_are_refused()
+    {
+        using var temp = new TempFolder();
+        using var pdf = new PdfService(new PdfOptions { MaxPageObjects = 100 });
+        var path = Write(temp, "shapes.pdf", TestPdf.Vector(1, 500));
+
+        await Assert.ThrowsAsync<PdfRenderLimitException>(() => pdf.GetPageImageAsync(path, 0, 500, PdfPriority.Interactive, Token));
+    }
+
+    [Fact]
+    public async Task A_cancelled_request_is_cancelled()
+    {
+        using var temp = new TempFolder();
+        using var pdf = new PdfService();
+        var path = Write(temp, "text.pdf", TestPdf.Text(1));
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pdf.GetPageImageAsync(path, 0, 500, PdfPriority.Interactive, cancelled.Token));
+    }
+
+    [Fact]
+    public async Task Many_concurrent_requests_of_mixed_priority_all_complete()
+    {
+        using var temp = new TempFolder();
+        using var pdf = new PdfService();
+        var comic = Write(temp, "comic.pdf", ComicPdf(4));
+        var text = Write(temp, "text.pdf", TestPdf.Text(4));
+
+        var tasks = Enumerable.Range(0, 24).Select(i => pdf.GetPageImageAsync(i % 2 == 0 ? comic : text, i % 4, 600,
+            (PdfPriority)(i % 3), Token)).ToList();
+        var pages = await Task.WhenAll(tasks);
+
+        Assert.All(pages, page => Assert.True(page.Jpeg is not null || page.Pixels is not null));
+    }
+
+    [Fact]
+    public void Text_values_are_cleaned_and_bounded()
+    {
+        Assert.Equal("Ti tle", PdfService.CleanText("  Ti\u0000tle​ "));
+        Assert.Null(PdfService.CleanText(" \u0001 "));
+        Assert.Equal(500, PdfService.CleanText(new string('x', 2000))!.Length);
+    }
+
+    [Fact]
+    public void The_analyzer_reads_pdfs_through_the_service()
+    {
+        using var temp = new TempFolder();
+        using var pdf = new PdfService();
+        var comic = Write(temp, "comic.pdf", ComicPdf(2));
+        var locked = Write(temp, "locked.pdf", TestPdf.Encrypted());
+        var broken = Write(temp, "broken.pdf", "%PDF-1.7\nbroken"u8.ToArray());
+
+        var analysis = BookAnalyzer.Analyze(comic, new BookAnalysisOptions { Pdf = pdf }, Token);
+        Assert.Equal((MediaStatus.Ready, BookContentKind.Comic, 2), (analysis.Status, analysis.ContentKind, analysis.Pages.Count));
+        // the page box scaled to the render size (the same aspect as a passed-through JPEG)
+        Assert.Equal(("image/jpeg", 1333, 2000), (analysis.Pages[0].MediaType, analysis.Pages[0].Width, analysis.Pages[0].Height));
+        Assert.Equal(MediaStatus.Unsupported, BookAnalyzer.Analyze(locked, new BookAnalysisOptions { Pdf = pdf }, Token).Status);
+        Assert.Equal(MediaStatus.Error, BookAnalyzer.Analyze(broken, new BookAnalysisOptions { Pdf = pdf }, Token).Status);
+    }
+}

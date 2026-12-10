@@ -1,6 +1,8 @@
 using StripWolf.Server.Core.Archives;
+using StripWolf.Server.Core.Epub;
 using StripWolf.Server.Core.Formats;
 using StripWolf.Server.Core.Metadata;
+using StripWolf.Server.Core.Pdf;
 
 namespace StripWolf.Server.Core.Analysis;
 
@@ -84,9 +86,9 @@ public static class MediaComments
     public const string EpubWrongMediaType = "ERR_1032";
 }
 
-/// <summary>A page of a book: an image entry of the archive.</summary>
-/// <param name="Number">1-based page number in natural order.</param>
-/// <param name="FileName">The archive entry name (untrusted text, never a file-system path).</param>
+/// <summary>A page of a book: an image entry of the archive (or of an EPUB's spine), or a page of a PDF.</summary>
+/// <param name="Number">1-based page number in natural order (spine order for EPUB, document order for PDF).</param>
+/// <param name="FileName">The archive entry name (untrusted text, never a file-system path); empty for PDF pages.</param>
 /// <param name="MediaType">The media type sniffed from the content (e.g. <c>image/jpeg</c>).</param>
 /// <param name="Width">Width in pixels, when dimensions were analyzed and could be read.</param>
 /// <param name="Height">Height in pixels, when dimensions were analyzed and could be read.</param>
@@ -113,6 +115,12 @@ public sealed class BookAnalysisOptions
 
     /// <summary>A larger ComicInfo.xml is ignored.</summary>
     public int MaxComicInfoBytes { get; init; } = ComicInfoParser.DefaultMaxBytes;
+
+    /// <summary>
+    /// The PDF service: PDFs get their page count, page sizes and content kind from it. Without it (or without the native PDFium
+    /// library) PDFs are UNSUPPORTED (download only).
+    /// </summary>
+    public PdfService? Pdf { get; init; }
 }
 
 /// <summary>The result of <see cref="BookAnalyzer.Analyze"/>. Never null; failures are expressed by <see cref="Status"/>.</summary>
@@ -144,4 +152,16 @@ public sealed class BookAnalysis
 
     /// <summary>The entry name the ComicInfo was read from.</summary>
     public string? ComicInfoEntryName { get; init; }
+
+    /// <summary>For PDF and EPUB: comic (image pages), text book or unknown; null for comic archives</summary>
+    public BookContentKind? ContentKind { get; init; }
+
+    /// <summary>The PDF analysis (pages sizes, document information, outline), for PDFs</summary>
+    public PdfDocumentInfo? Pdf { get; init; }
+
+    /// <summary>The EPUB package (metadata, cover, spine), for EPUBs whose structure could be read</summary>
+    public EpubPackage? Epub { get; init; }
+
+    /// <summary>The entry the cover is made from when it is not a page (the cover image of a text EPUB)</summary>
+    public string? CoverEntryName { get; init; }
 }
