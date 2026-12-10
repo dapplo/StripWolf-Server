@@ -280,7 +280,8 @@ a.chip:hover { text-decoration: none; background: var(--border); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--card-w), 1fr)); gap: 18px 14px; }
 @media (max-width: 600px) { :root { --card-w: 104px; } .grid { gap: 14px 10px; } }
 
-.card { position: relative; min-width: 0; content-visibility: auto; contain-intrinsic-size: auto 260px; }
+.card { position: relative; min-width: 0; content-visibility: auto; contain-intrinsic-size: auto calc(var(--card-w) * 4 / 3 + 64px); }
+.shelf-track .card { content-visibility: visible; }
 .card-link { display: block; color: var(--text); }
 .card-link:hover { text-decoration: none; }
 .card-link:hover .cover img { filter: brightness(1.08); }
@@ -360,9 +361,14 @@ progress::-moz-progress-bar { background: var(--accent); }
 .detail h1 { margin-bottom: 4px; overflow-wrap: anywhere; }
 .detail .subtitle { color: var(--text-muted); margin-bottom: 12px; }
 @media (max-width: 640px) {
-    .detail { grid-template-columns: 110px 1fr; gap: 14px; }
+    /* phone: small cover floated next to the title, everything else full width below */
+    .detail { display: block; }
+    .detail > .cover { float: left; width: 112px; margin: 0 14px 10px 0; }
     .detail h1 { font-size: 1.25rem; }
-    .detail .detail-wide { grid-column: 1 / -1; }
+    .detail .btn-row, .detail .meta, .detail .panel { clear: both; }
+    .detail .btn-row { padding-top: 4px; }
+    .detail .btn-row .btn { flex: 1 1 auto; }
+    .detail::after { content: ""; display: block; clear: both; }
 }
 .meta { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 14px 0; }
 .meta dt { color: var(--text-muted); font-size: .875rem; }
@@ -530,3 +536,6 @@ table.table { width: 100%; border-collapse: collapse; }
 .grid > div { scroll-margin-top: calc(var(--appbar-h) + 12px); }
 .field input[type="checkbox"], .field-row input[type="checkbox"] { width: 18px; flex: none; }
 .field > .lock-toggle { justify-self: end; }
+.grid-2 { align-items: start; }
+.field { align-content: start; }
+.check input { flex: none; }
