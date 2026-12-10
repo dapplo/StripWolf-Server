@@ -178,7 +178,29 @@ public static class Text
     public static string Role(string role) => role.Length == 0 ? role : char.ToUpperInvariant(role[0]) + role[1..];
     public const string NotReadable = "This book cannot be read in the browser yet.";
     public static string NotReadableReason(string status, string profile) =>
-        status != "READY" ? $"Media status: {MediaStatus(status)}." : profile is "PDF" or "EPUB" ? $"{profile} books are only available for download for now." : "The book has no pages.";
+        status != "READY" ? $"Media status: {MediaStatus(status)}." : "The book has no pages.";
+
+    // PDF and EPUB
+    public const string TextBookNote = "This is a text book; download it to read.";
+    public const string TextPdfNote = "This PDF is mostly text. Its pages are shown as images, which suits comics better than text.";
+    public const string DownloadCbz = "Download as CBZ";
+    public const string PrepareCbz = "Prepare CBZ download";
+    public const string CbzFailed = "The conversion to CBZ failed.";
+    public const string ConvertedNote = "This CBZ was converted by the server from a PDF or EPUB; the original stays in its library.";
+    public static string Converting(int done, int total) => total > 0 ? $"Converting to CBZ: {done} of {total} pages…" : "Converting to CBZ…";
+
+    /// <summary>The format line of a book: "Comic archive", "PDF (comic)", "Book (text)" …</summary>
+    public static string FormatName(MediaDto media) => (media.MediaProfile, media.ContentKind) switch
+    {
+        ("DIVINA", _) => "Comic archive",
+        ("PDF", "COMIC") => "PDF (comic)",
+        ("PDF", "TEXT") => "PDF (text)",
+        ("PDF", _) => "PDF",
+        ("EPUB", "TEXT") => "Book (text)",
+        ("EPUB", "COMIC") => "EPUB (comic)",
+        ("EPUB", _) => "EPUB",
+        _ => media.MediaType,
+    };
 
     // editors
     public const string Save = "Save";
@@ -414,6 +436,15 @@ public static class Text
     public const string ReadOnly = "Read-only";
     public const string ReadOnlyHint = "StripWolf never changes files in this library";
     public const string WritableBadge = "Writable";
+    public const string ConvertLegend = "PDF and EPUB";
+    public const string ConvertToCbz = "Convert PDFs and comic EPUBs to CBZ";
+    public const string ConvertToCbzHint = "After each scan the server converts them, one at a time in the background, and stores each CBZ as a book of its own that replaces the original in lists. Originals are never changed or deleted. Needs a writable place to store the CBZ files.";
+    public const string ConvertTarget = "Store the CBZ files in";
+    public const string ConvertNextToOriginals = "This library, next to the originals";
+    public const string ConvertTargetHint = "Next to the originals needs this library to be writable; otherwise choose a writable library.";
+    public const string ConvertTextBooks = "Convert text PDFs too";
+    public const string ConvertTextBooksHint = "PDFs that are mostly text become images of their pages. Text EPUBs are never converted.";
+    public const string ConvertNeedsTarget = "Converting to CBZ needs a writable place: make this library writable or choose a writable library to store the CBZ files in.";
     public const string Upload = "Upload";
     public const string UploadTitle = "Upload comics";
     public const string UploadIntro = "Add CBZ, CBR, CB7, CBT, PDF or EPUB files to a writable library. Uploads keep running while you browse; do not close the tab until they are done.";

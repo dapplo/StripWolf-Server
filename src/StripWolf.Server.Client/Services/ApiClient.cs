@@ -333,6 +333,21 @@ public sealed class ApiClient(HttpClient http)
         }
     }
 
+    /// <summary>The state of a book's conversion to CBZ (PDFs and comic EPUBs)</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.ConversionStatusDto> ConversionAsync(string bookId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/books/{Esc(bookId)}/conversion", Sw.ConversionStatusDto, ct);
+
+    /// <summary>Starts (or moves up) the conversion of a book to CBZ; answers its state (202 while it runs, 200 when ready)</summary>
+    public async Task<StripWolf.Server.Contracts.StripWolf.ConversionStatusDto> StartConversionAsync(string bookId, CancellationToken ct = default)
+    {
+        using var response = await http.PostAsync($"api/stripwolf/v1/books/{Esc(bookId)}/conversion", null, ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(Sw.ConversionStatusDto, ct))!;
+    }
+
+    /// <summary>The URL that downloads a book as CBZ (once its conversion is ready)</summary>
+    public static string CbzUrl(string bookId) => $"api/stripwolf/v1/books/{Esc(bookId)}/file?format=cbz";
+
     public Task DeleteBookFileAsync(string bookId) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/books/{Esc(bookId)}");
 
     /// <summary>Admins: the books hidden because an upload superseded them</summary>

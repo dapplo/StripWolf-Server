@@ -1,7 +1,7 @@
 'use strict';
 const { step, api, waitFor, signIn, shot, newPage, allow, timings, admin, reader, libraryRoot, kidsRoot, assert } = require('./e2e.js');
 
-const EXPECTED_BOOKS = 22; // 19 generated CBZ + CBR + CB7 + PDF
+const EXPECTED_BOOKS = 22; // 19 generated CBZ + CBR + CB7 + a PDF without pages
 const state0 = {};
 
 // The client asks GET /api/v2/users/me on start to learn whether it is signed in: 401 is the documented "no" answer
@@ -50,7 +50,7 @@ step('create-library-and-scan', async (state) => {
   ]);
   assert.equal(created.status(), 200);
   state.libraryId = (await created.json()).id;
-  // the unsupported PDF has no cover: its thumbnails answer 404 (as Komga) and the client shows an empty cover
+  // the PDF without pages has no cover: its thumbnails answer 404 (as Komga) and the client shows an empty cover
   await page.locator('#main').getByRole('link', { name: 'Comics' }).waitFor();
   // the creation queues a scan; wait until every book is analyzed
   await waitFor(async () => {
@@ -63,7 +63,7 @@ step('create-library-and-scan', async (state) => {
   const manual = books.find((b) => b.name === 'Manual');
   allow(404, new RegExp(`^/api/v1/(books/${manual.id}|series/${manual.seriesId})/thumbnail$`));
   const statuses = Object.fromEntries(books.map((b) => [b.name, b.media.status]));
-  assert.equal(statuses['Manual'], 'UNSUPPORTED');
+  assert.equal(statuses['Manual'], 'ERROR'); // PDFium reads it: a PDF without pages
   assert.equal(statuses['Fixture 01'], 'READY');
   assert.equal(statuses['Fixture 02'], 'READY');
   assert.equal(books.filter((b) => b.media.status === 'READY').length, EXPECTED_BOOKS - 1);
@@ -755,6 +755,8 @@ step('uploads', async (state) => {
   await page.goto('/');
   await page.locator('#nav').getByRole('link', { name: 'Upload', exact: true }).click();
   await page.getByRole('heading', { name: 'Upload comics' }).waitFor();
+  // the libraries come with the capabilities, after the page shows
+  await page.locator('#upload-library option').first().waitFor({ state: 'attached' });
   assert.equal(await page.locator('#upload-library option').count(), 1, 'only the writable library is offered');
   await page.fill('#upload-series', 'E2E Uploads');
 
@@ -868,6 +870,175 @@ step('uploads', async (state) => {
   await shot(mobile, 'upload');
   await assertNoOverflow(mobile, 'upload');
   await mobile.context().close();
+});
+
+const docsRoot = path.join(path.dirname(path.resolve(libraryRoot)), 'docs');
+
+/** One entry of a ZIP file (from its central directory; stored or deflated) */
+function zipEntry(zip, name) {
+  for (let i = zip.lastIndexOf(Buffer.from('PK\u0001\u0002', 'latin1')); i >= 0; i = zip.lastIndexOf(Buffer.from('PK\u0001\u0002', 'latin1'), i - 1)) {
+    const nameLength = zip.readUInt16LE(i + 28);
+    if (zip.toString('utf8', i + 46, i + 46 + nameLength) !== name) {
+      continue;
+    }
+    const method = zip.readUInt16LE(i + 10);
+    const size = zip.readUInt32LE(i + 20);
+    const local = zip.readUInt32LE(i + 42);
+    const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
+    const data = zip.subarray(start, start + size);
+    return method === 8 ? require('node:zlib').inflateRawSync(data) : data;
+  }
+  throw new Error(`${name} is not in the ZIP`);
+}
+
+step('documents', async (state) => {
+  const page = state.page;
+  await page.goto('/admin/libraries');
+  await page.getByRole('button', { name: 'New library' }).click();
+  await page.fill('#lib-name', 'Documents');
+  await page.fill('#lib-root', docsRoot);
+  const [created] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Create' }).click(),
+  ]);
+  assert.equal(created.status(), 200);
+  const library = state.docsLibrary = (await created.json()).id;
+  const books = await waitFor(async () => {
+    const r = await api(page, 'GET', `/api/v1/books?library_id=${library}&unpaged=true`);
+    const list = r.json?.content ?? [];
+    return list.length === 4 && list.every((b) => !['UNKNOWN', 'OUTDATED'].includes(b.media.status)) && list;
+  }, 'the document scan', 60000);
+  const media = Object.fromEntries(books.map((b) => [b.name, [b.media.status, b.media.mediaProfile, b.media.contentKind, b.media.pagesCount]]));
+  assert.deepEqual(media['Paper Planes 01'], ['READY', 'PDF', 'COMIC', 8]);
+  assert.deepEqual(media['Paper Planes 02'], ['READY', 'EPUB', 'COMIC', 6]);
+  assert.deepEqual(media['Field Guide'], ['READY', 'PDF', 'TEXT', 6]);
+  assert.deepEqual(media['Night Train'], ['UNSUPPORTED', 'EPUB', 'TEXT', 0]);
+  const pdf = books.find((b) => b.name === 'Paper Planes 01');
+  const epub = books.find((b) => b.name === 'Paper Planes 02');
+  const novel = books.find((b) => b.name === 'Night Train');
+  const guide = books.find((b) => b.name === 'Field Guide');
+  // EPUB metadata: the series from calibre:series, the number from its index
+  assert.equal(epub.seriesTitle, 'Paper Planes');
+  assert.equal(epub.metadata.number, '2');
+
+  // the comic PDF: label, reader, pages passed through
+  await page.goto(`/book/${pdf.id}`);
+  await page.getByTestId('format').getByText('PDF (comic)').waitFor();
+  await page.getByRole('link', { name: 'Read', exact: true }).click();
+  await page.locator('.viewport .page-img').first().waitFor();
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'the first PDF page');
+  assert.equal((await readerState(page)).label, '1 / 8');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => (await readerState(page)).label === '2 / 8', 'PDF page 2');
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'PDF page 2 image');
+  await shot(page, 'reader-pdf');
+  const firstPage = await page.evaluate(async (id) => {
+    const r = await fetch(`/api/v1/books/${id}/pages/1`);
+    return { status: r.status, type: r.headers.get('content-type'), size: (await r.arrayBuffer()).byteLength };
+  }, pdf.id);
+  assert.equal(firstPage.status, 200);
+  assert.equal(firstPage.type, 'image/jpeg');
+
+  // the comic EPUB in the reader
+  await page.goto(`/book/${epub.id}`);
+  await page.getByTestId('format').getByText('EPUB (comic)').waitFor();
+  await page.goto(`/book/${epub.id}/read`);
+  await page.locator('.viewport .page-img').first().waitFor();
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'the first EPUB page');
+  assert.equal((await readerState(page)).label, '1 / 6');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => (await readerState(page)).label === '2 / 6', 'EPUB page 2');
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'EPUB page 2 image');
+  await shot(page, 'reader-epub');
+
+  // the text EPUB: download only, with a note
+  await page.goto(`/book/${novel.id}`);
+  await page.getByTestId('text-book').getByText('This is a text book; download it to read.').waitFor();
+  await page.getByTestId('format').getByText('Book (text)').waitFor();
+  assert.equal(await page.getByRole('link', { name: 'Read', exact: true }).count(), 0, 'a text EPUB has no reader');
+  assert.equal(await page.getByTestId('prepare-cbz').count(), 0, 'a text EPUB is never converted');
+  await page.getByRole('link', { name: 'Download', exact: true }).waitFor();
+  await shot(page, 'book-text-epub');
+
+  // the text PDF: readable, labelled
+  await page.goto(`/book/${guide.id}`);
+  await page.getByTestId('format').getByText('PDF (text)').waitFor();
+  await page.getByText('This PDF is mostly text.').waitFor();
+
+  // download as CBZ: prepared on request (or already, because the reader opened the PDF), then a real download
+  await page.goto(`/book/${pdf.id}`);
+  await page.getByTestId('format').waitFor();
+  if (await page.getByTestId('prepare-cbz').count()) {
+    await page.getByTestId('prepare-cbz').click();
+  }
+  await page.getByTestId('download-cbz').waitFor({ timeout: 60000 });
+  await shot(page, 'book-pdf');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('download-cbz').click()]);
+  assert.equal(download.suggestedFilename(), 'Paper Planes 01.cbz');
+  const cbz = fs.readFileSync(await download.path());
+  assert.equal(cbz.subarray(0, 4).toString('latin1'), 'PK\u0003\u0004');
+  const comicInfo = zipEntry(cbz, 'ComicInfo.xml').toString('utf8');
+  assert.ok(comicInfo.includes('Bookmark="Clouds"'), 'the outline became bookmarks');
+  assert.ok(comicInfo.includes('<Title>Paper Planes: Take-off</Title>'), 'the PDF title is used');
+  assert.ok(zipEntry(cbz, '0001.jpg').length > 1000, 'pages are named in order');
+  // the Komga download still sends the original PDF
+  const original = await page.evaluate(async (id) => {
+    const r = await fetch(`/api/v1/books/${id}/file`);
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    return { status: r.status, size: bytes.length, head: String.fromCharCode(...bytes.slice(0, 5)) };
+  }, pdf.id);
+  assert.deepEqual(original, { status: 200, size: fs.statSync(path.join(docsRoot, 'Paper Planes', 'Paper Planes 01.pdf')).size, head: '%PDF-' });
+  // the comic EPUB as CBZ through the API: 202 while it is made, then 200
+  const epubCbz = await waitFor(async () => {
+    const r = await page.evaluate(async (id) => {
+      const response = await fetch(`/api/stripwolf/v1/books/${id}/file?format=cbz`);
+      return { status: response.status, size: (await response.arrayBuffer()).byteLength };
+    }, epub.id);
+    return r.status === 200 && r;
+  }, 'the EPUB as CBZ', 60000);
+  assert.ok(epubCbz.size > 1000);
+});
+
+step('library-convert', async (state) => {
+  const page = state.page;
+  // the Documents library converts into the writable Uploads library (created by the uploads step)
+  await page.goto('/admin/libraries');
+  const panel = page.locator('section.panel', { has: page.getByRole('heading', { name: 'Documents' }) });
+  await panel.getByRole('button', { name: 'Edit' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByTestId('convert-switch').check();
+  // a read-only library cannot store its CBZs next to the originals
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await dialog.getByText('Converting to CBZ needs a writable place').waitFor();
+  await dialog.getByTestId('convert-target').selectOption({ label: 'Uploads' });
+  await shot(page, 'library-convert');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await dialog.waitFor({ state: 'detached' });
+  const library = (await api(page, 'GET', `/api/v1/libraries/${state.docsLibrary}`)).json;
+  assert.equal(library.convertToCbz, true);
+  assert.equal(library.convertTargetLibraryId, state.uploadsLibrary);
+  // the comic PDF and EPUB become CBZ books of Uploads that supersede them; the text books stay
+  const converted = await waitFor(async () => {
+    const list = (await api(page, 'GET', `/api/v1/books?library_id=${state.uploadsLibrary}&unpaged=true`)).json.content
+      .filter((b) => b.name.startsWith('Paper Planes'));
+    return list.length === 2 && list.every((b) => b.media.status === 'READY') && list;
+  }, 'the library conversion', 120000);
+  assert.ok(converted.every((b) => b.media.mediaType === 'application/zip'));
+  assert.ok(fs.existsSync(path.join(uploadRoot, 'Paper Planes', 'Paper Planes 01.cbz')));
+  assert.ok(fs.existsSync(path.join(docsRoot, 'Paper Planes', 'Paper Planes 01.pdf')), 'the original stays');
+  const left = (await api(page, 'GET', `/api/v1/books?library_id=${state.docsLibrary}&unpaged=true`)).json.content.map((b) => b.name).sort();
+  assert.deepEqual(left, ['Field Guide', 'Night Train']);
+  const cbz = converted.find((b) => b.name === 'Paper Planes 01');
+  assert.equal(cbz.media.pagesCount, 8);
+  await page.goto(`/book/${cbz.id}`);
+  await page.getByText('converted by the server from a PDF or EPUB').waitFor();
+  await page.getByTestId('format').getByText('Comic archive').waitFor();
+  // a rescan converts nothing twice
+  await api(page, 'POST', `/api/v1/libraries/${state.docsLibrary}/scan`);
+  await page.waitForTimeout(3000);
+  const again = (await api(page, 'GET', `/api/v1/books?library_id=${state.uploadsLibrary}&unpaged=true`)).json.content
+    .filter((b) => b.name.startsWith('Paper Planes'));
+  assert.deepEqual(again.map((b) => b.id).sort(), converted.map((b) => b.id).sort());
 });
 
 step('sign-out', async (state) => {

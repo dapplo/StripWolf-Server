@@ -51,7 +51,9 @@ public sealed class BookProcessor(
 
         if (analysis.Status != MediaStatus.Ready)
         {
-            logger.LogWarning("Book {BookId} ({Name}) is {Status}: {Comment} {Detail}", book.Id, book.Name, analysis.Status.ToKomgaName(), analysis.Comment, analysis.Detail);
+            // a text EPUB is download-only by design, not a problem
+            logger.Log(analysis.ContentKind == BookContentKind.Text ? LogLevel.Information : LogLevel.Warning,
+                "Book {BookId} ({Name}) is {Status}: {Comment} {Detail}", book.Id, book.Name, analysis.Status.ToKomgaName(), analysis.Comment, analysis.Detail);
         }
 
         // ComicInfo's <Pages>: types, double page, bookmark; declared dimensions only where the server measured none

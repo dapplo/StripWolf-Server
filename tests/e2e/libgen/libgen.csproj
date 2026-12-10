@@ -6,5 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="SixLabors.ImageSharp" />
+    <!-- The PDF and EPUB writer the unit tests use -->
+    <Compile Include="..\..\Shared\TestDocuments.cs" Link="Shared\TestDocuments.cs" />
   </ItemGroup>
 </Project>

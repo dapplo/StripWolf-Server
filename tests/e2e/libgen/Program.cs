@@ -3,9 +3,11 @@ using System.Text;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.PixelFormats;
+using StripWolf.Server.Tests.Shared;
 
 // Generates the E2E library: dotnet run -- <root> <kidsRoot> <fixturesDir>
-// Files for the upload step go to upload-src next to <root> (never inside a library)
+// Files for the upload step go to upload-src next to <root> (never inside a library); PDFs and EPUBs for the document steps
+// go to docs next to <root> (a library of their own)
 var root = args[0];
 var kids = args[1];
 var fixtures = args[2];
@@ -203,4 +205,16 @@ using (var zip = ZipFile.Open(bigPath, ZipArchiveMode.Create))
 WriteCbz(Path.Combine(uploadSource, "replacement.cbz"), Info("Replacement", 1, "Replacement", "A replacement file.", "Rita Re", "Drama", "Upload Press", 2024), 7, 1, 4, _ => false);
 File.WriteAllText(Path.Combine(uploadSource, "notes.txt"), "Not a comic.\n");
 File.WriteAllText(Path.Combine(uploadSource, "not-a-comic.cbz"), "<html><body>Not a comic either</body></html>\n");
+
+// the document library: a comic PDF (JPEG pages, an outline), a text PDF, a comic EPUB (fixed layout) and a text EPUB
+var docs = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar))!, "docs");
+Directory.CreateDirectory(Path.Combine(docs, "Paper Planes"));
+Directory.CreateDirectory(Path.Combine(docs, "Reading"));
+File.WriteAllBytes(Path.Combine(docs, "Paper Planes", "Paper Planes 01.pdf"), TestPdf.Images(
+    [.. Enumerable.Range(1, 8).Select(p => (Page(5, 1, p, false), 800, 1200))], "Paper Planes: Take-off", "Pia Pilot",
+    [new TestOutline("Take-off", 0), new TestOutline("Clouds", 3), new TestOutline("Landing", 6)]));
+File.WriteAllBytes(Path.Combine(docs, "Paper Planes", "Paper Planes 02.epub"), TestEpub.Comic(
+    [.. Enumerable.Range(1, 6).Select(p => Page(5, 2, p, false))], fixedLayout: true, title: "Paper Planes: Crosswind", series: "Paper Planes", seriesIndex: "2"));
+File.WriteAllBytes(Path.Combine(docs, "Reading", "Field Guide.pdf"), TestPdf.Text(6, title: "Field Guide"));
+File.WriteAllBytes(Path.Combine(docs, "Reading", "Night Train.epub"), TestEpub.Novel(4, Page(6, 1, 1, false), "Night Train"));
 Console.WriteLine("ok");

@@ -56,6 +56,21 @@ else
                 @if (Session.CanDownload)
                 {
                     <a class="btn" href="@($"api/v1/books/{Esc(_book.Id)}/file")" download><Icon Name="download" /> @Text.Download</a>
+                    @if (Convertible)
+                    {
+                        @if (_conversion is { State: "ready" })
+                        {
+                            <a class="btn" href="@ApiClient.CbzUrl(_book.Id)" download data-testid="download-cbz"><Icon Name="download" /> @Text.DownloadCbz</a>
+                        }
+                        else if (_conversion is { State: "queued" or "running" } running)
+                        {
+                            <span class="btn ghost" role="status" aria-live="polite" data-testid="cbz-progress">@Text.Converting(running.PagesDone, running.PagesTotal)</span>
+                        }
+                        else
+                        {
+                            <button type="button" class="btn" @onclick="StartConversionAsync" data-testid="prepare-cbz"><Icon Name="download" /> @Text.PrepareCbz</button>
+                        }
+                    }
                 }
                 <button type="button" class="btn" @onclick="() => _addToReadList = true"><Icon Name="readlist" /> @Text.AddToReadList</button>
                 @if (Session.IsAdmin)
@@ -79,9 +94,25 @@ else
             {
                 <p class="panel small" role="note">@Text.SupersededNote <a href="@($"book/{Esc(replacement)}")">@Text.ShowReplacement</a></p>
             }
-            @if (!Readable)
+            @if (_file is { Converted: true })
+            {
+                <p class="panel small" role="note">@Text.ConvertedNote</p>
+            }
+            @if (_conversion is { State: "failed" })
+            {
+                <p class="panel small" role="status">@Text.CbzFailed @_conversion.Error</p>
+            }
+            @if (IsTextEpub)
+            {
+                <p class="panel" role="status" data-testid="text-book">@Text.TextBookNote</p>
+            }
+            else if (!Readable)
             {
                 <p class="panel" role="status">@Text.NotReadable @Text.NotReadableReason(_book.Media.Status, _book.Media.MediaProfile)</p>
+            }
+            else if (_book.Media is { MediaProfile: "PDF", ContentKind: "TEXT" })
+            {
+                <p class="panel small" role="note">@Text.TextPdfNote</p>
             }
             <dl class="meta">
                 @if (m.ReleaseDate is { } release)
@@ -94,7 +125,7 @@ else
                 }
                 <dt>@Text.Pages</dt><dd>@pages</dd>
                 <dt>@Text.Size</dt><dd>@_book.Size</dd>
-                <dt>@Text.Format</dt><dd>@FormatName (@Text.MediaStatus(_book.Media.Status))</dd>
+                <dt>@Text.Format</dt><dd data-testid="format">@Text.FormatName(_book.Media)@(IsTextEpub ? "" : $" ({Text.MediaStatus(_book.Media.Status)})")</dd>
                 <dt>@Text.File</dt><dd class="small mono">@if (_file is { Writable: false }) { <span class="lock-note" title="@Text.ReadOnlyHint"><Icon Name="lock" /></span> }@_book.Url</dd>
                 @if (_file?.UploadedDate is { } uploaded)
                 {
@@ -226,15 +257,16 @@ else
         }
     };
 
-    private bool Readable => _book is { Media.Status: "READY", Media.PagesCount: > 0 } && _book.Media.MediaProfile is "DIVINA" or "";
+    // A READY EPUB is a comic EPUB (text EPUBs are UNSUPPORTED): its pages are images like a PDF's or an archive's
+    private bool Readable => _book is { Media.Status: "READY", Media.PagesCount: > 0 } && _book.Media.MediaProfile is "DIVINA" or "PDF" or "EPUB" or "";
 
-    private string FormatName => _book!.Media.MediaProfile switch
-    {
-        "DIVINA" => "Comic archive",
-        "PDF" => "PDF",
-        "EPUB" => "EPUB",
-        _ => _book.Media.MediaType,
-    };
+    private bool IsTextEpub => _book is { Media.MediaProfile: "EPUB", Media.ContentKind: "TEXT" };
+
+    /// <summary>PDFs and comic EPUBs can be downloaded as CBZ (converted by the server)</summary>
+    private bool Convertible => _book is { Media.Status: "READY", Media.PagesCount: > 0 }
+        && (_book.Media.MediaProfile == "PDF" || _book.Media is { MediaProfile: "EPUB", ContentKind: "COMIC" });
+
+    private StripWolf.Server.Contracts.StripWolf.ConversionStatusDto? _conversion;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -267,7 +299,42 @@ else
             _next = await next;
             _readLists = await lists;
             _file = await file;
+            _conversion = Convertible && Session.CanDownload ? await Api.ConversionAsync(Id, token) : null;
         });
+        if (_conversion is { State: "queued" or "running" })
+        {
+            _ = PollConversionAsync(token);
+        }
+    }
+
+    private async Task StartConversionAsync()
+    {
+        var token = Token;
+        if (await TryAsync(async () => _conversion = await Api.StartConversionAsync(Id, token)) && _conversion is { State: "queued" or "running" })
+        {
+            await PollConversionAsync(token);
+        }
+    }
+
+    /// <summary>Asks for the conversion state every two seconds until it is done (or the page changes)</summary>
+    private async Task PollConversionAsync(CancellationToken token)
+    {
+        try
+        {
+            while (_conversion is { State: "queued" or "running" } && !token.IsCancellationRequested)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), token);
+                _conversion = await Api.ConversionAsync(Id, token);
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException)
+        {
+            // the next visit shows the state again
+        }
     }
 
     private async Task DeleteFileAsync()

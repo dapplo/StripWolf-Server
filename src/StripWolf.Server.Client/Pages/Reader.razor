@@ -373,7 +373,7 @@
                 _error = Text.NotFoundText;
                 return;
             }
-            _readable = book.Media.Status == "READY" && book.Media.PagesCount > 0 && book.Media.MediaProfile is "DIVINA" or "";
+            _readable = book.Media.Status == "READY" && book.Media.PagesCount > 0 && book.Media.MediaProfile is "DIVINA" or "PDF" or "EPUB" or "";
             var series = Api.SeriesAsync(book.SeriesId, token);
             var pages = _readable ? await Api.PagesAsync(Id, token) : [];
             var readingDirection = (await series)?.Metadata.ReadingDirection ?? "";
