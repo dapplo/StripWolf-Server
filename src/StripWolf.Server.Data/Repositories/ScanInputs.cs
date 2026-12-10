@@ -44,7 +44,8 @@ public sealed record MediaAnalysis(
     IReadOnlyList<MediaPageInput> Pages,
     bool EpubDivinaCompatible = false,
     bool EpubIsKepub = false,
-    string? ContentKind = null);
+    string? ContentKind = null,
+    bool Solid = false);
 
 /// <summary>
 /// One analyzed page: archive entry name, media type, dimensions and size when known, and what ComicInfo's <c>Pages</c> says about

@@ -78,6 +78,13 @@ public sealed class PdfPages(PdfService pdf, ImageService images, CacheFolders c
     /// <summary>The converted CBZ of a book when it is in the cache (its use is recorded)</summary>
     public string? ConvertedFile(BookFileInfo info) => caches.Converted.TryGet(PinnedName(info)) ?? caches.Converted.TryGet(ConvertedName(info));
 
+    /// <summary>Removes the book's converted CBZs from the cache (an unreadable one)</summary>
+    public void DropConverted(BookFileInfo info)
+    {
+        caches.Converted.Remove(ConvertedName(info));
+        caches.Converted.Remove(PinnedName(info));
+    }
+
     /// <summary>One PDF page (1-based) as JPEG</summary>
     public async Task<PageContent> GetAsync(ReadableBook book, int number, PdfPriority priority, CancellationToken cancellationToken)
     {
