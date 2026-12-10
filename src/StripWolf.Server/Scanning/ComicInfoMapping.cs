@@ -97,7 +97,7 @@ public static partial class ComicInfoMapping
     /// <summary>The series values of one book (title with Komga's volume rule when <paramref name="appendVolume"/>)</summary>
     public static SeriesPatch ToSeriesPatch(ComicInfo info, bool appendVolume)
     {
-        var genres = info.Genre?.Split(',').Select(genre => genre.Trim()).Where(genre => genre.Length > 0).Distinct().ToList();
+        var genres = info.Genre?.Split(',').Select(genre => genre.Trim().ToLowerInvariant()).Where(genre => genre.Length > 0).Distinct().ToList();
         var collections = info.SeriesGroup?.Split(',').Select(group => group.Trim()).Where(group => group.Length > 0).Distinct().ToList() ?? [];
         return new SeriesPatch(
             appendVolume ? SeriesWithVolume(info.Series, info.Volume) : Blank(info.Series),

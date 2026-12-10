@@ -143,6 +143,7 @@ public static class BookEndpoints
         group.MapMethods("/{id}/metadata", [HttpMethods.Patch], async (string id, HttpContext context, MetadataRepository metadata) =>
         {
             var patch = await Http.ReadJsonAsync<BookMetadataUpdateDto>(context);
+            patch = patch with { Tags = Http.Lower(patch.Tags) };
             return await metadata.PatchBookAsync(id, patch, LibraryAccess.All, context.RequestAborted) ? Results.NoContent() : throw ApiException.NotFound();
         }).RequireAuthorization(Composition.Policies.Admin);
     }

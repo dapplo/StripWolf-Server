@@ -24,7 +24,8 @@ public static class UserEndpoints
             return TypedResults.Ok(await administration.ClaimAsync(email, password, context.RequestAborted));
         }).AllowAnonymous();
 
-        app.MapGet("/api/v1/actuator/info", () => TypedResults.Ok(new ActuatorInfoDto(new BuildInfoDto(Version))));
+        app.MapGet("/api/v1/actuator/info", () => TypedResults.Ok(new ActuatorInfoDto(new BuildInfoDto(Version))))
+            .RequireAuthorization(Composition.Policies.Admin);
 
         app.MapGet("/api/v2/users/me", (HttpContext context, SessionTokens sessions) =>
         {

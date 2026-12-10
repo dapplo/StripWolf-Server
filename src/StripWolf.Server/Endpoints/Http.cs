@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.Extensions.Options;
+using StripWolf.Server.Contracts.Json;
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Data;
 using StripWolf.Server.Infrastructure;
@@ -100,4 +101,8 @@ public static class Http
 
     public static KomgaPage<BookDto> Restrict(KomgaPage<BookDto> page, AuthenticatedUser user) =>
         user.IsAdmin ? page : page with { Content = page.Content.Select(book => Restrict(book, user)).ToList() };
+
+    /// <summary>Komga stores genres, tags and sharing labels lowercased (<c>lowerNotBlank</c>)</summary>
+    public static Optional<IReadOnlyList<string>?> Lower(Optional<IReadOnlyList<string>?> values) =>
+        values.IsSet && values.Value is { } list ? new Optional<IReadOnlyList<string>?>(list.Select(value => value.ToLowerInvariant()).ToList()) : values;
 }

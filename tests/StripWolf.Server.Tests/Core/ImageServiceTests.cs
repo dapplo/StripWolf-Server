@@ -8,6 +8,25 @@ public class ImageServiceTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    [Fact]
+    public async Task Mosaic_is_a_2x2_jpeg_with_empty_cells_for_bad_images()
+    {
+        using var service = new ImageService();
+        using var destination = new MemoryStream();
+        byte[][] sources = [CoreTestFiles.Png(300, 400, new Rgba32(255, 0, 0)), [1, 2, 3], CoreTestFiles.Jpeg(400, 300, new Rgba32(0, 0, 255)), CoreTestFiles.Png(30, 40, new Rgba32(0, 255, 0)), CoreTestFiles.Png(10, 10)];
+
+        var result = await service.CreateMosaicAsync(sources, destination, 212, 300, Token);
+
+        Assert.Equal(new ImageDetails(212, 300, "image/jpeg"), result);
+        destination.Position = 0;
+        using var image = Image.Load<Rgba32>(destination);
+        Assert.Equal((212, 300), (image.Width, image.Height));
+        Assert.True(image[20, 20].R > 200 && image[20, 20].G < 60, "top left is the red image");
+        Assert.True(image[150, 20].R < 40 && image[150, 20].B < 40 && image[150, 20].G < 40, "top right stays black");
+        Assert.True(image[20, 160].B > 200, "bottom left is the blue image");
+        Assert.True(image[110, 160].G > 200, "bottom right is the green image");
+    }
+
     [Theory]
     [InlineData(1200, 1800, 267, 400)]
     [InlineData(1800, 1200, 300, 200)]

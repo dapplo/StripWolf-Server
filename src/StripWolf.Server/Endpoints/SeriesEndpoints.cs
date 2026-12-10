@@ -109,6 +109,7 @@ public static class SeriesEndpoints
         group.MapMethods("/{id}/metadata", [HttpMethods.Patch], async (string id, HttpContext context, MetadataRepository metadata) =>
         {
             var patch = await Http.ReadJsonAsync<SeriesMetadataUpdateDto>(context);
+            patch = patch with { Genres = Http.Lower(patch.Genres), Tags = Http.Lower(patch.Tags), SharingLabels = Http.Lower(patch.SharingLabels) };
             return await metadata.PatchSeriesAsync(id, patch, LibraryAccess.All, context.RequestAborted) ? Results.NoContent() : throw ApiException.NotFound();
         }).RequireAuthorization(Composition.Policies.Admin);
     }

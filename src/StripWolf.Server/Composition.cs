@@ -35,6 +35,11 @@ public static class Composition
     {
         var options = builder.Configuration.GetSection(StripWolfOptions.Section).Get<StripWolfOptions>() ?? new StripWolfOptions();
         var services = builder.Services;
+        if (builder.Environment.IsDevelopment())
+        {
+            // The slim builder does not serve the client's files from their projects (dotnet run, integration tests)
+            builder.WebHost.UseStaticWebAssets();
+        }
         services.AddSingleton(options);
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ServerPaths>();
