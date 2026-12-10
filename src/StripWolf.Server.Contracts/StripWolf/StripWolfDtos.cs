@@ -10,7 +10,8 @@ namespace StripWolf.Server.Contracts.StripWolf;
 /// <param name="Api">The StripWolf extension API version (1)</param>
 /// <param name="Features">Feature flags, see <see cref="StripWolfFeatures"/></param>
 /// <param name="Limits">Bounds of the batch endpoints</param>
-public sealed record CapabilitiesDto(string Server, string Version, int Api, IReadOnlyList<string> Features, CapabilitiesLimitsDto Limits);
+/// <param name="Uploads">What the caller may upload (feature <c>uploads</c>)</param>
+public sealed record CapabilitiesDto(string Server, string Version, int Api, IReadOnlyList<string> Features, CapabilitiesLimitsDto Limits, UploadCapabilitiesDto? Uploads = null);
 
 /// <summary>Bounds of the StripWolf endpoints (requests beyond them are answered 400)</summary>
 /// <param name="SyncDefaultLimit">Entities per <c>sync</c> page when <c>limit</c> is absent</param>
@@ -27,6 +28,9 @@ public static class StripWolfFeatures
     public const string LibrarySeries = "librarySeries";
     public const string ThumbnailBatch = "thumbnailBatch";
     public const string ReadProgressBatch = "readProgressBatch";
+
+    /// <summary>Resumable uploads, replacing and deleting files of writable libraries (docs/stripwolf-api.md, "Uploads")</summary>
+    public const string Uploads = "uploads";
 }
 
 /// <summary>

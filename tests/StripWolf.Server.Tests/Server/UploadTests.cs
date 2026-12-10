@@ -1,0 +1,876 @@
+using System.IO.Compression;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats.Png;
+using SixLabors.ImageSharp.PixelFormats;
+using StripWolf.Server.Core.Hashing;
+using StripWolf.Server.Tests.Core;
+using StripWolf.Server.Uploads;
+
+namespace StripWolf.Server.Tests.Server;
+
+/// <summary>
+/// The upload scenario: library "Comics" (read-only, the generated comics), "Uploads" (writable, created by the server), and users:
+/// the admin, two uploaders (UPLOAD) who see everything, a reader without UPLOAD, and an uploader who cannot see "Uploads".
+/// Chunks are 64 KiB so small files need several.
+/// </summary>
+public sealed class UploadServer : TestServer, IAsyncLifetime
+{
+    public const int Chunk = 64 * 1024;
+
+    public UploadServer()
+    {
+        ConfigureUploads(this);
+    }
+
+    public static void ConfigureUploads(TestServer server)
+    {
+        server.Settings["StripWolf:UploadChunkBytes"] = Chunk.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        server.Settings["StripWolf:UploadReserveBytes"] = "0";
+        server.Settings["StripWolf:UploadMaxBytes"] = (20 * 1024 * 1024).ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    public string AdminKey { get; private set; } = "";
+    public string UploaderKey { get; private set; } = "";
+    public string UploaderId { get; private set; } = "";
+    public string Uploader2Key { get; private set; } = "";
+    public string ReaderKey { get; private set; } = "";
+    public string NarrowKey { get; private set; } = "";
+    public string ComicsId { get; private set; } = "";
+    public string UploadsId { get; private set; } = "";
+    public string UploadsPath => Path.Combine(Root, "uploads-library");
+
+    public async ValueTask InitializeAsync()
+    {
+        TestComics.WriteLibrary(LibraryPath);
+        AdminKey = await ClaimAndKeyAsync(this);
+        using var admin = WithApiKey(AdminKey);
+        ComicsId = (await JsonAsync(await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Comics", root = LibraryPath })))["id"]!.GetValue<string>();
+        // A writable library whose folder does not exist yet: the server creates it
+        UploadsId = (await JsonAsync(await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Uploads", root = UploadsPath, writable = true })))["id"]!.GetValue<string>();
+
+        (UploaderKey, UploaderId) = await UserAsync(admin, "uploader@example.com", ["UPLOAD", "PAGE_STREAMING"], null);
+        (Uploader2Key, _) = await UserAsync(admin, "uploader2@example.com", ["UPLOAD"], null);
+        (ReaderKey, _) = await UserAsync(admin, "reader@example.com", ["PAGE_STREAMING"], null);
+        (NarrowKey, _) = await UserAsync(admin, "narrow@example.com", ["UPLOAD"], [ComicsId]);
+        await WaitForIdleAsync();
+    }
+
+    public static async Task<string> ClaimAndKeyAsync(TestServer server)
+    {
+        using var anonymous = server.Anonymous();
+        using (var claim = new HttpRequestMessage(HttpMethod.Post, "/api/v1/claim"))
+        {
+            claim.Headers.Add("X-Komga-Email", AdminEmail);
+            claim.Headers.Add("X-Komga-Password", AdminPassword);
+            (await anonymous.SendAsync(claim)).EnsureSuccessStatusCode();
+        }
+        using var basic = server.WithBasic(AdminEmail, AdminPassword);
+        return (await JsonAsync(await basic.PostAsJsonAsync("/api/v2/users/me/api-keys", new { comment = "admin" })))["key"]!.GetValue<string>();
+    }
+
+    private async Task<(string Key, string Id)> UserAsync(HttpClient admin, string email, string[] roles, string[]? libraries)
+    {
+        var id = (await JsonAsync(await admin.PostAsJsonAsync("/api/v2/users", new
+        {
+            email,
+            password = "user-password-1",
+            roles,
+            sharedLibraries = new { all = libraries is null, libraryIds = libraries ?? [] },
+        })))["id"]!.GetValue<string>();
+        using var basic = WithBasic(email, "user-password-1");
+        var key = (await JsonAsync(await basic.PostAsJsonAsync("/api/v2/users/me/api-keys", new { comment = "key" })))["key"]!.GetValue<string>();
+        return (key, id);
+    }
+
+    public HttpClient Admin() => WithApiKey(AdminKey);
+
+    public HttpClient Uploader() => WithApiKey(UploaderKey);
+}
+
+/// <summary>Resumable uploads, replacing, superseding and deleting files (docs/stripwolf-api.md, "Uploads")</summary>
+public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
+{
+    private const string Base = "/api/stripwolf/v1";
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    // ---------- helpers ----------
+
+    /// <summary>A CBZ of noisy PNG pages (so it does not compress and needs several chunks)</summary>
+    public static byte[] Cbz(int pages, int seed = 1, int size = 96)
+    {
+        var random = new Random(seed);
+        using var buffer = new MemoryStream();
+        using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            for (var page = 1; page <= pages; page++)
+            {
+                using var image = new Image<Rgba32>(size, size);
+                for (var y = 0; y < size; y++)
+                {
+                    for (var x = 0; x < size; x++)
+                    {
+                        image[x, y] = new Rgba32((byte)random.Next(256), (byte)random.Next(256), (byte)random.Next(256));
+                    }
+                }
+                using var png = new MemoryStream();
+                image.Save(png, new PngEncoder());
+                using var entry = zip.CreateEntry($"{page:000}.png", CompressionLevel.NoCompression).Open();
+                entry.Write(png.ToArray());
+            }
+        }
+        return buffer.ToArray();
+    }
+
+    private static string Fixture(string name, [CallerFilePath] string callerFile = "") =>
+        Path.Combine(Path.GetDirectoryName(callerFile)!, "..", "Core", "Fixtures", name);
+
+    private static string Hash(byte[] data) => FileHasher.ComputeXxh128(data);
+
+    private static async Task<HttpResponseMessage> StartAsync(HttpClient client, object body) => await client.PostAsJsonAsync($"{Base}/uploads", body, Ct);
+
+    private static async Task<JsonNode> StartOkAsync(HttpClient client, object body)
+    {
+        using var response = await StartAsync(client, body);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal("0", response.Headers.GetValues(UploadService.OffsetHeader).Single());
+        return await TestServer.JsonAsync(response);
+    }
+
+    private static async Task<HttpResponseMessage> PatchAsync(HttpClient client, string id, long offset, ReadOnlyMemory<byte> data)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Patch, $"{Base}/uploads/{id}?offset={offset}") { Content = new ByteArrayContent(data.ToArray()) };
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        return await client.SendAsync(request, Ct);
+    }
+
+    private static async Task SendAllAsync(HttpClient client, string id, byte[] data, long from = 0)
+    {
+        for (var offset = from; offset < data.Length; offset += UploadServer.Chunk)
+        {
+            var count = (int)Math.Min(UploadServer.Chunk, data.Length - offset);
+            using var response = await PatchAsync(client, id, offset, data.AsMemory((int)offset, count));
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal((offset + count).ToString(System.Globalization.CultureInfo.InvariantCulture), response.Headers.GetValues(UploadService.OffsetHeader).Single());
+        }
+    }
+
+    private static Task<HttpResponseMessage> CompleteAsync(HttpClient client, string id) => client.PostAsync($"{Base}/uploads/{id}/complete", null, Ct);
+
+    /// <summary>Uploads a whole file and returns the status and body of complete</summary>
+    private static async Task<(HttpStatusCode Status, JsonNode? Body)> UploadAsync(HttpClient client, object start, byte[] data)
+    {
+        var session = await StartOkAsync(client, start);
+        var id = session["id"]!.GetValue<string>();
+        await SendAllAsync(client, id, data);
+        using var response = await CompleteAsync(client, id);
+        var text = await response.Content.ReadAsStringAsync(Ct);
+        return (response.StatusCode, text.Length > 0 ? JsonNode.Parse(text) : null);
+    }
+
+    private async Task<JsonNode> UploadOkAsync(HttpClient client, string? series, string fileName, byte[] data, string? replaces = null, string? libraryId = null)
+    {
+        var (status, body) = await UploadAsync(client, new { libraryId = libraryId ?? (replaces is null ? server.UploadsId : null), series, fileName, size = data.Length, xxh128 = Hash(data), replacesBookId = replaces }, data);
+        Assert.True(status is HttpStatusCode.Created or HttpStatusCode.OK, $"{status} {body}");
+        return body!;
+    }
+
+    private static async Task<HttpStatusCode> StatusOfAsync(Task<HttpResponseMessage> request)
+    {
+        using var response = await request;
+        return response.StatusCode;
+    }
+
+    private async Task<JsonNode> BookAsync(string id)
+    {
+        using var admin = server.Admin();
+        return await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/books/{id}", Ct));
+    }
+
+    private async Task<JsonNode> SeriesNamedAsync(string libraryId, string name)
+    {
+        using var admin = server.Admin();
+        var page = await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/series?library_id={libraryId}&unpaged=true", Ct));
+        return page["content"]!.AsArray().First(series => series!["name"]!.GetValue<string>() == name)!;
+    }
+
+    private async Task<List<string>> BookIdsOfSeriesAsync(HttpClient client, string seriesId)
+    {
+        var page = await TestServer.JsonAsync(await client.GetAsync($"/api/v1/series/{seriesId}/books?unpaged=true", Ct));
+        return page["content"]!.AsArray().Select(book => book!["id"]!.GetValue<string>()).ToList();
+    }
+
+    private static async Task<long> CursorAsync(HttpClient client)
+    {
+        var page = await TestServer.JsonAsync(await client.GetAsync($"{Base}/sync?limit=5000", Ct));
+        var cursor = page["cursor"]!.GetValue<long>();
+        while (page["hasMore"]!.GetValue<bool>())
+        {
+            page = await TestServer.JsonAsync(await client.GetAsync($"{Base}/sync?limit=5000&continuation={page["continuation"]!.GetValue<string>()}", Ct));
+        }
+        return cursor;
+    }
+
+    private static async Task<JsonNode> ChangesAsync(HttpClient client, long since) =>
+        await TestServer.JsonAsync(await client.GetAsync($"{Base}/sync?since={since}&limit=5000", Ct));
+
+    private static List<string> Ids(JsonNode? array) => array!.AsArray().Select(node => node is JsonObject o ? o["id"]!.GetValue<string>() : node!.GetValue<string>()).ToList();
+
+    // ---------- tests ----------
+
+    [Fact]
+    public async Task Chunked_upload_with_resume_and_hostile_names()
+    {
+        using var client = server.Uploader();
+        var data = Cbz(3, seed: 10, size: 160);
+        Assert.True(data.Length > 2 * UploadServer.Chunk);
+        var session = await StartOkAsync(client, new { libraryId = server.UploadsId, series = "../../Hostile/My  Series.", fileName = "..\\..\\My Book.cbr", size = data.Length, xxh128 = Hash(data) });
+        var id = session["id"]!.GetValue<string>();
+        Assert.Equal("My Series", session["series"]!.GetValue<string>());
+        Assert.Equal("My Book", session["fileName"]!.GetValue<string>());
+        Assert.Equal(UploadServer.Chunk, session["chunkSize"]!.GetValue<int>());
+        Assert.Equal(0, session["offset"]!.GetValue<long>());
+
+        // The temp file is private and outside every library
+        var temp = Path.Combine(server.DataPath, "uploads", id + ".part");
+        Assert.True(File.Exists(temp));
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(temp));
+        }
+
+        using (var first = await PatchAsync(client, id, 0, data.AsMemory(0, UploadServer.Chunk)))
+        {
+            Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        }
+        // A wrong offset (a lost response, a second tab): 409 and the offset to resume from
+        using (var wrong = await PatchAsync(client, id, 0, data.AsMemory(0, UploadServer.Chunk)))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, wrong.StatusCode);
+            Assert.Equal(UploadServer.Chunk.ToString(System.Globalization.CultureInfo.InvariantCulture), wrong.Headers.GetValues(UploadService.OffsetHeader).Single());
+            Assert.Equal(409, (await TestServer.JsonAsync(new HttpResponseMessage(HttpStatusCode.OK) { Content = wrong.Content }))["status"]!.GetValue<int>());
+        }
+        using (var ahead = await PatchAsync(client, id, 3 * UploadServer.Chunk, data.AsMemory(0, 10)))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, ahead.StatusCode);
+        }
+        // Resume: HEAD tells the offset
+        using (var head = await client.SendAsync(new HttpRequestMessage(HttpMethod.Head, $"{Base}/uploads/{id}"), Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, head.StatusCode);
+            Assert.Equal(UploadServer.Chunk.ToString(System.Globalization.CultureInfo.InvariantCulture), head.Headers.GetValues(UploadService.OffsetHeader).Single());
+        }
+        var state = await TestServer.JsonAsync(await client.GetAsync($"{Base}/uploads/{id}", Ct));
+        Assert.Equal(UploadServer.Chunk, state["offset"]!.GetValue<long>());
+        // Completing too early is refused and keeps the session
+        using (var early = await CompleteAsync(client, id))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, early.StatusCode);
+        }
+        // Chunks must be octet streams with an offset
+        using (var noOffset = await client.PatchAsync($"{Base}/uploads/{id}", new ByteArrayContent([1]) { Headers = { ContentType = new MediaTypeHeaderValue("application/octet-stream") } }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, noOffset.StatusCode);
+        }
+        using (var json = await client.PatchAsync($"{Base}/uploads/{id}?offset={UploadServer.Chunk}", JsonContent.Create(new { a = 1 }), Ct))
+        {
+            Assert.Equal(HttpStatusCode.UnsupportedMediaType, json.StatusCode);
+        }
+        // Another user's session does not exist for them
+        using (var other = server.WithApiKey(server.Uploader2Key))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, await StatusOfAsync(other.GetAsync($"{Base}/uploads/{id}", Ct)));
+            Assert.Equal(HttpStatusCode.NotFound, await StatusOfAsync(PatchAsync(other, id, UploadServer.Chunk, data.AsMemory(UploadServer.Chunk, 10))));
+            Assert.Equal(HttpStatusCode.NotFound, await StatusOfAsync(CompleteAsync(other, id)));
+        }
+
+        await SendAllAsync(client, id, data, UploadServer.Chunk);
+        using var complete = await CompleteAsync(client, id);
+        Assert.Equal(HttpStatusCode.Created, complete.StatusCode);
+        var book = await TestServer.JsonAsync(complete);
+        var bookId = book["id"]!.GetValue<string>();
+        Assert.Equal($"/api/v1/books/{bookId}", complete.Headers.Location!.ToString());
+        Assert.Equal("My Book.cbz", book["url"]!.GetValue<string>()); // non-admins see the file name only
+
+        var stored = Path.Combine(server.UploadsPath, "My Series", "My Book.cbz");
+        Assert.Equal(data, await File.ReadAllBytesAsync(stored, Ct));
+        Assert.False(File.Exists(temp));
+        Assert.Equal(HttpStatusCode.NotFound, await StatusOfAsync(client.GetAsync($"{Base}/uploads/{id}", Ct)));
+
+        await server.WaitForIdleAsync();
+        var analyzed = await BookAsync(bookId);
+        Assert.Equal("READY", analyzed["media"]!["status"]!.GetValue<string>());
+        Assert.Equal(3, analyzed["media"]!["pagesCount"]!.GetValue<int>());
+        Assert.Equal(stored, analyzed["url"]!.GetValue<string>());
+        var file = await TestServer.JsonAsync(await client.GetAsync($"{Base}/books/{bookId}/file", Ct));
+        Assert.Equal(server.UploaderId, file["uploadedBy"]!.GetValue<string>());
+        Assert.True(file["writable"]!.GetValue<bool>());
+        Assert.True(file["canDelete"]!.GetValue<bool>());
+
+        // The folder list offers the new series
+        var folders = await TestServer.JsonAsync(await client.GetAsync($"{Base}/libraries/{server.UploadsId}/folders", Ct));
+        Assert.Contains("My Series", folders["folders"]!.AsArray().Select(name => name!.GetValue<string>()));
+
+        // The same name again: refused before any byte is sent
+        using var again = await StartAsync(client, new { libraryId = server.UploadsId, series = "My Series", fileName = "My Book.cbz", size = data.Length });
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+    }
+
+    [Fact]
+    public async Task Size_and_hash_are_verified()
+    {
+        using var client = server.Uploader();
+        var data = Cbz(2, seed: 20);
+
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(StartAsync(client, new { libraryId = server.UploadsId, fileName = "x.cbz" })));
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(StartAsync(client, new { libraryId = server.UploadsId, fileName = "x.cbz", size = 0 })));
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(StartAsync(client, new { libraryId = server.UploadsId, fileName = "", size = 10 })));
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(StartAsync(client, new { libraryId = server.UploadsId, fileName = "x.cbz", size = 10, xxh128 = "NOT-HEX" })));
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, await StatusOfAsync(StartAsync(client, new { libraryId = server.UploadsId, fileName = "x.cbz", size = 20L * 1024 * 1024 + 1 })));
+
+        // A wrong hash: 422 and the session is gone
+        var session = await StartOkAsync(client, new { libraryId = server.UploadsId, series = "Hashes", fileName = "bad.cbz", size = data.Length, xxh128 = new string('0', 32) });
+        var id = session["id"]!.GetValue<string>();
+        await SendAllAsync(client, id, data);
+        using (var complete = await CompleteAsync(client, id))
+        {
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, complete.StatusCode);
+            Assert.Contains("XXH128", await complete.Content.ReadAsStringAsync(Ct));
+        }
+        Assert.Equal(HttpStatusCode.NotFound, await StatusOfAsync(client.GetAsync($"{Base}/uploads/{id}", Ct)));
+        Assert.False(File.Exists(Path.Combine(server.UploadsPath, "Hashes", "bad.cbz")));
+
+        // More bytes than declared: 413, nothing of that chunk is kept
+        session = await StartOkAsync(client, new { libraryId = server.UploadsId, series = "Hashes", fileName = "short.cbz", size = 100 });
+        id = session["id"]!.GetValue<string>();
+        using (var tooMuch = await PatchAsync(client, id, 0, data.AsMemory(0, 101)))
+        {
+            Assert.Equal(HttpStatusCode.RequestEntityTooLarge, tooMuch.StatusCode);
+            Assert.Equal("0", tooMuch.Headers.GetValues(UploadService.OffsetHeader).Single());
+        }
+        // A chunk over the chunk size
+        var big = await StartOkAsync(client, new { libraryId = server.UploadsId, series = "Hashes", fileName = "big.cbz", size = 3 * UploadServer.Chunk });
+        using (var oversized = await PatchAsync(client, big["id"]!.GetValue<string>(), 0, new byte[UploadServer.Chunk + 1]))
+        {
+            Assert.Equal(HttpStatusCode.RequestEntityTooLarge, oversized.StatusCode);
+        }
+        Assert.Equal(0, (await TestServer.JsonAsync(await client.GetAsync($"{Base}/uploads/{big["id"]!.GetValue<string>()}", Ct)))["offset"]!.GetValue<long>());
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(client.DeleteAsync($"{Base}/uploads/{big["id"]!.GetValue<string>()}", Ct)));
+
+        // Fewer bytes than declared cannot be completed
+        await SendAllAsync(client, id, data.AsSpan(0, 60).ToArray());
+        using (var incomplete = await CompleteAsync(client, id))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, incomplete.StatusCode);
+            Assert.Equal("60", incomplete.Headers.GetValues(UploadService.OffsetHeader).Single());
+        }
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(client.DeleteAsync($"{Base}/uploads/{id}", Ct)));
+        Assert.False(File.Exists(Path.Combine(server.DataPath, "uploads", id + ".part")));
+        Assert.Equal(HttpStatusCode.NotFound, await StatusOfAsync(client.DeleteAsync($"{Base}/uploads/{id}", Ct)));
+    }
+
+    [Fact]
+    public async Task The_content_decides_not_the_name()
+    {
+        using var client = server.Uploader();
+        async Task<HttpStatusCode> Upload(string name, byte[] data, string series = "Checks")
+        {
+            var (status, _) = await UploadAsync(client, new { libraryId = server.UploadsId, series, fileName = name, size = data.Length }, data);
+            return status;
+        }
+
+        var exe = new byte[4096];
+        "MZ"u8.CopyTo(exe);
+        new Random(1).NextBytes(exe.AsSpan(2));
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, await Upload("setup.cbz", exe));
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, await Upload("page.cbz", Encoding.UTF8.GetBytes("<!DOCTYPE html><html><script>alert(1)</script></html>")));
+
+        // A zip bomb: one real page and 100 MB of zeros that compress to almost nothing
+        using (var buffer = new MemoryStream())
+        {
+            using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                using (var page = zip.CreateEntry("001.jpg").Open())
+                {
+                    page.Write(CoreTestFiles.Jpeg(50, 50));
+                }
+                using var padding = zip.CreateEntry("data.bin", CompressionLevel.SmallestSize).Open();
+                var zeros = new byte[1024 * 1024];
+                for (var i = 0; i < 100; i++)
+                {
+                    padding.Write(zeros);
+                }
+            }
+            var bomb = buffer.ToArray();
+            var (bombStatus, bombBody) = await UploadAsync(client, new { libraryId = server.UploadsId, series = "Checks", fileName = "bomb.cbz", size = bomb.Length }, bomb);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, bombStatus);
+            Assert.Contains("decompression bomb", bombBody!["message"]!.GetValue<string>());
+        }
+
+        // Encrypted archives (a 7z named .cbz, a RAR named .cbr)
+        var encrypted = await File.ReadAllBytesAsync(Fixture("7zip-encrypted.7z"), Ct);
+        var (encryptedStatus, encryptedBody) = await UploadAsync(client, new { libraryId = server.UploadsId, series = "Checks", fileName = "secret.cbz", size = encrypted.Length }, encrypted);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, encryptedStatus);
+        Assert.Contains("Encrypted", encryptedBody!["message"]!.GetValue<string>());
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, await Upload("secret.cbr", await File.ReadAllBytesAsync(Fixture("rar4-encrypted.rar"), Ct)));
+
+        // A ZIP without images
+        using (var buffer = new MemoryStream())
+        {
+            using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
+            using (var text = zip.CreateEntry("readme.txt").Open())
+            {
+                text.Write("no pages"u8);
+            }
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, await Upload("empty.cbz", buffer.ToArray()));
+        }
+
+        // Nothing of the refused files reached the library
+        Assert.False(Directory.Exists(Path.Combine(server.UploadsPath, "Checks")));
+
+        // A PDF named .cbz is stored as what it is: a download-only .pdf
+        var pdf = Encoding.ASCII.GetBytes("%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n");
+        var (status, book) = await UploadAsync(client, new { libraryId = server.UploadsId, series = "Checks", fileName = "manual.cbz", size = pdf.Length }, pdf);
+        Assert.Equal(HttpStatusCode.Created, status);
+        Assert.Equal("manual.pdf", book!["url"]!.GetValue<string>());
+        Assert.True(File.Exists(Path.Combine(server.UploadsPath, "Checks", "manual.pdf")));
+        Assert.False(File.Exists(Path.Combine(server.UploadsPath, "Checks", "manual.cbz")));
+        await server.WaitForIdleAsync();
+        Assert.Equal("application/pdf", (await BookAsync(book["id"]!.GetValue<string>()))["media"]!["mediaType"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Refusals_by_role_access_and_library()
+    {
+        var data = Cbz(1, seed: 30);
+        object Body(string? library) => new { libraryId = library, series = "Refused", fileName = "x.cbz", size = data.Length };
+
+        using (var reader = server.WithApiKey(server.ReaderKey))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, await StatusOfAsync(StartAsync(reader, Body(server.UploadsId))));
+            Assert.Equal(HttpStatusCode.Forbidden, await StatusOfAsync(reader.GetAsync($"{Base}/libraries/{server.UploadsId}/folders", Ct)));
+            var capabilities = await TestServer.JsonAsync(await reader.GetAsync($"{Base}/capabilities", Ct));
+            Assert.Empty(capabilities["uploads"]!["libraryIds"]!.AsArray());
+        }
+        using (var narrow = server.WithApiKey(server.NarrowKey))
+        {
+            // A library the user cannot see does not exist for them
+            Assert.Equal(HttpStatusCode.NotFound, await StatusOfAsync(StartAsync(narrow, Body(server.UploadsId))));
+            Assert.Equal(HttpStatusCode.NotFound, await StatusOfAsync(narrow.GetAsync($"{Base}/libraries/{server.UploadsId}/folders", Ct)));
+        }
+        using var client = server.Uploader();
+        Assert.Equal(HttpStatusCode.Conflict, await StatusOfAsync(StartAsync(client, Body(server.ComicsId))));
+        Assert.Equal(HttpStatusCode.NotFound, await StatusOfAsync(StartAsync(client, Body("0NOPE0000NOPE"))));
+        Assert.Equal(HttpStatusCode.NotFound, await StatusOfAsync(StartAsync(client, Body(null))));
+        Assert.Equal(HttpStatusCode.NotFound, await StatusOfAsync(StartAsync(client, Body("../etc"))));
+        Assert.Equal(HttpStatusCode.Unauthorized, await StatusOfAsync(server.Anonymous().PostAsJsonAsync($"{Base}/uploads", Body(server.UploadsId), Ct)));
+        Assert.Equal(HttpStatusCode.NotFound, await StatusOfAsync(client.GetAsync($"{Base}/uploads/..%2F..%2Fsecret.key", Ct)));
+
+        var capabilitiesOk = await TestServer.JsonAsync(await client.GetAsync($"{Base}/capabilities", Ct));
+        Assert.Equal([server.UploadsId], capabilitiesOk["uploads"]!["libraryIds"]!.AsArray().Select(id => id!.GetValue<string>()));
+
+        // At most 3 open sessions per user
+        var ids = new List<string>();
+        for (var i = 0; i < 3; i++)
+        {
+            ids.Add((await StartOkAsync(client, new { libraryId = server.UploadsId, series = "Limit", fileName = $"l{i}.cbz", size = 10 }))["id"]!.GetValue<string>());
+        }
+        Assert.Equal(HttpStatusCode.TooManyRequests, await StatusOfAsync(StartAsync(client, new { libraryId = server.UploadsId, series = "Limit", fileName = "l4.cbz", size = 10 })));
+        foreach (var id in ids)
+        {
+            Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(client.DeleteAsync($"{Base}/uploads/{id}", Ct)));
+        }
+
+        // A file that appears between start and complete is never overwritten
+        var a = await StartOkAsync(client, new { libraryId = server.UploadsId, series = "Race", fileName = "same.cbz", size = data.Length });
+        var other = Cbz(1, seed: 31);
+        var b = await StartOkAsync(client, new { libraryId = server.UploadsId, series = "Race", fileName = "same.cbz", size = other.Length });
+        await SendAllAsync(client, a["id"]!.GetValue<string>(), data);
+        await SendAllAsync(client, b["id"]!.GetValue<string>(), other);
+        Assert.Equal(HttpStatusCode.Created, await StatusOfAsync(CompleteAsync(client, a["id"]!.GetValue<string>())));
+        Assert.Equal(HttpStatusCode.Conflict, await StatusOfAsync(CompleteAsync(client, b["id"]!.GetValue<string>())));
+        Assert.Equal(data, await File.ReadAllBytesAsync(Path.Combine(server.UploadsPath, "Race", "same.cbz"), Ct));
+    }
+
+    [Fact]
+    public async Task Replacing_a_book_of_a_writable_library_keeps_its_id_and_progress()
+    {
+        using var client = server.Uploader();
+        var book = await UploadOkAsync(client, "Replace Me", "Issue 1.cbz", Cbz(3, seed: 40));
+        var id = book["id"]!.GetValue<string>();
+        await server.WaitForIdleAsync();
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(client.PatchAsJsonAsync($"/api/v1/books/{id}/read-progress", new { page = 2 }, Ct)));
+
+        // Only the uploader and admins may replace it
+        using (var other = server.WithApiKey(server.Uploader2Key))
+        {
+            var data = Cbz(1, seed: 41);
+            Assert.Equal(HttpStatusCode.Forbidden, await StatusOfAsync(StartAsync(other, new { replacesBookId = id, fileName = "x.cbz", size = data.Length })));
+            var file = await TestServer.JsonAsync(await other.GetAsync($"{Base}/books/{id}/file", Ct));
+            Assert.False(file["canReplace"]!.GetValue<bool>());
+            Assert.False(file["canDelete"]!.GetValue<bool>());
+        }
+        // ... in the book's own library
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(StartAsync(client, new { libraryId = server.ComicsId, replacesBookId = id, fileName = "x.cbz", size = 10 })));
+
+        var replacement = Cbz(4, seed: 42);
+        var replaced = await UploadOkAsync(client, null, "whatever name.cbz", replacement, replaces: id);
+        Assert.Equal(id, replaced["id"]!.GetValue<string>());
+        var path = Path.Combine(server.UploadsPath, "Replace Me", "Issue 1.cbz");
+        Assert.Equal(replacement, await File.ReadAllBytesAsync(path, Ct));
+        Assert.Single(Directory.GetFiles(Path.Combine(server.UploadsPath, "Replace Me")));
+
+        await server.WaitForIdleAsync();
+        var after = await TestServer.JsonAsync(await client.GetAsync($"/api/v1/books/{id}", Ct));
+        Assert.Equal(4, after["media"]!["pagesCount"]!.GetValue<int>());
+        Assert.Equal("READY", after["media"]!["status"]!.GetValue<string>());
+        Assert.Equal(2, after["readProgress"]!["page"]!.GetValue<int>());
+
+        // A replacement of another format renames the file, the book stays the same
+        var tar = new byte[0];
+        using (var folder = new TempFolder())
+        {
+            CoreTestFiles.WriteTar(folder.File("x.cbt"), [("001.png", CoreTestFiles.Png(40, 40)), ("002.png", CoreTestFiles.Png(40, 40))]);
+            tar = await File.ReadAllBytesAsync(folder.File("x.cbt"), Ct);
+        }
+        Assert.Equal(id, (await UploadOkAsync(client, null, "x.cbz", tar, replaces: id))["id"]!.GetValue<string>());
+        Assert.False(File.Exists(path));
+        Assert.True(File.Exists(Path.Combine(server.UploadsPath, "Replace Me", "Issue 1.cbt")));
+        await server.WaitForIdleAsync();
+        var renamed = await BookAsync(id);
+        Assert.EndsWith("Issue 1.cbt", renamed["url"]!.GetValue<string>());
+        Assert.Equal(2, renamed["media"]!["pagesCount"]!.GetValue<int>());
+        Assert.False(renamed["deleted"]!.GetValue<bool>());
+        // A rescan of the writable library keeps everything
+        using var admin = server.Admin();
+        Assert.Equal(HttpStatusCode.Accepted, await StatusOfAsync(admin.PostAsync($"/api/v1/libraries/{server.UploadsId}/scan", null, Ct)));
+        await server.WaitForIdleAsync();
+        Assert.False((await BookAsync(id))["deleted"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task Superseding_a_book_of_a_read_only_library_hides_the_original_until_the_replacement_is_deleted()
+    {
+        var alpha = await SeriesNamedAsync(server.ComicsId, "Alpha");
+        var alphaId = alpha["id"]!.GetValue<string>();
+        using var admin = server.Admin();
+        var originals = await BookIdsOfSeriesAsync(admin, alphaId);
+        var originalId = originals[0];
+        var originalPath = (await BookAsync(originalId))["url"]!.GetValue<string>();
+        var originalBytes = await File.ReadAllBytesAsync(originalPath, Ct);
+
+        using var client = server.Uploader();
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(client.PatchAsJsonAsync($"/api/v1/books/{originalId}/read-progress", new { page = 2 }, Ct)));
+        var cursor = await CursorAsync(client);
+
+        // A read-only original needs a writable target library
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(StartAsync(client, new { replacesBookId = originalId, fileName = "a.cbz", size = 10 })));
+        Assert.Equal(HttpStatusCode.NotFound, await StatusOfAsync(StartAsync(client, new { libraryId = server.UploadsId, replacesBookId = "0NOPE0000NOPE", fileName = "a.cbz", size = 10 })));
+
+        // Same page count (3): the progress carries over completely; no series given: the original's folder name
+        var replacement = await UploadOkAsync(client, null, "Alpha 001 (fixed).cbz", Cbz(3, seed: 50), replaces: originalId, libraryId: server.UploadsId);
+        var replacementId = replacement["id"]!.GetValue<string>();
+        Assert.NotEqual(originalId, replacementId);
+        Assert.True(File.Exists(Path.Combine(server.UploadsPath, "Alpha", "Alpha 001 (fixed).cbz")));
+        Assert.Equal(originalBytes, await File.ReadAllBytesAsync(originalPath, Ct));
+        Assert.Equal(2, replacement["readProgress"]!["page"]!.GetValue<int>());
+
+        // A second replacement of the same original is refused (replace the replacement instead)
+        Assert.Equal(HttpStatusCode.Conflict, await StatusOfAsync(StartAsync(client, new { libraryId = server.UploadsId, replacesBookId = originalId, fileName = "b.cbz", size = 10 })));
+
+        // Hidden from lists, search, on-deck and sync; still reachable by id
+        Assert.DoesNotContain(originalId, await BookIdsOfSeriesAsync(client, alphaId));
+        Assert.DoesNotContain(originalId, Ids((await TestServer.JsonAsync(await client.GetAsync("/api/v1/books?unpaged=true", Ct)))["content"]));
+        Assert.Equal(HttpStatusCode.OK, await StatusOfAsync(client.GetAsync($"/api/v1/books/{originalId}", Ct)));
+        Assert.Equal(1, (await SeriesNamedAsync(server.ComicsId, "Alpha"))["booksCount"]!.GetValue<int>());
+        var superseded = await TestServer.JsonAsync(await admin.GetAsync("/api/v1/books?superseded=true&unpaged=true", Ct));
+        Assert.Equal([originalId], Ids(superseded["content"]));
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusOfAsync(client.GetAsync("/api/v1/books?superseded=true", Ct)));
+        var changes = await ChangesAsync(client, cursor);
+        Assert.Contains(originalId, Ids(changes["deleted"]!["books"]));
+        Assert.Contains(replacementId, Ids(changes["books"]));
+        Assert.DoesNotContain(originalId, Ids(changes["books"]));
+        var full = await TestServer.JsonAsync(await client.GetAsync($"{Base}/sync?limit=5000", Ct));
+        Assert.DoesNotContain(originalId, Ids(full["books"]));
+
+        // The links, both ways
+        var originalFile = await TestServer.JsonAsync(await client.GetAsync($"{Base}/books/{originalId}/file", Ct));
+        Assert.Equal(replacementId, originalFile["supersededBy"]!.GetValue<string>());
+        Assert.False(originalFile["writable"]!.GetValue<bool>());
+        Assert.False(originalFile["canDelete"]!.GetValue<bool>());
+        Assert.False(originalFile["canReplace"]!.GetValue<bool>());
+        Assert.Equal(originalId, (await TestServer.JsonAsync(await client.GetAsync($"{Base}/books/{replacementId}/file", Ct)))["supersedes"]!.GetValue<string>());
+
+        // A user who cannot see the writable library keeps seeing the original
+        using (var narrow = server.WithApiKey(server.NarrowKey))
+        {
+            Assert.Contains(originalId, await BookIdsOfSeriesAsync(narrow, alphaId));
+        }
+
+        // Rescans of both libraries change nothing
+        Assert.Equal(HttpStatusCode.Accepted, await StatusOfAsync(admin.PostAsync($"/api/v1/libraries/{server.ComicsId}/scan", null, Ct)));
+        Assert.Equal(HttpStatusCode.Accepted, await StatusOfAsync(admin.PostAsync($"/api/v1/libraries/{server.UploadsId}/scan", null, Ct)));
+        await server.WaitForIdleAsync();
+        Assert.DoesNotContain(originalId, await BookIdsOfSeriesAsync(client, alphaId));
+
+        // Deleting the replacement brings the original back (and its file stays untouched)
+        cursor = await CursorAsync(client);
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(client.DeleteAsync($"{Base}/books/{replacementId}", Ct)));
+        Assert.False(Directory.Exists(Path.Combine(server.UploadsPath, "Alpha")));
+        Assert.Contains(originalId, await BookIdsOfSeriesAsync(client, alphaId));
+        Assert.Equal(2, (await SeriesNamedAsync(server.ComicsId, "Alpha"))["booksCount"]!.GetValue<int>());
+        changes = await ChangesAsync(client, cursor);
+        Assert.Contains(replacementId, Ids(changes["deleted"]!["books"]));
+        Assert.Contains(originalId, Ids(changes["books"]));
+        Assert.Equal(originalBytes, await File.ReadAllBytesAsync(originalPath, Ct));
+        Assert.Equal(HttpStatusCode.NotFound, await StatusOfAsync(client.GetAsync($"/api/v1/books/{replacementId}", Ct)));
+    }
+
+    [Fact]
+    public async Task Superseding_with_another_page_count_carries_only_the_completed_state()
+    {
+        var beta = await SeriesNamedAsync(server.ComicsId, "Beta");
+        using var admin = server.Admin();
+        var originalId = (await BookIdsOfSeriesAsync(admin, beta["id"]!.GetValue<string>()))[0];
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.PatchAsJsonAsync($"/api/v1/books/{originalId}/read-progress", new { completed = true }, Ct)));
+        using var client = server.Uploader();
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(client.PatchAsJsonAsync($"/api/v1/books/{originalId}/read-progress", new { page = 1 }, Ct)));
+
+        // The admin uploads (admins have the upload right implicitly)
+        var replacement = await UploadOkAsync(admin, "Beta Fixed", "Beta 01.cbz", Cbz(3, seed: 60), replaces: originalId, libraryId: server.UploadsId);
+        var replacementId = replacement["id"]!.GetValue<string>();
+        Assert.True(replacement["readProgress"]!["completed"]!.GetValue<bool>());
+        Assert.Equal(3, replacement["readProgress"]!["page"]!.GetValue<int>());
+        // The uploader was in the middle of a 2-page book: a 3-page book starts unread
+        Assert.True((await TestServer.JsonAsync(await client.GetAsync($"/api/v1/books/{replacementId}", Ct)))["readProgress"] is null);
+
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.DeleteAsync($"{Base}/books/{replacementId}", Ct)));
+    }
+
+    [Fact]
+    public async Task Delete_rules()
+    {
+        using var client = server.Uploader();
+        var book = await UploadOkAsync(client, "Deletable", "One.cbz", Cbz(1, seed: 70));
+        var id = book["id"]!.GetValue<string>();
+        var keep = await UploadOkAsync(client, "Deletable", "Two.cbz", Cbz(1, seed: 71));
+
+        var readOnlyBook = (await BookIdsOfSeriesAsync(client, (await SeriesNamedAsync(server.ComicsId, "Alpha"))["id"]!.GetValue<string>())).Last();
+        Assert.Equal(HttpStatusCode.Conflict, await StatusOfAsync(client.DeleteAsync($"{Base}/books/{readOnlyBook}", Ct)));
+        using (var admin = server.Admin())
+        {
+            Assert.Equal(HttpStatusCode.Conflict, await StatusOfAsync(admin.DeleteAsync($"{Base}/books/{readOnlyBook}", Ct)));
+        }
+        Assert.Equal(HttpStatusCode.NotFound, await StatusOfAsync(client.DeleteAsync($"{Base}/books/0NOPE0000NOPE", Ct)));
+        using (var reader = server.WithApiKey(server.ReaderKey))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, await StatusOfAsync(reader.DeleteAsync($"{Base}/books/{id}", Ct)));
+        }
+        using (var narrow = server.WithApiKey(server.NarrowKey))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, await StatusOfAsync(narrow.DeleteAsync($"{Base}/books/{id}", Ct)));
+        }
+        using (var other = server.WithApiKey(server.Uploader2Key))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, await StatusOfAsync(other.DeleteAsync($"{Base}/books/{id}", Ct)));
+        }
+        // Komga's file deletion stays unimplemented
+        Assert.NotEqual(HttpStatusCode.NoContent, await StatusOfAsync(client.DeleteAsync($"/api/v1/books/{id}/file", Ct)));
+
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(client.DeleteAsync($"{Base}/books/{id}", Ct)));
+        Assert.False(File.Exists(Path.Combine(server.UploadsPath, "Deletable", "One.cbz")));
+        Assert.True(File.Exists(Path.Combine(server.UploadsPath, "Deletable", "Two.cbz")));
+        Assert.Equal(HttpStatusCode.NotFound, await StatusOfAsync(client.GetAsync($"/api/v1/books/{id}", Ct)));
+
+        // Admins may delete anyone's upload
+        using (var admin = server.Admin())
+        {
+            Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.DeleteAsync($"{Base}/books/{keep["id"]!.GetValue<string>()}", Ct)));
+        }
+        Assert.False(Directory.Exists(Path.Combine(server.UploadsPath, "Deletable")));
+    }
+
+    [Fact]
+    public async Task Multipart_upload()
+    {
+        using var client = server.Uploader();
+        var data = Cbz(2, seed: 80);
+        MultipartFormDataContent Form(string? series, byte[]? file, string name = "../Direct.cbz")
+        {
+            var form = new MultipartFormDataContent();
+            if (series is not null)
+            {
+                form.Add(new StringContent(series), "series");
+            }
+            if (file is not null)
+            {
+                form.Add(new ByteArrayContent(file), "file", name);
+            }
+            return form;
+        }
+
+        using (var response = await client.PostAsync($"{Base}/libraries/{server.UploadsId}/books", Form("Direct Series", data), Ct))
+        {
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            var book = await TestServer.JsonAsync(response);
+            Assert.Equal("Direct.cbz", book["url"]!.GetValue<string>());
+        }
+        Assert.Equal(data, await File.ReadAllBytesAsync(Path.Combine(server.UploadsPath, "Direct Series", "Direct.cbz"), Ct));
+        Assert.Equal(HttpStatusCode.Conflict, await StatusOfAsync(client.PostAsync($"{Base}/libraries/{server.UploadsId}/books", Form("Direct Series", data), Ct)));
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(client.PostAsync($"{Base}/libraries/{server.UploadsId}/books", Form("Direct Series", null), Ct)));
+        Assert.Equal(HttpStatusCode.Conflict, await StatusOfAsync(client.PostAsync($"{Base}/libraries/{server.ComicsId}/books", Form("X", data), Ct)));
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, await StatusOfAsync(client.PostAsync($"{Base}/libraries/{server.UploadsId}/books", Form("X", "MZ not a comic"u8.ToArray(), "x.cbz"), Ct)));
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, await StatusOfAsync(client.PostAsync($"{Base}/libraries/{server.UploadsId}/books", new ByteArrayContent(data), Ct)));
+        using (var reader = server.WithApiKey(server.ReaderKey))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, await StatusOfAsync(reader.PostAsync($"{Base}/libraries/{server.UploadsId}/books", Form("X", data), Ct)));
+        }
+        // Larger than the limit: refused from Content-Length, before reading the body
+        using (var huge = new HttpRequestMessage(HttpMethod.Post, $"{Base}/libraries/{server.UploadsId}/books"))
+        {
+            var form = Form("X", new byte[1024]);
+            huge.Content = form;
+            await form.LoadIntoBufferAsync(Ct);
+            form.Headers.ContentLength = 21L * 1024 * 1024;
+            using var response = await client.SendAsync(huge, Ct);
+            Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
+        }
+        // No temp file is left over
+        Assert.Empty(Directory.GetFiles(Path.Combine(server.DataPath, "uploads"), "direct-*"));
+    }
+
+    [Fact]
+    public async Task Cookie_requests_need_the_csrf_header()
+    {
+        using var signIn = server.WithBasic(TestServer.AdminEmail, TestServer.AdminPassword);
+        signIn.DefaultRequestHeaders.Add("X-Requested-With", "XMLHttpRequest");
+        using var me = await signIn.GetAsync("/api/v2/users/me", Ct);
+        var cookie = me.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
+        using var browser = server.Anonymous();
+        browser.DefaultRequestHeaders.Add("Cookie", cookie);
+        var data = Cbz(1, seed: 90);
+        var body = new { libraryId = server.UploadsId, series = "Csrf", fileName = "c.cbz", size = data.Length };
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusOfAsync(browser.PostAsJsonAsync($"{Base}/uploads", body, Ct)));
+        browser.DefaultRequestHeaders.Add("X-Requested-With", "XMLHttpRequest");
+        var session = await StartOkAsync(browser, body);
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(browser.DeleteAsync($"{Base}/uploads/{session["id"]!.GetValue<string>()}", Ct)));
+    }
+
+    [Fact]
+    public async Task Writable_library_roots_are_validated()
+    {
+        using var admin = server.Admin();
+        // A read-only library needs an existing folder; a writable one may create it when the parent exists
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Missing", root = Path.Combine(server.Root, "missing") }, Ct)));
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Deep", root = Path.Combine(server.Root, "no", "parent"), writable = true }, Ct)));
+        Assert.False(Directory.Exists(Path.Combine(server.Root, "no")));
+        // Inside the data folder: never
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Data", root = Path.Combine(server.DataPath, "library"), writable = true }, Ct)));
+        Assert.False(Directory.Exists(Path.Combine(server.DataPath, "library")));
+
+        var library = await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/libraries/{server.UploadsId}", Ct));
+        Assert.True(library["writable"]!.GetValue<bool>());
+        Assert.False((await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/libraries/{server.ComicsId}", Ct)))["writable"]!.GetValue<bool>());
+
+        if (!OperatingSystem.IsWindows() && Environment.UserName != "root")
+        {
+            var locked = Path.Combine(server.Root, "locked");
+            Directory.CreateDirectory(locked);
+            File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Locked", root = locked, writable = true }, Ct)));
+            File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+}
+
+/// <summary>Upload tests that need a server of their own (expiry, restart, a full disk)</summary>
+public class UploadLifecycleTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static async Task<(string Key, string LibraryId)> SetUpAsync(TestServer server)
+    {
+        var key = await UploadServer.ClaimAndKeyAsync(server);
+        using var admin = server.WithApiKey(key);
+        var library = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Uploads", root = Path.Combine(server.Root, "uploads-library"), writable = true }, Ct));
+        return (key, library["id"]!.GetValue<string>());
+    }
+
+    private static async Task<HttpResponseMessage> PatchAsync(HttpClient client, string id, long offset, byte[] data)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Patch, $"/api/stripwolf/v1/uploads/{id}?offset={offset}") { Content = new ByteArrayContent(data) };
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        return await client.SendAsync(request, Ct);
+    }
+
+    [Fact]
+    public async Task A_session_survives_a_restart()
+    {
+        var data = UploadTests.Cbz(3, seed: 100);
+        string id, key, libraryId;
+        var first = new TestServer();
+        UploadServer.ConfigureUploads(first);
+        (key, libraryId) = await SetUpAsync(first);
+        using (var client = first.WithApiKey(key))
+        {
+            var session = await TestServer.JsonAsync(await client.PostAsJsonAsync("/api/stripwolf/v1/uploads", new { libraryId, series = "Restart", fileName = "r.cbz", size = data.Length }, Ct));
+            id = session["id"]!.GetValue<string>();
+            (await PatchAsync(client, id, 0, data[..UploadServer.Chunk])).EnsureSuccessStatusCode();
+        }
+        await first.WaitForIdleAsync();
+        using var second = await first.RestartAsync();
+        using var resumed = second.WithApiKey(key);
+        var state = await TestServer.JsonAsync(await resumed.GetAsync($"/api/stripwolf/v1/uploads/{id}", Ct));
+        Assert.Equal(UploadServer.Chunk, state["offset"]!.GetValue<long>());
+        for (var offset = UploadServer.Chunk; offset < data.Length; offset += UploadServer.Chunk)
+        {
+            (await PatchAsync(resumed, id, offset, data[offset..Math.Min(data.Length, offset + UploadServer.Chunk)])).EnsureSuccessStatusCode();
+        }
+        using var complete = await resumed.PostAsync($"/api/stripwolf/v1/uploads/{id}/complete", null, Ct);
+        Assert.Equal(HttpStatusCode.Created, complete.StatusCode);
+        Assert.Equal(data, await File.ReadAllBytesAsync(Path.Combine(second.Root, "uploads-library", "Restart", "r.cbz"), Ct));
+    }
+
+    [Fact]
+    public async Task Idle_sessions_expire_and_orphans_are_swept()
+    {
+        using var server = new TestServer();
+        UploadServer.ConfigureUploads(server);
+        server.Settings["StripWolf:UploadIdleHours"] = "0.0003"; // about one second
+        var (key, libraryId) = await SetUpAsync(server);
+        using var client = server.WithApiKey(key);
+        var session = await TestServer.JsonAsync(await client.PostAsJsonAsync("/api/stripwolf/v1/uploads", new { libraryId, fileName = "e.cbz", size = 100 }, Ct));
+        var id = session["id"]!.GetValue<string>();
+        var temp = Path.Combine(server.DataPath, "uploads", id + ".part");
+        var orphan = Path.Combine(server.DataPath, "uploads", "direct-0123.part");
+        await File.WriteAllTextAsync(orphan, "left by a crash", Ct);
+        File.SetLastWriteTimeUtc(orphan, DateTime.UtcNow.AddHours(-2));
+        Assert.True(File.Exists(temp));
+
+        await Task.Delay(TimeSpan.FromSeconds(1.5), Ct);
+        await server.Services.GetRequiredService<UploadService>().SweepAsync(startup: false, Ct);
+        Assert.False(File.Exists(temp));
+        Assert.False(File.Exists(orphan));
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/stripwolf/v1/uploads/{id}", Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task No_upload_without_free_space()
+    {
+        using var server = new TestServer();
+        UploadServer.ConfigureUploads(server);
+        server.Settings["StripWolf:UploadReserveBytes"] = (1L << 60).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var (key, libraryId) = await SetUpAsync(server);
+        using var client = server.WithApiKey(key);
+        using var response = await client.PostAsJsonAsync("/api/stripwolf/v1/uploads", new { libraryId, fileName = "s.cbz", size = 100 }, Ct);
+        Assert.Equal(HttpStatusCode.InsufficientStorage, response.StatusCode);
+        Assert.Empty(Directory.GetFiles(Path.Combine(server.DataPath, "uploads")));
+    }
+}

@@ -66,6 +66,27 @@ public sealed class StripWolfOptions
     /// </summary>
     public int PasswordIterations { get; set; } = 600_000;
 
+    /// <summary>Largest uploaded book file (bytes)</summary>
+    public long UploadMaxBytes { get; set; } = 2L * 1024 * 1024 * 1024;
+
+    /// <summary>Preferred and largest chunk of a resumable upload (<c>PATCH /api/stripwolf/v1/uploads/{id}</c>), bytes</summary>
+    public int UploadChunkBytes { get; set; } = 8 * 1024 * 1024;
+
+    /// <summary>Open upload sessions per user</summary>
+    public int UploadSessionsPerUser { get; set; } = 3;
+
+    /// <summary>Open upload sessions on the whole server</summary>
+    public int UploadSessionsTotal { get; set; } = 20;
+
+    /// <summary>An upload session that receives nothing for this many hours is deleted with its temp file</summary>
+    public double UploadIdleHours { get; set; } = 24;
+
+    /// <summary>Free space (bytes) that must stay on the data and library volumes after an upload; sessions and chunks are refused (507) below it</summary>
+    public long UploadReserveBytes { get; set; } = 1024L * 1024 * 1024;
+
+    /// <summary>Uploads verified and stored at the same time (hashing and analyzing the file); more wait</summary>
+    public int UploadWorkers { get; set; } = 2;
+
     /// <summary>Reverse proxy support (<c>X-Forwarded-For</c>, <c>X-Forwarded-Proto</c>); off by default</summary>
     public ForwardedHeadersSettings ForwardedHeaders { get; set; } = new();
 }

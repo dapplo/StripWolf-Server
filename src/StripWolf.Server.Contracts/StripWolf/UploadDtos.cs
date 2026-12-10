@@ -1,0 +1,91 @@
+namespace StripWolf.Server.Contracts.StripWolf;
+
+/// <summary>
+/// Body of <c>POST /api/stripwolf/v1/uploads</c>: starts a resumable upload session (see docs/stripwolf-api.md, "Uploads").
+/// </summary>
+/// <remarks>
+/// <see cref="Series"/> and <see cref="FileName"/> are untrusted: the server keeps only a sanitized final path component of each.
+/// The stored extension comes from the detected content, never from <see cref="FileName"/>.
+/// </remarks>
+public sealed record UploadCreateDto
+{
+    /// <summary>The writable library to store the book in (may be omitted when <see cref="ReplacesBookId"/> is a book of a writable library)</summary>
+    public string? LibraryId { get; init; }
+
+    /// <summary>Series folder name; null or empty stores a one-shot directly in the library root (or its one-shots folder)</summary>
+    public string? Series { get; init; }
+
+    /// <summary>The client's file name (its extension is ignored)</summary>
+    public string FileName { get; init; } = "";
+
+    /// <summary>The exact size of the whole file in bytes (required)</summary>
+    public long? Size { get; init; }
+
+    /// <summary>Optional XXH128 of the whole file as 32 lowercase hex characters; checked on completion</summary>
+    public string? Xxh128 { get; init; }
+
+    /// <summary>Optional: the book this upload replaces (writable library) or supersedes (read-only library)</summary>
+    public string? ReplacesBookId { get; init; }
+}
+
+/// <summary>State of an upload session (<c>POST</c>, <c>GET</c> and <c>DELETE /api/stripwolf/v1/uploads/{id}</c>)</summary>
+public sealed record UploadSessionDto
+{
+    public string Id { get; init; } = "";
+    public string LibraryId { get; init; } = "";
+
+    /// <summary>The sanitized series folder name (null for a one-shot)</summary>
+    public string? Series { get; init; }
+
+    /// <summary>The sanitized file name without extension</summary>
+    public string FileName { get; init; } = "";
+    public long Size { get; init; }
+
+    /// <summary>Bytes received so far: the offset of the next chunk</summary>
+    public long Offset { get; init; }
+
+    /// <summary>The preferred chunk size; also the largest chunk the server accepts in one request</summary>
+    public int ChunkSize { get; init; }
+
+    /// <summary>When the session expires if nothing more is received</summary>
+    public DateTime Expires { get; init; }
+    public string? ReplacesBookId { get; init; }
+}
+
+/// <summary>Upload capabilities of the caller (part of <see cref="CapabilitiesDto"/>)</summary>
+/// <param name="LibraryIds">The writable libraries the caller may upload to (empty without the UPLOAD role)</param>
+/// <param name="MaxFileBytes">Largest accepted file</param>
+/// <param name="ChunkBytes">Preferred and largest chunk of <c>PATCH uploads/{id}</c></param>
+/// <param name="MaxSessionsPerUser">Open sessions per user</param>
+public sealed record UploadCapabilitiesDto(IReadOnlyList<string> LibraryIds, long MaxFileBytes, int ChunkBytes, int MaxSessionsPerUser);
+
+/// <summary>
+/// <c>GET /api/stripwolf/v1/books/{id}/file</c>: where a book's file lives and what the caller may do with it.
+/// </summary>
+public sealed record BookFileStateDto
+{
+    public string BookId { get; init; } = "";
+    public string LibraryId { get; init; } = "";
+
+    /// <summary>The book lives in a writable library</summary>
+    public bool Writable { get; init; }
+
+    /// <summary>The caller may upload a new version (writable: replace in place; read-only: supersede)</summary>
+    public bool CanReplace { get; init; }
+
+    /// <summary>The caller may delete the file (writable library, own upload or admin)</summary>
+    public bool CanDelete { get; init; }
+
+    /// <summary>Id of the user who uploaded the file (null for files found by the scanner or when that user is gone)</summary>
+    public string? UploadedBy { get; init; }
+    public DateTime? UploadedDate { get; init; }
+
+    /// <summary>The original (in a read-only library) this book replaces, when the caller can see it</summary>
+    public string? Supersedes { get; init; }
+
+    /// <summary>The live replacement of this book, when the caller can see it (this book is then hidden from lists)</summary>
+    public string? SupersededBy { get; init; }
+}
+
+/// <summary><c>GET /api/stripwolf/v1/libraries/{id}/folders</c>: the existing series folder names of a writable library</summary>
+public sealed record LibraryFoldersDto(string LibraryId, IReadOnlyList<string> Folders);

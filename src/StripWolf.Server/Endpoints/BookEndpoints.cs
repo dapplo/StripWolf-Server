@@ -30,7 +30,14 @@ public static class BookEndpoints
         {
             var user = context.CurrentUser();
             var search = QueryConditions.Books(context);
-            var page = await books.SearchAsync(search, user.Id, user.Access, DefaultSort(Http.Paging(context), search), context.RequestAborted);
+            // StripWolf addition for admins: superseded=true lists the originals hidden by an uploaded replacement
+            var superseded = Http.Flag(context, "superseded") switch
+            {
+                true when user.IsAdmin => SupersededFilter.Only,
+                true => throw ApiException.Forbidden(),
+                _ => SupersededFilter.Hide,
+            };
+            var page = await books.SearchAsync(search, user.Id, user.Access, DefaultSort(Http.Paging(context), search), context.RequestAborted, superseded);
             return TypedResults.Ok(Http.Restrict(page, user));
         });
 

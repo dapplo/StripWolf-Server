@@ -13,7 +13,20 @@ public sealed class ServerPaths
         ThumbnailsPath = Path.Combine(DataPath, "thumbnails");
         Directory.CreateDirectory(ThumbnailsPath);
         SecretFile = Path.Combine(DataPath, "secret.key");
+        UploadsPath = Path.Combine(DataPath, "uploads");
+        if (OperatingSystem.IsWindows())
+        {
+            Directory.CreateDirectory(UploadsPath);
+        }
+        else
+        {
+            // Only the server may read half-uploaded files
+            Directory.CreateDirectory(UploadsPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
     }
+
+    /// <summary>Temp files of uploads in progress (<c>{session id}.part</c>, mode 600); never inside a library root</summary>
+    public string UploadsPath { get; }
 
     /// <summary>Canonical data folder</summary>
     public string DataPath { get; }

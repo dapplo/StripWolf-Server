@@ -17,6 +17,7 @@ using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
 using StripWolf.Server.Scanning;
 using StripWolf.Server.Security;
+using StripWolf.Server.Uploads;
 
 namespace StripWolf.Server;
 
@@ -29,6 +30,9 @@ public static class Composition
         public const string Admin = "admin";
         public const string FileDownload = "file-download";
         public const string PageStreaming = "page-streaming";
+
+        /// <summary>The UPLOAD role or ADMIN</summary>
+        public const string Upload = "upload";
     }
 
     public static WebApplicationBuilder AddStripWolf(this WebApplicationBuilder builder)
@@ -63,6 +67,7 @@ public static class Composition
         services.AddSingleton<ReadListRepository>();
         services.AddSingleton<ThumbnailRepository>();
         services.AddSingleton<SyncRepository>();
+        services.AddSingleton<UploadRepository>();
 
         // Core
         services.AddSingleton(_ => new ImageService(new ImageServiceOptions
@@ -85,7 +90,8 @@ public static class Composition
             .SetFallbackPolicy(new AuthorizationPolicyBuilder(StripWolfAuthenticationHandler.SchemeName).RequireAuthenticatedUser().Build())
             .AddPolicy(Policies.Admin, policy => policy.RequireAuthenticatedUser().RequireRole(UserRoles.Admin))
             .AddPolicy(Policies.FileDownload, policy => policy.RequireAuthenticatedUser().RequireRole(UserRoles.FileDownload))
-            .AddPolicy(Policies.PageStreaming, policy => policy.RequireAuthenticatedUser().RequireRole(UserRoles.PageStreaming));
+            .AddPolicy(Policies.PageStreaming, policy => policy.RequireAuthenticatedUser().RequireRole(UserRoles.PageStreaming))
+            .AddPolicy(Policies.Upload, policy => policy.RequireAuthenticatedUser().RequireRole(UserRoles.Upload, UserRoles.Admin));
 
         // Libraries, scanning, reading
         services.AddSingleton<LibraryRoots>();
@@ -96,6 +102,11 @@ public static class Composition
         services.AddSingleton<ArchiveCache>();
         services.AddSingleton<PageService>();
         services.AddHostedService<TaskWorker>();
+
+        // Uploads into writable libraries
+        services.AddSingleton<DiskSpace>();
+        services.AddSingleton<UploadService>();
+        services.AddHostedService<UploadSweeper>();
         services.AddHostedService<Scheduler>();
         services.Configure<HostOptions>(host => host.ShutdownTimeout = TimeSpan.FromSeconds(20));
 

@@ -14,7 +14,7 @@ public sealed class LibraryRepository(Database database)
         import_comicinfo_series_append_volume, import_epub_book, import_epub_series, import_mylar_series, import_local_artwork,
         import_barcode_isbn, scan_force_modified_time, scan_interval, scan_on_startup, scan_cbx, scan_pdf, scan_epub,
         scan_directory_exclusions, repair_extensions, convert_to_cbz, empty_trash_after_scan, series_cover, hash_files, hash_pages,
-        hash_koreader, analyze_dimensions, oneshots_directory, unavailable_date
+        hash_koreader, analyze_dimensions, oneshots_directory, unavailable_date, writable
         """;
 
     /// <summary>The libraries the caller can see, sorted by name. Remember Komga hides <c>root</c> from non-admins.</summary>
@@ -55,9 +55,9 @@ public sealed class LibraryRepository(Database database)
                     import_comicinfo_series_append_volume, import_epub_book, import_epub_series, import_mylar_series, import_local_artwork,
                     import_barcode_isbn, scan_force_modified_time, scan_interval, scan_on_startup, scan_cbx, scan_pdf, scan_epub,
                     scan_directory_exclusions, repair_extensions, convert_to_cbz, empty_trash_after_scan, series_cover, hash_files, hash_pages,
-                    hash_koreader, analyze_dimensions, oneshots_directory, created_date, last_modified_date)
+                    hash_koreader, analyze_dimensions, oneshots_directory, writable, created_date, last_modified_date)
                 VALUES ($id, $name, $root, $a1, $a2, $a3, $a4, $a5, $a6, $a7, $a8, $a9, $a10, $a11, $interval, $a12, $a13, $a14, $a15,
-                    $exclusions, $a16, $a17, $a18, $cover, $a19, $a20, $a21, $a22, $oneshots, $now, $now)
+                    $exclusions, $a16, $a17, $a18, $cover, $a19, $a20, $a21, $a22, $oneshots, $writable, $now, $now)
                 """);
             var c = creation;
             command.P("$id", id).P("$name", c.Name).P("$root", c.Root)
@@ -68,7 +68,7 @@ public sealed class LibraryRepository(Database database)
                 .P("$exclusions", JsonSerializer.Serialize(c.ScanDirectoryExclusions, KomgaJsonContext.Default.IReadOnlyListString))
                 .P("$a16", c.RepairExtensions).P("$a17", c.ConvertToCbz).P("$a18", c.EmptyTrashAfterScan).P("$cover", KomgaEnumNames.Of(c.SeriesCover))
                 .P("$a19", c.HashFiles).P("$a20", c.HashPages).P("$a21", c.HashKoreader).P("$a22", c.AnalyzeDimensions).P("$oneshots", c.OneshotsDirectory)
-                .P("$now", now);
+                .P("$writable", c.Writable).P("$now", now);
             command.ExecuteNonQuery();
             return Get(session, id)!;
         }, cancellationToken);
@@ -114,6 +114,7 @@ public sealed class LibraryRepository(Database database)
                 HashKoreader = u.HashKoreader ?? l.HashKoreader,
                 AnalyzeDimensions = u.AnalyzeDimensions ?? l.AnalyzeDimensions,
                 OneshotsDirectory = u.OneshotsDirectory.IsSet ? u.OneshotsDirectory.Value : l.OneshotsDirectory,
+                Writable = u.Writable ?? l.Writable,
             };
             var command = session.Command("""
                 UPDATE library SET name = $name, root = $root, import_comicinfo_book = $a1, import_comicinfo_series = $a2, import_comicinfo_collection = $a3,
@@ -122,7 +123,7 @@ public sealed class LibraryRepository(Database database)
                     scan_interval = $interval, scan_on_startup = $a12, scan_cbx = $a13, scan_pdf = $a14, scan_epub = $a15,
                     scan_directory_exclusions = $exclusions, repair_extensions = $a16, convert_to_cbz = $a17, empty_trash_after_scan = $a18,
                     series_cover = $cover, hash_files = $a19, hash_pages = $a20, hash_koreader = $a21, analyze_dimensions = $a22,
-                    oneshots_directory = $oneshots, last_modified_date = $now
+                    oneshots_directory = $oneshots, writable = $writable, last_modified_date = $now
                 WHERE id = $id
                 """);
             var c = merged;
@@ -134,7 +135,7 @@ public sealed class LibraryRepository(Database database)
                 .P("$exclusions", JsonSerializer.Serialize(c.ScanDirectoryExclusions, KomgaJsonContext.Default.IReadOnlyListString))
                 .P("$a16", c.RepairExtensions).P("$a17", c.ConvertToCbz).P("$a18", c.EmptyTrashAfterScan).P("$cover", KomgaEnumNames.Of(c.SeriesCover))
                 .P("$a19", c.HashFiles).P("$a20", c.HashPages).P("$a21", c.HashKoreader).P("$a22", c.AnalyzeDimensions).P("$oneshots", c.OneshotsDirectory)
-                .P("$now", session.Now());
+                .P("$writable", c.Writable).P("$now", session.Now());
             command.ExecuteNonQuery();
             return Get(session, libraryId);
         }, cancellationToken);
@@ -232,5 +233,6 @@ public sealed class LibraryRepository(Database database)
         AnalyzeDimensions = r.Bool(27),
         OneshotsDirectory = r.StrOrNull(28),
         Unavailable = !r.IsDBNull(29),
+        Writable = r.Bool(30),
     };
 }

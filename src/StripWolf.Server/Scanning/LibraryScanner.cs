@@ -94,6 +94,17 @@ public sealed class LibraryScanner(
             }
 
             var scanned = bookFiles.Select(book => ToData(book, false)).ToList();
+            if (library.Writable)
+            {
+                // An upload may have been stored after the walk listed this folder: keep books whose file exists now
+                foreach (var stored in storedBooks)
+                {
+                    if (!stored.Deleted && Path.GetDirectoryName(stored.Url) == series.Path && scanned.All(book => book.Url != stored.Url) && File.Exists(stored.Url))
+                    {
+                        scanned.Add(new DataScannedBook(stored.Url, Path.GetFileNameWithoutExtension(stored.Url), stored.FileSize, stored.FileLastModified));
+                    }
+                }
+            }
             // Books below an unreadable sub-folder are kept as they are
             foreach (var stored in storedBooks)
             {
@@ -119,6 +130,20 @@ public sealed class LibraryScanner(
                 presentSeries.Add(stored.Url);
             }
         }
+        if (library.Writable)
+        {
+            // Series created by an upload after the walk: kept while one of their books exists
+            var live = storedBooks.Where(book => !book.Deleted).GroupBy(book => book.SeriesId, StringComparer.Ordinal)
+                .ToDictionary(group => group.Key, group => group.ToList(), StringComparer.Ordinal);
+            foreach (var stored in storedSeries)
+            {
+                if (!stored.Deleted && !presentSeries.Contains(stored.Url) && live.TryGetValue(stored.Id, out var seriesBooks)
+                    && seriesBooks.Any(book => File.Exists(book.Url)))
+                {
+                    presentSeries.Add(stored.Url);
+                }
+            }
+        }
         var deleted = await scans.SoftDeleteMissingSeriesAsync(libraryId, presentSeries, cancellationToken);
 
         var toAnalyze = deep
@@ -136,6 +161,42 @@ public sealed class LibraryScanner(
         }
         logger.LogInformation("Scanned library {Library} in {Seconds:0.0} s: {Series} series folders, {Analyzed} books analyzed, {Deleted} series gone",
             library.Name, watch.Elapsed.TotalSeconds, walk.Series.Count + walk.OneShots.Count, analyzed, deleted.Count);
+    }
+
+    /// <summary>
+    /// Registers one file of a library without walking it (an upload): lists the book files of its folder and synchronizes that one
+    /// series (or the one-shot). Returns the book's id and series id, null when the file is not a book the library scans.
+    /// </summary>
+    public async Task<(string BookId, string SeriesId)?> ScanFileAsync(LibraryDto library, string path, CancellationToken cancellationToken)
+    {
+        var root = PathSafety.GetCanonicalPath(library.Root);
+        var folder = Path.GetDirectoryName(path) ?? root;
+        var name = Path.GetFileName(path);
+        if (!Accepts(library, name) || !File.Exists(path))
+        {
+            return null;
+        }
+        var oneshot = folder == root
+            || (!string.IsNullOrEmpty(library.OneshotsDirectory) && Path.GetDirectoryName(folder) == root
+                && string.Equals(Path.GetFileName(folder), library.OneshotsDirectory, StringComparison.OrdinalIgnoreCase));
+        if (oneshot)
+        {
+            var info = new FileInfo(path);
+            await ScanOneshotAsync(library.Id, new Core.Library.ScannedBook(path, name, info.Length, info.LastWriteTimeUtc), cancellationToken);
+        }
+        else
+        {
+            var books = new List<DataScannedBook>();
+            foreach (var file in new DirectoryInfo(folder).EnumerateFiles())
+            {
+                if (!file.Name.StartsWith('.') && Accepts(library, file.Name) && file.LinkTarget is null)
+                {
+                    books.Add(new DataScannedBook(file.FullName, Path.GetFileNameWithoutExtension(file.Name), file.Length, file.LastWriteTimeUtc));
+                }
+            }
+            await scans.ScanSeriesAsync(library.Id, new DataScannedSeries(folder, Path.GetFileName(folder), FolderTime(folder)), books, cancellationToken);
+        }
+        return await scans.FindBookByUrlAsync(library.Id, path, cancellationToken) is { } row ? (row.Id, row.SeriesId) : null;
     }
 
     /// <summary>Re-analyzes every book of a library, or of one series, or one book</summary>

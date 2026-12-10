@@ -121,8 +121,9 @@ internal static class MetadataWrites
     public static void RefreshSeriesAggregates(DbSession session, string seriesId)
     {
         var now = session.Now();
-        var update = session.Command("""
-            UPDATE series SET book_count = (SELECT COUNT(*) FROM book WHERE series_id = $s AND deleted_date IS NULL), last_modified_date = $now WHERE id = $s
+        var update = session.Command($"""
+            UPDATE series SET book_count = (SELECT COUNT(*) FROM book bc WHERE bc.series_id = $s AND bc.deleted_date IS NULL
+                AND {SupersedeSql.NotSuperseded("bc")}), last_modified_date = $now WHERE id = $s
             """);
         update.P("$s", seriesId).P("$now", now);
         update.ExecuteNonQuery();

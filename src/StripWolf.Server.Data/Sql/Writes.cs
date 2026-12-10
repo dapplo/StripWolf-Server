@@ -89,11 +89,11 @@ internal static class Writes
         var delete = session.Command("DELETE FROM read_progress_series WHERE series_id = $s AND ($u IS NULL OR user_id = $u)");
         delete.P("$s", seriesId).P("$u", userId);
         delete.ExecuteNonQuery();
-        var insert = session.Command("""
+        var insert = session.Command($"""
             INSERT INTO read_progress_series (user_id, series_id, read_count, in_progress_count, most_recent_read_date)
             SELECT r.user_id, b.series_id, SUM(r.completed = 1), SUM(r.completed = 0), MAX(r.read_date)
             FROM book b JOIN read_progress r ON r.book_id = b.id
-            WHERE b.series_id = $s AND b.deleted_date IS NULL AND ($u IS NULL OR r.user_id = $u)
+            WHERE b.series_id = $s AND b.deleted_date IS NULL AND {SupersedeSql.NotSuperseded("b")} AND ($u IS NULL OR r.user_id = $u)
             GROUP BY r.user_id, b.series_id
             """);
         insert.P("$s", seriesId).P("$u", userId);

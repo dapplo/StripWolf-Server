@@ -59,6 +59,12 @@ public sealed record LibraryDto
     public bool AnalyzeDimensions { get; init; } = true;
     public string? OneshotsDirectory { get; init; }
     public bool Unavailable { get; init; }
+
+    /// <summary>
+    /// StripWolf addition: a "write catalogue" that stores uploaded files. False (the default) is a read-only catalogue: the server
+    /// never creates, changes, moves or deletes anything under its root.
+    /// </summary>
+    public bool Writable { get; init; }
 }
 
 /// <summary>Body of <c>POST /api/v1/libraries</c>; omitted fields take Komga's defaults</summary>
@@ -92,6 +98,9 @@ public sealed record LibraryCreationDto
     public bool HashKoreader { get; init; }
     public bool AnalyzeDimensions { get; init; } = true;
     public string? OneshotsDirectory { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.Writable"/> (default false)</summary>
+    public bool Writable { get; init; }
 }
 
 /// <summary>
@@ -135,4 +144,7 @@ public sealed record LibraryUpdateDto
     [JsonConverter(typeof(OptionalConverter<string?>))]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public Optional<string?> OneshotsDirectory { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.Writable"/></summary>
+    public bool? Writable { get; init; }
 }

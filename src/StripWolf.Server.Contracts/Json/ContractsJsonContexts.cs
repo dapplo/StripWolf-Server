@@ -97,5 +97,10 @@ public sealed partial class KomgaJsonContext : JsonSerializerContext;
 [JsonSerializable(typeof(ReadProgressBatchRequestDto))]
 [JsonSerializable(typeof(ReadProgressBatchResponseDto))]
 [JsonSerializable(typeof(ThumbnailBatchRequestDto))]
+[JsonSerializable(typeof(UploadCreateDto))]
+[JsonSerializable(typeof(UploadSessionDto))]
+[JsonSerializable(typeof(BookFileStateDto))]
+[JsonSerializable(typeof(LibraryFoldersDto))]
+[JsonSerializable(typeof(BookDto))]
 [JsonSerializable(typeof(KomgaErrorDto))]
 public sealed partial class StripWolfJsonContext : JsonSerializerContext;

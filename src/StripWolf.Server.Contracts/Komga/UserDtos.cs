@@ -13,8 +13,11 @@ public static class UserRoles
     public const string KoreaderSync = "KOREADER_SYNC";
     public const string User = "USER";
 
+    /// <summary>StripWolf addition: may upload books into writable libraries (admins always may)</summary>
+    public const string Upload = "UPLOAD";
+
     /// <summary>Roles that can be stored (USER is implied)</summary>
-    public static readonly IReadOnlyList<string> Assignable = [Admin, FileDownload, PageStreaming, KoboSync, KoreaderSync];
+    public static readonly IReadOnlyList<string> Assignable = [Admin, FileDownload, PageStreaming, KoboSync, KoreaderSync, Upload];
 }
 
 /// <summary>Komga's <c>UserDto</c> (v2). <see cref="AgeRestriction"/> is omitted when null (Komga: <c>NON_NULL</c>).</summary>

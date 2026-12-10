@@ -35,7 +35,7 @@ public static class LibraryEndpoints
         {
             var creation = await Http.ReadJsonAsync<LibraryCreationDto>(context);
             ValidateName(creation.Name);
-            var root = await roots.ValidateAsync(creation.Root, null, context.RequestAborted);
+            var root = await roots.ValidateAsync(creation.Root, null, context.RequestAborted, creation.Writable);
             var library = await libraries.CreateAsync(creation with
             {
                 Name = creation.Name.Trim(),
@@ -49,18 +49,17 @@ public static class LibraryEndpoints
         admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, LibraryRepository libraries, LibraryRoots roots, TaskQueue queue) =>
         {
             var update = await Http.ReadJsonAsync<LibraryUpdateDto>(context);
-            if (await libraries.GetAsync(id, LibraryAccess.All, context.RequestAborted) is null)
-            {
-                throw ApiException.NotFound();
-            }
+            var current = await libraries.GetAsync(id, LibraryAccess.All, context.RequestAborted) ?? throw ApiException.NotFound();
             if (update.Name is not null)
             {
                 ValidateName(update.Name);
                 update = update with { Name = update.Name.Trim() };
             }
-            if (update.Root is not null)
+            var writable = update.Writable ?? current.Writable;
+            if (update.Root is not null || (writable && !current.Writable))
             {
-                update = update with { Root = await roots.ValidateAsync(update.Root, id, context.RequestAborted) };
+                // switching to writable checks that the server can really write to the root
+                update = update with { Root = await roots.ValidateAsync(update.Root ?? current.Root, id, context.RequestAborted, writable) };
             }
             _ = await libraries.UpdateAsync(id, update, context.RequestAborted) ?? throw ApiException.NotFound();
             queue.Enqueue(new ScanLibraryTask(id));

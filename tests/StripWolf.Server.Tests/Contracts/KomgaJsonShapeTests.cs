@@ -236,6 +236,9 @@ public class KomgaJsonShapeTests
         Assert.Equal("EVERY_12H", library["scanInterval"]!.GetValue<string>());
         Assert.Equal("FIRST_UNREAD_OR_LAST", library["seriesCover"]!.GetValue<string>());
         Assert.True(library.ContainsKey("oneshotsDirectory"));
+        // StripWolf addition after Komga's fields
+        Assert.Equal("writable", Keys(library)[^1]);
+        Assert.False(library["writable"]!.GetValue<bool>());
 
         var user = ToJson(new UserDto { Id = "U", Email = "a@b.c", Roles = ["ADMIN", "USER"] }, KomgaJsonContext.Default.UserDto);
         Assert.False(user.ContainsKey("ageRestriction"));
@@ -246,6 +249,9 @@ public class KomgaJsonShapeTests
         Assert.Equal(ScanInterval.Weekly, parsed.ScanInterval);
         Assert.Equal(SeriesCover.Last, parsed.SeriesCover);
         Assert.True(parsed.ImportComicInfoBook);
+        Assert.False(parsed.Writable);
+        Assert.True(JsonSerializer.Deserialize("""{"name":"x","root":"/r","writable":true}""", KomgaJsonContext.Default.LibraryCreationDto)!.Writable);
+        Assert.Null(JsonSerializer.Deserialize("""{"name":"x"}""", KomgaJsonContext.Default.LibraryUpdateDto)!.Writable);
     }
 
     [Fact]

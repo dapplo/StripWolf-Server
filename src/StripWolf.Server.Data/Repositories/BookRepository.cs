@@ -23,6 +23,19 @@ public sealed record BookFileInfo(
 public sealed record BookPageInfo(int Number, string FileName, string MediaType, int? Width, int? Height, long? FileSize,
     string? PageType = null, bool DoublePage = false, string? Bookmark = null);
 
+/// <summary>Which superseded books (originals replaced by an upload, see docs/architecture.md) a book search returns</summary>
+public enum SupersededFilter
+{
+    /// <summary>Leave out books with a live replacement the caller can see (the default everywhere)</summary>
+    Hide,
+
+    /// <summary>Only such books (admins: <c>GET /api/v1/books?superseded=true</c>)</summary>
+    Only,
+
+    /// <summary>Both</summary>
+    Include,
+}
+
 /// <summary>Book queries returning Komga DTOs, always for one user (read progress) and within a <see cref="LibraryAccess"/></summary>
 public sealed class BookRepository(Database database)
 {
@@ -31,9 +44,10 @@ public sealed class BookRepository(Database database)
     /// condition, full-text search, paging and Komga sorts (<c>readList.number</c> works when the condition has a readListId <c>is</c>).
     /// With a full-text search and no sort the result is sorted by relevance (as Komga).
     /// </summary>
-    public Task<KomgaPage<BookDto>> SearchAsync(SearchRequest search, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default)
+    public Task<KomgaPage<BookDto>> SearchAsync(SearchRequest search, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default,
+        SupersededFilter superseded = SupersededFilter.Hide)
     {
-        return database.ReadAsync(session => Search(session, search, userId, access, page), cancellationToken);
+        return database.ReadAsync(session => Search(session, search, userId, access, page, superseded), cancellationToken);
     }
 
     /// <summary><c>GET /api/v1/books/latest</c>: all books sorted by lastModifiedDate desc</summary>
@@ -111,7 +125,7 @@ public sealed class BookRepository(Database database)
                         (SELECT nb.id FROM book nb
                             JOIN book_metadata nbm ON nbm.book_id = nb.id
                             LEFT JOIN read_progress nr ON nr.book_id = nb.id AND nr.user_id = {user}
-                            WHERE nb.series_id = s.id AND nb.deleted_date IS NULL AND nr.book_id IS NULL
+                            WHERE nb.series_id = s.id AND nb.deleted_date IS NULL AND nr.book_id IS NULL AND {SupersedeSql.ListedFor(scoped, p, "nb")}
                             ORDER BY nbm.number_sort, nb.id
                             LIMIT 1) AS book_id
                     FROM read_progress_series rs
@@ -153,7 +167,7 @@ public sealed class BookRepository(Database database)
                 JOIN book_metadata curm ON curm.book_id = cur.id
                 WHERE b.deleted_date IS NULL AND b.id <> cur.id
                   AND (bm.number_sort {cmp} curm.number_sort OR (bm.number_sort = curm.number_sort AND b.id {cmp} cur.id))
-                  AND {AccessSql.Books(access, p)}
+                  AND {AccessSql.Books(access, p)} AND {SupersedeSql.ListedFor(access, p)}
                 ORDER BY bm.number_sort {dir}, b.id {dir}
                 LIMIT 1
                 """;
@@ -179,7 +193,7 @@ public sealed class BookRepository(Database database)
                 JOIN book b ON b.id = rb.book_id
                 JOIN book_metadata bm ON bm.book_id = b.id
                 JOIN series_metadata sm ON sm.series_id = b.series_id
-                WHERE rb.readlist_id = {list} AND {AccessSql.Books(access, p)}
+                WHERE rb.readlist_id = {list} AND {AccessSql.Books(access, p)} AND {SupersedeSql.ListedFor(access, p)}
                 ORDER BY CASE WHEN rl.ordered = 1 THEN rb.number END, bm.release_date, rb.number
                 """);
             p.ApplyTo(ids);
@@ -278,13 +292,19 @@ public sealed class BookRepository(Database database)
         return BookSql.ReadAll(session, command);
     }
 
-    private static KomgaPage<BookDto> Search(DbSession session, SearchRequest search, string userId, LibraryAccess access, PageRequest page)
+    private static KomgaPage<BookDto> Search(DbSession session, SearchRequest search, string userId, LibraryAccess access, PageRequest page, SupersededFilter superseded)
     {
         var p = new SqlParams();
         var user = p.Add(userId);
         var from = BookSql.From(user);
         var conditions = new ConditionSql(SearchTarget.Book, p, session.Now());
         var where = $"({conditions.Translate(search.Condition)}) AND {AccessSql.Books(access, p)}";
+        where += superseded switch
+        {
+            SupersededFilter.Hide => " AND " + SupersedeSql.ListedFor(access, p),
+            SupersededFilter.Only => " AND " + SupersedeSql.HiddenFor(access, p),
+            _ => "",
+        };
         var hasFullText = false;
         if (search.FullTextSearch is not null)
         {

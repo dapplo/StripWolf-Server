@@ -187,10 +187,10 @@ public sealed class SyncRepository(Database database)
         var sql = phase switch
         {
             SyncPhase.Series => $"SELECT s.id FROM series s JOIN series_metadata sm ON sm.series_id = s.id WHERE s.id > {a} AND {AccessSql.Series(access, p)} ORDER BY s.id",
-            SyncPhase.Book => $"SELECT b.id FROM book b JOIN series_metadata sm ON sm.series_id = b.series_id WHERE b.id > {a} AND {AccessSql.Books(access, p)} ORDER BY b.id",
+            SyncPhase.Book => $"SELECT b.id FROM book b JOIN series_metadata sm ON sm.series_id = b.series_id WHERE b.id > {a} AND {AccessSql.Books(access, p)} AND {SupersedeSql.ListedFor(access, p)} ORDER BY b.id",
             SyncPhase.ReadProgress => $"""
                 SELECT rp.book_id FROM read_progress rp JOIN book b ON b.id = rp.book_id JOIN series_metadata sm ON sm.series_id = b.series_id
-                WHERE rp.user_id = {p.Add(userId)} AND rp.book_id > {a} AND {AccessSql.Books(access, p)} ORDER BY rp.book_id
+                WHERE rp.user_id = {p.Add(userId)} AND rp.book_id > {a} AND {AccessSql.Books(access, p)} AND {SupersedeSql.ListedFor(access, p)} ORDER BY rp.book_id
                 """,
             // read lists and collections are filtered per item (a list is visible when one of its members is)
             SyncPhase.ReadLists => $"SELECT id FROM readlist WHERE id > {a} ORDER BY id",
@@ -205,6 +205,27 @@ public sealed class SyncRepository(Database database)
             list.Add(reader.GetString(0));
         }
         return list;
+    }
+
+    private static HashSet<string> HiddenBooks(DbSession session, IReadOnlyCollection<string> bookIds, LibraryAccess access)
+    {
+        var hidden = new HashSet<string>(StringComparer.Ordinal);
+        if (bookIds.Count == 0)
+        {
+            return hidden;
+        }
+        var p = new SqlParams();
+        using var command = session.NewCommand($"""
+            SELECT b.id FROM book b JOIN series_metadata sm ON sm.series_id = b.series_id
+            WHERE b.id IN (SELECT value FROM json_each({p.Add(Db.JsonArray(bookIds))})) AND {AccessSql.Books(access, p)} AND {SupersedeSql.HiddenFor(access, p)}
+            """);
+        p.ApplyTo(command);
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            hidden.Add(reader.GetString(0));
+        }
+        return hidden;
     }
 
     private static long MinimumCursor(DbSession session)
@@ -270,6 +291,15 @@ public sealed class SyncRepository(Database database)
                 _ => (new List<string>(), new List<string>()),
             };
             (deleted ? gone : live).Add(id);
+        }
+
+        // Books superseded by a replacement the caller sees are hidden "as if deleted": listed as deletions
+        var hidden = HiddenBooks(session, books, access);
+        if (hidden.Count > 0)
+        {
+            books.RemoveAll(hidden.Contains);
+            deletedBooks.AddRange(hidden);
+            progress.RemoveAll(hidden.Contains);
         }
 
         var progressItems = new List<SyncReadProgressDto>();

@@ -42,6 +42,8 @@ internal static class M0001Initial
             hash_koreader INTEGER NOT NULL DEFAULT 0,
             analyze_dimensions INTEGER NOT NULL DEFAULT 1,
             oneshots_directory TEXT NULL,
+            -- 1: the server may store uploaded files under the root (a "write catalogue"); 0: read-only, the server never writes there
+            writable INTEGER NOT NULL DEFAULT 0,
             unavailable_date TEXT NULL,
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL
@@ -168,9 +170,16 @@ internal static class M0001Initial
             file_hash TEXT NOT NULL DEFAULT '',
             oneshot INTEGER NOT NULL DEFAULT 0,
             deleted_date TEXT NULL,
+            -- uploads: who stored the file through the API and when (null for files found by the scanner)
+            uploaded_by TEXT NULL REFERENCES "user" (id) ON DELETE SET NULL,
+            uploaded_date TEXT NULL,
+            -- an upload that replaces a book of a read-only library: the original is hidden while this book is not deleted
+            supersedes_book_id TEXT NULL REFERENCES book (id) ON DELETE SET NULL,
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL
         );
+        CREATE INDEX ix_book_supersedes ON book (supersedes_book_id) WHERE supersedes_book_id IS NOT NULL;
+        CREATE INDEX ix_book_uploaded_by ON book (uploaded_by) WHERE uploaded_by IS NOT NULL;
         CREATE UNIQUE INDEX ux_book_library_url ON book (library_id, url);
         CREATE INDEX ix_book_series ON book (series_id, number);
         CREATE INDEX ix_book_created ON book (created_date);
@@ -356,6 +365,23 @@ internal static class M0001Initial
             last_modified_date TEXT NOT NULL
         );
         CREATE INDEX ix_api_key_user ON api_key (user_id);
+
+        -- resumable upload sessions; the bytes are in DataPath/uploads/{id}.part until the upload is completed
+        CREATE TABLE upload (
+            id TEXT PRIMARY KEY NOT NULL,
+            user_id TEXT NOT NULL REFERENCES "user" (id) ON DELETE CASCADE,
+            library_id TEXT NOT NULL REFERENCES library (id) ON DELETE CASCADE,
+            series TEXT NULL,
+            file_name TEXT NOT NULL,
+            size INTEGER NOT NULL,
+            xxh128 TEXT NULL,
+            replaces_book_id TEXT NULL,
+            received INTEGER NOT NULL DEFAULT 0,
+            created_date TEXT NOT NULL,
+            last_modified_date TEXT NOT NULL
+        );
+        CREATE INDEX ix_upload_user ON upload (user_id);
+        CREATE INDEX ix_upload_modified ON upload (last_modified_date);
 
         CREATE TABLE read_progress (
             user_id TEXT NOT NULL REFERENCES "user" (id) ON DELETE CASCADE,

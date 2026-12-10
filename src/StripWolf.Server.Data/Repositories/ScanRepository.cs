@@ -181,6 +181,11 @@ public sealed class ScanRepository(Database database)
                 SortBooks(session, touched);
                 MetadataWrites.RefreshSeriesAggregates(session, touched);
             }
+            if (restored.Count > 0)
+            {
+                // a restored replacement hides its original again
+                SupersedeSql.RefreshOriginalsOf(session, restored);
+            }
             return new SeriesScanResult(seriesId, created, added, changed, restored, deletedBooks);
         }, cancellationToken);
     }
@@ -707,6 +712,7 @@ public sealed class ScanRepository(Database database)
     private static void SoftDeleteBooks(DbSession session, IEnumerable<string> bookIds, DateTime now)
     {
         var command = session.Command("UPDATE book SET deleted_date = $now, last_modified_date = $now WHERE id = $id AND deleted_date IS NULL");
+        var deleted = new List<string>();
         foreach (var id in bookIds)
         {
             command.Parameters.Clear();
@@ -714,8 +720,11 @@ public sealed class ScanRepository(Database database)
             if (command.ExecuteNonQuery() > 0)
             {
                 Writes.Log(session, ChangeKind.Book, id);
+                deleted.Add(id);
             }
         }
+        // a deleted replacement brings its original back
+        SupersedeSql.RefreshOriginalsOf(session, deleted);
     }
 
     private static void SoftDeleteSeries(DbSession session, IEnumerable<string> seriesIds, DateTime now)
@@ -745,6 +754,7 @@ public sealed class ScanRepository(Database database)
             {
                 Writes.Log(session, ChangeKind.Book, bookId);
             }
+            SupersedeSql.RefreshOriginalsOf(session, bookIds);
         }
     }
 

@@ -1,0 +1,714 @@
+using System.Collections.Concurrent;
+using Microsoft.AspNetCore.Http.Features;
+using StripWolf.Server.Configuration;
+using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Core.Analysis;
+using StripWolf.Server.Core.Formats;
+using StripWolf.Server.Core.Hashing;
+using StripWolf.Server.Core.Library;
+using StripWolf.Server.Data;
+using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Infrastructure;
+using StripWolf.Server.Reading;
+using StripWolf.Server.Scanning;
+using StripWolf.Server.Security;
+
+namespace StripWolf.Server.Uploads;
+
+/// <summary>Free space of the volume holding a path (virtual so tests can simulate a full disk)</summary>
+public class DiskSpace
+{
+    /// <summary>Available bytes for the process on the volume of <paramref name="path"/>; long.MaxValue when unknown</summary>
+    public virtual long Available(string path)
+    {
+        try
+        {
+            return new DriveInfo(path).AvailableFreeSpace;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return long.MaxValue;
+        }
+    }
+}
+
+/// <summary>A book file to store: the verified temp file plus where it should go</summary>
+/// <param name="Library">The target library (writable; the library of <paramref name="Replaces"/> when that book lives in a writable one)</param>
+/// <param name="Series">Sanitized series folder name, null for a one-shot</param>
+/// <param name="BaseName">Sanitized file name without extension</param>
+/// <param name="Replaces">The book replaced (writable library) or superseded (read-only library)</param>
+public sealed record UploadTarget(LibraryDto Library, string? Series, string BaseName, BookFileState? Replaces);
+
+/// <summary>
+/// Uploads of book files (docs/stripwolf-api.md, "Uploads"): resumable sessions whose bytes are streamed to
+/// <c>DataPath/uploads/{id}.part</c>, and the shared pipeline that verifies a finished file (length, hash, detected format, analysis)
+/// and stores it in a writable library through <see cref="LibraryFiles"/>. Every refusal is an <see cref="ApiException"/>.
+/// </summary>
+public sealed class UploadService(
+    StripWolfOptions options,
+    ServerPaths paths,
+    DiskSpace disk,
+    UploadRepository uploads,
+    LibraryRepository libraries,
+    BookRepository books,
+    LibraryScanner scanner,
+    TaskQueue queue,
+    TimeProvider clock,
+    ILogger<UploadService> logger)
+{
+    public const string OffsetHeader = "Upload-Offset";
+    private const int CopyBufferBytes = 64 * 1024;
+
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _sessionLocks = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, int> _directUploads = new(StringComparer.Ordinal);
+    private readonly SemaphoreSlim _workers = new(Math.Clamp(options.UploadWorkers, 1, 8));
+
+    public long MaxBytes => Math.Max(1, options.UploadMaxBytes);
+
+    public int ChunkBytes => Math.Clamp(options.UploadChunkBytes, 64 * 1024, 64 * 1024 * 1024);
+
+    public TimeSpan Idle => TimeSpan.FromHours(options.UploadIdleHours > 0 ? options.UploadIdleHours : 24);
+
+    /// <summary>Whether the user may upload at all (the UPLOAD role; admins always)</summary>
+    public static bool MayUpload(AuthenticatedUser user) => user.IsAdmin || user.HasRole(UserRoles.Upload);
+
+    /// <summary>The writable libraries the user can see and upload to</summary>
+    public async Task<List<LibraryDto>> UploadLibrariesAsync(AuthenticatedUser user, CancellationToken cancellationToken)
+    {
+        if (!MayUpload(user))
+        {
+            return [];
+        }
+        return (await libraries.ListAsync(user.Access, cancellationToken)).Where(library => library.Writable && !library.Unavailable).ToList();
+    }
+
+    public string TempFile(string sessionId) => Path.Join(paths.UploadsPath, sessionId + ".part");
+
+    public UploadSessionDto ToDto(UploadSessionRow row) => new()
+    {
+        Id = row.Id,
+        LibraryId = row.LibraryId,
+        Series = row.Series,
+        FileName = row.FileName,
+        Size = row.Size,
+        Offset = row.Received,
+        ChunkSize = ChunkBytes,
+        Expires = row.LastModified + Idle,
+        ReplacesBookId = row.ReplacesBookId,
+    };
+
+    /// <summary><c>POST /uploads</c>: validates everything that can be checked before the bytes arrive and creates the session and its empty temp file</summary>
+    public async Task<UploadSessionRow> CreateAsync(AuthenticatedUser user, UploadCreateDto request, CancellationToken cancellationToken)
+    {
+        if (request.Size is not { } size || size <= 0)
+        {
+            throw ApiException.BadRequest("size (the file size in bytes) is required");
+        }
+        if (size > MaxBytes)
+        {
+            throw new ApiException(StatusCodes.Status413PayloadTooLarge, $"Files are limited to {MaxBytes} bytes");
+        }
+        if (string.IsNullOrWhiteSpace(request.FileName) || request.FileName.Length > 1024 || request.Series is { Length: > 1024 })
+        {
+            throw ApiException.BadRequest("fileName is required (at most 1024 characters)");
+        }
+        var hash = request.Xxh128;
+        if (hash is not null && (hash.Length != 32 || !hash.All(c => char.IsAsciiDigit(c) || c is >= 'a' and <= 'f')))
+        {
+            throw ApiException.BadRequest("xxh128 must be 32 lowercase hex characters");
+        }
+        var target = await ResolveTargetAsync(user, request.LibraryId, request.Series, request.FileName, request.ReplacesBookId, cancellationToken);
+        if (BookFormats.FromExtension(request.FileName) is { } guess)
+        {
+            CheckAccepted(target.Library, guess);
+            // An early conflict check with the extension the name suggests (the final check uses the detected format)
+            CheckFreeName(target, guess);
+        }
+        CheckSpace(target.Library, size);
+
+        var (result, row) = await uploads.CreateAsync(user.Id, target.Library.Id, target.Series, target.BaseName, size, hash, target.Replaces?.BookId,
+            Math.Max(1, options.UploadSessionsPerUser), Math.Max(1, options.UploadSessionsTotal), cancellationToken);
+        if (result != UploadCreateResult.Created || row is null)
+        {
+            throw new ApiException(StatusCodes.Status429TooManyRequests, result == UploadCreateResult.TooManyForUser
+                ? $"At most {options.UploadSessionsPerUser} uploads per user at a time: finish or cancel one first"
+                : "The server has too many uploads in progress, try again later");
+        }
+        try
+        {
+            CreateTempFile(TempFile(row.Id)).Dispose();
+        }
+        catch
+        {
+            await uploads.DeleteAsync(row.Id, CancellationToken.None);
+            throw;
+        }
+        logger.LogInformation("Upload {Id} started by {User}: {Size} bytes into library {Library}", row.Id, user.Id, size, target.Library.Name);
+        return row;
+    }
+
+    /// <summary>A session of the caller that has not expired; 404 otherwise (other users' sessions do not exist for the caller)</summary>
+    public async Task<UploadSessionRow> GetOwnAsync(AuthenticatedUser user, string id, CancellationToken cancellationToken)
+    {
+        if (!IsId(id) || await uploads.GetAsync(id, cancellationToken) is not { } row || row.UserId != user.Id)
+        {
+            throw ApiException.NotFound();
+        }
+        if (row.LastModified + Idle < clock.GetUtcNow().UtcDateTime)
+        {
+            await RemoveSessionAsync(row.Id);
+            throw ApiException.NotFound("The upload expired");
+        }
+        return row;
+    }
+
+    /// <summary>
+    /// <c>PATCH /uploads/{id}?offset=N</c>: appends the request body at <paramref name="offset"/>, which must equal the bytes received
+    /// so far (409 with <c>Upload-Offset</c> otherwise). Streams to disk; on a dropped connection the bytes that arrived are kept, so
+    /// the client resumes from the returned offset. Over-long bodies are rolled back.
+    /// </summary>
+    public async Task<UploadSessionRow> AppendAsync(AuthenticatedUser user, string id, long offset, HttpContext context)
+    {
+        var cancellationToken = context.RequestAborted;
+        var row = await GetOwnAsync(user, id, cancellationToken);
+        var gate = Lock(row.Id);
+        if (!await gate.WaitAsync(0, cancellationToken))
+        {
+            throw Conflict("Another request is writing to this upload", row.Received);
+        }
+        try
+        {
+            row = await GetOwnAsync(user, id, cancellationToken);
+            var path = TempFile(row.Id);
+            if (!File.Exists(path))
+            {
+                await RemoveSessionAsync(row.Id);
+                throw ApiException.NotFound("The upload's data is gone; start again");
+            }
+            var length = new FileInfo(path).Length;
+            if (length < row.Received)
+            {
+                // The temp file lost data (crash before the last write reached the disk): resume from what is there
+                await uploads.SetReceivedAsync(row.Id, length, cancellationToken);
+                row = row with { Received = length };
+            }
+            if (offset != row.Received)
+            {
+                throw Conflict($"Expected offset {row.Received}", row.Received);
+            }
+            var remaining = row.Size - row.Received;
+            var declared = context.Request.ContentLength;
+            if (declared > ChunkBytes)
+            {
+                throw new ApiException(StatusCodes.Status413PayloadTooLarge, $"Chunks are limited to {ChunkBytes} bytes") { Headers = OffsetHeaders(row.Received) };
+            }
+            if (declared > remaining)
+            {
+                throw new ApiException(StatusCodes.Status413PayloadTooLarge, "More bytes than the declared size") { Headers = OffsetHeaders(row.Received) };
+            }
+            if (disk.Available(paths.UploadsPath) < Math.Min(remaining, (long)ChunkBytes) + options.UploadReserveBytes)
+            {
+                throw new ApiException(StatusCodes.Status507InsufficientStorage, "Not enough free disk space") { Headers = OffsetHeaders(row.Received) };
+            }
+            if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+            {
+                limit.MaxRequestBodySize = ChunkBytes;
+            }
+
+            long written = 0;
+            await using (var file = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.None, 1, FileOptions.Asynchronous))
+            {
+                file.SetLength(row.Received);
+                file.Position = row.Received;
+                var buffer = new byte[CopyBufferBytes];
+                ApiException? failure = null;
+                while (true)
+                {
+                    int read;
+                    try
+                    {
+                        read = await context.Request.Body.ReadAsync(buffer, cancellationToken);
+                    }
+                    catch (BadHttpRequestException exception)
+                    {
+                        // Over the chunk limit or malformed: nothing of this request is kept
+                        file.SetLength(row.Received);
+                        throw new ApiException(exception.StatusCode, exception.StatusCode == 413 ? $"Chunks are limited to {ChunkBytes} bytes" : "Malformed request body")
+                        {
+                            Headers = OffsetHeaders(row.Received),
+                        };
+                    }
+                    catch (Exception exception) when (exception is IOException or OperationCanceledException)
+                    {
+                        // The connection dropped: keep what arrived, the client resumes from there
+                        break;
+                    }
+                    if (read == 0)
+                    {
+                        break;
+                    }
+                    if (written + read > remaining)
+                    {
+                        file.SetLength(row.Received);
+                        throw new ApiException(StatusCodes.Status413PayloadTooLarge, "More bytes than the declared size") { Headers = OffsetHeaders(row.Received) };
+                    }
+                    try
+                    {
+                        await file.WriteAsync(buffer.AsMemory(0, read), CancellationToken.None);
+                    }
+                    catch (IOException)
+                    {
+                        // Disk full or failing: keep the bytes written before
+                        file.SetLength(row.Received + written);
+                        failure = new ApiException(StatusCodes.Status507InsufficientStorage, "The chunk could not be written (disk full?)")
+                        {
+                            Headers = OffsetHeaders(row.Received + written),
+                        };
+                        break;
+                    }
+                    written += read;
+                }
+                file.Flush(flushToDisk: true);
+                await uploads.SetReceivedAsync(row.Id, row.Received + written, CancellationToken.None);
+                if (failure is not null)
+                {
+                    throw failure;
+                }
+            }
+            return row with { Received = row.Received + written, LastModified = clock.GetUtcNow().UtcDateTime };
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    /// <summary><c>DELETE /uploads/{id}</c></summary>
+    public async Task CancelAsync(AuthenticatedUser user, string id, CancellationToken cancellationToken)
+    {
+        var row = await GetOwnAsync(user, id, cancellationToken);
+        await RemoveSessionAsync(row.Id);
+        logger.LogInformation("Upload {Id} cancelled", row.Id);
+    }
+
+    /// <summary>
+    /// <c>POST /uploads/{id}/complete</c>: verifies and stores the file. The session ends either way, except when the upload is
+    /// incomplete (409), busy (409) or the server failed (5xx), so the client can retry.
+    /// </summary>
+    public async Task<(BookDto Book, bool Created)> CompleteAsync(AuthenticatedUser user, string id, CancellationToken cancellationToken)
+    {
+        var row = await GetOwnAsync(user, id, cancellationToken);
+        var gate = Lock(row.Id);
+        if (!await gate.WaitAsync(0, cancellationToken))
+        {
+            throw Conflict("Another request is writing to this upload", row.Received);
+        }
+        var finished = false;
+        try
+        {
+            row = await GetOwnAsync(user, id, cancellationToken);
+            if (row.Received != row.Size)
+            {
+                throw Conflict($"The upload is incomplete: {row.Received} of {row.Size} bytes received", row.Received);
+            }
+            var path = TempFile(row.Id);
+            try
+            {
+                // Everything is checked again: access, roles and the library may have changed since the session started
+                var target = await ResolveTargetAsync(user, row.LibraryId, row.Series, row.FileName, row.ReplacesBookId, cancellationToken, sanitized: true);
+                var result = await StoreAsync(user, target, path, row.Size, row.Xxh128, cancellationToken);
+                finished = true;
+                return result;
+            }
+            catch (ApiException exception) when (exception.Status is >= 400 and < 500 and not 409 and not 429 and not 401)
+            {
+                finished = true;
+                throw;
+            }
+            catch (ApiException exception) when (exception.Status == 409 && exception.Headers is null)
+            {
+                // A name conflict or a read-only library: retrying the same session cannot succeed
+                finished = true;
+                throw;
+            }
+        }
+        finally
+        {
+            gate.Release();
+            if (finished)
+            {
+                await RemoveSessionAsync(row.Id);
+            }
+        }
+    }
+
+    /// <summary>
+    /// <c>POST /libraries/{id}/books</c> (multipart, <c>series</c> and <c>file</c>): the one-request path for small files and tools.
+    /// The file part is streamed to one temp file, then goes through the same pipeline as a completed session.
+    /// </summary>
+    public async Task<(BookDto Book, bool Created)> UploadDirectAsync(AuthenticatedUser user, string libraryId, HttpContext context)
+    {
+        var cancellationToken = context.RequestAborted;
+        if (context.Request.ContentLength is not { } length)
+        {
+            throw new ApiException(StatusCodes.Status411LengthRequired, "Content-Length is required");
+        }
+        if (length > MaxBytes + 64 * 1024)
+        {
+            throw new ApiException(StatusCodes.Status413PayloadTooLarge, $"Files are limited to {MaxBytes} bytes");
+        }
+        if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+        {
+            limit.MaxRequestBodySize = MaxBytes + 64 * 1024;
+        }
+        // Library, role and space are checked before reading the body
+        var library = await WritableLibraryAsync(user, libraryId, cancellationToken);
+        CheckSpace(library, length);
+        if (_directUploads.AddOrUpdate(user.Id, 1, (_, count) => count + 1) > Math.Max(1, options.UploadSessionsPerUser))
+        {
+            Release(user.Id);
+            throw new ApiException(StatusCodes.Status429TooManyRequests, $"At most {options.UploadSessionsPerUser} uploads per user at a time");
+        }
+        var path = Path.Join(paths.UploadsPath, "direct-" + Guid.NewGuid().ToString("N") + ".part");
+        try
+        {
+            var form = await MultipartUpload.ReadAsync(context, path, MaxBytes, CreateTempFile);
+            var target = await ResolveTargetAsync(user, libraryId, form.Series, form.FileName ?? "", form.ReplacesBookId, cancellationToken);
+            return await StoreAsync(user, target, path, form.Size, form.Xxh128, cancellationToken);
+        }
+        finally
+        {
+            Release(user.Id);
+            TryDelete(path);
+        }
+
+        void Release(string userId)
+        {
+            if (_directUploads.AddOrUpdate(userId, 0, (_, count) => count - 1) <= 0)
+            {
+                _directUploads.TryRemove(new KeyValuePair<string, int>(userId, 0));
+            }
+        }
+    }
+
+    /// <summary>Deletes a session and its temp file</summary>
+    public async Task RemoveSessionAsync(string id)
+    {
+        await uploads.DeleteAsync(id, CancellationToken.None);
+        TryDelete(TempFile(id));
+        _sessionLocks.TryRemove(id, out _);
+    }
+
+    /// <summary>Removes expired sessions and temp files without a session (at startup every orphan, later those older than an hour)</summary>
+    public async Task SweepAsync(bool startup, CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        foreach (var expired in await uploads.DeleteExpiredAsync(now - Idle, cancellationToken))
+        {
+            TryDelete(TempFile(expired));
+            _sessionLocks.TryRemove(expired, out _);
+            logger.LogInformation("Upload {Id} expired", expired);
+        }
+        var ids = await uploads.ListIdsAsync(cancellationToken);
+        foreach (var file in new DirectoryInfo(paths.UploadsPath).EnumerateFiles())
+        {
+            var name = file.Name;
+            var session = name.EndsWith(".part", StringComparison.Ordinal) ? name[..^5] : null;
+            if (session is not null && ids.Contains(session))
+            {
+                continue;
+            }
+            // A direct upload in progress has a young temp file
+            if (startup || now - file.LastWriteTimeUtc > TimeSpan.FromHours(1))
+            {
+                TryDelete(file.FullName);
+            }
+        }
+    }
+
+    /// <summary>The verification and storing pipeline shared by sessions and direct uploads</summary>
+    private async Task<(BookDto Book, bool Created)> StoreAsync(AuthenticatedUser user, UploadTarget target, string path, long size, string? hash, CancellationToken cancellationToken)
+    {
+        await _workers.WaitAsync(cancellationToken);
+        try
+        {
+            var length = new FileInfo(path).Length;
+            if (length != size)
+            {
+                throw new ApiException(StatusCodes.Status422UnprocessableEntity, $"The file has {length} bytes, not the declared {size}");
+            }
+            if (hash is not null && await FileHasher.ComputeXxh128Async(path, cancellationToken) != hash)
+            {
+                throw new ApiException(StatusCodes.Status422UnprocessableEntity, "The file's XXH128 does not match: the upload is corrupt");
+            }
+            var format = BookFormatDetector.Detect(path)?.Format
+                ?? throw new ApiException(StatusCodes.Status415UnsupportedMediaType, "Not a supported book format (CBZ, CBR, CB7, CBT, PDF, EPUB)");
+            CheckAccepted(target.Library, format);
+            var analysis = await Task.Run(() => BookAnalyzer.Analyze(path, new BookAnalysisOptions { AnalyzeDimensions = false }, cancellationToken), cancellationToken);
+            Verify(analysis, format, size);
+
+            var extension = FileNameSanitizer.ExtensionOf(format);
+            var library = target.Library;
+            string destination;
+            var created = true;
+            try
+            {
+                if (target.Replaces is { Writable: true } replaced)
+                {
+                    created = false;
+                    destination = ReplaceInPlace(library, replaced, path, extension);
+                    if (destination != replaced.Url)
+                    {
+                        await uploads.MoveBookFileAsync(replaced.BookId, destination, Path.GetFileNameWithoutExtension(destination), CancellationToken.None);
+                        LibraryFiles.Delete(library, replaced.Url);
+                    }
+                }
+                else
+                {
+                    var folder = LibraryFiles.EnsureSeriesFolder(library, SeriesFolder(target));
+                    destination = LibraryFiles.ResolveFile(library, folder, target.BaseName + extension);
+                    LibraryFiles.MoveInto(library, path, destination, overwrite: false);
+                }
+            }
+            catch (LibraryWriteException exception)
+            {
+                throw exception.Conflict
+                    ? new ApiException(StatusCodes.Status409Conflict, "A file with this name already exists in the series")
+                    : new ApiException(StatusCodes.Status409Conflict, "The file cannot be stored there: " + exception.Message);
+            }
+
+            // From here the file is in the library; the database follows (a crash now is repaired by the next scan)
+            var registered = await scanner.ScanFileAsync(library, destination, CancellationToken.None)
+                ?? throw new InvalidOperationException("The stored file was not registered");
+            var supersedes = target.Replaces is { Writable: false } original ? original.BookId : null;
+            await uploads.RecordUploadAsync(registered.BookId, user.Id, supersedes, analysis.Pages.Count, CancellationToken.None);
+            queue.Enqueue(new AnalyzeSeriesTask(library.Id, registered.SeriesId, registered.BookId));
+            if (library.HashFiles)
+            {
+                queue.Enqueue(new HashLibraryTask(library.Id));
+            }
+            logger.LogInformation("Upload by {User} stored as book {Book} in library {Library} ({Format}, {Pages} pages)",
+                user.Id, registered.BookId, library.Name, format, analysis.Pages.Count);
+            var book = await books.GetAsync(registered.BookId, user.Id, user.Access, CancellationToken.None)
+                ?? await books.GetAsync(registered.BookId, user.Id, LibraryAccess.All, CancellationToken.None)
+                ?? throw new InvalidOperationException("The stored book is gone");
+            return (book, created);
+        }
+        finally
+        {
+            _workers.Release();
+        }
+    }
+
+    /// <summary>Archives must be readable comics; PDF and EPUB are accepted as download-only books</summary>
+    private static void Verify(BookAnalysis analysis, BookFormat format, long size)
+    {
+        if (!BookFormats.IsComicArchive(format))
+        {
+            if (analysis.Status == MediaStatus.Unsupported && analysis.Comment == MediaComments.UnsupportedMediaType)
+            {
+                return;
+            }
+            throw new ApiException(StatusCodes.Status422UnprocessableEntity, "The file is damaged");
+        }
+        var message = analysis.Comment switch
+        {
+            MediaComments.Encrypted => "Encrypted archives are not supported",
+            MediaComments.MultiVolume => "Multi-volume archives are not supported",
+            MediaComments.NoPages => "The archive contains no images",
+            _ when analysis.Status != MediaStatus.Ready => "The archive is damaged",
+            { } comment when comment.StartsWith(MediaComments.SomeEntriesFailed, StringComparison.Ordinal) =>
+                "Some entries of the archive cannot be read (damaged, oversized or a decompression bomb)",
+            _ => null,
+        };
+        if (message is not null)
+        {
+            throw new ApiException(StatusCodes.Status422UnprocessableEntity, message);
+        }
+        // Comics are images, which hardly compress: an archive that unpacks to far more than its size is a bomb
+        var unpacked = analysis.Pages.Sum(page => page.Size) + analysis.Files.Sum(file => file.Size);
+        if (unpacked > (size * 20) + (64L * 1024 * 1024))
+        {
+            throw new ApiException(StatusCodes.Status422UnprocessableEntity, "The archive unpacks to far more than its size (a decompression bomb)");
+        }
+    }
+
+    private static string ReplaceInPlace(LibraryDto library, BookFileState replaced, string source, string extension)
+    {
+        var folder = Path.GetDirectoryName(replaced.Url) ?? throw new LibraryWriteException("Invalid book path");
+        var name = Path.GetFileNameWithoutExtension(replaced.Url) + extension;
+        var destination = LibraryFiles.ResolveFile(library, folder, name);
+        // Same name: atomic rename over the old file; another extension: a new file next to it (never over another book)
+        LibraryFiles.MoveInto(library, source, destination, overwrite: destination == replaced.Url);
+        return destination;
+    }
+
+    /// <summary>The folder (in the root) an upload goes to: its series, else the library's one-shots folder, else the root itself</summary>
+    private static string? SeriesFolder(UploadTarget target) =>
+        target.Series ?? (string.IsNullOrEmpty(target.Library.OneshotsDirectory) ? null : FileNameSanitizer.Sanitize(target.Library.OneshotsDirectory, "_oneshots"));
+
+    private void CheckFreeName(UploadTarget target, BookFormat format)
+    {
+        if (target.Replaces is { Writable: true })
+        {
+            return;
+        }
+        try
+        {
+            var root = LibraryFiles.WritableRoot(target.Library);
+            var folder = SeriesFolder(target) is { } series ? Path.Join(root, series) : root;
+            if (File.Exists(Path.Join(folder, target.BaseName + FileNameSanitizer.ExtensionOf(format))))
+            {
+                throw new ApiException(StatusCodes.Status409Conflict, "A file with this name already exists in the series");
+            }
+        }
+        catch (LibraryWriteException exception)
+        {
+            throw new ApiException(StatusCodes.Status409Conflict, exception.Message);
+        }
+    }
+
+    private static void CheckAccepted(LibraryDto library, BookFormat format)
+    {
+        var accepted = format switch
+        {
+            BookFormat.Pdf => library.ScanPdf,
+            BookFormat.Epub => library.ScanEpub,
+            _ => library.ScanCbx,
+        };
+        if (!accepted)
+        {
+            throw new ApiException(StatusCodes.Status415UnsupportedMediaType, $"The library does not accept {format} files");
+        }
+    }
+
+    private void CheckSpace(LibraryDto library, long size)
+    {
+        var needed = size + Math.Max(0, options.UploadReserveBytes);
+        if (disk.Available(paths.UploadsPath) < needed || disk.Available(library.Root) < needed)
+        {
+            throw new ApiException(StatusCodes.Status507InsufficientStorage, "Not enough free disk space for this file");
+        }
+    }
+
+    /// <summary>A writable library the caller can see and may upload to</summary>
+    private async Task<LibraryDto> WritableLibraryAsync(AuthenticatedUser user, string? libraryId, CancellationToken cancellationToken)
+    {
+        if (!MayUpload(user))
+        {
+            throw ApiException.Forbidden();
+        }
+        if (string.IsNullOrEmpty(libraryId) || !IsId(libraryId) || await libraries.GetAsync(libraryId, user.Access, cancellationToken) is not { } library)
+        {
+            throw ApiException.NotFound("Unknown library");
+        }
+        if (!library.Writable)
+        {
+            throw new ApiException(StatusCodes.Status409Conflict, "The library is read-only");
+        }
+        if (library.Unavailable)
+        {
+            throw new ApiException(StatusCodes.Status409Conflict, "The library's folder is unavailable");
+        }
+        return library;
+    }
+
+    /// <summary>
+    /// Where an upload goes. With <paramref name="replacesBookId"/>: a book of a writable library is replaced in place (by an admin or
+    /// its uploader; the library is the book's); a book of a read-only library is superseded by a new book in the writable library
+    /// <paramref name="libraryId"/> (series defaults to the original's folder name). Names are sanitized here unless already
+    /// <paramref name="sanitized"/> (stored sessions).
+    /// </summary>
+    private async Task<UploadTarget> ResolveTargetAsync(AuthenticatedUser user, string? libraryId, string? series, string fileName, string? replacesBookId,
+        CancellationToken cancellationToken, bool sanitized = false)
+    {
+        if (!MayUpload(user))
+        {
+            throw ApiException.Forbidden();
+        }
+        BookFileState? replaces = null;
+        if (!string.IsNullOrEmpty(replacesBookId))
+        {
+            replaces = (IsId(replacesBookId) ? await uploads.GetFileStateAsync(replacesBookId, user.Access, cancellationToken) : null)
+                ?? throw ApiException.NotFound("Unknown book");
+            if (replaces.Writable)
+            {
+                if (!string.IsNullOrEmpty(libraryId) && libraryId != replaces.LibraryId)
+                {
+                    throw ApiException.BadRequest("A book of a writable library is replaced in its own library");
+                }
+                if (!user.IsAdmin && replaces.UploadedBy != user.Id)
+                {
+                    throw new ApiException(StatusCodes.Status403Forbidden, "Only admins and the uploader may replace this file");
+                }
+                libraryId = replaces.LibraryId;
+            }
+            else
+            {
+                if (string.IsNullOrEmpty(libraryId))
+                {
+                    throw ApiException.BadRequest("libraryId (a writable library) is required to supersede a book of a read-only library");
+                }
+                if (await uploads.FindLiveReplacementAsync(replaces.BookId, cancellationToken) is { } existing)
+                {
+                    throw new ApiException(StatusCodes.Status409Conflict, $"The book is already superseded by {existing}: replace that one instead");
+                }
+                if (string.IsNullOrWhiteSpace(series))
+                {
+                    // Default: the original's series folder name
+                    series = (await books.GetAsync(replaces.BookId, user.Id, LibraryAccess.All, cancellationToken)) is { Oneshot: false } original
+                        ? Path.GetFileName(Path.GetDirectoryName(original.Url))
+                        : null;
+                }
+            }
+        }
+        var library = await WritableLibraryAsync(user, libraryId, cancellationToken);
+        string? folder;
+        string baseName;
+        if (sanitized)
+        {
+            folder = series;
+            baseName = fileName;
+        }
+        else
+        {
+            folder = string.IsNullOrWhiteSpace(series) ? null : FileNameSanitizer.Sanitize(series, "Uploads");
+            baseName = FileNameSanitizer.BookBaseName(fileName, "Book");
+        }
+        return new UploadTarget(library, folder, baseName, replaces);
+    }
+
+    private SemaphoreSlim Lock(string id) => _sessionLocks.GetOrAdd(id, _ => new SemaphoreSlim(1, 1));
+
+    private static ApiException Conflict(string message, long offset) => new(StatusCodes.Status409Conflict, message) { Headers = OffsetHeaders(offset) };
+
+    public static Dictionary<string, string> OffsetHeaders(long offset) =>
+        new(StringComparer.Ordinal) { [OffsetHeader] = offset.ToString(System.Globalization.CultureInfo.InvariantCulture) };
+
+    /// <summary>Ids are TSIDs: never used in a path unless they are letters and digits</summary>
+    public static bool IsId(string id) => id.Length is > 0 and <= 32 && id.All(char.IsAsciiLetterOrDigit);
+
+    /// <summary>A new temp file, mode 600 (created with that mode, never readable by others even for a moment)</summary>
+    private static FileStream CreateTempFile(string path)
+    {
+        var settings = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None, Options = FileOptions.Asynchronous };
+        if (!OperatingSystem.IsWindows())
+        {
+            settings.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+        return new FileStream(path, settings);
+    }
+
+    private void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning("Could not delete the upload temp file {File}: {Reason}", Path.GetFileName(path), exception.Message);
+        }
+    }
+}
