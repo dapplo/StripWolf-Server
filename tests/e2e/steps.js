@@ -327,7 +327,8 @@ step('comicinfo-reader', async (state) => {
 async function readerState(page) {
   return page.evaluate(() => {
     const visible = [...document.querySelectorAll('.viewport .page-img')].map((img) => Number(img.dataset.page));
-    const label = document.querySelector('.page-no')?.textContent?.trim();
+    // no label until the reader listens for keys, so a wait for a label also waits for that
+    const label = document.querySelector('[data-keys="on"]') ? document.querySelector('.page-no')?.textContent?.trim() : undefined;
     return { visible, label };
   });
 }

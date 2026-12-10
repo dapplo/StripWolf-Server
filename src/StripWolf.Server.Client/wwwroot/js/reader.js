@@ -47,6 +47,7 @@ export function createReader(root, dotnet) {
         call('OnKey', e.key, e.shiftKey);
     };
     document.addEventListener('keydown', onKey);
+    root.dataset.keys = 'on'; // keys pressed before this are lost; the end-to-end run waits for it
 
     // ---------- tap / click zones ----------
     const onClick = e => {
@@ -258,6 +259,7 @@ export function createReader(root, dotnet) {
             for (const img of state.preloaded.values()) img.src = '';
             state.preloaded.clear();
             document.removeEventListener('keydown', onKey);
+            delete root.dataset.keys;
             document.removeEventListener('fullscreenchange', onFullscreen);
             document.removeEventListener('visibilitychange', onVisibility);
             window.removeEventListener('pagehide', onPageHide);
