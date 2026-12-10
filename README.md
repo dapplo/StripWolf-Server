@@ -39,4 +39,7 @@ mount for `/library` must be writable by uid 1654. See [docs/architecture.md](do
 
 PDFs and comic EPUBs are read page by page in the browser and by StripWolf; the server can also hand them out as CBZ, or store
 CBZ copies in a writable library (library option "Convert PDFs and comic EPUBs to CBZ"). Text EPUBs are offered for download.
+Solid CBR and CB7 archives (solid RAR4/RAR5 and 7z, where every page needs all pages before it unpacked) are detected and
+converted to CBZ once in the background, page images copied unchanged, so reading them is fast afterwards (library option
+"Convert solid CBR and CB7 archives to CBZ", on by default); originals are never changed.
 `docker run --rm ghcr.io/dapplo/stripwolf-server:latest --self-check` checks that PDF rendering works in the image.
