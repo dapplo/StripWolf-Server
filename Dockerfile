@@ -26,7 +26,7 @@ RUN dotnet publish src/StripWolf.Server/StripWolf.Server.csproj --no-restore -c 
     -r linux-$(dotnet --info | sed -n 's/^ *Architecture: *//p' | head -1) \
     -p:InformationalVersion=$APP_VERSION -p:SourceRevisionId=$APP_REVISION -p:BuildDate=$APP_BUILD_DATE
 # The final image has no shell; create the folders here so they can be copied with the right owner
-RUN mkdir /data /comics
+RUN mkdir /data /comics /library
 
 # Chiseled runtime-deps: no .NET runtime (the app is a native binary), no shell, no package manager,
 # runs as the non-root user "app" (uid 1654).
@@ -36,9 +36,11 @@ COPY --from=build /app ./
 # Owned by the app user, so a new named volume starts writable (a bind mount still needs chown 1654)
 COPY --from=build --chown=1654:1654 /data /data
 COPY --from=build /comics /comics
+# The writable library (uploads): owned by the app user like /data; /comics stays root-owned (mount it read-only)
+COPY --from=build --chown=1654:1654 /library /library
 
 ENV ASPNETCORE_HTTP_PORTS=25600 \
     StripWolf__DataPath=/data
-VOLUME /data
+VOLUME /data /library
 EXPOSE 25600
 ENTRYPOINT ["/app/StripWolf.Server"]

@@ -136,7 +136,7 @@ X-API-Key: 4f0c...
 |---|---|
 | No or wrong credentials | **401**, Komga error body `{"timestamp","status":401,"error":"Unauthorized","message","path"}`, `WWW-Authenticate: Basic realm="Realm"` unless the request has `X-Requested-With: XMLHttpRequest` |
 | Too many failed sign-ins from one address or for one account | **429** with `Retry-After: <seconds>`; while blocked, credentials are not even checked. 5 attempts are free, then the delay doubles (at most 15 minutes per address, 1 minute per account) |
-| Authenticated, but the role is missing (`ADMIN`, `FILE_DOWNLOAD` for `/file`, `PAGE_STREAMING` for pages) | **403** |
+| Authenticated, but the role is missing (`ADMIN`, `FILE_DOWNLOAD` for `/file`, `PAGE_STREAMING` for pages, `UPLOAD` for uploads and file deletion) | **403** |
 | Cookie request with an unsafe method and no `X-Requested-With` | **403** |
 | An item in a library the user may not see | **404**, exactly like a missing one |
 | Any unknown `/api/...` path | **401** when anonymous, **404** JSON when authenticated |

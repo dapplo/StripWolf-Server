@@ -35,16 +35,25 @@ X-API-Key: 4f0c...
   "server": "StripWolf",
   "version": "0.1.0",
   "api": 1,
-  "features": ["sync", "librarySeries", "thumbnailBatch", "readProgressBatch"],
+  "features": ["sync", "librarySeries", "thumbnailBatch", "readProgressBatch", "uploads"],
   "limits": {
     "syncDefaultLimit": 500,
     "syncMaxLimit": 5000,
     "thumbnailBatchMaxItems": 100,
     "readProgressBatchMaxItems": 1000,
     "thumbnailUploadMaxBytes": 5242880
+  },
+  "uploads": {
+    "libraryIds": ["0SG4XH6QNT3RJ"],
+    "maxFileBytes": 2147483648,
+    "chunkBytes": 8388608,
+    "maxSessionsPerUser": 3
   }
 }
 ```
+
+`uploads.libraryIds` are the writable libraries the caller may upload to (empty without the `UPLOAD` role or without a
+writable library). The response is not cached (`Cache-Control: no-store`): it depends on the caller's roles.
 
 `api` changes only with incompatible changes. A client should check `features` before using an endpoint and stay within `limits`.
 
@@ -298,3 +307,161 @@ Response **200**, one result per item in request order:
 | `invalid` | page out of range or neither page nor completed | the stored state (may be null) |
 
 The changes also appear in `GET sync` (as `readProgress` and updated series counters) for the user's other devices.
+
+## Uploads
+
+Upload, replace and delete book files. Only **writable** libraries are ever written to (`LibraryDto.writable`, set by an admin);
+the server never creates, changes or deletes anything under a read-only library root. Everything here needs the `UPLOAD` role
+(admins have it implicitly), except `GET books/{id}/file`. Endpoint summary:
+
+| Request | Answer |
+|---|---|
+| `POST uploads` (JSON `UploadCreateDto`) | **201** `UploadSessionDto`, `Location`, `Upload-Offset: 0` |
+| `PATCH uploads/{id}?offset=N` (`application/octet-stream` chunk) | **200** `UploadSessionDto`, `Upload-Offset` |
+| `GET` or `HEAD uploads/{id}` | **200** `UploadSessionDto`, `Upload-Offset` |
+| `DELETE uploads/{id}` | **204**; the received bytes are deleted |
+| `POST uploads/{id}/complete` | **201** `BookDto` (new book) or **200** `BookDto` (replaced in place) |
+| `POST libraries/{id}/books` (`multipart/form-data`) | the same as `complete`, in one request |
+| `GET libraries/{id}/folders` | **200** `{"libraryId": "...", "folders": ["Series A", ...]}`: series folders, for autocompletion |
+| `GET books/{id}/file` | **200** `BookFileStateDto`: where the file lives and what the caller may do |
+| `DELETE books/{id}` | **204**: file, book and (now empty) series folder are deleted |
+
+A session belongs to the user who created it; other users (admins included) get 404 for it, as for a session that does not exist.
+Sessions are kept in the database and survive a server restart; one without a new chunk for `UploadIdleHours` (24 h) expires
+and its bytes are deleted (also on startup and every 10 minutes). `UploadSessionsPerUser` (3) and `UploadSessionsTotal` (20)
+limit open sessions (**429**).
+
+### Resumable upload
+
+1. Start a session with the whole file's size. `xxh128` (32 hex characters) is optional; when given, the stored file must match it.
+
+   ```http
+   POST /api/stripwolf/v1/uploads
+   Content-Type: application/json
+
+   {"libraryId": "0SG4XH6QNT3RJ", "series": "Moonlit Blade", "fileName": "Moonlit Blade 007.cbz", "size": 31647068}
+   ```
+   ```http
+   HTTP/1.1 201 Created
+   Location: /api/stripwolf/v1/uploads/0SG4XXGKMF6FR
+   Upload-Offset: 0
+
+   {"id": "0SG4XXGKMF6FR", "libraryId": "0SG4XH6QNT3RJ", "series": "Moonlit Blade", "fileName": "Moonlit Blade 007",
+    "size": 31647068, "offset": 0, "chunkSize": 8388608, "expires": "2026-12-11T16:52:10Z", "replacesBookId": null}
+   ```
+
+   `series` and `fileName` come back sanitized (see "Names" below); `fileName` loses its extension, which the server takes from
+   the detected content. `series` empty or `null`: the book becomes a one-shot (in the library's one-shots folder when it has one,
+   else directly in the root). The checks that need no bytes run here already: **413** too large, **404** unknown or invisible
+   library, **409** read-only or unavailable library, **507** not enough free disk space (`UploadReserveBytes`, 1 GiB, always stays
+   free), **429** too many sessions.
+
+2. Send the bytes in order, each chunk at most `chunkSize` bytes, with the offset it starts at:
+
+   ```http
+   PATCH /api/stripwolf/v1/uploads/0SG4XXGKMF6FR?offset=0
+   Content-Type: application/octet-stream
+   Content-Length: 8388608
+
+   <8388608 bytes>
+   ```
+   ```http
+   HTTP/1.1 200 OK
+   Upload-Offset: 8388608
+
+   {"id": "0SG4XXGKMF6FR", ..., "offset": 8388608, ...}
+   ```
+
+   The bytes are written straight to a temporary file (mode 600, outside every library) and flushed to disk before the answer:
+   an acknowledged offset survives a crash. A wrong `offset` answers **409** with the server's `Upload-Offset`; continue from
+   there. Another request writing to the same session at the same time: **409**. A chunk larger than `chunkSize`, or more bytes
+   than the declared size: **413**. Not `application/octet-stream`: **415**. Disk full: **507**, the bytes before the chunk are kept.
+   If the connection drops in the middle of a chunk, the bytes that arrived are kept: ask for the offset and go on.
+
+3. After an interruption, ask where to continue (`HEAD` gives only the header):
+
+   ```http
+   HEAD /api/stripwolf/v1/uploads/0SG4XXGKMF6FR
+
+   HTTP/1.1 200 OK
+   Upload-Offset: 16777216
+   ```
+
+   **404** means the session expired or was cancelled: start a new one.
+
+4. Complete it. The server checks and stores the file and answers with the book:
+
+   ```http
+   POST /api/stripwolf/v1/uploads/0SG4XXGKMF6FR/complete
+
+   HTTP/1.1 201 Created
+   Location: /api/v1/books/0SG4XXGXSPHTY
+
+   {"id": "0SG4XXGXSPHTY", "seriesId": "...", "libraryId": "0SG4XH6QNT3RJ", "name": "Moonlit Blade 007", ...}
+   ```
+
+   The book is analyzed (pages, ComicInfo, cover, hash) in the background right after: `media.status` may still be `UNKNOWN`.
+   Answers:
+
+   | Status | Meaning | Session |
+   |---|---|---|
+   | 201 / 200 | stored (new book / replaced in place) | ended |
+   | 409 with `Upload-Offset` | incomplete (send the rest) or busy | kept |
+   | 409 without `Upload-Offset` | a file with this name already exists in the series; the library became read-only; the original is already superseded | ended |
+   | 415 | not a supported book (content sniffed: CBZ, CBR, CB7, CBT, PDF, EPUB), or a format the library does not scan | ended |
+   | 422 | size or `xxh128` mismatch; damaged archive; encrypted archive; no pages; a decompression bomb (unpacks to far more than its size) | ended |
+   | 403 / 404 | the role or the access to the library or the replaced book was lost meanwhile | ended |
+   | 429, 5xx | try again later | kept |
+
+### Direct upload (one request)
+
+For small files and simple clients, `multipart/form-data` with a `file` part and optional `series`, `replacesBookId` and `xxh128`
+fields. The request body may be up to `maxFileBytes`; `Content-Length` is required (**411**). It is streamed to a temporary file,
+never buffered, and then checked and stored exactly like `complete`. At most `UploadSessionsPerUser` direct uploads per user
+run at the same time (counted apart from sessions, **429**).
+
+```sh
+curl -u me@example.com -H 'X-Requested-With: XMLHttpRequest' \
+  -F series='Moonlit Blade' -F 'file=@Moonlit Blade 007.cbz' \
+  https://comics.example.com/api/stripwolf/v1/libraries/0SG4XH6QNT3RJ/books
+```
+
+### Replacing a file
+
+`replacesBookId` in `POST uploads` (or the multipart field) names the book the upload replaces:
+
+- **Book of a writable library**: replaced in place, keeping the book id, read progress, read lists, collections and manual
+  metadata. Only admins and the user who uploaded the book may do that (**403**). `libraryId` may be omitted; another library is
+  **400**. The file keeps its name and folder; only the extension follows the new content (a CBR replaced by a CBZ becomes `.cbz`).
+- **Book of a read-only library**: its file is never touched. The upload becomes a new book in the writable library `libraryId`
+  (required, **400**), in the folder `series` (default: the original's series folder name). The original **is superseded**: hidden
+  from every list, search, on-deck, previous/next, the series' book count and `sync` (as a deletion) for every user who can see the
+  replacement, while `GET /api/v1/books/{id}` still answers for it. The replacement takes over the read progress of each user (the
+  page when both have the same page count, else only "completed"). Deleting the replacement (or the scanner no longer finding its
+  file) brings the original back. A book can be superseded once (**409**: replace the replacement instead). Admins list
+  superseded books with `GET /api/v1/books?superseded=true` (others **403**).
+
+`GET books/{id}/file` tells a client what it may offer:
+
+```json
+{"bookId": "0SG4XXGXSPHTY", "libraryId": "0SG4XH6QNT3RJ", "writable": true, "canReplace": true, "canDelete": true,
+ "uploadedBy": "0SG4XJXH5T6JW", "uploadedDate": "2026-12-10T16:52:10Z", "supersedes": "0SG4XH8C4D1QA", "supersededBy": null}
+```
+
+`supersedes`/`supersededBy` are only filled when the caller can see the other book.
+
+### Deleting a file
+
+`DELETE /api/stripwolf/v1/books/{id}`: admins, or the user who uploaded the book, in a writable library. The file is deleted from
+disk, the book with its read progress and thumbnails from the database, an empty series folder and series too. Books of read-only
+libraries answer **409** (Komga's `DELETE /api/v1/books/{id}/file` is not implemented).
+
+### Names
+
+Series and file names are untrusted. The server keeps only the final path component, composes Unicode (NFC, for Latin, Greek and
+Cyrillic), removes control, format (e.g. right-to-left override, zero-width), surrogate and private-use characters, collapses
+whitespace, replaces `< > : " | ? *` and path separators, trims leading and trailing dots and spaces, prefixes Windows device
+names (`CON`, `aux.cbz`, `COM1` ...) with `_`, and limits a name to 150 characters and 200 UTF-8 bytes. A name that is empty
+afterwards becomes `Book` (file) or `Uploads` (series). Series folders must be plain folders directly in the library root (a
+symbolic link is refused, **409**). Files are written under a hidden temporary name in the target folder and renamed into place,
+never overwriting an existing file (except the replaced book's own file).

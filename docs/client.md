@@ -8,7 +8,7 @@ source-generated `KomgaJsonContext` / `StripWolfJsonContext` (no reflection-base
 
 | Folder | Content |
 |---|---|
-| `Services/` | `ApiClient` (one typed method per route), `Session` (current user, sign-in redirects), `Toaster`, `Interop` (all JS calls, guarded), `Prefs` (reader preferences in `localStorage`), `SearchBody` (Komga search JSON), `Text` (every UI string) |
+| `Services/` | `ApiClient` (one typed method per route), `Session` (current user, sign-in redirects), `UploadQueue` (uploads, see below), `Toaster`, `Interop` (all JS calls, guarded), `Prefs` (reader preferences in `localStorage`), `SearchBody` (Komga search JSON), `Text` (every UI string) |
 | `Logic/` | Pure, unit-tested logic: reader spreads, input zones, page URLs, safe links, browse URL state, metadata edit diffing, password strength |
 | `Components/` | Reusable parts: cards, shelves, dialogs, editors, infinite-scroll sentinel |
 | `Layout/` | `MainLayout` (app bar and drawer), `BareLayout` (sign-in, claim), `ReaderLayout` |
@@ -55,7 +55,8 @@ Besides the routes in `komga-compatibility.md` the client uses:
 - `GET /api/v1/tags/series`, `/api/v1/genres`, `/api/v1/publishers`, `/api/v1/languages`, `/api/v1/age-ratings` (with `library_id`)
 - `unpaged=true` on series books, collections, read lists and their content; `search=` on collections and read lists
 - `POST /api/v1/libraries/{id}/scan?deep=true`
-- `GET /api/stripwolf/v1/capabilities` (optional, 404 is fine)
+- `GET /api/stripwolf/v1/capabilities` (optional, 404 is fine; `uploads` decides which libraries the upload page offers)
+- The upload routes under `/api/stripwolf/v1/` (`docs/stripwolf-api.md`, "Uploads")
 - `metadata.comicInfo`, the page fields `type`, `doublePage`, `bookmark` and the book search conditions `character`, `team`,
   `location` (StripWolf additions; against Komga they are absent and the features stay hidden)
 - `PATCH /api/v1/books/{id}/read-progress` is also sent with `fetch(..., { keepalive: true })` when the tab closes
@@ -74,6 +75,23 @@ Besides the routes in `komga-compatibility.md` the client uses:
 - The book page shows `metadata.comicInfo` in a collapsed "Details" block; characters, teams and locations link to
   `/search?character=…`, `?team=…`, `?location=…`, which lists the books found with the StripWolf search conditions.
 - Pure logic: `ReaderPages` and `Spreads` in `Logic/ReaderLogic.cs` (tested in `tests/StripWolf.Server.Tests/Client/`).
+
+## Uploads
+
+`Pages/Upload.razor` (`/upload`, in the menu for users with the `UPLOAD` role when they can see a writable library) picks a
+writable library and a series folder (autocompleted from `GET /api/stripwolf/v1/libraries/{id}/folders`), and takes files from a
+file picker or drag and drop. `wwwroot/js/upload.js` keeps the browser's `File` objects (never read whole) and sends each file in
+`chunkSize` slices (`Blob.slice` + `fetch`, `PATCH uploads/{id}?offset=N`), one chunk in flight per file, so memory stays flat even
+for a 1 GB file. `Services/UploadQueue.cs` is the queue: registered scoped, which in WebAssembly means one instance for the whole
+app, so uploads continue while the user browses; it runs at most two files at a time, pauses (aborts the chunk in flight; the
+server keeps what arrived), resumes from the server's offset, retries network failures and 5xx with a back-off, and shows each
+refusal with its reason (too large, unsupported format, name conflict, read-only library, damaged file, no space). While an
+upload is active, leaving the site asks for confirmation (`beforeunload`). Names the client checks before sending (extension,
+empty file, `maxFileBytes`) only save a pointless upload; the server checks everything again.
+
+The book page offers "Replace file…" (`/upload?replace={id}`, one file, confirmed first) and "Delete file" (confirmed) when
+`GET /api/stripwolf/v1/books/{id}/file` allows them, and links a replacement and its superseded original. The library editor has
+the writable switch; read-only libraries show a lock. The user editor has the Upload role.
 
 ## End-to-end tests
 

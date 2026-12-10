@@ -49,6 +49,17 @@ unknown properties would be:
 - The book cover is generated from the first page typed `FrontCover` (else the first image, as Komga).
 - Full-text search of books also matches ComicInfo characters, teams, locations and story arcs.
 
+Deliberate additions for writable libraries and uploads (`docs/stripwolf-api.md`, "Uploads"):
+
+- `LibraryDto.writable` (bool, last field), `LibraryCreationDto.writable` (bool, default `false`), `LibraryUpdateDto.writable`
+  (absent keeps the value). Komga clients that do not send it create read-only libraries.
+- The role `UPLOAD` (`UserDto.roles`, creation and update): upload, replace and delete files in writable libraries. Komga does not
+  know it; Komga clients show or send it as an opaque string.
+- `GET /api/v1/books?superseded=true` (admins; others 403): only the books hidden because an upload superseded them. Without the
+  parameter superseded books are hidden from book lists, search, on-deck, siblings and the series' `booksCount` as if they did not
+  exist; `GET /api/v1/books/{id}` still answers for them.
+- Komga's `DELETE /api/v1/books/{id}/file` stays unimplemented; deleting a file is `DELETE /api/stripwolf/v1/books/{id}`.
+
 ## Endpoints
 
 | Endpoint | Contracts/Data | Endpoint | Notes |
@@ -106,5 +117,9 @@ unknown properties would be:
 | `GET libraries/{id}/series` | `LibrarySeriesListDto`, `SeriesRepository.ListLibraryRowsAsync`, `LibraryCursorAsync` | done (strong ETag, 304) |
 | `POST thumbnails` | `ThumbnailBatchRequestDto`, `ThumbnailRepository.GetCoversAsync` | done (binary `application/vnd.stripwolf.thumbnails`) |
 | `PUT read-progress` | `ReadProgressBatchRequestDto`, `ReadProgressRepository.ApplyBatchAsync` | done |
+| `POST uploads`, `GET`/`HEAD`/`PATCH`/`DELETE uploads/{id}`, `POST uploads/{id}/complete` | `UploadCreateDto`, `UploadSessionDto`, `UploadRepository`, host `UploadService` | done (`UPLOAD` role) |
+| `POST libraries/{id}/books` (multipart) | `UploadService.UploadDirectAsync` | done (`UPLOAD` role) |
+| `GET libraries/{id}/folders` | `LibraryFoldersDto`, `UploadRepository.ListSeriesFoldersAsync` | done (`UPLOAD` role) |
+| `GET books/{id}/file`, `DELETE books/{id}` | `BookFileStateDto`, `UploadRepository.GetFileStateAsync`, `DeleteBookAsync` | done |
 
 Wire formats with examples: `docs/stripwolf-api.md`.

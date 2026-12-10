@@ -35,13 +35,53 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `PasswordIterations` | 600 000 | PBKDF2 iterations for new hashes (existing hashes keep theirs) |
 | `MaxRequestBodyBytes` | 1 MiB | Request body limit (JSON bodies) |
 | `ThumbnailUploadMaxBytes` | 5 MiB | Size limit of an uploaded poster (`POST .../thumbnails`, admins); the body limit is raised for that endpoint only |
+| `UploadMaxBytes` | 2 GiB | Largest uploaded book file |
+| `UploadChunkBytes` | 8 MiB | Preferred and largest chunk of a resumable upload (64 KiB to 64 MiB); the body limit is raised to it for `PATCH uploads/{id}` only |
+| `UploadSessionsPerUser`, `UploadSessionsTotal` | 3, 20 | Open upload sessions per user and in total (429 beyond) |
+| `UploadIdleHours` | 24 | An upload session without a new chunk expires; its bytes are deleted |
+| `UploadReserveBytes` | 1 GiB | Free disk space an upload must leave on the volume of `DataPath/uploads` and of the target library (507) |
+| `UploadWorkers` | 2 | Uploads verified and stored at the same time (hash, format sniffing, archive check) |
 | `ForwardedHeaders:Enabled`, `KnownProxies`, `KnownNetworks` | off | Honour `X-Forwarded-For`/`-Proto` from these proxies (loopback is always trusted), for HTTPS termination in a reverse proxy |
 
 Libraries are created through the API/UI (a name and a root folder inside the container, e.g. `/comics`), as in Komga.
 
+### Read-only and writable libraries
+
+Every library is **read-only** unless an admin makes it **writable** (`LibraryDto.writable`, default `false`). The server never
+creates, changes, renames or deletes anything under a read-only root; that is the right mode for a collection managed elsewhere.
+A writable library is where uploaded, replaced (and later edited and converted) books are stored. Recommended Docker layout:
+
+| Mount | Mode | Library |
+|---|---|---|
+| `/comics` | bind mount, `:ro` | read-only library: your existing collection |
+| `/library` | named volume (owned by uid 1654 in the image) or a bind mount writable by uid 1654 | writable library: uploads |
+| `/data` | named volume | database, thumbnails, `uploads/` (upload temp files), `secret.key` |
+
+A writable root may not be inside `DataPath` (nor contain it), like every root. Creating a library as writable (or switching one
+to writable) checks that the server can create and delete a file there; a missing writable root is created when its parent exists
+and is an allowed root (`LibraryRoots`). All writes go through one guard (`Uploads/LibraryFiles.cs`): it refuses read-only
+libraries, takes one sanitized path component per level, refuses symbolic links and any path whose canonical form leaves the
+library root, writes to a hidden temporary file in the target folder and renames it into place (mode 644), and never overwrites a
+file it was not told to replace. The scanner skips dot files, so a temporary file is never seen as a book.
+
+### Uploads and the scanner
+
+Uploads (`docs/stripwolf-api.md`, "Uploads") are received into `DataPath/uploads/` (mode 700, files mode 600), checked (size,
+optional XXH128, format by content, the archive is listed and must have pages, be unencrypted and not unpack to more than 20 times
+its size plus 64 MiB), then moved into the library and registered with a scan of that one folder; analysis and hashing are queued.
+Rescans treat uploaded files like any other file: a full scan finds them where they were stored, a file removed by hand
+soft-deletes its book as usual. While a scan walks a writable library, a book stored by an upload during the walk is kept (its file
+exists) instead of being soft-deleted as "not seen".
+
+A book of a read-only library can be **superseded** by an upload into a writable library (`replacesBookId`): `book.supersedes_book_id`
+links the replacement to the original. The original stays on disk and in the database, but is hidden from lists, search, on-deck,
+siblings and sync for each user who can see the replacement; the series' book count excludes superseded books. When the
+replacement disappears (deleted through the API, or soft-deleted by a scan because its file is gone), the original comes back. A
+rescan of the read-only library does not undo the supersede.
+
 ## Identity and access
 
-- **Users** have an email, a password and roles: `ADMIN`, `FILE_DOWNLOAD`, `PAGE_STREAMING` (Komga's role names; `USER` is implicit). A user sees all libraries or a chosen subset; every repository query takes the caller's `LibraryAccess` so restricted users can never reach other libraries by id.
+- **Users** have an email, a password and roles: `ADMIN`, `FILE_DOWNLOAD`, `PAGE_STREAMING` (Komga's role names; `USER` is implicit) and `UPLOAD` (StripWolf: upload, replace and delete book files in writable libraries; admins have it implicitly). A user sees all libraries or a chosen subset; every repository query takes the caller's `LibraryAccess` so restricted users can never reach other libraries by id.
 - **Passwords**: PBKDF2-HMAC-SHA256, 600 000 iterations, per-user random salt, stored as `pbkdf2-sha256$iterations$salt$hash`. Compared in constant time.
 - **API keys** (what StripWolf uses): 32 random bytes as 64 hex characters, shown once; only an HMAC-SHA256 of the key (keyed with a value derived from `secret.key`) is stored. Sent as `X-API-Key`.
 - **Authentication schemes**, all resolved by one handler:
@@ -53,13 +93,13 @@ Libraries are created through the API/UI (a name and a root folder inside the co
 - **CSRF**: cookie-authenticated unsafe methods must carry the header `X-Requested-With: XMLHttpRequest`; API-key and Basic requests are not affected.
 - **Public endpoints** (everything else needs an authenticated user): `/health`, `/alive`, the static client files, `GET /api/v1/claim`, `POST /api/v1/claim` (only while no user exists).
 - **Headers**: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, and a Content-Security-Policy that allows only same-origin scripts (plus `wasm-unsafe-eval` for Blazor), images from `self`/`blob:`/`data:`.
-- **Untrusted input**: library roots are canonicalized; a book path must stay under its library root; archive entry names are never used as file-system paths; entry counts, entry sizes and image dimensions are bounded.
+- **Untrusted input**: library roots are canonicalized; a book path must stay under its library root; archive entry names are never used as file-system paths; entry counts, entry sizes and image dimensions are bounded. Uploaded file and series names are reduced to one sanitized path component (`Core/Library/FileNameSanitizer.cs`); the stored extension comes from the detected content, never from the client.
 
 ## Storage
 
 SQLite in WAL mode, `synchronous=NORMAL`, `foreign_keys=ON`, one writer connection guarded by a lock and pooled read connections. Ids are 13-character time-sortable TSIDs (Crockford base32), like Komga's.
 
-Tables (see `StripWolf.Server.Data/Migrations`): `library`, `series`, `series_metadata` (+ `series_genre`, `series_tag`, `series_sharing_label`, `series_link`, `series_alternate_title`), `book`, `book_metadata` (+ `book_author`, `book_tag`, `book_link`), `book_comicinfo` (+ `book_character`, `book_team`, `book_location`: the ComicInfo values Komga does not keep, see `docs/comicinfo.md`), `media` (status, media type, page count, comment), `media_page` (number, file name, media type, width, height, size, ComicInfo page type, double page, bookmark), `user`, `user_library`, `api_key`, `read_progress` (user, book, page, completed, read date, device), `collection` + `collection_series`, `readlist` + `readlist_book`, `thumbnail` (owner type and id, kind, selected, file name, size, dimensions), `search_fts` (FTS5 over series and book titles), `change_log` (monotonic sequence of changed entities, feeding the StripWolf sync endpoint).
+Tables (see `StripWolf.Server.Data/Migrations`): `library` (with `writable`), `series`, `series_metadata` (+ `series_genre`, `series_tag`, `series_sharing_label`, `series_link`, `series_alternate_title`), `book` (with `uploaded_by`, `uploaded_date`, `supersedes_book_id`), `book_metadata` (+ `book_author`, `book_tag`, `book_link`), `book_comicinfo` (+ `book_character`, `book_team`, `book_location`: the ComicInfo values Komga does not keep, see `docs/comicinfo.md`), `media` (status, media type, page count, comment), `media_page` (number, file name, media type, width, height, size, ComicInfo page type, double page, bookmark), `user`, `user_library`, `api_key`, `read_progress` (user, book, page, completed, read date, device), `collection` + `collection_series`, `readlist` + `readlist_book`, `thumbnail` (owner type and id, kind, selected, file name, size, dimensions), `search_fts` (FTS5 over series and book titles), `change_log` (monotonic sequence of changed entities, feeding the StripWolf sync endpoint), `upload` (resumable upload sessions: owner, target library, sanitized series and file name, size, optional XXH128, replaced book, bytes received).
 
 Thumbnails are files under `DataPath/thumbnails/` (served with `ETag`/`If-None-Match`), not blobs, so SQLite stays small and responses can stream from disk.
 
@@ -92,9 +132,10 @@ PDF pages (server-side rendering) and EPUB are not served yet; such books are an
   - `GET libraries/{id}/series`: the whole library as compact rows (id, title, sort title, counts, cover ETag) in one compressed response.
   - `POST thumbnails`: several covers by id in one streamed binary response (skipping the ones whose ETag the client already has).
   - `PUT read-progress`: a batch of progress updates, each resolved with last-writer-wins on its timestamp.
+  - `uploads` (resumable, chunked), `libraries/{id}/books` (one multipart request), `books/{id}/file`, `DELETE books/{id}`: upload, replace and delete book files of writable libraries (`UPLOAD` role).
   - Wire formats and examples: `docs/stripwolf-api.md`.
 - **OPDS**: later.
 
 ## Client (browser)
 
-Blazor WebAssembly, served as static files by the server, talking to the same API with the session cookie. Pages: first-run setup (claim), sign in, home (keep reading, on deck, recently added), libraries, series, book, reader (single/double page, continuous scroll, left-to-right and right-to-left, fit modes, keyboard/touch/click zones, preloading, progress sync), search, collections, read lists, metadata editing, administration (libraries, users, API keys, tasks).
+Blazor WebAssembly, served as static files by the server, talking to the same API with the session cookie. Pages: first-run setup (claim), sign in, home (keep reading, on deck, recently added), libraries, series, book, reader (single/double page, continuous scroll, left-to-right and right-to-left, fit modes, keyboard/touch/click zones, preloading, progress sync), search, collections, read lists, metadata editing, uploads (queue with pause, resume and retry, replace and delete files), administration (libraries, users, API keys, tasks).
