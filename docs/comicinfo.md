@@ -68,3 +68,17 @@ Rules:
 
 Page numbers are never changed by ComicInfo: a `Deleted` page stays in the page list, so page *n* is the same image for every
 client (StripWolf, Komga clients, the browser), and read progress stays comparable.
+
+## Generated ComicInfo.xml
+
+A CBZ that the server makes from a PDF or comic EPUB (`docs/stripwolf-api.md`, "CBZ from PDF and EPUB") gets a ComicInfo.xml
+written by `Core/Metadata/ComicInfoWriter.cs`, in schema order: `Title` (for a PDF whose book title is still the file name: the
+PDF's `/Title`), `Series`, `Number`, `Summary` (else the PDF's `/Subject`), `Notes` ("Converted by StripWolf Server from PDF" or
+"EPUB"), `Year`/`Month`/`Day`, the author roles (`Writer` defaults to the PDF's `/Author`), `Publisher`, `Genre`, `Tags` (else the
+PDF's `/Keywords`), `Web`, `PageCount`, `LanguageISO`, `GTIN`, `Manga` (`YesAndRightToLeft` for a right-to-left series) and
+`Pages`: the first image is `FrontCover` unless the book says otherwise, page types and double pages as stored, and the PDF's
+outline (bookmarks) as `Bookmark` on the page each entry points to. EPUB metadata (OPF) is read as if it were a ComicInfo.xml:
+`dc:title` → `Title`, `dc:creator` by MARC relator (`aut` → `Writer`, `art`/`ill` → `Penciller`, `clr` → `Colorist`, `cov` →
+`CoverArtist`, `edt` → `Editor`, `trl` → `Translator`), `dc:publisher`, `dc:language`, `dc:date`, `dc:description`, `dc:subject`
+→ `Tags`, an ISBN identifier → `GTIN`, `calibre:series`/`belongs-to-collection` → `Series` with its index as `Number`, and a
+right-to-left spine → `Manga`.

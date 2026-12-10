@@ -28,7 +28,11 @@ Deliberate deviations:
 - `PATCH .../read-progress` with `completed: true` accepts `page: 0` (StripWolf sends it); Komga rejects only a missing page with `completed: false`, and so does this server.
 - `search_regex` is not run as a regex: only the prefix forms clients send (`^text.*` with `\` escapes, `^[0-9].*`) on `TITLE`/`TITLE_SORT` are translated to `beginsWith`; any other pattern is a 400 (no ReDoS).
 - Anonymous requests to unknown `/api/...` paths answer 401 (authentication comes first); authenticated ones get a 404 error body. Other unknown paths serve the browser client's `index.html`.
-- Archives are read as ZIP/CBZ, RAR/CBR and 7z/CB7. PDF and EPUB pages are not served. Solid RAR and 7z archives have to be decompressed from the start up to the requested page, so random page access in them is slow; CBZ is recommended.
+- Archives are read as ZIP/CBZ, RAR/CBR and 7z/CB7. PDF pages are served as JPEG images (rendered with PDFium, or the page's own JPEG);
+  comic EPUBs (fixed layout or one image per page) are READY with their images as pages, so Komga's DIVINA reading works for them;
+  text EPUBs are UNSUPPORTED (Komga reads them as EPUB books; this server offers only the download). The EPUB web-publication
+  endpoints (`/api/v1/books/{id}/manifest`, `.../resource/...`, positions) are not implemented. For a PDF, `PageDto.width`/`height`
+  are the page box scaled to the render size and `fileName` is `""`. Solid RAR and 7z archives have to be decompressed from the start up to the requested page, so random page access in them is slow; CBZ is recommended.
 
 Deliberate additions (from ComicInfo.xml, see `docs/comicinfo.md`). New fields come after Komga's, existing fields are unchanged;
 clients that ignore unknown properties (the StripWolf client, Komga's own clients) are not affected, only a client that rejects
@@ -48,6 +52,17 @@ unknown properties would be:
   as before.
 - The book cover is generated from the first page typed `FrontCover` (else the first image, as Komga).
 - Full-text search of books also matches ComicInfo characters, teams, locations and story arcs.
+
+Deliberate additions for PDF and EPUB (`docs/stripwolf-api.md`, "CBZ from PDF and EPUB"):
+
+- `MediaDto.contentKind` (last field): `COMIC`, `TEXT` or `UNKNOWN` for PDFs and EPUBs, `null` for comic archives.
+- `LibraryDto.convertToCbz` keeps Komga's name but means: store a CBZ of every PDF and comic EPUB of the library as a book that
+  supersedes the original (Komga converts other archive formats to CBZ in place). New fields after `writable`:
+  `convertTargetLibraryId` (string or `null`: the writable library the CBZs go to; `null` = next to the originals) and
+  `convertTextBooks` (bool, default `false`: text PDFs too), also in `LibraryCreationDto` and `LibraryUpdateDto` (absent keeps the
+  value, `null` clears the target). `convertToCbz: true` without a writable place is 400.
+- `GET /api/v1/books/{id}/file` always sends the original file; the CBZ is a StripWolf endpoint
+  (`/api/stripwolf/v1/books/{id}/file?format=cbz`).
 
 Deliberate additions for writable libraries and uploads (`docs/stripwolf-api.md`, "Uploads"):
 

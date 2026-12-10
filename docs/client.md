@@ -61,6 +61,12 @@ Besides the routes in `komga-compatibility.md` the client uses:
   `location` (StripWolf additions; against Komga they are absent and the features stay hidden)
 - `PATCH /api/v1/books/{id}/read-progress` is also sent with `fetch(..., { keepalive: true })` when the tab closes
 - Deep links need an SPA fallback to `index.html` for every non-API path
+- `media.contentKind` and the routes of `docs/stripwolf-api.md`, "CBZ from PDF and EPUB": the book page names the format
+  ("PDF (comic)", "PDF (text)", "EPUB (comic)", "Book (text)"), opens READY PDFs and EPUBs in the reader like archives, says
+  that a text EPUB is for download only, and offers "Download as CBZ" (`POST .../conversion`, then polling `GET .../conversion`
+  every 2 s until `ready`, then a plain link to `file?format=cbz`); the library editor sets `convertToCbz`,
+  `convertTargetLibraryId` (writable libraries only) and `convertTextBooks`. Against Komga the fields are absent: PDFs and EPUBs
+  behave as before.
 - A missing cover (`thumbnail` answers 404, as Komga does for a book without pages, e.g. an unsupported PDF) is hidden by
   `js/theme.js` (`img.img-missing`), so the card shows its empty placeholder instead of a broken image
 
