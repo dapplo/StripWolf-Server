@@ -1,0 +1,299 @@
+using System.Buffers;
+using System.Globalization;
+using System.IO.Hashing;
+using System.Text;
+using Microsoft.Net.Http.Headers;
+using StripWolf.Server.Core.Archives;
+using StripWolf.Server.Core.Formats;
+using StripWolf.Server.Core.Images;
+using StripWolf.Server.Data;
+using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Infrastructure;
+using StripWolf.Server.Scanning;
+
+namespace StripWolf.Server.Reading;
+
+/// <summary>A book that can be read: its stored details and the verified path of its file</summary>
+public sealed record ReadableBook(BookFileInfo Info, string Path);
+
+/// <summary>
+/// Page streaming (<c>GET /api/v1/books/{id}/pages/{n}</c>) and page thumbnails. The raw path copies the archive entry straight to
+/// the response through a pooled buffer while holding the archive's lock (no full buffering); conversion (asked with
+/// <c>convert=jpeg|png</c>, by the <c>Accept</c> header, or needed because browsers cannot show the stored format, e.g. TIFF) reads
+/// the entry into memory (bounded by the image size limit) and converts with the bounded <see cref="ImageService"/>.
+/// </summary>
+public sealed class PageService(
+    BookRepository books,
+    LibraryRepository libraries,
+    ArchiveCache archives,
+    ImageService images,
+    ILogger<PageService> logger)
+{
+    /// <summary>Komga's cache header for book content: always revalidate (with ETag/Last-Modified)</summary>
+    public const string CacheControl = "private, max-age=0, must-revalidate";
+
+    private static readonly HashSet<string> BrowserTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "image/bmp", "image/svg+xml",
+    };
+
+    /// <summary>The accessible book and its file path re-checked against the library root (404 otherwise)</summary>
+    public async Task<ReadableBook> ResolveAsync(string bookId, LibraryAccess access, CancellationToken cancellationToken)
+    {
+        var info = await books.GetFileInfoAsync(bookId, access, cancellationToken) ?? throw ApiException.NotFound();
+        var library = await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken) ?? throw ApiException.NotFound();
+        var path = LibraryRoots.ResolveBookPath(info.Url, library.Root);
+        if (path is null || !File.Exists(path))
+        {
+            throw ApiException.NotFound("File not found, it may have moved");
+        }
+        return new ReadableBook(info, path);
+    }
+
+    /// <summary>The stored page (1-based) of a READY book; 404 when not analyzed, 400 when the number does not exist (as Komga)</summary>
+    public async Task<BookPageInfo> GetPageAsync(BookFileInfo info, int number, LibraryAccess access, CancellationToken cancellationToken)
+    {
+        if (info.MediaStatus != "READY")
+        {
+            throw ApiException.NotFound("Book analysis failed");
+        }
+        var pages = await books.GetPageInfosAsync(info.Id, access, cancellationToken) ?? throw ApiException.NotFound();
+        if (number < 1 || number > pages.Count)
+        {
+            throw ApiException.BadRequest("Page number does not exist");
+        }
+        return pages[number - 1];
+    }
+
+    /// <summary>Writes a page (raw or converted) with ETag/Last-Modified handling</summary>
+    public async Task WritePageAsync(HttpContext context, ReadableBook book, BookPageInfo page, string? convert, bool contentNegotiation)
+    {
+        ImageTargetFormat? target = convert?.ToLowerInvariant() switch
+        {
+            null or "" => null,
+            "jpeg" or "jpg" => ImageTargetFormat.Jpeg,
+            "png" => ImageTargetFormat.Png,
+            _ => throw ApiException.BadRequest("Invalid conversion format: " + convert),
+        };
+        if (target is null && contentNegotiation)
+        {
+            target = Negotiate(context.Request, page.MediaType);
+        }
+        if (target is null && !BrowserTypes.Contains(page.MediaType) && page.MediaType is "image/tiff" or "image/heif" or "image/heic")
+        {
+            target = ImageTargetFormat.Jpeg;
+        }
+        if (target is { } t && string.Equals(MediaTypeOf(t), page.MediaType, StringComparison.OrdinalIgnoreCase))
+        {
+            target = null;
+        }
+
+        var etag = ETag(book.Info, page.Number, target?.ToString() ?? "raw");
+        if (NotModified(context, etag, book.Info.FileLastModified))
+        {
+            return;
+        }
+
+        var cancellationToken = context.RequestAborted;
+        var response = context.Response;
+        if (target is { } format)
+        {
+            var bytes = await ReadEntryAsync(book, page, cancellationToken);
+            var output = new MemoryStream();
+            try
+            {
+                var details = await images.ConvertAsync(new MemoryStream(bytes, false), output, format, cancellationToken);
+                SetHeaders(context, book, page.Number, details.MediaType, etag);
+                response.ContentLength = output.Length;
+                output.Position = 0;
+                await output.CopyToAsync(response.Body, cancellationToken);
+                return;
+            }
+            catch (Exception exception) when (exception is InvalidDataException or ImageTooLargeException)
+            {
+                if (convert is { Length: > 0 })
+                {
+                    throw ApiException.NotFound("The page could not be converted");
+                }
+                // Not decodable here (e.g. JPEG XL): serve the stored bytes
+                SetHeaders(context, book, page.Number, page.MediaType, ETag(book.Info, page.Number, "raw"));
+                response.ContentLength = bytes.Length;
+                await response.Body.WriteAsync(bytes, cancellationToken);
+                return;
+            }
+        }
+
+        try
+        {
+            using var lease = await archives.AcquireAsync(book.Path, book.Info.FileSize, book.Info.FileLastModified, FormatOf(book.Info), cancellationToken);
+            var entry = lease.Archive.FindEntry(page.FileName) ?? throw ApiException.NotFound("Book analysis failed");
+            await using var source = lease.Archive.OpenEntry(entry);
+            SetHeaders(context, book, page.Number, page.MediaType, etag);
+            await CopyAsync(source, response.Body, cancellationToken);
+        }
+        catch (Exception exception) when (exception is ArchiveException or InvalidDataException or NotSupportedException or FileNotFoundException)
+        {
+            logger.LogWarning("Page {Page} of book {BookId} could not be read: {Reason}", page.Number, book.Info.Id, exception.Message);
+            if (response.HasStarted)
+            {
+                context.Abort();
+                return;
+            }
+            throw ApiException.NotFound("Book analysis failed");
+        }
+    }
+
+    /// <summary>A page scaled to 300 pixels on its longest side, as Komga's page thumbnails</summary>
+    public async Task WritePageThumbnailAsync(HttpContext context, ReadableBook book, BookPageInfo page)
+    {
+        var etag = ETag(book.Info, page.Number, "thumbnail");
+        if (NotModified(context, etag, book.Info.FileLastModified))
+        {
+            return;
+        }
+        var bytes = await ReadEntryAsync(book, page, context.RequestAborted);
+        var output = new MemoryStream();
+        try
+        {
+            var details = await images.CreateThumbnailAsync(new MemoryStream(bytes, false), output, 300, 300, context.RequestAborted);
+            SetHeaders(context, book, page.Number, details.MediaType, etag);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or ImageTooLargeException)
+        {
+            throw ApiException.NotFound("The page could not be converted");
+        }
+        context.Response.ContentLength = output.Length;
+        output.Position = 0;
+        await output.CopyToAsync(context.Response.Body, context.RequestAborted);
+    }
+
+    /// <summary>Strong ETag of a variant of a page: derived from the file's size and modification time, the page and the variant</summary>
+    public static string ETag(BookFileInfo info, int page, string variant)
+    {
+        var text = string.Join('|', info.Id, info.FileSize.ToString(CultureInfo.InvariantCulture),
+            info.FileLastModified.Ticks.ToString(CultureInfo.InvariantCulture), page.ToString(CultureInfo.InvariantCulture), variant);
+        return "\"" + Convert.ToHexStringLower(XxHash128.Hash(Encoding.UTF8.GetBytes(text))) + "\"";
+    }
+
+    /// <summary>Answers 304 when <c>If-None-Match</c> (or, without it, <c>If-Modified-Since</c>) matches</summary>
+    public static bool NotModified(HttpContext context, string etag, DateTime lastModified)
+    {
+        var request = context.Request;
+        var headers = request.GetTypedHeaders();
+        var notModified = false;
+        if (headers.IfNoneMatch is { Count: > 0 } ifNoneMatch)
+        {
+            notModified = ifNoneMatch.Any(tag => tag.Tag == "*" || tag.Tag.Equals(etag, StringComparison.Ordinal));
+        }
+        else if (headers.IfModifiedSince is { } since)
+        {
+            notModified = TruncateToSeconds(lastModified) <= since.UtcDateTime;
+        }
+        if (!notModified)
+        {
+            return false;
+        }
+        var response = context.Response;
+        response.StatusCode = StatusCodes.Status304NotModified;
+        response.Headers.ETag = etag;
+        response.Headers.CacheControl = CacheControl;
+        response.GetTypedHeaders().LastModified = TruncateToSeconds(lastModified);
+        return true;
+    }
+
+    private static DateTime TruncateToSeconds(DateTime value)
+    {
+        var utc = DateTime.SpecifyKind(value, DateTimeKind.Utc);
+        return utc.AddTicks(-(utc.Ticks % TimeSpan.TicksPerSecond));
+    }
+
+    private void SetHeaders(HttpContext context, ReadableBook book, int number, string mediaType, string etag)
+    {
+        var response = context.Response;
+        response.ContentType = mediaType;
+        response.Headers.ETag = etag;
+        response.Headers.CacheControl = CacheControl;
+        response.GetTypedHeaders().LastModified = TruncateToSeconds(book.Info.FileLastModified);
+        var extension = mediaType.StartsWith("image/", StringComparison.Ordinal) ? "." + mediaType["image/".Length..].Replace("svg+xml", "svg", StringComparison.Ordinal) : "";
+        var disposition = new ContentDispositionHeaderValue("inline");
+        disposition.SetHttpFileName($"{book.Info.Name}-{number}{extension}");
+        response.Headers.ContentDisposition = disposition.ToString();
+        // Page bytes are untrusted content: never let them run as a document (as Komga)
+        response.Headers.ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+    }
+
+    private async Task<byte[]> ReadEntryAsync(ReadableBook book, BookPageInfo page, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var lease = await archives.AcquireAsync(book.Path, book.Info.FileSize, book.Info.FileLastModified, FormatOf(book.Info), cancellationToken);
+            var entry = lease.Archive.FindEntry(page.FileName) ?? throw ApiException.NotFound("Book analysis failed");
+            if (entry.Size > images.Options.MaxSourceBytes)
+            {
+                throw ApiException.NotFound("The page is too large to convert");
+            }
+            await using var source = lease.Archive.OpenEntry(entry);
+            using var buffer = new MemoryStream(entry.Size is > 0 and < int.MaxValue ? (int)entry.Size : 0);
+            await CopyAsync(source, buffer, cancellationToken, images.Options.MaxSourceBytes);
+            return buffer.ToArray();
+        }
+        catch (Exception exception) when (exception is ArchiveException or InvalidDataException or NotSupportedException)
+        {
+            logger.LogWarning("Page {Page} of book {BookId} could not be read: {Reason}", page.Number, book.Info.Id, exception.Message);
+            throw ApiException.NotFound("Book analysis failed");
+        }
+    }
+
+    private static async Task CopyAsync(Stream source, Stream destination, CancellationToken cancellationToken, long limit = long.MaxValue)
+    {
+        var buffer = ArrayPool<byte>.Shared.Rent(64 * 1024);
+        try
+        {
+            long total = 0;
+            int read;
+            while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
+            {
+                total += read;
+                if (total > limit)
+                {
+                    throw new InvalidDataException("The entry is larger than the limit");
+                }
+                await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    private static BookFormat? FormatOf(BookFileInfo info) => BookFormats.FromMediaType(info.MediaType);
+
+    private static string MediaTypeOf(ImageTargetFormat format) => format switch
+    {
+        ImageTargetFormat.Png => "image/png",
+        ImageTargetFormat.Webp => "image/webp",
+        _ => "image/jpeg",
+    };
+
+    /// <summary>When the client lists image types and the stored type is not among them, convert to JPEG or PNG if acceptable</summary>
+    private static ImageTargetFormat? Negotiate(HttpRequest request, string stored)
+    {
+        var accept = request.GetTypedHeaders().Accept;
+        if (accept is not { Count: > 0 })
+        {
+            return null;
+        }
+        bool Accepts(string type) => accept.Any(value => value.Quality is not 0 && (value.MediaType == "*/*" || value.MediaType == "image/*"
+            || string.Equals(value.MediaType.Value, type, StringComparison.OrdinalIgnoreCase)));
+        if (Accepts(stored))
+        {
+            return null;
+        }
+        if (Accepts("image/jpeg"))
+        {
+            return ImageTargetFormat.Jpeg;
+        }
+        return Accepts("image/png") ? ImageTargetFormat.Png : null;
+    }
+}

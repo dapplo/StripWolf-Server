@@ -133,6 +133,92 @@ public sealed class ImageService : IDisposable
     }
 
     /// <summary>
+    /// Composes up to four images into a 2×2 mosaic of <paramref name="width"/> × <paramref name="height"/> (Komga's read list and
+    /// collection posters): each image is scaled to fit a quarter (keeping its aspect ratio) and drawn at the top-left of its quarter
+    /// on a black background. Images that cannot be decoded or exceed the limits leave their quarter empty. Written as JPEG.
+    /// </summary>
+    public async Task<ImageDetails> CreateMosaicAsync(IReadOnlyList<byte[]> sources, Stream destination, int width, int height, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        ArgumentNullException.ThrowIfNull(destination);
+        ArgumentOutOfRangeException.ThrowIfLessThan(width, 2);
+        ArgumentOutOfRangeException.ThrowIfLessThan(height, 2);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        await _workers.WaitAsync(cancellationToken).ConfigureAwait(false);
+        Interlocked.Increment(ref _active);
+        try
+        {
+            using var output = new MemoryStream();
+            await Task.Run(() =>
+            {
+                using var mosaic = new Image<Rgba32>(_configuration, width, height, Color.Black.ToPixel<Rgba32>());
+                var cellWidth = width / 2;
+                var cellHeight = height / 2;
+                for (var index = 0; index < Math.Min(4, sources.Count); index++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var data = sources[index];
+                    if (data.Length == 0 || data.Length > _options.MaxSourceBytes)
+                    {
+                        continue;
+                    }
+                    try
+                    {
+                        using var input = new MemoryStream(data, false);
+                        var info = IdentifyCore(input, _configuration);
+                        if (info is null || (long)info.Value.Width * info.Value.Height > _options.MaxImagePixels)
+                        {
+                            continue;
+                        }
+                        input.Position = 0;
+                        var maxSide = Math.Max(cellWidth, cellHeight);
+                        var decoderOptions = new DecoderOptions
+                        {
+                            Configuration = _configuration,
+                            MaxFrames = 1,
+                            TargetSize = info.Value.Width > maxSide || info.Value.Height > maxSide ? new Size(maxSide, maxSide) : null,
+                        };
+                        using var tile = Image.Load<Rgba32>(decoderOptions, input);
+                        tile.Mutate(context => context.AutoOrient().Resize(new ResizeOptions
+                        {
+                            Mode = ResizeMode.Max,
+                            Size = new Size(cellWidth, cellHeight),
+                            Sampler = KnownResamplers.Lanczos3,
+                        }));
+                        var x = index % 2 * cellWidth;
+                        var y = index / 2 * cellHeight;
+                        mosaic.Mutate(context => context.DrawImage(tile, new Point(x, y), 1f));
+                    }
+                    catch (Exception exception) when (IsImageFormatException(exception))
+                    {
+                        // leave the quarter empty
+                    }
+                }
+                mosaic.Save(output, new JpegEncoder { Quality = _options.ThumbnailJpegQuality });
+            }, cancellationToken).ConfigureAwait(false);
+            output.Position = 0;
+            await output.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
+            return new ImageDetails(width, height, "image/jpeg");
+        }
+        finally
+        {
+            _workers.Release();
+            if (Interlocked.Decrement(ref _active) == 0 && !_disposed)
+            {
+                try
+                {
+                    _releaseTimer.Change(_options.ReleaseRetainedResourcesAfter, Timeout.InfiniteTimeSpan);
+                }
+                catch (ObjectDisposedException)
+                {
+                    // Disposed concurrently: nothing to schedule
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// Reads the dimensions and format from the image header without decoding the pixels. Does not take a worker slot.
     /// A non-seekable source may be read to its end.
     /// </summary>

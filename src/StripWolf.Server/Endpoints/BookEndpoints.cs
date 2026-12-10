@@ -1,0 +1,185 @@
+using System.Globalization;
+using Microsoft.Net.Http.Headers;
+using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Contracts.Komga.Search;
+using StripWolf.Server.Data;
+using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Infrastructure;
+using StripWolf.Server.Reading;
+using StripWolf.Server.Security;
+
+namespace StripWolf.Server.Endpoints;
+
+/// <summary><c>/api/v1/books</c> as Komga's BookController: lists, details, pages, file download, read progress</summary>
+public static class BookEndpoints
+{
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/v1/books");
+
+        group.MapPost("/list", async (HttpContext context, BookRepository books) =>
+        {
+            var user = context.CurrentUser();
+            var search = SearchRequestParser.Parse(await Http.ReadBodyAsync(context), SearchTarget.Book);
+            var page = await books.SearchAsync(search, user.Id, user.Access, DefaultSort(Http.Paging(context), search), context.RequestAborted);
+            return TypedResults.Ok(Http.Restrict(page, user));
+        });
+
+        group.MapGet("", async (HttpContext context, BookRepository books) =>
+        {
+            var user = context.CurrentUser();
+            var search = QueryConditions.Books(context);
+            var page = await books.SearchAsync(search, user.Id, user.Access, DefaultSort(Http.Paging(context), search), context.RequestAborted);
+            return TypedResults.Ok(Http.Restrict(page, user));
+        });
+
+        group.MapGet("/latest", async (HttpContext context, BookRepository books) =>
+        {
+            var user = context.CurrentUser();
+            var page = await books.LatestAsync(user.Id, user.Access, Http.Paging(context, withSort: false), context.RequestAborted);
+            return TypedResults.Ok(Http.Restrict(page, user));
+        });
+
+        group.MapGet("/ondeck", async (HttpContext context, BookRepository books) =>
+        {
+            var user = context.CurrentUser();
+            var libraryIds = Http.Values(context, "library_id");
+            var page = await books.OnDeckAsync(user.Id, user.Access, Http.Paging(context, withSort: false), libraryIds.Count > 0 ? libraryIds : null, context.RequestAborted);
+            return TypedResults.Ok(Http.Restrict(page, user));
+        });
+
+        group.MapGet("/{id}", async (string id, HttpContext context, BookRepository books) =>
+        {
+            var user = context.CurrentUser();
+            var book = await books.GetAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
+            return TypedResults.Ok(Http.Restrict(book, user));
+        });
+
+        group.MapGet("/{id}/previous", (string id, HttpContext context, BookRepository books) => Sibling(id, false, context, books));
+        group.MapGet("/{id}/next", (string id, HttpContext context, BookRepository books) => Sibling(id, true, context, books));
+
+        group.MapGet("/{id}/readlists", async (string id, HttpContext context, BookRepository books, ReadListRepository readLists) =>
+        {
+            var user = context.CurrentUser();
+            if (await books.GetFileInfoAsync(id, user.Access, context.RequestAborted) is null)
+            {
+                throw ApiException.NotFound();
+            }
+            return TypedResults.Ok(await readLists.ListForBookAsync(id, user.Access, context.RequestAborted));
+        });
+
+        group.MapGet("/{id}/thumbnail", async (string id, HttpContext context, ThumbnailRepository thumbnails) =>
+            Thumbnails.Serve(context, await thumbnails.GetBookCoverAsync(id, context.CurrentUser().Access, context.RequestAborted)));
+
+        group.MapGet("/{id}/pages", async (string id, HttpContext context, BookRepository books) =>
+        {
+            var user = context.CurrentUser();
+            var info = await books.GetFileInfoAsync(id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
+            switch (info.MediaStatus)
+            {
+                case "UNKNOWN": throw ApiException.NotFound("Book has not been analyzed yet");
+                case "OUTDATED": throw ApiException.NotFound("Book is outdated and must be re-analyzed");
+                case "ERROR": throw ApiException.NotFound("Book analysis failed");
+                case "UNSUPPORTED": throw ApiException.NotFound("Book format is not supported");
+            }
+            return TypedResults.Ok(await books.GetPagesAsync(id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound());
+        });
+
+        group.MapGet("/{id}/pages/{number}", async (string id, string number, HttpContext context, PageService pages) =>
+        {
+            var user = context.CurrentUser();
+            var page = PageNumber(number, Http.Flag(context, "zero_based") ?? false);
+            var book = await pages.ResolveAsync(id, user.Access, context.RequestAborted);
+            var info = await pages.GetPageAsync(book.Info, page, user.Access, context.RequestAborted);
+            await pages.WritePageAsync(context, book, info, context.Request.Query["convert"].ToString(), Http.Flag(context, "contentNegotiation") ?? true);
+        }).RequireAuthorization(Composition.Policies.PageStreaming);
+
+        group.MapGet("/{id}/pages/{number}/thumbnail", async (string id, string number, HttpContext context, PageService pages) =>
+        {
+            var user = context.CurrentUser();
+            var book = await pages.ResolveAsync(id, user.Access, context.RequestAborted);
+            var info = await pages.GetPageAsync(book.Info, PageNumber(number, false), user.Access, context.RequestAborted);
+            await pages.WritePageThumbnailAsync(context, book, info);
+        });
+
+        group.MapGet("/{id}/file", (string id, HttpContext context, PageService pages) => File(id, context, pages))
+            .RequireAuthorization(Composition.Policies.FileDownload);
+        group.MapGet("/{id}/file/{*name}", (string id, HttpContext context, PageService pages) => File(id, context, pages))
+            .RequireAuthorization(Composition.Policies.FileDownload);
+
+        group.MapMethods("/{id}/read-progress", [HttpMethods.Patch], async (string id, HttpContext context, ReadProgressRepository progress) =>
+        {
+            var user = context.CurrentUser();
+            var body = await Http.ReadJsonAsync<ReadProgressUpdateDto>(context);
+            ReadProgressUpdate update;
+            if (body.Completed == true)
+            {
+                // Komga needs no page with completed=true; StripWolf may send page 0 then, which is accepted here
+                update = new ReadProgressUpdate(null, true);
+            }
+            else if (body.Page is { } p && p > 0)
+            {
+                update = new ReadProgressUpdate(p, body.Completed);
+            }
+            else
+            {
+                throw ApiException.BadRequest("page must be specified if completed is false or null");
+            }
+            var result = await progress.UpdateAsync(user.Id, id, update, user.Access, context.RequestAborted);
+            return result.Outcome switch
+            {
+                ReadProgressOutcome.NotFound => throw ApiException.NotFound(),
+                ReadProgressOutcome.Invalid => throw ApiException.BadRequest("Page number does not exist"),
+                _ => Results.NoContent(),
+            };
+        });
+
+        group.MapDelete("/{id}/read-progress", async (string id, HttpContext context, ReadProgressRepository progress) =>
+        {
+            var user = context.CurrentUser();
+            return await progress.DeleteAsync(user.Id, id, user.Access, context.RequestAborted) ? Results.NoContent() : throw ApiException.NotFound();
+        });
+
+        group.MapMethods("/{id}/metadata", [HttpMethods.Patch], async (string id, HttpContext context, MetadataRepository metadata) =>
+        {
+            var patch = await Http.ReadJsonAsync<BookMetadataUpdateDto>(context);
+            return await metadata.PatchBookAsync(id, patch, LibraryAccess.All, context.RequestAborted) ? Results.NoContent() : throw ApiException.NotFound();
+        }).RequireAuthorization(Composition.Policies.Admin);
+    }
+
+    /// <summary>Streams the book file: Range/If-Range/If-None-Match handled by the file result, strong ETag from size and modification time</summary>
+    private static async Task<IResult> File(string id, HttpContext context, PageService pages)
+    {
+        var user = context.CurrentUser();
+        var book = await pages.ResolveAsync(id, user.Access, context.RequestAborted);
+        var file = new FileInfo(book.Path);
+        var etag = "\"" + file.Length.ToString("x", CultureInfo.InvariantCulture) + "-" + file.LastWriteTimeUtc.Ticks.ToString("x", CultureInfo.InvariantCulture) + "\"";
+        var contentType = string.IsNullOrEmpty(book.Info.MediaType) ? "application/octet-stream" : book.Info.MediaType;
+        context.Response.Headers.CacheControl = PageService.CacheControl;
+        return TypedResults.PhysicalFile(book.Path, contentType, Path.GetFileName(book.Path),
+            lastModified: file.LastWriteTimeUtc, entityTag: new EntityTagHeaderValue(etag), enableRangeProcessing: true);
+    }
+
+    private static async Task<IResult> Sibling(string id, bool next, HttpContext context, BookRepository books)
+    {
+        var user = context.CurrentUser();
+        if (await books.GetFileInfoAsync(id, user.Access, context.RequestAborted) is null)
+        {
+            throw ApiException.NotFound();
+        }
+        var book = await books.SiblingInSeriesAsync(id, next, user.Id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
+        return TypedResults.Ok(Http.Restrict(book, user));
+    }
+
+    private static int PageNumber(string value, bool zeroBased)
+    {
+        if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number))
+        {
+            throw ApiException.BadRequest("Invalid page number");
+        }
+        return zeroBased ? number + 1 : number;
+    }
+
+    private static PageRequest DefaultSort(PageRequest page, SearchRequest search) =>
+        string.IsNullOrWhiteSpace(search.FullTextSearch) ? page.WithDefaultSort(SortOrder.Asc("metadata.numberSort")) : page;
+}
