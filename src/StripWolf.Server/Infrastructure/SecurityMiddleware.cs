@@ -86,3 +86,29 @@ public sealed class CsrfMiddleware(RequestDelegate next)
         return next(context);
     }
 }
+
+/// <summary>
+/// Caching of the browser client's files. The client is built without asset fingerprinting (Blazor's import map would need an
+/// inline script, which the CSP forbids), so every non-fingerprinted file (<c>index.html</c>, <c>_framework/*</c>, scripts, styles,
+/// icons) must be revalidated on each use: <c>Cache-Control: no-cache</c> with the ETag the static file handlers send, so an
+/// unchanged file costs a 304. Fingerprinted copies (<c>immutable</c>) and API responses keep their own headers.
+/// </summary>
+public sealed class ClientCacheMiddleware(RequestDelegate next)
+{
+    public Task InvokeAsync(HttpContext context)
+    {
+        if (!ApiErrors.IsApiPath(context) && (HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method)))
+        {
+            context.Response.OnStarting(static state =>
+            {
+                var response = ((HttpContext)state).Response;
+                if (response.StatusCode is 200 or 304 && !response.Headers.CacheControl.ToString().Contains("immutable", StringComparison.Ordinal))
+                {
+                    response.Headers.CacheControl = "no-cache";
+                }
+                return Task.CompletedTask;
+            }, context);
+        }
+        return next(context);
+    }
+}

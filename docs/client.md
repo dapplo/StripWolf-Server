@@ -36,7 +36,11 @@ To make that work:
 
 - No inline scripts or event handlers; `index.html` loads `js/theme.js` and Blazor only.
 - `WasmFingerprintAssets=false`: with fingerprinting Blazor injects an inline `<script type="importmap">`, which
-  `script-src 'self'` blocks. The server should therefore serve `_framework/*` with `Cache-Control: no-cache` and ETags.
+  `script-src 'self'` blocks. The server therefore serves `index.html`, the SPA fallback and every non-fingerprinted
+  static file with `Cache-Control: no-cache` and an ETag (304 on `If-None-Match`), Brotli/gzip where the client accepts it.
+- `OverrideHtmlAssetPlaceholders=false` and a plain `<script src="_framework/blazor.webassembly.js">`: the
+  `#[.{fingerprint}]` placeholders are only rewritten by the client's own publish, not when the host publishes it as
+  static web assets, and an unresolved placeholder is a 401/MIME error in production (`StaticClientTests` guards this).
 - No `style` attributes in markup; dynamic values (progress, reader sizes) use `<progress>`, CSS classes or CSSOM from JS modules,
   which CSP allows.
 - No `MarkupString` on server data; external links are limited to `http`/`https` and open with `rel="noopener noreferrer"`.
@@ -54,6 +58,12 @@ Besides the routes in `komga-compatibility.md` the client uses:
 - `GET /api/stripwolf/v1/capabilities` (optional, 404 is fine)
 - `PATCH /api/v1/books/{id}/read-progress` is also sent with `fetch(..., { keepalive: true })` when the tab closes
 - Deep links need an SPA fallback to `index.html` for every non-API path
+- A missing cover (`thumbnail` answers 404, as Komga does for a book without pages, e.g. an unsupported PDF) is hidden by
+  `js/theme.js` (`img.img-missing`), so the card shows its empty placeholder instead of a broken image
+
+## End-to-end tests
+
+`tests/e2e/` drives this client in Chromium against a published server; see its README.
 
 ## Development without the server
 

@@ -4,8 +4,9 @@
 
   <PropertyGroup>
     <BlazorWebAssemblyLoadAllGlobalizationData>false</BlazorWebAssemblyLoadAllGlobalizationData>
-    <!-- Replaces the #[.{fingerprint}] placeholders and fills the import map in index.html on build/publish -->
-    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    <!-- index.html names its files directly: the SDK fills #[.{fingerprint}] placeholders only in the client's own build and
+         publish output, not in the publish output of the server that hosts it (the server served the placeholder verbatim) -->
+    <OverrideHtmlAssetPlaceholders>false</OverrideHtmlAssetPlaceholders>
     <!-- No fingerprinted framework files: they would need an inline <script type="importmap">, which the CSP
          (script-src 'self', no inline scripts) blocks. Caching is handled by the server's ETags instead. -->
     <WasmFingerprintAssets>false</WasmFingerprintAssets>

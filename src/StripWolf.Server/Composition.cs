@@ -169,6 +169,7 @@ public static class Composition
             app.UseForwardedHeaders();
         }
         app.UseMiddleware<SecurityHeadersMiddleware>();
+        app.UseMiddleware<ClientCacheMiddleware>();
         app.UseResponseCompression();
         app.UseMiddleware<ApiErrorMiddleware>();
         app.UseStatusCodePages(context =>
@@ -186,6 +187,7 @@ public static class Composition
         app.MapStaticAssets().AllowAnonymous();
         // Unknown API paths are a JSON 404, never the client's index.html
         app.MapFallback("/api/{**path}", () => Results.NotFound());
+        app.MapFallbackToFile("index.html", "index.html").AllowAnonymous();
         app.MapFallbackToFile("{*path:nonfile}", "index.html").AllowAnonymous();
         return app;
     }
