@@ -38,6 +38,12 @@ public sealed record MediaDto
     public bool EpubIsKepub { get; init; }
     /// <summary>DIVINA, PDF, EPUB or "" (derived from <see cref="MediaType"/>, see <see cref="MediaProfiles"/>)</summary>
     public string MediaProfile { get; init; } = "";
+
+    /// <summary>
+    /// StripWolf addition for PDF and EPUB: <c>COMIC</c> (image pages), <c>TEXT</c> (a text book: an EPUB is download only, a PDF is
+    /// still readable page by page) or <c>UNKNOWN</c>; null for comic archives and before the analysis
+    /// </summary>
+    public string? ContentKind { get; init; }
 }
 
 /// <summary>Komga's <c>BookMetadataDto</c>, plus the StripWolf addition <see cref="ComicInfo"/> (last)</summary>

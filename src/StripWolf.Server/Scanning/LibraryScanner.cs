@@ -159,6 +159,10 @@ public sealed class LibraryScanner(
         {
             queue.Enqueue(new HashLibraryTask(libraryId));
         }
+        if (library.ConvertToCbz)
+        {
+            queue.Enqueue(new ConvertLibraryTask(libraryId));
+        }
         logger.LogInformation("Scanned library {Library} in {Seconds:0.0} s: {Series} series folders, {Analyzed} books analyzed, {Deleted} series gone",
             library.Name, watch.Elapsed.TotalSeconds, walk.Series.Count + walk.OneShots.Count, analyzed, deleted.Count);
     }

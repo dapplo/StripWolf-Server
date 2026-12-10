@@ -9,7 +9,9 @@ using Microsoft.AspNetCore.ResponseCompression;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Contracts.Json;
 using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Conversion;
 using StripWolf.Server.Core.Images;
+using StripWolf.Server.Core.Pdf;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Endpoints;
@@ -68,6 +70,7 @@ public static class Composition
         services.AddSingleton<ThumbnailRepository>();
         services.AddSingleton<SyncRepository>();
         services.AddSingleton<UploadRepository>();
+        services.AddSingleton<ConversionRepository>();
 
         // Core
         services.AddSingleton(_ => new ImageService(new ImageServiceOptions
@@ -75,6 +78,14 @@ public static class Composition
             MaxImagePixels = Math.Max(1, options.MaxImagePixels),
             MaxConcurrency = Math.Clamp(options.ImageWorkers, 1, 16),
         }));
+        // PDFium runs on one thread of its own (it is not thread-safe); every PDF request is queued there with a priority
+        services.AddSingleton(provider => new PdfService(new PdfOptions
+        {
+            MaxPages = Math.Clamp(options.PdfMaxPages, 1, 100_000),
+            RenderLongEdge = Math.Clamp(options.PdfRenderLongEdge, 200, 8000),
+            MaxImagePixels = Math.Max(1, options.MaxImagePixels),
+            RenderTimeout = TimeSpan.FromSeconds(Math.Clamp(options.PdfRenderTimeoutSeconds, 1, 600)),
+        }, provider.GetRequiredService<ImageService>()));
 
         // Security
         services.AddSingleton<ServerSecret>();
@@ -100,6 +111,10 @@ public static class Composition
         services.AddSingleton<BookProcessor>();
         services.AddSingleton<LibraryScanner>();
         services.AddSingleton<ArchiveCache>();
+        services.AddSingleton<CacheFolders>();
+        services.AddSingleton<PdfPages>();
+        services.AddSingleton<ConversionService>();
+        services.AddHostedService(provider => provider.GetRequiredService<ConversionService>());
         services.AddSingleton<PageService>();
         services.AddHostedService<TaskWorker>();
 
@@ -170,6 +185,10 @@ public static class Composition
         _ = services.GetRequiredService<Database>();
         _ = services.GetRequiredService<ServerSecret>();
         await services.GetRequiredService<UserAdministration>().CreateConfiguredAdminAsync(app.Lifetime.ApplicationStopping);
+        if (!PdfService.IsAvailable)
+        {
+            app.Logger.LogWarning("PDF support is not available ({Reason}): PDFs stay download-only", PdfService.UnavailableReason);
+        }
     }
 
     public static WebApplication UseStripWolf(this WebApplication app)

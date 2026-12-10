@@ -33,6 +33,7 @@ RUN mkdir /data /comics /library
 FROM mcr.microsoft.com/dotnet/runtime-deps:11.0-resolute-chiseled
 WORKDIR /app
 COPY --from=build /app ./
+COPY LICENSE THIRD-PARTY-NOTICES.md ./
 # Owned by the app user, so a new named volume starts writable (a bind mount still needs chown 1654)
 COPY --from=build --chown=1654:1654 /data /data
 COPY --from=build /comics /comics
@@ -41,6 +42,9 @@ COPY --from=build --chown=1654:1654 /library /library
 
 ENV ASPNETCORE_HTTP_PORTS=25600 \
     StripWolf__DataPath=/data
+# Proves in the final image (no shell: exec form) that PDFium and every shared library it needs load and render a page;
+# the build fails otherwise. Leaves nothing behind.
+RUN ["/app/StripWolf.Server", "--self-check"]
 VOLUME /data /library
 EXPOSE 25600
 ENTRYPOINT ["/app/StripWolf.Server"]

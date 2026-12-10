@@ -79,7 +79,7 @@ public class StripWolfApiTests(ScannedServer server) : IClassFixture<ScannedServ
         var capabilities = await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/capabilities", Ct));
         Assert.Equal("StripWolf", capabilities["server"]!.GetValue<string>());
         Assert.Equal(1, capabilities["api"]!.GetValue<int>());
-        Assert.Equal(["sync", "librarySeries", "thumbnailBatch", "readProgressBatch", "uploads"], capabilities["features"]!.AsArray().Select(f => f!.GetValue<string>()));
+        Assert.Equal(["sync", "librarySeries", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion"], capabilities["features"]!.AsArray().Select(f => f!.GetValue<string>()));
         // The reader has no UPLOAD role: no library to upload to
         Assert.Empty(capabilities["uploads"]!["libraryIds"]!.AsArray());
         Assert.Equal(8 * 1024 * 1024, capabilities["uploads"]!["chunkBytes"]!.GetValue<int>());

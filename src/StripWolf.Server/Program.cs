@@ -1,5 +1,11 @@
 using StripWolf.Server;
 
+// "--self-check": proves that the native parts work in this installation (the Docker build runs it in the final image) and exits
+if (args is ["--self-check"])
+{
+    return await SelfCheck.RunAsync();
+}
+
 // A published server finds its client files next to the binary, whatever the working directory
 var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
 {
@@ -13,6 +19,7 @@ var app = builder.Build();
 await app.InitializeStripWolfAsync();
 app.UseStripWolf();
 app.Run();
+return 0;
 
 /// <summary>Entry point marker for the integration tests.</summary>
 public partial class Program;

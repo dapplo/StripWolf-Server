@@ -31,6 +31,12 @@ public static class StripWolfFeatures
 
     /// <summary>Resumable uploads, replacing and deleting files of writable libraries (docs/stripwolf-api.md, "Uploads")</summary>
     public const string Uploads = "uploads";
+
+    /// <summary>PDF and comic EPUB pages are served by the server (rendered or extracted), like archive pages</summary>
+    public const string PdfPages = "pdfPages";
+
+    /// <summary>PDFs and comic EPUBs as CBZ: <c>GET books/{id}/file?format=cbz</c>, <c>GET</c>/<c>POST books/{id}/conversion</c></summary>
+    public const string CbzConversion = "cbzConversion";
 }
 
 /// <summary>
@@ -141,3 +147,16 @@ public sealed record ThumbnailBatchRequestDto(IReadOnlyList<ThumbnailBatchItemDt
 
 /// <summary>One requested cover: <see cref="Kind"/> <c>series</c> or <c>book</c>, its id, and the ETag the client already has (if any)</summary>
 public sealed record ThumbnailBatchItemDto(string Kind, string Id, string? ETag = null);
+
+/// <summary>
+/// <c>GET</c>/<c>POST /api/stripwolf/v1/books/{id}/conversion</c>, and the body of a 202 from <c>GET books/{id}/file?format=cbz</c>:
+/// the state of a book's conversion to CBZ
+/// </summary>
+/// <param name="BookId">The book</param>
+/// <param name="State"><c>none</c> (not started), <c>queued</c>, <c>running</c>, <c>ready</c> (download it), <c>failed</c> (see
+/// <see cref="Error"/>; a POST retries), <c>unsupported</c> (not a READY PDF or comic EPUB)</param>
+/// <param name="PagesDone">Pages written so far</param>
+/// <param name="PagesTotal">Pages of the book</param>
+/// <param name="Size">Size of the CBZ in bytes when ready</param>
+/// <param name="Error">Why the last attempt failed</param>
+public sealed record ConversionStatusDto(string BookId, string State, int PagesDone, int PagesTotal, long? Size = null, string? Error = null);

@@ -82,8 +82,12 @@ public static class UploadEndpoints
             return TypedResults.Ok(new LibraryFoldersDto(library.Id, await repository.ListSeriesFoldersAsync(library.Id, context.RequestAborted)));
         });
 
-        group.MapGet("/books/{id}/file", async (string id, HttpContext context, UploadRepository repository) =>
+        group.MapGet("/books/{id}/file", async Task<IResult> (string id, HttpContext context, UploadRepository repository) =>
         {
+            if (context.Request.Query.ContainsKey("format"))
+            {
+                return await ConversionEndpoints.CbzAsync(id, context);
+            }
             var user = context.CurrentUser();
             var state = await repository.GetFileStateAsync(id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
             var mayUpload = UploadService.MayUpload(user);
@@ -100,6 +104,7 @@ public static class UploadEndpoints
                 UploadedDate = state.UploadedDate,
                 Supersedes = state.Supersedes,
                 SupersededBy = state.SupersededBy,
+                Converted = state.Converted,
             });
         });
 

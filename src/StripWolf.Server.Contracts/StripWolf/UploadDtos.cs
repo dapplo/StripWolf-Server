@@ -85,6 +85,9 @@ public sealed record BookFileStateDto
 
     /// <summary>The live replacement of this book, when the caller can see it (this book is then hidden from lists)</summary>
     public string? SupersededBy { get; init; }
+
+    /// <summary>This book is a CBZ the server made from the book <see cref="Supersedes"/> (library option <c>convertToCbz</c>)</summary>
+    public bool Converted { get; init; }
 }
 
 /// <summary><c>GET /api/stripwolf/v1/libraries/{id}/folders</c>: the existing series folder names of a writable library</summary>

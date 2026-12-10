@@ -39,7 +39,8 @@ public sealed record BookFileState(
     DateTime? UploadedDate,
     string? Supersedes,
     string? SupersededBy,
-    int PageCount);
+    int PageCount,
+    bool Converted = false);
 
 /// <summary>
 /// Upload sessions and the book-side records of uploads: who uploaded a file, which read-only original an upload supersedes (with
@@ -178,7 +179,7 @@ public sealed class UploadRepository(Database database)
                     (SELECT o.id FROM book o JOIN series_metadata om ON om.series_id = o.series_id WHERE o.id = b.supersedes_book_id AND {origin}),
                     (SELECT r.id FROM book r JOIN series_metadata rm ON rm.series_id = r.series_id
                         WHERE r.supersedes_book_id = b.id AND r.deleted_date IS NULL AND {replacement} ORDER BY r.id LIMIT 1),
-                    md.page_count
+                    md.page_count, b.converted_from_book_id IS NOT NULL
                 FROM book b JOIN library l ON l.id = b.library_id JOIN series_metadata sm ON sm.series_id = b.series_id JOIN media md ON md.book_id = b.id
                 WHERE b.id = {p.Add(bookId)} AND {AccessSql.Books(access, p)}
                 """);
@@ -186,7 +187,7 @@ public sealed class UploadRepository(Database database)
             using var reader = command.ExecuteReader();
             return reader.Read()
                 ? new BookFileState(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.Bool(3), reader.GetString(4), reader.StrOrNull(5),
-                    reader.TimeOrNull(6), reader.StrOrNull(7), reader.StrOrNull(8), reader.Int(9))
+                    reader.TimeOrNull(6), reader.StrOrNull(7), reader.StrOrNull(8), reader.Int(9), reader.Bool(10))
                 : null;
         }, cancellationToken);
     }
@@ -226,35 +227,44 @@ public sealed class UploadRepository(Database database)
             {
                 return;
             }
-            var originalPages = session.Command("SELECT page_count FROM media WHERE book_id = $o");
-            originalPages.P("$o", supersedesBookId);
-            var same = pageCount > 0 && originalPages.ScalarLong() == pageCount;
-            var carry = session.Command("""
-                INSERT INTO read_progress (user_id, book_id, page, completed, read_date, device_id, device_name, created_date, last_modified_date)
-                SELECT o.user_id, $b, CASE WHEN $same THEN o.page ELSE MAX($pages, 1) END, o.completed, o.read_date, o.device_id, o.device_name, $now, $now
-                FROM read_progress o WHERE o.book_id = $o AND ($same OR o.completed = 1)
-                ON CONFLICT (user_id, book_id) DO NOTHING
-                RETURNING user_id
-                """);
-            carry.P("$b", bookId).P("$same", same).P("$pages", pageCount).P("$now", now).P("$o", supersedesBookId);
-            var users = new List<string>();
-            using (var reader = carry.ExecuteReader())
-            {
-                while (reader.Read())
-                {
-                    users.Add(reader.GetString(0));
-                }
-            }
-            if (Writes.SeriesOfBook(session, bookId) is { } seriesId)
-            {
-                foreach (var user in users)
-                {
-                    Writes.Log(session, ChangeKind.ReadProgress, bookId, user);
-                }
-                MetadataWrites.RefreshSeriesAggregates(session, seriesId);
-            }
-            SupersedeSql.RefreshOriginalsOf(session, [bookId]);
+            CarryProgress(session, bookId, supersedesBookId, pageCount, now);
         }, cancellationToken);
+    }
+
+    /// <summary>
+    /// The read progress of every user on <paramref name="originalId"/> copied to its replacement <paramref name="bookId"/> (page and
+    /// state when the page counts match, else only "completed"), the series refreshed and the original logged as hidden
+    /// </summary>
+    internal static void CarryProgress(DbSession session, string bookId, string originalId, int pageCount, DateTime now)
+    {
+        var originalPages = session.Command("SELECT page_count FROM media WHERE book_id = $o");
+        originalPages.P("$o", originalId);
+        var same = pageCount > 0 && originalPages.ScalarLong() == pageCount;
+        var carry = session.Command("""
+            INSERT INTO read_progress (user_id, book_id, page, completed, read_date, device_id, device_name, created_date, last_modified_date)
+            SELECT o.user_id, $b, CASE WHEN $same THEN o.page ELSE MAX($pages, 1) END, o.completed, o.read_date, o.device_id, o.device_name, $now, $now
+            FROM read_progress o WHERE o.book_id = $o AND ($same OR o.completed = 1)
+            ON CONFLICT (user_id, book_id) DO NOTHING
+            RETURNING user_id
+            """);
+        carry.P("$b", bookId).P("$same", same).P("$pages", pageCount).P("$now", now).P("$o", originalId);
+        var users = new List<string>();
+        using (var reader = carry.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                users.Add(reader.GetString(0));
+            }
+        }
+        if (Writes.SeriesOfBook(session, bookId) is { } seriesId)
+        {
+            foreach (var user in users)
+            {
+                Writes.Log(session, ChangeKind.ReadProgress, bookId, user);
+            }
+            MetadataWrites.RefreshSeriesAggregates(session, seriesId);
+        }
+        SupersedeSql.RefreshOriginalsOf(session, [bookId]);
     }
 
     /// <summary>Points a book at its new file (a replacement with another extension); false when the book is gone</summary>

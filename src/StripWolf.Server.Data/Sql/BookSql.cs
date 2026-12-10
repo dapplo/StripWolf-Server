@@ -17,7 +17,7 @@ internal static class BookSql
         r.page, r.completed, r.read_date, r.created_date, r.last_modified_date, r.device_id, r.device_name,
         bc.book_id, bc.series, bc.volume, bc.count, bc.alternate_series, bc.alternate_number, bc.alternate_count, bc.story_arc, bc.story_arc_number,
         bc.series_group, bc.imprint, bc.format, bc.notes, bc.scan_information, bc.review, bc.community_rating, bc.black_and_white, bc.manga,
-        bc.age_rating, bc.language_iso, bc.gtin, bc.main_character_or_team, bc.page_count
+        bc.age_rating, bc.language_iso, bc.gtin, bc.main_character_or_team, bc.page_count, md.content_kind
         """;
 
     /// <summary>FROM clause; <paramref name="userParam"/> is the parameter holding the user id</summary>
@@ -60,6 +60,7 @@ internal static class BookSql
                 EpubDivinaCompatible = r.Bool(18),
                 EpubIsKepub = r.Bool(19),
                 MediaProfile = MediaProfiles.FromMediaType(mediaType),
+                ContentKind = r.StrOrNull(67),
             },
             Metadata = new BookMetadataDto
             {

@@ -44,6 +44,10 @@ internal static class M0001Initial
             oneshots_directory TEXT NULL,
             -- 1: the server may store uploaded files under the root (a "write catalogue"); 0: read-only, the server never writes there
             writable INTEGER NOT NULL DEFAULT 0,
+            -- convert_to_cbz: PDFs and comic EPUBs are converted to CBZ at analysis and stored as books of this writable library
+            -- (NULL: next to the original, which needs this library to be writable); convert_text_books: text PDFs too
+            convert_target_library_id TEXT NULL REFERENCES library (id) ON DELETE SET NULL,
+            convert_text_books INTEGER NOT NULL DEFAULT 0,
             unavailable_date TEXT NULL,
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL
@@ -175,10 +179,15 @@ internal static class M0001Initial
             uploaded_date TEXT NULL,
             -- an upload that replaces a book of a read-only library: the original is hidden while this book is not deleted
             supersedes_book_id TEXT NULL REFERENCES book (id) ON DELETE SET NULL,
+            -- a CBZ the server made from a PDF/EPUB (library option convertToCbz): the source book and its file state then
+            -- (size:modification time), so a rescan converts again only when the source changed
+            converted_from_book_id TEXT NULL REFERENCES book (id) ON DELETE SET NULL,
+            converted_source_stamp TEXT NULL,
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL
         );
         CREATE INDEX ix_book_supersedes ON book (supersedes_book_id) WHERE supersedes_book_id IS NOT NULL;
+        CREATE INDEX ix_book_converted_from ON book (converted_from_book_id) WHERE converted_from_book_id IS NOT NULL;
         CREATE INDEX ix_book_uploaded_by ON book (uploaded_by) WHERE uploaded_by IS NOT NULL;
         CREATE UNIQUE INDEX ux_book_library_url ON book (library_id, url);
         CREATE INDEX ix_book_series ON book (series_id, number);
@@ -299,6 +308,8 @@ internal static class M0001Initial
             comment TEXT NOT NULL DEFAULT '',
             epub_divina_compatible INTEGER NOT NULL DEFAULT 0,
             epub_is_kepub INTEGER NOT NULL DEFAULT 0,
+            -- PDF and EPUB: COMIC (image pages), TEXT (a text book), UNKNOWN; NULL for comic archives
+            content_kind TEXT NULL,
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL
         );

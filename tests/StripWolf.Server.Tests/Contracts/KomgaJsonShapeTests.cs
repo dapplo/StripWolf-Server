@@ -57,7 +57,7 @@ public class KomgaJsonShapeTests
              "media", "metadata", "readProgress", "deleted", "fileHash", "oneshot"],
             Keys(json));
         Assert.Equal(
-            ["status", "mediaType", "pagesCount", "comment", "epubDivinaCompatible", "epubIsKepub", "mediaProfile"],
+            ["status", "mediaType", "pagesCount", "comment", "epubDivinaCompatible", "epubIsKepub", "mediaProfile", "contentKind"],
             Keys(json["media"]!.AsObject()));
         Assert.Equal(
             ["title", "titleLock", "summary", "summaryLock", "number", "numberLock", "numberSort", "numberSortLock", "releaseDate", "releaseDateLock",
@@ -236,8 +236,8 @@ public class KomgaJsonShapeTests
         Assert.Equal("EVERY_12H", library["scanInterval"]!.GetValue<string>());
         Assert.Equal("FIRST_UNREAD_OR_LAST", library["seriesCover"]!.GetValue<string>());
         Assert.True(library.ContainsKey("oneshotsDirectory"));
-        // StripWolf addition after Komga's fields
-        Assert.Equal("writable", Keys(library)[^1]);
+        // StripWolf additions after Komga's fields
+        Assert.Equal(["writable", "convertTargetLibraryId", "convertTextBooks"], Keys(library)[^3..]);
         Assert.False(library["writable"]!.GetValue<bool>());
 
         var user = ToJson(new UserDto { Id = "U", Email = "a@b.c", Roles = ["ADMIN", "USER"] }, KomgaJsonContext.Default.UserDto);

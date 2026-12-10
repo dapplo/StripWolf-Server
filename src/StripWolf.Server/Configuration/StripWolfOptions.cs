@@ -87,6 +87,27 @@ public sealed class StripWolfOptions
     /// <summary>Uploads verified and stored at the same time (hashing and analyzing the file); more wait</summary>
     public int UploadWorkers { get; set; } = 2;
 
+    /// <summary>Long edge (pixels) of a rendered PDF page; capped by <see cref="MaxImagePixels"/></summary>
+    public int PdfRenderLongEdge { get; set; } = 2000;
+
+    /// <summary>JPEG quality of rendered PDF pages (1-100)</summary>
+    public int PdfJpegQuality { get; set; } = 88;
+
+    /// <summary>PDFs with more pages are not analyzed (ERROR)</summary>
+    public int PdfMaxPages { get; set; } = 5000;
+
+    /// <summary>A PDF page that takes longer to render is refused</summary>
+    public int PdfRenderTimeoutSeconds { get; set; } = 30;
+
+    /// <summary>Size limit of the rendered PDF page cache (<c>DataPath/cache/pages</c>), least recently used pages are deleted beyond it</summary>
+    public long PageCacheMaxBytes { get; set; } = 2L * 1024 * 1024 * 1024;
+
+    /// <summary>Size limit of the CBZ files made from PDFs and EPUBs (<c>DataPath/cache/converted</c>), least recently used deleted beyond it</summary>
+    public long ConvertedCacheMaxBytes { get; set; } = 5L * 1024 * 1024 * 1024;
+
+    /// <summary>Conversions waiting at most; more requests answer 503</summary>
+    public int ConversionQueueMax { get; set; } = 100;
+
     /// <summary>Reverse proxy support (<c>X-Forwarded-For</c>, <c>X-Forwarded-Proto</c>); off by default</summary>
     public ForwardedHeadersSettings ForwardedHeaders { get; set; } = new();
 }

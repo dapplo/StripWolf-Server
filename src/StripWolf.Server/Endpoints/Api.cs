@@ -15,6 +15,7 @@ public static class Api
         ThumbnailEndpoints.Map(app);
         StripWolfEndpoints.Map(app);
         UploadEndpoints.Map(app);
+        ConversionEndpoints.Map(app);
         return app;
     }
 }

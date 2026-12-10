@@ -65,6 +65,15 @@ public sealed record LibraryDto
     /// never creates, changes, moves or deletes anything under its root.
     /// </summary>
     public bool Writable { get; init; }
+
+    /// <summary>
+    /// StripWolf addition used with <see cref="ConvertToCbz"/>: the writable library the CBZ made from a PDF/EPUB of this library is
+    /// stored in; null stores it next to the original (this library must then be writable)
+    /// </summary>
+    public string? ConvertTargetLibraryId { get; init; }
+
+    /// <summary>StripWolf addition used with <see cref="ConvertToCbz"/>: convert text PDFs too (text EPUBs never are)</summary>
+    public bool ConvertTextBooks { get; init; }
 }
 
 /// <summary>Body of <c>POST /api/v1/libraries</c>; omitted fields take Komga's defaults</summary>
@@ -101,6 +110,12 @@ public sealed record LibraryCreationDto
 
     /// <summary>StripWolf addition: see <see cref="LibraryDto.Writable"/> (default false)</summary>
     public bool Writable { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.ConvertTargetLibraryId"/></summary>
+    public string? ConvertTargetLibraryId { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.ConvertTextBooks"/> (default false)</summary>
+    public bool ConvertTextBooks { get; init; }
 }
 
 /// <summary>
@@ -147,4 +162,12 @@ public sealed record LibraryUpdateDto
 
     /// <summary>StripWolf addition: see <see cref="LibraryDto.Writable"/></summary>
     public bool? Writable { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.ConvertTargetLibraryId"/>; absent keeps it, null clears it</summary>
+    [JsonConverter(typeof(OptionalConverter<string?>))]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Optional<string?> ConvertTargetLibraryId { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.ConvertTextBooks"/></summary>
+    public bool? ConvertTextBooks { get; init; }
 }

@@ -501,12 +501,16 @@ public sealed class UploadService(
         }
     }
 
-    /// <summary>Archives must be readable comics; PDF and EPUB are accepted as download-only books</summary>
+    /// <summary>
+    /// Archives must be readable comics. PDF and EPUB are accepted when readable (a comic EPUB) or unsupported here (PDFs are not
+    /// rendered during an upload, text and DRM EPUBs are download-only); the scan of the stored file classifies them for real.
+    /// </summary>
     private static void Verify(BookAnalysis analysis, BookFormat format, long size)
     {
         if (!BookFormats.IsComicArchive(format))
         {
-            if (analysis.Status == MediaStatus.Unsupported && analysis.Comment == MediaComments.UnsupportedMediaType)
+            if (analysis.Status == MediaStatus.Ready
+                || (analysis.Status == MediaStatus.Unsupported && analysis.Comment is MediaComments.UnsupportedMediaType or MediaComments.Encrypted))
             {
                 return;
             }

@@ -36,6 +36,7 @@ public static class LibraryEndpoints
             var creation = await Http.ReadJsonAsync<LibraryCreationDto>(context);
             ValidateName(creation.Name);
             var root = await roots.ValidateAsync(creation.Root, null, context.RequestAborted, creation.Writable);
+            await ValidateConversionAsync(null, creation.ConvertToCbz, creation.Writable, creation.ConvertTargetLibraryId, libraries, context.RequestAborted);
             var library = await libraries.CreateAsync(creation with
             {
                 Name = creation.Name.Trim(),
@@ -61,6 +62,8 @@ public static class LibraryEndpoints
                 // switching to writable checks that the server can really write to the root
                 update = update with { Root = await roots.ValidateAsync(update.Root ?? current.Root, id, context.RequestAborted, writable) };
             }
+            await ValidateConversionAsync(id, update.ConvertToCbz ?? current.ConvertToCbz, writable,
+                update.ConvertTargetLibraryId.IsSet ? update.ConvertTargetLibraryId.Value : current.ConvertTargetLibraryId, libraries, context.RequestAborted);
             _ = await libraries.UpdateAsync(id, update, context.RequestAborted) ?? throw ApiException.NotFound();
             queue.Enqueue(new ScanLibraryTask(id));
             return TypedResults.NoContent();
@@ -93,6 +96,31 @@ public static class LibraryEndpoints
         }
         queue.Enqueue(task);
         return TypedResults.Accepted((string?)null);
+    }
+
+    /// <summary>
+    /// <c>convertToCbz</c> stores the CBZ as a real book, so it needs somewhere to write: <c>convertTargetLibraryId</c> (another existing,
+    /// writable library) or the library itself when it is writable. A target that is set must be valid even while conversion is off.
+    /// </summary>
+    private static async Task ValidateConversionAsync(string? id, bool convertToCbz, bool writable, string? targetId, LibraryRepository libraries,
+        CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrEmpty(targetId))
+        {
+            if (targetId == id)
+            {
+                throw ApiException.BadRequest("convertTargetLibraryId must be another library; leave it empty to write next to the originals");
+            }
+            var target = await libraries.GetAsync(targetId, LibraryAccess.All, cancellationToken);
+            if (target is null || !target.Writable)
+            {
+                throw ApiException.BadRequest("convertTargetLibraryId must be an existing writable library");
+            }
+        }
+        else if (convertToCbz && !writable)
+        {
+            throw ApiException.BadRequest("convertToCbz needs a writable library: make this library writable or choose a writable convertTargetLibraryId");
+        }
     }
 
     private static void ValidateName(string? name)

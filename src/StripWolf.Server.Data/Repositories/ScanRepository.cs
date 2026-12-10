@@ -317,11 +317,11 @@ public sealed class ScanRepository(Database database)
             var now = session.Now();
             var media = session.Command("""
                 UPDATE media SET status = $status, media_type = $type, page_count = $count, comment = $comment,
-                    epub_divina_compatible = $divina, epub_is_kepub = $kepub, last_modified_date = $now
+                    epub_divina_compatible = $divina, epub_is_kepub = $kepub, content_kind = $kind, last_modified_date = $now
                 WHERE book_id = $b
                 """);
             media.P("$status", analysis.Status).P("$type", analysis.MediaType).P("$count", analysis.Pages.Count).P("$comment", analysis.Comment)
-                .P("$divina", analysis.EpubDivinaCompatible).P("$kepub", analysis.EpubIsKepub).P("$now", now).P("$b", bookId);
+                .P("$divina", analysis.EpubDivinaCompatible).P("$kepub", analysis.EpubIsKepub).P("$kind", analysis.ContentKind).P("$now", now).P("$b", bookId);
             if (media.ExecuteNonQuery() == 0)
             {
                 return false;
