@@ -32,7 +32,8 @@ docker run -d -p 25600:25600 -v stripwolf-data:/data -v /path/to/comics:/comics:
 
 `/comics` is your collection, mounted read-only: add it as a library and the server only reads it. `/library` is a volume the
 server may write to: add it as a library with "Writable (uploads)" switched on to upload comics from the browser or the API, and
-to replace files (a book of a read-only library is then superseded by the uploaded copy, the original stays untouched). A bind
+to replace files (a book of a read-only library is then superseded by the uploaded copy, the original stays untouched). Uploading
+needs the "Upload comics" right and replacing a book the separate "Replace books" right (admins have both; new users neither). A bind
 mount for `/library` must be writable by uid 1654. See [docs/architecture.md](docs/architecture.md#read-only-and-writable-libraries).
 
 PDFs and comic EPUBs are read page by page in the browser and by StripWolf; the server can also hand them out as CBZ, or store

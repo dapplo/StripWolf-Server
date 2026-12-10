@@ -366,6 +366,8 @@ public static class Text
     public const string RoleKoboSync = "Kobo sync";
     public const string RoleKoreaderSync = "KOReader sync";
     public const string RoleUpload = "Upload comics";
+    public const string RoleBookReplace = "Replace books";
+    public const string RoleBookReplaceHint = "Upload a new version of an existing book, also of a read-only library (whose file stays untouched and is hidden). Needs Upload comics.";
 
     /// <summary>The display name of a Komga role; unknown roles are shown as sent.</summary>
     public static string RoleName(string role) => role switch
@@ -376,6 +378,7 @@ public static class Text
         UserRoles.KoboSync => RoleKoboSync,
         UserRoles.KoreaderSync => RoleKoreaderSync,
         UserRoles.Upload => RoleUpload,
+        UserRoles.BookReplace => RoleBookReplace,
         _ => role,
     };
     public const string LibraryAccess = "Library access";

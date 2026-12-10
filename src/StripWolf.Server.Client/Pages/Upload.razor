@@ -180,6 +180,11 @@ else
         _libraries = Session.UploadLibraries.Where(l => allowed.Contains(l.Id)).ToList();
         if (ReplaceId is { } id)
         {
+            if (!Session.CanReplaceBooks)
+            {
+                _replaceRefused = true;
+                return;
+            }
             var token = Token;
             await TryAsync(async () =>
             {

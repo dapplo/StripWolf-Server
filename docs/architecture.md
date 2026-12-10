@@ -83,7 +83,8 @@ Rescans treat uploaded files like any other file: a full scan finds them where t
 soft-deletes its book as usual. While a scan walks a writable library, a book stored by an upload during the walk is kept (its file
 exists) instead of being soft-deleted as "not seen".
 
-A book of a read-only library can be **superseded** by an upload into a writable library (`replacesBookId`): `book.supersedes_book_id`
+A book of a read-only library can be **superseded** by an upload into a writable library (`replacesBookId`, only for users with
+the `BOOK_REPLACE` role and admins): `book.supersedes_book_id`
 links the replacement to the original. The original stays on disk and in the database, but is hidden from lists, search, on-deck,
 siblings and sync for each user who can see the replacement; the series' book count excludes superseded books. When the
 replacement disappears (deleted through the API, or soft-deleted by a scan because its file is gone), the original comes back. A
@@ -96,7 +97,7 @@ and recorded with `book.converted_from_book_id` and the source's file state (`co
 
 ## Identity and access
 
-- **Users** have an email, a password and roles: `ADMIN`, `FILE_DOWNLOAD`, `PAGE_STREAMING` (Komga's role names; `USER` is implicit) and `UPLOAD` (StripWolf: upload, replace and delete book files in writable libraries; admins have it implicitly). A user sees all libraries or a chosen subset; every repository query takes the caller's `LibraryAccess` so restricted users can never reach other libraries by id.
+- **Users** have an email, a password and roles: `ADMIN`, `FILE_DOWNLOAD`, `PAGE_STREAMING` (Komga's role names; `USER` is implicit) and `UPLOAD` (StripWolf: upload and delete book files in writable libraries; admins have it implicitly) and `BOOK_REPLACE` (StripWolf: with `UPLOAD`, upload a file that replaces a book, in place or superseding a book of a read-only library; never granted by default, admins have it implicitly). A user sees all libraries or a chosen subset; every repository query takes the caller's `LibraryAccess` so restricted users can never reach other libraries by id.
 - **Passwords**: PBKDF2-HMAC-SHA256, 600 000 iterations, per-user random salt, stored as `pbkdf2-sha256$iterations$salt$hash`. Compared in constant time.
 - **API keys** (what StripWolf uses): 32 random bytes as 64 hex characters, shown once; only an HMAC-SHA256 of the key (keyed with a value derived from `secret.key`) is stored. Sent as `X-API-Key`.
 - **Authentication schemes**, all resolved by one handler:
@@ -237,7 +238,7 @@ when evicted.
   - `GET libraries/{id}/series`: the whole library as compact rows (id, title, sort title, counts, cover ETag) in one compressed response.
   - `POST thumbnails`: several covers by id in one streamed binary response (skipping the ones whose ETag the client already has).
   - `PUT read-progress`: a batch of progress updates, each resolved with last-writer-wins on its timestamp.
-  - `uploads` (resumable, chunked), `libraries/{id}/books` (one multipart request), `books/{id}/file`, `DELETE books/{id}`: upload, replace and delete book files of writable libraries (`UPLOAD` role).
+  - `uploads` (resumable, chunked), `libraries/{id}/books` (one multipart request), `books/{id}/file`, `DELETE books/{id}`: upload, replace and delete book files of writable libraries (`UPLOAD` role; replacing also needs `BOOK_REPLACE`).
   - `books/{id}/file?format=cbz`, `GET`/`POST books/{id}/conversion`: PDFs and comic EPUBs as CBZ, converted by the server.
   - `ignored`, `ignored/summary`, `ignored/{id}/include`, `books/{id}/ignore` (admins): the ignored files list and per-file overrides.
   - `conversions`, `conversions/{bookId}` (admins): the conversion queue, failures, "convert now" and "retry".

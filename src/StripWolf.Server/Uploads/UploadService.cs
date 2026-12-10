@@ -73,6 +73,12 @@ public sealed class UploadService(
     /// <summary>Whether the user may upload at all (the UPLOAD role; admins always)</summary>
     public static bool MayUpload(AuthenticatedUser user) => user.IsAdmin || user.HasRole(UserRoles.Upload);
 
+    /// <summary>
+    /// Whether the user may upload a file that replaces a book (<c>replacesBookId</c>): the UPLOAD and the BOOK_REPLACE role; admins
+    /// always. Server-internal supersedes (the CBZ conversion) do not go through uploads and need no role.
+    /// </summary>
+    public static bool MayReplace(AuthenticatedUser user) => user.IsAdmin || (user.HasRole(UserRoles.Upload) && user.HasRole(UserRoles.BookReplace));
+
     /// <summary>The writable libraries the user can see and upload to</summary>
     public async Task<List<LibraryDto>> UploadLibrariesAsync(AuthenticatedUser user, CancellationToken cancellationToken)
     {
@@ -619,8 +625,8 @@ public sealed class UploadService(
     }
 
     /// <summary>
-    /// Where an upload goes. With <paramref name="replacesBookId"/>: a book of a writable library is replaced in place (by an admin or
-    /// its uploader; the library is the book's); a book of a read-only library is superseded by a new book in the writable library
+    /// Where an upload goes. With <paramref name="replacesBookId"/> (only with the BOOK_REPLACE role, admins always): a book of a
+    /// writable library is replaced in place (by an admin or its uploader; the library is the book's); a book of a read-only library is superseded by a new book in the writable library
     /// <paramref name="libraryId"/> (series defaults to the original's folder name). Names are sanitized here unless already
     /// <paramref name="sanitized"/> (stored sessions).
     /// </summary>
@@ -634,6 +640,11 @@ public sealed class UploadService(
         BookFileState? replaces = null;
         if (!string.IsNullOrEmpty(replacesBookId))
         {
+            // Checked before the book is looked up (no hint whether it exists); again at complete, the role may be gone by then
+            if (!MayReplace(user))
+            {
+                throw new ApiException(StatusCodes.Status403Forbidden, $"Replacing a book needs the {UserRoles.BookReplace} role");
+            }
             replaces = (IsId(replacesBookId) ? await uploads.GetFileStateAsync(replacesBookId, user.Access, cancellationToken) : null)
                 ?? throw ApiException.NotFound("Unknown book");
             if (replaces.Writable)

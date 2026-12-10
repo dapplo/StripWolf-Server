@@ -31,6 +31,9 @@ public sealed class Session
     /// <summary>The user has the UPLOAD role (admins implicitly)</summary>
     public bool HasUploadRole => User?.Roles.Contains(UserRoles.Upload) == true || IsAdmin;
 
+    /// <summary>The user may upload a new version of a book: UPLOAD and BOOK_REPLACE (admins implicitly; the server checks again)</summary>
+    public bool CanReplaceBooks => (HasUploadRole && User?.Roles.Contains(UserRoles.BookReplace) == true) || IsAdmin;
+
     /// <summary>The writable libraries the user can see (the server checks again on every upload)</summary>
     public IEnumerable<LibraryDto> UploadLibraries => HasUploadRole ? Libraries.Where(l => l.Writable && !l.Unavailable) : [];
 

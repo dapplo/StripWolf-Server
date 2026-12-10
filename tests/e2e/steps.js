@@ -718,6 +718,8 @@ step('restricted-user', async (state) => {
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('All libraries (including future ones)').uncheck();
   await dialog.getByLabel('Kids').check();
+  // replacing books is a right of its own, off for a new user
+  assert.equal(await dialog.getByLabel('Replace books').isChecked(), false, 'Replace books is not granted by default');
   await dialog.getByRole('button', { name: 'Create' }).click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
   await page.locator('table tr', { hasText: reader.email }).getByText('Kids').waitFor();
@@ -833,9 +835,11 @@ step('uploads', async (state) => {
   await page.goto('/admin/users');
   await page.locator('table tr', { hasText: reader.email }).getByRole('button', { name: /Edit/ }).click();
   await page.getByRole('dialog').getByLabel('Upload comics').check();
+  assert.equal(await page.getByRole('dialog').getByLabel('Replace books').isChecked(), false, 'uploading does not imply replacing');
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
   await page.locator('table tr', { hasText: reader.email }).getByText('Upload comics').waitFor();
+  assert.equal(await page.locator('table tr', { hasText: reader.email }).getByText('Replace books').count(), 0);
 
   // the upload page, through the navigation entry
   await page.goto('/');
@@ -886,7 +890,7 @@ step('uploads', async (state) => {
   assert.ok(fs.existsSync(path.join(uploadRoot, 'E2E Uploads', 'Big Upload 01.cbz')), 'the file is on disk');
   assert.ok(!fs.readdirSync(uploadRoot).some((n) => n.startsWith('.')), 'no temp files left in the library');
 
-  // replace the file in place: same book, new content
+  // replace the file in place: same book, new content (the admin has BOOK_REPLACE implicitly)
   await page.goto(`/book/${bookId}`);
   await page.getByRole('link', { name: 'Replace file…' }).click();
   await page.getByText('Replacing the file of').waitFor();

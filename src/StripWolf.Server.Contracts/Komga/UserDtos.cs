@@ -16,8 +16,14 @@ public static class UserRoles
     /// <summary>StripWolf addition: may upload books into writable libraries (admins always may)</summary>
     public const string Upload = "UPLOAD";
 
+    /// <summary>
+    /// StripWolf addition: may name a book an upload replaces (<c>replacesBookId</c>: replace in place in a writable library,
+    /// supersede in a read-only one), on top of <see cref="Upload"/>. Not granted by default; admins always may.
+    /// </summary>
+    public const string BookReplace = "BOOK_REPLACE";
+
     /// <summary>Roles that can be stored (USER is implied)</summary>
-    public static readonly IReadOnlyList<string> Assignable = [Admin, FileDownload, PageStreaming, KoboSync, KoreaderSync, Upload];
+    public static readonly IReadOnlyList<string> Assignable = [Admin, FileDownload, PageStreaming, KoboSync, KoreaderSync, Upload, BookReplace];
 }
 
 /// <summary>Komga's <c>UserDto</c> (v2). <see cref="AgeRestriction"/> is omitted when null (Komga: <c>NON_NULL</c>).</summary>

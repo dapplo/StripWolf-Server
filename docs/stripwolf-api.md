@@ -318,7 +318,8 @@ The changes also appear in `GET sync` (as `readProgress` and updated series coun
 
 Upload, replace and delete book files. Only **writable** libraries are ever written to (`LibraryDto.writable`, set by an admin);
 the server never creates, changes or deletes anything under a read-only library root. Everything here needs the `UPLOAD` role
-(admins have it implicitly), except `GET books/{id}/file`. Endpoint summary:
+(admins have it implicitly), except `GET books/{id}/file`; an upload that replaces a book (`replacesBookId`) needs the
+`BOOK_REPLACE` role too (admins have it implicitly, nobody else by default; see "Replacing a file"). Endpoint summary:
 
 | Request | Answer |
 |---|---|
@@ -434,7 +435,11 @@ curl -u me@example.com -H 'X-Requested-With: XMLHttpRequest' \
 
 ### Replacing a file
 
-`replacesBookId` in `POST uploads` (or the multipart field) names the book the upload replaces:
+`replacesBookId` in `POST uploads` (or the multipart field) names the book the upload replaces. That needs the `BOOK_REPLACE`
+role on top of `UPLOAD` (admins always may); without it the answer is **403** with the message
+`Replacing a book needs the BOOK_REPLACE role`, before the book is even looked up (an unknown id is 403 too). It is checked at
+`POST uploads` and again at `complete` (a session whose role was taken away meanwhile ends with **403**); the multipart
+upload checks it once its fields are read, and keeps nothing. Then:
 
 - **Book of a writable library**: replaced in place, keeping the book id, read progress, read lists, collections and manual
   metadata. Only admins and the user who uploaded the book may do that (**403**). `libraryId` may be omitted; another library is
@@ -447,7 +452,7 @@ curl -u me@example.com -H 'X-Requested-With: XMLHttpRequest' \
   file) brings the original back. A book can be superseded once (**409**: replace the replacement instead). Admins list
   superseded books with `GET /api/v1/books?superseded=true` (others **403**).
 
-`GET books/{id}/file` tells a client what it may offer:
+`GET books/{id}/file` tells a client what it may offer (`canReplace` is false without `BOOK_REPLACE`):
 
 ```json
 {"bookId": "0SG4XXGXSPHTY", "libraryId": "0SG4XH6QNT3RJ", "writable": true, "canReplace": true, "canDelete": true,

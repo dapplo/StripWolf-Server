@@ -77,7 +77,7 @@ else
                 {
                     <button type="button" class="btn" @onclick="() => _editing = true"><Icon Name="edit" /> @Text.EditMetadata</button>
                 }
-                @if (_file is { CanReplace: true } && Session.CanUpload)
+                @if (_file is { CanReplace: true } && Session.CanUpload && Session.CanReplaceBooks)
                 {
                     <a class="btn" href="@($"upload?replace={Esc(_book.Id)}")"><Icon Name="upload" /> @Text.ReplaceFile</a>
                 }

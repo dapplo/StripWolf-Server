@@ -40,6 +40,8 @@ public class IsolatedServerTests
         Assert.Contains("ADMIN", roles);
         Assert.Contains("FILE_DOWNLOAD", roles);
         Assert.Contains("PAGE_STREAMING", roles);
+        Assert.Contains("UPLOAD", roles);
+        Assert.Contains("BOOK_REPLACE", roles);
 
         using var again = await ClaimAsync(server, "attacker@example.com", "attacker-password");
         Assert.Equal(HttpStatusCode.BadRequest, again.StatusCode);

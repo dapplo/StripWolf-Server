@@ -115,8 +115,11 @@ upload is active, leaving the site asks for confirmation (`beforeunload`). Names
 empty file, `maxFileBytes`) only save a pointless upload; the server checks everything again.
 
 The book page offers "Replace file…" (`/upload?replace={id}`, one file, confirmed first) and "Delete file" (confirmed) when
-`GET /api/stripwolf/v1/books/{id}/file` allows them, and links a replacement and its superseded original. The library editor has
-the writable switch; read-only libraries show a lock. The user editor has the Upload role.
+`GET /api/stripwolf/v1/books/{id}/file` allows them, and links a replacement and its superseded original. "Replace file…" also
+needs `Session.CanReplaceBooks` (the `BOOK_REPLACE` role with `UPLOAD`, or an admin); `/upload?replace=` refuses without it. The
+library editor has the writable switch; read-only libraries show a lock. The user editor has the Upload role and, separately,
+"Replace books" (`BOOK_REPLACE`, unchecked for a new user, with a short hint); hiding the action is a convenience, the server
+checks the role on every upload.
 
 ## End-to-end tests
 

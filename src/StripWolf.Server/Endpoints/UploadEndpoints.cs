@@ -13,7 +13,8 @@ namespace StripWolf.Server.Endpoints;
 
 /// <summary>
 /// Uploads, replacing and deleting book files of writable libraries (<c>/api/stripwolf/v1/...</c>); wire protocol in
-/// docs/stripwolf-api.md, "Uploads". Everything here needs the UPLOAD role (or ADMIN) except reading a book's file state.
+/// docs/stripwolf-api.md, "Uploads". Everything here needs the UPLOAD role (or ADMIN) except reading a book's file state; an upload
+/// that replaces a book needs BOOK_REPLACE too (checked in <see cref="UploadService"/> at creation and completion).
 /// </summary>
 public static class UploadEndpoints
 {
@@ -91,6 +92,7 @@ public static class UploadEndpoints
             var user = context.CurrentUser();
             var state = await repository.GetFileStateAsync(id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
             var mayUpload = UploadService.MayUpload(user);
+            var mayReplace = UploadService.MayReplace(user);
             var own = user.IsAdmin || (state.UploadedBy is not null && state.UploadedBy == user.Id);
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(new BookFileStateDto
@@ -98,7 +100,7 @@ public static class UploadEndpoints
                 BookId = state.BookId,
                 LibraryId = state.LibraryId,
                 Writable = state.Writable,
-                CanReplace = mayUpload && (state.Writable ? own : state.SupersededBy is null),
+                CanReplace = mayReplace && (state.Writable ? own : state.SupersededBy is null),
                 CanDelete = mayUpload && state.Writable && own,
                 UploadedBy = state.UploadedBy,
                 UploadedDate = state.UploadedDate,

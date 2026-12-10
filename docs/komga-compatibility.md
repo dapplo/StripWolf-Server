@@ -77,8 +77,11 @@ Deliberate additions for writable libraries and uploads (`docs/stripwolf-api.md`
 
 - `LibraryDto.writable` (bool, last field), `LibraryCreationDto.writable` (bool, default `false`), `LibraryUpdateDto.writable`
   (absent keeps the value). Komga clients that do not send it create read-only libraries.
-- The role `UPLOAD` (`UserDto.roles`, creation and update): upload, replace and delete files in writable libraries. Komga does not
+- The role `UPLOAD` (`UserDto.roles`, creation and update): upload and delete files in writable libraries. Komga does not
   know it; Komga clients show or send it as an opaque string.
+- The role `BOOK_REPLACE` (`UserDto.roles`, creation and update, an extra value in the same list): together with `UPLOAD`, upload
+  a file that replaces a book (`replacesBookId`: in place in a writable library, or superseding a book of a read-only library).
+  Not granted by default; admins always may. Unknown to Komga, an opaque string for Komga clients like `UPLOAD`.
 - `GET /api/v1/books?superseded=true` (admins; others 403): only the books hidden because an upload superseded them. Without the
   parameter superseded books are hidden from book lists, search, on-deck, siblings and the series' `booksCount` as if they did not
   exist; `GET /api/v1/books/{id}` still answers for them.
@@ -141,8 +144,8 @@ Deliberate additions for writable libraries and uploads (`docs/stripwolf-api.md`
 | `GET libraries/{id}/series` | `LibrarySeriesListDto`, `SeriesRepository.ListLibraryRowsAsync`, `LibraryCursorAsync` | done (strong ETag, 304) |
 | `POST thumbnails` | `ThumbnailBatchRequestDto`, `ThumbnailRepository.GetCoversAsync` | done (binary `application/vnd.stripwolf.thumbnails`) |
 | `PUT read-progress` | `ReadProgressBatchRequestDto`, `ReadProgressRepository.ApplyBatchAsync` | done |
-| `POST uploads`, `GET`/`HEAD`/`PATCH`/`DELETE uploads/{id}`, `POST uploads/{id}/complete` | `UploadCreateDto`, `UploadSessionDto`, `UploadRepository`, host `UploadService` | done (`UPLOAD` role) |
-| `POST libraries/{id}/books` (multipart) | `UploadService.UploadDirectAsync` | done (`UPLOAD` role) |
+| `POST uploads`, `GET`/`HEAD`/`PATCH`/`DELETE uploads/{id}`, `POST uploads/{id}/complete` | `UploadCreateDto`, `UploadSessionDto`, `UploadRepository`, host `UploadService` | done (`UPLOAD` role; `BOOK_REPLACE` too with `replacesBookId`) |
+| `POST libraries/{id}/books` (multipart) | `UploadService.UploadDirectAsync` | done (`UPLOAD` role; `BOOK_REPLACE` too with `replacesBookId`) |
 | `GET libraries/{id}/folders` | `LibraryFoldersDto`, `UploadRepository.ListSeriesFoldersAsync` | done (`UPLOAD` role) |
 | `GET ignored`, `GET ignored/summary`, `POST`/`DELETE ignored/{id}/include`, `POST`/`DELETE books/{id}/ignore` | `IgnoredFileDto`, `IgnoredSummaryDto`, `IgnoredFileRepository` | done (admins) |
 | `POST pairing`, `GET`/`DELETE pairing/{id}`, `POST pairing/redeem` (anonymous) | `PairingDto`, `PairingStatusDto`, `PairingResultDto`, `PairingRepository`, host `PairingCodes`, `ShortCodeGuard` | done |

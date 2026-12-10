@@ -17,7 +17,8 @@ namespace StripWolf.Server.Tests.Server;
 
 /// <summary>
 /// The upload scenario: library "Comics" (read-only, the generated comics), "Uploads" (writable, created by the server), and users:
-/// the admin, two uploaders (UPLOAD) who see everything, a reader without UPLOAD, and an uploader who cannot see "Uploads".
+/// the admin, two uploaders (UPLOAD and BOOK_REPLACE) who see everything, an uploader without BOOK_REPLACE, a reader without UPLOAD,
+/// and an uploader who cannot see "Uploads".
 /// Chunks are 64 KiB so small files need several.
 /// </summary>
 public sealed class UploadServer : TestServer, IAsyncLifetime
@@ -40,6 +41,7 @@ public sealed class UploadServer : TestServer, IAsyncLifetime
     public string UploaderKey { get; private set; } = "";
     public string UploaderId { get; private set; } = "";
     public string Uploader2Key { get; private set; } = "";
+    public string PlainUploaderKey { get; private set; } = "";
     public string ReaderKey { get; private set; } = "";
     public string NarrowKey { get; private set; } = "";
     public string ComicsId { get; private set; } = "";
@@ -55,8 +57,9 @@ public sealed class UploadServer : TestServer, IAsyncLifetime
         // A writable library whose folder does not exist yet: the server creates it
         UploadsId = (await JsonAsync(await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Uploads", root = UploadsPath, writable = true })))["id"]!.GetValue<string>();
 
-        (UploaderKey, UploaderId) = await UserAsync(admin, "uploader@example.com", ["UPLOAD", "PAGE_STREAMING"], null);
-        (Uploader2Key, _) = await UserAsync(admin, "uploader2@example.com", ["UPLOAD"], null);
+        (UploaderKey, UploaderId) = await UserAsync(admin, "uploader@example.com", ["UPLOAD", "PAGE_STREAMING", "BOOK_REPLACE"], null);
+        (Uploader2Key, _) = await UserAsync(admin, "uploader2@example.com", ["UPLOAD", "BOOK_REPLACE"], null);
+        (PlainUploaderKey, _) = await UserAsync(admin, "plain-uploader@example.com", ["UPLOAD"], null);
         (ReaderKey, _) = await UserAsync(admin, "reader@example.com", ["PAGE_STREAMING"], null);
         (NarrowKey, _) = await UserAsync(admin, "narrow@example.com", ["UPLOAD"], [ComicsId]);
         await WaitForIdleAsync();
@@ -75,7 +78,7 @@ public sealed class UploadServer : TestServer, IAsyncLifetime
         return (await JsonAsync(await basic.PostAsJsonAsync("/api/v2/users/me/api-keys", new { comment = "admin" })))["key"]!.GetValue<string>();
     }
 
-    private async Task<(string Key, string Id)> UserAsync(HttpClient admin, string email, string[] roles, string[]? libraries)
+    public async Task<(string Key, string Id)> UserAsync(HttpClient admin, string email, string[] roles, string[]? libraries)
     {
         var id = (await JsonAsync(await admin.PostAsJsonAsync("/api/v2/users", new
         {
@@ -744,6 +747,118 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         }
         // No temp file is left over
         Assert.Empty(Directory.GetFiles(Path.Combine(server.DataPath, "uploads"), "direct-*"));
+    }
+
+    [Fact]
+    public async Task Replacing_a_book_needs_the_book_replace_role()
+    {
+        // The plain uploader (UPLOAD only) may upload new books ...
+        using var plain = server.WithApiKey(server.PlainUploaderKey);
+        var own = await UploadOkAsync(plain, "Plain Uploads", "Mine.cbz", Cbz(2, seed: 110));
+        var ownId = own["id"]!.GetValue<string>();
+        var alpha = await SeriesNamedAsync(server.ComicsId, "Alpha");
+        using var admin = server.Admin();
+        var originalId = (await BookIdsOfSeriesAsync(admin, alpha["id"]!.GetValue<string>()))[0];
+        var data = Cbz(2, seed: 111);
+
+        // ... but neither replace its own upload in place nor supersede a book of a read-only library: 403 with Komga's error body
+        foreach (var (replaces, libraryId) in new[] { (ownId, (string?)null), (originalId, server.UploadsId) })
+        {
+            using var response = await StartAsync(plain, new { libraryId, replacesBookId = replaces, fileName = "x.cbz", size = data.Length });
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+            var error = JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))!;
+            Assert.Equal(403, error["status"]!.GetValue<int>());
+            Assert.Contains("BOOK_REPLACE", error["message"]!.GetValue<string>());
+        }
+        // An unknown book answers 403 too (the role is checked before the book is looked up)
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusOfAsync(StartAsync(plain, new { libraryId = server.UploadsId, replacesBookId = "0NOPE0000NOPE", fileName = "x.cbz", size = 10 })));
+
+        // The multipart path refuses it the same way, and nothing is stored
+        foreach (var replaces in new[] { ownId, originalId })
+        {
+            using var form = new MultipartFormDataContent { { new StringContent(replaces), "replacesBookId" }, { new ByteArrayContent(data), "file", "x.cbz" } };
+            using var response = await plain.PostAsync($"{Base}/libraries/{server.UploadsId}/books", form, Ct);
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+            Assert.Contains("BOOK_REPLACE", JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))!["message"]!.GetValue<string>());
+        }
+        Assert.Empty(Directory.GetFiles(Path.Combine(server.DataPath, "uploads"), "direct-*"));
+        Assert.Single(Directory.GetFiles(Path.Combine(server.UploadsPath, "Plain Uploads")));
+        Assert.False(Directory.Exists(Path.Combine(server.UploadsPath, "Alpha")));
+        Assert.Contains(originalId, await BookIdsOfSeriesAsync(admin, alpha["id"]!.GetValue<string>()));
+
+        // The file state does not offer it; deleting the own upload stays allowed
+        foreach (var id in new[] { ownId, originalId })
+        {
+            Assert.False((await TestServer.JsonAsync(await plain.GetAsync($"{Base}/books/{id}/file", Ct)))["canReplace"]!.GetValue<bool>());
+        }
+        Assert.True((await TestServer.JsonAsync(await plain.GetAsync($"{Base}/books/{ownId}/file", Ct)))["canDelete"]!.GetValue<bool>());
+        Assert.True((await TestServer.JsonAsync(await admin.GetAsync($"{Base}/books/{ownId}/file", Ct)))["canReplace"]!.GetValue<bool>());
+
+        // BOOK_REPLACE without UPLOAD is not enough either
+        var (replaceOnlyKey, _) = await server.UserAsync(admin, "replace-only@example.com", ["BOOK_REPLACE"], null);
+        using (var replaceOnly = server.WithApiKey(replaceOnlyKey))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, await StatusOfAsync(StartAsync(replaceOnly, new { libraryId = server.UploadsId, replacesBookId = originalId, fileName = "x.cbz", size = 10 })));
+            Assert.False((await TestServer.JsonAsync(await replaceOnly.GetAsync($"{Base}/books/{originalId}/file", Ct)))["canReplace"]!.GetValue<bool>());
+        }
+    }
+
+    [Fact]
+    public async Task The_book_replace_role_is_checked_again_at_completion()
+    {
+        using var admin = server.Admin();
+        var (key, userId) = await server.UserAsync(admin, "revoked-replacer@example.com", ["UPLOAD", "BOOK_REPLACE"], null);
+        using var client = server.WithApiKey(key);
+        var book = await UploadOkAsync(client, "Revoked", "Issue 1.cbz", Cbz(2, seed: 120));
+        var id = book["id"]!.GetValue<string>();
+        var original = await File.ReadAllBytesAsync(Path.Combine(server.UploadsPath, "Revoked", "Issue 1.cbz"), Ct);
+        Assert.True((await TestServer.JsonAsync(await client.GetAsync($"{Base}/books/{id}/file", Ct)))["canReplace"]!.GetValue<bool>());
+
+        var data = Cbz(3, seed: 121);
+        var session = await StartOkAsync(client, new { replacesBookId = id, fileName = "x.cbz", size = data.Length });
+        var sessionId = session["id"]!.GetValue<string>();
+        await SendAllAsync(client, sessionId, data);
+
+        // The admin takes the right away while the upload runs: complete refuses it and ends the session
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.PatchAsJsonAsync($"/api/v2/users/{userId}", new { roles = new[] { "UPLOAD" } }, Ct)));
+        using (var response = await CompleteAsync(client, sessionId))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+            Assert.Contains("BOOK_REPLACE", JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))!["message"]!.GetValue<string>());
+        }
+        Assert.Equal(HttpStatusCode.NotFound, await StatusOfAsync(client.GetAsync($"{Base}/uploads/{sessionId}", Ct)));
+        Assert.Equal(original, await File.ReadAllBytesAsync(Path.Combine(server.UploadsPath, "Revoked", "Issue 1.cbz"), Ct));
+        Assert.False((await TestServer.JsonAsync(await client.GetAsync($"{Base}/books/{id}/file", Ct)))["canReplace"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task New_users_do_not_get_the_book_replace_role_and_it_round_trips()
+    {
+        using var admin = server.Admin();
+        static List<string> Roles(JsonNode user) => user["roles"]!.AsArray().Select(role => role!.GetValue<string>()).ToList();
+
+        // Not granted when roles are omitted, nor with UPLOAD alone
+        var bare = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/v2/users", new { email = "bare@example.com", password = "user-password-1" }, Ct));
+        Assert.DoesNotContain("BOOK_REPLACE", Roles(bare));
+        var uploader = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/v2/users", new { email = "roundtrip@example.com", password = "user-password-1", roles = new[] { "UPLOAD" } }, Ct));
+        Assert.Equal(["UPLOAD", "USER"], Roles(uploader).Order());
+        var id = uploader["id"]!.GetValue<string>();
+
+        // Granted and taken away through the user API (case-insensitive like the other roles)
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.PatchAsJsonAsync($"/api/v2/users/{id}", new { roles = new[] { "UPLOAD", "book_replace" } }, Ct)));
+        var users = (await TestServer.JsonAsync(await admin.GetAsync("/api/v2/users", Ct))).AsArray();
+        Assert.Equal(["BOOK_REPLACE", "UPLOAD", "USER"], Roles(users.Single(user => user!["id"]!.GetValue<string>() == id)!).Order());
+        using (var basic = server.WithBasic("roundtrip@example.com", "user-password-1"))
+        {
+            Assert.Contains("BOOK_REPLACE", Roles(await TestServer.JsonAsync(await basic.GetAsync("/api/v2/users/me", Ct))));
+        }
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.PatchAsJsonAsync($"/api/v2/users/{id}", new { roles = new[] { "UPLOAD" } }, Ct)));
+        users = (await TestServer.JsonAsync(await admin.GetAsync("/api/v2/users", Ct))).AsArray();
+        Assert.DoesNotContain("BOOK_REPLACE", Roles(users.Single(user => user!["id"]!.GetValue<string>() == id)!));
+
+        // Created with it
+        var granted = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/v2/users", new { email = "granted@example.com", password = "user-password-1", roles = new[] { "UPLOAD", "BOOK_REPLACE" } }, Ct));
+        Assert.Contains("BOOK_REPLACE", Roles(granted));
     }
 
     [Fact]
