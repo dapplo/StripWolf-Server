@@ -1,0 +1,140 @@
+using System.IO.Compression;
+using System.Text;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats.Jpeg;
+using SixLabors.ImageSharp.PixelFormats;
+
+// Generates the E2E library: dotnet run -- <root> <kidsRoot> <fixturesDir>
+var root = args[0];
+var kids = args[1];
+var fixtures = args[2];
+Directory.CreateDirectory(root);
+Directory.CreateDirectory(kids);
+
+string[] Font5x7 = [
+    "01110,10001,10011,10101,11001,10001,01110", // 0
+    "00100,01100,00100,00100,00100,00100,01110",
+    "01110,10001,00001,00010,00100,01000,11111",
+    "11110,00001,00001,01110,00001,00001,11110",
+    "00010,00110,01010,10010,11111,00010,00010",
+    "11111,10000,11110,00001,00001,10001,01110",
+    "00110,01000,10000,11110,10001,10001,01110",
+    "11111,00001,00010,00100,01000,01000,01000",
+    "01110,10001,10001,01110,10001,10001,01110",
+    "01110,10001,10001,01111,00001,00010,01100", // 9
+];
+
+void DrawNumber(Image<Rgb24> image, string digits, int x, int y, int scale, Rgb24 color)
+{
+    foreach (var ch in digits)
+    {
+        if (ch is >= '0' and <= '9')
+        {
+            var rows = Font5x7[ch - '0'].Split(',');
+            for (var r = 0; r < 7; r++)
+                for (var c = 0; c < 5; c++)
+                    if (rows[r][c] == '1')
+                        for (var dy = 0; dy < scale; dy++)
+                            for (var dx = 0; dx < scale; dx++)
+                            {
+                                var px = x + c * scale + dx; var py = y + r * scale + dy;
+                                if (px < image.Width && py < image.Height) image[px, py] = color;
+                            }
+        }
+        x += 6 * scale;
+    }
+}
+
+byte[] Page(int series, int book, int page, bool spread)
+{
+    var width = spread ? 1600 : 800;
+    var height = 1200;
+    var hue = (series * 67 + book * 23 + page * 11) % 360;
+    var background = new Rgb24((byte)(120 + hue % 100), (byte)(80 + (hue * 3) % 120), (byte)(90 + (hue * 7) % 140));
+    using var image = new Image<Rgb24>(width, height);
+    for (var yy = 0; yy < height; yy++) for (var xx = 0; xx < width; xx++) image[xx, yy] = background;
+    // frame and panels
+    var ink = new Rgb24(20, 20, 30);
+    for (var x = 0; x < width; x++) { for (var t = 0; t < 8; t++) { image[x, t] = ink; image[x, height - 1 - t] = ink; } }
+    for (var y = 0; y < height; y++) { for (var t = 0; t < 8; t++) { image[t, y] = ink; image[width - 1 - t, y] = ink; } }
+    for (var x = 0; x < width; x++) for (var t = 0; t < 4; t++) image[x, height / 2 + t] = ink;
+    DrawNumber(image, page.ToString("00"), 60, 80, 40, ink);
+    DrawNumber(image, $"{series}{book:00}", 60, height / 2 + 60, 18, new Rgb24(250, 250, 250));
+    using var stream = new MemoryStream();
+    image.SaveAsJpeg(stream, new JpegEncoder { Quality = 70 });
+    return stream.ToArray();
+}
+
+void WriteCbz(string path, string comicInfo, int series, int book, int pages, Func<int, bool> spread)
+{
+    using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
+    var info = zip.CreateEntry("ComicInfo.xml");
+    using (var writer = new StreamWriter(info.Open(), new UTF8Encoding(false))) writer.Write(comicInfo);
+    for (var p = 1; p <= pages; p++)
+    {
+        var entry = zip.CreateEntry($"page {p}.jpg", CompressionLevel.NoCompression);
+        using var s = entry.Open();
+        s.Write(Page(series, book, p, spread(p)));
+    }
+}
+
+string Info(string series, int number, string title, string summary, string writer, string genre, string publisher, int year,
+    string? manga = null, string? arc = null, int? arcNumber = null, string? group = null, string language = "en", int? count = null) => $"""
+    <?xml version="1.0" encoding="utf-8"?>
+    <ComicInfo xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+      <Title>{title}</Title>
+      <Series>{series}</Series>
+      <Number>{number}</Number>
+      {(count is null ? "" : $"<Count>{count}</Count>")}
+      <Summary>{summary}</Summary>
+      <Year>{year}</Year>
+      <Month>{(number % 12) + 1}</Month>
+      <Writer>{writer}</Writer>
+      <Penciller>Petra Pen</Penciller>
+      <Publisher>{publisher}</Publisher>
+      <Genre>{genre}</Genre>
+      <LanguageISO>{language}</LanguageISO>
+      {(manga is null ? "" : $"<Manga>{manga}</Manga>")}
+      {(arc is null ? "" : $"<StoryArc>{arc}</StoryArc><StoryArcNumber>{arcNumber}</StoryArcNumber>")}
+      {(group is null ? "" : $"<SeriesGroup>{group}</SeriesGroup>")}
+    </ComicInfo>
+    """;
+
+var plan = new[]
+{
+    (Folder: "The Long Voyage of the Starship Wolfhound - Collected Edition", Books: 5, Pages: 14, Manga: (string?)null, Arc: true, Group: true, Lang: "en", Writer: "Ada Long-Name", Genre: "Science Fiction, Adventure", Publisher: "Wolf Press", Year: 2019),
+    (Folder: "Moonlit Blade", Books: 4, Pages: 16, Manga: "YesAndRightToLeft", Arc: false, Group: false, Lang: "ja", Writer: "Hiro Tanaka", Genre: "Action, Fantasy", Publisher: "Kaze Comics", Year: 2021),
+    (Folder: "Paper Kites", Books: 6, Pages: 12, Manga: (string?)null, Arc: true, Group: false, Lang: "en", Writer: "Mia Paper", Genre: "Slice of Life", Publisher: "Wolf Press", Year: 2022),
+    (Folder: "Quiet Harbor", Books: 4, Pages: 20, Manga: (string?)null, Arc: false, Group: true, Lang: "de", Writer: "Jonas Hafen", Genre: "Drama", Publisher: "Nordlicht", Year: 2018),
+};
+for (var s = 0; s < plan.Length; s++)
+{
+    var p = plan[s];
+    var dir = Path.Combine(root, p.Folder);
+    Directory.CreateDirectory(dir);
+    for (var b = 1; b <= p.Books; b++)
+    {
+        var title = b == 3 && s == 0 ? "An Extraordinarily Long Chapter Title That Keeps Going To Test Wrapping" : $"Chapter {b}";
+        var info = Info(p.Folder == "Moonlit Blade" ? "Moonlit Blade" : p.Folder, b, title,
+            $"Summary of {p.Folder} #{b}: our heroes face trial number {b}.", p.Writer, p.Genre, p.Publisher, p.Year + b / 3,
+            p.Manga, p.Arc ? "The Grand Crossover" : null, p.Arc ? s * 10 + b : null, p.Group ? "Wolf Universe" : null, p.Lang, p.Books);
+        // landscape spreads in Paper Kites (pages 5 and 9) and Quiet Harbor (page 10)
+        Func<int, bool> spread = s == 2 ? (n => n is 5 or 9) : s == 3 ? (n => n == 10) : (_ => false);
+        WriteCbz(Path.Combine(dir, $"{p.Folder} {b:000}.cbz"), info, s + 1, b, p.Pages - (b % 3), spread);
+    }
+}
+// RAR fixture (no ComicInfo) and an unsupported PDF
+Directory.CreateDirectory(Path.Combine(root, "Fixture Comics"));
+File.Copy(Path.Combine(fixtures, "comic.cbr"), Path.Combine(root, "Fixture Comics", "Fixture 01.cbr"), true);
+File.Copy(Path.Combine(fixtures, "comic.cb7"), Path.Combine(root, "Fixture Comics", "Fixture 02.cb7"), true);
+File.WriteAllText(Path.Combine(root, "Manual.pdf"), "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count 0/Kids[]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n");
+
+// second library for the restricted user
+var kidsDir = Path.Combine(kids, "Little Wolf");
+Directory.CreateDirectory(kidsDir);
+for (var b = 1; b <= 2; b++)
+{
+    WriteCbz(Path.Combine(kidsDir, $"Little Wolf {b:00}.cbz"),
+        Info("Little Wolf", b, $"Little Wolf {b}", "A story for kids.", "Kim Kid", "Kids", "Tiny Press", 2023), 9, b, 8, _ => false);
+}
+Console.WriteLine("ok");

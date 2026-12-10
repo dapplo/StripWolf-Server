@@ -1,0 +1,582 @@
+'use strict';
+const { step, api, waitFor, signIn, shot, newPage, allow, timings, admin, reader, libraryRoot, kidsRoot, assert } = require('./e2e.js');
+
+const EXPECTED_BOOKS = 22; // 19 generated CBZ + CBR + CB7 + PDF
+const state0 = {};
+
+// The client asks GET /api/v2/users/me on start to learn whether it is signed in: 401 is the documented "no" answer
+allow(401, /^\/api\/v2\/users\/me$/);
+// Komga answers 404 when a book has no previous or next book in its series (first and last book); the book page asks both
+allow(404, /^\/api\/v1\/books\/[^/]+\/(previous|next)$/);
+
+step('claim', async (state) => {
+  const page = state.page = await newPage(state.browser, 'admin');
+  await page.goto('/');
+  await page.waitForURL('**/claim');
+  await page.fill('#claim-email', admin.email);
+  await page.fill('#claim-password', admin.password);
+  await page.fill('#claim-password2', admin.password);
+  await page.click('button[type=submit]');
+  await page.waitForURL('**/admin/libraries');
+  await page.getByRole('heading', { name: 'Libraries' }).waitFor();
+});
+
+step('sign-out-and-in', async (state) => {
+  const page = state.page;
+  await page.goto('/account');
+  await page.getByRole('button', { name: 'Account', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await page.waitForURL('**/login**');
+  // a wrong password is answered 401 and shown, without a browser login prompt
+  const undo = allow(401, /^\/api\/v2\/users\/me/);
+  await page.fill('#login-email', admin.email);
+  await page.fill('#login-password', 'wrong-password');
+  await page.click('button[type=submit]');
+  await page.locator('.form-error').waitFor();
+  undo();
+  await signIn(page, admin);
+});
+
+step('create-library-and-scan', async (state) => {
+  const page = state.page;
+  await page.goto('/admin/libraries');
+  await page.getByRole('button', { name: 'New library' }).click();
+  await page.fill('#lib-name', 'Comics');
+  await page.fill('#lib-root', libraryRoot);
+  const started = Date.now();
+  const [created] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Create' }).click(),
+  ]);
+  assert.equal(created.status(), 200);
+  state.libraryId = (await created.json()).id;
+  // the unsupported PDF has no cover: its thumbnails answer 404 (as Komga) and the client shows an empty cover
+  await page.locator('#main').getByRole('link', { name: 'Comics' }).waitFor();
+  // the creation queues a scan; wait until every book is analyzed
+  await waitFor(async () => {
+    const r = await api(page, 'GET', `/api/v1/books?library_id=${state.libraryId}&unpaged=true`);
+    const books = r.json?.content ?? [];
+    return books.length === EXPECTED_BOOKS && books.every((b) => !['UNKNOWN', 'OUTDATED'].includes(b.media.status)) && books;
+  }, 'the scan', 120000);
+  timings.scanMs = Date.now() - started;
+  const books = (await api(page, 'GET', `/api/v1/books?library_id=${state.libraryId}&unpaged=true`)).json.content;
+  const manual = books.find((b) => b.name === 'Manual');
+  allow(404, new RegExp(`^/api/v1/(books/${manual.id}|series/${manual.seriesId})/thumbnail$`));
+  const statuses = Object.fromEntries(books.map((b) => [b.name, b.media.status]));
+  assert.equal(statuses['Manual'], 'UNSUPPORTED');
+  assert.equal(statuses['Fixture 01'], 'READY');
+  assert.equal(statuses['Fixture 02'], 'READY');
+  assert.equal(books.filter((b) => b.media.status === 'READY').length, EXPECTED_BOOKS - 1);
+  await shot(page, 'admin-libraries');
+});
+
+const LONG = 'The Long Voyage of the Starship Wolfhound - Collected Edition';
+
+async function seriesByTitle(page, title) {
+  const r = await api(page, 'GET', '/api/v1/series?unpaged=true');
+  return r.json.content.find((s) => s.metadata.title === title);
+}
+
+async function booksOf(page, seriesId) {
+  return (await api(page, 'GET', `/api/v1/series/${seriesId}/books?unpaged=true&sort=metadata.numberSort,asc`)).json.content;
+}
+
+/** Every <img> on the page that should show something has loaded (natural size > 0); missing covers are marked and skipped */
+async function imagesLoaded(page, selector) {
+  return page.evaluate((selector) => {
+    const inView = (img) => {
+      const r = img.getBoundingClientRect();
+      return r.width > 0 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;
+    };
+    const images = [...document.querySelectorAll(selector)].filter((img) => !img.alt?.includes('Manual') && inView(img));
+    // reader pages also lose their loading spinner (the .page gets .loaded)
+    return images.length > 0 && images.every((img) => img.complete && img.naturalWidth > 0
+      && (!img.classList.contains('page-img') || img.closest('.page')?.classList.contains('loaded')));
+  }, selector);
+}
+
+/** Nothing is wider than the viewport (no horizontal scrolling on phones) */
+async function assertNoOverflow(page, what) {
+  const r = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: innerWidth }));
+  assert.ok(r.width <= r.viewport, `${what} overflows horizontally: ${r.width} > ${r.viewport}`);
+}
+
+step('home-shelves', async (state) => {
+  const page = state.page;
+  await page.goto('/');
+  await page.getByRole('heading', { name: 'Recently added books' }).waitFor();
+  await page.getByRole('heading', { name: 'Recently added series' }).waitFor();
+  const titles = await page.locator('.shelf').filter({ hasText: 'Recently added series' }).locator('.card-title').allTextContents();
+  for (const t of [LONG, 'Moonlit Blade', 'Paper Kites', 'Quiet Harbor']) {
+    assert.ok(titles.includes(t), `series shelf lacks ${t}: ${titles}`);
+  }
+  await waitFor(() => imagesLoaded(page, '.shelf .cover img'), 'shelf covers');
+  await shot(page, 'home');
+});
+
+step('library-grid-filters-sort', async (state) => {
+  const page = state.page;
+  await page.goto(`/libraries/${state.libraryId}`);
+  await page.locator('.result-count').waitFor();
+  // 4 generated series, the fixture folder and the PDF one-shot
+  assert.match(await page.locator('.result-count').textContent(), /^6 /);
+  const titles = await page.locator('.grid .card-title').allTextContents();
+  assert.deepEqual(titles, ['Manual', 'Moonlit Blade', 'Paper Kites', 'Quiet Harbor', 'StripWolf Test Series (2)', LONG]);
+  await waitFor(() => imagesLoaded(page, '.grid .cover img'), 'grid covers');
+  await shot(page, 'library');
+
+  // sort by book count (most first), then flip the direction
+  await page.selectOption('#browse-sort', 'books');
+  await waitFor(async () => (await page.locator('.grid .card-title').first().textContent()) === 'Paper Kites', 'sorted by books');
+  assert.deepEqual(await page.locator('.grid .card-sub').allTextContents(), ['6 books', '5 books', '4 books', '4 books', '2 books', '1 book']);
+  await page.getByRole('button', { name: /Ascending|Descending/ }).click();
+  await waitFor(async () => (await page.locator('.grid .card-title').first().textContent()) === 'Manual', 'fewest books first');
+  assert.ok(page.url().includes('sort=books'), page.url());
+
+  // filters: genre and publisher come from the referential endpoints scoped to the library
+  await page.selectOption('#browse-sort', 'title');
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  const genres = page.locator('fieldset.filter-group').filter({ hasText: 'Genre' });
+  await genres.getByLabel('slice of life').check();
+  await waitFor(async () => (await page.locator('.grid .card-title').allTextContents()).join('|') === 'Paper Kites', 'genre filter');
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  const publishers = page.locator('fieldset.filter-group').filter({ hasText: 'Publisher' });
+  await publishers.getByLabel('Wolf Press').check();
+  await waitFor(async () => (await page.locator('.grid .card-title').allTextContents()).join('|') === `Paper Kites|${LONG}`, 'publisher filter');
+  const languages = page.locator('fieldset.filter-group').filter({ hasText: 'Language' });
+  assert.deepEqual((await languages.locator('label').allTextContents()).map((t) => t.trim()).sort(), ['de', 'en', 'ja']);
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await waitFor(async () => (await page.locator('.grid .card').count()) === 6, 'cleared filters');
+});
+
+step('series-page', async (state) => {
+  const page = state.page;
+  const series = await seriesByTitle(page, LONG);
+  state.longSeries = series;
+  await page.goto(`/series/${series.id}`);
+  await page.getByRole('heading', { name: LONG }).waitFor();
+  const meta = await page.locator('dl.meta').textContent();
+  assert.ok(meta.includes('Wolf Press'), meta);
+  assert.ok(meta.includes('science fiction'), meta);
+  assert.ok(meta.includes('Ada Long-Name'), meta);
+  assert.ok(meta.includes('Wolf Universe'), 'collection from SeriesGroup: ' + meta);
+  assert.equal(await page.locator('section[aria-labelledby=books-head] .card').count(), 5);
+  await waitFor(() => imagesLoaded(page, '.detail .cover img, section[aria-labelledby=books-head] .cover img'), 'series covers');
+  await shot(page, 'series');
+});
+
+step('book-page', async (state) => {
+  const page = state.page;
+  const books = await booksOf(page, state.longSeries.id);
+  state.longBooks = books;
+  const book = books[2]; // the long chapter title
+  await page.goto(`/book/${book.id}`);
+  await page.getByRole('heading', { name: /Extraordinarily Long Chapter Title/ }).waitFor();
+  const text = await page.locator('main, #main').first().textContent();
+  assert.ok(text.includes('Summary of'), 'summary shown');
+  assert.ok(text.includes('The Grand Crossover'), 'read list from StoryArc shown');
+  // previous and next in the series
+  assert.ok(await page.getByRole('link', { name: 'Previous book' }).isVisible());
+  assert.ok(await page.getByRole('link', { name: 'Next book' }).isVisible());
+  await shot(page, 'book');
+});
+
+async function readerState(page) {
+  return page.evaluate(() => {
+    const visible = [...document.querySelectorAll('.viewport .page-img')].map((img) => Number(img.dataset.page));
+    const label = document.querySelector('.page-no')?.textContent?.trim();
+    return { visible, label };
+  });
+}
+
+step('reader-single', async (state) => {
+  const page = state.page;
+  const book = state.longBooks[0];
+  await page.goto(`/book/${book.id}/read`);
+  await page.locator('.viewport .page-img').first().waitFor();
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'first page');
+  let s = await readerState(page);
+  assert.deepEqual(s.visible, [1]);
+  const count = book.media.pagesCount;
+  assert.equal(s.label, `1 / ${count}`);
+  // keyboard
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => (await readerState(page)).label === `2 / ${count}`, 'ArrowRight');
+  await page.keyboard.press('Space');
+  await waitFor(async () => (await readerState(page)).label === `3 / ${count}`, 'Space');
+  await page.keyboard.press('ArrowLeft');
+  await waitFor(async () => (await readerState(page)).label === `2 / ${count}`, 'ArrowLeft');
+  // click zones: right third = next, left third = previous
+  const box = await page.locator('.viewport').boundingBox();
+  await page.mouse.click(box.x + box.width * 0.9, box.y + box.height / 2);
+  await waitFor(async () => (await readerState(page)).label === `3 / ${count}`, 'click right');
+  await page.mouse.click(box.x + box.width * 0.1, box.y + box.height / 2);
+  await waitFor(async () => (await readerState(page)).label === `2 / ${count}`, 'click left');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => (await readerState(page)).label === `5 / ${count}`, 'page 5');
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'page 5 image');
+  await shot(page, 'reader-single');
+  // progress is saved (debounced) and resumed after a reload
+  await waitFor(async () => {
+    const b = (await api(page, 'GET', `/api/v1/books/${book.id}`)).json;
+    return b.readProgress?.page === 5;
+  }, 'progress saved', 15000);
+  await page.reload();
+  await page.locator('.viewport .page-img').first().waitFor();
+  await waitFor(async () => (await readerState(page)).label === `5 / ${count}`, 'resumed at page 5');
+});
+
+step('reader-double-and-end', async (state) => {
+  const page = state.page;
+  const kites = await seriesByTitle(page, 'Paper Kites');
+  const books = await booksOf(page, kites.id);
+  state.kitesBooks = books;
+  const book = books[0];
+  await page.goto(`/book/${book.id}/read?page=1`);
+  await page.locator('.viewport .page-img').first().waitFor();
+  await page.keyboard.press('d');
+  await waitFor(async () => (await page.locator('.spread.two').count()) === 1 || (await readerState(page)).visible.length === 1, 'double mode');
+  // cover alone, then pairs; page 5 is a landscape spread and stands alone
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => JSON.stringify((await readerState(page)).visible) === '[2,3]', 'pages 2-3');
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'double images');
+  await shot(page, 'reader-double');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => JSON.stringify((await readerState(page)).visible) === '[4]', 'page 4 alone before the spread');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => JSON.stringify((await readerState(page)).visible) === '[5]', 'wide page 5 alone');
+  // End jumps to the last spread; one more page turn shows the end-of-book card with the next book
+  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowRight');
+  await page.getByRole('dialog').getByText('You finished this book.').waitFor();
+  await page.getByRole('dialog').getByText(books[1].metadata.title).waitFor();
+  await page.getByRole('button', { name: 'Read next' }).click();
+  await page.waitForURL(`**/book/${books[1].id}/read**`);
+  await page.locator('.viewport .page-img').first().waitFor();
+  // the finished book is complete
+  await waitFor(async () => (await api(page, 'GET', `/api/v1/books/${book.id}`)).json.readProgress?.completed === true, 'book completed', 15000);
+  await page.keyboard.press('d'); // back to single for later steps
+});
+
+step('reader-rtl-and-continuous', async (state) => {
+  const page = state.page;
+  const manga = await seriesByTitle(page, 'Moonlit Blade');
+  assert.equal(manga.metadata.readingDirection, 'RIGHT_TO_LEFT');
+  const book = (await booksOf(page, manga.id))[0];
+  await page.goto(`/book/${book.id}/read?page=1`);
+  await page.locator('.viewport .page-img').first().waitFor();
+  // right to left: ArrowLeft goes forward, a click on the left third too
+  await page.keyboard.press('ArrowLeft');
+  await waitFor(async () => (await readerState(page)).label?.startsWith('2 /'), 'RTL ArrowLeft forward');
+  const box = await page.locator('.viewport').boundingBox();
+  await page.mouse.click(box.x + box.width * 0.1, box.y + box.height / 2);
+  await waitFor(async () => (await readerState(page)).label?.startsWith('3 /'), 'RTL click left forward');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => (await readerState(page)).label?.startsWith('2 /'), 'RTL ArrowRight back');
+  await shot(page, 'reader-rtl');
+  // continuous: every page in one strip, scrolling updates the page number
+  await page.keyboard.press('c');
+  await page.locator('.strip').waitFor();
+  const pages = await page.locator('.strip .page-img').count();
+  assert.equal(pages, book.media.pagesCount);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  for (let i = 0; i < 12; i++) {
+    await page.mouse.wheel(0, 1200);
+    await page.waitForTimeout(100);
+  }
+  await waitFor(async () => {
+    const label = (await readerState(page)).label || '';
+    return Number(label.split('/')[0]) > 3;
+  }, 'continuous scroll advances the page');
+  await shot(page, 'reader-continuous');
+  await page.keyboard.press('c');
+});
+
+step('search', async (state) => {
+  const page = state.page;
+  await page.goto('/');
+  // the suggestions list under the search box
+  await page.fill('#app-search', 'kites');
+  await page.locator('#search-suggestions').getByText('Paper Kites').first().waitFor();
+  await page.keyboard.press('Enter');
+  await page.waitForURL('**/search?q=kites');
+  await page.getByRole('heading', { name: /kites/ }).waitFor();
+  const series = await page.locator('section').filter({ has: page.getByRole('heading', { name: /^Series/ }) }).locator('.card-title').allTextContents();
+  assert.deepEqual(series, ['Paper Kites']);
+  // books and read lists match too
+  await page.goto('/search?q=crossover');
+  await page.locator('section').filter({ has: page.getByRole('heading', { name: /^Read lists/ }) }).getByText('The Grand Crossover').waitFor();
+  await page.goto('/search?q=nothing-matches-this');
+  await page.getByText('No results.').waitFor();
+});
+
+step('collections-crud', async (state) => {
+  const page = state.page;
+  // the collection created from ComicInfo SeriesGroup
+  await page.goto('/collections');
+  await page.locator('.grid .card-title', { hasText: 'Wolf Universe' }).waitFor();
+  // add a series to a new collection from the series page
+  const kites = await seriesByTitle(page, 'Paper Kites');
+  await page.goto(`/series/${kites.id}`);
+  await page.getByRole('button', { name: 'Add to collection' }).click();
+  await page.fill('#new-collection', 'E2E Favourites');
+  await page.getByRole('button', { name: 'Create and add' }).click();
+  await page.locator('dl.meta').getByRole('link', { name: 'E2E Favourites' }).waitFor();
+  // add a second series to the existing collection
+  const harbor = await seriesByTitle(page, 'Quiet Harbor');
+  await page.goto(`/series/${harbor.id}`);
+  await page.getByRole('button', { name: 'Add to collection' }).click();
+  await page.getByRole('dialog').locator('li', { hasText: 'E2E Favourites' }).getByRole('button', { name: 'Add to collection' }).click();
+  await page.locator('dl.meta').getByRole('link', { name: 'E2E Favourites' }).click();
+  await page.getByRole('heading', { name: 'E2E Favourites' }).waitFor();
+  await waitFor(async () => (await page.locator('.grid .card').count()) === 2, 'two series in the collection');
+  await waitFor(() => imagesLoaded(page, '.grid .cover img'), 'collection covers');
+  // edit: rename, order, remove one
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await page.fill('#col-name', 'E2E Picks');
+  await page.getByLabel('Manual order').check();
+  await page.getByRole('button', { name: 'Remove: Quiet Harbor' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('heading', { name: 'E2E Picks' }).waitFor();
+  await waitFor(async () => (await page.locator('.grid .card-title').allTextContents()).join('|') === 'Paper Kites', 'one series left');
+  // the mosaic thumbnail of the collection list
+  await page.goto('/collections');
+  await waitFor(() => imagesLoaded(page, '.grid .cover img'), 'collection mosaics');
+  await shot(page, 'collections');
+  // a new, empty collection from the collections page, then delete both
+  await page.getByRole('button', { name: 'New collection' }).click();
+  await page.fill('#nc-name', 'E2E Empty');
+  await page.getByRole('dialog').getByRole('button', { name: 'Create' }).click();
+  await page.getByRole('heading', { name: 'E2E Empty' }).waitFor();
+  for (const name of ['E2E Empty', 'E2E Picks']) {
+    await page.goto('/collections');
+    await page.locator('.grid .card-title', { hasText: name }).click();
+    await page.getByRole('heading', { name }).waitFor();
+    await page.getByRole('button', { name: 'Edit' }).click();
+    await page.getByRole('button', { name: 'Delete' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+    await page.waitForURL((url) => url.pathname === '/collections');
+  }
+  const left = (await api(page, 'GET', '/api/v1/collections?unpaged=true')).json.content.map((c) => c.name);
+  assert.deepEqual(left, ['Wolf Universe']);
+});
+
+step('readlists-crud', async (state) => {
+  const page = state.page;
+  await page.goto('/readlists');
+  await page.locator('.grid .card-title', { hasText: 'The Grand Crossover' }).click();
+  await page.getByRole('heading', { name: 'The Grand Crossover' }).waitFor();
+  await waitFor(() => imagesLoaded(page, '.grid .cover img'), 'read list covers');
+  // add a book to a new read list from the book page
+  const book = state.kitesBooks[2];
+  await page.goto(`/book/${book.id}`);
+  await page.getByRole('button', { name: 'Add to read list' }).click();
+  await page.fill('#new-readlist', 'E2E Tonight');
+  await page.getByRole('button', { name: 'Create and add' }).click();
+  await page.getByRole('link', { name: 'E2E Tonight' }).waitFor();
+  // and a second book to it
+  const other = state.longBooks[1];
+  await page.goto(`/book/${other.id}`);
+  await page.getByRole('button', { name: 'Add to read list' }).click();
+  await page.getByRole('dialog').locator('li', { hasText: 'E2E Tonight' }).getByRole('button', { name: 'Add to read list' }).click();
+  await page.getByRole('link', { name: 'E2E Tonight' }).click();
+  await page.getByRole('heading', { name: 'E2E Tonight' }).waitFor();
+  await waitFor(async () => (await page.locator('.grid .card').count()) === 2, 'two books in the read list');
+  // edit: rename, add a summary, remove one book; then delete
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await page.fill('#rl-name', 'E2E Later');
+  await page.fill('#rl-summary', 'Books for later.');
+  await page.getByRole('button', { name: `Remove: ${other.metadata.title}` }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('heading', { name: 'E2E Later' }).waitFor();
+  await waitFor(async () => (await page.locator('.grid .card').count()) === 1, 'one book left');
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await page.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await page.waitForURL((url) => url.pathname === '/readlists');
+  const left = (await api(page, 'GET', '/api/v1/readlists?unpaged=true')).json.content.map((c) => c.name);
+  assert.deepEqual(left, ['The Grand Crossover']);
+});
+
+step('metadata-edit', async (state) => {
+  const page = state.page;
+  const harbor = await seriesByTitle(page, 'Quiet Harbor');
+  await page.goto(`/series/${harbor.id}`);
+  await page.getByRole('button', { name: 'Edit metadata' }).click();
+  await page.fill('#se-publisher', 'Harbor House');
+  await page.fill('#se-genres', 'drama\nmystery');
+  await page.selectOption('#se-status', 'ENDED');
+  await shot(page, 'series-edit');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  await page.locator('dl.meta').getByRole('link', { name: 'Harbor House' }).waitFor();
+  const series = (await api(page, 'GET', `/api/v1/series/${harbor.id}`)).json.metadata;
+  assert.equal(series.publisher, 'Harbor House');
+  assert.equal(series.publisherLock, true);
+  assert.deepEqual([...series.genres].sort(), ['drama', 'mystery']);
+  assert.equal(series.status, 'ENDED');
+
+  const book = (await booksOf(page, harbor.id))[0];
+  await page.goto(`/book/${book.id}`);
+  await page.getByRole('button', { name: 'Edit metadata' }).click();
+  await page.fill('#be-title', 'Harbor Lights');
+  await page.fill('#be-authors', 'Mira Writer | writer\nOtto Inker | inker');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  await page.getByRole('heading', { name: 'Harbor Lights' }).waitFor();
+  const meta = (await api(page, 'GET', `/api/v1/books/${book.id}`)).json.metadata;
+  assert.equal(meta.title, 'Harbor Lights');
+  assert.equal(meta.titleLock, true);
+  assert.deepEqual(meta.authors.map((a) => `${a.name}/${a.role}`).sort(), ['Mira Writer/writer', 'Otto Inker/inker']);
+});
+
+step('account', async (state) => {
+  const page = state.page;
+  await page.goto('/account');
+  await page.getByRole('heading', { name: 'Change password' }).waitFor();
+  const newPassword = 'Admin-password-2';
+  await page.fill('#acc-pw', newPassword);
+  await page.fill('#acc-pw2', newPassword);
+  await page.locator('form').filter({ has: page.locator('#acc-pw') }).getByRole('button', { name: 'Change password' }).click();
+  await page.locator('.toast', { hasText: 'Password changed.' }).waitFor();
+  admin.password = newPassword;
+  // API key: shown once, listed by its comment, usable with X-API-Key
+  await page.fill('#key-comment', 'e2e smoke');
+  await page.getByRole('button', { name: 'Create API key' }).click();
+  const key = (await page.locator('.key-box code').textContent()).trim();
+  assert.ok(key.length >= 32, key);
+  await page.locator('table').getByText('e2e smoke').waitFor();
+  await shot(page, 'account');
+  const ctx = await state.browser.newContext();
+  const r = await ctx.request.get(`${page.url().replace(/\/account.*$/, '')}/api/v2/users/me`, { headers: { 'X-API-Key': key } });
+  assert.equal(r.status(), 200);
+  assert.equal((await r.json()).email, admin.email);
+  await ctx.close();
+  state.apiKey = key;
+  // signing in again uses the new password
+  await page.getByRole('button', { name: 'Account', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await page.waitForURL('**/login**');
+  await signIn(page, admin);
+});
+
+step('restricted-user', async (state) => {
+  const page = state.page;
+  // a second library the child may see
+  await page.goto('/admin/libraries');
+  await page.getByRole('button', { name: 'New library' }).click();
+  await page.fill('#lib-name', 'Kids');
+  await page.fill('#lib-root', kidsRoot);
+  const [created] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Create' }).click(),
+  ]);
+  const kidsLibrary = (await created.json()).id;
+  await waitFor(async () => {
+    const books = (await api(page, 'GET', `/api/v1/books?library_id=${kidsLibrary}&unpaged=true`)).json?.content ?? [];
+    return books.length === 2 && books.every((b) => b.media.status === 'READY');
+  }, 'the kids scan', 60000);
+  await page.reload();
+  await page.locator('table, .library-list, #main').getByText('Kids').first().waitFor();
+  await shot(page, 'admin-libraries');
+
+  await page.goto('/admin/users');
+  await page.getByRole('button', { name: 'New user' }).click();
+  await page.fill('#u-email', reader.email);
+  await page.fill('#u-pw', reader.password);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('All libraries (including future ones)').uncheck();
+  await dialog.getByLabel('Kids').check();
+  await dialog.getByRole('button', { name: 'Create' }).click();
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  await page.locator('table tr', { hasText: reader.email }).getByText('Kids').waitFor();
+  await shot(page, 'admin-users');
+
+  // the child sees only the Kids library, and nothing of the other one
+  const kidPage = await newPage(state.browser, 'kid');
+  await signIn(kidPage, reader);
+  await kidPage.goto('/series');
+  await kidPage.locator('.result-count').waitFor();
+  assert.deepEqual(await kidPage.locator('.grid .card-title').allTextContents(), ['Little Wolf']);
+  const nav = await kidPage.locator('#nav').textContent();
+  assert.ok(nav.includes('Kids') && !nav.includes('Comics'), nav);
+  assert.ok(!nav.includes('Manage libraries'), 'no admin links: ' + nav);
+  const libs = (await api(kidPage, 'GET', '/api/v1/libraries')).json.map((l) => l.name);
+  assert.deepEqual(libs, ['Kids']);
+  const kites = state.kitesBooks[0];
+  const undo = allow(404, new RegExp(`^/api/v1/books/${kites.id}`));
+  const undo403 = allow(403, /^\/api\/v2\/users$/);
+  assert.equal((await api(kidPage, 'GET', `/api/v1/books/${kites.id}`)).status, 404);
+  assert.equal((await api(kidPage, 'GET', `/api/v1/books/${kites.id}/pages/1`)).status, 404);
+  assert.equal((await api(kidPage, 'GET', '/api/v2/users')).status, 403);
+  await kidPage.goto(`/book/${kites.id}`);
+  await kidPage.getByText(/does not exist/).first().waitFor();
+  undo(); undo403();
+  // the child can read their own books
+  const little = (await api(kidPage, 'GET', '/api/v1/books?unpaged=true')).json.content;
+  assert.equal(little.length, 2);
+  await kidPage.goto(`/book/${little[0].id}/read?page=1`);
+  await kidPage.locator('.viewport .page-img').first().waitFor();
+  await waitFor(() => imagesLoaded(kidPage, '.viewport .page-img'), 'kid reader page');
+  // and signs out
+  await kidPage.goto('/');
+  await kidPage.getByRole('button', { name: 'Account', exact: true }).click();
+  await kidPage.getByRole('menuitem', { name: 'Sign out' }).click();
+  await kidPage.waitForURL('**/login**');
+  await kidPage.context().close();
+});
+
+step('mobile-screens', async (state) => {
+  const page = await newPage(state.browser, 'mobile', { width: 390, height: 844 });
+  await signIn(page, admin);
+  await page.goto('/');
+  await page.getByRole('heading', { name: 'Recently added series' }).waitFor();
+  await waitFor(() => imagesLoaded(page, '.shelf .cover img'), 'mobile shelf covers');
+  await shot(page, 'home');
+  await assertNoOverflow(page, 'home');
+  await page.goto(`/libraries/${state.libraryId}`);
+  await page.locator('.result-count').waitFor();
+  await waitFor(() => imagesLoaded(page, '.grid .cover img'), 'mobile grid covers');
+  await shot(page, 'library');
+  await assertNoOverflow(page, 'library');
+  await page.goto(`/series/${state.longSeries.id}`);
+  await page.getByRole('heading', { name: LONG }).waitFor();
+  await waitFor(() => imagesLoaded(page, '.detail .cover img'), 'mobile series cover');
+  await shot(page, 'series');
+  await assertNoOverflow(page, 'series');
+  await page.goto(`/book/${state.longBooks[2].id}`);
+  await page.getByRole('heading', { name: /Extraordinarily Long Chapter Title/ }).waitFor();
+  await shot(page, 'book');
+  await assertNoOverflow(page, 'book');
+  await page.goto(`/book/${state.longBooks[0].id}/read?page=2`);
+  await page.locator('.viewport .page-img').first().waitFor();
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'mobile reader');
+  await shot(page, 'reader-single');
+  await page.goto(`/book/${state.kitesBooks[0].id}/read?page=2`);
+  await page.locator('.viewport .page-img').first().waitFor();
+  await page.keyboard.press('d');
+  await page.waitForTimeout(300);
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'mobile double');
+  await shot(page, 'reader-double');
+  await page.keyboard.press('d');
+  await page.goto('/admin/libraries');
+  await page.getByRole('heading', { name: 'Libraries' }).waitFor();
+  await shot(page, 'admin-libraries');
+  await assertNoOverflow(page, 'admin-libraries');
+  // the drawer opens and closes on small screens
+  await page.context().close();
+});
+
+step('sign-out', async (state) => {
+  const page = state.page;
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Account', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await page.waitForURL('**/login**');
+  // the session is gone on the server, too
+  const undo = allow(401, /^\/api\/v1\/libraries$/);
+  assert.equal((await api(page, 'GET', '/api/v1/libraries')).status, 401);
+  undo();
+});

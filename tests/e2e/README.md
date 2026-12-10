@@ -1,0 +1,31 @@
+# End-to-end tests
+
+A Playwright script that drives the real browser client against a running, published server: claim, sign-in, a library
+scan, home, the library grid with filters and sorting, series and book pages, the reader (keys, click zones, double
+page, right-to-left, continuous, progress resume, next book), search, collections and read lists, the metadata editors,
+the account page (password change, API key), a restricted user and sign-out, with screenshots at 1280x800 and 390x844.
+
+Every step fails on a console error, a CSP violation, a failed request or an HTTP error that the step did not provoke on
+purpose (`allow(status, pathPattern)` in `steps.js` lists the expected ones, each with the reason).
+
+It is not part of `dotnet test`: it needs a published server, a generated library and a Chromium for Playwright.
+
+## Run
+
+```sh
+# 1. a library: 4 generated series (19 CBZ with ComicInfo, a manga, spreads), the CBR/CB7 fixtures, a PDF, and a kids library
+dotnet run --project tests/e2e/libgen -c Release -- /tmp/e2e-lib/comics /tmp/e2e-lib/kids tests/StripWolf.Server.Tests/Core/Fixtures
+
+# 2. a fresh server (an unclaimed data directory) that may read /tmp/e2e-lib
+dotnet publish src/StripWolf.Server -c Release -r linux-x64 -o /tmp/pub
+StripWolf__DataPath=/tmp/e2e-data StripWolf__LibraryRoots__0=/tmp/e2e-lib ASPNETCORE_URLS=http://127.0.0.1:5280 /tmp/pub/StripWolf.Server &
+
+# 3. the run (needs the `playwright` npm package with its Chromium); screenshots go to the last argument
+node tests/e2e/e2e.js http://127.0.0.1:5280 /tmp/e2e-lib/comics /tmp/e2e-lib/kids /tmp/e2e-shots
+```
+
+`E2E_STEPS=claim,create-library-and-scan,reader-single node tests/e2e/e2e.js ...` runs a subset (later steps rely on
+state from earlier ones, so keep the prefix they need). The exit code is 0 only when every step passed and no problem
+was recorded; a failing step leaves `/tmp/e2e-fail-<step>.png`.
+
+The run claims the server, so start each run with an empty data directory.
