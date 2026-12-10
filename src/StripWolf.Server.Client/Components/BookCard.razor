@@ -1,0 +1,39 @@
+<div class="card">
+    <a class="card-link" href="@Href">
+        <span class="cover">
+            <img src="@($"api/v1/books/{Uri.EscapeDataString(Book.Id)}/thumbnail")" alt="@Text.CoverOf(Book.Metadata.Title)" width="300" height="400" loading="lazy" decoding="async" />
+            @if (Book.ReadProgress is { Completed: true })
+            {
+                <span class="badge read" title="@Text.Read"><Icon Name="check" /><span class="visually-hidden">@Text.Read</span></span>
+            }
+            else if (Book.ReadProgress is { } progress && Book.Media.PagesCount > 0)
+            {
+                <progress max="@Book.Media.PagesCount" value="@progress.Page" aria-label="@Text.ProgressText(progress.Page, Book.Media.PagesCount)"></progress>
+            }
+        </span>
+        <span class="card-title">@Book.Metadata.Title</span>
+    </a>
+    <div class="card-sub">@(ShowSeries ? Book.SeriesTitle : Text.PagesCount(Book.Media.PagesCount))</div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public BookDto Book { get; set; } = default!;
+    [Parameter] public bool ShowSeries { get; set; }
+    /// <summary>Open the reader directly instead of the book page</summary>
+    [Parameter] public bool OpenReader { get; set; }
+    [Parameter] public string? ReadListId { get; set; }
+
+    private string Href
+    {
+        get
+        {
+            var id = Uri.EscapeDataString(Book.Id);
+            var context = ReadListId is null ? "" : "readlist=" + Uri.EscapeDataString(ReadListId);
+            if (OpenReader)
+            {
+                return $"book/{id}/read" + (context.Length > 0 ? "?" + context : "");
+            }
+            return $"book/{id}" + (context.Length > 0 ? "?" + context : "");
+        }
+    }
+}

@@ -1,0 +1,138 @@
+using System.Text;
+using Microsoft.Extensions.DependencyInjection;
+using StripWolf.Server.Configuration;
+using StripWolf.Server.Contracts.Komga.Search;
+using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Endpoints;
+using StripWolf.Server.Infrastructure;
+using StripWolf.Server.Scanning;
+using StripWolf.Server.Security;
+
+namespace StripWolf.Server.Tests.Server;
+
+/// <summary>Host components without HTTP: password hashes, session tokens, the search_regex translation, ComicInfo mapping helpers</summary>
+public class ServerUnitTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public void Password_hashes_have_the_documented_format_and_verify()
+    {
+        var hasher = new PasswordHasher(new StripWolfOptions { PasswordIterations = 1000 });
+        var hash = hasher.Hash("correct horse");
+        var parts = hash.Split('$');
+        Assert.Equal("pbkdf2-sha256", parts[0]);
+        Assert.Equal("1000", parts[1]);
+        Assert.Equal(16, Convert.FromBase64String(parts[2]).Length);
+        Assert.Equal(32, Convert.FromBase64String(parts[3]).Length);
+        Assert.True(hasher.Verify("correct horse", hash));
+        Assert.False(hasher.Verify("wrong horse", hash));
+        Assert.NotEqual(hash, hasher.Hash("correct horse"));
+
+        // Iterations come from the stored hash, malformed hashes never verify
+        Assert.True(new PasswordHasher(new StripWolfOptions { PasswordIterations = 2000 }).Verify("correct horse", hash));
+        Assert.False(hasher.Verify("x", ""));
+        Assert.False(hasher.Verify("x", "pbkdf2-sha256$1$AAAA$AAAA"));
+        Assert.False(hasher.Verify("x", "pbkdf2-sha256$1000$not base64$AAAA"));
+        Assert.False(hasher.Verify("x", "bcrypt$10$abc$def"));
+        Assert.Equal(600_000, new StripWolfOptions().PasswordIterations);
+    }
+
+    [Theory]
+    [InlineData("^A.*,TITLE", "A")]
+    [InlineData(@"^Alpha\ S.*,TITLE", "Alpha S")]
+    [InlineData(@"^\(1\)\.\+.*,TITLE_SORT", "(1).+")]
+    [InlineData("^Ä.*,title", "Ä")]
+    public void Prefix_regexes_become_beginsWith(string parameter, string prefix)
+    {
+        var condition = Assert.IsType<StringCondition>(QueryConditions.Regex(parameter));
+        Assert.Equal(SearchOperator.BeginsWith, condition.Operator);
+        Assert.Equal(prefix, condition.Value);
+    }
+
+    [Fact]
+    public void Digit_regex_becomes_anyOf_digits()
+    {
+        var condition = Assert.IsType<AnyOfCondition>(QueryConditions.Regex("^[0-9].*,TITLE"));
+        Assert.Equal(10, condition.Conditions.Count);
+    }
+
+    [Theory]
+    [InlineData("(a+)+$,TITLE")]
+    [InlineData("^a|b.*,TITLE")]
+    [InlineData("^[a-z].*,TITLE")]
+    [InlineData("^a.*,SUMMARY")]
+    [InlineData("^a.*")]
+    [InlineData(@"^a\d.*,TITLE")]
+    public void Other_regexes_are_rejected(string parameter)
+    {
+        var exception = Assert.Throws<ApiException>(() => QueryConditions.Regex(parameter));
+        Assert.Equal(400, exception.Status);
+    }
+
+    [Theory]
+    [InlineData("0-306-40615-2", "9780306406157")]
+    [InlineData("978-0-306-40615-7", "9780306406157")]
+    [InlineData("0-306-40615-3", null)]
+    [InlineData("hello", null)]
+    public void Isbns_are_validated_and_normalized(string value, string? expected) =>
+        Assert.Equal(expected, ComicInfoMapping.ValidateIsbn(value));
+
+    [Fact]
+    public async Task Session_tokens_are_signed_expire_and_follow_the_user()
+    {
+        using var server = new TestServer();
+        using var client = server.Anonymous();
+        using var claim = new HttpRequestMessage(HttpMethod.Post, "/api/v1/claim");
+        claim.Headers.Add("X-Komga-Email", TestServer.AdminEmail);
+        claim.Headers.Add("X-Komga-Password", TestServer.AdminPassword);
+        var id = (await TestServer.JsonAsync(await client.SendAsync(claim, Ct)))["id"]!.GetValue<string>();
+        var users = server.Services.GetRequiredService<UserRepository>();
+        var user = (await users.GetRecordAsync(id, Ct))!;
+
+        var clock = new ManualClock(DateTimeOffset.UtcNow);
+        var tokens = new SessionTokens(server.Services.GetRequiredService<ServerSecret>(), new StripWolfOptions { SessionHours = 12 }, clock);
+        var (value, token) = tokens.Issue(user, persistent: false);
+        Assert.Equal(token.TokenId, tokens.Read(value)?.TokenId);
+        Assert.True(tokens.MatchesUser(value, user));
+
+        // Any change of the signed part invalidates it
+        Assert.Null(tokens.Read(value.Replace(".0.", ".1.", StringComparison.Ordinal)));
+        Assert.Null(tokens.Read(value + "0"));
+        Assert.Null(tokens.Read(value[..^1] + (value[^1] == 'A' ? 'B' : 'A')));
+
+        clock.Now += TimeSpan.FromHours(7);
+        Assert.True(tokens.ShouldRenew(token));
+        clock.Now += TimeSpan.FromHours(6);
+        Assert.Null(tokens.Read(value));
+
+        clock.Now -= TimeSpan.FromHours(13);
+        await users.RotateSecurityStampAsync(id, Ct);
+        Assert.False(tokens.MatchesUser(value, (await users.GetRecordAsync(id, Ct))!));
+
+        var (other, otherToken) = tokens.Issue(user, persistent: true);
+        tokens.Revoke(otherToken);
+        Assert.Null(tokens.Read(other));
+    }
+
+    [Fact]
+    public void Server_secret_is_private()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+        using var server = new TestServer();
+        _ = server.Services.GetRequiredService<ServerSecret>();
+        var file = Path.Combine(server.DataPath, "secret.key");
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file));
+        Assert.Equal(64, new FileInfo(file).Length);
+    }
+
+    private sealed class ManualClock(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+}

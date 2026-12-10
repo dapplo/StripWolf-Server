@@ -14,4 +14,8 @@
     <ProjectReference Include="..\StripWolf.Server.Contracts\StripWolf.Server.Contracts.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="StripWolf.Server.Tests" />
+  </ItemGroup>
+
 </Project>

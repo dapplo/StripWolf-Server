@@ -1,0 +1,129 @@
+# Data layer
+
+`StripWolf.Server.Data` stores everything in one SQLite file through plain `Microsoft.Data.Sqlite`: hand-written SQL, parameters for every value, no ORM, no reflection (Native AOT). `StripWolf.Server.Contracts` holds the DTOs the repositories return, so the host serializes repository results directly.
+
+## Opening the database
+
+```csharp
+var database = await Database.OpenAsync(new DatabaseOptions
+{
+    DataPath = config.DataPath,        // folder of stripwolf.db, created when missing
+    MaxReaders = 4,                    // pooled read-only connections
+    CacheSizeKib = 4096,               // SQLite cache_size per connection
+    BusyTimeout = TimeSpan.FromSeconds(10),
+    Clock = TimeProvider.System,       // every timestamp the repositories write comes from here
+}, ct);
+services.AddSingleton(database);
+services.AddSingleton<SeriesRepository>();   // every repository takes Database in its constructor and is stateless
+```
+
+`OpenAsync` sets WAL mode and the pragmas (`foreign_keys=ON`, `synchronous=NORMAL`, `busy_timeout`, `cache_size`, `temp_store=MEMORY`; readers also get `query_only=ON`) and applies pending migrations. It runs `PRAGMA optimize` after opening; call `database.OptimizeAsync()` once a day or after a large scan. Dispose the `Database` on shutdown (it closes every connection).
+
+- **One writer**: `WriteAsync(session => ...)` waits for an async lock and runs the delegate in a transaction (committed on return, rolled back on exception). Writes are therefore serialized and short. Do not do file I/O inside them.
+- **Pooled readers**: `ReadAsync(session => ...)` borrows a read-only connection; WAL lets readers run while the writer writes. Each read sees committed data only.
+- `DatabaseOptions.InMemoryName` opens a shared in-memory database for tests. Reads then also take the write lock, because in-memory databases have no WAL.
+
+Repositories own all SQL. The host should not need `ReadAsync`/`WriteAsync` directly, except for health checks.
+
+## Migrations
+
+`Migrations/MigrationRunner.cs` lists numbered migrations (`M0001Initial`, ...). Each runs in its own transaction and is recorded in `schema_version (version, name, applied_date)`. Opening twice applies nothing twice. A database whose version is newer than the code refuses to open: a downgrade would corrupt it. **Never edit an applied migration**; add `M0002...` and append it to `MigrationRunner.All`.
+
+## Schema notes
+
+- Ids are TSIDs: 13 Crockford base32 characters, time-ordered, made by `Tsid.New()`.
+- Timestamps are stored as `yyyy-MM-ddTHH:mm:ss.fffZ` text (UTC, sortable) and dates as `yyyy-MM-dd`. DTOs expose them as UTC `DateTime` truncated to milliseconds. The JSON converters write whole seconds, as Komga does.
+- Soft delete: series and books get `deleted_date` when their files disappear. Komga shows them with `deleted: true` until the trash is emptied (`ScanRepository.EmptyTrashAsync`). Hard deletes fire triggers that remove thumbnail rows and search documents and log the deletion for sync.
+- Accent- and case-insensitive matching uses `*_key` columns filled with `TextKey.Fold` (lowercase plus a Latin diacritic table). The server runs with invariant globalization, where Unicode normalization does not decompose. Title sorts use the folded keys, too.
+- The book metadata aggregation (Komga's `book_metadata_aggregation`) lives in `series_metadata.books_*` plus `series_books_author` / `series_books_tag`. Every scanner or patch write refreshes it.
+- `read_progress_series` keeps per-user read and in-progress counts per series. Every progress change updates it, so series lists, read-status filters and on-deck never aggregate `read_progress` at query time. No row means unread.
+- Notable entities are not stored. DTOs return `[]`, the `notableEntity` condition matches nothing for `is` and is neutral for `isNot`, and patch values are accepted and ignored.
+- `book_metadata.number_source` records whether `number`/`numberSort` came from the position in the series (renumbered on every scan, as Komga's `sortBooks`) or from ComicInfo or a manual patch (kept).
+
+## Access control
+
+Every read and every user-facing write takes a `LibraryAccess`:
+
+```csharp
+LibraryAccess access = UserRepository.ToAccess(userDto);   // shared libraries + content restrictions (admins too, as Komga)
+// or: await users.GetAccessAsync(userId)                 (null when the user is gone)
+// LibraryAccess.Only(libraryIds, restrictions), LibraryAccess.AllRestricted(restrictions)
+// access.Narrow(requestedLibraryIds)               intersect with a ?library_id= filter; never widens
+```
+
+The access predicate (shared libraries plus Komga's content restrictions: `(ageAllowed OR labelAllowed) AND ageDenied AND labelDenied`) is part of every SQL statement, including `GetAsync(id)`. A hidden series or book behaves exactly like a missing one: `null`, `false` or `NotFound`. The host maps that to 404 and needs no separate check. Admin-only writes (libraries, users, scanner, thumbnails, collection and read list management) take no access. The host checks the role.
+
+Collections and read lists list only the members the caller can see. `filtered = true` tells the client some were hidden, as in Komga. A list with no visible member is hidden entirely.
+
+## Paging and sorting
+
+`PageRequest.FromQuery(page, size, sortValues, unpaged)` parses Spring's query parameters. An invalid or negative page becomes 0, an invalid size or one below 1 becomes 20, and sizes above 2000 are capped. `sort=prop,desc` may repeat. Sort properties map to whitelisted SQL expressions (`Sql/SortSql.cs`). Unknown properties are ignored, and the page then reports `sort.unsorted = true`, as Komga. Results come back as `KomgaPage<T>` with Spring's `Page` JSON shape and math (`KomgaPage.Create`). An `unpaged=true` request returns everything in one page whose size is max(count, 20), as Komga.
+
+Defaults the host should pass with `WithDefaultSort` when the client sends no sort (Komga's controllers): series by `metadata.titleSort`, books of a series and of a book search by `metadata.numberSort`, collections and read lists by `name`. The repositories add a stable tie-breaker (`id`). With a full-text query and no sort, results are ordered by relevance (bm25).
+
+## Search
+
+`SearchRequestParser.Parse(body, SearchTarget.Series|Book)` (Contracts) turns the JSON of `POST /api/v1/series/list` and `/books/list` into the AST. It is strict and bounded: depth 12, 1000 nodes, strings up to 1024 characters. It throws `SearchRequestException` → 400. `SeriesRepository.SearchAsync` and `BookRepository.SearchAsync` translate the AST into SQL (`Sql/ConditionSql.cs`). Only whitelisted column names are written, and every value is a parameter. A field that exists in the AST but not for that target (for example `numberSort` on series) throws `NotSupportedException` → 400.
+
+`fullTextSearch` uses FTS5. `FullText.ToMatchQuery` keeps letters and digits only, quotes each word and adds a prefix star (`"aster"* "omni"*`, at most 12 terms), so FTS syntax (`"`, `*`, `:`, `NEAR`, `AND`, `-`, parentheses) in user input is plain text. Input with nothing searchable matches nothing.
+
+GET list endpoints with query filters (`/api/v1/series?library_id=&genre=...`) should be built by the host as an `AllOfCondition` of the same AST and passed to `SearchAsync`. Komga does this too.
+
+## Repositories (summary)
+
+| Repository | Main methods |
+|---|---|
+| `LibraryRepository` | `ListAsync(access)`, `GetAsync`, `CreateAsync(LibraryCreationDto)`, `UpdateAsync(id, LibraryUpdateDto)`, `DeleteAsync(id)` → thumbnail files to delete, `SetUnavailableAsync` |
+| `ScanRepository` | `ListSeriesFilesAsync`, `ListBookFilesAsync`, `ScanSeriesAsync(libraryId, ScannedSeries, books)` → `SeriesScanResult`, `SoftDeleteMissingSeriesAsync`, `SoftDeleteSeriesAsync`, `SoftDeleteBooksAsync`, `EmptyTrashAsync` → files, `ListBooksToAnalyzeAsync`, `SaveAnalysisAsync`, `SetFileHashAsync`, `ApplyBookMetadataAsync`, `ApplySeriesMetadataAsync`, `SortBooksAsync`, `RefreshSeriesAggregatesAsync` |
+| `SeriesRepository` | `SearchAsync`, `LatestAsync`, `NewAsync`, `UpdatedAsync`, `GetAsync`, `GetManyAsync`, `GetLibraryIdAsync`, `AlphabeticalGroupsAsync`, `ListLibraryRowsAsync` |
+| `BookRepository` | `SearchAsync`, `LatestAsync`, `InProgressAsync`, `OnDeckAsync`, `OfSeriesAsync`, `OfReadListAsync`, `GetAsync`, `GetManyAsync`, `SiblingInSeriesAsync`, `SiblingInReadListAsync`, `GetFileInfoAsync`, `GetPagesAsync`, `GetPageInfosAsync` |
+| `ReadProgressRepository` | `GetAsync`, `UpdateAsync` → `ReadProgressResult(Applied/Stale/NotFound/Invalid)`, `DeleteAsync`, `MarkSeriesReadAsync`, `MarkSeriesUnreadAsync`, `ApplyBatchAsync` |
+| `MetadataRepository` | `PatchSeriesAsync`, `PatchBookAsync` (throw `ArgumentException` → 400 for invalid values) |
+| `ReferentialRepository` | genres, tags (series/book/both), sharing labels, publishers, languages, age ratings, release years, authors (search/role/scope), author names and roles |
+| `UserRepository` | `CountAsync`, `CreateAsync(dto, passwordHash)`, `GetAsync`, `GetRecordAsync`, `FindByEmailAsync`, `ListAsync`, `UpdateAsync`, `UpdatePasswordAsync`, `DeleteAsync`, `GetAccessAsync`, `ToAccess`, API keys: `CreateApiKeyAsync(userId, keyHash, comment)`, `ListApiKeysAsync`, `DeleteApiKeyAsync`, `FindByApiKeyHashAsync`, `TouchApiKeyAsync` |
+| `CollectionRepository` / `ReadListRepository` | `ListAsync(access, page, search, libraryIds)`, `GetAsync`, `ListForSeriesAsync` / `ListForBookAsync`, `CreateAsync`, `UpdateAsync`, `DeleteAsync`, `AddSeriesByNameAsync` / `AddBookByNameAsync` (ComicInfo import) |
+| `ThumbnailRepository` | `AddAsync(owner, ownerId, NewThumbnail, select, replaceSameType)` → removed files, `ListAsync`, `GetAsync`, `GetSelectedAsync`, `SelectAsync`, `DeleteAsync` → file, `GetBookCoverAsync`, `GetSeriesCoverAsync`, `GetCoversAsync` (batch) |
+| `SyncRepository` | `CurrentCursorAsync`, `MinimumCursorAsync`, `GetChangesAsync(since, userId, access, limit)`, `GetSnapshotAsync(position, userId, access, limit)`, `MarkAccessChangedAsync`, `PruneAsync(maxAge, maxRows)` |
+
+Secrets: `UserRepository` stores only what it is given. The host hashes passwords and API keys before calling it. `CreateApiKeyAsync` returns the DTO with an empty `key`; the host fills in the plain key once in the response. `FindByApiKeyHashAsync` expects the same hash. Use a deterministic keyed hash such as HMAC-SHA256 with a server secret, so the hash can be looked up.
+
+Thumbnails: rows store a file name relative to `DataPath/thumbnails/`. The repository never touches files. Methods that remove thumbnails return the file names, and the host deletes them after the write. A thumbnail's `id` changes whenever the image changes, so it works as the ETag.
+
+## Scanner flow
+
+1. `ListSeriesFilesAsync` / `ListBookFilesAsync` to diff against the file system.
+2. `ScanSeriesAsync` per series folder. It upserts the series, adds/updates/restores books by path, soft-deletes the folder's missing books, renumbers and refreshes aggregates. Changed files get media `OUTDATED`. It returns the ids to (re)analyze.
+3. `SoftDeleteMissingSeriesAsync(libraryId, presentUrls)` after the walk.
+4. For each id from `ListBooksToAnalyzeAsync`: `SaveAnalysisAsync`, `ApplyBookMetadataAsync` (ComicInfo), thumbnail `AddAsync`, `SetFileHashAsync`. Then `ApplySeriesMetadataAsync` per series. Collections and read lists from ComicInfo go through `AddSeriesByNameAsync` / `AddBookByNameAsync`.
+5. `EmptyTrashAsync` when the library says so, then delete the returned thumbnail files.
+
+Locked fields (`*Lock` set by a manual patch) are never overwritten by steps 2 to 4.
+
+## Sync and the change log
+
+Every write that changes what a client sees appends `(seq, kind, entity_id, user_id, deleted)` to `change_log`. `user_id` is set for per-user changes: read progress, and the series counters that progress changes. `GetChangesAsync(since, ...)` returns the entities changed after `since`, each once with its current DTO, at most `limit` of them (default 500). Deletions are listed as ids.
+
+- `cursor`: pass it back as `since`. With `hasMore = true`, call again at once.
+- `resync = true` (cursor null, older than `MinimumCursorAsync()`, newer than the log, or older than the user's last access change): the client drops its state and starts a full pass.
+- `GetSnapshotAsync(position, ...)` is the full pass: series, books, the user's read progress, read lists, collections, each by id, `limit` entities per page; `SyncPosition` (text form `cursor.phase.afterId`) is the continuation. The cursor is taken when the pass starts.
+- `MarkAccessChangedAsync(userId)` (the host calls it when an admin changes a user's libraries or restrictions) logs an `access` row and stores its sequence in `meta` (`access_cursor:{userId}`); older cursors of that user answer `resync`.
+- Hard deletions of series and books record their `library_id` in the log (migration 3), so deleted ids are listed only to users who can see that library.
+- `SeriesRepository.LibraryCursorAsync` is the last change of one library's series and books (plus the user's progress there, the minimum cursor and the user's access cursor); the host builds the strong ETag of `libraries/{id}/series` from it.
+- Run `PruneAsync(TimeSpan.FromDays(30))` daily. It deletes old rows and raises the minimum cursor.
+- Entities the user cannot see are skipped.
+
+`ListLibraryRowsAsync` returns compact rows of a whole library with the current cursor, so a client can load the rows and then follow `/sync`.
+
+## Exceptions the host maps
+
+| Exception | Status |
+|---|---|
+| `SearchRequestException` (Contracts) | 400 |
+| `NotSupportedException` from `SearchAsync` (field not valid for that target) | 400 |
+| `ArgumentException` from patches, user roles or restrictions | 400 |
+| `DataConflictException` (duplicate collection, read list or user email, or duplicate API key comment) | 400, as Komga's `DuplicateNameException` |
+| `JsonException` while binding bodies | 400 |
+
+## Performance
+
+The repositories avoid N+1 queries. Lists load their rows with one query plus one query for all child collections (genres, tags, links, authors) through `json_each`. The test `PerformanceTests.Large_library_queries_are_fast` seeds 5,000 series and 50,000 books. Typical timings on a development machine: series page about 5 ms, complex filter about 2 ms, on-deck about 15 ms, book full text about 60 ms, whole-library rows about 25 ms, sync page of 500 about 30 ms. The test fails above 2 s per query.

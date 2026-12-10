@@ -1,0 +1,79 @@
+# Browser client
+
+`src/StripWolf.Server.Client` is the browser UI: a Blazor WebAssembly app that the host serves as static files.
+It talks to the server only through HTTP, using the DTOs from `StripWolf.Server.Contracts` and the
+source-generated `KomgaJsonContext` / `StripWolfJsonContext` (no reflection-based JSON).
+
+## Structure
+
+| Folder | Content |
+|---|---|
+| `Services/` | `ApiClient` (one typed method per route), `Session` (current user, sign-in redirects), `Toaster`, `Interop` (all JS calls, guarded), `Prefs` (reader preferences in `localStorage`), `SearchBody` (Komga search JSON), `Text` (every UI string) |
+| `Logic/` | Pure, unit-tested logic: reader spreads, input zones, page URLs, safe links, browse URL state, metadata edit diffing, password strength |
+| `Components/` | Reusable parts: cards, shelves, dialogs, editors, infinite-scroll sentinel |
+| `Layout/` | `MainLayout` (app bar and drawer), `BareLayout` (sign-in, claim), `ReaderLayout` |
+| `Pages/` | One component per route; the reader is `Pages/Reader.razor` plus `wwwroot/js/reader.js` |
+| `wwwroot/` | `index.html`, `css/app.css` (hand-written, dark and light theme), `js/*.js` (ES modules, no libraries), PWA manifest and icons |
+| `Mock/` | `mock-server.mjs`, a development stand-in for the API (not part of the build output) |
+
+Tests live in `tests/StripWolf.Server.Tests/Client/`.
+
+## Authentication
+
+- `GET /api/v1/claim` decides whether the first-run claim page is shown; `POST /api/v1/claim` creates the admin.
+- Sign-in is `GET /api/v2/users/me?remember-me=true` with Basic credentials once; the server answers with a
+  session cookie. The password is never stored. Afterwards every request (and every image) authenticates with the cookie.
+- Every request carries `X-Requested-With: XMLHttpRequest`, so the server must answer 401 without a
+  `WWW-Authenticate: Basic` header (no browser password prompt) and can use the header as CSRF protection.
+- A 401 on any call sends the user to `/login?returnUrl=...`; 429 shows the `Retry-After` delay.
+- Sign-out is `POST /api/logout`.
+- `localStorage` only holds the theme and reader preferences (`sw.theme`, `sw.reader.defaults`, `sw.reader.series.{id}`).
+
+## Content Security Policy
+
+The app runs under `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:`.
+To make that work:
+
+- No inline scripts or event handlers; `index.html` loads `js/theme.js` and Blazor only.
+- `WasmFingerprintAssets=false`: with fingerprinting Blazor injects an inline `<script type="importmap">`, which
+  `script-src 'self'` blocks. The server therefore serves `index.html`, the SPA fallback and every non-fingerprinted
+  static file with `Cache-Control: no-cache` and an ETag (304 on `If-None-Match`), Brotli/gzip where the client accepts it.
+- `OverrideHtmlAssetPlaceholders=false` and a plain `<script src="_framework/blazor.webassembly.js">`: the
+  `#[.{fingerprint}]` placeholders are only rewritten by the client's own publish, not when the host publishes it as
+  static web assets, and an unresolved placeholder is a 401/MIME error in production (`StaticClientTests` guards this).
+- No `style` attributes in markup; dynamic values (progress, reader sizes) use `<progress>`, CSS classes or CSSOM from JS modules,
+  which CSP allows.
+- No `MarkupString` on server data; external links are limited to `http`/`https` and open with `rel="noopener noreferrer"`.
+
+## Routes beyond the documented Komga subset
+
+Besides the routes in `komga-compatibility.md` the client uses:
+
+- `GET /api/v1/books/{id}/pages/{n}/thumbnail` (reader thumbnail strip)
+- `GET /api/v1/books/{id}/pages/{n}?convert=jpeg` for pages browsers cannot show; `retry=N` is a cache-buster that must be ignored
+- `GET /api/v1/books/{id}/next|previous` and `GET /api/v1/readlists/{id}/books/{bookId}/next|previous` (404 at the ends)
+- `GET /api/v1/tags/series`, `/api/v1/genres`, `/api/v1/publishers`, `/api/v1/languages`, `/api/v1/age-ratings` (with `library_id`)
+- `unpaged=true` on series books, collections, read lists and their content; `search=` on collections and read lists
+- `POST /api/v1/libraries/{id}/scan?deep=true`
+- `GET /api/stripwolf/v1/capabilities` (optional, 404 is fine)
+- `PATCH /api/v1/books/{id}/read-progress` is also sent with `fetch(..., { keepalive: true })` when the tab closes
+- Deep links need an SPA fallback to `index.html` for every non-API path
+- A missing cover (`thumbnail` answers 404, as Komga does for a book without pages, e.g. an unsupported PDF) is hidden by
+  `js/theme.js` (`img.img-missing`), so the card shows its empty placeholder instead of a broken image
+
+## End-to-end tests
+
+`tests/e2e/` drives this client in Chromium against a published server; see its README.
+
+## Development without the server
+
+```sh
+dotnet publish src/StripWolf.Server.Client -c Release -o /tmp/pub-client
+node src/StripWolf.Server.Client/Mock/mock-server.mjs --root /tmp/pub-client/wwwroot --port 5199 [--claimed] [--big 5000]
+```
+
+Without `--claimed` the first visit shows the claim page. With `--claimed` sign in as `admin@example.com` or
+`reader@example.com`, password `stripwolf1`. The mock sends the production CSP, serves Brotli files, and simulates
+edge cases: a library with 5000 series, right-to-left manga, a webtoon, a page that fails once, a TIFF page that
+needs conversion, a PDF and a broken book, sign-in throttling (429 after 5 failures) and CSRF (403 without
+`X-Requested-With`).

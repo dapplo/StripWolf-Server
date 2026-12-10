@@ -1,0 +1,138 @@
+using Microsoft.AspNetCore.Components;
+using StripWolf.Server.Contracts.Komga;
+
+namespace StripWolf.Server.Client.Services;
+
+/// <summary>
+/// Who is signed in, plus the libraries they can see. Nothing sensitive is kept: the session cookie is HttpOnly and the
+/// password is only used for the one sign-in request.
+/// </summary>
+public sealed class Session
+{
+    private readonly ApiClient _api;
+    private readonly NavigationManager _nav;
+    private Task<bool>? _loading;
+
+    public Session(ApiClient api, NavigationManager nav)
+    {
+        _api = api;
+        _nav = nav;
+        _api.Unauthorized += OnUnauthorized;
+    }
+
+    public UserDto? User { get; private set; }
+
+    public IReadOnlyList<LibraryDto> Libraries { get; private set; } = [];
+
+    public bool IsAdmin => User?.Roles.Contains(UserRoles.Admin) == true;
+
+    public bool CanDownload => User?.Roles.Contains(UserRoles.FileDownload) == true || IsAdmin;
+
+    /// <summary>Raised when the user or the libraries change</summary>
+    public event Action? Changed;
+
+    /// <summary>Loads the user once; redirects to /claim or /login when there is no session. True when signed in.</summary>
+    public Task<bool> EnsureAsync()
+    {
+        if (User is not null)
+        {
+            return Task.FromResult(true);
+        }
+        return _loading ??= LoadAsync();
+    }
+
+    private async Task<bool> LoadAsync()
+    {
+        try
+        {
+            var user = await _api.MeOrNullAsync();
+            if (user is null)
+            {
+                await RedirectToSignInAsync();
+                return false;
+            }
+            await SetUserAsync(user);
+            return true;
+        }
+        finally
+        {
+            _loading = null;
+        }
+    }
+
+    public async Task SetUserAsync(UserDto user)
+    {
+        User = user;
+        await ReloadLibrariesAsync();
+    }
+
+    public async Task ReloadLibrariesAsync()
+    {
+        try
+        {
+            Libraries = (await _api.LibrariesAsync()).OrderBy(l => l.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+        catch (ApiException)
+        {
+            Libraries = [];
+        }
+        Changed?.Invoke();
+    }
+
+    public string LibraryName(string id) => Libraries.FirstOrDefault(l => l.Id == id)?.Name ?? "";
+
+    public async Task SignOutAsync()
+    {
+        try
+        {
+            await _api.LogoutAsync();
+        }
+        catch (HttpRequestException)
+        {
+            // offline: the cookie stays, but the UI forgets the user anyway
+        }
+        Clear();
+        _nav.NavigateTo("login", replace: true);
+    }
+
+    private void Clear()
+    {
+        User = null;
+        Libraries = [];
+        Changed?.Invoke();
+    }
+
+    private void OnUnauthorized()
+    {
+        if (User is null)
+        {
+            return;
+        }
+        Clear();
+        _ = RedirectToSignInAsync();
+    }
+
+    private async Task RedirectToSignInAsync()
+    {
+        var relative = _nav.ToBaseRelativePath(_nav.Uri);
+        if (relative.StartsWith("login", StringComparison.Ordinal) || relative.StartsWith("claim", StringComparison.Ordinal))
+        {
+            return;
+        }
+        var claimed = true;
+        try
+        {
+            claimed = (await _api.ClaimStatusAsync()).IsClaimed;
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            // fall back to the login page
+        }
+        if (!claimed)
+        {
+            _nav.NavigateTo("claim", replace: true);
+            return;
+        }
+        _nav.NavigateTo(string.IsNullOrEmpty(relative) ? "login" : "login?returnUrl=" + Uri.EscapeDataString(relative), replace: true);
+    }
+}

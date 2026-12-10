@@ -10,6 +10,10 @@
     <!-- The debug symbols (.dbg) are twice the size of the binary and of no use in the image -->
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <StripSymbols>true</StripSymbols>
+    <!-- Configuration binding without reflection (Native AOT) -->
+    <EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>
+    <!-- Every Minimal API endpoint goes through the Request Delegate Generator (also under JIT, so tests run the AOT code path) -->
+    <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
   </PropertyGroup>
 
   <ItemGroup>

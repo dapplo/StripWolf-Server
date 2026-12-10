@@ -1,0 +1,165 @@
+using Microsoft.JSInterop;
+
+namespace StripWolf.Server.Client.Services;
+
+/// <summary>
+/// Small helpers in <c>wwwroot/js/app.js</c> (storage, theme, clipboard, focus, scroll, infinite scroll, dialogs).
+/// Every call is guarded: a failing browser API must never break a page (BL0016).
+/// </summary>
+public sealed class Interop(IJSRuntime js) : IAsyncDisposable
+{
+    private Task<IJSObjectReference>? _module;
+
+    private Task<IJSObjectReference> ModuleAsync() => _module ??= LoadModuleAsync();
+
+    private async Task<IJSObjectReference> LoadModuleAsync()
+    {
+        try
+        {
+            return await js.InvokeAsync<IJSObjectReference>("import", "./js/app.js");
+        }
+        catch (JSException)
+        {
+            _module = null; // try again next time
+            throw;
+        }
+    }
+
+    /// <summary>Imports another module (e.g. the reader); null when it cannot be loaded</summary>
+    public async Task<IJSObjectReference?> ImportAsync(string path)
+    {
+        try
+        {
+            return await js.InvokeAsync<IJSObjectReference>("import", path);
+        }
+        catch (JSException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Calls a function of app.js; errors are swallowed (the UI works without the enhancement)</summary>
+    public async Task CallAsync(string function, params object?[] args)
+    {
+        try
+        {
+            await (await ModuleAsync()).InvokeVoidAsync(function, args);
+        }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or ObjectDisposedException)
+        {
+        }
+    }
+
+    /// <summary>Calls a function of app.js that returns a JS object (observer, focus trap); null on failure</summary>
+    public async Task<IJSObjectReference?> CallForObjectAsync(string function, params object?[] args)
+    {
+        try
+        {
+            return await (await ModuleAsync()).InvokeAsync<IJSObjectReference>(function, args);
+        }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or ObjectDisposedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Calls a method on a JS object; errors are swallowed</summary>
+    public static async Task CallOnAsync(IJSObjectReference? target, string method, params object?[] args)
+    {
+        if (target is null)
+        {
+            return;
+        }
+        try
+        {
+            await target.InvokeVoidAsync(method, args);
+        }
+        catch (JSException)
+        {
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    /// <summary>Calls dispose() on a JS object and releases it</summary>
+    public static async Task DisposeObjectAsync(IJSObjectReference? target)
+    {
+        if (target is null)
+        {
+            return;
+        }
+        await CallOnAsync(target, "dispose");
+        try
+        {
+            await target.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    public async Task<string?> GetItemAsync(string key)
+    {
+        try
+        {
+            return await (await ModuleAsync()).InvokeAsync<string?>("getItem", key);
+        }
+        catch (JSException)
+        {
+            return null;
+        }
+    }
+
+    public Task SetItemAsync(string key, string value) => CallAsync("setItem", key, value);
+
+    public async Task<string> GetThemeAsync()
+    {
+        try
+        {
+            return await (await ModuleAsync()).InvokeAsync<string>("getTheme");
+        }
+        catch (JSException)
+        {
+            return "dark";
+        }
+    }
+
+    public Task SetThemeAsync(string theme) => CallAsync("setTheme", theme);
+
+    public async Task<bool> CopyAsync(string text)
+    {
+        try
+        {
+            return await (await ModuleAsync()).InvokeAsync<bool>("copyText", text);
+        }
+        catch (JSException)
+        {
+            return false;
+        }
+    }
+
+    public Task FocusAsync(string selector) => CallAsync("focusSelector", selector);
+
+    public Task ScrollToTopAsync() => CallAsync("scrollToTop");
+
+    public Task ScrollIntoViewAsync(string selector) => CallAsync("scrollIntoView", selector);
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is { IsCompletedSuccessfully: true })
+        {
+            try
+            {
+                await _module.Result.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // page unloading
+            }
+        }
+    }
+}

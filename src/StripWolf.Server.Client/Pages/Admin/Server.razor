@@ -1,0 +1,41 @@
+@page "/admin/server"
+@inherits AppComponent
+
+<PageTitle>@Text.AdminServer · @Text.AppName</PageTitle>
+
+<AdminOnly>
+    <div class="page-head"><h1 tabindex="-1">@Text.AdminServer</h1></div>
+    <section class="panel">
+        <dl class="meta">
+            <dt>@Text.Version</dt><dd>@(_info?.Build.Version ?? "…")</dd>
+            <dt>@Text.KomgaApi</dt><dd>/api/v1, /api/v2</dd>
+            @if (_caps is not null)
+            {
+                <dt>@Text.ServerFeatures</dt><dd><ul class="chips">@foreach (var f in _caps.Features) { <li><span class="chip">@f</span></li> }</ul></dd>
+            }
+            <dt>@Text.Libraries</dt><dd>@Session.Libraries.Count</dd>
+        </dl>
+    </section>
+</AdminOnly>
+
+@code {
+    private ActuatorInfoDto? _info;
+    private StripWolf.Server.Contracts.StripWolf.CapabilitiesDto? _caps;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Session.IsAdmin)
+        {
+            return;
+        }
+        await TryAsync(async () => _info = await Api.ServerInfoAsync(Token));
+        try
+        {
+            _caps = await Api.CapabilitiesAsync(Token);
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _caps = null;
+        }
+    }
+}

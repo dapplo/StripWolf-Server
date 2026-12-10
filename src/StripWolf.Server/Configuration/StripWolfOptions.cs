@@ -1,0 +1,84 @@
+namespace StripWolf.Server.Configuration;
+
+/// <summary>
+/// Settings of section <c>StripWolf</c> (environment variables <c>StripWolf__Name</c>). Bound once at startup with the
+/// configuration binder source generator (no reflection) and registered as a singleton.
+/// </summary>
+public sealed class StripWolfOptions
+{
+    /// <summary>The configuration section name</summary>
+    public const string Section = "StripWolf";
+
+    /// <summary>Folder of <c>stripwolf.db</c>, <c>thumbnails/</c> and <c>secret.key</c>; created when missing</summary>
+    public string DataPath { get; set; } = "./data";
+
+    /// <summary>Creates the first admin on an empty database (together with <see cref="AdminPassword"/>)</summary>
+    public string? AdminEmail { get; set; }
+
+    /// <summary>Password of the admin created from <see cref="AdminEmail"/></summary>
+    public string? AdminPassword { get; set; }
+
+    /// <summary>Scan all libraries when the server starts</summary>
+    public bool ScanOnStartup { get; set; } = true;
+
+    /// <summary>Bounding box of generated covers</summary>
+    public int ThumbnailWidth { get; set; } = 300;
+
+    /// <summary>Bounding box of generated covers</summary>
+    public int ThumbnailHeight { get; set; } = 400;
+
+    /// <summary>Larger images are refused for decoding (decompression-bomb guard)</summary>
+    public long MaxImagePixels { get; set; } = 100_000_000;
+
+    /// <summary>Concurrent image decode/encode operations</summary>
+    public int ImageWorkers { get; set; } = 2;
+
+    /// <summary>
+    /// When not empty, library roots must be inside one of these folders. When empty, any existing folder outside the data folder
+    /// is allowed.
+    /// </summary>
+    public List<string> LibraryRoots { get; set; } = [];
+
+    /// <summary>Maximum request body size in bytes (JSON bodies; poster uploads have their own limit)</summary>
+    public long MaxRequestBodyBytes { get; set; } = 1024 * 1024;
+
+    /// <summary>Maximum size of an uploaded poster image (<c>POST .../thumbnails</c>, admins only)</summary>
+    public long ThumbnailUploadMaxBytes { get; set; } = 5 * 1024 * 1024;
+
+    /// <summary>Archives kept open for page streaming</summary>
+    public int OpenArchives { get; set; } = 4;
+
+    /// <summary>An open archive unused for this many seconds is closed</summary>
+    public int ArchiveIdleSeconds { get; set; } = 120;
+
+    /// <summary>Lifetime of a browser session without "remember me" (hours)</summary>
+    public int SessionHours { get; set; } = 12;
+
+    /// <summary>Lifetime of a "remember me" browser session (days)</summary>
+    public int RememberMeDays { get; set; } = 30;
+
+    /// <summary>Minimum length of new passwords</summary>
+    public int MinPasswordLength { get; set; } = 8;
+
+    /// <summary>
+    /// PBKDF2 iterations for new password hashes. Do not lower it in production: 600 000 is the OWASP recommendation for
+    /// PBKDF2-HMAC-SHA256 (the integration tests lower it to stay fast). Existing hashes keep the count they were made with.
+    /// </summary>
+    public int PasswordIterations { get; set; } = 600_000;
+
+    /// <summary>Reverse proxy support (<c>X-Forwarded-For</c>, <c>X-Forwarded-Proto</c>); off by default</summary>
+    public ForwardedHeadersSettings ForwardedHeaders { get; set; } = new();
+}
+
+/// <summary><c>StripWolf:ForwardedHeaders</c></summary>
+public sealed class ForwardedHeadersSettings
+{
+    /// <summary>Honour <c>X-Forwarded-For</c>/<c>X-Forwarded-Proto</c> from the trusted proxies</summary>
+    public bool Enabled { get; set; }
+
+    /// <summary>Addresses of trusted proxies (e.g. <c>172.17.0.1</c>); loopback is always trusted</summary>
+    public List<string> KnownProxies { get; set; } = [];
+
+    /// <summary>Networks of trusted proxies in CIDR notation (e.g. <c>172.16.0.0/12</c>)</summary>
+    public List<string> KnownNetworks { get; set; } = [];
+}

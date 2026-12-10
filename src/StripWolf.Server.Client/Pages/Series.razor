@@ -1,0 +1,241 @@
+@page "/series/{Id}"
+@inherits AppComponent
+
+<PageTitle>@(_series?.Metadata.Title ?? Text.Series) · @Text.AppName</PageTitle>
+
+@if (_notFound)
+{
+    <NotFoundBlock />
+}
+else if (_series is null)
+{
+    <div class="detail" aria-hidden="true"><div class="skeleton cover"></div><div><div class="skeleton line"></div><div class="skeleton line short"></div><div class="skeleton block"></div></div></div>
+}
+else
+{
+    var m = _series.Metadata;
+    <div class="detail">
+        <div class="cover"><img src="@($"api/v1/series/{Esc(_series.Id)}/thumbnail")" alt="@Text.CoverOf(m.Title)" width="300" height="400" decoding="async" /></div>
+        <div>
+            <h1 tabindex="-1">@m.Title</h1>
+            <div class="subtitle">
+                @Session.LibraryName(_series.LibraryId) · @Text.BooksCount(_series.BooksCount)@(m.TotalBookCount is { } total && total != _series.BooksCount ? $" / {total}" : "") · @Text.ReadOf(_series.BooksReadCount, _series.BooksCount)
+            </div>
+            <div class="btn-row">
+                @if (ContinueBook is { } next)
+                {
+                    <a class="btn primary" href="@ReaderHref(next)"><Icon Name="play" /> @ContinueLabel</a>
+                }
+                @if (_series.BooksReadCount < _series.BooksCount)
+                {
+                    <button type="button" class="btn" @onclick="() => MarkAsync(true)"><Icon Name="check" /> @Text.MarkRead</button>
+                }
+                @if (_series.BooksReadCount + _series.BooksInProgressCount > 0)
+                {
+                    <button type="button" class="btn" @onclick="() => MarkAsync(false)"><Icon Name="undo" /> @Text.MarkUnread</button>
+                }
+                <button type="button" class="btn" @onclick="() => _addToCollection = true"><Icon Name="collections" /> @Text.AddToCollection</button>
+                @if (Session.IsAdmin)
+                {
+                    <button type="button" class="btn" @onclick="() => _editing = true"><Icon Name="edit" /> @Text.EditMetadata</button>
+                }
+            </div>
+            <dl class="meta">
+                <dt>@Text.Status</dt><dd>@Text.SeriesStatus(m.Status)</dd>
+                @if (m.Publisher.Length > 0)
+                {
+                    <dt>@Text.Publisher</dt><dd><a href="@BrowseHref("publisher", m.Publisher)">@m.Publisher</a></dd>
+                }
+                @if (m.AgeRating is { } age)
+                {
+                    <dt>@Text.AgeRating</dt><dd>@(age)+</dd>
+                }
+                @if (m.Language.Length > 0)
+                {
+                    <dt>@Text.Language</dt><dd>@m.Language</dd>
+                }
+                @if (m.ReadingDirection.Length > 0)
+                {
+                    <dt>@Text.ReadingDirection</dt><dd>@Text.Direction(m.ReadingDirection)</dd>
+                }
+                @if (_series.BooksMetadata.ReleaseDate is { } release)
+                {
+                    <dt>@Text.ReleaseDate</dt><dd>@Text.Date(release)</dd>
+                }
+                @if (m.Genres.Count > 0)
+                {
+                    <dt>@Text.Genres</dt>
+                    <dd><ul class="chips">@foreach (var g in m.Genres) { <li><a class="chip" href="@BrowseHref("genre", g)">@g</a></li> }</ul></dd>
+                }
+                @if (m.Tags.Count > 0)
+                {
+                    <dt>@Text.Tags</dt>
+                    <dd><ul class="chips">@foreach (var t in m.Tags) { <li><a class="chip" href="@BrowseHref("tag", t)">@t</a></li> }</ul></dd>
+                }
+                @foreach (var group in _series.BooksMetadata.Authors.GroupBy(a => a.Role))
+                {
+                    <dt>@Text.Role(group.Key)</dt><dd>@string.Join(", ", group.Select(a => a.Name).Distinct())</dd>
+                }
+                @if (m.AlternateTitles.Count > 0)
+                {
+                    <dt>@Text.AlternateTitles</dt>
+                    <dd>@foreach (var alt in m.AlternateTitles) { <div>@alt.Title <span class="muted small">(@alt.Label)</span></div> }</dd>
+                }
+                @if (m.Links.Count > 0)
+                {
+                    <dt>@Text.Links</dt><dd><ExternalLinks Links="@m.Links.Select(l => (l.Label, l.Url)).ToList()" /></dd>
+                }
+                @if (_collections.Count > 0)
+                {
+                    <dt>@Text.InCollections</dt>
+                    <dd><ul class="chips">@foreach (var c in _collections) { <li><a class="chip accent" href="@($"collections/{Esc(c.Id)}")">@c.Name</a></li> }</ul></dd>
+                }
+            </dl>
+            @{ var summary = m.Summary.Length > 0 ? m.Summary : _series.BooksMetadata.Summary; }
+            @if (summary.Length > 0)
+            {
+                <p class="summary @(_summaryOpen ? "" : "clamped")">@summary</p>
+                @if (summary.Length > 300)
+                {
+                    <button type="button" class="link-btn" @onclick="() => _summaryOpen = !_summaryOpen">@(_summaryOpen ? "Less" : "More")</button>
+                }
+            }
+        </div>
+    </div>
+
+    <section class="section" aria-labelledby="books-head">
+        <div class="page-head">
+            <h2 id="books-head">@Text.Books</h2>
+            <button type="button" class="icon-btn" aria-pressed="@(_listView ? "false" : "true")" aria-label="@Text.GridView" @onclick="() => _listView = false"><Icon Name="grid" /></button>
+            <button type="button" class="icon-btn" aria-pressed="@(_listView ? "true" : "false")" aria-label="@Text.ListView" @onclick="() => _listView = true"><Icon Name="list" /></button>
+        </div>
+        @if (_books is null)
+        {
+            <div class="grid"><SkeletonCards Count="6" /></div>
+        }
+        else if (_listView)
+        {
+            <ul class="book-list">
+                @foreach (var b in _books)
+                {
+                    <li @key="b.Id">
+                        <a class="book-row" href="@($"book/{Esc(b.Id)}")">
+                            <img src="@($"api/v1/books/{Esc(b.Id)}/thumbnail")" alt="" width="48" height="64" loading="lazy" decoding="async" />
+                            <span class="ellipsis"><strong>@b.Metadata.Number</strong> · @b.Metadata.Title<br /><span class="muted small">@Text.PagesCount(b.Media.PagesCount) · @Text.Date(b.Metadata.ReleaseDate)</span></span>
+                            <span class="row-progress">
+                                @if (b.ReadProgress is { Completed: true })
+                                {
+                                    <span class="chip tag-ok">@Text.Read</span>
+                                }
+                                else if (b.ReadProgress is { } p && b.Media.PagesCount > 0)
+                                {
+                                    <progress max="@b.Media.PagesCount" value="@p.Page" aria-label="@Text.ProgressText(p.Page, b.Media.PagesCount)"></progress>
+                                }
+                            </span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        }
+        else
+        {
+            <div class="grid">
+                @foreach (var b in _books)
+                {
+                    <BookCard Book="b" @key="b.Id" />
+                }
+            </div>
+        }
+    </section>
+
+    @if (_editing)
+    {
+        <SeriesMetadataEditor Series="_series" OnClose="() => _editing = false" OnSaved="ReloadAsync" />
+    }
+    @if (_addToCollection)
+    {
+        <AddToCollectionDialog SeriesId="@_series.Id" OnClose="() => _addToCollection = false" OnAdded="LoadCollectionsAsync" />
+    }
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+
+    private SeriesDto? _series;
+    private List<BookDto>? _books;
+    private List<CollectionDto> _collections = [];
+    private bool _notFound;
+    private bool _editing;
+    private bool _addToCollection;
+    private bool _listView;
+    private bool _summaryOpen;
+    private string? _loadedId;
+
+    private static string Esc(string v) => Uri.EscapeDataString(v);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedId == Id)
+        {
+            return;
+        }
+        _loadedId = Id;
+        _series = null;
+        _books = null;
+        _notFound = false;
+        RestartToken();
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        var token = Token;
+        await TryAsync(async () =>
+        {
+            var series = Api.SeriesAsync(Id, token);
+            var books = Api.SeriesBooksAsync(Id, token);
+            _series = await series;
+            _notFound = _series is null;
+            _books = _series is null ? [] : [.. (await books).Content];
+        });
+        await LoadCollectionsAsync();
+    }
+
+    private async Task LoadCollectionsAsync()
+    {
+        try
+        {
+            _collections = await Api.SeriesCollectionsAsync(Id, Token);
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException or OperationCanceledException)
+        {
+            _collections = [];
+        }
+    }
+
+    /// <summary>The book in progress, else the first unread one, else the first book</summary>
+    private BookDto? ContinueBook =>
+        _books?.FirstOrDefault(b => b.ReadProgress is { Completed: false })
+        ?? _books?.FirstOrDefault(b => b.ReadProgress is null)
+        ?? _books?.FirstOrDefault();
+
+    private string ContinueLabel => ContinueBook switch
+    {
+        { ReadProgress: { Completed: false } } => Text.Continue,
+        { ReadProgress: null } when _series!.BooksReadCount + _series.BooksInProgressCount > 0 => Text.Continue,
+        { ReadProgress: null } => Text.StartReading,
+        _ => Text.ReadAgain,
+    };
+
+    private static string ReaderHref(BookDto book) => $"book/{Uri.EscapeDataString(book.Id)}/read" + (book.ReadProgress is { Completed: true } ? "?page=1" : "");
+
+    private string BrowseHref(string kind, string value) => $"libraries/{Esc(_series!.LibraryId)}?{kind}={Esc(value)}";
+
+    private async Task MarkAsync(bool read)
+    {
+        if (await TryAsync(() => Api.MarkSeriesAsync(Id, read)))
+        {
+            await ReloadAsync();
+        }
+    }
+}

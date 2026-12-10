@@ -1,0 +1,194 @@
+using System.Net;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.ResponseCompression;
+using StripWolf.Server.Configuration;
+using StripWolf.Server.Contracts.Json;
+using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Core.Images;
+using StripWolf.Server.Data;
+using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Endpoints;
+using StripWolf.Server.Infrastructure;
+using StripWolf.Server.Reading;
+using StripWolf.Server.Scanning;
+using StripWolf.Server.Security;
+
+namespace StripWolf.Server;
+
+/// <summary>The composition root: services, the HTTP pipeline and startup tasks</summary>
+public static class Composition
+{
+    /// <summary>Policy names (Komga's roles)</summary>
+    public static class Policies
+    {
+        public const string Admin = "admin";
+        public const string FileDownload = "file-download";
+        public const string PageStreaming = "page-streaming";
+    }
+
+    public static WebApplicationBuilder AddStripWolf(this WebApplicationBuilder builder)
+    {
+        var options = builder.Configuration.GetSection(StripWolfOptions.Section).Get<StripWolfOptions>() ?? new StripWolfOptions();
+        var services = builder.Services;
+        if (builder.Environment.IsDevelopment())
+        {
+            // The slim builder does not serve the client's files from their projects (dotnet run, integration tests)
+            builder.WebHost.UseStaticWebAssets();
+        }
+        services.AddSingleton(options);
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<ServerPaths>();
+
+        // Storage: opened once at startup (InitializeStripWolfAsync), disposed by the container on shutdown
+        services.AddSingleton(provider =>
+        {
+            var paths = provider.GetRequiredService<ServerPaths>();
+            return Database.OpenAsync(new DatabaseOptions { DataPath = paths.DataPath, Clock = provider.GetRequiredService<TimeProvider>() })
+                .GetAwaiter().GetResult();
+        });
+        services.AddSingleton<LibraryRepository>();
+        services.AddSingleton<ScanRepository>();
+        services.AddSingleton<SeriesRepository>();
+        services.AddSingleton<BookRepository>();
+        services.AddSingleton<ReadProgressRepository>();
+        services.AddSingleton<MetadataRepository>();
+        services.AddSingleton<ReferentialRepository>();
+        services.AddSingleton<UserRepository>();
+        services.AddSingleton<CollectionRepository>();
+        services.AddSingleton<ReadListRepository>();
+        services.AddSingleton<ThumbnailRepository>();
+        services.AddSingleton<SyncRepository>();
+
+        // Core
+        services.AddSingleton(_ => new ImageService(new ImageServiceOptions
+        {
+            MaxImagePixels = Math.Max(1, options.MaxImagePixels),
+            MaxConcurrency = Math.Clamp(options.ImageWorkers, 1, 16),
+        }));
+
+        // Security
+        services.AddSingleton<ServerSecret>();
+        services.AddSingleton<PasswordHasher>();
+        services.AddSingleton<ApiKeyService>();
+        services.AddSingleton<BasicAuthCache>();
+        services.AddSingleton<LoginThrottle>();
+        services.AddSingleton<SessionTokens>();
+        services.AddSingleton<UserAdministration>();
+        services.AddAuthentication(StripWolfAuthenticationHandler.SchemeName)
+            .AddScheme<AuthenticationSchemeOptions, StripWolfAuthenticationHandler>(StripWolfAuthenticationHandler.SchemeName, null);
+        services.AddAuthorizationBuilder()
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder(StripWolfAuthenticationHandler.SchemeName).RequireAuthenticatedUser().Build())
+            .AddPolicy(Policies.Admin, policy => policy.RequireAuthenticatedUser().RequireRole(UserRoles.Admin))
+            .AddPolicy(Policies.FileDownload, policy => policy.RequireAuthenticatedUser().RequireRole(UserRoles.FileDownload))
+            .AddPolicy(Policies.PageStreaming, policy => policy.RequireAuthenticatedUser().RequireRole(UserRoles.PageStreaming));
+
+        // Libraries, scanning, reading
+        services.AddSingleton<LibraryRoots>();
+        services.AddSingleton<ThumbnailFiles>();
+        services.AddSingleton<TaskQueue>();
+        services.AddSingleton<BookProcessor>();
+        services.AddSingleton<LibraryScanner>();
+        services.AddSingleton<ArchiveCache>();
+        services.AddSingleton<PageService>();
+        services.AddHostedService<TaskWorker>();
+        services.AddHostedService<Scheduler>();
+        services.Configure<HostOptions>(host => host.ShutdownTimeout = TimeSpan.FromSeconds(20));
+
+        // HTTP
+        services.ConfigureHttpJsonOptions(json => ConfigureJson(json.SerializerOptions));
+        services.AddResponseCompression(compression =>
+        {
+            // JSON only: images and book files are already compressed and must keep their byte ranges
+            compression.EnableForHttps = true;
+            compression.MimeTypes = ["application/json"];
+            compression.Providers.Add<BrotliCompressionProvider>();
+            compression.Providers.Add<GzipCompressionProvider>();
+        });
+        services.Configure<BrotliCompressionProviderOptions>(o => o.Level = System.IO.Compression.CompressionLevel.Fastest);
+        services.Configure<GzipCompressionProviderOptions>(o => o.Level = System.IO.Compression.CompressionLevel.Fastest);
+        builder.WebHost.ConfigureKestrel(kestrel =>
+        {
+            kestrel.AddServerHeader = false;
+            kestrel.Limits.MaxRequestBodySize = Math.Max(1024, options.MaxRequestBodyBytes);
+            kestrel.Limits.MaxRequestHeadersTotalSize = 32 * 1024;
+        });
+        if (options.ForwardedHeaders.Enabled)
+        {
+            services.Configure<ForwardedHeadersOptions>(forwarded =>
+            {
+                forwarded.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+                foreach (var proxy in options.ForwardedHeaders.KnownProxies)
+                {
+                    forwarded.KnownProxies.Add(IPAddress.Parse(proxy));
+                }
+                foreach (var network in options.ForwardedHeaders.KnownNetworks)
+                {
+                    forwarded.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+                }
+            });
+        }
+        return builder;
+    }
+
+    /// <summary>
+    /// The JSON settings of every API response and request body: exactly those of <see cref="KomgaJsonContext"/> (camelCase, nulls
+    /// written, strict numbers, Komga's date formats), with non-ASCII written as raw UTF-8 like Komga.
+    /// </summary>
+    public static void ConfigureJson(JsonSerializerOptions json)
+    {
+        json.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+        json.DefaultIgnoreCondition = JsonIgnoreCondition.Never;
+        json.PropertyNameCaseInsensitive = true;
+        json.NumberHandling = JsonNumberHandling.Strict;
+        json.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
+        json.Converters.Add(new KomgaDateTimeConverter());
+        json.Converters.Add(new KomgaDateOnlyConverter());
+        json.TypeInfoResolverChain.Insert(0, KomgaJsonContext.Default);
+        json.TypeInfoResolverChain.Insert(1, StripWolfJsonContext.Default);
+    }
+
+    /// <summary>Opens the database, creates the configured admin and checks the data folder before the server listens</summary>
+    public static async Task InitializeStripWolfAsync(this WebApplication app)
+    {
+        var services = app.Services;
+        _ = services.GetRequiredService<Database>();
+        _ = services.GetRequiredService<ServerSecret>();
+        await services.GetRequiredService<UserAdministration>().CreateConfiguredAdminAsync(app.Lifetime.ApplicationStopping);
+    }
+
+    public static WebApplication UseStripWolf(this WebApplication app)
+    {
+        var options = app.Services.GetRequiredService<StripWolfOptions>();
+        if (options.ForwardedHeaders.Enabled)
+        {
+            app.UseForwardedHeaders();
+        }
+        app.UseMiddleware<SecurityHeadersMiddleware>();
+        app.UseMiddleware<ClientCacheMiddleware>();
+        app.UseResponseCompression();
+        app.UseMiddleware<ApiErrorMiddleware>();
+        app.UseStatusCodePages(context =>
+        {
+            var http = context.HttpContext;
+            return ApiErrors.IsApiPath(http) ? ApiErrors.WriteAsync(http, http.Response.StatusCode, null) : Task.CompletedTask;
+        });
+        app.UseRouting();
+        app.UseAuthentication();
+        app.UseMiddleware<CsrfMiddleware>();
+        app.UseAuthorization();
+
+        app.MapDefaultEndpoints();
+        app.MapStripWolfApi();
+        app.MapStaticAssets().AllowAnonymous();
+        // Unknown API paths are a JSON 404, never the client's index.html
+        app.MapFallback("/api/{**path}", () => Results.NotFound());
+        app.MapFallbackToFile("index.html", "index.html").AllowAnonymous();
+        app.MapFallbackToFile("{*path:nonfile}", "index.html").AllowAnonymous();
+        return app;
+    }
+}

@@ -1,0 +1,58 @@
+@implements IAsyncDisposable
+@inject Interop Interop
+@* An accessible dialog: focus moves in, Tab stays inside, Escape closes, focus returns afterwards *@
+
+<div class="modal-backdrop" @onclick="BackdropClick">
+    <div class="modal @(Wide ? "wide" : "")" role="dialog" aria-modal="true" aria-labelledby="@_titleId" @ref="_dialog" @onclick:stopPropagation>
+        <div class="modal-head">
+            <h2 id="@_titleId">@Title</h2>
+            <button type="button" class="icon-btn" aria-label="@Text.Close" @onclick="Close"><Icon Name="close" /></button>
+        </div>
+        @ChildContent
+        @if (Footer is not null)
+        {
+            <div class="modal-foot">@Footer</div>
+        }
+    </div>
+</div>
+
+@code {
+    private static int _counter;
+    private readonly string _titleId = "dlg-" + Interlocked.Increment(ref _counter);
+    private ElementReference _dialog;
+    private IJSObjectReference? _trap;
+    private DotNetObjectReference<Modal>? _self;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Footer { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public bool Wide { get; set; }
+
+    private bool _disposed;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !_disposed)
+        {
+            _self = DotNetObjectReference.Create(this);
+            _trap = await Interop.CallForObjectAsync("trapFocus", _dialog, _self);
+            if (_disposed)
+            {
+                await Interop.DisposeObjectAsync(_trap);
+            }
+        }
+    }
+
+    [JSInvokable]
+    public Task Close() => OnClose.InvokeAsync();
+
+    private Task BackdropClick() => Close();
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        await Interop.DisposeObjectAsync(_trap);
+        _self?.Dispose();
+    }
+}

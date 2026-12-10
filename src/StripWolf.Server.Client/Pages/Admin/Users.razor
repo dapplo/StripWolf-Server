@@ -1,0 +1,109 @@
+@page "/admin/users"
+@inherits AppComponent
+
+<PageTitle>@Text.AdminUsers · @Text.AppName</PageTitle>
+
+<AdminOnly>
+    <div class="page-head">
+        <h1 tabindex="-1">@Text.AdminUsers</h1>
+        <button type="button" class="btn primary" @onclick="() => { _editing = null; _editorOpen = true; }"><Icon Name="plus" /> @Text.NewUser</button>
+    </div>
+    @if (_users is null)
+    {
+        <div class="spinner"></div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th scope="col">@Text.Email</th><th scope="col">@Text.Roles</th><th scope="col">@Text.LibraryAccess</th><th scope="col"><span class="visually-hidden">@Text.Edit</span></th></tr></thead>
+                <tbody>
+                    @foreach (var user in _users)
+                    {
+                        var self = user.Id == Session.User?.Id;
+                        <tr @key="user.Id">
+                            <td>@user.Email @(self ? $"({Text.You})" : "")</td>
+                            <td><ul class="chips">@foreach (var r in user.Roles.Where(r => r != UserRoles.User)) { <li><span class="chip">@Text.RoleName(r)</span></li> }</ul></td>
+                            <td class="small">@(user.SharedAllLibraries ? Text.AllLibraries : string.Join(", ", user.SharedLibrariesIds.Select(Session.LibraryName).Where(n => n.Length > 0)))</td>
+                            <td class="actions">
+                                <button type="button" class="btn small" aria-label="@($"{Text.Edit}: {user.Email}")" @onclick="() => { _editing = user; _editorOpen = true; }"><Icon Name="edit" /></button>
+                                <button type="button" class="btn small" aria-label="@($"{Text.ResetPassword}: {user.Email}")" title="@Text.ResetPassword" @onclick="() => StartReset(user)"><Icon Name="key" /></button>
+                                <button type="button" class="btn small danger" aria-label="@($"{Text.Delete}: {user.Email}")" disabled="@self" @onclick="() => _deleting = user"><Icon Name="delete" /></button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    @if (_editorOpen)
+    {
+        <UserEditor User="_editing" OnClose="() => _editorOpen = false" OnSaved="LoadAsync" />
+    }
+    @if (_deleting is { } deleting)
+    {
+        <ConfirmDialog Message="@deleting.Email" OnCancel="() => _deleting = null" OnConfirm="DeleteAsync" />
+    }
+    @if (_resetting is { } resetting)
+    {
+        <Modal Title="@($"{Text.ResetPassword}: {resetting.Email}")" OnClose="() => _resetting = null">
+            <ChildContent>
+                <form id="reset-form" @onsubmit="ResetAsync" @onsubmit:preventDefault>
+                    <div class="field"><label for="reset-pw">@Text.NewPassword</label><input id="reset-pw" type="password" autocomplete="new-password" minlength="8" @bind="_newPassword" @bind:event="oninput" required autofocus /><span class="hint">@Text.PasswordTooShort</span></div>
+                </form>
+            </ChildContent>
+            <Footer>
+                <button type="button" class="btn" @onclick="() => _resetting = null">@Text.Cancel</button>
+                <button type="submit" form="reset-form" class="btn primary" disabled="@(_newPassword.Length < PasswordStrength.MinLength)">@Text.Save</button>
+            </Footer>
+        </Modal>
+    }
+</AdminOnly>
+
+@code {
+    private List<UserDto>? _users;
+    private bool _editorOpen;
+    private UserDto? _editing;
+    private UserDto? _deleting;
+    private UserDto? _resetting;
+    private string _newPassword = "";
+
+    protected override Task OnInitializedAsync() => Session.IsAdmin ? LoadAsync() : Task.CompletedTask;
+
+    private async Task LoadAsync()
+    {
+        await TryAsync(async () => _users = (await Api.UsersAsync(Token)).OrderBy(u => u.Email, StringComparer.OrdinalIgnoreCase).ToList());
+        _users ??= [];
+    }
+
+    private async Task DeleteAsync()
+    {
+        var user = _deleting;
+        _deleting = null;
+        if (user is not null && await TryAsync(() => Api.DeleteUserAsync(user.Id)))
+        {
+            await LoadAsync();
+        }
+    }
+
+    private void StartReset(UserDto user)
+    {
+        _resetting = user;
+        _newPassword = "";
+    }
+
+    private async Task ResetAsync()
+    {
+        var user = _resetting;
+        if (user is null || _newPassword.Length < PasswordStrength.MinLength)
+        {
+            return;
+        }
+        if (await TryAsync(() => Api.ChangePasswordAsync(user.Id, _newPassword), Text.PasswordChanged))
+        {
+            _resetting = null;
+            _newPassword = "";
+        }
+    }
+}

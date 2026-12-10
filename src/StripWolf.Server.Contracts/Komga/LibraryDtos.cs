@@ -1,0 +1,138 @@
+using System.Text.Json.Serialization;
+using StripWolf.Server.Contracts.Json;
+
+namespace StripWolf.Server.Contracts.Komga;
+
+/// <summary>Library scan interval (Komga's <c>ScanIntervalDto</c>)</summary>
+[JsonConverter(typeof(ScanIntervalConverter))]
+public enum ScanInterval
+{
+    Disabled,
+    Hourly,
+    Every6H,
+    Every12H,
+    Daily,
+    Weekly,
+}
+
+/// <summary>Which book's cover a series shows when it has no own cover (Komga's <c>SeriesCoverDto</c>)</summary>
+[JsonConverter(typeof(SeriesCoverConverter))]
+public enum SeriesCover
+{
+    First,
+    FirstUnreadOrFirst,
+    FirstUnreadOrLast,
+    Last,
+}
+
+/// <summary>Komga's <c>LibraryDto</c> (field order as Komga)</summary>
+public sealed record LibraryDto
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    /// <summary>The root folder; Komga sends "" to non-admins</summary>
+    public string Root { get; init; } = "";
+    public bool ImportComicInfoBook { get; init; } = true;
+    public bool ImportComicInfoSeries { get; init; } = true;
+    public bool ImportComicInfoCollection { get; init; } = true;
+    public bool ImportComicInfoReadList { get; init; } = true;
+    public bool ImportComicInfoSeriesAppendVolume { get; init; } = true;
+    public bool ImportEpubBook { get; init; } = true;
+    public bool ImportEpubSeries { get; init; } = true;
+    public bool ImportMylarSeries { get; init; } = true;
+    public bool ImportLocalArtwork { get; init; } = true;
+    public bool ImportBarcodeIsbn { get; init; } = true;
+    public bool ScanForceModifiedTime { get; init; }
+    public ScanInterval ScanInterval { get; init; } = ScanInterval.Every6H;
+    public bool ScanOnStartup { get; init; }
+    public bool ScanCbx { get; init; } = true;
+    public bool ScanPdf { get; init; } = true;
+    public bool ScanEpub { get; init; } = true;
+    public IReadOnlyList<string> ScanDirectoryExclusions { get; init; } = [];
+    public bool RepairExtensions { get; init; }
+    public bool ConvertToCbz { get; init; }
+    public bool EmptyTrashAfterScan { get; init; }
+    public SeriesCover SeriesCover { get; init; } = SeriesCover.First;
+    public bool HashFiles { get; init; } = true;
+    public bool HashPages { get; init; }
+    public bool HashKoreader { get; init; }
+    public bool AnalyzeDimensions { get; init; } = true;
+    public string? OneshotsDirectory { get; init; }
+    public bool Unavailable { get; init; }
+}
+
+/// <summary>Body of <c>POST /api/v1/libraries</c>; omitted fields take Komga's defaults</summary>
+public sealed record LibraryCreationDto
+{
+    public string Name { get; init; } = "";
+    public string Root { get; init; } = "";
+    public bool ImportComicInfoBook { get; init; } = true;
+    public bool ImportComicInfoSeries { get; init; } = true;
+    public bool ImportComicInfoCollection { get; init; } = true;
+    public bool ImportComicInfoReadList { get; init; } = true;
+    public bool ImportComicInfoSeriesAppendVolume { get; init; } = true;
+    public bool ImportEpubBook { get; init; } = true;
+    public bool ImportEpubSeries { get; init; } = true;
+    public bool ImportMylarSeries { get; init; } = true;
+    public bool ImportLocalArtwork { get; init; } = true;
+    public bool ImportBarcodeIsbn { get; init; } = true;
+    public bool ScanForceModifiedTime { get; init; }
+    public ScanInterval ScanInterval { get; init; } = ScanInterval.Every6H;
+    public bool ScanOnStartup { get; init; }
+    public bool ScanCbx { get; init; } = true;
+    public bool ScanPdf { get; init; } = true;
+    public bool ScanEpub { get; init; } = true;
+    public IReadOnlyList<string> ScanDirectoryExclusions { get; init; } = [];
+    public bool RepairExtensions { get; init; }
+    public bool ConvertToCbz { get; init; }
+    public bool EmptyTrashAfterScan { get; init; }
+    public SeriesCover SeriesCover { get; init; } = SeriesCover.First;
+    public bool HashFiles { get; init; } = true;
+    public bool HashPages { get; init; }
+    public bool HashKoreader { get; init; }
+    public bool AnalyzeDimensions { get; init; } = true;
+    public string? OneshotsDirectory { get; init; }
+}
+
+/// <summary>
+/// Body of <c>PATCH /api/v1/libraries/{id}</c>: null/absent fields are kept; <see cref="ScanDirectoryExclusions"/> and
+/// <see cref="OneshotsDirectory"/> distinguish absent from an explicit null (which clears them), as in Komga.
+/// </summary>
+public sealed record LibraryUpdateDto
+{
+    public string? Name { get; init; }
+    public string? Root { get; init; }
+    public bool? ImportComicInfoBook { get; init; }
+    public bool? ImportComicInfoSeries { get; init; }
+    public bool? ImportComicInfoCollection { get; init; }
+    public bool? ImportComicInfoReadList { get; init; }
+    public bool? ImportComicInfoSeriesAppendVolume { get; init; }
+    public bool? ImportEpubBook { get; init; }
+    public bool? ImportEpubSeries { get; init; }
+    public bool? ImportMylarSeries { get; init; }
+    public bool? ImportLocalArtwork { get; init; }
+    public bool? ImportBarcodeIsbn { get; init; }
+    public bool? ScanForceModifiedTime { get; init; }
+    public ScanInterval? ScanInterval { get; init; }
+    public bool? ScanOnStartup { get; init; }
+    public bool? ScanCbx { get; init; }
+    public bool? ScanPdf { get; init; }
+    public bool? ScanEpub { get; init; }
+
+    [JsonConverter(typeof(OptionalConverter<IReadOnlyList<string>?>))]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Optional<IReadOnlyList<string>?> ScanDirectoryExclusions { get; init; }
+
+    public bool? RepairExtensions { get; init; }
+    public bool? ConvertToCbz { get; init; }
+    public bool? EmptyTrashAfterScan { get; init; }
+    public SeriesCover? SeriesCover { get; init; }
+    public bool? HashFiles { get; init; }
+    public bool? HashPages { get; init; }
+    public bool? HashKoreader { get; init; }
+    public bool? AnalyzeDimensions { get; init; }
+
+    [JsonConverter(typeof(OptionalConverter<string?>))]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Optional<string?> OneshotsDirectory { get; init; }
+}

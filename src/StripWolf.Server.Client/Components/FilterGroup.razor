@@ -1,0 +1,25 @@
+<fieldset class="filter-group">
+    <legend>@Legend</legend>
+    @if (Options.Count == 0)
+    {
+        <span class="muted small">—</span>
+    }
+    else
+    {
+        <div class="filter-options">
+            @foreach (var (value, label) in Options)
+            {
+                var v = value;
+                <label class="check"><input type="checkbox" checked="@Selected.Contains(v)" @onchange="() => OnToggle.InvokeAsync((Kind, v))" /> @label</label>
+            }
+        </div>
+    }
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired] public string Legend { get; set; } = "";
+    [Parameter, EditorRequired] public string Kind { get; set; } = "";
+    [Parameter] public IReadOnlyList<(string Value, string Label)> Options { get; set; } = [];
+    [Parameter] public IReadOnlyList<string> Selected { get; set; } = [];
+    [Parameter] public EventCallback<(string Kind, string Value)> OnToggle { get; set; }
+}

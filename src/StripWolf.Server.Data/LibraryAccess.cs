@@ -1,0 +1,74 @@
+namespace StripWolf.Server.Data;
+
+/// <summary>
+/// What a caller may see: all libraries or an explicit set, plus Komga's content restrictions (age rating and sharing
+/// labels). Every repository query takes one and enforces it in SQL, so an id from another library is simply not found.
+/// Build it with <see cref="Repositories.UserRepository.GetAccessAsync"/> (or <see cref="All"/>/<see cref="Only"/>).
+/// </summary>
+public sealed record LibraryAccess
+{
+    private LibraryAccess(IReadOnlySet<string>? libraryIds, ContentRestrictions restrictions)
+    {
+        LibraryIds = libraryIds;
+        Restrictions = restrictions;
+    }
+
+    /// <summary>Everything (admins, background tasks)</summary>
+    public static LibraryAccess All { get; } = new(null, ContentRestrictions.None);
+
+    /// <summary>Only these libraries (an empty set sees nothing)</summary>
+    public static LibraryAccess Only(IEnumerable<string> libraryIds, ContentRestrictions? restrictions = null)
+    {
+        return new LibraryAccess(new HashSet<string>(libraryIds, StringComparer.Ordinal), restrictions ?? ContentRestrictions.None);
+    }
+
+    /// <summary>All libraries but with content restrictions</summary>
+    public static LibraryAccess AllRestricted(ContentRestrictions restrictions) => new(null, restrictions);
+
+    /// <summary>null: all libraries</summary>
+    public IReadOnlySet<string>? LibraryIds { get; }
+
+    public ContentRestrictions Restrictions { get; }
+
+    /// <summary>true when there is no restriction at all</summary>
+    public bool IsUnrestricted => LibraryIds is null && !Restrictions.IsRestricted;
+
+    /// <summary>Whether the library itself is visible (content restrictions apply to series, not libraries)</summary>
+    public bool CanSeeLibrary(string libraryId) => LibraryIds is null || LibraryIds.Contains(libraryId);
+
+    /// <summary>A stable text form of this access (for cache keys and ETags; never parsed)</summary>
+    public string Fingerprint()
+    {
+        var libraries = LibraryIds is null ? "*" : string.Join(',', LibraryIds.Order(StringComparer.Ordinal));
+        var r = Restrictions;
+        return string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"{libraries}|{r.AgeRestriction}|{r.AgeAllowOnly}|{string.Join(',', r.LabelsAllow.Order(StringComparer.Ordinal))}|{string.Join(',', r.LabelsExclude.Order(StringComparer.Ordinal))}");
+    }
+
+    /// <summary>The intersection of this access with a library filter (e.g. <c>library_id</c> query parameters)</summary>
+    public LibraryAccess Narrow(IReadOnlyCollection<string>? libraryIds)
+    {
+        if (libraryIds is null || libraryIds.Count == 0)
+        {
+            return this;
+        }
+        var set = new HashSet<string>(libraryIds, StringComparer.Ordinal);
+        if (LibraryIds is not null)
+        {
+            set.IntersectWith(LibraryIds);
+        }
+        return new LibraryAccess(set, Restrictions);
+    }
+}
+
+/// <summary>Komga's per-user content restrictions</summary>
+/// <param name="AgeRestriction">Age limit, null for none</param>
+/// <param name="AgeAllowOnly">true: ALLOW_ONLY (only series rated at most the age); false: EXCLUDE (hide series rated the age or more)</param>
+/// <param name="LabelsAllow">Only series with one of these sharing labels (empty: no such rule)</param>
+/// <param name="LabelsExclude">Hide series with one of these sharing labels</param>
+public sealed record ContentRestrictions(int? AgeRestriction, bool AgeAllowOnly, IReadOnlyList<string> LabelsAllow, IReadOnlyList<string> LabelsExclude)
+{
+    public static ContentRestrictions None { get; } = new(null, false, [], []);
+
+    public bool IsRestricted => AgeRestriction is not null || LabelsAllow.Count > 0 || LabelsExclude.Count > 0;
+}

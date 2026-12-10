@@ -1,0 +1,244 @@
+using System.Buffers.Binary;
+using System.Globalization;
+using System.IO.Hashing;
+using System.Text;
+using Microsoft.Net.Http.Headers;
+using StripWolf.Server.Configuration;
+using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Infrastructure;
+using StripWolf.Server.Reading;
+using StripWolf.Server.Security;
+
+namespace StripWolf.Server.Endpoints;
+
+/// <summary>The StripWolf extension API under <c>/api/stripwolf/v1/</c>; wire formats in docs/stripwolf-api.md</summary>
+public static class StripWolfEndpoints
+{
+    public const int SyncMaxLimit = 5000;
+    public const int ThumbnailBatchMaxItems = 100;
+    public const int ReadProgressBatchMaxItems = 1000;
+    public const string ThumbnailBatchMediaType = "application/vnd.stripwolf.thumbnails";
+
+    /// <summary>The first bytes of a thumbnail batch response (format version 1)</summary>
+    public static ReadOnlySpan<byte> ThumbnailBatchMagic => "SWT1"u8;
+
+    /// <summary>Record status values of the thumbnail batch response</summary>
+    public enum ThumbnailBatchStatus : byte
+    {
+        Ok = 0,
+        Unchanged = 1,
+        Missing = 2,
+    }
+
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/stripwolf/v1");
+
+        group.MapGet("/capabilities", (StripWolfOptions options) => TypedResults.Ok(new CapabilitiesDto(
+            "StripWolf",
+            UserEndpoints.Version,
+            1,
+            [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch],
+            new CapabilitiesLimitsDto(SyncRepository.DefaultLimit, SyncMaxLimit, ThumbnailBatchMaxItems, ReadProgressBatchMaxItems, options.ThumbnailUploadMaxBytes))));
+
+        group.MapGet("/sync", async (HttpContext context, SyncRepository sync) =>
+        {
+            var user = context.CurrentUser();
+            var query = context.Request.Query;
+            var limit = SyncRepository.DefaultLimit;
+            if (query["limit"].ToString() is { Length: > 0 } limitText)
+            {
+                limit = int.TryParse(limitText, NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value >= 1
+                    ? Math.Min(value, SyncMaxLimit)
+                    : throw ApiException.BadRequest("limit must be a positive number");
+            }
+            var since = query["since"].ToString();
+            var continuation = query["continuation"].ToString();
+            if (since.Length > 0 && continuation.Length > 0)
+            {
+                throw ApiException.BadRequest("Use either since or continuation");
+            }
+            SyncResponseDto response;
+            if (since.Length > 0)
+            {
+                var cursor = long.TryParse(since, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)
+                    ? parsed
+                    : throw ApiException.BadRequest("since must be a cursor returned by this server");
+                response = await sync.GetChangesAsync(cursor, user.Id, user.Access, limit, context.RequestAborted);
+            }
+            else
+            {
+                SyncPosition? position = null;
+                if (continuation.Length > 0)
+                {
+                    position = SyncPosition.Parse(continuation) ?? throw ApiException.BadRequest("Invalid continuation");
+                }
+                response = await sync.GetSnapshotAsync(position, user.Id, user.Access, limit, context.RequestAborted);
+            }
+            if (!user.IsAdmin)
+            {
+                response = response with
+                {
+                    Series = response.Series.Select(series => Http.Restrict(series, user)).ToList(),
+                    Books = response.Books.Select(book => Http.Restrict(book, user)).ToList(),
+                };
+            }
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(response);
+        });
+
+        group.MapGet("/libraries/{id}/series", async (string id, HttpContext context, SeriesRepository series, LibraryRepository libraries) =>
+        {
+            var user = context.CurrentUser();
+            var library = await libraries.GetAsync(id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
+            var cursor = await series.LibraryCursorAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
+            var etag = LibraryETag(id, cursor, library.SeriesCover.ToString(), user);
+            context.Response.Headers.CacheControl = "private, no-cache";
+            if (IfNoneMatch(context, etag))
+            {
+                context.Response.Headers.ETag = etag;
+                return Results.StatusCode(StatusCodes.Status304NotModified);
+            }
+            var rows = await series.ListLibraryRowsAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
+            context.Response.Headers.ETag = LibraryETag(id, rows.Cursor, library.SeriesCover.ToString(), user);
+            return Results.Ok(rows);
+        });
+
+        group.MapPost("/thumbnails", ThumbnailBatchAsync);
+
+        group.MapPut("/read-progress", async (HttpContext context, ReadProgressRepository progress, TimeProvider clock) =>
+        {
+            var user = context.CurrentUser();
+            var request = await Http.ReadJsonAsync<ReadProgressBatchRequestDto>(context);
+            if (request.Items is null || request.Items.Count > ReadProgressBatchMaxItems)
+            {
+                throw ApiException.BadRequest($"items must be a list of at most {ReadProgressBatchMaxItems} updates");
+            }
+            var now = clock.GetUtcNow().UtcDateTime;
+            var items = new List<ReadProgressBatchItemDto>(request.Items.Count);
+            foreach (var item in request.Items)
+            {
+                if (item is null || string.IsNullOrEmpty(item.BookId) || item.BookId.Length > 64 || item.Timestamp == default)
+                {
+                    throw ApiException.BadRequest("Every item needs a bookId and a timestamp");
+                }
+                // a client clock running ahead must not win every future conflict
+                items.Add(item.Timestamp > now ? item with { Timestamp = now } : item);
+            }
+            var result = await progress.ApplyBatchAsync(user.Id, items, user.Access, context.RequestAborted);
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(result);
+        });
+    }
+
+    /// <summary>
+    /// Strong ETag of a library's row list for one user: it covers everything the rows depend on (the library's change cursor,
+    /// which includes the user's progress, the series cover setting and the user's access), so equal tags mean equal bodies.
+    /// </summary>
+    private static string LibraryETag(string libraryId, long cursor, string seriesCover, AuthenticatedUser user)
+    {
+        var key = string.Create(CultureInfo.InvariantCulture, $"v1|{libraryId}|{cursor}|{seriesCover}|{user.Id}|{user.IsAdmin}|{user.Access.Fingerprint()}");
+        return "\"" + Convert.ToHexStringLower(XxHash128.Hash(Encoding.UTF8.GetBytes(key))) + "\"";
+    }
+
+    private static bool IfNoneMatch(HttpContext context, string etag)
+    {
+        var header = context.Request.Headers.IfNoneMatch;
+        if (header.Count == 0 || !EntityTagHeaderValue.TryParseList(header, out var tags))
+        {
+            return false;
+        }
+        var current = new EntityTagHeaderValue(etag);
+        return tags.Any(tag => tag.Equals(EntityTagHeaderValue.Any) || tag.Compare(current, useStrongComparison: false));
+    }
+
+    /// <summary>
+    /// <c>POST thumbnails</c>: covers of up to <see cref="ThumbnailBatchMaxItems"/> series or books as one binary stream. Covers are
+    /// looked up with the caller's access (an invisible id is "missing", exactly like an unknown one) and copied from disk one after
+    /// the other, never buffered whole.
+    /// </summary>
+    private static async Task ThumbnailBatchAsync(HttpContext context, ThumbnailRepository thumbnails, ThumbnailFiles files)
+    {
+        var user = context.CurrentUser();
+        var request = await Http.ReadJsonAsync<ThumbnailBatchRequestDto>(context);
+        if (request.Items is null || request.Items.Count > ThumbnailBatchMaxItems)
+        {
+            throw ApiException.BadRequest($"items must be a list of at most {ThumbnailBatchMaxItems} entries");
+        }
+        foreach (var item in request.Items)
+        {
+            if (item is null || item.Kind is not ("series" or "book") || item.Id is not { Length: > 0 and <= 64 } || !item.Id.All(char.IsAsciiLetterOrDigit)
+                || (item.ETag is { } tag && (tag.Length > 200 || !tag.All(char.IsAscii))))
+            {
+                throw ApiException.BadRequest("Every item needs a kind (series or book) and an id");
+            }
+        }
+        var series = await thumbnails.GetCoversAsync(ThumbnailOwner.Series,
+            request.Items.Where(i => i.Kind == "series").Select(i => i.Id).Distinct().ToList(), user.Id, user.Access, context.RequestAborted);
+        var books = await thumbnails.GetCoversAsync(ThumbnailOwner.Book,
+            request.Items.Where(i => i.Kind == "book").Select(i => i.Id).Distinct().ToList(), user.Id, user.Access, context.RequestAborted);
+
+        var response = context.Response;
+        response.ContentType = ThumbnailBatchMediaType;
+        response.Headers.CacheControl = "no-store";
+        var body = response.Body;
+        await body.WriteAsync(ThumbnailBatchMagic.ToArray(), context.RequestAborted);
+        foreach (var item in request.Items)
+        {
+            var covers = item.Kind == "series" ? series : books;
+            var cover = covers.GetValueOrDefault(item.Id);
+            if (cover is null)
+            {
+                await WriteRecordAsync(body, ThumbnailBatchStatus.Missing, item, "", "", 0, context.RequestAborted);
+                continue;
+            }
+            if (item.ETag is { } known && known.Trim('"') == cover.Id)
+            {
+                await WriteRecordAsync(body, ThumbnailBatchStatus.Unchanged, item, cover.Id, "", 0, context.RequestAborted);
+                continue;
+            }
+            FileStream? file = null;
+            try
+            {
+                if (files.Find(cover.FileName) is { } path)
+                {
+                    file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 16 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                }
+            }
+            catch (IOException)
+            {
+                file = null;
+            }
+            if (file is null || file.Length > uint.MaxValue)
+            {
+                file?.Dispose();
+                await WriteRecordAsync(body, ThumbnailBatchStatus.Missing, item, "", "", 0, context.RequestAborted);
+                continue;
+            }
+            await using (file)
+            {
+                var mediaType = string.IsNullOrEmpty(cover.MediaType) ? "image/jpeg" : cover.MediaType;
+                await WriteRecordAsync(body, ThumbnailBatchStatus.Ok, item, cover.Id, mediaType, (uint)file.Length, context.RequestAborted);
+                await file.CopyToAsync(body, context.RequestAborted);
+            }
+        }
+    }
+
+    /// <summary>One record header: status (u8), kind, id, etag, media type (each u8 length + ASCII), length (u32 big-endian)</summary>
+    private static async Task WriteRecordAsync(Stream body, ThumbnailBatchStatus status, ThumbnailBatchItemDto item, string etag, string mediaType, uint length, CancellationToken cancellationToken)
+    {
+        var buffer = new byte[1 + 4 * 256 + 4];
+        var position = 0;
+        buffer[position++] = (byte)status;
+        foreach (var text in new[] { item.Kind, item.Id, etag, mediaType })
+        {
+            var count = Encoding.ASCII.GetBytes(text.Length > 255 ? text[..255] : text, buffer.AsSpan(position + 1));
+            buffer[position] = (byte)count;
+            position += 1 + count;
+        }
+        BinaryPrimitives.WriteUInt32BigEndian(buffer.AsSpan(position), length);
+        position += 4;
+        await body.WriteAsync(buffer.AsMemory(0, position), cancellationToken);
+    }
+}

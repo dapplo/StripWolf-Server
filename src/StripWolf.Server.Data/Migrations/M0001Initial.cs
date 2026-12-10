@@ -1,0 +1,415 @@
+namespace StripWolf.Server.Data.Migrations;
+
+/// <summary>The initial schema (see docs/data-layer.md for the design)</summary>
+internal static class M0001Initial
+{
+    public static readonly Migration Migration = new(1, "initial", """
+        CREATE TABLE meta (
+            key TEXT PRIMARY KEY NOT NULL,
+            value TEXT NOT NULL
+        ) WITHOUT ROWID;
+
+        CREATE TABLE library (
+            id TEXT PRIMARY KEY NOT NULL,
+            name TEXT NOT NULL,
+            root TEXT NOT NULL,
+            import_comicinfo_book INTEGER NOT NULL DEFAULT 1,
+            import_comicinfo_series INTEGER NOT NULL DEFAULT 1,
+            import_comicinfo_collection INTEGER NOT NULL DEFAULT 1,
+            import_comicinfo_readlist INTEGER NOT NULL DEFAULT 1,
+            import_comicinfo_series_append_volume INTEGER NOT NULL DEFAULT 1,
+            import_epub_book INTEGER NOT NULL DEFAULT 1,
+            import_epub_series INTEGER NOT NULL DEFAULT 1,
+            import_mylar_series INTEGER NOT NULL DEFAULT 1,
+            import_local_artwork INTEGER NOT NULL DEFAULT 1,
+            import_barcode_isbn INTEGER NOT NULL DEFAULT 1,
+            scan_force_modified_time INTEGER NOT NULL DEFAULT 0,
+            scan_interval TEXT NOT NULL DEFAULT 'EVERY_6H',
+            scan_on_startup INTEGER NOT NULL DEFAULT 0,
+            scan_cbx INTEGER NOT NULL DEFAULT 1,
+            scan_pdf INTEGER NOT NULL DEFAULT 1,
+            scan_epub INTEGER NOT NULL DEFAULT 1,
+            scan_directory_exclusions TEXT NOT NULL DEFAULT '[]',
+            repair_extensions INTEGER NOT NULL DEFAULT 0,
+            convert_to_cbz INTEGER NOT NULL DEFAULT 0,
+            empty_trash_after_scan INTEGER NOT NULL DEFAULT 0,
+            series_cover TEXT NOT NULL DEFAULT 'FIRST',
+            hash_files INTEGER NOT NULL DEFAULT 1,
+            hash_pages INTEGER NOT NULL DEFAULT 0,
+            hash_koreader INTEGER NOT NULL DEFAULT 0,
+            analyze_dimensions INTEGER NOT NULL DEFAULT 1,
+            oneshots_directory TEXT NULL,
+            unavailable_date TEXT NULL,
+            created_date TEXT NOT NULL,
+            last_modified_date TEXT NOT NULL
+        );
+
+        CREATE TABLE series (
+            id TEXT PRIMARY KEY NOT NULL,
+            library_id TEXT NOT NULL REFERENCES library (id) ON DELETE CASCADE,
+            name TEXT NOT NULL,
+            url TEXT NOT NULL,
+            file_last_modified TEXT NOT NULL,
+            book_count INTEGER NOT NULL DEFAULT 0,
+            oneshot INTEGER NOT NULL DEFAULT 0,
+            deleted_date TEXT NULL,
+            created_date TEXT NOT NULL,
+            last_modified_date TEXT NOT NULL
+        );
+        CREATE UNIQUE INDEX ux_series_library_url ON series (library_id, url);
+        CREATE INDEX ix_series_created ON series (created_date);
+        CREATE INDEX ix_series_last_modified ON series (last_modified_date);
+
+        -- metadata of a series, plus the aggregation of its books' metadata (Komga's book_metadata_aggregation) in books_* columns
+        CREATE TABLE series_metadata (
+            series_id TEXT PRIMARY KEY NOT NULL REFERENCES series (id) ON DELETE CASCADE,
+            status TEXT NOT NULL DEFAULT 'ONGOING',
+            status_lock INTEGER NOT NULL DEFAULT 0,
+            title TEXT NOT NULL,
+            title_key TEXT NOT NULL,
+            title_lock INTEGER NOT NULL DEFAULT 0,
+            title_sort TEXT NOT NULL,
+            title_sort_key TEXT NOT NULL,
+            title_sort_lock INTEGER NOT NULL DEFAULT 0,
+            summary TEXT NOT NULL DEFAULT '',
+            summary_lock INTEGER NOT NULL DEFAULT 0,
+            reading_direction TEXT NULL,
+            reading_direction_lock INTEGER NOT NULL DEFAULT 0,
+            publisher TEXT NOT NULL DEFAULT '',
+            publisher_lock INTEGER NOT NULL DEFAULT 0,
+            age_rating INTEGER NULL,
+            age_rating_lock INTEGER NOT NULL DEFAULT 0,
+            language TEXT NOT NULL DEFAULT '',
+            language_lock INTEGER NOT NULL DEFAULT 0,
+            genres_lock INTEGER NOT NULL DEFAULT 0,
+            tags_lock INTEGER NOT NULL DEFAULT 0,
+            total_book_count INTEGER NULL,
+            total_book_count_lock INTEGER NOT NULL DEFAULT 0,
+            sharing_labels_lock INTEGER NOT NULL DEFAULT 0,
+            links_lock INTEGER NOT NULL DEFAULT 0,
+            alternate_titles_lock INTEGER NOT NULL DEFAULT 0,
+            books_release_date TEXT NULL,
+            books_summary TEXT NOT NULL DEFAULT '',
+            books_summary_number TEXT NOT NULL DEFAULT '',
+            books_created_date TEXT NOT NULL,
+            books_last_modified_date TEXT NOT NULL,
+            created_date TEXT NOT NULL,
+            last_modified_date TEXT NOT NULL
+        );
+        CREATE INDEX ix_series_metadata_title_sort ON series_metadata (title_sort_key, series_id);
+        CREATE INDEX ix_series_metadata_release ON series_metadata (books_release_date);
+
+        CREATE TABLE series_genre (
+            series_id TEXT NOT NULL REFERENCES series (id) ON DELETE CASCADE,
+            genre TEXT NOT NULL COLLATE NOCASE,
+            PRIMARY KEY (series_id, genre)
+        ) WITHOUT ROWID;
+        CREATE INDEX ix_series_genre_genre ON series_genre (genre, series_id);
+
+        CREATE TABLE series_tag (
+            series_id TEXT NOT NULL REFERENCES series (id) ON DELETE CASCADE,
+            tag TEXT NOT NULL COLLATE NOCASE,
+            PRIMARY KEY (series_id, tag)
+        ) WITHOUT ROWID;
+        CREATE INDEX ix_series_tag_tag ON series_tag (tag, series_id);
+
+        CREATE TABLE series_sharing_label (
+            series_id TEXT NOT NULL REFERENCES series (id) ON DELETE CASCADE,
+            label TEXT NOT NULL COLLATE NOCASE,
+            PRIMARY KEY (series_id, label)
+        ) WITHOUT ROWID;
+        CREATE INDEX ix_series_sharing_label_label ON series_sharing_label (label, series_id);
+
+        CREATE TABLE series_link (
+            series_id TEXT NOT NULL REFERENCES series (id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            label TEXT NOT NULL,
+            url TEXT NOT NULL,
+            PRIMARY KEY (series_id, position)
+        ) WITHOUT ROWID;
+
+        CREATE TABLE series_alternate_title (
+            series_id TEXT NOT NULL REFERENCES series (id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            label TEXT NOT NULL,
+            title TEXT NOT NULL,
+            PRIMARY KEY (series_id, position)
+        ) WITHOUT ROWID;
+
+        -- aggregated authors and tags of a series' books
+        CREATE TABLE series_books_author (
+            series_id TEXT NOT NULL REFERENCES series (id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            name TEXT NOT NULL COLLATE NOCASE,
+            role TEXT NOT NULL COLLATE NOCASE,
+            PRIMARY KEY (series_id, position)
+        ) WITHOUT ROWID;
+        CREATE INDEX ix_series_books_author_name ON series_books_author (name, role, series_id);
+
+        CREATE TABLE series_books_tag (
+            series_id TEXT NOT NULL REFERENCES series (id) ON DELETE CASCADE,
+            tag TEXT NOT NULL COLLATE NOCASE,
+            PRIMARY KEY (series_id, tag)
+        ) WITHOUT ROWID;
+        CREATE INDEX ix_series_books_tag_tag ON series_books_tag (tag, series_id);
+
+        CREATE TABLE book (
+            id TEXT PRIMARY KEY NOT NULL,
+            series_id TEXT NOT NULL REFERENCES series (id) ON DELETE CASCADE,
+            library_id TEXT NOT NULL REFERENCES library (id) ON DELETE CASCADE,
+            name TEXT NOT NULL,
+            url TEXT NOT NULL,
+            number INTEGER NOT NULL DEFAULT 0,
+            file_size INTEGER NOT NULL DEFAULT 0,
+            file_last_modified TEXT NOT NULL,
+            file_hash TEXT NOT NULL DEFAULT '',
+            oneshot INTEGER NOT NULL DEFAULT 0,
+            deleted_date TEXT NULL,
+            created_date TEXT NOT NULL,
+            last_modified_date TEXT NOT NULL
+        );
+        CREATE UNIQUE INDEX ux_book_library_url ON book (library_id, url);
+        CREATE INDEX ix_book_series ON book (series_id, number);
+        CREATE INDEX ix_book_created ON book (created_date);
+        CREATE INDEX ix_book_last_modified ON book (last_modified_date);
+        CREATE INDEX ix_book_file_hash ON book (file_hash) WHERE file_hash <> '';
+
+        CREATE TABLE book_metadata (
+            book_id TEXT PRIMARY KEY NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            title TEXT NOT NULL,
+            title_key TEXT NOT NULL,
+            title_lock INTEGER NOT NULL DEFAULT 0,
+            summary TEXT NOT NULL DEFAULT '',
+            summary_lock INTEGER NOT NULL DEFAULT 0,
+            number TEXT NOT NULL DEFAULT '',
+            number_lock INTEGER NOT NULL DEFAULT 0,
+            number_sort REAL NOT NULL DEFAULT 0,
+            number_sort_lock INTEGER NOT NULL DEFAULT 0,
+            -- 0: number/number_sort are the position in the series (renumbered on rescans), 1: imported from the file's metadata
+            number_source INTEGER NOT NULL DEFAULT 0,
+            release_date TEXT NULL,
+            release_date_lock INTEGER NOT NULL DEFAULT 0,
+            authors_lock INTEGER NOT NULL DEFAULT 0,
+            tags_lock INTEGER NOT NULL DEFAULT 0,
+            isbn TEXT NOT NULL DEFAULT '',
+            isbn_lock INTEGER NOT NULL DEFAULT 0,
+            links_lock INTEGER NOT NULL DEFAULT 0,
+            created_date TEXT NOT NULL,
+            last_modified_date TEXT NOT NULL
+        );
+        CREATE INDEX ix_book_metadata_release ON book_metadata (release_date);
+        CREATE INDEX ix_book_metadata_title ON book_metadata (title_key);
+
+        CREATE TABLE book_author (
+            book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            name TEXT NOT NULL COLLATE NOCASE,
+            role TEXT NOT NULL COLLATE NOCASE,
+            PRIMARY KEY (book_id, position)
+        ) WITHOUT ROWID;
+        CREATE INDEX ix_book_author_name ON book_author (name, role, book_id);
+
+        CREATE TABLE book_tag (
+            book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            tag TEXT NOT NULL COLLATE NOCASE,
+            PRIMARY KEY (book_id, tag)
+        ) WITHOUT ROWID;
+        CREATE INDEX ix_book_tag_tag ON book_tag (tag, book_id);
+
+        CREATE TABLE book_link (
+            book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            label TEXT NOT NULL,
+            url TEXT NOT NULL,
+            PRIMARY KEY (book_id, position)
+        ) WITHOUT ROWID;
+
+        CREATE TABLE media (
+            book_id TEXT PRIMARY KEY NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            status TEXT NOT NULL DEFAULT 'UNKNOWN',
+            media_type TEXT NOT NULL DEFAULT '',
+            page_count INTEGER NOT NULL DEFAULT 0,
+            comment TEXT NOT NULL DEFAULT '',
+            epub_divina_compatible INTEGER NOT NULL DEFAULT 0,
+            epub_is_kepub INTEGER NOT NULL DEFAULT 0,
+            created_date TEXT NOT NULL,
+            last_modified_date TEXT NOT NULL
+        );
+        CREATE INDEX ix_media_status ON media (status) WHERE status <> 'READY';
+
+        CREATE TABLE media_page (
+            book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            number INTEGER NOT NULL,
+            file_name TEXT NOT NULL,
+            media_type TEXT NOT NULL,
+            width INTEGER NULL,
+            height INTEGER NULL,
+            file_size INTEGER NULL,
+            file_hash TEXT NOT NULL DEFAULT '',
+            PRIMARY KEY (book_id, number)
+        ) WITHOUT ROWID;
+
+        CREATE TABLE "user" (
+            id TEXT PRIMARY KEY NOT NULL,
+            email TEXT NOT NULL COLLATE NOCASE UNIQUE,
+            password TEXT NOT NULL,
+            shared_all_libraries INTEGER NOT NULL DEFAULT 1,
+            age_restriction INTEGER NULL,
+            age_restriction_mode TEXT NULL,
+            created_date TEXT NOT NULL,
+            last_modified_date TEXT NOT NULL
+        );
+
+        CREATE TABLE user_role (
+            user_id TEXT NOT NULL REFERENCES "user" (id) ON DELETE CASCADE,
+            role TEXT NOT NULL,
+            PRIMARY KEY (user_id, role)
+        ) WITHOUT ROWID;
+
+        CREATE TABLE user_library (
+            user_id TEXT NOT NULL REFERENCES "user" (id) ON DELETE CASCADE,
+            library_id TEXT NOT NULL REFERENCES library (id) ON DELETE CASCADE,
+            PRIMARY KEY (user_id, library_id)
+        ) WITHOUT ROWID;
+        CREATE INDEX ix_user_library_library ON user_library (library_id);
+
+        -- labels_allow (allow = 1) and labels_exclude (allow = 0)
+        CREATE TABLE user_sharing (
+            user_id TEXT NOT NULL REFERENCES "user" (id) ON DELETE CASCADE,
+            allow INTEGER NOT NULL,
+            label TEXT NOT NULL,
+            PRIMARY KEY (user_id, allow, label)
+        ) WITHOUT ROWID;
+
+        CREATE TABLE api_key (
+            id TEXT PRIMARY KEY NOT NULL,
+            user_id TEXT NOT NULL REFERENCES "user" (id) ON DELETE CASCADE,
+            key_hash TEXT NOT NULL UNIQUE,
+            comment TEXT NOT NULL,
+            last_used_date TEXT NULL,
+            created_date TEXT NOT NULL,
+            last_modified_date TEXT NOT NULL
+        );
+        CREATE INDEX ix_api_key_user ON api_key (user_id);
+
+        CREATE TABLE read_progress (
+            user_id TEXT NOT NULL REFERENCES "user" (id) ON DELETE CASCADE,
+            book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            page INTEGER NOT NULL,
+            completed INTEGER NOT NULL,
+            read_date TEXT NOT NULL,
+            device_id TEXT NOT NULL DEFAULT '',
+            device_name TEXT NOT NULL DEFAULT '',
+            created_date TEXT NOT NULL,
+            last_modified_date TEXT NOT NULL,
+            PRIMARY KEY (user_id, book_id)
+        ) WITHOUT ROWID;
+        CREATE INDEX ix_read_progress_user_modified ON read_progress (user_id, last_modified_date);
+        CREATE INDEX ix_read_progress_book ON read_progress (book_id);
+
+        -- per user and series: counts of read / in progress (non-deleted) books, maintained on every progress change
+        CREATE TABLE read_progress_series (
+            user_id TEXT NOT NULL REFERENCES "user" (id) ON DELETE CASCADE,
+            series_id TEXT NOT NULL REFERENCES series (id) ON DELETE CASCADE,
+            read_count INTEGER NOT NULL,
+            in_progress_count INTEGER NOT NULL,
+            most_recent_read_date TEXT NULL,
+            PRIMARY KEY (user_id, series_id)
+        ) WITHOUT ROWID;
+        CREATE INDEX ix_read_progress_series_series ON read_progress_series (series_id);
+        CREATE INDEX ix_read_progress_series_ondeck ON read_progress_series (user_id, most_recent_read_date) WHERE in_progress_count = 0;
+
+        CREATE TABLE collection (
+            id TEXT PRIMARY KEY NOT NULL,
+            name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+            ordered INTEGER NOT NULL DEFAULT 0,
+            created_date TEXT NOT NULL,
+            last_modified_date TEXT NOT NULL
+        );
+
+        CREATE TABLE collection_series (
+            collection_id TEXT NOT NULL REFERENCES collection (id) ON DELETE CASCADE,
+            series_id TEXT NOT NULL REFERENCES series (id) ON DELETE CASCADE,
+            number INTEGER NOT NULL,
+            PRIMARY KEY (collection_id, series_id)
+        ) WITHOUT ROWID;
+        CREATE INDEX ix_collection_series_series ON collection_series (series_id);
+
+        CREATE TABLE readlist (
+            id TEXT PRIMARY KEY NOT NULL,
+            name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+            summary TEXT NOT NULL DEFAULT '',
+            ordered INTEGER NOT NULL DEFAULT 1,
+            created_date TEXT NOT NULL,
+            last_modified_date TEXT NOT NULL
+        );
+
+        CREATE TABLE readlist_book (
+            readlist_id TEXT NOT NULL REFERENCES readlist (id) ON DELETE CASCADE,
+            book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            number INTEGER NOT NULL,
+            PRIMARY KEY (readlist_id, book_id)
+        ) WITHOUT ROWID;
+        CREATE INDEX ix_readlist_book_book ON readlist_book (book_id);
+
+        -- thumbnails of books, series, read lists and collections; the image is a file under DataPath/thumbnails/
+        CREATE TABLE thumbnail (
+            id TEXT PRIMARY KEY NOT NULL,
+            owner_kind TEXT NOT NULL CHECK (owner_kind IN ('book', 'series', 'readlist', 'collection')),
+            owner_id TEXT NOT NULL,
+            type TEXT NOT NULL CHECK (type IN ('GENERATED', 'SIDECAR', 'USER_UPLOADED')),
+            selected INTEGER NOT NULL DEFAULT 0,
+            file_name TEXT NOT NULL,
+            media_type TEXT NOT NULL,
+            file_size INTEGER NOT NULL,
+            width INTEGER NOT NULL,
+            height INTEGER NOT NULL,
+            created_date TEXT NOT NULL,
+            last_modified_date TEXT NOT NULL
+        );
+        CREATE INDEX ix_thumbnail_owner ON thumbnail (owner_kind, owner_id, selected);
+
+        -- full-text search: one document per series and book; search_doc maps the FTS rowid to the entity
+        CREATE TABLE search_doc (
+            rowid INTEGER PRIMARY KEY,
+            kind TEXT NOT NULL,
+            entity_id TEXT NOT NULL,
+            UNIQUE (kind, entity_id)
+        );
+        CREATE VIRTUAL TABLE search_fts USING fts5 (title, extra, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');
+
+        -- monotonic log of changes for the StripWolf sync endpoint (user_id null: visible to everyone with access)
+        CREATE TABLE change_log (
+            seq INTEGER PRIMARY KEY AUTOINCREMENT,
+            kind TEXT NOT NULL,
+            entity_id TEXT NOT NULL,
+            user_id TEXT NULL,
+            deleted INTEGER NOT NULL DEFAULT 0,
+            created_date TEXT NOT NULL
+        );
+
+        -- hard deletes: clean thumbnails, search documents and log the deletion
+        CREATE TRIGGER tr_book_deleted AFTER DELETE ON book BEGIN
+            DELETE FROM thumbnail WHERE owner_kind = 'book' AND owner_id = OLD.id;
+            DELETE FROM search_fts WHERE rowid = (SELECT rowid FROM search_doc WHERE kind = 'book' AND entity_id = OLD.id);
+            DELETE FROM search_doc WHERE kind = 'book' AND entity_id = OLD.id;
+            INSERT INTO change_log (kind, entity_id, user_id, deleted, created_date) VALUES ('book', OLD.id, NULL, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+        END;
+        CREATE TRIGGER tr_series_deleted AFTER DELETE ON series BEGIN
+            DELETE FROM thumbnail WHERE owner_kind = 'series' AND owner_id = OLD.id;
+            DELETE FROM search_fts WHERE rowid = (SELECT rowid FROM search_doc WHERE kind = 'series' AND entity_id = OLD.id);
+            DELETE FROM search_doc WHERE kind = 'series' AND entity_id = OLD.id;
+            INSERT INTO change_log (kind, entity_id, user_id, deleted, created_date) VALUES ('series', OLD.id, NULL, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+        END;
+        CREATE TRIGGER tr_readlist_deleted AFTER DELETE ON readlist BEGIN
+            DELETE FROM thumbnail WHERE owner_kind = 'readlist' AND owner_id = OLD.id;
+            INSERT INTO change_log (kind, entity_id, user_id, deleted, created_date) VALUES ('readlist', OLD.id, NULL, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+        END;
+        CREATE TRIGGER tr_collection_deleted AFTER DELETE ON collection BEGIN
+            DELETE FROM thumbnail WHERE owner_kind = 'collection' AND owner_id = OLD.id;
+            INSERT INTO change_log (kind, entity_id, user_id, deleted, created_date) VALUES ('collection', OLD.id, NULL, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+        END;
+
+        INSERT INTO meta (key, value) VALUES ('change_log_min_cursor', '0');
+        """);
+}

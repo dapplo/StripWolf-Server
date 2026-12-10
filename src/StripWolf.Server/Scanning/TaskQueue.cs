@@ -1,0 +1,160 @@
+namespace StripWolf.Server.Scanning;
+
+/// <summary>A background task; tasks with the same <see cref="Key"/> are not queued twice</summary>
+public abstract record ServerTask
+{
+    public abstract string Key { get; }
+
+    /// <summary>Runs after every normal task (file hashing)</summary>
+    public virtual bool LowPriority => false;
+}
+
+/// <summary>Scan a library folder (deep: re-analyze every book)</summary>
+public sealed record ScanLibraryTask(string LibraryId, bool Deep = false) : ServerTask
+{
+    public override string Key => "scan:" + LibraryId + (Deep ? ":deep" : "");
+}
+
+/// <summary>Re-analyze every book of a library</summary>
+public sealed record AnalyzeLibraryTask(string LibraryId) : ServerTask
+{
+    public override string Key => "analyze:" + LibraryId;
+}
+
+/// <summary>Re-read ComicInfo.xml of every book and series of a library</summary>
+public sealed record RefreshMetadataTask(string LibraryId) : ServerTask
+{
+    public override string Key => "metadata:" + LibraryId;
+}
+
+/// <summary>Re-analyze the books of one series, or one book (<see cref="BookId"/> set)</summary>
+public sealed record AnalyzeSeriesTask(string LibraryId, string SeriesId, string? BookId = null) : ServerTask
+{
+    public override string Key => BookId is null ? "analyze-series:" + SeriesId : "analyze-book:" + BookId;
+}
+
+/// <summary>Re-read ComicInfo.xml of the books of one series, or of one book (<see cref="BookId"/> set)</summary>
+public sealed record RefreshSeriesMetadataTask(string LibraryId, string SeriesId, string? BookId = null) : ServerTask
+{
+    public override string Key => BookId is null ? "metadata-series:" + SeriesId : "metadata-book:" + BookId;
+}
+
+/// <summary>Hard-delete the soft-deleted series and books of a library</summary>
+public sealed record EmptyTrashTask(string LibraryId) : ServerTask
+{
+    public override string Key => "trash:" + LibraryId;
+}
+
+/// <summary>Hash the files of a library that have no hash yet</summary>
+public sealed record HashLibraryTask(string LibraryId) : ServerTask
+{
+    public override string Key => "hash:" + LibraryId;
+
+    public override bool LowPriority => true;
+}
+
+/// <summary>Daily database maintenance (change log pruning, SQLite optimize)</summary>
+public sealed record MaintenanceTask : ServerTask
+{
+    public override string Key => "maintenance";
+
+    public override bool LowPriority => true;
+}
+
+/// <summary>
+/// The bounded, de-duplicating queue of the single background worker: normal tasks first, then low-priority ones.
+/// <see cref="WaitForIdleAsync"/> completes when nothing is queued or running (used by tests and the shutdown log).
+/// </summary>
+public sealed class TaskQueue(ILogger<TaskQueue> logger)
+{
+    /// <summary>More queued tasks are refused (they are cheap to request again)</summary>
+    public const int Capacity = 1000;
+
+    private readonly object _lock = new();
+    private readonly LinkedList<ServerTask> _normal = new();
+    private readonly LinkedList<ServerTask> _low = new();
+    private readonly HashSet<string> _queuedKeys = new(StringComparer.Ordinal);
+    private readonly SemaphoreSlim _available = new(0);
+    private int _running;
+    private TaskCompletionSource _idle = CompletedSource();
+
+    /// <summary>Queued plus running tasks</summary>
+    public int Pending
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _normal.Count + _low.Count + _running;
+            }
+        }
+    }
+
+    /// <summary>Queues a task; false when the same task is already queued or the queue is full</summary>
+    public bool Enqueue(ServerTask task)
+    {
+        lock (_lock)
+        {
+            if (_queuedKeys.Contains(task.Key))
+            {
+                return false;
+            }
+            if (_normal.Count + _low.Count >= Capacity)
+            {
+                logger.LogWarning("The task queue is full, {Task} was dropped", task.Key);
+                return false;
+            }
+            _queuedKeys.Add(task.Key);
+            (task.LowPriority ? _low : _normal).AddLast(task);
+            if (_idle.Task.IsCompleted)
+            {
+                _idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            }
+        }
+        _available.Release();
+        return true;
+    }
+
+    /// <summary>Takes the next task (the worker must call <see cref="Done"/> afterwards)</summary>
+    public async Task<ServerTask> DequeueAsync(CancellationToken cancellationToken)
+    {
+        await _available.WaitAsync(cancellationToken);
+        lock (_lock)
+        {
+            var list = _normal.Count > 0 ? _normal : _low;
+            var task = list.First!.Value;
+            list.RemoveFirst();
+            _queuedKeys.Remove(task.Key);
+            _running++;
+            return task;
+        }
+    }
+
+    public void Done()
+    {
+        lock (_lock)
+        {
+            _running--;
+            if (_running == 0 && _normal.Count == 0 && _low.Count == 0)
+            {
+                _idle.TrySetResult();
+            }
+        }
+    }
+
+    /// <summary>Completes when no task is queued or running</summary>
+    public Task WaitForIdleAsync(CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            return _idle.Task.WaitAsync(cancellationToken);
+        }
+    }
+
+    private static TaskCompletionSource CompletedSource()
+    {
+        var source = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        source.SetResult();
+        return source;
+    }
+}

@@ -1,0 +1,147 @@
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
+using StripWolf.Server.Core.Images;
+
+namespace StripWolf.Server.Tests.Core;
+
+public class ImageServiceTests
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Mosaic_is_a_2x2_jpeg_with_empty_cells_for_bad_images()
+    {
+        using var service = new ImageService();
+        using var destination = new MemoryStream();
+        byte[][] sources = [CoreTestFiles.Png(300, 400, new Rgba32(255, 0, 0)), [1, 2, 3], CoreTestFiles.Jpeg(400, 300, new Rgba32(0, 0, 255)), CoreTestFiles.Png(30, 40, new Rgba32(0, 255, 0)), CoreTestFiles.Png(10, 10)];
+
+        var result = await service.CreateMosaicAsync(sources, destination, 212, 300, Token);
+
+        Assert.Equal(new ImageDetails(212, 300, "image/jpeg"), result);
+        destination.Position = 0;
+        using var image = Image.Load<Rgba32>(destination);
+        Assert.Equal((212, 300), (image.Width, image.Height));
+        Assert.True(image[20, 20].R > 200 && image[20, 20].G < 60, "top left is the red image");
+        Assert.True(image[150, 20].R < 40 && image[150, 20].B < 40 && image[150, 20].G < 40, "top right stays black");
+        Assert.True(image[20, 160].B > 200, "bottom left is the blue image");
+        Assert.True(image[110, 160].G > 200, "bottom right is the green image");
+    }
+
+    [Theory]
+    [InlineData(1200, 1800, 267, 400)]
+    [InlineData(1800, 1200, 300, 200)]
+    [InlineData(100, 50, 100, 50)] // never upscaled
+    public async Task Thumbnail_fits_the_box_as_jpeg(int width, int height, int expectedWidth, int expectedHeight)
+    {
+        using var service = new ImageService();
+        using var source = new MemoryStream(CoreTestFiles.Png(width, height));
+        using var destination = new MemoryStream();
+
+        var result = await service.CreateThumbnailAsync(source, destination, 300, 400, Token);
+
+        Assert.Equal(new ImageDetails(expectedWidth, expectedHeight, "image/jpeg"), result);
+        destination.Position = 0;
+        var info = Image.Identify(destination);
+        Assert.Equal("image/jpeg", info.Metadata.DecodedImageFormat?.DefaultMimeType);
+        Assert.Equal((expectedWidth, expectedHeight), (info.Width, info.Height));
+    }
+
+    [Fact]
+    public async Task Thumbnail_flattens_transparency_on_white_from_a_non_seekable_stream()
+    {
+        using var service = new ImageService();
+        using var source = new NonSeekableStream(CoreTestFiles.Png(20, 20, new Rgba32(0, 0, 0, 0)));
+        using var destination = new MemoryStream();
+
+        await service.CreateThumbnailAsync(source, destination, 300, 400, Token);
+
+        destination.Position = 0;
+        using var image = Image.Load<Rgba32>(destination);
+        var pixel = image[10, 10];
+        Assert.True(pixel.R > 245 && pixel.G > 245 && pixel.B > 245, pixel.ToString());
+    }
+
+    [Theory]
+    [InlineData(ImageTargetFormat.Jpeg, "image/jpeg")]
+    [InlineData(ImageTargetFormat.Png, "image/png")]
+    [InlineData(ImageTargetFormat.Webp, "image/webp")]
+    public async Task Converts(ImageTargetFormat target, string mediaType)
+    {
+        using var service = new ImageService();
+        using var source = new MemoryStream(CoreTestFiles.Jpeg(40, 30));
+        using var destination = new MemoryStream();
+
+        var result = await service.ConvertAsync(source, destination, target, Token);
+
+        Assert.Equal(new ImageDetails(40, 30, mediaType), result);
+        Assert.Equal(new ImageDetails(40, 30, mediaType), service.Identify(new MemoryStream(destination.ToArray())));
+    }
+
+    [Fact]
+    public async Task Refuses_images_with_too_many_pixels_before_decoding()
+    {
+        using var service = new ImageService(new ImageServiceOptions { MaxImagePixels = 1_000_000 });
+        var bomb = CoreTestFiles.PngHeaderOnly(50_000, 50_000);
+
+        Assert.Equal(new ImageDetails(50_000, 50_000, "image/png"), ImageService.Identify(bomb));
+        await Assert.ThrowsAsync<ImageTooLargeException>(() => service.CreateThumbnailAsync(new MemoryStream(bomb), Stream.Null, 300, 400, Token));
+        await Assert.ThrowsAsync<ImageTooLargeException>(() => service.ConvertAsync(new MemoryStream(bomb), Stream.Null, ImageTargetFormat.Png, Token));
+    }
+
+    [Fact]
+    public async Task Refuses_oversized_sources_and_non_images()
+    {
+        using var service = new ImageService(new ImageServiceOptions { MaxSourceBytes = 100 });
+        await Assert.ThrowsAsync<ImageTooLargeException>(() => service.ConvertAsync(new NonSeekableStream(CoreTestFiles.Jpeg(50, 50)), Stream.Null, ImageTargetFormat.Png, Token));
+
+        using var lenient = new ImageService();
+        await Assert.ThrowsAsync<InvalidDataException>(() => lenient.ConvertAsync(new MemoryStream("not an image"u8.ToArray()), Stream.Null, ImageTargetFormat.Png, Token));
+        Assert.Null(lenient.Identify(new MemoryStream("nope"u8.ToArray())));
+    }
+
+    [Fact]
+    public async Task Limits_concurrent_work()
+    {
+        using var service = new ImageService(new ImageServiceOptions { MaxConcurrency = 1 });
+        var gate = new BlockingStream(CoreTestFiles.Jpeg(10, 10));
+        var first = service.ConvertAsync(gate, Stream.Null, ImageTargetFormat.Png, Token);
+        await gate.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), Token);
+
+        // The only slot is busy: a second call waits and can be cancelled while waiting
+        using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ConvertAsync(new MemoryStream(CoreTestFiles.Jpeg(4, 4)), Stream.Null, ImageTargetFormat.Png, cancel.Token));
+
+        gate.Release.SetResult();
+        await first;
+        await service.ConvertAsync(new MemoryStream(CoreTestFiles.Jpeg(4, 4)), Stream.Null, ImageTargetFormat.Png, Token);
+    }
+
+    [Fact]
+    public async Task Releases_pooled_memory_when_idle()
+    {
+        using var service = new ImageService(new ImageServiceOptions { ReleaseRetainedResourcesAfter = TimeSpan.FromMilliseconds(10) });
+        await service.ConvertAsync(new MemoryStream(CoreTestFiles.Jpeg(400, 400)), Stream.Null, ImageTargetFormat.Png, Token);
+        await Task.Delay(100, Token);
+        service.ReleaseRetainedResources();
+    }
+
+    private sealed class NonSeekableStream(byte[] data) : MemoryStream(data)
+    {
+        public override bool CanSeek => false;
+    }
+
+    /// <summary>A non-seekable source whose first read blocks until released.</summary>
+    private sealed class BlockingStream(byte[] data) : MemoryStream(data)
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public override bool CanSeek => false;
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            Started.TrySetResult();
+            await Release.Task.ConfigureAwait(false);
+            return await base.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+        }
+    }
+}

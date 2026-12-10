@@ -1,0 +1,241 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats.Tiff;
+using SixLabors.ImageSharp.PixelFormats;
+using StripWolf.Server.Scanning;
+using StripWolf.Server.Tests.Core;
+
+namespace StripWolf.Server.Tests.Server;
+
+/// <summary>
+/// Boots the real app (Request Delegate Generator code, real SQLite in a temp folder) on a temp library of generated comics.
+/// Each instance is an independent server: its own data folder, libraries and in-memory throttling state.
+/// </summary>
+public class TestServer : WebApplicationFactory<Program>
+{
+    public const string AdminEmail = "admin@example.com";
+    public const string AdminPassword = "admin-password-1";
+
+    private readonly TempFolder _folder = new();
+
+    public TestServer()
+    {
+        DataPath = _folder.File("data");
+        LibraryPath = _folder.File("comics");
+        OtherLibraryPath = _folder.File("other");
+        Directory.CreateDirectory(LibraryPath);
+        Directory.CreateDirectory(OtherLibraryPath);
+    }
+
+    public string DataPath { get; }
+
+    public string LibraryPath { get; }
+
+    public string OtherLibraryPath { get; }
+
+    public string Root => _folder.Path;
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseSetting("StripWolf:DataPath", DataPath);
+        builder.UseSetting("StripWolf:ScanOnStartup", "false");
+        builder.UseSetting("StripWolf:PasswordIterations", "1000");
+        builder.UseSetting("StripWolf:ImageWorkers", "1");
+        builder.UseSetting("Logging:LogLevel:Default", "Warning");
+    }
+
+    public HttpClient Anonymous() => CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+
+    public HttpClient WithApiKey(string key)
+    {
+        var client = Anonymous();
+        client.DefaultRequestHeaders.Add("X-API-Key", key);
+        return client;
+    }
+
+    public HttpClient WithBasic(string email, string password)
+    {
+        var client = Anonymous();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(email + ":" + password)));
+        return client;
+    }
+
+    /// <summary>Waits until the background queue is empty</summary>
+    public async Task WaitForIdleAsync()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        // A task enqueued by a request may not have reached the queue when the response returns: settle twice
+        await Services.GetRequiredService<TaskQueue>().WaitForIdleAsync(timeout.Token);
+        await Task.Delay(50, timeout.Token);
+        await Services.GetRequiredService<TaskQueue>().WaitForIdleAsync(timeout.Token);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing)
+        {
+            _folder.Dispose();
+        }
+    }
+
+    public static async Task<JsonNode> JsonAsync(HttpResponseMessage response)
+    {
+        var text = await response.Content.ReadAsStringAsync();
+        Assert.True(response.IsSuccessStatusCode, $"{(int)response.StatusCode} {text}");
+        return JsonNode.Parse(text)!;
+    }
+}
+
+/// <summary>
+/// The shared scenario: an admin (claimed), an API key, library "Comics" with two series and a one-shot, library "Other" with one
+/// series, a reader restricted to "Other" (roles PAGE_STREAMING only), all scanned.
+/// </summary>
+public sealed class ScannedServer : TestServer, IAsyncLifetime
+{
+    public string AdminKey { get; private set; } = "";
+    public string ReaderKey { get; private set; } = "";
+    public string ReaderId { get; private set; } = "";
+    public string LibraryId { get; private set; } = "";
+    public string OtherLibraryId { get; private set; } = "";
+
+    public const string ReaderEmail = "reader@example.com";
+    public const string ReaderPassword = "reader-password-1";
+
+    public async ValueTask InitializeAsync()
+    {
+        TestComics.WriteLibrary(LibraryPath);
+        TestComics.WriteOtherLibrary(OtherLibraryPath);
+
+        using var anonymous = Anonymous();
+        using (var claim = new HttpRequestMessage(HttpMethod.Post, "/api/v1/claim"))
+        {
+            claim.Headers.Add("X-Komga-Email", AdminEmail);
+            claim.Headers.Add("X-Komga-Password", AdminPassword);
+            (await anonymous.SendAsync(claim)).EnsureSuccessStatusCode();
+        }
+
+        using var basic = WithBasic(AdminEmail, AdminPassword);
+        AdminKey = (await JsonAsync(await basic.PostAsJsonAsync("/api/v2/users/me/api-keys", new { comment = "StripWolf" })))["key"]!.GetValue<string>();
+
+        using var admin = WithApiKey(AdminKey);
+        LibraryId = (await JsonAsync(await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Comics", root = LibraryPath })))["id"]!.GetValue<string>();
+        OtherLibraryId = (await JsonAsync(await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Other", root = OtherLibraryPath })))["id"]!.GetValue<string>();
+
+        ReaderId = (await JsonAsync(await admin.PostAsJsonAsync("/api/v2/users", new
+        {
+            email = ReaderEmail,
+            password = ReaderPassword,
+            roles = new[] { "PAGE_STREAMING" },
+            sharedLibraries = new { all = false, libraryIds = new[] { OtherLibraryId } },
+        })))["id"]!.GetValue<string>();
+        using var reader = WithBasic(ReaderEmail, ReaderPassword);
+        ReaderKey = (await JsonAsync(await reader.PostAsJsonAsync("/api/v2/users/me/api-keys", new { comment = "Reader" })))["key"]!.GetValue<string>();
+
+        await WaitForIdleAsync();
+    }
+
+    public HttpClient Admin() => WithApiKey(AdminKey);
+
+    public HttpClient Reader() => WithApiKey(ReaderKey);
+
+    /// <summary>Series by title (admin view)</summary>
+    public async Task<JsonNode> SeriesAsync(string title)
+    {
+        using var client = Admin();
+        var page = await JsonAsync(await client.GetAsync("/api/v1/series?unpaged=true"));
+        return page["content"]!.AsArray().First(series => series!["metadata"]!["title"]!.GetValue<string>() == title)!;
+    }
+
+    public async Task<JsonArray> BooksOfAsync(string seriesId)
+    {
+        using var client = Admin();
+        return (await JsonAsync(await client.GetAsync($"/api/v1/series/{seriesId}/books")))["content"]!.AsArray();
+    }
+}
+
+/// <summary>The generated comics</summary>
+public static class TestComics
+{
+    public static string ComicInfo(int number, string title) => $"""
+        <?xml version="1.0" encoding="utf-8"?>
+        <ComicInfo xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+          <Title>{title}</Title>
+          <Series>Alpha Saga</Series>
+          <Number>{number}</Number>
+          <Count>2</Count>
+          <Volume>1</Volume>
+          <Summary>Summary {number}</Summary>
+          <Year>2020</Year>
+          <Month>{number + 2}</Month>
+          <Day>15</Day>
+          <Writer>Wanda Writer, Walter Words</Writer>
+          <Penciller>Paula Pencil</Penciller>
+          <CoverArtist>Carl Cover</CoverArtist>
+          <Publisher>Wolf Press</Publisher>
+          <Genre>Adventure, Fantasy</Genre>
+          <Tags>Dragons, Quest</Tags>
+          <Web>https://example.com/alpha/{number} javascript:alert(1)</Web>
+          <LanguageISO>en</LanguageISO>
+          <Manga>YesAndRightToLeft</Manga>
+          <AgeRating>Teen</AgeRating>
+          <StoryArc>The Long Arc</StoryArc>
+          <StoryArcNumber>{number}</StoryArcNumber>
+          <SeriesGroup>Wolf Universe</SeriesGroup>
+          <GTIN>0-306-40615-2</GTIN>
+        </ComicInfo>
+        """;
+
+    public static byte[] Tiff(int width, int height)
+    {
+        using var image = new Image<Rgba32>(width, height, new Rgba32(10, 200, 30));
+        using var stream = new MemoryStream();
+        image.Save(stream, new TiffEncoder());
+        return stream.ToArray();
+    }
+
+    /// <summary>
+    /// <c>Alpha/Alpha 001.cbz</c>, <c>Alpha/Alpha 002.cbz</c> (ComicInfo, 3 pages), <c>Beta/Beta 01.cbz</c> (no ComicInfo, a TIFF
+    /// page), <c>Lonely.cbz</c> in the root (one-shot) and <c>notes.txt</c> (ignored)
+    /// </summary>
+    public static void WriteLibrary(string root)
+    {
+        Directory.CreateDirectory(Path.Combine(root, "Alpha"));
+        Directory.CreateDirectory(Path.Combine(root, "Beta"));
+        for (var number = 1; number <= 2; number++)
+        {
+            CoreTestFiles.WriteZip(Path.Combine(root, "Alpha", $"Alpha {number:000}.cbz"),
+            [
+                ("ComicInfo.xml", Encoding.UTF8.GetBytes(ComicInfo(number, $"Chapter {number}"))),
+                ("page-10.jpg", CoreTestFiles.Jpeg(400, 600)),
+                ("page-2.png", CoreTestFiles.Png(400, 600)),
+                ("page-1.jpg", CoreTestFiles.Jpeg(400, 600, new Rgba32(10, 10, 250))),
+            ]);
+        }
+        CoreTestFiles.WriteZip(Path.Combine(root, "Beta", "Beta 01.cbz"),
+        [
+            ("01.jpg", CoreTestFiles.Jpeg(300, 450)),
+            ("02.tif", Tiff(120, 180)),
+        ]);
+        CoreTestFiles.WriteZip(Path.Combine(root, "Lonely.cbz"), [("cover.jpg", CoreTestFiles.Jpeg(200, 300))]);
+        File.WriteAllText(Path.Combine(root, "notes.txt"), "not a book");
+    }
+
+    public static void WriteOtherLibrary(string root)
+    {
+        Directory.CreateDirectory(Path.Combine(root, "Gamma"));
+        CoreTestFiles.WriteZip(Path.Combine(root, "Gamma", "Gamma 1.cbz"),
+        [
+            ("1.jpg", CoreTestFiles.Jpeg(300, 450)),
+            ("2.jpg", CoreTestFiles.Jpeg(300, 450)),
+        ]);
+    }
+}

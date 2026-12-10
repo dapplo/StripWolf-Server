@@ -4,6 +4,20 @@
 
   <PropertyGroup>
     <BlazorWebAssemblyLoadAllGlobalizationData>false</BlazorWebAssemblyLoadAllGlobalizationData>
+    <!-- index.html names its files directly: the SDK fills #[.{fingerprint}] placeholders only in the client's own build and
+         publish output, not in the publish output of the server that hosts it (the server served the placeholder verbatim) -->
+    <OverrideHtmlAssetPlaceholders>false</OverrideHtmlAssetPlaceholders>
+    <!-- No fingerprinted framework files: they would need an inline <script type="importmap">, which the CSP
+         (script-src 'self', no inline scripts) blocks. Caching is handled by the server's ETags instead. -->
+    <WasmFingerprintAssets>false</WasmFingerprintAssets>
+    <!-- Smaller download: timestamps are shown as UTC dates, no time-zone database needed (InvariantTimezone would need the wasm-tools workload) -->
+    <BlazorEnableTimeZoneSupport>false</BlazorEnableTimeZoneSupport>
+    <EventSourceSupport>false</EventSourceSupport>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <!-- Exception messages become resource keys: smaller framework, the UI shows its own texts anyway -->
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
   </PropertyGroup>
 
   <ItemGroup>
@@ -13,6 +27,13 @@
 
   <ItemGroup>
     <ProjectReference Include="..\StripWolf.Server.Contracts\StripWolf.Server.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The development mock server (Node) is never compiled or published -->
+    <None Remove="Mock/**" />
+    <Content Remove="Mock/**" />
+    <Compile Remove="Mock/**" />
   </ItemGroup>
 
 </Project>

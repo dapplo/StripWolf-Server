@@ -1,0 +1,99 @@
+@page "/claim"
+@layout BareLayout
+@inherits AppComponent
+
+<PageTitle>@Text.SetupTitle</PageTitle>
+
+<div class="auth">
+    <form class="auth-card" @onsubmit="SubmitAsync" @onsubmit:preventDefault novalidate>
+        <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="icon.svg#logo" /></svg> @Text.AppName</div>
+        <h1>@Text.SetupTitle</h1>
+        <p class="muted">@Text.SetupIntro</p>
+        @if (_error is not null)
+        {
+            <p class="form-error" role="alert">@_error</p>
+        }
+        <div class="field">
+            <label for="claim-email">@Text.Email</label>
+            <input id="claim-email" type="email" autocomplete="username" required @bind="_email" autofocus />
+        </div>
+        <div class="field">
+            <label for="claim-password">@Text.Password</label>
+            <input id="claim-password" type="password" autocomplete="new-password" required minlength="8" aria-describedby="claim-strength" @bind="_password" @bind:event="oninput" />
+            <div class="strength" aria-hidden="true"><div class="@($"s{_score}")"></div></div>
+            <span id="claim-strength" class="hint">@(_password.Length < PasswordStrength.MinLength ? Text.PasswordTooShort : Text.Strength(_score))</span>
+        </div>
+        <div class="field">
+            <label for="claim-password2">@Text.PasswordRepeat</label>
+            <input id="claim-password2" type="password" autocomplete="new-password" required @bind="_password2" />
+        </div>
+        <button type="submit" class="btn primary" disabled="@_busy">@Text.CreateAdmin</button>
+    </form>
+</div>
+
+@code {
+    private string _email = "";
+    private string _password = "";
+    private string _password2 = "";
+    private string? _error;
+    private bool _busy;
+    private int _score => PasswordStrength.Score(_password);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            if ((await Api.ClaimStatusAsync(Token)).IsClaimed)
+            {
+                Nav.NavigateTo("login", replace: true);
+            }
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _error = Text.ErrorNetwork;
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        _error = null;
+        var email = _email.Trim();
+        if (!PasswordStrength.LooksLikeEmail(email))
+        {
+            _error = Text.EmailInvalid;
+            return;
+        }
+        if (_password.Length < PasswordStrength.MinLength)
+        {
+            _error = Text.PasswordTooShort;
+            return;
+        }
+        if (_password != _password2)
+        {
+            _error = Text.PasswordsDiffer;
+            return;
+        }
+        _busy = true;
+        try
+        {
+            await Api.ClaimAsync(email, _password);
+            // sign in right away so the cookie is issued
+            var user = await Api.SignInAsync(email, _password);
+            _password = _password2 = "";
+            await Session.SetUserAsync(user);
+            Nav.NavigateTo("admin/libraries", replace: true);
+        }
+        catch (ApiException e) when (e.Status is System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.Conflict or System.Net.HttpStatusCode.Forbidden)
+        {
+            _error = e.Status == System.Net.HttpStatusCode.BadRequest ? Text.ErrorRequest(e.Message) : Text.AlreadyClaimed;
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _error = e is HttpRequestException ? Text.ErrorNetwork : Text.ErrorRequest(e.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

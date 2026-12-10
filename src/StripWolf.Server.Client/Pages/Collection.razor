@@ -1,0 +1,125 @@
+@page "/collections/{Id}"
+@inherits AppComponent
+
+<PageTitle>@(_collection?.Name ?? Text.Collections) · @Text.AppName</PageTitle>
+
+@if (_notFound)
+{
+    <NotFoundBlock />
+}
+else if (_collection is null || _series is null)
+{
+    <div class="grid"><SkeletonCards Count="8" /></div>
+}
+else if (_editing)
+{
+    <form class="panel" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        <div class="field"><label for="col-name">@Text.Name</label><input id="col-name" @bind="_name" @bind:event="oninput" maxlength="200" required /></div>
+        <label class="check"><input type="checkbox" @bind="_ordered" /> @Text.Ordered</label>
+        <ul class="member-list">
+            @for (var i = 0; i < _members.Count; i++)
+            {
+                var index = i;
+                var s = _members[i];
+                <li @key="s.Id">
+                    <img src="@($"api/v1/series/{Uri.EscapeDataString(s.Id)}/thumbnail")" alt="" width="36" height="48" loading="lazy" />
+                    <span class="grow ellipsis">@s.Metadata.Title</span>
+                    @if (_ordered)
+                    {
+                        <button type="button" class="icon-btn" aria-label="@($"{Text.MoveUp}: {s.Metadata.Title}")" disabled="@(index == 0)" @onclick="() => Move(index, -1)"><Icon Name="arrow-up" /></button>
+                        <button type="button" class="icon-btn" aria-label="@($"{Text.MoveDown}: {s.Metadata.Title}")" disabled="@(index == _members.Count - 1)" @onclick="() => Move(index, 1)"><Icon Name="arrow-down" /></button>
+                    }
+                    <button type="button" class="icon-btn" aria-label="@($"{Text.Remove}: {s.Metadata.Title}")" @onclick="() => _members.RemoveAt(index)"><Icon Name="close" /></button>
+                </li>
+            }
+        </ul>
+        <div class="btn-row section">
+            <button type="submit" class="btn primary" disabled="@string.IsNullOrWhiteSpace(_name)">@Text.Save</button>
+            <button type="button" class="btn" @onclick="() => _editing = false">@Text.Cancel</button>
+            <span class="spacer"></span>
+            <button type="button" class="btn danger" @onclick="() => _confirmDelete = true"><Icon Name="delete" /> @Text.Delete</button>
+        </div>
+    </form>
+}
+else
+{
+    <div class="page-head">
+        <h1 tabindex="-1">@_collection.Name</h1>
+        <span class="result-count">@Text.SeriesCount(_series.Count)</span>
+        <button type="button" class="btn" @onclick="StartEdit"><Icon Name="edit" /> @Text.Edit</button>
+    </div>
+    @if (_series.Count == 0)
+    {
+        <div class="empty">@Text.NoResults</div>
+    }
+    <div class="grid">
+        @foreach (var s in _series)
+        {
+            <SeriesCard Series="s" @key="s.Id" />
+        }
+    </div>
+}
+
+@if (_confirmDelete)
+{
+    <ConfirmDialog Message="@(_collection?.Name ?? "")" OnCancel="() => _confirmDelete = false" OnConfirm="DeleteAsync" />
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+
+    private CollectionDto? _collection;
+    private List<SeriesDto>? _series;
+    private List<SeriesDto> _members = [];
+    private bool _notFound;
+    private bool _editing;
+    private bool _confirmDelete;
+    private string _name = "";
+    private bool _ordered;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var token = RestartToken();
+        await TryAsync(async () =>
+        {
+            _collection = await Api.CollectionAsync(Id, token);
+            _notFound = _collection is null;
+            _series = _collection is null ? [] : [.. (await Api.CollectionSeriesAsync(Id, token)).Content];
+        });
+    }
+
+    private void StartEdit()
+    {
+        _name = _collection!.Name;
+        _ordered = _collection.Ordered;
+        _members = [.. _series!];
+        _editing = true;
+    }
+
+    private void Move(int index, int delta)
+    {
+        var target = index + delta;
+        (_members[index], _members[target]) = (_members[target], _members[index]);
+    }
+
+    private async Task SaveAsync()
+    {
+        var update = new CollectionUpdateDto(_name.Trim(), _ordered, _members.Select(s => s.Id).ToList());
+        if (await TryAsync(() => Api.UpdateCollectionAsync(Id, update), Text.Saved))
+        {
+            _editing = false;
+            await LoadAsync();
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        _confirmDelete = false;
+        if (await TryAsync(() => Api.DeleteCollectionAsync(Id)))
+        {
+            Nav.NavigateTo("collections");
+        }
+    }
+}

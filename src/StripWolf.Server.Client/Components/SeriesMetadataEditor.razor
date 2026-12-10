@@ -1,0 +1,129 @@
+@inherits AppComponent
+@using System.Globalization
+@using StripWolf.Server.Contracts.Json
+
+<Modal Title="@Text.EditMetadata" OnClose="OnClose" Wide="true">
+    <ChildContent>
+        <form id="series-edit" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+            @if (_error is not null) { <p class="form-error" role="alert">@_error</p> }
+            <div class="grid-2">
+                <div class="field"><label for="se-title">@Text.Title</label><div class="field-row"><input id="se-title" @bind="_title.Value" @bind:event="oninput" maxlength="500" /><LockToggle Field="_title" /></div></div>
+                <div class="field"><label for="se-titlesort">@Text.SortTitleField</label><div class="field-row"><input id="se-titlesort" @bind="_titleSort.Value" @bind:event="oninput" maxlength="500" /><LockToggle Field="_titleSort" /></div></div>
+                <div class="field"><label for="se-status">@Text.Status</label><div class="field-row">
+                    <select id="se-status" @bind="_status.Value">
+                        @foreach (var s in new[] { "ONGOING", "ENDED", "HIATUS", "ABANDONED" }) { <option value="@s">@Text.SeriesStatus(s)</option> }
+                    </select><LockToggle Field="_status" /></div></div>
+                <div class="field"><label for="se-dir">@Text.ReadingDirection</label><div class="field-row">
+                    <select id="se-dir" @bind="_direction.Value">
+                        @foreach (var d in new[] { "", "LEFT_TO_RIGHT", "RIGHT_TO_LEFT", "VERTICAL", "WEBTOON" }) { <option value="@d">@Text.Direction(d)</option> }
+                    </select><LockToggle Field="_direction" /></div></div>
+                <div class="field"><label for="se-publisher">@Text.Publisher</label><div class="field-row"><input id="se-publisher" @bind="_publisher.Value" @bind:event="oninput" maxlength="300" /><LockToggle Field="_publisher" /></div></div>
+                <div class="field"><label for="se-language">@Text.Language</label><div class="field-row"><input id="se-language" @bind="_language.Value" @bind:event="oninput" maxlength="20" placeholder="en" /><LockToggle Field="_language" /></div></div>
+                <div class="field"><label for="se-age">@Text.AgeRating</label><div class="field-row"><input id="se-age" type="number" min="0" max="99" @bind="_age.Value" @bind:event="oninput" /><LockToggle Field="_age" /></div></div>
+                <div class="field"><label for="se-total">@Text.TotalBooks</label><div class="field-row"><input id="se-total" type="number" min="0" max="100000" @bind="_total.Value" @bind:event="oninput" /><LockToggle Field="_total" /></div></div>
+            </div>
+            <div class="field"><label for="se-summary">@Text.Summary</label><textarea id="se-summary" @bind="_summary.Value" @bind:event="oninput" maxlength="20000"></textarea><LockToggle Field="_summary" /></div>
+            <div class="grid-2">
+                <div class="field"><label for="se-genres">@Text.Genres</label><textarea id="se-genres" @bind="_genres.Value" @bind:event="oninput" aria-describedby="se-genres-hint"></textarea><span id="se-genres-hint" class="hint">@Text.OnePerLine</span><LockToggle Field="_genres" /></div>
+                <div class="field"><label for="se-tags">@Text.Tags</label><textarea id="se-tags" @bind="_tags.Value" @bind:event="oninput" aria-describedby="se-tags-hint"></textarea><span id="se-tags-hint" class="hint">@Text.OnePerLine</span><LockToggle Field="_tags" /></div>
+                <div class="field"><label for="se-links">@Text.Links</label><textarea id="se-links" @bind="_links.Value" @bind:event="oninput" aria-describedby="se-links-hint"></textarea><span id="se-links-hint" class="hint">@Text.LinksHint</span><LockToggle Field="_links" /></div>
+                <div class="field"><label for="se-alt">@Text.AlternateTitles</label><textarea id="se-alt" @bind="_alternate.Value" @bind:event="oninput" aria-describedby="se-alt-hint"></textarea><span id="se-alt-hint" class="hint">@Text.AlternateTitlesHint</span><LockToggle Field="_alternate" /></div>
+            </div>
+        </form>
+    </ChildContent>
+    <Footer>
+        <button type="button" class="btn" @onclick="OnClose">@Text.Cancel</button>
+        <button type="submit" form="series-edit" class="btn primary" disabled="@_busy">@Text.Save</button>
+    </Footer>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public SeriesDto Series { get; set; } = default!;
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private EditField _title = default!, _titleSort = default!, _status = default!, _direction = default!, _publisher = default!, _language = default!,
+        _age = default!, _total = default!, _summary = default!, _genres = default!, _tags = default!, _links = default!, _alternate = default!;
+    private string? _error;
+    private bool _busy;
+
+    protected override void OnInitialized()
+    {
+        var m = Series.Metadata;
+        _title = new(m.Title, m.TitleLock);
+        _titleSort = new(m.TitleSort, m.TitleSortLock);
+        _status = new(m.Status, m.StatusLock);
+        _direction = new(m.ReadingDirection, m.ReadingDirectionLock);
+        _publisher = new(m.Publisher, m.PublisherLock);
+        _language = new(m.Language, m.LanguageLock);
+        _age = new(m.AgeRating?.ToString(CultureInfo.InvariantCulture) ?? "", m.AgeRatingLock);
+        _total = new(m.TotalBookCount?.ToString(CultureInfo.InvariantCulture) ?? "", m.TotalBookCountLock);
+        _summary = new(m.Summary, m.SummaryLock);
+        _genres = new(EditField.JoinLines(m.Genres), m.GenresLock);
+        _tags = new(EditField.JoinLines(m.Tags), m.TagsLock);
+        _links = new(EditField.JoinLines(m.Links.Select(l => $"{l.Label} | {l.Url}")), m.LinksLock);
+        _alternate = new(EditField.JoinLines(m.AlternateTitles.Select(a => $"{a.Label} | {a.Title}")), m.AlternateTitlesLock);
+    }
+
+    private static int? ParseInt(string text) => int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n >= 0 ? n : null;
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        if (_title.Changed && string.IsNullOrWhiteSpace(_title.Value))
+        {
+            _error = Text.Title + ": required";
+            return;
+        }
+        if ((_age.Value.Trim().Length > 0 && ParseInt(_age.Value) is null) || (_total.Value.Trim().Length > 0 && ParseInt(_total.Value) is null))
+        {
+            _error = Text.AgeRating + " / " + Text.TotalBooks + ": whole numbers only";
+            return;
+        }
+        var patch = new SeriesMetadataUpdateDto
+        {
+            Title = _title.Changed ? _title.Value.Trim() : null,
+            TitleLock = _title.LockPatch,
+            TitleSort = _titleSort.Changed ? _titleSort.Value.Trim() : null,
+            TitleSortLock = _titleSort.LockPatch,
+            Status = _status.Changed ? _status.Value switch { "ENDED" => SeriesStatus.Ended, "HIATUS" => SeriesStatus.Hiatus, "ABANDONED" => SeriesStatus.Abandoned, _ => SeriesStatus.Ongoing } : null,
+            StatusLock = _status.LockPatch,
+            ReadingDirection = _direction.Changed
+                ? new Optional<ReadingDirection?>(_direction.Value switch
+                {
+                    "LEFT_TO_RIGHT" => ReadingDirection.LeftToRight,
+                    "RIGHT_TO_LEFT" => ReadingDirection.RightToLeft,
+                    "VERTICAL" => ReadingDirection.Vertical,
+                    "WEBTOON" => ReadingDirection.Webtoon,
+                    _ => null,
+                })
+                : default,
+            ReadingDirectionLock = _direction.LockPatch,
+            Publisher = _publisher.Changed ? _publisher.Value.Trim() : null,
+            PublisherLock = _publisher.LockPatch,
+            Language = _language.Changed ? _language.Value.Trim() : null,
+            LanguageLock = _language.LockPatch,
+            AgeRating = _age.Changed ? new Optional<int?>(ParseInt(_age.Value)) : default,
+            AgeRatingLock = _age.LockPatch,
+            TotalBookCount = _total.Changed ? new Optional<int?>(ParseInt(_total.Value)) : default,
+            TotalBookCountLock = _total.LockPatch,
+            Summary = _summary.Changed ? _summary.Value.Trim() : null,
+            SummaryLock = _summary.LockPatch,
+            Genres = _genres.Changed ? new Optional<IReadOnlyList<string>?>(_genres.Lines) : default,
+            GenresLock = _genres.LockPatch,
+            Tags = _tags.Changed ? new Optional<IReadOnlyList<string>?>(_tags.Lines) : default,
+            TagsLock = _tags.LockPatch,
+            Links = _links.Changed ? new Optional<IReadOnlyList<WebLinkUpdateDto>?>(_links.Pairs.Select(p => new WebLinkUpdateDto(p.Left.Length > 0 ? p.Left : p.Right, p.Right)).ToList()) : default,
+            LinksLock = _links.LockPatch,
+            AlternateTitles = _alternate.Changed ? new Optional<IReadOnlyList<AlternateTitleUpdateDto>?>(_alternate.Pairs.Select(p => new AlternateTitleUpdateDto(p.Left, p.Right)).ToList()) : default,
+            AlternateTitlesLock = _alternate.LockPatch,
+        };
+        _busy = true;
+        if (await TryAsync(() => Api.PatchSeriesMetadataAsync(Series.Id, patch), Text.Saved))
+        {
+            await OnSaved.InvokeAsync();
+            await OnClose.InvokeAsync();
+        }
+        _busy = false;
+    }
+}

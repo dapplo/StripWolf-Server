@@ -1,0 +1,47 @@
+using Microsoft.Data.Sqlite;
+using StripWolf.Server.Data.Sql;
+
+namespace StripWolf.Server.Data.Migrations;
+
+/// <summary>A numbered schema migration. Never edit one that has shipped; add the next number instead.</summary>
+public sealed record Migration(int Version, string Name, string Sql);
+
+/// <summary>Applies pending migrations, each in its own transaction, recording them in <c>schema_version</c></summary>
+internal static class MigrationRunner
+{
+    /// <summary>All migrations in order</summary>
+    public static IReadOnlyList<Migration> All { get; } =
+    [
+        M0001Initial.Migration,
+        M0002SecurityStamp.Migration,
+        M0003SyncScope.Migration,
+    ];
+
+    public static int Apply(DbSession session)
+    {
+        session.Exec("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY NOT NULL, name TEXT NOT NULL, applied_date TEXT NOT NULL);");
+        var current = (int)session.NewCommand("SELECT COALESCE(MAX(version), 0) FROM schema_version").ScalarLong();
+        var latest = All.Count == 0 ? 0 : All[^1].Version;
+        if (current > latest)
+        {
+            throw new InvalidOperationException($"The database schema version {current} is newer than this server ({latest}); refusing to start.");
+        }
+        foreach (var migration in All)
+        {
+            if (migration.Version <= current)
+            {
+                continue;
+            }
+            session.InTransaction(s =>
+            {
+                s.Exec(migration.Sql);
+                using var command = s.NewCommand("INSERT INTO schema_version (version, name, applied_date) VALUES ($v, $n, $d)");
+                command.P("$v", migration.Version).P("$n", migration.Name).P("$d", s.Now());
+                command.ExecuteNonQuery();
+                return true;
+            });
+            current = migration.Version;
+        }
+        return current;
+    }
+}

@@ -1,0 +1,191 @@
+@page "/book/{Id}"
+@inherits AppComponent
+
+<PageTitle>@(_book?.Metadata.Title ?? Text.Books) · @Text.AppName</PageTitle>
+
+@if (_notFound)
+{
+    <NotFoundBlock />
+}
+else if (_book is null)
+{
+    <div class="detail" aria-hidden="true"><div class="skeleton cover"></div><div><div class="skeleton line"></div><div class="skeleton line short"></div><div class="skeleton block"></div></div></div>
+}
+else
+{
+    var m = _book.Metadata;
+    var pages = _book.Media.PagesCount;
+    <nav class="btn-row section" aria-label="@Text.Books">
+        <a class="btn ghost back-link" href="@($"series/{Esc(_book.SeriesId)}")"><Icon Name="back" /> <span class="ellipsis">@_book.SeriesTitle</span></a>
+        <span class="spacer"></span>
+        <a class="btn ghost @(_previous is null ? "hidden" : "")" href="@(_previous is null ? null : BookHref(_previous))" aria-label="@Text.PreviousBook"><Icon Name="chevron-left" /> <span class="nowrap">@Text.PreviousBook</span></a>
+        <a class="btn ghost @(_next is null ? "hidden" : "")" href="@(_next is null ? null : BookHref(_next))" aria-label="@Text.NextBook"><span class="nowrap">@Text.NextBook</span> <Icon Name="chevron-right" /></a>
+    </nav>
+    <div class="detail">
+        <div class="cover">
+            <img src="@($"api/v1/books/{Esc(_book.Id)}/thumbnail")" alt="@Text.CoverOf(m.Title)" width="300" height="400" decoding="async" />
+            @if (_book.ReadProgress is { Completed: false } rp && pages > 0)
+            {
+                <progress max="@pages" value="@rp.Page" aria-label="@Text.ProgressText(rp.Page, pages)"></progress>
+            }
+        </div>
+        <div>
+            <h1 tabindex="-1">@m.Title</h1>
+            <div class="subtitle">#@m.Number · @Text.PagesCount(pages)@(_book.ReadProgress is { Completed: false } p ? " · " + Text.ProgressText(p.Page, pages) : _book.ReadProgress is { Completed: true } ? " · " + Text.Read : "")</div>
+            <div class="btn-row">
+                @if (Readable)
+                {
+                    @if (_book.ReadProgress is { Completed: false } inProgress)
+                    {
+                        <a class="btn primary" href="@ReaderHref(null)"><Icon Name="play" /> @Text.Continue</a>
+                        <a class="btn" href="@ReaderHref(1)">@Text.ReadFromStart</a>
+                    }
+                    else
+                    {
+                        <a class="btn primary" href="@ReaderHref(1)"><Icon Name="play" /> @(_book.ReadProgress is null ? Text.StartReading : Text.ReadAgain)</a>
+                    }
+                }
+                @if (_book.ReadProgress is not { Completed: true })
+                {
+                    <button type="button" class="btn" @onclick="() => MarkAsync(true)"><Icon Name="check" /> @Text.MarkRead</button>
+                }
+                @if (_book.ReadProgress is not null)
+                {
+                    <button type="button" class="btn" @onclick="() => MarkAsync(false)"><Icon Name="undo" /> @Text.MarkUnread</button>
+                }
+                @if (Session.CanDownload)
+                {
+                    <a class="btn" href="@($"api/v1/books/{Esc(_book.Id)}/file")" download><Icon Name="download" /> @Text.Download</a>
+                }
+                <button type="button" class="btn" @onclick="() => _addToReadList = true"><Icon Name="readlist" /> @Text.AddToReadList</button>
+                @if (Session.IsAdmin)
+                {
+                    <button type="button" class="btn" @onclick="() => _editing = true"><Icon Name="edit" /> @Text.EditMetadata</button>
+                }
+            </div>
+            @if (!Readable)
+            {
+                <p class="panel" role="status">@Text.NotReadable @Text.NotReadableReason(_book.Media.Status, _book.Media.MediaProfile)</p>
+            }
+            <dl class="meta">
+                @if (m.ReleaseDate is { } release)
+                {
+                    <dt>@Text.ReleaseDate</dt><dd>@Text.Date(release)</dd>
+                }
+                @foreach (var group in m.Authors.GroupBy(a => a.Role))
+                {
+                    <dt>@Text.Role(group.Key)</dt><dd>@string.Join(", ", group.Select(a => a.Name))</dd>
+                }
+                <dt>@Text.Pages</dt><dd>@pages</dd>
+                <dt>@Text.Size</dt><dd>@_book.Size</dd>
+                <dt>@Text.Format</dt><dd>@FormatName (@Text.MediaStatus(_book.Media.Status))</dd>
+                <dt>@Text.File</dt><dd class="small mono">@_book.Url</dd>
+                @if (m.Isbn.Length > 0)
+                {
+                    <dt>@Text.Isbn</dt><dd>@m.Isbn</dd>
+                }
+                @if (m.Tags.Count > 0)
+                {
+                    <dt>@Text.Tags</dt><dd><ul class="chips">@foreach (var t in m.Tags) { <li><span class="chip">@t</span></li> }</ul></dd>
+                }
+                @if (m.Links.Count > 0)
+                {
+                    <dt>@Text.Links</dt><dd><ExternalLinks Links="@m.Links.Select(l => (l.Label, l.Url)).ToList()" /></dd>
+                }
+                @if (_readLists.Count > 0)
+                {
+                    <dt>@Text.InReadLists</dt>
+                    <dd><ul class="chips">@foreach (var r in _readLists) { <li><a class="chip accent" href="@($"readlists/{Esc(r.Id)}")">@r.Name</a></li> }</ul></dd>
+                }
+            </dl>
+            @if (m.Summary.Length > 0)
+            {
+                <p class="summary">@m.Summary</p>
+            }
+        </div>
+    </div>
+
+    @if (_editing)
+    {
+        <BookMetadataEditor Book="_book" OnClose="() => _editing = false" OnSaved="LoadAsync" />
+    }
+    @if (_addToReadList)
+    {
+        <AddToReadListDialog BookId="@_book.Id" OnClose="() => _addToReadList = false" OnAdded="LoadAsync" />
+    }
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+    [SupplyParameterFromQuery(Name = "readlist")] public string? ReadListId { get; set; }
+
+    private BookDto? _book;
+    private BookDto? _previous;
+    private BookDto? _next;
+    private List<ReadListDto> _readLists = [];
+    private bool _notFound;
+    private bool _editing;
+    private bool _addToReadList;
+    private string? _loadedKey;
+
+    private static string Esc(string v) => Uri.EscapeDataString(v);
+
+    private bool Readable => _book is { Media.Status: "READY", Media.PagesCount: > 0 } && _book.Media.MediaProfile is "DIVINA" or "";
+
+    private string FormatName => _book!.Media.MediaProfile switch
+    {
+        "DIVINA" => "Comic archive",
+        "PDF" => "PDF",
+        "EPUB" => "EPUB",
+        _ => _book.Media.MediaType,
+    };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = Id + "|" + ReadListId;
+        if (key == _loadedKey)
+        {
+            return;
+        }
+        _loadedKey = key;
+        _book = null;
+        _notFound = false;
+        RestartToken();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var token = Token;
+        await TryAsync(async () =>
+        {
+            var book = Api.BookAsync(Id, token);
+            var previous = Api.SiblingAsync(Id, false, ReadListId, token);
+            var next = Api.SiblingAsync(Id, true, ReadListId, token);
+            var lists = Api.BookReadListsAsync(Id, token);
+            _book = await book;
+            _notFound = _book is null;
+            _previous = await previous;
+            _next = await next;
+            _readLists = await lists;
+        });
+    }
+
+    private string Context => ReadListId is null ? "" : "readlist=" + Esc(ReadListId);
+
+    private string BookHref(BookDto b) => $"book/{Esc(b.Id)}" + (Context.Length > 0 ? "?" + Context : "");
+
+    private string ReaderHref(int? page)
+    {
+        var query = string.Join("&", new[] { page is { } p ? $"page={p}" : "", Context }.Where(s => s.Length > 0));
+        return $"book/{Esc(_book!.Id)}/read" + (query.Length > 0 ? "?" + query : "");
+    }
+
+    private async Task MarkAsync(bool read)
+    {
+        if (await TryAsync(() => read ? Api.MarkBookReadAsync(Id) : Api.MarkBookUnreadAsync(Id)))
+        {
+            await LoadAsync();
+        }
+    }
+}

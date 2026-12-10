@@ -1,0 +1,794 @@
+@page "/book/{Id}/read"
+@layout ReaderLayout
+@inherits AppComponent
+@implements IAsyncDisposable
+@inject Prefs Prefs
+
+<PageTitle>@(_book is null ? Text.Reader : $"{_book.Metadata.Title} ({CurrentPage}/{PageCount})") · @Text.AppName</PageTitle>
+
+<div class="reader @BgClass @FitClass @(_chrome ? "" : "chrome-hidden")" @ref="_root" tabindex="-1" aria-label="@Text.Reader">
+    @if (_error is not null)
+    {
+        <div class="reader-message" role="alert">
+            <p>@_error</p>
+            <a class="btn" href="@ExitHref">@Text.BackToSeries</a>
+        </div>
+    }
+    else if (_book is null)
+    {
+        <div class="reader-message"><div class="spinner" role="status"><span class="visually-hidden">@Text.Loading</span></div></div>
+    }
+    else if (!_readable)
+    {
+        <div class="reader-message" role="status">
+            <h1>@_book.Metadata.Title</h1>
+            <p>@Text.NotReadable @Text.NotReadableReason(_book.Media.Status, _book.Media.MediaProfile)</p>
+            <div class="btn-row">
+                @if (Session.CanDownload)
+                {
+                    <a class="btn primary" href="@($"api/v1/books/{Esc(_book.Id)}/file")" download><Icon Name="download" /> @Text.Download</a>
+                }
+                <a class="btn" href="@ExitHref">@Text.BackToSeries</a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="viewport">
+            @if (_settings.Mode == ReaderMode.Continuous)
+            {
+                <div class="strip">
+                    @foreach (var page in _pages)
+                    {
+                        @PageView(page, true)
+                    }
+                </div>
+            }
+            else if (_spreads.Count > 0)
+            {
+                var spread = _spreads[_spreadIndex];
+                <div class="spread @(spread.Length > 1 ? "two" : "") @(_settings.Mode == ReaderMode.Double && spread.Length == 1 && IsWide(spread[0]) ? "wide-alone" : "")">
+                    @foreach (var number in Spreads.ScreenOrder(spread, _settings.Direction))
+                    {
+                        @PageView(_pages[number - 1], false)
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="reader-bar reader-top" role="toolbar" aria-label="@Text.Reader">
+            <a class="icon-btn" href="@ExitHref" aria-label="@Text.BackToSeries" title="@Text.BackToSeries"><Icon Name="back" /></a>
+            <div class="reader-title">
+                <strong>@_book.Metadata.Title</strong>
+                <span>@_book.SeriesTitle · #@_book.Metadata.Number</span>
+            </div>
+            <button type="button" class="icon-btn @(_settings.Mode == ReaderMode.Double ? "on" : "")" aria-pressed="@(_settings.Mode == ReaderMode.Double ? "true" : "false")" aria-label="@Text.ModeDouble" title="@Text.ModeDouble (D)" @onclick="ToggleDouble"><Icon Name="double" /></button>
+            <button type="button" class="icon-btn @(_panel == Panel.Settings ? "on" : "")" aria-expanded="@(_panel == Panel.Settings ? "true" : "false")" aria-label="@Text.Settings" title="@Text.Settings" @onclick="() => TogglePanel(Panel.Settings)"><Icon Name="tune" /></button>
+            <button type="button" class="icon-btn" aria-label="@Text.Fullscreen" title="@Text.Fullscreen (F)" @onclick="ToggleFullscreen"><Icon Name="@(_fullscreen ? "fullscreen-exit" : "fullscreen")" /></button>
+            <button type="button" class="icon-btn @(_panel == Panel.Help ? "on" : "")" aria-label="@Text.Shortcuts" title="@Text.Shortcuts (?)" @onclick="() => TogglePanel(Panel.Help)"><Icon Name="help" /></button>
+        </div>
+
+        <div class="reader-bar reader-bottom">
+            <div class="slider-row @(_settings.Direction == ReaderDirection.RightToLeft ? "rtl" : "")">
+                <button type="button" class="icon-btn" aria-label="@Text.PreviousBook" title="@Text.PreviousBook" @onclick="() => OpenSiblingAsync(false)"><Icon Name="@(_settings.Direction == ReaderDirection.RightToLeft ? "last" : "first")" /></button>
+                <label class="visually-hidden" for="page-slider">@Text.PageSlider</label>
+                <input id="page-slider" type="range" min="1" max="@PageCount" step="1" value="@_sliderValue"
+                       aria-valuetext="@Text.ProgressText(_sliderValue, PageCount)" @oninput="SliderInput" @onchange="SliderChange" />
+                <button type="button" class="link-btn page-no" title="@Text.GoToPage (G)" @onclick="() => TogglePanel(Panel.GoTo)">@PageLabel / @PageCount</button>
+                <button type="button" class="icon-btn" aria-label="@Text.NextBook" title="@Text.NextBook" @onclick="() => OpenSiblingAsync(true)"><Icon Name="@(_settings.Direction == ReaderDirection.RightToLeft ? "first" : "last")" /></button>
+            </div>
+            @if (_chrome && _thumbs)
+            {
+                <div class="thumbs @(_settings.Direction == ReaderDirection.RightToLeft ? "rtl" : "")" role="list">
+                    @foreach (var page in _pages)
+                    {
+                        var n = page.Number;
+                        <button type="button" role="listitem" class="@(IsCurrent(n) ? "current" : "")" aria-label="@Text.PageThumb(n)" aria-current="@(IsCurrent(n) ? "page" : null)" @onclick="() => GoToPage(n)" @key="n">
+                            <img src="@PageImages.ThumbnailUrl(_book.Id, n)" alt="" width="54" height="76" loading="lazy" decoding="async" />
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+
+        @if (_panel == Panel.Settings)
+        {
+            <div class="reader-panel no-zone" role="dialog" aria-label="@Text.Settings">
+                <h2>@Text.Settings</h2>
+                <fieldset>
+                    <legend>@Text.ReadingMode</legend>
+                    <div class="seg">
+                        @SegOption("mode", Text.ModeSingle, _settings.Mode == ReaderMode.Single, () => SetMode(ReaderMode.Single))
+                        @SegOption("mode", Text.ModeDouble, _settings.Mode == ReaderMode.Double, () => SetMode(ReaderMode.Double))
+                        @SegOption("mode", Text.ModeContinuous, _settings.Mode == ReaderMode.Continuous, () => SetMode(ReaderMode.Continuous))
+                    </div>
+                    @if (_settings.Mode == ReaderMode.Double)
+                    {
+                        <label class="check"><input type="checkbox" checked="@_settings.CoverAlone" @onchange="ToggleCoverAlone" /> @Text.CoverAlone</label>
+                    }
+                </fieldset>
+                <fieldset>
+                    <legend>@Text.Direction_</legend>
+                    <div class="seg">
+                        @SegOption("dir", Text.DirLtr, _settings.Direction == ReaderDirection.LeftToRight, () => SetDirection(ReaderDirection.LeftToRight))
+                        @SegOption("dir", Text.DirRtl, _settings.Direction == ReaderDirection.RightToLeft, () => SetDirection(ReaderDirection.RightToLeft))
+                        @SegOption("dir", Text.DirVertical, _settings.Direction == ReaderDirection.Vertical, () => SetDirection(ReaderDirection.Vertical))
+                    </div>
+                </fieldset>
+                <fieldset>
+                    <legend>@Text.Fit</legend>
+                    <div class="seg">
+                        @SegOption("fit", Text.FitScreen, _settings.Fit == ReaderFit.Screen, () => SetFit(ReaderFit.Screen))
+                        @SegOption("fit", Text.FitWidth, _settings.Fit == ReaderFit.Width, () => SetFit(ReaderFit.Width))
+                        @SegOption("fit", Text.FitHeight, _settings.Fit == ReaderFit.Height, () => SetFit(ReaderFit.Height))
+                        @SegOption("fit", Text.FitOriginal, _settings.Fit == ReaderFit.Original, () => SetFit(ReaderFit.Original))
+                    </div>
+                </fieldset>
+                <fieldset>
+                    <legend>@Text.Background</legend>
+                    <div class="seg">
+                        @SegOption("bg", Text.BgBlack, _settings.Background == ReaderBackground.Black, () => SetBackground(ReaderBackground.Black))
+                        @SegOption("bg", Text.BgGray, _settings.Background == ReaderBackground.Gray, () => SetBackground(ReaderBackground.Gray))
+                        @SegOption("bg", Text.BgWhite, _settings.Background == ReaderBackground.White, () => SetBackground(ReaderBackground.White))
+                    </div>
+                </fieldset>
+                <label class="check"><input type="checkbox" checked="@_thumbs" @onchange="() => _thumbs = !_thumbs" /> @Text.ShowThumbnails</label>
+            </div>
+        }
+        else if (_panel == Panel.Help)
+        {
+            <div class="reader-panel no-zone" role="dialog" aria-label="@Text.Shortcuts">
+                <h2>@Text.Shortcuts</h2>
+                <dl class="shortcut-list">
+                    @foreach (var (keys, what) in Text.ShortcutList)
+                    {
+                        <dt>@keys</dt><dd>@what</dd>
+                    }
+                </dl>
+            </div>
+        }
+        else if (_panel == Panel.GoTo)
+        {
+            <div class="reader-panel no-zone" role="dialog" aria-label="@Text.GoToPage">
+                <form @onsubmit="SubmitGoTo" @onsubmit:preventDefault>
+                    <div class="field">
+                        <label for="goto-page">@Text.GoToPage (1–@PageCount)</label>
+                        <div class="field-row">
+                            <input id="goto-page" type="number" min="1" max="@PageCount" @bind="_goTo" autofocus />
+                            <button type="submit" class="btn primary">@Text.Go</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        }
+
+        @if (_overlay != Overlay.None)
+        {
+            <div class="reader-overlay no-zone" @onclick="CloseOverlay">
+                <div class="reader-card" role="dialog" aria-modal="true" aria-labelledby="overlay-title" @onclick:stopPropagation>
+                    <h2 id="overlay-title">@(_overlay == Overlay.End ? Text.EndOfBook : Text.StartOfBook)</h2>
+                    @if (_siblingLoading)
+                    {
+                        <div class="spinner"></div>
+                    }
+                    else if (_sibling is { } sibling)
+                    {
+                        <img src="@($"api/v1/books/{Esc(sibling.Id)}/thumbnail")" alt="" width="110" height="147" />
+                        <p><strong>@sibling.Metadata.Title</strong><br /><span class="muted">@sibling.SeriesTitle · #@sibling.Metadata.Number</span></p>
+                    }
+                    else
+                    {
+                        <p class="muted">@(_overlay == Overlay.End ? Text.NoNextBook : Text.NoPreviousBook)</p>
+                    }
+                    <div class="btn-row">
+                        <button type="button" class="btn" @onclick="CloseOverlay">@Text.Close</button>
+                        <a class="btn" href="@ExitHref">@Text.BackToSeries</a>
+                        @if (_sibling is not null)
+                        {
+                            <button type="button" class="btn primary" @onclick="OpenSibling" autofocus>@(_overlay == Overlay.End ? Text.ReadNext : Text.ReadPrevious)</button>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private enum Panel { None, Settings, Help, GoTo }
+    private enum Overlay { None, End, Start }
+
+    [Parameter] public string Id { get; set; } = "";
+    [SupplyParameterFromQuery(Name = "page")] public int? QueryPage { get; set; }
+    [SupplyParameterFromQuery(Name = "readlist")] public string? ReadListId { get; set; }
+
+    private ElementReference _root;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _reader;
+    private DotNetObjectReference<Reader>? _self;
+
+    private BookDto? _book;
+    private List<PageDto> _pages = [];
+    private ReaderSettings _settings = new();
+    private string _seriesId = "";
+    private IReadOnlyList<int[]> _spreads = [];
+    private int _spreadIndex;
+    private int _continuousPage = 1;
+    private int _sliderValue = 1;
+    private bool _readable;
+    private string? _error;
+    private string? _loadedId;
+    private readonly Dictionary<int, int> _retries = [];
+
+    private bool _chrome = true;
+    private bool _thumbs = true;
+    private bool _fullscreen;
+    private Panel _panel;
+    private Overlay _overlay;
+    private BookDto? _sibling;
+    private bool _siblingLoading;
+    private int? _goTo;
+    private bool _jsOptionsDirty = true;
+    private bool _scrollToCurrent;
+    private bool _resetScroll;
+    private CancellationTokenSource? _hideChrome;
+
+    private static string Esc(string v) => Uri.EscapeDataString(v);
+
+    private int PageCount => _pages.Count;
+
+    private int CurrentPage => _settings.Mode == ReaderMode.Continuous
+        ? _continuousPage
+        : _spreads.Count == 0 ? 1 : _spreads[_spreadIndex][0];
+
+    /// <summary>The last page on screen: what progress records</summary>
+    private int LastVisiblePage => _settings.Mode == ReaderMode.Continuous
+        ? _continuousPage
+        : _spreads.Count == 0 ? 1 : _spreads[_spreadIndex][^1];
+
+    private string PageLabel => _settings.Mode != ReaderMode.Continuous && _spreads.Count > 0 && _spreads[_spreadIndex].Length > 1
+        ? $"{_spreads[_spreadIndex][0]}–{_spreads[_spreadIndex][1]}"
+        : CurrentPage.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private bool IsCurrent(int n) => _settings.Mode == ReaderMode.Continuous ? n == _continuousPage : _spreads.Count > 0 && Array.IndexOf(_spreads[_spreadIndex], n) >= 0;
+
+    private bool IsWide(int n) => n >= 1 && n <= _pages.Count && new PageSize(_pages[n - 1].Width, _pages[n - 1].Height).IsWide;
+
+    private string BgClass => _settings.Background switch { ReaderBackground.Gray => "bg-gray", ReaderBackground.White => "bg-white", _ => "bg-black" };
+
+    private string FitClass => _settings.Fit switch { ReaderFit.Width => "fit-width", ReaderFit.Height => "fit-height", ReaderFit.Original => "fit-original", _ => "fit-screen" };
+
+    private string Context => ReadListId is null ? "" : "readlist=" + Esc(ReadListId);
+
+    private string ExitHref => $"book/{Esc(Id)}" + (Context.Length > 0 ? "?" + Context : "");
+
+    private RenderFragment PageView(PageDto page, bool lazy) => __builder =>
+    {
+        var n = page.Number;
+        var known = page.Width > 0 && page.Height > 0;
+        _retries.TryGetValue(n, out var retry);
+        <div class="page @(known ? "" : "unknown-size")" data-page="@n" @key="n">
+            <img class="page-img" src="@PageImages.Url(Id, n, page.MediaType, retry)" alt="@Text.PageAlt(n)" data-page="@n" draggable="false"
+                 width="@(known ? page.Width : null)" height="@(known ? page.Height : null)" loading="@(lazy ? "lazy" : "eager")" decoding="async" />
+            <div class="page-error no-zone">
+                <span>@Text.ImageFailed</span>
+                <button type="button" class="btn" @onclick="() => RetryPage(n)">@Text.Retry</button>
+            </div>
+        </div>
+    };
+
+    private RenderFragment SegOption(string group, string label, bool selected, Action onSelect) => __builder =>
+    {
+        <label><input type="radio" name="@group" checked="@selected" @onchange="onSelect" /><span>@label</span></label>
+    };
+
+    // ---------- loading ----------
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedId == Id)
+        {
+            // only the query changed (our own replace, or back/forward): follow an explicit page
+            if (QueryPage is { } p && _readable && p != CurrentPage && p >= 1 && p <= PageCount)
+            {
+                GoToPage(p, updateUrl: false);
+            }
+            return;
+        }
+        // Reset the state before the first await: Blazor renders during the flush, and the old
+        // book's pages must not be requested under the new book id (page numbers out of range).
+        _loadedId = Id;
+        _book = null;
+        _pages = [];
+        _spreads = [];
+        _spreadIndex = 0;
+        _readable = false;
+        await FlushProgressAsync();
+        _error = null;
+        _overlay = Overlay.None;
+        _panel = Panel.None;
+        _retries.Clear();
+        var token = RestartToken();
+        try
+        {
+            var bookTask = Api.BookAsync(Id, token);
+            var book = await bookTask;
+            if (book is null)
+            {
+                _error = Text.NotFoundText;
+                return;
+            }
+            _readable = book.Media.Status == "READY" && book.Media.PagesCount > 0 && book.Media.MediaProfile is "DIVINA" or "";
+            var series = Api.SeriesAsync(book.SeriesId, token);
+            var pages = _readable ? await Api.PagesAsync(Id, token) : [];
+            var readingDirection = (await series)?.Metadata.ReadingDirection ?? "";
+            _seriesId = book.SeriesId;
+            _settings = await Prefs.ReaderSettingsAsync(book.SeriesId, readingDirection);
+            _pages = pages;
+            _readable = _readable && _pages.Count > 0;
+            _book = book;
+            RebuildSpreads();
+
+            var start = QueryPage is { } q && q >= 1 && q <= PageCount ? q
+                : book.ReadProgress is { Completed: false } rp ? Math.Clamp(rp.Page, 1, Math.Max(1, PageCount))
+                : 1;
+            GoToPage(start, updateUrl: false, saveProgress: false);
+            ShowChrome();
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _error = e is ApiException { Status: System.Net.HttpStatusCode.NotFound } ? Text.NotFoundText : Text.ErrorRequest(e.Message);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_reader is null && _book is not null && _readable)
+        {
+            _module ??= await Interop.ImportAsync("./js/reader.js");
+            if (_module is null)
+            {
+                return;
+            }
+            _self ??= DotNetObjectReference.Create(this);
+            try
+            {
+                _reader = await _module.InvokeAsync<IJSObjectReference>("createReader", _root, _self);
+            }
+            catch (JSException)
+            {
+                return;
+            }
+            _jsOptionsDirty = true;
+        }
+        if (_reader is null)
+        {
+            return;
+        }
+        if (_jsOptionsDirty)
+        {
+            _jsOptionsDirty = false;
+            await Interop.CallOnAsync(_reader, "setOptions", _settings.Mode == ReaderMode.Continuous, _settings.Direction == ReaderDirection.Vertical);
+            if (_settings.Mode == ReaderMode.Continuous)
+            {
+                _scrollToCurrent = true;
+            }
+        }
+        if (_scrollToCurrent)
+        {
+            _scrollToCurrent = false;
+            await Interop.CallOnAsync(_reader, "scrollToPage", _continuousPage);
+        }
+        if (_resetScroll)
+        {
+            _resetScroll = false;
+            await Interop.CallOnAsync(_reader, "resetScroll", false);
+        }
+    }
+
+    private void RebuildSpreads()
+    {
+        var sizes = _pages.Select(p => new PageSize(p.Width, p.Height)).ToList();
+        _spreads = Spreads.Build(sizes, _settings.Mode == ReaderMode.Double, _settings.CoverAlone);
+    }
+
+    // ---------- navigation ----------
+
+    private void GoToPage(int page) => GoToPage(page, updateUrl: true);
+
+    private void GoToPage(int page, bool updateUrl, bool saveProgress = true)
+    {
+        if (PageCount == 0)
+        {
+            return;
+        }
+        page = Math.Clamp(page, 1, PageCount);
+        _overlay = Overlay.None;
+        if (_settings.Mode == ReaderMode.Continuous)
+        {
+            _continuousPage = page;
+            _scrollToCurrent = true;
+        }
+        else
+        {
+            _spreadIndex = Spreads.IndexOf(_spreads, page);
+            _resetScroll = true;
+        }
+        AfterPageChange(updateUrl, saveProgress);
+    }
+
+    private void AfterPageChange(bool updateUrl, bool saveProgress)
+    {
+        _sliderValue = CurrentPage;
+        _ = PreloadAsync();
+        if (saveProgress)
+        {
+            _ = QueueProgressAsync();
+        }
+        if (updateUrl)
+        {
+            var query = $"page={CurrentPage}" + (Context.Length > 0 ? "&" + Context : "");
+            Nav.NavigateTo($"book/{Esc(Id)}/read?{query}", replace: true);
+        }
+    }
+
+    private void Next()
+    {
+        if (_overlay == Overlay.End)
+        {
+            OpenSibling();
+            return;
+        }
+        if (_settings.Mode == ReaderMode.Continuous)
+        {
+            if (_continuousPage >= PageCount)
+            {
+                _ = ShowOverlayAsync(Overlay.End);
+                return;
+            }
+            GoToPage(_continuousPage + 1);
+            return;
+        }
+        if (_spreadIndex >= _spreads.Count - 1)
+        {
+            _ = ShowOverlayAsync(Overlay.End);
+            return;
+        }
+        _spreadIndex++;
+        _resetScroll = true;
+        AfterPageChange(true, true);
+    }
+
+    private void Previous()
+    {
+        if (_overlay == Overlay.Start)
+        {
+            OpenSibling();
+            return;
+        }
+        if (_overlay == Overlay.End)
+        {
+            _overlay = Overlay.None;
+            return;
+        }
+        if (_settings.Mode == ReaderMode.Continuous)
+        {
+            if (_continuousPage <= 1)
+            {
+                _ = ShowOverlayAsync(Overlay.Start);
+                return;
+            }
+            GoToPage(_continuousPage - 1);
+            return;
+        }
+        if (_spreadIndex == 0)
+        {
+            _ = ShowOverlayAsync(Overlay.Start);
+            return;
+        }
+        _spreadIndex--;
+        _resetScroll = true;
+        AfterPageChange(true, true);
+    }
+
+    private async Task ShowOverlayAsync(Overlay overlay)
+    {
+        _overlay = overlay;
+        _sibling = null;
+        _siblingLoading = true;
+        StateHasChanged();
+        try
+        {
+            _sibling = await Api.SiblingAsync(Id, overlay == Overlay.End, ReadListId, Token);
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException or OperationCanceledException)
+        {
+            _sibling = null;
+        }
+        _siblingLoading = false;
+        StateHasChanged();
+    }
+
+    private async Task OpenSiblingAsync(bool next)
+    {
+        await ShowOverlayAsync(next ? Overlay.End : Overlay.Start);
+    }
+
+    private void OpenSibling()
+    {
+        if (_sibling is not { } sibling)
+        {
+            return;
+        }
+        var forward = _overlay == Overlay.End;
+        _overlay = Overlay.None;
+        // going back opens the previous book at its saved place (or its start); forward always starts at page 1
+        var query = forward ? "page=1" : sibling.ReadProgress is { Completed: false } ? "" : "page=1";
+        if (Context.Length > 0)
+        {
+            query += (query.Length > 0 ? "&" : "") + Context;
+        }
+        Nav.NavigateTo($"book/{Esc(sibling.Id)}/read" + (query.Length > 0 ? "?" + query : ""));
+    }
+
+    private void CloseOverlay() => _overlay = Overlay.None;
+
+    private void SliderInput(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value as string, out var v))
+        {
+            _sliderValue = v;
+        }
+    }
+
+    private void SliderChange(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value as string, out var v))
+        {
+            GoToPage(v);
+        }
+    }
+
+    private void SubmitGoTo()
+    {
+        if (_goTo is { } page)
+        {
+            GoToPage(page);
+            _panel = Panel.None;
+        }
+    }
+
+    private void RetryPage(int page)
+    {
+        _retries[page] = (_retries.TryGetValue(page, out var r) ? r : 0) + 1;
+    }
+
+    // ---------- settings ----------
+
+    private void TogglePanel(Panel panel)
+    {
+        _panel = _panel == panel ? Panel.None : panel;
+        if (_panel == Panel.GoTo)
+        {
+            _goTo = CurrentPage;
+        }
+        ShowChrome();
+    }
+
+    private void SetMode(ReaderMode mode)
+    {
+        var page = CurrentPage;
+        _settings = _settings with { Mode = mode };
+        RebuildSpreads();
+        _jsOptionsDirty = true;
+        GoToPage(page, updateUrl: false, saveProgress: false);
+        _ = SaveSettingsAsync();
+    }
+
+    private void ToggleDouble() => SetMode(_settings.Mode == ReaderMode.Double ? ReaderMode.Single : ReaderMode.Double);
+
+    private void ToggleCoverAlone()
+    {
+        var page = CurrentPage;
+        _settings = _settings with { CoverAlone = !_settings.CoverAlone };
+        RebuildSpreads();
+        GoToPage(page, updateUrl: false, saveProgress: false);
+        _ = SaveSettingsAsync();
+    }
+
+    private void SetDirection(ReaderDirection direction)
+    {
+        _settings = _settings with { Direction = direction };
+        _jsOptionsDirty = true;
+        _ = SaveSettingsAsync();
+    }
+
+    private void SetFit(ReaderFit fit)
+    {
+        _settings = _settings with { Fit = fit };
+        if (_settings.Mode == ReaderMode.Continuous)
+        {
+            _scrollToCurrent = true;
+        }
+        _ = SaveSettingsAsync();
+    }
+
+    private void SetBackground(ReaderBackground background)
+    {
+        _settings = _settings with { Background = background };
+        _ = SaveSettingsAsync();
+    }
+
+    private Task SaveSettingsAsync() => _seriesId.Length == 0 ? Task.CompletedTask : Prefs.SaveReaderSettingsAsync(_seriesId, _settings);
+
+    private async Task ToggleFullscreen() => await Interop.CallOnAsync(_reader, "toggleFullscreen");
+
+    private void ShowChrome()
+    {
+        _chrome = true;
+        _hideChrome?.Cancel();
+        _hideChrome = new CancellationTokenSource();
+        _ = HideChromeLaterAsync(_hideChrome.Token);
+    }
+
+    private async Task HideChromeLaterAsync(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(3500, token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        if (_panel == Panel.None && _overlay == Overlay.None && !token.IsCancellationRequested)
+        {
+            _chrome = false;
+            StateHasChanged();
+        }
+    }
+
+    private void ToggleChrome()
+    {
+        _hideChrome?.Cancel();
+        _chrome = !_chrome;
+        if (!_chrome)
+        {
+            _panel = Panel.None;
+        }
+    }
+
+    // ---------- preloading and progress ----------
+
+    private async Task PreloadAsync()
+    {
+        if (_reader is null || _settings.Mode == ReaderMode.Continuous || _book is null)
+        {
+            return;
+        }
+        var urls = Spreads.PreloadPages(_spreads, _spreadIndex, PageCount)
+            .Select(n => PageImages.Url(Id, n, _pages[n - 1].MediaType, _retries.GetValueOrDefault(n)))
+            .ToArray();
+        await Interop.CallOnAsync(_reader, "preload", new object[] { urls });
+    }
+
+    private async Task QueueProgressAsync()
+    {
+        if (_reader is null || _book is null)
+        {
+            return;
+        }
+        var page = LastVisiblePage;
+        await Interop.CallOnAsync(_reader, "queueProgress", $"api/v1/books/{Esc(Id)}/read-progress", page, page >= PageCount);
+    }
+
+    private Task FlushProgressAsync() => Interop.CallOnAsync(_reader, "flushProgress");
+
+    // ---------- input from reader.js ----------
+
+    [JSInvokable]
+    public void OnKey(string key, bool shift)
+    {
+        var action = ReaderInput.Key(key, shift, _settings.Direction);
+        if (action == ReaderAction.Exit && (_panel != Panel.None || _overlay != Overlay.None))
+        {
+            _panel = Panel.None;
+            _overlay = Overlay.None;
+            StateHasChanged();
+            return;
+        }
+        Do(action);
+    }
+
+    [JSInvokable]
+    public void OnZone(string zone) => Do(ReaderInput.Zone(zone, _settings.Direction), fromPointer: true);
+
+    [JSInvokable]
+    public void OnSwipe(string movement) => Do(ReaderInput.Swipe(movement, _settings.Direction), fromPointer: true);
+
+    [JSInvokable]
+    public void OnWheel(int direction) => Do(direction > 0 ? ReaderAction.Next : ReaderAction.Previous);
+
+    [JSInvokable]
+    public void OnVisiblePage(int page)
+    {
+        if (_settings.Mode != ReaderMode.Continuous || page == _continuousPage || page < 1 || page > PageCount)
+        {
+            return;
+        }
+        _continuousPage = page;
+        AfterPageChange(true, true);
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void OnImageError(int page)
+    {
+        // the page shows its retry button (CSS); nothing else to do
+    }
+
+    [JSInvokable]
+    public void OnFullscreenChanged(bool fullscreen)
+    {
+        _fullscreen = fullscreen;
+        StateHasChanged();
+    }
+
+    private void Do(ReaderAction action, bool fromPointer = false)
+    {
+        if (_book is null || !_readable)
+        {
+            if (action == ReaderAction.Exit)
+            {
+                Nav.NavigateTo(ExitHref);
+            }
+            return;
+        }
+        if (fromPointer && _panel != Panel.None && action != ReaderAction.ToggleToolbar)
+        {
+            // a tap outside an open panel closes it instead of turning the page
+            _panel = Panel.None;
+            StateHasChanged();
+            return;
+        }
+        switch (action)
+        {
+            case ReaderAction.Next: Next(); break;
+            case ReaderAction.Previous: Previous(); break;
+            case ReaderAction.First: GoToPage(1); break;
+            case ReaderAction.Last: GoToPage(PageCount); break;
+            case ReaderAction.ToggleToolbar: ToggleChrome(); break;
+            case ReaderAction.Fullscreen: _ = ToggleFullscreen(); break;
+            case ReaderAction.Exit: Nav.NavigateTo(ExitHref); break;
+            case ReaderAction.ToggleDouble: ToggleDouble(); break;
+            case ReaderAction.ToggleContinuous: SetMode(_settings.Mode == ReaderMode.Continuous ? ReaderMode.Single : ReaderMode.Continuous); break;
+            case ReaderAction.CycleDirection: SetDirection(_settings.Direction switch { ReaderDirection.LeftToRight => ReaderDirection.RightToLeft, ReaderDirection.RightToLeft => ReaderDirection.Vertical, _ => ReaderDirection.LeftToRight }); break;
+            case ReaderAction.CycleFit: SetFit(_settings.Fit switch { ReaderFit.Screen => ReaderFit.Width, ReaderFit.Width => ReaderFit.Height, ReaderFit.Height => ReaderFit.Original, _ => ReaderFit.Screen }); break;
+            case ReaderAction.GoTo: TogglePanel(Panel.GoTo); break;
+            case ReaderAction.Help: TogglePanel(Panel.Help); break;
+            default: return;
+        }
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _hideChrome?.Cancel();
+        await Interop.DisposeObjectAsync(_reader);
+        if (_module is not null)
+        {
+            try
+            {
+                await _module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+        _self?.Dispose();
+        Dispose();
+    }
+}

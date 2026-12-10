@@ -1,0 +1,410 @@
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats;
+using SixLabors.ImageSharp.Formats.Jpeg;
+using SixLabors.ImageSharp.Formats.Png;
+using SixLabors.ImageSharp.Formats.Webp;
+using SixLabors.ImageSharp.PixelFormats;
+using SixLabors.ImageSharp.Processing;
+
+namespace StripWolf.Server.Core.Images;
+
+/// <summary>
+/// Thumbnails, format conversion and identification of page images with ImageSharp.
+/// <para>
+/// Guards: every image is identified (header only) before it is decoded, and refused with an
+/// <see cref="ImageTooLargeException"/> when it has more than <see cref="ImageServiceOptions.MaxImagePixels"/> pixels or the
+/// source has more than <see cref="ImageServiceOptions.MaxSourceBytes"/> bytes. Decoding/encoding is limited to
+/// <see cref="ImageServiceOptions.MaxConcurrency"/> operations at a time; callers beyond that wait (cancellable).
+/// Only the first frame of animated images is decoded.
+/// </para>
+/// <para>
+/// Memory: the service has its own ImageSharp configuration whose buffer pool is capped at
+/// <see cref="ImageServiceOptions.MemoryPoolMegabytes"/>, and the pool is released after
+/// <see cref="ImageServiceOptions.ReleaseRetainedResourcesAfter"/> without work (not after every image, which would
+/// throw the pool away in the middle of a burst such as a library scan).
+/// </para>
+/// Thread-safe; meant to be a singleton.
+/// </summary>
+public sealed class ImageService : IDisposable
+{
+    private readonly ImageServiceOptions _options;
+    private readonly Configuration _configuration;
+    private readonly SemaphoreSlim _workers;
+    private readonly Timer _releaseTimer;
+    private int _active;
+    private bool _disposed;
+
+    /// <summary>Creates the service.</summary>
+    public ImageService(ImageServiceOptions? options = null)
+    {
+        _options = options ?? new ImageServiceOptions();
+        ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaxConcurrency, 1, nameof(options));
+        ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaxImagePixels, 1, nameof(options));
+        _configuration = ImageSharpConfigurations.Create(_options.MemoryPoolMegabytes);
+        _workers = new SemaphoreSlim(_options.MaxConcurrency, _options.MaxConcurrency);
+        _releaseTimer = new Timer(_ => ReleaseIfIdle(), null, Timeout.Infinite, Timeout.Infinite);
+    }
+
+    /// <summary>The settings in use.</summary>
+    public ImageServiceOptions Options => _options;
+
+    /// <summary>
+    /// Creates a cover thumbnail exactly like the StripWolf client: EXIF auto-orient, scaled with Lanczos3 to fit into
+    /// <paramref name="maxWidth"/> × <paramref name="maxHeight"/> (keeping the aspect ratio, never upscaling), flattened on
+    /// white and written as JPEG (quality <see cref="ImageServiceOptions.ThumbnailJpegQuality"/>).
+    /// </summary>
+    /// <returns>The size of the written thumbnail and its media type (<c>image/jpeg</c>).</returns>
+    /// <exception cref="ImageTooLargeException">The image exceeds the pixel or byte limit.</exception>
+    /// <exception cref="InvalidDataException">The source is not an image ImageSharp can decode.</exception>
+    public async Task<ImageDetails> CreateThumbnailAsync(Stream source, Stream destination, int maxWidth, int maxHeight, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(destination);
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxWidth, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxHeight, 1);
+
+        return await RunAsync(source, destination, cancellationToken, (input, info, output) =>
+        {
+            // Let the decoder scale down while decoding (JPEG uses a scaled IDCT) instead of decoding a 4000x6000 scan
+            // (~96 MB as Rgba32) and resizing afterwards. A square box, so an EXIF rotation can't make it too small.
+            var maxSide = Math.Max(maxWidth, maxHeight);
+            var decoderOptions = new DecoderOptions
+            {
+                Configuration = _configuration,
+                MaxFrames = 1,
+                TargetSize = info.Width > maxSide || info.Height > maxSide ? new Size(maxSide, maxSide) : null,
+            };
+
+            using var image = Image.Load<Rgba32>(decoderOptions, input);
+            image.Mutate(context => context.AutoOrient());
+
+            if (image.Width > maxWidth || image.Height > maxHeight)
+            {
+                image.Mutate(context => context.Resize(new ResizeOptions
+                {
+                    Mode = ResizeMode.Max,
+                    Size = new Size(maxWidth, maxHeight),
+                    Sampler = KnownResamplers.Lanczos3,
+                }));
+            }
+
+            using var flattened = Flatten(image);
+            flattened.Save(output, new JpegEncoder { Quality = _options.ThumbnailJpegQuality });
+            return new ImageDetails(flattened.Width, flattened.Height, "image/jpeg");
+        }).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Converts an image to JPEG, PNG or WebP (for pages a browser cannot show, e.g. TIFF). The orientation is kept as stored
+    /// (the EXIF orientation travels with the metadata); for JPEG transparency is flattened onto white.
+    /// </summary>
+    /// <returns>The size of the written image and its media type.</returns>
+    /// <exception cref="ImageTooLargeException">The image exceeds the pixel or byte limit.</exception>
+    /// <exception cref="InvalidDataException">The source is not an image ImageSharp can decode.</exception>
+    public async Task<ImageDetails> ConvertAsync(Stream source, Stream destination, ImageTargetFormat target, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(destination);
+
+        return await RunAsync(source, destination, cancellationToken, (input, _, output) =>
+        {
+            var decoderOptions = new DecoderOptions { Configuration = _configuration, MaxFrames = 1 };
+            using var image = Image.Load<Rgba32>(decoderOptions, input);
+            switch (target)
+            {
+                case ImageTargetFormat.Jpeg:
+                    using (var flattened = Flatten(image))
+                    {
+                        flattened.Metadata.ExifProfile = image.Metadata.ExifProfile;
+                        flattened.Save(output, new JpegEncoder { Quality = _options.ConvertJpegQuality });
+                    }
+
+                    return new ImageDetails(image.Width, image.Height, "image/jpeg");
+                case ImageTargetFormat.Png:
+                    image.Save(output, new PngEncoder());
+                    return new ImageDetails(image.Width, image.Height, "image/png");
+                case ImageTargetFormat.Webp:
+                    image.Save(output, new WebpEncoder { Quality = _options.ConvertWebpQuality, FileFormat = WebpFileFormatType.Lossy });
+                    return new ImageDetails(image.Width, image.Height, "image/webp");
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(target), target, null);
+            }
+        }).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Verifies that <paramref name="source"/> is a complete, decodable image within the pixel and byte limits by decoding its
+    /// first frame (for uploads that are stored as they are). Nothing is written.
+    /// </summary>
+    /// <returns>The dimensions and the media type of the image.</returns>
+    /// <exception cref="ImageTooLargeException">The image exceeds the pixel or byte limit.</exception>
+    /// <exception cref="InvalidDataException">The content is not an image ImageSharp can decode, or it is truncated or corrupt.</exception>
+    public async Task<ImageDetails> VerifyAsync(Stream source, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return await RunAsync(source, Stream.Null, cancellationToken, (input, info, _) =>
+        {
+            var decoderOptions = new DecoderOptions { Configuration = _configuration, MaxFrames = 1 };
+            using var image = Image.Load<Rgba32>(decoderOptions, input);
+            return new ImageDetails(image.Width, image.Height, info.MediaType);
+        }).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Composes up to four images into a 2×2 mosaic of <paramref name="width"/> × <paramref name="height"/> (Komga's read list and
+    /// collection posters): each image is scaled to fit a quarter (keeping its aspect ratio) and drawn at the top-left of its quarter
+    /// on a black background. Images that cannot be decoded or exceed the limits leave their quarter empty. Written as JPEG.
+    /// </summary>
+    public async Task<ImageDetails> CreateMosaicAsync(IReadOnlyList<byte[]> sources, Stream destination, int width, int height, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        ArgumentNullException.ThrowIfNull(destination);
+        ArgumentOutOfRangeException.ThrowIfLessThan(width, 2);
+        ArgumentOutOfRangeException.ThrowIfLessThan(height, 2);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        await _workers.WaitAsync(cancellationToken).ConfigureAwait(false);
+        Interlocked.Increment(ref _active);
+        try
+        {
+            using var output = new MemoryStream();
+            await Task.Run(() =>
+            {
+                using var mosaic = new Image<Rgba32>(_configuration, width, height, Color.Black.ToPixel<Rgba32>());
+                var cellWidth = width / 2;
+                var cellHeight = height / 2;
+                for (var index = 0; index < Math.Min(4, sources.Count); index++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var data = sources[index];
+                    if (data.Length == 0 || data.Length > _options.MaxSourceBytes)
+                    {
+                        continue;
+                    }
+                    try
+                    {
+                        using var input = new MemoryStream(data, false);
+                        var info = IdentifyCore(input, _configuration);
+                        if (info is null || (long)info.Value.Width * info.Value.Height > _options.MaxImagePixels)
+                        {
+                            continue;
+                        }
+                        input.Position = 0;
+                        var maxSide = Math.Max(cellWidth, cellHeight);
+                        var decoderOptions = new DecoderOptions
+                        {
+                            Configuration = _configuration,
+                            MaxFrames = 1,
+                            TargetSize = info.Value.Width > maxSide || info.Value.Height > maxSide ? new Size(maxSide, maxSide) : null,
+                        };
+                        using var tile = Image.Load<Rgba32>(decoderOptions, input);
+                        tile.Mutate(context => context.AutoOrient().Resize(new ResizeOptions
+                        {
+                            Mode = ResizeMode.Max,
+                            Size = new Size(cellWidth, cellHeight),
+                            Sampler = KnownResamplers.Lanczos3,
+                        }));
+                        var x = index % 2 * cellWidth;
+                        var y = index / 2 * cellHeight;
+                        mosaic.Mutate(context => context.DrawImage(tile, new Point(x, y), 1f));
+                    }
+                    catch (Exception exception) when (IsImageFormatException(exception))
+                    {
+                        // leave the quarter empty
+                    }
+                }
+                mosaic.Save(output, new JpegEncoder { Quality = _options.ThumbnailJpegQuality });
+            }, cancellationToken).ConfigureAwait(false);
+            output.Position = 0;
+            await output.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
+            return new ImageDetails(width, height, "image/jpeg");
+        }
+        finally
+        {
+            _workers.Release();
+            if (Interlocked.Decrement(ref _active) == 0 && !_disposed)
+            {
+                try
+                {
+                    _releaseTimer.Change(_options.ReleaseRetainedResourcesAfter, Timeout.InfiniteTimeSpan);
+                }
+                catch (ObjectDisposedException)
+                {
+                    // Disposed concurrently: nothing to schedule
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Reads the dimensions and format from the image header without decoding the pixels. Does not take a worker slot.
+    /// A non-seekable source may be read to its end.
+    /// </summary>
+    /// <returns>The details, or null when the content is not an image ImageSharp recognizes.</returns>
+    public ImageDetails? Identify(Stream source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return IdentifyCore(source, _configuration);
+    }
+
+    /// <summary>Like <see cref="Identify(Stream)"/>, from bytes already in memory (a prefix can be enough for most formats).</summary>
+    public static ImageDetails? Identify(ReadOnlySpan<byte> data)
+    {
+        try
+        {
+            var info = Image.Identify(ImageSharpConfigurations.DetectionOptions, data);
+            return ToDetails(info);
+        }
+        catch (Exception exception) when (IsImageFormatException(exception))
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Returns ImageSharp's pooled buffers to the operating system now (also done automatically when idle).</summary>
+    public void ReleaseRetainedResources() => _configuration.MemoryAllocator.ReleaseRetainedResources();
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _releaseTimer.Dispose();
+        _workers.Dispose();
+        ReleaseRetainedResources();
+    }
+
+    private async Task<ImageDetails> RunAsync(Stream source, Stream destination, CancellationToken cancellationToken, Func<Stream, ImageDetails, Stream, ImageDetails> work)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        await _workers.WaitAsync(cancellationToken).ConfigureAwait(false);
+        Interlocked.Increment(ref _active);
+        try
+        {
+            var input = await GetSeekableSourceAsync(source, cancellationToken).ConfigureAwait(false);
+            var ownsInput = !ReferenceEquals(input, source);
+            try
+            {
+                var start = input.Position;
+                var info = IdentifyCore(input, _configuration) ?? throw new InvalidDataException("The content is not a supported image.");
+                if ((long)info.Width * info.Height > _options.MaxImagePixels)
+                {
+                    throw new ImageTooLargeException($"The image has {info.Width}x{info.Height} pixels, more than the limit of {_options.MaxImagePixels}.");
+                }
+
+                input.Position = start;
+                using var output = new MemoryStream();
+                var result = await Task.Run(() => Decode(() => work(input, info, output)), cancellationToken).ConfigureAwait(false);
+                output.Position = 0;
+                await output.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
+                return result;
+            }
+            finally
+            {
+                if (ownsInput)
+                {
+                    await input.DisposeAsync().ConfigureAwait(false);
+                }
+            }
+        }
+        finally
+        {
+            _workers.Release();
+            if (Interlocked.Decrement(ref _active) == 0 && !_disposed)
+            {
+                try
+                {
+                    _releaseTimer.Change(_options.ReleaseRetainedResourcesAfter, Timeout.InfiniteTimeSpan);
+                }
+                catch (ObjectDisposedException)
+                {
+                    // Disposed concurrently: nothing to schedule
+                }
+            }
+        }
+    }
+
+    /// <summary>Maps ImageSharp's decode failures to <see cref="InvalidDataException"/>.</summary>
+    private static ImageDetails Decode(Func<ImageDetails> work)
+    {
+        try
+        {
+            return work();
+        }
+        catch (Exception exception) when (IsImageFormatException(exception))
+        {
+            throw new InvalidDataException("The image could not be decoded: " + exception.Message, exception);
+        }
+    }
+
+    private async Task<Stream> GetSeekableSourceAsync(Stream source, CancellationToken cancellationToken)
+    {
+        if (source.CanSeek)
+        {
+            if (source.Length - source.Position > _options.MaxSourceBytes)
+            {
+                throw new ImageTooLargeException($"The image is larger than the limit of {_options.MaxSourceBytes} bytes.");
+            }
+
+            return source;
+        }
+
+        var buffer = new MemoryStream();
+        var chunk = new byte[81920];
+        int read;
+        while ((read = await source.ReadAsync(chunk, cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            if (buffer.Length + read > _options.MaxSourceBytes)
+            {
+                await buffer.DisposeAsync().ConfigureAwait(false);
+                throw new ImageTooLargeException($"The image is larger than the limit of {_options.MaxSourceBytes} bytes.");
+            }
+
+            buffer.Write(chunk, 0, read);
+        }
+
+        buffer.Position = 0;
+        return buffer;
+    }
+
+    private static ImageDetails? IdentifyCore(Stream source, Configuration configuration)
+    {
+        try
+        {
+            var info = Image.Identify(new DecoderOptions { Configuration = configuration, SkipMetadata = true, MaxFrames = 1 }, source);
+            return ToDetails(info);
+        }
+        catch (Exception exception) when (IsImageFormatException(exception))
+        {
+            return null;
+        }
+    }
+
+    private static ImageDetails? ToDetails(ImageInfo info)
+    {
+        var mediaType = info.Metadata.DecodedImageFormat?.DefaultMimeType;
+        return mediaType is null ? null : new ImageDetails(info.Width, info.Height, mediaType);
+    }
+
+    private static bool IsImageFormatException(Exception exception) =>
+        exception is UnknownImageFormatException or InvalidImageContentException or NotSupportedException or ImageFormatException;
+
+    private Image<Rgba32> Flatten(Image<Rgba32> image)
+    {
+        var flattened = new Image<Rgba32>(_configuration, image.Width, image.Height, Color.White.ToPixel<Rgba32>());
+        flattened.Mutate(context => context.DrawImage(image, 1f));
+        return flattened;
+    }
+
+    private void ReleaseIfIdle()
+    {
+        if (Volatile.Read(ref _active) == 0 && !_disposed)
+        {
+            ReleaseRetainedResources();
+        }
+    }
+}
