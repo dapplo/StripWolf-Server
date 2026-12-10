@@ -4,8 +4,10 @@ A Playwright script that drives the real browser client against a running, publi
 scan, home, the library grid with filters and sorting, series and book pages, the reader (keys, click zones, double
 page, right-to-left, continuous, progress resume, next book), search, collections and read lists, the metadata editors,
 the account page (password change, API key), a restricted user and sign-out, ComicInfo page data (types, a declared double
-page, bookmarks, a FrontCover that is not the first image, the book details block and the character search), with
-screenshots at 1280x800 and 390x844.
+page, bookmarks, a FrontCover that is not the first image, the book details block and the character search), uploads (a
+writable library created by the server, the Upload role in the users admin, a ~30 MB comic sent in chunks with pause and
+resume, a file refused by name and one refused by content, replacing a file in place, superseding a book of the read-only
+library and bringing it back, deleting files, the upload page on a phone), with screenshots at 1280x800 and 390x844.
 
 Every step fails on a console error, a CSP violation, a failed request or an HTTP error that the step did not provoke on
 purpose (`allow(status, pathPattern)` in `steps.js` lists the expected ones, each with the reason).
@@ -15,7 +17,8 @@ It is not part of `dotnet test`: it needs a published server, a generated librar
 ## Run
 
 ```sh
-# 1. a library: 4 generated series (19 CBZ with ComicInfo, a manga, spreads, one book with a ComicInfo <Pages> list), the CBR/CB7 fixtures, a PDF, and a kids library
+# 1. a library: 4 generated series (19 CBZ with ComicInfo, a manga, spreads, one book with a ComicInfo <Pages> list), the CBR/CB7 fixtures, a PDF, and a kids library;
+#    plus /tmp/e2e-lib/upload-src (files for the upload step). The run creates the writable library /tmp/e2e-lib/uploads itself.
 dotnet run --project tests/e2e/libgen -c Release -- /tmp/e2e-lib/comics /tmp/e2e-lib/kids tests/StripWolf.Server.Tests/Core/Fixtures
 
 # 2. a fresh server (an unclaimed data directory) that may read /tmp/e2e-lib
@@ -30,4 +33,4 @@ node tests/e2e/e2e.js http://127.0.0.1:5280 /tmp/e2e-lib/comics /tmp/e2e-lib/kid
 state from earlier ones, so keep the prefix they need). The exit code is 0 only when every step passed and no problem
 was recorded; a failing step leaves `/tmp/e2e-fail-<step>.png`.
 
-The run claims the server, so start each run with an empty data directory.
+The run claims the server and creates `/tmp/e2e-lib/uploads`, so start each run with an empty data directory and without that folder.

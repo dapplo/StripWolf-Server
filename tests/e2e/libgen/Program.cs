@@ -5,6 +5,7 @@ using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.PixelFormats;
 
 // Generates the E2E library: dotnet run -- <root> <kidsRoot> <fixturesDir>
+// Files for the upload step go to upload-src next to <root> (never inside a library)
 var root = args[0];
 var kids = args[1];
 var fixtures = args[2];
@@ -168,4 +169,38 @@ for (var b = 1; b <= 2; b++)
     WriteCbz(Path.Combine(kidsDir, $"Little Wolf {b:00}.cbz"),
         Info("Little Wolf", b, $"Little Wolf {b}", "A story for kids.", "Kim Kid", "Kids", "Tiny Press", 2023), 9, b, 8, _ => false);
 }
+// files the upload step sends through the browser: a ~30 MB comic (noise pages do not compress), a small replacement,
+// a text file the client refuses by name and a "comic" the server refuses by content
+var uploadSource = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar))!, "upload-src");
+Directory.CreateDirectory(uploadSource);
+var random = new Random(42);
+byte[] NoisePage(int page)
+{
+    using var image = new Image<Rgb24>(1000, 1500);
+    var row = new byte[image.Width * 3];
+    for (var y = 0; y < image.Height; y++)
+    {
+        random.NextBytes(row);
+        for (var x = 0; x < image.Width; x++) image[x, y] = new Rgb24(row[x * 3], row[x * 3 + 1], row[x * 3 + 2]);
+    }
+    DrawNumber(image, page.ToString("00"), 60, 80, 40, new Rgb24(250, 250, 250));
+    using var stream = new MemoryStream();
+    image.SaveAsJpeg(stream, new JpegEncoder { Quality = 90 });
+    return stream.ToArray();
+}
+var bigPath = Path.Combine(uploadSource, "Big Upload 01.cbz");
+using (var zip = ZipFile.Open(bigPath, ZipArchiveMode.Create))
+{
+    long written = 0;
+    for (var p = 1; written < 30L * 1024 * 1024; p++)
+    {
+        var bytes = NoisePage(p);
+        var entry = zip.CreateEntry($"page {p:000}.jpg", CompressionLevel.NoCompression);
+        using (var s = entry.Open()) s.Write(bytes);
+        written += bytes.Length;
+    }
+}
+WriteCbz(Path.Combine(uploadSource, "replacement.cbz"), Info("Replacement", 1, "Replacement", "A replacement file.", "Rita Re", "Drama", "Upload Press", 2024), 7, 1, 4, _ => false);
+File.WriteAllText(Path.Combine(uploadSource, "notes.txt"), "Not a comic.\n");
+File.WriteAllText(Path.Combine(uploadSource, "not-a-comic.cbz"), "<html><body>Not a comic either</body></html>\n");
 Console.WriteLine("ok");

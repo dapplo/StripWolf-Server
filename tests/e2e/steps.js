@@ -712,6 +712,164 @@ step('mobile-screens', async (state) => {
   await page.context().close();
 });
 
+const path = require('node:path');
+const fs = require('node:fs');
+const uploadSource = path.join(path.dirname(path.resolve(libraryRoot)), 'upload-src');
+const uploadRoot = path.join(path.dirname(path.resolve(libraryRoot)), 'uploads');
+
+/** The queue entry of a file on the upload page */
+const queueItem = (page, name) => page.locator('.upload-item', { has: page.locator('.upload-name', { hasText: name }) });
+
+step('uploads', async (state) => {
+  const page = state.page;
+  // a writable library: the server creates its folder (the parent is an allowed root)
+  assert.ok(!fs.existsSync(uploadRoot), 'start with no uploads folder');
+  await page.goto('/admin/libraries');
+  await page.getByRole('button', { name: 'New library' }).click();
+  await page.fill('#lib-name', 'Uploads');
+  await page.fill('#lib-root', uploadRoot);
+  await page.getByLabel('Writable (uploads)').check();
+  const [created] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Create' }).click(),
+  ]);
+  assert.equal(created.status(), 200);
+  const uploads = await created.json();
+  assert.equal(uploads.writable, true);
+  state.uploadsLibrary = uploads.id;
+  assert.ok(fs.statSync(uploadRoot).isDirectory(), 'the server created the writable folder');
+  // read-only libraries show a lock, the writable one says so
+  const comicsPanel = page.locator('section.panel', { has: page.getByRole('heading', { name: 'Comics' }) });
+  await comicsPanel.getByText('Read-only').waitFor();
+  await page.locator('section.panel', { has: page.getByRole('heading', { name: 'Uploads' }) }).getByText('Writable').waitFor();
+
+  // the Upload role is editable in the users admin
+  await page.goto('/admin/users');
+  await page.locator('table tr', { hasText: reader.email }).getByRole('button', { name: /Edit/ }).click();
+  await page.getByRole('dialog').getByLabel('Upload comics').check();
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  await page.locator('table tr', { hasText: reader.email }).getByText('Upload comics').waitFor();
+
+  // the upload page, through the navigation entry
+  await page.goto('/');
+  await page.locator('#nav').getByRole('link', { name: 'Upload', exact: true }).click();
+  await page.getByRole('heading', { name: 'Upload comics' }).waitFor();
+  assert.equal(await page.locator('#upload-library option').count(), 1, 'only the writable library is offered');
+  await page.fill('#upload-series', 'E2E Uploads');
+
+  // chunks are slowed down so pausing can be seen; the content-sniffed "comic" is refused by the server (415 on complete)
+  const undo415 = allow(415, /^\/api\/stripwolf\/v1\/uploads\/[^/]+\/complete$/);
+  await page.route('**/api/stripwolf/v1/uploads/*?offset=*', async (route) => {
+    await new Promise((r) => setTimeout(r, 400));
+    await route.continue().catch(() => { });
+  });
+  const big = path.join(uploadSource, 'Big Upload 01.cbz');
+  await page.setInputFiles('#upload-files', [big, path.join(uploadSource, 'notes.txt'), path.join(uploadSource, 'not-a-comic.cbz')]);
+  const bigItem = queueItem(page, 'Big Upload 01.cbz');
+  // the text file is refused before a byte is sent
+  await queueItem(page, 'notes.txt').getByText('Unsupported format').waitFor();
+  // pause after the first chunk, then resume from the server's offset
+  await waitFor(async () => Number(await bigItem.locator('progress').getAttribute('value')) > 0, 'the first chunk');
+  await bigItem.getByRole('button', { name: 'Pause' }).click();
+  await bigItem.getByText('Paused').waitFor();
+  const pausedAt = Number(await bigItem.locator('progress').getAttribute('value'));
+  const session = (await api(page, 'GET', '/api/stripwolf/v1/capabilities')).json.uploads;
+  assert.ok(session.libraryIds.includes(uploads.id), 'capabilities list the writable library');
+  await page.unroute('**/api/stripwolf/v1/uploads/*?offset=*');
+  await shot(page, 'upload-paused');
+  await bigItem.getByRole('button', { name: 'Resume' }).click();
+  await bigItem.getByRole('link', { name: 'Open book' }).waitFor({ timeout: 120000 });
+  assert.ok(pausedAt < fs.statSync(big).size, 'paused before the end');
+  await queueItem(page, 'not-a-comic.cbz').getByText(/Unsupported format/).waitFor({ timeout: 60000 });
+  undo415();
+  await shot(page, 'upload');
+
+  // the stored book: in the writable library, in the chosen series folder, analyzed
+  const href = await bigItem.getByRole('link', { name: 'Open book' }).getAttribute('href');
+  const bookId = href.split('/').pop();
+  const book = await waitFor(async () => {
+    const b = (await api(page, 'GET', `/api/v1/books/${bookId}`)).json;
+    return b?.media?.status === 'READY' && b;
+  }, 'the uploaded book analyzed', 60000);
+  assert.equal(book.libraryId, uploads.id);
+  assert.equal(book.seriesTitle, 'E2E Uploads');
+  assert.equal(book.sizeBytes, fs.statSync(big).size);
+  assert.ok(fs.existsSync(path.join(uploadRoot, 'E2E Uploads', 'Big Upload 01.cbz')), 'the file is on disk');
+  assert.ok(!fs.readdirSync(uploadRoot).some((n) => n.startsWith('.')), 'no temp files left in the library');
+
+  // replace the file in place: same book, new content
+  await page.goto(`/book/${bookId}`);
+  await page.getByRole('link', { name: 'Replace file…' }).click();
+  await page.getByText('Replacing the file of').waitFor();
+  await page.setInputFiles('#upload-files', path.join(uploadSource, 'replacement.cbz'));
+  await page.getByRole('dialog').getByText('keeps its place').waitFor();
+  await page.getByRole('dialog').getByRole('button', { name: 'Replace' }).click();
+  await queueItem(page, 'replacement.cbz').getByRole('link', { name: 'Open book' }).waitFor({ timeout: 60000 });
+  const replaced = await waitFor(async () => {
+    const b = (await api(page, 'GET', `/api/v1/books/${bookId}`)).json;
+    return b?.media?.status === 'READY' && b.media.pagesCount === 4 && b;
+  }, 'the replaced book analyzed', 60000);
+  assert.equal(replaced.id, bookId);
+  assert.equal(replaced.sizeBytes, fs.statSync(path.join(uploadSource, 'replacement.cbz')).size);
+
+  // supersede a book of the read-only library: the original stays on disk and is hidden while the replacement exists
+  const kites = (await booksOf(page, state.kitesBooks[0].seriesId));
+  const original = kites[1];
+  const originalFile = (await api(page, 'GET', `/api/stripwolf/v1/books/${original.id}/file`)).json;
+  assert.equal(originalFile.writable, false);
+  assert.equal(originalFile.canDelete, false);
+  await page.goto(`/book/${original.id}`);
+  assert.equal(await page.getByRole('button', { name: 'Delete file' }).count(), 0, 'no delete for read-only files');
+  await page.getByRole('link', { name: 'Replace file…' }).click();
+  await page.getByText('Replacing the file of').waitFor();
+  await page.setInputFiles('#upload-files', path.join(uploadSource, 'replacement.cbz'));
+  await page.getByRole('dialog').getByText('read-only library').waitFor();
+  await page.getByRole('dialog').getByRole('button', { name: 'Replace' }).click();
+  const supersedingLink = queueItem(page, 'replacement.cbz').last().getByRole('link', { name: 'Open book' });
+  await supersedingLink.waitFor({ timeout: 60000 });
+  const supersedingId = (await supersedingLink.getAttribute('href')).split('/').pop();
+  assert.notEqual(supersedingId, original.id);
+  const after = await booksOf(page, state.kitesBooks[0].seriesId);
+  assert.equal(after.length, kites.length - 1, 'the original is hidden from its series');
+  await page.goto(`/book/${supersedingId}`);
+  await page.getByText('replaces a book of a read-only library').waitFor();
+  await page.getByRole('link', { name: 'Show the original' }).click();
+  await page.getByText('was replaced by an upload').waitFor();
+
+  // delete the superseding file: the original comes back
+  await page.goto(`/book/${supersedingId}`);
+  await page.getByRole('button', { name: 'Delete file' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete file' }).click();
+  await page.waitForURL(`**/libraries/${uploads.id}`);
+  assert.equal((await booksOf(page, state.kitesBooks[0].seriesId)).length, kites.length, 'the original is back');
+
+  // delete the uploaded book: file and book are gone
+  await page.goto(`/book/${bookId}`);
+  await page.getByRole('button', { name: 'Delete file' }).click();
+  await page.getByRole('dialog').getByText('cannot be undone').waitFor();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete file' }).click();
+  await page.waitForURL(`**/libraries/${uploads.id}`);
+  const undo404 = allow(404, new RegExp(`^/api/v1/books/${bookId}$`));
+  assert.equal((await api(page, 'GET', `/api/v1/books/${bookId}`)).status, 404);
+  undo404();
+  assert.ok(!fs.existsSync(path.join(uploadRoot, 'E2E Uploads')), 'the file and its empty folder are gone');
+  // the original read-only file was never touched
+  assert.ok(fs.existsSync(path.join(libraryRoot, 'Paper Kites')), 'read-only files stay');
+
+  // the upload page on a phone
+  const mobile = await newPage(state.browser, 'mobile-upload', { width: 390, height: 844 });
+  await signIn(mobile, admin);
+  await mobile.goto('/upload');
+  await mobile.getByRole('heading', { name: 'Upload comics' }).waitFor();
+  await mobile.fill('#upload-series', 'Phone Uploads');
+  await mobile.setInputFiles('#upload-files', [path.join(uploadSource, 'replacement.cbz'), path.join(uploadSource, 'notes.txt')]);
+  await queueItem(mobile, 'replacement.cbz').getByRole('link', { name: 'Open book' }).waitFor({ timeout: 60000 });
+  await shot(mobile, 'upload');
+  await assertNoOverflow(mobile, 'upload');
+  await mobile.context().close();
+});
+
 step('sign-out', async (state) => {
   const page = state.page;
   await page.goto('/');
