@@ -63,15 +63,13 @@ public static class UploadEndpoints
         upload.MapPost("/uploads/{id}/complete", async (string id, HttpContext context, UploadService uploads) =>
         {
             var user = context.CurrentUser();
-            var (book, created) = await uploads.CompleteAsync(user, id, context.RequestAborted);
-            return Stored(context, user, book, created);
+            return Stored(context, user, await uploads.CompleteAsync(user, id, context.RequestAborted));
         });
 
         upload.MapPost("/libraries/{id}/books", async (string id, HttpContext context, UploadService uploads) =>
         {
             var user = context.CurrentUser();
-            var (book, created) = await uploads.UploadDirectAsync(user, id, context);
-            return Stored(context, user, book, created);
+            return Stored(context, user, await uploads.UploadDirectAsync(user, id, context));
         });
 
         upload.MapGet("/libraries/{id}/folders", async (string id, HttpContext context, UploadService uploads, UploadRepository repository) =>
@@ -92,15 +90,17 @@ public static class UploadEndpoints
             var user = context.CurrentUser();
             var state = await repository.GetFileStateAsync(id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
             var mayUpload = UploadService.MayUpload(user);
-            var mayReplace = UploadService.MayReplace(user);
+            // a hidden book is replaced through its replacement (also one the caller cannot see)
+            var mayReplace = UploadService.MayReplace(user) && await repository.FindLiveReplacementAsync(state.BookId, context.RequestAborted) is null;
             var own = user.IsAdmin || (state.UploadedBy is not null && state.UploadedBy == user.Id);
+            // Replacing never touches the book's file (it is only hidden), so it needs no ownership: the role and the access suffice
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(new BookFileStateDto
             {
                 BookId = state.BookId,
                 LibraryId = state.LibraryId,
                 Writable = state.Writable,
-                CanReplace = mayReplace && (state.Writable ? own : state.SupersededBy is null),
+                CanReplace = mayReplace,
                 CanDelete = mayUpload && state.Writable && own,
                 UploadedBy = state.UploadedBy,
                 UploadedDate = state.UploadedDate,
@@ -142,11 +142,11 @@ public static class UploadEndpoints
         });
     }
 
-    private static IResult Stored(HttpContext context, AuthenticatedUser user, BookDto book, bool created)
+    /// <summary>A stored upload is always a new book (a replacement too: the original is hidden, never overwritten)</summary>
+    private static IResult Stored(HttpContext context, AuthenticatedUser user, BookDto book)
     {
         context.Response.Headers.CacheControl = "no-store";
-        var body = Http.Restrict(book, user);
-        return created ? TypedResults.Created($"/api/v1/books/{book.Id}", body) : TypedResults.Ok(body);
+        return TypedResults.Created($"/api/v1/books/{book.Id}", Http.Restrict(book, user));
     }
 
     private static void NoStore(HttpContext context, long offset)

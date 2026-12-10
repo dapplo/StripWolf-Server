@@ -31,6 +31,7 @@ else
         @if (_replaceBook is { } original)
         {
             <p class="upload-replacing"><Icon Name="refresh" /> <span>@Text.Replacing(original.Metadata.Title)</span> <a href="@($"book/{Esc(original.Id)}")">@Text.OpenBook</a></p>
+            <p class="muted" data-testid="replace-explained">@Text.ReplaceExplained</p>
         }
         else
         {
@@ -39,28 +40,25 @@ else
         <div class="grid-2">
             <div class="field">
                 <label for="upload-library">@Text.UploadLibrary</label>
-                <select id="upload-library" value="@_libraryId" @onchange="LibraryChangedAsync" disabled="@ReplacesInPlace">
+                <select id="upload-library" value="@_libraryId" @onchange="LibraryChangedAsync">
                     @foreach (var library in _libraries)
                     {
                         <option value="@library.Id">@library.Name</option>
                     }
                 </select>
             </div>
-            @if (!ReplacesInPlace)
-            {
-                <div class="field">
-                    <label for="upload-series">@Text.UploadSeries</label>
-                    <input id="upload-series" list="upload-folders" @bind="_series" @bind:event="oninput" maxlength="150" autocomplete="off"
-                           aria-describedby="upload-series-hint" />
-                    <datalist id="upload-folders">
-                        @foreach (var folder in _folders)
-                        {
-                            <option value="@folder"></option>
-                        }
-                    </datalist>
-                    <span id="upload-series-hint" class="hint">@(_replaceBook is null ? Text.UploadSeriesHint : Text.UploadSeriesKeep)</span>
-                </div>
-            }
+            <div class="field">
+                <label for="upload-series">@Text.UploadSeries</label>
+                <input id="upload-series" list="upload-folders" @bind="_series" @bind:event="oninput" maxlength="150" autocomplete="off"
+                       aria-describedby="upload-series-hint" />
+                <datalist id="upload-folders">
+                    @foreach (var folder in _folders)
+                    {
+                        <option value="@folder"></option>
+                    }
+                </datalist>
+                <span id="upload-series-hint" class="hint">@(_replaceBook is null ? Text.UploadSeriesHint : Text.UploadSeriesKeep)</span>
+            </div>
         </div>
         <div class="dropzone" @ref="_zone">
             <Icon Name="upload" />
@@ -142,10 +140,10 @@ else
     </section>
 }
 
-@if (_confirm is { } pending && _replaceBook is { } replaced && _replaceState is { } state)
+@if (_confirm is { } pending && _replaceBook is { } replaced)
 {
     <ConfirmDialog Title="@Text.ReplaceTitle" ConfirmLabel="@Text.ReplaceConfirm"
-                   Message="@(state.Writable ? Text.ReplaceWritableMessage(replaced.Metadata.Title, pending.Name) : Text.ReplaceReadOnlyMessage(replaced.Metadata.Title, pending.Name))"
+                   Message="@Text.ReplaceMessage(replaced.Metadata.Title, pending.Name)"
                    OnCancel="CancelReplaceAsync" OnConfirm="ConfirmReplace" />
 }
 
@@ -168,9 +166,6 @@ else
     private bool _pickerInstalled;
 
     private static string Esc(string v) => Uri.EscapeDataString(v);
-
-    /// <summary>A book of a writable library is replaced in its own library and folder: nothing to choose</summary>
-    private bool ReplacesInPlace => _replaceState is { Writable: true };
 
     protected override async Task OnInitializedAsync()
     {
@@ -196,15 +191,11 @@ else
                 _replaceRefused = true;
                 return;
             }
-            if (_replaceState.Writable)
-            {
-                // listed even when the user could not pick it for new uploads: the server decides
-                _libraries = Session.Libraries.Where(l => l.Id == _replaceState.LibraryId).ToList();
-            }
         }
         if (_libraries.Count > 0)
         {
-            _libraryId = _libraries[0].Id;
+            // a replacement goes into the original's library when the user can upload there, else into a writable library of their choice
+            _libraryId = _libraries.FirstOrDefault(l => l.Id == _replaceState?.LibraryId)?.Id ?? _libraries[0].Id;
             await LoadFoldersAsync();
         }
     }
@@ -240,7 +231,7 @@ else
     private async Task LoadFoldersAsync()
     {
         _folders = [];
-        if (ReplacesInPlace || _libraryId.Length == 0)
+        if (_libraryId.Length == 0)
         {
             return;
         }
@@ -274,7 +265,7 @@ else
     {
         if (_confirm is { } file && _replaceBook is { } book)
         {
-            Queue.Add([file], _libraryId, ReplacesInPlace ? null : _series, book.Id);
+            Queue.Add([file], _libraryId, _series, book.Id);
         }
         _confirm = null;
     }

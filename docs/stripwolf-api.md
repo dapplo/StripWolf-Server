@@ -327,7 +327,7 @@ the server never creates, changes or deletes anything under a read-only library 
 | `PATCH uploads/{id}?offset=N` (`application/octet-stream` chunk) | **200** `UploadSessionDto`, `Upload-Offset` |
 | `GET` or `HEAD uploads/{id}` | **200** `UploadSessionDto`, `Upload-Offset` |
 | `DELETE uploads/{id}` | **204**; the received bytes are deleted |
-| `POST uploads/{id}/complete` | **201** `BookDto` (new book) or **200** `BookDto` (replaced in place) |
+| `POST uploads/{id}/complete` | **201** `BookDto`: always a new book, a replacement too |
 | `POST libraries/{id}/books` (`multipart/form-data`) | the same as `complete`, in one request |
 | `GET libraries/{id}/folders` | **200** `{"libraryId": "...", "folders": ["Series A", ...]}`: series folders, for autocompletion |
 | `GET books/{id}/file` | **200** `BookFileStateDto`: where the file lives and what the caller may do |
@@ -412,9 +412,9 @@ limit open sessions (**429**).
 
    | Status | Meaning | Session |
    |---|---|---|
-   | 201 / 200 | stored (new book / replaced in place) | ended |
+   | 201 | stored as a new book | ended |
    | 409 with `Upload-Offset` | incomplete (send the rest) or busy | kept |
-   | 409 without `Upload-Offset` | a file with this name already exists in the series; the library became read-only; the original is already superseded | ended |
+   | 409 without `Upload-Offset` | a file with this name already exists in the series (not for a replacement, which takes a free name); the library became read-only; the book to replace was replaced meanwhile | ended |
    | 415 | not a supported book (content sniffed: CBZ, CBR, CB7, CBT, PDF, EPUB), or a format the library does not scan | ended |
    | 422 | size or `xxh128` mismatch; damaged archive; encrypted archive; no pages; a decompression bomb (unpacks to far more than its size) | ended |
    | 403 / 404 | the role or the access to the library or the replaced book was lost meanwhile | ended |
@@ -435,24 +435,42 @@ curl -u me@example.com -H 'X-Requested-With: XMLHttpRequest' \
 
 ### Replacing a file
 
-`replacesBookId` in `POST uploads` (or the multipart field) names the book the upload replaces. That needs the `BOOK_REPLACE`
-role on top of `UPLOAD` (admins always may); without it the answer is **403** with the message
-`Replacing a book needs the BOOK_REPLACE role`, before the book is even looked up (an unknown id is 403 too). It is checked at
-`POST uploads` and again at `complete` (a session whose role was taken away meanwhile ends with **403**); the multipart
-upload checks it once its fields are read, and keeps nothing. Then:
+**Replacing never overwrites or deletes a file: the upload becomes a new book and the original is only hidden.** This holds in
+every library, read-only or writable. A replacement is always asked for explicitly with the id of the book it replaces
+(`replacesBookId` in `POST uploads`, or the multipart field); a file name never makes an upload a replacement: an upload with the
+name of an existing file in the same series folder is refused (**409**), and the same name in another folder or library is simply
+another book.
 
-- **Book of a writable library**: replaced in place, keeping the book id, read progress, read lists, collections and manual
-  metadata. Only admins and the user who uploaded the book may do that (**403**). `libraryId` may be omitted; another library is
-  **400**. The file keeps its name and folder; only the extension follows the new content (a CBR replaced by a CBZ becomes `.cbz`).
-- **Book of a read-only library**: its file is never touched. The upload becomes a new book in the writable library `libraryId`
-  (required, **400**), in the folder `series` (default: the original's series folder name). The original **is superseded**: hidden
-  from every list, search, on-deck, previous/next, the series' book count and `sync` (as a deletion) for every user who can see the
-  replacement, while `GET /api/v1/books/{id}` still answers for it. The replacement takes over the read progress of each user (the
-  page when both have the same page count, else only "completed"). Deleting the replacement (or the scanner no longer finding its
-  file) brings the original back. A book can be superseded once (**409**: replace the replacement instead). Admins list
-  superseded books with `GET /api/v1/books?superseded=true` (others **403**).
+`replacesBookId` needs the `BOOK_REPLACE` role on top of `UPLOAD` (admins always may); without it the answer is **403** with the
+message `Replacing a book needs the BOOK_REPLACE role`, before the book is even looked up (an unknown id is 403 too). It is checked
+at `POST uploads` and again at `complete` (a session whose role was taken away meanwhile ends with **403**); the multipart upload
+checks it once its fields are read, and keeps nothing. The caller must see the book (**404**) and the target library. Who
+uploaded the original does not matter: its file is not touched. Then:
 
-`GET books/{id}/file` tells a client what it may offer (`canReplace` is false without `BOOK_REPLACE`):
+- The upload is stored as a new book in the writable library `libraryId`. Without `libraryId` that is the original's library
+  when it is writable; for a book of a read-only library `libraryId` is required (**400**). The folder is `series`, by default the
+  original's series folder name (so a replacement in the original's own library lands in the original's series). When the file
+  name is taken there (for instance by the original itself), the new file gets a free name: `Issue 1 (2).cbz`, `Issue 1 (3).cbz` ...
+- The original **is superseded** (`book.supersedes_book_id` of the new book): hidden from every list, search, read list,
+  on-deck, previous/next, the series' book count and `sync` (as a deletion) for every user who can see the replacement, while
+  `GET /api/v1/books/{id}` still answers for it. Admins list superseded books with `GET /api/v1/books?superseded=true` (others
+  **403**).
+- The replacement takes the original's place: its number and sort number (locked, so the new file's ComicInfo or a renumbering
+  does not move it; in the same series the books after it keep their numbers), every metadata field a user edited on the original
+  (the locked fields: title, summary, release date, ISBN, authors, tags, links), each user's read progress (the page clamped to the
+  new page count; "completed" stays completed) and the original's read list memberships at the same position. Not carried over:
+  collections (they hold series: a replacement in the original's series is in them already, one in another series is not added),
+  a custom book thumbnail, and the series metadata of a replacement in another series.
+- A book can be replaced once (**409** `already replaced by {id}: replace that one instead`): replacing a replacement builds a
+  chain. A replaced by B, B replaced by C: A and B are hidden, C is listed.
+- Deleting the replacement (`DELETE books/{id}`), or the scanner no longer finding its file, brings back the book it replaced
+  (C deleted: B is listed again, A stays hidden). When an admin deletes a hidden book in the middle of a chain (B), its replacement
+  (C) now replaces the book before it (A), which stays hidden. Deleting is the only way a file is ever removed, and only in a
+  writable library. (Not handled: a hidden middle book whose file disappears from disk lets the first book of the chain show
+  up again next to the newest one until the file is back or the chain is cleaned up.)
+
+`GET books/{id}/file` tells a client what it may offer (`canReplace`: the caller has `BOOK_REPLACE` and `UPLOAD`, and the book
+is not already replaced; `canDelete`: a writable library, and the caller is an admin or the uploader):
 
 ```json
 {"bookId": "0SG4XXGXSPHTY", "libraryId": "0SG4XH6QNT3RJ", "writable": true, "canReplace": true, "canDelete": true,
@@ -478,7 +496,7 @@ whitespace, replaces `< > : " | ? *` and path separators, trims leading and trai
 names (`CON`, `aux.cbz`, `COM1` ...) with `_`, and limits a name to 150 characters and 200 UTF-8 bytes. A name that is empty
 afterwards becomes `Book` (file) or `Uploads` (series). Series folders must be plain folders directly in the library root (a
 symbolic link is refused, **409**). Files are written under a hidden temporary name in the target folder and renamed into place,
-never overwriting an existing file (except the replaced book's own file).
+never overwriting an existing file.
 
 ## CBZ from PDF and EPUB
 

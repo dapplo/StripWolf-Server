@@ -17,8 +17,9 @@ public static class UserRoles
     public const string Upload = "UPLOAD";
 
     /// <summary>
-    /// StripWolf addition: may name a book an upload replaces (<c>replacesBookId</c>: replace in place in a writable library,
-    /// supersede in a read-only one), on top of <see cref="Upload"/>. Not granted by default; admins always may.
+    /// StripWolf addition: may name a book an upload replaces (<c>replacesBookId</c>: the upload becomes a new book that takes its
+    /// place; the original is only hidden, never changed or deleted), on top of <see cref="Upload"/>. Not granted by default;
+    /// admins always may.
     /// </summary>
     public const string BookReplace = "BOOK_REPLACE";
 

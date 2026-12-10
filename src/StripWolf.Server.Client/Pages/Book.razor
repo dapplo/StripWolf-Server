@@ -75,11 +75,11 @@ else
                 <button type="button" class="btn" @onclick="() => _addToReadList = true"><Icon Name="readlist" /> @Text.AddToReadList</button>
                 @if (Session.IsAdmin)
                 {
-                    <button type="button" class="btn" @onclick="() => _editing = true"><Icon Name="edit" /> @Text.EditMetadata</button>
+                    <button type="button" class="btn" @onclick="() => _editing = true"><Icon Name="edit" /> @Text.EditDetails</button>
                 }
                 @if (_file is { CanReplace: true } && Session.CanUpload && Session.CanReplaceBooks)
                 {
-                    <a class="btn" href="@($"upload?replace={Esc(_book.Id)}")"><Icon Name="upload" /> @Text.ReplaceFile</a>
+                    <a class="btn" href="@($"upload?replace={Esc(_book.Id)}")" data-testid="replace-book"><Icon Name="upload" /> @Text.ReplaceFile</a>
                 }
                 @if (_file is { CanDelete: true })
                 {
@@ -90,13 +90,13 @@ else
                     <button type="button" class="btn" title="@Text.IgnoreThisFileHint" data-testid="ignore-book" @onclick="() => _ignoring = true">@Text.IgnoreThisFile</button>
                 }
             </div>
-            @if (_file is { Supersedes: { } original } && Session.IsAdmin)
+            @if (_file is { Supersedes: { } original })
             {
-                <p class="panel small" role="note">@Text.SupersedesNote <a href="@($"book/{Esc(original)}")">@Text.ShowOriginal</a></p>
+                <p class="panel small" role="note" data-testid="supersedes-note">@Text.SupersedesNote <a href="@($"book/{Esc(original)}")">@(_originalTitle is { } t ? $"“{t}”" : Text.ShowOriginal)</a>, @Text.SupersedesHiddenNote</p>
             }
             @if (_file is { SupersededBy: { } replacement })
             {
-                <p class="panel small" role="note">@Text.SupersededNote <a href="@($"book/{Esc(replacement)}")">@Text.ShowReplacement</a></p>
+                <p class="panel small" role="note" data-testid="superseded-note">@Text.SupersededNote <a href="@($"book/{Esc(replacement)}")">@(_replacementTitle is { } t ? $"“{t}”" : Text.ShowReplacement)</a>. @Text.SupersededFileNote</p>
             }
             @if (_file is { Converted: true })
             {
@@ -221,6 +221,8 @@ else
     private bool _deletingFile;
     private bool _ignoring;
     private StripWolf.Server.Contracts.StripWolf.BookFileStateDto? _file;
+    /// <summary>The titles of the book this one replaces and of the one that replaced it (for the notes)</summary>
+    private string? _originalTitle, _replacementTitle;
     private string? _loadedKey;
 
     private static string Esc(string v) => Uri.EscapeDataString(v);
@@ -309,6 +311,8 @@ else
             _next = await next;
             _readLists = await lists;
             _file = await file;
+            _originalTitle = _file?.Supersedes is { } originalId ? (await Api.BookAsync(originalId, token))?.Metadata.Title : null;
+            _replacementTitle = _file?.SupersededBy is { } replacementId ? (await Api.BookAsync(replacementId, token))?.Metadata.Title : null;
             _conversion = Convertible && Session.CanDownload ? await Api.ConversionAsync(Id, token) : null;
         });
         if (_conversion is { State: "queued" or "running" })

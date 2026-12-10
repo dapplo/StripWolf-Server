@@ -503,59 +503,141 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
     }
 
     [Fact]
-    public async Task Replacing_a_book_of_a_writable_library_keeps_its_id_and_progress()
+    public async Task Replacing_a_book_of_a_writable_library_hides_it_and_never_touches_its_file()
     {
-        using var client = server.Uploader();
-        var book = await UploadOkAsync(client, "Replace Me", "Issue 1.cbz", Cbz(3, seed: 40));
-        var id = book["id"]!.GetValue<string>();
+        using var owner = server.Uploader();
+        var first = await UploadOkAsync(owner, "Replace Me", "Issue 1.cbz", Cbz(4, seed: 40));
+        var second = await UploadOkAsync(owner, "Replace Me", "Issue 2.cbz", Cbz(1, seed: 43));
+        var a = first["id"]!.GetValue<string>();
+        var issue2 = second["id"]!.GetValue<string>();
+        var seriesId = first["seriesId"]!.GetValue<string>();
+        var folder = Path.Combine(server.UploadsPath, "Replace Me");
+        var aPath = Path.Combine(folder, "Issue 1.cbz");
+        var aBytes = await File.ReadAllBytesAsync(aPath, Ct);
         await server.WaitForIdleAsync();
-        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(client.PatchAsJsonAsync($"/api/v1/books/{id}/read-progress", new { page = 2 }, Ct)));
 
-        // Only the uploader and admins may replace it
-        using (var other = server.WithApiKey(server.Uploader2Key))
-        {
-            var data = Cbz(1, seed: 41);
-            Assert.Equal(HttpStatusCode.Forbidden, await StatusOfAsync(StartAsync(other, new { replacesBookId = id, fileName = "x.cbz", size = data.Length })));
-            var file = await TestServer.JsonAsync(await other.GetAsync($"{Base}/books/{id}/file", Ct));
-            Assert.False(file["canReplace"]!.GetValue<bool>());
-            Assert.False(file["canDelete"]!.GetValue<bool>());
-        }
-        // ... in the book's own library
-        Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(StartAsync(client, new { libraryId = server.ComicsId, replacesBookId = id, fileName = "x.cbz", size = 10 })));
-
-        var replacement = Cbz(4, seed: 42);
-        var replaced = await UploadOkAsync(client, null, "whatever name.cbz", replacement, replaces: id);
-        Assert.Equal(id, replaced["id"]!.GetValue<string>());
-        var path = Path.Combine(server.UploadsPath, "Replace Me", "Issue 1.cbz");
-        Assert.Equal(replacement, await File.ReadAllBytesAsync(path, Ct));
-        Assert.Single(Directory.GetFiles(Path.Combine(server.UploadsPath, "Replace Me")));
-
-        await server.WaitForIdleAsync();
-        var after = await TestServer.JsonAsync(await client.GetAsync($"/api/v1/books/{id}", Ct));
-        Assert.Equal(4, after["media"]!["pagesCount"]!.GetValue<int>());
-        Assert.Equal("READY", after["media"]!["status"]!.GetValue<string>());
-        Assert.Equal(2, after["readProgress"]!["page"]!.GetValue<int>());
-
-        // A replacement of another format renames the file, the book stays the same
-        var tar = new byte[0];
-        using (var folder = new TempFolder())
-        {
-            CoreTestFiles.WriteTar(folder.File("x.cbt"), [("001.png", CoreTestFiles.Png(40, 40)), ("002.png", CoreTestFiles.Png(40, 40))]);
-            tar = await File.ReadAllBytesAsync(folder.File("x.cbt"), Ct);
-        }
-        Assert.Equal(id, (await UploadOkAsync(client, null, "x.cbz", tar, replaces: id))["id"]!.GetValue<string>());
-        Assert.False(File.Exists(path));
-        Assert.True(File.Exists(Path.Combine(server.UploadsPath, "Replace Me", "Issue 1.cbt")));
-        await server.WaitForIdleAsync();
-        var renamed = await BookAsync(id);
-        Assert.EndsWith("Issue 1.cbt", renamed["url"]!.GetValue<string>());
-        Assert.Equal(2, renamed["media"]!["pagesCount"]!.GetValue<int>());
-        Assert.False(renamed["deleted"]!.GetValue<bool>());
-        // A rescan of the writable library keeps everything
+        // What the replacement must take over: a user's progress, an edited title and tags, a read list position
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(owner.PatchAsJsonAsync($"/api/v1/books/{a}/read-progress", new { page = 3 }, Ct)));
         using var admin = server.Admin();
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.PatchAsJsonAsync($"/api/v1/books/{a}/metadata",
+            new { title = "Edited Title", titleLock = true, tags = new[] { "edited" }, tagsLock = true }, Ct)));
+        var readList = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/v1/readlists",
+            new { name = "Replace Me List", bookIds = new[] { issue2, a } }, Ct)))["id"]!.GetValue<string>();
+
+        // Another user with BOOK_REPLACE (not the uploader) may replace it: it never changes the file
+        using var other = server.WithApiKey(server.Uploader2Key);
+        var state = await TestServer.JsonAsync(await other.GetAsync($"{Base}/books/{a}/file", Ct));
+        Assert.True(state["canReplace"]!.GetValue<bool>());
+        Assert.False(state["canDelete"]!.GetValue<bool>());
+
+        // No library, no series: the original's library and folder; its own name is taken, so the new file gets a free one
+        var (status, body) = await UploadAsync(other, new { replacesBookId = a, fileName = "Issue 1.cbz", size = Cbz(2, seed: 41).Length }, Cbz(2, seed: 41));
+        Assert.Equal(HttpStatusCode.Created, status);
+        var b = body!["id"]!.GetValue<string>();
+        Assert.NotEqual(a, b);
+        Assert.Equal(seriesId, body["seriesId"]!.GetValue<string>());
+        Assert.Equal(aBytes, await File.ReadAllBytesAsync(aPath, Ct));
+        Assert.Equal(Cbz(2, seed: 41), await File.ReadAllBytesAsync(Path.Combine(folder, "Issue 1 (2).cbz"), Ct));
+        await server.WaitForIdleAsync();
+
+        // The replacement takes the original's place; the original is hidden but answers by id
+        Assert.Equal([b, issue2], await BookIdsOfSeriesAsync(owner, seriesId));
+        Assert.Equal(2, (await SeriesNamedAsync(server.UploadsId, "Replace Me"))["booksCount"]!.GetValue<int>());
+        var replacement = await TestServer.JsonAsync(await owner.GetAsync($"/api/v1/books/{b}", Ct));
+        Assert.Equal("Edited Title", replacement["metadata"]!["title"]!.GetValue<string>());
+        Assert.True(replacement["metadata"]!["titleLock"]!.GetValue<bool>());
+        Assert.Equal(["edited"], replacement["metadata"]!["tags"]!.AsArray().Select(t => t!.GetValue<string>()));
+        Assert.Equal("1", replacement["metadata"]!["number"]!.GetValue<string>());
+        Assert.Equal(1, replacement["metadata"]!["numberSort"]!.GetValue<double>());
+        Assert.Equal("2", (await BookAsync(issue2))["metadata"]!["number"]!.GetValue<string>());
+        // 3 of 4 pages read; the new file has 2: clamped, not completed
+        Assert.Equal(2, replacement["readProgress"]!["page"]!.GetValue<int>());
+        Assert.False(replacement["readProgress"]!["completed"]!.GetValue<bool>());
+        var listBooks = await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/readlists/{readList}/books?unpaged=true", Ct));
+        Assert.Equal([issue2, b], Ids(listBooks["content"]));
+        Assert.Equal(HttpStatusCode.OK, await StatusOfAsync(owner.GetAsync($"/api/v1/books/{a}", Ct)));
+        Assert.Equal(b, (await TestServer.JsonAsync(await owner.GetAsync($"{Base}/books/{a}/file", Ct)))["supersededBy"]!.GetValue<string>());
+        Assert.Equal(a, (await TestServer.JsonAsync(await owner.GetAsync($"{Base}/books/{b}/file", Ct)))["supersedes"]!.GetValue<string>());
+        Assert.Contains(a, Ids((await TestServer.JsonAsync(await admin.GetAsync("/api/v1/books?superseded=true&unpaged=true", Ct)))["content"]));
+        // The hidden book is replaced through its replacement
+        Assert.False((await TestServer.JsonAsync(await owner.GetAsync($"{Base}/books/{a}/file", Ct)))["canReplace"]!.GetValue<bool>());
+        Assert.Equal(HttpStatusCode.Conflict, await StatusOfAsync(StartAsync(owner, new { replacesBookId = a, fileName = "x.cbz", size = 10 })));
+
+        // A chain: B replaced by C hides both A and B
+        var c = (await UploadOkAsync(owner, null, "Issue 1.cbz", Cbz(3, seed: 44), replaces: b))["id"]!.GetValue<string>();
+        Assert.True(File.Exists(Path.Combine(folder, "Issue 1 (3).cbz")));
+        await server.WaitForIdleAsync();
+        Assert.Equal([c, issue2], await BookIdsOfSeriesAsync(owner, seriesId));
+        Assert.Equal("Edited Title", (await BookAsync(c))["metadata"]!["title"]!.GetValue<string>());
+        Assert.Equal(2, (await TestServer.JsonAsync(await owner.GetAsync($"/api/v1/books/{c}", Ct)))["readProgress"]!["page"]!.GetValue<int>());
+        Assert.Equal([issue2, c], Ids((await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/readlists/{readList}/books?unpaged=true", Ct)))["content"]));
+        var hidden = Ids((await TestServer.JsonAsync(await admin.GetAsync("/api/v1/books?superseded=true&unpaged=true", Ct)))["content"]);
+        Assert.Contains(a, hidden);
+        Assert.Contains(b, hidden);
+
+        // Deleting the newest brings back the one it replaced (B), the first stays hidden
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(owner.DeleteAsync($"{Base}/books/{c}", Ct)));
+        Assert.Equal([b, issue2], await BookIdsOfSeriesAsync(owner, seriesId));
+
+        // An admin deletes a hidden middle book: its replacement now replaces the first one, which stays hidden
+        var d = (await UploadOkAsync(owner, null, "Issue 1.cbz", Cbz(2, seed: 45), replaces: b))["id"]!.GetValue<string>();
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.DeleteAsync($"{Base}/books/{b}", Ct)));
+        Assert.Equal([d, issue2], await BookIdsOfSeriesAsync(owner, seriesId));
+        Assert.Equal(a, (await TestServer.JsonAsync(await owner.GetAsync($"{Base}/books/{d}/file", Ct)))["supersedes"]!.GetValue<string>());
+
+        // Deleting the last replacement brings the first book back, at its place; its file was never touched
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(owner.DeleteAsync($"{Base}/books/{d}", Ct)));
+        Assert.Equal([a, issue2], await BookIdsOfSeriesAsync(owner, seriesId));
+        Assert.Equal("1", (await BookAsync(a))["metadata"]!["number"]!.GetValue<string>());
+        Assert.Equal(aBytes, await File.ReadAllBytesAsync(aPath, Ct));
+        Assert.Equal(["Issue 1.cbz", "Issue 2.cbz"], Directory.GetFiles(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+
+        // A rescan keeps everything
         Assert.Equal(HttpStatusCode.Accepted, await StatusOfAsync(admin.PostAsync($"/api/v1/libraries/{server.UploadsId}/scan", null, Ct)));
         await server.WaitForIdleAsync();
-        Assert.False((await BookAsync(id))["deleted"]!.GetValue<bool>());
+        Assert.Equal([a, issue2], await BookIdsOfSeriesAsync(owner, seriesId));
+    }
+
+    [Fact]
+    public async Task A_same_named_file_is_never_a_replacement()
+    {
+        using var client = server.Uploader();
+        var data = Cbz(2, seed: 130);
+        var first = await UploadOkAsync(client, "Same Name", "Vol 1.cbz", data);
+        var id = first["id"]!.GetValue<string>();
+        var path = Path.Combine(server.UploadsPath, "Same Name", "Vol 1.cbz");
+
+        // The same name in the same series folder: refused, nothing hidden or overwritten
+        var again = Cbz(3, seed: 131);
+        Assert.Equal(HttpStatusCode.Conflict, await StatusOfAsync(StartAsync(client, new { libraryId = server.UploadsId, series = "Same Name", fileName = "Vol 1.cbz", size = again.Length })));
+        using (var form = new MultipartFormDataContent { { new StringContent("Same Name"), "series" }, { new ByteArrayContent(again), "file", "Vol 1.cbz" } })
+        {
+            Assert.Equal(HttpStatusCode.Conflict, await StatusOfAsync(client.PostAsync($"{Base}/libraries/{server.UploadsId}/books", form, Ct)));
+        }
+        Assert.Equal(data, await File.ReadAllBytesAsync(path, Ct));
+
+        // The same name in another folder is simply another book
+        var elsewhere = await UploadOkAsync(client, "Other Folder", "Vol 1.cbz", again);
+        var otherId = elsewhere["id"]!.GetValue<string>();
+        Assert.NotEqual(id, otherId);
+        Assert.Equal([id], await BookIdsOfSeriesAsync(client, first["seriesId"]!.GetValue<string>()));
+        Assert.Equal([otherId], await BookIdsOfSeriesAsync(client, elsewhere["seriesId"]!.GetValue<string>()));
+        foreach (var book in new[] { id, otherId })
+        {
+            var state = await TestServer.JsonAsync(await client.GetAsync($"{Base}/books/{book}/file", Ct));
+            Assert.Null(state["supersedes"]);
+            Assert.Null(state["supersededBy"]);
+        }
+
+        // A file named like a book of the read-only library, in a folder named like its series: the original stays listed
+        var alphaId = (await SeriesNamedAsync(server.ComicsId, "Alpha"))["id"]!.GetValue<string>();
+        using var admin = server.Admin();
+        var originals = await BookIdsOfSeriesAsync(admin, alphaId);
+        var originalName = Path.GetFileName((await BookAsync(originals[^1]))["url"]!.GetValue<string>());
+        var lookalike = await UploadOkAsync(client, "Alpha", originalName, Cbz(1, seed: 132));
+        Assert.Equal(originals, await BookIdsOfSeriesAsync(admin, alphaId));
+        Assert.Null((await TestServer.JsonAsync(await client.GetAsync($"{Base}/books/{lookalike["id"]!.GetValue<string>()}/file", Ct)))["supersedes"]);
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(client.DeleteAsync($"{Base}/books/{lookalike["id"]!.GetValue<string>()}", Ct)));
     }
 
     [Fact]
@@ -637,7 +719,7 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
     }
 
     [Fact]
-    public async Task Superseding_with_another_page_count_carries_only_the_completed_state()
+    public async Task Superseding_with_another_page_count_clamps_the_page()
     {
         var beta = await SeriesNamedAsync(server.ComicsId, "Beta");
         using var admin = server.Admin();
@@ -651,8 +733,10 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         var replacementId = replacement["id"]!.GetValue<string>();
         Assert.True(replacement["readProgress"]!["completed"]!.GetValue<bool>());
         Assert.Equal(3, replacement["readProgress"]!["page"]!.GetValue<int>());
-        // The uploader was in the middle of a 2-page book: a 3-page book starts unread
-        Assert.True((await TestServer.JsonAsync(await client.GetAsync($"/api/v1/books/{replacementId}", Ct)))["readProgress"] is null);
+        // The uploader was on page 1 of a 2-page book: page 1 of the 3-page book, not completed
+        var progress = (await TestServer.JsonAsync(await client.GetAsync($"/api/v1/books/{replacementId}", Ct)))["readProgress"]!;
+        Assert.Equal(1, progress["page"]!.GetValue<int>());
+        Assert.False(progress["completed"]!.GetValue<bool>());
 
         Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.DeleteAsync($"{Base}/books/{replacementId}", Ct)));
     }

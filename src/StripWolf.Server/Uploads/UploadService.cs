@@ -34,10 +34,10 @@ public class DiskSpace
 }
 
 /// <summary>A book file to store: the verified temp file plus where it should go</summary>
-/// <param name="Library">The target library (writable; the library of <paramref name="Replaces"/> when that book lives in a writable one)</param>
+/// <param name="Library">The target library (always writable)</param>
 /// <param name="Series">Sanitized series folder name, null for a one-shot</param>
 /// <param name="BaseName">Sanitized file name without extension</param>
-/// <param name="Replaces">The book replaced (writable library) or superseded (read-only library)</param>
+/// <param name="Replaces">The book the upload replaces: it is superseded (hidden), its file is never changed or deleted</param>
 public sealed record UploadTarget(LibraryDto Library, string? Series, string BaseName, BookFileState? Replaces);
 
 /// <summary>
@@ -302,7 +302,7 @@ public sealed class UploadService(
     /// <c>POST /uploads/{id}/complete</c>: verifies and stores the file. The session ends either way, except when the upload is
     /// incomplete (409), busy (409) or the server failed (5xx), so the client can retry.
     /// </summary>
-    public async Task<(BookDto Book, bool Created)> CompleteAsync(AuthenticatedUser user, string id, CancellationToken cancellationToken)
+    public async Task<BookDto> CompleteAsync(AuthenticatedUser user, string id, CancellationToken cancellationToken)
     {
         var row = await GetOwnAsync(user, id, cancellationToken);
         var gate = Lock(row.Id);
@@ -353,7 +353,7 @@ public sealed class UploadService(
     /// <c>POST /libraries/{id}/books</c> (multipart, <c>series</c> and <c>file</c>): the one-request path for small files and tools.
     /// The file part is streamed to one temp file, then goes through the same pipeline as a completed session.
     /// </summary>
-    public async Task<(BookDto Book, bool Created)> UploadDirectAsync(AuthenticatedUser user, string libraryId, HttpContext context)
+    public async Task<BookDto> UploadDirectAsync(AuthenticatedUser user, string libraryId, HttpContext context)
     {
         var cancellationToken = context.RequestAborted;
         if (context.Request.ContentLength is not { } length)
@@ -434,7 +434,7 @@ public sealed class UploadService(
     }
 
     /// <summary>The verification and storing pipeline shared by sessions and direct uploads</summary>
-    private async Task<(BookDto Book, bool Created)> StoreAsync(AuthenticatedUser user, UploadTarget target, string path, long size, string? hash, CancellationToken cancellationToken)
+    private async Task<BookDto> StoreAsync(AuthenticatedUser user, UploadTarget target, string path, long size, string? hash, CancellationToken cancellationToken)
     {
         await _workers.WaitAsync(cancellationToken);
         try
@@ -457,24 +457,23 @@ public sealed class UploadService(
             var extension = FileNameSanitizer.ExtensionOf(format);
             var library = target.Library;
             string destination;
-            var created = true;
             try
             {
-                if (target.Replaces is { Writable: true } replaced)
+                // Never over an existing file. A replacement whose name is taken (e.g. by the original it replaces, in the same
+                // folder) gets a free name ("Name (2)"); a plain upload with a taken name is refused.
+                var folder = LibraryFiles.EnsureSeriesFolder(library, SeriesFolder(target));
+                for (var attempt = 1; ; attempt++)
                 {
-                    created = false;
-                    destination = ReplaceInPlace(library, replaced, path, extension);
-                    if (destination != replaced.Url)
+                    destination = LibraryFiles.ResolveFile(library, folder, Numbered(target.BaseName, attempt) + extension);
+                    try
                     {
-                        await uploads.MoveBookFileAsync(replaced.BookId, destination, Path.GetFileNameWithoutExtension(destination), CancellationToken.None);
-                        LibraryFiles.Delete(library, replaced.Url);
+                        LibraryFiles.MoveInto(library, path, destination, overwrite: false);
+                        break;
                     }
-                }
-                else
-                {
-                    var folder = LibraryFiles.EnsureSeriesFolder(library, SeriesFolder(target));
-                    destination = LibraryFiles.ResolveFile(library, folder, target.BaseName + extension);
-                    LibraryFiles.MoveInto(library, path, destination, overwrite: false);
+                    catch (LibraryWriteException exception) when (exception.Conflict && target.Replaces is not null && attempt < MaxNameAttempts && File.Exists(path))
+                    {
+                        // taken: try the next number
+                    }
                 }
             }
             catch (LibraryWriteException exception)
@@ -487,8 +486,9 @@ public sealed class UploadService(
             // From here the file is in the library; the database follows (a crash now is repaired by the next scan)
             var registered = await scanner.ScanFileAsync(library, destination, CancellationToken.None)
                 ?? throw new InvalidOperationException("The stored file was not registered");
-            var supersedes = target.Replaces is { Writable: false } original ? original.BookId : null;
-            await uploads.RecordUploadAsync(registered.BookId, user.Id, supersedes, analysis.Pages.Count, CancellationToken.None);
+            // A replacement supersedes the original: hidden while this book lives, its place, edited metadata, read progress and
+            // read list memberships carried over (UploadRepository.RecordUploadAsync)
+            await uploads.RecordUploadAsync(registered.BookId, user.Id, target.Replaces?.BookId, analysis.Pages.Count, CancellationToken.None);
             queue.Enqueue(new AnalyzeSeriesTask(library.Id, registered.SeriesId, registered.BookId));
             if (library.HashFiles)
             {
@@ -499,7 +499,7 @@ public sealed class UploadService(
             var book = await books.GetAsync(registered.BookId, user.Id, user.Access, CancellationToken.None)
                 ?? await books.GetAsync(registered.BookId, user.Id, LibraryAccess.System, CancellationToken.None)
                 ?? throw new InvalidOperationException("The stored book is gone");
-            return (book, created);
+            return book;
         }
         finally
         {
@@ -544,14 +544,18 @@ public sealed class UploadService(
         }
     }
 
-    private static string ReplaceInPlace(LibraryDto library, BookFileState replaced, string source, string extension)
+    /// <summary>How many names a replacement tries ("Name", "Name (2)" ... "Name (99)") before giving up with 409</summary>
+    private const int MaxNameAttempts = 99;
+
+    /// <summary>The base name for the <paramref name="attempt"/>th try: the name itself, then "Name (2)", "Name (3)" ... (shortened to stay in the name limits)</summary>
+    internal static string Numbered(string baseName, int attempt)
     {
-        var folder = Path.GetDirectoryName(replaced.Url) ?? throw new LibraryWriteException("Invalid book path");
-        var name = Path.GetFileNameWithoutExtension(replaced.Url) + extension;
-        var destination = LibraryFiles.ResolveFile(library, folder, name);
-        // Same name: atomic rename over the old file; another extension: a new file next to it (never over another book)
-        LibraryFiles.MoveInto(library, source, destination, overwrite: destination == replaced.Url);
-        return destination;
+        if (attempt <= 1)
+        {
+            return baseName;
+        }
+        var suffix = $" ({attempt.ToString(System.Globalization.CultureInfo.InvariantCulture)})";
+        return FileNameSanitizer.Sanitize(baseName, "Book", FileNameSanitizer.MaxLength - suffix.Length) + suffix;
     }
 
     /// <summary>The folder (in the root) an upload goes to: its series, else the library's one-shots folder, else the root itself</summary>
@@ -560,8 +564,9 @@ public sealed class UploadService(
 
     private void CheckFreeName(UploadTarget target, BookFormat format)
     {
-        if (target.Replaces is { Writable: true })
+        if (target.Replaces is not null)
         {
+            // a replacement takes a free name when its name is taken
             return;
         }
         try
@@ -625,10 +630,11 @@ public sealed class UploadService(
     }
 
     /// <summary>
-    /// Where an upload goes. With <paramref name="replacesBookId"/> (only with the BOOK_REPLACE role, admins always): a book of a
-    /// writable library is replaced in place (by an admin or its uploader; the library is the book's); a book of a read-only library is superseded by a new book in the writable library
-    /// <paramref name="libraryId"/> (series defaults to the original's folder name). Names are sanitized here unless already
-    /// <paramref name="sanitized"/> (stored sessions).
+    /// Where an upload goes. With <paramref name="replacesBookId"/> (only with the BOOK_REPLACE role, admins always) the upload becomes
+    /// a new book that supersedes that book, in any library: the original's file is never changed or deleted, only hidden. The new
+    /// book goes into the writable library <paramref name="libraryId"/> (default: the original's library when it is writable) and the
+    /// series folder <paramref name="series"/> (default: the original's folder name). The book is identified by its id only, never
+    /// by a file name. Names are sanitized here unless already <paramref name="sanitized"/> (stored sessions).
     /// </summary>
     private async Task<UploadTarget> ResolveTargetAsync(AuthenticatedUser user, string? libraryId, string? series, string fileName, string? replacesBookId,
         CancellationToken cancellationToken, bool sanitized = false)
@@ -647,35 +653,22 @@ public sealed class UploadService(
             }
             replaces = (IsId(replacesBookId) ? await uploads.GetFileStateAsync(replacesBookId, user.Access, cancellationToken) : null)
                 ?? throw ApiException.NotFound("Unknown book");
-            if (replaces.Writable)
+            if (await uploads.FindLiveReplacementAsync(replaces.BookId, cancellationToken) is { } existing)
             {
-                if (!string.IsNullOrEmpty(libraryId) && libraryId != replaces.LibraryId)
-                {
-                    throw ApiException.BadRequest("A book of a writable library is replaced in its own library");
-                }
-                if (!user.IsAdmin && replaces.UploadedBy != user.Id)
-                {
-                    throw new ApiException(StatusCodes.Status403Forbidden, "Only admins and the uploader may replace this file");
-                }
-                libraryId = replaces.LibraryId;
+                throw new ApiException(StatusCodes.Status409Conflict, $"The book is already replaced by {existing}: replace that one instead");
             }
-            else
+            if (string.IsNullOrEmpty(libraryId))
             {
-                if (string.IsNullOrEmpty(libraryId))
-                {
-                    throw ApiException.BadRequest("libraryId (a writable library) is required to supersede a book of a read-only library");
-                }
-                if (await uploads.FindLiveReplacementAsync(replaces.BookId, cancellationToken) is { } existing)
-                {
-                    throw new ApiException(StatusCodes.Status409Conflict, $"The book is already superseded by {existing}: replace that one instead");
-                }
-                if (string.IsNullOrWhiteSpace(series))
-                {
-                    // Default: the original's series folder name
-                    series = (await books.GetAsync(replaces.BookId, user.Id, LibraryAccess.All, cancellationToken)) is { Oneshot: false } original
-                        ? Path.GetFileName(Path.GetDirectoryName(original.Url))
-                        : null;
-                }
+                libraryId = replaces.Writable
+                    ? replaces.LibraryId
+                    : throw ApiException.BadRequest("libraryId (a writable library) is required: the book to replace is in a read-only library");
+            }
+            if (string.IsNullOrWhiteSpace(series))
+            {
+                // Default: the original's series folder name
+                series = (await books.GetAsync(replaces.BookId, user.Id, LibraryAccess.All, cancellationToken)) is { Oneshot: false } original
+                    ? Path.GetFileName(Path.GetDirectoryName(original.Url))
+                    : null;
             }
         }
         var library = await WritableLibraryAsync(user, libraryId, cancellationToken);

@@ -771,9 +771,15 @@ public sealed class ScanRepository(Database database)
     /// </summary>
     internal static void SortBooks(DbSession session, string seriesId)
     {
+        // A book superseded by a replacement in the same series leaves the numbering, and the replacement sorts by the name of
+        // the book it replaced: it takes the original's position and the books after it keep theirs. An original in another
+        // series (a read-only library) keeps its place there.
         var select = session.Command("""
-            SELECT b.id, b.name, b.number, bm.number, bm.number_sort, bm.number_lock, bm.number_sort_lock, bm.number_source
-            FROM book b JOIN book_metadata bm ON bm.book_id = b.id WHERE b.series_id = $s AND b.deleted_date IS NULL
+            SELECT b.id, COALESCE(o.name, b.name), b.number, bm.number, bm.number_sort, bm.number_lock, bm.number_sort_lock, bm.number_source
+            FROM book b JOIN book_metadata bm ON bm.book_id = b.id
+                LEFT JOIN book o ON o.id = b.supersedes_book_id AND o.series_id = b.series_id
+            WHERE b.series_id = $s AND b.deleted_date IS NULL
+              AND NOT EXISTS (SELECT 1 FROM book sup WHERE sup.supersedes_book_id = b.id AND sup.series_id = b.series_id AND sup.deleted_date IS NULL)
             """);
         select.P("$s", seriesId);
         var rows = new List<(string Id, string Key, int Number, string MetaNumber, double NumberSort, bool NumberLock, bool SortLock, bool Imported)>();

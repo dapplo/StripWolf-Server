@@ -77,8 +77,8 @@ public sealed class ConversionRepository(Database database)
 
     /// <summary>
     /// Records that <paramref name="bookId"/> (a CBZ registered by a scan of its file) was converted from <paramref name="sourceBookId"/>
-    /// in the state <paramref name="stamp"/>: the CBZ supersedes the source (hidden while the CBZ lives), and every user's read progress
-    /// is carried over (the page when the page counts match). False when the CBZ's book is gone.
+    /// in the state <paramref name="stamp"/>: the CBZ supersedes the source (hidden while the CBZ lives) and takes its place like an
+    /// uploaded replacement (<see cref="UploadRepository.CarryOver"/>). False when the CBZ's book is gone.
     /// </summary>
     public Task<bool> RecordAsync(string bookId, string sourceBookId, string stamp, int pageCount, CancellationToken cancellationToken = default)
     {
@@ -95,7 +95,7 @@ public sealed class ConversionRepository(Database database)
                 return false;
             }
             Writes.Log(session, ChangeKind.Book, bookId);
-            UploadRepository.CarryProgress(session, bookId, sourceBookId, pageCount, now);
+            UploadRepository.CarryOver(session, bookId, sourceBookId, pageCount, now);
             return true;
         }, cancellationToken);
     }

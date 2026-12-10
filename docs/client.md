@@ -114,9 +114,15 @@ refusal with its reason (too large, unsupported format, name conflict, read-only
 upload is active, leaving the site asks for confirmation (`beforeunload`). Names the client checks before sending (extension,
 empty file, `maxFileBytes`) only save a pointless upload; the server checks everything again.
 
-The book page offers "Replace file…" (`/upload?replace={id}`, one file, confirmed first) and "Delete file" (confirmed) when
-`GET /api/stripwolf/v1/books/{id}/file` allows them, and links a replacement and its superseded original. "Replace file…" also
-needs `Session.CanReplaceBooks` (the `BOOK_REPLACE` role with `UPLOAD`, or an admin); `/upload?replace=` refuses without it. The
+The book page keeps two different things apart: "Edit details" (admins: the metadata editor) and "Replace with another file…"
+(`/upload?replace={id}`, one file, confirmed first), plus "Delete file" (confirmed) when `GET /api/stripwolf/v1/books/{id}/file`
+allows them. Replacing never overwrites or deletes a file: the confirm dialog and the upload page say in one message, for every
+library, that the original is only hidden, that the new file takes its place in the series with its details and read progress,
+and that deleting the new file brings the original back. The upload page in replace mode offers the writable libraries the user
+can upload to (the original's library preselected when it is one of them) and the series folder (empty: the original's). A
+replacement shows "Replaces “title”" with a link to the hidden original, and a hidden original names and links its replacement.
+"Replace with another file…" also needs `Session.CanReplaceBooks` (the `BOOK_REPLACE` role with `UPLOAD`, or an admin);
+`/upload?replace=` refuses without it. The
 library editor has the writable switch; read-only libraries show a lock. The user editor has the Upload role and, separately,
 "Replace books" (`BOOK_REPLACE`, unchecked for a new user, with a short hint); hiding the action is a convenience, the server
 checks the role on every upload.

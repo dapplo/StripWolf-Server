@@ -143,7 +143,7 @@ case-insensitive; an unknown role is **400**). A user created without `roles` ha
 | StripWolf role | Allows | Admins |
 |---|---|---|
 | `UPLOAD` | uploads of new books into writable libraries; deleting one's own uploads | always allowed |
-| `BOOK_REPLACE` | only together with `UPLOAD`: an upload that names a book it replaces (`replacesBookId`: one's own upload in a writable library, replaced in place, or a book of a read-only library, which is then superseded; `docs/stripwolf-api.md`, "Replacing a file") | always allowed |
+| `BOOK_REPLACE` | only together with `UPLOAD`: an upload that names a book it replaces (`replacesBookId`, any book the user can see, in any library: the upload becomes a new book and the original is only hidden, never changed or deleted; `docs/stripwolf-api.md`, "Replacing a file") | always allowed |
 
 Neither is granted by default, and `UPLOAD` does not imply `BOOK_REPLACE`. Roles are read with the user on every request, so a
 role taken away counts at once (an upload session started with `BOOK_REPLACE` is refused at `complete` once the role is gone).

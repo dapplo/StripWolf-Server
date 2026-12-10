@@ -183,7 +183,7 @@ internal static class M0001Initial
             -- uploads: who stored the file through the API and when (null for files found by the scanner)
             uploaded_by TEXT NULL REFERENCES "user" (id) ON DELETE SET NULL,
             uploaded_date TEXT NULL,
-            -- an upload that replaces a book of a read-only library: the original is hidden while this book is not deleted
+            -- an upload (or a CBZ conversion) that replaces a book: the original is hidden while this book is not deleted
             supersedes_book_id TEXT NULL REFERENCES book (id) ON DELETE SET NULL,
             -- a CBZ the server made from a PDF/EPUB (library option convertToCbz): the source book and its file state then
             -- (size:modification time), so a rescan converts again only when the source changed

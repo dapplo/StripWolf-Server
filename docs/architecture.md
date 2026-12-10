@@ -59,7 +59,7 @@ Libraries are created through the API/UI (a name and a root folder inside the co
 
 Every library is **read-only** unless an admin makes it **writable** (`LibraryDto.writable`, default `false`). The server never
 creates, changes, renames or deletes anything under a read-only root; that is the right mode for a collection managed elsewhere.
-A writable library is where uploaded, replaced (and later edited and converted) books are stored. Recommended Docker layout:
+A writable library is where uploaded books (replacements included) and converted books are stored. Recommended Docker layout:
 
 | Mount | Mode | Library |
 |---|---|---|
@@ -72,7 +72,7 @@ to writable) checks that the server can create and delete a file there; a missin
 and is an allowed root (`LibraryRoots`). All writes go through one guard (`Uploads/LibraryFiles.cs`): it refuses read-only
 libraries, takes one sanitized path component per level, refuses symbolic links and any path whose canonical form leaves the
 library root, writes to a hidden temporary file in the target folder and renames it into place (mode 644), and never overwrites a
-file it was not told to replace. The scanner skips dot files, so a temporary file is never seen as a book.
+book file (the only exception: the CBZ conversion re-converting a changed source overwrites its own earlier CBZ). The scanner skips dot files, so a temporary file is never seen as a book.
 
 ### Uploads and the scanner
 
@@ -83,12 +83,17 @@ Rescans treat uploaded files like any other file: a full scan finds them where t
 soft-deletes its book as usual. While a scan walks a writable library, a book stored by an upload during the walk is kept (its file
 exists) instead of being soft-deleted as "not seen".
 
-A book of a read-only library can be **superseded** by an upload into a writable library (`replacesBookId`, only for users with
-the `BOOK_REPLACE` role and admins): `book.supersedes_book_id`
-links the replacement to the original. The original stays on disk and in the database, but is hidden from lists, search, on-deck,
-siblings and sync for each user who can see the replacement; the series' book count excludes superseded books. When the
-replacement disappears (deleted through the API, or soft-deleted by a scan because its file is gone), the original comes back. A
-rescan of the read-only library does not undo the supersede.
+**Replacing a book never overwrites or deletes a file; it hides the original.** Any book, in a read-only or a writable library,
+can be **superseded** by an upload into a writable library (`replacesBookId`, only for users with the `BOOK_REPLACE` role and
+admins; the book is picked by id, never matched by file name): the upload is stored as a new file and book (by default in the
+original's library when that is writable, in the original's series folder, under a free name when the name is taken), and
+`book.supersedes_book_id` links it to the original. The original stays on disk and in the database, but is hidden from lists,
+search, read lists, on-deck, siblings and sync for each user who can see the replacement; the series' book count excludes
+superseded books. The replacement takes the original's place: number and sort number, user-edited (locked) metadata, read progress
+(clamped to its page count) and read list memberships (`UploadRepository.CarryOver`). Replacing a replacement builds a chain (A
+hidden by B, hidden by C). When a replacement disappears (deleted through the API, or soft-deleted by a scan because its file is
+gone), the book it replaced comes back; deleting a hidden book in the middle of a chain links its replacement to the book before
+it. A rescan does not undo the supersede.
 
 The library option `convertToCbz` uses the same mechanism: the CBZ made from a PDF or comic EPUB is stored through `LibraryFiles`
 (next to the original in a writable library, else in the library's `convertTargetLibraryId`), registered by a scan of its file,
@@ -97,7 +102,7 @@ and recorded with `book.converted_from_book_id` and the source's file state (`co
 
 ## Identity and access
 
-- **Users** have an email, a password and roles: `ADMIN`, `FILE_DOWNLOAD`, `PAGE_STREAMING` (Komga's role names; `USER` is implicit) and `UPLOAD` (StripWolf: upload and delete book files in writable libraries; admins have it implicitly) and `BOOK_REPLACE` (StripWolf: with `UPLOAD`, upload a file that replaces a book, in place or superseding a book of a read-only library; never granted by default, admins have it implicitly). A user sees all libraries or a chosen subset; every repository query takes the caller's `LibraryAccess` so restricted users can never reach other libraries by id.
+- **Users** have an email, a password and roles: `ADMIN`, `FILE_DOWNLOAD`, `PAGE_STREAMING` (Komga's role names; `USER` is implicit) and `UPLOAD` (StripWolf: upload and delete book files in writable libraries; admins have it implicitly) and `BOOK_REPLACE` (StripWolf: with `UPLOAD`, upload a file that replaces a book, which is then hidden, never changed or deleted; never granted by default, admins have it implicitly). A user sees all libraries or a chosen subset; every repository query takes the caller's `LibraryAccess` so restricted users can never reach other libraries by id.
 - **Passwords**: PBKDF2-HMAC-SHA256, 600 000 iterations, per-user random salt, stored as `pbkdf2-sha256$iterations$salt$hash`. Compared in constant time.
 - **API keys** (what StripWolf uses): 32 random bytes as 64 hex characters, shown once; only an HMAC-SHA256 of the key (keyed with a value derived from `secret.key`) is stored. Sent as `X-API-Key`.
 - **Authentication schemes**, all resolved by one handler:

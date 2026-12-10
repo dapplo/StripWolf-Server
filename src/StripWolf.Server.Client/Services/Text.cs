@@ -131,6 +131,7 @@ public static class Text
     public const string MarkRead = "Mark as read";
     public const string MarkUnread = "Mark as unread";
     public const string EditMetadata = "Edit metadata";
+    public const string EditDetails = "Edit details";
     public const string AddToCollection = "Add to collection";
     public const string AddToReadList = "Add to read list";
     public const string Download = "Download";
@@ -367,7 +368,7 @@ public static class Text
     public const string RoleKoreaderSync = "KOReader sync";
     public const string RoleUpload = "Upload comics";
     public const string RoleBookReplace = "Replace books";
-    public const string RoleBookReplaceHint = "Upload a new version of an existing book, also of a read-only library (whose file stays untouched and is hidden). Needs Upload comics.";
+    public const string RoleBookReplaceHint = "Upload a file that takes the place of an existing book. The original is never changed or deleted, only hidden. Needs Upload comics.";
 
     /// <summary>The display name of a Komga role; unknown roles are shown as sent.</summary>
     public static string RoleName(string role) => role switch
@@ -476,7 +477,6 @@ public static class Text
     };
     public static string UploadProgress(long sent, long size) => $"{Bytes(sent)} of {Bytes(size)}";
     public const string OpenBook = "Open book";
-    public const string UploadReplaced = "Replaced";
     public const string UploadUnsupported = "Unsupported format: only CBZ, CBR, CB7, CBT, PDF and EPUB files can be uploaded.";
     public const string UploadEmpty = "The file is empty.";
     public static string UploadLimit(long max) => $"Up to {Bytes(max)} per file.";
@@ -518,21 +518,23 @@ public static class Text
     };
 
     // book files
-    public const string ReplaceFile = "Replace file…";
+    public const string ReplaceFile = "Replace with another file…";
     public const string DeleteFile = "Delete file";
     public const string DeleteFileTitle = "Delete this file?";
     public static string DeleteFileMessage(string file) => $"{file} is deleted from the server's disk, with its read progress. This cannot be undone.";
     public const string FileDeleted = "File deleted.";
-    public const string ReplaceTitle = "Replace the file?";
-    public static string ReplaceWritableMessage(string title, string file) =>
-        $"The file of “{title}” is replaced by {file}. The book keeps its place, metadata and read progress.";
-    public static string ReplaceReadOnlyMessage(string title, string file) =>
-        $"“{title}” is in a read-only library, so its file stays untouched: {file} is stored in the chosen writable library and is shown instead of it. Read progress carries over.";
+    public const string ReplaceTitle = "Replace with another file?";
+
+    /// <summary>What replacing does, in one place for the confirm dialog and the upload page</summary>
+    public const string ReplaceExplained = "The original file is never changed or deleted: it is only hidden, and the new file takes its place in the series with its details and read progress. Deleting the new file brings the original back.";
+    public static string ReplaceMessage(string title, string file) => $"{file} takes the place of “{title}”. {ReplaceExplained}";
     public const string ReplaceConfirm = "Replace";
-    public static string Replacing(string title) => $"Replacing the file of “{title}”";
-    public const string SupersedesNote = "This file replaces a book of a read-only library, which is hidden while this one exists.";
+    public static string Replacing(string title) => $"Replacing “{title}” with another file";
+    public const string SupersedesNote = "Replaces";
+    public const string SupersedesHiddenNote = "which is hidden while this book exists; its file is unchanged.";
     public const string ShowOriginal = "Show the original";
-    public const string SupersededNote = "This book was replaced by an upload and is hidden from lists.";
+    public const string SupersededNote = "This book is hidden: it was replaced by";
+    public const string SupersededFileNote = "Its file is unchanged.";
     public const string ShowReplacement = "Show the replacement";
     public const string UploadedOn = "Uploaded";
 

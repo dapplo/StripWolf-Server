@@ -565,7 +565,7 @@ step('metadata-edit', async (state) => {
 
   const book = (await booksOf(page, harbor.id))[0];
   await page.goto(`/book/${book.id}`);
-  await page.getByRole('button', { name: 'Edit metadata' }).click();
+  await page.getByRole('button', { name: 'Edit details' }).click();
   await page.fill('#be-title', 'Harbor Lights');
   await page.fill('#be-authors', 'Mira Writer | writer\nOtto Inker | inker');
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
@@ -890,20 +890,44 @@ step('uploads', async (state) => {
   assert.ok(fs.existsSync(path.join(uploadRoot, 'E2E Uploads', 'Big Upload 01.cbz')), 'the file is on disk');
   assert.ok(!fs.readdirSync(uploadRoot).some((n) => n.startsWith('.')), 'no temp files left in the library');
 
-  // replace the file in place: same book, new content (the admin has BOOK_REPLACE implicitly)
+  // replace the book of the writable library: a new book in its place (the name clash with the original is covered by
+  // UploadTests); the original file stays unchanged, only hidden
+  const bigPath = path.join(uploadRoot, 'E2E Uploads', 'Big Upload 01.cbz');
+  const bigBefore = fs.statSync(bigPath);
   await page.goto(`/book/${bookId}`);
-  await page.getByRole('link', { name: 'Replace file…' }).click();
-  await page.getByText('Replacing the file of').waitFor();
+  await page.getByRole('button', { name: 'Edit details' }).waitFor();
+  await page.getByRole('link', { name: 'Replace with another file…' }).click();
+  await page.getByText('with another file').first().waitFor();
+  await page.getByTestId('replace-explained').getByText('never changed or deleted').waitFor();
   await page.setInputFiles('#upload-files', path.join(uploadSource, 'replacement.cbz'));
-  await page.getByRole('dialog').getByText('keeps its place').waitFor();
+  await page.getByRole('dialog').getByText('Deleting the new file brings the original back').waitFor();
   await page.getByRole('dialog').getByRole('button', { name: 'Replace' }).click();
-  await queueItem(page, 'replacement.cbz').getByRole('link', { name: 'Open book' }).waitFor({ timeout: 60000 });
-  const replaced = await waitFor(async () => {
-    const b = (await api(page, 'GET', `/api/v1/books/${bookId}`)).json;
+  const replacingLink = queueItem(page, 'replacement.cbz').getByRole('link', { name: 'Open book' });
+  await replacingLink.waitFor({ timeout: 60000 });
+  const replacingId = (await replacingLink.getAttribute('href')).split('/').pop();
+  assert.notEqual(replacingId, bookId, 'a replacement is a new book');
+  const replacing = await waitFor(async () => {
+    const b = (await api(page, 'GET', `/api/v1/books/${replacingId}`)).json;
     return b?.media?.status === 'READY' && b.media.pagesCount === 4 && b;
-  }, 'the replaced book analyzed', 60000);
-  assert.equal(replaced.id, bookId);
-  assert.equal(replaced.sizeBytes, fs.statSync(path.join(uploadSource, 'replacement.cbz')).size);
+  }, 'the replacement analyzed', 60000);
+  assert.equal(replacing.seriesId, book.seriesId, 'in the original\'s series');
+  assert.ok(fs.existsSync(path.join(uploadRoot, 'E2E Uploads', 'replacement.cbz')), 'stored as a file of its own in the original\'s folder');
+  const bigAfter = fs.statSync(bigPath);
+  assert.equal(bigAfter.size, bigBefore.size, 'the original file is unchanged');
+  assert.equal(bigAfter.mtimeMs, bigBefore.mtimeMs, 'the original file is unchanged');
+  assert.deepEqual((await booksOf(page, book.seriesId)).map((b) => b.id), [replacingId], 'the original is hidden');
+  await page.goto(`/book/${replacingId}`);
+  await page.getByTestId('supersedes-note').getByRole('link').click();
+  await page.waitForURL(`**/book/${bookId}`);
+  await page.getByTestId('superseded-note').waitFor();
+  // deleting the new file brings the original back
+  await page.goto(`/book/${replacingId}`);
+  await page.getByRole('button', { name: 'Delete file' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete file' }).click();
+  await page.waitForURL(`**/libraries/${uploads.id}`);
+  assert.deepEqual((await booksOf(page, book.seriesId)).map((b) => b.id), [bookId], 'the original is back');
+  assert.ok(!fs.existsSync(path.join(uploadRoot, 'E2E Uploads', 'replacement.cbz')));
+  assert.ok(fs.existsSync(bigPath));
 
   // supersede a book of the read-only library: the original stays on disk and is hidden while the replacement exists
   const kites = (await booksOf(page, state.kitesBooks[0].seriesId));
@@ -913,10 +937,10 @@ step('uploads', async (state) => {
   assert.equal(originalFile.canDelete, false);
   await page.goto(`/book/${original.id}`);
   assert.equal(await page.getByRole('button', { name: 'Delete file' }).count(), 0, 'no delete for read-only files');
-  await page.getByRole('link', { name: 'Replace file…' }).click();
-  await page.getByText('Replacing the file of').waitFor();
+  await page.getByRole('link', { name: 'Replace with another file…' }).click();
+  await page.getByText('with another file').first().waitFor();
   await page.setInputFiles('#upload-files', path.join(uploadSource, 'replacement.cbz'));
-  await page.getByRole('dialog').getByText('read-only library').waitFor();
+  await page.getByRole('dialog').getByText('never changed or deleted').waitFor();
   await page.getByRole('dialog').getByRole('button', { name: 'Replace' }).click();
   const supersedingLink = queueItem(page, 'replacement.cbz').last().getByRole('link', { name: 'Open book' });
   await supersedingLink.waitFor({ timeout: 60000 });
@@ -925,9 +949,8 @@ step('uploads', async (state) => {
   const after = await booksOf(page, state.kitesBooks[0].seriesId);
   assert.equal(after.length, kites.length - 1, 'the original is hidden from its series');
   await page.goto(`/book/${supersedingId}`);
-  await page.getByText('replaces a book of a read-only library').waitFor();
-  await page.getByRole('link', { name: 'Show the original' }).click();
-  await page.getByText('was replaced by an upload').waitFor();
+  await page.getByTestId('supersedes-note').getByRole('link').click();
+  await page.getByTestId('superseded-note').waitFor();
 
   // delete the superseding file: the original comes back
   await page.goto(`/book/${supersedingId}`);

@@ -9,7 +9,7 @@ namespace StripWolf.Server.Contracts.StripWolf;
 /// </remarks>
 public sealed record UploadCreateDto
 {
-    /// <summary>The writable library to store the book in (may be omitted when <see cref="ReplacesBookId"/> is a book of a writable library)</summary>
+    /// <summary>The writable library to store the book in (may be omitted for a replacement of a book of a writable library: then its library)</summary>
     public string? LibraryId { get; init; }
 
     /// <summary>Series folder name; null or empty stores a one-shot directly in the library root (or its one-shots folder)</summary>
@@ -24,7 +24,7 @@ public sealed record UploadCreateDto
     /// <summary>Optional XXH128 of the whole file as 32 lowercase hex characters; checked on completion</summary>
     public string? Xxh128 { get; init; }
 
-    /// <summary>Optional: the book this upload replaces (writable library) or supersedes (read-only library)</summary>
+    /// <summary>Optional: the book this upload replaces. The upload becomes a new book and that book is hidden; no file is overwritten or deleted.</summary>
     public string? ReplacesBookId { get; init; }
 }
 
@@ -70,7 +70,7 @@ public sealed record BookFileStateDto
     /// <summary>The book lives in a writable library</summary>
     public bool Writable { get; init; }
 
-    /// <summary>The caller may upload a new version (writable: replace in place; read-only: supersede)</summary>
+    /// <summary>The caller may upload a file that replaces this book (a new book; this one is then hidden, its file never changed)</summary>
     public bool CanReplace { get; init; }
 
     /// <summary>The caller may delete the file (writable library, own upload or admin)</summary>
@@ -80,7 +80,7 @@ public sealed record BookFileStateDto
     public string? UploadedBy { get; init; }
     public DateTime? UploadedDate { get; init; }
 
-    /// <summary>The original (in a read-only library) this book replaces, when the caller can see it</summary>
+    /// <summary>The book this book replaces (hidden while this one exists), when the caller can see it</summary>
     public string? Supersedes { get; init; }
 
     /// <summary>The live replacement of this book, when the caller can see it (this book is then hidden from lists)</summary>

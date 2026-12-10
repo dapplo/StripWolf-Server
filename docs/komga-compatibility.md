@@ -80,7 +80,7 @@ Deliberate additions for writable libraries and uploads (`docs/stripwolf-api.md`
 - The role `UPLOAD` (`UserDto.roles`, creation and update): upload and delete files in writable libraries. Komga does not
   know it; Komga clients show or send it as an opaque string.
 - The role `BOOK_REPLACE` (`UserDto.roles`, creation and update, an extra value in the same list): together with `UPLOAD`, upload
-  a file that replaces a book (`replacesBookId`: in place in a writable library, or superseding a book of a read-only library).
+  a file that replaces a book (`replacesBookId`: the upload becomes a new book; the original is only hidden, never overwritten or deleted).
   Not granted by default; admins always may. Unknown to Komga, an opaque string for Komga clients like `UPLOAD`.
 - `GET /api/v1/books?superseded=true` (admins; others 403): only the books hidden because an upload superseded them. Without the
   parameter superseded books are hidden from book lists, search, on-deck, siblings and the series' `booksCount` as if they did not

@@ -43,8 +43,9 @@ public sealed record BookFileState(
     bool Converted = false);
 
 /// <summary>
-/// Upload sessions and the book-side records of uploads: who uploaded a file, which read-only original an upload supersedes (with
-/// read progress carried over) and hard deletion of uploaded files' books. The repository never touches files.
+/// Upload sessions and the book-side records of uploads: who uploaded a file, which original an upload supersedes (with its place,
+/// edited metadata, read progress and read list memberships carried over) and hard deletion of uploaded files' books. The
+/// repository never touches files.
 /// </summary>
 public sealed class UploadRepository(Database database)
 {
@@ -204,9 +205,8 @@ public sealed class UploadRepository(Database database)
     }
 
     /// <summary>
-    /// Records an upload on its book: uploader and time; for a replacement of a read-only original also the link, and the read
-    /// progress of every user carried over (page and state when <paramref name="pageCount"/> equals the original's page count,
-    /// otherwise only a completed state). The original is then hidden (series counts, sync) while the replacement lives.
+    /// Records an upload on its book: uploader and time; for a replacement also the link to the book it supersedes (hidden while the
+    /// replacement lives) and everything that makes the replacement take the original's place (<see cref="CarryOver"/>).
     /// </summary>
     public Task RecordUploadAsync(string bookId, string userId, string? supersedesBookId, int pageCount, CancellationToken cancellationToken = default)
     {
@@ -215,7 +215,7 @@ public sealed class UploadRepository(Database database)
             var now = session.Now();
             var update = session.Command("""
                 UPDATE book SET uploaded_by = $u, uploaded_date = $now, supersedes_book_id = COALESCE($o, supersedes_book_id), last_modified_date = $now
-                WHERE id = $b
+                WHERE id = $b AND ($o IS NULL OR id <> $o)
                 """);
             update.P("$u", userId).P("$now", now).P("$o", supersedesBookId).P("$b", bookId);
             if (update.ExecuteNonQuery() == 0)
@@ -227,27 +227,77 @@ public sealed class UploadRepository(Database database)
             {
                 return;
             }
-            CarryProgress(session, bookId, supersedesBookId, pageCount, now);
+            CarryOver(session, bookId, supersedesBookId, pageCount, now);
         }, cancellationToken);
     }
 
     /// <summary>
-    /// The read progress of every user on <paramref name="originalId"/> copied to its replacement <paramref name="bookId"/> (page and
-    /// state when the page counts match, else only "completed"), the series refreshed and the original logged as hidden
+    /// Makes the replacement <paramref name="bookId"/> take the place of <paramref name="originalId"/>, which it supersedes:
+    /// <list type="bullet">
+    /// <item>the number and sort number (locked, so neither renumbering nor the new file's ComicInfo moves the book);</item>
+    /// <item>every metadata field a user edited on the original (locked fields: title, summary, release date, ISBN, authors, tags,
+    /// links), with its lock;</item>
+    /// <item>every user's read progress (the page clamped to <paramref name="pageCount"/>; when that is unknown, only a completed state);</item>
+    /// <item>the original's read list memberships, at the same position.</item>
+    /// </list>
+    /// Then the series are renumbered and refreshed, and the original is logged as hidden.
     /// </summary>
-    internal static void CarryProgress(DbSession session, string bookId, string originalId, int pageCount, DateTime now)
+    internal static void CarryOver(DbSession session, string bookId, string originalId, int pageCount, DateTime now)
     {
-        var originalPages = session.Command("SELECT page_count FROM media WHERE book_id = $o");
-        originalPages.P("$o", originalId);
-        var same = pageCount > 0 && originalPages.ScalarLong() == pageCount;
+        var metadata = session.Command("""
+            UPDATE book_metadata SET
+                number = o.number, number_lock = 1, number_sort = o.number_sort, number_sort_lock = 1,
+                title = CASE WHEN o.title_lock THEN o.title ELSE book_metadata.title END,
+                title_key = CASE WHEN o.title_lock THEN o.title_key ELSE book_metadata.title_key END,
+                title_lock = MAX(book_metadata.title_lock, o.title_lock),
+                summary = CASE WHEN o.summary_lock THEN o.summary ELSE book_metadata.summary END,
+                summary_lock = MAX(book_metadata.summary_lock, o.summary_lock),
+                release_date = CASE WHEN o.release_date_lock THEN o.release_date ELSE book_metadata.release_date END,
+                release_date_lock = MAX(book_metadata.release_date_lock, o.release_date_lock),
+                isbn = CASE WHEN o.isbn_lock THEN o.isbn ELSE book_metadata.isbn END,
+                isbn_lock = MAX(book_metadata.isbn_lock, o.isbn_lock),
+                authors_lock = MAX(book_metadata.authors_lock, o.authors_lock),
+                tags_lock = MAX(book_metadata.tags_lock, o.tags_lock),
+                links_lock = MAX(book_metadata.links_lock, o.links_lock),
+                last_modified_date = $now
+            FROM (SELECT * FROM book_metadata WHERE book_id = $o) AS o
+            WHERE book_metadata.book_id = $b
+            """);
+        metadata.P("$now", now).P("$o", originalId).P("$b", bookId);
+        metadata.ExecuteNonQuery();
+        var locks = session.Command("SELECT authors_lock, tags_lock, links_lock FROM book_metadata WHERE book_id = $o");
+        locks.P("$o", originalId);
+        bool authors = false, tags = false, links = false;
+        using (var reader = locks.ExecuteReader())
+        {
+            if (reader.Read())
+            {
+                (authors, tags, links) = (reader.Bool(0), reader.Bool(1), reader.Bool(2));
+            }
+        }
+        if (authors)
+        {
+            CopyRows(session, "book_author", "position, name, role", bookId, originalId);
+        }
+        if (tags)
+        {
+            CopyRows(session, "book_tag", "tag", bookId, originalId);
+        }
+        if (links)
+        {
+            CopyRows(session, "book_link", "position, label, url", bookId, originalId);
+        }
+        Writes.IndexBook(session, bookId);
+
         var carry = session.Command("""
             INSERT INTO read_progress (user_id, book_id, page, completed, read_date, device_id, device_name, created_date, last_modified_date)
-            SELECT o.user_id, $b, CASE WHEN $same THEN o.page ELSE MAX($pages, 1) END, o.completed, o.read_date, o.device_id, o.device_name, $now, $now
-            FROM read_progress o WHERE o.book_id = $o AND ($same OR o.completed = 1)
+            SELECT o.user_id, $b, CASE WHEN $pages <= 0 THEN 1 WHEN o.completed = 1 THEN $pages ELSE MIN(MAX(o.page, 1), $pages) END,
+                o.completed, o.read_date, o.device_id, o.device_name, $now, $now
+            FROM read_progress o WHERE o.book_id = $o AND ($pages > 0 OR o.completed = 1)
             ON CONFLICT (user_id, book_id) DO NOTHING
             RETURNING user_id
             """);
-        carry.P("$b", bookId).P("$same", same).P("$pages", pageCount).P("$now", now).P("$o", originalId);
+        carry.P("$b", bookId).P("$pages", pageCount).P("$now", now).P("$o", originalId);
         var users = new List<string>();
         using (var reader = carry.ExecuteReader())
         {
@@ -256,37 +306,59 @@ public sealed class UploadRepository(Database database)
                 users.Add(reader.GetString(0));
             }
         }
+
+        var lists = session.Command("""
+            INSERT INTO readlist_book (readlist_id, book_id, number)
+            SELECT readlist_id, $b, number FROM readlist_book WHERE book_id = $o
+            ON CONFLICT (readlist_id, book_id) DO NOTHING
+            RETURNING readlist_id
+            """);
+        lists.P("$b", bookId).P("$o", originalId);
+        var readLists = new List<string>();
+        using (var reader = lists.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                readLists.Add(reader.GetString(0));
+            }
+        }
+        var touch = session.Command("UPDATE readlist SET last_modified_date = $now WHERE id = $r");
+        foreach (var readList in readLists)
+        {
+            touch.Parameters.Clear();
+            touch.P("$now", now).P("$r", readList);
+            touch.ExecuteNonQuery();
+            Writes.Log(session, ChangeKind.ReadList, readList);
+        }
+
         if (Writes.SeriesOfBook(session, bookId) is { } seriesId)
         {
             foreach (var user in users)
             {
                 Writes.Log(session, ChangeKind.ReadProgress, bookId, user);
             }
+            // the original leaves the numbering when it is in the same series (ScanRepository.SortBooks)
+            ScanRepository.SortBooks(session, seriesId);
             MetadataWrites.RefreshSeriesAggregates(session, seriesId);
         }
         SupersedeSql.RefreshOriginalsOf(session, [bookId]);
     }
 
-    /// <summary>Points a book at its new file (a replacement with another extension); false when the book is gone</summary>
-    public Task<bool> MoveBookFileAsync(string bookId, string url, string name, CancellationToken cancellationToken = default)
+    /// <summary>Replaces the rows of a per-book table of <paramref name="bookId"/> by those of <paramref name="originalId"/> (table and columns are constants)</summary>
+    private static void CopyRows(DbSession session, string table, string columns, string bookId, string originalId)
     {
-        return database.WriteAsync(session =>
-        {
-            var command = session.Command("UPDATE book SET url = $u, name = $n, last_modified_date = $now WHERE id = $b");
-            command.P("$u", url).P("$n", name).P("$now", session.Now()).P("$b", bookId);
-            if (command.ExecuteNonQuery() == 0)
-            {
-                return false;
-            }
-            Writes.IndexBook(session, bookId);
-            Writes.Log(session, ChangeKind.Book, bookId);
-            return true;
-        }, cancellationToken);
+        var delete = session.Command($"DELETE FROM {table} WHERE book_id = $b");
+        delete.P("$b", bookId);
+        delete.ExecuteNonQuery();
+        var insert = session.Command($"INSERT INTO {table} (book_id, {columns}) SELECT $b, {columns} FROM {table} WHERE book_id = $o");
+        insert.P("$b", bookId).P("$o", originalId);
+        insert.ExecuteNonQuery();
     }
 
     /// <summary>
     /// Hard-deletes a book whose file was deleted (progress, list memberships and thumbnail rows go with it; sync lists the deletion).
-    /// Its series goes too when no book is left, otherwise it is renumbered. An original it superseded is listed again.
+    /// Its series goes too when no book is left, otherwise it is renumbered. An original it superseded is listed again; a book that
+    /// superseded it (it was itself a hidden original) now supersedes that original instead, so a chain stays hidden.
     /// Returns the thumbnail file names to delete, or null when the book did not exist.
     /// </summary>
     public Task<List<string>?> DeleteBookAsync(string bookId, CancellationToken cancellationToken = default)
@@ -306,6 +378,10 @@ public sealed class UploadRepository(Database database)
                 seriesId = reader.GetString(0);
                 original = reader.StrOrNull(1);
             }
+            // A -> B -> C (C replaced B, which replaced A), B deleted: C now replaces A, which stays hidden
+            var relink = session.Command("UPDATE book SET supersedes_book_id = $o WHERE supersedes_book_id = $b");
+            relink.P("$o", original).P("$b", bookId);
+            relink.ExecuteNonQuery();
             var files = LibraryRepository.ThumbnailFiles(session, "SELECT file_name FROM thumbnail WHERE owner_kind = 'book' AND owner_id = $id", bookId);
             var delete = session.Command("DELETE FROM book WHERE id = $b");
             delete.P("$b", bookId);

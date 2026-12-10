@@ -33,7 +33,6 @@ public sealed class UploadItem
     public bool CanRetry { get; internal set; }
     public string? SessionId { get; internal set; }
     public BookDto? Book { get; internal set; }
-    public bool Replaced { get; internal set; }
     internal bool PauseRequested { get; set; }
 
     public bool Active => State is UploadState.Queued or UploadState.Uploading or UploadState.Verifying;
@@ -292,7 +291,6 @@ public sealed class UploadQueue(ApiClient api, Interop interop) : IAsyncDisposab
                 var book = await api.CompleteUploadAsync(session.Id);
                 item.State = UploadState.Done;
                 item.Book = book;
-                item.Replaced = item.ReplacesBookId == book.Id;
                 item.SessionId = null;
                 await ForgetFileAsync(item);
                 return;
