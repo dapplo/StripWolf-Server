@@ -1,0 +1,138 @@
+@page "/readlists/{Id}"
+@inherits AppComponent
+
+<PageTitle>@(_list?.Name ?? Text.ReadLists) · @Text.AppName</PageTitle>
+
+@if (_notFound)
+{
+    <NotFoundBlock />
+}
+else if (_list is null || _books is null)
+{
+    <div class="grid"><SkeletonCards Count="8" /></div>
+}
+else if (_editing)
+{
+    <form class="panel" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        <div class="field"><label for="rl-name">@Text.Name</label><input id="rl-name" @bind="_name" @bind:event="oninput" maxlength="200" required /></div>
+        <div class="field"><label for="rl-summary">@Text.Summary</label><textarea id="rl-summary" @bind="_summary" maxlength="5000"></textarea></div>
+        <label class="check"><input type="checkbox" @bind="_ordered" /> @Text.Ordered</label>
+        <ul class="member-list">
+            @for (var i = 0; i < _members.Count; i++)
+            {
+                var index = i;
+                var b = _members[i];
+                <li @key="b.Id">
+                    <img src="@($"api/v1/books/{Uri.EscapeDataString(b.Id)}/thumbnail")" alt="" width="36" height="48" loading="lazy" />
+                    <span class="grow ellipsis">@b.Metadata.Title <span class="muted small">· @b.SeriesTitle</span></span>
+                    @if (_ordered)
+                    {
+                        <button type="button" class="icon-btn" aria-label="@($"{Text.MoveUp}: {b.Metadata.Title}")" disabled="@(index == 0)" @onclick="() => Move(index, -1)"><Icon Name="arrow-up" /></button>
+                        <button type="button" class="icon-btn" aria-label="@($"{Text.MoveDown}: {b.Metadata.Title}")" disabled="@(index == _members.Count - 1)" @onclick="() => Move(index, 1)"><Icon Name="arrow-down" /></button>
+                    }
+                    <button type="button" class="icon-btn" aria-label="@($"{Text.Remove}: {b.Metadata.Title}")" @onclick="() => _members.RemoveAt(index)"><Icon Name="close" /></button>
+                </li>
+            }
+        </ul>
+        <div class="btn-row section">
+            <button type="submit" class="btn primary" disabled="@string.IsNullOrWhiteSpace(_name)">@Text.Save</button>
+            <button type="button" class="btn" @onclick="() => _editing = false">@Text.Cancel</button>
+            <span class="spacer"></span>
+            <button type="button" class="btn danger" @onclick="() => _confirmDelete = true"><Icon Name="delete" /> @Text.Delete</button>
+        </div>
+    </form>
+}
+else
+{
+    <div class="page-head">
+        <h1 tabindex="-1">@_list.Name</h1>
+        <span class="result-count">@Text.BooksCount(_books.Count)</span>
+        @if (FirstToRead is { } first)
+        {
+            <a class="btn primary" href="@($"book/{Uri.EscapeDataString(first.Id)}/read?readlist={Uri.EscapeDataString(Id)}")"><Icon Name="play" /> @(first.ReadProgress is null && first == _books[0] ? Text.StartReading : Text.Continue)</a>
+        }
+        <button type="button" class="btn" @onclick="StartEdit"><Icon Name="edit" /> @Text.Edit</button>
+    </div>
+    @if (_list.Summary.Length > 0)
+    {
+        <p class="summary">@_list.Summary</p>
+    }
+    @if (_books.Count == 0)
+    {
+        <div class="empty">@Text.NoResults</div>
+    }
+    <div class="grid">
+        @foreach (var b in _books)
+        {
+            <BookCard Book="b" ShowSeries="true" ReadListId="@Id" @key="b.Id" />
+        }
+    </div>
+}
+
+@if (_confirmDelete)
+{
+    <ConfirmDialog Message="@(_list?.Name ?? "")" OnCancel="() => _confirmDelete = false" OnConfirm="DeleteAsync" />
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+
+    private ReadListDto? _list;
+    private List<BookDto>? _books;
+    private List<BookDto> _members = [];
+    private bool _notFound;
+    private bool _editing;
+    private bool _confirmDelete;
+    private string _name = "";
+    private string _summary = "";
+    private bool _ordered;
+
+    private BookDto? FirstToRead => _books?.FirstOrDefault(b => b.ReadProgress is not { Completed: true });
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var token = RestartToken();
+        await TryAsync(async () =>
+        {
+            _list = await Api.ReadListAsync(Id, token);
+            _notFound = _list is null;
+            _books = _list is null ? [] : [.. (await Api.ReadListBooksAsync(Id, token)).Content];
+        });
+    }
+
+    private void StartEdit()
+    {
+        _name = _list!.Name;
+        _summary = _list.Summary;
+        _ordered = _list.Ordered;
+        _members = [.. _books!];
+        _editing = true;
+    }
+
+    private void Move(int index, int delta)
+    {
+        var target = index + delta;
+        (_members[index], _members[target]) = (_members[target], _members[index]);
+    }
+
+    private async Task SaveAsync()
+    {
+        var update = new ReadListUpdateDto(_name.Trim(), _summary.Trim(), _members.Select(b => b.Id).ToList(), _ordered);
+        if (await TryAsync(() => Api.UpdateReadListAsync(Id, update), Text.Saved))
+        {
+            _editing = false;
+            await LoadAsync();
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        _confirmDelete = false;
+        if (await TryAsync(() => Api.DeleteReadListAsync(Id)))
+        {
+            Nav.NavigateTo("readlists");
+        }
+    }
+}

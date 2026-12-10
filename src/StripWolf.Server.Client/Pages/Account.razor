@@ -1,0 +1,160 @@
+@page "/account"
+@inherits AppComponent
+
+<PageTitle>@Text.Account · @Text.AppName</PageTitle>
+
+<div class="page-head"><h1 tabindex="-1">@Text.Account</h1></div>
+
+@if (Session.User is { } user)
+{
+    <section class="panel">
+        <dl class="meta">
+            <dt>@Text.Email</dt><dd>@user.Email</dd>
+            <dt>@Text.Roles</dt><dd><ul class="chips">@foreach (var r in user.Roles) { <li><span class="chip">@r</span></li> }</ul></dd>
+        </dl>
+    </section>
+}
+
+<section class="panel" aria-labelledby="pw-head">
+    <h2 id="pw-head">@Text.ChangePassword</h2>
+    <form @onsubmit="ChangePasswordAsync" @onsubmit:preventDefault>
+        @if (_pwError is not null) { <p class="form-error" role="alert">@_pwError</p> }
+        <div class="grid-2">
+            <div class="field">
+                <label for="acc-pw">@Text.NewPassword</label>
+                <input id="acc-pw" type="password" autocomplete="new-password" minlength="8" @bind="_pw" @bind:event="oninput" />
+                <div class="strength" aria-hidden="true"><div class="@($"s{PasswordStrength.Score(_pw)}")"></div></div>
+                <span class="hint">@(_pw.Length < PasswordStrength.MinLength ? Text.PasswordTooShort : Text.Strength(PasswordStrength.Score(_pw)))</span>
+            </div>
+            <div class="field">
+                <label for="acc-pw2">@Text.PasswordRepeat</label>
+                <input id="acc-pw2" type="password" autocomplete="new-password" @bind="_pw2" />
+            </div>
+        </div>
+        <button type="submit" class="btn primary">@Text.ChangePassword</button>
+    </form>
+</section>
+
+<section class="panel" aria-labelledby="keys-head">
+    <h2 id="keys-head">@Text.ApiKeys</h2>
+    <p class="muted">@Text.ApiKeysIntro</p>
+    @if (_newKey is not null)
+    {
+        <div class="section" role="status">
+            <h3>@Text.NewApiKey</h3>
+            <div class="key-box">
+                <code>@_newKey</code>
+                <button type="button" class="btn small" @onclick="CopyKeyAsync"><Icon Name="copy" /> @Text.Copy</button>
+            </div>
+            <p class="small muted">@Text.NewApiKeyHint</p>
+            <button type="button" class="btn small" @onclick="() => _newKey = null">@Text.Close</button>
+        </div>
+    }
+    <form class="field" @onsubmit="CreateKeyAsync" @onsubmit:preventDefault>
+        <label for="key-comment">@Text.ApiKeyComment</label>
+        <div class="field-row">
+            <input id="key-comment" @bind="_comment" @bind:event="oninput" maxlength="200" />
+            <button type="submit" class="btn primary" disabled="@string.IsNullOrWhiteSpace(_comment)"><Icon Name="plus" /> @Text.CreateApiKey</button>
+        </div>
+    </form>
+    @if (_keys is null)
+    {
+        <div class="spinner"></div>
+    }
+    else if (_keys.Count == 0)
+    {
+        <p class="muted">@Text.NoApiKeys</p>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th scope="col">@Text.Name</th><th scope="col">@Text.Created</th><th scope="col"><span class="visually-hidden">@Text.Delete</span></th></tr></thead>
+                <tbody>
+                    @foreach (var key in _keys)
+                    {
+                        <tr @key="key.Id">
+                            <td>@key.Comment</td>
+                            <td>@Text.Date(key.CreatedDate)</td>
+                            <td class="actions"><button type="button" class="btn small danger" aria-label="@($"{Text.Delete}: {key.Comment}")" @onclick="() => _deleting = key"><Icon Name="delete" /></button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@if (_deleting is { } deleting)
+{
+    <ConfirmDialog Message="@deleting.Comment" OnCancel="() => _deleting = null" OnConfirm="DeleteKeyAsync" />
+}
+
+@code {
+    private string _pw = "";
+    private string _pw2 = "";
+    private string? _pwError;
+    private List<ApiKeyDto>? _keys;
+    private string _comment = "";
+    private string? _newKey;
+    private ApiKeyDto? _deleting;
+
+    protected override Task OnInitializedAsync() => LoadKeysAsync();
+
+    private async Task LoadKeysAsync()
+    {
+        await TryAsync(async () => _keys = await Api.ApiKeysAsync(Token));
+        _keys ??= [];
+    }
+
+    private async Task ChangePasswordAsync()
+    {
+        _pwError = _pw.Length < PasswordStrength.MinLength ? Text.PasswordTooShort : _pw != _pw2 ? Text.PasswordsDiffer : null;
+        if (_pwError is not null)
+        {
+            return;
+        }
+        if (await TryAsync(() => Api.ChangePasswordAsync(null, _pw), Text.PasswordChanged))
+        {
+            _pw = _pw2 = "";
+        }
+    }
+
+    private async Task CreateKeyAsync()
+    {
+        ApiKeyDto? created = null;
+        if (await TryAsync(async () => created = await Api.CreateApiKeyAsync(_comment.Trim())) && created is not null)
+        {
+            // shown once; never stored anywhere
+            _newKey = created.Key;
+            _comment = "";
+            await LoadKeysAsync();
+        }
+    }
+
+    private async Task CopyKeyAsync()
+    {
+        if (_newKey is null)
+        {
+            return;
+        }
+        if (await Interop.CopyAsync(_newKey))
+        {
+            Toaster.Info(Text.Copied);
+        }
+        else
+        {
+            Toaster.Error(Text.CopyFailed);
+        }
+    }
+
+    private async Task DeleteKeyAsync()
+    {
+        var key = _deleting;
+        _deleting = null;
+        if (key is not null && await TryAsync(() => Api.DeleteApiKeyAsync(key.Id)))
+        {
+            await LoadKeysAsync();
+        }
+    }
+}

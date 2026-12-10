@@ -1,0 +1,126 @@
+@inherits AppComponent
+
+<form class="search" role="search" @onsubmit="Submit" @onsubmit:preventDefault>
+    <Icon Name="search" />
+    <label class="visually-hidden" for="app-search">@Text.Search</label>
+    <input id="app-search" type="search" placeholder="@Text.SearchPlaceholder" autocomplete="off" maxlength="200"
+           role="combobox" aria-autocomplete="list" aria-controls="search-suggestions" aria-expanded="@(Open ? "true" : "false")"
+           aria-activedescendant="@(_active >= 0 ? $"sugg-{_active}" : null)"
+           @bind="_query" @bind:event="oninput" @bind:after="QueryChanged" @onkeydown="OnKey" @onfocus="() => _focused = true" @onblur="() => _focused = false" />
+    @if (Open)
+    {
+        <ul id="search-suggestions" class="suggestions" role="listbox" @onmousedown:preventDefault>
+            @if (_series.Count > 0)
+            {
+                <li class="group" role="presentation">@Text.Series</li>
+            }
+            @for (var i = 0; i < _items.Count; i++)
+            {
+                var index = i;
+                var item = _items[i];
+                if (index == _series.Count && _books.Count > 0)
+                {
+                    <li class="group" role="presentation">@Text.Books</li>
+                }
+                <li role="option" id="@($"sugg-{index}")" aria-selected="@(index == _active ? "true" : "false")">
+                    <a href="@item.Href" class="@(index == _active ? "active" : "")" @onclick="Close">
+                        <img src="@item.Thumb" alt="" width="32" height="43" loading="lazy" decoding="async" />
+                        <span class="ellipsis">@item.Title<br /><span class="muted small">@item.Sub</span></span>
+                    </a>
+                </li>
+            }
+            <li><button type="button" @onclick="Submit">@Text.SeeAllResults</button></li>
+        </ul>
+    }
+</form>
+
+@code {
+    private sealed record Item(string Title, string Sub, string Href, string Thumb);
+
+    private string _query = "";
+    private List<SeriesDto> _series = [];
+    private List<BookDto> _books = [];
+    private List<Item> _items = [];
+    private int _active = -1;
+    private bool _focused;
+    private CancellationTokenSource? _debounce;
+
+    private bool Open => _focused && _query.Trim().Length >= 2 && _items.Count > 0;
+
+    private async Task QueryChanged()
+    {
+        _debounce?.Cancel();
+        _debounce = new CancellationTokenSource();
+        var token = _debounce.Token;
+        var q = _query.Trim();
+        if (q.Length < 2)
+        {
+            _items = [];
+            return;
+        }
+        try
+        {
+            await Task.Delay(300, token);
+            var body = new SearchBody().FullText(q).ToJson();
+            var series = Api.SeriesListAsync(body, 0, 5, null, token);
+            var books = Api.BooksListAsync(body, 0, 5, null, token);
+            _series = [.. (await series).Content];
+            _books = [.. (await books).Content];
+            if (token.IsCancellationRequested)
+            {
+                return;
+            }
+            _items =
+            [
+                .. _series.Select(s => new Item(s.Metadata.Title, Text.BooksCount(s.BooksCount), $"series/{Uri.EscapeDataString(s.Id)}", $"api/v1/series/{Uri.EscapeDataString(s.Id)}/thumbnail")),
+                .. _books.Select(b => new Item(b.Metadata.Title, b.SeriesTitle, $"book/{Uri.EscapeDataString(b.Id)}", $"api/v1/books/{Uri.EscapeDataString(b.Id)}/thumbnail")),
+            ];
+            _active = -1;
+        }
+        catch (OperationCanceledException)
+        {
+            // a newer query is running
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _items = [];
+        }
+    }
+
+    private void OnKey(KeyboardEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case "ArrowDown" when _items.Count > 0:
+                _active = (_active + 1) % _items.Count;
+                break;
+            case "ArrowUp" when _items.Count > 0:
+                _active = _active <= 0 ? _items.Count - 1 : _active - 1;
+                break;
+            case "Escape":
+                _items = [];
+                _active = -1;
+                break;
+        }
+    }
+
+    private void Submit()
+    {
+        var q = _query.Trim();
+        if (_active >= 0 && _active < _items.Count)
+        {
+            Nav.NavigateTo(_items[_active].Href);
+        }
+        else if (q.Length > 0)
+        {
+            Nav.NavigateTo("search?q=" + Uri.EscapeDataString(q));
+        }
+        Close();
+    }
+
+    private void Close()
+    {
+        _items = [];
+        _active = -1;
+    }
+}

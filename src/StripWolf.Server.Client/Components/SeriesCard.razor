@@ -1,0 +1,23 @@
+<div class="card">
+    <a class="card-link" href="@($"series/{Uri.EscapeDataString(Series.Id)}")">
+        <span class="cover">
+            <img src="@($"api/v1/series/{Uri.EscapeDataString(Series.Id)}/thumbnail")" alt="@Text.CoverOf(Series.Metadata.Title)" width="300" height="400" loading="lazy" decoding="async" />
+            @if (Unread > 0)
+            {
+                <span class="badge" title="@Text.UnreadBadge(Unread)">@Unread<span class="visually-hidden"> unread</span></span>
+            }
+            else if (Series.BooksCount > 0 && Series.BooksReadCount >= Series.BooksCount)
+            {
+                <span class="badge read" title="@Text.Read"><Icon Name="check" /><span class="visually-hidden">@Text.Read</span></span>
+            }
+        </span>
+        <span class="card-title">@Series.Metadata.Title</span>
+    </a>
+    <div class="card-sub">@Text.BooksCount(Series.BooksCount)</div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SeriesDto Series { get; set; } = default!;
+
+    private int Unread => Series.BooksUnreadCount + Series.BooksInProgressCount;
+}

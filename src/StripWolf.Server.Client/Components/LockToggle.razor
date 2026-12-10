@@ -1,0 +1,5 @@
+<label class="lock-toggle" title="@Text.Locked"><input type="checkbox" @bind="Field.Lock" /> @Text.LockField</label>
+
+@code {
+    [Parameter, EditorRequired] public EditField Field { get; set; } = default!;
+}

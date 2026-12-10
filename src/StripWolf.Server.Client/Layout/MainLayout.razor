@@ -1,5 +1,150 @@
 @inherits LayoutComponentBase
+@implements IDisposable
+@inject Session Session
+@inject NavigationManager Nav
+@inject Interop Interop
 
-<main>
-    @Body
-</main>
+<div class="shell @(_drawerOpen ? "drawer-open" : "")">
+    <a class="skip-link" href="#main">@Text.SkipToContent</a>
+    <header class="appbar">
+        <button type="button" class="icon-btn menu-btn" aria-label="@(_drawerOpen ? Text.CloseMenu : Text.Menu)" aria-expanded="@(_drawerOpen ? "true" : "false")" aria-controls="nav" @onclick="ToggleDrawer"><Icon Name="menu" /></button>
+        <a class="brand" href="">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><use href="icon.svg#logo" /></svg>
+            <span class="brand-text">@Text.AppName</span>
+        </a>
+        @if (Session.User is not null)
+        {
+            <SearchBox />
+        }
+        else
+        {
+            <span class="spacer"></span>
+        }
+        <button type="button" class="icon-btn" aria-label="@Text.ThemeToggle" title="@Text.ThemeToggle" @onclick="ToggleTheme"><Icon Name="@(_theme == "light" ? "moon" : "sun")" /></button>
+        @if (Session.User is { } user)
+        {
+            <div class="account-menu">
+                <button type="button" class="icon-btn" aria-label="@Text.Account" aria-haspopup="menu" aria-expanded="@(_accountOpen ? "true" : "false")" @onclick="() => _accountOpen = !_accountOpen"><Icon Name="account" /></button>
+                @if (_accountOpen)
+                {
+                    <div class="menu-dismiss" @onclick="() => _accountOpen = false"></div>
+                    <div class="menu-popup" role="menu" @onkeydown="AccountKey">
+                        <div class="who">@user.Email</div>
+                        <a role="menuitem" href="account" @onclick="() => _accountOpen = false"><Icon Name="key" /> @Text.Account</a>
+                        <button type="button" role="menuitem" @onclick="Session.SignOutAsync"><Icon Name="logout" /> @Text.SignOut</button>
+                    </div>
+                }
+            </div>
+        }
+    </header>
+
+    <div class="layout">
+        <nav id="nav" class="drawer" aria-label="@Text.Libraries">
+            @if (Session.User is not null)
+            {
+                <ul class="nav-list">
+                    <li><NavLink class="nav-item" href="" Match="NavLinkMatch.All"><Icon Name="home" /><span>@Text.Home</span></NavLink></li>
+                    <li><NavLink class="nav-item" href="series" Match="NavLinkMatch.All"><Icon Name="grid" /><span>@Text.AllLibraries</span></NavLink></li>
+                    <li><NavLink class="nav-item" href="collections"><Icon Name="collections" /><span>@Text.Collections</span></NavLink></li>
+                    <li><NavLink class="nav-item" href="readlists"><Icon Name="readlist" /><span>@Text.ReadLists</span></NavLink></li>
+                </ul>
+                @if (Session.Libraries.Count > 0)
+                {
+                    <h2 class="nav-heading">@Text.Libraries</h2>
+                    <ul class="nav-list">
+                        @foreach (var library in Session.Libraries)
+                        {
+                            <li><NavLink class="nav-item" href="@($"libraries/{Uri.EscapeDataString(library.Id)}")"><Icon Name="library" /><span>@library.Name</span></NavLink></li>
+                        }
+                    </ul>
+                }
+                @if (Session.IsAdmin)
+                {
+                    <h2 class="nav-heading">@Text.Administration</h2>
+                    <ul class="nav-list">
+                        <li><NavLink class="nav-item" href="admin/libraries"><Icon Name="settings" /><span>@Text.AdminLibraries</span></NavLink></li>
+                        <li><NavLink class="nav-item" href="admin/users"><Icon Name="users" /><span>@Text.AdminUsers</span></NavLink></li>
+                        <li><NavLink class="nav-item" href="admin/server"><Icon Name="server" /><span>@Text.AdminServer</span></NavLink></li>
+                    </ul>
+                }
+                <ul class="nav-list nav-bottom">
+                    <li><NavLink class="nav-item" href="account"><Icon Name="account" /><span>@Text.Account</span></NavLink></li>
+                </ul>
+            }
+        </nav>
+        <div class="scrim" @onclick="() => _drawerOpen = false"></div>
+
+        <main id="main" class="content" tabindex="-1">
+            <AuthGate>
+                <ErrorBoundary @ref="_boundary">
+                    <ChildContent>@Body</ChildContent>
+                    <ErrorContent>
+                        <div class="empty" role="alert">
+                            <p>@Text.SomethingWrong</p>
+                            <button type="button" class="btn" @onclick="() => _boundary?.Recover()">@Text.Retry</button>
+                        </div>
+                    </ErrorContent>
+                </ErrorBoundary>
+            </AuthGate>
+        </main>
+    </div>
+</div>
+<ToastHost />
+
+@code {
+    private bool _drawerOpen;
+    private bool _accountOpen;
+    private string _theme = "dark";
+    private ErrorBoundary? _boundary;
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnSessionChanged;
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _theme = await Interop.GetThemeAsync();
+            await Interop.CallAsync("installSearchShortcut", ".search input");
+            StateHasChanged();
+        }
+    }
+
+    private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
+
+    private async Task ToggleTheme()
+    {
+        _theme = _theme == "light" ? "dark" : "light";
+        await Interop.SetThemeAsync(_theme);
+    }
+
+    private void AccountKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            _accountOpen = false;
+        }
+    }
+
+    private void OnSessionChanged() => InvokeAsync(StateHasChanged);
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        _boundary?.Recover();
+        if (_drawerOpen || _accountOpen)
+        {
+            _drawerOpen = false;
+            _accountOpen = false;
+            InvokeAsync(StateHasChanged);
+        }
+    }
+
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+        Nav.LocationChanged -= OnLocationChanged;
+    }
+}

@@ -1,0 +1,15 @@
+<Modal Title="@Title" OnClose="OnCancel">
+    <ChildContent><p>@Message</p></ChildContent>
+    <Footer>
+        <button type="button" class="btn" @onclick="OnCancel">@Text.Cancel</button>
+        <button type="button" class="btn primary" @onclick="OnConfirm">@ConfirmLabel</button>
+    </Footer>
+</Modal>
+
+@code {
+    [Parameter] public string Title { get; set; } = Text.ConfirmDelete;
+    [Parameter] public string Message { get; set; } = "";
+    [Parameter] public string ConfirmLabel { get; set; } = Text.Delete;
+    [Parameter] public EventCallback OnConfirm { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+}

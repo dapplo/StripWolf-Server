@@ -1,0 +1,307 @@
+@page "/series"
+@page "/libraries/{LibraryId}"
+@inherits AppComponent
+
+<PageTitle>@PageName · @Text.AppName</PageTitle>
+
+<div class="page-head">
+    <h1 tabindex="-1">@PageName</h1>
+    @if (_total is { } total)
+    {
+        <span class="result-count" role="status">@Text.SeriesCount(total)</span>
+    }
+</div>
+
+<div class="browse-bar">
+    <label class="visually-hidden" for="browse-sort">@Text.Sort</label>
+    <select id="browse-sort" value="@_query.Sort" @onchange="SortChanged">
+        <option value="title">@Text.SortTitle</option>
+        <option value="added">@Text.SortDateAdded</option>
+        <option value="updated">@Text.SortDateUpdated</option>
+        <option value="release">@Text.SortReleaseDate</option>
+        <option value="books">@Text.SortBooksCount</option>
+    </select>
+    <button type="button" class="btn" aria-label="@(_query.Descending ? Text.Descending : Text.Ascending)" title="@(_query.Descending ? Text.Descending : Text.Ascending)" @onclick="FlipDirection">
+        <Icon Name="@(_query.Descending ? "arrow-down" : "arrow-up")" />
+    </button>
+    <button type="button" class="btn @(_showFilters ? "primary" : "")" aria-expanded="@(_showFilters ? "true" : "false")" aria-controls="browse-filters" @onclick="ToggleFilters">
+        <Icon Name="filter" /> @Text.Filters@(_query.FilterCount > 0 ? $" ({_query.FilterCount})" : "")
+    </button>
+    @if (_query.HasFilters)
+    {
+        <button type="button" class="btn ghost" @onclick="ClearFilters">@Text.ClearFilters</button>
+    }
+</div>
+
+@if (_showFilters)
+{
+    <div id="browse-filters" class="panel filters">
+        <FilterGroup Legend="@Text.ReadStatus" Kind="read" Options="ReadOptions" Selected="_query.ReadStatus" OnToggle="Toggle" />
+        <FilterGroup Legend="@Text.Genre" Kind="genre" Options="_genres" Selected="_query.Genres" OnToggle="Toggle" />
+        <FilterGroup Legend="@Text.Tag" Kind="tag" Options="_tags" Selected="_query.Tags" OnToggle="Toggle" />
+        <FilterGroup Legend="@Text.Publisher" Kind="publisher" Options="_publishers" Selected="_query.Publishers" OnToggle="Toggle" />
+        <FilterGroup Legend="@Text.Language" Kind="language" Options="_languages" Selected="_query.Languages" OnToggle="Toggle" />
+        <FilterGroup Legend="@Text.AgeRating" Kind="age" Options="_ages" Selected="_query.AgeRatings" OnToggle="Toggle" />
+    </div>
+}
+
+@if (_query.IsTitleAscending && _letters.Count > 0)
+{
+    <nav aria-label="@Text.JumpTo">
+        <ul class="alphabet">
+            @foreach (var letter in Alphabet.Letters)
+            {
+                var l = letter;
+                <li><button type="button" class="@(_query.Letter == l.ToString() ? "active" : "")" disabled="@(!_letters.Contains(l))" @onclick="() => Jump(l)">@l</button></li>
+            }
+        </ul>
+    </nav>
+}
+
+@if (_startPage > 0 && !_loading)
+{
+    <div class="btn-row section"><button type="button" class="btn" @onclick="LoadEarlier" disabled="@_busy">@Text.LoadEarlier</button></div>
+}
+
+<div class="grid">
+    @for (var i = 0; i < _items.Count; i++)
+    {
+        var series = _items[i];
+        <div id="@($"item-{_startPage * PageSize + i}")" @key="series.Id"><SeriesCard Series="series" /></div>
+    }
+    @if (_loading || _busy)
+    {
+        <SkeletonCards Count="@(_items.Count == 0 ? 18 : 6)" />
+    }
+</div>
+
+@if (!_loading && _items.Count == 0)
+{
+    <div class="empty">@Text.NoResults</div>
+}
+
+<InfiniteSentinel OnLoadMore="LoadMore" HasMore="@(!_loading && _nextPage is not null)" Busy="_busy" />
+
+@code {
+    private const int PageSize = 60;
+
+    [Parameter] public string? LibraryId { get; set; }
+    [SupplyParameterFromQuery(Name = "sort")] public string? QSort { get; set; }
+    [SupplyParameterFromQuery(Name = "dir")] public string? QDir { get; set; }
+    [SupplyParameterFromQuery(Name = "read")] public string[]? QRead { get; set; }
+    [SupplyParameterFromQuery(Name = "genre")] public string[]? QGenre { get; set; }
+    [SupplyParameterFromQuery(Name = "tag")] public string[]? QTag { get; set; }
+    [SupplyParameterFromQuery(Name = "publisher")] public string[]? QPublisher { get; set; }
+    [SupplyParameterFromQuery(Name = "language")] public string[]? QLanguage { get; set; }
+    [SupplyParameterFromQuery(Name = "age")] public string[]? QAge { get; set; }
+    [SupplyParameterFromQuery(Name = "letter")] public string? QLetter { get; set; }
+
+    private static readonly IReadOnlyList<(string Value, string Label)> ReadOptions =
+        [("UNREAD", Text.Unread), ("IN_PROGRESS", Text.InProgress), ("READ", Text.Read)];
+
+    private BrowseQuery _query = new();
+    private string? _stateKey;
+    private string? _referentialFor;
+    private readonly List<SeriesDto> _items = [];
+    private int _startPage;
+    private int? _nextPage;
+    private long? _total;
+    private bool _loading = true;
+    private bool _busy;
+    private bool _showFilters;
+    private int? _scrollToIndex;
+    private string _body = "";
+    private HashSet<char> _letters = [];
+    private IReadOnlyList<(string Value, string Label)> _genres = [];
+    private IReadOnlyList<(string Value, string Label)> _tags = [];
+    private IReadOnlyList<(string Value, string Label)> _publishers = [];
+    private IReadOnlyList<(string Value, string Label)> _languages = [];
+    private IReadOnlyList<(string Value, string Label)> _ages = [];
+
+    private string PageName => LibraryId is null ? Text.AllLibraries : Session.LibraryName(LibraryId) is { Length: > 0 } name ? name : Text.Libraries;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _query = BrowseQuery.From(QSort, QDir, QRead, QGenre, QTag, QPublisher, QLanguage, QAge, QLetter);
+        var key = (LibraryId ?? "*") + "?" + _query.ToQueryString();
+        if (key == _stateKey)
+        {
+            return;
+        }
+        _stateKey = key;
+        var token = RestartToken();
+        _items.Clear();
+        _total = null;
+        _nextPage = null;
+        _loading = true;
+        _busy = false;
+        _body = BuildBody();
+
+        if (_showFilters && _referentialFor != LibraryId)
+        {
+            _ = LoadReferentialAsync();
+        }
+
+        _startPage = 0;
+        _scrollToIndex = null;
+        if (_query.IsTitleAscending)
+        {
+            try
+            {
+                var groups = await Api.SeriesAlphabeticalGroupsAsync(_body, token);
+                _letters = groups.Where(g => g.Count > 0).Select(g => Alphabet.LetterOf(g.Group)).ToHashSet();
+                if (_query.Letter is { } letter)
+                {
+                    var offset = Alphabet.OffsetOf(groups.Select(g => (g.Group, g.Count)).ToList(), letter[0]);
+                    _startPage = offset / PageSize;
+                    _scrollToIndex = offset;
+                }
+            }
+            catch (Exception e) when (e is ApiException or HttpRequestException)
+            {
+                _letters = [];
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+        }
+        else
+        {
+            _letters = [];
+        }
+        await LoadPageAsync(_startPage, append: true, token);
+        _loading = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_scrollToIndex is { } index && !_loading)
+        {
+            _scrollToIndex = null;
+            await Interop.ScrollIntoViewAsync($"#item-{index}");
+        }
+    }
+
+    private string BuildBody() => new SearchBody()
+        .Is("libraryId", LibraryId)
+        .AnyOf("readStatus", _query.ReadStatus)
+        .AnyOf("genre", _query.Genres)
+        .AnyOf("tag", _query.Tags)
+        .AnyOf("publisher", _query.Publishers)
+        .AnyOf("language", _query.Languages)
+        .AnyOf("ageRating", _query.AgeRatings)
+        .ToJson();
+
+    private async Task LoadPageAsync(int page, bool append, CancellationToken token)
+    {
+        try
+        {
+            var result = await Api.SeriesListAsync(_body, page, PageSize, _query.KomgaSort, token);
+            if (token.IsCancellationRequested)
+            {
+                return;
+            }
+            _total = result.TotalElements;
+            if (append)
+            {
+                _items.AddRange(result.Content);
+                _nextPage = result.Last || result.Content.Count == 0 ? null : page + 1;
+            }
+            else
+            {
+                _items.InsertRange(0, result.Content);
+                _startPage = page;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            Toaster.Error(e);
+            _nextPage = null;
+        }
+    }
+
+    private async Task LoadMore()
+    {
+        if (_busy || _nextPage is not { } page)
+        {
+            return;
+        }
+        _busy = true;
+        await LoadPageAsync(page, append: true, Token);
+        _busy = false;
+    }
+
+    private async Task LoadEarlier()
+    {
+        if (_busy || _startPage == 0)
+        {
+            return;
+        }
+        _busy = true;
+        await LoadPageAsync(_startPage - 1, append: false, Token);
+        _busy = false;
+    }
+
+    private async Task LoadReferentialAsync()
+    {
+        _referentialFor = LibraryId;
+        static IReadOnlyList<(string, string)> Pairs(IEnumerable<string> values) => values.Select(v => (v, v)).ToList();
+        try
+        {
+            var genres = Api.ReferentialAsync("genres", LibraryId, Token);
+            var tags = Api.ReferentialAsync("tags/series", LibraryId, Token);
+            var publishers = Api.ReferentialAsync("publishers", LibraryId, Token);
+            var languages = Api.ReferentialAsync("languages", LibraryId, Token);
+            var ages = Api.ReferentialAsync("age-ratings", LibraryId, Token);
+            _genres = Pairs((await genres).Order(StringComparer.OrdinalIgnoreCase));
+            _tags = Pairs((await tags).Order(StringComparer.OrdinalIgnoreCase));
+            _publishers = Pairs((await publishers).Order(StringComparer.OrdinalIgnoreCase));
+            _languages = Pairs((await languages).Order(StringComparer.OrdinalIgnoreCase));
+            _ages = (await ages)
+                .OrderBy(a => int.TryParse(a, out var n) ? n : -1)
+                .Select(a => (a, a == "None" ? "—" : a + "+")).ToList();
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException or OperationCanceledException)
+        {
+            Toaster.Error(e);
+            _referentialFor = null;
+        }
+        StateHasChanged();
+    }
+
+    private void Go(BrowseQuery query)
+    {
+        var path = LibraryId is null ? "series" : $"libraries/{Uri.EscapeDataString(LibraryId)}";
+        var qs = query.ToQueryString();
+        Nav.NavigateTo(qs.Length > 0 ? path + "?" + qs : path);
+    }
+
+    private void SortChanged(ChangeEventArgs e) => Go(_query with
+    {
+        Sort = e.Value as string ?? "title",
+        // dates and counts are most useful newest/largest first
+        Descending = (e.Value as string) is "added" or "updated" or "release" or "books",
+        Letter = null,
+    });
+
+    private void FlipDirection() => Go(_query with { Descending = !_query.Descending, Letter = null });
+
+    private void Toggle((string Kind, string Value) item) => Go(_query.Toggle(item.Kind, item.Value));
+
+    private void ClearFilters() => Go(new BrowseQuery { Sort = _query.Sort, Descending = _query.Descending });
+
+    private void Jump(char letter) => Go(_query with { Letter = letter.ToString() });
+
+    private void ToggleFilters()
+    {
+        _showFilters = !_showFilters;
+        if (_showFilters && _referentialFor != LibraryId)
+        {
+            _ = LoadReferentialAsync();
+        }
+    }
+}

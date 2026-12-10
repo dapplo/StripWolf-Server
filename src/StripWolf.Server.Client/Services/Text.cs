@@ -1,0 +1,342 @@
+using System.Globalization;
+
+namespace StripWolf.Server.Client.Services;
+
+/// <summary>
+/// Every text the UI shows, in one place so the UI can be localized later (English for now).
+/// Server data is always rendered as text, never as markup.
+/// </summary>
+public static class Text
+{
+    public const string AppName = "StripWolf";
+
+    // shell
+    public const string Home = "Home";
+    public const string Libraries = "Libraries";
+    public const string AllLibraries = "All libraries";
+    public const string Collections = "Collections";
+    public const string ReadLists = "Read lists";
+    public const string Account = "Account";
+    public const string Administration = "Administration";
+    public const string AdminLibraries = "Manage libraries";
+    public const string AdminUsers = "Users";
+    public const string AdminServer = "Server";
+    public const string SignOut = "Sign out";
+    public const string Menu = "Menu";
+    public const string CloseMenu = "Close menu";
+    public const string SearchPlaceholder = "Search series, books, lists";
+    public const string Search = "Search";
+    public const string ThemeToggle = "Switch light/dark theme";
+    public const string SkipToContent = "Skip to content";
+    public const string Dismiss = "Dismiss";
+    public const string Loading = "Loading…";
+    public const string NotFoundTitle = "Not found";
+    public const string NotFoundText = "This page or item does not exist, or you do not have access to it.";
+    public const string BackHome = "Back to home";
+    public const string SomethingWrong = "Something went wrong while showing this page.";
+    public const string Retry = "Retry";
+    public const string NoLibraries = "No libraries yet.";
+    public const string NoLibrariesAdmin = "Add a library to start reading.";
+
+    // errors
+    public const string ErrorForbidden = "You are not allowed to do that.";
+    public const string ErrorNetwork = "The server cannot be reached. Check your connection.";
+    public const string ErrorUnexpected = "Something unexpected went wrong.";
+    public static string ErrorRequest(string message) => "Request failed: " + message;
+
+    // sign-in and setup
+    public const string SignIn = "Sign in";
+    public const string Email = "Email";
+    public const string Password = "Password";
+    public const string PasswordRepeat = "Repeat password";
+    public const string NewPassword = "New password";
+    public const string WrongCredentials = "Wrong email or password.";
+    public static string Throttled(TimeSpan? retry) =>
+        retry is { } r && r > TimeSpan.Zero
+            ? $"Too many attempts. Try again in {Math.Ceiling(r.TotalSeconds).ToString(CultureInfo.InvariantCulture)} seconds."
+            : "Too many attempts. Try again in a moment.";
+    public const string SetupTitle = "Welcome to StripWolf";
+    public const string SetupIntro = "Create the administrator account. You can add more users and your libraries afterwards.";
+    public const string CreateAdmin = "Create administrator";
+    public const string AlreadyClaimed = "This server already has an administrator. Sign in instead.";
+    public const string PasswordTooShort = "Use at least 8 characters.";
+    public const string PasswordsDiffer = "The passwords do not match.";
+    public const string EmailInvalid = "Enter a valid email address.";
+    public static string Strength(int score) => score switch
+    {
+        <= 1 => "Weak password",
+        2 => "Fair password",
+        3 => "Good password",
+        _ => "Strong password",
+    };
+
+    // home
+    public const string KeepReading = "Keep reading";
+    public const string OnDeck = "On deck";
+    public const string RecentlyAddedBooks = "Recently added books";
+    public const string RecentlyAddedSeries = "Recently added series";
+    public const string RecentlyUpdatedSeries = "Recently updated series";
+    public const string NothingHereYet = "Nothing here yet. Once a library is scanned, your comics show up here.";
+    public const string ScrollLeft = "Scroll left";
+    public const string ScrollRight = "Scroll right";
+
+    // browse
+    public const string Series = "Series";
+    public const string Books = "Books";
+    public const string Sort = "Sort";
+    public const string Filter = "Filter";
+    public const string Filters = "Filters";
+    public const string ClearFilters = "Clear filters";
+    public const string Ascending = "Ascending";
+    public const string Descending = "Descending";
+    public const string SortTitle = "Title";
+    public const string SortDateAdded = "Date added";
+    public const string SortDateUpdated = "Date updated";
+    public const string SortReleaseDate = "Release date";
+    public const string SortBooksCount = "Number of books";
+    public const string ReadStatus = "Read status";
+    public const string Unread = "Unread";
+    public const string InProgress = "In progress";
+    public const string Read = "Read";
+    public const string Genre = "Genre";
+    public const string Genres = "Genres";
+    public const string Tag = "Tag";
+    public const string Tags = "Tags";
+    public const string Publisher = "Publisher";
+    public const string Language = "Language";
+    public const string AgeRating = "Age rating";
+    public const string NoResults = "No results.";
+    public const string LoadMore = "Load more";
+    public const string LoadEarlier = "Show earlier series";
+    public const string JumpTo = "Jump to letter";
+    public static string SeriesCount(long n) => n == 1 ? "1 series" : $"{n.ToString("N0", CultureInfo.InvariantCulture)} series";
+    public static string BooksCount(long n) => n == 1 ? "1 book" : $"{n.ToString("N0", CultureInfo.InvariantCulture)} books";
+    public static string UnreadBadge(int n) => $"{n} unread";
+    public static string PagesCount(int n) => n == 1 ? "1 page" : $"{n} pages";
+    public static string CoverOf(string title) => "Cover of " + title;
+
+    // series and book
+    public const string Status = "Status";
+    public const string Summary = "Summary";
+    public const string Links = "Links";
+    public const string AlternateTitles = "Alternate titles";
+    public const string Authors = "Authors";
+    public const string ReleaseDate = "Release date";
+    public const string ReadingDirection = "Reading direction";
+    public const string StartReading = "Read";
+    public const string Continue = "Continue";
+    public const string ReadAgain = "Read again";
+    public const string ReadFromStart = "Read from start";
+    public const string MarkRead = "Mark as read";
+    public const string MarkUnread = "Mark as unread";
+    public const string EditMetadata = "Edit metadata";
+    public const string AddToCollection = "Add to collection";
+    public const string AddToReadList = "Add to read list";
+    public const string Download = "Download";
+    public const string PreviousBook = "Previous book";
+    public const string NextBook = "Next book";
+    public const string InCollections = "In collections";
+    public const string InReadLists = "In read lists";
+    public const string Pages = "Pages";
+    public const string Size = "Size";
+    public const string Format = "Format";
+    public const string File = "File";
+    public const string Number = "Number";
+    public const string Progress = "Progress";
+    public const string Isbn = "ISBN";
+    public const string TotalBooks = "Total books";
+    public const string Title = "Title";
+    public const string SortTitleField = "Sort title";
+    public const string GridView = "Grid view";
+    public const string ListView = "List view";
+    public static string ProgressText(int page, int pages) => $"Page {page} of {pages}";
+    public static string ReadOf(int read, int total) => $"{read} of {total} read";
+    public static string MediaStatus(string status) => status switch
+    {
+        "READY" => "Ready",
+        "ERROR" => "Error",
+        "UNSUPPORTED" => "Unsupported",
+        "OUTDATED" => "Outdated",
+        _ => "Not analyzed yet",
+    };
+    public static string SeriesStatus(string status) => status switch
+    {
+        "ENDED" => "Ended",
+        "ABANDONED" => "Abandoned",
+        "HIATUS" => "Hiatus",
+        _ => "Ongoing",
+    };
+    public static string Direction(string komga) => komga switch
+    {
+        "LEFT_TO_RIGHT" => "Left to right",
+        "RIGHT_TO_LEFT" => "Right to left (manga)",
+        "VERTICAL" => "Vertical",
+        "WEBTOON" => "Webtoon",
+        _ => "Not set",
+    };
+    public static string Role(string role) => role.Length == 0 ? role : char.ToUpperInvariant(role[0]) + role[1..];
+    public const string NotReadable = "This book cannot be read in the browser yet.";
+    public static string NotReadableReason(string status, string profile) =>
+        status != "READY" ? $"Media status: {MediaStatus(status)}." : profile is "PDF" or "EPUB" ? $"{profile} books are only available for download for now." : "The book has no pages.";
+
+    // editors
+    public const string Save = "Save";
+    public const string Cancel = "Cancel";
+    public const string Close = "Close";
+    public const string Delete = "Delete";
+    public const string Create = "Create";
+    public const string Edit = "Edit";
+    public const string Rename = "Rename";
+    public const string Name = "Name";
+    public const string Locked = "Locked (keep on rescan)";
+    public const string LockField = "Lock";
+    public const string Saved = "Saved.";
+    public const string OnePerLine = "One per line";
+    public const string LinksHint = "One per line: label | https://…";
+    public const string AlternateTitlesHint = "One per line: label | title";
+    public const string AuthorsHint = "One per line: name | role (writer, penciller, inker, colorist, letterer, cover, editor, translator)";
+    public const string ConfirmDelete = "Delete for good?";
+    public const string Ordered = "Manual order";
+    public const string MoveUp = "Move up";
+    public const string MoveDown = "Move down";
+    public const string Remove = "Remove";
+    public const string NewCollection = "New collection";
+    public const string NewReadList = "New read list";
+    public const string NoCollections = "No collections yet. Add series from their page.";
+    public const string NoReadLists = "No read lists yet. Add books from their page.";
+    public const string Added = "Added.";
+    public const string CreateAndAdd = "Create and add";
+    public const string OrPickExisting = "Or add to an existing one:";
+    public const string AlreadyContains = "already contains it";
+
+    // reader
+    public const string Reader = "Reader";
+    public const string BackToSeries = "Back";
+    public const string Settings = "Settings";
+    public const string ReadingMode = "Reading mode";
+    public const string ModeSingle = "Single page";
+    public const string ModeDouble = "Double page";
+    public const string ModeContinuous = "Continuous (webtoon)";
+    public const string Direction_ = "Direction";
+    public const string DirLtr = "Left to right";
+    public const string DirRtl = "Right to left";
+    public const string DirVertical = "Vertical";
+    public const string Fit = "Fit";
+    public const string FitScreen = "Screen";
+    public const string FitWidth = "Width";
+    public const string FitHeight = "Height";
+    public const string FitOriginal = "Original";
+    public const string Background = "Background";
+    public const string BgBlack = "Black";
+    public const string BgGray = "Gray";
+    public const string BgWhite = "White";
+    public const string CoverAlone = "Show cover alone";
+    public const string ShowThumbnails = "Show page thumbnails";
+    public const string Fullscreen = "Fullscreen";
+    public const string GoToPage = "Go to page";
+    public const string Go = "Go";
+    public const string PageSlider = "Page";
+    public const string Shortcuts = "Keyboard shortcuts";
+    public const string EndOfBook = "You finished this book.";
+    public const string StartOfBook = "This is the first page.";
+    public const string NoNextBook = "This was the last book.";
+    public const string NoPreviousBook = "There is no previous book.";
+    public const string ReadNext = "Read next";
+    public const string ReadPrevious = "Read previous";
+    public const string ImageFailed = "This page could not be loaded.";
+    public static string PageAlt(int page) => $"Page {page}";
+    public static string PageThumb(int page) => $"Go to page {page}";
+    public static readonly (string Keys, string What)[] ShortcutList =
+    [
+        ("→ ← / Space, Shift+Space / PgDn, PgUp", "Next / previous page (arrows follow the reading direction)"),
+        ("Home / End", "First / last page"),
+        ("Tap or click left / right third", "Previous / next page"),
+        ("Tap or click centre, M", "Show or hide the toolbar"),
+        ("F", "Fullscreen"),
+        ("D", "Single / double page"),
+        ("C", "Continuous scroll on/off"),
+        ("R", "Change reading direction"),
+        ("W", "Change fit"),
+        ("G", "Go to page"),
+        ("Esc", "Close the reader"),
+    ];
+
+    // search
+    public static string SearchResults(string q) => $"Results for “{q}”";
+    public const string SearchHint = "Type at least two characters.";
+    public const string SeeAllResults = "See all results";
+
+    // account and admin
+    public const string ChangePassword = "Change password";
+    public const string PasswordChanged = "Password changed.";
+    public const string ApiKeys = "API keys";
+    public const string ApiKeysIntro = "API keys let apps such as the StripWolf client sign in without your password. Paste the key into StripWolf's server settings.";
+    public const string ApiKeyComment = "Name (e.g. the device)";
+    public const string CreateApiKey = "Create API key";
+    public const string NewApiKey = "Your new API key";
+    public const string NewApiKeyHint = "Copy it now: it is shown only once. StripWolf sends it as X-API-Key.";
+    public const string Copy = "Copy";
+    public const string Copied = "Copied.";
+    public const string CopyFailed = "Copy failed; select the key and copy it manually.";
+    public const string NoApiKeys = "No API keys yet.";
+    public const string Created = "Created";
+    public const string Roles = "Roles";
+    public const string RoleAdmin = "Administrator";
+    public const string RoleDownload = "Download files";
+    public const string RoleStreaming = "Page streaming";
+    public const string LibraryAccess = "Library access";
+    public const string AllLibrariesAccess = "All libraries (including future ones)";
+    public const string NewUser = "New user";
+    public const string ResetPassword = "Reset password";
+    public const string You = "you";
+    public const string NewLibrary = "New library";
+    public const string Root = "Root folder";
+    public const string RootHint = "A folder inside the server container, e.g. /comics";
+    public const string Scan = "Scan";
+    public const string ScanDeep = "Deep scan";
+    public const string Analyze = "Analyze";
+    public const string RefreshMetadata = "Refresh metadata";
+    public const string EmptyTrash = "Empty trash";
+    public const string TaskQueued = "Task queued.";
+    public const string ScanInterval = "Scan interval";
+    public const string ScanOnStartup = "Scan on startup";
+    public const string ScanFormats = "Formats";
+    public const string ImportOptions = "Metadata import";
+    public const string ImportComicInfoBook = "ComicInfo: book metadata";
+    public const string ImportComicInfoSeries = "ComicInfo: series metadata";
+    public const string ImportComicInfoCollection = "ComicInfo: collections (SeriesGroup)";
+    public const string ImportComicInfoReadList = "ComicInfo: read lists (StoryArc)";
+    public const string ImportComicInfoSeriesAppendVolume = "ComicInfo: append volume to series title";
+    public const string ImportLocalArtwork = "Local artwork (cover files)";
+    public const string EmptyTrashAfterScan = "Empty trash after scan";
+    public const string ScanForceModifiedTime = "Force modified time check";
+    public const string SeriesCover = "Series cover";
+    public const string HashFiles = "Hash files";
+    public const string AnalyzeDimensions = "Analyze page dimensions";
+    public const string Exclusions = "Excluded folder names";
+    public const string OneshotsDirectory = "One-shots folder";
+    public const string Unavailable = "Unavailable";
+    public const string Version = "Version";
+    public const string ServerFeatures = "StripWolf features";
+    public const string KomgaApi = "Komga-compatible API";
+    public static string Interval(string v) => v switch
+    {
+        "DISABLED" => "Disabled",
+        "HOURLY" => "Hourly",
+        "EVERY_12H" => "Every 12 hours",
+        "DAILY" => "Daily",
+        "WEEKLY" => "Weekly",
+        _ => "Every 6 hours",
+    };
+    public static string Cover(string v) => v switch
+    {
+        "FIRST_UNREAD_OR_FIRST" => "First unread, else first",
+        "FIRST_UNREAD_OR_LAST" => "First unread, else last",
+        "LAST" => "Last book",
+        _ => "First book",
+    };
+
+    public static string Date(DateTime value) => value == default ? "" : value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    public static string Date(DateOnly? value) => value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
+}

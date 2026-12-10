@@ -1,0 +1,13 @@
+@inject Session Session
+@if (Session.IsAdmin)
+{
+    @ChildContent
+}
+else
+{
+    <div class="empty" role="alert">@Text.ErrorForbidden</div>
+}
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}
