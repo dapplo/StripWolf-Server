@@ -18,6 +18,7 @@ public sealed class ServerSecret
         var master = LoadOrCreate(paths.SecretFile, logger);
         ApiKeyKey = HKDF.DeriveKey(HashAlgorithmName.SHA256, master, 32, info: Encoding.ASCII.GetBytes("stripwolf api-key v1"));
         SessionKey = HKDF.DeriveKey(HashAlgorithmName.SHA256, master, 32, info: Encoding.ASCII.GetBytes("stripwolf session v1"));
+        PairingKey = HKDF.DeriveKey(HashAlgorithmName.SHA256, master, 32, info: Encoding.ASCII.GetBytes("stripwolf pairing v1"));
         CryptographicOperations.ZeroMemory(master);
     }
 
@@ -26,6 +27,9 @@ public sealed class ServerSecret
 
     /// <summary>HMAC key for session tokens</summary>
     public byte[] SessionKey { get; }
+
+    /// <summary>HMAC key for pairing code hashes</summary>
+    public byte[] PairingKey { get; }
 
     private static byte[] LoadOrCreate(string file, ILogger logger)
     {

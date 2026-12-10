@@ -59,6 +59,30 @@ public sealed record LibraryDto
     public bool AnalyzeDimensions { get; init; } = true;
     public string? OneshotsDirectory { get; init; }
     public bool Unavailable { get; init; }
+
+    /// <summary>
+    /// StripWolf addition: a "write catalogue" that stores uploaded files. False (the default) is a read-only catalogue: the server
+    /// never creates, changes, moves or deletes anything under its root.
+    /// </summary>
+    public bool Writable { get; init; }
+
+    /// <summary>
+    /// StripWolf addition used with <see cref="ConvertToCbz"/>: the writable library the CBZ made from a PDF/EPUB of this library is
+    /// stored in; null stores it next to the original (this library must then be writable)
+    /// </summary>
+    public string? ConvertTargetLibraryId { get; init; }
+
+    /// <summary>
+    /// StripWolf addition used with <see cref="ConvertToCbz"/>: convert text PDFs too (text EPUBs never are). Only meaningful with
+    /// <see cref="IncludeTextBooks"/>: text books that are not included are not in the catalogue, so they are never converted.
+    /// </summary>
+    public bool ConvertTextBooks { get; init; }
+
+    /// <summary>
+    /// StripWolf addition: list text books (text PDFs and EPUBs) like comics (labelled as text, download only). False (the default)
+    /// keeps them out of the catalogue: they are on the admins' ignored files list instead.
+    /// </summary>
+    public bool IncludeTextBooks { get; init; }
 }
 
 /// <summary>Body of <c>POST /api/v1/libraries</c>; omitted fields take Komga's defaults</summary>
@@ -84,7 +108,12 @@ public sealed record LibraryCreationDto
     public bool ScanEpub { get; init; } = true;
     public IReadOnlyList<string> ScanDirectoryExclusions { get; init; } = [];
     public bool RepairExtensions { get; init; }
-    public bool ConvertToCbz { get; init; }
+    /// <summary>
+    /// Komga's flag (see <see cref="LibraryDto.ConvertToCbz"/>). Absent (null): true when the server converts on scan
+    /// (StripWolf:ConvertOnScan) and a writable place for the CBZs exists (<see cref="ConvertTargetLibraryId"/> or
+    /// <see cref="Writable"/>), else false.
+    /// </summary>
+    public bool? ConvertToCbz { get; init; }
     public bool EmptyTrashAfterScan { get; init; }
     public SeriesCover SeriesCover { get; init; } = SeriesCover.First;
     public bool HashFiles { get; init; } = true;
@@ -92,6 +121,18 @@ public sealed record LibraryCreationDto
     public bool HashKoreader { get; init; }
     public bool AnalyzeDimensions { get; init; } = true;
     public string? OneshotsDirectory { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.Writable"/> (default false)</summary>
+    public bool Writable { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.ConvertTargetLibraryId"/></summary>
+    public string? ConvertTargetLibraryId { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.ConvertTextBooks"/> (default false)</summary>
+    public bool ConvertTextBooks { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.IncludeTextBooks"/> (default false)</summary>
+    public bool IncludeTextBooks { get; init; }
 }
 
 /// <summary>
@@ -135,4 +176,18 @@ public sealed record LibraryUpdateDto
     [JsonConverter(typeof(OptionalConverter<string?>))]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public Optional<string?> OneshotsDirectory { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.Writable"/></summary>
+    public bool? Writable { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.ConvertTargetLibraryId"/>; absent keeps it, null clears it</summary>
+    [JsonConverter(typeof(OptionalConverter<string?>))]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Optional<string?> ConvertTargetLibraryId { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.ConvertTextBooks"/></summary>
+    public bool? ConvertTextBooks { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.IncludeTextBooks"/></summary>
+    public bool? IncludeTextBooks { get; init; }
 }

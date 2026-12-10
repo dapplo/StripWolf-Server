@@ -44,10 +44,13 @@ public static class ReadingDirections
 /// <summary>A <c>Page</c> element of ComicInfo.xml.</summary>
 public sealed class ComicInfoPage
 {
-    /// <summary>Zero-based page index.</summary>
-    public int Image { get; set; }
+    /// <summary>
+    /// Zero-based index into the archive's naturally sorted image list; null when the attribute is missing or not a number
+    /// (such a Page is ignored when pages are mapped, see <see cref="ComicInfoPages"/>).
+    /// </summary>
+    public int? Image { get; set; }
 
-    /// <summary>Page type (FrontCover, Story, ...), as written.</summary>
+    /// <summary>Page type (FrontCover, Story, ...), as written (at most <see cref="ComicInfoParser.MaxAttributeLength"/> characters); see <see cref="ComicPageTypes"/>.</summary>
     public string? Type { get; set; }
 
     /// <summary>A double page spread.</summary>
@@ -62,7 +65,7 @@ public sealed class ComicInfoPage
     /// <summary>Size in bytes.</summary>
     public long? ImageSize { get; set; }
 
-    /// <summary>Bookmark text.</summary>
+    /// <summary>Bookmark text (at most <see cref="ComicInfoParser.MaxAttributeLength"/> characters).</summary>
     public string? Bookmark { get; set; }
 
     /// <summary>The page key.</summary>
@@ -70,7 +73,8 @@ public sealed class ComicInfoPage
 }
 
 /// <summary>
-/// Metadata from a ComicInfo.xml file (Anansi ComicInfo schema v2.0/v2.1, the fields StripWolf and Komga read).
+/// Metadata from a ComicInfo.xml file: every element of the Anansi ComicInfo schema v2.1 (plus the non-standard
+/// <c>PageProgressionDirection</c>). docs/comicinfo.md says where each one is stored and used.
 /// Text values are trimmed; empty values are null. Read with <see cref="ComicInfoParser"/>.
 /// </summary>
 public sealed class ComicInfo
@@ -126,6 +130,12 @@ public sealed class ComicInfo
 
     /// <summary>Global Trade Item Number (ISBN, EAN, UPC).</summary>
     public string? GTIN { get; set; }
+
+    /// <summary>The main character or team (v2.1).</summary>
+    public string? MainCharacterOrTeam { get; set; }
+
+    /// <summary>A review of the book (v2.1).</summary>
+    public string? Review { get; set; }
 
     /// <summary>The <c>Pages</c> list (empty when absent).</summary>
     public List<ComicInfoPage> Pages { get; set; } = [];

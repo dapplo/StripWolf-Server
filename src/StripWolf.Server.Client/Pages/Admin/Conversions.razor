@@ -1,0 +1,138 @@
+@page "/admin/conversions"
+@inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
+
+<PageTitle>@Text.Conversions · @Text.AppName</PageTitle>
+
+<AdminOnly>
+    <div class="page-head"><h1 tabindex="-1">@Text.Conversions</h1></div>
+    <p class="muted page-intro">@Text.ConversionsIntro</p>
+
+    @if (_overview is null)
+    {
+        <div class="empty">@Text.Loading</div>
+    }
+    else
+    {
+        @if (!_overview.ConvertOnScan)
+        {
+            <p class="notice" role="status" data-testid="convert-on-scan-off">@Text.ConvertOnScanOff</p>
+        }
+        @if (_overview.NotPreConverted > 0)
+        {
+            <p class="notice warn" role="status" data-testid="not-pre-converted">@Text.NotPreConverted(_overview.NotPreConverted)</p>
+        }
+
+        <section class="panel conv-now" data-testid="conversion-current">
+            <h2>@Text.ConversionNow</h2>
+            @if (_overview.Current is { } current)
+            {
+                <div class="conv-current">
+                    <div class="conv-book">
+                        <a href="@($"book/{current.BookId}")" class="file-name">@Name(current.Name)</a>
+                        <span class="chip">@Text.ConversionKind(current.Kind)</span>
+                    </div>
+                    <progress max="@Math.Max(1, current.PagesTotal)" value="@current.PagesDone" aria-label="@Text.PagesOf(current.PagesDone, current.PagesTotal)"></progress>
+                    <span class="muted small">@Text.PagesOf(current.PagesDone, current.PagesTotal)</span>
+                </div>
+            }
+            else
+            {
+                <p class="muted">@Text.ConversionIdle</p>
+            }
+            <p class="muted small" data-testid="conversion-waiting">@Text.ConversionWaiting(_overview.Waiting)</p>
+            <dl class="meta conv-cache">
+                <dt>@Text.ConvertedCache</dt><dd>@Text.BytesOf(_overview.CacheBytes, _overview.CacheMaxBytes)</dd>
+                <dt>@Text.ConvertedAhead</dt><dd>@Text.BytesOf(_overview.PinnedBytes, _overview.PinnedMaxBytes)</dd>
+            </dl>
+        </section>
+
+        @if (_overview.Next.Count > 0)
+        {
+            <section class="panel">
+                <h2>@Text.ConversionNext</h2>
+                <ul class="conv-list" data-testid="conversion-next">
+                    @foreach (var job in _overview.Next)
+                    {
+                        <li @key="job.BookId">
+                            <span class="conv-book"><a href="@($"book/{job.BookId}")" class="file-name">@Name(job.Name)</a> <span class="chip">@Text.ConversionKind(job.Kind)</span></span>
+                            <button type="button" class="btn small" disabled="@_busy" data-testid="convert-now" @onclick="() => ConvertNowAsync(job.BookId, job.Name)"><Icon Name="arrow-up" /> @Text.ConvertNow</button>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+
+        <section class="panel">
+            <h2>@Text.ConversionFailures</h2>
+            @if (_overview.Failures.Count == 0)
+            {
+                <p class="muted">@Text.ConversionNoFailures</p>
+            }
+            else
+            {
+                <ul class="conv-list" data-testid="conversion-failures">
+                    @foreach (var failure in _overview.Failures)
+                    {
+                        <li @key="failure.BookId">
+                            <span class="conv-book">
+                                <a href="@($"book/{failure.BookId}")" class="file-name">@Name(failure.Name)</a>
+                                <span class="muted small">@Text.ConversionKind(failure.Kind) · @Text.DateAndTime(failure.Time)</span>
+                                <span class="small conv-reason">@failure.Reason</span>
+                            </span>
+                            <button type="button" class="btn small" disabled="@_busy" data-testid="retry" @onclick="() => ConvertNowAsync(failure.BookId, failure.Name)"><Icon Name="refresh" /> @Text.Retry</button>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+</AdminOnly>
+
+@code {
+    private ConversionOverviewDto? _overview;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Session.IsAdmin)
+        {
+            return;
+        }
+        await TryAsync(async () => _overview = await Api.ConversionsAsync(Token));
+        _ = PollAsync(Token);
+    }
+
+    private static string Name(string name) => name.Length > 0 ? name : Text.UnknownBook;
+
+    /// <summary>Refreshes every two seconds while the page is open (one small request)</summary>
+    private async Task PollAsync(CancellationToken token)
+    {
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), token);
+                _overview = await Api.ConversionsAsync(token);
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            // the next visit loads it again
+        }
+    }
+
+    private async Task ConvertNowAsync(string bookId, string name)
+    {
+        _busy = true;
+        if (await TryAsync(() => Api.ConvertNowAsync(bookId, Token), Text.ConversionQueuedToast(Name(name))))
+        {
+            await TryAsync(async () => _overview = await Api.ConversionsAsync(Token));
+        }
+        _busy = false;
+    }
+}

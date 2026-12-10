@@ -1,7 +1,8 @@
 'use strict';
-const { step, api, waitFor, signIn, shot, newPage, allow, timings, admin, reader, libraryRoot, kidsRoot, assert } = require('./e2e.js');
+const { step, api, waitFor, signIn, shot, newPage, allow, timings, admin, reader, base, libraryRoot, kidsRoot, assert } = require('./e2e.js');
+const qr = require('./qrdecode.js');
 
-const EXPECTED_BOOKS = 22; // 19 generated CBZ + CBR + CB7 + PDF
+const EXPECTED_BOOKS = 22; // 19 generated CBZ + CBR + CB7 + a PDF without pages
 const state0 = {};
 
 // The client asks GET /api/v2/users/me on start to learn whether it is signed in: 401 is the documented "no" answer
@@ -50,7 +51,7 @@ step('create-library-and-scan', async (state) => {
   ]);
   assert.equal(created.status(), 200);
   state.libraryId = (await created.json()).id;
-  // the unsupported PDF has no cover: its thumbnails answer 404 (as Komga) and the client shows an empty cover
+  // the PDF without pages has no cover: its thumbnails answer 404 (as Komga) and the client shows an empty cover
   await page.locator('#main').getByRole('link', { name: 'Comics' }).waitFor();
   // the creation queues a scan; wait until every book is analyzed
   await waitFor(async () => {
@@ -63,7 +64,7 @@ step('create-library-and-scan', async (state) => {
   const manual = books.find((b) => b.name === 'Manual');
   allow(404, new RegExp(`^/api/v1/(books/${manual.id}|series/${manual.seriesId})/thumbnail$`));
   const statuses = Object.fromEntries(books.map((b) => [b.name, b.media.status]));
-  assert.equal(statuses['Manual'], 'UNSUPPORTED');
+  assert.equal(statuses['Manual'], 'ERROR'); // PDFium reads it: a PDF without pages
   assert.equal(statuses['Fixture 01'], 'READY');
   assert.equal(statuses['Fixture 02'], 'READY');
   assert.equal(books.filter((b) => b.media.status === 'READY').length, EXPECTED_BOOKS - 1);
@@ -181,10 +182,154 @@ step('book-page', async (state) => {
   await shot(page, 'book');
 });
 
+/** Average colour of an image URL (same origin), drawn into a small canvas */
+async function averageColor(page, url) {
+  return page.evaluate(async (url) => {
+    const blob = await (await fetch(url)).blob();
+    const bitmap = await createImageBitmap(blob);
+    const canvas = new OffscreenCanvas(16, 16);
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(bitmap, 0, 0, 16, 16);
+    const data = ctx.getImageData(0, 0, 16, 16).data;
+    const sum = [0, 0, 0];
+    for (let i = 0; i < data.length; i += 4) { sum[0] += data[i]; sum[1] += data[i + 1]; sum[2] += data[i + 2]; }
+    return sum.map((v) => v / (data.length / 4));
+  }, url);
+}
+
+const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+step('comicinfo-book-details', async (state) => {
+  const page = state.page;
+  const harbor = await seriesByTitle(page, 'Quiet Harbor');
+  const book = (await booksOf(page, harbor.id))[1];
+  state.harborBook = book;
+  // the pages endpoint carries ComicInfo's page data; page numbers stay aligned with the archive (Deleted page 7 is listed)
+  const pages = (await api(page, 'GET', `/api/v1/books/${book.id}/pages`)).json;
+  assert.equal(pages.length, 18);
+  assert.equal(pages[0].type, 'InnerCover');
+  assert.equal(pages[1].type, 'FrontCover');
+  assert.equal(pages[3].type, 'Advertisement');
+  assert.equal(pages[5].doublePage, true);
+  assert.equal(pages[6].type, 'Deleted');
+  assert.equal(pages[15].type, 'Letters Editorial');
+  assert.deepEqual(pages.filter((p) => p.bookmark).map((p) => `${p.number}:${p.bookmark}`),
+    ['2:Cover', '3:Chapter One: The Storm', '12:Chapter Two: Calm Water']);
+  assert.equal(book.metadata.comicInfo.imprint, 'Nordlicht Noir');
+  assert.deepEqual(book.metadata.comicInfo.characters, ['Ada Harbor', 'Old Fisher']);
+  const other = (await booksOf(page, harbor.id))[0];
+  assert.equal(other.metadata.comicInfo.imprint, null, 'a book without the extra elements still has a comicInfo block');
+  // the cover is the FrontCover page (2), not the first image
+  const cover = await averageColor(page, `/api/v1/books/${book.id}/thumbnail`);
+  const first = await averageColor(page, `/api/v1/books/${book.id}/pages/1/thumbnail`);
+  const second = await averageColor(page, `/api/v1/books/${book.id}/pages/2/thumbnail`);
+  assert.ok(distance(cover, second) < distance(cover, first), `cover ${cover} should look like page 2 ${second}, not page 1 ${first}`);
+
+  // the book page: a collapsed Details block with the ComicInfo values
+  await page.goto(`/book/${book.id}`);
+  await page.getByRole('heading', { name: book.metadata.title }).waitFor();
+  const details = page.locator('details.details-block');
+  assert.equal(await details.getAttribute('open'), null);
+  await details.locator('summary').click();
+  const text = await details.textContent();
+  for (const expected of ['Ada Harbor', 'Harbor Watch', 'Nordhafen', 'Lighthouse Point', 'Nordlicht Noir', 'Trade Paperback', '4.5 / 5',
+    'Tagged for the end-to-end run.', 'Generated, 800x1200', 'A quiet, moving story.']) {
+    assert.ok(text.includes(expected), `details lack ${expected}: ${text}`);
+  }
+  await waitFor(() => imagesLoaded(page, '.detail .cover img'), 'book cover');
+  await shot(page, 'book-details');
+  // a character links to the books with that character
+  await details.getByRole('link', { name: 'Old Fisher' }).click();
+  await page.waitForURL('**/search?character=Old%20Fisher');
+  await page.getByRole('heading', { name: /Books with the character .Old Fisher./ }).waitFor();
+  await waitFor(async () => (await page.locator('.grid .card').count()) === 1, 'one book with Old Fisher');
+  // and a location
+  await page.goto('/search?location=Nordhafen');
+  await waitFor(async () => (await page.locator('.grid .card').count()) === 1, 'one book in Nordhafen');
+});
+
+step('comicinfo-reader', async (state) => {
+  const page = state.page;
+  const book = state.harborBook;
+  await page.goto(`/book/${book.id}/read?page=1`);
+  await page.locator('.viewport .page-img').first().waitFor();
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'first page');
+  // bookmarks: marks on the slider (positioned by reader.js) and a jump list
+  assert.equal(await page.locator('.bm-mark').count(), 3);
+  await waitFor(() => page.evaluate(() => [...document.querySelectorAll('.bm-mark')].every((m) => m.style.getPropertyValue('--pos') !== '')), 'marks placed');
+  await page.keyboard.press('b');
+  const list = page.getByRole('dialog', { name: 'Bookmarks' });
+  assert.deepEqual((await list.locator('.bm-title').allTextContents()).map((t) => t.trim()), ['Cover', 'Chapter One: The Storm', 'Chapter Two: Calm Water']);
+  await shot(page, 'reader-bookmarks');
+  await list.getByRole('button', { name: /Chapter Two/ }).click();
+  await waitFor(async () => (await readerState(page)).label === '12 / 18', 'jumped to bookmark page 12');
+  // thumbnail labels for non-story types; the Deleted page has no thumbnail
+  if (await page.locator('.reader.chrome-hidden').count()) {
+    await page.keyboard.press('m'); // shows the toolbars until the next toggle
+  }
+  await page.locator('.thumbs').waitFor();
+  const labels = await page.locator('.thumbs .thumb-type').allTextContents();
+  assert.deepEqual(labels, ['Inner cover', 'Cover', 'Ad', 'Letters', 'Back cover']);
+  assert.equal(await page.locator('.thumbs button').count(), 17);
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'page 12 image');
+  await shot(page, 'reader-thumb-labels');
+  // the Deleted page 7 is skipped
+  await page.goto(`/book/${book.id}/read?page=6`);
+  await waitFor(async () => (await readerState(page)).label === '6 / 18', 'page 6');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => (await readerState(page)).label === '8 / 18', 'skipped deleted page 7');
+  // double page: the declared double page 6 stands alone (it is portrait), pairs continue after the skipped page
+  await page.keyboard.press('d');
+  await page.waitForTimeout(300); // the mode is saved to localStorage
+  await page.goto(`/book/${book.id}/read?page=4`);
+  await waitFor(async () => JSON.stringify((await readerState(page)).visible) === '[4,5]', 'pages 4-5');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => JSON.stringify((await readerState(page)).visible) === '[6]', 'declared double page 6 alone');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => JSON.stringify((await readerState(page)).visible) === '[8,9]', 'pages 8-9 after the deleted page');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => JSON.stringify((await readerState(page)).visible) === '[10]', 'landscape page 10 alone');
+  await page.keyboard.press('d');
+  await page.waitForTimeout(300);
+  // skip advertisements (off by default): page 4 is skipped once it is on
+  await page.goto(`/book/${book.id}/read?page=3`);
+  await waitFor(async () => (await readerState(page)).label === '3 / 18', 'page 3');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => (await readerState(page)).label === '4 / 18', 'the ad is shown by default');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByLabel('Skip advertisements').check();
+  await page.keyboard.press('Escape');
+  await waitFor(async () => (await readerState(page)).label === '5 / 18', 'the ad page is left');
+  await page.keyboard.press('ArrowLeft');
+  await waitFor(async () => (await readerState(page)).label === '3 / 18', 'back over the skipped ad');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByLabel('Skip advertisements').uncheck();
+  await page.keyboard.press('Escape');
+
+  // the same screens on a phone
+  const mobile = await newPage(state.browser, 'mobile-comicinfo', { width: 390, height: 844 });
+  await signIn(mobile, admin);
+  await mobile.goto(`/book/${book.id}`);
+  await mobile.getByRole('heading', { name: book.metadata.title }).waitFor();
+  await mobile.locator('details.details-block summary').click();
+  await waitFor(() => imagesLoaded(mobile, '.detail .cover img'), 'mobile book cover');
+  await mobile.locator('details.details-block').scrollIntoViewIfNeeded();
+  await shot(mobile, 'book-details');
+  await assertNoOverflow(mobile, 'book details');
+  await mobile.goto(`/book/${book.id}/read?page=2`);
+  await mobile.locator('.viewport .page-img').first().waitFor();
+  await waitFor(() => imagesLoaded(mobile, '.viewport .page-img'), 'mobile reader');
+  await mobile.keyboard.press('b');
+  await mobile.getByRole('dialog', { name: 'Bookmarks' }).waitFor();
+  await shot(mobile, 'reader-bookmarks');
+  await mobile.context().close();
+});
+
 async function readerState(page) {
   return page.evaluate(() => {
     const visible = [...document.querySelectorAll('.viewport .page-img')].map((img) => Number(img.dataset.page));
-    const label = document.querySelector('.page-no')?.textContent?.trim();
+    // no label until the reader listens for keys, so a wait for a label also waits for that
+    const label = document.querySelector('[data-keys="on"]') ? document.querySelector('.page-no')?.textContent?.trim() : undefined;
     return { visible, label };
   });
 }
@@ -420,7 +565,7 @@ step('metadata-edit', async (state) => {
 
   const book = (await booksOf(page, harbor.id))[0];
   await page.goto(`/book/${book.id}`);
-  await page.getByRole('button', { name: 'Edit metadata' }).click();
+  await page.getByRole('button', { name: 'Edit details' }).click();
   await page.fill('#be-title', 'Harbor Lights');
   await page.fill('#be-authors', 'Mira Writer | writer\nOtto Inker | inker');
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
@@ -462,6 +607,90 @@ step('account', async (state) => {
   await signIn(page, admin);
 });
 
+/** Reads the pairing QR code the page shows (SVG path) and decodes it */
+async function readPairingQr(page) {
+  const svg = page.getByTestId('pairing-qr');
+  await svg.waitFor();
+  const size = Number(await svg.getAttribute('data-modules'));
+  const d = await svg.locator('path').getAttribute('d');
+  return qr.decode(qr.matrixFromPath(d, size));
+}
+
+step('pairing', async (state) => {
+  const page = state.page;
+  await page.goto('/account');
+  const panel = page.getByTestId('pairing-panel');
+  await panel.getByRole('heading', { name: 'Connect the StripWolf app' }).waitFor();
+  // the address is prefilled with the browser's; a loopback http address gets both warnings
+  assert.equal(await page.inputValue('#pair-url'), base);
+  await panel.getByTestId('warning-LOCALHOST').waitFor();
+  await panel.getByTestId('warning-PLAIN_HTTP').waitFor();
+  // an invalid address cannot be used
+  await page.fill('#pair-url', 'ftp://example.org');
+  await panel.getByRole('alert').waitFor();
+  assert.ok(await panel.getByTestId('show-qr').isDisabled());
+  await page.fill('#pair-url', base);
+  await page.fill('#pair-device', 'E2E phone');
+  const [created] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/stripwolf/v1/pairing') && r.request().method() === 'POST'),
+    panel.getByTestId('show-qr').click(),
+  ]);
+  assert.equal(created.status(), 201);
+  const pairing = await created.json();
+  // the QR code holds exactly the pairing link, and no long-lived secret
+  const decoded = await readPairingQr(page);
+  assert.equal(decoded.text, pairing.uri);
+  const link = new URL(decoded.text);
+  assert.equal(link.protocol, 'stripwolf:');
+  assert.equal(link.searchParams.get('url'), base);
+  assert.equal(link.searchParams.get('code'), pairing.code);
+  assert.equal((await panel.getByTestId('short-code').textContent()).trim(), pairing.shortCode);
+  assert.match(await panel.getByTestId('pairing-countdown').textContent(), /Expires in [45]:\d\d/);
+  await panel.getByTestId('pairing-code').scrollIntoViewIfNeeded();
+  await shot(page, 'pairing');
+
+  const mobile = await newPage(state.browser, 'pairing-mobile', { width: 390, height: 844 });
+  await signIn(mobile, admin);
+  await mobile.goto('/account');
+  await mobile.getByTestId('show-qr').click();
+  const mobileDecoded = await readPairingQr(mobile);
+  assert.ok(mobileDecoded.text.startsWith('stripwolf://pair?url='));
+  await mobile.getByTestId('pairing-qr').scrollIntoViewIfNeeded();
+  await shot(mobile, 'pairing');
+  await assertNoOverflow(mobile, 'pairing');
+  await mobile.context().close();
+
+  // the app redeems the code (anonymous, JSON) and gets an API key of this account
+  const redeem = await fetch(`${base}/api/stripwolf/v1/pairing/redeem`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: link.searchParams.get('code'), deviceName: 'E2E phone' }),
+  });
+  assert.equal(redeem.status, 200);
+  const result = await redeem.json();
+  assert.equal(result.baseUrl, base);
+  assert.equal(result.user.email, admin.email);
+  const me = await fetch(`${base}/api/v2/users/me`, { headers: { 'X-API-Key': result.apiKey } });
+  assert.equal(me.status, 200);
+  // a second redeem is refused like an unknown code
+  const again = await fetch(`${base}/api/stripwolf/v1/pairing/redeem`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: pairing.code }),
+  });
+  assert.equal(again.status, 400);
+
+  // the page notices, and the key is listed for revocation
+  await panel.getByTestId('pairing-connected').getByText('Connected: StripWolf on E2E phone').waitFor({ timeout: 10000 });
+  const row = page.getByTestId('api-key-row').filter({ hasText: 'StripWolf on E2E phone' });
+  await row.waitFor();
+  await panel.getByTestId('pairing-connected').scrollIntoViewIfNeeded();
+  await shot(page, 'pairing-connected');
+  await row.getByRole('button', { name: /Delete/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /Delete|OK|Confirm/ }).click();
+  await row.waitFor({ state: 'detached' });
+  const revoked = await fetch(`${base}/api/v2/users/me`, { headers: { 'X-API-Key': result.apiKey } });
+  assert.equal(revoked.status, 401);
+});
+
 step('restricted-user', async (state) => {
   const page = state.page;
   // a second library the child may see
@@ -489,6 +718,8 @@ step('restricted-user', async (state) => {
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('All libraries (including future ones)').uncheck();
   await dialog.getByLabel('Kids').check();
+  // replacing books is a right of its own, off for a new user
+  assert.equal(await dialog.getByLabel('Replace books').isChecked(), false, 'Replace books is not granted by default');
   await dialog.getByRole('button', { name: 'Create' }).click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
   await page.locator('table tr', { hasText: reader.email }).getByText('Kids').waitFor();
@@ -567,6 +798,451 @@ step('mobile-screens', async (state) => {
   await assertNoOverflow(page, 'admin-libraries');
   // the drawer opens and closes on small screens
   await page.context().close();
+});
+
+const path = require('node:path');
+const fs = require('node:fs');
+const uploadSource = path.join(path.dirname(path.resolve(libraryRoot)), 'upload-src');
+const uploadRoot = path.join(path.dirname(path.resolve(libraryRoot)), 'uploads');
+
+/** The queue entry of a file on the upload page */
+const queueItem = (page, name) => page.locator('.upload-item', { has: page.locator('.upload-name', { hasText: name }) });
+
+step('uploads', async (state) => {
+  const page = state.page;
+  // a writable library: the server creates its folder (the parent is an allowed root)
+  assert.ok(!fs.existsSync(uploadRoot), 'start with no uploads folder');
+  await page.goto('/admin/libraries');
+  await page.getByRole('button', { name: 'New library' }).click();
+  await page.fill('#lib-name', 'Uploads');
+  await page.fill('#lib-root', uploadRoot);
+  await page.getByLabel('Writable (uploads)').check();
+  const [created] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Create' }).click(),
+  ]);
+  assert.equal(created.status(), 200);
+  const uploads = await created.json();
+  assert.equal(uploads.writable, true);
+  state.uploadsLibrary = uploads.id;
+  assert.ok(fs.statSync(uploadRoot).isDirectory(), 'the server created the writable folder');
+  // read-only libraries show a lock, the writable one says so
+  const comicsPanel = page.locator('section.panel', { has: page.getByRole('heading', { name: 'Comics' }) });
+  await comicsPanel.getByText('Read-only').waitFor();
+  await page.locator('section.panel', { has: page.getByRole('heading', { name: 'Uploads' }) }).getByText('Writable').waitFor();
+
+  // the Upload role is editable in the users admin
+  await page.goto('/admin/users');
+  await page.locator('table tr', { hasText: reader.email }).getByRole('button', { name: /Edit/ }).click();
+  await page.getByRole('dialog').getByLabel('Upload comics').check();
+  assert.equal(await page.getByRole('dialog').getByLabel('Replace books').isChecked(), false, 'uploading does not imply replacing');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  await page.locator('table tr', { hasText: reader.email }).getByText('Upload comics').waitFor();
+  assert.equal(await page.locator('table tr', { hasText: reader.email }).getByText('Replace books').count(), 0);
+
+  // the upload page, through the navigation entry
+  await page.goto('/');
+  await page.locator('#nav').getByRole('link', { name: 'Upload', exact: true }).click();
+  await page.getByRole('heading', { name: 'Upload comics' }).waitFor();
+  // the libraries come with the capabilities, after the page shows
+  await page.locator('#upload-library option').first().waitFor({ state: 'attached' });
+  assert.equal(await page.locator('#upload-library option').count(), 1, 'only the writable library is offered');
+  await page.fill('#upload-series', 'E2E Uploads');
+
+  // chunks are slowed down so pausing can be seen; the content-sniffed "comic" is refused by the server (415 on complete)
+  const undo415 = allow(415, /^\/api\/stripwolf\/v1\/uploads\/[^/]+\/complete$/);
+  await page.route('**/api/stripwolf/v1/uploads/*?offset=*', async (route) => {
+    await new Promise((r) => setTimeout(r, 400));
+    await route.continue().catch(() => { });
+  });
+  const big = path.join(uploadSource, 'Big Upload 01.cbz');
+  await page.setInputFiles('#upload-files', [big, path.join(uploadSource, 'notes.txt'), path.join(uploadSource, 'not-a-comic.cbz')]);
+  const bigItem = queueItem(page, 'Big Upload 01.cbz');
+  // the text file is refused before a byte is sent
+  await queueItem(page, 'notes.txt').getByText('Unsupported format').waitFor();
+  // pause after the first chunk, then resume from the server's offset
+  await waitFor(async () => Number(await bigItem.locator('progress').getAttribute('value')) > 0, 'the first chunk');
+  await bigItem.getByRole('button', { name: 'Pause' }).click();
+  await bigItem.getByText('Paused').waitFor();
+  const pausedAt = Number(await bigItem.locator('progress').getAttribute('value'));
+  const session = (await api(page, 'GET', '/api/stripwolf/v1/capabilities')).json.uploads;
+  assert.ok(session.libraryIds.includes(uploads.id), 'capabilities list the writable library');
+  await page.unroute('**/api/stripwolf/v1/uploads/*?offset=*');
+  await shot(page, 'upload-paused');
+  await bigItem.getByRole('button', { name: 'Resume' }).click();
+  await bigItem.getByRole('link', { name: 'Open book' }).waitFor({ timeout: 120000 });
+  assert.ok(pausedAt < fs.statSync(big).size, 'paused before the end');
+  await queueItem(page, 'not-a-comic.cbz').getByText(/Unsupported format/).waitFor({ timeout: 60000 });
+  undo415();
+  await shot(page, 'upload');
+
+  // the stored book: in the writable library, in the chosen series folder, analyzed
+  const href = await bigItem.getByRole('link', { name: 'Open book' }).getAttribute('href');
+  const bookId = href.split('/').pop();
+  const book = await waitFor(async () => {
+    const b = (await api(page, 'GET', `/api/v1/books/${bookId}`)).json;
+    return b?.media?.status === 'READY' && b;
+  }, 'the uploaded book analyzed', 60000);
+  assert.equal(book.libraryId, uploads.id);
+  assert.equal(book.seriesTitle, 'E2E Uploads');
+  assert.equal(book.sizeBytes, fs.statSync(big).size);
+  assert.ok(fs.existsSync(path.join(uploadRoot, 'E2E Uploads', 'Big Upload 01.cbz')), 'the file is on disk');
+  assert.ok(!fs.readdirSync(uploadRoot).some((n) => n.startsWith('.')), 'no temp files left in the library');
+
+  // replace the book of the writable library: a new book in its place (the name clash with the original is covered by
+  // UploadTests); the original file stays unchanged, only hidden
+  const bigPath = path.join(uploadRoot, 'E2E Uploads', 'Big Upload 01.cbz');
+  const bigBefore = fs.statSync(bigPath);
+  await page.goto(`/book/${bookId}`);
+  await page.getByRole('button', { name: 'Edit details' }).waitFor();
+  await page.getByRole('link', { name: 'Replace with another file…' }).click();
+  await page.getByText('with another file').first().waitFor();
+  await page.getByTestId('replace-explained').getByText('never changed or deleted').waitFor();
+  await page.setInputFiles('#upload-files', path.join(uploadSource, 'replacement.cbz'));
+  await page.getByRole('dialog').getByText('Deleting the new file brings the original back').waitFor();
+  await page.getByRole('dialog').getByRole('button', { name: 'Replace' }).click();
+  const replacingLink = queueItem(page, 'replacement.cbz').getByRole('link', { name: 'Open book' });
+  await replacingLink.waitFor({ timeout: 60000 });
+  const replacingId = (await replacingLink.getAttribute('href')).split('/').pop();
+  assert.notEqual(replacingId, bookId, 'a replacement is a new book');
+  const replacing = await waitFor(async () => {
+    const b = (await api(page, 'GET', `/api/v1/books/${replacingId}`)).json;
+    return b?.media?.status === 'READY' && b.media.pagesCount === 4 && b;
+  }, 'the replacement analyzed', 60000);
+  assert.equal(replacing.seriesId, book.seriesId, 'in the original\'s series');
+  assert.ok(fs.existsSync(path.join(uploadRoot, 'E2E Uploads', 'replacement.cbz')), 'stored as a file of its own in the original\'s folder');
+  const bigAfter = fs.statSync(bigPath);
+  assert.equal(bigAfter.size, bigBefore.size, 'the original file is unchanged');
+  assert.equal(bigAfter.mtimeMs, bigBefore.mtimeMs, 'the original file is unchanged');
+  assert.deepEqual((await booksOf(page, book.seriesId)).map((b) => b.id), [replacingId], 'the original is hidden');
+  await page.goto(`/book/${replacingId}`);
+  await page.getByTestId('supersedes-note').getByRole('link').click();
+  await page.waitForURL(`**/book/${bookId}`);
+  await page.getByTestId('superseded-note').waitFor();
+  // deleting the new file brings the original back
+  await page.goto(`/book/${replacingId}`);
+  await page.getByRole('button', { name: 'Delete file' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete file' }).click();
+  await page.waitForURL(`**/libraries/${uploads.id}`);
+  assert.deepEqual((await booksOf(page, book.seriesId)).map((b) => b.id), [bookId], 'the original is back');
+  assert.ok(!fs.existsSync(path.join(uploadRoot, 'E2E Uploads', 'replacement.cbz')));
+  assert.ok(fs.existsSync(bigPath));
+
+  // supersede a book of the read-only library: the original stays on disk and is hidden while the replacement exists
+  const kites = (await booksOf(page, state.kitesBooks[0].seriesId));
+  const original = kites[1];
+  const originalFile = (await api(page, 'GET', `/api/stripwolf/v1/books/${original.id}/file`)).json;
+  assert.equal(originalFile.writable, false);
+  assert.equal(originalFile.canDelete, false);
+  await page.goto(`/book/${original.id}`);
+  assert.equal(await page.getByRole('button', { name: 'Delete file' }).count(), 0, 'no delete for read-only files');
+  await page.getByRole('link', { name: 'Replace with another file…' }).click();
+  await page.getByText('with another file').first().waitFor();
+  await page.setInputFiles('#upload-files', path.join(uploadSource, 'replacement.cbz'));
+  await page.getByRole('dialog').getByText('never changed or deleted').waitFor();
+  await page.getByRole('dialog').getByRole('button', { name: 'Replace' }).click();
+  const supersedingLink = queueItem(page, 'replacement.cbz').last().getByRole('link', { name: 'Open book' });
+  await supersedingLink.waitFor({ timeout: 60000 });
+  const supersedingId = (await supersedingLink.getAttribute('href')).split('/').pop();
+  assert.notEqual(supersedingId, original.id);
+  const after = await booksOf(page, state.kitesBooks[0].seriesId);
+  assert.equal(after.length, kites.length - 1, 'the original is hidden from its series');
+  await page.goto(`/book/${supersedingId}`);
+  await page.getByTestId('supersedes-note').getByRole('link').click();
+  await page.getByTestId('superseded-note').waitFor();
+
+  // delete the superseding file: the original comes back
+  await page.goto(`/book/${supersedingId}`);
+  await page.getByRole('button', { name: 'Delete file' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete file' }).click();
+  await page.waitForURL(`**/libraries/${uploads.id}`);
+  assert.equal((await booksOf(page, state.kitesBooks[0].seriesId)).length, kites.length, 'the original is back');
+
+  // delete the uploaded book: file and book are gone
+  await page.goto(`/book/${bookId}`);
+  await page.getByRole('button', { name: 'Delete file' }).click();
+  await page.getByRole('dialog').getByText('cannot be undone').waitFor();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete file' }).click();
+  await page.waitForURL(`**/libraries/${uploads.id}`);
+  const undo404 = allow(404, new RegExp(`^/api/v1/books/${bookId}$`));
+  assert.equal((await api(page, 'GET', `/api/v1/books/${bookId}`)).status, 404);
+  undo404();
+  assert.ok(!fs.existsSync(path.join(uploadRoot, 'E2E Uploads')), 'the file and its empty folder are gone');
+  // the original read-only file was never touched
+  assert.ok(fs.existsSync(path.join(libraryRoot, 'Paper Kites')), 'read-only files stay');
+
+  // the upload page on a phone
+  const mobile = await newPage(state.browser, 'mobile-upload', { width: 390, height: 844 });
+  await signIn(mobile, admin);
+  await mobile.goto('/upload');
+  await mobile.getByRole('heading', { name: 'Upload comics' }).waitFor();
+  await mobile.fill('#upload-series', 'Phone Uploads');
+  await mobile.setInputFiles('#upload-files', [path.join(uploadSource, 'replacement.cbz'), path.join(uploadSource, 'notes.txt')]);
+  await queueItem(mobile, 'replacement.cbz').getByRole('link', { name: 'Open book' }).waitFor({ timeout: 60000 });
+  await shot(mobile, 'upload');
+  await assertNoOverflow(mobile, 'upload');
+  await mobile.context().close();
+});
+
+const docsRoot = path.join(path.dirname(path.resolve(libraryRoot)), 'docs');
+
+/** One entry of a ZIP file (from its central directory; stored or deflated) */
+function zipEntry(zip, name) {
+  for (let i = zip.lastIndexOf(Buffer.from('PK\u0001\u0002', 'latin1')); i >= 0; i = zip.lastIndexOf(Buffer.from('PK\u0001\u0002', 'latin1'), i - 1)) {
+    const nameLength = zip.readUInt16LE(i + 28);
+    if (zip.toString('utf8', i + 46, i + 46 + nameLength) !== name) {
+      continue;
+    }
+    const method = zip.readUInt16LE(i + 10);
+    const size = zip.readUInt32LE(i + 20);
+    const local = zip.readUInt32LE(i + 42);
+    const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
+    const data = zip.subarray(start, start + size);
+    return method === 8 ? require('node:zlib').inflateRawSync(data) : data;
+  }
+  throw new Error(`${name} is not in the ZIP`);
+}
+
+step('documents', async (state) => {
+  const page = state.page;
+  await page.goto('/admin/libraries');
+  await page.getByRole('button', { name: 'New library' }).click();
+  await page.fill('#lib-name', 'Documents');
+  await page.fill('#lib-root', docsRoot);
+  // the only writable library (Uploads) is preselected as conversion target; this library converts ahead of time into the cache instead
+  const convertSwitch = page.getByRole('dialog').getByTestId('convert-switch');
+  await waitFor(async () => await convertSwitch.isChecked(), 'the preselected conversion');
+  assert.equal(await page.getByRole('dialog').getByTestId('convert-target').inputValue(), state.uploadsLibrary);
+  await convertSwitch.uncheck();
+  const [created] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Create' }).click(),
+  ]);
+  assert.equal(created.status(), 200);
+  const library = state.docsLibrary = (await created.json()).id;
+  // text books are not part of the catalogue: only the comic PDF and the comic EPUB are listed
+  const comics = await waitFor(async () => {
+    const r = await api(page, 'GET', `/api/v1/books?library_id=${library}&unpaged=true`);
+    const list = r.json?.content ?? [];
+    const ignored = (await api(page, 'GET', `/api/stripwolf/v1/ignored?library_id=${library}&reason=TEXT_BOOK`)).json?.content ?? [];
+    return list.length === 2 && ignored.length === 2 && list.every((b) => !['UNKNOWN', 'OUTDATED'].includes(b.media.status)) && list;
+  }, 'the document scan', 60000);
+  assert.deepEqual(comics.map((b) => b.name).sort(), ['Paper Planes 01', 'Paper Planes 02']);
+  const search = (await api(page, 'POST', '/api/v1/books/list', { fullTextSearch: 'Night Train' })).json;
+  assert.equal(search.content.length, 0, 'an ignored text book is not found by search');
+
+  // the Ignored files page lists them; "Treat as comic" brings them into the catalogue
+  await page.goto('/admin/ignored');
+  const table = page.getByTestId('ignored-table');
+  const novelRow = table.locator('tr[data-path="Reading/Night Train.epub"]');
+  const guideRow = table.locator('tr[data-path="Reading/Field Guide.pdf"]');
+  await novelRow.waitFor();
+  await guideRow.waitFor();
+  await novelRow.getByText('Text book').waitFor();
+  await page.getByTestId('reason-TEXT_BOOK').click();
+  await waitFor(async () => (await table.locator('tbody tr').count()) === 2, 'the text book filter');
+  await page.getByTestId('reason-TEXT_BOOK').click();
+  await shot(page, 'ignored-files');
+  const mobile = await newPage(state.browser, 'ignored-mobile', { width: 390, height: 844 });
+  await signIn(mobile, admin);
+  await mobile.goto('/admin/ignored');
+  await mobile.getByTestId('ignored-table').locator('tr[data-path="Reading/Night Train.epub"]').waitFor();
+  await shot(mobile, 'ignored-files');
+  await assertNoOverflow(mobile, 'ignored files');
+  await mobile.context().close();
+  // the download link of an ignored file works for admins
+  const novelId = (await api(page, 'GET', `/api/stripwolf/v1/ignored?library_id=${library}&search=Night`)).json.content[0].id;
+  const href = await novelRow.getByRole('link', { name: /Download/ }).getAttribute('href');
+  const fileStatus = await page.evaluate(async (url) => (await fetch(url)).status, href);
+  assert.equal(fileStatus, 200);
+  await novelRow.getByTestId('include').click();
+  await novelRow.getByText('Treated as comic').waitFor();
+  await guideRow.getByTestId('include').click();
+  await guideRow.getByText('Treated as comic').waitFor();
+  const books = await waitFor(async () => {
+    const list = (await api(page, 'GET', `/api/v1/books?library_id=${library}&unpaged=true`)).json?.content ?? [];
+    return list.length === 4 && list;
+  }, 'the included text books');
+  assert.ok(books.some((b) => b.id === novelId));
+  const media = Object.fromEntries(books.map((b) => [b.name, [b.media.status, b.media.mediaProfile, b.media.contentKind, b.media.pagesCount]]));
+  assert.deepEqual(media['Paper Planes 01'], ['READY', 'PDF', 'COMIC', 8]);
+  assert.deepEqual(media['Paper Planes 02'], ['READY', 'EPUB', 'COMIC', 6]);
+  assert.deepEqual(media['Field Guide'], ['READY', 'PDF', 'TEXT', 6]);
+  assert.deepEqual(media['Night Train'], ['UNSUPPORTED', 'EPUB', 'TEXT', 0]);
+  const pdf = books.find((b) => b.name === 'Paper Planes 01');
+  const epub = books.find((b) => b.name === 'Paper Planes 02');
+  const novel = books.find((b) => b.name === 'Night Train');
+  const guide = books.find((b) => b.name === 'Field Guide');
+  // EPUB metadata: the series from calibre:series, the number from its index
+  assert.equal(epub.seriesTitle, 'Paper Planes');
+  assert.equal(epub.metadata.number, '2');
+
+  // the comic PDF: label, reader, pages passed through
+  await page.goto(`/book/${pdf.id}`);
+  await page.getByTestId('format').getByText('PDF (comic)').waitFor();
+  await page.getByRole('link', { name: 'Read', exact: true }).click();
+  await page.locator('.viewport .page-img').first().waitFor();
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'the first PDF page');
+  assert.equal((await readerState(page)).label, '1 / 8');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => (await readerState(page)).label === '2 / 8', 'PDF page 2');
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'PDF page 2 image');
+  await shot(page, 'reader-pdf');
+  const firstPage = await page.evaluate(async (id) => {
+    const r = await fetch(`/api/v1/books/${id}/pages/1`);
+    return { status: r.status, type: r.headers.get('content-type'), size: (await r.arrayBuffer()).byteLength };
+  }, pdf.id);
+  assert.equal(firstPage.status, 200);
+  assert.equal(firstPage.type, 'image/jpeg');
+
+  // the comic EPUB in the reader
+  await page.goto(`/book/${epub.id}`);
+  await page.getByTestId('format').getByText('EPUB (comic)').waitFor();
+  await page.goto(`/book/${epub.id}/read`);
+  await page.locator('.viewport .page-img').first().waitFor();
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'the first EPUB page');
+  assert.equal((await readerState(page)).label, '1 / 6');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => (await readerState(page)).label === '2 / 6', 'EPUB page 2');
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'EPUB page 2 image');
+  await shot(page, 'reader-epub');
+
+  // the text EPUB: download only, with a note
+  await page.goto(`/book/${novel.id}`);
+  await page.getByTestId('text-book').getByText('This is a text book; download it to read.').waitFor();
+  await page.getByTestId('format').getByText('Book (text)').waitFor();
+  assert.equal(await page.getByRole('link', { name: 'Read', exact: true }).count(), 0, 'a text EPUB has no reader');
+  assert.equal(await page.getByTestId('prepare-cbz').count(), 0, 'a text EPUB is never converted');
+  await page.getByRole('link', { name: 'Download', exact: true }).waitFor();
+  await shot(page, 'book-text-epub');
+
+  // the text PDF: readable, labelled
+  await page.goto(`/book/${guide.id}`);
+  await page.getByTestId('format').getByText('PDF (text)').waitFor();
+  await page.getByText('This PDF is mostly text.').waitFor();
+
+  // undo: the text books leave the catalogue again
+  await page.goto('/admin/ignored');
+  for (const path of ['Reading/Night Train.epub', 'Reading/Field Guide.pdf']) {
+    const row = page.getByTestId('ignored-table').locator(`tr[data-path="${path}"]`);
+    await row.getByTestId('undo').click();
+    await row.getByText('Text book').waitFor();
+  }
+  await waitFor(async () => (await api(page, 'GET', `/api/v1/books?library_id=${library}&unpaged=true`)).json.content.length === 2, 'the text books gone again');
+  const undo404 = allow(404, new RegExp(`^/api/v1/books/${novel.id}$`));
+  await page.goto('/');
+  await page.waitForTimeout(200);
+  undo404();
+
+  // download as CBZ: prepared on request (or already, because the reader opened the PDF), then a real download
+  await page.goto(`/book/${pdf.id}`);
+  await page.getByTestId('format').waitFor();
+  if (await page.getByTestId('prepare-cbz').count()) {
+    await page.getByTestId('prepare-cbz').click();
+  }
+  await page.getByTestId('download-cbz').waitFor({ timeout: 60000 });
+  await shot(page, 'book-pdf');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('download-cbz').click()]);
+  assert.equal(download.suggestedFilename(), 'Paper Planes 01.cbz');
+  const cbz = fs.readFileSync(await download.path());
+  assert.equal(cbz.subarray(0, 4).toString('latin1'), 'PK\u0003\u0004');
+  const comicInfo = zipEntry(cbz, 'ComicInfo.xml').toString('utf8');
+  assert.ok(comicInfo.includes('Bookmark="Clouds"'), 'the outline became bookmarks');
+  assert.ok(comicInfo.includes('<Title>Paper Planes: Take-off</Title>'), 'the PDF title is used');
+  assert.ok(zipEntry(cbz, '0001.jpg').length > 1000, 'pages are named in order');
+  // the Komga download still sends the original PDF
+  const original = await page.evaluate(async (id) => {
+    const r = await fetch(`/api/v1/books/${id}/file`);
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    return { status: r.status, size: bytes.length, head: String.fromCharCode(...bytes.slice(0, 5)) };
+  }, pdf.id);
+  assert.deepEqual(original, { status: 200, size: fs.statSync(path.join(docsRoot, 'Paper Planes', 'Paper Planes 01.pdf')).size, head: '%PDF-' });
+  // the comic EPUB as CBZ through the API: 202 while it is made, then 200
+  const epubCbz = await waitFor(async () => {
+    const r = await page.evaluate(async (id) => {
+      const response = await fetch(`/api/stripwolf/v1/books/${id}/file?format=cbz`);
+      return { status: response.status, size: (await response.arrayBuffer()).byteLength };
+    }, epub.id);
+    return r.status === 200 && r;
+  }, 'the EPUB as CBZ', 60000);
+  assert.ok(epubCbz.size > 1000);
+});
+
+step('conversions', async (state) => {
+  const page = state.page;
+  // the comic PDF and EPUB of Documents were converted ahead of time (StripWolf:ConvertOnScan), into the cache
+  const overview = await waitFor(async () => {
+    const o = (await api(page, 'GET', '/api/stripwolf/v1/conversions')).json;
+    return o && o.waiting === 0 && o.current === null && o.pinnedBytes > 0 && o;
+  }, 'the conversions ahead of time', 120000);
+  assert.equal(overview.convertOnScan, true);
+  assert.equal(overview.notPreConverted, 0);
+  assert.deepEqual(overview.failures, []);
+  for (const name of ['Paper Planes 01', 'Paper Planes 02']) {
+    const book = (await api(page, 'GET', `/api/v1/books?library_id=${state.docsLibrary}&unpaged=true`)).json.content.find((b) => b.name === name);
+    assert.equal((await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}/conversion`)).json.state, 'ready', name);
+  }
+  // a text book that cannot be converted is refused by "convert now"
+  const ignored = (await api(page, 'GET', `/api/stripwolf/v1/ignored?library_id=${state.docsLibrary}&search=Night`)).json.content[0];
+  const undo409 = allow(409, /^\/api\/stripwolf\/v1\/conversions\/[^/]+$/);
+  assert.equal((await api(page, 'POST', `/api/stripwolf/v1/conversions/${ignored.id}`)).status, 409);
+  undo409();
+
+  await page.goto('/admin/conversions');
+  await page.getByTestId('conversion-current').getByText('Nothing to convert right now.').waitFor();
+  await page.getByText('No conversion failed.').waitFor();
+  await page.getByTestId('conversion-waiting').getByText('No book is waiting.').waitFor();
+  await shot(page, 'conversions');
+  const mobile = await newPage(state.browser, 'conversions-mobile', { width: 390, height: 844 });
+  await signIn(mobile, admin);
+  await mobile.goto('/admin/conversions');
+  await mobile.getByTestId('conversion-current').waitFor();
+  await shot(mobile, 'conversions');
+  await assertNoOverflow(mobile, 'conversions');
+  await mobile.context().close();
+});
+
+step('library-convert', async (state) => {
+  const page = state.page;
+  // the Documents library converts into the writable Uploads library (created by the uploads step)
+  await page.goto('/admin/libraries');
+  const panel = page.locator('section.panel', { has: page.getByRole('heading', { name: 'Documents' }) });
+  await panel.getByRole('button', { name: 'Edit' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByTestId('convert-switch').check();
+  // a read-only library cannot store its CBZs next to the originals
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await dialog.getByText('Converting to CBZ needs a writable place').waitFor();
+  await dialog.getByTestId('convert-target').selectOption({ label: 'Uploads' });
+  await shot(page, 'library-convert');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await dialog.waitFor({ state: 'detached' });
+  const library = (await api(page, 'GET', `/api/v1/libraries/${state.docsLibrary}`)).json;
+  assert.equal(library.convertToCbz, true);
+  assert.equal(library.convertTargetLibraryId, state.uploadsLibrary);
+  // the comic PDF and EPUB become CBZ books of Uploads that supersede them; the text books stay
+  const converted = await waitFor(async () => {
+    const list = (await api(page, 'GET', `/api/v1/books?library_id=${state.uploadsLibrary}&unpaged=true`)).json.content
+      .filter((b) => b.name.startsWith('Paper Planes'));
+    return list.length === 2 && list.every((b) => b.media.status === 'READY') && list;
+  }, 'the library conversion', 120000);
+  assert.ok(converted.every((b) => b.media.mediaType === 'application/zip'));
+  assert.ok(fs.existsSync(path.join(uploadRoot, 'Paper Planes', 'Paper Planes 01.cbz')));
+  assert.ok(fs.existsSync(path.join(docsRoot, 'Paper Planes', 'Paper Planes 01.pdf')), 'the original stays');
+  const left = (await api(page, 'GET', `/api/v1/books?library_id=${state.docsLibrary}&unpaged=true`)).json.content.map((b) => b.name).sort();
+  assert.deepEqual(left, [], 'the comics are superseded by their CBZs and the text books are ignored files');
+  const cbz = converted.find((b) => b.name === 'Paper Planes 01');
+  assert.equal(cbz.media.pagesCount, 8);
+  await page.goto(`/book/${cbz.id}`);
+  await page.getByText('converted by the server from a PDF or EPUB').waitFor();
+  await page.getByTestId('format').getByText('Comic archive').waitFor();
+  // a rescan converts nothing twice
+  await api(page, 'POST', `/api/v1/libraries/${state.docsLibrary}/scan`);
+  await page.waitForTimeout(3000);
+  const again = (await api(page, 'GET', `/api/v1/books?library_id=${state.uploadsLibrary}&unpaged=true`)).json.content
+    .filter((b) => b.name.startsWith('Paper Planes'));
+  assert.deepEqual(again.map((b) => b.id).sort(), converted.map((b) => b.id).sort());
 });
 
 step('sign-out', async (state) => {

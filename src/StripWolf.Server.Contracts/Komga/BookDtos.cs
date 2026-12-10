@@ -38,9 +38,15 @@ public sealed record MediaDto
     public bool EpubIsKepub { get; init; }
     /// <summary>DIVINA, PDF, EPUB or "" (derived from <see cref="MediaType"/>, see <see cref="MediaProfiles"/>)</summary>
     public string MediaProfile { get; init; } = "";
+
+    /// <summary>
+    /// StripWolf addition for PDF and EPUB: <c>COMIC</c> (image pages), <c>TEXT</c> (a text book: an EPUB is download only, a PDF is
+    /// still readable page by page) or <c>UNKNOWN</c>; null for comic archives and before the analysis
+    /// </summary>
+    public string? ContentKind { get; init; }
 }
 
-/// <summary>Komga's <c>BookMetadataDto</c></summary>
+/// <summary>Komga's <c>BookMetadataDto</c>, plus the StripWolf addition <see cref="ComicInfo"/> (last)</summary>
 public sealed record BookMetadataDto
 {
     public string Title { get; init; } = "";
@@ -65,6 +71,56 @@ public sealed record BookMetadataDto
     public bool LinksLock { get; init; }
     public DateTime Created { get; init; }
     public DateTime LastModified { get; init; }
+
+    /// <summary>
+    /// StripWolf addition: the ComicInfo.xml values Komga does not keep, read-only (changed by a rescan or metadata refresh only).
+    /// Null when the book's file has no ComicInfo.xml (or the library does not import it). See docs/comicinfo.md.
+    /// </summary>
+    public BookComicInfoDto? ComicInfo { get; init; }
+}
+
+/// <summary>
+/// StripWolf addition to <see cref="BookMetadataDto"/>: ComicInfo.xml values as written in the file (trimmed, bounded in length);
+/// absent elements are null (lists: empty). Values Komga already maps (title, number, summary, dates, authors, tags, links, ISBN,
+/// and the series fields) stay where Komga has them.
+/// </summary>
+public sealed record BookComicInfoDto
+{
+    /// <summary><c>Series</c> as written (the series title may differ: other books, the volume rule, manual edits)</summary>
+    public string? Series { get; init; }
+    public int? Volume { get; init; }
+    public int? Count { get; init; }
+    public string? AlternateSeries { get; init; }
+    public string? AlternateNumber { get; init; }
+    public int? AlternateCount { get; init; }
+    /// <summary><c>StoryArc</c> as written (comma separated arcs; the read lists are made from it)</summary>
+    public string? StoryArc { get; init; }
+    public string? StoryArcNumber { get; init; }
+    /// <summary><c>SeriesGroup</c> as written (comma separated; the collections are made from it)</summary>
+    public string? SeriesGroup { get; init; }
+    public string? Imprint { get; init; }
+    public string? Format { get; init; }
+    public string? Notes { get; init; }
+    public string? ScanInformation { get; init; }
+    public string? Review { get; init; }
+    /// <summary>0 to 5 (out-of-range values are dropped)</summary>
+    public decimal? CommunityRating { get; init; }
+    /// <summary><c>Yes</c>, <c>No</c> or <c>Unknown</c></summary>
+    public string? BlackAndWhite { get; init; }
+    /// <summary><c>Yes</c>, <c>No</c>, <c>YesAndRightToLeft</c> or <c>Unknown</c> (the series reading direction is derived from it)</summary>
+    public string? Manga { get; init; }
+    /// <summary><c>AgeRating</c> as written (the series age rating is the minimum age derived from it)</summary>
+    public string? AgeRating { get; init; }
+    /// <summary><c>LanguageISO</c> as written</summary>
+    public string? LanguageIso { get; init; }
+    /// <summary><c>GTIN</c> as written (<c>isbn</c> holds it only when it is a valid ISBN)</summary>
+    public string? Gtin { get; init; }
+    public IReadOnlyList<string> Characters { get; init; } = [];
+    public IReadOnlyList<string> Teams { get; init; } = [];
+    public IReadOnlyList<string> Locations { get; init; } = [];
+    public string? MainCharacterOrTeam { get; init; }
+    /// <summary><c>PageCount</c> as declared in the file (<c>media.pagesCount</c> is what the server counted)</summary>
+    public int? PageCount { get; init; }
 }
 
 /// <summary>Komga's <c>ReadProgressDto</c>; <see cref="Page"/> is 1-based</summary>
@@ -91,7 +147,8 @@ public sealed record ReadProgressUpdateDto(int? Page, bool? Completed)
 /// <summary>
 /// One page of a book (<c>GET /api/v1/books/{id}/pages</c>). <see cref="Number"/> is 1-based.
 /// Komga sends null width/height/sizeBytes when unknown; the StripWolf client cannot read null there, so this server sends 0
-/// (and <c>"0 B"</c>) instead.
+/// (and <c>"0 B"</c>) instead. <see cref="Type"/>, <see cref="DoublePage"/> and <see cref="Bookmark"/> are StripWolf additions
+/// from ComicInfo.xml's <c>Pages</c> list.
 /// </summary>
 public sealed record PageDto
 {
@@ -102,6 +159,12 @@ public sealed record PageDto
     public int Height { get; init; }
     public long SizeBytes { get; init; }
     public string Size { get; init; } = "";
+    /// <summary>ComicInfo page types separated by spaces (FrontCover, InnerCover, Roundup, Story, Advertisement, Editorial, Letters, Preview, BackCover, Other, Deleted), null when not stated</summary>
+    public string? Type { get; init; }
+    /// <summary>ComicInfo declares the page a double-page spread</summary>
+    public bool DoublePage { get; init; }
+    /// <summary>ComicInfo bookmark text, null when none</summary>
+    public string? Bookmark { get; init; }
 }
 
 /// <summary>Komga's media profiles, derived from a media type</summary>

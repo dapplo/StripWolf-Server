@@ -24,10 +24,26 @@ public class TestServer : WebApplicationFactory<Program>
     public const string AdminEmail = "admin@example.com";
     public const string AdminPassword = "admin-password-1";
 
-    private readonly TempFolder _folder = new();
+    private readonly TempFolder _folder;
+    private bool _ownsFolder = true;
 
-    public TestServer()
+    public TestServer() : this(null)
     {
+    }
+
+    /// <summary>A server on the data and library folders of <paramref name="previous"/> (a restart), or on new ones</summary>
+    public TestServer(TestServer? previous)
+    {
+        _folder = previous?._folder ?? new TempFolder();
+        if (previous is not null)
+        {
+            // the folder now belongs to the new server (dispose the previous one first)
+            previous._ownsFolder = false;
+            foreach (var (key, value) in previous.Settings)
+            {
+                Settings[key] = value;
+            }
+        }
         DataPath = _folder.File("data");
         LibraryPath = _folder.File("comics");
         OtherLibraryPath = _folder.File("other");
@@ -47,10 +63,27 @@ public class TestServer : WebApplicationFactory<Program>
     {
         builder.UseSetting("StripWolf:DataPath", DataPath);
         builder.UseSetting("StripWolf:ScanOnStartup", "false");
+        // conversions ahead of time are tested on their own (ConvertOnScanTests); elsewhere they would race the assertions
+        builder.UseSetting("StripWolf:ConvertOnScan", "false");
         builder.UseSetting("StripWolf:PasswordIterations", "1000");
         builder.UseSetting("StripWolf:ImageWorkers", "1");
         builder.UseSetting("Logging:LogLevel:Default", "Warning");
+        foreach (var (key, value) in Settings)
+        {
+            builder.UseSetting(key, value);
+        }
     }
+
+    /// <summary>Stops this server and starts a new one on the same data and library folders</summary>
+    public async Task<TestServer> RestartAsync()
+    {
+        _ownsFolder = false;
+        await DisposeAsync();
+        return new TestServer(this);
+    }
+
+    /// <summary>Extra configuration (<c>StripWolf:...</c>), applied when the server starts</summary>
+    public Dictionary<string, string> Settings { get; } = new(StringComparer.Ordinal);
 
     public HttpClient Anonymous() => CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
 
@@ -81,7 +114,7 @@ public class TestServer : WebApplicationFactory<Program>
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        if (disposing)
+        if (disposing && _ownsFolder)
         {
             _folder.Dispose();
         }

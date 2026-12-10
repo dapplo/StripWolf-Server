@@ -3,6 +3,7 @@
 @inject Session Session
 @inject NavigationManager Nav
 @inject Interop Interop
+@inject UploadQueue Uploads
 
 <div class="shell @(_drawerOpen ? "drawer-open" : "")">
     <a class="skip-link" href="#main">@Text.SkipToContent</a>
@@ -47,6 +48,10 @@
                     <li><NavLink class="nav-item" href="series" Match="NavLinkMatch.All"><Icon Name="grid" /><span>@Text.AllLibraries</span></NavLink></li>
                     <li><NavLink class="nav-item" href="collections"><Icon Name="collections" /><span>@Text.Collections</span></NavLink></li>
                     <li><NavLink class="nav-item" href="readlists"><Icon Name="readlist" /><span>@Text.ReadLists</span></NavLink></li>
+                    @if (Session.CanUpload)
+                    {
+                        <li><NavLink class="nav-item" href="upload"><Icon Name="upload" /><span>@Text.Upload</span>@if (Uploads.HasActive) { <span class="nav-count" title="@Text.UploadLeaving">@Uploads.Items.Count(i => i.Active)</span> }</NavLink></li>
+                    }
                 </ul>
                 @if (Session.Libraries.Count > 0)
                 {
@@ -64,6 +69,8 @@
                     <ul class="nav-list">
                         <li><NavLink class="nav-item" href="admin/libraries"><Icon Name="settings" /><span>@Text.AdminLibraries</span></NavLink></li>
                         <li><NavLink class="nav-item" href="admin/users"><Icon Name="users" /><span>@Text.AdminUsers</span></NavLink></li>
+                        <li><NavLink class="nav-item" href="admin/ignored"><Icon Name="filter" /><span>@Text.IgnoredFiles</span>@if (Session.IgnoredAttention > 0) { <span class="nav-count" title="@Text.IgnoredAttention(Session.IgnoredAttention)" data-testid="ignored-badge">@Session.IgnoredAttention</span> }</NavLink></li>
+                        <li><NavLink class="nav-item" href="admin/conversions"><Icon Name="refresh" /><span>@Text.Conversions</span></NavLink></li>
                         <li><NavLink class="nav-item" href="admin/server"><Icon Name="server" /><span>@Text.AdminServer</span></NavLink></li>
                     </ul>
                 }
@@ -101,6 +108,20 @@
     {
         Session.Changed += OnSessionChanged;
         Nav.LocationChanged += OnLocationChanged;
+        Uploads.Changed += OnUploadsChanged;
+    }
+
+    private int _activeUploads;
+
+    private void OnUploadsChanged()
+    {
+        // progress fires per chunk: re-render only when the badge changes
+        var active = Uploads.Items.Count(i => i.Active);
+        if (active != _activeUploads)
+        {
+            _activeUploads = active;
+            InvokeAsync(StateHasChanged);
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -146,5 +167,6 @@
     {
         Session.Changed -= OnSessionChanged;
         Nav.LocationChanged -= OnLocationChanged;
+        Uploads.Changed -= OnUploadsChanged;
     }
 }

@@ -1,0 +1,36 @@
+@* A QR code as inline SVG (Logic/QrCode.cs): no script, no style attribute, crisp at any size; light quiet zone of 4 modules *@
+@if (_qr is not null)
+{
+    <svg class="qr" xmlns="http://www.w3.org/2000/svg" viewBox="@($"0 0 {_side} {_side}")" shape-rendering="crispEdges" role="img" aria-label="@Label"
+         data-testid="@TestId" data-modules="@_qr.Size">
+        <rect width="@_side" height="@_side" fill="#ffffff" />
+        <path d="@_path" fill="#000000" />
+    </svg>
+}
+
+@code {
+    private const int QuietZone = 4;
+    private StripWolf.Server.Client.Logic.QrCode? _qr;
+    private string _path = "";
+    private int _side;
+    private string? _encoded;
+
+    /// <summary>The text to encode (UTF-8, byte mode, level M)</summary>
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+
+    [Parameter] public string Label { get; set; } = "";
+
+    [Parameter] public string? TestId { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (Value == _encoded)
+        {
+            return;
+        }
+        _encoded = Value;
+        _qr = StripWolf.Server.Client.Logic.QrCode.Encode(Value);
+        _side = _qr.Size + 2 * QuietZone;
+        _path = _qr.ToSvgPath(QuietZone);
+    }
+}

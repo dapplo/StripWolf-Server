@@ -17,6 +17,13 @@ Common rules:
 
 Detect the server first: `GET /api/stripwolf/v1/capabilities` answers 200 here and 404 on Komga.
 
+ComicInfo data (`docs/comicinfo.md`) needs no extra endpoint: every `BookDto` (also in `sync`) carries `metadata.comicInfo`
+(`null` without ComicInfo.xml), and `GET /api/v1/books/{id}/pages` carries each page's `type`, `doublePage` and `bookmark`.
+Pages are deliberately not part of `sync` (too large); fetch them per book when a book is opened. A server without these
+additions simply does not send the fields: treat a missing `comicInfo` like `null` and a missing `type`/`doublePage`/`bookmark`
+like `null`/`false`/`null`. Books can be searched by `character`, `team`, `location` and `pageType` with
+`POST /api/v1/books/list` (see `docs/komga-compatibility.md`).
+
 ## GET capabilities
 
 ```http
@@ -28,18 +35,33 @@ X-API-Key: 4f0c...
   "server": "StripWolf",
   "version": "0.1.0",
   "api": 1,
-  "features": ["sync", "librarySeries", "thumbnailBatch", "readProgressBatch"],
+  "features": ["sync", "librarySeries", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing"],
   "limits": {
     "syncDefaultLimit": 500,
     "syncMaxLimit": 5000,
     "thumbnailBatchMaxItems": 100,
     "readProgressBatchMaxItems": 1000,
     "thumbnailUploadMaxBytes": 5242880
-  }
+  },
+  "uploads": {
+    "libraryIds": ["0SG4XH6QNT3RJ"],
+    "maxFileBytes": 2147483648,
+    "chunkBytes": 8388608,
+    "maxSessionsPerUser": 3
+  },
+  "publicUrl": "https://comics.example.org"
 }
 ```
 
+`publicUrl` is the server option `StripWolf:PublicUrl` (normalized, `null` when unset): the address the server wants apps to use.
+`uploads.libraryIds` are the writable libraries the caller may upload to (empty without the `UPLOAD` role or without a
+writable library). The response is not cached (`Cache-Control: no-store`): it depends on the caller's roles.
+
 `api` changes only with incompatible changes. A client should check `features` before using an endpoint and stay within `limits`.
+
+`pdfPages`: PDFs (and comic EPUBs) are READY books whose pages `GET /api/v1/books/{id}/pages/{n}` serves as JPEG images; it is
+missing when the server's PDF library could not be loaded (then PDFs stay download-only). `cbzConversion`: the endpoints of
+"CBZ from PDF and EPUB" below.
 
 ## GET sync
 
@@ -291,3 +313,440 @@ Response **200**, one result per item in request order:
 | `invalid` | page out of range or neither page nor completed | the stored state (may be null) |
 
 The changes also appear in `GET sync` (as `readProgress` and updated series counters) for the user's other devices.
+
+## Uploads
+
+Upload, replace and delete book files. Only **writable** libraries are ever written to (`LibraryDto.writable`, set by an admin);
+the server never creates, changes or deletes anything under a read-only library root. Everything here needs the `UPLOAD` role
+(admins have it implicitly), except `GET books/{id}/file`; an upload that replaces a book (`replacesBookId`) needs the
+`BOOK_REPLACE` role too (admins have it implicitly, nobody else by default; see "Replacing a file"). Endpoint summary:
+
+| Request | Answer |
+|---|---|
+| `POST uploads` (JSON `UploadCreateDto`) | **201** `UploadSessionDto`, `Location`, `Upload-Offset: 0` |
+| `PATCH uploads/{id}?offset=N` (`application/octet-stream` chunk) | **200** `UploadSessionDto`, `Upload-Offset` |
+| `GET` or `HEAD uploads/{id}` | **200** `UploadSessionDto`, `Upload-Offset` |
+| `DELETE uploads/{id}` | **204**; the received bytes are deleted |
+| `POST uploads/{id}/complete` | **201** `BookDto`: always a new book, a replacement too |
+| `POST libraries/{id}/books` (`multipart/form-data`) | the same as `complete`, in one request |
+| `GET libraries/{id}/folders` | **200** `{"libraryId": "...", "folders": ["Series A", ...]}`: series folders, for autocompletion |
+| `GET books/{id}/file` | **200** `BookFileStateDto`: where the file lives and what the caller may do |
+| `DELETE books/{id}` | **204**: file, book and (now empty) series folder are deleted |
+
+A session belongs to the user who created it; other users (admins included) get 404 for it, as for a session that does not exist.
+Sessions are kept in the database and survive a server restart; one without a new chunk for `UploadIdleHours` (24 h) expires
+and its bytes are deleted (also on startup and every 10 minutes). `UploadSessionsPerUser` (3) and `UploadSessionsTotal` (20)
+limit open sessions (**429**).
+
+### Resumable upload
+
+1. Start a session with the whole file's size. `xxh128` (32 hex characters) is optional; when given, the stored file must match it.
+
+   ```http
+   POST /api/stripwolf/v1/uploads
+   Content-Type: application/json
+
+   {"libraryId": "0SG4XH6QNT3RJ", "series": "Moonlit Blade", "fileName": "Moonlit Blade 007.cbz", "size": 31647068}
+   ```
+   ```http
+   HTTP/1.1 201 Created
+   Location: /api/stripwolf/v1/uploads/0SG4XXGKMF6FR
+   Upload-Offset: 0
+
+   {"id": "0SG4XXGKMF6FR", "libraryId": "0SG4XH6QNT3RJ", "series": "Moonlit Blade", "fileName": "Moonlit Blade 007",
+    "size": 31647068, "offset": 0, "chunkSize": 8388608, "expires": "2026-12-11T16:52:10Z", "replacesBookId": null}
+   ```
+
+   `series` and `fileName` come back sanitized (see "Names" below); `fileName` loses its extension, which the server takes from
+   the detected content. `series` empty or `null`: the book becomes a one-shot (in the library's one-shots folder when it has one,
+   else directly in the root). The checks that need no bytes run here already: **413** too large, **404** unknown or invisible
+   library, **409** read-only or unavailable library, **507** not enough free disk space (`UploadReserveBytes`, 1 GiB, always stays
+   free), **429** too many sessions.
+
+2. Send the bytes in order, each chunk at most `chunkSize` bytes, with the offset it starts at:
+
+   ```http
+   PATCH /api/stripwolf/v1/uploads/0SG4XXGKMF6FR?offset=0
+   Content-Type: application/octet-stream
+   Content-Length: 8388608
+
+   <8388608 bytes>
+   ```
+   ```http
+   HTTP/1.1 200 OK
+   Upload-Offset: 8388608
+
+   {"id": "0SG4XXGKMF6FR", ..., "offset": 8388608, ...}
+   ```
+
+   The bytes are written straight to a temporary file (mode 600, outside every library) and flushed to disk before the answer:
+   an acknowledged offset survives a crash. A wrong `offset` answers **409** with the server's `Upload-Offset`; continue from
+   there. Another request writing to the same session at the same time: **409**. A chunk larger than `chunkSize`, or more bytes
+   than the declared size: **413**. Not `application/octet-stream`: **415**. Disk full: **507**, the bytes before the chunk are kept.
+   If the connection drops in the middle of a chunk, the bytes that arrived are kept: ask for the offset and go on.
+
+3. After an interruption, ask where to continue (`HEAD` gives only the header):
+
+   ```http
+   HEAD /api/stripwolf/v1/uploads/0SG4XXGKMF6FR
+
+   HTTP/1.1 200 OK
+   Upload-Offset: 16777216
+   ```
+
+   **404** means the session expired or was cancelled: start a new one.
+
+4. Complete it. The server checks and stores the file and answers with the book:
+
+   ```http
+   POST /api/stripwolf/v1/uploads/0SG4XXGKMF6FR/complete
+
+   HTTP/1.1 201 Created
+   Location: /api/v1/books/0SG4XXGXSPHTY
+
+   {"id": "0SG4XXGXSPHTY", "seriesId": "...", "libraryId": "0SG4XH6QNT3RJ", "name": "Moonlit Blade 007", ...}
+   ```
+
+   The book is analyzed (pages, ComicInfo, cover, hash) in the background right after: `media.status` may still be `UNKNOWN`.
+   Answers:
+
+   | Status | Meaning | Session |
+   |---|---|---|
+   | 201 | stored as a new book | ended |
+   | 409 with `Upload-Offset` | incomplete (send the rest) or busy | kept |
+   | 409 without `Upload-Offset` | a file with this name already exists in the series (not for a replacement, which takes a free name); the library became read-only; the book to replace was replaced meanwhile | ended |
+   | 415 | not a supported book (content sniffed: CBZ, CBR, CB7, CBT, PDF, EPUB), or a format the library does not scan | ended |
+   | 422 | size or `xxh128` mismatch; damaged archive; encrypted archive; no pages; a decompression bomb (unpacks to far more than its size) | ended |
+   | 403 / 404 | the role or the access to the library or the replaced book was lost meanwhile | ended |
+   | 429, 5xx | try again later | kept |
+
+### Direct upload (one request)
+
+For small files and simple clients, `multipart/form-data` with a `file` part and optional `series`, `replacesBookId` and `xxh128`
+fields. The request body may be up to `maxFileBytes`; `Content-Length` is required (**411**). It is streamed to a temporary file,
+never buffered, and then checked and stored exactly like `complete`. At most `UploadSessionsPerUser` direct uploads per user
+run at the same time (counted apart from sessions, **429**).
+
+```sh
+curl -u me@example.com -H 'X-Requested-With: XMLHttpRequest' \
+  -F series='Moonlit Blade' -F 'file=@Moonlit Blade 007.cbz' \
+  https://comics.example.com/api/stripwolf/v1/libraries/0SG4XH6QNT3RJ/books
+```
+
+### Replacing a file
+
+**Replacing never overwrites or deletes a file: the upload becomes a new book and the original is only hidden.** This holds in
+every library, read-only or writable. A replacement is always asked for explicitly with the id of the book it replaces
+(`replacesBookId` in `POST uploads`, or the multipart field); a file name never makes an upload a replacement: an upload with the
+name of an existing file in the same series folder is refused (**409**), and the same name in another folder or library is simply
+another book.
+
+`replacesBookId` needs the `BOOK_REPLACE` role on top of `UPLOAD` (admins always may); without it the answer is **403** with the
+message `Replacing a book needs the BOOK_REPLACE role`, before the book is even looked up (an unknown id is 403 too). It is checked
+at `POST uploads` and again at `complete` (a session whose role was taken away meanwhile ends with **403**); the multipart upload
+checks it once its fields are read, and keeps nothing. The caller must see the book (**404**) and the target library. Who
+uploaded the original does not matter: its file is not touched. Then:
+
+- The upload is stored as a new book in the writable library `libraryId`. Without `libraryId` that is the original's library
+  when it is writable; for a book of a read-only library `libraryId` is required (**400**). The folder is `series`, by default the
+  original's series folder name (so a replacement in the original's own library lands in the original's series). When the file
+  name is taken there (for instance by the original itself), the new file gets a free name: `Issue 1 (2).cbz`, `Issue 1 (3).cbz` ...
+- The original **is superseded** (`book.supersedes_book_id` of the new book): hidden from every list, search, read list,
+  on-deck, previous/next, the series' book count and `sync` (as a deletion) for every user who can see the replacement, while
+  `GET /api/v1/books/{id}` still answers for it. Admins list superseded books with `GET /api/v1/books?superseded=true` (others
+  **403**).
+- The replacement takes the original's place: its number and sort number (locked, so the new file's ComicInfo or a renumbering
+  does not move it; in the same series the books after it keep their numbers), every metadata field a user edited on the original
+  (the locked fields: title, summary, release date, ISBN, authors, tags, links), each user's read progress (the page clamped to the
+  new page count; "completed" stays completed) and the original's read list memberships at the same position. Not carried over:
+  collections (they hold series: a replacement in the original's series is in them already, one in another series is not added),
+  a custom book thumbnail, and the series metadata of a replacement in another series.
+- A book can be replaced once (**409** `already replaced by {id}: replace that one instead`): replacing a replacement builds a
+  chain. A replaced by B, B replaced by C: A and B are hidden, C is listed.
+- Deleting the replacement (`DELETE books/{id}`), or the scanner no longer finding its file, brings back the book it replaced
+  (C deleted: B is listed again, A stays hidden). When an admin deletes a hidden book in the middle of a chain (B), its replacement
+  (C) now replaces the book before it (A), which stays hidden. Deleting is the only way a file is ever removed, and only in a
+  writable library. (Not handled: a hidden middle book whose file disappears from disk lets the first book of the chain show
+  up again next to the newest one until the file is back or the chain is cleaned up.)
+
+`GET books/{id}/file` tells a client what it may offer (`canReplace`: the caller has `BOOK_REPLACE` and `UPLOAD`, and the book
+is not already replaced; `canDelete`: a writable library, and the caller is an admin or the uploader):
+
+```json
+{"bookId": "0SG4XXGXSPHTY", "libraryId": "0SG4XH6QNT3RJ", "writable": true, "canReplace": true, "canDelete": true,
+ "uploadedBy": "0SG4XJXH5T6JW", "uploadedDate": "2026-12-10T16:52:10Z", "supersedes": "0SG4XH8C4D1QA", "supersededBy": null,
+ "converted": false}
+```
+
+`supersedes`/`supersededBy` are only filled when the caller can see the other book. `converted` is true for a CBZ that the
+library option `convertToCbz` made from a PDF or EPUB (it supersedes its source the same way, see below). With `?format=cbz` the
+same URL downloads the book as CBZ instead (next section).
+
+### Deleting a file
+
+`DELETE /api/stripwolf/v1/books/{id}`: admins, or the user who uploaded the book, in a writable library. The file is deleted from
+disk, the book with its read progress and thumbnails from the database, an empty series folder and series too. Books of read-only
+libraries answer **409** (Komga's `DELETE /api/v1/books/{id}/file` is not implemented).
+
+### Names
+
+Series and file names are untrusted. The server keeps only the final path component, composes Unicode (NFC, for Latin, Greek and
+Cyrillic), removes control, format (e.g. right-to-left override, zero-width), surrogate and private-use characters, collapses
+whitespace, replaces `< > : " | ? *` and path separators, trims leading and trailing dots and spaces, prefixes Windows device
+names (`CON`, `aux.cbz`, `COM1` ...) with `_`, and limits a name to 150 characters and 200 UTF-8 bytes. A name that is empty
+afterwards becomes `Book` (file) or `Uploads` (series). Series folders must be plain folders directly in the library root (a
+symbolic link is refused, **409**). Files are written under a hidden temporary name in the target folder and renamed into place,
+never overwriting an existing file.
+
+## CBZ from PDF and EPUB
+
+The server reads PDFs (with PDFium) and EPUBs itself. At scan time it classifies each one without rendering it, in
+`media.contentKind` of `BookDto` (a StripWolf addition; `null` for comic archives):
+
+| Book | `media.status` | `contentKind` | Pages |
+|---|---|---|---|
+| PDF of page-sized images (scans, comics) | READY | `COMIC` | `GET /api/v1/books/{id}/pages/{n}`: the page's own JPEG, byte for byte, when the page is exactly one JPEG; else rendered |
+| PDF of text | READY | `TEXT` | rendered page images (readable, but a text reader is better) |
+| other PDF | READY | `UNKNOWN` | rendered |
+| fixed-layout EPUB, or one image per spine document | READY | `COMIC` | the images in spine order, as stored |
+| reflowable text EPUB | UNSUPPORTED | `TEXT` | none: download only (never converted) |
+
+`mediaProfile` stays Komga's `PDF`/`EPUB`. `GET /api/v1/books/{id}/pages` lists the pages; for a PDF the `width`/`height` are the
+page box scaled to the server's render size (a passed-through JPEG has the same aspect, possibly another size), `fileName` is `""`.
+`GET /api/v1/books/{id}/file` always sends the **original** file (Komga behaviour).
+
+### GET books/{id}/file?format=cbz
+
+The book as a CBZ: page images in order, stored uncompressed (`0001.jpg` …), plus a `ComicInfo.xml` made from the book's metadata
+(for PDFs: the PDF's title, author, subject and keywords where the book has none, and the outline as page `Bookmark`s). Needs
+`FILE_DOWNLOAD` (**403**).
+
+- **200** `application/zip`, `Content-Disposition: attachment; filename="<book name>.cbz"`, with `ETag`, `Last-Modified` and
+  `Range` support. A CBZ book is sent as it is. A PDF or comic EPUB that a library conversion turned into a CBZ book (see below)
+  sends that book's file when the caller can see it.
+- **202** while the CBZ is being made (the request starts the conversion or moves it to the front), with `Retry-After: 2`,
+  `Location: /api/stripwolf/v1/books/{id}/conversion`, `Cache-Control: no-store` and the state:
+
+  ```json
+  {"bookId": "0SG4XXGXSPHTY", "state": "running", "pagesDone": 37, "pagesTotal": 120, "size": null, "error": null}
+  ```
+- **409** for a book that cannot be converted (a text EPUB, an unreadable book), **422** when the conversion failed (the message
+  says why; asking again retries), **503** when too many conversions are waiting, **400** for another `format`.
+
+### GET / POST books/{id}/conversion
+
+`GET` answers the state above (always 200, `Cache-Control: no-store`): `state` is `none`, `queued`, `running`, `ready` (`size` is
+the CBZ's size in bytes), `failed` (`error`) or `unsupported`. `POST` (needs `FILE_DOWNLOAD`) starts the conversion and answers
+**202** with the state, or **200** when the CBZ is ready; **409** when the book cannot be converted.
+
+Conversions run in the background, one at a time; a reader turning pages always goes first. Opening a PDF in a reader starts its
+conversion too, so the CBZ is often ready by the time someone asks. Converted files live in a bounded cache on the server
+(`ConvertedCacheMaxBytes`, least recently used go first); a changed source file is converted again.
+
+### For the StripWolf app
+
+The app currently converts PDFs to CBZ on the device. Against this server (feature `cbzConversion`) it can let the server do it:
+
+1. `GET /api/v1/books/{id}` and look at `media`: `READY` with `mediaProfile` `PDF` or `EPUB` can be read page by page with
+   `GET /api/v1/books/{id}/pages/{n}` like any comic, with no conversion at all. `UNSUPPORTED` with `contentKind` `TEXT` is a text
+   book: offer the original download (`GET /api/v1/books/{id}/file`) and hand it to an EPUB reader.
+2. For an offline copy, request `GET /api/stripwolf/v1/books/{id}/file?format=cbz`. On **202** wait `Retry-After` seconds
+   (or poll `GET .../conversion` to show `pagesDone`/`pagesTotal`) and request it again; on **200** store the CBZ like any other.
+   The result is a plain CBZ with a ComicInfo.xml, so the app's existing CBZ code reads it; no PDF code is needed on the device.
+3. Keep the device conversion as the fallback for servers without the feature (Komga, an older StripWolf Server).
+
+### Library conversions (`convertToCbz`)
+
+Komga's library field `convertToCbz` (default here: `true` for a new library with a writable place for the CBZs when the server
+option `StripWolf:ConvertOnScan` is on and the creation request does not send the field; else `false`) means here: after each
+scan, the server converts the library's READY PDFs
+and comic EPUBs (text PDFs only with the StripWolf field `convertTextBooks`; text EPUBs never) in the background, at the lowest
+priority, and stores each CBZ as a real book through the same path as uploads:
+
+- in the library `convertTargetLibraryId` (a StripWolf field: another, writable library; the CBZ goes into a series folder named
+  like the source's), or, when that is `null`, next to the original in the library itself, which must then be writable. Creating
+  or updating a library with `convertToCbz` and no writable place for the CBZs is **400**.
+- The CBZ **supersedes** its source exactly like an uploaded replacement (hidden from lists for users who can see the CBZ, read
+  progress carried over; the original file is never changed or deleted). `GET books/{id}/file` of the CBZ says `converted: true`.
+- The source's file state (size and modification time) is recorded: rescans never convert a book twice, and a changed source is
+  converted again, replacing the earlier CBZ (same book id). A source that an upload already supersedes is not converted; an
+  existing file of the same name in the target folder is never overwritten (the conversion fails and is retried later).
+
+## Pairing
+
+Connecting the StripWolf app without typing a password or an API key: a signed-in user asks for a one-time pairing, the browser
+shows it as a QR code (and a short code to type), and the app redeems it for an ordinary API key of that user. The app side
+(scanning, storing the key) is up to the app; this section is its contract.
+
+### The link in the QR code
+
+```
+stripwolf://pair?url=<base url>&code=<code>
+```
+
+- `url`: the server's base URL, percent-encoded (RFC 3986 `encodeURIComponent` rules), e.g.
+  `stripwolf://pair?url=https%3A%2F%2Fcomics.example.org%2Fsw&code=q2Zr8x0...`. Absolute `http` or `https`, no user name or
+  password, no query or fragment, no trailing slash, at most 512 characters; it may have a path (a server behind a reverse proxy
+  under `/sw`). The app sends every request to `<url>/api/...`.
+- `code`: the long code, 43 characters of base64url (`A-Z a-z 0-9 - _`, 256 random bits). It is valid for 5 minutes
+  (`StripWolf:PairingMinutes`), works once, and is the only secret in the QR code; the API key itself never appears in it.
+- **Manual entry** (no camera): the app asks for the server address (the same `url`, typed) and the **short code** shown next to
+  the QR code: 8 characters of `23456789ABCDEFGHJKLMNPQRSTUVWXYZ`, shown as `XXXX-XXXX`. Case, spaces and dashes do not matter
+  (`gvk8 y68r` works). It belongs to the same pairing and expires with it.
+
+### POST pairing
+
+Any signed-in user, for their own account. Body (optional, JSON): `{"deviceName": "Pixel 9", "baseUrl": "https://comics.example.org"}`.
+**201**, `Location: /api/stripwolf/v1/pairing/{id}`, `Cache-Control: no-store`, never compressed:
+
+```json
+{"id": "0SG5A1B2C3D4E", "code": "q2Zr8x0-aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789", "shortCode": "GVK8-Y68R",
+ "expires": "2026-12-10T08:20:30Z", "uri": "stripwolf://pair?url=https%3A%2F%2Fcomics.example.org&code=q2Zr8x0-...",
+ "baseUrl": "https://comics.example.org", "deviceName": "Pixel 9"}
+```
+
+`baseUrl` is the body's `baseUrl` (validated as above, **400** otherwise), else `StripWolf:PublicUrl`, else the origin of this
+request (its scheme after forwarded-headers handling, the `Host` header and the path base). The browser shows it before making a
+code and warns about addresses an app elsewhere cannot use (localhost, private, link-local and Tailscale/CGNAT addresses, `.local`)
+and about plain http. A user has at most 3 unused pairings; a fourth replaces the oldest.
+
+### GET / DELETE pairing/{id}
+
+`GET` (the owner only; **404** for anyone else, an unknown id, or a pairing that was replaced, cancelled or invalidated):
+`{"id": "...", "state": "pending" | "connected" | "expired", "expires": "...", "deviceName": "Pixel 9", "apiKeyId": "...",
+"connectedDate": "..."}` (`deviceName`, `apiKeyId`, `connectedDate` once connected). The browser polls it every 2 s while the
+code is shown. `DELETE` cancels the pairing (**204**).
+
+### POST pairing/redeem
+
+The only anonymous StripWolf endpoint. `Content-Type: application/json` is required (**415** otherwise):
+
+```http
+POST /api/stripwolf/v1/pairing/redeem
+Content-Type: application/json
+
+{"code": "q2Zr8x0-aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789", "deviceName": "Pixel 9"}
+```
+
+**200** (`Cache-Control: no-store`, never compressed):
+
+```json
+{"baseUrl": "https://comics.example.org", "apiKey": "4f0c…64 hex…", "user": {"email": "kim@example.com"},
+ "serverName": "StripWolf Server", "serverVersion": "0.1.0"}
+```
+
+The API key is a normal key of the user (`X-API-Key`), listed on their account page with the comment
+"StripWolf on <deviceName>" (control characters removed, at most 40 characters, made unique with " (2)", " (3)"…; without a
+`deviceName` the one given when the code was made) and revocable there like any key. It is returned only in this response.
+
+Every unknown, expired, used, cancelled or invalidated code, and anything that is not a code, answers the same **400**
+`"The pairing code is invalid or has expired"`, so the endpoint tells nothing about which codes or accounts exist. Codes are
+looked up by their HMAC (no comparison loop over secrets). A pairing ends when it is redeemed, after 5 minutes, when the user
+makes a fourth, cancels it, changes their password or uses "log out everywhere".
+
+**Attempt limits.** Every failed redeem counts like a failed login for the client address (IPv6 per /64): five free attempts,
+then an exponential delay up to 15 minutes, answered **429** with `Retry-After` without checking the code. Wrong short codes are
+also counted server-wide: after 20 within 10 minutes (from any addresses) short codes are refused with **429** for the rest of the
+window, while QR codes keep working. In numbers: a short code has 2^40 ≈ 1.1 × 10^12 values and lives 5 minutes; with even 100
+unused codes on the server, an attacker limited to 20 guesses per 10 minutes (2 880 a day, however many addresses they use) has
+a chance of about 2.6 × 10^-7 per day, 10^-4 per year. The long code (256 bits) cannot be guessed. The cost of the server-wide
+limit: someone who sends 20 wrong short codes every 10 minutes keeps manual entry unavailable for everyone (the QR code still
+works).
+
+## Conversions
+
+With the server option `StripWolf:ConvertOnScan` (default on), every comic PDF and comic EPUB is converted to CBZ right after a
+scan: into the library's conversion target (`convertToCbz`, above), or, for a library without one, **ahead of time** into the
+server's conversion cache, so `GET books/{id}/file?format=cbz` usually answers 200 at once. The CBZs converted ahead of time use at
+most 80 % of `ConvertedCacheMaxBytes` and are never evicted for other cache files; when that share is full, the remaining books are
+converted on first use instead (and counted below). A client sees no difference except that `GET`/`POST books/{id}/conversion`
+answers `ready` more often.
+
+### GET conversions
+
+Admins (**403** otherwise), `Cache-Control: no-store`:
+
+```json
+{
+  "convertOnScan": true,
+  "waiting": 41,
+  "current": {"bookId": "0SG4XXGXSPHTY", "name": "Paper Planes 01", "libraryId": "0SG4X9P7Q1AB2", "kind": "AHEAD_OF_TIME",
+              "running": true, "pagesDone": 3, "pagesTotal": 8},
+  "next": [{"bookId": "...", "name": "...", "libraryId": "...", "kind": "LIBRARY", "running": false, "pagesDone": 0, "pagesTotal": 120}],
+  "failures": [{"bookId": "...", "name": "Broken", "libraryId": "...", "kind": "AHEAD_OF_TIME", "reason": "A page of the EPUB is missing",
+                "time": "2026-12-10T08:15:30Z"}],
+  "notPreConverted": 0,
+  "cacheBytes": 363417, "cacheMaxBytes": 5368709120, "pinnedBytes": 363417, "pinnedMaxBytes": 4294967296
+}
+```
+
+`kind` is `ON_DEMAND` (a reader or `?format=cbz`), `AHEAD_OF_TIME` (into the cache after a scan) or `LIBRARY` (`convertToCbz`).
+`waiting` counts every waiting job; `next` lists the first ten in the order they run (requested, reading, library, ahead of
+time), and `current` the running one. `failures` holds the latest 200 failures, newest first (in memory: a restart forgets them,
+and a failed book is tried again by the next scan after ten minutes). `notPreConverted` counts comic PDFs and EPUBs that were not
+converted ahead of time because the pinned share (`pinnedMaxBytes`) is full: raise `ConvertedCacheMaxBytes` or give the library a
+writable conversion target. Books and failures of libraries outside the admin's own access are left out of `next`, `current` and
+`failures`.
+
+### POST conversions/{bookId}
+
+"Convert now" and "retry" (admins): forgets an earlier failure and puts the book at the front of the queue, as a library conversion
+when its library has a conversion target, else into the cache (pinned when it fits the share, otherwise as a normal cache entry).
+Answers like `POST books/{id}/conversion`: **202** with the state (`Location`, `Retry-After`), **200** when the CBZ is ready, **409**
+for a book that cannot be converted (a text EPUB, an unreadable file), **404** for an unknown book or one outside the admin's
+access. Not counted against `ConversionQueueMax`.
+
+## Ignored files
+
+The catalogue is for comics. Text books (`contentKind` `TEXT`) are kept out of it unless their library has `includeTextBooks`
+(`docs/komga-compatibility.md`): they are absent from every list, search, count, read list, collection and from `sync` (a book
+that becomes ignored arrives in `deleted.books`, a series that only holds ignored books in `deleted.series`; both come back as
+changes when included). By id only admins reach them. Admins see these files, and the ones that need a look, on a list and can
+override the decision per file. All endpoints below need the `ADMIN` role (**403** otherwise) and see only the libraries the
+admin's own access covers (an id outside it is **404**).
+
+Reasons (`reason`):
+
+| Reason | In the catalogue | Meaning |
+|---|---|---|
+| `TEXT_BOOK` | no | a PDF or EPUB of text, library without `includeTextBooks` |
+| `IGNORED_BY_ADMIN` | no | an admin chose "Ignore" for the file |
+| `NEEDS_A_LOOK` | yes | a PDF or EPUB the classification could not decide (`UNKNOWN`) |
+| `UNREADABLE` | yes | analysis failed (`media.status` `ERROR`) |
+| `ENCRYPTED` | yes | a password-protected PDF |
+| `UNSUPPORTED` | yes | a file the server cannot show (`media.status` `UNSUPPORTED`) |
+| `INCLUDED` | yes | an admin chose "Treat as comic"; listed so it can be undone |
+
+A failed or unclassified file disappears from the list once an admin decides (include or ignore).
+
+### GET ignored
+
+Query: `library_id` (optional), `reason` (optional, one of the above, else **400**), `search` (part of the relative path, case
+insensitive, at most 200 characters), `page`, `size` (default 20, at most 2000). Ordered by library name, then path. Answers a
+Komga page (`Cache-Control: no-store`) of:
+
+```json
+{
+  "id": "0SG4XXGXSPHTY", "libraryId": "0SG4X9P7Q1AB2", "libraryName": "Comics", "path": "Novels/Night Train.epub",
+  "name": "Night Train", "size": 412337, "format": "EPUB", "mediaStatus": "UNSUPPORTED", "reason": "TEXT_BOOK",
+  "detail": null, "contentKind": "TEXT", "override": null,
+  "firstSeen": "2026-12-01T08:15:30Z", "lastSeen": "2026-12-10T03:00:12Z", "inCatalogue": false
+}
+```
+
+`id` is the book id (download with `GET /api/v1/books/{id}/file`); `detail` explains a failure in words (Komga's comment codes such
+as `ERR_1002` translated); `override` is `INCLUDE`, `IGNORE` or `null`; `lastSeen` is the end of the library's last scan.
+
+### GET ignored/summary
+
+`{"ignored": 2, "needsALook": 1, "failed": 0, "reasons": {"TEXT_BOOK": 2, "IGNORED_BY_ADMIN": 0, ...}}`: `ignored` counts the files
+out of the catalogue, `needsALook` and `failed` the ones that still need a decision (the admin navigation badge shows the sum of
+these two).
+
+### POST / DELETE ignored/{id}/include, POST / DELETE books/{id}/ignore
+
+`POST ignored/{id}/include` treats the file as a comic: it joins the catalogue at once (its series appears, sync sends it).
+`POST books/{id}/ignore` takes any book out of the catalogue. `DELETE` on either removes the decision, and the automatic one
+applies again. The decision is stored by library and path relative to the library root, so it survives rescans, re-analysis and a
+changed or re-added file; it goes with the library. **204**, or **404** for an unknown id.
+

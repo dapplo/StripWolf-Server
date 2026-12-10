@@ -15,5 +15,7 @@ builder.Services.AddScoped<Session>();
 builder.Services.AddScoped<Toaster>();
 builder.Services.AddScoped<Interop>();
 builder.Services.AddScoped<Prefs>();
+// Scoped lives as long as the app in WebAssembly: the queue (and its uploads) survives navigation
+builder.Services.AddScoped<UploadQueue>();
 
 await builder.Build().RunAsync();

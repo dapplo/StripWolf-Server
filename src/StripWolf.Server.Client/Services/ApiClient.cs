@@ -292,7 +292,118 @@ public sealed class ApiClient(HttpClient http)
     public Task<StripWolf.Server.Contracts.StripWolf.CapabilitiesDto?> CapabilitiesAsync(CancellationToken ct = default) =>
         GetOrNullAsync("api/stripwolf/v1/capabilities", StripWolfJsonContext.Default.CapabilitiesDto, ct);
 
+    // ---------- uploads (StripWolf extension, docs/stripwolf-api.md "Uploads") ----------
+
+    private static StripWolfJsonContext Sw => StripWolfJsonContext.Default;
+
+    public Task<StripWolf.Server.Contracts.StripWolf.UploadSessionDto> CreateUploadAsync(StripWolf.Server.Contracts.StripWolf.UploadCreateDto body, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, "api/stripwolf/v1/uploads", body, Sw.UploadCreateDto, Sw.UploadSessionDto, ct);
+
+    public Task<StripWolf.Server.Contracts.StripWolf.UploadSessionDto?> UploadAsync(string id, CancellationToken ct = default) =>
+        GetOrNullAsync($"api/stripwolf/v1/uploads/{Esc(id)}", Sw.UploadSessionDto, ct);
+
+    public async Task CancelUploadAsync(string id)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Delete, $"api/stripwolf/v1/uploads/{Esc(id)}");
+        using var _ = await http.SendAsync(request);
+    }
+
+    /// <summary>Completes an upload: the stored book (201 new, 200 replaced)</summary>
+    public async Task<BookDto> CompleteUploadAsync(string id, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"api/stripwolf/v1/uploads/{Esc(id)}/complete");
+        using var response = await http.SendAsync(request, ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(Sw.BookDto, ct))!;
+    }
+
+    public Task<StripWolf.Server.Contracts.StripWolf.LibraryFoldersDto?> LibraryFoldersAsync(string libraryId, CancellationToken ct = default) =>
+        GetOrNullAsync($"api/stripwolf/v1/libraries/{Esc(libraryId)}/folders", Sw.LibraryFoldersDto, ct);
+
+    /// <summary>Where a book's file lives and what the caller may do; null against a server without uploads</summary>
+    public async Task<StripWolf.Server.Contracts.StripWolf.BookFileStateDto?> BookFileStateAsync(string bookId, CancellationToken ct = default)
+    {
+        try
+        {
+            return await GetOrNullAsync($"api/stripwolf/v1/books/{Esc(bookId)}/file", Sw.BookFileStateDto, ct);
+        }
+        catch (ApiException exception) when (exception.Status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The state of a book's conversion to CBZ (PDFs and comic EPUBs)</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.ConversionStatusDto> ConversionAsync(string bookId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/books/{Esc(bookId)}/conversion", Sw.ConversionStatusDto, ct);
+
+    /// <summary>Starts (or moves up) the conversion of a book to CBZ; answers its state (202 while it runs, 200 when ready)</summary>
+    public async Task<StripWolf.Server.Contracts.StripWolf.ConversionStatusDto> StartConversionAsync(string bookId, CancellationToken ct = default)
+    {
+        using var response = await http.PostAsync($"api/stripwolf/v1/books/{Esc(bookId)}/conversion", null, ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(Sw.ConversionStatusDto, ct))!;
+    }
+
+    /// <summary>The URL that downloads a book as CBZ (once its conversion is ready)</summary>
+    public static string CbzUrl(string bookId) => $"api/stripwolf/v1/books/{Esc(bookId)}/file?format=cbz";
+
+    public Task DeleteBookFileAsync(string bookId) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/books/{Esc(bookId)}");
+
+    /// <summary>Admins: the books hidden because an upload superseded them</summary>
+    public Task<KomgaPage<BookDto>> SupersededBooksAsync(CancellationToken ct = default) => GetAsync("api/v1/books?superseded=true&unpaged=true", Json.KomgaPageBookDto, ct);
+
     // ---------- helpers ----------
+
+    // ---------- ignored files (admins) ----------
+
+    public Task<KomgaPage<StripWolf.Server.Contracts.StripWolf.IgnoredFileDto>> IgnoredFilesAsync(string? libraryId, string? reason, string? search, int page, int size,
+        CancellationToken ct = default)
+    {
+        var query = $"api/stripwolf/v1/ignored?page={page}&size={size}";
+        if (!string.IsNullOrEmpty(libraryId)) query += "&library_id=" + Esc(libraryId);
+        if (!string.IsNullOrEmpty(reason)) query += "&reason=" + Esc(reason);
+        if (!string.IsNullOrWhiteSpace(search)) query += "&search=" + Esc(search.Trim());
+        return GetAsync(query, Sw.KomgaPageIgnoredFileDto, ct);
+    }
+
+    public Task<StripWolf.Server.Contracts.StripWolf.IgnoredSummaryDto> IgnoredSummaryAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/ignored/summary", Sw.IgnoredSummaryDto, ct);
+
+    /// <summary>A one-time code that connects the StripWolf app to this account (QR code and short code)</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.PairingDto> CreatePairingAsync(StripWolf.Server.Contracts.StripWolf.PairingRequestDto request, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, "api/stripwolf/v1/pairing", request, Sw.PairingRequestDto, Sw.PairingDto, ct);
+
+    /// <summary>Whether the app has used the code yet; null when the pairing is gone (replaced, cancelled, invalidated)</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.PairingStatusDto?> PairingAsync(string id, CancellationToken ct = default) =>
+        GetOrNullAsync($"api/stripwolf/v1/pairing/{Esc(id)}", Sw.PairingStatusDto, ct);
+
+    /// <summary>Cancels an unused pairing code</summary>
+    public Task CancelPairingAsync(string id, CancellationToken ct = default) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/pairing/{Esc(id)}", ct);
+
+    /// <summary>The conversion worker at a glance (admins)</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.ConversionOverviewDto> ConversionsAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/conversions", Sw.ConversionOverviewDto, ct);
+
+    /// <summary>"Convert now" / "Retry" (admins): puts the book at the front of the conversion queue</summary>
+    public async Task<StripWolf.Server.Contracts.StripWolf.ConversionStatusDto> ConvertNowAsync(string bookId, CancellationToken ct = default)
+    {
+        using var response = await http.PostAsync($"api/stripwolf/v1/conversions/{Esc(bookId)}", null, ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(Sw.ConversionStatusDto, ct))!;
+    }
+
+    /// <summary>"Treat as a comic anyway"</summary>
+    public Task IncludeFileAsync(string bookId) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/ignored/{Esc(bookId)}/include");
+
+    /// <summary>Removes the admin's decision for the file (back to automatic)</summary>
+    public Task ResetFileAsync(string bookId) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/ignored/{Esc(bookId)}/include");
+
+    /// <summary>Puts a book on the ignored files list</summary>
+    public Task IgnoreBookAsync(string bookId) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/books/{Esc(bookId)}/ignore");
+
+    /// <summary>The original file of a book (admins also reach ignored files)</summary>
+    public static string FileUrl(string bookId) => $"api/v1/books/{Esc(bookId)}/file";
 
     public static string Esc(string value) => Uri.EscapeDataString(value);
 

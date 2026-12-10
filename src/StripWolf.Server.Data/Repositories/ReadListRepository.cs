@@ -239,7 +239,7 @@ public sealed class ReadListRepository(Database database)
         using var members = session.NewCommand($"""
             SELECT rb.book_id, CASE WHEN {AccessSql.Books(access, p)} THEN 1 ELSE 0 END
             FROM readlist_book rb JOIN book b ON b.id = rb.book_id JOIN series_metadata sm ON sm.series_id = b.series_id
-            WHERE rb.readlist_id = {r} ORDER BY rb.number
+            WHERE rb.readlist_id = {r}{(access.IncludeIgnored ? "" : " AND b.ignored_reason IS NULL")} ORDER BY rb.number
             """);
         p.ApplyTo(members);
         var ids = new List<string>();

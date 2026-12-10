@@ -9,7 +9,9 @@ using Microsoft.AspNetCore.ResponseCompression;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Contracts.Json;
 using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Conversion;
 using StripWolf.Server.Core.Images;
+using StripWolf.Server.Core.Pdf;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Endpoints;
@@ -17,6 +19,7 @@ using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
 using StripWolf.Server.Scanning;
 using StripWolf.Server.Security;
+using StripWolf.Server.Uploads;
 
 namespace StripWolf.Server;
 
@@ -29,6 +32,9 @@ public static class Composition
         public const string Admin = "admin";
         public const string FileDownload = "file-download";
         public const string PageStreaming = "page-streaming";
+
+        /// <summary>The UPLOAD role or ADMIN</summary>
+        public const string Upload = "upload";
     }
 
     public static WebApplicationBuilder AddStripWolf(this WebApplicationBuilder builder)
@@ -63,6 +69,10 @@ public static class Composition
         services.AddSingleton<ReadListRepository>();
         services.AddSingleton<ThumbnailRepository>();
         services.AddSingleton<SyncRepository>();
+        services.AddSingleton<UploadRepository>();
+        services.AddSingleton<ConversionRepository>();
+        services.AddSingleton<IgnoredFileRepository>();
+        services.AddSingleton<PairingRepository>();
 
         // Core
         services.AddSingleton(_ => new ImageService(new ImageServiceOptions
@@ -70,6 +80,14 @@ public static class Composition
             MaxImagePixels = Math.Max(1, options.MaxImagePixels),
             MaxConcurrency = Math.Clamp(options.ImageWorkers, 1, 16),
         }));
+        // PDFium runs on one thread of its own (it is not thread-safe); every PDF request is queued there with a priority
+        services.AddSingleton(provider => new PdfService(new PdfOptions
+        {
+            MaxPages = Math.Clamp(options.PdfMaxPages, 1, 100_000),
+            RenderLongEdge = Math.Clamp(options.PdfRenderLongEdge, 200, 8000),
+            MaxImagePixels = Math.Max(1, options.MaxImagePixels),
+            RenderTimeout = TimeSpan.FromSeconds(Math.Clamp(options.PdfRenderTimeoutSeconds, 1, 600)),
+        }, provider.GetRequiredService<ImageService>()));
 
         // Security
         services.AddSingleton<ServerSecret>();
@@ -77,6 +95,8 @@ public static class Composition
         services.AddSingleton<ApiKeyService>();
         services.AddSingleton<BasicAuthCache>();
         services.AddSingleton<LoginThrottle>();
+        services.AddSingleton<PairingCodes>();
+        services.AddSingleton<ShortCodeGuard>();
         services.AddSingleton<SessionTokens>();
         services.AddSingleton<UserAdministration>();
         services.AddAuthentication(StripWolfAuthenticationHandler.SchemeName)
@@ -85,7 +105,8 @@ public static class Composition
             .SetFallbackPolicy(new AuthorizationPolicyBuilder(StripWolfAuthenticationHandler.SchemeName).RequireAuthenticatedUser().Build())
             .AddPolicy(Policies.Admin, policy => policy.RequireAuthenticatedUser().RequireRole(UserRoles.Admin))
             .AddPolicy(Policies.FileDownload, policy => policy.RequireAuthenticatedUser().RequireRole(UserRoles.FileDownload))
-            .AddPolicy(Policies.PageStreaming, policy => policy.RequireAuthenticatedUser().RequireRole(UserRoles.PageStreaming));
+            .AddPolicy(Policies.PageStreaming, policy => policy.RequireAuthenticatedUser().RequireRole(UserRoles.PageStreaming))
+            .AddPolicy(Policies.Upload, policy => policy.RequireAuthenticatedUser().RequireRole(UserRoles.Upload, UserRoles.Admin));
 
         // Libraries, scanning, reading
         services.AddSingleton<LibraryRoots>();
@@ -94,8 +115,17 @@ public static class Composition
         services.AddSingleton<BookProcessor>();
         services.AddSingleton<LibraryScanner>();
         services.AddSingleton<ArchiveCache>();
+        services.AddSingleton<CacheFolders>();
+        services.AddSingleton<PdfPages>();
+        services.AddSingleton<ConversionService>();
+        services.AddHostedService(provider => provider.GetRequiredService<ConversionService>());
         services.AddSingleton<PageService>();
         services.AddHostedService<TaskWorker>();
+
+        // Uploads into writable libraries
+        services.AddSingleton<DiskSpace>();
+        services.AddSingleton<UploadService>();
+        services.AddHostedService<UploadSweeper>();
         services.AddHostedService<Scheduler>();
         services.Configure<HostOptions>(host => host.ShutdownTimeout = TimeSpan.FromSeconds(20));
 
@@ -159,6 +189,15 @@ public static class Composition
         _ = services.GetRequiredService<Database>();
         _ = services.GetRequiredService<ServerSecret>();
         await services.GetRequiredService<UserAdministration>().CreateConfiguredAdminAsync(app.Lifetime.ApplicationStopping);
+        if (!PdfService.IsAvailable)
+        {
+            app.Logger.LogWarning("PDF support is not available ({Reason}): PDFs stay download-only", PdfService.UnavailableReason);
+        }
+        var publicUrl = services.GetRequiredService<StripWolfOptions>().PublicUrl;
+        if (!string.IsNullOrWhiteSpace(publicUrl) && !Contracts.StripWolf.PairingAddress.TryNormalize(publicUrl, out _, out var error))
+        {
+            app.Logger.LogWarning("StripWolf:PublicUrl is ignored: {Error}", error);
+        }
     }
 
     public static WebApplication UseStripWolf(this WebApplication app)

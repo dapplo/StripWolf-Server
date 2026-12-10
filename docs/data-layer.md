@@ -27,7 +27,9 @@ Repositories own all SQL. The host should not need `ReadAsync`/`WriteAsync` dire
 
 ## Migrations
 
-`Migrations/MigrationRunner.cs` lists numbered migrations (`M0001Initial`, ...). Each runs in its own transaction and is recorded in `schema_version (version, name, applied_date)`. Opening twice applies nothing twice. A database whose version is newer than the code refuses to open: a downgrade would corrupt it. **Never edit an applied migration**; add `M0002...` and append it to `MigrationRunner.All`.
+`Migrations/MigrationRunner.cs` lists numbered migrations (`M0001Initial`, ...). Each runs in its own transaction and is recorded in `schema_version (version, name, applied_date)`. Opening twice applies nothing twice. A database whose version is newer than the code refuses to open: a downgrade would corrupt it.
+
+Until the first release the schema is a single migration, `M0001Initial`, edited in place (the server was not deployed anywhere; a development database from before has to be deleted: an old one with version 2 or 3 refuses to open). **From the first release on, never edit an applied migration**: add `M0002...` and append it to `MigrationRunner.All`.
 
 ## Schema notes
 
@@ -38,6 +40,19 @@ Repositories own all SQL. The host should not need `ReadAsync`/`WriteAsync` dire
 - The book metadata aggregation (Komga's `book_metadata_aggregation`) lives in `series_metadata.books_*` plus `series_books_author` / `series_books_tag`. Every scanner or patch write refreshes it.
 - `read_progress_series` keeps per-user read and in-progress counts per series. Every progress change updates it, so series lists, read-status filters and on-deck never aggregate `read_progress` at query time. No row means unread.
 - Notable entities are not stored. DTOs return `[]`, the `notableEntity` condition matches nothing for `is` and is neutral for `isNot`, and patch values are accepted and ignored.
+- ComicInfo values beyond Komga's (`docs/comicinfo.md`): `book_comicinfo` (one row per book whose file has a ComicInfo.xml; no row means `metadata.comicInfo = null`), `book_character`, `book_team`, `book_location` (ordered, case-insensitive names; filterable), and `media_page.page_type` (canonical ComicInfo page types separated by single spaces), `double_page`, `bookmark`. They are read-only (no lock columns): `ScanRepository.SaveComicInfoAsync` replaces the whole block, `SaveAnalysisAsync` and `ApplyPageMetadataAsync` the page data.
+- Writable libraries and uploads: `library.writable`; `book.uploaded_by` / `uploaded_date` (who stored the file through the API; `NULL` for files found by the scanner, `uploaded_by` set to `NULL` when that user is deleted); `book.supersedes_book_id` (an upload or a CBZ conversion that replaces a book of any library: the original is hidden, its file never touched; `UploadRepository.CarryOver` gives the replacement the original's number, edited metadata, read progress and read list memberships, and `ScanRepository.SortBooks` leaves an original out of the numbering of its replacement's series). `Sql/SupersedeSql.cs` builds the predicates: `HiddenFor(access)` hides an original from a caller who can see a live replacement (lists, search, on-deck, siblings, sync), `Counted` (global) keeps superseded and ignored books out of the series aggregates (`booksCount`, read counts). `RefreshOriginalsOf` re-aggregates the originals' series and logs them for sync whenever a replacement is added, soft-deleted, restored or deleted. The `upload` table holds resumable upload sessions (`UploadRepository`); the bytes live in `DataPath/uploads/{id}.part`.
+- PDF and EPUB: `media.content_kind` (`COMIC`/`TEXT`/`UNKNOWN`, `NULL` for archives). Library conversions (`convertToCbz`):
+  `library.convert_target_library_id` (`ON DELETE SET NULL`) and `convert_text_books`; the CBZ book has `converted_from_book_id`
+  (the source, `ON DELETE SET NULL`, indexed), `converted_source_stamp` (the source's `file_size:file_last_modified` when it was
+  converted) and `supersedes_book_id` = the source, so the supersede predicates hide the source like an uploaded replacement.
+- Text books and ignored files: `library.include_text_books`, `library.last_scan_date` (end of the last completed scan, the
+  "last seen" of the ignored files list), `book.ignored_reason` (`TEXT_BOOK`, `IGNORED_BY_ADMIN` or `NULL`; partial index
+  `ix_book_ignored`), `series.ignored` (1 when the series has books and all of them are ignored), `file_override` (`library_id`,
+  `path` relative to the library root, `action` `INCLUDE`/`IGNORE`, creator, date; `WITHOUT ROWID`, cascades with the library).
+  `Sql/IgnoreSql.cs` recomputes `ignored_reason` (`Refresh(session, where, bind)`) after `SaveAnalysisAsync`, new books in
+  `ScanSeriesAsync`, an override and a change of `include_text_books`, logs changed books for sync and refreshes the series
+  aggregates (`RefreshSeriesAggregates` → `RefreshSeriesFlag`). Ignored books never count in aggregates (`SupersedeSql.Counted`).
 - `book_metadata.number_source` records whether `number`/`numberSort` came from the position in the series (renumbered on every scan, as Komga's `sortBooks`) or from ComicInfo or a manual patch (kept).
 
 ## Access control
@@ -53,6 +68,11 @@ LibraryAccess access = UserRepository.ToAccess(userDto);   // shared libraries +
 
 The access predicate (shared libraries plus Komga's content restrictions: `(ageAllowed OR labelAllowed) AND ageDenied AND labelDenied`) is part of every SQL statement, including `GetAsync(id)`. A hidden series or book behaves exactly like a missing one: `null`, `false` or `NotFound`. The host maps that to 404 and needs no separate check. Admin-only writes (libraries, users, scanner, thumbnails, collection and read list management) take no access. The host checks the role.
 
+Ignored files (text books and files an admin ignored) are filtered by the same predicate: `AccessSql.Series` adds
+`s.ignored = 0`, `AccessSql.Books` and `SupersedeSql.ListedFor` add `b.ignored_reason IS NULL`, unless the access says
+`IncludeIgnored` (`access.WithIgnored()` for admins' by-id lookups, `LibraryAccess.System` for the scanner and conversions). A new
+query that uses `AccessSql` gets the filter for free; one that does not must add it.
+
 Collections and read lists list only the members the caller can see. `filtered = true` tells the client some were hidden, as in Komga. A list with no visible member is hidden entirely.
 
 ## Paging and sorting
@@ -63,7 +83,7 @@ Defaults the host should pass with `WithDefaultSort` when the client sends no so
 
 ## Search
 
-`SearchRequestParser.Parse(body, SearchTarget.Series|Book)` (Contracts) turns the JSON of `POST /api/v1/series/list` and `/books/list` into the AST. It is strict and bounded: depth 12, 1000 nodes, strings up to 1024 characters. It throws `SearchRequestException` → 400. `SeriesRepository.SearchAsync` and `BookRepository.SearchAsync` translate the AST into SQL (`Sql/ConditionSql.cs`). Only whitelisted column names are written, and every value is a parameter. A field that exists in the AST but not for that target (for example `numberSort` on series) throws `NotSupportedException` → 400.
+`SearchRequestParser.Parse(body, SearchTarget.Series|Book)` (Contracts) turns the JSON of `POST /api/v1/series/list` and `/books/list` into the AST. It is strict and bounded: depth 12, 1000 nodes, strings up to 1024 characters. It throws `SearchRequestException` → 400. `SeriesRepository.SearchAsync` and `BookRepository.SearchAsync` translate the AST into SQL (`Sql/ConditionSql.cs`). Only whitelisted column names are written, and every value is a parameter. A field that exists in the AST but not for that target (for example `numberSort` on series) throws `NotSupportedException` → 400. StripWolf extensions for books: `character`, `team`, `location` (memberships of `book_character`/`book_team`/`book_location`, like `tag`) and `pageType` (books with a `media_page` whose `page_type` list contains the value; `ix_media_page_typed` covers the typed pages only).
 
 `fullTextSearch` uses FTS5. `FullText.ToMatchQuery` keeps letters and digits only, quotes each word and adds a prefix star (`"aster"* "omni"*`, at most 12 terms), so FTS syntax (`"`, `*`, `:`, `NEAR`, `AND`, `-`, parentheses) in user input is plain text. Input with nothing searchable matches nothing.
 
@@ -74,7 +94,7 @@ GET list endpoints with query filters (`/api/v1/series?library_id=&genre=...`) s
 | Repository | Main methods |
 |---|---|
 | `LibraryRepository` | `ListAsync(access)`, `GetAsync`, `CreateAsync(LibraryCreationDto)`, `UpdateAsync(id, LibraryUpdateDto)`, `DeleteAsync(id)` → thumbnail files to delete, `SetUnavailableAsync` |
-| `ScanRepository` | `ListSeriesFilesAsync`, `ListBookFilesAsync`, `ScanSeriesAsync(libraryId, ScannedSeries, books)` → `SeriesScanResult`, `SoftDeleteMissingSeriesAsync`, `SoftDeleteSeriesAsync`, `SoftDeleteBooksAsync`, `EmptyTrashAsync` → files, `ListBooksToAnalyzeAsync`, `SaveAnalysisAsync`, `SetFileHashAsync`, `ApplyBookMetadataAsync`, `ApplySeriesMetadataAsync`, `SortBooksAsync`, `RefreshSeriesAggregatesAsync` |
+| `ScanRepository` | `ListSeriesFilesAsync`, `ListBookFilesAsync`, `ScanSeriesAsync(libraryId, ScannedSeries, books)` → `SeriesScanResult`, `SoftDeleteMissingSeriesAsync`, `SoftDeleteSeriesAsync`, `SoftDeleteBooksAsync`, `EmptyTrashAsync` → files, `ListBooksToAnalyzeAsync`, `SaveAnalysisAsync` (pages with ComicInfo type, double page, bookmark), `SetFileHashAsync`, `ApplyBookMetadataAsync`, `SaveComicInfoAsync`, `ApplyPageMetadataAsync` → cover page before/after, `ApplySeriesMetadataAsync`, `SortBooksAsync`, `RefreshSeriesAggregatesAsync` |
 | `SeriesRepository` | `SearchAsync`, `LatestAsync`, `NewAsync`, `UpdatedAsync`, `GetAsync`, `GetManyAsync`, `GetLibraryIdAsync`, `AlphabeticalGroupsAsync`, `ListLibraryRowsAsync` |
 | `BookRepository` | `SearchAsync`, `LatestAsync`, `InProgressAsync`, `OnDeckAsync`, `OfSeriesAsync`, `OfReadListAsync`, `GetAsync`, `GetManyAsync`, `SiblingInSeriesAsync`, `SiblingInReadListAsync`, `GetFileInfoAsync`, `GetPagesAsync`, `GetPageInfosAsync` |
 | `ReadProgressRepository` | `GetAsync`, `UpdateAsync` → `ReadProgressResult(Applied/Stale/NotFound/Invalid)`, `DeleteAsync`, `MarkSeriesReadAsync`, `MarkSeriesUnreadAsync`, `ApplyBatchAsync` |
@@ -83,6 +103,10 @@ GET list endpoints with query filters (`/api/v1/series?library_id=&genre=...`) s
 | `UserRepository` | `CountAsync`, `CreateAsync(dto, passwordHash)`, `GetAsync`, `GetRecordAsync`, `FindByEmailAsync`, `ListAsync`, `UpdateAsync`, `UpdatePasswordAsync`, `DeleteAsync`, `GetAccessAsync`, `ToAccess`, API keys: `CreateApiKeyAsync(userId, keyHash, comment)`, `ListApiKeysAsync`, `DeleteApiKeyAsync`, `FindByApiKeyHashAsync`, `TouchApiKeyAsync` |
 | `CollectionRepository` / `ReadListRepository` | `ListAsync(access, page, search, libraryIds)`, `GetAsync`, `ListForSeriesAsync` / `ListForBookAsync`, `CreateAsync`, `UpdateAsync`, `DeleteAsync`, `AddSeriesByNameAsync` / `AddBookByNameAsync` (ComicInfo import) |
 | `ThumbnailRepository` | `AddAsync(owner, ownerId, NewThumbnail, select, replaceSameType)` → removed files, `ListAsync`, `GetAsync`, `GetSelectedAsync`, `SelectAsync`, `DeleteAsync` → file, `GetBookCoverAsync`, `GetSeriesCoverAsync`, `GetCoversAsync` (batch) |
+| `UploadRepository` | sessions: `CreateAsync` (per-user and total limits checked in the same transaction), `GetAsync`, `SetReceivedAsync`, `DeleteAsync`, `DeleteExpiredAsync`, `ListIdsAsync`; `ListSeriesFoldersAsync`, `GetFileStateAsync(bookId, access)`, `FindLiveReplacementAsync`, `RecordUploadAsync` (uploader, supersede link, read progress carried over from the original), `MoveBookFileAsync`, `DeleteBookAsync` → thumbnail files |
+| `ConversionRepository` | `ListCandidatesAsync(libraryId, includeText)` (READY PDFs and comic EPUBs without a CBZ of their current file state and not superseded by an upload), `GetStampAsync`, `FindConvertedAsync`, `RecordAsync` (converted-from link, stamp, supersede link, read progress carried over) |
+| `IgnoredFileRepository` | `ListAsync(access, page, libraryId, reason, search)`, `SummaryAsync(access)`, `SetOverrideAsync(bookId, action, userId, access)` (`INCLUDE`, `IGNORE` or `null` to undo; re-evaluates the book) |
+| `PairingRepository` | `CreateAsync` (bound to the user's security stamp; replaces the oldest unused ones beyond the limit; deletes old rows), `GetAsync`, `DeleteAsync`, `RedeemAsync` (one transaction: unused, unexpired, stamp unchanged → API key with a unique "StripWolf on <device>" comment, pairing marked used), `DeletePending` (called by `UpdatePasswordAsync` and `RotateSecurityStampAsync`), `DeviceName` (sanitizer) |
 | `SyncRepository` | `CurrentCursorAsync`, `MinimumCursorAsync`, `GetChangesAsync(since, userId, access, limit)`, `GetSnapshotAsync(position, userId, access, limit)`, `MarkAccessChangedAsync`, `PruneAsync(maxAge, maxRows)` |
 
 Secrets: `UserRepository` stores only what it is given. The host hashes passwords and API keys before calling it. `CreateApiKeyAsync` returns the DTO with an empty `key`; the host fills in the plain key once in the response. `FindByApiKeyHashAsync` expects the same hash. Use a deterministic keyed hash such as HMAC-SHA256 with a server secret, so the hash can be looked up.
@@ -94,7 +118,7 @@ Thumbnails: rows store a file name relative to `DataPath/thumbnails/`. The repos
 1. `ListSeriesFilesAsync` / `ListBookFilesAsync` to diff against the file system.
 2. `ScanSeriesAsync` per series folder. It upserts the series, adds/updates/restores books by path, soft-deletes the folder's missing books, renumbers and refreshes aggregates. Changed files get media `OUTDATED`. It returns the ids to (re)analyze.
 3. `SoftDeleteMissingSeriesAsync(libraryId, presentUrls)` after the walk.
-4. For each id from `ListBooksToAnalyzeAsync`: `SaveAnalysisAsync`, `ApplyBookMetadataAsync` (ComicInfo), thumbnail `AddAsync`, `SetFileHashAsync`. Then `ApplySeriesMetadataAsync` per series. Collections and read lists from ComicInfo go through `AddSeriesByNameAsync` / `AddBookByNameAsync`.
+4. For each id from `ListBooksToAnalyzeAsync`: `SaveAnalysisAsync` (with ComicInfo's page data), `ApplyBookMetadataAsync` and `SaveComicInfoAsync` (ComicInfo), thumbnail `AddAsync` (cover from the first `FrontCover` page), `SetFileHashAsync`. A metadata refresh reads ComicInfo only and calls `ApplyBookMetadataAsync`, `SaveComicInfoAsync` and `ApplyPageMetadataAsync` (the host regenerates the cover when the `FrontCover` page changed). Then `ApplySeriesMetadataAsync` per series. Collections and read lists from ComicInfo go through `AddSeriesByNameAsync` / `AddBookByNameAsync`.
 5. `EmptyTrashAsync` when the library says so, then delete the returned thumbnail files.
 
 Locked fields (`*Lock` set by a manual patch) are never overwritten by steps 2 to 4.
@@ -107,7 +131,7 @@ Every write that changes what a client sees appends `(seq, kind, entity_id, user
 - `resync = true` (cursor null, older than `MinimumCursorAsync()`, newer than the log, or older than the user's last access change): the client drops its state and starts a full pass.
 - `GetSnapshotAsync(position, ...)` is the full pass: series, books, the user's read progress, read lists, collections, each by id, `limit` entities per page; `SyncPosition` (text form `cursor.phase.afterId`) is the continuation. The cursor is taken when the pass starts.
 - `MarkAccessChangedAsync(userId)` (the host calls it when an admin changes a user's libraries or restrictions) logs an `access` row and stores its sequence in `meta` (`access_cursor:{userId}`); older cursors of that user answer `resync`.
-- Hard deletions of series and books record their `library_id` in the log (migration 3), so deleted ids are listed only to users who can see that library.
+- Hard deletions of series and books record their `library_id` in the log, so deleted ids are listed only to users who can see that library.
 - `SeriesRepository.LibraryCursorAsync` is the last change of one library's series and books (plus the user's progress there, the minimum cursor and the user's access cursor); the host builds the strong ETag of `libraries/{id}/series` from it.
 - Run `PruneAsync(TimeSpan.FromDays(30))` daily. It deletes old rows and raises the minimum cursor.
 - Entities the user cannot see are skipped.

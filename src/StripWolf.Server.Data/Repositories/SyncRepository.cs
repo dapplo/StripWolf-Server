@@ -187,10 +187,10 @@ public sealed class SyncRepository(Database database)
         var sql = phase switch
         {
             SyncPhase.Series => $"SELECT s.id FROM series s JOIN series_metadata sm ON sm.series_id = s.id WHERE s.id > {a} AND {AccessSql.Series(access, p)} ORDER BY s.id",
-            SyncPhase.Book => $"SELECT b.id FROM book b JOIN series_metadata sm ON sm.series_id = b.series_id WHERE b.id > {a} AND {AccessSql.Books(access, p)} ORDER BY b.id",
+            SyncPhase.Book => $"SELECT b.id FROM book b JOIN series_metadata sm ON sm.series_id = b.series_id WHERE b.id > {a} AND {AccessSql.Books(access, p)} AND {SupersedeSql.ListedFor(access, p)} ORDER BY b.id",
             SyncPhase.ReadProgress => $"""
                 SELECT rp.book_id FROM read_progress rp JOIN book b ON b.id = rp.book_id JOIN series_metadata sm ON sm.series_id = b.series_id
-                WHERE rp.user_id = {p.Add(userId)} AND rp.book_id > {a} AND {AccessSql.Books(access, p)} ORDER BY rp.book_id
+                WHERE rp.user_id = {p.Add(userId)} AND rp.book_id > {a} AND {AccessSql.Books(access, p)} AND {SupersedeSql.ListedFor(access, p)} ORDER BY rp.book_id
                 """,
             // read lists and collections are filtered per item (a list is visible when one of its members is)
             SyncPhase.ReadLists => $"SELECT id FROM readlist WHERE id > {a} ORDER BY id",
@@ -207,6 +207,50 @@ public sealed class SyncRepository(Database database)
         return list;
     }
 
+    private static HashSet<string> HiddenBooks(DbSession session, IReadOnlyCollection<string> bookIds, LibraryAccess access)
+    {
+        var hidden = new HashSet<string>(StringComparer.Ordinal);
+        if (bookIds.Count == 0)
+        {
+            return hidden;
+        }
+        var p = new SqlParams();
+        using var command = session.NewCommand($"""
+            SELECT b.id FROM book b JOIN series_metadata sm ON sm.series_id = b.series_id
+            WHERE b.id IN (SELECT value FROM json_each({p.Add(Db.JsonArray(bookIds))})) AND {AccessSql.Books(access.WithIgnored(), p)}
+              AND (b.ignored_reason IS NOT NULL OR {SupersedeSql.HiddenFor(access, p)})
+            """);
+        p.ApplyTo(command);
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            hidden.Add(reader.GetString(0));
+        }
+        return hidden;
+    }
+
+    /// <summary>Series the caller could see that are made only of ignored files: they left the catalogue "as if deleted"</summary>
+    private static HashSet<string> IgnoredSeries(DbSession session, IReadOnlyCollection<string> seriesIds, LibraryAccess access)
+    {
+        var ignored = new HashSet<string>(StringComparer.Ordinal);
+        if (seriesIds.Count == 0)
+        {
+            return ignored;
+        }
+        var p = new SqlParams();
+        using var command = session.NewCommand($"""
+            SELECT s.id FROM series s JOIN series_metadata sm ON sm.series_id = s.id
+            WHERE s.id IN (SELECT value FROM json_each({p.Add(Db.JsonArray(seriesIds))})) AND {AccessSql.Series(access.WithIgnored(), p)} AND s.ignored = 1
+            """);
+        p.ApplyTo(command);
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            ignored.Add(reader.GetString(0));
+        }
+        return ignored;
+    }
+
     private static long MinimumCursor(DbSession session)
     {
         var value = session.Command("SELECT value FROM meta WHERE key = 'change_log_min_cursor'").ScalarString();
@@ -221,7 +265,7 @@ public sealed class SyncRepository(Database database)
             return new SyncResponseDto { Cursor = max, Resync = true };
         }
 
-        // Deletions are listed only for libraries the user can see (rows from before migration 3 have no library and are listed)
+        // Deletions are listed only for libraries the user can see (rows without a library are listed)
         var sp = new SqlParams();
         var libraryFilter = access.LibraryIds is { } ids ? $"library_id IN (SELECT value FROM json_each({sp.Add(Db.JsonArray(ids))}))" : "1";
         var command = session.NewCommand($"""
@@ -270,6 +314,23 @@ public sealed class SyncRepository(Database database)
                 _ => (new List<string>(), new List<string>()),
             };
             (deleted ? gone : live).Add(id);
+        }
+
+        // Series of only ignored files left the catalogue: listed as deletions
+        var ignoredSeries = IgnoredSeries(session, series, access);
+        if (ignoredSeries.Count > 0)
+        {
+            series.RemoveAll(ignoredSeries.Contains);
+            deletedSeries.AddRange(ignoredSeries);
+        }
+
+        // Books superseded by a replacement the caller sees, and ignored files, are hidden "as if deleted": listed as deletions
+        var hidden = HiddenBooks(session, books, access);
+        if (hidden.Count > 0)
+        {
+            books.RemoveAll(hidden.Contains);
+            deletedBooks.AddRange(hidden);
+            progress.RemoveAll(hidden.Contains);
         }
 
         var progressItems = new List<SyncReadProgressDto>();

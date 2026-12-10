@@ -1,7 +1,9 @@
 using StripWolf.Server.Core.Archives;
+using StripWolf.Server.Core.Epub;
 using StripWolf.Server.Core.Formats;
 using StripWolf.Server.Core.Images;
 using StripWolf.Server.Core.Metadata;
+using StripWolf.Server.Core.Pdf;
 using StripWolf.Server.Core.Sorting;
 
 namespace StripWolf.Server.Core.Analysis;
@@ -10,8 +12,9 @@ namespace StripWolf.Server.Core.Analysis;
 /// Analyzes a book file like Komga's <c>BookAnalyzer</c>: detects the real format by magic bytes, lists the image entries in
 /// natural order with their sniffed media types (and optionally their dimensions, from the headers only), reads ComicInfo.xml
 /// and skips junk (<c>__MACOSX</c>, dot-files, non-images).
-/// PDF and EPUB are recognized but their pages are not supported yet: they come back UNSUPPORTED with their media type, so
-/// the scanner can still list them for download.
+/// PDFs are inspected with PDFium (<see cref="BookAnalysisOptions.Pdf"/>: page count, page sizes, content kind; nothing rendered);
+/// EPUBs are read with <see cref="EpubReader"/>: comic EPUBs (fixed layout or one image per document) get their images as pages
+/// in spine order, text EPUBs come back UNSUPPORTED (download only) with their metadata and cover.
 /// Stateless and thread-safe; each call opens and closes the file. Synchronous (file I/O and header parsing); run it on a
 /// background worker.
 /// </summary>
@@ -66,9 +69,19 @@ public static class BookAnalyzer
                 format = new DetectedBookFormat(BookFormat.Epub, BookFormats.EpubMediaType);
             }
 
+            if (format.Format == BookFormat.Pdf)
+            {
+                return AnalyzePdf(path, format, options, cancellationToken);
+            }
+
+            if (format.Format == BookFormat.Epub)
+            {
+                return AnalyzeEpub(path, format, options, cancellationToken);
+            }
+
             if (!BookFormats.IsComicArchive(format.Format))
             {
-                return Failure(format, MediaStatus.Unsupported, MediaComments.UnsupportedMediaType, $"Pages of {format.Format} files are not supported yet.");
+                return Failure(format, MediaStatus.Unsupported, MediaComments.UnsupportedMediaType, $"Pages of {format.Format} files are not supported.");
             }
 
             return AnalyzeArchive(path, format, options, cancellationToken);
@@ -89,6 +102,145 @@ public static class BookAnalyzer
         {
             return Failure(format, MediaStatus.Error, MediaComments.UnknownError, exception.GetType().Name + ": " + exception.Message);
         }
+    }
+
+    private static BookAnalysis AnalyzePdf(string path, DetectedBookFormat format, BookAnalysisOptions options, CancellationToken cancellationToken)
+    {
+        if (options.Pdf is not { } pdf || !PdfService.IsAvailable)
+        {
+            return Failure(format, MediaStatus.Unsupported, MediaComments.UnsupportedMediaType, "PDF support (PDFium) is not available.");
+        }
+        PdfDocumentInfo info;
+        try
+        {
+            info = pdf.InspectAsync(path, PdfPriority.Background, cancellationToken).GetAwaiter().GetResult();
+        }
+        catch (PdfEncryptedException exception)
+        {
+            return Failure(format, MediaStatus.Unsupported, MediaComments.Encrypted, exception.Message);
+        }
+        catch (PdfUnavailableException exception)
+        {
+            return Failure(format, MediaStatus.Unsupported, MediaComments.UnsupportedMediaType, exception.Message);
+        }
+        catch (PdfException exception)
+        {
+            return Failure(format, MediaStatus.Error, MediaComments.EntriesError, exception.Message);
+        }
+        var pages = new List<BookPage>(info.PageCount);
+        for (var i = 0; i < info.PageCount; i++)
+        {
+            // The size a rendered page has (PDF page box scaled to the long edge); a passed-through JPEG has the same aspect ratio
+            var (width, height) = info.PageSizes[i].Scaled(pdf.Options.RenderLongEdge, pdf.Options.MaxImagePixels);
+            pages.Add(new BookPage(i + 1, "", "image/jpeg", width, height, 0));
+        }
+        return new BookAnalysis
+        {
+            Format = format.Format,
+            MediaType = format.MediaType,
+            Status = MediaStatus.Ready,
+            Pages = pages,
+            ContentKind = info.ContentKind,
+            Pdf = info,
+        };
+    }
+
+    private static BookAnalysis AnalyzeEpub(string path, DetectedBookFormat format, BookAnalysisOptions options, CancellationToken cancellationToken)
+    {
+        EpubPackage package;
+        try
+        {
+            package = EpubReader.Read(path, options.Limits, cancellationToken);
+        }
+        catch (Exception exception) when (exception is EpubException or InvalidDataException or ArchiveException)
+        {
+            return Failure(format, MediaStatus.Error, MediaComments.EntriesError, exception.Message);
+        }
+        if (package.ContentKind != BookContentKind.Comic)
+        {
+            return new BookAnalysis
+            {
+                Format = format.Format,
+                MediaType = format.MediaType,
+                Status = MediaStatus.Unsupported,
+                Comment = MediaComments.UnsupportedMediaType,
+                Detail = "A text EPUB: download only.",
+                ContentKind = package.ContentKind,
+                Epub = package,
+                CoverEntryName = package.CoverEntry,
+            };
+        }
+
+        using var archive = BookArchive.Open(path, options.Limits, BookFormat.Epub);
+        var byName = new Dictionary<string, BookArchiveEntry>(StringComparer.Ordinal);
+        foreach (var entry in archive.Entries)
+        {
+            byName.TryAdd(entry.Name, entry);
+        }
+        var wanted = new HashSet<int>();
+        var failed = new List<string>();
+        foreach (var name in package.PageEntries)
+        {
+            if (byName.TryGetValue(name, out var entry) && entry.Size <= options.Limits.MaxEntrySize)
+            {
+                wanted.Add(entry.Index);
+            }
+        }
+        var details = new Dictionary<int, (string MediaType, int? Width, int? Height)>();
+        archive.ReadEntries(entry => wanted.Contains(entry.Index), (entry, stream) =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                if (AnalyzePage(entry, stream, options.AnalyzeDimensions) is { } page)
+                {
+                    details[entry.Index] = page;
+                }
+            }
+            catch (Exception exception) when (exception is ArchiveLimitExceededException or InvalidDataException)
+            {
+                // listed as failed below
+            }
+        }, cancellationToken);
+
+        var pages = new List<BookPage>();
+        foreach (var name in package.PageEntries)
+        {
+            if (byName.TryGetValue(name, out var entry) && details.TryGetValue(entry.Index, out var page))
+            {
+                pages.Add(new BookPage(pages.Count + 1, entry.Name, page.MediaType, page.Width, page.Height, entry.Size));
+            }
+            else
+            {
+                failed.Add(name);
+            }
+        }
+        var errorSummary = failed.Count > 0 ? $"{MediaComments.SomeEntriesFailed} [{string.Join(", ", failed.Distinct())}]" : null;
+        if (pages.Count == 0)
+        {
+            return new BookAnalysis
+            {
+                Format = format.Format,
+                MediaType = format.MediaType,
+                Status = MediaStatus.Error,
+                Comment = MediaComments.NoPages,
+                Detail = errorSummary ?? "The EPUB has no readable page images.",
+                ContentKind = package.ContentKind,
+                Epub = package,
+            };
+        }
+        return new BookAnalysis
+        {
+            Format = format.Format,
+            MediaType = format.MediaType,
+            Status = MediaStatus.Ready,
+            Comment = errorSummary,
+            Detail = errorSummary,
+            Pages = pages,
+            ContentKind = package.ContentKind,
+            Epub = package,
+            CoverEntryName = package.CoverEntry,
+        };
     }
 
     /// <summary>True when an entry is junk that is never a page: anything in a <c>__MACOSX</c> folder, dot-files and dot-folders.</summary>

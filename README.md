@@ -8,7 +8,8 @@ Built with .NET 11 (Native AOT), ASP.NET Core, Blazor, Aspire and SQLite. Work i
 
 ## License
 
-GPL-3.0, see [LICENSE](LICENSE). The API design follows Komga (MIT, © Gauthier Roebroeck).
+GPL-3.0, see [LICENSE](LICENSE). The API design follows Komga (MIT, © Gauthier Roebroeck). PDFs are rendered with PDFium
+(BSD-3-Clause); see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ## Development
 
@@ -25,5 +26,17 @@ See [docs/architecture.md](docs/architecture.md).
 ## Docker
 
 ```bash
-docker run -d -p 25600:25600 -v stripwolf-data:/data -v /path/to/comics:/comics:ro ghcr.io/dapplo/stripwolf-server:latest
+docker run -d -p 25600:25600 -v stripwolf-data:/data -v /path/to/comics:/comics:ro -v stripwolf-library:/library \
+  ghcr.io/dapplo/stripwolf-server:latest
 ```
+
+`/comics` is your collection, mounted read-only: add it as a library and the server only reads it. `/library` is a volume the
+server may write to: add it as a library with "Writable (uploads)" switched on to upload comics from the browser or the API, and
+to replace books with another file (replacing never overwrites or deletes a file: the original is only hidden, and deleting the
+new file brings it back). Uploading
+needs the "Upload comics" right and replacing a book the separate "Replace books" right (admins have both; new users neither). A bind
+mount for `/library` must be writable by uid 1654. See [docs/architecture.md](docs/architecture.md#read-only-and-writable-libraries).
+
+PDFs and comic EPUBs are read page by page in the browser and by StripWolf; the server can also hand them out as CBZ, or store
+CBZ copies in a writable library (library option "Convert PDFs and comic EPUBs to CBZ"). Text EPUBs are offered for download.
+`docker run --rm ghcr.io/dapplo/stripwolf-server:latest --self-check` checks that PDF rendering works in the image.

@@ -13,7 +13,40 @@ public sealed class ServerPaths
         ThumbnailsPath = Path.Combine(DataPath, "thumbnails");
         Directory.CreateDirectory(ThumbnailsPath);
         SecretFile = Path.Combine(DataPath, "secret.key");
+        UploadsPath = Path.Combine(DataPath, "uploads");
+        CachePath = Path.Combine(DataPath, "cache");
+        PageCachePath = Path.Combine(CachePath, "pages");
+        ConvertedPath = Path.Combine(CachePath, "converted");
+        ConversionTempPath = Path.Combine(CachePath, "tmp");
+        foreach (var folder in new[] { CachePath, PageCachePath, ConvertedPath, ConversionTempPath })
+        {
+            Directory.CreateDirectory(folder);
+        }
+        if (OperatingSystem.IsWindows())
+        {
+            Directory.CreateDirectory(UploadsPath);
+        }
+        else
+        {
+            // Only the server may read half-uploaded files
+            Directory.CreateDirectory(UploadsPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
     }
+
+    /// <summary>Temp files of uploads in progress (<c>{session id}.part</c>, mode 600); never inside a library root</summary>
+    public string UploadsPath { get; }
+
+    /// <summary>Rendered PDF pages (bounded LRU, file names from ids and hashes)</summary>
+    public string PageCachePath { get; }
+
+    /// <summary>CBZ files made from PDFs and EPUBs (bounded LRU)</summary>
+    public string ConvertedPath { get; }
+
+    /// <summary>CBZ files being written for a library conversion before they are moved into the target library</summary>
+    public string ConversionTempPath { get; }
+
+    /// <summary>Parent of the caches</summary>
+    public string CachePath { get; }
 
     /// <summary>Canonical data folder</summary>
     public string DataPath { get; }

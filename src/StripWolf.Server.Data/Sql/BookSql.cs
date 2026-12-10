@@ -14,7 +14,10 @@ internal static class BookSql
         bm.title, bm.title_lock, bm.summary, bm.summary_lock, bm.number, bm.number_lock, bm.number_sort, bm.number_sort_lock,
         bm.release_date, bm.release_date_lock, bm.authors_lock, bm.tags_lock, bm.isbn, bm.isbn_lock, bm.links_lock,
         bm.created_date, bm.last_modified_date,
-        r.page, r.completed, r.read_date, r.created_date, r.last_modified_date, r.device_id, r.device_name
+        r.page, r.completed, r.read_date, r.created_date, r.last_modified_date, r.device_id, r.device_name,
+        bc.book_id, bc.series, bc.volume, bc.count, bc.alternate_series, bc.alternate_number, bc.alternate_count, bc.story_arc, bc.story_arc_number,
+        bc.series_group, bc.imprint, bc.format, bc.notes, bc.scan_information, bc.review, bc.community_rating, bc.black_and_white, bc.manga,
+        bc.age_rating, bc.language_iso, bc.gtin, bc.main_character_or_team, bc.page_count, md.content_kind
         """;
 
     /// <summary>FROM clause; <paramref name="userParam"/> is the parameter holding the user id</summary>
@@ -24,6 +27,7 @@ internal static class BookSql
         JOIN media md ON md.book_id = b.id
         JOIN series_metadata sm ON sm.series_id = b.series_id
         LEFT JOIN read_progress r ON r.book_id = b.id AND r.user_id = {userParam}
+        LEFT JOIN book_comicinfo bc ON bc.book_id = b.id
         """;
 
     public static BookDto Map(SqliteDataReader r)
@@ -56,6 +60,7 @@ internal static class BookSql
                 EpubDivinaCompatible = r.Bool(18),
                 EpubIsKepub = r.Bool(19),
                 MediaProfile = MediaProfiles.FromMediaType(mediaType),
+                ContentKind = r.StrOrNull(67),
             },
             Metadata = new BookMetadataDto
             {
@@ -76,6 +81,31 @@ internal static class BookSql
                 LinksLock = r.Bool(34),
                 Created = r.Time(35),
                 LastModified = r.Time(36),
+                ComicInfo = r.IsDBNull(44) ? null : new BookComicInfoDto
+                {
+                    Series = r.StrOrNull(45),
+                    Volume = r.IntOrNull(46),
+                    Count = r.IntOrNull(47),
+                    AlternateSeries = r.StrOrNull(48),
+                    AlternateNumber = r.StrOrNull(49),
+                    AlternateCount = r.IntOrNull(50),
+                    StoryArc = r.StrOrNull(51),
+                    StoryArcNumber = r.StrOrNull(52),
+                    SeriesGroup = r.StrOrNull(53),
+                    Imprint = r.StrOrNull(54),
+                    Format = r.StrOrNull(55),
+                    Notes = r.StrOrNull(56),
+                    ScanInformation = r.StrOrNull(57),
+                    Review = r.StrOrNull(58),
+                    CommunityRating = r.IsDBNull(59) ? null : Math.Round((decimal)r.GetDouble(59), 2),
+                    BlackAndWhite = r.StrOrNull(60),
+                    Manga = r.StrOrNull(61),
+                    AgeRating = r.StrOrNull(62),
+                    LanguageIso = r.StrOrNull(63),
+                    Gtin = r.StrOrNull(64),
+                    MainCharacterOrTeam = r.StrOrNull(65),
+                    PageCount = r.IntOrNull(66),
+                },
             },
             ReadProgress = r.IsDBNull(37) ? null : new ReadProgressDto
             {
@@ -95,6 +125,9 @@ internal static class BookSql
         SELECT 0, book_id, name, role, position FROM book_author WHERE book_id IN ids
         UNION ALL SELECT 1, book_id, tag, NULL, NULL FROM book_tag WHERE book_id IN ids
         UNION ALL SELECT 2, book_id, label, url, position FROM book_link WHERE book_id IN ids
+        UNION ALL SELECT 3, book_id, name, NULL, position FROM book_character WHERE book_id IN ids
+        UNION ALL SELECT 4, book_id, name, NULL, position FROM book_team WHERE book_id IN ids
+        UNION ALL SELECT 5, book_id, name, NULL, position FROM book_location WHERE book_id IN ids
         ORDER BY 1, 2, 5, 3
         """;
 
@@ -120,6 +153,9 @@ internal static class BookSql
         var authors = new Dictionary<string, List<AuthorDto>>(StringComparer.Ordinal);
         var tags = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var links = new Dictionary<string, List<WebLinkDto>>(StringComparer.Ordinal);
+        var characters = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var teams = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var locations = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var command = session.Command(ChildrenSql);
         command.P("$ids", Db.JsonArray(list.Select(b => b.Id)));
         using (var reader = command.ExecuteReader())
@@ -132,6 +168,9 @@ internal static class BookSql
                     case 0: Get(authors, id).Add(new AuthorDto(reader.GetString(2), reader.GetString(3))); break;
                     case 1: Get(tags, id).Add(reader.GetString(2)); break;
                     case 2: Get(links, id).Add(new WebLinkDto(reader.GetString(2), reader.GetString(3))); break;
+                    case 3: Get(characters, id).Add(reader.GetString(2)); break;
+                    case 4: Get(teams, id).Add(reader.GetString(2)); break;
+                    case 5: Get(locations, id).Add(reader.GetString(2)); break;
                 }
             }
         }
@@ -143,7 +182,7 @@ internal static class BookSql
             var hasLinks = links.TryGetValue(b.Id, out var l);
             if (hasAuthors || hasTags || hasLinks)
             {
-                list[i] = b with
+                list[i] = b = b with
                 {
                     Metadata = b.Metadata with
                     {
@@ -152,6 +191,22 @@ internal static class BookSql
                         Links = l ?? [],
                     },
                 };
+            }
+            if (b.Metadata.ComicInfo is { } comicInfo)
+            {
+                var hasCharacters = characters.TryGetValue(b.Id, out var c);
+                var hasTeams = teams.TryGetValue(b.Id, out var tm);
+                var hasLocations = locations.TryGetValue(b.Id, out var lc);
+                if (hasCharacters || hasTeams || hasLocations)
+                {
+                    list[i] = b with
+                    {
+                        Metadata = b.Metadata with
+                        {
+                            ComicInfo = comicInfo with { Characters = c ?? [], Teams = tm ?? [], Locations = lc ?? [] },
+                        },
+                    };
+                }
             }
         }
         return list;

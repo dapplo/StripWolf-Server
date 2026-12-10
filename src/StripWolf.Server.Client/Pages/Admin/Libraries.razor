@@ -19,6 +19,14 @@
             <section class="panel" @key="library.Id" aria-labelledby="@($"lib-{library.Id}")">
                 <div class="page-head">
                     <h2 id="@($"lib-{library.Id}")"><a href="@($"libraries/{Uri.EscapeDataString(library.Id)}")">@library.Name</a></h2>
+                    @if (library.Writable)
+                    {
+                        <span class="chip tag-ok"><Icon Name="upload" /> @Text.WritableBadge</span>
+                    }
+                    else
+                    {
+                        <span class="chip" title="@Text.ReadOnlyHint"><Icon Name="lock" /> @Text.ReadOnly</span>
+                    }
                     @if (library.Unavailable)
                     {
                         <span class="chip error-text">@Text.Unavailable</span>

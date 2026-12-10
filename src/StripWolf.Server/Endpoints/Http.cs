@@ -89,6 +89,12 @@ public static class Http
         return buffer.ToArray();
     }
 
+    /// <summary>
+    /// The access for opening one book by id: admins also reach ignored files (the ignored files list links to them), everybody else
+    /// gets 404 for them as for a missing book. Never use it for lists.
+    /// </summary>
+    public static LibraryAccess ById(AuthenticatedUser user) => user.IsAdmin ? user.Access.WithIgnored() : user.Access;
+
     /// <summary>Komga hides file paths from non-admins: series url "", book url = file name, library root ""</summary>
     public static SeriesDto Restrict(SeriesDto series, AuthenticatedUser user) => user.IsAdmin ? series : series with { Url = "" };
 

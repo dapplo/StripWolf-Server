@@ -7,7 +7,7 @@ using StripWolf.Server.Reading;
 namespace StripWolf.Server.Scanning;
 
 /// <summary>The single background worker: runs queued tasks one at a time until shutdown (cancellation stops the running task)</summary>
-public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, SyncRepository sync, Database database, ILogger<TaskWorker> logger) : BackgroundService
+public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, SyncRepository sync, Database database, IServiceProvider services, ILogger<TaskWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -66,7 +66,12 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, SyncRepo
             case HashLibraryTask hash:
                 await scanner.HashAsync(hash.LibraryId, cancellationToken);
                 break;
+            case ConvertLibraryTask convert:
+                // resolved here: the conversion service depends on the scanner, which depends on the task queue
+                await services.GetRequiredService<Conversion.ConversionService>().QueueLibraryAsync(convert.LibraryId, cancellationToken);
+                break;
             case MaintenanceTask:
+                await services.GetRequiredService<Conversion.ConversionService>().PruneAheadOfTimeAsync(cancellationToken);
                 var pruned = await sync.PruneAsync(TimeSpan.FromDays(30), cancellationToken: cancellationToken);
                 await database.OptimizeAsync(cancellationToken);
                 logger.LogInformation("Maintenance: pruned {Count} change log rows", pruned);
@@ -101,6 +106,11 @@ public sealed class Scheduler(
                 if (options.ScanOnStartup || library.ScanOnStartup)
                 {
                     queue.Enqueue(new ScanLibraryTask(library.Id));
+                }
+                if (options.ConvertOnScan || library.ConvertToCbz)
+                {
+                    // resume the conversions a restart interrupted (books converted already are skipped); low priority, after the scans
+                    queue.Enqueue(new ConvertLibraryTask(library.Id));
                 }
             }
 

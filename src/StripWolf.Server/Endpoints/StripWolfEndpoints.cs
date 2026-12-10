@@ -9,6 +9,7 @@ using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
 using StripWolf.Server.Security;
+using StripWolf.Server.Uploads;
 
 namespace StripWolf.Server.Endpoints;
 
@@ -35,12 +36,23 @@ public static class StripWolfEndpoints
     {
         var group = app.MapGroup("/api/stripwolf/v1");
 
-        group.MapGet("/capabilities", (StripWolfOptions options) => TypedResults.Ok(new CapabilitiesDto(
-            "StripWolf",
-            UserEndpoints.Version,
-            1,
-            [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch],
-            new CapabilitiesLimitsDto(SyncRepository.DefaultLimit, SyncMaxLimit, ThumbnailBatchMaxItems, ReadProgressBatchMaxItems, options.ThumbnailUploadMaxBytes))));
+        group.MapGet("/capabilities", async (HttpContext context, StripWolfOptions options, UploadService uploads) =>
+        {
+            var targets = await uploads.UploadLibrariesAsync(context.CurrentUser(), context.RequestAborted);
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(new CapabilitiesDto(
+                "StripWolf",
+                UserEndpoints.Version,
+                1,
+                Core.Pdf.PdfService.IsAvailable
+                    ? [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
+                        StripWolfFeatures.PdfPages, StripWolfFeatures.CbzConversion, StripWolfFeatures.Pairing]
+                    : [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
+                        StripWolfFeatures.CbzConversion, StripWolfFeatures.Pairing],
+                new CapabilitiesLimitsDto(SyncRepository.DefaultLimit, SyncMaxLimit, ThumbnailBatchMaxItems, ReadProgressBatchMaxItems, options.ThumbnailUploadMaxBytes),
+                new UploadCapabilitiesDto(targets.Select(library => library.Id).ToList(), uploads.MaxBytes, uploads.ChunkBytes, Math.Max(1, options.UploadSessionsPerUser)),
+                PairingEndpoints.PublicUrl(options)));
+        });
 
         group.MapGet("/sync", async (HttpContext context, SyncRepository sync) =>
         {

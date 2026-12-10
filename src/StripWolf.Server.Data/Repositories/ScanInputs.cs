@@ -43,10 +43,57 @@ public sealed record MediaAnalysis(
     string Comment,
     IReadOnlyList<MediaPageInput> Pages,
     bool EpubDivinaCompatible = false,
-    bool EpubIsKepub = false);
+    bool EpubIsKepub = false,
+    string? ContentKind = null);
 
-/// <summary>One analyzed page: archive entry name, media type, dimensions and size when known</summary>
-public sealed record MediaPageInput(string FileName, string MediaType, int? Width, int? Height, long? FileSize, string FileHash = "");
+/// <summary>
+/// One analyzed page: archive entry name, media type, dimensions and size when known, and what ComicInfo's <c>Pages</c> says about
+/// it: normalized page types (space separated), double page, bookmark
+/// </summary>
+public sealed record MediaPageInput(string FileName, string MediaType, int? Width, int? Height, long? FileSize, string FileHash = "",
+    string? PageType = null, bool DoublePage = false, string? Bookmark = null);
+
+/// <summary>
+/// ComicInfo's information about one stored page (metadata refresh without a new analysis): applied to the page with this 1-based
+/// number; <see cref="Width"/>/<see cref="Height"/> only fill dimensions the server did not measure
+/// </summary>
+public sealed record PageMetadataInput(int Number, string? PageType, bool DoublePage, string? Bookmark, int? Width, int? Height);
+
+/// <summary>Outcome of <see cref="ScanRepository.ApplyPageMetadataAsync"/>: the cover page (first FrontCover, else 1) before and after</summary>
+public sealed record PageMetadataResult(bool Found, int PreviousCoverPage, int CoverPage);
+
+/// <summary>
+/// The ComicInfo.xml values stored besides Komga's book metadata (table <c>book_comicinfo</c> and the character, team and location
+/// lists). Read-only: replaced as a whole whenever the file's ComicInfo is read. See docs/comicinfo.md.
+/// </summary>
+public sealed record ComicInfoInput
+{
+    public string? Series { get; init; }
+    public int? Volume { get; init; }
+    public int? Count { get; init; }
+    public string? AlternateSeries { get; init; }
+    public string? AlternateNumber { get; init; }
+    public int? AlternateCount { get; init; }
+    public string? StoryArc { get; init; }
+    public string? StoryArcNumber { get; init; }
+    public string? SeriesGroup { get; init; }
+    public string? Imprint { get; init; }
+    public string? Format { get; init; }
+    public string? Notes { get; init; }
+    public string? ScanInformation { get; init; }
+    public string? Review { get; init; }
+    public decimal? CommunityRating { get; init; }
+    public string? BlackAndWhite { get; init; }
+    public string? Manga { get; init; }
+    public string? AgeRating { get; init; }
+    public string? LanguageIso { get; init; }
+    public string? Gtin { get; init; }
+    public string? MainCharacterOrTeam { get; init; }
+    public int? PageCount { get; init; }
+    public IReadOnlyList<string> Characters { get; init; } = [];
+    public IReadOnlyList<string> Teams { get; init; } = [];
+    public IReadOnlyList<string> Locations { get; init; } = [];
+}
 
 /// <summary>
 /// Book metadata read from the file (ComicInfo.xml). Null fields were not present and keep the stored value; present fields

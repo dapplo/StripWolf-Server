@@ -13,8 +13,23 @@ public sealed record LibraryAccess
         Restrictions = restrictions;
     }
 
-    /// <summary>Everything (admins, background tasks)</summary>
+    /// <summary>Everything in the catalogue (admins); ignored files (<c>book.ignored_reason</c>) stay out, as for every user</summary>
     public static LibraryAccess All { get; } = new(null, ContentRestrictions.None);
+
+    /// <summary>
+    /// Everything, ignored files included: background work on files (analysis, hashing, conversion) and an admin opening an ignored
+    /// file by id. Never for lists.
+    /// </summary>
+    public static LibraryAccess System { get; } = new(null, ContentRestrictions.None) { IncludeIgnored = true };
+
+    /// <summary>
+    /// True: ignored files (books with an <c>ignored_reason</c>, series of only such books) are visible too. False for every list and
+    /// for non-admins, so an ignored file behaves like a missing one.
+    /// </summary>
+    public bool IncludeIgnored { get; private init; }
+
+    /// <summary>This access with ignored files visible (an admin opening one by id)</summary>
+    public LibraryAccess WithIgnored() => IncludeIgnored ? this : new LibraryAccess(LibraryIds, Restrictions) { IncludeIgnored = true };
 
     /// <summary>Only these libraries (an empty set sees nothing)</summary>
     public static LibraryAccess Only(IEnumerable<string> libraryIds, ContentRestrictions? restrictions = null)
@@ -41,8 +56,8 @@ public sealed record LibraryAccess
     {
         var libraries = LibraryIds is null ? "*" : string.Join(',', LibraryIds.Order(StringComparer.Ordinal));
         var r = Restrictions;
-        return string.Create(System.Globalization.CultureInfo.InvariantCulture,
-            $"{libraries}|{r.AgeRestriction}|{r.AgeAllowOnly}|{string.Join(',', r.LabelsAllow.Order(StringComparer.Ordinal))}|{string.Join(',', r.LabelsExclude.Order(StringComparer.Ordinal))}");
+        return string.Create(global::System.Globalization.CultureInfo.InvariantCulture,
+            $"{(IncludeIgnored ? "+" : "")}{libraries}|{r.AgeRestriction}|{r.AgeAllowOnly}|{string.Join(',', r.LabelsAllow.Order(StringComparer.Ordinal))}|{string.Join(',', r.LabelsExclude.Order(StringComparer.Ordinal))}");
     }
 
     /// <summary>The intersection of this access with a library filter (e.g. <c>library_id</c> query parameters)</summary>
@@ -57,7 +72,7 @@ public sealed record LibraryAccess
         {
             set.IntersectWith(LibraryIds);
         }
-        return new LibraryAccess(set, Restrictions);
+        return new LibraryAccess(set, Restrictions) { IncludeIgnored = IncludeIgnored };
     }
 }
 

@@ -29,7 +29,7 @@ X-Komga-Email: admin@example.com
 X-Komga-Password: a-long-password
 ```
 
-**200** with the new user (`UserDto`, all roles). The email must be valid and the password at least `MinPasswordLength` (8) characters, otherwise **400**. Once a user exists every further claim is **400**, so claim the server right after starting it.
+**200** with the new user (`UserDto`, all roles, `UPLOAD` and `BOOK_REPLACE` included). The email must be valid and the password at least `MinPasswordLength` (8) characters, otherwise **400**. Once a user exists every further claim is **400**, so claim the server right after starting it.
 
 ## Browser sign-in
 
@@ -121,6 +121,10 @@ Content-Type: application/json
 {"id":"0SFXV7Z3W9Q1K","userId":"0SFXV7V0WNQGA","key":"4f0c...64 hex characters...","comment":"StripWolf on my tablet","createdDate":"2026-12-10T00:21:40Z","lastModifiedDate":"2026-12-10T00:21:40Z"}
 ```
 
+The StripWolf app usually gets its key by **pairing** instead: the account page shows a QR code (or a short code to type), and
+the app redeems it at `POST /api/stripwolf/v1/pairing/redeem` for a key with the comment "StripWolf on <device>"
+(`docs/stripwolf-api.md`, "Pairing").
+
 The key is shown only in this response (sent with `Cache-Control: no-store`, never compressed). The server stores only an HMAC of it. `GET /api/v2/users/me/api-keys` lists the keys with the secret redacted; `DELETE /api/v2/users/me/api-keys/{id}` revokes one (204).
 
 Use it:
@@ -130,13 +134,27 @@ GET /api/v1/series?page=0&size=20&sort=metadata.titleSort,asc
 X-API-Key: 4f0c...
 ```
 
+## Roles
+
+`UserDto.roles` holds Komga's roles (`ADMIN`, `FILE_DOWNLOAD`, `PAGE_STREAMING`, `KOBO_SYNC`, `KOREADER_SYNC`; `USER` is implicit
+and always reported) plus two of StripWolf's. Admins set them with `POST /api/v2/users` and `PATCH /api/v2/users/{id}` (`roles`,
+case-insensitive; an unknown role is **400**). A user created without `roles` has none of them; the claimed first admin has all.
+
+| StripWolf role | Allows | Admins |
+|---|---|---|
+| `UPLOAD` | uploads of new books into writable libraries; deleting one's own uploads | always allowed |
+| `BOOK_REPLACE` | only together with `UPLOAD`: an upload that names a book it replaces (`replacesBookId`, any book the user can see, in any library: the upload becomes a new book and the original is only hidden, never changed or deleted; `docs/stripwolf-api.md`, "Replacing a file") | always allowed |
+
+Neither is granted by default, and `UPLOAD` does not imply `BOOK_REPLACE`. Roles are read with the user on every request, so a
+role taken away counts at once (an upload session started with `BOOK_REPLACE` is refused at `complete` once the role is gone).
+
 ## Failures
 
 | Situation | Answer |
 |---|---|
 | No or wrong credentials | **401**, Komga error body `{"timestamp","status":401,"error":"Unauthorized","message","path"}`, `WWW-Authenticate: Basic realm="Realm"` unless the request has `X-Requested-With: XMLHttpRequest` |
 | Too many failed sign-ins from one address or for one account | **429** with `Retry-After: <seconds>`; while blocked, credentials are not even checked. 5 attempts are free, then the delay doubles (at most 15 minutes per address, 1 minute per account) |
-| Authenticated, but the role is missing (`ADMIN`, `FILE_DOWNLOAD` for `/file`, `PAGE_STREAMING` for pages) | **403** |
+| Authenticated, but the role is missing (`ADMIN`, `FILE_DOWNLOAD` for `/file`, `PAGE_STREAMING` for pages, `UPLOAD` for uploads and file deletion, `UPLOAD` and `BOOK_REPLACE` for an upload that replaces a book) | **403** |
 | Cookie request with an unsafe method and no `X-Requested-With` | **403** |
 | An item in a library the user may not see | **404**, exactly like a missing one |
 | Any unknown `/api/...` path | **401** when anonymous, **404** JSON when authenticated |

@@ -1,0 +1,301 @@
+@page "/upload"
+@inherits AppComponent
+@inject UploadQueue Queue
+@using StripWolf.Server.Contracts.StripWolf
+
+<PageTitle>@Text.UploadTitle · @Text.AppName</PageTitle>
+
+<div class="page-head">
+    <h1 tabindex="-1">@Text.UploadTitle</h1>
+</div>
+
+@if (!Session.HasUploadRole)
+{
+    <div class="empty">@Text.UploadNotAllowed</div>
+}
+else if (_libraries.Count == 0)
+{
+    <div class="empty">@Text.UploadNoLibrary</div>
+}
+else if (ReplaceId is not null && _replaceBook is null && !_replaceRefused)
+{
+    <div class="panel" aria-hidden="true"><div class="skeleton line"></div><div class="skeleton line short"></div></div>
+}
+else if (_replaceRefused)
+{
+    <div class="empty">@Text.ErrorForbidden</div>
+}
+else
+{
+    <section class="panel upload-form" aria-label="@Text.UploadTitle">
+        @if (_replaceBook is { } original)
+        {
+            <p class="upload-replacing"><Icon Name="refresh" /> <span>@Text.Replacing(original.Metadata.Title)</span> <a href="@($"book/{Esc(original.Id)}")">@Text.OpenBook</a></p>
+            <p class="muted" data-testid="replace-explained">@Text.ReplaceExplained</p>
+        }
+        else
+        {
+            <p class="muted">@Text.UploadIntro</p>
+        }
+        <div class="grid-2">
+            <div class="field">
+                <label for="upload-library">@Text.UploadLibrary</label>
+                <select id="upload-library" value="@_libraryId" @onchange="LibraryChangedAsync">
+                    @foreach (var library in _libraries)
+                    {
+                        <option value="@library.Id">@library.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label for="upload-series">@Text.UploadSeries</label>
+                <input id="upload-series" list="upload-folders" @bind="_series" @bind:event="oninput" maxlength="150" autocomplete="off"
+                       aria-describedby="upload-series-hint" />
+                <datalist id="upload-folders">
+                    @foreach (var folder in _folders)
+                    {
+                        <option value="@folder"></option>
+                    }
+                </datalist>
+                <span id="upload-series-hint" class="hint">@(_replaceBook is null ? Text.UploadSeriesHint : Text.UploadSeriesKeep)</span>
+            </div>
+        </div>
+        <div class="dropzone" @ref="_zone">
+            <Icon Name="upload" />
+            <span class="dropzone-text">@Text.UploadDrop</span>
+            <input id="upload-files" class="visually-hidden" type="file" multiple="@(_replaceBook is null)" @ref="_input"
+                   accept="@string.Join(",", UploadQueue.Extensions)" />
+            <label for="upload-files" class="btn primary">@(_replaceBook is null ? Text.UploadPick : Text.UploadPickOne)</label>
+            @if (_capabilities is { } caps)
+            {
+                <span class="hint">@Text.UploadLimit(caps.MaxFileBytes)</span>
+            }
+        </div>
+    </section>
+}
+
+@if (Queue.Items.Count > 0 || (Session.HasUploadRole && _libraries.Count > 0))
+{
+    <section class="section" aria-labelledby="upload-queue">
+        <div class="page-head">
+            <h2 id="upload-queue">@Text.QueueHeading</h2>
+            @if (Queue.Items.Any(i => i.State == UploadState.Done || (i.State == UploadState.Failed && !i.CanRetry)))
+            {
+                <button type="button" class="btn small" @onclick="Queue.ClearFinished">@Text.ClearFinished</button>
+            }
+        </div>
+        @if (Queue.Items.Count == 0)
+        {
+            <p class="muted">@Text.UploadQueueEmpty</p>
+        }
+        else
+        {
+            <ul class="upload-list">
+                @foreach (var item in Queue.Items)
+                {
+                    <li class="upload-item @StateClass(item.State)" @key="item.Key">
+                        <div class="upload-row">
+                            <span class="upload-name ellipsis" title="@item.FileName">@item.FileName</span>
+                            <span class="upload-state small">@Text.UploadStateName(item.State)</span>
+                        </div>
+                        @if (item.Error is { } error)
+                        {
+                            <p class="error-text small upload-error" role="alert">@error</p>
+                        }
+                        @if (item.State != UploadState.Failed || item.Sent > 0)
+                        {
+                            <progress max="@item.Size" value="@(item.State == UploadState.Done ? item.Size : item.Sent)" aria-label="@item.FileName"></progress>
+                        }
+                        <div class="upload-row">
+                            <span class="muted small">@(item.State == UploadState.Failed && item.Sent == 0 ? Text.Bytes(item.Size) : Text.UploadProgress(item.State == UploadState.Done ? item.Size : item.Sent, item.Size)) · @LibraryName(item.LibraryId)@(item.Series is null ? "" : " / " + item.Series)</span>
+                            <span class="spacer"></span>
+                            @switch (item.State)
+                            {
+                                case UploadState.Queued or UploadState.Uploading:
+                                    <button type="button" class="btn small" @onclick="() => Queue.PauseAsync(item)"><Icon Name="pause" /> @Text.Pause</button>
+                                    break;
+                                case UploadState.Paused:
+                                    <button type="button" class="btn small" @onclick="() => Queue.Resume(item)"><Icon Name="play" /> @Text.Resume</button>
+                                    break;
+                                case UploadState.Failed when item.CanRetry:
+                                    <button type="button" class="btn small" @onclick="() => Queue.Resume(item)"><Icon Name="refresh" /> @Text.Retry</button>
+                                    break;
+                                case UploadState.Done when item.Book is { } book:
+                                    <a class="btn small primary" href="@($"book/{Esc(book.Id)}")"><Icon Name="book" /> @Text.OpenBook</a>
+                                    break;
+                            }
+                            @if (item.State is UploadState.Failed && !item.CanRetry)
+                            {
+                                <button type="button" class="btn small" @onclick="() => Queue.CancelAsync(item)"><Icon Name="close" /> @Text.Remove</button>
+                            }
+                            else if (item.State is not UploadState.Done and not UploadState.Verifying)
+                            {
+                                <button type="button" class="btn small danger" @onclick="() => Queue.CancelAsync(item)"><Icon Name="close" /> @Text.Cancel</button>
+                            }
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+}
+
+@if (_confirm is { } pending && _replaceBook is { } replaced)
+{
+    <ConfirmDialog Title="@Text.ReplaceTitle" ConfirmLabel="@Text.ReplaceConfirm"
+                   Message="@Text.ReplaceMessage(replaced.Metadata.Title, pending.Name)"
+                   OnCancel="CancelReplaceAsync" OnConfirm="ConfirmReplace" />
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "replace")] public string? ReplaceId { get; set; }
+
+    private List<LibraryDto> _libraries = [];
+    private string _libraryId = "";
+    private string _series = "";
+    private List<string> _folders = [];
+    private UploadCapabilitiesDto? _capabilities;
+    private BookDto? _replaceBook;
+    private BookFileStateDto? _replaceState;
+    private bool _replaceRefused;
+    private PickedFile? _confirm;
+    private ElementReference _zone;
+    private ElementReference _input;
+    private IJSObjectReference? _picker;
+    private DotNetObjectReference<Upload>? _self;
+    private bool _pickerInstalled;
+
+    private static string Esc(string v) => Uri.EscapeDataString(v);
+
+    protected override async Task OnInitializedAsync()
+    {
+        Queue.Changed += OnQueueChanged;
+        _capabilities = await Queue.CapabilitiesAsync(reload: true);
+        var allowed = _capabilities?.LibraryIds.ToHashSet() ?? [];
+        _libraries = Session.UploadLibraries.Where(l => allowed.Contains(l.Id)).ToList();
+        if (ReplaceId is { } id)
+        {
+            if (!Session.CanReplaceBooks)
+            {
+                _replaceRefused = true;
+                return;
+            }
+            var token = Token;
+            await TryAsync(async () =>
+            {
+                _replaceBook = await Api.BookAsync(id, token);
+                _replaceState = await Api.BookFileStateAsync(id, token);
+            });
+            if (_replaceBook is null || _replaceState is not { CanReplace: true })
+            {
+                _replaceRefused = true;
+                return;
+            }
+        }
+        if (_libraries.Count > 0)
+        {
+            // a replacement goes into the original's library when the user can upload there, else into a writable library of their choice
+            _libraryId = _libraries.FirstOrDefault(l => l.Id == _replaceState?.LibraryId)?.Id ?? _libraries[0].Id;
+            await LoadFoldersAsync();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // the drop zone appears once the libraries are known: install the picker on the first render that has it
+        if (_pickerInstalled || string.IsNullOrEmpty(_zone.Id))
+        {
+            return;
+        }
+        _pickerInstalled = true;
+        if (await Queue.ModuleAsync() is { } module)
+        {
+            _self = DotNetObjectReference.Create(this);
+            try
+            {
+                _picker = await module.InvokeAsync<IJSObjectReference>("installPicker", _input, _zone, _self);
+            }
+            catch (JSException)
+            {
+                _picker = null;
+            }
+        }
+    }
+
+    private async Task LibraryChangedAsync(ChangeEventArgs e)
+    {
+        _libraryId = e.Value?.ToString() ?? "";
+        await LoadFoldersAsync();
+    }
+
+    private async Task LoadFoldersAsync()
+    {
+        _folders = [];
+        if (_libraryId.Length == 0)
+        {
+            return;
+        }
+        var token = Token;
+        await TryAsync(async () => _folders = [.. (await Api.LibraryFoldersAsync(_libraryId, token))?.Folders ?? []]);
+    }
+
+    [JSInvokable]
+    public async Task FilesAdded(string[] keys, string[] names, long[] sizes)
+    {
+        var files = keys.Select((key, i) => new PickedFile(key, i < names.Length ? names[i] : "", i < sizes.Length ? sizes[i] : 0)).ToList();
+        if (files.Count == 0 || _libraryId.Length == 0)
+        {
+            return;
+        }
+        if (_replaceBook is not null)
+        {
+            // one file replaces one book: ask first, let go of the rest
+            foreach (var extra in files.Skip(1).Append(_confirm).OfType<PickedFile>())
+            {
+                await Interop.CallOnAsync(await Queue.ModuleAsync(), "forget", extra.Key);
+            }
+            _confirm = files[0];
+            StateHasChanged();
+            return;
+        }
+        Queue.Add(files, _libraryId, _series, null);
+    }
+
+    private void ConfirmReplace()
+    {
+        if (_confirm is { } file && _replaceBook is { } book)
+        {
+            Queue.Add([file], _libraryId, _series, book.Id);
+        }
+        _confirm = null;
+    }
+
+    private async Task CancelReplaceAsync()
+    {
+        if (_confirm is { } file)
+        {
+            await Interop.CallOnAsync(await Queue.ModuleAsync(), "forget", file.Key);
+        }
+        _confirm = null;
+    }
+
+    private string LibraryName(string id) => Session.LibraryName(id);
+
+    private static string StateClass(UploadState state) => state switch
+    {
+        UploadState.Done => "done",
+        UploadState.Failed => "failed",
+        UploadState.Paused => "paused",
+        _ => "",
+    };
+
+    private void OnQueueChanged() => InvokeAsync(StateHasChanged);
+
+    public override void Dispose()
+    {
+        Queue.Changed -= OnQueueChanged;
+        _ = Interop.DisposeObjectAsync(_picker);
+        _self?.Dispose();
+        base.Dispose();
+    }
+}

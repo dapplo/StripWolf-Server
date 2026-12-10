@@ -50,7 +50,7 @@ internal static class Writes
         insert.ExecuteNonQuery();
     }
 
-    /// <summary>Re-indexes a book for full-text search (title, file name, number, ISBN, tags, authors)</summary>
+    /// <summary>Re-indexes a book for full-text search (title, file name, number, ISBN, tags, authors; ComicInfo characters, teams, locations, story arc)</summary>
     public static void IndexBook(DbSession session, string bookId)
     {
         var doc = EnsureDoc(session, "book", bookId);
@@ -63,6 +63,10 @@ internal static class Writes
                    bm.number || ' ' || bm.isbn
                    || COALESCE((SELECT ' ' || group_concat(tag, ' ') FROM book_tag WHERE book_id = $b), '')
                    || COALESCE((SELECT ' ' || group_concat(name, ' ') FROM book_author WHERE book_id = $b), '')
+                   || COALESCE((SELECT ' ' || group_concat(name, ' ') FROM book_character WHERE book_id = $b), '')
+                   || COALESCE((SELECT ' ' || group_concat(name, ' ') FROM book_team WHERE book_id = $b), '')
+                   || COALESCE((SELECT ' ' || group_concat(name, ' ') FROM book_location WHERE book_id = $b), '')
+                   || COALESCE((SELECT ' ' || story_arc FROM book_comicinfo WHERE book_id = $b AND story_arc IS NOT NULL), '')
             FROM book b JOIN book_metadata bm ON bm.book_id = b.id WHERE b.id = $b
             """);
         insert.P("$r", doc).P("$b", bookId);
@@ -85,11 +89,11 @@ internal static class Writes
         var delete = session.Command("DELETE FROM read_progress_series WHERE series_id = $s AND ($u IS NULL OR user_id = $u)");
         delete.P("$s", seriesId).P("$u", userId);
         delete.ExecuteNonQuery();
-        var insert = session.Command("""
+        var insert = session.Command($"""
             INSERT INTO read_progress_series (user_id, series_id, read_count, in_progress_count, most_recent_read_date)
             SELECT r.user_id, b.series_id, SUM(r.completed = 1), SUM(r.completed = 0), MAX(r.read_date)
             FROM book b JOIN read_progress r ON r.book_id = b.id
-            WHERE b.series_id = $s AND b.deleted_date IS NULL AND ($u IS NULL OR r.user_id = $u)
+            WHERE b.series_id = $s AND b.deleted_date IS NULL AND {SupersedeSql.Counted("b")} AND ($u IS NULL OR r.user_id = $u)
             GROUP BY r.user_id, b.series_id
             """);
         insert.P("$s", seriesId).P("$u", userId);

@@ -211,4 +211,91 @@ public class EditFieldTests
         var field = new EditField("", false) { Value = "Site | https://x.example/a|b\nhttps://y.example\n\n" };
         Assert.Equal([("Site", "https://x.example/a|b"), ("", "https://y.example")], field.Pairs);
     }
+
+}
+
+/// <summary>ComicInfo in the reader: declared double pages, skipped pages, bookmarks, thumbnail labels</summary>
+public class ComicInfoReaderTests
+{
+    private static List<PageSize> Portrait(int count) => Enumerable.Repeat(new PageSize(1200, 1800), count).ToList();
+
+    private static List<PageSize> Typed(params (int W, int H, bool Double, string? Type)[] pages) => ReaderPages.Layout(pages.ToList(), skipAds: false);
+
+    [Fact]
+    public void Declared_double_pages_are_spreads_before_the_size_guess()
+    {
+        // page 3 is portrait but declared a double page; page 6 is landscape without a declaration (the guess still applies)
+        var pages = Typed((1200, 1800, false, null), (1200, 1800, false, null), (1200, 1800, true, null), (1200, 1800, false, null),
+            (1200, 1800, false, null), (2400, 1800, false, null), (1200, 1800, false, null));
+        Assert.True(pages[2].IsSpread);
+        Assert.False(pages[2].IsWide);
+        Assert.True(pages[5].IsSpread);
+        var spreads = Spreads.Build(pages, doublePage: true, coverAlone: true);
+        Assert.Equal([[1], [2], [3], [4, 5], [6], [7]], spreads);
+        // single mode is unaffected
+        Assert.Equal(7, Spreads.Build(pages, doublePage: false, coverAlone: true).Count);
+    }
+
+    [Fact]
+    public void Deleted_pages_are_always_skipped_and_ads_on_request()
+    {
+        (int, int, bool, string?)[] input =
+        [
+            (1, 1, false, "FrontCover"), (1, 1, false, "Story"), (1, 1, false, "Deleted"), (1, 1, false, "Story Advertisement"),
+            (1, 1, false, "advertisement"), (1, 1, false, "Story"), (1, 1, false, "BackCover"),
+        ];
+        var withAds = ReaderPages.Layout(input, skipAds: false);
+        Assert.Equal([1, 2, 4, 5, 6, 7], Spreads.Build(withAds, false, true).Select(s => s[0]));
+        var noAds = ReaderPages.Layout(input, skipAds: true);
+        Assert.Equal([1, 2, 6, 7], Spreads.Build(noAds, false, true).Select(s => s[0]));
+        // double mode pairs across skipped pages, the first shown page alone
+        Assert.Equal([[1], [2, 6], [7]], Spreads.Build(noAds, doublePage: true, coverAlone: true));
+
+        // a skipped page maps to the next shown one; past the end to the last spread
+        var spreads = Spreads.Build(noAds, false, true);
+        Assert.Equal(2, Spreads.IndexOf(spreads, 3));
+        Assert.Equal(2, Spreads.IndexOf(spreads, 5));
+        Assert.Equal(3, Spreads.IndexOf(spreads, 99));
+        Assert.Equal([6, 7, 1], Spreads.PreloadPages(spreads, 1, 7));
+    }
+
+    [Fact]
+    public void A_book_of_only_skipped_pages_stays_readable()
+    {
+        var pages = ReaderPages.Layout([(1, 1, false, "Deleted"), (1, 1, false, "Deleted")], skipAds: true);
+        Assert.All(pages, page => Assert.False(page.Hidden));
+        Assert.Equal(2, Spreads.Build(pages, false, true).Count);
+    }
+
+    [Fact]
+    public void Bookmarks_are_listed_in_page_order_and_lead_to_their_page()
+    {
+        var bookmarks = ReaderPages.Bookmarks([(9, "Chapter Two "), (1, null), (3, "Chapter One"), (5, "  ")]);
+        Assert.Equal([new ReaderBookmark(3, "Chapter One"), new ReaderBookmark(9, "Chapter Two")], bookmarks);
+
+        var spreads = Spreads.Build(Portrait(10), doublePage: true, coverAlone: true);
+        Assert.Equal([2, 3], spreads[Spreads.IndexOf(spreads, bookmarks[0].Page)]);
+        Assert.Equal([8, 9], spreads[Spreads.IndexOf(spreads, bookmarks[1].Page)]);
+
+        Assert.Equal(0, ReaderPages.SliderPosition(1, 10));
+        Assert.Equal(1, ReaderPages.SliderPosition(10, 10));
+        Assert.Equal(0.5, ReaderPages.SliderPosition(6, 11));
+        Assert.Equal(0, ReaderPages.SliderPosition(1, 1));
+        Assert.Equal(ReaderAction.Bookmarks, ReaderInput.Key("b", false, ReaderDirection.LeftToRight));
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("Story", null)]
+    [InlineData("Story Advertisement", "Advertisement")]
+    [InlineData("FrontCover", "FrontCover")]
+    [InlineData("Letters Editorial", "Letters")]
+    public void Thumbnails_are_labelled_with_the_first_non_story_type(string? types, string? label) => Assert.Equal(label, ReaderPages.LabelType(types));
+
+    [Fact]
+    public void Skip_ads_is_off_by_default_and_kept_by_normalization()
+    {
+        Assert.False(new ReaderSettings().SkipAds);
+        Assert.True((new ReaderSettings { SkipAds = true }).Normalized().SkipAds);
+    }
 }

@@ -3,7 +3,19 @@
 A Playwright script that drives the real browser client against a running, published server: claim, sign-in, a library
 scan, home, the library grid with filters and sorting, series and book pages, the reader (keys, click zones, double
 page, right-to-left, continuous, progress resume, next book), search, collections and read lists, the metadata editors,
-the account page (password change, API key), a restricted user and sign-out, with screenshots at 1280x800 and 390x844.
+the account page (password change, API key), connecting the app by pairing (the QR code decoded from the page's SVG by `qrdecode.js`, the short code, redeeming it over HTTP, "Connected", the key's revocation), a restricted user and sign-out, ComicInfo page data (types, a declared double
+page, bookmarks, a FrontCover that is not the first image, the book details block and the character search), uploads (a
+writable library created by the server, the Upload role in the users admin and the Replace books role off by default, a ~30 MB comic sent in chunks with pause and
+resume, a file refused by name and one refused by content, replacing a book of the writable library (the original file kept
+unchanged and hidden, the new file in its place) and bringing it back, replacing a book of the read-only
+library and bringing it back, deleting files, the upload page on a phone), PDFs and EPUBs (a library of a comic PDF, a
+text PDF, a comic EPUB and a text EPUB: the text books kept out of the catalogue and listed on the "Ignored files" page
+(filters, download link, "Treat as comic" and undo, the page on a phone), the format labels, the PDF and the EPUB in the reader, the text EPUB's download-only
+note, "Download as CBZ" with the ComicInfo.xml and bookmarks checked, the original still sent by the Komga download, and
+the conversions ahead of time into the cache and the "Conversions" admin page, the library editor preselecting the writable
+library as conversion target, the library option `convertToCbz` storing CBZs in the writable library that supersede their sources,
+once), with
+screenshots at 1280x800 and 390x844.
 
 Every step fails on a console error, a CSP violation, a failed request or an HTTP error that the step did not provoke on
 purpose (`allow(status, pathPattern)` in `steps.js` lists the expected ones, each with the reason).
@@ -13,7 +25,9 @@ It is not part of `dotnet test`: it needs a published server, a generated librar
 ## Run
 
 ```sh
-# 1. a library: 4 generated series (19 CBZ with ComicInfo, a manga, spreads), the CBR/CB7 fixtures, a PDF, and a kids library
+# 1. a library: 4 generated series (19 CBZ with ComicInfo, a manga, spreads, one book with a ComicInfo <Pages> list), the CBR/CB7 fixtures, a PDF without pages, and a kids library;
+#    plus /tmp/e2e-lib/upload-src (files for the upload step) and /tmp/e2e-lib/docs (PDFs and EPUBs, written with tests/Shared/TestDocuments.cs).
+#    The run creates the writable library /tmp/e2e-lib/uploads itself.
 dotnet run --project tests/e2e/libgen -c Release -- /tmp/e2e-lib/comics /tmp/e2e-lib/kids tests/StripWolf.Server.Tests/Core/Fixtures
 
 # 2. a fresh server (an unclaimed data directory) that may read /tmp/e2e-lib
@@ -28,4 +42,4 @@ node tests/e2e/e2e.js http://127.0.0.1:5280 /tmp/e2e-lib/comics /tmp/e2e-lib/kid
 state from earlier ones, so keep the prefix they need). The exit code is 0 only when every step passed and no problem
 was recorded; a failing step leaves `/tmp/e2e-fail-<step>.png`.
 
-The run claims the server, so start each run with an empty data directory.
+The run claims the server and creates `/tmp/e2e-lib/uploads`, so start each run with an empty data directory and without that folder.

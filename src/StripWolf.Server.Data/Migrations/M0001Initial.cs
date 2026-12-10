@@ -1,6 +1,9 @@
 namespace StripWolf.Server.Data.Migrations;
 
-/// <summary>The initial schema (see docs/data-layer.md for the design)</summary>
+/// <summary>
+/// The initial schema (see docs/data-layer.md for the design). Until the first release this migration is edited in place; from
+/// then on every schema change is a new numbered migration.
+/// </summary>
 internal static class M0001Initial
 {
     public static readonly Migration Migration = new(1, "initial", """
@@ -39,6 +42,16 @@ internal static class M0001Initial
             hash_koreader INTEGER NOT NULL DEFAULT 0,
             analyze_dimensions INTEGER NOT NULL DEFAULT 1,
             oneshots_directory TEXT NULL,
+            -- 1: the server may store uploaded files under the root (a "write catalogue"); 0: read-only, the server never writes there
+            writable INTEGER NOT NULL DEFAULT 0,
+            -- convert_to_cbz: PDFs and comic EPUBs are converted to CBZ at analysis and stored as books of this writable library
+            -- (NULL: next to the original, which needs this library to be writable); convert_text_books: text PDFs too
+            convert_target_library_id TEXT NULL REFERENCES library (id) ON DELETE SET NULL,
+            convert_text_books INTEGER NOT NULL DEFAULT 0,
+            -- 0: text books (TEXT PDFs and EPUBs) are kept out of the catalogue and listed as ignored files; 1: listed like comics
+            include_text_books INTEGER NOT NULL DEFAULT 0,
+            -- end of the last completed scan (the "last seen" of the files on the ignored files list)
+            last_scan_date TEXT NULL,
             unavailable_date TEXT NULL,
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL
@@ -52,6 +65,8 @@ internal static class M0001Initial
             file_last_modified TEXT NOT NULL,
             book_count INTEGER NOT NULL DEFAULT 0,
             oneshot INTEGER NOT NULL DEFAULT 0,
+            -- 1: every book of the series is an ignored file (book.ignored_reason): the series is not part of the catalogue
+            ignored INTEGER NOT NULL DEFAULT 0,
             deleted_date TEXT NULL,
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL
@@ -165,9 +180,25 @@ internal static class M0001Initial
             file_hash TEXT NOT NULL DEFAULT '',
             oneshot INTEGER NOT NULL DEFAULT 0,
             deleted_date TEXT NULL,
+            -- uploads: who stored the file through the API and when (null for files found by the scanner)
+            uploaded_by TEXT NULL REFERENCES "user" (id) ON DELETE SET NULL,
+            uploaded_date TEXT NULL,
+            -- an upload (or a CBZ conversion) that replaces a book: the original is hidden while this book is not deleted
+            supersedes_book_id TEXT NULL REFERENCES book (id) ON DELETE SET NULL,
+            -- a CBZ the server made from a PDF/EPUB (library option convertToCbz): the source book and its file state then
+            -- (size:modification time), so a rescan converts again only when the source changed
+            converted_from_book_id TEXT NULL REFERENCES book (id) ON DELETE SET NULL,
+            converted_source_stamp TEXT NULL,
+            -- not NULL: the file is not part of the catalogue (an ignored file): TEXT_BOOK (a text PDF/EPUB) or
+            -- IGNORED_BY_ADMIN; maintained by Sql/IgnoreSql.cs from the media, the library and file_override
+            ignored_reason TEXT NULL,
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL
         );
+        CREATE INDEX ix_book_ignored ON book (library_id, ignored_reason) WHERE ignored_reason IS NOT NULL;
+        CREATE INDEX ix_book_supersedes ON book (supersedes_book_id) WHERE supersedes_book_id IS NOT NULL;
+        CREATE INDEX ix_book_converted_from ON book (converted_from_book_id) WHERE converted_from_book_id IS NOT NULL;
+        CREATE INDEX ix_book_uploaded_by ON book (uploaded_by) WHERE uploaded_by IS NOT NULL;
         CREATE UNIQUE INDEX ux_book_library_url ON book (library_id, url);
         CREATE INDEX ix_book_series ON book (series_id, number);
         CREATE INDEX ix_book_created ON book (created_date);
@@ -209,6 +240,61 @@ internal static class M0001Initial
         ) WITHOUT ROWID;
         CREATE INDEX ix_book_author_name ON book_author (name, role, book_id);
 
+        -- ComicInfo.xml values beyond Komga's book metadata (read-only, replaced on every analysis/metadata refresh);
+        -- a row exists only for books whose file had a ComicInfo.xml (docs/comicinfo.md)
+        CREATE TABLE book_comicinfo (
+            book_id TEXT PRIMARY KEY NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            series TEXT NULL,
+            volume INTEGER NULL,
+            count INTEGER NULL,
+            alternate_series TEXT NULL,
+            alternate_number TEXT NULL,
+            alternate_count INTEGER NULL,
+            story_arc TEXT NULL,
+            story_arc_number TEXT NULL,
+            series_group TEXT NULL,
+            imprint TEXT NULL,
+            format TEXT NULL,
+            notes TEXT NULL,
+            scan_information TEXT NULL,
+            review TEXT NULL,
+            community_rating REAL NULL,
+            black_and_white TEXT NULL,
+            manga TEXT NULL,
+            age_rating TEXT NULL,
+            language_iso TEXT NULL,
+            gtin TEXT NULL,
+            main_character_or_team TEXT NULL,
+            page_count INTEGER NULL,
+            created_date TEXT NOT NULL,
+            last_modified_date TEXT NOT NULL
+        );
+
+        -- ComicInfo Characters, Teams, Locations (filterable: search conditions character, team, location)
+        CREATE TABLE book_character (
+            book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            name TEXT NOT NULL COLLATE NOCASE,
+            PRIMARY KEY (book_id, position)
+        ) WITHOUT ROWID;
+        CREATE INDEX ix_book_character_name ON book_character (name, book_id);
+
+        CREATE TABLE book_team (
+            book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            name TEXT NOT NULL COLLATE NOCASE,
+            PRIMARY KEY (book_id, position)
+        ) WITHOUT ROWID;
+        CREATE INDEX ix_book_team_name ON book_team (name, book_id);
+
+        CREATE TABLE book_location (
+            book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            name TEXT NOT NULL COLLATE NOCASE,
+            PRIMARY KEY (book_id, position)
+        ) WITHOUT ROWID;
+        CREATE INDEX ix_book_location_name ON book_location (name, book_id);
+
         CREATE TABLE book_tag (
             book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
             tag TEXT NOT NULL COLLATE NOCASE,
@@ -232,10 +318,13 @@ internal static class M0001Initial
             comment TEXT NOT NULL DEFAULT '',
             epub_divina_compatible INTEGER NOT NULL DEFAULT 0,
             epub_is_kepub INTEGER NOT NULL DEFAULT 0,
+            -- PDF and EPUB: COMIC (image pages), TEXT (a text book), UNKNOWN; NULL for comic archives
+            content_kind TEXT NULL,
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL
         );
         CREATE INDEX ix_media_status ON media (status) WHERE status <> 'READY';
+        CREATE INDEX ix_media_content_kind ON media (content_kind) WHERE content_kind IS NOT NULL;
 
         CREATE TABLE media_page (
             book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
@@ -246,8 +335,13 @@ internal static class M0001Initial
             height INTEGER NULL,
             file_size INTEGER NULL,
             file_hash TEXT NOT NULL DEFAULT '',
+            -- from ComicInfo <Pages>: normalized page types separated by spaces (FrontCover, Story, Deleted, ...), double page, bookmark
+            page_type TEXT NULL,
+            double_page INTEGER NOT NULL DEFAULT 0,
+            bookmark TEXT NULL,
             PRIMARY KEY (book_id, number)
         ) WITHOUT ROWID;
+        CREATE INDEX ix_media_page_typed ON media_page (book_id) WHERE page_type IS NOT NULL;
 
         CREATE TABLE "user" (
             id TEXT PRIMARY KEY NOT NULL,
@@ -256,6 +350,8 @@ internal static class M0001Initial
             shared_all_libraries INTEGER NOT NULL DEFAULT 1,
             age_restriction INTEGER NULL,
             age_restriction_mode TEXT NULL,
+            -- browser session tokens embed (a MAC of) it: rotating it signs the user out everywhere
+            security_stamp TEXT NOT NULL DEFAULT '',
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL
         );
@@ -291,6 +387,53 @@ internal static class M0001Initial
             last_modified_date TEXT NOT NULL
         );
         CREATE INDEX ix_api_key_user ON api_key (user_id);
+
+        -- one-time codes that connect an app to an account (QR code); only HMACs of the codes are stored. A pairing is bound to
+        -- the user's security stamp (a password change or "log out everywhere" ends it) and redeemed at most once.
+        CREATE TABLE pairing (
+            id TEXT PRIMARY KEY NOT NULL,
+            user_id TEXT NOT NULL REFERENCES "user" (id) ON DELETE CASCADE,
+            code_hash TEXT NOT NULL UNIQUE,
+            short_hash TEXT NOT NULL,
+            device_name TEXT NULL,
+            base_url TEXT NOT NULL,
+            security_stamp TEXT NOT NULL,
+            expires_date TEXT NOT NULL,
+            created_date TEXT NOT NULL,
+            redeemed_date TEXT NULL,
+            redeemed_device TEXT NULL,
+            api_key_id TEXT NULL REFERENCES api_key (id) ON DELETE SET NULL
+        );
+        CREATE INDEX ix_pairing_user ON pairing (user_id);
+        CREATE INDEX ix_pairing_short ON pairing (short_hash);
+
+        -- an admin's decision about one file, keyed by library and path relative to the root so it survives rescans and the
+        -- book row being recreated: INCLUDE (treat as a comic anyway) or IGNORE (keep it out of the catalogue)
+        CREATE TABLE file_override (
+            library_id TEXT NOT NULL REFERENCES library (id) ON DELETE CASCADE,
+            path TEXT NOT NULL,
+            action TEXT NOT NULL CHECK (action IN ('INCLUDE', 'IGNORE')),
+            created_by TEXT NULL REFERENCES "user" (id) ON DELETE SET NULL,
+            created_date TEXT NOT NULL,
+            PRIMARY KEY (library_id, path)
+        ) WITHOUT ROWID;
+
+        -- resumable upload sessions; the bytes are in DataPath/uploads/{id}.part until the upload is completed
+        CREATE TABLE upload (
+            id TEXT PRIMARY KEY NOT NULL,
+            user_id TEXT NOT NULL REFERENCES "user" (id) ON DELETE CASCADE,
+            library_id TEXT NOT NULL REFERENCES library (id) ON DELETE CASCADE,
+            series TEXT NULL,
+            file_name TEXT NOT NULL,
+            size INTEGER NOT NULL,
+            xxh128 TEXT NULL,
+            replaces_book_id TEXT NULL,
+            received INTEGER NOT NULL DEFAULT 0,
+            created_date TEXT NOT NULL,
+            last_modified_date TEXT NOT NULL
+        );
+        CREATE INDEX ix_upload_user ON upload (user_id);
+        CREATE INDEX ix_upload_modified ON upload (last_modified_date);
 
         CREATE TABLE read_progress (
             user_id TEXT NOT NULL REFERENCES "user" (id) ON DELETE CASCADE,
@@ -378,28 +521,32 @@ internal static class M0001Initial
         );
         CREATE VIRTUAL TABLE search_fts USING fts5 (title, extra, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');
 
-        -- monotonic log of changes for the StripWolf sync endpoint (user_id null: visible to everyone with access)
+        -- monotonic log of changes for the StripWolf sync endpoint (user_id null: visible to everyone with access);
+        -- hard deletions of series and books record their library_id, so /sync lists a deleted id only to users who could see it
         CREATE TABLE change_log (
             seq INTEGER PRIMARY KEY AUTOINCREMENT,
             kind TEXT NOT NULL,
             entity_id TEXT NOT NULL,
             user_id TEXT NULL,
             deleted INTEGER NOT NULL DEFAULT 0,
-            created_date TEXT NOT NULL
+            created_date TEXT NOT NULL,
+            library_id TEXT NULL
         );
+        -- a library's own change cursor (strong ETag of GET /api/stripwolf/v1/libraries/{id}/series)
+        CREATE INDEX ix_change_log_entity ON change_log (entity_id, seq);
 
         -- hard deletes: clean thumbnails, search documents and log the deletion
         CREATE TRIGGER tr_book_deleted AFTER DELETE ON book BEGIN
             DELETE FROM thumbnail WHERE owner_kind = 'book' AND owner_id = OLD.id;
             DELETE FROM search_fts WHERE rowid = (SELECT rowid FROM search_doc WHERE kind = 'book' AND entity_id = OLD.id);
             DELETE FROM search_doc WHERE kind = 'book' AND entity_id = OLD.id;
-            INSERT INTO change_log (kind, entity_id, user_id, deleted, created_date) VALUES ('book', OLD.id, NULL, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+            INSERT INTO change_log (kind, entity_id, user_id, deleted, created_date, library_id) VALUES ('book', OLD.id, NULL, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), OLD.library_id);
         END;
         CREATE TRIGGER tr_series_deleted AFTER DELETE ON series BEGIN
             DELETE FROM thumbnail WHERE owner_kind = 'series' AND owner_id = OLD.id;
             DELETE FROM search_fts WHERE rowid = (SELECT rowid FROM search_doc WHERE kind = 'series' AND entity_id = OLD.id);
             DELETE FROM search_doc WHERE kind = 'series' AND entity_id = OLD.id;
-            INSERT INTO change_log (kind, entity_id, user_id, deleted, created_date) VALUES ('series', OLD.id, NULL, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+            INSERT INTO change_log (kind, entity_id, user_id, deleted, created_date, library_id) VALUES ('series', OLD.id, NULL, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), OLD.library_id);
         END;
         CREATE TRIGGER tr_readlist_deleted AFTER DELETE ON readlist BEGIN
             DELETE FROM thumbnail WHERE owner_kind = 'readlist' AND owner_id = OLD.id;

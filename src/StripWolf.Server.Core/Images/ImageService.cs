@@ -237,6 +237,73 @@ public sealed class ImageService : IDisposable
     }
 
     /// <summary>
+    /// Encodes raw BGRA pixels (a rendered PDF page, <paramref name="width"/> × <paramref name="height"/>, 4 bytes per pixel, rows
+    /// without padding) as a JPEG of <paramref name="quality"/> into <paramref name="destination"/>. The pixels are wrapped, not
+    /// copied. Takes a worker slot like every other image operation.
+    /// </summary>
+    public async Task<ImageDetails> EncodeBgraAsJpegAsync(byte[] pixels, int width, int height, int quality, Stream destination, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(pixels);
+        ArgumentNullException.ThrowIfNull(destination);
+        ArgumentOutOfRangeException.ThrowIfLessThan(width, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(height, 1);
+        if ((long)width * height * 4 > pixels.Length)
+        {
+            throw new ArgumentException("The pixel buffer is smaller than the image", nameof(pixels));
+        }
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        await _workers.WaitAsync(cancellationToken).ConfigureAwait(false);
+        Interlocked.Increment(ref _active);
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var image = Image.WrapMemory<Bgra32>(_configuration, pixels.AsMemory(0, width * height * 4), width, height);
+                image.Save(destination, new JpegEncoder { Quality = Math.Clamp(quality, 1, 100) });
+            }, cancellationToken).ConfigureAwait(false);
+            return new ImageDetails(width, height, "image/jpeg");
+        }
+        finally
+        {
+            _workers.Release();
+            if (Interlocked.Decrement(ref _active) == 0 && !_disposed)
+            {
+                try
+                {
+                    _releaseTimer.Change(_options.ReleaseRetainedResourcesAfter, Timeout.InfiniteTimeSpan);
+                }
+                catch (ObjectDisposedException)
+                {
+                    // Disposed concurrently: nothing to schedule
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// True when <paramref name="data"/> is a JPEG that every viewer decodes the same way outside its container: a YCbCr, RGB or
+    /// grayscale JPEG within the pixel limit. CMYK/YCCK JPEGs can depend on the PDF's <c>/Decode</c> array (inverted Adobe CMYK),
+    /// so they are rendered instead of being passed through.
+    /// </summary>
+    public bool IsPlainJpeg(ReadOnlySpan<byte> data)
+    {
+        try
+        {
+            var info = Image.Identify(new DecoderOptions { Configuration = ImageSharpConfigurations.Detection, MaxFrames = 1 }, data);
+            if (info.Metadata.DecodedImageFormat is not JpegFormat || (long)info.Width * info.Height > _options.MaxImagePixels)
+            {
+                return false;
+            }
+            var colour = info.Metadata.GetJpegMetadata().ColorType;
+            return colour is not (JpegColorType.Cmyk or JpegColorType.Ycck);
+        }
+        catch (Exception exception) when (IsImageFormatException(exception))
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Reads the dimensions and format from the image header without decoding the pixels. Does not take a worker slot.
     /// A non-seekable source may be read to its end.
     /// </summary>

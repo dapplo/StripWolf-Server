@@ -175,11 +175,21 @@ public sealed class ScanRepository(Database database)
                 }
             }
             SoftDeleteBooks(session, deletedBooks, now);
+            if (added.Count > 0)
+            {
+                // a file the admin decided about before (file_override) keeps that decision when its book row is new
+                IgnoreSql.Refresh(session, "b.id IN (SELECT value FROM json_each($ids))", command => command.P("$ids", Db.JsonArray(added)), refreshSeries: false);
+            }
 
             foreach (var touched in touchedSeries)
             {
                 SortBooks(session, touched);
                 MetadataWrites.RefreshSeriesAggregates(session, touched);
+            }
+            if (restored.Count > 0)
+            {
+                // a restored replacement hides its original again
+                SupersedeSql.RefreshOriginalsOf(session, restored);
             }
             return new SeriesScanResult(seriesId, created, added, changed, restored, deletedBooks);
         }, cancellationToken);
@@ -312,11 +322,11 @@ public sealed class ScanRepository(Database database)
             var now = session.Now();
             var media = session.Command("""
                 UPDATE media SET status = $status, media_type = $type, page_count = $count, comment = $comment,
-                    epub_divina_compatible = $divina, epub_is_kepub = $kepub, last_modified_date = $now
+                    epub_divina_compatible = $divina, epub_is_kepub = $kepub, content_kind = $kind, last_modified_date = $now
                 WHERE book_id = $b
                 """);
             media.P("$status", analysis.Status).P("$type", analysis.MediaType).P("$count", analysis.Pages.Count).P("$comment", analysis.Comment)
-                .P("$divina", analysis.EpubDivinaCompatible).P("$kepub", analysis.EpubIsKepub).P("$now", now).P("$b", bookId);
+                .P("$divina", analysis.EpubDivinaCompatible).P("$kepub", analysis.EpubIsKepub).P("$kind", analysis.ContentKind).P("$now", now).P("$b", bookId);
             if (media.ExecuteNonQuery() == 0)
             {
                 return false;
@@ -325,25 +335,147 @@ public sealed class ScanRepository(Database database)
             delete.P("$b", bookId);
             delete.ExecuteNonQuery();
             var insert = session.Command("""
-                INSERT INTO media_page (book_id, number, file_name, media_type, width, height, file_size, file_hash)
-                VALUES ($b, $n, $f, $t, $w, $h, $s, $hash)
+                INSERT INTO media_page (book_id, number, file_name, media_type, width, height, file_size, file_hash, page_type, double_page, bookmark)
+                VALUES ($b, $n, $f, $t, $w, $h, $s, $hash, $type, $double, $bookmark)
                 """);
             var number = 1;
             foreach (var page in analysis.Pages)
             {
                 insert.Parameters.Clear();
                 insert.P("$b", bookId).P("$n", number++).P("$f", page.FileName).P("$t", page.MediaType).P("$w", page.Width).P("$h", page.Height)
-                    .P("$s", page.FileSize).P("$hash", page.FileHash);
+                    .P("$s", page.FileSize).P("$hash", page.FileHash).P("$type", page.PageType).P("$double", page.DoublePage).P("$bookmark", page.Bookmark);
                 insert.ExecuteNonQuery();
             }
             Touch(session, bookId, now);
-            if (Writes.SeriesOfBook(session, bookId) is { } seriesId)
+            // a text book, an unreadable or encrypted file leaves the catalogue (or comes back after a fix)
+            var refreshed = IgnoreSql.Refresh(session, "b.id = $b", command => command.P("$b", bookId));
+            if (Writes.SeriesOfBook(session, bookId) is { } seriesId && !refreshed.Contains(seriesId))
             {
                 // progress pages may now be out of range; counts stay valid. The series DTO does not embed media.
                 Writes.Log(session, ChangeKind.Series, seriesId);
             }
             return true;
         }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Applies ComicInfo's page information to the stored pages of a book (metadata refresh without a new analysis): every page's
+    /// type, double page and bookmark are replaced (pages not listed are cleared); declared dimensions only fill unknown ones.
+    /// Returns the cover page (first FrontCover, else 1) before and after, so the host can regenerate the cover.
+    /// </summary>
+    public Task<PageMetadataResult> ApplyPageMetadataAsync(string bookId, IReadOnlyList<PageMetadataInput> pages, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var exists = session.Command("SELECT 1 FROM media WHERE book_id = $b");
+            exists.P("$b", bookId);
+            if (exists.ExecuteScalar() is null)
+            {
+                return new PageMetadataResult(false, 1, 1);
+            }
+            var before = CoverPage(session, bookId);
+            var clear = session.Command("UPDATE media_page SET page_type = NULL, double_page = 0, bookmark = NULL WHERE book_id = $b");
+            clear.P("$b", bookId);
+            clear.ExecuteNonQuery();
+            var update = session.Command("""
+                UPDATE media_page SET page_type = $type, double_page = $double, bookmark = $bookmark,
+                    width = COALESCE(width, $w), height = COALESCE(height, $h)
+                WHERE book_id = $b AND number = $n
+                """);
+            foreach (var page in pages)
+            {
+                update.Parameters.Clear();
+                update.P("$type", page.PageType).P("$double", page.DoublePage).P("$bookmark", page.Bookmark).P("$w", page.Width).P("$h", page.Height)
+                    .P("$b", bookId).P("$n", page.Number);
+                update.ExecuteNonQuery();
+            }
+            var after = CoverPage(session, bookId);
+            Touch(session, bookId, session.Now());
+            return new PageMetadataResult(true, before, after);
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Replaces the ComicInfo values of a book that Komga's metadata does not hold (<see cref="ComicInfoInput"/>); null removes them
+    /// (the file has no ComicInfo.xml, or the library does not import it). false when the book does not exist.
+    /// </summary>
+    public Task<bool> SaveComicInfoAsync(string bookId, ComicInfoInput? input, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            if (Writes.SeriesOfBook(session, bookId) is null)
+            {
+                return false;
+            }
+            var now = session.Now();
+            var find = session.Command("SELECT created_date FROM book_comicinfo WHERE book_id = $b");
+            find.P("$b", bookId);
+            var created = find.ScalarString();
+            foreach (var table in ComicInfoListTables)
+            {
+                var deleteList = session.Command($"DELETE FROM {table} WHERE book_id = $b");
+                deleteList.P("$b", bookId);
+                deleteList.ExecuteNonQuery();
+            }
+            var delete = session.Command("DELETE FROM book_comicinfo WHERE book_id = $b");
+            delete.P("$b", bookId);
+            delete.ExecuteNonQuery();
+            if (input is not null)
+            {
+                var insert = session.Command("""
+                    INSERT INTO book_comicinfo (book_id, series, volume, count, alternate_series, alternate_number, alternate_count, story_arc, story_arc_number,
+                        series_group, imprint, format, notes, scan_information, review, community_rating, black_and_white, manga, age_rating, language_iso,
+                        gtin, main_character_or_team, page_count, created_date, last_modified_date)
+                    VALUES ($b, $series, $volume, $count, $altSeries, $altNumber, $altCount, $arc, $arcNumber,
+                        $group, $imprint, $format, $notes, $scan, $review, $rating, $bw, $manga, $age, $lang,
+                        $gtin, $main, $pages, COALESCE($created, $now), $now)
+                    """);
+                insert.P("$b", bookId).P("$series", input.Series).P("$volume", input.Volume).P("$count", input.Count)
+                    .P("$altSeries", input.AlternateSeries).P("$altNumber", input.AlternateNumber).P("$altCount", input.AlternateCount)
+                    .P("$arc", input.StoryArc).P("$arcNumber", input.StoryArcNumber).P("$group", input.SeriesGroup).P("$imprint", input.Imprint)
+                    .P("$format", input.Format).P("$notes", input.Notes).P("$scan", input.ScanInformation).P("$review", input.Review)
+                    .P("$rating", input.CommunityRating is { } rating ? (double?)(double)rating : null).P("$bw", input.BlackAndWhite).P("$manga", input.Manga)
+                    .P("$age", input.AgeRating).P("$lang", input.LanguageIso).P("$gtin", input.Gtin).P("$main", input.MainCharacterOrTeam)
+                    .P("$pages", input.PageCount).P("$created", created).P("$now", now);
+                insert.ExecuteNonQuery();
+                InsertNames(session, "book_character", bookId, input.Characters);
+                InsertNames(session, "book_team", bookId, input.Teams);
+                InsertNames(session, "book_location", bookId, input.Locations);
+            }
+            Touch(session, bookId, now);
+            Writes.IndexBook(session, bookId);
+            return true;
+        }, cancellationToken);
+    }
+
+    private static readonly string[] ComicInfoListTables = ["book_character", "book_team", "book_location"];
+
+    private static void InsertNames(DbSession session, string table, string bookId, IReadOnlyList<string> names)
+    {
+        // table is one of ComicInfoListTables (never user input)
+        var insert = session.Command($"INSERT INTO {table} (book_id, position, name) VALUES ($b, $p, $n)");
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var position = 0;
+        foreach (var name in names)
+        {
+            var trimmed = name.Trim();
+            if (trimmed.Length == 0 || !seen.Add(trimmed))
+            {
+                continue;
+            }
+            insert.Parameters.Clear();
+            insert.P("$b", bookId).P("$p", position++).P("$n", trimmed);
+            insert.ExecuteNonQuery();
+        }
+    }
+
+    private static int CoverPage(DbSession session, string bookId)
+    {
+        var command = session.Command("""
+            SELECT MIN(number) FROM media_page WHERE book_id = $b AND page_type IS NOT NULL AND instr(' ' || page_type || ' ', ' FrontCover ') > 0
+            """);
+        command.P("$b", bookId);
+        return command.ExecuteScalar() is long number ? (int)number : 1;
     }
 
     /// <summary>Stores the file hash (XXH128 hex) of a book</summary>
@@ -587,6 +719,7 @@ public sealed class ScanRepository(Database database)
     private static void SoftDeleteBooks(DbSession session, IEnumerable<string> bookIds, DateTime now)
     {
         var command = session.Command("UPDATE book SET deleted_date = $now, last_modified_date = $now WHERE id = $id AND deleted_date IS NULL");
+        var deleted = new List<string>();
         foreach (var id in bookIds)
         {
             command.Parameters.Clear();
@@ -594,8 +727,11 @@ public sealed class ScanRepository(Database database)
             if (command.ExecuteNonQuery() > 0)
             {
                 Writes.Log(session, ChangeKind.Book, id);
+                deleted.Add(id);
             }
         }
+        // a deleted replacement brings its original back
+        SupersedeSql.RefreshOriginalsOf(session, deleted);
     }
 
     private static void SoftDeleteSeries(DbSession session, IEnumerable<string> seriesIds, DateTime now)
@@ -625,6 +761,7 @@ public sealed class ScanRepository(Database database)
             {
                 Writes.Log(session, ChangeKind.Book, bookId);
             }
+            SupersedeSql.RefreshOriginalsOf(session, bookIds);
         }
     }
 
@@ -634,9 +771,15 @@ public sealed class ScanRepository(Database database)
     /// </summary>
     internal static void SortBooks(DbSession session, string seriesId)
     {
+        // A book superseded by a replacement in the same series leaves the numbering, and the replacement sorts by the name of
+        // the book it replaced: it takes the original's position and the books after it keep theirs. An original in another
+        // series (a read-only library) keeps its place there.
         var select = session.Command("""
-            SELECT b.id, b.name, b.number, bm.number, bm.number_sort, bm.number_lock, bm.number_sort_lock, bm.number_source
-            FROM book b JOIN book_metadata bm ON bm.book_id = b.id WHERE b.series_id = $s AND b.deleted_date IS NULL
+            SELECT b.id, COALESCE(o.name, b.name), b.number, bm.number, bm.number_sort, bm.number_lock, bm.number_sort_lock, bm.number_source
+            FROM book b JOIN book_metadata bm ON bm.book_id = b.id
+                LEFT JOIN book o ON o.id = b.supersedes_book_id AND o.series_id = b.series_id
+            WHERE b.series_id = $s AND b.deleted_date IS NULL
+              AND NOT EXISTS (SELECT 1 FROM book sup WHERE sup.supersedes_book_id = b.id AND sup.series_id = b.series_id AND sup.deleted_date IS NULL)
             """);
         select.P("$s", seriesId);
         var rows = new List<(string Id, string Key, int Number, string MetaNumber, double NumberSort, bool NumberLock, bool SortLock, bool Imported)>();

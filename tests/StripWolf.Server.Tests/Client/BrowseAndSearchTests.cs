@@ -45,6 +45,15 @@ public class SearchBodyTests
     {
         Assert.Equal("{\"condition\":{\"allOf\":[]}}", new SearchBody().ToJson());
     }
+
+    [Fact]
+    public void CharacterLinkBuildsTheStripWolfCondition()
+    {
+        var json = new SearchBody().Is("character", "Ada Harbor").ToJson();
+        var parsed = SearchRequestParser.Parse(System.Text.Encoding.UTF8.GetBytes(json), SearchTarget.Book);
+        var all = Assert.IsType<AllOfCondition>(parsed.Condition);
+        Assert.Equal(new StringCondition(SearchField.Character, SearchOperator.Is, "Ada Harbor"), Assert.Single(all.Conditions));
+    }
 }
 
 public class BrowseQueryTests

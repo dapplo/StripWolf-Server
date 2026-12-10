@@ -14,6 +14,11 @@ public static class Api
         ReferentialEndpoints.Map(app);
         ThumbnailEndpoints.Map(app);
         StripWolfEndpoints.Map(app);
+        UploadEndpoints.Map(app);
+        ConversionEndpoints.Map(app);
+        IgnoredEndpoints.Map(app);
+        ConversionAdminEndpoints.Map(app);
+        PairingEndpoints.Map(app);
         return app;
     }
 }

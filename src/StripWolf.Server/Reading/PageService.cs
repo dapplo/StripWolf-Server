@@ -5,7 +5,9 @@ using System.Text;
 using Microsoft.Net.Http.Headers;
 using StripWolf.Server.Core.Archives;
 using StripWolf.Server.Core.Formats;
+using StripWolf.Server.Conversion;
 using StripWolf.Server.Core.Images;
+using StripWolf.Server.Core.Pdf;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Infrastructure;
@@ -21,12 +23,16 @@ public sealed record ReadableBook(BookFileInfo Info, string Path);
 /// the response through a pooled buffer while holding the archive's lock (no full buffering); conversion (asked with
 /// <c>convert=jpeg|png</c>, by the <c>Accept</c> header, or needed because browsers cannot show the stored format, e.g. TIFF) reads
 /// the entry into memory (bounded by the image size limit) and converts with the bounded <see cref="ImageService"/>.
+/// PDF pages come from <see cref="PdfPages"/> (converted CBZ, page cache, the page's own JPEG, or rendered); reading a PDF starts
+/// its conversion to CBZ in the background. Comic EPUB pages are archive entries of the EPUB (served like CBZ pages).
 /// </summary>
 public sealed class PageService(
     BookRepository books,
     LibraryRepository libraries,
     ArchiveCache archives,
     ImageService images,
+    PdfPages pdfPages,
+    ConversionService conversions,
     ILogger<PageService> logger)
 {
     /// <summary>Komga's cache header for book content: always revalidate (with ETag/Last-Modified)</summary>
@@ -75,6 +81,11 @@ public sealed class PageService(
             "png" => ImageTargetFormat.Png,
             _ => throw ApiException.BadRequest("Invalid conversion format: " + convert),
         };
+        if (PdfPages.IsPdf(book.Info))
+        {
+            await WritePdfPageAsync(context, book, page, target == ImageTargetFormat.Png);
+            return;
+        }
         if (target is null && contentNegotiation)
         {
             target = Negotiate(context.Request, page.MediaType);
@@ -143,6 +154,65 @@ public sealed class PageService(
         }
     }
 
+    private async Task WritePdfPageAsync(HttpContext context, ReadableBook book, BookPageInfo page, bool png)
+    {
+        var etag = ETag(book.Info, page.Number, pdfPages.Variant + (png ? "png" : ""));
+        if (NotModified(context, etag, book.Info.FileLastModified))
+        {
+            return;
+        }
+        var cancellationToken = context.RequestAborted;
+        var content = await GetPdfPageAsync(book, page, cancellationToken);
+        try
+        {
+            // The reader opened the PDF: convert it in the background, later pages then come from the CBZ
+            conversions.Request(book.Info, ConversionPriority.Reading);
+        }
+        catch (ApiException)
+        {
+            // the conversion queue is full: reading works without it
+        }
+        var response = context.Response;
+        if (png)
+        {
+            var output = new MemoryStream();
+            await images.ConvertAsync(new MemoryStream(await content.ReadAllAsync(cancellationToken), false), output, ImageTargetFormat.Png, cancellationToken);
+            SetHeaders(context, book, page.Number, "image/png", etag);
+            response.ContentLength = output.Length;
+            output.Position = 0;
+            await output.CopyToAsync(response.Body, cancellationToken);
+            return;
+        }
+        SetHeaders(context, book, page.Number, "image/jpeg", etag);
+        if (content.FilePath is { } file)
+        {
+            await using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            response.ContentLength = stream.Length;
+            await CopyAsync(stream, response.Body, cancellationToken);
+            return;
+        }
+        response.ContentLength = content.Bytes!.Length;
+        await response.Body.WriteAsync(content.Bytes, cancellationToken);
+    }
+
+    /// <summary>A PDF page as JPEG (the reader's priority); 404 when it cannot be rendered, 503 when the renderer is overloaded</summary>
+    private async Task<PageContent> GetPdfPageAsync(ReadableBook book, BookPageInfo page, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await pdfPages.GetAsync(book, page.Number, PdfPriority.Interactive, cancellationToken);
+        }
+        catch (PdfBusyException)
+        {
+            throw new ApiException(StatusCodes.Status503ServiceUnavailable, "The PDF renderer is busy, try again");
+        }
+        catch (Exception exception) when (exception is PdfException or InvalidDataException or ImageTooLargeException or FileNotFoundException)
+        {
+            logger.LogWarning("Page {Page} of PDF {BookId} could not be rendered: {Reason}", page.Number, book.Info.Id, exception.Message);
+            throw ApiException.NotFound("The page could not be rendered");
+        }
+    }
+
     /// <summary>A page scaled to 300 pixels on its longest side, as Komga's page thumbnails</summary>
     public async Task WritePageThumbnailAsync(HttpContext context, ReadableBook book, BookPageInfo page)
     {
@@ -151,7 +221,9 @@ public sealed class PageService(
         {
             return;
         }
-        var bytes = await ReadEntryAsync(book, page, context.RequestAborted);
+        var bytes = PdfPages.IsPdf(book.Info)
+            ? await (await GetPdfPageAsync(book, page, context.RequestAborted)).ReadAllAsync(context.RequestAborted)
+            : await ReadEntryAsync(book, page, context.RequestAborted);
         var output = new MemoryStream();
         try
         {

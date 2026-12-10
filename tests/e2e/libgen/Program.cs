@@ -3,8 +3,11 @@ using System.Text;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.PixelFormats;
+using StripWolf.Server.Tests.Shared;
 
 // Generates the E2E library: dotnet run -- <root> <kidsRoot> <fixturesDir>
+// Files for the upload step go to upload-src next to <root> (never inside a library); PDFs and EPUBs for the document steps
+// go to docs next to <root> (a library of their own)
 var root = args[0];
 var kids = args[1];
 var fixtures = args[2];
@@ -79,7 +82,7 @@ void WriteCbz(string path, string comicInfo, int series, int book, int pages, Fu
 }
 
 string Info(string series, int number, string title, string summary, string writer, string genre, string publisher, int year,
-    string? manga = null, string? arc = null, int? arcNumber = null, string? group = null, string language = "en", int? count = null) => $"""
+    string? manga = null, string? arc = null, int? arcNumber = null, string? group = null, string language = "en", int? count = null, string extra = "") => $"""
     <?xml version="1.0" encoding="utf-8"?>
     <ComicInfo xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
       <Title>{title}</Title>
@@ -97,7 +100,37 @@ string Info(string series, int number, string title, string summary, string writ
       {(manga is null ? "" : $"<Manga>{manga}</Manga>")}
       {(arc is null ? "" : $"<StoryArc>{arc}</StoryArc><StoryArcNumber>{arcNumber}</StoryArcNumber>")}
       {(group is null ? "" : $"<SeriesGroup>{group}</SeriesGroup>")}
+      {extra}
     </ComicInfo>
+    """;
+
+// Quiet Harbor 002 (18 pages, page 10 landscape): every other ComicInfo element and a <Pages> list with types, a declared double
+// page (6, portrait), a Deleted page (7), an advertisement (4), bookmarks (2, 3, 12) and a FrontCover that is not the first image (2)
+const string HarborExtra = """
+      <Imprint>Nordlicht Noir</Imprint>
+      <Format>Trade Paperback</Format>
+      <Notes>Tagged for the end-to-end run.</Notes>
+      <ScanInformation>Generated, 800x1200</ScanInformation>
+      <CommunityRating>4.5</CommunityRating>
+      <BlackAndWhite>No</BlackAndWhite>
+      <Characters>Ada Harbor, Old Fisher</Characters>
+      <Teams>Harbor Watch</Teams>
+      <Locations>Nordhafen, Lighthouse Point</Locations>
+      <MainCharacterOrTeam>Ada Harbor</MainCharacterOrTeam>
+      <Review>A quiet, moving story.</Review>
+      <PageCount>18</PageCount>
+      <Pages>
+        <Page Image="0" Type="InnerCover" />
+        <Page Image="1" Type="FrontCover" Bookmark="Cover" />
+        <Page Image="2" Type="Story" Bookmark="Chapter One: The Storm" />
+        <Page Image="3" Type="Advertisement" />
+        <Page Image="5" Type="Story" DoublePage="True" />
+        <Page Image="6" Type="Deleted" />
+        <Page Image="11" Type="Story" Bookmark="Chapter Two: Calm Water" />
+        <Page Image="15" Type="Letters Editorial" />
+        <Page Image="17" Type="BackCover" />
+        <Page Image="99" Type="Story" Bookmark="out of range, ignored" />
+      </Pages>
     """;
 
 var plan = new[]
@@ -117,7 +150,8 @@ for (var s = 0; s < plan.Length; s++)
         var title = b == 3 && s == 0 ? "An Extraordinarily Long Chapter Title That Keeps Going To Test Wrapping" : $"Chapter {b}";
         var info = Info(p.Folder == "Moonlit Blade" ? "Moonlit Blade" : p.Folder, b, title,
             $"Summary of {p.Folder} #{b}: our heroes face trial number {b}.", p.Writer, p.Genre, p.Publisher, p.Year + b / 3,
-            p.Manga, p.Arc ? "The Grand Crossover" : null, p.Arc ? s * 10 + b : null, p.Group ? "Wolf Universe" : null, p.Lang, p.Books);
+            p.Manga, p.Arc ? "The Grand Crossover" : null, p.Arc ? s * 10 + b : null, p.Group ? "Wolf Universe" : null, p.Lang, p.Books,
+            s == 3 && b == 2 ? HarborExtra : "");
         // landscape spreads in Paper Kites (pages 5 and 9) and Quiet Harbor (page 10)
         Func<int, bool> spread = s == 2 ? (n => n is 5 or 9) : s == 3 ? (n => n == 10) : (_ => false);
         WriteCbz(Path.Combine(dir, $"{p.Folder} {b:000}.cbz"), info, s + 1, b, p.Pages - (b % 3), spread);
@@ -137,4 +171,50 @@ for (var b = 1; b <= 2; b++)
     WriteCbz(Path.Combine(kidsDir, $"Little Wolf {b:00}.cbz"),
         Info("Little Wolf", b, $"Little Wolf {b}", "A story for kids.", "Kim Kid", "Kids", "Tiny Press", 2023), 9, b, 8, _ => false);
 }
+// files the upload step sends through the browser: a ~30 MB comic (noise pages do not compress), a small replacement,
+// a text file the client refuses by name and a "comic" the server refuses by content
+var uploadSource = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar))!, "upload-src");
+Directory.CreateDirectory(uploadSource);
+var random = new Random(42);
+byte[] NoisePage(int page)
+{
+    using var image = new Image<Rgb24>(1000, 1500);
+    var row = new byte[image.Width * 3];
+    for (var y = 0; y < image.Height; y++)
+    {
+        random.NextBytes(row);
+        for (var x = 0; x < image.Width; x++) image[x, y] = new Rgb24(row[x * 3], row[x * 3 + 1], row[x * 3 + 2]);
+    }
+    DrawNumber(image, page.ToString("00"), 60, 80, 40, new Rgb24(250, 250, 250));
+    using var stream = new MemoryStream();
+    image.SaveAsJpeg(stream, new JpegEncoder { Quality = 90 });
+    return stream.ToArray();
+}
+var bigPath = Path.Combine(uploadSource, "Big Upload 01.cbz");
+using (var zip = ZipFile.Open(bigPath, ZipArchiveMode.Create))
+{
+    long written = 0;
+    for (var p = 1; written < 30L * 1024 * 1024; p++)
+    {
+        var bytes = NoisePage(p);
+        var entry = zip.CreateEntry($"page {p:000}.jpg", CompressionLevel.NoCompression);
+        using (var s = entry.Open()) s.Write(bytes);
+        written += bytes.Length;
+    }
+}
+WriteCbz(Path.Combine(uploadSource, "replacement.cbz"), Info("Replacement", 1, "Replacement", "A replacement file.", "Rita Re", "Drama", "Upload Press", 2024), 7, 1, 4, _ => false);
+File.WriteAllText(Path.Combine(uploadSource, "notes.txt"), "Not a comic.\n");
+File.WriteAllText(Path.Combine(uploadSource, "not-a-comic.cbz"), "<html><body>Not a comic either</body></html>\n");
+
+// the document library: a comic PDF (JPEG pages, an outline), a text PDF, a comic EPUB (fixed layout) and a text EPUB
+var docs = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar))!, "docs");
+Directory.CreateDirectory(Path.Combine(docs, "Paper Planes"));
+Directory.CreateDirectory(Path.Combine(docs, "Reading"));
+File.WriteAllBytes(Path.Combine(docs, "Paper Planes", "Paper Planes 01.pdf"), TestPdf.Images(
+    [.. Enumerable.Range(1, 8).Select(p => (Page(5, 1, p, false), 800, 1200))], "Paper Planes: Take-off", "Pia Pilot",
+    [new TestOutline("Take-off", 0), new TestOutline("Clouds", 3), new TestOutline("Landing", 6)]));
+File.WriteAllBytes(Path.Combine(docs, "Paper Planes", "Paper Planes 02.epub"), TestEpub.Comic(
+    [.. Enumerable.Range(1, 6).Select(p => Page(5, 2, p, false))], fixedLayout: true, title: "Paper Planes: Crosswind", series: "Paper Planes", seriesIndex: "2"));
+File.WriteAllBytes(Path.Combine(docs, "Reading", "Field Guide.pdf"), TestPdf.Text(6, title: "Field Guide"));
+File.WriteAllBytes(Path.Combine(docs, "Reading", "Night Train.epub"), TestEpub.Novel(4, Page(6, 1, 1, false), "Night Train"));
 Console.WriteLine("ok");

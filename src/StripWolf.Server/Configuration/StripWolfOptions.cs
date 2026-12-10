@@ -66,6 +66,67 @@ public sealed class StripWolfOptions
     /// </summary>
     public int PasswordIterations { get; set; } = 600_000;
 
+    /// <summary>Largest uploaded book file (bytes)</summary>
+    public long UploadMaxBytes { get; set; } = 2L * 1024 * 1024 * 1024;
+
+    /// <summary>Preferred and largest chunk of a resumable upload (<c>PATCH /api/stripwolf/v1/uploads/{id}</c>), bytes</summary>
+    public int UploadChunkBytes { get; set; } = 8 * 1024 * 1024;
+
+    /// <summary>Open upload sessions per user</summary>
+    public int UploadSessionsPerUser { get; set; } = 3;
+
+    /// <summary>Open upload sessions on the whole server</summary>
+    public int UploadSessionsTotal { get; set; } = 20;
+
+    /// <summary>An upload session that receives nothing for this many hours is deleted with its temp file</summary>
+    public double UploadIdleHours { get; set; } = 24;
+
+    /// <summary>Free space (bytes) that must stay on the data and library volumes after an upload; sessions and chunks are refused (507) below it</summary>
+    public long UploadReserveBytes { get; set; } = 1024L * 1024 * 1024;
+
+    /// <summary>Uploads verified and stored at the same time (hashing and analyzing the file); more wait</summary>
+    public int UploadWorkers { get; set; } = 2;
+
+    /// <summary>Long edge (pixels) of a rendered PDF page; capped by <see cref="MaxImagePixels"/></summary>
+    public int PdfRenderLongEdge { get; set; } = 2000;
+
+    /// <summary>JPEG quality of rendered PDF pages (1-100)</summary>
+    public int PdfJpegQuality { get; set; } = 88;
+
+    /// <summary>PDFs with more pages are not analyzed (ERROR)</summary>
+    public int PdfMaxPages { get; set; } = 5000;
+
+    /// <summary>A PDF page that takes longer to render is refused</summary>
+    public int PdfRenderTimeoutSeconds { get; set; } = 30;
+
+    /// <summary>Size limit of the rendered PDF page cache (<c>DataPath/cache/pages</c>), least recently used pages are deleted beyond it</summary>
+    public long PageCacheMaxBytes { get; set; } = 2L * 1024 * 1024 * 1024;
+
+    /// <summary>Size limit of the CBZ files made from PDFs and EPUBs (<c>DataPath/cache/converted</c>), least recently used deleted beyond it</summary>
+    public long ConvertedCacheMaxBytes { get; set; } = 5L * 1024 * 1024 * 1024;
+
+    /// <summary>Conversions requested by readers and clients waiting at most; more requests answer 503 (background conversions do not count)</summary>
+    public int ConversionQueueMax { get; set; } = 100;
+
+    /// <summary>
+    /// Convert every comic PDF and EPUB to CBZ right after a scan (one at a time, at the lowest priority): into the library's
+    /// conversion target when it has one (<c>convertToCbz</c>, the default for new libraries with a writable target), else ahead of
+    /// time into the converted cache. False: only on demand, and new libraries do not convert to CBZ unless asked.
+    /// </summary>
+    public bool ConvertOnScan { get; set; } = true;
+
+    /// <summary>
+    /// The address apps should use to reach this server (e.g. <c>https://comics.example.org</c>): the default of pairing links and
+    /// <c>publicUrl</c> of <c>capabilities</c>. Unset: the address the browser used.
+    /// </summary>
+    public string? PublicUrl { get; set; }
+
+    /// <summary>How long a pairing code works (1 to 60 minutes)</summary>
+    public int PairingMinutes { get; set; } = 5;
+
+    /// <summary>The server's name shown to apps after pairing</summary>
+    public string ServerName { get; set; } = "StripWolf Server";
+
     /// <summary>Reverse proxy support (<c>X-Forwarded-For</c>, <c>X-Forwarded-Proto</c>); off by default</summary>
     public ForwardedHeadersSettings ForwardedHeaders { get; set; } = new();
 }

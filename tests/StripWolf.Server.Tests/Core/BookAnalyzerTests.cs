@@ -92,7 +92,7 @@ public class BookAnalyzerTests
     }
 
     [Fact]
-    public void Pdf_and_epub_are_listed_but_unsupported()
+    public void Without_pdfium_a_pdf_is_unsupported_and_an_epub_without_package_is_an_error()
     {
         using var temp = new TempFolder();
         var pdf = temp.File("book.pdf");
@@ -105,7 +105,7 @@ public class BookAnalyzerTests
         var epubAnalysis = BookAnalyzer.Analyze(epub, cancellationToken: Token);
 
         Assert.Equal((MediaStatus.Unsupported, "application/pdf", BookFormat.Pdf), (pdfAnalysis.Status, pdfAnalysis.MediaType, pdfAnalysis.Format));
-        Assert.Equal((MediaStatus.Unsupported, "application/epub+zip", BookFormat.Epub), (epubAnalysis.Status, epubAnalysis.MediaType, epubAnalysis.Format));
+        Assert.Equal((MediaStatus.Error, "application/epub+zip", BookFormat.Epub), (epubAnalysis.Status, epubAnalysis.MediaType, epubAnalysis.Format));
         Assert.Empty(pdfAnalysis.Pages);
         Assert.Equal(MediaComments.UnsupportedMediaType, pdfAnalysis.Comment);
     }

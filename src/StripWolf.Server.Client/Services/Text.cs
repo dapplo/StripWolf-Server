@@ -131,6 +131,7 @@ public static class Text
     public const string MarkRead = "Mark as read";
     public const string MarkUnread = "Mark as unread";
     public const string EditMetadata = "Edit metadata";
+    public const string EditDetails = "Edit details";
     public const string AddToCollection = "Add to collection";
     public const string AddToReadList = "Add to read list";
     public const string Download = "Download";
@@ -178,7 +179,29 @@ public static class Text
     public static string Role(string role) => role.Length == 0 ? role : char.ToUpperInvariant(role[0]) + role[1..];
     public const string NotReadable = "This book cannot be read in the browser yet.";
     public static string NotReadableReason(string status, string profile) =>
-        status != "READY" ? $"Media status: {MediaStatus(status)}." : profile is "PDF" or "EPUB" ? $"{profile} books are only available for download for now." : "The book has no pages.";
+        status != "READY" ? $"Media status: {MediaStatus(status)}." : "The book has no pages.";
+
+    // PDF and EPUB
+    public const string TextBookNote = "This is a text book; download it to read.";
+    public const string TextPdfNote = "This PDF is mostly text. Its pages are shown as images, which suits comics better than text.";
+    public const string DownloadCbz = "Download as CBZ";
+    public const string PrepareCbz = "Prepare CBZ download";
+    public const string CbzFailed = "The conversion to CBZ failed.";
+    public const string ConvertedNote = "This CBZ was converted by the server from a PDF or EPUB; the original stays in its library.";
+    public static string Converting(int done, int total) => total > 0 ? $"Converting to CBZ: {done} of {total} pages…" : "Converting to CBZ…";
+
+    /// <summary>The format line of a book: "Comic archive", "PDF (comic)", "Book (text)" …</summary>
+    public static string FormatName(MediaDto media) => (media.MediaProfile, media.ContentKind) switch
+    {
+        ("DIVINA", _) => "Comic archive",
+        ("PDF", "COMIC") => "PDF (comic)",
+        ("PDF", "TEXT") => "PDF (text)",
+        ("PDF", _) => "PDF",
+        ("EPUB", "TEXT") => "Book (text)",
+        ("EPUB", "COMIC") => "EPUB (comic)",
+        ("EPUB", _) => "EPUB",
+        _ => media.MediaType,
+    };
 
     // editors
     public const string Save = "Save";
@@ -232,6 +255,9 @@ public static class Text
     public const string BgGray = "Gray";
     public const string BgWhite = "White";
     public const string CoverAlone = "Show cover alone";
+    public const string SkipAds = "Skip advertisements";
+    public const string Bookmarks = "Bookmarks";
+    public static string BookmarkItem(int page, string title) => $"{title} (page {page})";
     public const string ShowThumbnails = "Show page thumbnails";
     public const string Fullscreen = "Fullscreen";
     public const string GoToPage = "Go to page";
@@ -259,8 +285,61 @@ public static class Text
         ("R", "Change reading direction"),
         ("W", "Change fit"),
         ("G", "Go to page"),
+        ("B", "Bookmarks"),
         ("Esc", "Close the reader"),
     ];
+
+    /// <summary>Short label of a ComicInfo page type (thumbnail strip, details)</summary>
+    public static string PageType(string type) => type switch
+    {
+        "FrontCover" => "Cover",
+        "InnerCover" => "Inner cover",
+        "Roundup" => "Recap",
+        "Story" => "Story",
+        "Advertisement" => "Ad",
+        "Editorial" => "Editorial",
+        "Letters" => "Letters",
+        "Preview" => "Preview",
+        "BackCover" => "Back cover",
+        "Deleted" => "Deleted",
+        _ => "Other",
+    };
+
+    // book details from ComicInfo
+    public const string Details = "Details";
+    public const string Characters = "Characters";
+    public const string Teams = "Teams";
+    public const string Locations = "Locations";
+    public const string MainCharacterOrTeam = "Main character or team";
+    public const string Imprint = "Imprint";
+    public const string BookFormat = "Format (ComicInfo)";
+    public const string StoryArc = "Story arc";
+    public const string SeriesGroup = "Series group";
+    public const string AlternateSeries = "Alternate series";
+    public const string Volume = "Volume";
+    public const string IssueCount = "Issues in series";
+    public const string CommunityRating = "Community rating";
+    public static string Rating(decimal rating) => rating.ToString("0.##", CultureInfo.InvariantCulture) + " / 5";
+    public const string BlackAndWhite = "Black and white";
+    public const string Manga = "Manga";
+    public static string YesNo(string value) => value switch
+    {
+        "Yes" => "Yes",
+        "No" => "No",
+        "YesAndRightToLeft" => "Yes, right to left",
+        _ => "Unknown",
+    };
+    public const string Notes = "Notes";
+    public const string Review = "Review";
+    public const string ScanInformation = "Scan information";
+    public const string DeclaredPages = "Pages (ComicInfo)";
+    public const string Gtin = "GTIN";
+    public static string BooksWith(string kind, string value) => kind switch
+    {
+        "character" => $"Books with the character “{value}”",
+        "team" => $"Books with the team “{value}”",
+        _ => $"Books set in “{value}”",
+    };
 
     // search
     public static string SearchResults(string q) => $"Results for “{q}”";
@@ -287,6 +366,9 @@ public static class Text
     public const string RoleStreaming = "Page streaming";
     public const string RoleKoboSync = "Kobo sync";
     public const string RoleKoreaderSync = "KOReader sync";
+    public const string RoleUpload = "Upload comics";
+    public const string RoleBookReplace = "Replace books";
+    public const string RoleBookReplaceHint = "Upload a file that takes the place of an existing book. The original is never changed or deleted, only hidden. Needs Upload comics.";
 
     /// <summary>The display name of a Komga role; unknown roles are shown as sent.</summary>
     public static string RoleName(string role) => role switch
@@ -296,6 +378,8 @@ public static class Text
         UserRoles.PageStreaming => RoleStreaming,
         UserRoles.KoboSync => RoleKoboSync,
         UserRoles.KoreaderSync => RoleKoreaderSync,
+        UserRoles.Upload => RoleUpload,
+        UserRoles.BookReplace => RoleBookReplace,
         _ => role,
     };
     public const string LibraryAccess = "Library access";
@@ -350,7 +434,208 @@ public static class Text
         _ => "First book",
     };
 
+    // writable libraries and uploads
+    public const string Writable = "Writable (uploads)";
+    public const string WritableHint = "StripWolf may store uploaded and replaced files in this folder, and delete files uploaded there. Leave it off for folders it must never change; the server then only reads them. The folder must be writable by the server (in Docker, e.g. the /library volume).";
+    public const string ReadOnly = "Read-only";
+    public const string ReadOnlyHint = "StripWolf never changes files in this library";
+    public const string WritableBadge = "Writable";
+    public const string ConvertLegend = "PDF and EPUB";
+    public const string ConvertToCbz = "Convert PDFs and comic EPUBs to CBZ";
+    public const string ConvertToCbzHint = "After each scan the server converts them, one at a time in the background, and stores each CBZ as a book of its own that replaces the original in lists. Originals are never changed or deleted. Needs a writable place to store the CBZ files.";
+    public const string ConvertTarget = "Store the CBZ files in";
+    public const string ConvertNextToOriginals = "This library, next to the originals";
+    public const string ConvertTargetHint = "Next to the originals needs this library to be writable; otherwise choose a writable library.";
+    public const string ConvertTextBooks = "Convert text PDFs too";
+    public const string ConvertTextBooksHint = "PDFs that are mostly text become images of their pages. Text EPUBs are never converted.";
+    public const string ConvertNeedsTarget = "Converting to CBZ needs a writable place: make this library writable or choose a writable library to store the CBZ files in.";
+    public const string Upload = "Upload";
+    public const string UploadTitle = "Upload comics";
+    public const string UploadIntro = "Add CBZ, CBR, CB7, CBT, PDF or EPUB files to a writable library. Uploads keep running while you browse; do not close the tab until they are done.";
+    public const string UploadNoLibrary = "There is no writable library you can upload to. An administrator can make a library writable in Manage libraries.";
+    public const string UploadNotAllowed = "Uploading needs the Upload role. Ask an administrator.";
+    public const string UploadLibrary = "Library";
+    public const string UploadSeries = "Series folder";
+    public const string UploadSeriesHint = "An existing folder or a new name. Empty: the files become one-shots.";
+    public const string UploadSeriesKeep = "Empty: the series folder of the original";
+    public const string UploadDrop = "Drop comic files here";
+    public const string UploadPick = "Choose files…";
+    public const string UploadPickOne = "Choose the new file…";
+    public const string QueueHeading = "Queue";
+    public const string UploadQueueEmpty = "No uploads yet.";
+    public const string ClearFinished = "Clear finished";
+    public const string Pause = "Pause";
+    public const string Resume = "Resume";
+    public static string UploadStateName(UploadState state) => state switch
+    {
+        Services.UploadState.Queued => "Waiting",
+        Services.UploadState.Uploading => "Uploading",
+        Services.UploadState.Paused => "Paused",
+        Services.UploadState.Verifying => "Checking the file…",
+        Services.UploadState.Done => "Done",
+        _ => "Failed",
+    };
+    public static string UploadProgress(long sent, long size) => $"{Bytes(sent)} of {Bytes(size)}";
+    public const string OpenBook = "Open book";
+    public const string UploadUnsupported = "Unsupported format: only CBZ, CBR, CB7, CBT, PDF and EPUB files can be uploaded.";
+    public const string UploadEmpty = "The file is empty.";
+    public static string UploadLimit(long max) => $"Up to {Bytes(max)} per file.";
+    public static string UploadTooLarge(long max) => $"Too large: files are limited to {Bytes(max)}.";
+    public const string UploadFileGone = "The file is no longer available in this tab (the page was reloaded). Choose it again.";
+    public const string UploadExpired = "The upload expired on the server. Retry starts it again.";
+    public const string UploadLeaving = "Uploads are still running.";
+
+    /// <summary>A clear reason for a refused upload; the server's message adds the details</summary>
+    public static string UploadError(System.Net.HttpStatusCode status, string message)
+    {
+        var reason = (int)status switch
+        {
+            0 => ErrorNetwork,
+            400 => "The request was refused",
+            401 => "You are signed out",
+            403 => "Not allowed",
+            404 => "Not found (the library, book or upload no longer exists)",
+            409 => "Conflict",
+            411 or 413 => "Too large",
+            415 => "Unsupported format",
+            422 => "The file is damaged or unsafe",
+            429 => "Too many uploads at once; retry when one is done",
+            507 => "Not enough free space on the server",
+            >= 500 => "Server error",
+            _ => "Refused",
+        };
+        return string.IsNullOrWhiteSpace(message) || message.StartsWith(((int)status).ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            ? reason.TrimEnd('.') + "."
+            : reason.TrimEnd('.') + ": " + message.TrimEnd('.') + ".";
+    }
+
+    public static string Bytes(long bytes) => bytes switch
+    {
+        < 1024 => $"{bytes} B",
+        < 1024 * 1024 => (bytes / 1024d).ToString("0.#", CultureInfo.InvariantCulture) + " KB",
+        < 1024L * 1024 * 1024 => (bytes / 1024d / 1024).ToString("0.#", CultureInfo.InvariantCulture) + " MB",
+        _ => (bytes / 1024d / 1024 / 1024).ToString("0.##", CultureInfo.InvariantCulture) + " GB",
+    };
+
+    // book files
+    public const string ReplaceFile = "Replace with another file…";
+    public const string DeleteFile = "Delete file";
+    public const string DeleteFileTitle = "Delete this file?";
+    public static string DeleteFileMessage(string file) => $"{file} is deleted from the server's disk, with its read progress. This cannot be undone.";
+    public const string FileDeleted = "File deleted.";
+    public const string ReplaceTitle = "Replace with another file?";
+
+    /// <summary>What replacing does, in one place for the confirm dialog and the upload page</summary>
+    public const string ReplaceExplained = "The original file is never changed or deleted: it is only hidden, and the new file takes its place in the series with its details and read progress. Deleting the new file brings the original back.";
+    public static string ReplaceMessage(string title, string file) => $"{file} takes the place of “{title}”. {ReplaceExplained}";
+    public const string ReplaceConfirm = "Replace";
+    public static string Replacing(string title) => $"Replacing “{title}” with another file";
+    public const string SupersedesNote = "Replaces";
+    public const string SupersedesHiddenNote = "which is hidden while this book exists; its file is unchanged.";
+    public const string ShowOriginal = "Show the original";
+    public const string SupersededNote = "This book is hidden: it was replaced by";
+    public const string SupersededFileNote = "Its file is unchanged.";
+    public const string ShowReplacement = "Show the replacement";
+    public const string UploadedOn = "Uploaded";
+
     public static string Date(DateTime value) => value == default ? "" : value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     public static string Date(DateOnly? value) => value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
+
+    // connecting the StripWolf app (account)
+    public const string ConnectApp = "Connect the StripWolf app";
+    public const string ConnectAppIntro = "Scan the QR code with the StripWolf app, or type the short code in the app. The app gets its own API key for this account; you can revoke it below at any time.";
+    public const string ServerAddress = "Server address for the app";
+    public const string ServerAddressHint = "The address your phone uses to reach this server. Change it if the app connects from elsewhere, e.g. through a VPN or a domain.";
+    public const string DeviceNameOptional = "Device name (optional)";
+    public const string DeviceNamePlaceholder = "e.g. Pixel 9";
+    public const string ShowQrCode = "Show QR code";
+    public const string NewCode = "New code";
+    public const string QrCodeLabel = "QR code for the StripWolf app";
+    public const string ScanWithApp = "Scan this code with the StripWolf app.";
+    public const string OrTypeCode = "Or type this code in the app:";
+    public static string PairingFor(string url) => $"Connects to {url}";
+    public static string ExpiresIn(TimeSpan left) => left <= TimeSpan.Zero
+        ? "Expired"
+        : $"Expires in {(int)left.TotalMinutes}:{left.Seconds.ToString("00", CultureInfo.InvariantCulture)}";
+    public const string CodeExpired = "This code has expired or was replaced. Make a new one.";
+    public static string Connected(string? device) => $"Connected: StripWolf on {device ?? "your device"}";
+    public static string PairingWarning(string code) => code switch
+    {
+        "LOCALHOST" => "This address only works on this computer. Enter the address your phone uses.",
+        "PRIVATE_NETWORK" => "A home-network address: the app connects only from that network or through your VPN.",
+        "PLAIN_HTTP" => "Not encrypted (http): the app's key would travel in clear text. Prefer https.",
+        _ => code,
+    };
+    public const string LastUsed = "Last used";
+    public const string Never = "never";
+
+    // conversions (administration)
+    public const string Conversions = "Conversions";
+    public const string ConversionsIntro = "PDFs and comic EPUBs are converted to CBZ in the background, one at a time, after each scan: into the library's conversion target when it has one, otherwise ahead of time into the server's conversion cache. Readers always come first.";
+    public const string ConvertOnScanOff = "Conversion after scans is off (StripWolf:ConvertOnScan); books are converted when they are first read or downloaded as CBZ.";
+    public static string NotPreConverted(int n) => (n == 1 ? "1 book" : $"{n} books") + " not pre-converted: the conversion cache is full; raise ConvertedCacheMaxBytes or set a writable target library. They are converted when first read.";
+    public const string ConversionNow = "Now";
+    public const string ConversionIdle = "Nothing to convert right now.";
+    public static string ConversionWaiting(int n) => n switch { 0 => "No book is waiting.", 1 => "1 book is waiting.", _ => $"{n} books are waiting." };
+    public static string PagesOf(int done, int total) => $"{done} of {total} pages";
+    public const string ConvertedCache = "Conversion cache";
+    public const string ConvertedAhead = "Converted ahead of time";
+    public static string BytesOf(long used, long max) => $"{Bytes(used)} of {Bytes(max)}";
+    public const string ConversionNext = "Up next";
+    public const string ConvertNow = "Convert now";
+    public const string ConversionFailures = "Failed conversions";
+    public const string ConversionNoFailures = "No conversion failed.";
+    public const string UnknownBook = "(book gone)";
+    public static string ConversionQueuedToast(string name) => $"{name} is converted next";
+    public static string ConversionKind(string kind) => kind switch
+    {
+        "LIBRARY" => "Into the library",
+        "AHEAD_OF_TIME" => "Ahead of time",
+        "ON_DEMAND" => "On request",
+        _ => kind,
+    };
+    public static string DateAndTime(System.DateTime value) => value.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+
+    // ignored files (administration)
+    public const string IgnoredFiles = "Ignored files";
+    public static string IgnoredAttention(int n) => n == 1 ? "1 file needs a look" : $"{n} files need a look";
+    public const string IgnoredIntro = "Files the server keeps out of the comic catalogue (text books, files an admin ignored), and files that need a decision: PDFs it could not classify and files it could not read. Readers never see the ignored ones.";
+    public const string Library = "Library";
+    public const string SearchByName = "Search by name or path";
+    public const string IgnoredSearchPlaceholder = "File name or folder";
+    public const string IgnoredReason = "Reason";
+    public const string AllReasons = "All";
+    public const string IgnoredNone = "No ignored files: everything the scanner found is in the catalogue.";
+    public const string NothingFound = "Nothing matches these filters.";
+    public const string Seen = "Seen";
+    public const string Actions = "Actions";
+    public const string Include = "Treat as comic";
+    public const string Keep = "Keep";
+    public const string KeepHint = "Keep it in the catalogue as it is and stop asking";
+    public const string IgnoreFile = "Ignore";
+    public const string UndoDecision = "Undo";
+    public const string UndoDecisionHint = "Forget the decision for this file: the server classifies it again";
+    public const string Previous = "Previous";
+    public const string Next = "Next";
+    public static string PageOf(int page, int total) => $"Page {page} of {total}";
+    public static string IncludedToast(string name) => $"{name} is now part of the catalogue.";
+    public static string IgnoredToast(string name) => $"{name} is now on the ignored files list.";
+    public static string UndoneToast(string name) => $"The decision for {name} was undone.";
+    public const string IgnoreThisFile = "Ignore this file";
+    public const string IgnoreThisFileHint = "Keep this file out of the catalogue (Administration, Ignored files can bring it back).";
+    public static string IgnoredReasonName(string reason) => reason switch
+    {
+        "TEXT_BOOK" => "Text book",
+        "IGNORED_BY_ADMIN" => "Ignored by an admin",
+        "NEEDS_A_LOOK" => "Needs a look",
+        "UNREADABLE" => "Unreadable",
+        "ENCRYPTED" => "Encrypted",
+        "UNSUPPORTED" => "Unsupported",
+        "INCLUDED" => "Treated as comic",
+        _ => reason,
+    };
+    public const string IncludeTextBooks = "List text books";
+    public const string IncludeTextBooksHint = "Text PDFs and EPUBs (novels, manuals) are kept out of the comic catalogue and shown under Administration, Ignored files. Turn this on to list them here as \"Book (text)\", for download only.";
+    public const string ConvertTextBooksNeedsInclude = "Needs \"List text books\": text books that are not listed are never converted.";
 }

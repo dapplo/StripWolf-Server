@@ -1,0 +1,144 @@
+using System.Globalization;
+using StripWolf.Server.Configuration;
+using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Infrastructure;
+using StripWolf.Server.Security;
+
+namespace StripWolf.Server.Endpoints;
+
+/// <summary>
+/// Connecting the StripWolf app with a one-time code (docs/stripwolf-api.md, "Pairing"): a signed-in user creates a pairing
+/// (<c>POST pairing</c>, shown as QR code and short code), the app redeems it anonymously (<c>POST pairing/redeem</c>) and receives a
+/// new API key of that user. <c>pairing/redeem</c> is the only anonymous endpoint here: rate limited per address like failed logins,
+/// short codes additionally server-wide (<see cref="ShortCodeGuard"/>), and every failure answers the same.
+/// </summary>
+public static class PairingEndpoints
+{
+    /// <summary>Unused pairings per user; a new one replaces the oldest</summary>
+    public const int MaxActivePerUser = 3;
+
+    private const string InvalidCode = "The pairing code is invalid or has expired";
+
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/stripwolf/v1/pairing");
+
+        group.MapPost("", async (HttpContext context, PairingRepository pairings, PairingCodes codes, StripWolfOptions options, TimeProvider clock) =>
+        {
+            var user = context.CurrentUser();
+            var request = context.Request.ContentLength is 0 || (context.Request.ContentLength is null && !context.Request.HasJsonContentType())
+                ? new PairingRequestDto()
+                : await Http.ReadJsonAsync<PairingRequestDto>(context);
+            var baseUrl = ResolveBaseUrl(request.BaseUrl, context, options);
+            var device = PairingRepository.DeviceName(request.DeviceName);
+            var code = PairingCodes.NewLongCode();
+            var shortCode = PairingCodes.NewShortCode();
+            var expires = clock.GetUtcNow().UtcDateTime.AddMinutes(Math.Clamp(options.PairingMinutes, 1, 60));
+            expires = expires.AddTicks(-(expires.Ticks % TimeSpan.TicksPerSecond));
+            var id = await pairings.CreateAsync(user.Id, codes.Hash(code, false), codes.Hash(shortCode, true), device, baseUrl, expires, MaxActivePerUser,
+                context.RequestAborted) ?? throw ApiException.NotFound();
+            NoStore(context);
+            return TypedResults.Created($"/api/stripwolf/v1/pairing/{id}",
+                new PairingDto(id, code, PairingAddress.Display(shortCode), expires, PairingAddress.Link(baseUrl, code), baseUrl, device));
+        });
+
+        group.MapGet("/{id}", async (string id, HttpContext context, PairingRepository pairings, TimeProvider clock) =>
+        {
+            var pairing = await pairings.GetAsync(id, context.CurrentUser().Id, context.RequestAborted) ?? throw ApiException.NotFound();
+            var state = pairing.RedeemedDate is not null ? PairingStates.Connected
+                : pairing.Expires <= clock.GetUtcNow().UtcDateTime ? PairingStates.Expired
+                : PairingStates.Pending;
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(new PairingStatusDto(pairing.Id, state, pairing.Expires, pairing.RedeemedDevice, pairing.ApiKeyId, pairing.RedeemedDate));
+        });
+
+        group.MapDelete("/{id}", async (string id, HttpContext context, PairingRepository pairings) =>
+            await pairings.DeleteAsync(id, context.CurrentUser().Id, context.RequestAborted) ? Results.NoContent() : throw ApiException.NotFound());
+
+        group.MapPost("/redeem", RedeemAsync).AllowAnonymous();
+    }
+
+    private static async Task<IResult> RedeemAsync(HttpContext context, PairingRepository pairings, PairingCodes codes, ApiKeyService apiKeys,
+        LoginThrottle throttle, ShortCodeGuard shortCodes, StripWolfOptions options)
+    {
+        var address = LoginThrottle.AddressKey(context.Connection.RemoteIpAddress);
+        if (throttle.RetryAfter(address, null) is { } wait)
+        {
+            throw TooManyRequests(wait);
+        }
+        if (!context.Request.HasJsonContentType())
+        {
+            throw new ApiException(StatusCodes.Status415UnsupportedMediaType, "Content-Type must be application/json");
+        }
+        var body = await Http.ReadJsonAsync<PairingRedeemDto>(context);
+        var parsed = PairingCodes.Parse(body.Code);
+        if (parsed is { Short: true } && shortCodes.RetryAfter() is { } shortWait)
+        {
+            // too many wrong short codes server-wide: only the QR code works for a while (says nothing about this code)
+            throw TooManyRequests(shortWait);
+        }
+
+        RedeemedPairing? redeemed = null;
+        var key = ApiKeyService.NewKey();
+        if (parsed is { } code)
+        {
+            redeemed = await pairings.RedeemAsync(codes.Hash(code.Code, code.Short), code.Short, apiKeys.Hash(key), body.DeviceName, context.RequestAborted);
+        }
+        if (redeemed is null)
+        {
+            // like a failed login: counts for the address (exponential delay after five)
+            throttle.Failure(address, null);
+            if (parsed is not { Short: false })
+            {
+                shortCodes.Failure();
+            }
+            throw ApiException.BadRequest(InvalidCode);
+        }
+        NoStore(context);
+        return TypedResults.Ok(new PairingResultDto(redeemed.BaseUrl, key, new PairingUserDto(redeemed.Email), options.ServerName, UserEndpoints.Version));
+    }
+
+    /// <summary>
+    /// The address the app gets: the request's <paramref name="requested"/> one (validated), else StripWolf:PublicUrl, else the
+    /// origin of this request (scheme after forwarded-headers handling, the Host header and the path base). Host is used for
+    /// nothing but this default, which the user sees and can change before the code is made.
+    /// </summary>
+    public static string ResolveBaseUrl(string? requested, HttpContext context, StripWolfOptions options)
+    {
+        if (!string.IsNullOrWhiteSpace(requested))
+        {
+            return PairingAddress.TryNormalize(requested, out var url, out var error) ? url : throw ApiException.BadRequest("baseUrl: " + error);
+        }
+        if (PublicUrl(options) is { } publicUrl)
+        {
+            return publicUrl;
+        }
+        var request = context.Request;
+        return PairingAddress.TryNormalize($"{request.Scheme}://{request.Host.Value}{request.PathBase.Value}", out var origin, out _)
+            ? origin
+            : throw ApiException.BadRequest("The server address cannot be told from this request; send baseUrl or set StripWolf:PublicUrl");
+    }
+
+    /// <summary>StripWolf:PublicUrl normalized, null when unset or invalid (logged at startup)</summary>
+    public static string? PublicUrl(StripWolfOptions options) =>
+        PairingAddress.TryNormalize(options.PublicUrl, out var url, out _) ? url : null;
+
+    private static ApiException TooManyRequests(TimeSpan wait) => new(StatusCodes.Status429TooManyRequests, "Too many attempts, try again later")
+    {
+        Headers = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Retry-After"] = Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds)).ToString(CultureInfo.InvariantCulture),
+        },
+    };
+
+    /// <summary>A secret in the response: never cached, never compressed together with attacker-influenced text (BREACH)</summary>
+    private static void NoStore(HttpContext context)
+    {
+        if (context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpsCompressionFeature>() is { } compression)
+        {
+            compression.Mode = Microsoft.AspNetCore.Http.Features.HttpsCompressionMode.DoNotCompress;
+        }
+        context.Response.Headers.CacheControl = "no-store";
+    }
+}

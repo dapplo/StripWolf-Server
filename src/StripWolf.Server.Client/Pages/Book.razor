@@ -56,16 +56,67 @@ else
                 @if (Session.CanDownload)
                 {
                     <a class="btn" href="@($"api/v1/books/{Esc(_book.Id)}/file")" download><Icon Name="download" /> @Text.Download</a>
+                    @if (Convertible)
+                    {
+                        @if (_conversion is { State: "ready" })
+                        {
+                            <a class="btn" href="@ApiClient.CbzUrl(_book.Id)" download data-testid="download-cbz"><Icon Name="download" /> @Text.DownloadCbz</a>
+                        }
+                        else if (_conversion is { State: "queued" or "running" } running)
+                        {
+                            <span class="btn ghost" role="status" aria-live="polite" data-testid="cbz-progress">@Text.Converting(running.PagesDone, running.PagesTotal)</span>
+                        }
+                        else
+                        {
+                            <button type="button" class="btn" @onclick="StartConversionAsync" data-testid="prepare-cbz"><Icon Name="download" /> @Text.PrepareCbz</button>
+                        }
+                    }
                 }
                 <button type="button" class="btn" @onclick="() => _addToReadList = true"><Icon Name="readlist" /> @Text.AddToReadList</button>
                 @if (Session.IsAdmin)
                 {
-                    <button type="button" class="btn" @onclick="() => _editing = true"><Icon Name="edit" /> @Text.EditMetadata</button>
+                    <button type="button" class="btn" @onclick="() => _editing = true"><Icon Name="edit" /> @Text.EditDetails</button>
+                }
+                @if (_file is { CanReplace: true } && Session.CanUpload && Session.CanReplaceBooks)
+                {
+                    <a class="btn" href="@($"upload?replace={Esc(_book.Id)}")" data-testid="replace-book"><Icon Name="upload" /> @Text.ReplaceFile</a>
+                }
+                @if (_file is { CanDelete: true })
+                {
+                    <button type="button" class="btn danger" @onclick="() => _deletingFile = true"><Icon Name="delete" /> @Text.DeleteFile</button>
+                }
+                @if (Session.IsAdmin)
+                {
+                    <button type="button" class="btn" title="@Text.IgnoreThisFileHint" data-testid="ignore-book" @onclick="() => _ignoring = true">@Text.IgnoreThisFile</button>
                 }
             </div>
-            @if (!Readable)
+            @if (_file is { Supersedes: { } original })
+            {
+                <p class="panel small" role="note" data-testid="supersedes-note">@Text.SupersedesNote <a href="@($"book/{Esc(original)}")">@(_originalTitle is { } t ? $"“{t}”" : Text.ShowOriginal)</a>, @Text.SupersedesHiddenNote</p>
+            }
+            @if (_file is { SupersededBy: { } replacement })
+            {
+                <p class="panel small" role="note" data-testid="superseded-note">@Text.SupersededNote <a href="@($"book/{Esc(replacement)}")">@(_replacementTitle is { } t ? $"“{t}”" : Text.ShowReplacement)</a>. @Text.SupersededFileNote</p>
+            }
+            @if (_file is { Converted: true })
+            {
+                <p class="panel small" role="note">@Text.ConvertedNote</p>
+            }
+            @if (_conversion is { State: "failed" })
+            {
+                <p class="panel small" role="status">@Text.CbzFailed @_conversion.Error</p>
+            }
+            @if (IsTextEpub)
+            {
+                <p class="panel" role="status" data-testid="text-book">@Text.TextBookNote</p>
+            }
+            else if (!Readable)
             {
                 <p class="panel" role="status">@Text.NotReadable @Text.NotReadableReason(_book.Media.Status, _book.Media.MediaProfile)</p>
+            }
+            else if (_book.Media is { MediaProfile: "PDF", ContentKind: "TEXT" })
+            {
+                <p class="panel small" role="note">@Text.TextPdfNote</p>
             }
             <dl class="meta">
                 @if (m.ReleaseDate is { } release)
@@ -78,8 +129,12 @@ else
                 }
                 <dt>@Text.Pages</dt><dd>@pages</dd>
                 <dt>@Text.Size</dt><dd>@_book.Size</dd>
-                <dt>@Text.Format</dt><dd>@FormatName (@Text.MediaStatus(_book.Media.Status))</dd>
-                <dt>@Text.File</dt><dd class="small mono">@_book.Url</dd>
+                <dt>@Text.Format</dt><dd data-testid="format">@Text.FormatName(_book.Media)@(IsTextEpub ? "" : $" ({Text.MediaStatus(_book.Media.Status)})")</dd>
+                <dt>@Text.File</dt><dd class="small mono">@if (_file is { Writable: false }) { <span class="lock-note" title="@Text.ReadOnlyHint"><Icon Name="lock" /></span> }@_book.Url</dd>
+                @if (_file?.UploadedDate is { } uploaded)
+                {
+                    <dt>@Text.UploadedOn</dt><dd>@Text.Date(uploaded)</dd>
+                }
                 @if (m.Isbn.Length > 0)
                 {
                     <dt>@Text.Isbn</dt><dd>@m.Isbn</dd>
@@ -102,12 +157,49 @@ else
             {
                 <p class="summary">@m.Summary</p>
             }
+            @if (m.ComicInfo is { } ci && HasDetails(ci))
+            {
+                <details class="details-block">
+                    <summary>@Text.Details</summary>
+                    <dl class="meta">
+                        @NameLinks(Text.Characters, "character", ci.Characters)
+                        @NameLinks(Text.Teams, "team", ci.Teams)
+                        @NameLinks(Text.Locations, "location", ci.Locations)
+                        @Row(Text.MainCharacterOrTeam, ci.MainCharacterOrTeam)
+                        @Row(Text.StoryArc, Join(ci.StoryArc, ci.StoryArcNumber))
+                        @Row(Text.AlternateSeries, Join(ci.AlternateSeries, ci.AlternateNumber, ci.AlternateCount))
+                        @Row(Text.SeriesGroup, ci.SeriesGroup)
+                        @Row(Text.Volume, ci.Volume?.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                        @Row(Text.IssueCount, ci.Count?.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                        @Row(Text.Imprint, ci.Imprint)
+                        @Row(Text.BookFormat, ci.Format)
+                        @Row(Text.CommunityRating, ci.CommunityRating is { } rating ? Text.Rating(rating) : null)
+                        @Row(Text.BlackAndWhite, ci.BlackAndWhite is { } bw ? Text.YesNo(bw) : null)
+                        @Row(Text.Manga, ci.Manga is { } manga ? Text.YesNo(manga) : null)
+                        @Row(Text.Gtin, ci.Gtin is { } gtin && gtin != m.Isbn ? gtin : null)
+                        @Row(Text.DeclaredPages, ci.PageCount is { } declared && declared != pages ? declared.ToString(System.Globalization.CultureInfo.InvariantCulture) : null)
+                        @Row(Text.Notes, ci.Notes, true)
+                        @Row(Text.Review, ci.Review, true)
+                        @Row(Text.ScanInformation, ci.ScanInformation, true)
+                    </dl>
+                </details>
+            }
         </div>
     </div>
 
     @if (_editing)
     {
         <BookMetadataEditor Book="_book" OnClose="() => _editing = false" OnSaved="LoadAsync" />
+    }
+    @if (_deletingFile)
+    {
+        <ConfirmDialog Title="@Text.DeleteFileTitle" ConfirmLabel="@Text.DeleteFile" Message="@Text.DeleteFileMessage(_book.Url)"
+                       OnCancel="() => _deletingFile = false" OnConfirm="DeleteFileAsync" />
+    }
+    @if (_ignoring)
+    {
+        <ConfirmDialog Title="@Text.IgnoreThisFile" ConfirmLabel="@Text.IgnoreFile" Message="@Text.IgnoreThisFileHint"
+                       OnCancel="() => _ignoring = false" OnConfirm="IgnoreAsync" />
     }
     @if (_addToReadList)
     {
@@ -126,19 +218,67 @@ else
     private bool _notFound;
     private bool _editing;
     private bool _addToReadList;
+    private bool _deletingFile;
+    private bool _ignoring;
+    private StripWolf.Server.Contracts.StripWolf.BookFileStateDto? _file;
+    /// <summary>The titles of the book this one replaces and of the one that replaced it (for the notes)</summary>
+    private string? _originalTitle, _replacementTitle;
     private string? _loadedKey;
 
     private static string Esc(string v) => Uri.EscapeDataString(v);
 
-    private bool Readable => _book is { Media.Status: "READY", Media.PagesCount: > 0 } && _book.Media.MediaProfile is "DIVINA" or "";
+    private static bool HasDetails(BookComicInfoDto ci) =>
+        ci.Characters.Count + ci.Teams.Count + ci.Locations.Count > 0
+        || new[] { ci.MainCharacterOrTeam, ci.StoryArc, ci.AlternateSeries, ci.SeriesGroup, ci.Imprint, ci.Format, ci.BlackAndWhite, ci.Manga,
+                   ci.Gtin, ci.Notes, ci.Review, ci.ScanInformation }.Any(v => !string.IsNullOrWhiteSpace(v))
+        || ci.Volume is not null || ci.Count is not null || ci.CommunityRating is not null || ci.PageCount is not null;
 
-    private string FormatName => _book!.Media.MediaProfile switch
+    private static string? Join(string? value, string? number, int? count = null)
     {
-        "DIVINA" => "Comic archive",
-        "PDF" => "PDF",
-        "EPUB" => "EPUB",
-        _ => _book.Media.MediaType,
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+        var text = value;
+        if (!string.IsNullOrWhiteSpace(number))
+        {
+            text += " #" + number;
+        }
+        if (count is { } c)
+        {
+            text += " / " + c.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        return text;
+    }
+
+    private static RenderFragment Row(string label, string? value, bool longText = false) => __builder =>
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            <dt>@label</dt><dd class="@(longText ? "long" : null)">@value</dd>
+        }
     };
+
+    /// <summary>Characters, teams, locations: each a link to the books with that value (StripWolf search conditions)</summary>
+    private static RenderFragment NameLinks(string label, string kind, IReadOnlyList<string> names) => __builder =>
+    {
+        if (names.Count > 0)
+        {
+            <dt>@label</dt>
+            <dd><ul class="chips">@foreach (var name in names) { <li><a class="chip" href="@($"search?{kind}={Esc(name)}")">@name</a></li> }</ul></dd>
+        }
+    };
+
+    // A READY EPUB is a comic EPUB (text EPUBs are UNSUPPORTED): its pages are images like a PDF's or an archive's
+    private bool Readable => _book is { Media.Status: "READY", Media.PagesCount: > 0 } && _book.Media.MediaProfile is "DIVINA" or "PDF" or "EPUB" or "";
+
+    private bool IsTextEpub => _book is { Media.MediaProfile: "EPUB", Media.ContentKind: "TEXT" };
+
+    /// <summary>PDFs and comic EPUBs can be downloaded as CBZ (converted by the server)</summary>
+    private bool Convertible => _book is { Media.Status: "READY", Media.PagesCount: > 0 }
+        && (_book.Media.MediaProfile == "PDF" || _book.Media is { MediaProfile: "EPUB", ContentKind: "COMIC" });
+
+    private StripWolf.Server.Contracts.StripWolf.ConversionStatusDto? _conversion;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -163,12 +303,73 @@ else
             var previous = Api.SiblingAsync(Id, false, ReadListId, token);
             var next = Api.SiblingAsync(Id, true, ReadListId, token);
             var lists = Api.BookReadListsAsync(Id, token);
+            // only uploaders and admins can act on the file or need the supersede links
+            var file = Session.HasUploadRole ? Api.BookFileStateAsync(Id, token) : Task.FromResult<StripWolf.Server.Contracts.StripWolf.BookFileStateDto?>(null);
             _book = await book;
             _notFound = _book is null;
             _previous = await previous;
             _next = await next;
             _readLists = await lists;
+            _file = await file;
+            _originalTitle = _file?.Supersedes is { } originalId ? (await Api.BookAsync(originalId, token))?.Metadata.Title : null;
+            _replacementTitle = _file?.SupersededBy is { } replacementId ? (await Api.BookAsync(replacementId, token))?.Metadata.Title : null;
+            _conversion = Convertible && Session.CanDownload ? await Api.ConversionAsync(Id, token) : null;
         });
+        if (_conversion is { State: "queued" or "running" })
+        {
+            _ = PollConversionAsync(token);
+        }
+    }
+
+    private async Task StartConversionAsync()
+    {
+        var token = Token;
+        if (await TryAsync(async () => _conversion = await Api.StartConversionAsync(Id, token)) && _conversion is { State: "queued" or "running" })
+        {
+            await PollConversionAsync(token);
+        }
+    }
+
+    /// <summary>Asks for the conversion state every two seconds until it is done (or the page changes)</summary>
+    private async Task PollConversionAsync(CancellationToken token)
+    {
+        try
+        {
+            while (_conversion is { State: "queued" or "running" } && !token.IsCancellationRequested)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), token);
+                _conversion = await Api.ConversionAsync(Id, token);
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ApiException)
+        {
+            // the next visit shows the state again
+        }
+    }
+
+    private async Task DeleteFileAsync()
+    {
+        _deletingFile = false;
+        var book = _book;
+        if (book is not null && await TryAsync(() => Api.DeleteBookFileAsync(book.Id), Text.FileDeleted))
+        {
+            Nav.NavigateTo($"libraries/{Esc(book.LibraryId)}");
+        }
+    }
+
+    private async Task IgnoreAsync()
+    {
+        _ignoring = false;
+        var book = _book;
+        if (book is not null && await TryAsync(() => Api.IgnoreBookAsync(book.Id), Text.IgnoredToast(book.Name)))
+        {
+            await Session.RefreshIgnoredAsync();
+            Nav.NavigateTo("admin/ignored");
+        }
     }
 
     private string Context => ReadListId is null ? "" : "readlist=" + Esc(ReadListId);

@@ -38,6 +38,8 @@ public sealed record ReaderSettings
     public ReaderBackground Background { get; init; } = ReaderBackground.Black;
     /// <summary>Double page: show the first page alone (as printed books do)</summary>
     public bool CoverAlone { get; init; } = true;
+    /// <summary>Skip pages ComicInfo types as Advertisement (pages typed Deleted are always skipped)</summary>
+    public bool SkipAds { get; init; }
 
     /// <summary>Defaults applied to a series without own settings: the direction comes from <c>metadata.readingDirection</c></summary>
     public static ReaderSettings ForSeries(ReaderSettings defaults, string? komgaReadingDirection) => komgaReadingDirection switch
@@ -58,45 +60,127 @@ public sealed record ReaderSettings
     };
 }
 
-/// <summary>Size of one page (0 when the server does not know it)</summary>
-public readonly record struct PageSize(int Width, int Height)
+/// <summary>
+/// What the reader needs to lay out one page: its size (0 when the server does not know it), whether ComicInfo declares it a
+/// double page, and whether it is skipped (see <see cref="ReaderPages.IsHidden"/>)
+/// </summary>
+public readonly record struct PageSize(int Width, int Height, bool DoublePage = false, bool Hidden = false)
 {
-    /// <summary>A landscape page is a double-page spread on its own</summary>
+    /// <summary>A landscape page (width and height known)</summary>
     public bool IsWide => Width > 0 && Height > 0 && Width > Height;
+
+    /// <summary>Shown alone in double-page mode: declared a double page by ComicInfo, else guessed from a landscape size</summary>
+    public bool IsSpread => DoublePage || IsWide;
+}
+
+/// <summary>A bookmark from ComicInfo: the page (1-based) and its text</summary>
+public sealed record ReaderBookmark(int Page, string Title);
+
+/// <summary>ComicInfo page types in the reader: which pages are skipped, labels, bookmarks</summary>
+public static class ReaderPages
+{
+    public const string Story = "Story";
+    public const string Advertisement = "Advertisement";
+    public const string Deleted = "Deleted";
+
+    /// <summary>True when the space separated <paramref name="types"/> contain <paramref name="type"/> (ignoring case)</summary>
+    public static bool HasType(string? types, string type)
+    {
+        if (string.IsNullOrEmpty(types))
+        {
+            return false;
+        }
+        foreach (var part in types.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (string.Equals(part, type, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Deleted pages are always skipped, advertisements when <paramref name="skipAds"/></summary>
+    public static bool IsHidden(string? types, bool skipAds) => HasType(types, Deleted) || (skipAds && HasType(types, Advertisement));
+
+    /// <summary>
+    /// The layout input of every page. When every page would be hidden, none is: a book must stay readable whatever its ComicInfo says.
+    /// </summary>
+    public static List<PageSize> Layout(IReadOnlyList<(int Width, int Height, bool DoublePage, string? Type)> pages, bool skipAds)
+    {
+        var list = pages.Select(p => new PageSize(p.Width, p.Height, p.DoublePage, IsHidden(p.Type, skipAds))).ToList();
+        return list.All(p => p.Hidden) ? list.Select(p => p with { Hidden = false }).ToList() : list;
+    }
+
+    /// <summary>The type to label a thumbnail with: the first type that is not Story, null for story pages and untyped ones</summary>
+    public static string? LabelType(string? types)
+    {
+        if (string.IsNullOrEmpty(types))
+        {
+            return null;
+        }
+        foreach (var part in types.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (!string.Equals(part, Story, StringComparison.OrdinalIgnoreCase))
+            {
+                return part;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>The bookmarks in page order (blank ones dropped)</summary>
+    public static IReadOnlyList<ReaderBookmark> Bookmarks(IReadOnlyList<(int Number, string? Bookmark)> pages) =>
+        pages.Where(p => !string.IsNullOrWhiteSpace(p.Bookmark)).OrderBy(p => p.Number).Select(p => new ReaderBookmark(p.Number, p.Bookmark!.Trim())).ToList();
+
+    /// <summary>Position of a page on the slider, 0 (first page) to 1 (last page)</summary>
+    public static double SliderPosition(int page, int pageCount) => pageCount <= 1 ? 0 : Math.Clamp((page - 1) / (double)(pageCount - 1), 0, 1);
 }
 
 /// <summary>Groups pages into what is shown at once</summary>
 public static class Spreads
 {
     /// <summary>
-    /// The spreads of a book (1-based page numbers, in reading order). Single mode: one page each. Double mode: pairs,
-    /// the cover alone when <paramref name="coverAlone"/>, wide pages always alone (and the pairing restarts after them).
+    /// The spreads of a book (1-based page numbers, in reading order). Hidden pages are left out. Single mode: one page each.
+    /// Double mode: pairs, the first shown page alone when <paramref name="coverAlone"/>, spreads (declared double pages, else
+    /// landscape pages) always alone (and the pairing restarts after them).
     /// </summary>
     public static IReadOnlyList<int[]> Build(IReadOnlyList<PageSize> pages, bool doublePage, bool coverAlone)
     {
-        var result = new List<int[]>(pages.Count);
-        var i = 0;
-        if (doublePage && coverAlone && pages.Count > 0)
+        var shown = new List<int>(pages.Count);
+        for (var p = 0; p < pages.Count; p++)
         {
-            result.Add([1]);
+            if (!pages[p].Hidden)
+            {
+                shown.Add(p);
+            }
+        }
+        var result = new List<int[]>(shown.Count);
+        var i = 0;
+        if (doublePage && coverAlone && shown.Count > 0)
+        {
+            result.Add([shown[0] + 1]);
             i = 1;
         }
-        while (i < pages.Count)
+        while (i < shown.Count)
         {
-            var number = i + 1;
-            if (!doublePage || pages[i].IsWide || i + 1 >= pages.Count || pages[i + 1].IsWide)
+            var index = shown[i];
+            if (!doublePage || pages[index].IsSpread || i + 1 >= shown.Count || pages[shown[i + 1]].IsSpread)
             {
-                result.Add([number]);
+                result.Add([index + 1]);
                 i++;
                 continue;
             }
-            result.Add([number, number + 1]);
+            result.Add([index + 1, shown[i + 1] + 1]);
             i += 2;
         }
         return result;
     }
 
-    /// <summary>Index of the spread showing <paramref name="page"/> (clamped)</summary>
+    /// <summary>
+    /// Index of the spread showing <paramref name="page"/>; a hidden page maps to the next shown one (the last spread after the
+    /// end, the first before the start)
+    /// </summary>
     public static int IndexOf(IReadOnlyList<int[]> spreads, int page)
     {
         if (spreads.Count == 0)
@@ -105,35 +189,40 @@ public static class Spreads
         }
         for (var s = 0; s < spreads.Count; s++)
         {
-            if (Array.IndexOf(spreads[s], page) >= 0)
+            if (Array.IndexOf(spreads[s], page) >= 0 || spreads[s][0] > page)
             {
                 return s;
             }
         }
-        return page < 1 ? 0 : spreads.Count - 1;
+        return spreads.Count - 1;
     }
 
     /// <summary>Pages in screen order (left to right): reversed for right-to-left reading</summary>
     public static int[] ScreenOrder(int[] spread, ReaderDirection direction) =>
         direction == ReaderDirection.RightToLeft && spread.Length > 1 ? [.. spread.Reverse()] : spread;
 
-    /// <summary>Pages to preload around a spread: the next three pages and the previous one</summary>
+    /// <summary>Pages to preload around a spread: the next three shown pages and the previous shown one</summary>
     public static IReadOnlyList<int> PreloadPages(IReadOnlyList<int[]> spreads, int spreadIndex, int pageCount)
     {
         if (spreads.Count == 0)
         {
             return [];
         }
-        var current = spreads[Math.Clamp(spreadIndex, 0, spreads.Count - 1)];
-        var last = current[^1];
+        var index = Math.Clamp(spreadIndex, 0, spreads.Count - 1);
         var list = new List<int>(4);
-        for (var p = last + 1; p <= Math.Min(pageCount, last + 3); p++)
+        for (var s = index + 1; s < spreads.Count && list.Count < 3; s++)
         {
-            list.Add(p);
+            foreach (var page in spreads[s])
+            {
+                if (list.Count < 3 && page <= pageCount)
+                {
+                    list.Add(page);
+                }
+            }
         }
-        if (current[0] > 1)
+        if (index > 0)
         {
-            list.Add(current[0] - 1);
+            list.Add(spreads[index - 1][^1]);
         }
         return list;
     }
@@ -156,6 +245,7 @@ public enum ReaderAction
     CycleFit,
     GoTo,
     Help,
+    Bookmarks,
 }
 
 /// <summary>Maps input to actions, depending on the reading direction</summary>
@@ -206,6 +296,7 @@ public static class ReaderInput
         "r" or "R" => ReaderAction.CycleDirection,
         "w" or "W" => ReaderAction.CycleFit,
         "g" or "G" => ReaderAction.GoTo,
+        "b" or "B" => ReaderAction.Bookmarks,
         "?" or "h" or "H" => ReaderAction.Help,
         _ => ReaderAction.None,
     };

@@ -53,6 +53,14 @@ public sealed record HashLibraryTask(string LibraryId) : ServerTask
     public override bool LowPriority => true;
 }
 
+/// <summary>Queue the conversions to CBZ of a library with convertToCbz (the conversions themselves run on the conversion worker)</summary>
+public sealed record ConvertLibraryTask(string LibraryId) : ServerTask
+{
+    public override string Key => "convert:" + LibraryId;
+
+    public override bool LowPriority => true;
+}
+
 /// <summary>Daily database maintenance (change log pruning, SQLite optimize)</summary>
 public sealed record MaintenanceTask : ServerTask
 {

@@ -30,7 +30,14 @@ public static class BookEndpoints
         {
             var user = context.CurrentUser();
             var search = QueryConditions.Books(context);
-            var page = await books.SearchAsync(search, user.Id, user.Access, DefaultSort(Http.Paging(context), search), context.RequestAborted);
+            // StripWolf addition for admins: superseded=true lists the originals hidden by an uploaded replacement
+            var superseded = Http.Flag(context, "superseded") switch
+            {
+                true when user.IsAdmin => SupersededFilter.Only,
+                true => throw ApiException.Forbidden(),
+                _ => SupersededFilter.Hide,
+            };
+            var page = await books.SearchAsync(search, user.Id, user.Access, DefaultSort(Http.Paging(context), search), context.RequestAborted, superseded);
             return TypedResults.Ok(Http.Restrict(page, user));
         });
 
@@ -52,7 +59,7 @@ public static class BookEndpoints
         group.MapGet("/{id}", async (string id, HttpContext context, BookRepository books) =>
         {
             var user = context.CurrentUser();
-            var book = await books.GetAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
+            var book = await books.GetAsync(id, user.Id, Http.ById(user), context.RequestAborted) ?? throw ApiException.NotFound();
             return TypedResults.Ok(Http.Restrict(book, user));
         });
 
@@ -70,7 +77,7 @@ public static class BookEndpoints
         });
 
         group.MapGet("/{id}/thumbnail", async (string id, HttpContext context, ThumbnailRepository thumbnails) =>
-            Thumbnails.Serve(context, await thumbnails.GetBookCoverAsync(id, context.CurrentUser().Access, context.RequestAborted)));
+            Thumbnails.Serve(context, await thumbnails.GetBookCoverAsync(id, Http.ById(context.CurrentUser()), context.RequestAborted)));
 
         group.MapGet("/{id}/pages", async (string id, HttpContext context, BookRepository books) =>
         {
@@ -168,7 +175,7 @@ public static class BookEndpoints
     private static async Task<IResult> File(string id, HttpContext context, PageService pages)
     {
         var user = context.CurrentUser();
-        var book = await pages.ResolveAsync(id, user.Access, context.RequestAborted);
+        var book = await pages.ResolveAsync(id, Http.ById(user), context.RequestAborted);
         var file = new FileInfo(book.Path);
         var etag = "\"" + file.Length.ToString("x", CultureInfo.InvariantCulture) + "-" + file.LastWriteTimeUtc.Ticks.ToString("x", CultureInfo.InvariantCulture) + "\"";
         var contentType = string.IsNullOrEmpty(book.Info.MediaType) ? "application/octet-stream" : book.Info.MediaType;

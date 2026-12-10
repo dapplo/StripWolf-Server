@@ -1,0 +1,94 @@
+namespace StripWolf.Server.Contracts.StripWolf;
+
+/// <summary>
+/// Why a file is on the ignored files list (<c>GET /api/stripwolf/v1/ignored</c>). <see cref="TextBook"/> and
+/// <see cref="IgnoredByAdmin"/> keep the file out of the catalogue; the other reasons only list it for the admin (the book stays
+/// in the catalogue, as in Komga, which shows unreadable books with their media status).
+/// </summary>
+public static class IgnoredReasons
+{
+    /// <summary>A text PDF or EPUB (<c>contentKind</c> TEXT) in a library without <c>includeTextBooks</c></summary>
+    public const string TextBook = "TEXT_BOOK";
+
+    /// <summary>Listed only: analysis failed (media status ERROR): damaged, unreadable, no pages, missing</summary>
+    public const string Unreadable = "UNREADABLE";
+
+    /// <summary>Listed only: an encrypted archive or PDF</summary>
+    public const string Encrypted = "ENCRYPTED";
+
+    /// <summary>Listed only: media status UNSUPPORTED (a format or variant the server cannot read)</summary>
+    public const string Unsupported = "UNSUPPORTED";
+
+    /// <summary>An admin put the file on the list (<c>POST /api/stripwolf/v1/books/{id}/ignore</c>)</summary>
+    public const string IgnoredByAdmin = "IGNORED_BY_ADMIN";
+
+    /// <summary>Listed only: a PDF/EPUB the server could not classify (<c>contentKind</c> UNKNOWN); it stays in the catalogue</summary>
+    public const string NeedsALook = "NEEDS_A_LOOK";
+
+    /// <summary>Listed only: an admin decided to treat the file as a comic (<c>POST .../include</c>); it is in the catalogue</summary>
+    public const string Included = "INCLUDED";
+
+    public static readonly IReadOnlyList<string> All = [TextBook, IgnoredByAdmin, NeedsALook, Unreadable, Encrypted, Unsupported, Included];
+
+    /// <summary>True for the reasons that keep a file out of the catalogue</summary>
+    public static bool OutOfCatalogue(string reason) => reason is TextBook or IgnoredByAdmin;
+
+    /// <summary>A readable text for Komga's media comment codes (<c>ERR_1002</c> ...); null for an empty comment</summary>
+    public static string? Describe(string? comment)
+    {
+        if (string.IsNullOrWhiteSpace(comment))
+        {
+            return null;
+        }
+        var code = comment.Length >= 8 ? comment[..8] : comment;
+        return code switch
+        {
+            "ERR_1000" => "The file could not be read (access denied)",
+            "ERR_1001" => "The file type is not supported",
+            "ERR_1002" => "The file is encrypted",
+            "ERR_1004" => "Multi-volume archives are not supported",
+            "ERR_1005" => "Unknown error while analyzing the file",
+            "ERR_1006" => "The file contains no pages",
+            "ERR_1007" => "Some pages could not be read",
+            "ERR_1008" => "The archive is damaged or exceeds the limits",
+            "ERR_1018" => "The file was not found",
+            "ERR_1032" => "The EPUB has a wrong media type",
+            _ => comment.Length > 200 ? comment[..200] : comment,
+        };
+    }
+}
+
+/// <summary>A file on the ignored files list</summary>
+/// <param name="Id">The book id of the file (use it with <c>ignored/{id}/include</c> and <c>/api/v1/books/{id}/file</c>)</param>
+/// <param name="Path">The path relative to the library root</param>
+/// <param name="Format">PDF, EPUB, CBZ, CBR, CB7, CBT or the extension</param>
+/// <param name="Reason">One of <see cref="IgnoredReasons"/></param>
+/// <param name="Detail">A readable explanation (the analysis comment), or null</param>
+/// <param name="ContentKind">COMIC, TEXT, UNKNOWN for PDFs and EPUBs, null otherwise</param>
+/// <param name="Override">The admin's decision for this file: INCLUDE, IGNORE, or null (automatic)</param>
+/// <param name="FirstSeen">When the scanner first found the file</param>
+/// <param name="LastSeen">When a scan last saw it</param>
+/// <param name="InCatalogue">True when the file is still a book of the catalogue (listed only: needs a look, failed, included)</param>
+public sealed record IgnoredFileDto(
+    string Id,
+    string LibraryId,
+    string LibraryName,
+    string Path,
+    string Name,
+    long Size,
+    string Format,
+    string MediaStatus,
+    string Reason,
+    string? Detail,
+    string? ContentKind,
+    string? Override,
+    DateTime FirstSeen,
+    DateTime LastSeen,
+    bool InCatalogue);
+
+/// <summary>Counts for the admin navigation (<c>GET /api/stripwolf/v1/ignored/summary</c>)</summary>
+/// <param name="Ignored">Files kept out of the catalogue</param>
+/// <param name="NeedsALook">Unclassified PDFs/EPUBs nobody decided about yet</param>
+/// <param name="Failed">Unreadable, encrypted and unsupported files nobody decided about yet</param>
+/// <param name="Reasons">Number of files per reason (every reason, 0 included)</param>
+public sealed record IgnoredSummaryDto(int Ignored, int NeedsALook, int Failed, IReadOnlyDictionary<string, int> Reasons);

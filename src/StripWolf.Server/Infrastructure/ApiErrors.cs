@@ -14,6 +14,9 @@ public sealed class ApiException(int status, string? message = null) : Exception
 {
     public int Status { get; } = status;
 
+    /// <summary>Response headers sent with the error body (e.g. <c>Upload-Offset</c>)</summary>
+    public IReadOnlyDictionary<string, string>? Headers { get; init; }
+
     public static ApiException NotFound(string? message = null) => new(StatusCodes.Status404NotFound, message);
 
     public static ApiException BadRequest(string message) => new(StatusCodes.Status400BadRequest, message);
@@ -81,6 +84,13 @@ public sealed class ApiErrorMiddleware(RequestDelegate next, ILogger<ApiErrorMid
                 return;
             }
             context.Response.Clear();
+            if (exception is ApiException { Headers: { } headers })
+            {
+                foreach (var (name, value) in headers)
+                {
+                    context.Response.Headers[name] = value;
+                }
+            }
             if (ApiErrors.IsApiPath(context))
             {
                 await ApiErrors.WriteAsync(context, status, status >= 500 ? null : message);

@@ -4,12 +4,16 @@
 
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
+    <!-- PDFium bindings: source-generated LibraryImport with pointers and function pointers -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="SixLabors.ImageSharp" />
     <PackageReference Include="SharpCompress" />
     <PackageReference Include="System.IO.Hashing" />
+    <!-- Native PDFium (libpdfium.so for linux x64/arm64, glibc and musl); the bindings are our own (Pdf/PdfiumNative.cs) -->
+    <PackageReference Include="bblanchon.PDFium.Linux" />
   </ItemGroup>
 
   <ItemGroup>

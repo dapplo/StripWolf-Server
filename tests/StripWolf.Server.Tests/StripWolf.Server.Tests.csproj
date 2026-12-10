@@ -10,10 +10,16 @@
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="xunit.v3.mtp-off" />
     <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="QRCoder" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\StripWolf.Server\StripWolf.Server.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Fixture generators shared with tests/e2e/libgen -->
+    <Compile Include="..\Shared\TestDocuments.cs" Link="Shared\TestDocuments.cs" />
   </ItemGroup>
 
   <ItemGroup>

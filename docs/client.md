@@ -8,7 +8,7 @@ source-generated `KomgaJsonContext` / `StripWolfJsonContext` (no reflection-base
 
 | Folder | Content |
 |---|---|
-| `Services/` | `ApiClient` (one typed method per route), `Session` (current user, sign-in redirects), `Toaster`, `Interop` (all JS calls, guarded), `Prefs` (reader preferences in `localStorage`), `SearchBody` (Komga search JSON), `Text` (every UI string) |
+| `Services/` | `ApiClient` (one typed method per route), `Session` (current user, sign-in redirects), `UploadQueue` (uploads, see below), `Toaster`, `Interop` (all JS calls, guarded), `Prefs` (reader preferences in `localStorage`), `SearchBody` (Komga search JSON), `Text` (every UI string) |
 | `Logic/` | Pure, unit-tested logic: reader spreads, input zones, page URLs, safe links, browse URL state, metadata edit diffing, password strength |
 | `Components/` | Reusable parts: cards, shelves, dialogs, editors, infinite-scroll sentinel |
 | `Layout/` | `MainLayout` (app bar and drawer), `BareLayout` (sign-in, claim), `ReaderLayout` |
@@ -55,11 +55,77 @@ Besides the routes in `komga-compatibility.md` the client uses:
 - `GET /api/v1/tags/series`, `/api/v1/genres`, `/api/v1/publishers`, `/api/v1/languages`, `/api/v1/age-ratings` (with `library_id`)
 - `unpaged=true` on series books, collections, read lists and their content; `search=` on collections and read lists
 - `POST /api/v1/libraries/{id}/scan?deep=true`
-- `GET /api/stripwolf/v1/capabilities` (optional, 404 is fine)
+- `GET /api/stripwolf/v1/capabilities` (optional, 404 is fine; `uploads` decides which libraries the upload page offers)
+- The upload routes under `/api/stripwolf/v1/` (`docs/stripwolf-api.md`, "Uploads")
+- `metadata.comicInfo`, the page fields `type`, `doublePage`, `bookmark` and the book search conditions `character`, `team`,
+  `location` (StripWolf additions; against Komga they are absent and the features stay hidden)
 - `PATCH /api/v1/books/{id}/read-progress` is also sent with `fetch(..., { keepalive: true })` when the tab closes
 - Deep links need an SPA fallback to `index.html` for every non-API path
+- `media.contentKind` and the routes of `docs/stripwolf-api.md`, "CBZ from PDF and EPUB": the book page names the format
+  ("PDF (comic)", "PDF (text)", "EPUB (comic)", "Book (text)"), opens READY PDFs and EPUBs in the reader like archives, says
+  that a text EPUB is for download only, and offers "Download as CBZ" (`POST .../conversion`, then polling `GET .../conversion`
+  every 2 s until `ready`, then a plain link to `file?format=cbz`); the library editor sets `convertToCbz`,
+  `convertTargetLibraryId` (writable libraries only) and `convertTextBooks`. Against Komga the fields are absent: PDFs and EPUBs
+  behave as before.
+- The ignored files list (`docs/stripwolf-api.md`, "Ignored files"): the admin page `/admin/ignored` (filters by library,
+  reason chips and a name search; "Treat as comic", "Keep", "Ignore" and "Undo" per file; a download link; a card layout on
+  phones), a count badge next to "Ignored files" in the admin navigation (`ignored/summary`: `needsALook` + `failed`), the
+  library editor's "Include text books" switch (`includeTextBooks`; "Convert text books too" is disabled while it is off) and
+  "Ignore this file" on the book page for admins. Against a server without the list the badge stays hidden.
+- Pairing (`docs/stripwolf-api.md`, "Pairing"): the account page's "Connect the StripWolf app" panel prefills the address with
+  `capabilities.publicUrl` or the browser's origin (editable; warnings for localhost, private and Tailscale addresses and plain
+  http, from `PairingAddress.Warnings` in Contracts), takes an optional device name, and shows the QR code, the short code, a
+  countdown and "New code"; it polls `GET pairing/{id}` every 2 s and shows "Connected: StripWolf on <device>", then reloads the
+  API keys (with their last-used dates) for revocation. The QR code is made by `Logic/QrCode.cs`, a C# encoder (byte mode,
+  level M, versions 1 to 40, mask by penalty score), and drawn by `Components/QrSvg.razor` as one SVG path with presentation
+  attributes only: no JavaScript, no style attribute (CSP). `QrCodeTests` compare it module by module with the QRCoder package
+  (tests only); the e2e run decodes the rendered SVG with its own decoder (`tests/e2e/qrdecode.js`: format BCH, Reed-Solomon
+  syndromes, byte mode).
+- The conversions view (`docs/stripwolf-api.md`, "Conversions"): the admin page `/admin/conversions` shows the running book with
+  a progress bar, the number of waiting books and the next ten ("Convert now"), failures with their reason ("Retry"), the
+  converted cache and the notice "N books not pre-converted" when its share for conversions ahead of time is full; it refreshes
+  every 2 s while open. The library editor preselects the only writable library as conversion target for a new library (switch
+  on when the server converts on scan) and sends no target while the switch is off.
 - A missing cover (`thumbnail` answers 404, as Komga does for a book without pages, e.g. an unsupported PDF) is hidden by
   `js/theme.js` (`img.img-missing`), so the card shows its empty placeholder instead of a broken image
+
+## ComicInfo in the client
+
+- The reader uses each page's `type`, `doublePage` and `bookmark` (`GET /api/v1/books/{id}/pages`, see `docs/comicinfo.md`):
+  pages typed `Deleted` are always skipped (they stay in the page numbering, the slider and the URL), pages typed
+  `Advertisement` with the setting "Skip advertisements" (off by default, saved per series); a book whose pages would all be
+  skipped shows them all. In double-page mode a declared double page stands alone, otherwise a landscape page does. Bookmarks
+  are a list in the toolbar (key B) and marks on the page slider (placed by `reader.js` through CSSOM). The thumbnail strip
+  labels every page that is not a plain story page. Reaching the last shown page completes the book.
+- The book page shows `metadata.comicInfo` in a collapsed "Details" block; characters, teams and locations link to
+  `/search?character=…`, `?team=…`, `?location=…`, which lists the books found with the StripWolf search conditions.
+- Pure logic: `ReaderPages` and `Spreads` in `Logic/ReaderLogic.cs` (tested in `tests/StripWolf.Server.Tests/Client/`).
+
+## Uploads
+
+`Pages/Upload.razor` (`/upload`, in the menu for users with the `UPLOAD` role when they can see a writable library) picks a
+writable library and a series folder (autocompleted from `GET /api/stripwolf/v1/libraries/{id}/folders`), and takes files from a
+file picker or drag and drop. `wwwroot/js/upload.js` keeps the browser's `File` objects (never read whole) and sends each file in
+`chunkSize` slices (`Blob.slice` + `fetch`, `PATCH uploads/{id}?offset=N`), one chunk in flight per file, so memory stays flat even
+for a 1 GB file. `Services/UploadQueue.cs` is the queue: registered scoped, which in WebAssembly means one instance for the whole
+app, so uploads continue while the user browses; it runs at most two files at a time, pauses (aborts the chunk in flight; the
+server keeps what arrived), resumes from the server's offset, retries network failures and 5xx with a back-off, and shows each
+refusal with its reason (too large, unsupported format, name conflict, read-only library, damaged file, no space). While an
+upload is active, leaving the site asks for confirmation (`beforeunload`). Names the client checks before sending (extension,
+empty file, `maxFileBytes`) only save a pointless upload; the server checks everything again.
+
+The book page keeps two different things apart: "Edit details" (admins: the metadata editor) and "Replace with another file…"
+(`/upload?replace={id}`, one file, confirmed first), plus "Delete file" (confirmed) when `GET /api/stripwolf/v1/books/{id}/file`
+allows them. Replacing never overwrites or deletes a file: the confirm dialog and the upload page say in one message, for every
+library, that the original is only hidden, that the new file takes its place in the series with its details and read progress,
+and that deleting the new file brings the original back. The upload page in replace mode offers the writable libraries the user
+can upload to (the original's library preselected when it is one of them) and the series folder (empty: the original's). A
+replacement shows "Replaces “title”" with a link to the hidden original, and a hidden original names and links its replacement.
+"Replace with another file…" also needs `Session.CanReplaceBooks` (the `BOOK_REPLACE` role with `UPLOAD`, or an admin);
+`/upload?replace=` refuses without it. The
+library editor has the writable switch; read-only libraries show a lock. The user editor has the Upload role and, separately,
+"Replace books" (`BOOK_REPLACE`, unchecked for a new user, with a short hint); hiding the action is a convenience, the server
+checks the role on every upload.
 
 ## End-to-end tests
 

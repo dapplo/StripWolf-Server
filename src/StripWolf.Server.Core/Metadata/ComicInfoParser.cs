@@ -17,6 +17,9 @@ public static class ComicInfoParser
     /// <summary>Upper bound of the number of Page elements kept.</summary>
     public const int MaxPages = 20_000;
 
+    /// <summary>Longer <c>Page</c> attribute values (Type, Bookmark, Key) are cut to this many characters.</summary>
+    public const int MaxAttributeLength = 256;
+
     /// <summary>The file name of ComicInfo, compared ignoring case.</summary>
     public const string FileName = "ComicInfo.xml";
 
@@ -213,6 +216,8 @@ public static class ComicInfoParser
                 case "AgeRating": info.AgeRating = ReadText(reader); break;
                 case "CommunityRating": info.CommunityRating = ReadDecimal(reader); break;
                 case "GTIN": info.GTIN = ReadText(reader); break;
+                case "MainCharacterOrTeam": info.MainCharacterOrTeam = ReadText(reader); break;
+                case "Review": info.Review = ReadText(reader); break;
                 case "Pages": ReadPages(reader, info.Pages); break;
                 default:
                     // Unknown element: skip it with its children
@@ -293,7 +298,7 @@ public static class ComicInfoParser
             {
                 var page = new ComicInfoPage
                 {
-                    Image = int.TryParse(reader.GetAttribute("Image"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var image) ? image : 0,
+                    Image = ParseAttributeInt(reader.GetAttribute("Image")),
                     Type = NullIfEmpty(reader.GetAttribute("Type")),
                     DoublePage = reader.GetAttribute("DoublePage")?.Trim().ToLowerInvariant() is "yes" or "true",
                     ImageWidth = ParseAttributeInt(reader.GetAttribute("ImageWidth")),
@@ -321,5 +326,21 @@ public static class ComicInfoParser
     private static int? ParseAttributeInt(string? value) =>
         int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var result) ? result : null;
 
-    private static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    private static string? NullIfEmpty(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var trimmed = value.Trim();
+        if (trimmed.Length <= MaxAttributeLength)
+        {
+            return trimmed;
+        }
+
+        // never split a surrogate pair
+        var length = char.IsHighSurrogate(trimmed[MaxAttributeLength - 1]) ? MaxAttributeLength - 1 : MaxAttributeLength;
+        return trimmed[..length].TrimEnd();
+    }
 }

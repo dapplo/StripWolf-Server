@@ -35,6 +35,8 @@
     </form>
 </section>
 
+<PairingPanel OnConnected="LoadKeysAsync" />
+
 <section class="panel" aria-labelledby="keys-head">
     <h2 id="keys-head">@Text.ApiKeys</h2>
     <p class="muted">@Text.ApiKeysIntro</p>
@@ -69,13 +71,14 @@
     {
         <div class="table-wrap">
             <table class="table">
-                <thead><tr><th scope="col">@Text.Name</th><th scope="col">@Text.Created</th><th scope="col"><span class="visually-hidden">@Text.Delete</span></th></tr></thead>
+                <thead><tr><th scope="col">@Text.Name</th><th scope="col">@Text.Created</th><th scope="col">@Text.LastUsed</th><th scope="col"><span class="visually-hidden">@Text.Delete</span></th></tr></thead>
                 <tbody>
                     @foreach (var key in _keys)
                     {
-                        <tr @key="key.Id">
+                        <tr @key="key.Id" data-testid="api-key-row">
                             <td>@key.Comment</td>
                             <td>@Text.Date(key.CreatedDate)</td>
+                            <td>@(key.LastUsedDate is { } used ? Text.Date(used) : Text.Never)</td>
                             <td class="actions"><button type="button" class="btn small danger" aria-label="@($"{Text.Delete}: {key.Comment}")" @onclick="() => _deleting = key"><Icon Name="delete" /></button></td>
                         </tr>
                     }

@@ -7,7 +7,7 @@ StripWolf Server serves a comic collection to the StripWolf client (through a Ko
 | Project | Role | Depends on |
 |---|---|---|
 | `StripWolf.Server.Contracts` | JSON DTOs: Komga-compatible (`Komga/`) and StripWolf extensions (`StripWolf/`), with their source-generated `JsonSerializerContext` | nothing |
-| `StripWolf.Server.Core` | Comic handling without storage or HTTP: archive readers, ComicInfo.xml, media-type detection, natural page sorting, image conversion and thumbnails (ImageSharp), file hashing | nothing |
+| `StripWolf.Server.Core` | Comic handling without storage or HTTP: archive readers, ComicInfo.xml (read and write), media-type detection, natural page sorting, image conversion and thumbnails (ImageSharp), PDF (`Pdf/`, PDFium) and EPUB (`Epub/`) reading, file hashing | nothing |
 | `StripWolf.Server.Data` | SQLite: migrations, repositories, search-condition to SQL translation, ids | Contracts |
 | `StripWolf.Server` | Host and composition root: Minimal API endpoints, authentication, scanner and background tasks, serves the client | all of the above, ServiceDefaults |
 | `StripWolf.Server.Client` | Blazor WebAssembly UI: browse, read, administer | Contracts |
@@ -35,31 +35,100 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `PasswordIterations` | 600 000 | PBKDF2 iterations for new hashes (existing hashes keep theirs) |
 | `MaxRequestBodyBytes` | 1 MiB | Request body limit (JSON bodies) |
 | `ThumbnailUploadMaxBytes` | 5 MiB | Size limit of an uploaded poster (`POST .../thumbnails`, admins); the body limit is raised for that endpoint only |
+| `UploadMaxBytes` | 2 GiB | Largest uploaded book file |
+| `UploadChunkBytes` | 8 MiB | Preferred and largest chunk of a resumable upload (64 KiB to 64 MiB); the body limit is raised to it for `PATCH uploads/{id}` only |
+| `UploadSessionsPerUser`, `UploadSessionsTotal` | 3, 20 | Open upload sessions per user and in total (429 beyond) |
+| `UploadIdleHours` | 24 | An upload session without a new chunk expires; its bytes are deleted |
+| `UploadReserveBytes` | 1 GiB | Free disk space an upload must leave on the volume of `DataPath/uploads` and of the target library (507) |
+| `UploadWorkers` | 2 | Uploads verified and stored at the same time (hash, format sniffing, archive check) |
+| `PdfRenderLongEdge`, `PdfJpegQuality` | 2000, 88 | Long edge in pixels of a rendered PDF page (capped by `MaxImagePixels`) and its JPEG quality |
+| `PdfMaxPages` | 5 000 | PDFs with more pages are not read (status ERROR) |
+| `PdfRenderTimeoutSeconds` | 30 | A page that takes longer to render is refused (404 for that page) |
+| `PageCacheMaxBytes` | 2 GiB | On-disk cache of rendered PDF pages (`DataPath/cache/pages`, least recently used go first) |
+| `ConvertedCacheMaxBytes` | 5 GiB | On-disk cache of CBZs made from PDFs and EPUBs (`DataPath/cache/converted`); at most 80 % of it holds CBZs converted ahead of time |
+| `ConversionQueueMax` | 100 | Conversions requested by readers and clients waiting at most (503 beyond); background conversions do not count |
+| `ConvertOnScan` | `true` | Convert every comic PDF and EPUB to CBZ right after a scan (see "PDF and EPUB"); `false`: only on demand, and new libraries do not default to `convertToCbz` |
+| `PublicUrl` | unset | The address apps use to reach the server (`https://comics.example.org`): the default of pairing links and `publicUrl` of `capabilities`; unset: the address the browser used. Absolute http(s), no user info, query or fragment (an invalid value is logged and ignored) |
+| `PairingMinutes` | 5 | How long a pairing code works (1 to 60) |
+| `ServerName` | `StripWolf Server` | The name an app shows after pairing |
 | `ForwardedHeaders:Enabled`, `KnownProxies`, `KnownNetworks` | off | Honour `X-Forwarded-For`/`-Proto` from these proxies (loopback is always trusted), for HTTPS termination in a reverse proxy |
 
 Libraries are created through the API/UI (a name and a root folder inside the container, e.g. `/comics`), as in Komga.
 
+### Read-only and writable libraries
+
+Every library is **read-only** unless an admin makes it **writable** (`LibraryDto.writable`, default `false`). The server never
+creates, changes, renames or deletes anything under a read-only root; that is the right mode for a collection managed elsewhere.
+A writable library is where uploaded books (replacements included) and converted books are stored. Recommended Docker layout:
+
+| Mount | Mode | Library |
+|---|---|---|
+| `/comics` | bind mount, `:ro` | read-only library: your existing collection |
+| `/library` | named volume (owned by uid 1654 in the image) or a bind mount writable by uid 1654 | writable library: uploads |
+| `/data` | named volume | database, thumbnails, `uploads/` (upload temp files), `cache/` (rendered PDF pages, converted CBZs), `secret.key` |
+
+A writable root may not be inside `DataPath` (nor contain it), like every root. Creating a library as writable (or switching one
+to writable) checks that the server can create and delete a file there; a missing writable root is created when its parent exists
+and is an allowed root (`LibraryRoots`). All writes go through one guard (`Uploads/LibraryFiles.cs`): it refuses read-only
+libraries, takes one sanitized path component per level, refuses symbolic links and any path whose canonical form leaves the
+library root, writes to a hidden temporary file in the target folder and renames it into place (mode 644), and never overwrites a
+book file (the only exception: the CBZ conversion re-converting a changed source overwrites its own earlier CBZ). The scanner skips dot files, so a temporary file is never seen as a book.
+
+### Uploads and the scanner
+
+Uploads (`docs/stripwolf-api.md`, "Uploads") are received into `DataPath/uploads/` (mode 700, files mode 600), checked (size,
+optional XXH128, format by content, the archive is listed and must have pages, be unencrypted and not unpack to more than 20 times
+its size plus 64 MiB), then moved into the library and registered with a scan of that one folder; analysis and hashing are queued.
+Rescans treat uploaded files like any other file: a full scan finds them where they were stored, a file removed by hand
+soft-deletes its book as usual. While a scan walks a writable library, a book stored by an upload during the walk is kept (its file
+exists) instead of being soft-deleted as "not seen".
+
+**Replacing a book never overwrites or deletes a file; it hides the original.** Any book, in a read-only or a writable library,
+can be **superseded** by an upload into a writable library (`replacesBookId`, only for users with the `BOOK_REPLACE` role and
+admins; the book is picked by id, never matched by file name): the upload is stored as a new file and book (by default in the
+original's library when that is writable, in the original's series folder, under a free name when the name is taken), and
+`book.supersedes_book_id` links it to the original. The original stays on disk and in the database, but is hidden from lists,
+search, read lists, on-deck, siblings and sync for each user who can see the replacement; the series' book count excludes
+superseded books. The replacement takes the original's place: number and sort number, user-edited (locked) metadata, read progress
+(clamped to its page count) and read list memberships (`UploadRepository.CarryOver`). Replacing a replacement builds a chain (A
+hidden by B, hidden by C). When a replacement disappears (deleted through the API, or soft-deleted by a scan because its file is
+gone), the book it replaced comes back; deleting a hidden book in the middle of a chain links its replacement to the book before
+it. A rescan does not undo the supersede.
+
+The library option `convertToCbz` uses the same mechanism: the CBZ made from a PDF or comic EPUB is stored through `LibraryFiles`
+(next to the original in a writable library, else in the library's `convertTargetLibraryId`), registered by a scan of its file,
+and recorded with `book.converted_from_book_id` and the source's file state (`converted_source_stamp`) besides
+`supersedes_book_id`. See "PDF and EPUB" below.
+
 ## Identity and access
 
-- **Users** have an email, a password and roles: `ADMIN`, `FILE_DOWNLOAD`, `PAGE_STREAMING` (Komga's role names; `USER` is implicit). A user sees all libraries or a chosen subset; every repository query takes the caller's `LibraryAccess` so restricted users can never reach other libraries by id.
+- **Users** have an email, a password and roles: `ADMIN`, `FILE_DOWNLOAD`, `PAGE_STREAMING` (Komga's role names; `USER` is implicit) and `UPLOAD` (StripWolf: upload and delete book files in writable libraries; admins have it implicitly) and `BOOK_REPLACE` (StripWolf: with `UPLOAD`, upload a file that replaces a book, which is then hidden, never changed or deleted; never granted by default, admins have it implicitly). A user sees all libraries or a chosen subset; every repository query takes the caller's `LibraryAccess` so restricted users can never reach other libraries by id.
 - **Passwords**: PBKDF2-HMAC-SHA256, 600 000 iterations, per-user random salt, stored as `pbkdf2-sha256$iterations$salt$hash`. Compared in constant time.
 - **API keys** (what StripWolf uses): 32 random bytes as 64 hex characters, shown once; only an HMAC-SHA256 of the key (keyed with a value derived from `secret.key`) is stored. Sent as `X-API-Key`.
 - **Authentication schemes**, all resolved by one handler:
   1. `X-API-Key` header.
   2. `Authorization: Basic` (Komga clients). Verified credentials are cached for a few minutes, keyed by an HMAC of the header with a per-process random key, so PBKDF2 does not run on every request.
   3. Session cookie `stripwolf_session` for the browser (`HttpOnly`, `SameSite=Strict`, `Secure` when the request is HTTPS), issued when a Basic-authenticated request to `GET /api/v2/users/me` asks for it, removed by `POST /api/logout`. The value is a token signed with HMAC-SHA256 (no server-side session store) and bound to the user's security stamp and password hash, so a password change or `POST /api/stripwolf/v1/users/me/logout-everywhere` ends every session. Details and request examples: `docs/api-auth.md`.
+- **Pairing** (connecting the StripWolf app with a QR code, `docs/stripwolf-api.md`, "Pairing"): a signed-in user creates a
+  one-time pairing (5 minutes, at most 3 unused per user); its long code (256 random bits) goes into the QR code, its short code
+  (8 characters, 40 bits) can be typed. Only HMACs of both are stored, keyed with a key derived from `secret.key`. Redeeming it
+  (anonymous) creates an ordinary API key of that user, returned once. A pairing is bound to the user's security stamp, so a
+  password change or "log out everywhere" ends every unused one; it works only once. Wrong codes count like failed logins per
+  address; wrong short codes are also limited server-wide (20 per 10 minutes, then only the QR code works). The QR code holds no
+  long-lived secret. The address in it is the request's choice (validated), else `PublicUrl`, else the browser's origin (Host
+  header and the scheme after forwarded-headers handling); Host is used for nothing else.
 - **OIDC** will be added later as a fourth scheme; nothing else should assume passwords exist.
 - **Brute force**: failed logins are rate limited per client address (IPv6 per /64) and per account, in memory and bounded: 5 free attempts, then an exponential delay (at most 15 minutes per address, 1 minute per account). A blocked client gets 429 with `Retry-After` and its credentials are not checked. Unknown emails cost the same PBKDF2 work as wrong passwords.
 - **CSRF**: cookie-authenticated unsafe methods must carry the header `X-Requested-With: XMLHttpRequest`; API-key and Basic requests are not affected.
-- **Public endpoints** (everything else needs an authenticated user): `/health`, `/alive`, the static client files, `GET /api/v1/claim`, `POST /api/v1/claim` (only while no user exists).
+- **Public endpoints** (everything else needs an authenticated user): `/health`, `/alive`, the static client files, `GET /api/v1/claim`, `POST /api/v1/claim` (only while no user exists), `POST /api/stripwolf/v1/pairing/redeem` (a one-time pairing code; rate limited, see "Pairing" above).
 - **Headers**: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, and a Content-Security-Policy that allows only same-origin scripts (plus `wasm-unsafe-eval` for Blazor), images from `self`/`blob:`/`data:`.
-- **Untrusted input**: library roots are canonicalized; a book path must stay under its library root; archive entry names are never used as file-system paths; entry counts, entry sizes and image dimensions are bounded.
+- **Untrusted input**: library roots are canonicalized; a book path must stay under its library root; archive entry names are never used as file-system paths; entry counts, entry sizes and image dimensions are bounded. Uploaded file and series names are reduced to one sanitized path component (`Core/Library/FileNameSanitizer.cs`); the stored extension comes from the detected content, never from the client.
 
 ## Storage
 
 SQLite in WAL mode, `synchronous=NORMAL`, `foreign_keys=ON`, one writer connection guarded by a lock and pooled read connections. Ids are 13-character time-sortable TSIDs (Crockford base32), like Komga's.
 
-Tables (see `StripWolf.Server.Data/Migrations`): `library`, `series`, `series_metadata` (+ `series_genre`, `series_tag`, `series_sharing_label`, `series_link`, `series_alternate_title`), `book`, `book_metadata` (+ `book_author`, `book_tag`, `book_link`), `media` (status, media type, page count, comment), `media_page` (number, file name, media type, width, height, size), `user`, `user_library`, `api_key`, `read_progress` (user, book, page, completed, read date, device), `collection` + `collection_series`, `readlist` + `readlist_book`, `thumbnail` (owner type and id, kind, selected, file name, size, dimensions), `search_fts` (FTS5 over series and book titles), `change_log` (monotonic sequence of changed entities, feeding the StripWolf sync endpoint).
+Tables (see `StripWolf.Server.Data/Migrations`): `library` (with `writable`, `convert_target_library_id`, `convert_text_books`, `include_text_books`, `last_scan_date`), `series` (with `ignored`), `series_metadata` (+ `series_genre`, `series_tag`, `series_sharing_label`, `series_link`, `series_alternate_title`), `book` (with `uploaded_by`, `uploaded_date`, `supersedes_book_id`, `converted_from_book_id`, `converted_source_stamp`, `ignored_reason`), `file_override` (an admin's include/ignore decision per library and relative path), `book_metadata` (+ `book_author`, `book_tag`, `book_link`), `book_comicinfo` (+ `book_character`, `book_team`, `book_location`: the ComicInfo values Komga does not keep, see `docs/comicinfo.md`), `media` (status, media type, page count, comment, content kind of PDFs and EPUBs), `media_page` (number, file name, media type, width, height, size, ComicInfo page type, double page, bookmark), `user`, `user_library`, `api_key`, `pairing` (one-time codes connecting an app: HMACs of the codes, address, expiry, the security stamp it is bound to, the API key it created), `read_progress` (user, book, page, completed, read date, device), `collection` + `collection_series`, `readlist` + `readlist_book`, `thumbnail` (owner type and id, kind, selected, file name, size, dimensions), `search_fts` (FTS5 over series and book titles), `change_log` (monotonic sequence of changed entities, feeding the StripWolf sync endpoint), `upload` (resumable upload sessions: owner, target library, sanitized series and file name, size, optional XXH128, replaced book, bytes received).
 
 Thumbnails are files under `DataPath/thumbnails/` (served with `ETag`/`If-None-Match`), not blobs, so SQLite stays small and responses can stream from disk.
 
@@ -71,17 +140,99 @@ As in Komga: each folder under a library root that directly contains book files 
 
 1. **Scan** (cheap): walk the tree, compare path + size + modification time with the database, add/update/soft-delete series and books.
 2. **Analyze** (per new or changed book, background queue): detect the real format by magic bytes, list the image entries in natural order, record page media types, read `ComicInfo.xml`, generate the cover thumbnail, then hash the file (XXH128, as Komga).
-3. **Metadata**: ComicInfo fields fill book metadata (title, number, summary, release date, authors by role, tags, links, ISBN/GTIN) and series metadata (series title, publisher, age rating, language, genres, reading direction from `Manga`, total book count from `Count`), unless that field is locked by a manual edit. `SeriesGroup` feeds collections, `StoryArc`/`StoryArcNumber` and `AlternateSeries` feed read lists (as Komga).
+3. **Metadata**: ComicInfo fields fill book metadata (title, number, summary, release date, authors by role, tags, links, ISBN/GTIN) and series metadata (series title, publisher, age rating, language, genres, reading direction from `Manga`, total book count from `Count`), unless that field is locked by a manual edit. `SeriesGroup` feeds collections, `StoryArc`/`StoryArcNumber` and `AlternateSeries` feed read lists (as Komga). Every other ComicInfo element is kept too (read-only `metadata.comicInfo`), and the `Pages` list gives each page its types, double-page flag and bookmark; the cover is the first `FrontCover` page. The mapping of every element: `docs/comicinfo.md`.
 
 One background worker processes tasks from a bounded channel; image work is limited by `ImageWorkers`. A scan runs at startup, on demand (`POST /api/v1/libraries/{id}/scan`) and on each library's interval.
 
+### Text books and the ignored files list
+
+The catalogue is for comics. A PDF or EPUB classified `TEXT` (see "PDF and EPUB") is **not part of the catalogue** unless its
+library has `includeTextBooks` (default `false`): it is not in series or book lists, search, on-deck, latest, counts, read lists,
+collections, the Komga API or the StripWolf sync (a client that synced it earlier receives it as deleted), and a series folder that
+holds only such files does not appear. The scanner still records the file (`book.ignored_reason` = `TEXT_BOOK`), so nothing is
+analyzed twice. An admin can override the decision per file (`file_override`, keyed by library and relative path, so it survives
+rescans, re-analysis, a changed file and a deleted and re-found row): `INCLUDE` puts the file into the catalogue,
+`IGNORE` takes any book out of it (`IGNORED_BY_ADMIN`).
+
+The exclusion lives in one place in the data layer: `LibraryAccess` (the caller's access) is part of every query, and
+`AccessSql.Series/Books` and `SupersedeSql.ListedFor/Counted` add `series.ignored = 0` / `book.ignored_reason IS NULL` to it, so every
+list, search, aggregate, sibling, by-id lookup and sync query filters ignored files the same way. `Sql/IgnoreSql.cs` computes
+`ignored_reason` (overrides first, then content kind and the library switch) after each analysis, override and library change and
+refreshes the series aggregates and the series' `ignored` flag. Only admins reach an ignored book by id
+(`LibraryAccess.WithIgnored()`: its page, file and cover, for the download link of the list); everyone else gets 404.
+Internal work (scanner, conversions, uploads) uses `LibraryAccess.System`.
+
+Unreadable (`ERROR`), encrypted and `UNSUPPORTED` files and PDFs/EPUBs of kind `UNKNOWN` **stay in the catalogue** (Komga shows
+them too, with their media status) but are **listed** for a look, until an admin decides. The admin page "Ignored files" and
+`/api/stripwolf/v1/ignored` (`docs/stripwolf-api.md`, "Ignored files") show the list with library, path, size, format, reason, first
+and last seen; the admin navigation shows the number of entries that need a decision.
+
 ## Reading
 
-`GET /api/v1/books/{id}/pages/{n}` streams one page straight from the archive entry (1-based, `zero_based=true` supported). `convert=jpeg|png` and the `Accept` header trigger conversion only when needed (e.g. TIFF for a browser). A small LRU keeps the last few archives open so consecutive pages do not reopen the file. Page thumbnails and book files (`/file`, with `Range`, `ETag`, `If-Range`) are streamed, never buffered whole.
+`GET /api/v1/books/{id}/pages` lists the pages with ComicInfo's page type, double-page flag and bookmark; page numbers always follow the archive (a page typed `Deleted` is listed and served; the browser reader skips it). `GET /api/v1/books/{id}/pages/{n}` streams one page straight from the archive entry (1-based, `zero_based=true` supported). `convert=jpeg|png` and the `Accept` header trigger conversion only when needed (e.g. TIFF for a browser). A small LRU keeps the last few archives open so consecutive pages do not reopen the file. Page thumbnails and book files (`/file`, with `Range`, `ETag`, `If-Range`) are streamed, never buffered whole.
 
 Solid RAR and 7z archives can only be decompressed from the start, so reading page *n* decompresses every page before it: page access in large solid archives is slow and costs CPU on a NAS. CBZ (or non-solid RAR) is recommended; the archive cache (`OpenArchives`) helps only within one archive.
 
-PDF pages (server-side rendering) and EPUB are not served yet; such books are analyzed as `UNSUPPORTED`.
+### PDF and EPUB
+
+**Scan time** (no rendering): a PDF is opened with PDFium, its page count and page sizes read, and up to ten pages spread over the
+book sampled: a page whose largest image covers at least 85 % of it with at most 40 characters of text is an image page, one with
+200 or more characters a text page. 80 % image pages make the book `COMIC`, at most 20 % image pages and half of them text make it
+`TEXT`, anything else `UNKNOWN` (`media.content_kind`). Every readable PDF is READY with pages (`mediaProfile` `PDF`); encrypted
+PDFs are UNSUPPORTED, broken ones ERROR. An EPUB is read with `Core/Epub/EpubReader.cs` (ZIP + XML, no HTML engine): fixed layout
+(`rendition:layout` `pre-paginated`) with image pages, or a spine of documents that each show one image (`<img>` or SVG
+`<image>`) with almost no text, is `COMIC` and READY with the images as pages in spine order; a reflowable text EPUB is `TEXT` and
+stays UNSUPPORTED (download only, never converted). The cover of a PDF is its first page; of an EPUB its cover image. The OPF
+metadata (title, creators by role, publisher, language, date, description, ISBN, subjects, series from `calibre:series` or
+`belongs-to-collection`) is applied like a ComicInfo.xml when `importEpubBook`/`importEpubSeries` are on.
+
+**Pages** (`Reading/PdfPages.cs`): a PDF page comes, in this order, from the book's converted CBZ, from the page cache
+(`DataPath/cache/pages/{bookId}-{hash}-{n}.jpg`; the hash covers the file state and the render settings), as the page's own JPEG
+(exactly one upright JPEG image covering the page, single DCTDecode filter, not CMYK: the bytes are sent unchanged), or rendered
+with its long edge at `PdfRenderLongEdge` and encoded as JPEG (`PdfJpegQuality`) into the page cache. Comic EPUB pages are streamed
+from the ZIP entry like a CBZ page. Opening a PDF also queues its conversion to CBZ.
+
+**PDFium** is not thread-safe: `Core/Pdf/PdfService.cs` runs every call on one dedicated thread (16 MB stack) fed by a priority
+queue (reader requests before covers and analysis before conversions; at most 256 waiting, then 503), and a process-wide lock
+guards PDFium if more than one service exists (tests). Rendering is progressive and pauses every 50 ms to check the request's
+cancellation (a closed connection stops the work) and `PdfRenderTimeoutSeconds`. Before rendering, a page's objects are counted
+(at most 200 000, form objects included) and an image larger than `MaxImagePixels` is refused, so a decompression-bomb image is
+never decoded. At most two documents stay open (closed after 60 s idle, or after 48 MB of image data was read through them,
+because PDFium keeps loaded data until the document closes). The bindings (`Core/Pdf/PdfiumNative.cs`) are source-generated
+`LibraryImport`s (Native AOT safe); `libpdfium.so` comes from the NuGet package `bblanchon.PDFium.Linux` (linux-x64 and
+linux-arm64, glibc, needs only libc, libm, libpthread and libgcc_s) and is published next to the binary.
+`StripWolf.Server --self-check` renders a built-in PDF page; the Dockerfile runs it in the final image. PDFium runs in the server
+process: a crash in it (malformed input that its own checks miss) would end the process; the container restarts it.
+
+**Conversion** (`Conversion/ConversionService.cs`, one job at a time, background): a CBZ of stored (not deflated) page images
+(`0001.jpg` …, PDF pages as above, EPUB images as they are) and a `ComicInfo.xml` (`Core/Metadata/ComicInfoWriter.cs`: the book
+and series metadata, the PDF's title/author/subject/keywords as defaults, page types, the PDF outline as bookmarks). Requested
+conversions (`?format=cbz`, a reader opening the PDF) go to `DataPath/cache/converted/{bookId}-{hash}.cbz` (atomic: temp file and
+rename; a changed source gets a new name and the old file goes); library conversions (`convertToCbz`) are stored as books (see
+"Read-only and writable libraries").
+
+**Conversion right after the scan** (`ConvertOnScan`, default on): when a scan has analyzed a library, a low-priority task (after
+every queued analysis and its covers, alongside hashing) queues every READY comic PDF and comic EPUB (text PDFs only with
+`includeTextBooks` and `convertTextBooks`; PDFs of kind `UNKNOWN` wait for a reader) that has no current CBZ. Where it goes:
+
+- the library has a conversion target (`convertToCbz` with `convertTargetLibraryId` or a writable library itself): a library
+  conversion, stored as a book as above. `convertToCbz` defaults to `true` for a new library whose creation request does not send
+  it, when such a writable place exists (the library editor preselects the only writable library as target);
+- otherwise the converted cache, **ahead of time**: `{bookId}-{hash}.pinned.cbz`. Pinned files may fill 80 % of
+  `ConvertedCacheMaxBytes`; trimming takes unpinned files first, so conversions ahead of time never evict each other and readers'
+  conversions on demand never evict them while there is room (only a lowered limit does). Before a book is queued, its source size
+  is reserved against that share; when it is full, the remaining books stay unconverted (converted on first use, as before, into the
+  unpinned part) and are counted for the admin view ("N books not pre-converted"), so nothing churns. Pinned files of deleted or
+  changed books are removed at startup and by the daily maintenance.
+
+The conversion worker runs one job at a time in priority order: requested (`?format=cbz`, "convert now"), a reader who opened the
+book, library conversions, conversions ahead of time; PDF rendering for it uses PDFium's lowest priority, so readers always come
+first. It stops with the server (the half-written temp file is deleted). Jobs are in memory; at startup the scheduler queues every
+library again, and books with a current CBZ are skipped, so a restart resumes without converting anything twice. While a comic EPUB
+waits, it is read from the EPUB as before. Admins see the queue, the running book with its progress, recent failures (the latest
+200, in memory) with "retry", and the cache in the "Conversions" view (`/api/stripwolf/v1/conversions`). Both caches are bounded LRUs (`Reading/DiskCache.cs`): names are made by the server and
+checked against `[A-Za-z0-9._-]`, leftovers are swept and the size trimmed at startup, a file in use by a response stays readable
+when evicted.
 
 ## APIs
 
@@ -92,9 +243,14 @@ PDF pages (server-side rendering) and EPUB are not served yet; such books are an
   - `GET libraries/{id}/series`: the whole library as compact rows (id, title, sort title, counts, cover ETag) in one compressed response.
   - `POST thumbnails`: several covers by id in one streamed binary response (skipping the ones whose ETag the client already has).
   - `PUT read-progress`: a batch of progress updates, each resolved with last-writer-wins on its timestamp.
+  - `uploads` (resumable, chunked), `libraries/{id}/books` (one multipart request), `books/{id}/file`, `DELETE books/{id}`: upload, replace and delete book files of writable libraries (`UPLOAD` role; replacing also needs `BOOK_REPLACE`).
+  - `books/{id}/file?format=cbz`, `GET`/`POST books/{id}/conversion`: PDFs and comic EPUBs as CBZ, converted by the server.
+  - `ignored`, `ignored/summary`, `ignored/{id}/include`, `books/{id}/ignore` (admins): the ignored files list and per-file overrides.
+  - `conversions`, `conversions/{bookId}` (admins): the conversion queue, failures, "convert now" and "retry".
+  - `pairing`, `pairing/{id}`, `pairing/redeem`: connecting the StripWolf app with a QR code or short code.
   - Wire formats and examples: `docs/stripwolf-api.md`.
 - **OPDS**: later.
 
 ## Client (browser)
 
-Blazor WebAssembly, served as static files by the server, talking to the same API with the session cookie. Pages: first-run setup (claim), sign in, home (keep reading, on deck, recently added), libraries, series, book, reader (single/double page, continuous scroll, left-to-right and right-to-left, fit modes, keyboard/touch/click zones, preloading, progress sync), search, collections, read lists, metadata editing, administration (libraries, users, API keys, tasks).
+Blazor WebAssembly, served as static files by the server, talking to the same API with the session cookie. Pages: first-run setup (claim), sign in, home (keep reading, on deck, recently added), libraries, series, book, reader (single/double page, continuous scroll, left-to-right and right-to-left, fit modes, keyboard/touch/click zones, preloading, progress sync), search, collections, read lists, metadata editing, uploads (queue with pause, resume and retry, replace and delete files), administration (libraries, users, API keys, tasks, ignored files, conversions).

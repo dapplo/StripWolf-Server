@@ -17,10 +17,25 @@ public sealed record BookFileInfo(
     string MediaStatus,
     string MediaType,
     int PageCount,
-    bool Deleted);
+    bool Deleted,
+    string? ContentKind = null);
 
-/// <summary>One stored page of a book (1-based number)</summary>
-public sealed record BookPageInfo(int Number, string FileName, string MediaType, int? Width, int? Height, long? FileSize);
+/// <summary>One stored page of a book (1-based number), with ComicInfo's page types (space separated), double page and bookmark</summary>
+public sealed record BookPageInfo(int Number, string FileName, string MediaType, int? Width, int? Height, long? FileSize,
+    string? PageType = null, bool DoublePage = false, string? Bookmark = null);
+
+/// <summary>Which superseded books (originals replaced by an upload, see docs/architecture.md) a book search returns</summary>
+public enum SupersededFilter
+{
+    /// <summary>Leave out books with a live replacement the caller can see (the default everywhere)</summary>
+    Hide,
+
+    /// <summary>Only such books (admins: <c>GET /api/v1/books?superseded=true</c>)</summary>
+    Only,
+
+    /// <summary>Both</summary>
+    Include,
+}
 
 /// <summary>Book queries returning Komga DTOs, always for one user (read progress) and within a <see cref="LibraryAccess"/></summary>
 public sealed class BookRepository(Database database)
@@ -30,9 +45,10 @@ public sealed class BookRepository(Database database)
     /// condition, full-text search, paging and Komga sorts (<c>readList.number</c> works when the condition has a readListId <c>is</c>).
     /// With a full-text search and no sort the result is sorted by relevance (as Komga).
     /// </summary>
-    public Task<KomgaPage<BookDto>> SearchAsync(SearchRequest search, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default)
+    public Task<KomgaPage<BookDto>> SearchAsync(SearchRequest search, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default,
+        SupersededFilter superseded = SupersededFilter.Hide)
     {
-        return database.ReadAsync(session => Search(session, search, userId, access, page), cancellationToken);
+        return database.ReadAsync(session => Search(session, search, userId, access, page, superseded), cancellationToken);
     }
 
     /// <summary><c>GET /api/v1/books/latest</c>: all books sorted by lastModifiedDate desc</summary>
@@ -110,7 +126,7 @@ public sealed class BookRepository(Database database)
                         (SELECT nb.id FROM book nb
                             JOIN book_metadata nbm ON nbm.book_id = nb.id
                             LEFT JOIN read_progress nr ON nr.book_id = nb.id AND nr.user_id = {user}
-                            WHERE nb.series_id = s.id AND nb.deleted_date IS NULL AND nr.book_id IS NULL
+                            WHERE nb.series_id = s.id AND nb.deleted_date IS NULL AND nr.book_id IS NULL AND {SupersedeSql.ListedFor(scoped, p, "nb")}
                             ORDER BY nbm.number_sort, nb.id
                             LIMIT 1) AS book_id
                     FROM read_progress_series rs
@@ -152,7 +168,7 @@ public sealed class BookRepository(Database database)
                 JOIN book_metadata curm ON curm.book_id = cur.id
                 WHERE b.deleted_date IS NULL AND b.id <> cur.id
                   AND (bm.number_sort {cmp} curm.number_sort OR (bm.number_sort = curm.number_sort AND b.id {cmp} cur.id))
-                  AND {AccessSql.Books(access, p)}
+                  AND {AccessSql.Books(access, p)} AND {SupersedeSql.ListedFor(access, p)}
                 ORDER BY bm.number_sort {dir}, b.id {dir}
                 LIMIT 1
                 """;
@@ -178,7 +194,7 @@ public sealed class BookRepository(Database database)
                 JOIN book b ON b.id = rb.book_id
                 JOIN book_metadata bm ON bm.book_id = b.id
                 JOIN series_metadata sm ON sm.series_id = b.series_id
-                WHERE rb.readlist_id = {list} AND {AccessSql.Books(access, p)}
+                WHERE rb.readlist_id = {list} AND {AccessSql.Books(access, p)} AND {SupersedeSql.ListedFor(access, p)}
                 ORDER BY CASE WHEN rl.ordered = 1 THEN rb.number END, bm.release_date, rb.number
                 """);
             p.ApplyTo(ids);
@@ -203,7 +219,7 @@ public sealed class BookRepository(Database database)
         {
             var p = new SqlParams();
             using var command = session.NewCommand($"""
-                SELECT b.id, b.series_id, b.library_id, b.name, b.url, b.file_size, b.file_last_modified, b.file_hash, md.status, md.media_type, md.page_count, b.deleted_date
+                SELECT b.id, b.series_id, b.library_id, b.name, b.url, b.file_size, b.file_last_modified, b.file_hash, md.status, md.media_type, md.page_count, b.deleted_date, md.content_kind
                 FROM book b JOIN media md ON md.book_id = b.id JOIN series_metadata sm ON sm.series_id = b.series_id
                 WHERE b.id = {p.Add(bookId)} AND {AccessSql.Books(access, p)}
                 """);
@@ -211,7 +227,7 @@ public sealed class BookRepository(Database database)
             using var reader = command.ExecuteReader();
             return reader.Read()
                 ? new BookFileInfo(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4), reader.Long(5),
-                    reader.Time(6), reader.GetString(7), reader.GetString(8), reader.GetString(9), reader.Int(10), !reader.IsDBNull(11))
+                    reader.Time(6), reader.GetString(7), reader.GetString(8), reader.GetString(9), reader.Int(10), !reader.IsDBNull(11), reader.StrOrNull(12))
                 : null;
         }, cancellationToken);
     }
@@ -229,6 +245,9 @@ public sealed class BookRepository(Database database)
             Height = page.Height ?? 0,
             SizeBytes = page.FileSize ?? 0,
             Size = ByteSize.Format(page.FileSize ?? 0),
+            Type = page.PageType,
+            DoublePage = page.DoublePage,
+            Bookmark = page.Bookmark,
         }).ToList();
     }
 
@@ -244,13 +263,17 @@ public sealed class BookRepository(Database database)
             {
                 return null;
             }
-            var command = session.Command("SELECT number, file_name, media_type, width, height, file_size FROM media_page WHERE book_id = $id ORDER BY number");
+            var command = session.Command("""
+                SELECT number, file_name, media_type, width, height, file_size, page_type, double_page, bookmark
+                FROM media_page WHERE book_id = $id ORDER BY number
+                """);
             command.P("$id", bookId);
             var list = new List<BookPageInfo>();
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
-                list.Add(new BookPageInfo(reader.GetInt32(0), reader.GetString(1), reader.GetString(2), reader.IntOrNull(3), reader.IntOrNull(4), reader.LongOrNull(5)));
+                list.Add(new BookPageInfo(reader.GetInt32(0), reader.GetString(1), reader.GetString(2), reader.IntOrNull(3), reader.IntOrNull(4), reader.LongOrNull(5),
+                    reader.StrOrNull(6), reader.Bool(7), reader.StrOrNull(8)));
             }
             return list;
         }, cancellationToken);
@@ -270,13 +293,19 @@ public sealed class BookRepository(Database database)
         return BookSql.ReadAll(session, command);
     }
 
-    private static KomgaPage<BookDto> Search(DbSession session, SearchRequest search, string userId, LibraryAccess access, PageRequest page)
+    private static KomgaPage<BookDto> Search(DbSession session, SearchRequest search, string userId, LibraryAccess access, PageRequest page, SupersededFilter superseded)
     {
         var p = new SqlParams();
         var user = p.Add(userId);
         var from = BookSql.From(user);
         var conditions = new ConditionSql(SearchTarget.Book, p, session.Now());
         var where = $"({conditions.Translate(search.Condition)}) AND {AccessSql.Books(access, p)}";
+        where += superseded switch
+        {
+            SupersededFilter.Hide => " AND " + SupersedeSql.ListedFor(access, p),
+            SupersededFilter.Only => " AND " + SupersedeSql.HiddenFor(access, p),
+            _ => "",
+        };
         var hasFullText = false;
         if (search.FullTextSearch is not null)
         {

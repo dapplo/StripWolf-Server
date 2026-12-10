@@ -49,7 +49,7 @@ public class ComicInfoParserTests
             "Title", "Series", "Number", "AlternateSeries", "AlternateNumber", "Summary", "Notes", "Writer", "Penciller", "Inker",
             "Colorist", "Letterer", "CoverArtist", "Editor", "Translator", "Publisher", "Imprint", "Genre", "Tags", "Web",
             "LanguageISO", "Format", "PageProgressionDirection", "Characters", "Teams", "Locations", "ScanInformation", "StoryArc",
-            "StoryArcNumber", "SeriesGroup", "AgeRating", "GTIN",
+            "StoryArcNumber", "SeriesGroup", "AgeRating", "GTIN", "MainCharacterOrTeam", "Review",
         ];
         var xml = "<ComicInfo>" + string.Concat(fields.Select(f => $"<{f}>v-{f}</{f}>")) +
                   "<AlternateCount>3</AlternateCount><BlackAndWhite>Yes</BlackAndWhite></ComicInfo>";
@@ -58,6 +58,8 @@ public class ComicInfoParserTests
 
         Assert.Equal("v-Inker", info.Inker);
         Assert.Equal("v-Translator", info.Translator);
+        Assert.Equal("v-MainCharacterOrTeam", info.MainCharacterOrTeam);
+        Assert.Equal("v-Review", info.Review);
         Assert.Equal("v-StoryArcNumber", info.StoryArcNumber);
         Assert.Equal("v-SeriesGroup", info.SeriesGroup);
         Assert.Equal("v-ScanInformation", info.ScanInformation);
@@ -161,4 +163,64 @@ public class ComicInfoParserTests
     [InlineData("NotComicInfo.xml", false)]
     [InlineData("ComicInfo.xml/page.jpg", false)]
     public void Recognizes_the_file_name(string name, bool expected) => Assert.Equal(expected, ComicInfoParser.IsComicInfoFileName(name));
+
+    [Fact]
+    public void Reads_every_v21_element()
+    {
+        // the element names of the ComicInfo v2.1 schema (anansi-project/comicinfo, drafts/v2.1/ComicInfo.xsd)
+        var xml = """
+            <ComicInfo>
+              <Title>T</Title><Series>S</Series><Number>1</Number><Count>5</Count><Volume>2</Volume>
+              <AlternateSeries>AS</AlternateSeries><AlternateNumber>3</AlternateNumber><AlternateCount>7</AlternateCount>
+              <Summary>Sum</Summary><Notes>N</Notes><Year>2020</Year><Month>2</Month><Day>3</Day>
+              <Writer>W</Writer><Penciller>P</Penciller><Inker>I</Inker><Colorist>C</Colorist><Letterer>L</Letterer>
+              <CoverArtist>CA</CoverArtist><Editor>E</Editor><Translator>Tr</Translator><Publisher>Pub</Publisher><Imprint>Imp</Imprint>
+              <Genre>G</Genre><Tags>Tg</Tags><Web>https://example.com</Web><PageCount>12</PageCount><LanguageISO>de</LanguageISO>
+              <Format>Trade</Format><BlackAndWhite>No</BlackAndWhite><Manga>No</Manga><Characters>Ada, Bob</Characters><Teams>Crew</Teams>
+              <Locations>Harbor</Locations><ScanInformation>Scan</ScanInformation><StoryArc>Arc</StoryArc><StoryArcNumber>4</StoryArcNumber>
+              <SeriesGroup>Grp</SeriesGroup><AgeRating>Teen</AgeRating><CommunityRating>3.5</CommunityRating>
+              <MainCharacterOrTeam>Ada</MainCharacterOrTeam><Review>Great</Review><GTIN>9780306406157</GTIN>
+              <Pages><Page Image="0" Type="FrontCover" /></Pages>
+            </ComicInfo>
+            """;
+        var info = Parse(xml)!;
+        Assert.Equal("Imp", info.Imprint);
+        Assert.Equal("Trade", info.Format);
+        Assert.Equal(YesNo.No, info.BlackAndWhite);
+        Assert.Equal(["Ada", "Bob"], ComicInfo.SplitList(info.Characters));
+        Assert.Equal("Crew", info.Teams);
+        Assert.Equal("Harbor", info.Locations);
+        Assert.Equal("Scan", info.ScanInformation);
+        Assert.Equal("N", info.Notes);
+        Assert.Equal(7, info.AlternateCount);
+        Assert.Equal("4", info.StoryArcNumber);
+        Assert.Equal("Grp", info.SeriesGroup);
+        Assert.Equal(3.5m, info.CommunityRating);
+        Assert.Equal("Ada", info.MainCharacterOrTeam);
+        Assert.Equal("Great", info.Review);
+        Assert.Equal(12, info.PageCount);
+        Assert.Equal(0, Assert.Single(info.Pages).Image);
+    }
+
+    [Fact]
+    public void Page_attributes_are_bounded_and_a_missing_image_is_kept_as_null()
+    {
+        var huge = new string('x', 100_000);
+        var xml = $"""
+            <ComicInfo><Pages>
+              <Page Type="{huge}" Bookmark="{huge}" Key="{huge}" />
+              <Page Image="abc" ImageWidth="99999999999" />
+              <Page Image="-1" />
+            </Pages></ComicInfo>
+            """;
+        var info = Parse(xml)!;
+        Assert.Equal(3, info.Pages.Count);
+        Assert.Null(info.Pages[0].Image);
+        Assert.Equal(ComicInfoParser.MaxAttributeLength, info.Pages[0].Type!.Length);
+        Assert.Equal(ComicInfoParser.MaxAttributeLength, info.Pages[0].Bookmark!.Length);
+        Assert.Equal(ComicInfoParser.MaxAttributeLength, info.Pages[0].Key!.Length);
+        Assert.Null(info.Pages[1].Image);
+        Assert.Null(info.Pages[1].ImageWidth);
+        Assert.Equal(-1, info.Pages[2].Image);
+    }
 }

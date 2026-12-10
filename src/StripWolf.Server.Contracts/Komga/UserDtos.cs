@@ -13,8 +13,18 @@ public static class UserRoles
     public const string KoreaderSync = "KOREADER_SYNC";
     public const string User = "USER";
 
+    /// <summary>StripWolf addition: may upload books into writable libraries (admins always may)</summary>
+    public const string Upload = "UPLOAD";
+
+    /// <summary>
+    /// StripWolf addition: may name a book an upload replaces (<c>replacesBookId</c>: the upload becomes a new book that takes its
+    /// place; the original is only hidden, never changed or deleted), on top of <see cref="Upload"/>. Not granted by default;
+    /// admins always may.
+    /// </summary>
+    public const string BookReplace = "BOOK_REPLACE";
+
     /// <summary>Roles that can be stored (USER is implied)</summary>
-    public static readonly IReadOnlyList<string> Assignable = [Admin, FileDownload, PageStreaming, KoboSync, KoreaderSync];
+    public static readonly IReadOnlyList<string> Assignable = [Admin, FileDownload, PageStreaming, KoboSync, KoreaderSync, Upload, BookReplace];
 }
 
 /// <summary>Komga's <c>UserDto</c> (v2). <see cref="AgeRestriction"/> is omitted when null (Komga: <c>NON_NULL</c>).</summary>
@@ -89,6 +99,9 @@ public sealed record ApiKeyDto
     public string Comment { get; init; } = "";
     public DateTime CreatedDate { get; init; }
     public DateTime LastModifiedDate { get; init; }
+
+    /// <summary>StripWolf addition (last field): when the key was last used (recorded at most hourly), null when never</summary>
+    public DateTime? LastUsedDate { get; init; }
 }
 
 /// <summary>Body of <c>POST /api/v2/users/me/api-keys</c></summary>

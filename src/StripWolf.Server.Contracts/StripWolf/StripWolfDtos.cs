@@ -10,7 +10,10 @@ namespace StripWolf.Server.Contracts.StripWolf;
 /// <param name="Api">The StripWolf extension API version (1)</param>
 /// <param name="Features">Feature flags, see <see cref="StripWolfFeatures"/></param>
 /// <param name="Limits">Bounds of the batch endpoints</param>
-public sealed record CapabilitiesDto(string Server, string Version, int Api, IReadOnlyList<string> Features, CapabilitiesLimitsDto Limits);
+/// <param name="Uploads">What the caller may upload (feature <c>uploads</c>)</param>
+/// <param name="PublicUrl">The server's public address (StripWolf:PublicUrl) when configured, else null</param>
+public sealed record CapabilitiesDto(string Server, string Version, int Api, IReadOnlyList<string> Features, CapabilitiesLimitsDto Limits, UploadCapabilitiesDto? Uploads = null,
+    string? PublicUrl = null);
 
 /// <summary>Bounds of the StripWolf endpoints (requests beyond them are answered 400)</summary>
 /// <param name="SyncDefaultLimit">Entities per <c>sync</c> page when <c>limit</c> is absent</param>
@@ -27,6 +30,18 @@ public static class StripWolfFeatures
     public const string LibrarySeries = "librarySeries";
     public const string ThumbnailBatch = "thumbnailBatch";
     public const string ReadProgressBatch = "readProgressBatch";
+
+    /// <summary>Resumable uploads, replacing and deleting files of writable libraries (docs/stripwolf-api.md, "Uploads")</summary>
+    public const string Uploads = "uploads";
+
+    /// <summary>PDF and comic EPUB pages are served by the server (rendered or extracted), like archive pages</summary>
+    public const string PdfPages = "pdfPages";
+
+    /// <summary>PDFs and comic EPUBs as CBZ: <c>GET books/{id}/file?format=cbz</c>, <c>GET</c>/<c>POST books/{id}/conversion</c></summary>
+    public const string CbzConversion = "cbzConversion";
+
+    /// <summary>Connecting an app with a one-time code (QR code): <c>pairing</c>, <c>pairing/redeem</c></summary>
+    public const string Pairing = "pairing";
 }
 
 /// <summary>
@@ -137,3 +152,16 @@ public sealed record ThumbnailBatchRequestDto(IReadOnlyList<ThumbnailBatchItemDt
 
 /// <summary>One requested cover: <see cref="Kind"/> <c>series</c> or <c>book</c>, its id, and the ETag the client already has (if any)</summary>
 public sealed record ThumbnailBatchItemDto(string Kind, string Id, string? ETag = null);
+
+/// <summary>
+/// <c>GET</c>/<c>POST /api/stripwolf/v1/books/{id}/conversion</c>, and the body of a 202 from <c>GET books/{id}/file?format=cbz</c>:
+/// the state of a book's conversion to CBZ
+/// </summary>
+/// <param name="BookId">The book</param>
+/// <param name="State"><c>none</c> (not started), <c>queued</c>, <c>running</c>, <c>ready</c> (download it), <c>failed</c> (see
+/// <see cref="Error"/>; a POST retries), <c>unsupported</c> (not a READY PDF or comic EPUB)</param>
+/// <param name="PagesDone">Pages written so far</param>
+/// <param name="PagesTotal">Pages of the book</param>
+/// <param name="Size">Size of the CBZ in bytes when ready</param>
+/// <param name="Error">Why the last attempt failed</param>
+public sealed record ConversionStatusDto(string BookId, string State, int PagesDone, int PagesTotal, long? Size = null, string? Error = null);
