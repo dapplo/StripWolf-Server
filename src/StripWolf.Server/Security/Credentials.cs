@@ -5,8 +5,31 @@ using System.Text;
 namespace StripWolf.Server.Security;
 
 /// <summary>API keys: 32 random bytes as 64 lowercase hex characters, stored only as HMAC-SHA256 with the server secret</summary>
-public sealed class ApiKeyService(ServerSecret secret)
+public sealed class ApiKeyService(ServerSecret secret, TimeProvider clock)
 {
+    private const int MaxTracked = 1000;
+    private static readonly TimeSpan UseGranularity = TimeSpan.FromHours(1);
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _lastRecorded = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// True at most once per hour and key: the "last used" date is written through the single database writer,
+    /// which must not be taken for every request of a client (it would queue behind a running scan).
+    /// </summary>
+    public bool ShouldRecordUse(string keyId)
+    {
+        var now = clock.GetUtcNow();
+        if (_lastRecorded.TryGetValue(keyId, out var last) && now - last < UseGranularity)
+        {
+            return false;
+        }
+        if (_lastRecorded.Count >= MaxTracked)
+        {
+            _lastRecorded.Clear();
+        }
+        _lastRecorded[keyId] = now;
+        return true;
+    }
+
     /// <summary>A new random key (shown to the user once)</summary>
     public static string NewKey() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
 

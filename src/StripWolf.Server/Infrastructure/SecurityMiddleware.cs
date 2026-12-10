@@ -13,7 +13,7 @@ namespace StripWolf.Server.Infrastructure;
 public sealed partial class SecurityHeadersMiddleware(RequestDelegate next, IWebHostEnvironment environment)
 {
     private const string PolicyTemplate =
-        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'{0}; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; " +
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'{0}; style-src 'self'; img-src 'self' blob: data:; " +
         "connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
     private readonly string _policy = string.Format(System.Globalization.CultureInfo.InvariantCulture, PolicyTemplate, InlineScriptHashes(environment));

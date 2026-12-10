@@ -123,23 +123,24 @@ public sealed class StripWolfAuthenticationHandler(
 
     private async Task<AuthenticateResult> ApiKeyAsync(string key, string address)
     {
-        if (Blocked(address, null))
-        {
-            return AuthenticateResult.Fail("Too many failed attempts");
-        }
+        // A key is 256 random bits and checking one is a cheap lookup, so a valid key is never throttled: clients behind
+        // one address (a reverse proxy) must not be locked out by somebody else's failures. Failures still count.
         var match = key.Length <= 256 ? await users.FindByApiKeyHashAsync(apiKeys.Hash(key), Context.RequestAborted) : null;
         if (match is null)
         {
             throttle.Failure(address, null);
             return AuthenticateResult.Fail("Invalid API key");
         }
-        try
+        if (apiKeys.ShouldRecordUse(match.KeyId))
         {
-            await users.TouchApiKeyAsync(match.KeyId, cancellationToken: Context.RequestAborted);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            Logger.LogDebug(exception, "Could not record the API key use");
+            try
+            {
+                await users.TouchApiKeyAsync(match.KeyId, cancellationToken: Context.RequestAborted);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                Logger.LogDebug(exception, "Could not record the API key use");
+            }
         }
         return Success(match.User, AuthKind.ApiKey);
     }
@@ -201,8 +202,8 @@ public sealed class StripWolfAuthenticationHandler(
         }
         if (sessions.ShouldRenew(token))
         {
+            // The old token stays valid until it expires: the browser's parallel requests (a page of covers) still carry it
             var (renewed, renewedToken) = sessions.Issue(record, token.Persistent);
-            sessions.Revoke(token);
             SessionCookie.Append(Context, renewed, renewedToken);
             token = renewedToken;
         }
