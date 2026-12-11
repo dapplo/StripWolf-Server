@@ -122,6 +122,8 @@ public static class Composition
         services.AddSingleton<BookProcessor>();
         services.AddSingleton<LocalArtwork>();
         services.AddSingleton<LibraryScanner>();
+        // file watchers of the libraries with watchForChanges (started and checked by the Scheduler)
+        services.AddSingleton<LibraryWatcher>();
         services.AddSingleton<ArchiveCache>();
         services.AddSingleton<CacheFolders>();
         services.AddSingleton<PdfPages>();

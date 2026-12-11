@@ -108,14 +108,56 @@ public static class LibraryWalker
         {
             throw new DirectoryNotFoundException($"The library folder does not exist or is not accessible: {root}");
         }
+        return Walk(canonicalRoot, canonicalRoot, canonicalRoot, 0, recursive: true, options, cancellationToken);
+    }
 
+    /// <summary>
+    /// Walks one folder of a library (the file watcher's incremental scan) with the rules of <see cref="Scan(string, LibraryWalkerOptions, CancellationToken)"/>:
+    /// books directly in the root are one-shots, books in any other folder a series; links must stay inside the root. With
+    /// <paramref name="recursive"/> false only the folder's own files are listed.
+    /// </summary>
+    /// <param name="root">The library root.</param>
+    /// <param name="folder">A folder under (or equal to) <paramref name="root"/>, as the full scan names it (the root's canonical path, then the names below).</param>
+    /// <param name="recursive">Walk the sub-folders too.</param>
+    /// <param name="options">The walker options.</param>
+    /// <param name="cancellationToken">Cancels the walk.</param>
+    /// <exception cref="DirectoryNotFoundException">The root or the folder does not exist, or the folder is not inside the root.</exception>
+    public static LibraryScan ScanFolder(string root, string folder, bool recursive, LibraryWalkerOptions options, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(root);
+        ArgumentException.ThrowIfNullOrEmpty(folder);
+        ArgumentNullException.ThrowIfNull(options);
+
+        var canonicalRoot = PathSafety.GetCanonicalPath(root);
+        if (!Directory.Exists(canonicalRoot) || !Directory.Exists(folder))
+        {
+            throw new DirectoryNotFoundException($"The folder does not exist or is not accessible: {folder}");
+        }
+        var canonicalFolder = PathSafety.GetCanonicalPath(folder);
+        var start = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        if (!PathSafety.IsUnder(canonicalFolder, canonicalRoot) || !PathSafety.IsUnder(start, canonicalRoot))
+        {
+            throw new DirectoryNotFoundException($"The folder is not inside the library: {folder}");
+        }
+        var relative = Path.GetRelativePath(canonicalRoot, start);
+        var depth = relative == "." ? 0 : relative.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries).Length;
+        if (depth > options.MaxDepth)
+        {
+            throw new DirectoryNotFoundException($"The folder is deeper than {options.MaxDepth} folders below the library root: {folder}");
+        }
+        return Walk(canonicalRoot, depth == 0 ? canonicalRoot : start, canonicalFolder, depth, recursive, options, cancellationToken);
+    }
+
+    private static LibraryScan Walk(string canonicalRoot, string start, string canonicalStart, int startDepth, bool recursive, LibraryWalkerOptions options,
+        CancellationToken cancellationToken)
+    {
         var series = new List<ScannedSeries>();
         var oneShots = new List<ScannedBook>();
         IReadOnlyList<ScannedArtwork> rootArtwork = [];
         var errors = new List<ScanError>();
-        var visited = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal) { canonicalRoot };
+        var visited = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal) { canonicalStart };
         var pending = new Stack<(string Path, string Canonical, int Depth)>();
-        pending.Push((canonicalRoot, canonicalRoot, 0));
+        pending.Push((start, canonicalStart, startDepth));
 
         var enumerationOptions = new EnumerationOptions
         {
@@ -144,7 +186,7 @@ public static class LibraryWalker
 
                 if (item is DirectoryInfo)
                 {
-                    if (options.ExcludedDirectoryNames.Contains(name))
+                    if (!recursive || options.ExcludedDirectoryNames.Contains(name))
                     {
                         continue;
                     }

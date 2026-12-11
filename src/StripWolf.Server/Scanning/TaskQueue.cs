@@ -15,6 +15,15 @@ public sealed record ScanLibraryTask(string LibraryId, bool Deep = false) : Serv
     public override string Key => "scan:" + LibraryId + (Deep ? ":deep" : "");
 }
 
+/// <summary>
+/// Scan what the file watcher saw change in a library (<see cref="LibraryWatcher.TakeBatch"/>, taken when the task runs, so changes
+/// that settle while it waits join it)
+/// </summary>
+public sealed record ScanChangesTask(string LibraryId) : ServerTask
+{
+    public override string Key => "changes:" + LibraryId;
+}
+
 /// <summary>Re-analyze every book of a library</summary>
 public sealed record AnalyzeLibraryTask(string LibraryId) : ServerTask
 {
