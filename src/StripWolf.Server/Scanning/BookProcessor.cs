@@ -9,6 +9,7 @@ using StripWolf.Server.Core.Images;
 using StripWolf.Server.Core.IO;
 using StripWolf.Server.Core.Metadata;
 using StripWolf.Server.Core.Pdf;
+using StripWolf.Server.Core.Threading;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Reading;
@@ -33,6 +34,7 @@ public sealed class BookProcessor(
     PdfService pdf,
     TaskQueue queue,
     StripWolfOptions options,
+    Infrastructure.BackgroundThreads background,
     ILogger<BookProcessor> logger)
 {
     /// <summary>
@@ -55,7 +57,7 @@ public sealed class BookProcessor(
                 await HashAsync(book, path, cancellationToken);
             }
             var analysisOptions = new BookAnalysisOptions { AnalyzeDimensions = library.AnalyzeDimensions, Pdf = pdf };
-            analysis = await Task.Run(() => BookAnalyzer.Analyze(path, analysisOptions, cancellationToken), cancellationToken);
+            analysis = await background.Run(() => BookAnalyzer.Analyze(path, analysisOptions, cancellationToken), cancellationToken);
         }
 
         if (analysis.Status != MediaStatus.Ready)
@@ -204,7 +206,8 @@ public sealed class BookProcessor(
     {
         try
         {
-            var hash = await FileHasher.ComputeXxh128Async(path, cancellationToken);
+            // a sequential read on a background thread, not async reads that each hold a pool thread while the disk answers
+            var hash = await background.Run(() => FileHasher.ComputeXxh128(path, cancellationToken), cancellationToken);
             await scans.SetFileHashAsync(book.Id, hash, cancellationToken);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -223,7 +226,7 @@ public sealed class BookProcessor(
                 // Rendered at twice the cover box (enough for a sharp thumbnail; a page's own JPEG is used as it is)
                 await pdf.WritePageJpegAsync(path, pageIndex, Math.Max(options.ThumbnailWidth, options.ThumbnailHeight) * 2, 90, PdfPriority.Background, page, cancellationToken);
                 page.Position = 0;
-                return await images.CreateThumbnailAsync(page, destination, options.ThumbnailWidth, options.ThumbnailHeight, cancellationToken);
+                return await images.CreateThumbnailAsync(page, destination, options.ThumbnailWidth, options.ThumbnailHeight, cancellationToken, WorkPriority.Background);
             }, cancellationToken);
             var added = await thumbnails.AddAsync(ThumbnailOwner.Book, bookId, thumbnail, select: false, replaceSameType: true, cancellationToken);
             thumbnailFiles.Delete(added.RemovedFiles);
@@ -240,10 +243,22 @@ public sealed class BookProcessor(
         {
             var thumbnail = await thumbnailFiles.WriteAsync("b", bookId, ThumbnailType.Generated, async destination =>
             {
-                using var archive = BookArchive.Open(path, null, format);
-                var entry = archive.FindEntry(entryName) ?? throw new InvalidDataException("The cover page is gone");
-                await using var source = archive.OpenEntry(entry);
-                return await images.CreateThumbnailAsync(source, destination, options.ThumbnailWidth, options.ThumbnailHeight, cancellationToken);
+                // opened and read on a background thread (the archive directory and the entry are file reads), decoded at background priority
+                await using var source = await background.Run(() =>
+                {
+                    using var archive = BookArchive.Open(path, null, format);
+                    var entry = archive.FindEntry(entryName) ?? throw new InvalidDataException("The cover page is gone");
+                    if (entry.Size > images.Options.MaxSourceBytes)
+                    {
+                        throw new ImageTooLargeException($"The cover page is larger than the limit of {images.Options.MaxSourceBytes} bytes.");
+                    }
+                    using var stream = archive.OpenEntry(entry);
+                    var buffer = new PooledBufferStream();
+                    stream.CopyTo(buffer);
+                    buffer.Position = 0;
+                    return buffer;
+                }, cancellationToken);
+                return await images.CreateThumbnailAsync(source, destination, options.ThumbnailWidth, options.ThumbnailHeight, cancellationToken, WorkPriority.Background);
             }, cancellationToken);
             var added = await thumbnails.AddAsync(ThumbnailOwner.Book, bookId, thumbnail, select: false, replaceSameType: true, cancellationToken);
             thumbnailFiles.Delete(added.RemovedFiles);

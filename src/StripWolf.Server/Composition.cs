@@ -75,10 +75,14 @@ public static class Composition
         services.AddSingleton<PairingRepository>();
 
         // Core
-        services.AddSingleton(_ => new ImageService(new ImageServiceOptions
+        // What the server is doing (requests, background work) and the low-priority threads background work computes on
+        services.AddSingleton<ServerActivity>();
+        services.AddSingleton(_ => new BackgroundThreads(options.EffectiveScanWorkers + Math.Clamp(options.ImageWorkers, 1, 16) + 1));
+        services.AddSingleton(provider => new ImageService(new ImageServiceOptions
         {
             MaxImagePixels = Math.Max(1, options.MaxImagePixels),
             MaxConcurrency = Math.Clamp(options.ImageWorkers, 1, 16),
+            BackgroundScheduler = provider.GetRequiredService<BackgroundThreads>(),
         }));
         // PDFium runs on one thread of its own (it is not thread-safe); every PDF request is queued there with a priority
         services.AddSingleton(provider => new PdfService(new PdfOptions
@@ -206,7 +210,7 @@ public static class Composition
     public static WebApplication UseStripWolf(this WebApplication app)
     {
         var options = app.Services.GetRequiredService<StripWolfOptions>();
-        app.UseMiddleware<IdleTrimMiddleware>();
+        app.UseMiddleware<ActivityMiddleware>();
         if (options.ForwardedHeaders.Enabled)
         {
             app.UseForwardedHeaders();

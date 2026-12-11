@@ -25,8 +25,16 @@ public sealed class ImageServiceOptions
     /// <summary>Images with more pixels (width × height) are refused before decoding: decompression-bomb guard.</summary>
     public long MaxImagePixels { get; init; } = 100_000_000;
 
-    /// <summary>How many decode/encode operations may run at the same time; the others wait.</summary>
+    /// <summary>
+    /// How many decode/encode operations background work (covers of a scan, conversions) may run at the same time; interactive
+    /// requests may use one slot more and are served before waiting background work (<see cref="Threading.PriorityGate"/>).
+    /// </summary>
     public int MaxConcurrency { get; init; } = 2;
+
+    /// <summary>
+    /// Where background decoding and encoding runs (low-priority threads of the host); null: the thread pool, like interactive work.
+    /// </summary>
+    public TaskScheduler? BackgroundScheduler { get; init; }
 
     /// <summary>Source images larger than this many bytes are refused (they are buffered in memory for decoding).</summary>
     public long MaxSourceBytes { get; init; } = 200L * 1024 * 1024;

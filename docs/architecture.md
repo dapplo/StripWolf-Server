@@ -27,8 +27,9 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `ScanOnStartup` | `true` | Scan all libraries when the server starts |
 | `ThumbnailWidth`, `ThumbnailHeight` | 300 × 300 | Bounding box of generated covers: the longest edge is 300 pixels, as Komga's default thumbnail size (JPEG, quality 85, never upscaled); the height is also that of read list and collection mosaics (212 × 300, as Komga). A change applies to covers generated from then on; stored covers are kept (see "Storage") |
 | `MaxImagePixels` | 100 000 000 | Larger pages are refused for decoding (decompression-bomb guard) |
-| `ImageWorkers` | 2 | Concurrent image decode/encode operations |
-| `ScanWorkers` | 0 | Books a scan analyzes at the same time (0: the number of processors, at most 4); their covers still share the `ImageWorkers` slots |
+| `ImageWorkers` | 2 | Concurrent image decode/encode operations of background work (covers of a scan, conversions); requests may use one slot more and go first (see "Readers before background work") |
+| `ScanWorkers` | 0 | Books a scan analyzes at the same time (0: the number of processors, at most 4); their covers still share the `ImageWorkers` slots; one book at a time while someone uses the server |
+| `InteractiveQuietMilliseconds` | 2000 | How long after the last read request (GET, HEAD) background work stays slowed down (see "Readers before background work"); 0 turns that off |
 | `LibraryRoots` | empty | When set (`StripWolf__LibraryRoots__0=/comics`), library roots must be inside one of these folders |
 | `OpenArchives`, `ArchiveIdleSeconds` | 4, 120 | Archives kept open for page streaming, and when an unused one is closed |
 | `SessionHours`, `RememberMeDays` | 12, 30 | Lifetime of a browser session cookie without / with "remember me" |
@@ -181,6 +182,39 @@ check artwork, and covers imported earlier stay (as in Komga; an admin can selec
 
 One background worker processes tasks from a bounded channel (a scan analyzes up to `ScanWorkers` books in parallel within its task); image work is limited by `ImageWorkers`, database writes go through the single writer. A scan runs at startup, on demand (`POST /api/v1/libraries/{id}/scan`) and on each library's interval.
 
+### Readers before background work
+
+A scan or conversion must not make reading slow, also on a NAS with one or two cores (measured in `docs/benchmarks.md`,
+"Reading while a scan runs"). Four parts, none of them tuned to one machine:
+
+- **Background computing runs on its own threads, not the thread pool** (`Infrastructure/BackgroundThreads.cs`): a scan's book
+  analysis (opening the archive, reading every page header, ComicInfo), file hashing (synchronous sequential reads), reading the cover
+  page, cover and conversion image decoding and encoding, the library walk and solid archive repacking. Requests run on the pool,
+  which starts with one thread per core and adds more only about every half second when all are busy; before this, two scan workers
+  on a two-core machine held the pool and a page request waited for a new thread (p95 200 to 500 ms). The threads exist while
+  there is work (at most `ScanWorkers` + `ImageWorkers` + 1, ended after a minute without work).
+- **Lower CPU priority**: these threads run at nice 10 on Linux (`setpriority` per thread; .NET's `Thread.Priority` alone does
+  nothing there) and `BelowNormal` on Windows, so when the processor is busy the kernel runs requests first. Their I/O is in the lowest
+  best-effort class (`ioprio_set`; only the BFQ I/O scheduler honours it). PDFium's thread keeps its own priority queue (readers
+  first).
+- **Image slots with priority** (`Core/Threading/PriorityGate.cs`): background image work may hold at most `ImageWorkers` slots,
+  requests (page thumbnails, converted pages, rendered PDF pages, mosaics) may use one more, and a waiting request gets the next free
+  slot before any waiting cover or conversion. So a page thumbnail waits for at most one running image operation, never for a queue
+  of covers.
+- **Fewer scan workers while someone uses the server** (`Infrastructure/ServerActivity.cs`, `BackgroundThrottle.cs`): every
+  read request (GET and HEAD, except the health probes `/health` and `/alive`) counts as interactive while it runs and for
+  `InteractiveQuietMilliseconds` (2 s) after it; meanwhile a scan analyzes one book at a time instead of `ScanWorkers` (each worker
+  takes a turn per book). Writes (read progress, starting a scan, creating a library) are activity but not interactive: nobody
+  waits for something to show, and a scan started by a request does not begin slowed down. One worker always continues, so a client
+  that polls without pause slows a scan down (a status poll every half second cost about 15 % of the scan's wall time in the
+  benchmark) but never stops it; `InteractiveQuietMilliseconds: 0` turns this part off. The same counter feeds the idle trimmer
+  (see "Memory").
+
+Database: SQLite in WAL mode lets the pooled read connections read while the scan writes (readers never wait for the writer); each
+scan write is one short transaction per book step, so a request write (read progress) waits for at most one of them (p99 below
+10 ms during a scan on two cores), and the writer needs no priority of its own. The WAL is checkpointed automatically (SQLite's
+default of 1000 pages) and passively after a scan.
+
 ### Text books and the ignored files list
 
 The catalogue is for comics. A PDF or EPUB classified `TEXT` (see "PDF and EPUB") is **not part of the catalogue** unless its
@@ -315,8 +349,8 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   budget's worth of memory committed; with it 1,500 requests grew the heap to 150 MiB, which stayed.
 - **Native heap**: glibc is limited to two malloc arenas at startup (`Infrastructure/NativeHeap.cs`, unless `MALLOC_ARENA_MAX`
   is set); the default of eight per core leaves freed memory of SQLite, ImageSharp, zlib and PDFium spread over many arenas.
-- **Idle trimmer** (`Infrastructure/IdleTrimmer.cs`): requests (a middleware first in the pipeline) and background work (each
-  task of the task worker, each conversion) are counted. When nothing has run for `IdleTrimSeconds` (default 60) and something ran
+- **Idle trimmer** (`Infrastructure/IdleTrimmer.cs`): requests (a middleware first in the pipeline; health probes do not count)
+  and background work (each task of the task worker, each conversion) are counted (`Infrastructure/ServerActivity.cs`). When nothing has run for `IdleTrimSeconds` (default 60) and something ran
   since the last trim, it closes the archives no one reads, releases ImageSharp's pooled buffers, closes the database's idle read
   connections but one and empties SQLite's page caches (`PRAGMA shrink_memory`), runs one blocking, compacting garbage collection
   (`GCCollectionMode.Aggressive`, which also returns the freed heap regions) and trims glibc's heap (`malloc_trim(0)`, glibc only).

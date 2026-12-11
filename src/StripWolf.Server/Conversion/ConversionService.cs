@@ -65,7 +65,8 @@ public sealed class ConversionService(
     TaskQueue queue,
     ServerPaths paths,
     StripWolfOptions options,
-    IdleTrimmer trimmer,
+    ServerActivity activity,
+    BackgroundThreads background,
     ILogger<ConversionService> logger) : BackgroundService
 {
     public const string StateNone = "none";
@@ -495,7 +496,7 @@ public sealed class ConversionService(
                 }
                 job.Running = true;
             }
-            using var work = trimmer.Begin();
+            using var work = activity.Begin();
             try
             {
                 if (job.Kind == ConversionKinds.Library)
@@ -845,7 +846,7 @@ public sealed class ConversionService(
             SpillDirectory = paths.ConversionTempPath,
             FallbackComicInfo = fallback,
         };
-        await Task.Run(() =>
+        await background.Run(() =>
         {
             using var archive = BookArchive.Open(book.Path, null, format);
             if (!archive.IsSolid)

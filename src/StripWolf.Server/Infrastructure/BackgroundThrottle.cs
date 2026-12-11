@@ -1,0 +1,88 @@
+namespace StripWolf.Server.Infrastructure;
+
+/// <summary>
+/// The parallelism of one background job (a scan analyzing books with several workers): each worker takes a turn per item with
+/// <see cref="EnterAsync"/>. While <see cref="ServerActivity.IsInteractive"/> only one turn runs at a time, otherwise up to
+/// <see cref="Workers"/>; the other workers wait until the item ahead of them is done or the server is quiet again. One worker always
+/// keeps going, so background work is slowed down by readers but never stopped, however often a client polls.
+/// </summary>
+public sealed class BackgroundThrottle
+{
+    /// <summary>Longest wait before a waiting worker looks again (the quiet period may end without a release)</summary>
+    private static readonly TimeSpan MaxPoll = TimeSpan.FromMilliseconds(250);
+
+    private readonly ServerActivity _activity;
+    private readonly TimeProvider _clock;
+    private readonly object _lock = new();
+    private TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int _running;
+
+    public BackgroundThrottle(ServerActivity activity, TimeProvider clock, int workers)
+    {
+        _activity = activity;
+        _clock = clock;
+        Workers = Math.Max(1, workers);
+    }
+
+    /// <summary>Turns at a time while nobody uses the server</summary>
+    public int Workers { get; }
+
+    /// <summary>Turns running now</summary>
+    public int Running
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _running;
+            }
+        }
+    }
+
+    /// <summary>Turns allowed now: one while the server is interactive, else <see cref="Workers"/></summary>
+    public int Allowed => _activity.IsInteractive ? 1 : Workers;
+
+    /// <summary>Waits for a turn; dispose the result when the item is done</summary>
+    public async ValueTask<Turn> EnterAsync(CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            Task released;
+            lock (_lock)
+            {
+                if (_running < Allowed)
+                {
+                    _running++;
+                    return new Turn(this);
+                }
+                released = _released.Task;
+            }
+            var wait = _activity.InteractiveRemaining;
+            wait = wait <= TimeSpan.Zero || wait > MaxPoll ? MaxPoll : wait;
+            await Task.WhenAny(released, Task.Delay(wait, _clock, cancellationToken)).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+    }
+
+    private void Exit()
+    {
+        TaskCompletionSource released;
+        lock (_lock)
+        {
+            _running--;
+            released = _released;
+            _released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+        released.TrySetResult();
+    }
+
+    /// <summary>A running item; dispose it once</summary>
+    public sealed class Turn : IDisposable
+    {
+        private BackgroundThrottle? _throttle;
+
+        internal Turn(BackgroundThrottle throttle) => _throttle = throttle;
+
+        public void Dispose() => Interlocked.Exchange(ref _throttle, null)?.Exit();
+    }
+}

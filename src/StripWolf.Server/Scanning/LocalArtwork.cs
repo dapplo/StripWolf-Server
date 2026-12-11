@@ -109,7 +109,8 @@ public sealed class LocalArtwork(ThumbnailRepository thumbnails, ThumbnailFiles 
             }
             source.Position = 0;
             var thumbnail = await files.WriteAsync(owner.Kind == ThumbnailOwner.Series ? "as" : "ab", owner.Id, ThumbnailType.Sidecar,
-                destination => images.CreateThumbnailAsync(source, destination, options.ThumbnailWidth, options.ThumbnailHeight, cancellationToken), cancellationToken);
+                destination => images.CreateThumbnailAsync(source, destination, options.ThumbnailWidth, options.ThumbnailHeight, cancellationToken,
+                    Core.Threading.WorkPriority.Background), cancellationToken);
             try
             {
                 var added = await thumbnails.PutSidecarAsync(owner.Kind, owner.Id, thumbnail, new SidecarSource(file.Path, file.Size, file.LastWriteUtc), first, cancellationToken);

@@ -6,6 +6,7 @@ using StripWolf.Server.Core.Formats;
 using StripWolf.Server.Core.Library;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
 using DataScannedBook = StripWolf.Server.Data.Repositories.ScannedBook;
 using DataScannedSeries = StripWolf.Server.Data.Repositories.ScannedSeries;
@@ -28,6 +29,8 @@ public sealed class LibraryScanner(
     ThumbnailFiles thumbnailFiles,
     TaskQueue queue,
     StripWolfOptions options,
+    ServerActivity activity,
+    BackgroundThreads background,
     TimeProvider clock,
     ILogger<LibraryScanner> logger)
 {
@@ -58,7 +61,7 @@ public sealed class LibraryScanner(
             var excluded = new HashSet<string>(LibraryWalkerOptions.Default.ExcludedDirectoryNames, StringComparer.OrdinalIgnoreCase);
             excluded.UnionWith(library.ScanDirectoryExclusions.Where(name => !string.IsNullOrWhiteSpace(name)));
             var walkerOptions = new LibraryWalkerOptions { ExcludedDirectoryNames = excluded, CollectArtwork = library.ImportLocalArtwork };
-            walk = await Task.Run(() => LibraryWalker.Scan(library.Root, walkerOptions, cancellationToken), cancellationToken);
+            walk = await background.Run(() => LibraryWalker.Scan(library.Root, walkerOptions, cancellationToken), cancellationToken);
         }
         catch (DirectoryNotFoundException)
         {
@@ -333,7 +336,7 @@ public sealed class LibraryScanner(
             {
                 continue;
             }
-            var comicInfo = await Task.Run(() => processor.ReadComicInfo(path), cancellationToken);
+            var comicInfo = await background.Run(() => processor.ReadComicInfo(path), cancellationToken);
             patches[book.Id] = comicInfo is null ? null : ComicInfoMapping.ToSeriesPatch(comicInfo, library.ImportComicInfoSeriesAppendVolume);
             if (comicInfo is not null)
             {
@@ -421,7 +424,8 @@ public sealed class LibraryScanner(
     /// <summary>
     /// Analyzes books, <see cref="StripWolfOptions.EffectiveScanWorkers"/> at a time (file reading overlaps with image work and
     /// database writes; covers still share the image worker slots, writes the single writer), hashing each file right before its
-    /// analysis when the library hashes files, so the file is read from disk once.
+    /// analysis when the library hashes files, so the file is read from disk once. While someone uses the server
+    /// (<see cref="ServerActivity.IsInteractive"/>) only one book is analyzed at a time (<see cref="BackgroundThrottle"/>).
     /// </summary>
     private async Task<int> AnalyzeBooksAsync(LibraryDto library, IReadOnlyList<string> bookIds, CancellationToken cancellationToken)
     {
@@ -429,11 +433,13 @@ public sealed class LibraryScanner(
         var series = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
         var progress = Stopwatch.StartNew();
         var done = 0;
-        var parallel = new ParallelOptions { MaxDegreeOfParallelism = options.EffectiveScanWorkers, CancellationToken = cancellationToken };
+        var throttle = new BackgroundThrottle(activity, clock, options.EffectiveScanWorkers);
+        var parallel = new ParallelOptions { MaxDegreeOfParallelism = throttle.Workers, CancellationToken = cancellationToken };
         try
         {
             await Parallel.ForEachAsync(bookIds, parallel, async (bookId, token) =>
             {
+                using var turn = await throttle.EnterAsync(token);
                 if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, token) is not { Deleted: false } info)
                 {
                     return;
@@ -489,7 +495,7 @@ public sealed class LibraryScanner(
                 if (!known.TryGetValue(book.Id, out var patch))
                 {
                     var path = LibraryRoots.ResolveBookPath(book.Url, library.Root);
-                    var comicInfo = path is null || book.MediaStatus != "READY" ? null : await Task.Run(() => processor.ReadComicInfo(path), cancellationToken);
+                    var comicInfo = path is null || book.MediaStatus != "READY" ? null : await background.Run(() => processor.ReadComicInfo(path), cancellationToken);
                     patch = comicInfo is null ? null : ComicInfoMapping.ToSeriesPatch(comicInfo, library.ImportComicInfoSeriesAppendVolume);
                 }
                 if (patch is not null)

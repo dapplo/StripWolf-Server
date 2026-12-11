@@ -33,8 +33,14 @@ public sealed class IdleTrimmerTests : IAsyncLifetime
         await _db.DisposeAsync();
     }
 
-    private IdleTrimmer Create(int seconds = 60) =>
-        new(new StripWolfOptions { IdleTrimSeconds = seconds }, _db.Clock, _archives, _images, _db.Database, NullLogger<IdleTrimmer>.Instance);
+    private ServerActivity _activity = null!;
+
+    private IdleTrimmer Create(int seconds = 60)
+    {
+        var options = new StripWolfOptions { IdleTrimSeconds = seconds };
+        _activity = new ServerActivity(options, _db.Clock);
+        return new(options, _db.Clock, _activity, _archives, _images, _db.Database, NullLogger<IdleTrimmer>.Instance);
+    }
 
     [Fact]
     public async Task Trims_once_after_the_idle_delay_following_startup()
@@ -59,11 +65,11 @@ public sealed class IdleTrimmerTests : IAsyncLifetime
     public async Task Never_trims_while_work_is_in_flight_and_waits_the_full_delay_after_it()
     {
         var trimmer = Create();
-        var work = trimmer.Begin();
+        var work = _activity.Begin();
         _db.Clock.Advance(TimeSpan.FromMinutes(30));
         Assert.False(trimmer.IsDue());
 
-        var request = trimmer.Begin();
+        var request = _activity.BeginRequest(interactive: true);
         work.Dispose();
         _db.Clock.Advance(TimeSpan.FromMinutes(5));
         Assert.False(trimmer.IsDue()); // the request still runs
@@ -85,7 +91,7 @@ public sealed class IdleTrimmerTests : IAsyncLifetime
         // a reader turning a page every 100 s never waits long enough
         for (var page = 0; page < 5; page++)
         {
-            trimmer.Begin().Dispose();
+            _activity.BeginRequest(interactive: true).Dispose();
             _db.Clock.Advance(TimeSpan.FromSeconds(100));
             Assert.False(await trimmer.TrimIfDueAsync(Ct));
         }

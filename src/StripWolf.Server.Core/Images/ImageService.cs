@@ -7,6 +7,7 @@ using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
 using StripWolf.Server.Core.IO;
 using StripWolf.Server.Core.Pdf;
+using StripWolf.Server.Core.Threading;
 
 namespace StripWolf.Server.Core.Images;
 
@@ -16,7 +17,9 @@ namespace StripWolf.Server.Core.Images;
 /// Guards: every image is identified (header only) before it is decoded, and refused with an
 /// <see cref="ImageTooLargeException"/> when it has more than <see cref="ImageServiceOptions.MaxImagePixels"/> pixels or the
 /// source has more than <see cref="ImageServiceOptions.MaxSourceBytes"/> bytes. Decoding/encoding is limited to
-/// <see cref="ImageServiceOptions.MaxConcurrency"/> operations at a time; callers beyond that wait (cancellable).
+/// <see cref="ImageServiceOptions.MaxConcurrency"/> background operations at a time plus one slot only interactive callers may use;
+/// waiting interactive callers go first (<see cref="PriorityGate"/>), the others wait (cancellable). Background decoding runs on
+/// <see cref="ImageServiceOptions.BackgroundScheduler"/> when set.
 /// Only the first frame of animated images is decoded.
 /// </para>
 /// <para>
@@ -36,7 +39,7 @@ public sealed class ImageService : IDisposable
 
     private readonly ImageServiceOptions _options;
     private readonly Configuration _configuration;
-    private readonly SemaphoreSlim _workers;
+    private readonly PriorityGate _workers;
     private readonly Timer _releaseTimer;
     private int _active;
     private bool _disposed;
@@ -48,7 +51,7 @@ public sealed class ImageService : IDisposable
         ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaxConcurrency, 1, nameof(options));
         ArgumentOutOfRangeException.ThrowIfLessThan(_options.MaxImagePixels, 1, nameof(options));
         _configuration = ImageSharpConfigurations.Create(_options.MemoryPoolMegabytes);
-        _workers = new SemaphoreSlim(_options.MaxConcurrency, _options.MaxConcurrency);
+        _workers = new PriorityGate(_options.MaxConcurrency, reservedSlots: 1);
         _releaseTimer = new Timer(_ => ReleaseIfIdle(), null, Timeout.Infinite, Timeout.Infinite);
     }
 
@@ -63,14 +66,15 @@ public sealed class ImageService : IDisposable
     /// <returns>The size of the written thumbnail and its media type (<c>image/jpeg</c>).</returns>
     /// <exception cref="ImageTooLargeException">The image exceeds the pixel or byte limit.</exception>
     /// <exception cref="InvalidDataException">The source is not an image ImageSharp can decode.</exception>
-    public async Task<ImageDetails> CreateThumbnailAsync(Stream source, Stream destination, int maxWidth, int maxHeight, CancellationToken cancellationToken = default)
+    public async Task<ImageDetails> CreateThumbnailAsync(Stream source, Stream destination, int maxWidth, int maxHeight, CancellationToken cancellationToken = default,
+        WorkPriority priority = WorkPriority.Interactive)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(destination);
         ArgumentOutOfRangeException.ThrowIfLessThan(maxWidth, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(maxHeight, 1);
 
-        return await RunAsync(source, destination, cancellationToken, (input, info, output) =>
+        return await RunAsync(source, destination, priority, cancellationToken, (input, info, output) =>
         {
             // Let the decoder scale down while decoding (JPEG uses a scaled IDCT) instead of decoding a 4000x6000 scan
             // (~96 MB as Rgba32) and resizing afterwards. A square box, so an EXIF rotation can't make it too small.
@@ -135,13 +139,14 @@ public sealed class ImageService : IDisposable
     /// <returns>The size of the written image and its media type.</returns>
     /// <exception cref="ImageTooLargeException">The image exceeds the pixel or byte limit.</exception>
     /// <exception cref="InvalidDataException">The source is not an image ImageSharp can decode.</exception>
-    public async Task<ImageDetails> ConvertAsync(Stream source, Stream destination, ImageTargetFormat target, CancellationToken cancellationToken = default)
+    public async Task<ImageDetails> ConvertAsync(Stream source, Stream destination, ImageTargetFormat target, CancellationToken cancellationToken = default,
+        WorkPriority priority = WorkPriority.Interactive)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(destination);
 
         ArgumentOutOfRangeException.ThrowIfGreaterThan((int)target, (int)ImageTargetFormat.Webp, nameof(target));
-        return await RunAsync(source, destination, cancellationToken, (input, info, output) =>
+        return await RunAsync(source, destination, priority, cancellationToken, (input, info, output) =>
         {
             var decoderOptions = new DecoderOptions { Configuration = _configuration, MaxFrames = 1 };
             // A JPEG has no alpha: RGB is a quarter less memory, the PNG gets no alpha channel and nothing needs flattening
@@ -191,7 +196,7 @@ public sealed class ImageService : IDisposable
     public async Task<ImageDetails> VerifyAsync(Stream source, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
-        return await RunAsync(source, Stream.Null, cancellationToken, (input, info, _) =>
+        return await RunAsync(source, Stream.Null, WorkPriority.Interactive, cancellationToken, (input, info, _) =>
         {
             var decoderOptions = new DecoderOptions { Configuration = _configuration, MaxFrames = 1 };
             using var image = Image.Load<Rgba32>(decoderOptions, input);
@@ -212,7 +217,7 @@ public sealed class ImageService : IDisposable
         ArgumentOutOfRangeException.ThrowIfLessThan(height, 2);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        await _workers.WaitAsync(cancellationToken).ConfigureAwait(false);
+        var slot = await _workers.EnterAsync(WorkPriority.Interactive, cancellationToken).ConfigureAwait(false);
         Interlocked.Increment(ref _active);
         try
         {
@@ -270,7 +275,7 @@ public sealed class ImageService : IDisposable
         }
         finally
         {
-            _workers.Release();
+            slot.Dispose();
             if (Interlocked.Decrement(ref _active) == 0 && !_disposed)
             {
                 try
@@ -292,7 +297,8 @@ public sealed class ImageService : IDisposable
     /// pixels, about a fifth less encoding time and no colour planes. Takes a worker slot like every other image operation. The page
     /// stays owned by the caller.
     /// </summary>
-    public async Task<ImageDetails> EncodeAsJpegAsync(PdfPageImage page, int quality, Stream destination, CancellationToken cancellationToken = default)
+    public async Task<ImageDetails> EncodeAsJpegAsync(PdfPageImage page, int quality, Stream destination, CancellationToken cancellationToken = default,
+        WorkPriority priority = WorkPriority.Interactive)
     {
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(destination);
@@ -301,11 +307,11 @@ public sealed class ImageService : IDisposable
             throw new ArgumentException("The page has no rendered pixels", nameof(page));
         }
         ObjectDisposedException.ThrowIf(_disposed, this);
-        await _workers.WaitAsync(cancellationToken).ConfigureAwait(false);
+        var slot = await _workers.EnterAsync(priority, cancellationToken).ConfigureAwait(false);
         Interlocked.Increment(ref _active);
         try
         {
-            await Task.Run(() =>
+            await Run(priority, () =>
             {
                 var gray = IsGray(page.Pixels.Span, page.BytesPerPixel);
                 var encoder = new JpegEncoder { Quality = Math.Clamp(quality, 1, 100), ColorType = gray ? JpegColorType.Luminance : null };
@@ -324,7 +330,7 @@ public sealed class ImageService : IDisposable
         }
         finally
         {
-            _workers.Release();
+            slot.Dispose();
             if (Interlocked.Decrement(ref _active) == 0 && !_disposed)
             {
                 try
@@ -420,14 +426,14 @@ public sealed class ImageService : IDisposable
 
         _disposed = true;
         _releaseTimer.Dispose();
-        _workers.Dispose();
         ReleaseRetainedResources();
     }
 
-    private async Task<ImageDetails> RunAsync(Stream source, Stream destination, CancellationToken cancellationToken, Func<Stream, ImageDetails, Stream, ImageDetails> work)
+    private async Task<ImageDetails> RunAsync(Stream source, Stream destination, WorkPriority priority, CancellationToken cancellationToken,
+        Func<Stream, ImageDetails, Stream, ImageDetails> work)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        await _workers.WaitAsync(cancellationToken).ConfigureAwait(false);
+        var slot = await _workers.EnterAsync(priority, cancellationToken).ConfigureAwait(false);
         Interlocked.Increment(ref _active);
         try
         {
@@ -444,7 +450,7 @@ public sealed class ImageService : IDisposable
 
                 input.Position = start;
                 await using var output = new PooledBufferStream();
-                var result = await Task.Run(() => Decode(() => work(input, info, output)), cancellationToken).ConfigureAwait(false);
+                var result = await Run(priority, () => Decode(() => work(input, info, output)), cancellationToken).ConfigureAwait(false);
                 output.Position = 0;
                 await output.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
                 return result;
@@ -459,7 +465,7 @@ public sealed class ImageService : IDisposable
         }
         finally
         {
-            _workers.Release();
+            slot.Dispose();
             if (Interlocked.Decrement(ref _active) == 0 && !_disposed)
             {
                 try
@@ -487,6 +493,17 @@ public sealed class ImageService : IDisposable
         var scale = Math.Min(1, Math.Max(upright, turned));
         return new Size((int)Math.Ceiling(width * scale) + 1, (int)Math.Ceiling(height * scale) + 1);
     }
+
+    /// <summary>Runs decoding or encoding on the thread pool, or for background work on the background scheduler when there is one</summary>
+    private Task<T> Run<T>(WorkPriority priority, Func<T> work, CancellationToken cancellationToken) =>
+        priority == WorkPriority.Background && _options.BackgroundScheduler is { } scheduler
+            ? Task.Factory.StartNew(work, cancellationToken, TaskCreationOptions.DenyChildAttach, scheduler)
+            : Task.Run(work, cancellationToken);
+
+    private Task Run(WorkPriority priority, Action work, CancellationToken cancellationToken) =>
+        priority == WorkPriority.Background && _options.BackgroundScheduler is { } scheduler
+            ? Task.Factory.StartNew(work, cancellationToken, TaskCreationOptions.DenyChildAttach, scheduler)
+            : Task.Run(work, cancellationToken);
 
     /// <summary>Maps ImageSharp's decode failures to <see cref="InvalidDataException"/>.</summary>
     private static ImageDetails Decode(Func<ImageDetails> work)

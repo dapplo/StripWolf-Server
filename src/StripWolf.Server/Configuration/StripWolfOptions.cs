@@ -146,6 +146,12 @@ public sealed class StripWolfOptions
     /// </summary>
     public int IdleTrimSeconds { get; set; } = 60;
 
+    /// <summary>
+    /// Milliseconds after the last read request (GET, HEAD) during which background work makes way for people (see <c>Infrastructure/ServerActivity.cs</c>):
+    /// a scan analyzes one book at a time instead of <see cref="ScanWorkers"/>. A read request in progress always counts. 0 turns it off.
+    /// </summary>
+    public int InteractiveQuietMilliseconds { get; set; } = 2000;
+
     /// <summary>Reverse proxy support (<c>X-Forwarded-For</c>, <c>X-Forwarded-Proto</c>); off by default</summary>
     public ForwardedHeadersSettings ForwardedHeaders { get; set; } = new();
 }
