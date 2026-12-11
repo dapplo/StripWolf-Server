@@ -113,6 +113,7 @@ public static class Composition
         services.AddSingleton<ThumbnailFiles>();
         services.AddSingleton<TaskQueue>();
         services.AddSingleton<BookProcessor>();
+        services.AddSingleton<LocalArtwork>();
         services.AddSingleton<LibraryScanner>();
         services.AddSingleton<ArchiveCache>();
         services.AddSingleton<CacheFolders>();

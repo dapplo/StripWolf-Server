@@ -178,6 +178,7 @@ public static class Text
     };
     public static string Role(string role) => role.Length == 0 ? role : char.ToUpperInvariant(role[0]) + role[1..];
     public const string NotReadable = "This book cannot be read in the browser yet.";
+    public const string NoPageStreaming = "Your account may not read pages (it lacks the page streaming role); ask an admin.";
     public static string NotReadableReason(string status, string profile) =>
         status != "READY" ? $"Media status: {MediaStatus(status)}." : "The book has no pages.";
 
@@ -417,8 +418,10 @@ public static class Text
     public const string ImportComicInfoReadList = "ComicInfo: read lists (StoryArc)";
     public const string ImportComicInfoSeriesAppendVolume = "ComicInfo: append volume to series title";
     public const string ImportLocalArtwork = "Local artwork (cover files)";
+    public const string ImportEpubBook = "EPUB: book metadata";
+    public const string ImportEpubSeries = "EPUB: series metadata";
     public const string EmptyTrashAfterScan = "Empty trash after scan";
-    public const string ScanForceModifiedTime = "Force modified time check";
+    public const string ScanForceModifiedTime = "Series time from its newest file";
     public const string SeriesCover = "Series cover";
     public const string HashFiles = "Hash files";
     public const string AnalyzeDimensions = "Analyze page dimensions";
@@ -456,7 +459,13 @@ public static class Text
     public const string ConvertToCbzHint = "After each scan the server converts them, one at a time in the background, and stores each CBZ as a book of its own that replaces the original in lists. Originals are never changed or deleted. Needs a writable place to store the CBZ files.";
     public const string ConvertTarget = "Store the CBZ files in";
     public const string ConvertNextToOriginals = "This library, next to the originals";
-    public const string ConvertTargetHint = "Next to the originals needs this library to be writable; otherwise choose a writable library.";
+    public const string ConvertTargetHint = "The CBZ files become books of the library chosen here.";
+    public const string ConvertTargetHintReadOnly = "This library is read-only, so the CBZ files go to a writable library. Make this library writable to store them next to the originals.";
+    public const string ConvertNoWritableLibrary = "There is no writable library to store the CBZ files in. Make this library writable, or make another library writable under Manage libraries first. Without one, turn this option off: PDFs and EPUBs are then only converted into the server's conversion cache (when they are read, or after each scan when the server converts on scan) and no new book is created.";
+    public static string ConvertTargetSwitched(string library) => $"This library is no longer writable: the CBZ files now go to “{library}”.";
+    public static string ConvertTargetNoLongerWritable(string? previous, string? now) =>
+        (previous is null ? "The library chosen before is gone" : $"“{previous}” is no longer writable")
+        + (now is null ? "; choose where to store the CBZ files." : $"; the CBZ files now go to “{now}”. Save to keep this.");
     public const string ConvertTextBooks = "Convert text PDFs too";
     public const string ConvertTextBooksHint = "PDFs that are mostly text become images of their pages. Text EPUBs are never converted.";
     public const string ConvertSolidArchives = "Convert solid CBR and CB7 archives to CBZ";

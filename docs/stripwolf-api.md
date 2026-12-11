@@ -586,7 +586,14 @@ priority, and stores each CBZ as a real book through the same path as uploads:
 
 - in the library `convertTargetLibraryId` (a StripWolf field: another, writable library; the CBZ goes into a series folder named
   like the source's), or, when that is `null`, next to the original in the library itself, which must then be writable. Creating
-  or updating a library with `convertToCbz` and no writable place for the CBZs is **400**.
+  or updating a library with `convertToCbz` and no writable place for the CBZs is **400**, as is a `convertTargetLibraryId` that is
+  not an existing writable library (its own id only when it is writable; stored as `null`). A `PATCH` checks this only when it
+  sends `convertToCbz`, `writable` or `convertTargetLibraryId`.
+- A target that stops being a writable place later (the target library made read-only, unavailable or deleted, or the library
+  itself made read-only by a client that does not send these fields) stores nothing: the library's books are converted into the
+  conversion cache instead, exactly as for a library without `convertToCbz` (ahead of time with `ConvertOnScan`, else on first
+  use), library jobs already queued move there too, the server logs the reason once, and `GET conversions` lists the library in
+  `targetProblems` until the target is writable again or another one is chosen.
 - The CBZ **supersedes** its source exactly like an uploaded replacement (hidden from lists for users who can see the CBZ, read
   progress carried over; the original file is never changed or deleted). `GET books/{id}/file` of the CBZ says `converted: true`.
 - The source's file state (size and modification time) is recorded: rescans never convert a book twice, and a changed source is
@@ -698,7 +705,9 @@ Admins (**403** otherwise), `Cache-Control: no-store`:
   "failures": [{"bookId": "...", "name": "Broken", "libraryId": "...", "kind": "AHEAD_OF_TIME", "reason": "A page of the EPUB is missing",
                 "time": "2026-12-10T08:15:30Z", "source": "EPUB"}],
   "notPreConverted": 0,
-  "cacheBytes": 363417, "cacheMaxBytes": 5368709120, "pinnedBytes": 363417, "pinnedMaxBytes": 4294967296
+  "cacheBytes": 363417, "cacheMaxBytes": 5368709120, "pinnedBytes": 363417, "pinnedMaxBytes": 4294967296,
+  "targetProblems": [{"libraryId": "0SG4X9P7Q1AB2", "libraryName": "Documents",
+                      "reason": "No CBZ is stored as a book: its conversion target library \"Uploads\" is read-only. Its PDFs, EPUBs and solid archives are converted into the conversion cache after each scan instead. Choose a writable target library in the library settings."}]
 }
 ```
 
@@ -708,8 +717,9 @@ Admins (**403** otherwise), `Cache-Control: no-store`:
 time), and `current` the running one. `failures` holds the latest 200 failures, newest first (in memory: a restart forgets them,
 and a failed book is tried again by the next scan after ten minutes). `notPreConverted` counts comic PDFs, EPUBs and solid archives that were not
 converted ahead of time because the pinned share (`pinnedMaxBytes`) is full: raise `ConvertedCacheMaxBytes` or give the library a
-writable conversion target. Books and failures of libraries outside the admin's own access are left out of `next`, `current` and
-`failures`.
+writable conversion target. `targetProblems` lists the libraries with `convertToCbz` that have no writable place for their CBZs any
+more (see "Library conversions"), with the reason in words. Books, failures and libraries outside the admin's own access are left out
+of `next`, `current`, `failures` and `targetProblems`.
 
 ### POST conversions/{bookId}
 

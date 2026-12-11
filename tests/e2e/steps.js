@@ -44,6 +44,12 @@ step('create-library-and-scan', async (state) => {
   await page.getByRole('button', { name: 'New library' }).click();
   await page.fill('#lib-name', 'Comics');
   await page.fill('#lib-root', libraryRoot);
+  // no writable library exists yet: converting to CBZ says what to do instead of offering a place it cannot write to
+  const convert = page.getByRole('dialog').getByTestId('convert-switch');
+  await convert.check();
+  await page.getByRole('dialog').getByTestId('convert-no-target').getByText('There is no writable library').waitFor();
+  assert.equal(await page.getByRole('dialog').getByTestId('convert-target').count(), 0);
+  await convert.uncheck();
   const started = Date.now();
   const [created] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
@@ -96,6 +102,45 @@ async function imagesLoaded(page, selector) {
   }, selector);
 }
 
+/**
+ * Every loaded cover or thumbnail matching the selector shows the whole image with its aspect ratio: the image drawn inside
+ * the element's content box (object-fit contain/scale-down, or a box of the image's own shape) is never larger than the box.
+ */
+async function assertCoversWhole(page, selector, what, min = 1) {
+  const bad = await page.evaluate((selector) => {
+    const result = { checked: 0, problems: [] };
+    for (const img of document.querySelectorAll(selector)) {
+      if (!img.complete || !img.naturalWidth || img.classList.contains('img-missing')) {
+        continue;
+      }
+      const style = getComputedStyle(img);
+      const box = img.getBoundingClientRect();
+      if (box.width === 0) {
+        continue;
+      }
+      result.checked++;
+      const natural = img.naturalWidth / img.naturalHeight;
+      const fit = style.objectFit;
+      const boxRatio = box.width / box.height;
+      const sameShape = Math.abs(boxRatio - natural) * box.height <= 1.5; // within a pixel of rounding
+      if (!(fit === 'contain' || fit === 'scale-down' || ((fit === 'fill' || fit === 'none') && sameShape))) {
+        result.problems.push(`${img.src.replace(location.origin, '')}: object-fit ${fit}, image ${img.naturalWidth}x${img.naturalHeight}, box ${Math.round(box.width)}x${Math.round(box.height)}`);
+      }
+      // the drawn image fits inside its own element, and the element inside its tile (no ancestor clips it)
+      const tile = img.closest('.cover');
+      if (tile) {
+        const t = tile.getBoundingClientRect();
+        if (box.left < t.left - 0.5 || box.right > t.right + 0.5 || box.top < t.top - 0.5 || box.bottom > t.bottom + 0.5) {
+          result.problems.push(`${img.src.replace(location.origin, '')}: larger than its tile`);
+        }
+      }
+    }
+    return result;
+  }, selector);
+  assert.ok(bad.checked >= min, `${what}: only ${bad.checked} cover(s) checked for ${selector}`);
+  assert.deepEqual(bad.problems, [], `${what}: cropped covers`);
+}
+
 /** Nothing is wider than the viewport (no horizontal scrolling on phones) */
 async function assertNoOverflow(page, what) {
   const r = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: innerWidth }));
@@ -112,6 +157,7 @@ step('home-shelves', async (state) => {
     assert.ok(titles.includes(t), `series shelf lacks ${t}: ${titles}`);
   }
   await waitFor(() => imagesLoaded(page, '.shelf .cover img'), 'shelf covers');
+  await assertCoversWhole(page, '.shelf .cover img', 'home', 4);
   await shot(page, 'home');
 });
 
@@ -124,6 +170,7 @@ step('library-grid-filters-sort', async (state) => {
   const titles = await page.locator('.grid .card-title').allTextContents();
   assert.deepEqual(titles, ['Manual', 'Moonlit Blade', 'Paper Kites', 'Quiet Harbor', 'StripWolf Test Series (2)', LONG]);
   await waitFor(() => imagesLoaded(page, '.grid .cover img'), 'grid covers');
+  await assertCoversWhole(page, '.grid .cover img', 'library grid', 5);
   await shot(page, 'library');
 
   // sort by book count (most first), then flip the direction
@@ -163,6 +210,7 @@ step('series-page', async (state) => {
   assert.ok(meta.includes('Wolf Universe'), 'collection from SeriesGroup: ' + meta);
   assert.equal(await page.locator('section[aria-labelledby=books-head] .card').count(), 5);
   await waitFor(() => imagesLoaded(page, '.detail .cover img, section[aria-labelledby=books-head] .cover img'), 'series covers');
+  await assertCoversWhole(page, '.detail .cover img, section[aria-labelledby=books-head] .cover img', 'series page', 6);
   await shot(page, 'series');
 });
 
@@ -179,6 +227,8 @@ step('book-page', async (state) => {
   // previous and next in the series
   assert.ok(await page.getByRole('link', { name: 'Previous book' }).isVisible());
   assert.ok(await page.getByRole('link', { name: 'Next book' }).isVisible());
+  await waitFor(() => imagesLoaded(page, '.detail .cover img'), 'book cover');
+  await assertCoversWhole(page, '.detail .cover img', 'book page', 1);
   await shot(page, 'book');
 });
 
@@ -273,6 +323,7 @@ step('comicinfo-reader', async (state) => {
   assert.equal(await page.locator('.thumbs button').count(), 17);
   await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'page 12 image');
   await shot(page, 'reader-thumb-labels');
+  await assertCoversWhole(page, '.thumbs img', 'reader thumbnails', 3);
   // the Deleted page 7 is skipped
   await page.goto(`/book/${book.id}/read?page=6`);
   await waitFor(async () => (await readerState(page)).label === '6 / 18', 'page 6');
@@ -445,6 +496,8 @@ step('search', async (state) => {
   // the suggestions list under the search box
   await page.fill('#app-search', 'kites');
   await page.locator('#search-suggestions').getByText('Paper Kites').first().waitFor();
+  await waitFor(() => imagesLoaded(page, '#search-suggestions img'), 'suggestion thumbnails');
+  await assertCoversWhole(page, '#search-suggestions img', 'search suggestions', 1);
   await page.keyboard.press('Enter');
   await page.waitForURL('**/search?q=kites');
   await page.getByRole('heading', { name: /kites/ }).waitFor();
@@ -489,6 +542,7 @@ step('collections-crud', async (state) => {
   // the mosaic thumbnail of the collection list
   await page.goto('/collections');
   await waitFor(() => imagesLoaded(page, '.grid .cover img'), 'collection mosaics');
+  await assertCoversWhole(page, '.grid .cover img', 'collections', 1);
   await shot(page, 'collections');
   // a new, empty collection from the collections page, then delete both
   await page.getByRole('button', { name: 'New collection' }).click();
@@ -710,6 +764,10 @@ step('restricted-user', async (state) => {
   await page.reload();
   await page.locator('table, .library-list, #main').getByText('Kids').first().waitFor();
   await shot(page, 'admin-libraries');
+  // the series poster next to the books became the selected SIDECAR cover
+  const littleWolf = (await api(page, 'GET', `/api/v1/series?library_id=${kidsLibrary}&unpaged=true`)).json.content[0];
+  const posters = (await api(page, 'GET', `/api/v1/series/${littleWolf.id}/thumbnails`)).json;
+  assert.deepEqual(posters.map((t) => [t.type, t.selected]), [['SIDECAR', true]], JSON.stringify(posters));
 
   await page.goto('/admin/users');
   await page.getByRole('button', { name: 'New user' }).click();
@@ -748,6 +806,10 @@ step('restricted-user', async (state) => {
   // the child can read their own books
   const little = (await api(kidPage, 'GET', '/api/v1/books?unpaged=true')).json.content;
   assert.equal(little.length, 2);
+  // without FILE_DOWNLOAD the book page offers no download (the server would answer 403)
+  await kidPage.goto(`/book/${little[0].id}`);
+  await kidPage.locator('.btn-row a.btn.primary').first().waitFor();
+  assert.equal(await kidPage.getByRole('link', { name: 'Download', exact: true }).count(), 0, 'no download link without FILE_DOWNLOAD');
   await kidPage.goto(`/book/${little[0].id}/read?page=1`);
   await kidPage.locator('.viewport .page-img').first().waitFor();
   await waitFor(() => imagesLoaded(kidPage, '.viewport .page-img'), 'kid reader page');
@@ -770,11 +832,13 @@ step('mobile-screens', async (state) => {
   await page.goto(`/libraries/${state.libraryId}`);
   await page.locator('.result-count').waitFor();
   await waitFor(() => imagesLoaded(page, '.grid .cover img'), 'mobile grid covers');
+  await assertCoversWhole(page, '.grid .cover img', 'mobile library grid', 3);
   await shot(page, 'library');
   await assertNoOverflow(page, 'library');
   await page.goto(`/series/${state.longSeries.id}`);
   await page.getByRole('heading', { name: LONG }).waitFor();
   await waitFor(() => imagesLoaded(page, '.detail .cover img'), 'mobile series cover');
+  await assertCoversWhole(page, '.detail .cover img', 'mobile series page', 1);
   await shot(page, 'series');
   await assertNoOverflow(page, 'series');
   await page.goto(`/book/${state.longBooks[2].id}`);
@@ -1268,11 +1332,21 @@ step('library-convert', async (state) => {
   await panel.getByRole('button', { name: 'Edit' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByTestId('convert-switch').check();
-  // a read-only library cannot store its CBZs next to the originals
-  await dialog.getByRole('button', { name: 'Save' }).click();
-  await dialog.getByText('Converting to CBZ needs a writable place').waitFor();
-  await dialog.getByTestId('convert-target').selectOption({ label: 'Uploads' });
+  // a read-only library cannot store its CBZs next to the originals: only the other writable libraries are offered
+  const target = dialog.getByTestId('convert-target');
+  const labels = async () => (await target.locator('option').allTextContents()).map((t) => t.trim());
+  assert.deepEqual(await labels(), ['Uploads']);
+  assert.equal(await target.inputValue(), state.uploadsLibrary);
   await shot(page, 'library-convert');
+  // ticking "Writable" offers this library; unticking it while chosen switches back to a writable library and says so
+  const writable = dialog.getByTestId('writable-switch');
+  await writable.check();
+  assert.deepEqual(await labels(), ['This library, next to the originals', 'Uploads']);
+  await target.selectOption({ label: 'This library, next to the originals' });
+  await writable.uncheck();
+  await dialog.getByTestId('convert-target-note').getByText('the CBZ files now go to “Uploads”').waitFor();
+  assert.equal(await target.inputValue(), state.uploadsLibrary);
+  assert.deepEqual(await labels(), ['Uploads']);
   await dialog.getByRole('button', { name: 'Save' }).click();
   await dialog.waitFor({ state: 'detached' });
   const library = (await api(page, 'GET', `/api/v1/libraries/${state.docsLibrary}`)).json;

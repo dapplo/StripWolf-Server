@@ -23,7 +23,7 @@ else
     </nav>
     <div class="detail">
         <div class="cover">
-            <img src="@($"api/v1/books/{Esc(_book.Id)}/thumbnail")" alt="@Text.CoverOf(m.Title)" width="225" height="300" decoding="async" />
+            <img src="@($"api/v1/books/{Esc(_book.Id)}/thumbnail")" alt="@Text.CoverOf(m.Title)" width="200" height="300" decoding="async" />
             @if (_book.ReadProgress is { Completed: false } rp && pages > 0)
             {
                 <progress max="@pages" value="@rp.Page" aria-label="@Text.ProgressText(rp.Page, pages)"></progress>
@@ -33,7 +33,7 @@ else
             <h1 tabindex="-1">@m.Title</h1>
             <div class="subtitle">#@m.Number · @Text.PagesCount(pages)@(_book.ReadProgress is { Completed: false } p ? " · " + Text.ProgressText(p.Page, pages) : _book.ReadProgress is { Completed: true } ? " · " + Text.Read : "")</div>
             <div class="btn-row">
-                @if (Readable)
+                @if (Readable && Session.CanReadPages)
                 {
                     @if (_book.ReadProgress is { Completed: false } inProgress)
                     {
@@ -72,9 +72,9 @@ else
                         }
                     }
                 }
-                <button type="button" class="btn" @onclick="() => _addToReadList = true"><Icon Name="readlist" /> @Text.AddToReadList</button>
                 @if (Session.IsAdmin)
                 {
+                    <button type="button" class="btn" @onclick="() => _addToReadList = true"><Icon Name="readlist" /> @Text.AddToReadList</button>
                     <button type="button" class="btn" @onclick="() => _editing = true"><Icon Name="edit" /> @Text.EditDetails</button>
                 }
                 @if (_file is { CanReplace: true } && Session.CanUpload && Session.CanReplaceBooks)
@@ -113,6 +113,10 @@ else
             else if (!Readable)
             {
                 <p class="panel" role="status">@Text.NotReadable @Text.NotReadableReason(_book.Media.Status, _book.Media.MediaProfile)</p>
+            }
+            else if (!Session.CanReadPages)
+            {
+                <p class="panel small" role="note" data-testid="no-page-streaming">@Text.NoPageStreaming</p>
             }
             else if (_book.Media is { MediaProfile: "PDF", ContentKind: "TEXT" })
             {

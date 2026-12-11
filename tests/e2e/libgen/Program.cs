@@ -171,6 +171,8 @@ for (var b = 1; b <= 2; b++)
     WriteCbz(Path.Combine(kidsDir, $"Little Wolf {b:00}.cbz"),
         Info("Little Wolf", b, $"Little Wolf {b}", "A story for kids.", "Kim Kid", "Kids", "Tiny Press", 2023), 9, b, 8, _ => false);
 }
+// local artwork: a series poster next to the books (Komga's importLocalArtwork, on by default)
+File.WriteAllBytes(Path.Combine(kidsDir, "cover.jpg"), Page(9, 0, 0, false));
 // files the upload step sends through the browser: a ~30 MB comic (noise pages do not compress), a small replacement,
 // a text file the client refuses by name and a "comic" the server refuses by content
 var uploadSource = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar))!, "upload-src");

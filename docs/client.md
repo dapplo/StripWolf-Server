@@ -9,7 +9,7 @@ source-generated `KomgaJsonContext` / `StripWolfJsonContext` (no reflection-base
 | Folder | Content |
 |---|---|
 | `Services/` | `ApiClient` (one typed method per route), `Session` (current user, sign-in redirects), `UploadQueue` (uploads, see below), `Toaster`, `Interop` (all JS calls, guarded), `Prefs` (reader preferences in `localStorage`), `SearchBody` (Komga search JSON), `Text` (every UI string) |
-| `Logic/` | Pure, unit-tested logic: reader spreads, input zones, page URLs, safe links, browse URL state, metadata edit diffing, password strength |
+| `Logic/` | Pure, unit-tested logic: reader spreads, input zones, page URLs, safe links, browse URL state, metadata edit diffing, password strength, `Capabilities` (what the user may do, exactly the server's policies: ADMIN does not imply FILE_DOWNLOAD or PAGE_STREAMING, as in Komga) |
 | `Components/` | Reusable parts: cards, shelves, dialogs, editors, infinite-scroll sentinel |
 | `Layout/` | `MainLayout` (app bar and drawer), `BareLayout` (sign-in, claim), `ReaderLayout` |
 | `Pages/` | One component per route; the reader is `Pages/Reader.razor` plus `wwwroot/js/reader.js` |
@@ -65,12 +65,15 @@ Besides the routes in `komga-compatibility.md` the client uses:
   ("PDF (comic)", "PDF (text)", "EPUB (comic)", "Book (text)"), opens READY PDFs and EPUBs in the reader like archives, says
   that a text EPUB is for download only, and offers "Download as CBZ" (`POST .../conversion`, then polling `GET .../conversion`
   every 2 s until `ready`, then a plain link to `file?format=cbz`); the library editor sets `convertToCbz`,
-  `convertTargetLibraryId` (writable libraries only), `convertTextBooks` and `convertSolidArchives`. Against Komga the fields are
+  `convertTargetLibraryId` (other writable libraries; "This library, next to the originals" only while the library is writable:
+unticking "Writable" switches to another writable library with a one-line note, a stored target that is read-only now is replaced
+the same way, and without any writable library the editor says what to do instead of showing the list; `Logic/ConvertTargets.cs`),
+`convertTextBooks` and `convertSolidArchives`. Against Komga the fields are
   absent: PDFs and EPUBs behave as before.
 - `media.solid`: the book page's format line says "Solid archive" with the conversion state from `GET .../conversion` instead of
   the media status ("Solid archive (converted)", "(waiting for conversion)", "(converting)", "(not converted)"), and offers
   "Download as CBZ" like for PDFs; the "Conversions" admin page labels each job and failure with its `source` ("PDF", "EPUB",
-  "Solid RAR", "Solid 7z").
+  "Solid RAR", "Solid 7z"), and names each library in `targetProblems` (its CBZ target is no longer writable) with the reason.
 - The ignored files list (`docs/stripwolf-api.md`, "Ignored files"): the admin page `/admin/ignored` (filters by library,
   reason chips and a name search; "Treat as comic", "Keep", "Ignore" and "Undo" per file; a download link; a card layout on
   phones), a count badge next to "Ignored files" in the admin navigation (`ignored/summary`: `needsALook` + `failed`), the
@@ -90,6 +93,11 @@ Besides the routes in `komga-compatibility.md` the client uses:
   converted cache and the notice "N books not pre-converted" when its share for conversions ahead of time is full; it refreshes
   every 2 s while open. The library editor preselects the only writable library as conversion target for a new library (switch
   on when the server converts on scan) and sends no target while the switch is off.
+- Covers and thumbnails are always shown whole, never cropped: the server fits them into 300 × 300 keeping their shape (a page
+  is about 2:3), and every place that shows one (cards, detail pages, list rows, member lists, search suggestions, the reader's
+  thumbnail strip and end card) uses a box of a fixed 2:3 shape with `object-fit: contain` on a neutral background, so a
+  landscape spread or a square poster shows whole with a band and grids don't jump while images load. Cards align the image to
+  the bottom (next to the title). The e2e run checks this (`assertCoversWhole`).
 - A missing cover (`thumbnail` answers 404, as Komga does for a book without pages, e.g. an unsupported PDF) is hidden by
   `js/theme.js` (`img.img-missing`), so the card shows its empty placeholder instead of a broken image
 

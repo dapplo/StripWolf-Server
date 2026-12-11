@@ -179,9 +179,10 @@ public static class ThumbnailEndpoints
         {
             await EnsureVisibleAsync(context, owner, id);
             var existing = await thumbnails.GetAsync(owner.Kind, id, thumbnailId, context.RequestAborted) ?? throw ApiException.NotFound();
-            if (existing.Type == ThumbnailType.Generated)
+            if (existing.Type != ThumbnailType.UserUploaded)
             {
-                // Komga: only uploaded (and sidecar) posters can be deleted; generated covers come back with the next analysis
+                // Komga: only uploaded posters can be deleted (400); generated covers come back with the next analysis, local artwork
+                // with the next scan while its file is there
                 throw ApiException.BadRequest("Only uploaded posters can be deleted");
             }
             var file = await thumbnails.DeleteAsync(owner.Kind, id, thumbnailId, context.RequestAborted) ?? throw ApiException.NotFound();

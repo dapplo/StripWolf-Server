@@ -22,7 +22,7 @@ else if (_editing)
                 var index = i;
                 var s = _members[i];
                 <li @key="s.Id">
-                    <img src="@($"api/v1/series/{Uri.EscapeDataString(s.Id)}/thumbnail")" alt="" width="36" height="48" loading="lazy" />
+                    <img src="@($"api/v1/series/{Uri.EscapeDataString(s.Id)}/thumbnail")" alt="" width="36" height="54" loading="lazy" />
                     <span class="grow ellipsis">@s.Metadata.Title</span>
                     @if (_ordered)
                     {
@@ -46,7 +46,10 @@ else
     <div class="page-head">
         <h1 tabindex="-1">@_collection.Name</h1>
         <span class="result-count">@Text.SeriesCount(_series.Count)</span>
-        <button type="button" class="btn" @onclick="StartEdit"><Icon Name="edit" /> @Text.Edit</button>
+        @if (Session.IsAdmin)
+        {
+            <button type="button" class="btn" @onclick="StartEdit"><Icon Name="edit" /> @Text.Edit</button>
+        }
     </div>
     @if (_series.Count == 0)
     {

@@ -50,6 +50,64 @@ public class ImageServiceTests
     }
 
     [Theory]
+    [InlineData(1200, 1800, false, 200, 300)] // tall
+    [InlineData(1800, 1200, false, 300, 200)] // wide
+    [InlineData(1000, 1000, false, 300, 300)] // square
+    [InlineData(1988, 3056, true, 196, 300)]
+    [InlineData(3056, 1988, true, 300, 196)]
+    [InlineData(1600, 1600, true, 300, 300)]
+    public async Task Thumbnail_is_fitted_never_cropped_or_padded(int width, int height, bool jpeg, int expectedWidth, int expectedHeight)
+    {
+        // A source with a coloured band along each edge: red top, green bottom, blue left, yellow right, grey inside.
+        // Cropping would lose a band, padding would add a white or black border outside the bands.
+        var band = Math.Max(width, height) / 20;
+        using var sourceImage = new Image<Rgba32>(width, height, new Rgba32(128, 128, 128));
+        sourceImage.ProcessPixelRows(rows =>
+        {
+            for (var y = 0; y < rows.Height; y++)
+            {
+                var row = rows.GetRowSpan(y);
+                for (var x = 0; x < row.Length; x++)
+                {
+                    row[x] = y < band ? new Rgba32(255, 0, 0)
+                        : y >= height - band ? new Rgba32(0, 255, 0)
+                        : x < band ? new Rgba32(0, 0, 255)
+                        : x >= width - band ? new Rgba32(255, 255, 0)
+                        : row[x];
+                }
+            }
+        });
+        using var encoded = new MemoryStream();
+        if (jpeg)
+        {
+            sourceImage.Save(encoded, new SixLabors.ImageSharp.Formats.Jpeg.JpegEncoder { Quality = 90 });
+        }
+        else
+        {
+            sourceImage.Save(encoded, new SixLabors.ImageSharp.Formats.Png.PngEncoder());
+        }
+        encoded.Position = 0;
+        using var service = new ImageService();
+        using var destination = new MemoryStream();
+
+        var result = await service.CreateThumbnailAsync(encoded, destination, 300, 300, Token);
+
+        Assert.Equal(new ImageDetails(expectedWidth, expectedHeight, "image/jpeg"), result);
+        destination.Position = 0;
+        using var image = Image.Load<Rgba32>(destination);
+        Assert.Equal((expectedWidth, expectedHeight), (image.Width, image.Height));
+        // Same aspect ratio as the source (within one pixel of rounding)
+        Assert.True(Math.Abs((double)image.Width / image.Height - (double)width / height) * image.Height <= 1.5);
+        static bool Near(Rgba32 pixel, int r, int g, int b) => Math.Abs(pixel.R - r) < 60 && Math.Abs(pixel.G - g) < 60 && Math.Abs(pixel.B - b) < 60;
+        int midX = image.Width / 2, midY = image.Height / 2;
+        Assert.True(Near(image[midX, 1], 255, 0, 0), $"top band kept: {image[midX, 1]}");
+        Assert.True(Near(image[midX, image.Height - 2], 0, 255, 0), $"bottom band kept: {image[midX, image.Height - 2]}");
+        Assert.True(Near(image[1, midY], 0, 0, 255), $"left band kept: {image[1, midY]}");
+        Assert.True(Near(image[image.Width - 2, midY], 255, 255, 0), $"right band kept: {image[image.Width - 2, midY]}");
+        Assert.True(Near(image[midX, midY], 128, 128, 128), "centre is the page");
+    }
+
+    [Theory]
     [InlineData(1988, 3056, 196, 300)] // decoded at 1/8 scale (249x382, rounded up), then resized: 196 instead of 195.2
     [InlineData(3056, 1988, 300, 196)]
     [InlineData(2600, 4000, 195, 300)] // decoded at 1/8 scale (325x500), then resized

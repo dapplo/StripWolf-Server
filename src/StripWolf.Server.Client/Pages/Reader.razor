@@ -22,7 +22,14 @@
     {
         <div class="reader-message" role="status">
             <h1>@_book.Metadata.Title</h1>
-            <p>@Text.NotReadable @Text.NotReadableReason(_book.Media.Status, _book.Media.MediaProfile)</p>
+            @if (Session.CanReadPages)
+            {
+                <p>@Text.NotReadable @Text.NotReadableReason(_book.Media.Status, _book.Media.MediaProfile)</p>
+            }
+            else
+            {
+                <p data-testid="no-page-streaming">@Text.NoPageStreaming</p>
+            }
             <div class="btn-row">
                 @if (Session.CanDownload)
                 {
@@ -107,7 +114,7 @@
                         }
                         var label = ReaderPages.LabelType(page.Type);
                         <button type="button" role="listitem" class="@(IsCurrent(n) ? "current" : "")" aria-label="@(label is null ? Text.PageThumb(n) : $"{Text.PageThumb(n)} ({Text.PageType(label)})")" aria-current="@(IsCurrent(n) ? "page" : null)" @onclick="() => GoToPage(n)" @key="n">
-                            <img src="@PageImages.ThumbnailUrl(_book.Id, n)" alt="" width="54" height="76" loading="lazy" decoding="async" />
+                            <img src="@PageImages.ThumbnailUrl(_book.Id, n)" alt="" width="54" height="81" loading="lazy" decoding="async" />
                             @if (label is not null)
                             {
                                 <span class="thumb-type" aria-hidden="true">@Text.PageType(label)</span>
@@ -218,7 +225,7 @@
                     }
                     else if (_sibling is { } sibling)
                     {
-                        <img src="@($"api/v1/books/{Esc(sibling.Id)}/thumbnail")" alt="" width="110" height="147" />
+                        <img src="@($"api/v1/books/{Esc(sibling.Id)}/thumbnail")" alt="" width="110" height="165" />
                         <p><strong>@sibling.Metadata.Title</strong><br /><span class="muted">@sibling.SeriesTitle · #@sibling.Metadata.Number</span></p>
                     }
                     else
@@ -373,7 +380,8 @@
                 _error = Text.NotFoundText;
                 return;
             }
-            _readable = book.Media.Status == "READY" && book.Media.PagesCount > 0 && book.Media.MediaProfile is "DIVINA" or "PDF" or "EPUB" or "";
+            // the page endpoint needs PAGE_STREAMING (as in Komga, ADMIN does not imply it)
+            _readable = Session.CanReadPages && book.Media.Status == "READY" && book.Media.PagesCount > 0 && book.Media.MediaProfile is "DIVINA" or "PDF" or "EPUB" or "";
             var series = Api.SeriesAsync(book.SeriesId, token);
             var pages = _readable ? await Api.PagesAsync(Id, token) : [];
             var readingDirection = (await series)?.Metadata.ReadingDirection ?? "";

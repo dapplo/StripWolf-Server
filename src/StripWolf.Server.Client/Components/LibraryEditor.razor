@@ -18,7 +18,7 @@
                     </select></div>
             </div>
             <div class="field writable-switch">
-                <label class="check"><input type="checkbox" role="switch" @bind="_writable" aria-describedby="lib-writable-hint" /> @Text.Writable</label>
+                <label class="check"><input type="checkbox" role="switch" @bind="_writable" @bind:after="WritableChanged" aria-describedby="lib-writable-hint" data-testid="writable-switch" /> @Text.Writable</label>
                 <span id="lib-writable-hint" class="hint">@Text.WritableHint</span>
             </div>
             <fieldset class="convert-options">
@@ -32,11 +32,20 @@
                 @if (_convert)
                 {
                     <div class="field"><label for="lib-convert-target">@Text.ConvertTarget</label>
-                        <select id="lib-convert-target" @bind="_convertTarget" aria-describedby="lib-convert-target-hint" data-testid="convert-target">
-                            <option value="">@Text.ConvertNextToOriginals</option>
-                            @foreach (var target in _targets) { <option value="@target.Id">@target.Name</option> }
-                        </select>
-                        <span id="lib-convert-target-hint" class="hint">@Text.ConvertTargetHint</span></div>
+                        @if (_writable || _targets.Count > 0)
+                        {
+                            <select id="lib-convert-target" @bind="_convertTarget" @bind:after="() => _targetNote = null" aria-describedby="lib-convert-target-hint" data-testid="convert-target">
+                                @if (_writable) { <option value="">@Text.ConvertNextToOriginals</option> }
+                                @foreach (var target in _targets) { <option value="@target.Id">@target.Name</option> }
+                            </select>
+                            @if (_targetNote is not null) { <span class="hint warn" role="status" data-testid="convert-target-note">@_targetNote</span> }
+                            <span id="lib-convert-target-hint" class="hint">@(_writable ? Text.ConvertTargetHint : Text.ConvertTargetHintReadOnly)</span>
+                        }
+                        else
+                        {
+                            <p id="lib-convert-target-hint" class="hint warn" role="status" data-testid="convert-no-target">@Text.ConvertNoWritableLibrary</p>
+                        }
+                    </div>
                     <label class="check @(_includeText ? "" : "disabled")"><input type="checkbox" role="switch" @bind="_convertText" disabled="@(!_includeText)" aria-describedby="lib-convert-text-hint" data-testid="convert-text-switch" /> @Text.ConvertTextBooks</label>
                     <span id="lib-convert-text-hint" class="hint">@(_includeText ? Text.ConvertTextBooksHint : Text.ConvertTextBooksNeedsInclude)</span>
                 }
@@ -63,6 +72,8 @@
                     <label class="check"><input type="checkbox" @bind="_ciCollection" /> @Text.ImportComicInfoCollection</label>
                     <label class="check"><input type="checkbox" @bind="_ciReadList" /> @Text.ImportComicInfoReadList</label>
                     <label class="check"><input type="checkbox" @bind="_ciAppendVolume" /> @Text.ImportComicInfoSeriesAppendVolume</label>
+                    <label class="check"><input type="checkbox" @bind="_epubBook" /> @Text.ImportEpubBook</label>
+                    <label class="check"><input type="checkbox" @bind="_epubSeries" /> @Text.ImportEpubSeries</label>
                     <label class="check"><input type="checkbox" @bind="_artwork" /> @Text.ImportLocalArtwork</label>
                 </fieldset>
                 <div>
@@ -85,9 +96,11 @@
 
     private string _name = "", _root = "", _interval = "EVERY_6H", _cover = "FIRST", _exclusions = "", _oneshots = "";
     private bool _scanOnStartup, _forceModified, _emptyTrash, _hashFiles = true, _dimensions = true, _cbx = true, _pdf = true, _epub = true,
-        _ciBook = true, _ciSeries = true, _ciCollection = true, _ciReadList = true, _ciAppendVolume = true, _artwork = true, _writable, _convert, _convertText, _includeText, _convertSolid = true;
+        _ciBook = true, _ciSeries = true, _ciCollection = true, _ciReadList = true, _ciAppendVolume = true, _epubBook = true, _epubSeries = true, _artwork = true, _writable, _convert, _convertText, _includeText, _convertSolid = true;
     private string _convertTarget = "";
     private List<LibraryDto> _targets = [];
+    private List<LibraryDto> _libraries = [];
+    private string? _targetNote;
     private string? _error;
     private bool _busy;
 
@@ -95,7 +108,20 @@
     {
         InitializeFields();
         var token = Token;
-        await TryAsync(async () => _targets = (await Api.LibrariesAsync(token)).Where(l => l.Writable && l.Id != Library?.Id).OrderBy(l => l.Name).ToList());
+        await TryAsync(async () => _libraries = await Api.LibrariesAsync(token));
+        _targets = ConvertTargets.Choices(_libraries, Library?.Id);
+        if (_convertTarget.Length > 0 && !_targets.Any(t => t.Id == _convertTarget))
+        {
+            // the target chosen before is read-only (or gone) now: the server stores nothing there (it converts into its cache), choose again
+            var previous = _libraries.FirstOrDefault(l => l.Id == _convertTarget)?.Name;
+            _convertTarget = ConvertTargets.Fallback(_targets, _writable);
+            _targetNote = _convert ? Text.ConvertTargetNoLongerWritable(previous, _targets.FirstOrDefault(t => t.Id == _convertTarget)?.Name) : null;
+        }
+        else if (!_writable && _convertTarget.Length == 0)
+        {
+            // "This library" is not offered for a read-only library: show (and send) the first writable one
+            _convertTarget = ConvertTargets.Fallback(_targets, writable: false);
+        }
         if (Library is null && _targets.Count == 1)
         {
             // a new library converts into the only writable library, as the server does by default (StripWolf:ConvertOnScan)
@@ -136,6 +162,8 @@
         _ciCollection = l.ImportComicInfoCollection;
         _ciReadList = l.ImportComicInfoReadList;
         _ciAppendVolume = l.ImportComicInfoSeriesAppendVolume;
+        _epubBook = l.ImportEpubBook;
+        _epubSeries = l.ImportEpubSeries;
         _artwork = l.ImportLocalArtwork;
         _writable = l.Writable;
         _convert = l.ConvertToCbz;
@@ -143,6 +171,20 @@
         _convertText = l.ConvertTextBooks;
         _includeText = l.IncludeTextBooks;
         _convertSolid = l.ConvertSolidArchives;
+    }
+
+    /// <summary>"This library" is a choice only while the library is writable: unticking switches to another writable library</summary>
+    private void WritableChanged()
+    {
+        _targetNote = null;
+        if (!_writable && _convertTarget.Length == 0)
+        {
+            _convertTarget = ConvertTargets.Fallback(_targets, writable: false);
+            if (_convert && _convertTarget.Length > 0)
+            {
+                _targetNote = Text.ConvertTargetSwitched(_targets.First(t => t.Id == _convertTarget).Name);
+            }
+        }
     }
 
     private async Task SaveAsync()
@@ -171,7 +213,7 @@
                 ScanDirectoryExclusions = exclusions, OneshotsDirectory = oneshots, ScanOnStartup = _scanOnStartup, ScanForceModifiedTime = _forceModified,
                 EmptyTrashAfterScan = _emptyTrash, HashFiles = _hashFiles, AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub,
                 ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries, ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList,
-                ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportLocalArtwork = _artwork, Writable = _writable,
+                ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook, ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, Writable = _writable,
                 ConvertToCbz = _convert, ConvertTargetLibraryId = target, ConvertTextBooks = _convertText, IncludeTextBooks = _includeText,
                 ConvertSolidArchives = _convertSolid,
             };
@@ -185,8 +227,8 @@
                 ScanDirectoryExclusions = new Optional<IReadOnlyList<string>?>(exclusions), OneshotsDirectory = new Optional<string?>(oneshots),
                 ScanOnStartup = _scanOnStartup, ScanForceModifiedTime = _forceModified, EmptyTrashAfterScan = _emptyTrash, HashFiles = _hashFiles,
                 AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub, ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries,
-                ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList, ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportLocalArtwork = _artwork,
-                Writable = _writable, ConvertToCbz = _convert, ConvertTargetLibraryId = new Optional<string?>(target), ConvertTextBooks = _convertText,
+                ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList, ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook,
+                ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, Writable = _writable, ConvertToCbz = _convert, ConvertTargetLibraryId = new Optional<string?>(target), ConvertTextBooks = _convertText,
                 IncludeTextBooks = _includeText, ConvertSolidArchives = _convertSolid,
             };
             ok = await TryAsync(() => Api.UpdateLibraryAsync(Library.Id, body), Text.Saved);

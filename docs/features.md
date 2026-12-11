@@ -113,12 +113,22 @@ number of processors, at most 4), while image work is limited by `ImageWorkers`.
 
 **Hashing.** With the library option "Hash files" (on by default) each new or changed file gets an XXH128 hash, as in Komga.
 
+**Local artwork** (library option "Local artwork (cover files)", on by default, as in Komga). Cover images next to the books are
+used as posters: `cover`, `default`, `folder`, `poster` or `series` (`.jpg`, `.jpeg`, `.png`, `.webp`, `.gif`, `.tbn`) in a series
+folder for the series, and an image named like the book (`Saga 01.jpg`, or `Saga 01-2.jpg` for more than one) for that book.
+Such a file becomes the selected cover unless an admin chose an uploaded poster; the server makes a 300 × 300 cover from it (the
+original stays where it is and is not copied). A changed file is picked up by the next scan, a removed one gives its place back to
+the next cover file or the generated cover. "Refresh metadata" reads the files again. One-shots in the library root get book
+covers only.
+
 **Missing files.** A file that disappears is soft-deleted (kept in the trash until "Empty trash", or automatically with the
 library's "Empty trash after scan"). When a library's root folder is missing (an unmounted disk), the library is marked
 unavailable and nothing is deleted.
 
 Admins also have per library: "Analyze" (re-read every book), "Refresh metadata" and "Empty trash", plus Komga's library options
-(scan interval, excluded folder names, series cover, ComicInfo import switches).
+(scan interval, scan on startup, excluded folder names, one-shots folder, series cover, formats to scan, ComicInfo and EPUB import
+switches, local artwork, "series time from its newest file" (Komga's "force modified time"), hashing, image dimensions, empty trash
+after scan). Which Komga options are supported: [komga-compatibility.md](komga-compatibility.md#library-options).
 
 ## Metadata
 
@@ -231,6 +241,14 @@ goes:
   80 % of it for conversions made ahead of time). When that share is full, the remaining books are converted the first time someone
   opens them.
 
+In the library editor, "Store the CBZ files in" offers "This library, next to the originals" only while the library is (being
+made) writable; a read-only library chooses one of the other writable libraries. Unticking "Writable" while "This library" is
+chosen switches to another writable library and says so; when there is no writable library at all, the editor says so and what to
+do (make this or another library writable, or leave the option off: the books are then converted into the cache only, and no new
+book is created). The server checks the same (400). If a chosen target library is made read-only (or becomes unavailable, or is
+deleted) later, nothing is stored as a book any more: the books are converted into the cache as for a library without the option,
+the server logs it once, and the Conversions page names the library and the reason until a writable target is chosen again.
+
 The page shows the running book with its progress, the waiting books ("Convert now"), failures with their reason ("Retry"), and
 the cache use. Anyone with the download right can also get any comic PDF, EPUB or solid archive as CBZ ("Download as CBZ" on the
 book page).
@@ -265,6 +283,9 @@ set `StripWolf__AdminEmail` and `StripWolf__AdminPassword` to create it at start
 The first admin gets every right. A new user gets none of them by default. As in Komga, "Administrator" does not include
 "Download files" or "Page streaming": an admin who should read or download needs those too. Komga's `KOBO_SYNC` and `KOREADER_SYNC` roles can be
 stored through the API but have no effect (there is no Kobo or KOReader sync). Details: [api-auth.md](api-auth.md#roles).
+The browser shows only what the server allows the user: "Read" and "Continue" need "Page streaming" (without it the book page
+says so), "Download" and the CBZ download need "Download files", creating and editing collections and read lists (and "Add to
+collection/read list") need "Administrator", upload and replace follow "Upload comics" and "Replace books".
 
 ![The user editor with the roles Administrator, Download files, Page streaming, Upload comics and Replace books, and the library access list](images/user-editor.png)
 *The user editor: rights and library access.*
@@ -369,8 +390,8 @@ server stays at about 55 MiB (28 MiB of it its own, the rest code pages the syst
 - **Text EPUBs** cannot be read in the browser or through Komga's EPUB reader endpoints (`manifest`, `resource`, positions); they
   are download only.
 - **Kobo and KOReader sync** are not implemented (the roles exist only for Komga compatibility).
-- **Local artwork** (cover images next to the files), Komga's "force modified time" and barcode ISBN options are stored with the
-  library but have no effect.
+- Komga's library options **barcode ISBN**, **Mylar series.json**, **page hashes**, **KOReader hashes** and **repair extensions** are
+  accepted and stored (Komga clients send them) but have no effect; the library editor does not show them.
 - **Age restrictions and sharing labels** per user are enforced by the server but can only be set through the API, not in the
   browser's user editor.
 - No file-system watcher: changes are found by the next scheduled or manual scan.

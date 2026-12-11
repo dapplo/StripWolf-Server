@@ -25,6 +25,10 @@ Deliberate deviations:
 - `PageDto.width`, `height` and `sizeBytes` are `0` instead of `null` when unknown, so clients that expect numbers do not break.
 - Notable entities are not stored: always `[]`, `notableEntity is` matches nothing, and patched values are ignored.
 - Full-text search uses SQLite FTS5 with prefix matching on every word, not Lucene. Results are similar but not identical.
+- Local artwork (`importLocalArtwork`, `SIDECAR` thumbnails): Komga stores the image's URL and serves the original file, reporting
+  its size and dimensions; this server stores a JPEG cover made from it at the cover box (300 × 300) and serves and reports that,
+  so a multi-megabyte poster is not sent to list views. The file rules and selection are Komga's; a removed file is noticed by the
+  next scan (Komga: when the cover is next requested). Details: `docs/architecture.md`, "Local artwork".
 - `PATCH .../read-progress` with `completed: true` accepts `page: 0` (StripWolf sends it); Komga rejects only a missing page with `completed: false`, and so does this server.
 - `search_regex` is not run as a regex: only the prefix forms clients send (`^text.*` with `\` escapes, `^[0-9].*`) on `TITLE`/`TITLE_SORT` are translated to `beginsWith`; any other pattern is a 400 (no ReDoS).
 - Anonymous requests to unknown `/api/...` paths answer 401 (authentication comes first); authenticated ones get a 404 error body. Other unknown paths serve the browser client's `index.html`.
@@ -64,7 +68,10 @@ Deliberate additions for PDF and EPUB (`docs/stripwolf-api.md`, "CBZ from PDF an
   `convertSolidArchives`, every solid RAR/7z archive) of the library as a book that supersedes the original (Komga converts other archive formats to CBZ in place). New fields after `writable`:
   `convertTargetLibraryId` (string or `null`: the writable library the CBZs go to; `null` = next to the originals) and
   `convertTextBooks` (bool, default `false`: text PDFs too), also in `LibraryCreationDto` and `LibraryUpdateDto` (absent keeps the
-  value, `null` clears the target). `convertToCbz: true` without a writable place is 400. **Default**: Komga's default is `false`;
+  value, `null` clears the target). `convertToCbz: true` without a writable place is 400, and so is a `convertTargetLibraryId` that
+is not an existing writable library (the library's own id is accepted only when it is writable, and stored as `null`). A `PATCH`
+checks this only when it sends `convertToCbz`, `writable` or `convertTargetLibraryId`, so a target that was made read-only later does
+not block other changes (the library then converts into the cache, `docs/stripwolf-api.md`, "Library conversions"). **Default**: Komga's default is `false`;
   here a `LibraryCreationDto` without `convertToCbz` gets `true` when the server option `StripWolf:ConvertOnScan` is on (default)
   and the CBZs have a writable place (`writable: true` or a valid `convertTargetLibraryId`), else `false`. Komga clients that send
   the field explicitly get exactly what they send.
@@ -91,6 +98,32 @@ Deliberate additions for writable libraries and uploads (`docs/stripwolf-api.md`
   exist; `GET /api/v1/books/{id}` still answers for them.
 - Komga's `DELETE /api/v1/books/{id}/file` stays unimplemented; deleting a file is `DELETE /api/stripwolf/v1/books/{id}`.
 
+## Library options
+
+Every field of Komga's `LibraryDto` is accepted, stored and returned (creation defaults are Komga's), so Komga clients can send and
+read them; the browser's library editor offers only the ones that do something.
+
+| Option (`LibraryDto`) | State | Notes |
+|---|---|---|
+| `importComicInfoBook`, `importComicInfoSeries`, `importComicInfoCollection`, `importComicInfoReadList`, `importComicInfoSeriesAppendVolume` | implemented | `docs/comicinfo.md` |
+| `importEpubBook`, `importEpubSeries` | implemented | OPF metadata, applied like ComicInfo |
+| `importLocalArtwork` | implemented | `SIDECAR` thumbnails, see "Deliberate deviations" and `docs/architecture.md`, "Local artwork" |
+| `importMylarSeries` | not implemented | Mylar's `series.json` is not read |
+| `importBarcodeIsbn` | not implemented | no barcode scanning of pages |
+| `scanForceModifiedTime` | implemented | a series' `fileLastModified` is the latest of its folder and its books, as Komga; the scanner compares every file's size and time anyway, so changed books are found with or without it |
+| `scanInterval`, `scanOnStartup` | implemented | `scanOnStartup` adds to the server's `StripWolf:ScanOnStartup` |
+| `scanCbx`, `scanPdf`, `scanEpub` | implemented | |
+| `scanDirectoryExclusions` | implemented | matched against folder names (whole name, ignoring case), added to the built-in exclusions (`@eaDir`, `#recycle`, ...); Komga excludes every folder whose path contains the text |
+| `oneshotsDirectory` | implemented | a folder of that name (ignoring case) holds one-shots; Komga matches any path that contains the text |
+| `emptyTrashAfterScan` | implemented | |
+| `seriesCover` | implemented | |
+| `hashFiles` | implemented | XXH128, as Komga |
+| `hashPages` | not implemented | no page hashes (Komga uses them for duplicate pages) |
+| `hashKoreader` | not implemented | no KOReader sync |
+| `analyzeDimensions` | implemented | |
+| `repairExtensions` | not implemented | the server never renames files (most libraries are read-only) |
+| `convertToCbz` | implemented, StripWolf meaning | see "Deliberate additions for PDF and EPUB" |
+
 ## Endpoints
 
 | Endpoint | Contracts/Data | Endpoint | Notes |
@@ -113,7 +146,7 @@ Deliberate additions for writable libraries and uploads (`docs/stripwolf-api.md`
 | `GET /api/v1/series/{id}/books` | `BookRepository.OfSeriesAsync` | done | |
 | `PATCH /api/v1/series/{id}/metadata` | `SeriesMetadataUpdateDto`, `MetadataRepository.PatchSeriesAsync` | done | admin |
 | `POST/DELETE /api/v1/series/{id}/read-progress` | `MarkSeriesReadAsync`, `MarkSeriesUnreadAsync` | done | |
-| `GET /api/v1/series/{id}/thumbnail`, `GET/POST .../thumbnails`, `GET/DELETE .../thumbnails/{tid}`, `PUT .../thumbnails/{tid}/selected` | `ThumbnailRepository` | done | generated covers fit 300 × 300 like Komga's default thumbnail size (`StripWolf:ThumbnailWidth`/`ThumbnailHeight`; Komga's size setting is not offered through `/api/v1/settings`); strong ETag, 304; uploads admin only (multipart `file`, `selected`), max `ThumbnailUploadMaxBytes` (5 MB), decoded to verify, JPEG/PNG/WebP/GIF only (else 415), stored unchanged; select/delete answer 202; generated covers cannot be deleted (400) |
+| `GET /api/v1/series/{id}/thumbnail`, `GET/POST .../thumbnails`, `GET/DELETE .../thumbnails/{tid}`, `PUT .../thumbnails/{tid}/selected` | `ThumbnailRepository` | done | generated covers fit 300 × 300 like Komga's default thumbnail size (`StripWolf:ThumbnailWidth`/`ThumbnailHeight`; Komga's size setting is not offered through `/api/v1/settings`); strong ETag, 304; uploads admin only (multipart `file`, `selected`), max `ThumbnailUploadMaxBytes` (5 MB), decoded to verify, JPEG/PNG/WebP/GIF only (else 415), stored unchanged; select/delete answer 202; generated covers and local artwork cannot be deleted (400, as Komga); local artwork (`SIDECAR`) is listed and served like the others, as a cover made at the cover box (see "Deliberate deviations") |
 | `POST /api/v1/series/{id}/analyze`, `/metadata/refresh` | `AnalyzeSeriesTask`, `RefreshSeriesMetadataTask` | done | admin, 202 |
 | `GET /api/v1/series/{id}/collections` | `CollectionRepository.ListForSeriesAsync` | done | |
 | `GET /api/v1/books` (query filters), `POST /api/v1/books/list` | `BookRepository.SearchAsync` | done | |
