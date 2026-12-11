@@ -116,9 +116,9 @@ Thumbnails: rows store a file name relative to `DataPath/thumbnails/`. The repos
 ## Scanner flow
 
 1. `ListSeriesFilesAsync` / `ListBookFilesAsync` to diff against the file system.
-2. `ScanSeriesAsync` per series folder. It upserts the series, adds/updates/restores books by path, soft-deletes the folder's missing books, renumbers and refreshes aggregates. Changed files get media `OUTDATED`. It returns the ids to (re)analyze.
+2. `ScanSeriesAsync` per series folder. It upserts the series, adds/updates/restores books by path, soft-deletes the folder's missing books, renumbers and refreshes aggregates (skipped, together with every write, when nothing in the folder changed). Changed files get media `OUTDATED`. It returns the ids to (re)analyze.
 3. `SoftDeleteMissingSeriesAsync(libraryId, presentUrls)` after the walk.
-4. For each id from `ListBooksToAnalyzeAsync`: `SaveAnalysisAsync` (with ComicInfo's page data), `ApplyBookMetadataAsync` and `SaveComicInfoAsync` (ComicInfo), thumbnail `AddAsync` (cover from the first `FrontCover` page), `SetFileHashAsync`. A metadata refresh reads ComicInfo only and calls `ApplyBookMetadataAsync`, `SaveComicInfoAsync` and `ApplyPageMetadataAsync` (the host regenerates the cover when the `FrontCover` page changed). Then `ApplySeriesMetadataAsync` per series. Collections and read lists from ComicInfo go through `AddSeriesByNameAsync` / `AddBookByNameAsync`.
+4. For each id from `ListBooksToAnalyzeAsync` (several books at a time; the writes are serialized by the writer lock): `SetFileHashAsync`, `SaveAnalysisAsync` (with ComicInfo's page data), `ApplyBookMetadataAsync(..., refreshSeries: false)` and `SaveComicInfoAsync` (ComicInfo), thumbnail `AddAsync` (cover from the first `FrontCover` page); afterwards `RefreshSeriesAggregatesAsync` once per series. A metadata refresh reads ComicInfo only and calls `ApplyBookMetadataAsync`, `SaveComicInfoAsync` and `ApplyPageMetadataAsync` (the host regenerates the cover when the `FrontCover` page changed). Then `ApplySeriesMetadataAsync` per series. Collections and read lists from ComicInfo go through `AddSeriesByNameAsync` / `AddBookByNameAsync`.
 5. `EmptyTrashAsync` when the library says so, then delete the returned thumbnail files.
 
 Locked fields (`*Lock` set by a manual patch) are never overwritten by steps 2 to 4.

@@ -47,9 +47,14 @@ public sealed class ScanTests
         var url = library.Root + "/S";
         var t = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
-        // unchanged rescan does nothing
+        // unchanged rescan does nothing: not even a change log row or a new modification date
+        var cursor = await db.Sync.CurrentCursorAsync(Ct);
+        var before = await db.Series.GetAsync(first.SeriesId, "u", LibraryAccess.All, Ct);
+        db.Clock.Now += TimeSpan.FromMinutes(5);
         var same = await db.Scan.ScanSeriesAsync(library.Id, new ScannedSeries(url, "S", t),
             [new($"{url}/1.cbz", "1", 1001, t), new($"{url}/2.cbz", "2", 1001, t), new($"{url}/3.cbz", "3", 1001, t)], Ct);
+        Assert.Equal(cursor, await db.Sync.CurrentCursorAsync(Ct));
+        Assert.Equal(before!.LastModified, (await db.Series.GetAsync(first.SeriesId, "u", LibraryAccess.All, Ct))!.LastModified);
         Assert.False(same.SeriesCreated);
         Assert.Empty(same.BooksAdded);
         Assert.Empty(same.BooksChanged);

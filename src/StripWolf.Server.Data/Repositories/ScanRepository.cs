@@ -87,7 +87,9 @@ public sealed class ScanRepository(Database database)
         return database.WriteAsync(session =>
         {
             var now = session.Now();
-            var (seriesId, created) = UpsertSeries(session, libraryId, series, now);
+            var (seriesId, created, seriesChanged) = UpsertSeries(session, libraryId, series, now);
+            // nothing changed in the folder (the usual rescan): no renumbering, no aggregates, no writes
+            var booksChanged = false;
             var added = new List<string>();
             var changed = new List<string>();
             var restored = new List<string>();
@@ -126,6 +128,7 @@ public sealed class ScanRepository(Database database)
                 if (id is null)
                 {
                     added.Add(InsertBook(session, libraryId, seriesId, book, now));
+                    booksChanged = true;
                     continue;
                 }
                 var fileChanged = size != book.FileSize || modified != Db.Ts(book.FileLastModified);
@@ -141,6 +144,7 @@ public sealed class ScanRepository(Database database)
                 update.P("$s", seriesId).P("$n", book.Name).P("$size", book.FileSize).P("$m", book.FileLastModified).P("$o", book.Oneshot)
                     .P("$changed", fileChanged).P("$now", now).P("$id", id);
                 update.ExecuteNonQuery();
+                booksChanged = true;
                 if (fileChanged)
                 {
                     var media = session.Command("UPDATE media SET status = 'OUTDATED', last_modified_date = $now WHERE book_id = $id AND status <> 'UNKNOWN'");
@@ -181,10 +185,13 @@ public sealed class ScanRepository(Database database)
                 IgnoreSql.Refresh(session, "b.id IN (SELECT value FROM json_each($ids))", command => command.P("$ids", Db.JsonArray(added)), refreshSeries: false);
             }
 
-            foreach (var touched in touchedSeries)
+            if (created || seriesChanged || booksChanged || deletedBooks.Count > 0)
             {
-                SortBooks(session, touched);
-                MetadataWrites.RefreshSeriesAggregates(session, touched);
+                foreach (var touched in touchedSeries)
+                {
+                    SortBooks(session, touched);
+                    MetadataWrites.RefreshSeriesAggregates(session, touched);
+                }
             }
             if (restored.Count > 0)
             {
@@ -648,7 +655,7 @@ public sealed class ScanRepository(Database database)
         return database.WriteAsync(session => MetadataWrites.RefreshSeriesAggregates(session, seriesId), cancellationToken);
     }
 
-    private static (string Id, bool Created) UpsertSeries(DbSession session, string libraryId, ScannedSeries series, DateTime now)
+    private static (string Id, bool Created, bool Changed) UpsertSeries(DbSession session, string libraryId, ScannedSeries series, DateTime now)
     {
         var find = session.Command("SELECT id, name, file_last_modified, deleted_date, oneshot FROM series WHERE library_id = $l AND url = $u");
         find.P("$l", libraryId).P("$u", series.Url);
@@ -673,7 +680,7 @@ public sealed class ScanRepository(Database database)
                 update.ExecuteNonQuery();
                 Writes.Log(session, ChangeKind.Series, id);
             }
-            return (id, false);
+            return (id, false, !same);
         }
 
         id = Tsid.New();
@@ -691,7 +698,7 @@ public sealed class ScanRepository(Database database)
         metadata.ExecuteNonQuery();
         Writes.IndexSeries(session, id);
         Writes.Log(session, ChangeKind.Series, id);
-        return (id, true);
+        return (id, true, true);
     }
 
     private static string InsertBook(DbSession session, string libraryId, string seriesId, ScannedBook book, DateTime now)
