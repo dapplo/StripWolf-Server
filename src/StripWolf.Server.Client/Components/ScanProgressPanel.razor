@@ -1,13 +1,18 @@
 @using StripWolf.Server.Contracts.StripWolf
 @using StripWolf.Server.Client.Logic
 
-@* The progress of one library scan or analysis (running, or the last one finished), from LiveUpdates.Scans *@
+@* The progress of one library scan or analysis (running, or the last one finished), from LiveUpdates.Scans; shown in the
+   "Last scan" / "Scanning now" row of a library card, which names it *@
 <div class="scan-progress @(Scan.Running ? "running" : "ended")" data-testid="scan-progress" data-phase="@Scan.Phase">
     <div class="scan-progress-head">
-        <strong>@(Scan.Running ? Text.ScanKind(Scan.Kind) : Text.LastScan + " " + Text.ScanKind(Scan.Kind).ToLowerInvariant())</strong>
+        <strong data-testid="scan-kind">@Text.ScanKind(Scan.Kind)</strong>
         <span class="@(Scan.Phase == ScanPhases.Failed ? "error-text" : "muted")" data-testid="scan-phase">
             @(Scan.Running ? Text.ScanPhase(Scan.Phase) : Text.FinishedIn(Scan.Phase, Scan.ElapsedSeconds))
         </span>
+        @if (!Scan.Running && Scan.EndedAt is { } ended)
+        {
+            <span class="muted" data-testid="scan-ended" title="@Text.DateAndTime(ended)">@LibraryCardView.Ago(ended, DateTime.UtcNow)</span>
+        }
         @if (Scan.Throttled)
         {
             <span class="chip warn" title="@Text.ScanThrottledHint" data-testid="scan-throttled"><Icon Name="pause" /> @Text.ScanThrottled</span>

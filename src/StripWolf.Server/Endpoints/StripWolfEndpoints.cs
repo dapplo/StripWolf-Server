@@ -46,9 +46,9 @@ public static class StripWolfEndpoints
                 1,
                 Core.Pdf.PdfService.IsAvailable
                     ? [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.SeriesBooks, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
-                        StripWolfFeatures.PdfPages, StripWolfFeatures.CbzConversion, StripWolfFeatures.Pairing]
+                        StripWolfFeatures.PdfPages, StripWolfFeatures.CbzConversion, StripWolfFeatures.Pairing, StripWolfFeatures.LibraryStats]
                     : [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.SeriesBooks, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
-                        StripWolfFeatures.CbzConversion, StripWolfFeatures.Pairing],
+                        StripWolfFeatures.CbzConversion, StripWolfFeatures.Pairing, StripWolfFeatures.LibraryStats],
                 new CapabilitiesLimitsDto(SyncRepository.DefaultLimit, SyncMaxLimit, ThumbnailBatchMaxItems, ReadProgressBatchMaxItems, options.ThumbnailUploadMaxBytes),
                 new UploadCapabilitiesDto(targets.Select(library => library.Id).ToList(), uploads.MaxBytes, uploads.ChunkBytes, Math.Max(1, options.UploadSessionsPerUser)),
                 PairingEndpoints.PublicUrl(options)));
@@ -98,6 +98,14 @@ public static class StripWolfEndpoints
             }
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(response);
+        });
+
+        // totals per visible library for the library cards (docs/stripwolf-api.md, "GET libraries/stats")
+        group.MapGet("/libraries/stats", async (HttpContext context, LibraryRepository libraries) =>
+        {
+            var user = context.CurrentUser();
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(await libraries.StatsAsync(user.Id, user.Access, user.IsAdmin, context.RequestAborted));
         });
 
         group.MapGet("/libraries/{id}/series", async (string id, HttpContext context, SeriesRepository series, LibraryRepository libraries) =>

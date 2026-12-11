@@ -118,6 +118,7 @@ public sealed partial class KomgaJsonContext : JsonSerializerContext;
 [JsonSerializable(typeof(ConversionOverviewDto))]
 [JsonSerializable(typeof(ScanProgressDto))]
 [JsonSerializable(typeof(TasksProgressDto))]
+[JsonSerializable(typeof(List<LibraryStatsDto>))]
 [JsonSerializable(typeof(PairingRequestDto))]
 [JsonSerializable(typeof(PairingDto))]
 [JsonSerializable(typeof(PairingStatusDto))]

@@ -45,6 +45,9 @@ public static class StripWolfFeatures
 
     /// <summary>Connecting an app with a one-time code (QR code): <c>pairing</c>, <c>pairing/redeem</c></summary>
     public const string Pairing = "pairing";
+
+    /// <summary>Totals per library (series, books, pages, file size, the caller's reading): <c>GET libraries/stats</c></summary>
+    public const string LibraryStats = "libraryStats";
 }
 
 /// <summary>
@@ -201,3 +204,37 @@ public sealed record ThumbnailBatchItemDto(string Kind, string Id, string? ETag 
 /// <param name="Size">Size of the CBZ in bytes when ready</param>
 /// <param name="Error">Why the last attempt failed</param>
 public sealed record ConversionStatusDto(string BookId, string State, int PagesDone, int PagesTotal, long? Size = null, string? Error = null);
+
+/// <summary>
+/// <c>GET /api/stripwolf/v1/libraries/stats</c>: totals of one library the caller can see, counted over what the caller sees (the
+/// same books and series as the Komga lists: no ignored files, no books hidden by a replacement, content restrictions applied). Field
+/// names follow Komga's <c>SeriesDto</c> (<c>booksCount</c>, <c>booksReadCount</c>, ...).
+/// </summary>
+/// <param name="LibraryId">The library</param>
+/// <param name="SeriesCount">Series not in the trash</param>
+/// <param name="BooksCount">Books not in the trash</param>
+/// <param name="PagesCount">Pages of those books (0 for books not analyzed yet)</param>
+/// <param name="FileSize">Bytes of those books' files, from the database (no file is read)</param>
+/// <param name="BooksReadCount">Of those books, the ones the caller has read</param>
+/// <param name="BooksInProgressCount">Of those books, the ones the caller has started and not finished</param>
+/// <param name="BooksUnreadCount">Of those books, the ones the caller has not started</param>
+/// <param name="BooksNotAnalyzedCount">Of those books, the ones waiting for (re)analysis (media status <c>UNKNOWN</c>, <c>OUTDATED</c>)</param>
+/// <param name="BooksErrorCount">Of those books, the ones the server cannot show (media status <c>ERROR</c>, <c>UNSUPPORTED</c>)</param>
+/// <param name="BooksInTrashCount">Books whose file is gone and that wait in the trash ("Empty trash" removes them)</param>
+/// <param name="FileSizeOnDisk">Admins only (null for others): bytes of every file of the library the server knows, also ignored files,
+/// originals hidden by a replacement and files only admins may see; books in the trash do not count (their files are gone)</param>
+/// <param name="LastScanDate">When the last scan of the library ended, null when it was never scanned</param>
+public sealed record LibraryStatsDto(
+    string LibraryId,
+    int SeriesCount,
+    int BooksCount,
+    long PagesCount,
+    long FileSize,
+    int BooksReadCount,
+    int BooksInProgressCount,
+    int BooksUnreadCount,
+    int BooksNotAnalyzedCount,
+    int BooksErrorCount,
+    int BooksInTrashCount,
+    long? FileSizeOnDisk,
+    DateTime? LastScanDate);

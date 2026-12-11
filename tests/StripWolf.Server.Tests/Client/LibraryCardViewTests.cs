@@ -1,0 +1,97 @@
+using StripWolf.Server.Client.Logic;
+using StripWolf.Server.Client.Services;
+using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Contracts.StripWolf;
+
+namespace StripWolf.Server.Tests.Client;
+
+/// <summary>The wording of the library cards on "Manage libraries"</summary>
+public class LibraryCardViewTests
+{
+    private static LibraryStatsDto Stats(int books = 10, int read = 3, int inProgress = 1, int notAnalyzed = 0, int errors = 0, int trash = 0, long? onDisk = null) =>
+        new("lib", 2, books, 200, 5_000_000, read, inProgress, books - read - inProgress, notAnalyzed, errors, trash, onDisk, null);
+
+    [Theory]
+    [InlineData(ScanInterval.Disabled, false, "Manual only")]
+    [InlineData(ScanInterval.Disabled, true, "At server start only")]
+    [InlineData(ScanInterval.Hourly, false, "Every hour")]
+    [InlineData(ScanInterval.Every6H, false, "Every 6 hours")]
+    [InlineData(ScanInterval.Every12H, true, "Every 12 hours, and at server start")]
+    [InlineData(ScanInterval.Daily, false, "Daily")]
+    [InlineData(ScanInterval.Weekly, false, "Weekly")]
+    public void The_schedule_is_said_in_words(ScanInterval interval, bool onStartup, string expected)
+    {
+        Assert.Equal(expected, LibraryCardView.Schedule(interval, onStartup));
+    }
+
+    [Fact]
+    public void The_editor_offers_the_same_words()
+    {
+        Assert.Equal("Manual only", Text.Interval("DISABLED"));
+        Assert.Equal("Every hour", Text.Interval("HOURLY"));
+        Assert.Equal("Every 6 hours", Text.Interval("EVERY_6H"));
+    }
+
+    [Fact]
+    public void Watching_names_the_settle_time()
+    {
+        Assert.Equal("Off", LibraryCardView.Watching(false, 60));
+        Assert.Equal("On, imports changes after 1 min of quiet", LibraryCardView.Watching(true, 60));
+        Assert.Equal("On, imports changes after 2 s of quiet", LibraryCardView.Watching(true, 2));
+        Assert.Equal("1 min 30 s", LibraryCardView.Seconds(90));
+        Assert.Equal("1 h", LibraryCardView.Seconds(3600));
+    }
+
+    [Fact]
+    public void Formats_and_metadata()
+    {
+        Assert.Equal("CBZ, CBR, CB7, CBT, PDF, EPUB; text books kept out", LibraryCardView.Formats(new LibraryDto()));
+        Assert.Equal("CBZ, CBR, CB7, CBT", LibraryCardView.Formats(new LibraryDto { ScanPdf = false, ScanEpub = false }));
+        Assert.Equal("PDF; text books listed", LibraryCardView.Formats(new LibraryDto { ScanCbx = false, ScanEpub = false, IncludeTextBooks = true }));
+        Assert.Equal("ComicInfo, EPUB, local artwork", LibraryCardView.Metadata(new LibraryDto()));
+        Assert.Equal("None", LibraryCardView.Metadata(new LibraryDto
+        {
+            ImportComicInfoBook = false, ImportComicInfoSeries = false, ImportComicInfoCollection = false, ImportComicInfoReadList = false,
+            ImportEpubBook = false, ImportEpubSeries = false, ImportLocalArtwork = false,
+        }));
+    }
+
+    [Fact]
+    public void The_conversion_says_what_and_where()
+    {
+        Assert.Equal("PDFs, comic EPUBs and solid CBR/CB7 to CBZ in the server's cache only (no new books)", LibraryCardView.Conversion(new LibraryDto(), null));
+        Assert.Equal("PDFs and comic EPUBs to CBZ in the server's cache only (no new books)", LibraryCardView.Conversion(new LibraryDto { ConvertSolidArchives = false }, null));
+        Assert.Equal("PDFs, comic EPUBs and solid CBR/CB7 to CBZ books in this library, next to the originals",
+            LibraryCardView.Conversion(new LibraryDto { ConvertToCbz = true, Writable = true }, null));
+        Assert.Equal("PDFs, comic EPUBs, solid CBR/CB7 and text PDFs to CBZ books in “Uploads”",
+            LibraryCardView.Conversion(new LibraryDto { ConvertToCbz = true, ConvertTargetLibraryId = "u", ConvertTextBooks = true, IncludeTextBooks = true }, "Uploads"));
+        // text PDFs that are not listed are never converted
+        Assert.DoesNotContain("text PDFs", LibraryCardView.Conversion(new LibraryDto { ConvertToCbz = true, ConvertTextBooks = true }, null));
+    }
+
+    [Fact]
+    public void Times_are_relative()
+    {
+        var now = new DateTime(2026, 12, 11, 12, 0, 0, DateTimeKind.Utc);
+        Assert.Equal("just now", LibraryCardView.Ago(now.AddSeconds(-20), now));
+        Assert.Equal("5 min ago", LibraryCardView.Ago(now.AddMinutes(-5), now));
+        Assert.Equal("3 h ago", LibraryCardView.Ago(now.AddHours(-3), now));
+        Assert.Equal("yesterday", LibraryCardView.Ago(now.AddHours(-30), now));
+        Assert.Equal("4 days ago", LibraryCardView.Ago(now.AddDays(-4), now));
+        Assert.Equal("Never", LibraryCardView.LastScan(null, now));
+        Assert.EndsWith("(3 h ago)", LibraryCardView.LastScan(now.AddHours(-3), now));
+    }
+
+    [Fact]
+    public void Reading_size_and_attention()
+    {
+        Assert.Equal("3 read · 1 in progress · 6 unread", LibraryCardView.Reading(Stats()));
+        Assert.Null(LibraryCardView.Reading(Stats(books: 0, read: 0, inProgress: 0)));
+        Assert.Equal("1,234,567", LibraryCardView.Count(1_234_567));
+        Assert.Equal(5_000_000, LibraryCardView.Size(Stats()));
+        Assert.Equal(7_000_000, LibraryCardView.Size(Stats(onDisk: 7_000_000)));
+        Assert.Empty(LibraryCardView.Attention(Stats()));
+        Assert.Equal(["2 not analyzed yet", "1 cannot be shown", "3 in the trash (file gone)"],
+            LibraryCardView.Attention(Stats(notAnalyzed: 2, errors: 1, trash: 3)).Select(a => a.Text));
+    }
+}

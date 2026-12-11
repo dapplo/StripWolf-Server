@@ -1,7 +1,7 @@
 # End-to-end tests
 
 A Playwright script that drives the real browser client against a running, published server: claim, sign-in, a library
-scan, home, the library grid with filters and sorting, series and book pages, the reader (keys, click zones, double
+scan (with the library card: its totals from `GET /api/stripwolf/v1/libraries/stats` and its labelled settings), home, the library grid with filters and sorting, series and book pages, the reader (keys, click zones, double
 page, right-to-left, continuous, progress resume, next book), search, collections and read lists, the metadata editors,
 the account page (password change, API key), connecting the app by pairing (the QR code decoded from the page's SVG by `qrdecode.js`, the short code, redeeming it over HTTP, "Connected", the key's revocation), a restricted user (no download link without `FILE_DOWNLOAD`) and sign-out, local artwork (a `cover.jpg` next to the kids series becomes its selected `SIDECAR` poster), ComicInfo page data (types, a declared double
 page, bookmarks, a FrontCover that is not the first image, the book details block and the character search), uploads (a
