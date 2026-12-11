@@ -108,14 +108,15 @@ public sealed class ServerActivity
 /// app waits for, pages and the browser client's files included. Writes (saving read progress, starting a scan, creating a library)
 /// count as activity but not as interactive: nobody waits for something to show, and a scan started by a request should not begin
 /// slowed down. Not counted at all: the health probes (<c>/health</c>, <c>/alive</c>), so a container health check neither keeps
-/// the server from trimming its memory nor slows a scan.
+/// the server from trimming its memory nor slows a scan, and the event streams (<c>/sse/v1/events</c>), which stay open for hours.
 /// </summary>
 public sealed class ActivityMiddleware(RequestDelegate next, ServerActivity activity)
 {
     public async Task InvokeAsync(HttpContext context)
     {
         var path = context.Request.Path;
-        if (path.StartsWithSegments("/health") || path.StartsWithSegments("/alive"))
+        // an event stream stays open for as long as a browser tab does: it must neither keep scans slowed down nor the trimmer away
+        if (path.StartsWithSegments("/health") || path.StartsWithSegments("/alive") || path.StartsWithSegments("/sse"))
         {
             await next(context);
             return;

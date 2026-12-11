@@ -83,6 +83,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger)
     private readonly LinkedList<ServerTask> _low = new();
     private readonly HashSet<string> _queuedKeys = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _available = new(0);
+    private readonly List<ServerTask> _runningTasks = [];
     private int _running;
     private TaskCompletionSource _idle = CompletedSource();
 
@@ -96,6 +97,31 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger)
                 return _normal.Count + _low.Count + _running;
             }
         }
+    }
+
+    /// <summary>
+    /// Raised after a task was queued, taken or finished (outside the lock); handlers must return at once (the event hub only sets a
+    /// flag)
+    /// </summary>
+    public event Action? Changed;
+
+    /// <summary>
+    /// Queued and running tasks by type, with Komga's simple type names (<c>ScanLibrary</c>, <c>AnalyzeSeries</c>, ...) for the
+    /// <c>TaskQueueStatus</c> event
+    /// </summary>
+    public Dictionary<string, int> CountByType()
+    {
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        lock (_lock)
+        {
+            foreach (var task in _normal.Concat(_low).Concat(_runningTasks))
+            {
+                var name = task.GetType().Name;
+                name = name.EndsWith("Task", StringComparison.Ordinal) ? name[..^4] : name;
+                counts[name] = counts.GetValueOrDefault(name) + 1;
+            }
+        }
+        return counts;
     }
 
     /// <summary>Queues a task; false when the same task is already queued or the queue is full</summary>
@@ -120,34 +146,41 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger)
             }
         }
         _available.Release();
+        Changed?.Invoke();
         return true;
     }
 
-    /// <summary>Takes the next task (the worker must call <see cref="Done"/> afterwards)</summary>
+    /// <summary>Takes the next task (the worker must call <see cref="Done"/> with it afterwards)</summary>
     public async Task<ServerTask> DequeueAsync(CancellationToken cancellationToken)
     {
         await _available.WaitAsync(cancellationToken);
+        ServerTask task;
         lock (_lock)
         {
             var list = _normal.Count > 0 ? _normal : _low;
-            var task = list.First!.Value;
+            task = list.First!.Value;
             list.RemoveFirst();
             _queuedKeys.Remove(task.Key);
             _running++;
-            return task;
+            _runningTasks.Add(task);
         }
+        Changed?.Invoke();
+        return task;
     }
 
-    public void Done()
+    /// <summary>The worker finished <paramref name="task"/> (taken with <see cref="DequeueAsync"/>)</summary>
+    public void Done(ServerTask task)
     {
         lock (_lock)
         {
             _running--;
+            _runningTasks.Remove(task);
             if (_running == 0 && _normal.Count == 0 && _low.Count == 0)
             {
                 _idle.TrySetResult();
             }
         }
+        Changed?.Invoke();
     }
 
     /// <summary>Completes when no task is queued or running</summary>

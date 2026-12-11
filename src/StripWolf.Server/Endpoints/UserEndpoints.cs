@@ -1,6 +1,7 @@
 using System.Reflection;
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Events;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Security;
 
@@ -43,18 +44,20 @@ public static class UserEndpoints
         app.MapPost("/api/logout", Logout);
         app.MapPost("/api/v1/users/logout", Logout);
 
-        app.MapPost("/api/stripwolf/v1/users/me/logout-everywhere", async (HttpContext context, UserRepository users) =>
+        app.MapPost("/api/stripwolf/v1/users/me/logout-everywhere", async (HttpContext context, UserRepository users, EventHub events) =>
         {
             await users.RotateSecurityStampAsync(context.CurrentUser().Id, context.RequestAborted);
+            events.ExpireUser(context.CurrentUser().Id);
             SessionCookie.Delete(context);
             return TypedResults.NoContent();
         });
 
-        app.MapMethods("/api/v2/users/me/password", [HttpMethods.Patch], async (HttpContext context, UserAdministration administration, UserRepository users, SessionTokens sessions) =>
+        app.MapMethods("/api/v2/users/me/password", [HttpMethods.Patch], async (HttpContext context, UserAdministration administration, UserRepository users, SessionTokens sessions, EventHub events) =>
         {
             var user = context.CurrentUser();
             var body = await Http.ReadJsonAsync<PasswordUpdateDto>(context);
             await administration.ChangePasswordAsync(user.Id, body.Password, context.RequestAborted);
+            events.ExpireUser(user.Id);
             // Every other browser session ends; keep this one signed in
             if (user.Kind == AuthKind.Cookie && user.Session is { } session && await users.GetRecordAsync(user.Id, context.RequestAborted) is { } record)
             {
@@ -86,10 +89,16 @@ public static class UserEndpoints
             return TypedResults.Ok(created with { Key = key });
         });
 
-        app.MapDelete("/api/v2/users/me/api-keys/{keyId}", async (string keyId, HttpContext context, UserRepository users) =>
-            await users.DeleteApiKeyAsync(context.CurrentUser().Id, keyId, context.RequestAborted)
-                ? Results.NoContent()
-                : throw ApiException.NotFound());
+        app.MapDelete("/api/v2/users/me/api-keys/{keyId}", async (string keyId, HttpContext context, UserRepository users, EventHub events) =>
+        {
+            if (!await users.DeleteApiKeyAsync(context.CurrentUser().Id, keyId, context.RequestAborted))
+            {
+                throw ApiException.NotFound();
+            }
+            // a stream opened with the deleted key must not go on
+            events.ExpireUser(context.CurrentUser().Id);
+            return Results.NoContent();
+        });
 
         var admin = app.MapGroup("/api/v2/users").RequireAuthorization(Composition.Policies.Admin);
         admin.MapGet("", async (UserRepository users, CancellationToken ct) => TypedResults.Ok(await users.ListAsync(ct)));
@@ -101,7 +110,7 @@ public static class UserEndpoints
             return TypedResults.Created($"/api/v2/users/{user.Id}", user);
         });
 
-        admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, UserRepository users, SyncRepository sync) =>
+        admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, UserRepository users, SyncRepository sync, EventHub events) =>
         {
             NotSelf(context, id);
             var update = await Http.ReadJsonAsync<UserUpdateDto>(context);
@@ -114,17 +123,24 @@ public static class UserEndpoints
                 // the user's StripWolf clients must drop what they may no longer see
                 await sync.MarkAccessChangedAsync(id, context.RequestAborted);
             }
+            // roles or access changed: the user's event streams reconnect with the new ones
+            events.ExpireUser(id);
             return Results.NoContent();
         });
 
-        admin.MapDelete("/{id}", async (string id, HttpContext context, UserAdministration administration) =>
+        admin.MapDelete("/{id}", async (string id, HttpContext context, UserAdministration administration, EventHub events) =>
         {
             NotSelf(context, id);
-            return await administration.DeleteAsync(id, context.RequestAborted) ? Results.NoContent() : throw ApiException.NotFound();
+            if (!await administration.DeleteAsync(id, context.RequestAborted))
+            {
+                throw ApiException.NotFound();
+            }
+            events.ExpireUser(id);
+            return Results.NoContent();
         });
 
         // Admins change any password, users their own (Komga: hasRole('ADMIN') or own id)
-        app.MapMethods("/api/v2/users/{id}/password", [HttpMethods.Patch], async (string id, HttpContext context, UserAdministration administration) =>
+        app.MapMethods("/api/v2/users/{id}/password", [HttpMethods.Patch], async (string id, HttpContext context, UserAdministration administration, EventHub events) =>
         {
             var user = context.CurrentUser();
             if (!user.IsAdmin && user.Id != id)
@@ -132,15 +148,22 @@ public static class UserEndpoints
                 throw ApiException.Forbidden();
             }
             var body = await Http.ReadJsonAsync<PasswordUpdateDto>(context);
-            return await administration.ChangePasswordAsync(id, body.Password, context.RequestAborted) ? Results.NoContent() : throw ApiException.NotFound();
+            if (!await administration.ChangePasswordAsync(id, body.Password, context.RequestAborted))
+            {
+                throw ApiException.NotFound();
+            }
+            events.ExpireUser(id);
+            return Results.NoContent();
         });
     }
 
-    private static IResult Logout(HttpContext context, SessionTokens sessions)
+    private static IResult Logout(HttpContext context, SessionTokens sessions, EventHub events)
     {
         if (context.CurrentUser().Session is { } session)
         {
             sessions.Revoke(session);
+            // the streams of the other sessions reconnect; one of this session is refused
+            events.ExpireUser(context.CurrentUser().Id);
         }
         SessionCookie.Delete(context);
         return TypedResults.NoContent();

@@ -3,6 +3,7 @@ using StripWolf.Server.Contracts.Json;
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Events;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
 using StripWolf.Server.Scanning;
@@ -33,7 +34,7 @@ public static class LibraryEndpoints
 
         var admin = group.MapGroup("").RequireAuthorization(Composition.Policies.Admin);
 
-        admin.MapPost("", async (HttpContext context, LibraryRepository libraries, LibraryRoots roots, TaskQueue queue, StripWolfOptions options) =>
+        admin.MapPost("", async (HttpContext context, LibraryRepository libraries, LibraryRoots roots, TaskQueue queue, StripWolfOptions options, EventHub events) =>
         {
             var creation = await Http.ReadJsonAsync<LibraryCreationDto>(context);
             ValidateName(creation.Name);
@@ -49,11 +50,12 @@ public static class LibraryEndpoints
                 Root = root,
                 OneshotsDirectory = string.IsNullOrWhiteSpace(creation.OneshotsDirectory) ? null : creation.OneshotsDirectory,
             }, context.RequestAborted);
+            events.PublishLibrary(SseEventNames.LibraryAdded, library.Id);
             queue.Enqueue(new ScanLibraryTask(library.Id));
             return TypedResults.Ok(library);
         });
 
-        admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, LibraryRepository libraries, LibraryRoots roots, TaskQueue queue) =>
+        admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, LibraryRepository libraries, LibraryRoots roots, TaskQueue queue, EventHub events) =>
         {
             var update = await Http.ReadJsonAsync<LibraryUpdateDto>(context);
             var current = await libraries.GetAsync(id, LibraryAccess.All, context.RequestAborted) ?? throw ApiException.NotFound();
@@ -80,14 +82,16 @@ public static class LibraryEndpoints
                 }
             }
             _ = await libraries.UpdateAsync(id, update, context.RequestAborted) ?? throw ApiException.NotFound();
+            events.PublishLibrary(SseEventNames.LibraryChanged, id);
             queue.Enqueue(new ScanLibraryTask(id));
             return TypedResults.NoContent();
         });
 
-        admin.MapDelete("/{id}", async (string id, HttpContext context, LibraryRepository libraries, ThumbnailFiles files) =>
+        admin.MapDelete("/{id}", async (string id, HttpContext context, LibraryRepository libraries, ThumbnailFiles files, EventHub events) =>
         {
             var removed = await libraries.DeleteAsync(id, context.RequestAborted) ?? throw ApiException.NotFound();
             files.Delete(removed);
+            events.PublishLibrary(SseEventNames.LibraryDeleted, id);
             return TypedResults.NoContent();
         });
 

@@ -15,6 +15,7 @@ using StripWolf.Server.Core.Pdf;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Endpoints;
+using StripWolf.Server.Events;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
 using StripWolf.Server.Scanning;
@@ -73,6 +74,7 @@ public static class Composition
         services.AddSingleton<ConversionRepository>();
         services.AddSingleton<IgnoredFileRepository>();
         services.AddSingleton<PairingRepository>();
+        services.AddSingleton<ChangeFeedRepository>();
 
         // Core
         // What the server is doing (requests, background work) and the low-priority threads background work computes on
@@ -126,6 +128,8 @@ public static class Composition
         services.AddHostedService(provider => provider.GetRequiredService<ConversionService>());
         services.AddSingleton<PageService>();
         services.AddHostedService<TaskWorker>();
+        // Server-sent events: one hub, idle (no reads, no payloads) while no stream is open
+        services.AddSingleton<EventHub>();
 
         // Uploads into writable libraries
         services.AddSingleton<DiskSpace>();
@@ -211,6 +215,8 @@ public static class Composition
     {
         var options = app.Services.GetRequiredService<StripWolfOptions>();
         app.UseMiddleware<ActivityMiddleware>();
+        // open event streams end at shutdown instead of holding it up
+        app.Lifetime.ApplicationStopping.Register(() => app.Services.GetRequiredService<EventHub>().CloseAll());
         if (options.ForwardedHeaders.Enabled)
         {
             app.UseForwardedHeaders();

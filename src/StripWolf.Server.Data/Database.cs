@@ -185,17 +185,26 @@ public sealed class Database : IAsyncDisposable, IDisposable
     public async Task<T> WriteAsync<T>(Func<DbSession, T> work, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        T result;
         await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return _writer.InTransaction(work);
+            result = _writer.InTransaction(work);
         }
         finally
         {
             _writeLock.Release();
         }
+        Committed?.Invoke();
+        return result;
     }
+
+    /// <summary>
+    /// Raised after every committed write transaction, outside the write lock, on the writing thread. Handlers must return at once
+    /// (the server's event hub only sets a flag; it reads the change log later and only while someone listens).
+    /// </summary>
+    public event Action? Committed;
 
     /// <summary>Runs <paramref name="work"/> on the writer connection inside a transaction</summary>
     public Task WriteAsync(Action<DbSession> work, CancellationToken cancellationToken = default)

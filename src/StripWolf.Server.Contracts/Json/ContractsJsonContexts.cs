@@ -68,6 +68,16 @@ namespace StripWolf.Server.Contracts.Json;
 [JsonSerializable(typeof(ClaimStatusDto))]
 [JsonSerializable(typeof(ActuatorInfoDto))]
 [JsonSerializable(typeof(KomgaErrorDto))]
+// server-sent events (GET /sse/v1/events)
+[JsonSerializable(typeof(LibrarySseDto))]
+[JsonSerializable(typeof(SeriesSseDto))]
+[JsonSerializable(typeof(BookSseDto))]
+[JsonSerializable(typeof(ReadListSseDto))]
+[JsonSerializable(typeof(CollectionSseDto))]
+[JsonSerializable(typeof(ReadProgressSseDto))]
+[JsonSerializable(typeof(ReadProgressSeriesSseDto))]
+[JsonSerializable(typeof(TaskQueueSseDto))]
+[JsonSerializable(typeof(SessionExpiredSseDto))]
 // element types of Optional<T> patch fields
 [JsonSerializable(typeof(IReadOnlyList<WebLinkUpdateDto>))]
 [JsonSerializable(typeof(IReadOnlyList<AlternateTitleUpdateDto>))]

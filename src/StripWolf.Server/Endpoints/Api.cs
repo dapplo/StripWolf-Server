@@ -19,6 +19,7 @@ public static class Api
         IgnoredEndpoints.Map(app);
         ConversionAdminEndpoints.Map(app);
         PairingEndpoints.Map(app);
+        SseEndpoints.Map(app);
         return app;
     }
 }

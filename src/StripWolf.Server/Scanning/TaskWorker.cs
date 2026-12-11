@@ -39,7 +39,7 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, SyncRepo
             }
             finally
             {
-                queue.Done();
+                queue.Done(task);
             }
         }
     }
