@@ -5,6 +5,7 @@ using StripWolf.Server.Configuration;
 using StripWolf.Server.Core.Archives;
 using StripWolf.Server.Core.Formats;
 using StripWolf.Server.Core.Images;
+using StripWolf.Server.Core.IO;
 using StripWolf.Server.Core.Pdf;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Infrastructure;
@@ -29,10 +30,30 @@ public sealed class CacheFolders(ServerPaths paths, StripWolfOptions options, IL
     public long PinnedBudget => Converted.MaxBytes / 5 * 4;
 }
 
-/// <summary>A page's bytes: in memory, or a cached file to stream</summary>
-public sealed record PageContent(byte[]? Bytes, string? FilePath, string Source)
+/// <summary>A page's bytes: in a pooled buffer (disposed with the content), or a cached file to stream</summary>
+public sealed class PageContent(PooledBufferStream? buffer, string? filePath, string source) : IDisposable
 {
-    public async Task<byte[]> ReadAllAsync(CancellationToken cancellationToken) => Bytes ?? await File.ReadAllBytesAsync(FilePath!, cancellationToken);
+    /// <summary>The cached file, null when the bytes are in memory</summary>
+    public string? FilePath => filePath;
+
+    /// <summary>Where the page came from: converted, cache, passthrough or rendered</summary>
+    public string Source => source;
+
+    /// <summary>
+    /// The bytes from the start: the buffer itself (disposing it is the same as disposing the content) or the cached file, opened for
+    /// sequential reading
+    /// </summary>
+    public Stream OpenRead()
+    {
+        if (buffer is not null)
+        {
+            buffer.Position = 0;
+            return buffer;
+        }
+        return new FileStream(filePath!, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+    }
+
+    public void Dispose() => buffer?.Dispose();
 }
 
 /// <summary>
@@ -85,7 +106,7 @@ public sealed class PdfPages(PdfService pdf, ImageService images, CacheFolders c
         caches.Converted.Remove(PinnedName(info));
     }
 
-    /// <summary>One PDF page (1-based) as JPEG</summary>
+    /// <summary>One PDF page (1-based) as JPEG; the caller disposes the content</summary>
     public async Task<PageContent> GetAsync(ReadableBook book, int number, PdfPriority priority, CancellationToken cancellationToken)
     {
         if (ConvertedFile(book.Info) is { } cbz)
@@ -97,9 +118,9 @@ public sealed class PdfPages(PdfService pdf, ImageService images, CacheFolders c
                 if (lease.Archive.FindEntry(PdfEntryName(number)) is { } entry && entry.Size <= images.Options.MaxSourceBytes)
                 {
                     await using var stream = lease.Archive.OpenEntry(entry);
-                    using var buffer = new MemoryStream((int)entry.Size);
-                    await stream.CopyToAsync(buffer, cancellationToken);
-                    return new PageContent(buffer.ToArray(), null, "converted");
+                    var buffer = await PooledBufferStream.CopyFromAsync(stream, images.Options.MaxSourceBytes,
+                        () => new InvalidDataException("The page is larger than the image size limit"), cancellationToken);
+                    return new PageContent(buffer, null, "converted");
                 }
             }
             catch (Exception exception) when (exception is ArchiveException or InvalidDataException or IOException)
@@ -118,23 +139,32 @@ public sealed class PdfPages(PdfService pdf, ImageService images, CacheFolders c
         await _slots.WaitAsync(cancellationToken);
         try
         {
-            var image = await pdf.GetPageImageAsync(book.Path, number - 1, LongEdge, priority, cancellationToken);
-            if (image.Jpeg is { } jpeg)
-            {
-                return new PageContent(jpeg, null, "passthrough");
-            }
-            using var output = new MemoryStream();
-            await images.EncodeBgraAsJpegAsync(image.Pixels!, image.Width, image.Height, Quality, output, cancellationToken);
-            var bytes = output.ToArray();
+            using var image = await pdf.GetPageImageAsync(book.Path, number - 1, LongEdge, priority, cancellationToken);
+            var output = new PooledBufferStream();
             try
             {
-                await caches.Pages.WriteAsync(name, bytes, CancellationToken.None);
+                if (image.IsJpeg)
+                {
+                    output.Write(image.Jpeg.Span);
+                    return new PageContent(output, null, "passthrough");
+                }
+                await images.EncodeAsJpegAsync(image, Quality, output, cancellationToken);
+            }
+            catch
+            {
+                await output.DisposeAsync();
+                throw;
+            }
+            try
+            {
+                output.Position = 0;
+                await caches.Pages.WriteAsync(name, output, CancellationToken.None);
             }
             catch (IOException exception)
             {
                 logger.LogWarning("A rendered page could not be cached: {Reason}", exception.Message);
             }
-            return new PageContent(bytes, null, "rendered");
+            return new PageContent(output, null, "rendered");
         }
         finally
         {
@@ -142,24 +172,22 @@ public sealed class PdfPages(PdfService pdf, ImageService images, CacheFolders c
         }
     }
 
-    /// <summary>A page for a conversion: the page cache when it has it, else passthrough or rendered (not cached, to keep the readers' pages)</summary>
-    public async Task<byte[]> GetForConversionAsync(ReadableBook book, int number, CancellationToken cancellationToken)
+    /// <summary>
+    /// Writes a page for a conversion into <paramref name="destination"/> (a CBZ entry; written from a worker thread): the page cache
+    /// when it has it, else passthrough or rendered (not cached, to keep the readers' pages). Nothing is buffered on the way.
+    /// </summary>
+    public async Task WriteForConversionAsync(ReadableBook book, int number, Stream destination, CancellationToken cancellationToken)
     {
         if (caches.Pages.TryGet(PageCacheName(book.Info, number)) is { } cached)
         {
-            return await File.ReadAllBytesAsync(cached, cancellationToken);
+            await using var file = new FileStream(cached, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            await file.CopyToAsync(destination, cancellationToken);
+            return;
         }
         await _slots.WaitAsync(cancellationToken);
         try
         {
-            var image = await pdf.GetPageImageAsync(book.Path, number - 1, LongEdge, PdfPriority.Bulk, cancellationToken);
-            if (image.Jpeg is { } jpeg)
-            {
-                return jpeg;
-            }
-            using var output = new MemoryStream();
-            await images.EncodeBgraAsJpegAsync(image.Pixels!, image.Width, image.Height, Quality, output, cancellationToken);
-            return output.ToArray();
+            await pdf.WritePageJpegAsync(book.Path, number - 1, LongEdge, Quality, PdfPriority.Bulk, destination, cancellationToken);
         }
         finally
         {

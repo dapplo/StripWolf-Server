@@ -6,6 +6,7 @@ using StripWolf.Server.Core.Epub;
 using StripWolf.Server.Core.Formats;
 using StripWolf.Server.Core.Hashing;
 using StripWolf.Server.Core.Images;
+using StripWolf.Server.Core.IO;
 using StripWolf.Server.Core.Metadata;
 using StripWolf.Server.Core.Pdf;
 using StripWolf.Server.Data;
@@ -218,7 +219,7 @@ public sealed class BookProcessor(
         {
             var thumbnail = await thumbnailFiles.WriteAsync("b", bookId, ThumbnailType.Generated, async destination =>
             {
-                using var page = new MemoryStream();
+                await using var page = new PooledBufferStream();
                 // Rendered at twice the cover box (enough for a sharp thumbnail; a page's own JPEG is used as it is)
                 await pdf.WritePageJpegAsync(path, pageIndex, Math.Max(options.ThumbnailWidth, options.ThumbnailHeight) * 2, 90, PdfPriority.Background, page, cancellationToken);
                 page.Position = 0;

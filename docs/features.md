@@ -50,7 +50,7 @@ text; a reflowable EPUB is text.
 - **Text** PDFs and EPUBs are **kept out of the catalogue**: they do not appear in lists, search, counts or the API. They are
   shown on the admin page **Ignored files**, where an admin can include any of them anyway ("Treat as comic"). A library can also
   include all its text books (library option "Include text books"). An included text PDF is read page by page (rendered images
-  of the pages); a text EPUB stays download only, because the server has no text reader.
+  of the pages, gray pages as gray JPEGs) and, unlike a comic, is not converted to CBZ just because someone opens it; a text EPUB stays download only, because the server has no text reader.
 - **Unknown** PDFs stay in the catalogue and are also listed on Ignored files for a decision; they are converted only when
   someone opens them.
 
@@ -108,7 +108,7 @@ file-system watcher: new files are picked up by the next scan.
 **What a scan costs.** A scan walks the folders and compares path, size and modification time with the database. An unchanged
 file costs one database lookup and is not opened, so a rescan of an unchanged library is cheap. Only new or changed books are
 **analyzed**: format detection, page list, image sizes (read from the first kilobytes of each image), `ComicInfo.xml`, and the
-cover thumbnail (a JPEG cover is decoded at reduced size). Several books are analyzed in parallel (`ScanWorkers`, by default the
+cover thumbnail (a JPEG of at most 300 × 300 pixels, Komga's default size; a JPEG cover is decoded at reduced size). Several books are analyzed in parallel (`ScanWorkers`, by default the
 number of processors, at most 4), while image work is limited by `ImageWorkers`. A **deep scan** analyzes every book again.
 
 **Hashing.** With the library option "Hash files" (on by default) each new or changed file gets an XXH128 hash, as in Komga.

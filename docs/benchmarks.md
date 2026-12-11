@@ -26,7 +26,7 @@ defaults the gap is much larger, but most of that is one Komga feature (see "Why
 Where Komga is ahead:
 
 - **Disk use of the data directory.** Komga: 57 MiB. StripWolf Server: 78 MiB without conversion (the cover thumbnails are
-  files, 60 MiB), 334 MiB with it (257 MiB of converted CBZ files in the conversion cache, which is bounded at 5 GiB).
+  files, 60 MiB, measured with the earlier 300 × 400 covers; not measured again with 300 × 300, see "Conversion and covers"), 334 MiB with it (257 MiB of converted CBZ files in the conversion cache, which is bounded at 5 GiB).
 - **Barcode ISBN search.** Komga can read an ISBN from a barcode on the pages. StripWolf Server does not have this feature.
 
 ## What was measured
@@ -177,6 +177,49 @@ Within the noise of this VM (the same binary varies by 3 s between runs).
   limit both behave the same.
 - The trimmer works when the server is idle: a client that sends a request more often than every `IdleTrimSeconds` keeps it
   from trimming (the memory then stays at the "settled" values above).
+
+## Conversion and covers
+
+Measured on 2026-12-11 on the same machine, before and after the review of the image and conversion code (the commits "Fit generated
+covers into 300 x 300 like Komga", "Keep pages and rendered PDF bitmaps off the large object heap", "Pool the zip tail buffer and the
+PDF cover buffer", "Leave EXIF, XMP and IPTC out of thumbnails"). Every number is from two runs; the scripts are described in
+[`tests/bench/README.md`](../tests/bench/README.md#conversion-benchmark), the raw results are `tests/bench/results/conv-*.json` and
+`covers-*.json`.
+
+**Cover size.** Covers fit 300 × 300 like Komga's instead of 300 × 400. The small benchmark library (204 covers): 3,773,360 bytes
+before (on average 18,496 bytes, 260 × 400), 2,432,658 bytes after (11,924 bytes, 196 × 300), 36 % less (`du`: 4.0 → 2.7 MiB). The
+large library's data directory (the 60 MiB above) was not measured again; expect about a third less for its covers.
+
+**In the process** (`tests/bench/ConvBench`, one process per scenario, `ImageWorkers` 2; allocation is managed memory allocated
+during the scenario, "LOH" the part on the large object and pinned object heaps):
+
+| Scenario | Before | After |
+|---|---|---|
+| 40 covers from 1988 × 3056 JPEG pages | 745 ms CPU, 29.5 MiB allocated (19.6 MiB LOH), 87 MiB RSS | 586 ms CPU, 2.3 MiB (no LOH), 63 MiB RSS |
+| 4 JPEG pages transcoded to PNG | 5.78 s, 66.8 MiB allocated, 2.61 MB a page | 1.05 to 1.32 s, 41 MiB (39 MiB inside ImageSharp's PNG encoder), 3.03 MB a page |
+| 8 pages transcoded to JPEG | 715 ms, 8.5 MiB allocated, 9 gen2 collections | 448 ms, 0.4 MiB, 1 to 3 |
+| 60 image PDF pages rendered and encoded | about 5.4 s, 654 MiB allocated (645 MiB LOH/POH), 59 gen2 collections | about 5.4 s (noise 4.5 to 5.6 s), 1.2 MiB, none |
+| 60 text PDF pages rendered and encoded | 2.74 s, 861 MiB allocated, CBZ 32.0 MiB | 1.94 to 2.22 s, about 1 MiB, CBZ 31.1 MiB (gray JPEGs) |
+| 200 PDF pages passed through as their own JPEG | 212 ms, 45.9 MiB allocated | 156 ms, 2.8 MiB |
+| 200 CBZ files opened | 38.1 MiB allocated | 25.7 MiB |
+| solid 7z to CBZ | 2.3 MiB allocated (1.9 MiB LOH inside SharpCompress' LZMA decoder) | unchanged |
+
+**Through the API** (`tests/bench/convbench.py`, the Native AOT server, peak RSS over the server's RSS before the phase):
+
+| Phase | Before | After |
+|---|---|---|
+| Convert a 200-page image PDF (every page rendered) | 18.0 / 17.9 s, peak +75 / +53 MiB | 18.0 / 18.2 s, peak +28 / +27 MiB |
+| Convert a 60-page text PDF | 3.13 / 2.70 s, CBZ 32.0 MiB | 2.47 / 2.06 s, CBZ 31.1 MiB |
+| 20 PDF pages rendered for a reader | 2.40 / 2.37 s, peak +39 / +21 MiB | 2.07 / 2.01 s, peak +2.6 / +2.6 MiB |
+| 100 page thumbnails | 1.44 / 1.34 s | 1.34 / 1.21 s |
+| 10 pages as PNG (`?convert=png`) | 15.7 / 15.3 s, 26.3 MiB sent | 3.05 / 2.96 s, 30.5 MiB sent |
+| Convert a passthrough PDF, a comic EPUB, a solid 7z | about 0.2 s, 0.11 s, 0.93 s | unchanged |
+
+Rendering dominates PDF conversion (about 71 ms render and 23 ms encode for an image page, 8 ms and 27 ms for a text page) and is
+unchanged: PDFium runs on one thread. Overlapping the encoding of one page with the rendering of the next could save up to a quarter
+of the wall time; it is not done. Tried and not kept: rendering 32-bit BGRx instead of 24-bit BGR (same time, 5 MiB more RSS).
+Text pages as 8-bit gray PNG would be about half the size of a gray JPEG (291 KiB instead of 530 KiB for a 1545 × 2000 page) but
+need PNG entries in converted CBZs and the page cache; not done.
 
 ## Limits of this comparison
 

@@ -25,7 +25,7 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `DataPath` | `./data` (`/data` in the image) | `stripwolf.db`, `thumbnails/`, `secret.key` (64 random bytes, mode 600: signs session cookies and keys the API-key HMAC; back it up with the database, losing it invalidates every API key and session) |
 | `AdminEmail`, `AdminPassword` | unset | Creates the first admin on an empty database; otherwise the first visitor claims the server in the browser (like Komga) |
 | `ScanOnStartup` | `true` | Scan all libraries when the server starts |
-| `ThumbnailWidth`, `ThumbnailHeight` | 300 × 400 | Bounding box of generated covers (same as the StripWolf client) |
+| `ThumbnailWidth`, `ThumbnailHeight` | 300 × 300 | Bounding box of generated covers: the longest edge is 300 pixels, as Komga's default thumbnail size (JPEG, quality 85, never upscaled); the height is also that of read list and collection mosaics (212 × 300, as Komga). A change applies to covers generated from then on; stored covers are kept (see "Storage") |
 | `MaxImagePixels` | 100 000 000 | Larger pages are refused for decoding (decompression-bomb guard) |
 | `ImageWorkers` | 2 | Concurrent image decode/encode operations |
 | `ScanWorkers` | 0 | Books a scan analyzes at the same time (0: the number of processors, at most 4); their covers still share the `ImageWorkers` slots |
@@ -134,6 +134,15 @@ Tables (see `StripWolf.Server.Data/Migrations`): `library` (with `writable`, `co
 
 Thumbnails are files under `DataPath/thumbnails/` (served with `ETag`/`If-None-Match`), not blobs, so SQLite stays small and responses can stream from disk.
 
+Sizes: generated book covers (and with them series covers) fit `ThumbnailWidth` × `ThumbnailHeight` (300 × 300, Komga's default);
+read list and collection mosaics are 212 × 300 (Komga's ratio) and are cached under a name that includes their size; page thumbnails
+(`GET .../pages/{n}/thumbnail`) are made on request with their longest edge at 300 pixels, as Komga's (not cached on the server; the
+reader's strip shows them at 54 × 76 CSS pixels, so 300 is enough for screens up to 3x); uploaded posters are stored and served as
+uploaded. **The cover box applies to covers generated from then on** (new or changed books, a deep scan, or "Analyze" of a
+library, series or book: `POST /api/v1/{libraries,series,books}/{id}/analyze`); stored covers are never remade on their own, so covers
+of different sizes coexist. Nothing assumes a stored cover has the configured size: covers are served as stored with their own ETag,
+mosaics scale every tile into its cell, and clients only get width and height as layout hints.
+
 Timestamps are stored as UTC ISO-8601 text and serialized exactly as Komga does: `yyyy-MM-dd'T'HH:mm:ss'Z'`.
 
 ## Scanning
@@ -213,7 +222,9 @@ metadata (title, creators by role, publisher, language, date, description, ISBN,
 (`DataPath/cache/pages/{bookId}-{hash}-{n}.jpg`; the hash covers the file state and the render settings), as the page's own JPEG
 (exactly one upright JPEG image covering the page, single DCTDecode filter, not CMYK: the bytes are sent unchanged), or rendered
 with its long edge at `PdfRenderLongEdge` and encoded as JPEG (`PdfJpegQuality`) into the page cache. Comic EPUB pages are streamed
-from the ZIP entry like a CBZ page. Opening a PDF also queues its conversion to CBZ.
+from the ZIP entry like a CBZ page. Opening a comic or unknown PDF also queues its conversion to CBZ; opening an included text PDF
+does not (its pages are rendered and cached on request, the conversion only runs when its CBZ is asked for or `convertTextBooks` is on),
+because converting a long text PDF renders every page for a reader who usually looks at a few.
 
 **PDFium** is not thread-safe: `Core/Pdf/PdfService.cs` runs every call on one dedicated thread (16 MB stack) fed by a priority
 queue (reader requests before covers and analysis before conversions; at most 256 waiting, then 503), and a process-wide lock
@@ -226,6 +237,17 @@ because PDFium keeps loaded data until the document closes). The bindings (`Core
 linux-arm64, glibc, needs only libc, libm, libpthread and libgcc_s) and is published next to the binary.
 `StripWolf.Server --self-check` renders a built-in PDF page; the Dockerfile runs it in the final image. PDFium runs in the server
 process: a crash in it (malformed input that its own checks miss) would end the process; the container restarts it.
+
+**Image pipeline** (`Core/Images/ImageService.cs`, at most `ImageWorkers` at a time, ImageSharp with a capped pool that the idle
+trimmer releases): no page, upload or rendered bitmap is held in one large managed array. Request and conversion buffers are
+`Core/IO/PooledBufferStream.cs` (64 KiB pooled blocks, seekable, bounded by the caller's limit), so a 3 MB page never lands on the
+large object heap; PDFium renders 24-bit BGR into native memory (`Core/IO/NativeBuffer.cs`, freed when the page is disposed), which
+ImageSharp encodes in place (`Image.WrapMemory`, no copy); a page whose pixels are all gray (within 2 levels) is encoded as a
+one-channel JPEG. JPEG sources are decoded as RGB (no alpha) and thumbnails use the decoder's DCT scaling; PNG and other sources
+with transparency are flattened on white for JPEG targets. Transcoding to PNG uses the fastest zlib level (about five times faster
+than the default, files about 15 % larger). Thumbnails drop EXIF, XMP and IPTC metadata after orienting (an editor's XMP packet can
+be larger than the thumbnail) and keep the ICC profile. The converted CBZ is written entry by entry into a temp file: PDF pages are
+encoded straight into the zip entry (or copied from the page cache), other pages are copied, all stored without compression.
 
 **Conversion** (`Conversion/ConversionService.cs`, one job at a time, background): a CBZ of stored (not deflated) page images
 (`0001.jpg` …, PDF pages as above, EPUB images and solid archive pages as they are, see "Solid archives") and a `ComicInfo.xml` (`Core/Metadata/ComicInfoWriter.cs`: the book

@@ -171,6 +171,24 @@ public sealed class DiskCache
         }
     }
 
+    /// <summary>Like <see cref="WriteAsync(string, ReadOnlyMemory{byte}, CancellationToken)"/>, from the rest of a stream</summary>
+    public async Task<bool> WriteAsync(string name, Stream content, CancellationToken cancellationToken)
+    {
+        var temp = NewTempPath();
+        try
+        {
+            await using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 16 * 1024, FileOptions.Asynchronous))
+            {
+                await content.CopyToAsync(stream, cancellationToken);
+            }
+            return Commit(name, temp);
+        }
+        finally
+        {
+            DeleteQuietly(temp);
+        }
+    }
+
     /// <summary>
     /// Moves a finished temp file (from <see cref="NewTempPath"/>) into the cache under <paramref name="name"/>, replacing an older
     /// file of that name; false (and the temp file deleted) when it is larger than the whole cache

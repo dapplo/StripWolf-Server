@@ -2,6 +2,7 @@ using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using StripWolf.Server.Core.Analysis;
 using StripWolf.Server.Core.Formats;
+using StripWolf.Server.Core.Images;
 using StripWolf.Server.Core.Pdf;
 using StripWolf.Server.Tests.Shared;
 
@@ -159,6 +160,56 @@ public class PdfServiceTests
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), $"took {watch.Elapsed}");
     }
 
+    [Theory]
+    [InlineData(false)] // coloured shapes: a YCbCr JPEG
+    [InlineData(true)] // black text on white: a grayscale JPEG
+    public async Task A_rendered_page_is_encoded_to_a_jpeg_of_the_same_pixels(bool text)
+    {
+        using var temp = new TempFolder();
+        var path = Write(temp, "page.pdf", text ? TestPdf.Text(1) : TestPdf.Vector(1, 60));
+        using var images = new ImageService();
+        using var pdf = new PdfService(images: images);
+        using var page = await pdf.GetPageImageAsync(path, 0, 1000, PdfPriority.Interactive, Token);
+        Assert.False(page.IsJpeg);
+        using var output = new MemoryStream();
+
+        var details = await images.EncodeAsJpegAsync(page, 90, output, Token);
+
+        Assert.Equal(new ImageDetails(page.Width, page.Height, "image/jpeg"), details);
+        output.Position = 0;
+        var info = Image.Identify(output);
+        Assert.Equal(text, info.Metadata.GetJpegMetadata().ColorType == SixLabors.ImageSharp.Formats.Jpeg.JpegColorType.Luminance);
+        output.Position = 0;
+        using var decoded = Image.Load<Rgb24>(output);
+        Assert.Equal((page.Width, page.Height), (decoded.Width, decoded.Height));
+        // the rendered pixels (blue, green, red) against the decoded JPEG: a small mean difference, as any JPEG of quality 90
+        var pixels = page.Pixels.ToArray();
+        long difference = 0;
+        decoded.ProcessPixelRows(rows =>
+        {
+            for (var y = 0; y < rows.Height; y++)
+            {
+                var row = rows.GetRowSpan(y);
+                for (var x = 0; x < row.Length; x++)
+                {
+                    var i = ((y * page.Width) + x) * page.BytesPerPixel;
+                    difference += Math.Abs(row[x].B - pixels[i]) + Math.Abs(row[x].G - pixels[i + 1]) + Math.Abs(row[x].R - pixels[i + 2]);
+                }
+            }
+        });
+        var mean = difference / (3.0 * page.Width * page.Height);
+        Assert.True(mean < 3, $"mean difference {mean:0.00}");
+    }
+
+    [Fact]
+    public void Gray_detection_allows_a_little_noise_and_stops_at_colour()
+    {
+        Assert.True(ImageService.IsGray([10, 10, 10, 200, 201, 202, 0, 2, 1], 3));
+        Assert.False(ImageService.IsGray([10, 10, 10, 200, 201, 210], 3));
+        Assert.True(ImageService.IsGray([5, 5, 5, 0, 255, 255, 255, 99], 4)); // the fourth byte (BGRx) is not looked at
+        Assert.False(ImageService.IsGray([0, 0, 255, 0], 4));
+    }
+
     [Fact]
     public async Task A_huge_page_is_rendered_at_the_long_edge_and_a_decompression_bomb_image_is_refused()
     {
@@ -167,8 +218,9 @@ public class PdfServiceTests
         var huge = Write(temp, "huge.pdf", TestPdf.HugePage(CoreTestFiles.Jpeg(1, 1)));
         var bomb = Write(temp, "bomb.pdf", TestPdf.HugeImage());
 
-        var page = await pdf.GetPageImageAsync(huge, 0, 800, PdfPriority.Interactive, Token);
+        using var page = await pdf.GetPageImageAsync(huge, 0, 800, PdfPriority.Interactive, Token);
         Assert.Equal((800, 800), (page.Width, page.Height));
+        Assert.Equal(800 * 800 * page.BytesPerPixel, page.Pixels.Length);
         await Assert.ThrowsAsync<PdfRenderLimitException>(() => pdf.GetPageImageAsync(bomb, 0, 800, PdfPriority.Interactive, Token));
     }
 
@@ -219,7 +271,11 @@ public class PdfServiceTests
             (PdfPriority)(i % 3), Token)).ToList();
         var pages = await Task.WhenAll(tasks);
 
-        Assert.All(pages, page => Assert.True(page.Jpeg is not null || page.Pixels is not null));
+        Assert.All(pages, page => Assert.True(page.IsJpeg ? page.Jpeg.Length > 0 : page.Pixels.Length == page.Width * page.Height * page.BytesPerPixel));
+        foreach (var page in pages)
+        {
+            page.Dispose();
+        }
     }
 
     [Fact]

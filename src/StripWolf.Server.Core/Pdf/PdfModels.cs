@@ -1,3 +1,5 @@
+using StripWolf.Server.Core.IO;
+
 namespace StripWolf.Server.Core.Pdf;
 
 /// <summary>What a PDF or EPUB holds, decided at analysis without rendering (exposed as <c>media.contentKind</c>)</summary>
@@ -111,16 +113,60 @@ public readonly record struct PdfPageSize(float Width, float Height)
     }
 }
 
-/// <summary>
-/// A page image from the PDFium thread: either the page's own JPEG (<see cref="Jpeg"/>, served unchanged) or rendered pixels
-/// (<see cref="Pixels"/>, BGRA, <see cref="Width"/> × <see cref="Height"/>) to be encoded by the caller
-/// </summary>
-public sealed class PdfPageImage
+/// <summary>The layout of a rendered page's pixels</summary>
+public enum PdfPixelFormat
 {
-    public byte[]? Jpeg { get; init; }
-    public byte[]? Pixels { get; init; }
-    public int Width { get; init; }
-    public int Height { get; init; }
+    /// <summary>3 bytes per pixel: blue, green, red</summary>
+    Bgr24,
+
+    /// <summary>4 bytes per pixel: blue, green, red, unused (PDFium's BGRx)</summary>
+    Bgrx32,
+}
+
+/// <summary>
+/// A page image from the PDFium thread: either the page's own JPEG (<see cref="IsJpeg"/>, <see cref="Jpeg"/>, served unchanged) or
+/// rendered pixels (<see cref="Pixels"/> in <see cref="Format"/>, <see cref="Width"/> × <see cref="Height"/>, rows without padding)
+/// to be encoded by the caller. The bytes live in native memory (<see cref="NativeBuffer"/>), not on the GC heap: dispose the image
+/// as soon as it is encoded or written.
+/// </summary>
+public sealed class PdfPageImage : IDisposable
+{
+    private readonly NativeBuffer _buffer;
+    private readonly int _length;
+
+    internal PdfPageImage(NativeBuffer buffer, int length, bool isJpeg, int width, int height, PdfPixelFormat format)
+    {
+        _buffer = buffer;
+        _length = length;
+        IsJpeg = isJpeg;
+        Width = width;
+        Height = height;
+        Format = format;
+    }
+
+    /// <summary>True for the page's own JPEG (<see cref="Jpeg"/>); false for rendered pixels</summary>
+    public bool IsJpeg { get; }
+
+    /// <summary>The page's own JPEG; empty for a rendered page</summary>
+    public Memory<byte> Jpeg => IsJpeg ? _buffer.Memory[.._length] : Memory<byte>.Empty;
+
+    /// <summary>The rendered pixels; empty for a JPEG</summary>
+    public Memory<byte> Pixels => IsJpeg ? Memory<byte>.Empty : _buffer.Memory[.._length];
+
+    /// <summary>The layout of <see cref="Pixels"/></summary>
+    public PdfPixelFormat Format { get; }
+
+    /// <summary>Bytes per pixel of <see cref="Pixels"/></summary>
+    public int BytesPerPixel => Format == PdfPixelFormat.Bgr24 ? 3 : 4;
+
+    /// <summary>Width of the rendered page in pixels (0 for a JPEG)</summary>
+    public int Width { get; }
+
+    /// <summary>Height of the rendered page in pixels (0 for a JPEG)</summary>
+    public int Height { get; }
+
+    /// <summary>Frees the native memory</summary>
+    public void Dispose() => ((IDisposable)_buffer).Dispose();
 }
 
 /// <summary>The PDF cannot be read: damaged, encrypted, too many pages</summary>

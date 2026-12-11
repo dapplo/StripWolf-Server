@@ -7,6 +7,7 @@ using StripWolf.Server.Core.Archives;
 using StripWolf.Server.Core.Formats;
 using StripWolf.Server.Conversion;
 using StripWolf.Server.Core.Images;
+using StripWolf.Server.Core.IO;
 using StripWolf.Server.Core.Pdf;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
@@ -22,7 +23,8 @@ public sealed record ReadableBook(BookFileInfo Info, string Path);
 /// Page streaming (<c>GET /api/v1/books/{id}/pages/{n}</c>) and page thumbnails. The raw path copies the archive entry straight to
 /// the response through a pooled buffer while holding the archive's lock (no full buffering); conversion (asked with
 /// <c>convert=jpeg|png</c>, by the <c>Accept</c> header, or needed because browsers cannot show the stored format, e.g. TIFF) reads
-/// the entry into memory (bounded by the image size limit) and converts with the bounded <see cref="ImageService"/>.
+/// the entry into a pooled buffer (<see cref="PooledBufferStream"/>, bounded by the image size limit) and converts with the bounded
+/// <see cref="ImageService"/> into another one, so no page lands on the large object heap.
 /// PDF pages come from <see cref="PdfPages"/> (converted CBZ, page cache, the page's own JPEG, or rendered); reading a PDF starts
 /// its conversion to CBZ in the background. Comic EPUB pages are archive entries of the EPUB (served like CBZ pages).
 /// </summary>
@@ -109,11 +111,11 @@ public sealed class PageService(
         var response = context.Response;
         if (target is { } format)
         {
-            var bytes = await ReadEntryAsync(book, page, cancellationToken);
-            var output = new MemoryStream();
+            await using var bytes = await ReadEntryAsync(book, page, cancellationToken);
+            await using var output = new PooledBufferStream();
             try
             {
-                var details = await images.ConvertAsync(new MemoryStream(bytes, false), output, format, cancellationToken);
+                var details = await images.ConvertAsync(bytes, output, format, cancellationToken);
                 SetHeaders(context, book, page.Number, details.MediaType, etag);
                 response.ContentLength = output.Length;
                 output.Position = 0;
@@ -129,7 +131,8 @@ public sealed class PageService(
                 // Not decodable here (e.g. JPEG XL): serve the stored bytes
                 SetHeaders(context, book, page.Number, page.MediaType, ETag(book.Info, page.Number, "raw"));
                 response.ContentLength = bytes.Length;
-                await response.Body.WriteAsync(bytes, cancellationToken);
+                bytes.Position = 0;
+                await bytes.CopyToAsync(response.Body, cancellationToken);
                 return;
             }
         }
@@ -169,21 +172,28 @@ public sealed class PageService(
             return;
         }
         var cancellationToken = context.RequestAborted;
-        var content = await GetPdfPageAsync(book, page, cancellationToken);
-        try
+        using var content = await GetPdfPageAsync(book, page, cancellationToken);
+        // The reader opened the PDF: convert it in the background, later pages then come from the CBZ. Not a text PDF: its pages are
+        // cheap to render (about 35 ms with the JPEG) and land in the page cache, while its CBZ would hold every page as a large
+        // JPEG of text (a 0.2 MB PDF of 60 pages makes a 31 MB CBZ) for the few pages someone reads. Asking for its CBZ
+        // (?format=cbz, POST .../conversion) and the library option convertTextBooks still convert it.
+        if (book.Info.ContentKind != BookContentKinds.Text)
         {
-            // The reader opened the PDF: convert it in the background, later pages then come from the CBZ
-            conversions.Request(book.Info, ConversionPriority.Reading);
-        }
-        catch (ApiException)
-        {
-            // the conversion queue is full: reading works without it
+            try
+            {
+                conversions.Request(book.Info, ConversionPriority.Reading);
+            }
+            catch (ApiException)
+            {
+                // the conversion queue is full: reading works without it
+            }
         }
         var response = context.Response;
+        await using var source = content.OpenRead();
         if (png)
         {
-            var output = new MemoryStream();
-            await images.ConvertAsync(new MemoryStream(await content.ReadAllAsync(cancellationToken), false), output, ImageTargetFormat.Png, cancellationToken);
+            await using var output = new PooledBufferStream();
+            await images.ConvertAsync(source, output, ImageTargetFormat.Png, cancellationToken);
             SetHeaders(context, book, page.Number, "image/png", etag);
             response.ContentLength = output.Length;
             output.Position = 0;
@@ -191,15 +201,8 @@ public sealed class PageService(
             return;
         }
         SetHeaders(context, book, page.Number, "image/jpeg", etag);
-        if (content.FilePath is { } file)
-        {
-            await using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            response.ContentLength = stream.Length;
-            await CopyAsync(stream, response.Body, cancellationToken);
-            return;
-        }
-        response.ContentLength = content.Bytes!.Length;
-        await response.Body.WriteAsync(content.Bytes, cancellationToken);
+        response.ContentLength = source.Length;
+        await CopyAsync(source, response.Body, cancellationToken);
     }
 
     /// <summary>A PDF page as JPEG (the reader's priority); 404 when it cannot be rendered, 503 when the renderer is overloaded</summary>
@@ -228,13 +231,21 @@ public sealed class PageService(
         {
             return;
         }
-        var bytes = PdfPages.IsPdf(book.Info)
-            ? await (await GetPdfPageAsync(book, page, context.RequestAborted)).ReadAllAsync(context.RequestAborted)
-            : await ReadEntryAsync(book, page, context.RequestAborted);
-        var output = new MemoryStream();
+        await using var output = new PooledBufferStream();
         try
         {
-            var details = await images.CreateThumbnailAsync(new MemoryStream(bytes, false), output, 300, 300, context.RequestAborted);
+            ImageDetails details;
+            if (PdfPages.IsPdf(book.Info))
+            {
+                using var content = await GetPdfPageAsync(book, page, context.RequestAborted);
+                await using var source = content.OpenRead();
+                details = await images.CreateThumbnailAsync(source, output, 300, 300, context.RequestAborted);
+            }
+            else
+            {
+                await using var source = await ReadEntryAsync(book, page, context.RequestAborted);
+                details = await images.CreateThumbnailAsync(source, output, 300, 300, context.RequestAborted);
+            }
             SetHeaders(context, book, page.Number, details.MediaType, etag);
         }
         catch (Exception exception) when (exception is InvalidDataException or ImageTooLargeException)
@@ -301,7 +312,8 @@ public sealed class PageService(
         response.Headers.ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
     }
 
-    private async Task<byte[]> ReadEntryAsync(ReadableBook book, BookPageInfo page, CancellationToken cancellationToken)
+    /// <summary>The page's bytes in a pooled buffer (positioned at the start; the caller disposes it)</summary>
+    private async Task<PooledBufferStream> ReadEntryAsync(ReadableBook book, BookPageInfo page, CancellationToken cancellationToken)
     {
         try
         {
@@ -312,9 +324,8 @@ public sealed class PageService(
                 throw ApiException.NotFound("The page is too large to convert");
             }
             await using var source = lease.Archive.OpenEntry(entry);
-            using var buffer = new MemoryStream(entry.Size is > 0 and < int.MaxValue ? (int)entry.Size : 0);
-            await CopyAsync(source, buffer, cancellationToken, images.Options.MaxSourceBytes);
-            return buffer.ToArray();
+            return await PooledBufferStream.CopyFromAsync(source, images.Options.MaxSourceBytes,
+                () => new InvalidDataException("The entry is larger than the limit"), cancellationToken);
         }
         catch (Exception exception) when (exception is ArchiveException or InvalidDataException or NotSupportedException)
         {
@@ -356,20 +367,14 @@ public sealed class PageService(
         throw ApiException.NotFound("Book analysis failed");
     }
 
-    private static async Task CopyAsync(Stream source, Stream destination, CancellationToken cancellationToken, long limit = long.MaxValue)
+    private static async Task CopyAsync(Stream source, Stream destination, CancellationToken cancellationToken)
     {
         var buffer = ArrayPool<byte>.Shared.Rent(64 * 1024);
         try
         {
-            long total = 0;
             int read;
             while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
             {
-                total += read;
-                if (total > limit)
-                {
-                    throw new InvalidDataException("The entry is larger than the limit");
-                }
                 await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
             }
         }

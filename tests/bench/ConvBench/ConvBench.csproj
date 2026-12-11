@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- In-process conversion and image benchmark (tests/bench/README.md, "Conversion benchmark"); not part of the solution -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../src/StripWolf.Server.Core/StripWolf.Server.Core.csproj" />
+  </ItemGroup>
+
+</Project>

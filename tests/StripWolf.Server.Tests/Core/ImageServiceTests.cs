@@ -25,10 +25,13 @@ public class ImageServiceTests
         Assert.True(image[150, 20].R < 40 && image[150, 20].B < 40 && image[150, 20].G < 40, "top right stays black");
         Assert.True(image[20, 160].B > 200, "bottom left is the blue image");
         Assert.True(image[110, 160].G > 200, "bottom right is the green image");
+        // sources of any size are scaled into their 106 × 150 cell, not cropped: 300 × 400 becomes 106 × 141, 400 × 300 becomes 106 × 80
+        Assert.True(image[20, 146].R < 40, "below the scaled red image is black");
+        Assert.True(image[20, 240].B < 40, "below the scaled blue image is black");
     }
 
     [Theory]
-    [InlineData(1200, 1800, 267, 400)]
+    [InlineData(1200, 1800, 200, 300)]
     [InlineData(1800, 1200, 300, 200)]
     [InlineData(100, 50, 100, 50)] // never upscaled
     public async Task Thumbnail_fits_the_box_as_jpeg(int width, int height, int expectedWidth, int expectedHeight)
@@ -37,7 +40,7 @@ public class ImageServiceTests
         using var source = new MemoryStream(CoreTestFiles.Png(width, height));
         using var destination = new MemoryStream();
 
-        var result = await service.CreateThumbnailAsync(source, destination, 300, 400, Token);
+        var result = await service.CreateThumbnailAsync(source, destination, 300, 300, Token);
 
         Assert.Equal(new ImageDetails(expectedWidth, expectedHeight, "image/jpeg"), result);
         destination.Position = 0;
@@ -47,17 +50,17 @@ public class ImageServiceTests
     }
 
     [Theory]
-    [InlineData(1988, 3056, 260, 400)] // decoded at 1/4 scale, then resized
-    [InlineData(3056, 1988, 300, 195)]
-    [InlineData(2600, 4000, 260, 400)] // decoded at 1/8 scale (325x500), then resized
-    [InlineData(500, 700, 286, 400)] // decoded at full size
+    [InlineData(1988, 3056, 196, 300)] // decoded at 1/8 scale (249x382, rounded up), then resized: 196 instead of 195.2
+    [InlineData(3056, 1988, 300, 196)]
+    [InlineData(2600, 4000, 195, 300)] // decoded at 1/8 scale (325x500), then resized
+    [InlineData(500, 700, 214, 300)] // decoded at full size
     public async Task Thumbnail_of_a_jpeg_keeps_size_and_colour(int width, int height, int expectedWidth, int expectedHeight)
     {
         using var service = new ImageService();
         using var source = new NonSeekableStream(CoreTestFiles.Jpeg(width, height, new Rgba32(200, 40, 40)));
         using var destination = new MemoryStream();
 
-        var result = await service.CreateThumbnailAsync(source, destination, 300, 400, Token);
+        var result = await service.CreateThumbnailAsync(source, destination, 300, 300, Token);
 
         Assert.Equal(new ImageDetails(expectedWidth, expectedHeight, "image/jpeg"), result);
         destination.Position = 0;
@@ -73,11 +76,42 @@ public class ImageServiceTests
     [InlineData(3056, 1988, 300, 400, 401, 262)] // landscape: 300x195 upright, but 400x260 when EXIF turns it into a portrait
     [InlineData(400, 300, 300, 400, 401, 301)] // turned it fills the box at full size
     [InlineData(200, 100, 300, 400, 201, 101)] // never larger than the page
+    [InlineData(1988, 3056, 300, 300, 197, 301)] // the default 300 x 300 box: 195x300
+    [InlineData(3056, 1988, 300, 300, 301, 197)]
     public void Jpeg_decode_target_covers_the_box_upright_and_turned(int width, int height, int boxWidth, int boxHeight, int expectedWidth, int expectedHeight)
     {
         var target = ImageService.JpegTarget(new ImageDetails(width, height, "image/jpeg"), boxWidth, boxHeight);
 
         Assert.Equal((expectedWidth, expectedHeight), (target.Width, target.Height));
+    }
+
+    [Fact]
+    public async Task Thumbnail_applies_the_exif_orientation_and_leaves_exif_and_xmp_out()
+    {
+        // a portrait page stored landscape with orientation 6 (turn 90° clockwise), plus a 40 KB XMP packet as editors write them
+        byte[] source;
+        using (var page = new Image<Rgba32>(1200, 800, new Rgba32(200, 40, 40)))
+        {
+            var exif = new SixLabors.ImageSharp.Metadata.Profiles.Exif.ExifProfile();
+            exif.SetValue(SixLabors.ImageSharp.Metadata.Profiles.Exif.ExifTag.Orientation, (ushort)6);
+            page.Metadata.ExifProfile = exif;
+            page.Metadata.XmpProfile = new SixLabors.ImageSharp.Metadata.Profiles.Xmp.XmpProfile(System.Text.Encoding.UTF8.GetBytes(
+                "<?xpacket begin=\"\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?><x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><!--" + new string('x', 40_000) + "--></x:xmpmeta><?xpacket end=\"w\"?>"));
+            using var stream = new MemoryStream();
+            page.Save(stream, new SixLabors.ImageSharp.Formats.Jpeg.JpegEncoder { Quality = 80 });
+            source = stream.ToArray();
+        }
+        using var service = new ImageService();
+        using var destination = new MemoryStream();
+
+        var result = await service.CreateThumbnailAsync(new MemoryStream(source), destination, 300, 300, Token);
+
+        Assert.Equal((200, 300), (result.Width, result.Height));
+        Assert.True(destination.Length < 20_000, $"{destination.Length} bytes");
+        destination.Position = 0;
+        var info = Image.Identify(destination);
+        Assert.Null(info.Metadata.ExifProfile);
+        Assert.Null(info.Metadata.XmpProfile);
     }
 
     [Fact]
@@ -109,6 +143,43 @@ public class ImageServiceTests
 
         Assert.Equal(new ImageDetails(40, 30, mediaType), result);
         Assert.Equal(new ImageDetails(40, 30, mediaType), service.Identify(new MemoryStream(destination.ToArray())));
+    }
+
+    [Fact]
+    public async Task A_jpeg_converted_to_png_keeps_every_pixel_and_has_no_alpha_channel()
+    {
+        using var service = new ImageService();
+        var jpeg = CoreTestFiles.Jpeg(300, 200, new Rgba32(30, 160, 90));
+        using var output = new MemoryStream();
+
+        await service.ConvertAsync(new MemoryStream(jpeg), output, ImageTargetFormat.Png, Token);
+
+        output.Position = 0;
+        var info = Image.Identify(output);
+        Assert.Equal(SixLabors.ImageSharp.Formats.Png.PngColorType.Rgb, info.Metadata.GetPngMetadata().ColorType);
+        output.Position = 0;
+        using var png = Image.Load<Rgb24>(output);
+        using var original = Image.Load<Rgb24>(jpeg);
+        for (var y = 0; y < png.Height; y += 7)
+        {
+            for (var x = 0; x < png.Width; x += 7)
+            {
+                Assert.Equal(original[x, y], png[x, y]);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Transparency_converted_to_jpeg_is_flattened_on_white()
+    {
+        using var service = new ImageService();
+        using var output = new MemoryStream();
+
+        await service.ConvertAsync(new MemoryStream(CoreTestFiles.Png(20, 20, new Rgba32(0, 0, 0, 0))), output, ImageTargetFormat.Jpeg, Token);
+
+        output.Position = 0;
+        using var image = Image.Load<Rgba32>(output);
+        Assert.True(image[10, 10].R > 245 && image[10, 10].G > 245 && image[10, 10].B > 245, image[10, 10].ToString());
     }
 
     [Fact]

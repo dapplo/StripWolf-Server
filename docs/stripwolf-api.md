@@ -227,6 +227,10 @@ bytes    := length bytes             the image file, unchanged
 str      := u8 n, then n ASCII bytes
 ```
 
+Generated covers are JPEGs that fit 300 × 300 pixels (Komga's default size; the server's `ThumbnailWidth`/`ThumbnailHeight`); a
+selected uploaded poster comes as it was uploaded (at most `thumbnailUploadMaxBytes`). A changed cover size applies to covers
+generated from then on, so covers of different sizes and aspect ratios coexist: a client must not assume any dimensions.
+
 `missing` covers unknown ids, ids the caller cannot see and entities without a cover yet; the client cannot tell them apart
 (on purpose). There is no trailer: the response ends after the last record. A reader must read records until it has as many as it
 sent items; a shorter stream means the connection broke (retry the missing ones).

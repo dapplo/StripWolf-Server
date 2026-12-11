@@ -1,0 +1,85 @@
+{
+ "label": "conv-after-2",
+ "bin": "/tmp/pub-b/StripWolf.Server",
+ "env": [],
+ "phases": {
+  "convert Image PDF 200": {
+   "wall_s": 18.2,
+   "cpu_s": 18.04,
+   "rss_before_mib": 103.2,
+   "peak_rss_mib": 129.9,
+   "rss_after_mib": 89.7,
+   "cbz_mib": 47.1,
+   "pages": 200,
+   "source_mib": 42.9
+  },
+  "convert Passthrough PDF 200": {
+   "wall_s": 0.21,
+   "cpu_s": 0.19,
+   "rss_before_mib": 89.7,
+   "peak_rss_mib": 134.0,
+   "rss_after_mib": 134.0,
+   "cbz_mib": 42.9,
+   "pages": 200,
+   "source_mib": 42.9
+  },
+  "convert Text PDF": {
+   "wall_s": 2.06,
+   "cpu_s": 2.03,
+   "rss_before_mib": 134.0,
+   "peak_rss_mib": 142.4,
+   "rss_after_mib": 142.4,
+   "cbz_mib": 31.1,
+   "pages": 60,
+   "source_mib": 0.2
+  },
+  "convert Image EPUB": {
+   "wall_s": 0.11,
+   "cpu_s": 0.06,
+   "rss_before_mib": 142.4,
+   "peak_rss_mib": 142.5,
+   "rss_after_mib": 142.5,
+   "cbz_mib": 13.1,
+   "pages": 60,
+   "source_mib": 13.1
+  },
+  "convert Solid 7z": {
+   "wall_s": 0.93,
+   "cpu_s": 0.9,
+   "rss_before_mib": 142.5,
+   "peak_rss_mib": 143.1,
+   "rss_after_mib": 143.1,
+   "cbz_mib": 13.1,
+   "pages": 60,
+   "source_mib": 9.2
+  },
+  "pdf_pages": {
+   "wall_s": 2.01,
+   "cpu_s": 2.86,
+   "rss_before_mib": 143.1,
+   "peak_rss_mib": 145.7,
+   "rss_after_mib": 145.7,
+   "requests": 20,
+   "response_mib": 4.8
+  },
+  "page_thumbnails": {
+   "wall_s": 1.21,
+   "cpu_s": 1.12,
+   "rss_before_mib": 145.7,
+   "peak_rss_mib": 146.6,
+   "rss_after_mib": 146.6,
+   "requests": 100,
+   "response_mib": 1.17
+  },
+  "png_pages": {
+   "wall_s": 2.96,
+   "cpu_s": 2.89,
+   "rss_before_mib": 146.6,
+   "peak_rss_mib": 170.4,
+   "rss_after_mib": 166.9,
+   "requests": 10,
+   "response_mib": 30.46
+  }
+ },
+ "vm_peak_total_mib": 51597.1
+}
