@@ -418,8 +418,10 @@ public static class Text
     public const string ImportComicInfoReadList = "ComicInfo: read lists (StoryArc)";
     public const string ImportComicInfoSeriesAppendVolume = "ComicInfo: append volume to series title";
     public const string ImportLocalArtwork = "Local artwork (cover files)";
+    public const string ImportEpubBook = "EPUB: book metadata";
+    public const string ImportEpubSeries = "EPUB: series metadata";
     public const string EmptyTrashAfterScan = "Empty trash after scan";
-    public const string ScanForceModifiedTime = "Force modified time check";
+    public const string ScanForceModifiedTime = "Series time from its newest file";
     public const string SeriesCover = "Series cover";
     public const string HashFiles = "Hash files";
     public const string AnalyzeDimensions = "Analyze page dimensions";

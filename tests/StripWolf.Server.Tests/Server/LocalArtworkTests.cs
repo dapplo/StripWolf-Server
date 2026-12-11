@@ -139,6 +139,34 @@ public class LocalArtworkTests
         _ = otherId;
     }
 
+    [Fact]
+    public async Task Force_modified_time_dates_a_series_by_its_newest_file()
+    {
+        using var server = new TestServer();
+        TestComics.WriteLibrary(server.LibraryPath);
+        TestComics.WriteOtherLibrary(server.OtherLibraryPath);
+        var folderTime = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var bookTime = new DateTime(2024, 5, 6, 7, 8, 9, DateTimeKind.Utc);
+        foreach (var root in new[] { server.LibraryPath, server.OtherLibraryPath })
+        {
+            var folder = Directory.GetDirectories(root).Order(StringComparer.Ordinal).First();
+            foreach (var book in Directory.GetFiles(folder))
+            {
+                File.SetLastWriteTimeUtc(book, bookTime);
+            }
+            Directory.SetLastWriteTimeUtc(folder, folderTime);
+        }
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        (await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Forced", root = server.LibraryPath, scanForceModifiedTime = true }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Plain", root = server.OtherLibraryPath }, Ct)).EnsureSuccessStatusCode();
+        await server.WaitForIdleAsync();
+
+        var series = (await TestServer.JsonAsync(await admin.GetAsync("/api/v1/series?unpaged=true", Ct)))["content"]!.AsArray()
+            .ToDictionary(s => s!["name"]!.GetValue<string>(), s => s!["fileLastModified"]!.GetValue<string>());
+        Assert.Equal("2024-05-06T07:08:09Z", series["Alpha"]);
+        Assert.Equal("2020-01-01T00:00:00Z", series["Gamma"]);
+    }
+
     private static async Task ScanAsync(TestServer server, HttpClient admin, string libraryId)
     {
         Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsync($"/api/v1/libraries/{libraryId}/scan", null, Ct)).StatusCode);

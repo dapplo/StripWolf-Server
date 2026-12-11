@@ -95,6 +95,32 @@ Deliberate additions for writable libraries and uploads (`docs/stripwolf-api.md`
   exist; `GET /api/v1/books/{id}` still answers for them.
 - Komga's `DELETE /api/v1/books/{id}/file` stays unimplemented; deleting a file is `DELETE /api/stripwolf/v1/books/{id}`.
 
+## Library options
+
+Every field of Komga's `LibraryDto` is accepted, stored and returned (creation defaults are Komga's), so Komga clients can send and
+read them; the browser's library editor offers only the ones that do something.
+
+| Option (`LibraryDto`) | State | Notes |
+|---|---|---|
+| `importComicInfoBook`, `importComicInfoSeries`, `importComicInfoCollection`, `importComicInfoReadList`, `importComicInfoSeriesAppendVolume` | implemented | `docs/comicinfo.md` |
+| `importEpubBook`, `importEpubSeries` | implemented | OPF metadata, applied like ComicInfo |
+| `importLocalArtwork` | implemented | `SIDECAR` thumbnails, see "Deliberate deviations" and `docs/architecture.md`, "Local artwork" |
+| `importMylarSeries` | not implemented | Mylar's `series.json` is not read |
+| `importBarcodeIsbn` | not implemented | no barcode scanning of pages |
+| `scanForceModifiedTime` | implemented | a series' `fileLastModified` is the latest of its folder and its books, as Komga; the scanner compares every file's size and time anyway, so changed books are found with or without it |
+| `scanInterval`, `scanOnStartup` | implemented | `scanOnStartup` adds to the server's `StripWolf:ScanOnStartup` |
+| `scanCbx`, `scanPdf`, `scanEpub` | implemented | |
+| `scanDirectoryExclusions` | implemented | matched against folder names (whole name, ignoring case), added to the built-in exclusions (`@eaDir`, `#recycle`, ...); Komga excludes every folder whose path contains the text |
+| `oneshotsDirectory` | implemented | a folder of that name (ignoring case) holds one-shots; Komga matches any path that contains the text |
+| `emptyTrashAfterScan` | implemented | |
+| `seriesCover` | implemented | |
+| `hashFiles` | implemented | XXH128, as Komga |
+| `hashPages` | not implemented | no page hashes (Komga uses them for duplicate pages) |
+| `hashKoreader` | not implemented | no KOReader sync |
+| `analyzeDimensions` | implemented | |
+| `repairExtensions` | not implemented | the server never renames files (most libraries are read-only) |
+| `convertToCbz` | implemented, StripWolf meaning | see "Deliberate additions for PDF and EPUB" |
+
 ## Endpoints
 
 | Endpoint | Contracts/Data | Endpoint | Notes |

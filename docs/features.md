@@ -126,7 +126,9 @@ library's "Empty trash after scan"). When a library's root folder is missing (an
 unavailable and nothing is deleted.
 
 Admins also have per library: "Analyze" (re-read every book), "Refresh metadata" and "Empty trash", plus Komga's library options
-(scan interval, excluded folder names, series cover, ComicInfo import switches).
+(scan interval, scan on startup, excluded folder names, one-shots folder, series cover, formats to scan, ComicInfo and EPUB import
+switches, local artwork, "series time from its newest file" (Komga's "force modified time"), hashing, image dimensions, empty trash
+after scan). Which Komga options are supported: [komga-compatibility.md](komga-compatibility.md#library-options).
 
 ## Metadata
 
@@ -380,7 +382,8 @@ server stays at about 55 MiB (28 MiB of it its own, the rest code pages the syst
 - **Text EPUBs** cannot be read in the browser or through Komga's EPUB reader endpoints (`manifest`, `resource`, positions); they
   are download only.
 - **Kobo and KOReader sync** are not implemented (the roles exist only for Komga compatibility).
-- Komga's "force modified time" and barcode ISBN options are stored with the library but have no effect.
+- Komga's library options **barcode ISBN**, **Mylar series.json**, **page hashes**, **KOReader hashes** and **repair extensions** are
+  accepted and stored (Komga clients send them) but have no effect; the library editor does not show them.
 - **Age restrictions and sharing labels** per user are enforced by the server but can only be set through the API, not in the
   browser's user editor.
 - No file-system watcher: changes are found by the next scheduled or manual scan.

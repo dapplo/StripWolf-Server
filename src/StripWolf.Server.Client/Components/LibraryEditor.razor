@@ -63,6 +63,8 @@
                     <label class="check"><input type="checkbox" @bind="_ciCollection" /> @Text.ImportComicInfoCollection</label>
                     <label class="check"><input type="checkbox" @bind="_ciReadList" /> @Text.ImportComicInfoReadList</label>
                     <label class="check"><input type="checkbox" @bind="_ciAppendVolume" /> @Text.ImportComicInfoSeriesAppendVolume</label>
+                    <label class="check"><input type="checkbox" @bind="_epubBook" /> @Text.ImportEpubBook</label>
+                    <label class="check"><input type="checkbox" @bind="_epubSeries" /> @Text.ImportEpubSeries</label>
                     <label class="check"><input type="checkbox" @bind="_artwork" /> @Text.ImportLocalArtwork</label>
                 </fieldset>
                 <div>
@@ -85,7 +87,7 @@
 
     private string _name = "", _root = "", _interval = "EVERY_6H", _cover = "FIRST", _exclusions = "", _oneshots = "";
     private bool _scanOnStartup, _forceModified, _emptyTrash, _hashFiles = true, _dimensions = true, _cbx = true, _pdf = true, _epub = true,
-        _ciBook = true, _ciSeries = true, _ciCollection = true, _ciReadList = true, _ciAppendVolume = true, _artwork = true, _writable, _convert, _convertText, _includeText, _convertSolid = true;
+        _ciBook = true, _ciSeries = true, _ciCollection = true, _ciReadList = true, _ciAppendVolume = true, _epubBook = true, _epubSeries = true, _artwork = true, _writable, _convert, _convertText, _includeText, _convertSolid = true;
     private string _convertTarget = "";
     private List<LibraryDto> _targets = [];
     private string? _error;
@@ -136,6 +138,8 @@
         _ciCollection = l.ImportComicInfoCollection;
         _ciReadList = l.ImportComicInfoReadList;
         _ciAppendVolume = l.ImportComicInfoSeriesAppendVolume;
+        _epubBook = l.ImportEpubBook;
+        _epubSeries = l.ImportEpubSeries;
         _artwork = l.ImportLocalArtwork;
         _writable = l.Writable;
         _convert = l.ConvertToCbz;
@@ -171,7 +175,7 @@
                 ScanDirectoryExclusions = exclusions, OneshotsDirectory = oneshots, ScanOnStartup = _scanOnStartup, ScanForceModifiedTime = _forceModified,
                 EmptyTrashAfterScan = _emptyTrash, HashFiles = _hashFiles, AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub,
                 ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries, ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList,
-                ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportLocalArtwork = _artwork, Writable = _writable,
+                ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook, ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, Writable = _writable,
                 ConvertToCbz = _convert, ConvertTargetLibraryId = target, ConvertTextBooks = _convertText, IncludeTextBooks = _includeText,
                 ConvertSolidArchives = _convertSolid,
             };
@@ -185,8 +189,8 @@
                 ScanDirectoryExclusions = new Optional<IReadOnlyList<string>?>(exclusions), OneshotsDirectory = new Optional<string?>(oneshots),
                 ScanOnStartup = _scanOnStartup, ScanForceModifiedTime = _forceModified, EmptyTrashAfterScan = _emptyTrash, HashFiles = _hashFiles,
                 AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub, ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries,
-                ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList, ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportLocalArtwork = _artwork,
-                Writable = _writable, ConvertToCbz = _convert, ConvertTargetLibraryId = new Optional<string?>(target), ConvertTextBooks = _convertText,
+                ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList, ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook,
+                ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, Writable = _writable, ConvertToCbz = _convert, ConvertTargetLibraryId = new Optional<string?>(target), ConvertTextBooks = _convertText,
                 IncludeTextBooks = _includeText, ConvertSolidArchives = _convertSolid,
             };
             ok = await TryAsync(() => Api.UpdateLibraryAsync(Library.Id, body), Text.Saved);

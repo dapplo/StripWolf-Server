@@ -120,7 +120,7 @@ public sealed class LibraryScanner(
                 }
             }
             presentSeries.Add(series.Path);
-            await scans.ScanSeriesAsync(libraryId, new DataScannedSeries(series.Path, series.Name, FolderTime(series.Path)), scanned, cancellationToken);
+            await scans.ScanSeriesAsync(libraryId, new DataScannedSeries(series.Path, series.Name, SeriesTime(library, series.Path, scanned)), scanned, cancellationToken);
         }
         foreach (var oneshot in walk.OneShots.Where(book => Accepts(library, book.FileName)))
         {
@@ -294,7 +294,7 @@ public sealed class LibraryScanner(
                     books.Add(new DataScannedBook(file.FullName, Path.GetFileNameWithoutExtension(file.Name), file.Length, file.LastWriteTimeUtc));
                 }
             }
-            await scans.ScanSeriesAsync(library.Id, new DataScannedSeries(folder, Path.GetFileName(folder), FolderTime(folder)), books, cancellationToken);
+            await scans.ScanSeriesAsync(library.Id, new DataScannedSeries(folder, Path.GetFileName(folder), SeriesTime(library, folder, books)), books, cancellationToken);
         }
         return await scans.FindBookByUrlAsync(library.Id, path, cancellationToken) is { } row ? (row.Id, row.SeriesId) : null;
     }
@@ -526,6 +526,27 @@ public sealed class LibraryScanner(
 
     private static bool Matches(BookFileRow book, string? seriesId, string? bookId) =>
         (seriesId is null || book.SeriesId == seriesId) && (bookId is null || book.Id == bookId);
+
+    /// <summary>
+    /// The series' modification time: its folder's, or with Komga's <c>scanForceModifiedTime</c> the latest of the folder and its books
+    /// (for file systems that do not update a folder's time when a file in it changes). Komga needs it to notice changed books at
+    /// all; this scanner compares every file anyway, so the option only changes the series' <c>fileLastModified</c>.
+    /// </summary>
+    private static DateTime SeriesTime(LibraryDto library, string folder, IReadOnlyList<DataScannedBook> books)
+    {
+        var time = FolderTime(folder);
+        if (library.ScanForceModifiedTime)
+        {
+            foreach (var book in books)
+            {
+                if (book.FileLastModified > time)
+                {
+                    time = book.FileLastModified;
+                }
+            }
+        }
+        return time;
+    }
 
     private static DateTime FolderTime(string path)
     {
