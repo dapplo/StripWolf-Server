@@ -119,6 +119,11 @@ public sealed class ImageService : IDisposable
                 context.BackgroundColor(Color.White);
             }
         });
+        // The orientation is applied; EXIF, XMP and IPTC (camera data, editing history: often tens of KB in a scan) would only bloat
+        // a 12 KB cover. The ICC profile stays, so colours of a page in another colour space are kept.
+        image.Metadata.ExifProfile = null;
+        image.Metadata.XmpProfile = null;
+        image.Metadata.IptcProfile = null;
         image.Save(output, new JpegEncoder { Quality = _options.ThumbnailJpegQuality });
         return new ImageDetails(image.Width, image.Height, "image/jpeg");
     }

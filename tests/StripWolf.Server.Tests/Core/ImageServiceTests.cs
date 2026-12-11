@@ -83,6 +83,35 @@ public class ImageServiceTests
     }
 
     [Fact]
+    public async Task Thumbnail_applies_the_exif_orientation_and_leaves_exif_and_xmp_out()
+    {
+        // a portrait page stored landscape with orientation 6 (turn 90° clockwise), plus a 40 KB XMP packet as editors write them
+        byte[] source;
+        using (var page = new Image<Rgba32>(1200, 800, new Rgba32(200, 40, 40)))
+        {
+            var exif = new SixLabors.ImageSharp.Metadata.Profiles.Exif.ExifProfile();
+            exif.SetValue(SixLabors.ImageSharp.Metadata.Profiles.Exif.ExifTag.Orientation, (ushort)6);
+            page.Metadata.ExifProfile = exif;
+            page.Metadata.XmpProfile = new SixLabors.ImageSharp.Metadata.Profiles.Xmp.XmpProfile(System.Text.Encoding.UTF8.GetBytes(
+                "<?xpacket begin=\"\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?><x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><!--" + new string('x', 40_000) + "--></x:xmpmeta><?xpacket end=\"w\"?>"));
+            using var stream = new MemoryStream();
+            page.Save(stream, new SixLabors.ImageSharp.Formats.Jpeg.JpegEncoder { Quality = 80 });
+            source = stream.ToArray();
+        }
+        using var service = new ImageService();
+        using var destination = new MemoryStream();
+
+        var result = await service.CreateThumbnailAsync(new MemoryStream(source), destination, 300, 300, Token);
+
+        Assert.Equal((200, 300), (result.Width, result.Height));
+        Assert.True(destination.Length < 20_000, $"{destination.Length} bytes");
+        destination.Position = 0;
+        var info = Image.Identify(destination);
+        Assert.Null(info.Metadata.ExifProfile);
+        Assert.Null(info.Metadata.XmpProfile);
+    }
+
+    [Fact]
     public async Task Thumbnail_flattens_transparency_on_white_from_a_non_seekable_stream()
     {
         using var service = new ImageService();
