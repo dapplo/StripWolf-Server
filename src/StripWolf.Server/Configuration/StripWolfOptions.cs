@@ -42,6 +42,12 @@ public sealed class StripWolfOptions
     /// </summary>
     public int ScanWorkers { get; set; }
 
+    /// <summary>
+    /// Longest time the hashing and analysis of one book may take (a hang guard for a stalled network share: the book ends as ERROR
+    /// and the scan goes on); 0 or less: no limit
+    /// </summary>
+    public int AnalysisTimeoutMinutes { get; set; } = 30;
+
     /// <summary>The effective number of <see cref="ScanWorkers"/></summary>
     public int EffectiveScanWorkers => ScanWorkersFor(Environment.ProcessorCount);
 

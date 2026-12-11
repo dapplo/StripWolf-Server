@@ -30,6 +30,15 @@ public sealed record AnalyzeLibraryTask(string LibraryId) : ServerTask
     public override string Key => "analyze:" + LibraryId;
 }
 
+/// <summary>
+/// Analyze the books of a library that are still UNKNOWN or OUTDATED, without a walk (at startup for libraries that are not scanned
+/// then: a scan interrupted by a restart leaves its remaining new books unanalyzed)
+/// </summary>
+public sealed record AnalyzePendingTask(string LibraryId) : ServerTask
+{
+    public override string Key => "analyze-pending:" + LibraryId;
+}
+
 /// <summary>Re-read ComicInfo.xml of every book and series of a library</summary>
 public sealed record RefreshMetadataTask(string LibraryId) : ServerTask
 {

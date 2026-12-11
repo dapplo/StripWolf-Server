@@ -65,6 +65,9 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
             case AnalyzeLibraryTask analyze:
                 await scanner.AnalyzeAsync(analyze.LibraryId, cancellationToken);
                 break;
+            case AnalyzePendingTask pending:
+                await scanner.AnalyzePendingAsync(pending.LibraryId, cancellationToken);
+                break;
             case RefreshMetadataTask refresh:
                 await scanner.RefreshMetadataAsync(refresh.LibraryId, cancellationToken);
                 break;
@@ -122,6 +125,11 @@ public sealed class Scheduler(
                 if (options.ScanOnStartup || library.ScanOnStartup)
                 {
                     queue.Enqueue(new ScanLibraryTask(library.Id));
+                }
+                else
+                {
+                    // books a scan registered but could not analyze before the server stopped (a scan analyzes them anyway)
+                    queue.Enqueue(new AnalyzePendingTask(library.Id));
                 }
                 if (options.ConvertOnScan || library.ConvertToCbz)
                 {
