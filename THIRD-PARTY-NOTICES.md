@@ -7,9 +7,10 @@ in the packages themselves (see `Directory.Packages.props`); ImageSharp is used 
 ## PDFium
 
 PDF pages are read and rendered with [PDFium](https://pdfium.googlesource.com/pdfium/), loaded as the native library
-`libpdfium.so` next to the server binary. The binaries come from the NuGet package
-[`bblanchon.PDFium.Linux`](https://github.com/bblanchon/pdfium-binaries) 161.0.8206 (Chromium branch 8206; the build scripts and
-package are licensed under the Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0).
+`libpdfium.so` (Linux), `pdfium.dll` (Windows) or `libpdfium.dylib` (macOS) next to the server binary. The binaries come from the
+NuGet packages `bblanchon.PDFium.Linux`, `bblanchon.PDFium.Win32` and `bblanchon.PDFium.macOS` of
+[pdfium-binaries](https://github.com/bblanchon/pdfium-binaries) 161.0.8206 (Chromium branch 8206; the build scripts and
+packages are licensed under the Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0).
 
 ```
 Copyright 2014 The PDFium Authors

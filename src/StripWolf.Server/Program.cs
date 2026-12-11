@@ -16,6 +16,13 @@ var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
     Args = [.. args, "--hostBuilder:reloadConfigOnChange=false"],
     ContentRootPath = Directory.Exists(Path.Combine(AppContext.BaseDirectory, "wwwroot")) ? AppContext.BaseDirectory : null,
 });
+// Without an address of its own (--urls, ASPNETCORE_URLS, ASPNETCORE_HTTP_PORTS, Kestrel:Endpoints) the server listens like the
+// Docker image and Komga: port 25600 on every network interface, so other devices (the StripWolf app) can reach it.
+// Every endpoint but the public ones (docs/architecture.md) needs a signed-in user. Kestrel's own default would be localhost:5000.
+if (StripWolf.Server.Configuration.ListenAddress.IsUnset(builder.Configuration))
+{
+    builder.WebHost.UseUrls(StripWolf.Server.Configuration.ListenAddress.Default);
+}
 builder.AddServiceDefaults();
 builder.AddStripWolf();
 

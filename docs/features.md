@@ -369,6 +369,8 @@ each user may see: [komga-compatibility.md](komga-compatibility.md#server-sent-e
 
 ## Running it
 
+Without Docker: standalone downloads for Windows, macOS and Linux, see [install.md](install.md).
+
 The image is `ghcr.io/dapplo/stripwolf-server` (`latest`, and a version tag per release), for x64 and arm64. It contains a single
 native binary, runs as a non-root user (uid 1654) and listens on port **25600**.
 

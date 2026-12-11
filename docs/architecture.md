@@ -15,6 +15,12 @@ StripWolf Server serves a comic collection to the StripWolf client (through a Ko
 | `StripWolf.Server.AppHost` | Aspire app host for local development (dashboard) | launches the server |
 
 The server is published with Native AOT into a chiseled `runtime-deps` image (no .NET runtime, no shell, non-root). See `CLAUDE.md` for the AOT rules.
+The same native build is also packed as a standalone download per platform (win-x64, linux-x64, linux-arm64, osx-arm64, osx-x64)
+by `build/package.sh` and `.github/workflows/release.yml`, see `docs/install.md`. The app host is for development only.
+
+**Listening address**: without `urls`/`--urls`/`ASPNETCORE_URLS`, `ASPNETCORE_HTTP_PORTS` (set by the image) or a Kestrel endpoint,
+the server listens on `http://*:25600` (`Configuration/ListenAddress.cs`), every interface as in the image and Komga, so the
+StripWolf app on another device can connect; `--urls http://localhost:25600` restricts it to the machine.
 
 ## Configuration
 
@@ -22,7 +28,7 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 
 | Key | Default | Meaning |
 |---|---|---|
-| `DataPath` | `./data` (`/data` in the image) | `stripwolf.db`, `thumbnails/`, `secret.key` (64 random bytes, mode 600: signs session cookies and keys the API-key HMAC; back it up with the database, losing it invalidates every API key and session) |
+| `DataPath` | `data` next to the published executable (relative paths are relative to the content root: the executable's folder when published, else the working directory); `/data` in the image | `stripwolf.db`, `thumbnails/`, `secret.key` (64 random bytes, mode 600: signs session cookies and keys the API-key HMAC; back it up with the database, losing it invalidates every API key and session) |
 | `AdminEmail`, `AdminPassword` | unset | Creates the first admin on an empty database; otherwise the first visitor claims the server in the browser (like Komga) |
 | `ScanOnStartup` | `true` | Scan all libraries when the server starts |
 | `ThumbnailWidth`, `ThumbnailHeight` | 300 × 300 | Bounding box of generated covers: the longest edge is 300 pixels, as Komga's default thumbnail size (JPEG, quality 85, never upscaled); the height is also that of read list and collection mosaics (212 × 300, as Komga). A change applies to covers generated from then on; stored covers are kept (see "Storage") |
@@ -367,7 +373,9 @@ cancellation (a closed connection stops the work) and `PdfRenderTimeoutSeconds`.
 never decoded. At most two documents stay open (closed after 60 s idle, or after 48 MB of image data was read through them,
 because PDFium keeps loaded data until the document closes). The bindings (`Core/Pdf/PdfiumNative.cs`) are source-generated
 `LibraryImport`s (Native AOT safe); `libpdfium.so` comes from the NuGet package `bblanchon.PDFium.Linux` (linux-x64 and
-linux-arm64, glibc, needs only libc, libm, libpthread and libgcc_s) and is published next to the binary.
+linux-arm64, glibc, needs only libc, libm, libpthread and libgcc_s) and is published next to the binary; the standalone
+downloads for Windows and macOS (`docs/install.md`) take `pdfium.dll`/`libpdfium.dylib` from `bblanchon.PDFium.Win32`/`macOS` of
+the same version (`Core.csproj` restores only the package of the target operating system).
 `StripWolf.Server --self-check` renders a built-in PDF page; the Dockerfile runs it in the final image. PDFium runs in the server
 process: a crash in it (malformed input that its own checks miss) would end the process; the container restarts it.
 

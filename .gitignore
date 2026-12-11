@@ -8,3 +8,4 @@ obj/
 src/StripWolf.Server/data/
 .env
 node_modules/
+/artifacts/
