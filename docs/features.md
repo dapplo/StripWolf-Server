@@ -67,6 +67,9 @@ from the CBZ. Until the CBZ exists, or if the conversion fails, pages are read f
 
 The library option "Convert solid CBR and CB7 archives to CBZ" is on by default. Originals are never changed.
 
+![The library editor with the options List text books, Convert PDFs and comic EPUBs to CBZ, and Convert solid CBR and CB7 archives to CBZ](images/library-editor-conversion.png)
+*The conversion options of a library.*
+
 ### Limits and safety
 
 Files and archive contents are treated as untrusted:
@@ -231,6 +234,9 @@ goes:
 The page shows the running book with its progress, the waiting books ("Convert now"), failures with their reason ("Retry"), and
 the cache use. Anyone with the download right can also get any comic PDF, EPUB or solid archive as CBZ ("Download as CBZ" on the
 book page).
+
+![The Conversions page: what is being converted now, the waiting books, the cache use and failed conversions](images/conversions.png)
+*The Conversions page when the queue is empty.*
 
 **Ignored files** (admin page "Ignored files", with a count badge in the menu). It lists files kept out of the catalogue (text
 books, files an admin ignored) and files that need a decision (PDFs the server could not classify, unreadable, encrypted or
