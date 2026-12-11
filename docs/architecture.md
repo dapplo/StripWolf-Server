@@ -192,7 +192,9 @@ A scan or conversion must not make reading slow, also on a NAS with one or two c
   page, cover and conversion image decoding and encoding, the library walk and solid archive repacking. Requests run on the pool,
   which starts with one thread per core and adds more only about every half second when all are busy; before this, two scan workers
   on a two-core machine held the pool and a page request waited for a new thread (p95 200 to 500 ms). The threads exist while
-  there is work (at most `ScanWorkers` + `ImageWorkers` + 1, ended after a minute without work).
+  there is work (at most `ScanWorkers` + `ImageWorkers` + 1, ended after a minute without work). The work does not see them as
+  `TaskScheduler.Current` (`HideScheduler`): ImageSharp's row-parallel `Parallel.For` goes to the pool as before instead of queueing
+  behind other background work while its caller waits (that cost an unattended scan 17 % on two cores).
 - **Lower CPU priority**: these threads run at nice 10 on Linux (`setpriority` per thread; .NET's `Thread.Priority` alone does
   nothing there) and `BelowNormal` on Windows, so when the processor is busy the kernel runs requests first. Their I/O is in the lowest
   best-effort class (`ioprio_set`; only the BFQ I/O scheduler honours it). PDFium's thread keeps its own priority queue (readers
@@ -206,9 +208,15 @@ A scan or conversion must not make reading slow, also on a NAS with one or two c
   `InteractiveQuietMilliseconds` (2 s) after it; meanwhile a scan analyzes one book at a time instead of `ScanWorkers` (each worker
   takes a turn per book). Writes (read progress, starting a scan, creating a library) are activity but not interactive: nobody
   waits for something to show, and a scan started by a request does not begin slowed down. One worker always continues, so a client
-  that polls without pause slows a scan down (a status poll every half second cost about 15 % of the scan's wall time in the
-  benchmark) but never stops it; `InteractiveQuietMilliseconds: 0` turns this part off. The same counter feeds the idle trimmer
-  (see "Memory").
+  that polls without pause keeps a scan at one worker (a reader reading without pause made a scan with conversions on four cores
+  take 2.6 times as long, see `docs/benchmarks.md`) but never stops it; `InteractiveQuietMilliseconds: 0` turns this part off.
+  The same counter feeds the idle trimmer (see "Memory").
+
+The settings (section `StripWolf`, see "Configuration"): `InteractiveQuietMilliseconds` (2000; 0 turns the throttling off),
+`ImageWorkers` (2 background image slots, plus one for requests) and `ScanWorkers` (0: the number of processors, at most 4). The
+priority of the background threads is fixed. In the browser the reader adds its part: the first page is requested at high fetch
+priority together with the pages list, and the thumbnail strip and the preloads wait until it is on screen (at most 2 s;
+`Reader.razor`, `reader.js`).
 
 Database: SQLite in WAL mode lets the pooled read connections read while the scan writes (readers never wait for the writer); each
 scan write is one short transaction per book step, so a request write (read progress) waits for at most one of them (p99 below

@@ -82,7 +82,12 @@ Before this work a first scan of the same library took 176 s (164 s in the repet
 - Books are analysed in parallel (`ScanWorkers`, default: the number of processors, at most 4). Each file is hashed right
   before its analysis, so it is read from disk once instead of in a second pass over the whole library.
 - Page dimensions are read from the first 16 KiB of each image (more only when the header is further back) instead of a
-  64 KiB prefix, from a pooled buffer.
+  64 KiB prefix, from a pooled buffer. Since then the header bytes are parsed by the server itself (`Core/Images/ImageHeaders.cs`:
+  JPEG, PNG, GIF, WebP, BMP, QOI) without ImageSharp, allocation or exceptions; ImageSharp only sees formats the parser does not
+  know and malformed headers. Before, a prefix that ended inside a large Photoshop (APP13), EXIF or ICC segment made ImageSharp
+  throw once or twice per page before the analysis read more. First-chance exceptions during a scan: 0 for healthy files (the
+  benchmark library has small headers, so it had none before either, runs `fc-base` and `fc-new`; the unit test
+  `Analyzing_real_world_like_pages_throws_no_exception` counts them for pages with such segments).
 - JPEG covers are decoded at 1/2, 1/4 or 1/8 size by the decoder and resized once: 20 ms instead of 42 ms per cover.
 - A rescan of an unchanged folder writes nothing. Before, it renumbered every series and wrote about 46 MB to the
   write-ahead log for 3,000 unchanged books.
@@ -220,6 +225,73 @@ unchanged: PDFium runs on one thread. Overlapping the encoding of one page with 
 of the wall time; it is not done. Tried and not kept: rendering 32-bit BGRx instead of 24-bit BGR (same time, 5 MiB more RSS).
 Text pages as 8-bit gray PNG would be about half the size of a gray JPEG (291 KiB instead of 530 KiB for a 1545 × 2000 page) but
 need PNG entries in converted CBZs and the page cache; not done.
+
+## Reading while a scan runs
+
+Measured on 2026-12-11 on the same machine with `bench.py --phases scanlat` (see
+[`tests/bench/README.md`](../tests/bench/README.md#reading-while-a-scan-runs)), before and after "Readers before background work"
+(`docs/architecture.md`). A reader reads the small library (204 books) without pause (0.1 s between pages, a page thumbnail every
+4th page, the read progress every 3rd) for 40 s while nothing else runs, then during the whole first scan of the large library
+(3,067 books, with the conversion of its 60 PDFs and EPUBs), then while four 200-page image PDFs are converted. The server was
+limited to 4, 2 or 1 cores with `taskset`. "Before" is the commit before this work (runs `lat-base-*`, `br-base-2c`), "after" the
+final code (`lat-new-*`, `br-new-2c`); one run each.
+
+**Page image** (`GET /api/v1/books/{id}/pages/{n}`, ms, p50 / p95 / p99 / max):
+
+| Cores | Situation | Before | After |
+|---|---|---|---|
+| 4 | idle | 4.1 / 7.0 / 9.2 / 27 | 4.2 / 7.0 / 7.7 / 13 |
+| 4 | scan | 8.2 / **215** / 492 / 599 | 3.7 / **6.9** / 10 / 15 |
+| 4 | conversion | 3.4 / 6.3 / 7.3 / 13 | 3.6 / 7.0 / 9.8 / 26 |
+| 2 | idle | 4.1 / 6.9 / 12 / 249 | 4.5 / 7.4 / 12 / 15 |
+| 2 | scan | 13 / **210** / 430 / 470 | 3.7 / **8.1** / 9.7 / 21 |
+| 2 | conversion | 3.5 / 8.6 / 11 / 27 | 3.9 / 8.2 / 10 / 15 |
+| 1 | idle | 3.7 / 6.6 / 8.3 / 32 | 4.3 / 7.9 / 11 / 17 |
+| 1 | scan | 9.0 / **503** / 701 / 801 | 4.4 / **10** / 16 / 21 |
+| 1 | conversion | 4.4 / 28 / 36 / 90 | 3.8 / 10 / 15 / 28 |
+
+The other requests moved the same way during the scan: page thumbnails p95 139 / 215 / 479 ms before, 20 / 21 / 25 ms after (4 / 2
+/ 1 cores); book details p95 96 / 86 / 447 ms before, 6 / 9 / 9 ms after; saving the read progress p99 176 / 752 / 298 ms before,
+5 / 10 / 8 ms after (one save on 1 core took 538 ms). The reader also got more done: about 630 pages during the scan after against
+about 280 before, because each page came back sooner and the scan took longer.
+
+**In a browser** (`--browser`: Chromium reads in the app as a person does, 2 cores, ms from the click on "Read" to the first page on
+screen and from a key press to the next page on screen, p50 / p95 / max):
+
+| | Before, idle | Before, during the scan | After, idle | After, during the scan |
+|---|---|---|---|---|
+| Open a book | 42 / 125 / 125 | 223 / 345 / 345 | 42 / 137 / 137 | 49 / 66 / 139 |
+| Turn the page | 14 / 143 / 176 | 16 / 270 / 328 | 13 / 32 / 89 | 14 / 28 / 113 |
+
+No page failed to show within 15 s in either run.
+
+**The trade-off: a scan takes longer while someone reads.** While read requests come in, a scan analyzes one book at a time. First
+scan of the large library including its conversions, in seconds:
+
+| Cores | Before, no reader | Before, with the reader | After, no reader | After, with the reader | After, with / without the reader |
+|---|---|---|---|---|---|
+| 4 | 25.5 (3 runs) | 43.2 | 27.1 (3 runs) | 69.4 | 2.6 × |
+| 2 | 40.1 (2 runs) | 53.8 | 39.4 (2 runs) | 68.6 | 1.7 × |
+| 1 | 66.8 | 65.6 | 69.3 | 73.8 | 1.07 × |
+
+With this reader, who never stops, the scan took 1.6 times as long as before on 4 cores, 1.3 times on 2 cores and 1.1 times on
+1 core (where there was only one worker to start with). A person who turns a page every 10 s keeps the scan at one worker for about
+a fifth of the time (each request and the 2 s after it, `InteractiveQuietMilliseconds`; computed, not measured). Nobody reading costs nothing: the scan
+runs with all its workers again 2 s after the last request.
+
+**Unattended scans** (`--phases first`, no reader, the runs of the table above, before and after alternating): 4 cores 25.5 →
+27.1 s (+6 %), 2 cores 40.1 → 39.4 s (−2 %), 1 core 66.8 → 69.3 s (+4 %). The same binary varies by 3 to 5 s between runs on this
+VM, so the difference is within the noise or close to it. An earlier version of this work was 17 % slower on 2 cores (`exp5-*`,
+4 alternating runs: 36.6 s before, 42.8 s): ImageSharp's `Parallel.For` queued its row work behind other background work on the
+background threads; with `HideScheduler` it goes to the thread pool as before (38.0 s; all work on the pool instead of the
+background threads: 35.4 s, but then reading during a scan is slow again).
+
+**Idle memory** (`--mem`, 2 minutes after the first scan, after the idle trim): 47.1 MiB RSS and 24.7 MiB private dirty before
+(`mem-base`), 48.1 MiB and 25.6 MiB after (`mem-final`). The background threads end after a minute without work; during a scan
+there are up to 3 more threads.
+
+Not measured: a NAS with spinning disks (the background threads' lower I/O priority only works with the BFQ scheduler, which this
+VM does not use), and readers on other machines over a network.
 
 ## Limits of this comparison
 
