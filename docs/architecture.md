@@ -132,7 +132,7 @@ and recorded with `book.converted_from_book_id` and the source's file state (`co
 
 SQLite in WAL mode, `synchronous=NORMAL`, `foreign_keys=ON`, one writer connection guarded by a lock and pooled read connections. Ids are 13-character time-sortable TSIDs (Crockford base32), like Komga's.
 
-Tables (see `StripWolf.Server.Data/Migrations`): `library` (with `writable`, `convert_target_library_id`, `convert_text_books`, `include_text_books`, `convert_solid_archives`, `last_scan_date`), `series` (with `ignored`), `series_metadata` (+ `series_genre`, `series_tag`, `series_sharing_label`, `series_link`, `series_alternate_title`), `book` (with `uploaded_by`, `uploaded_date`, `supersedes_book_id`, `converted_from_book_id`, `converted_source_stamp`, `ignored_reason`), `file_override` (an admin's include/ignore decision per library and relative path), `book_metadata` (+ `book_author`, `book_tag`, `book_link`), `book_comicinfo` (+ `book_character`, `book_team`, `book_location`: the ComicInfo values Komga does not keep, see `docs/comicinfo.md`), `media` (status, media type, page count, comment, content kind of PDFs and EPUBs, solid flag of RAR/7z archives), `media_page` (number, file name, media type, width, height, size, ComicInfo page type, double page, bookmark), `user`, `user_library`, `api_key`, `pairing` (one-time codes connecting an app: HMACs of the codes, address, expiry, the security stamp it is bound to, the API key it created), `read_progress` (user, book, page, completed, read date, device), `collection` + `collection_series`, `readlist` + `readlist_book`, `thumbnail` (owner type and id, kind, selected, file name, size, dimensions; for local artwork the library file's path, size and time), `search_fts` (FTS5 over series and book titles), `change_log` (monotonic sequence of changed entities, feeding the StripWolf sync endpoint), `upload` (resumable upload sessions: owner, target library, sanitized series and file name, size, optional XXH128, replaced book, bytes received).
+Tables (see `StripWolf.Server.Data/Migrations`): `library` (with `writable`, `convert_target_library_id`, `convert_text_books`, `include_text_books`, `convert_solid_archives`, `watch_for_changes`, `watch_settle_seconds`, `last_scan_date`), `series` (with `ignored`), `series_metadata` (+ `series_genre`, `series_tag`, `series_sharing_label`, `series_link`, `series_alternate_title`), `book` (with `uploaded_by`, `uploaded_date`, `supersedes_book_id`, `converted_from_book_id`, `converted_source_stamp`, `ignored_reason`), `file_override` (an admin's include/ignore decision per library and relative path), `book_metadata` (+ `book_author`, `book_tag`, `book_link`), `book_comicinfo` (+ `book_character`, `book_team`, `book_location`: the ComicInfo values Komga does not keep, see `docs/comicinfo.md`), `media` (status, media type, page count, comment, content kind of PDFs and EPUBs, solid flag of RAR/7z archives), `media_page` (number, file name, media type, width, height, size, ComicInfo page type, double page, bookmark), `user`, `user_library`, `api_key`, `pairing` (one-time codes connecting an app: HMACs of the codes, address, expiry, the security stamp it is bound to, the API key it created), `read_progress` (user, book, page, completed, read date, device), `collection` + `collection_series`, `readlist` + `readlist_book`, `thumbnail` (owner type and id, kind, selected, file name, size, dimensions; for local artwork the library file's path, size and time), `search_fts` (FTS5 over series and book titles), `change_log` (monotonic sequence of changed entities, feeding the StripWolf sync endpoint), `upload` (resumable upload sessions: owner, target library, sanitized series and file name, size, optional XXH128, replaced book, bytes received).
 
 Thumbnails are files under `DataPath/thumbnails/` (served with `ETag`/`If-None-Match`), not blobs, so SQLite stays small and responses can stream from disk.
 
@@ -151,7 +151,7 @@ Timestamps are stored as UTC ISO-8601 text and serialized exactly as Komga does:
 
 As in Komga: each folder under a library root that directly contains book files is a **series** (named after the folder); each `.cbz/.zip/.cbr/.rar/.cb7/.7z/.cbt/.tar/.pdf/.epub` file is a **book**. Files directly in the root are one-shot series.
 
-1. **Scan** (cheap): walk the tree, compare path + size + modification time with the database, add/update/soft-delete series and books. An unchanged folder costs one indexed lookup per file and writes nothing (no renumbering, no aggregates, no change log rows); no file is opened. Every file is compared, so a folder whose time did not change is still checked (Komga's `scanForceModifiedTime` only dates the series by its newest file). Which of Komga's library options have an effect: `docs/komga-compatibility.md`, "Library options".
+1. **Scan** (cheap): walk the tree, compare path + size + modification time with the database, add/update/soft-delete series and books. An unchanged folder costs one indexed lookup per file and writes nothing (no renumbering, no aggregates, no change log rows); no file is opened. Every file is compared, so a folder whose time did not change is still checked (Komga's `scanForceModifiedTime` only dates the series by its newest file). A path the library does not know yet whose file has the size and modification time of a book whose file is gone (soft-deleted, or not yet noticed) is that book, moved or renamed: it keeps its id, read progress, metadata, thumbnails and list memberships and is not analyzed again (`ScanRepository.ScanSeriesAsync`, one lookup on the index `(library_id, file_size)` per new path; a rename or move within one file system keeps size and time, a copy whose original still exists is a new book). Which of Komga's library options have an effect: `docs/komga-compatibility.md`, "Library options".
 2. **Analyze** (per new or changed book, `ScanWorkers` books at a time): hash the file (XXH128, as Komga; one sequential read that leaves the file in the page cache, so analysis and cover do not read it from disk again), detect the real format by magic bytes, list the image entries in natural order, record page media types, whether a RAR/7z archive is solid, and dimensions (read by `Core/Images/ImageHeaders.cs` from the first 16 KiB of each JPEG, PNG, GIF, WebP, BMP or QOI page without ImageSharp and without exceptions; a JPEG whose frame header lies behind large EXIF, ICC or Photoshop segments has those skipped in the stream, not buffered; other formats such as TIFF, and headers the parser calls malformed, go to ImageSharp with the whole entry), read `ComicInfo.xml`, generate the cover thumbnail (a JPEG is decoded with the scaled IDCT at 1/2, 1/4 or 1/8 of its size and then resized). The series aggregates are refreshed once per series after the books are done.
 3. **Metadata**: ComicInfo fields fill book metadata (title, number, summary, release date, authors by role, tags, links, ISBN/GTIN) and series metadata (series title, publisher, age rating, language, genres, reading direction from `Manga`, total book count from `Count`), unless that field is locked by a manual edit. `SeriesGroup` feeds collections, `StoryArc`/`StoryArcNumber` and `AlternateSeries` feed read lists (as Komga). Every other ComicInfo element is kept too (read-only `metadata.comicInfo`), and the `Pages` list gives each page its types, double-page flag and bookmark; the cover is the first `FrontCover` page. The mapping of every element: `docs/comicinfo.md`.
 
@@ -181,7 +181,63 @@ or book) imports the artwork of its books (and series folders) again regardless 
 is picked up by the next full scan; local artwork cannot be deleted through the API (400, as Komga). With the option off, scans neither import nor
 check artwork, and covers imported earlier stay (as in Komga; an admin can select another thumbnail).
 
-One background worker processes tasks from a bounded channel (a scan analyzes up to `ScanWorkers` books in parallel within its task); image work is limited by `ImageWorkers`, database writes go through the single writer. A scan runs at startup, on demand (`POST /api/v1/libraries/{id}/scan`) and on each library's interval.
+One background worker processes tasks from a bounded channel (a scan analyzes up to `ScanWorkers` books in parallel within its task); image work is limited by `ImageWorkers`, database writes go through the single writer. A scan runs at startup, on demand (`POST /api/v1/libraries/{id}/scan`), on each library's interval, and for the changed folders when the file watcher saw changes (see "Watching libraries").
+
+### Watching libraries
+
+A library with `watchForChanges` (StripWolf addition, default on) has a `FileSystemWatcher` on its canonical root
+(`Scanning/LibraryWatcher.cs`; inotify on Linux, one watch per folder, set up by .NET when the watcher starts): created, changed
+(written), deleted and renamed files and folders, no attribute or access events, the largest event buffer (64 KiB).
+
+- **Filter** (`Scanning/WatchFilter.cs`, on the event's thread): the walker's rules (no dot names, no excluded folder names,
+  built-in or the library's) plus temporary names of copy tools, browsers and office programs (`.part`, `.partial`, `.crdownload`,
+  `.download`, `.tmp`, `.temp`, `.!qB`, `.filepart`, `.swp`, `.bak`, `~` at the end, `~$` at the start, `Thumbs.db`,
+  `desktop.ini`); an existing file that is neither a book nor artwork is dropped (one `stat`). Uploads and conversions write
+  hidden temporary files, so only their final rename is seen (and the scan finds them registered already: no writes).
+- **Settling** (`Scanning/ChangeSettler.cs`, pure logic with explicit times, unit tested with a manual clock): each kept path is
+  recorded with its first and last change time. A path is ready when nothing changed for the settle period (`watchSettleSeconds`,
+  default 60 s, 2 to 3600) at the path itself, below it (a folder still being copied or moved in), in the same folder (the scan
+  lists that folder), or at a folder above it that changed itself. Quiet folders are handed over while another folder is still
+  busy; a path that never settles is taken after an hour (a later change re-analyzes it). Before a ready path is taken its book
+  files (the file itself, or a folder's own book files, at most 1 000) are checked outside the lock: modified within the settle
+  period, or not openable for reading (a writer holding a lock, as on a Windows/SMB share): the path waits another period. This
+  catches writers whose events do not arrive and copy tools that set the time only at the end. 60 s is the default because
+  copying a book over Wi-Fi or a slow share writes continuously (each write is an event), so the period only has to bridge the
+  pauses between files of one copy and the steps of a manual rename or move in a file manager; shorter makes half-done batches
+  likelier, longer only delays the import.
+- **Bounds**: at most 4 096 pending paths per library; one more, or an event buffer overflow, drops them and marks the library for
+  one **full scan** that runs once nothing at all changed for the settle period. Settled paths wait in a set for the task worker
+  (also bounded, overflow: full scan). Nothing else is kept per path, and the sets are trimmed when they empty.
+- **No polling**: one timer for all libraries, armed only while something is pending, for the next deadline (a ready path blocked
+  by a busy one waits for that one's deadline, so the timer never spins). The scheduler's existing one-minute tick checks the
+  watchers: libraries created, changed (root, exclusions, settle period: restart) or deleted, the option switched, a root that
+  disappeared (watching stops, the library is not touched) or came back (watching restarts and a full scan catches up), failed
+  watchers retried.
+- **Incremental scan** (`ScanChangesTask`, normal priority, de-duplicated per library; it takes the settled paths when it runs, so
+  changes that settle while it waits join it): `Scanning/ChangeScopes.cs` turns the paths into folders: the folder of every path
+  (its own files only) and every path that is a folder or is gone (walked with its sub-folders: a folder moved in, or moved away
+  or deleted with its series); scopes inside a walked tree are dropped, more than 1 000 scopes or the root itself mean a full
+  scan. `LibraryWalker.ScanFolder` walks each scope with the full walk's rules (links only inside the root, depth counted from
+  the root, books in the root are one-shots), and `LibraryScanner.ScanChangesAsync` runs the same comparison as the full scan on
+  the result: series and books by path (moves and renames included), soft-deletion of the series inside the scopes that are gone
+  (nothing outside them, nothing below unreadable folders), local artwork of the walked folders, then analysis of new and changed
+  books, empty trash, hashing and conversion as after a full scan. It is tracked like a scan (`kind` `CHANGES`, live progress and
+  events) and is a background task like any other: same threads, priorities and throttling while someone reads. It does not
+  update the library's last scan time (interval scans keep their schedule).
+- **Failures**: the inotify limits (`fs.inotify.max_user_watches`, one per folder, and `max_user_instances`, one per watched
+  library; .NET reports both as an `IOException` naming inotify) are logged with the `sysctl` to raise on the host (the container
+  shares the host kernel's limits); the library is then scanned in full every hour, which is also when watching is retried. Any
+  other watcher error stops the watcher and queues a full scan; it is restarted at the next minute. A missing root never deletes
+  anything (the incremental scan marks the library unavailable, as the full scan).
+- **Not seen**: changes made by other machines on a network file system mounted into the container (SMB/CIFS, NFS: inotify only
+  reports changes made through this kernel), changes inside folders reached through a symbolic link (the walker follows links
+  that stay in the root; the watcher does not), and changes made while the server was stopped. Changes made on the NAS itself,
+  including through its own file shares and other containers on bind mounts, are seen. The library's scan interval and
+  `ScanOnStartup` cover the rest; keep a daily interval as a safety net.
+- **Cost**: the kernel memory of the watches (about 1 KiB per folder, on the host's account), .NET's map of watched folders
+  (a path string per folder), the watcher's 64 KiB buffer and thread per library, and no work while nothing changes. Synology
+  creates an `@eaDir` in every folder; the watcher cannot skip those, so they count against the limit as well (their events are
+  dropped by the filter).
 
 ### Readers before background work
 

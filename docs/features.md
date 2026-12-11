@@ -102,8 +102,30 @@ creates, changes, renames or deletes anything in a read-only library; that is th
 elsewhere (mount it `:ro`). A writable library is where uploads, replacement files and stored CBZ conversions go.
 
 **When a scan runs**: at server start (`ScanOnStartup`, on by default), on each library's scan interval (hourly, every 6 hours
-(default), every 12 hours, daily or weekly, or disabled), and when an admin presses "Scan" (or "Deep scan") on the libraries page. There is no
-file-system watcher: new files are picked up by the next scan.
+(default), every 12 hours, daily or weekly, or disabled), and when an admin presses "Scan" (or "Deep scan") on the libraries page, and by itself when files change (below).
+
+**Watching for changes** (library option "Watch for changes", on by default). The server notices new, changed, moved, renamed
+and deleted files on its own, without waiting for the next scan, and scans only the folders where something changed. It does not
+import anything while you are still busy: a change is taken only when nothing has changed in that folder (and below it) for the
+**settle time** (60 seconds by default, 2 to 3600, set per library), and a book file that was written to within the settle time,
+or that another program still holds open, waits another round. So copying a large book, moving a series folder in, or renaming a
+few files one after the other ends up as one import of the finished result, and folders where nothing happens are imported
+while another folder is still being copied. Temporary files of copy tools and browsers (`.part`, `.crdownload`, `.tmp`,
+`~$...`, names starting with a dot) and excluded folders (`@eaDir`, `#recycle` and the library's own exclusions) are ignored.
+A renamed or moved book stays the same book (same read progress, edits and lists), as long as its size and time did not change.
+The scan progress panel shows such a scan as "Scan of changed folders".
+
+Watching has limits; keep a scan interval (daily, say) as a safety net:
+
+- **Network shares**: changes made on the NAS itself (also through its own SMB/AFP shares) are seen, because the files are on the
+  same machine as the server. A library whose root is a network share mounted *into* the server (SMB, NFS) usually does not
+  report changes made by other computers; there the scan interval is what finds them.
+- **Folder limit**: Linux needs one "watch" per folder. When the limit is reached, the log says so and names the setting to raise
+  on the NAS (`fs.inotify.max_user_watches`); until then the library is scanned in full every hour instead.
+- **Many changes at once**: when more than a few thousand paths change (or the system drops events), the library gets one full
+  scan once it is quiet.
+- **Missing root**: when the library folder disappears (an unmounted disk), watching stops and nothing is deleted; when it is back,
+  watching resumes with a full scan. Changes made while the server was stopped are found by the scan at startup or the interval.
 
 **What a scan costs.** A scan walks the folders and compares path, size and modification time with the database. An unchanged
 file costs one database lookup and is not opened, so a rescan of an unchanged library is cheap. Only new or changed books are
@@ -144,7 +166,7 @@ unavailable and nothing is deleted.
 Admins also have per library: "Analyze" (re-read every book), "Refresh metadata" and "Empty trash", plus Komga's library options
 (scan interval, scan on startup, excluded folder names, one-shots folder, series cover, formats to scan, ComicInfo and EPUB import
 switches, local artwork, "series time from its newest file" (Komga's "force modified time"), hashing, image dimensions, empty trash
-after scan). Which Komga options are supported: [komga-compatibility.md](komga-compatibility.md#library-options).
+after scan), and StripWolf's "Watch for changes" with its settle time. Which Komga options are supported: [komga-compatibility.md](komga-compatibility.md#library-options).
 
 ## Metadata
 
@@ -415,6 +437,5 @@ server stays at about 55 MiB (28 MiB of it its own, the rest code pages the syst
   accepted and stored (Komga clients send them) but have no effect; the library editor does not show them.
 - **Age restrictions and sharing labels** per user are enforced by the server but can only be set through the API, not in the
   browser's user editor.
-- No file-system watcher: changes are found by the next scheduled or manual scan.
 - Komga's v2 referential lists other than authors (`/api/v2/genres`, …) are not implemented.
 - The browser UI is in English only.

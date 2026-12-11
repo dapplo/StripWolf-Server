@@ -123,6 +123,7 @@ read them; the browser's library editor offers only the ones that do something.
 | `analyzeDimensions` | implemented | |
 | `repairExtensions` | not implemented | the server never renames files (most libraries are read-only) |
 | `convertToCbz` | implemented, StripWolf meaning | see "Deliberate additions for PDF and EPUB" |
+| `watchForChanges`, `watchSettleSeconds` | StripWolf additions (after Komga's fields and StripWolf's earlier additions) | Komga has no file watcher. `watchForChanges` (default `true`) watches the root and scans the changed folders once nothing changed under them for `watchSettleSeconds` (default 60, 2 to 3600, else 400); `docs/architecture.md`, "Watching libraries". Komga clients that do not send them get the defaults on creation and keep the stored values on PATCH |
 
 ## Endpoints
 
