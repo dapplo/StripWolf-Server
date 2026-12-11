@@ -116,7 +116,7 @@ else
         else if (_listView)
         {
             <ul class="book-list">
-                @foreach (var b in _books)
+                @foreach (var b in _books.Take(_shown))
                 {
                     <li @key="b.Id">
                         <a class="book-row" href="@($"book/{Esc(b.Id)}")">
@@ -140,11 +140,15 @@ else
         else
         {
             <div class="grid">
-                @foreach (var b in _books)
+                @foreach (var b in _books.Take(_shown))
                 {
                     <BookCard Book="b" @key="b.Id" />
                 }
             </div>
+        }
+        @if (_books is not null)
+        {
+            <InfiniteSentinel OnLoadMore="ShowMore" HasMore="@(_shown < _books.Count)" />
         }
     </section>
 
@@ -170,6 +174,8 @@ else
     private bool _listView;
     private bool _summaryOpen;
     private string? _loadedId;
+    /// <summary>Books rendered so far: a long series is rendered in steps as it scrolls into view (<see cref="SeriesBooks"/>)</summary>
+    private int _shown;
 
     private static string Esc(string v) => Uri.EscapeDataString(v);
 
@@ -183,16 +189,19 @@ else
     {
         var token = Token;
         var series = Api.SeriesAsync(Id, token);
-        var books = Api.SeriesBooksAsync(Id, token);
+        var books = Api.SeriesBookRowsAsync(Id, token);
         var loaded = await series;
-        IEnumerable<BookDto> list = loaded is null ? [] : (await books).Content;
+        var list = loaded is null ? [] : SeriesBooks.ToBooks(await books);
         if (!token.IsCancellationRequested)
         {
             _series = loaded;
             _notFound = loaded is null;
-            _books = [.. list];
+            _books = list;
+            _shown = SeriesBooks.Shown(list.Count, _shown);
         }
     }
+
+    private void ShowMore() => _shown = Math.Min(_books?.Count ?? 0, _shown + SeriesBooks.RenderStep);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -203,6 +212,7 @@ else
         _loadedId = Id;
         _series = null;
         _books = null;
+        _shown = 0;
         _notFound = false;
         RestartToken();
         await ReloadAsync();
@@ -214,10 +224,22 @@ else
         await TryAsync(async () =>
         {
             var series = Api.SeriesAsync(Id, token);
-            var books = Api.SeriesBooksAsync(Id, token);
+            var books = Api.SeriesBookRowsAsync(Id, token);
             _series = await series;
             _notFound = _series is null;
-            _books = _series is null ? [] : [.. (await books).Content];
+            if (_series is null)
+            {
+                _books = [];
+                return;
+            }
+            if (_books is null)
+            {
+                // the header does not need the books: show it while they load
+                StateHasChanged();
+            }
+            var list = SeriesBooks.ToBooks(await books);
+            _books = list;
+            _shown = SeriesBooks.Shown(list.Count, _shown);
         });
         await LoadCollectionsAsync();
     }

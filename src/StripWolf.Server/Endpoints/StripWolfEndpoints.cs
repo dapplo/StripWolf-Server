@@ -45,9 +45,9 @@ public static class StripWolfEndpoints
                 UserEndpoints.Version,
                 1,
                 Core.Pdf.PdfService.IsAvailable
-                    ? [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
+                    ? [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.SeriesBooks, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
                         StripWolfFeatures.PdfPages, StripWolfFeatures.CbzConversion, StripWolfFeatures.Pairing]
-                    : [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
+                    : [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.SeriesBooks, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
                         StripWolfFeatures.CbzConversion, StripWolfFeatures.Pairing],
                 new CapabilitiesLimitsDto(SyncRepository.DefaultLimit, SyncMaxLimit, ThumbnailBatchMaxItems, ReadProgressBatchMaxItems, options.ThumbnailUploadMaxBytes),
                 new UploadCapabilitiesDto(targets.Select(library => library.Id).ToList(), uploads.MaxBytes, uploads.ChunkBytes, Math.Max(1, options.UploadSessionsPerUser)),
@@ -115,6 +115,12 @@ public static class StripWolfEndpoints
             var rows = await series.ListLibraryRowsAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
             context.Response.Headers.ETag = LibraryETag(id, rows.Cursor, library.SeriesCover.ToString(), user);
             return Results.Ok(rows);
+        });
+
+        group.MapGet("/series/{id}/books", async (string id, HttpContext context, BookRepository books) =>
+        {
+            var user = context.CurrentUser();
+            return TypedResults.Ok(await books.SeriesRowsAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound());
         });
 
         group.MapPost("/thumbnails", ThumbnailBatchAsync);

@@ -31,6 +31,9 @@ public static class StripWolfFeatures
     public const string ThumbnailBatch = "thumbnailBatch";
     public const string ReadProgressBatch = "readProgressBatch";
 
+    /// <summary>The books of a series as compact rows: <c>GET series/{id}/books</c></summary>
+    public const string SeriesBooks = "seriesBooks";
+
     /// <summary>Resumable uploads, replacing and deleting files of writable libraries (docs/stripwolf-api.md, "Uploads")</summary>
     public const string Uploads = "uploads";
 
@@ -108,6 +111,39 @@ public sealed record LibrarySeriesRowDto(
     DateTime LastModified,
     string? CoverETag,
     bool Oneshot);
+
+/// <summary>
+/// <c>GET /api/stripwolf/v1/series/{id}/books</c>: every book of a series as compact rows, in reading order (the books
+/// <c>GET /api/v1/series/{id}/books</c> lists, without their metadata details), for a fast series screen
+/// </summary>
+public sealed record SeriesBookListDto(string SeriesId, IReadOnlyList<SeriesBookRowDto> Books);
+
+/// <summary>
+/// One book in compact form.
+/// </summary>
+/// <param name="Id">Book id</param>
+/// <param name="Number">metadata.number</param>
+/// <param name="NumberSort">metadata.numberSort</param>
+/// <param name="Title">metadata.title</param>
+/// <param name="Pages">media.pagesCount</param>
+/// <param name="MediaStatus">media.status</param>
+/// <param name="ReleaseDate">metadata.releaseDate</param>
+/// <param name="ReadPage">readProgress.page of the caller, null without read progress</param>
+/// <param name="Completed">readProgress.completed of the caller (false without read progress)</param>
+/// <param name="Deleted">deleted</param>
+/// <param name="CoverETag">ETag of the cover thumbnail (the thumbnail id), null when there is none yet</param>
+public sealed record SeriesBookRowDto(
+    string Id,
+    string Number,
+    float NumberSort,
+    string Title,
+    int Pages,
+    string MediaStatus,
+    DateOnly? ReleaseDate,
+    int? ReadPage,
+    bool Completed,
+    bool Deleted,
+    string? CoverETag);
 
 /// <summary><c>PUT /api/stripwolf/v1/read-progress</c>: several progress updates; each wins only if its timestamp is newer (last writer wins)</summary>
 public sealed record ReadProgressBatchRequestDto(IReadOnlyList<ReadProgressBatchItemDto> Items);

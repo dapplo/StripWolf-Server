@@ -207,8 +207,12 @@ public sealed class ApiClient(HttpClient http)
 
     public Task<SeriesDto?> SeriesAsync(string id, CancellationToken ct = default) => GetOrNullAsync($"api/v1/series/{Esc(id)}", Json.SeriesDto, ct);
 
-    public Task<KomgaPage<BookDto>> SeriesBooksAsync(string id, CancellationToken ct = default) =>
-        GetAsync($"api/v1/series/{Esc(id)}/books?unpaged=true&sort=metadata.numberSort,asc", Json.KomgaPageBookDto, ct);
+    /// <summary>
+    /// The books of a series as compact rows (StripWolf, <c>series/{id}/books</c>): a tenth of the JSON of the Komga list, whose
+    /// parsing took most of the time a long series needed to show (about 1.7 ms per <see cref="BookDto"/> in WebAssembly)
+    /// </summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.SeriesBookListDto> SeriesBookRowsAsync(string id, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/series/{Esc(id)}/books", StripWolfJsonContext.Default.SeriesBookListDto, ct);
 
     public Task<List<CollectionDto>> SeriesCollectionsAsync(string id, CancellationToken ct = default) => GetAsync($"api/v1/series/{Esc(id)}/collections", Json.ListCollectionDto, ct);
 
