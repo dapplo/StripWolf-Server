@@ -710,6 +710,10 @@ step('restricted-user', async (state) => {
   await page.reload();
   await page.locator('table, .library-list, #main').getByText('Kids').first().waitFor();
   await shot(page, 'admin-libraries');
+  // the series poster next to the books became the selected SIDECAR cover
+  const littleWolf = (await api(page, 'GET', `/api/v1/series?library_id=${kidsLibrary}&unpaged=true`)).json.content[0];
+  const posters = (await api(page, 'GET', `/api/v1/series/${littleWolf.id}/thumbnails`)).json;
+  assert.deepEqual(posters.map((t) => [t.type, t.selected]), [['SIDECAR', true]], JSON.stringify(posters));
 
   await page.goto('/admin/users');
   await page.getByRole('button', { name: 'New user' }).click();
@@ -748,6 +752,10 @@ step('restricted-user', async (state) => {
   // the child can read their own books
   const little = (await api(kidPage, 'GET', '/api/v1/books?unpaged=true')).json.content;
   assert.equal(little.length, 2);
+  // without FILE_DOWNLOAD the book page offers no download (the server would answer 403)
+  await kidPage.goto(`/book/${little[0].id}`);
+  await kidPage.locator('.btn-row a.btn.primary').first().waitFor();
+  assert.equal(await kidPage.getByRole('link', { name: 'Download', exact: true }).count(), 0, 'no download link without FILE_DOWNLOAD');
   await kidPage.goto(`/book/${little[0].id}/read?page=1`);
   await kidPage.locator('.viewport .page-img').first().waitFor();
   await waitFor(() => imagesLoaded(kidPage, '.viewport .page-img'), 'kid reader page');
