@@ -24,6 +24,31 @@ public sealed class ApiException(int status, string? message = null) : Exception
     public static ApiException Forbidden() => new(StatusCodes.Status403Forbidden);
 }
 
+/// <summary>
+/// An error answer returned instead of thrown: the same status and body as an <see cref="ApiException"/> through
+/// <see cref="ApiErrorMiddleware"/>, without an exception. For the paths the browser hits routinely (covers of books without one,
+/// the next book at the end of a series, pages of a book not analyzed yet): every exception costs a stack trace and floods the
+/// debugger's output, and these are not errors of the server.
+/// </summary>
+public sealed class ApiErrorResult(int status, string? message = null) : IResult
+{
+    public int Status { get; } = status;
+
+    public string? Message { get; } = message;
+
+    public static ApiErrorResult NotFound(string? message = null) => new(StatusCodes.Status404NotFound, message);
+
+    public Task ExecuteAsync(HttpContext context)
+    {
+        if (ApiErrors.IsApiPath(context))
+        {
+            return ApiErrors.WriteAsync(context, Status, Message);
+        }
+        context.Response.StatusCode = Status;
+        return Task.CompletedTask;
+    }
+}
+
 /// <summary>Writes Spring's error body (<see cref="KomgaErrorDto"/>)</summary>
 public static class ApiErrors
 {

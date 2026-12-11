@@ -45,6 +45,39 @@ public sealed class PageService(
         "image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "image/bmp", "image/svg+xml",
     };
 
+    /// <summary>
+    /// The page (1-based) of an accessible, READY book, or the error answer (404 as <see cref="ResolveAsync"/> or when the book is not
+    /// READY, 400 for a page number that does not exist, as Komga) without throwing: the browser asks for pages and page
+    /// thumbnails of books that are not analyzed yet routinely
+    /// </summary>
+    public async Task<(ReadableBook? Book, BookPageInfo? Page, IResult? Error)> FindPageAsync(string bookId, int number, LibraryAccess access, CancellationToken cancellationToken)
+    {
+        var info = await books.GetFileInfoAsync(bookId, access, cancellationToken);
+        if (info is null || await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken) is not { } library)
+        {
+            return (null, null, ApiErrorResult.NotFound());
+        }
+        if (info.MediaStatus != "READY")
+        {
+            return (null, null, ApiErrorResult.NotFound("Book analysis failed"));
+        }
+        var path = LibraryRoots.ResolveBookPath(info.Url, library.Root);
+        if (path is null || !File.Exists(path))
+        {
+            return (null, null, ApiErrorResult.NotFound("File not found, it may have moved"));
+        }
+        var pages = await books.GetPageInfosAsync(info.Id, access, cancellationToken);
+        if (pages is null)
+        {
+            return (null, null, ApiErrorResult.NotFound());
+        }
+        if (number < 1 || number > pages.Count)
+        {
+            return (null, null, new ApiErrorResult(StatusCodes.Status400BadRequest, "Page number does not exist"));
+        }
+        return (new ReadableBook(info, path), pages[number - 1], null);
+    }
+
     /// <summary>The accessible book and its file path re-checked against the library root (404 otherwise)</summary>
     public async Task<ReadableBook> ResolveAsync(string bookId, LibraryAccess access, CancellationToken cancellationToken)
     {
@@ -56,21 +89,6 @@ public sealed class PageService(
             throw ApiException.NotFound("File not found, it may have moved");
         }
         return new ReadableBook(info, path);
-    }
-
-    /// <summary>The stored page (1-based) of a READY book; 404 when not analyzed, 400 when the number does not exist (as Komga)</summary>
-    public async Task<BookPageInfo> GetPageAsync(BookFileInfo info, int number, LibraryAccess access, CancellationToken cancellationToken)
-    {
-        if (info.MediaStatus != "READY")
-        {
-            throw ApiException.NotFound("Book analysis failed");
-        }
-        var pages = await books.GetPageInfosAsync(info.Id, access, cancellationToken) ?? throw ApiException.NotFound();
-        if (number < 1 || number > pages.Count)
-        {
-            throw ApiException.BadRequest("Page number does not exist");
-        }
-        return pages[number - 1];
     }
 
     /// <summary>Writes a page (raw or converted) with ETag/Last-Modified handling</summary>

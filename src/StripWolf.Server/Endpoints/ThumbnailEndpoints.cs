@@ -22,7 +22,8 @@ public static class Thumbnails
         var files = context.RequestServices.GetRequiredService<ThumbnailFiles>();
         if (thumbnail is null || files.Find(thumbnail.FileName) is not { } path)
         {
-            throw ApiException.NotFound();
+            // routine (a book not analyzed yet, a series of such books): answered without an exception
+            return ApiErrorResult.NotFound();
         }
         context.Response.Headers.CacheControl = PageService.CacheControl;
         return TypedResults.PhysicalFile(path, string.IsNullOrEmpty(thumbnail.MediaType) ? "image/jpeg" : thumbnail.MediaType,
