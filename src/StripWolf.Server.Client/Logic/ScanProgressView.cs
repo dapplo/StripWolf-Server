@@ -22,4 +22,13 @@ public static class ScanProgressView
 
     /// <summary>The navigation badge: the percentage of the analysis, else "…"</summary>
     public static string Badge(ScanProgressDto scan) => scan.Phase == ScanPhases.Analyzing && Percent(scan) is { } percent ? $"{percent}%" : "…";
+
+    /// <summary>The conversions counted for a scan: waiting, running, done and failed</summary>
+    public static int ConversionsTotal(ScanProgressDto scan) => scan.ConversionsWaiting + scan.ConversionsRunning + scan.ConversionsDone + scan.ConversionsFailed;
+
+    /// <summary>The ignored files list filtered to one library</summary>
+    public static string IgnoredLink(string libraryId) => "admin/ignored?library=" + Uri.EscapeDataString(libraryId);
+
+    /// <summary>True when a library's counts show conversion work that is not done yet (the list then refreshes them)</summary>
+    public static bool Converting(LibraryCountsDto counts) => counts.ConversionsWaiting + counts.ConversionsRunning > 0;
 }

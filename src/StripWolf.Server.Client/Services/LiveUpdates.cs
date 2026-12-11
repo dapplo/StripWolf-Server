@@ -108,9 +108,10 @@ public sealed class LiveUpdates : IAsyncDisposable
 
     /// <summary>
     /// Loads the progress from <c>tasks/progress</c> (a page opening, or the stream was down); marked as a refresh, so it does not
-    /// slow a running scan. Null when it could not be loaded.
+    /// slow a running scan. Null when it could not be loaded. With <paramref name="libraries"/> the result carries each library's
+    /// conversion and ignored-file counts (the library list asks for them).
     /// </summary>
-    public async Task<TasksProgressDto?> LoadProgressAsync()
+    public async Task<TasksProgressDto?> LoadProgressAsync(bool libraries = false)
     {
         if (!_session.IsAdmin)
         {
@@ -120,7 +121,7 @@ public sealed class LiveUpdates : IAsyncDisposable
         XhrHeaderHandler.LiveRefresh.Value = true;
         try
         {
-            progress = await _api.TasksProgressAsync();
+            progress = await _api.TasksProgressAsync(libraries);
         }
         catch (Exception e) when (e is ApiException or HttpRequestException or TaskCanceledException)
         {
