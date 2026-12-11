@@ -28,6 +28,7 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `ThumbnailWidth`, `ThumbnailHeight` | 300 × 400 | Bounding box of generated covers (same as the StripWolf client) |
 | `MaxImagePixels` | 100 000 000 | Larger pages are refused for decoding (decompression-bomb guard) |
 | `ImageWorkers` | 2 | Concurrent image decode/encode operations |
+| `ScanWorkers` | 0 | Books a scan analyzes at the same time (0: the number of processors, at most 4); their covers still share the `ImageWorkers` slots |
 | `LibraryRoots` | empty | When set (`StripWolf__LibraryRoots__0=/comics`), library roots must be inside one of these folders |
 | `OpenArchives`, `ArchiveIdleSeconds` | 4, 120 | Archives kept open for page streaming, and when an unused one is closed |
 | `SessionHours`, `RememberMeDays` | 12, 30 | Lifetime of a browser session cookie without / with "remember me" |
@@ -138,11 +139,11 @@ Timestamps are stored as UTC ISO-8601 text and serialized exactly as Komga does:
 
 As in Komga: each folder under a library root that directly contains book files is a **series** (named after the folder); each `.cbz/.zip/.cbr/.rar/.cb7/.7z/.cbt/.tar/.pdf/.epub` file is a **book**. Files directly in the root are one-shot series.
 
-1. **Scan** (cheap): walk the tree, compare path + size + modification time with the database, add/update/soft-delete series and books.
-2. **Analyze** (per new or changed book, background queue): detect the real format by magic bytes, list the image entries in natural order, record page media types, read `ComicInfo.xml`, generate the cover thumbnail, then hash the file (XXH128, as Komga).
+1. **Scan** (cheap): walk the tree, compare path + size + modification time with the database, add/update/soft-delete series and books. An unchanged folder costs one indexed lookup per file and writes nothing (no renumbering, no aggregates, no change log rows); no file is opened.
+2. **Analyze** (per new or changed book, `ScanWorkers` books at a time): hash the file (XXH128, as Komga; one sequential read that leaves the file in the page cache, so analysis and cover do not read it from disk again), detect the real format by magic bytes, list the image entries in natural order, record page media types and dimensions (from the first 16 KiB of each image, 64 KiB or the whole entry only when the header is further back), read `ComicInfo.xml`, generate the cover thumbnail (a JPEG is decoded with the scaled IDCT at 1/2, 1/4 or 1/8 of its size and then resized). The series aggregates are refreshed once per series after the books are done.
 3. **Metadata**: ComicInfo fields fill book metadata (title, number, summary, release date, authors by role, tags, links, ISBN/GTIN) and series metadata (series title, publisher, age rating, language, genres, reading direction from `Manga`, total book count from `Count`), unless that field is locked by a manual edit. `SeriesGroup` feeds collections, `StoryArc`/`StoryArcNumber` and `AlternateSeries` feed read lists (as Komga). Every other ComicInfo element is kept too (read-only `metadata.comicInfo`), and the `Pages` list gives each page its types, double-page flag and bookmark; the cover is the first `FrontCover` page. The mapping of every element: `docs/comicinfo.md`.
 
-One background worker processes tasks from a bounded channel; image work is limited by `ImageWorkers`. A scan runs at startup, on demand (`POST /api/v1/libraries/{id}/scan`) and on each library's interval.
+One background worker processes tasks from a bounded channel (a scan analyzes up to `ScanWorkers` books in parallel within its task); image work is limited by `ImageWorkers`, database writes go through the single writer. A scan runs at startup, on demand (`POST /api/v1/libraries/{id}/scan`) and on each library's interval.
 
 ### Text books and the ignored files list
 
