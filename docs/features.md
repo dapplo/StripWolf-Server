@@ -149,21 +149,36 @@ covers only.
 events (`/sse/v1/events`), and the library grid, home shelves, series and book pages load again within seconds (at most every
 five seconds while a scan keeps changing things); admins see the number of running background tasks next to "Manage libraries".
 
-**Scan progress.** While a scan runs, "Manage libraries" shows it under its library: what it does (looking for files, comparing
+**Library cards.** "Manage libraries" shows each library as a card: first its totals as four tiles (**series**, **books**,
+**pages** and the size **on disk**: every file of the library the server knows, from the database, no folder is walked), then its
+settings with labels: **Location** (the root folder), **Files** (read-only: StripWolf never changes files there; or writable:
+uploads and converted books are stored there), **Scan schedule** in words ("Every 6 hours", "Daily, and at server start",
+"Manual only" when Komga's interval is `DISABLED`), **Watching for changes** ("On, imports changes after 1 min of quiet" or "Off"),
+**Last scan** (the scan panel below, or the date and time of the last complete scan), **Formats** (which files are scanned and
+whether text books are listed), **Conversion to CBZ** (what is converted and where the CBZs go: books of a library, or the
+server's cache only), the library's **CBZ conversions** and **ignored files** (when there are any), **Metadata import**,
+**Excluded folders**, **Your reading** ("7 read · 2 in progress · 15 unread") and **Needs attention** (books not analyzed yet,
+books that cannot be shown, linking to the ignored files list, and books in the trash). On a phone the labels stand above their
+values and the tiles form two columns. The totals come from `GET /api/stripwolf/v1/libraries/stats` (counted over what the
+caller sees; `docs/stripwolf-api.md`) when the page opens, when a scan ends, and every few seconds while a scan or conversions run.
+
+**Scan progress.** While a scan runs, its library card shows it in the row "Scanning now": what it does (looking for files, comparing
 with the database, analyzing books and making covers, finishing), a progress bar, "212 of 640 books", the speed (books and MB per
 second over the last half minute), the time left, how long it has been running, and what it found (files, new, changed, removed,
 errors). Until the walk is over the total is not known, so the bar moves without a number. When someone reads, the scan takes one
-book at a time so the reader stays fast; the page then says "Slowed down while someone reads". After the end the panel keeps the
-result ("Done in 2 min 05 s", the counts and the average speed of the analysis), the books it ignored (text books), and the
-conversions to CBZ it queued as they go on ("3 of 4 converted to CBZ", waiting, converting, failed). Below it every library shows,
-also when no scan runs, its **CBZ conversions** ("227 of 240 books converted", waiting, converting, failed, not pre-converted
+book at a time so the reader stays fast; the page then says "Slowed down while someone reads". After the end the row is "Last scan"
+and keeps the result ("Done in 2 min 05 s", how long ago, the counts and the average speed of the analysis), the books it ignored (text books), and the
+conversions to CBZ it queued as they go on ("3 of 4 converted to CBZ", waiting, converting, failed). Every library also shows,
+when no scan runs, its **CBZ conversions** ("227 of 240 books converted", waiting, converting, failed, not pre-converted
 because the cache is full) and its **ignored files** (kept out of the catalogue, need a look, unreadable), linking to the
 "Conversions" page and to the ignored files list of that library. In the
 navigation, "Manage libraries" carries the percentage of the running analysis (with a pause sign while slowed down; its tooltip
 names the library, the books and the time left) instead of the task count. The numbers come live from the server's event stream
 (`StripWolfScanProgress`), and from `GET /api/stripwolf/v1/tasks/progress` when the page opens.
 
-![The "Manage libraries" page: a scan of "Comics" in progress (1,116 of 2,400 books, the speed, the time left, "Slowed down while someone reads"; the navigation shows 46 %), and below it "Graphic novels" after its scan: 74 of 146 books converted to CBZ, one converting, 71 waiting, and its ignored files](images/scan-progress.png)
+![The "Manage libraries" page: the card of "Comics" with its totals (96 series, 2,400 books, 9,318 pages, 850.5 MB on disk), its labelled settings (location, read-only, every 6 hours, watching for changes) and a scan in progress in the row "Scanning now" (906 of 2,400 books, the speed, the time left, "Slowed down while someone reads"; the navigation shows 37 %), and below it the card of "Graphic novels" after its scan](images/scan-progress.png)
+
+![The card of "Graphic novels" on a phone: the totals as two rows of tiles, then each setting with its label above the value](images/library-card-phone.png)
 
 **Missing files.** A file that disappears is soft-deleted (kept in the trash until "Empty trash", or automatically with the
 library's "Empty trash after scan"). When a library's root folder is missing (an unmounted disk), the library is marked
