@@ -358,8 +358,9 @@ you want uploads). For HTTPS put a reverse proxy in front and set `StripWolf__Fo
 
 **Resources.** The server is a native binary without a .NET runtime and keeps its work bounded: files are streamed rather than
 loaded whole, caches have size limits, image work runs on `ImageWorkers` threads and conversions one at a time. The first scan of
-a large collection is the most expensive part (every book is opened once); later scans only open new or changed files. Measured
-numbers: [benchmarks.md](benchmarks.md).
+a large collection is the most expensive part (every book is opened once); later scans only open new or changed files. A minute
+after the last request or task (`IdleTrimSeconds`) the server gives the memory it used for the work back to the system, so an idle
+server stays at about 50 MiB however much it did before. Measured numbers: [benchmarks.md](benchmarks.md).
 
 ## Not there yet
 

@@ -14,6 +14,8 @@
     <EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>
     <!-- Every Minimal API endpoint goes through the Request Delegate Generator (also under JIT, so tests run the AOT code path) -->
     <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
+    <!-- Source-generated P/Invoke (LibraryImport) of glibc's malloc_trim, see Infrastructure/NativeHeap.cs -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

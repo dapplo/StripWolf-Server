@@ -52,6 +52,7 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `PublicUrl` | unset | The address apps use to reach the server (`https://comics.example.org`): the default of pairing links and `publicUrl` of `capabilities`; unset: the address the browser used. Absolute http(s), no user info, query or fragment (an invalid value is logged and ignored) |
 | `PairingMinutes` | 5 | How long a pairing code works (1 to 60) |
 | `ServerName` | `StripWolf Server` | The name an app shows after pairing |
+| `IdleTrimSeconds` | 60 | Seconds without requests and background work after which the server gives memory back once (see "Memory"); 0 turns it off |
 | `ForwardedHeaders:Enabled`, `KnownProxies`, `KnownNetworks` | off | Honour `X-Forwarded-For`/`-Proto` from these proxies (loopback is always trusted), for HTTPS termination in a reverse proxy |
 
 Libraries are created through the API/UI (a name and a root folder inside the container, e.g. `/comics`), as in Komga.
@@ -256,6 +257,17 @@ waits, it is read from the EPUB as before. Admins see the queue, the running boo
 solid 7z), recent failures (the latest 200, in memory) with "retry", and the cache in the "Conversions" view (`/api/stripwolf/v1/conversions`). Both caches are bounded LRUs (`Reading/DiskCache.cs`): names are made by the server and
 checked against `[A-Za-z0-9._-]`, leftovers are swept and the size trimmed at startup, a file in use by a response stays readable
 when evicted.
+
+## Memory
+
+A NAS has little RAM, so the server keeps what it holds while idle small (measured in `docs/benchmarks.md`, "Idle memory"):
+
+- **Idle trimmer** (`Infrastructure/IdleTrimmer.cs`): requests (a middleware first in the pipeline) and background work (each
+  task of the task worker, each conversion) are counted. When nothing has run for `IdleTrimSeconds` (default 60) and something ran
+  since the last trim, it closes the archives no one reads, releases ImageSharp's pooled buffers, closes the database's idle read
+  connections but one and empties SQLite's page caches (`PRAGMA shrink_memory`), runs one blocking, compacting garbage collection
+  (`GCCollectionMode.Aggressive`, which also returns the freed heap regions) and trims glibc's heap (`malloc_trim(0)`, glibc only).
+  That takes some tens of milliseconds once per idle period and never runs while a request or task is in flight.
 
 ## APIs
 

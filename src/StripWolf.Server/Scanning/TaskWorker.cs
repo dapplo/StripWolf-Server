@@ -2,12 +2,14 @@ using StripWolf.Server.Configuration;
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
 
 namespace StripWolf.Server.Scanning;
 
 /// <summary>The single background worker: runs queued tasks one at a time until shutdown (cancellation stops the running task)</summary>
-public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, SyncRepository sync, Database database, IServiceProvider services, ILogger<TaskWorker> logger) : BackgroundService
+public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, SyncRepository sync, Database database, IdleTrimmer trimmer, IServiceProvider services,
+    ILogger<TaskWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -22,6 +24,7 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, SyncRepo
             {
                 break;
             }
+            using var work = trimmer.Begin();
             try
             {
                 await RunAsync(task, stoppingToken);

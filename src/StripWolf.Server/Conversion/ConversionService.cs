@@ -61,6 +61,7 @@ public sealed class ConversionService(
     TaskQueue queue,
     ServerPaths paths,
     StripWolfOptions options,
+    IdleTrimmer trimmer,
     ILogger<ConversionService> logger) : BackgroundService
 {
     public const string StateNone = "none";
@@ -476,6 +477,7 @@ public sealed class ConversionService(
                 }
                 job.Running = true;
             }
+            using var work = trimmer.Begin();
             try
             {
                 if (job.Kind == ConversionKinds.Library)

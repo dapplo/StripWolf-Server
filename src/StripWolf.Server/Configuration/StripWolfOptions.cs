@@ -139,6 +139,13 @@ public sealed class StripWolfOptions
     /// <summary>The server's name shown to apps after pairing</summary>
     public string ServerName { get; set; } = "StripWolf Server";
 
+    /// <summary>
+    /// Seconds without any request or background work (scan, analysis, conversion) after which the server gives memory back to the
+    /// operating system once: unused archives and database connections are closed, caches emptied, the managed heap compacted and
+    /// the native heap trimmed (see <c>Infrastructure/IdleTrimmer.cs</c>). 0 turns it off.
+    /// </summary>
+    public int IdleTrimSeconds { get; set; } = 60;
+
     /// <summary>Reverse proxy support (<c>X-Forwarded-For</c>, <c>X-Forwarded-Proto</c>); off by default</summary>
     public ForwardedHeadersSettings ForwardedHeaders { get; set; } = new();
 }
