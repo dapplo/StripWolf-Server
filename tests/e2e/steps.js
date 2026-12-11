@@ -96,8 +96,10 @@ step('create-library-and-scan', async (state) => {
   const seen = await page.evaluate(() => window.__scanSeen);
   // (this scan takes well under a second: the running view is checked in the step 'scan-progress')
   assert.equal(seen.phases[seen.phases.length - 1], 'DONE', JSON.stringify(seen));
-  await panel.getByText(/^Last scan$/).waitFor();
+  await page.getByTestId('library-last-scan').locator('dt').getByText(/^Last scan$/).waitFor();
+  await panel.getByTestId('scan-kind').getByText(/^Scan$/).waitFor();
   await panel.getByTestId('scan-phase').getByText(/^Done in /).waitFor();
+  await panel.getByTestId('scan-ended').getByText(/just now|min ago/).waitFor();
   const counts = await panel.getByTestId('scan-counts').innerText();
   assert.match(counts, new RegExp(`${EXPECTED_BOOKS} files found`));
   assert.match(counts, new RegExp(`${EXPECTED_BOOKS} new`));
@@ -109,6 +111,21 @@ step('create-library-and-scan', async (state) => {
   assert.equal(scan.phase, 'DONE');
   assert.equal(scan.booksDone, EXPECTED_BOOKS);
   assert.equal(scan.booksAdded, EXPECTED_BOOKS);
+  // the library card: labelled settings and the totals of GET /api/stripwolf/v1/libraries/stats (reloaded when the scan ended)
+  const card = page.locator('section.library-card', { has: page.getByRole('link', { name: 'Comics' }) });
+  await card.getByTestId('stat-books').getByText(String(EXPECTED_BOOKS), { exact: true }).waitFor();
+  const stats = (await api(page, 'GET', '/api/stripwolf/v1/libraries/stats')).json.find((s) => s.libraryId === state.libraryId);
+  assert.equal(stats.booksCount, EXPECTED_BOOKS);
+  assert.equal(stats.booksErrorCount, 1); // the PDF without pages
+  assert.equal(stats.fileSize, books.reduce((sum, b) => sum + b.sizeBytes, 0));
+  assert.equal(await card.getByTestId('stat-series').innerText(), String(stats.seriesCount));
+  assert.equal(await card.getByTestId('stat-pages').innerText(), stats.pagesCount.toLocaleString('en-US'));
+  assert.equal(await card.getByTestId('library-root').innerText(), libraryRoot);
+  assert.equal(await card.getByTestId('library-schedule').innerText(), 'Every 6 hours');
+  assert.equal(await card.getByTestId('library-watch').innerText(), 'On, imports changes after 1 min of quiet');
+  await card.getByTestId('library-access').getByText('Read-only').waitFor();
+  assert.equal(await card.getByTestId('library-reading').innerText(), `0 read · 0 in progress · ${EXPECTED_BOOKS} unread`);
+  await card.getByTestId('library-errors').getByRole('link', { name: '1 cannot be shown' }).waitFor();
   await shot(page, 'admin-libraries');
 });
 
@@ -1393,6 +1410,7 @@ step('library-convert', async (state) => {
   const library = (await api(page, 'GET', `/api/v1/libraries/${state.docsLibrary}`)).json;
   assert.equal(library.convertToCbz, true);
   assert.equal(library.convertTargetLibraryId, state.uploadsLibrary);
+  await panel.getByTestId('library-conversion').getByText(/to CBZ books in “Uploads”$/).waitFor();
   // the comic PDF and EPUB become CBZ books of Uploads that supersede them; the text books stay
   const converted = await waitFor(async () => {
     const list = (await api(page, 'GET', `/api/v1/books?library_id=${state.uploadsLibrary}&unpaged=true`)).json.content
@@ -1459,7 +1477,7 @@ step('watch-for-changes', async (state) => {
   const page = state.page;
   await page.goto('/admin/libraries');
   const card = page.locator('section', { has: page.getByRole('link', { name: 'Kids' }) });
-  await card.getByText(/watching for changes \(settle time 60 s\)/).waitFor();
+  await card.getByTestId('library-watch').getByText('On, imports changes after 1 min of quiet').waitFor();
   await card.getByRole('button', { name: 'Edit' }).click();
   const dialog = page.getByRole('dialog');
   const watch = dialog.getByTestId('watch-switch');
@@ -1473,7 +1491,7 @@ step('watch-for-changes', async (state) => {
     dialog.getByRole('button', { name: 'Save' }).click(),
   ]);
   assert.equal(saved.status(), 204);
-  await card.getByText(/settle time 2 s/).waitFor();
+  await card.getByTestId('library-watch').getByText('On, imports changes after 2 s of quiet').waitFor();
   const library = (await api(page, 'GET', `/api/v1/libraries/${state.kidsLibrary}`)).json;
   assert.equal(library.watchForChanges, true);
   assert.equal(library.watchSettleSeconds, 2);
@@ -1565,6 +1583,7 @@ step('scan-progress', async (state) => {
     await page.locator('#main').getByRole('link', { name: 'Bulk' }).waitFor();
     const panel = page.locator('section', { has: page.getByRole('link', { name: 'Bulk' }) }).getByTestId('scan-progress');
     await panel.and(page.locator('[data-phase=ANALYZING]')).waitFor({ timeout: 30000 });
+    await page.locator('section', { has: page.getByRole('link', { name: 'Bulk' }) }).getByTestId('library-last-scan').locator('dt').getByText('Scanning now').waitFor();
     await panel.getByTestId('scan-count').getByText(new RegExp(`of ${all} books`)).waitFor();
     await panel.getByTestId('scan-throttled').getByText('Slowed down while someone reads').waitFor({ timeout: 10000 });
     // the endpoint agrees (asked while the panel shows the analysis, so the scan still runs)
@@ -1603,6 +1622,8 @@ step('scan-progress', async (state) => {
   const section = page.locator('section', { has: page.getByRole('link', { name: 'Bulk' }) });
   await section.getByTestId('library-converted').getByText('4 of 4 books converted').waitFor({ timeout: 15000 });
   await section.getByTestId('library-ignored-count').getByText('2 kept out of the catalogue').waitFor();
+  // the totals leave the ignored text books out
+  await section.getByTestId('stat-books').getByText((all - 2).toLocaleString('en-US'), { exact: true }).waitFor({ timeout: 15000 });
   const done = (await api(page, 'GET', '/api/stripwolf/v1/tasks/progress?libraries=true')).json;
   const scanned = done.scans.find((s) => s.libraryId === state.bulkLibrary);
   assert.deepEqual([scanned.booksIgnored, scanned.conversionsWaiting, scanned.conversionsRunning, scanned.conversionsDone, scanned.conversionsFailed], [2, 0, 0, 4, 0], JSON.stringify(scanned));
