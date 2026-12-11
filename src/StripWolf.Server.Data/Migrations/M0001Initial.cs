@@ -209,7 +209,8 @@ internal static class M0001Initial
         CREATE INDEX ix_book_series ON book (series_id, number);
         CREATE INDEX ix_book_created ON book (created_date);
         CREATE INDEX ix_book_last_modified ON book (last_modified_date);
-        CREATE INDEX ix_book_file_hash ON book (file_hash) WHERE file_hash <> '';
+        -- identical files (duplicates): covers the grouping by hash of the books not in the trash
+        CREATE INDEX ix_book_file_hash ON book (file_hash, deleted_date) WHERE file_hash <> '';
         -- a new path whose file has the size and time of a book whose file is gone is that book, moved or renamed (ScanSeriesAsync)
         CREATE INDEX ix_book_library_size ON book (library_id, file_size);
 
@@ -232,12 +233,31 @@ internal static class M0001Initial
             tags_lock INTEGER NOT NULL DEFAULT 0,
             isbn TEXT NOT NULL DEFAULT '',
             isbn_lock INTEGER NOT NULL DEFAULT 0,
+            -- where the ISBN came from: COMICINFO (the file's ComicInfo.xml GTIN or EPUB metadata), BARCODE (read from the last
+            -- page), USER (edited); '' without an ISBN
+            isbn_source TEXT NOT NULL DEFAULT '',
             links_lock INTEGER NOT NULL DEFAULT 0,
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL
         );
         CREATE INDEX ix_book_metadata_release ON book_metadata (release_date);
         CREATE INDEX ix_book_metadata_title ON book_metadata (title_key);
+        -- books with the same ISBN (duplicates)
+        CREATE INDEX ix_book_metadata_isbn ON book_metadata (isbn) WHERE isbn <> '';
+
+        -- the barcode scan of a book's last page (library option importBarcodeIsbn, docs/architecture.md, "Barcodes"): the file state it
+        -- scanned (size, modification time) and the reader version; scanned again only when the file changed, or when nothing was found
+        -- and the reader is newer. result: FOUND (code holds the EAN-13: an ISBN or another GTIN), NONE, FAILED (the page could not be read)
+        CREATE TABLE book_barcode (
+            book_id TEXT PRIMARY KEY NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            file_size INTEGER NOT NULL,
+            file_last_modified TEXT NOT NULL,
+            reader_version INTEGER NOT NULL,
+            result TEXT NOT NULL,
+            code TEXT NULL,
+            page INTEGER NOT NULL,
+            scanned_date TEXT NOT NULL
+        ) WITHOUT ROWID;
 
         CREATE TABLE book_author (
             book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,

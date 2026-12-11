@@ -12,6 +12,7 @@
     <PackageReference Include="SixLabors.ImageSharp" />
     <PackageReference Include="SharpCompress" />
     <PackageReference Include="System.IO.Hashing" />
+    <PackageReference Include="ZXing.Net" />
   </ItemGroup>
 
   <!-- Native PDFium from bblanchon/pdfium-binaries (libpdfium.so, pdfium.dll, libpdfium.dylib); the bindings are our own

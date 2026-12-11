@@ -347,6 +347,14 @@ public sealed class PageService(
         response.Headers.ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
     }
 
+    /// <summary>
+    /// The bytes of a page of an archive or comic EPUB in a pooled buffer (positioned at the start; the caller disposes it), for
+    /// background work (barcodes); a solid archive's page comes from its converted CBZ when there is one. 404 <see cref="ApiException"/>
+    /// when it cannot be read.
+    /// </summary>
+    public Task<PooledBufferStream> ReadPageAsync(ReadableBook book, BookPageInfo page, CancellationToken cancellationToken) =>
+        ReadEntryAsync(book, page, cancellationToken);
+
     /// <summary>The page's bytes in a pooled buffer (positioned at the start; the caller disposes it)</summary>
     private async Task<PooledBufferStream> ReadEntryAsync(ReadableBook book, BookPageInfo page, CancellationToken cancellationToken)
     {

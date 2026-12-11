@@ -53,6 +53,9 @@ public sealed class ScanProgress
     private int _conversionsRunning;
     private int _conversionsDone;
     private int _conversionsFailed;
+    private int _barcodesTotal = -1;
+    private int _barcodesDone;
+    private int _barcodesFound;
     private long _bytesDone;
     private int _version;
     private volatile BackgroundThrottle? _throttle;
@@ -244,6 +247,27 @@ public sealed class ScanProgress
         Changed();
     }
 
+    /// <summary>
+    /// The barcode reading of the library (after this task and its conversions) starts or resumes with <paramref name="remaining"/>
+    /// books: the total becomes the books read so far plus these
+    /// </summary>
+    internal void BarcodesStarted(int remaining)
+    {
+        Volatile.Write(ref _barcodesTotal, Volatile.Read(ref _barcodesDone) + remaining);
+        Changed();
+    }
+
+    /// <summary>The last page of one more book was searched; <paramref name="found"/>: it had an ISBN barcode that was stored</summary>
+    internal void BarcodeDone(bool found)
+    {
+        if (found)
+        {
+            Interlocked.Increment(ref _barcodesFound);
+        }
+        Interlocked.Increment(ref _barcodesDone);
+        Changed();
+    }
+
     private void AddSample(long now)
     {
         _sampleTimes[_sampleNext] = now;
@@ -306,7 +330,10 @@ public sealed class ScanProgress
             Math.Max(0, Volatile.Read(ref _conversionsQueued) - Volatile.Read(ref _conversionsRunning)),
             Math.Max(0, Volatile.Read(ref _conversionsRunning)),
             Volatile.Read(ref _conversionsDone),
-            Volatile.Read(ref _conversionsFailed));
+            Volatile.Read(ref _conversionsFailed),
+            Volatile.Read(ref _barcodesTotal) is >= 0 and var barcodes ? barcodes : null,
+            Volatile.Read(ref _barcodesDone),
+            Volatile.Read(ref _barcodesFound));
     }
 
     /// <summary>Books and bytes per second since the oldest sample in the window (now counts as the newest)</summary>

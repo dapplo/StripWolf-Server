@@ -48,6 +48,15 @@ public static class StripWolfFeatures
 
     /// <summary>Totals per library (series, books, pages, file size, the caller's reading): <c>GET libraries/stats</c></summary>
     public const string LibraryStats = "libraryStats";
+
+    /// <summary>Groups of books that are the same comic (identical files, same ISBN): <c>GET duplicates</c></summary>
+    public const string Duplicates = "duplicates";
+
+    /// <summary>
+    /// ISBNs read from the barcode on a book's last page (library option <c>importBarcodeIsbn</c>), with <c>metadata.isbnSource</c>
+    /// telling where a book's ISBN came from
+    /// </summary>
+    public const string BarcodeIsbn = "barcodeIsbn";
 }
 
 /// <summary>
@@ -224,6 +233,13 @@ public sealed record ConversionStatusDto(string BookId, string State, int PagesD
 /// <param name="FileSizeOnDisk">Admins only (null for others): bytes of every file of the library the server knows, also ignored files,
 /// originals hidden by a replacement and files only admins may see; books in the trash do not count (their files are gone)</param>
 /// <param name="LastScanDate">When the last scan of the library ended, null when it was never scanned</param>
+/// <param name="BooksIsbnComicInfoCount">Of the books counted, those whose ISBN comes from the file (ComicInfo.xml <c>GTIN</c>, EPUB metadata)</param>
+/// <param name="BooksIsbnBarcodeCount">Of the books counted, those whose ISBN was read from the barcode on the last page</param>
+/// <param name="BooksIsbnUserCount">Of the books counted, those whose ISBN was set by an edit</param>
+/// <param name="BooksWithoutIsbnCount">Of the books counted, those without an ISBN</param>
+/// <param name="BooksBarcodePendingCount">Of the books without an ISBN, those whose last page was not searched for a barcode yet (0 when the
+/// library does not import barcode ISBNs)</param>
+/// <param name="DuplicateGroupsCount">Groups of duplicates (<c>GET duplicates</c>) with a book of this library, among the books the caller sees</param>
 public sealed record LibraryStatsDto(
     string LibraryId,
     int SeriesCount,
@@ -237,4 +253,10 @@ public sealed record LibraryStatsDto(
     int BooksErrorCount,
     int BooksInTrashCount,
     long? FileSizeOnDisk,
-    DateTime? LastScanDate);
+    DateTime? LastScanDate,
+    int BooksIsbnComicInfoCount = 0,
+    int BooksIsbnBarcodeCount = 0,
+    int BooksIsbnUserCount = 0,
+    int BooksWithoutIsbnCount = 0,
+    int BooksBarcodePendingCount = 0,
+    int DuplicateGroupsCount = 0);

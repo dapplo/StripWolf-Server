@@ -18,7 +18,7 @@ internal static class BookSql
         bc.book_id, bc.series, bc.volume, bc.count, bc.alternate_series, bc.alternate_number, bc.alternate_count, bc.story_arc, bc.story_arc_number,
         bc.series_group, bc.imprint, bc.format, bc.notes, bc.scan_information, bc.review, bc.community_rating, bc.black_and_white, bc.manga,
         bc.age_rating, bc.language_iso, bc.gtin, bc.main_character_or_team, bc.page_count, md.content_kind, md.solid,
-        (SELECT t.id FROM thumbnail t WHERE t.owner_kind = 'book' AND t.owner_id = b.id AND t.selected = 1 LIMIT 1)
+        (SELECT t.id FROM thumbnail t WHERE t.owner_kind = 'book' AND t.owner_id = b.id AND t.selected = 1 LIMIT 1), bm.isbn_source
         """;
 
     /// <summary>FROM clause; <paramref name="userParam"/> is the parameter holding the user id</summary>
@@ -109,6 +109,7 @@ internal static class BookSql
                     MainCharacterOrTeam = r.StrOrNull(65),
                     PageCount = r.IntOrNull(66),
                 },
+                IsbnSource = r.GetString(32).Length == 0 || r.GetString(70).Length == 0 ? null : r.GetString(70),
             },
             ReadProgress = r.IsDBNull(37) ? null : new ReadProgressDto
             {

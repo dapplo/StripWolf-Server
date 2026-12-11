@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Barcode reading benchmark (tests/bench/README.md, "Barcode benchmark"): detection rate and time per back cover at several
+       decode sizes, on synthetic pages; not part of the solution -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../src/StripWolf.Server.Core/StripWolf.Server.Core.csproj" />
+    <Compile Include="../../Shared/TestBarcodes.cs" Link="Shared/TestBarcodes.cs" />
+  </ItemGroup>
+
+</Project>

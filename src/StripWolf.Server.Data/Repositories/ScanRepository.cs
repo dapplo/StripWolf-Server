@@ -603,6 +603,7 @@ public sealed class ScanRepository(Database database)
                     number_source = CASE WHEN $number IS NOT NULL OR $numberSort IS NOT NULL THEN 1 ELSE number_source END,
                     release_date = CASE WHEN $hasRelease THEN $release ELSE release_date END,
                     isbn = COALESCE($isbn, isbn),
+                    isbn_source = CASE WHEN $isbn IS NOT NULL THEN 'COMICINFO' ELSE isbn_source END,
                     last_modified_date = $now
                 WHERE book_id = $b
                 """);

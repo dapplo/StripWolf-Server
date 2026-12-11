@@ -280,44 +280,7 @@ public static partial class ComicInfoMapping
     }
 
     /// <summary>Validates an ISBN-10 or ISBN-13 (hyphens and spaces allowed) and returns it as ISBN-13 digits, like Apache's ISBNValidator</summary>
-    public static string? ValidateIsbn(string? code)
-    {
-        if (string.IsNullOrWhiteSpace(code))
-        {
-            return null;
-        }
-        var clean = code.Replace("-", "", StringComparison.Ordinal).Replace(" ", "", StringComparison.Ordinal).ToUpperInvariant();
-        if (clean.Length == 10 && clean[..9].All(char.IsAsciiDigit) && (char.IsAsciiDigit(clean[9]) || clean[9] == 'X'))
-        {
-            var sum = 0;
-            for (var i = 0; i < 10; i++)
-            {
-                var digit = clean[i] == 'X' ? 10 : clean[i] - '0';
-                sum += digit * (10 - i);
-            }
-            if (sum % 11 != 0)
-            {
-                return null;
-            }
-            var body = "978" + clean[..9];
-            return body + Ean13CheckDigit(body);
-        }
-        if (clean.Length == 13 && clean.All(char.IsAsciiDigit) && (clean.StartsWith("978", StringComparison.Ordinal) || clean.StartsWith("979", StringComparison.Ordinal)))
-        {
-            return Ean13CheckDigit(clean[..12]) == clean[12] ? clean : null;
-        }
-        return null;
-    }
-
-    private static char Ean13CheckDigit(string twelve)
-    {
-        var sum = 0;
-        for (var i = 0; i < 12; i++)
-        {
-            sum += (twelve[i] - '0') * (i % 2 == 0 ? 1 : 3);
-        }
-        return (char)('0' + (10 - sum % 10) % 10);
-    }
+    public static string? ValidateIsbn(string? code) => Core.Metadata.Isbn.Normalize(code);
 
     private static void AddAuthors(List<AuthorDto> authors, string? value, string role)
     {

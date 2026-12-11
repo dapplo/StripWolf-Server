@@ -255,6 +255,7 @@ public sealed class UploadRepository(Database database)
                 release_date = CASE WHEN o.release_date_lock THEN o.release_date ELSE book_metadata.release_date END,
                 release_date_lock = MAX(book_metadata.release_date_lock, o.release_date_lock),
                 isbn = CASE WHEN o.isbn_lock THEN o.isbn ELSE book_metadata.isbn END,
+                isbn_source = CASE WHEN o.isbn_lock THEN o.isbn_source ELSE book_metadata.isbn_source END,
                 isbn_lock = MAX(book_metadata.isbn_lock, o.isbn_lock),
                 authors_lock = MAX(book_metadata.authors_lock, o.authors_lock),
                 tags_lock = MAX(book_metadata.tags_lock, o.tags_lock),

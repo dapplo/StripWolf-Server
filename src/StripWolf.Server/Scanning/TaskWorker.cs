@@ -87,6 +87,10 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
                 // resolved here: the conversion service depends on the scanner, which depends on the task queue
                 await services.GetRequiredService<Conversion.ConversionService>().QueueLibraryAsync(convert.LibraryId, cancellationToken);
                 break;
+            case ReadBarcodesTask barcodes:
+                // resolved here, like the conversion service (it depends on it)
+                await services.GetRequiredService<Barcodes.BarcodeService>().RunAsync(barcodes.LibraryId, cancellationToken);
+                break;
             case MaintenanceTask:
                 await services.GetRequiredService<Conversion.ConversionService>().PruneAheadOfTimeAsync(cancellationToken);
                 var pruned = await sync.PruneAsync(TimeSpan.FromDays(30), cancellationToken: cancellationToken);
@@ -135,6 +139,11 @@ public sealed class Scheduler(
                 {
                     // resume the conversions a restart interrupted (books converted already are skipped); low priority, after the scans
                     queue.Enqueue(new ConvertLibraryTask(library.Id));
+                }
+                if (library.ImportBarcodeIsbn)
+                {
+                    // books whose barcode was not read yet (the lowest priority: after the scans and conversions)
+                    queue.Enqueue(new ReadBarcodesTask(library.Id));
                 }
             }
 

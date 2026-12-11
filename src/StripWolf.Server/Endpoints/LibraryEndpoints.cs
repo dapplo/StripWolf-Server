@@ -90,6 +90,11 @@ public static class LibraryEndpoints
             _ = await libraries.UpdateAsync(id, update, context.RequestAborted) ?? throw ApiException.NotFound();
             events.PublishLibrary(SseEventNames.LibraryChanged, id);
             queue.Enqueue(new ScanLibraryTask(id));
+            if (update.ImportBarcodeIsbn == true && !current.ImportBarcodeIsbn)
+            {
+                // the books analyzed before (the scan queues it only when it analyzed books); the lowest priority, after the scan
+                queue.Enqueue(new ReadBarcodesTask(id));
+            }
             watcher.Refresh();
             return TypedResults.NoContent();
         });

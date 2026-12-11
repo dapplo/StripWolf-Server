@@ -8,5 +8,6 @@
     <PackageReference Include="SixLabors.ImageSharp" />
     <!-- The PDF and EPUB writer the unit tests use -->
     <Compile Include="..\..\Shared\TestDocuments.cs" Link="Shared\TestDocuments.cs" />
+    <Compile Include="..\..\Shared\TestBarcodes.cs" Link="Shared\TestBarcodes.cs" />
   </ItemGroup>
 </Project>
