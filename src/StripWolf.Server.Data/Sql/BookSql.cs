@@ -17,7 +17,8 @@ internal static class BookSql
         r.page, r.completed, r.read_date, r.created_date, r.last_modified_date, r.device_id, r.device_name,
         bc.book_id, bc.series, bc.volume, bc.count, bc.alternate_series, bc.alternate_number, bc.alternate_count, bc.story_arc, bc.story_arc_number,
         bc.series_group, bc.imprint, bc.format, bc.notes, bc.scan_information, bc.review, bc.community_rating, bc.black_and_white, bc.manga,
-        bc.age_rating, bc.language_iso, bc.gtin, bc.main_character_or_team, bc.page_count, md.content_kind, md.solid
+        bc.age_rating, bc.language_iso, bc.gtin, bc.main_character_or_team, bc.page_count, md.content_kind, md.solid,
+        (SELECT t.id FROM thumbnail t WHERE t.owner_kind = 'book' AND t.owner_id = b.id AND t.selected = 1 LIMIT 1)
         """;
 
     /// <summary>FROM clause; <paramref name="userParam"/> is the parameter holding the user id</summary>
@@ -51,6 +52,7 @@ internal static class BookSql
             Deleted = !r.IsDBNull(11),
             FileHash = r.GetString(12),
             Oneshot = r.Bool(13),
+            ThumbnailId = r.StrOrNull(69),
             Media = new MediaDto
             {
                 Status = r.GetString(14),

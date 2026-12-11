@@ -72,8 +72,8 @@
             }
             _items =
             [
-                .. _series.Select(s => new Item(s.Metadata.Title, Text.BooksCount(s.BooksCount), $"series/{Uri.EscapeDataString(s.Id)}", $"api/v1/series/{Uri.EscapeDataString(s.Id)}/thumbnail")),
-                .. _books.Select(b => new Item(b.Metadata.Title, b.SeriesTitle, $"book/{Uri.EscapeDataString(b.Id)}", $"api/v1/books/{Uri.EscapeDataString(b.Id)}/thumbnail")),
+                .. _series.Select(s => new Item(s.Metadata.Title, Text.BooksCount(s.BooksCount), $"series/{Uri.EscapeDataString(s.Id)}", LiveUpdates.CoverUrl("series", s.Id, s.ThumbnailId))),
+                .. _books.Select(b => new Item(b.Metadata.Title, b.SeriesTitle, $"book/{Uri.EscapeDataString(b.Id)}", LiveUpdates.CoverUrl("books", b.Id, b.ThumbnailId))),
             ];
             _active = -1;
         }

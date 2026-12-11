@@ -22,7 +22,7 @@ else if (_editing)
                 var index = i;
                 var s = _members[i];
                 <li @key="s.Id">
-                    <img src="@($"api/v1/series/{Uri.EscapeDataString(s.Id)}/thumbnail")" alt="" width="36" height="54" loading="lazy" />
+                    <img src="@LiveUpdates.CoverUrl("series", s.Id, s.ThumbnailId)" alt="" width="36" height="54" loading="lazy" />
                     <span class="grow ellipsis">@s.Metadata.Title</span>
                     @if (_ordered)
                     {

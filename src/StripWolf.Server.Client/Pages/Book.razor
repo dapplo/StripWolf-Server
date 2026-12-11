@@ -23,7 +23,7 @@ else
     </nav>
     <div class="detail">
         <div class="cover">
-            <img src="@Live.Cover("books", _book.Id)" alt="@Text.CoverOf(m.Title)" width="200" height="300" decoding="async" />
+            <img src="@Live.Cover("books", _book.Id, _book.ThumbnailId)" alt="@Text.CoverOf(m.Title)" width="200" height="300" decoding="async" />
             @if (_book.ReadProgress is { Completed: false } rp && pages > 0)
             {
                 <progress max="@pages" value="@rp.Page" aria-label="@Text.ProgressText(rp.Page, pages)"></progress>

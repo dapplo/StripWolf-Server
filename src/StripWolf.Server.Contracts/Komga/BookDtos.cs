@@ -24,6 +24,11 @@ public sealed record BookDto
     public bool Deleted { get; init; }
     public string FileHash { get; init; } = "";
     public bool Oneshot { get; init; }
+    /// <summary>
+    /// StripWolf addition (after Komga's fields): the id of the thumbnail <c>GET .../thumbnail</c> serves now, null when the book has
+    /// none. A client that adds it as <c>?v=</c> to the cover URL gets the cover as cacheable for a year (it changes with the id).
+    /// </summary>
+    public string? ThumbnailId { get; init; }
 }
 
 /// <summary>Komga's <c>MediaDto</c>, including the computed <c>mediaProfile</c></summary>

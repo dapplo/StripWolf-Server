@@ -14,7 +14,10 @@ using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Endpoints;
 
-/// <summary>Serves stored thumbnails from disk: strong ETag (the thumbnail id changes with the image), 304 on If-None-Match</summary>
+/// <summary>
+/// Serves stored thumbnails from disk: strong ETag (the thumbnail id changes with the image), 304 on If-None-Match; cacheable for a
+/// year (immutable) when the request names the thumbnail's id as <c>?v=</c>
+/// </summary>
 public static class Thumbnails
 {
     public static IResult Serve(HttpContext context, ThumbnailRecord? thumbnail)
@@ -25,7 +28,9 @@ public static class Thumbnails
             // routine (a book not analyzed yet, a series of such books): answered without an exception
             return ApiErrorResult.NotFound();
         }
-        context.Response.Headers.CacheControl = PageService.CacheControl;
+        // a versioned URL (?v= the thumbnail id, from the DTO's thumbnailId) never changes its content: the browser may keep it without
+        // asking again; any other URL (Komga clients, a stale version) is revalidated as before
+        context.Response.Headers.CacheControl = context.Request.Query["v"] == thumbnail.Id ? PageService.ImmutableCacheControl : PageService.CacheControl;
         return TypedResults.PhysicalFile(path, string.IsNullOrEmpty(thumbnail.MediaType) ? "image/jpeg" : thumbnail.MediaType,
             lastModified: DateTime.SpecifyKind(thumbnail.LastModified, DateTimeKind.Utc),
             entityTag: new EntityTagHeaderValue("\"" + thumbnail.Id + "\""));

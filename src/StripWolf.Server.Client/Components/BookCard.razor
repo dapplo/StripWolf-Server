@@ -3,7 +3,7 @@
 <div class="card">
     <a class="card-link" href="@Href">
         <span class="cover">
-            <img src="@Live.Cover("books", Book.Id)" alt="@Text.CoverOf(Book.Metadata.Title)" width="200" height="300" loading="lazy" decoding="async" />
+            <img src="@Live.Cover("books", Book.Id, Book.ThumbnailId)" alt="@Text.CoverOf(Book.Metadata.Title)" width="200" height="300" loading="lazy" decoding="async" />
             @if (Book.ReadProgress is { Completed: true })
             {
                 <span class="badge read" title="@Text.Read"><Icon Name="check" /><span class="visually-hidden">@Text.Read</span></span>

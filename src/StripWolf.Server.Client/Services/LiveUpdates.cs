@@ -146,11 +146,24 @@ public sealed class LiveUpdates : IAsyncDisposable
     /// <summary>The event stream is open</summary>
     public bool Connected { get; private set; }
 
-    /// <summary>A cover URL that changes when the server reported a change of that book or series (else the plain URL)</summary>
-    public string Cover(string kind, string id)
+    /// <summary>
+    /// A cover URL. With <paramref name="thumbnailId"/> (the DTO's <c>thumbnailId</c>) it is versioned by it, and the server lets the
+    /// browser keep it a year without asking again; once the server reported a change of that book or series in this session, a
+    /// counter replaces it (the DTO in hand may be older than the change), which the server answers with revalidation as before.
+    /// Without either it is the plain URL (revalidated).
+    /// </summary>
+    public string Cover(string kind, string id, string? thumbnailId = null)
+    {
+        return _covers.TryGetValue(id, out var version)
+            ? $"api/v1/{kind}/{Uri.EscapeDataString(id)}/thumbnail?v=" + version.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : CoverUrl(kind, id, thumbnailId);
+    }
+
+    /// <summary>A cover URL versioned by the DTO's <c>thumbnailId</c> (plain without one), for lists that do not follow live updates</summary>
+    public static string CoverUrl(string kind, string id, string? thumbnailId)
     {
         var url = $"api/v1/{kind}/{Uri.EscapeDataString(id)}/thumbnail";
-        return _covers.TryGetValue(id, out var version) ? url + "?v=" + version.ToString(System.Globalization.CultureInfo.InvariantCulture) : url;
+        return thumbnailId is null ? url : url + "?v=" + Uri.EscapeDataString(thumbnailId);
     }
 
     private void OnSessionChanged()

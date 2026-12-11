@@ -54,7 +54,9 @@ public class KomgaJsonShapeTests
         var json = ToJson(SampleBook(), KomgaJsonContext.Default.BookDto);
         Assert.Equal(
             ["id", "seriesId", "seriesTitle", "libraryId", "name", "url", "number", "created", "lastModified", "fileLastModified", "sizeBytes", "size",
-             "media", "metadata", "readProgress", "deleted", "fileHash", "oneshot"],
+             "media", "metadata", "readProgress", "deleted", "fileHash", "oneshot",
+             // StripWolf addition after Komga's fields
+             "thumbnailId"],
             Keys(json));
         Assert.Equal(
             ["status", "mediaType", "pagesCount", "comment", "epubDivinaCompatible", "epubIsKepub", "mediaProfile", "contentKind", "solid"],
@@ -140,7 +142,9 @@ public class KomgaJsonShapeTests
         var json = ToJson(series, KomgaJsonContext.Default.SeriesDto);
         Assert.Equal(
             ["id", "libraryId", "name", "url", "created", "lastModified", "fileLastModified", "booksCount", "booksReadCount", "booksUnreadCount",
-             "booksInProgressCount", "metadata", "booksMetadata", "deleted", "oneshot"],
+             "booksInProgressCount", "metadata", "booksMetadata", "deleted", "oneshot",
+             // StripWolf addition after Komga's fields
+             "thumbnailId"],
             Keys(json));
         var metadata = json["metadata"]!.AsObject();
         Assert.Equal(

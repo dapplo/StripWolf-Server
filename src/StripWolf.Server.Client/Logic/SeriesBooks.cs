@@ -26,6 +26,7 @@ public static class SeriesBooks
         Media = new MediaDto { Status = row.MediaStatus, PagesCount = row.Pages },
         Metadata = new BookMetadataDto { Title = row.Title, Number = row.Number, NumberSort = row.NumberSort, ReleaseDate = row.ReleaseDate },
         ReadProgress = row.ReadPage is { } page ? new ReadProgressDto { Page = page, Completed = row.Completed } : null,
+        ThumbnailId = row.CoverETag,
     };
 
     /// <summary>How many cards to render: at least <see cref="FirstRender"/> (or what was shown before a reload), at most all</summary>

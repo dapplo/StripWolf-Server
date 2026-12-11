@@ -136,6 +136,21 @@ public class PageImagesTests
         Assert.Equal("api/v1/books/B1/pages/3?convert=jpeg&retry=2", PageImages.Url("B1", 3, "image/jxl", 2));
         Assert.Equal("api/v1/books/a%2Fb/pages/1", PageImages.Url("a/b", 1, ""));
     }
+
+    [Fact]
+    public void VersionedUrlsCarryTheBooksPageVersion()
+    {
+        var book = new StripWolf.Server.Contracts.Komga.BookDto { LastModified = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc), SizeBytes = 4096 };
+        var version = PageImages.Version(book);
+
+        // the server's PageService.PageVersion: lastModified in Unix seconds and the size, in hex
+        Assert.Equal($"{new DateTimeOffset(book.LastModified).ToUnixTimeSeconds():x}-1000", version);
+        Assert.Equal(version, StripWolf.Server.Reading.PageService.PageVersion(new StripWolf.Server.Data.Repositories.BookFileInfo(
+            "B1", "S1", "L1", "Book", "/b.cbz", 4096, DateTime.UtcNow, "", "READY", "", 1, false, LastModified: book.LastModified)));
+        Assert.Equal($"api/v1/books/B1/pages/3?v={version}", PageImages.Url("B1", 3, "image/jpeg", version: version));
+        Assert.Equal($"api/v1/books/B1/pages/3?v={version}&convert=jpeg&retry=1", PageImages.Url("B1", 3, "image/tiff", 1, version));
+        Assert.Equal($"api/v1/books/B1/pages/3/thumbnail?v={version}", PageImages.ThumbnailUrl("B1", 3, version));
+    }
 }
 
 public class SafeLinksTests

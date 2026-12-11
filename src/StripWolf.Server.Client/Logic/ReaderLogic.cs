@@ -312,10 +312,22 @@ public static class PageImages
     public static bool IsDisplayable(string? mediaType) =>
         string.IsNullOrEmpty(mediaType) || Array.IndexOf(BrowserTypes, mediaType.ToLowerInvariant()) >= 0;
 
-    public static string Url(string bookId, int page, string? mediaType, int retry = 0)
+    /// <summary>
+    /// The version of a book's pages for <c>?v=</c> (the server's <c>PageService.PageVersion</c>): its lastModified in Unix seconds and
+    /// its file size, in hex. A page URL with it is cached by the browser for a year; a changed or re-analyzed book has a new one.
+    /// </summary>
+    public static string Version(StripWolf.Server.Contracts.Komga.BookDto book) =>
+        new DateTimeOffset(DateTime.SpecifyKind(book.LastModified, DateTimeKind.Utc)).ToUnixTimeSeconds().ToString("x", System.Globalization.CultureInfo.InvariantCulture)
+        + "-" + book.SizeBytes.ToString("x", System.Globalization.CultureInfo.InvariantCulture);
+
+    public static string Url(string bookId, int page, string? mediaType, int retry = 0, string? version = null)
     {
         var url = $"api/v1/books/{Uri.EscapeDataString(bookId)}/pages/{page}";
-        var query = IsDisplayable(mediaType) ? "" : "convert=jpeg";
+        var query = version is null ? "" : "v=" + Uri.EscapeDataString(version);
+        if (!IsDisplayable(mediaType))
+        {
+            query += (query.Length > 0 ? "&" : "") + "convert=jpeg";
+        }
         if (retry > 0)
         {
             query += (query.Length > 0 ? "&" : "") + "retry=" + retry;
@@ -323,7 +335,8 @@ public static class PageImages
         return query.Length > 0 ? url + "?" + query : url;
     }
 
-    public static string ThumbnailUrl(string bookId, int page) => $"api/v1/books/{Uri.EscapeDataString(bookId)}/pages/{page}/thumbnail";
+    public static string ThumbnailUrl(string bookId, int page, string? version = null) =>
+        $"api/v1/books/{Uri.EscapeDataString(bookId)}/pages/{page}/thumbnail" + (version is null ? "" : "?v=" + Uri.EscapeDataString(version));
 }
 
 /// <summary>Validates links from metadata: only absolute http/https URLs become clickable</summary>

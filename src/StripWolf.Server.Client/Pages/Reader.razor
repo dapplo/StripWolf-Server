@@ -114,7 +114,7 @@
                         }
                         var label = ReaderPages.LabelType(page.Type);
                         <button type="button" role="listitem" class="@(IsCurrent(n) ? "current" : "")" aria-label="@(label is null ? Text.PageThumb(n) : $"{Text.PageThumb(n)} ({Text.PageType(label)})")" aria-current="@(IsCurrent(n) ? "page" : null)" @onclick="() => GoToPage(n)" @key="n">
-                            <img src="@PageImages.ThumbnailUrl(_book.Id, n)" alt="" width="54" height="81" loading="lazy" decoding="async" fetchpriority="low" />
+                            <img src="@PageImages.ThumbnailUrl(_book.Id, n, PageImages.Version(_book))" alt="" width="54" height="81" loading="lazy" decoding="async" fetchpriority="low" />
                             @if (label is not null)
                             {
                                 <span class="thumb-type" aria-hidden="true">@Text.PageType(label)</span>
@@ -225,7 +225,7 @@
                     }
                     else if (_sibling is { } sibling)
                     {
-                        <img src="@($"api/v1/books/{Esc(sibling.Id)}/thumbnail")" alt="" width="110" height="165" />
+                        <img src="@LiveUpdates.CoverUrl("books", sibling.Id, sibling.ThumbnailId)" alt="" width="110" height="165" />
                         <p><strong>@sibling.Metadata.Title</strong><br /><span class="muted">@sibling.SeriesTitle · #@sibling.Metadata.Number</span></p>
                     }
                     else
@@ -338,7 +338,7 @@
         var known = page.Width > 0 && page.Height > 0;
         _retries.TryGetValue(n, out var retry);
         <div class="page @(known ? "" : "unknown-size")" data-page="@n" @key="n">
-            <img class="page-img" src="@PageImages.Url(Id, n, page.MediaType, retry)" alt="@Text.PageAlt(n)" data-page="@n" draggable="false"
+            <img class="page-img" src="@PageImages.Url(Id, n, page.MediaType, retry, _book is null ? null : PageImages.Version(_book))" alt="@Text.PageAlt(n)" data-page="@n" draggable="false"
                  width="@(known ? page.Width : null)" height="@(known ? page.Height : null)" loading="@(lazy ? "lazy" : "eager")" decoding="async"
                  fetchpriority="@(lazy ? "auto" : "high")" />
             <div class="page-error no-zone">
@@ -794,7 +794,7 @@
             return;
         }
         var urls = Spreads.PreloadPages(_spreads, _spreadIndex, PageCount)
-            .Select(n => PageImages.Url(Id, n, _pages[n - 1].MediaType, _retries.GetValueOrDefault(n)))
+            .Select(n => PageImages.Url(Id, n, _pages[n - 1].MediaType, _retries.GetValueOrDefault(n), PageImages.Version(_book)))
             .ToArray();
         await Interop.CallOnAsync(_reader, "preload", new object[] { urls });
     }
