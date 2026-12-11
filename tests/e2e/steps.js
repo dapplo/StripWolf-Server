@@ -465,6 +465,77 @@ step('reader-single', async (state) => {
   await waitFor(async () => (await readerState(page)).label === `5 / ${count}`, 'resumed at page 5');
 });
 
+// Covers and pages are versioned (?v= thumbnailId, ?v= page version) and immutable: navigating away and back fetches none of
+// them again, not even as a revalidation (304), and a book or series without a cover asks for none. Counted with the DevTools
+// protocol (Playwright's routing would disable the cache); images loaded lazily for the first time on the way back do not count.
+async function networkImageCounter(page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Network.enable');
+  const urls = new Map();
+  const cached = new Set();
+  const network = [];
+  const loaded = new Set(); // images that reached the browser before: only those may not come from the network again
+  cdp.on('Network.requestWillBeSent', (e) => urls.set(e.requestId, e.request.url));
+  cdp.on('Network.requestServedFromCache', (e) => cached.add(e.requestId));
+  cdp.on('Network.responseReceived', (e) => {
+    const url = urls.get(e.requestId) || e.response.url;
+    if (!/\/thumbnail|\/pages\/\d+/.test(url) || cached.has(e.requestId) || e.response.fromDiskCache || e.response.fromMemoryCache) {
+      return;
+    }
+    const path = new URL(url).pathname + new URL(url).search;
+    if (loaded.has(path)) {
+      network.push(`${e.response.status} ${path}`);
+    }
+    loaded.add(path);
+  });
+  return { network, reset: () => network.splice(0), detach: () => cdp.detach() };
+}
+
+step('cover-caching', async (state) => {
+  const page = state.page;
+  const counter = await networkImageCounter(page);
+  try {
+    const libraryLink = page.locator(`a.nav-item[href="libraries/${state.libraryId}"]`);
+    const homeLink = page.locator('a.nav-item[href=""]');
+    await page.goto(`/libraries/${state.libraryId}`);
+    await waitFor(async () => (await page.locator('.grid .card').count()) === 6, 'library grid');
+    await waitFor(() => imagesLoaded(page, '.grid .cover img'), 'grid covers');
+    const versioned = await page.locator('.grid .cover img').evaluateAll((imgs) => imgs.map((img) => img.getAttribute('src')));
+    assert.ok(versioned.some((src) => /\/thumbnail\?v=[0-9A-Z]{13}$/.test(src)), 'versioned covers: ' + versioned.join(' '));
+    await homeLink.click();
+    await page.getByRole('heading', { name: 'Recently added series' }).waitFor();
+    await waitFor(() => imagesLoaded(page, '.shelf .cover img'), 'shelf covers');
+    // the first visit loaded what it showed; from now on nothing that was shown before may be fetched again
+    await page.waitForTimeout(300);
+    counter.reset();
+    await libraryLink.click();
+    await waitFor(async () => (await page.locator('.grid .card').count()) === 6, 'library grid again');
+    await waitFor(() => imagesLoaded(page, '.grid .cover img'), 'grid covers again');
+    await homeLink.click();
+    await page.getByRole('heading', { name: 'Recently added series' }).waitFor();
+    await waitFor(() => imagesLoaded(page, '.shelf .cover img'), 'shelf covers again');
+    await libraryLink.click();
+    await waitFor(() => imagesLoaded(page, '.grid .cover img'), 'grid covers a third time');
+    await page.waitForTimeout(300);
+    assert.deepEqual(counter.network, [], 'covers fetched again after navigating back');
+
+    // reader pages: open a book, leave, come back to the same page
+    const book = state.longBooks[1];
+    await page.goto(`/book/${book.id}/read?page=1`);
+    await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'reader page');
+    await page.waitForTimeout(500);
+    counter.reset();
+    await page.goto(`/book/${book.id}`);
+    await page.locator('h1').first().waitFor();
+    await page.goto(`/book/${book.id}/read?page=1`);
+    await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'reader page again');
+    await page.waitForTimeout(300);
+    assert.deepEqual(counter.network.filter((r) => /\/pages\/1(\?|$)/.test(r.split(' ')[1])), [], 'page 1 fetched again');
+  } finally {
+    await counter.detach();
+  }
+});
+
 step('reader-double-and-end', async (state) => {
   const page = state.page;
   const kites = await seriesByTitle(page, 'Paper Kites');

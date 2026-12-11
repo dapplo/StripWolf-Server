@@ -2,7 +2,7 @@
 <div class="card">
     <a class="card-link" href="@($"series/{Uri.EscapeDataString(Series.Id)}")">
         <span class="cover">
-            <img src="@Live.Cover("series", Series.Id, Series.ThumbnailId)" alt="@Text.CoverOf(Series.Metadata.Title)" width="200" height="300" loading="lazy" decoding="async" />
+            <CoverImg Src="@Live.Cover("series", Series.Id, Series.ThumbnailId)" alt="@Text.CoverOf(Series.Metadata.Title)" width="200" height="300" loading="lazy" decoding="async" />
             @if (Unread > 0)
             {
                 <span class="badge" title="@Text.UnreadBadge(Unread)">@Unread<span class="visually-hidden"> unread</span></span>

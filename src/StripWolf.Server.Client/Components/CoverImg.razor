@@ -1,0 +1,10 @@
+@* A cover image. Without a URL (the book or series has no cover) the browser asks for nothing: the img has no src and the class
+   img-missing, as an image that failed to load. *@
+<img src="@Src" class="@(Src is null ? "img-missing" : null)" @attributes="Attributes" />
+
+@code {
+    /// <summary>The cover URL (<see cref="Services.LiveUpdates.Cover"/>, <see cref="Services.LiveUpdates.CoverUrl"/>), null without a cover</summary>
+    [Parameter] public string? Src { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+}

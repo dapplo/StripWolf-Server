@@ -45,31 +45,30 @@ public static class SseEndpoints
             // headers and a first comment go out now, so the client (and every proxy) sees the stream open before the first event
             await writer.WriteAsync(OpenComment, lifetime.Token);
 
-            // The keep-alive wait is a race of the pending read with a delay, not a cancelled read: a cancellation throws, and an open
-            // stream would then throw every 30 s (debugger noise, a stack trace each time). The read stays pending across keep-alives.
+            // The waits are races, not cancelled reads: a cancellation throws, and an open stream would throw at every keep-alive
+            // (every 30 s) and at its end (debugger noise, a stack trace each time). The read stays pending across keep-alives and is
+            // never cancelled; the end of the stream (client gone, lifetime, shutdown) completes a task of its own.
+            var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var endRegistration = lifetime.Token.Register(static state => ((TaskCompletionSource)state!).TrySetResult(), ended);
             Task<bool>? read = null;
             while (true)
             {
-                read ??= subscriber.Reader.WaitToReadAsync(lifetime.Token).AsTask();
+                read ??= subscriber.Reader.WaitToReadAsync(CancellationToken.None).AsTask();
                 if (!read.IsCompleted)
                 {
-                    using var delay = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+                    using var delay = new CancellationTokenSource();
                     var keepAlive = Task.Delay(hub.KeepAlive, delay.Token);
-                    var first = await Task.WhenAny(read, keepAlive);
+                    var first = await Task.WhenAny(read, keepAlive, ended.Task);
                     delay.Cancel();
-                    if (first != read)
+                    if (first == ended.Task)
                     {
-                        if (lifetime.IsCancellationRequested)
-                        {
-                            break;
-                        }
+                        break; // the client went away, the stream reached its lifetime or the server stops
+                    }
+                    if (first == keepAlive)
+                    {
                         await writer.WriteAsync(KeepAliveComment, lifetime.Token);
                         continue;
                     }
-                }
-                if (!read.IsCompletedSuccessfully)
-                {
-                    break; // the client went away, the stream reached its lifetime or the server stops
                 }
                 var more = read.Result;
                 read = null;
