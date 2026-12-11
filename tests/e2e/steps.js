@@ -243,7 +243,10 @@ step('series-page', async (state) => {
   assert.ok(meta.includes('science fiction'), meta);
   assert.ok(meta.includes('Ada Long-Name'), meta);
   assert.ok(meta.includes('Wolf Universe'), 'collection from SeriesGroup: ' + meta);
-  assert.equal(await page.locator('section[aria-labelledby=books-head] .card').count(), 5);
+  // the header shows while the books load (skeleton cards, aria-hidden); then the five books
+  const bookCards = page.locator('section[aria-labelledby=books-head] .card:not([aria-hidden])');
+  await waitFor(async () => (await bookCards.count()) === 5, 'the five books of the series');
+  assert.equal(await page.locator('section[aria-labelledby=books-head] .card[aria-hidden]').count(), 0);
   await waitFor(() => imagesLoaded(page, '.detail .cover img, section[aria-labelledby=books-head] .cover img'), 'series covers');
   await assertCoversWhole(page, '.detail .cover img, section[aria-labelledby=books-head] .cover img', 'series page', 6);
   await shot(page, 'series');
@@ -1418,7 +1421,7 @@ step('live-updates', async (state) => {
   // a book that appears during a session shows up without a reload: for the admin and for the child who may see the library
   const page = state.page;
   const series = (await api(page, 'GET', `/api/v1/series?library_id=${state.kidsLibrary}&unpaged=true`)).json.content[0];
-  const books = 'section[aria-labelledby=books-head] .card';
+  const books = 'section[aria-labelledby=books-head] .card:not([aria-hidden])';
   const opened = [];
   const kidPage = await newPage(state.browser, 'kid-live');
   await signIn(kidPage, reader);
