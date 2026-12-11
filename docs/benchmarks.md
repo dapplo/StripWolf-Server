@@ -34,7 +34,7 @@ Where Komga is ahead:
 | | Komga | StripWolf Server |
 |---|---|---|
 | Startup until the API answers | 10.1 s | 0.18 s |
-| Idle memory (RSS) 10 s after startup | 535 MiB | 66 MiB |
+| Idle memory (RSS) 10 s after startup | 535 MiB | 66 MiB (51 MiB since the idle memory work, see "Idle memory") |
 | Rescan, nothing changed | 0.50 s, 1.15 s CPU | 0.22 s, 0.12 s CPU |
 | Rescan, 1 % of the books changed and 1 % added | 32.8 s, 38.1 s CPU | 1.2 s, 1.8 s CPU |
 | Series list page, p50 / p95 | 6.7 / 11.4 ms | 3.7 / 5.2 ms |
@@ -90,6 +90,93 @@ Before this work a first scan of the same library took 176 s (164 s in the repet
 
 With `ImageWorkers=4` (default 2) the scan takes 25 s at the same peak memory; the default stays at 2 to leave room for
 readers on a small NAS.
+
+## Idle memory
+
+Measured on 2026-12-11 on the same machine and library, with `bench.py --mem` (runs `idle-before-large` and `idle-after-large`;
+the timing pairs `-t2` and `-t3`). Every number is MiB. **RSS** counts every resident page, also pages of files the kernel can drop
+and read again (the binary's code); **PSS** divides shared pages among the processes that map them; **private dirty** is what the
+process alone holds and the kernel cannot give to anyone else without swap. Private dirty is the honest cost on a NAS.
+
+### Before and after
+
+"Settled" is 20 s after the last request of a phase; the phases run one after another on one server.
+
+| Moment | Before: RSS / PSS / private dirty | After: RSS / PSS / private dirty |
+|---|---|---|
+| Fresh start, unclaimed, 10 s | 58.6 / 56.7 / 29.7 | 50.9 / 49.0 / 22.5 |
+| Fresh start, unclaimed, after the first idle trim (100 s) | 59.5 / 57.5 / 29.5 | 48.3 / 46.3 / 19.2 |
+| Claimed, first scan of 3,067 books done, settled | 100.1 / 95.9 / 74.1 | 78.8 / 76.8 / 56.6 |
+| Rescan (nothing changed), settled | 129.9 / 125.7 / 103.7 | 78.3 / 76.3 / 55.5 |
+| 1,500 requests (series pages, page images, covers), settled | 235.4 / 231.3 / 207.9 | 92.2 / 90.2 / 66.9 |
+| Rescan with 1 % changed and 1 % new books, settled | 238.8 / 234.6 / 211.4 | 116.3 / 114.3 / 90.7 |
+| Reading: 100 pages, 20 page thumbnails, a PNG conversion, 5 PDF pages rendered by PDFium, the PDF converted again, settled | 249.4 / 245.3 / 221.5 | 116.7 / 114.7 / 90.6 |
+| … then 2 minutes idle | 229.5 / 225.3 / 201.5 | 53.6 / 51.6 / 27.5 |
+| … then 10 minutes idle | 229.5 / 225.4 / 201.5 | 54.0 / 52.0 / 27.9 |
+| Restart on the same data (claimed, one library, startup scan), 10 s | 154.2 / 150.2 / 121.3 | 95.6 / 93.7 / 63.6 |
+| … 2 minutes later | 151.5 / 149.5 / 118.4 | 56.5 / 54.5 / 24.4 |
+
+Peak RSS of the first scan: 165 MiB before, 114 to 119 MiB after. The fresh-start rows were measured separately (`memmap.py`,
+same binaries, empty data folder).
+
+Before, the server never gave anything back: after a scan and some reading it stayed at 230 MiB for good, and a restart only went
+back to 150 MiB because the startup scan grew it again.
+
+### Where the idle memory goes
+
+After the workload above and 10 idle minutes:
+
+| Part | Before: RSS / private dirty | After: RSS / private dirty | What it is |
+|---|---|---|---|
+| GC heap | 158.5 / 158.5 | 11.3 / 11.3 | Managed objects. After: the live objects after a compacting collection (5.9 MiB on a fresh start, for example dependency injection, the 330 endpoints of the browser client's files and the API, Kestrel and logging; the rest is state of the work done, such as in-memory caches) |
+| Native heap (glibc) | 31.4 / 31.4 | 5.0 / 5.0 | SQLite's two remaining connections, PDFium's state after its first use, zlib, OpenSSL (2.3 MiB on a fresh start) |
+| Binary: code and read-only data | 20.1 / 0 | 18.8 / 0 | The executable's pages that were touched (of 37 MB). Clean and file-backed: the kernel drops them under memory pressure and reads them again when needed. Counted in RSS and PSS, not in private dirty |
+| Binary: .bss and .hydrated | 10.2 / 10.2 | 9.8 / 9.8 | Native AOT's runtime data structures (type and method tables), written at startup from a compressed form in the binary. A fixed cost that grows with the amount of code compiled in |
+| System libraries | 5.5 / 0.5 | 5.1 / 0.5 | libc, libm, libstdc++, libssl/libcrypto (hashing). Shared with every other process that uses them (PSS 1.4 to 3.1 here) |
+| libpdfium, libe_sqlite3 | 2.7 / 0.1 | 2.6 / 0.1 | Their code pages, file-backed like the binary's |
+| Thread stacks, other | 0.5 / 0.5 | 0.9 / 0.9 | 10 to 12 threads |
+
+What remains in private dirty (28 MiB) is the hydrated runtime data (10), the live managed heap (11), the native heap (5) and small
+change. The 19 to 25 MiB of code pages are not memory the server takes from other programs; on a NAS under pressure the kernel
+reclaims them first.
+
+### What changed
+
+| Change | Effect | Cost |
+|---|---|---|
+| **Idle trimmer** (`StripWolf:IdleTrimSeconds`, default 60; see `docs/architecture.md`, "Memory"): after a minute without requests and background work it closes unused archives, releases ImageSharp's pool, closes idle database readers but one and shrinks SQLite's caches, runs one compacting collection and `malloc_trim` | 109 → 54 MiB RSS, 83 → 28 MiB private dirty after the workload (`idle-after-large-notrim` vs `idle-after-large`); restart 96 → 57 MiB | Once per idle period: one blocking full collection of a small heap (about 40 ms here) plus the trim. A request arriving in that moment waits for it; nothing runs while work is in flight. The next request opens a database connection again, and a page request its archive |
+| **Gen0 budget at most 4 MiB** (`System.GC.Gen0MaxBudget`). The non-concurrent workstation GC allows up to 200 MiB between gen0 collections (and on this machine its starting budget, derived from the 260 MiB L3 cache, is just as large); the GC keeps that much committed, so 1,500 requests grew the GC heap to 150 MiB with almost no collection | Fresh start 56.5 → 51.9 MiB RSS; after the 1,500 requests 229 → 109 MiB, peak of the first scan 168 → 137 MiB (measured without the arena limit) | More frequent gen0 collections; scan and request times unchanged (below) |
+| **Two glibc malloc arenas** (`mallopt(M_ARENA_MAX, 2)` at startup unless `MALLOC_ARENA_MAX` is set; the default allows 8 per core) | After the trim the native heap is 5 MiB instead of 20 (`idle-after-large-arenas32`, `MALLOC_ARENA_MAX=32`); settled values 7 to 15 MiB lower, scan peak 126 → 114 MiB | None measured (scan 34.3 s with 32 arenas, 33.7 to 36.2 s with 2) |
+| **No EventSource/EventPipe, no config file watcher** (`EventSourceSupport=false`; `appsettings.json` is read once) | Fresh start 60.2 → 56.5 MiB RSS, 2 threads fewer, binary 2.2 MB smaller | `dotnet-counters`/`dotnet-trace` cannot attach. OpenTelemetry was checked with an OTLP receiver: logs, metrics (with the runtime's `dotnet.gc.*`) and traces still arrive |
+
+### Scan and request times
+
+| Run (3 each, alternating) | First scan wall / CPU | Rescan unchanged | Rescan 1 % | Page image p50 / p95 | Cover p50 / p95 | Series page p50 / p95 |
+|---|---|---|---|---|---|---|
+| Before | 33.6, 36.3, 35.3 s / 79, 97, 93 s | 0.22 s | 1.11 to 1.22 s | 2.1 to 3.0 / 4.0 to 5.5 ms | 1.2 to 1.3 / 1.5 to 1.8 ms | 3.1 to 3.6 / 3.9 to 4.8 ms |
+| After | 33.7, 36.2, 33.7 s / 80, 95, 89 s | 0.22 s | 1.11 to 1.22 s | 2.0 to 2.7 / 4.2 to 5.2 ms | 1.3 to 1.4 / 1.6 to 2.0 ms | 3.1 to 3.3 / 4.0 to 4.6 ms |
+
+Within the noise of this VM (the same binary varies by 3 s between runs).
+
+### Tried and not kept
+
+- **Concurrent GC** (`DOTNET_gcConcurrent=1`): it limits gen0 to 6 MiB only on machines with small caches; here the budget stayed
+  large and the heap grew the same (and it adds a background GC thread). The explicit gen0 limit does it on every machine.
+- **`OptimizationPreference=Size`**: the binary is 1 MB smaller, the resident memory is the same within the noise. Not worth a
+  slower build of the code.
+- **`StackTraceSupport=false`, `UseSystemResourceKeys=true`** (not tried): their data are only read when an exception is formatted,
+  so they should cost no resident memory, and they would take method names and messages out of the logs.
+- **`DOTNET_GCgen0MaxBudget`**: Native AOT ignores this spelling; the setting is `GCGen0MaxBudget` (environment) or
+  `System.GC.Gen0MaxBudget` (runtime configuration, used here).
+- **A smaller SQLite cache**: the trimmer empties the caches when idle; during work the 4 MiB per connection keep queries fast.
+
+### Limits
+
+- This VM's 260 MiB L3 cache makes the runtime's default gen0 budget extreme; on a NAS processor with a few MiB of cache the
+  "before" numbers would have been lower between collections, but the budget may still grow to 200 MiB when little survives. With the
+  limit both behave the same.
+- The trimmer works when the server is idle: a client that sends a request more often than every `IdleTrimSeconds` keeps it
+  from trimming (the memory then stays at the "settled" values above).
 
 ## Limits of this comparison
 

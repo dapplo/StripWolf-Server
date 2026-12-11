@@ -23,7 +23,7 @@
 
   <ItemGroup>
     <!-- At most 4 MiB of allocations between two gen0 collections. The default limit is up to 200 MiB for a workstation GC that
-         is not concurrent, and the GC keeps that much committed: a few hundred requests let the heap grow by 150 MiB. Collections
+         is not concurrent, and the GC keeps that much committed: 1,500 requests let the heap grow to 150 MiB. Collections
          of a small heap are cheap (see docs/benchmarks.md, "Idle memory"). -->
     <RuntimeHostConfigurationOption Include="System.GC.Gen0MaxBudget" Value="4194304" />
   </ItemGroup>

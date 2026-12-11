@@ -264,7 +264,7 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
 
 - **Garbage collector**: workstation GC, not concurrent (no background GC thread), with a gen0 budget of at most 4 MiB
   (`System.GC.Gen0MaxBudget` in the project file). The runtime's own limit for this GC mode is up to 200 MiB, and the GC keeps a
-  budget's worth of memory committed; with it a few hundred requests grew the heap by 150 MiB that stayed.
+  budget's worth of memory committed; with it 1,500 requests grew the heap to 150 MiB, which stayed.
 - **Native heap**: glibc is limited to two malloc arenas at startup (`Infrastructure/NativeHeap.cs`, unless `MALLOC_ARENA_MAX`
   is set); the default of eight per core leaves freed memory of SQLite, ImageSharp, zlib and PDFium spread over many arenas.
 - **Idle trimmer** (`Infrastructure/IdleTrimmer.cs`): requests (a middleware first in the pipeline) and background work (each

@@ -1,0 +1,1783 @@
+{
+ "label": "idle-after-large",
+ "server": "stripwolf",
+ "library": "/var/tmp/bench-lib-large",
+ "libinfo": {
+  "cbz": 3000,
+  "pdf": 30,
+  "epub_comic": 30,
+  "epub_text": 7,
+  "series_folders": 303,
+  "seconds": 43.3
+ },
+ "taskset": null,
+ "xmx": null,
+ "env": [],
+ "phases": {
+  "startup": {
+   "wall_s": 0.14,
+   "cpu_s": 0.11,
+   "idle_rss_mib": 55.6,
+   "threads": 12
+  },
+  "first_scan": {
+   "wall_s": 33.72,
+   "cpu_s": 79.91,
+   "peak_rss_mib": 114.0,
+   "rss_end_mib": 78.6,
+   "vmhwm_mib": 114.5,
+   "threads": 16,
+   "read_mib": 14472.0,
+   "rchar_mib": 17133.4,
+   "write_mib": 1376.5,
+   "cpu_tail_10s": 0.0,
+   "rss_settled_mib": 78.8
+  },
+  "rescan_unchanged": {
+   "wall_s": 0.22,
+   "cpu_s": 0.12,
+   "peak_rss_mib": 78.2,
+   "rss_end_mib": 78.2,
+   "vmhwm_mib": 114.5,
+   "threads": 12,
+   "read_mib": 10.6,
+   "rchar_mib": 3.7,
+   "write_mib": 0.0,
+   "cpu_tail_10s": 0.0
+  },
+  "rescan_changed": {
+   "wall_s": 1.11,
+   "cpu_s": 1.79,
+   "peak_rss_mib": 121.8,
+   "rss_end_mib": 116.3,
+   "vmhwm_mib": 122.3,
+   "threads": 15,
+   "read_mib": 374.6,
+   "rchar_mib": 400.5,
+   "write_mib": 55.3,
+   "cpu_tail_10s": 0.0
+  },
+  "reading": {
+   "wall_s": 1.32,
+   "cpu_s": 1.33,
+   "peak_rss_mib": 120.0,
+   "rss_end_mib": 127.8,
+   "vmhwm_mib": 127.8,
+   "threads": 13,
+   "read_mib": 26.2,
+   "rchar_mib": 33.9,
+   "write_mib": 2.7
+  },
+  "restart": {
+   "wall_s": 0.21,
+   "cpu_s": 0.22,
+   "idle_rss_mib": 95.6,
+   "threads": 13
+  }
+ },
+ "states": {
+  "first_scan": {
+   "books": 3067,
+   "pending": 0,
+   "unhashed": 0,
+   "ready": 3060,
+   "thumbs": 3060,
+   "conv_waiting": 0,
+   "conv_running": false,
+   "pinned": 60
+  },
+  "rescan_unchanged": {
+   "books": 3067,
+   "pending": 0,
+   "unhashed": 0,
+   "ready": 3060,
+   "thumbs": 3060,
+   "conv_waiting": 0,
+   "conv_running": false,
+   "pinned": 60
+  },
+  "rescan_changed": {
+   "books": 3097,
+   "pending": 0,
+   "unhashed": 0,
+   "ready": 3090,
+   "thumbs": 3090,
+   "conv_waiting": 0,
+   "conv_running": false,
+   "pinned": 60
+  }
+ },
+ "calibration_s": 0.486,
+ "page_cache_dropped": true,
+ "memory": {
+  "startup_10s": {
+   "rss_mib": 55.6,
+   "pss_mib": 53.8,
+   "private_dirty_mib": 26.0,
+   "anonymous_mib": 26.0,
+   "file_mib": 29.6,
+   "threads": 12,
+   "groups": {
+    "binary code (file)": {
+     "rss": 22.4,
+     "pss": 22.4,
+     "private_dirty": 0.0
+    },
+    "binary data (file)": {
+     "rss": 0.5,
+     "pss": 0.5,
+     "private_dirty": 0.2
+    },
+    "binary .bss/.hydrated": {
+     "rss": 9.7,
+     "pss": 9.7,
+     "private_dirty": 9.7
+    },
+    "native heap": {
+     "rss": 2.6,
+     "pss": 2.6,
+     "private_dirty": 2.6
+    },
+    "stacks": {
+     "rss": 0.1,
+     "pss": 0.1,
+     "private_dirty": 0.1
+    },
+    "libpdfium": {
+     "rss": 0.6,
+     "pss": 0.6,
+     "private_dirty": 0.1
+    },
+    "anon other": {
+     "rss": 0.5,
+     "pss": 0.5,
+     "private_dirty": 0.5
+    },
+    "system .so": {
+     "rss": 5.8,
+     "pss": 3.9,
+     "private_dirty": 0.5
+    },
+    "GC heap": {
+     "rss": 12.2,
+     "pss": 12.2,
+     "private_dirty": 12.2
+    },
+    "libe_sqlite3": {
+     "rss": 1.1,
+     "pss": 1.1,
+     "private_dirty": 0.0
+    },
+    "files": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    },
+    "kernel": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    }
+   }
+  },
+  "first_scan_settled": {
+   "rss_mib": 78.8,
+   "pss_mib": 76.8,
+   "private_dirty_mib": 56.6,
+   "anonymous_mib": 56.6,
+   "file_mib": 22.2,
+   "threads": 12,
+   "groups": {
+    "binary code (file)": {
+     "rss": 15.2,
+     "pss": 15.2,
+     "private_dirty": 0.0
+    },
+    "binary data (file)": {
+     "rss": 0.3,
+     "pss": 0.3,
+     "private_dirty": 0.2
+    },
+    "binary .bss/.hydrated": {
+     "rss": 9.8,
+     "pss": 9.8,
+     "private_dirty": 9.8
+    },
+    "native heap": {
+     "rss": 23.2,
+     "pss": 23.2,
+     "private_dirty": 23.2
+    },
+    "stacks": {
+     "rss": 0.2,
+     "pss": 0.2,
+     "private_dirty": 0.2
+    },
+    "libpdfium": {
+     "rss": 1.5,
+     "pss": 1.5,
+     "private_dirty": 0.1
+    },
+    "anon other": {
+     "rss": 0.7,
+     "pss": 0.7,
+     "private_dirty": 0.7
+    },
+    "system .so": {
+     "rss": 4.9,
+     "pss": 2.9,
+     "private_dirty": 0.5
+    },
+    "GC heap": {
+     "rss": 21.9,
+     "pss": 21.9,
+     "private_dirty": 21.9
+    },
+    "libe_sqlite3": {
+     "rss": 1.0,
+     "pss": 1.0,
+     "private_dirty": 0.0
+    },
+    "files": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    },
+    "kernel": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    }
+   }
+  },
+  "rescan_settled": {
+   "rss_mib": 78.3,
+   "pss_mib": 76.3,
+   "private_dirty_mib": 55.5,
+   "anonymous_mib": 55.5,
+   "file_mib": 22.8,
+   "threads": 13,
+   "groups": {
+    "binary code (file)": {
+     "rss": 15.8,
+     "pss": 15.8,
+     "private_dirty": 0.0
+    },
+    "binary data (file)": {
+     "rss": 0.3,
+     "pss": 0.3,
+     "private_dirty": 0.2
+    },
+    "binary .bss/.hydrated": {
+     "rss": 9.8,
+     "pss": 9.8,
+     "private_dirty": 9.8
+    },
+    "native heap": {
+     "rss": 23.6,
+     "pss": 23.6,
+     "private_dirty": 23.6
+    },
+    "stacks": {
+     "rss": 0.2,
+     "pss": 0.2,
+     "private_dirty": 0.2
+    },
+    "libpdfium": {
+     "rss": 1.5,
+     "pss": 1.5,
+     "private_dirty": 0.1
+    },
+    "anon other": {
+     "rss": 0.7,
+     "pss": 0.7,
+     "private_dirty": 0.7
+    },
+    "system .so": {
+     "rss": 4.9,
+     "pss": 2.9,
+     "private_dirty": 0.5
+    },
+    "GC heap": {
+     "rss": 20.5,
+     "pss": 20.5,
+     "private_dirty": 20.5
+    },
+    "libe_sqlite3": {
+     "rss": 1.0,
+     "pss": 1.0,
+     "private_dirty": 0.0
+    },
+    "files": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    },
+    "kernel": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    }
+   }
+  },
+  "latency_settled": {
+   "rss_mib": 92.2,
+   "pss_mib": 90.2,
+   "private_dirty_mib": 66.9,
+   "anonymous_mib": 66.9,
+   "file_mib": 25.3,
+   "threads": 11,
+   "groups": {
+    "binary code (file)": {
+     "rss": 18.3,
+     "pss": 18.3,
+     "private_dirty": 0.0
+    },
+    "binary data (file)": {
+     "rss": 0.3,
+     "pss": 0.3,
+     "private_dirty": 0.2
+    },
+    "binary .bss/.hydrated": {
+     "rss": 9.8,
+     "pss": 9.8,
+     "private_dirty": 9.8
+    },
+    "native heap": {
+     "rss": 26.9,
+     "pss": 26.9,
+     "private_dirty": 26.9
+    },
+    "stacks": {
+     "rss": 0.2,
+     "pss": 0.2,
+     "private_dirty": 0.2
+    },
+    "libpdfium": {
+     "rss": 1.5,
+     "pss": 1.5,
+     "private_dirty": 0.1
+    },
+    "anon other": {
+     "rss": 0.7,
+     "pss": 0.7,
+     "private_dirty": 0.7
+    },
+    "system .so": {
+     "rss": 4.9,
+     "pss": 2.9,
+     "private_dirty": 0.5
+    },
+    "GC heap": {
+     "rss": 28.5,
+     "pss": 28.5,
+     "private_dirty": 28.5
+    },
+    "libe_sqlite3": {
+     "rss": 1.0,
+     "pss": 1.0,
+     "private_dirty": 0.0
+    },
+    "files": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    },
+    "kernel": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    }
+   }
+  },
+  "rescan_changed_settled": {
+   "rss_mib": 116.3,
+   "pss_mib": 114.3,
+   "private_dirty_mib": 90.7,
+   "anonymous_mib": 90.7,
+   "file_mib": 25.6,
+   "threads": 12,
+   "groups": {
+    "binary code (file)": {
+     "rss": 18.5,
+     "pss": 18.5,
+     "private_dirty": 0.0
+    },
+    "binary data (file)": {
+     "rss": 0.3,
+     "pss": 0.3,
+     "private_dirty": 0.2
+    },
+    "binary .bss/.hydrated": {
+     "rss": 9.8,
+     "pss": 9.8,
+     "private_dirty": 9.8
+    },
+    "native heap": {
+     "rss": 28.3,
+     "pss": 28.3,
+     "private_dirty": 28.3
+    },
+    "stacks": {
+     "rss": 0.2,
+     "pss": 0.2,
+     "private_dirty": 0.2
+    },
+    "libpdfium": {
+     "rss": 1.5,
+     "pss": 1.5,
+     "private_dirty": 0.1
+    },
+    "anon other": {
+     "rss": 0.7,
+     "pss": 0.7,
+     "private_dirty": 0.7
+    },
+    "system .so": {
+     "rss": 5.1,
+     "pss": 3.1,
+     "private_dirty": 0.5
+    },
+    "GC heap": {
+     "rss": 50.9,
+     "pss": 50.9,
+     "private_dirty": 50.9
+    },
+    "libe_sqlite3": {
+     "rss": 1.0,
+     "pss": 1.0,
+     "private_dirty": 0.0
+    },
+    "files": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    },
+    "kernel": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    }
+   }
+  },
+  "reading_settled": {
+   "rss_mib": 116.7,
+   "pss_mib": 114.7,
+   "private_dirty_mib": 90.6,
+   "anonymous_mib": 90.6,
+   "file_mib": 26.1,
+   "threads": 12,
+   "groups": {
+    "binary code (file)": {
+     "rss": 18.8,
+     "pss": 18.8,
+     "private_dirty": 0.0
+    },
+    "binary data (file)": {
+     "rss": 0.4,
+     "pss": 0.4,
+     "private_dirty": 0.2
+    },
+    "binary .bss/.hydrated": {
+     "rss": 9.8,
+     "pss": 9.8,
+     "private_dirty": 9.8
+    },
+    "native heap": {
+     "rss": 37.5,
+     "pss": 37.5,
+     "private_dirty": 37.5
+    },
+    "stacks": {
+     "rss": 0.2,
+     "pss": 0.2,
+     "private_dirty": 0.2
+    },
+    "libpdfium": {
+     "rss": 1.5,
+     "pss": 1.5,
+     "private_dirty": 0.1
+    },
+    "anon other": {
+     "rss": 0.7,
+     "pss": 0.7,
+     "private_dirty": 0.7
+    },
+    "system .so": {
+     "rss": 5.1,
+     "pss": 3.1,
+     "private_dirty": 0.5
+    },
+    "GC heap": {
+     "rss": 41.6,
+     "pss": 41.6,
+     "private_dirty": 41.6
+    },
+    "libe_sqlite3": {
+     "rss": 1.0,
+     "pss": 1.0,
+     "private_dirty": 0.0
+    },
+    "files": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    },
+    "kernel": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    }
+   }
+  },
+  "idle_1m": {
+   "rss_mib": 104.7,
+   "pss_mib": 102.7,
+   "private_dirty_mib": 78.6,
+   "anonymous_mib": 78.6,
+   "file_mib": 26.1,
+   "threads": 13,
+   "groups": {
+    "binary code (file)": {
+     "rss": 18.8,
+     "pss": 18.8,
+     "private_dirty": 0.0
+    },
+    "binary data (file)": {
+     "rss": 0.4,
+     "pss": 0.4,
+     "private_dirty": 0.2
+    },
+    "binary .bss/.hydrated": {
+     "rss": 9.8,
+     "pss": 9.8,
+     "private_dirty": 9.8
+    },
+    "native heap": {
+     "rss": 25.5,
+     "pss": 25.5,
+     "private_dirty": 25.5
+    },
+    "stacks": {
+     "rss": 0.2,
+     "pss": 0.2,
+     "private_dirty": 0.2
+    },
+    "libpdfium": {
+     "rss": 1.5,
+     "pss": 1.5,
+     "private_dirty": 0.1
+    },
+    "anon other": {
+     "rss": 0.7,
+     "pss": 0.7,
+     "private_dirty": 0.7
+    },
+    "system .so": {
+     "rss": 5.1,
+     "pss": 3.1,
+     "private_dirty": 0.5
+    },
+    "GC heap": {
+     "rss": 41.6,
+     "pss": 41.6,
+     "private_dirty": 41.6
+    },
+    "libe_sqlite3": {
+     "rss": 1.0,
+     "pss": 1.0,
+     "private_dirty": 0.0
+    },
+    "files": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    },
+    "kernel": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    }
+   }
+  },
+  "idle_2m": {
+   "rss_mib": 53.6,
+   "pss_mib": 51.6,
+   "private_dirty_mib": 27.5,
+   "anonymous_mib": 27.5,
+   "file_mib": 26.1,
+   "threads": 11,
+   "groups": {
+    "binary code (file)": {
+     "rss": 18.8,
+     "pss": 18.8,
+     "private_dirty": 0.0
+    },
+    "binary data (file)": {
+     "rss": 0.4,
+     "pss": 0.4,
+     "private_dirty": 0.2
+    },
+    "binary .bss/.hydrated": {
+     "rss": 9.8,
+     "pss": 9.8,
+     "private_dirty": 9.8
+    },
+    "native heap": {
+     "rss": 4.9,
+     "pss": 4.9,
+     "private_dirty": 4.9
+    },
+    "stacks": {
+     "rss": 0.2,
+     "pss": 0.2,
+     "private_dirty": 0.2
+    },
+    "libpdfium": {
+     "rss": 1.5,
+     "pss": 1.5,
+     "private_dirty": 0.1
+    },
+    "anon other": {
+     "rss": 0.7,
+     "pss": 0.7,
+     "private_dirty": 0.7
+    },
+    "system .so": {
+     "rss": 5.1,
+     "pss": 3.1,
+     "private_dirty": 0.5
+    },
+    "GC heap": {
+     "rss": 11.1,
+     "pss": 11.1,
+     "private_dirty": 11.1
+    },
+    "libe_sqlite3": {
+     "rss": 1.1,
+     "pss": 1.1,
+     "private_dirty": 0.0
+    },
+    "files": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    },
+    "kernel": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    }
+   }
+  },
+  "idle_5m": {
+   "rss_mib": 53.8,
+   "pss_mib": 51.8,
+   "private_dirty_mib": 27.7,
+   "anonymous_mib": 27.7,
+   "file_mib": 26.1,
+   "threads": 11,
+   "groups": {
+    "binary code (file)": {
+     "rss": 18.8,
+     "pss": 18.8,
+     "private_dirty": 0.0
+    },
+    "binary data (file)": {
+     "rss": 0.4,
+     "pss": 0.4,
+     "private_dirty": 0.2
+    },
+    "binary .bss/.hydrated": {
+     "rss": 9.8,
+     "pss": 9.8,
+     "private_dirty": 9.8
+    },
+    "native heap": {
+     "rss": 5.0,
+     "pss": 5.0,
+     "private_dirty": 5.0
+    },
+    "stacks": {
+     "rss": 0.2,
+     "pss": 0.2,
+     "private_dirty": 0.2
+    },
+    "libpdfium": {
+     "rss": 1.5,
+     "pss": 1.5,
+     "private_dirty": 0.1
+    },
+    "anon other": {
+     "rss": 0.7,
+     "pss": 0.7,
+     "private_dirty": 0.7
+    },
+    "system .so": {
+     "rss": 5.1,
+     "pss": 3.1,
+     "private_dirty": 0.5
+    },
+    "GC heap": {
+     "rss": 11.1,
+     "pss": 11.1,
+     "private_dirty": 11.1
+    },
+    "libe_sqlite3": {
+     "rss": 1.1,
+     "pss": 1.1,
+     "private_dirty": 0.0
+    },
+    "files": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    },
+    "kernel": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    }
+   }
+  },
+  "idle_10m": {
+   "rss_mib": 54.0,
+   "pss_mib": 52.0,
+   "private_dirty_mib": 27.9,
+   "anonymous_mib": 27.9,
+   "file_mib": 26.1,
+   "threads": 12,
+   "groups": {
+    "binary code (file)": {
+     "rss": 18.8,
+     "pss": 18.8,
+     "private_dirty": 0.0
+    },
+    "binary data (file)": {
+     "rss": 0.4,
+     "pss": 0.4,
+     "private_dirty": 0.2
+    },
+    "binary .bss/.hydrated": {
+     "rss": 9.8,
+     "pss": 9.8,
+     "private_dirty": 9.8
+    },
+    "native heap": {
+     "rss": 5.0,
+     "pss": 5.0,
+     "private_dirty": 5.0
+    },
+    "stacks": {
+     "rss": 0.2,
+     "pss": 0.2,
+     "private_dirty": 0.2
+    },
+    "libpdfium": {
+     "rss": 1.5,
+     "pss": 1.5,
+     "private_dirty": 0.1
+    },
+    "anon other": {
+     "rss": 0.7,
+     "pss": 0.7,
+     "private_dirty": 0.7
+    },
+    "system .so": {
+     "rss": 5.1,
+     "pss": 3.1,
+     "private_dirty": 0.5
+    },
+    "GC heap": {
+     "rss": 11.3,
+     "pss": 11.3,
+     "private_dirty": 11.3
+    },
+    "libe_sqlite3": {
+     "rss": 1.1,
+     "pss": 1.1,
+     "private_dirty": 0.0
+    },
+    "files": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    },
+    "kernel": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    }
+   }
+  },
+  "restart_10s": {
+   "rss_mib": 95.6,
+   "pss_mib": 93.7,
+   "private_dirty_mib": 63.6,
+   "anonymous_mib": 63.6,
+   "file_mib": 32.0,
+   "threads": 13,
+   "groups": {
+    "binary code (file)": {
+     "rss": 24.7,
+     "pss": 24.7,
+     "private_dirty": 0.0
+    },
+    "binary data (file)": {
+     "rss": 0.5,
+     "pss": 0.5,
+     "private_dirty": 0.2
+    },
+    "binary .bss/.hydrated": {
+     "rss": 9.8,
+     "pss": 9.8,
+     "private_dirty": 9.8
+    },
+    "native heap": {
+     "rss": 10.5,
+     "pss": 10.5,
+     "private_dirty": 10.5
+    },
+    "anon other": {
+     "rss": 3.6,
+     "pss": 3.6,
+     "private_dirty": 3.6
+    },
+    "stacks": {
+     "rss": 0.2,
+     "pss": 0.2,
+     "private_dirty": 0.2
+    },
+    "libpdfium": {
+     "rss": 0.6,
+     "pss": 0.6,
+     "private_dirty": 0.1
+    },
+    "system .so": {
+     "rss": 5.9,
+     "pss": 4.0,
+     "private_dirty": 0.5
+    },
+    "libe_sqlite3": {
+     "rss": 1.1,
+     "pss": 1.1,
+     "private_dirty": 0.0
+    },
+    "GC heap": {
+     "rss": 38.6,
+     "pss": 38.6,
+     "private_dirty": 38.6
+    },
+    "files": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    },
+    "kernel": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    }
+   }
+  },
+  "restart_scanned": {
+   "rss_mib": 95.6,
+   "pss_mib": 93.7,
+   "private_dirty_mib": 63.6,
+   "anonymous_mib": 63.6,
+   "file_mib": 32.0,
+   "threads": 13,
+   "groups": {
+    "binary code (file)": {
+     "rss": 24.7,
+     "pss": 24.7,
+     "private_dirty": 0.0
+    },
+    "binary data (file)": {
+     "rss": 0.5,
+     "pss": 0.5,
+     "private_dirty": 0.2
+    },
+    "binary .bss/.hydrated": {
+     "rss": 9.8,
+     "pss": 9.8,
+     "private_dirty": 9.8
+    },
+    "native heap": {
+     "rss": 10.5,
+     "pss": 10.5,
+     "private_dirty": 10.5
+    },
+    "anon other": {
+     "rss": 3.6,
+     "pss": 3.6,
+     "private_dirty": 3.6
+    },
+    "stacks": {
+     "rss": 0.2,
+     "pss": 0.2,
+     "private_dirty": 0.2
+    },
+    "libpdfium": {
+     "rss": 0.6,
+     "pss": 0.6,
+     "private_dirty": 0.1
+    },
+    "system .so": {
+     "rss": 5.9,
+     "pss": 4.0,
+     "private_dirty": 0.5
+    },
+    "libe_sqlite3": {
+     "rss": 1.1,
+     "pss": 1.1,
+     "private_dirty": 0.0
+    },
+    "GC heap": {
+     "rss": 38.6,
+     "pss": 38.6,
+     "private_dirty": 38.6
+    },
+    "files": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    },
+    "kernel": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    }
+   }
+  },
+  "restart_settled": {
+   "rss_mib": 95.7,
+   "pss_mib": 93.8,
+   "private_dirty_mib": 63.6,
+   "anonymous_mib": 63.6,
+   "file_mib": 32.1,
+   "threads": 10,
+   "groups": {
+    "binary code (file)": {
+     "rss": 24.7,
+     "pss": 24.7,
+     "private_dirty": 0.0
+    },
+    "binary data (file)": {
+     "rss": 0.5,
+     "pss": 0.5,
+     "private_dirty": 0.2
+    },
+    "binary .bss/.hydrated": {
+     "rss": 9.8,
+     "pss": 9.8,
+     "private_dirty": 9.8
+    },
+    "native heap": {
+     "rss": 10.5,
+     "pss": 10.5,
+     "private_dirty": 10.5
+    },
+    "anon other": {
+     "rss": 3.6,
+     "pss": 3.6,
+     "private_dirty": 3.6
+    },
+    "stacks": {
+     "rss": 0.2,
+     "pss": 0.2,
+     "private_dirty": 0.2
+    },
+    "libpdfium": {
+     "rss": 0.6,
+     "pss": 0.6,
+     "private_dirty": 0.1
+    },
+    "system .so": {
+     "rss": 6.1,
+     "pss": 4.1,
+     "private_dirty": 0.5
+    },
+    "libe_sqlite3": {
+     "rss": 1.1,
+     "pss": 1.1,
+     "private_dirty": 0.0
+    },
+    "GC heap": {
+     "rss": 38.6,
+     "pss": 38.6,
+     "private_dirty": 38.6
+    },
+    "files": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    },
+    "kernel": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    }
+   }
+  },
+  "restart_idle_2m": {
+   "rss_mib": 56.5,
+   "pss_mib": 54.5,
+   "private_dirty_mib": 24.4,
+   "anonymous_mib": 24.4,
+   "file_mib": 32.1,
+   "threads": 10,
+   "groups": {
+    "binary code (file)": {
+     "rss": 24.7,
+     "pss": 24.7,
+     "private_dirty": 0.0
+    },
+    "binary data (file)": {
+     "rss": 0.5,
+     "pss": 0.5,
+     "private_dirty": 0.2
+    },
+    "binary .bss/.hydrated": {
+     "rss": 9.8,
+     "pss": 9.8,
+     "private_dirty": 9.8
+    },
+    "native heap": {
+     "rss": 3.1,
+     "pss": 3.1,
+     "private_dirty": 3.1
+    },
+    "stacks": {
+     "rss": 0.2,
+     "pss": 0.2,
+     "private_dirty": 0.2
+    },
+    "libpdfium": {
+     "rss": 0.6,
+     "pss": 0.6,
+     "private_dirty": 0.1
+    },
+    "anon other": {
+     "rss": 0.7,
+     "pss": 0.7,
+     "private_dirty": 0.7
+    },
+    "system .so": {
+     "rss": 6.1,
+     "pss": 4.1,
+     "private_dirty": 0.5
+    },
+    "libe_sqlite3": {
+     "rss": 1.1,
+     "pss": 1.1,
+     "private_dirty": 0.0
+    },
+    "GC heap": {
+     "rss": 9.8,
+     "pss": 9.8,
+     "private_dirty": 9.8
+    },
+    "files": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    },
+    "kernel": {
+     "rss": 0.0,
+     "pss": 0.0,
+     "private_dirty": 0.0
+    }
+   }
+  }
+ },
+ "data_after_first_scan": {
+  "total_mib": 334.3,
+  "db_mib": 18.0,
+  "thumbnails_mib": 59.8,
+  "converted_cache_mib": 256.5
+ },
+ "latency": {
+  "series_list_page": {
+   "p50_ms": 3.07,
+   "p95_ms": 3.99,
+   "max_ms": 5.01,
+   "avg_bytes": 44938
+  },
+  "book_page_image": {
+   "p50_ms": 2.03,
+   "p95_ms": 4.23,
+   "max_ms": 5.14,
+   "avg_bytes": 222727
+  },
+  "book_thumbnail": {
+   "p50_ms": 1.35,
+   "p95_ms": 1.76,
+   "max_ms": 3.49,
+   "avg_bytes": 18435
+  }
+ },
+ "mutation": {
+  "touched": 30,
+  "added": 30
+ },
+ "log_errors": 0,
+ "data_final": {
+  "total_mib": 331.1,
+  "db_mib": 14.2,
+  "thumbnails_mib": 60.4,
+  "converted_cache_mib": 256.5
+ },
+ "samples": [
+  [
+   0.0,
+   1.4,
+   0.0
+  ],
+  [
+   1.0,
+   95.6,
+   1.52
+  ],
+  [
+   2.0,
+   95.6,
+   1.52
+  ],
+  [
+   3.01,
+   95.6,
+   1.52
+  ],
+  [
+   4.01,
+   95.6,
+   1.52
+  ],
+  [
+   5.01,
+   95.6,
+   1.52
+  ],
+  [
+   6.01,
+   95.6,
+   1.52
+  ],
+  [
+   7.02,
+   95.6,
+   1.52
+  ],
+  [
+   8.02,
+   95.6,
+   1.52
+  ],
+  [
+   9.02,
+   95.6,
+   1.52
+  ],
+  [
+   10.02,
+   95.6,
+   1.52
+  ],
+  [
+   11.02,
+   95.6,
+   1.52
+  ],
+  [
+   12.03,
+   95.6,
+   1.52
+  ],
+  [
+   13.03,
+   95.6,
+   1.52
+  ],
+  [
+   14.03,
+   95.6,
+   1.52
+  ],
+  [
+   15.03,
+   95.6,
+   1.52
+  ],
+  [
+   16.03,
+   95.6,
+   1.52
+  ],
+  [
+   17.03,
+   95.6,
+   1.52
+  ],
+  [
+   18.04,
+   95.6,
+   1.52
+  ],
+  [
+   19.04,
+   95.6,
+   1.52
+  ],
+  [
+   20.04,
+   95.6,
+   1.52
+  ],
+  [
+   21.04,
+   95.7,
+   1.52
+  ],
+  [
+   22.04,
+   95.7,
+   1.52
+  ],
+  [
+   23.04,
+   95.7,
+   1.52
+  ],
+  [
+   24.04,
+   95.7,
+   1.52
+  ],
+  [
+   25.05,
+   95.7,
+   1.52
+  ],
+  [
+   26.05,
+   95.7,
+   1.52
+  ],
+  [
+   27.05,
+   95.7,
+   1.52
+  ],
+  [
+   28.05,
+   95.7,
+   1.52
+  ],
+  [
+   29.05,
+   95.7,
+   1.52
+  ],
+  [
+   30.05,
+   95.7,
+   1.52
+  ],
+  [
+   31.06,
+   92.8,
+   1.52
+  ],
+  [
+   32.06,
+   92.8,
+   1.52
+  ],
+  [
+   33.06,
+   92.8,
+   1.52
+  ],
+  [
+   34.06,
+   92.8,
+   1.52
+  ],
+  [
+   35.06,
+   92.8,
+   1.52
+  ],
+  [
+   36.06,
+   92.8,
+   1.52
+  ],
+  [
+   37.07,
+   92.8,
+   1.52
+  ],
+  [
+   38.07,
+   92.8,
+   1.52
+  ],
+  [
+   39.07,
+   92.8,
+   1.52
+  ],
+  [
+   40.07,
+   92.8,
+   1.52
+  ],
+  [
+   41.07,
+   92.8,
+   1.52
+  ],
+  [
+   42.07,
+   92.8,
+   1.52
+  ],
+  [
+   43.08,
+   92.8,
+   1.52
+  ],
+  [
+   44.08,
+   92.8,
+   1.52
+  ],
+  [
+   45.08,
+   92.8,
+   1.52
+  ],
+  [
+   46.08,
+   92.8,
+   1.52
+  ],
+  [
+   47.08,
+   92.8,
+   1.52
+  ],
+  [
+   48.08,
+   92.8,
+   1.52
+  ],
+  [
+   49.09,
+   92.8,
+   1.52
+  ],
+  [
+   50.09,
+   92.8,
+   1.52
+  ],
+  [
+   51.09,
+   92.8,
+   1.52
+  ],
+  [
+   52.09,
+   92.8,
+   1.52
+  ],
+  [
+   53.09,
+   92.8,
+   1.52
+  ],
+  [
+   54.1,
+   92.8,
+   1.52
+  ],
+  [
+   55.1,
+   92.8,
+   1.52
+  ],
+  [
+   56.1,
+   92.8,
+   1.52
+  ],
+  [
+   57.1,
+   92.8,
+   1.52
+  ],
+  [
+   58.1,
+   92.8,
+   1.52
+  ],
+  [
+   59.11,
+   92.8,
+   1.52
+  ],
+  [
+   60.11,
+   92.8,
+   1.53
+  ],
+  [
+   61.11,
+   92.8,
+   1.53
+  ],
+  [
+   62.11,
+   92.8,
+   1.53
+  ],
+  [
+   63.11,
+   92.8,
+   1.53
+  ],
+  [
+   64.11,
+   92.8,
+   1.53
+  ],
+  [
+   65.11,
+   92.8,
+   1.53
+  ],
+  [
+   66.12,
+   92.8,
+   1.53
+  ],
+  [
+   67.12,
+   92.8,
+   1.53
+  ],
+  [
+   68.12,
+   92.8,
+   1.53
+  ],
+  [
+   69.12,
+   92.8,
+   1.53
+  ],
+  [
+   70.12,
+   92.8,
+   1.53
+  ],
+  [
+   71.12,
+   92.8,
+   1.53
+  ],
+  [
+   72.13,
+   92.8,
+   1.53
+  ],
+  [
+   73.13,
+   92.8,
+   1.53
+  ],
+  [
+   74.13,
+   92.8,
+   1.53
+  ],
+  [
+   75.13,
+   92.8,
+   1.53
+  ],
+  [
+   76.13,
+   92.8,
+   1.53
+  ],
+  [
+   77.13,
+   92.8,
+   1.53
+  ],
+  [
+   78.14,
+   92.8,
+   1.53
+  ],
+  [
+   79.14,
+   92.8,
+   1.53
+  ],
+  [
+   80.14,
+   92.8,
+   1.53
+  ],
+  [
+   81.14,
+   92.8,
+   1.53
+  ],
+  [
+   82.14,
+   92.8,
+   1.53
+  ],
+  [
+   83.15,
+   92.8,
+   1.53
+  ],
+  [
+   84.15,
+   92.8,
+   1.53
+  ],
+  [
+   85.15,
+   92.8,
+   1.53
+  ],
+  [
+   86.15,
+   92.8,
+   1.53
+  ],
+  [
+   87.15,
+   92.8,
+   1.53
+  ],
+  [
+   88.15,
+   92.8,
+   1.53
+  ],
+  [
+   89.16,
+   92.8,
+   1.53
+  ],
+  [
+   90.16,
+   56.4,
+   1.55
+  ],
+  [
+   91.16,
+   56.4,
+   1.55
+  ],
+  [
+   92.16,
+   56.4,
+   1.55
+  ],
+  [
+   93.17,
+   56.4,
+   1.55
+  ],
+  [
+   94.17,
+   56.4,
+   1.55
+  ],
+  [
+   95.17,
+   56.4,
+   1.55
+  ],
+  [
+   96.17,
+   56.4,
+   1.55
+  ],
+  [
+   97.17,
+   56.4,
+   1.55
+  ],
+  [
+   98.17,
+   56.4,
+   1.55
+  ],
+  [
+   99.18,
+   56.4,
+   1.55
+  ],
+  [
+   100.18,
+   56.4,
+   1.55
+  ],
+  [
+   101.18,
+   56.4,
+   1.55
+  ],
+  [
+   102.18,
+   56.4,
+   1.55
+  ],
+  [
+   103.18,
+   56.4,
+   1.55
+  ],
+  [
+   104.18,
+   56.4,
+   1.55
+  ],
+  [
+   105.19,
+   56.4,
+   1.55
+  ],
+  [
+   106.19,
+   56.4,
+   1.55
+  ],
+  [
+   107.19,
+   56.4,
+   1.55
+  ],
+  [
+   108.19,
+   56.4,
+   1.55
+  ],
+  [
+   109.19,
+   56.4,
+   1.55
+  ],
+  [
+   110.2,
+   56.4,
+   1.55
+  ],
+  [
+   111.2,
+   56.4,
+   1.55
+  ],
+  [
+   112.2,
+   56.4,
+   1.55
+  ],
+  [
+   113.2,
+   56.4,
+   1.55
+  ],
+  [
+   114.2,
+   56.4,
+   1.55
+  ],
+  [
+   115.21,
+   56.4,
+   1.55
+  ],
+  [
+   116.21,
+   56.4,
+   1.55
+  ],
+  [
+   117.21,
+   56.4,
+   1.55
+  ],
+  [
+   118.21,
+   56.4,
+   1.55
+  ],
+  [
+   119.21,
+   56.4,
+   1.55
+  ],
+  [
+   120.22,
+   56.5,
+   1.55
+  ],
+  [
+   121.22,
+   56.5,
+   1.55
+  ],
+  [
+   122.22,
+   56.5,
+   1.55
+  ],
+  [
+   123.22,
+   56.5,
+   1.55
+  ],
+  [
+   124.22,
+   56.5,
+   1.55
+  ],
+  [
+   125.23,
+   56.5,
+   1.55
+  ],
+  [
+   126.23,
+   56.5,
+   1.55
+  ],
+  [
+   127.23,
+   56.5,
+   1.55
+  ],
+  [
+   128.23,
+   56.5,
+   1.55
+  ],
+  [
+   129.24,
+   56.5,
+   1.55
+  ]
+ ]
+}
