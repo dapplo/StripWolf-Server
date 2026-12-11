@@ -34,6 +34,18 @@ public sealed class StripWolfOptions
     public int ImageWorkers { get; set; } = 2;
 
     /// <summary>
+    /// Books a scan analyzes at the same time (reading the file, hashing it, parsing ComicInfo; their cover thumbnails still share
+    /// the <see cref="ImageWorkers"/> slots). 0: the number of processors, at most 4.
+    /// </summary>
+    public int ScanWorkers { get; set; }
+
+    /// <summary>The effective number of <see cref="ScanWorkers"/></summary>
+    public int EffectiveScanWorkers => ScanWorkersFor(Environment.ProcessorCount);
+
+    /// <summary><see cref="ScanWorkers"/> on a machine with <paramref name="processors"/> processors (at most 16 when set)</summary>
+    public int ScanWorkersFor(int processors) => ScanWorkers > 0 ? Math.Min(ScanWorkers, 16) : Math.Clamp(processors, 1, 4);
+
+    /// <summary>
     /// When not empty, library roots must be inside one of these folders. When empty, any existing folder outside the data folder
     /// is allowed.
     /// </summary>

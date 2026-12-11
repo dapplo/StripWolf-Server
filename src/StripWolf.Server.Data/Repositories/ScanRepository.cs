@@ -496,9 +496,10 @@ public sealed class ScanRepository(Database database)
 
     /// <summary>
     /// Applies metadata read from the book file, field by field unless locked. An imported number/numberSort is kept on later
-    /// renumbering. Refreshes the series aggregates. false when the book does not exist.
+    /// renumbering. Refreshes the series aggregates unless <paramref name="refreshSeries"/> is false (a scan analyzing many books of
+    /// a series refreshes them once afterwards with <see cref="RefreshSeriesAggregatesAsync"/>). false when the book does not exist.
     /// </summary>
-    public Task<bool> ApplyBookMetadataAsync(string bookId, BookMetadataInput input, CancellationToken cancellationToken = default)
+    public Task<bool> ApplyBookMetadataAsync(string bookId, BookMetadataInput input, CancellationToken cancellationToken = default, bool refreshSeries = true)
     {
         return database.WriteAsync(session =>
         {
@@ -552,7 +553,7 @@ public sealed class ScanRepository(Database database)
             }
             Touch(session, bookId, now);
             Writes.IndexBook(session, bookId);
-            if (Writes.SeriesOfBook(session, bookId) is { } seriesId)
+            if (refreshSeries && Writes.SeriesOfBook(session, bookId) is { } seriesId)
             {
                 MetadataWrites.RefreshSeriesAggregates(session, seriesId);
             }
