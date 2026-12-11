@@ -14,7 +14,8 @@ text PDF, a comic EPUB and a text EPUB: the text books kept out of the catalogue
 note, "Download as CBZ" with the ComicInfo.xml and bookmarks checked, the original still sent by the Komga download, and
 the conversions ahead of time into the cache and the "Conversions" admin page, the library editor preselecting the writable
 library as conversion target, the library option `convertToCbz` storing CBZs in the writable library that supersede their sources,
-once), with
+once), solid archives (a library of a solid CB7 and a solid CBR: `media.solid`, the "Convert solid CBR and CB7 archives" switch on
+by default, both converted ahead of time, "Solid archive (converted)" on the book page, first and last page in the reader), with
 screenshots at 1280x800 and 390x844.
 
 Every step fails on a console error, a CSP violation, a failed request or an HTTP error that the step did not provoke on
@@ -26,7 +27,8 @@ It is not part of `dotnet test`: it needs a published server, a generated librar
 
 ```sh
 # 1. a library: 4 generated series (19 CBZ with ComicInfo, a manga, spreads, one book with a ComicInfo <Pages> list), the CBR/CB7 fixtures, a PDF without pages, and a kids library;
-#    plus /tmp/e2e-lib/upload-src (files for the upload step) and /tmp/e2e-lib/docs (PDFs and EPUBs, written with tests/Shared/TestDocuments.cs).
+#    plus /tmp/e2e-lib/upload-src (files for the upload step), /tmp/e2e-lib/docs (PDFs and EPUBs, written with tests/Shared/TestDocuments.cs)
+#    and /tmp/e2e-lib/solid (the solid CB7 and CBR fixtures).
 #    The run creates the writable library /tmp/e2e-lib/uploads itself.
 dotnet run --project tests/e2e/libgen -c Release -- /tmp/e2e-lib/comics /tmp/e2e-lib/kids tests/StripWolf.Server.Tests/Core/Fixtures
 

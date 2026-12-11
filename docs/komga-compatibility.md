@@ -55,7 +55,11 @@ unknown properties would be:
 
 Deliberate additions for PDF and EPUB (`docs/stripwolf-api.md`, "CBZ from PDF and EPUB"):
 
-- `MediaDto.contentKind` (last field): `COMIC`, `TEXT` or `UNKNOWN` for PDFs and EPUBs, `null` for comic archives.
+- `MediaDto.contentKind` (after Komga's fields): `COMIC`, `TEXT` or `UNKNOWN` for PDFs and EPUBs, `null` for comic archives.
+- `MediaDto.solid` (last field, bool): `true` for a solid RAR or 7z archive, which the server converts to CBZ like a PDF (pages are
+  read from the CBZ once it exists; the Komga page endpoints do not change). `LibraryDto.convertSolidArchives` (last field, bool,
+  default `true`; also in `LibraryCreationDto` (absent: `true`) and `LibraryUpdateDto` (absent keeps it)): convert them at all.
+  Unlike Komga's `convertToCbz` for archives, the original is never replaced or deleted.
 - `LibraryDto.convertToCbz` keeps Komga's name but means: store a CBZ of every PDF and comic EPUB of the library as a book that
   supersedes the original (Komga converts other archive formats to CBZ in place). New fields after `writable`:
   `convertTargetLibraryId` (string or `null`: the writable library the CBZs go to; `null` = next to the originals) and
@@ -65,7 +69,7 @@ Deliberate additions for PDF and EPUB (`docs/stripwolf-api.md`, "CBZ from PDF an
   and the CBZs have a writable place (`writable: true` or a valid `convertTargetLibraryId`), else `false`. Komga clients that send
   the field explicitly get exactly what they send.
 - Text books (`contentKind` `TEXT`) are not part of the catalogue unless the library has the StripWolf field
-  `includeTextBooks` (bool, last field of `LibraryDto`, default `false`; also in `LibraryCreationDto` and `LibraryUpdateDto`,
+  `includeTextBooks` (bool, after `convertTextBooks` in `LibraryDto`, default `false`; also in `LibraryCreationDto` and `LibraryUpdateDto`,
   absent keeps the value): the Komga API does not list, count, search or serve them (404 by id, except for admins), and a series of
   only text books does not exist for it. Komga lists them. `convertTextBooks` only has an effect when `includeTextBooks` is on.
   Unreadable and unsupported files stay listed with their `media.status`, as in Komga; admins see them on the ignored files list

@@ -14,7 +14,7 @@ using StripWolf.Server.Security;
 namespace StripWolf.Server.Endpoints;
 
 /// <summary>
-/// PDFs and comic EPUBs as CBZ (docs/stripwolf-api.md, "CBZ from PDF and EPUB"): <c>GET books/{id}/file?format=cbz</c> (200 with
+/// PDFs, comic EPUBs and solid RAR/7z archives as CBZ (docs/stripwolf-api.md, "CBZ from PDF and EPUB"): <c>GET books/{id}/file?format=cbz</c> (200 with
 /// the CBZ, or 202 while it is being made), <c>GET books/{id}/conversion</c> (state), <c>POST books/{id}/conversion</c> (start).
 /// Access is checked like every book request (a hidden book is a 404); downloading and starting a conversion need FILE_DOWNLOAD.
 /// </summary>
@@ -46,7 +46,7 @@ public static class ConversionEndpoints
             var book = await pages.ResolveAsync(id, user.Access, context.RequestAborted);
             if (!ConversionService.CanConvert(book.Info))
             {
-                throw new ApiException(StatusCodes.Status409Conflict, "Only PDFs and comic EPUBs can be converted to CBZ");
+                throw new ApiException(StatusCodes.Status409Conflict, "Only PDFs, comic EPUBs and solid RAR/7z archives can be converted to CBZ");
             }
             var status = conversions.Request(book.Info, ConversionPriority.Requested);
             context.Response.Headers.CacheControl = "no-store";
@@ -92,7 +92,7 @@ public static class ConversionEndpoints
         {
             throw new ApiException(StatusCodes.Status409Conflict, book.Info.ContentKind == "TEXT"
                 ? "This is a text book; it is not converted to CBZ"
-                : "Only PDFs and comic EPUBs can be converted to CBZ");
+                : "Only PDFs, comic EPUBs and solid RAR/7z archives can be converted to CBZ");
         }
         if (services.GetRequiredService<PdfPages>().ConvertedFile(book.Info) is { } file)
         {

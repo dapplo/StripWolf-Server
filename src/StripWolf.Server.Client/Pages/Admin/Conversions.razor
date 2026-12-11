@@ -30,6 +30,7 @@
                 <div class="conv-current">
                     <div class="conv-book">
                         <a href="@($"book/{current.BookId}")" class="file-name">@Name(current.Name)</a>
+                        @if (current.Source.Length > 0) { <span class="chip" data-testid="conversion-source">@Text.ConversionSource(current.Source)</span> }
                         <span class="chip">@Text.ConversionKind(current.Kind)</span>
                     </div>
                     <progress max="@Math.Max(1, current.PagesTotal)" value="@current.PagesDone" aria-label="@Text.PagesOf(current.PagesDone, current.PagesTotal)"></progress>
@@ -55,7 +56,7 @@
                     @foreach (var job in _overview.Next)
                     {
                         <li @key="job.BookId">
-                            <span class="conv-book"><a href="@($"book/{job.BookId}")" class="file-name">@Name(job.Name)</a> <span class="chip">@Text.ConversionKind(job.Kind)</span></span>
+                            <span class="conv-book"><a href="@($"book/{job.BookId}")" class="file-name">@Name(job.Name)</a> @if (job.Source.Length > 0) { <span class="chip" data-testid="conversion-source">@Text.ConversionSource(job.Source)</span> } <span class="chip">@Text.ConversionKind(job.Kind)</span></span>
                             <button type="button" class="btn small" disabled="@_busy" data-testid="convert-now" @onclick="() => ConvertNowAsync(job.BookId, job.Name)"><Icon Name="arrow-up" /> @Text.ConvertNow</button>
                         </li>
                     }
@@ -77,7 +78,7 @@
                         <li @key="failure.BookId">
                             <span class="conv-book">
                                 <a href="@($"book/{failure.BookId}")" class="file-name">@Name(failure.Name)</a>
-                                <span class="muted small">@Text.ConversionKind(failure.Kind) · @Text.DateAndTime(failure.Time)</span>
+                                <span class="muted small">@(failure.Source.Length > 0 ? Text.ConversionSource(failure.Source) + " · " : "")@Text.ConversionKind(failure.Kind) · @Text.DateAndTime(failure.Time)</span>
                                 <span class="small conv-reason">@failure.Reason</span>
                             </span>
                             <button type="button" class="btn small" disabled="@_busy" data-testid="retry" @onclick="() => ConvertNowAsync(failure.BookId, failure.Name)"><Icon Name="refresh" /> @Text.Retry</button>

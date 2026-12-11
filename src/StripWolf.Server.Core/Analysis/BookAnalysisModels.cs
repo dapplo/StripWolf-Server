@@ -164,4 +164,10 @@ public sealed class BookAnalysis
 
     /// <summary>The entry the cover is made from when it is not a page (the cover image of a text EPUB)</summary>
     public string? CoverEntryName { get; init; }
+
+    /// <summary>
+    /// True for solid RAR (RAR4 and RAR5) and solid 7-Zip archives: a page can only be decompressed after every entry before it, so
+    /// such books are converted to CBZ (see <see cref="IBookArchive.IsSolid"/>). False for every other format.
+    /// </summary>
+    public bool IsSolid { get; init; }
 }

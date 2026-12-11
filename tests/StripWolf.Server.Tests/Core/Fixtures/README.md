@@ -6,6 +6,10 @@ Small archives that cannot be created by the tests (there is no RAR writer, and 
 |---|---|---|
 | `comic.cbr`, `comic_solid.cbr` (RAR 5), `comic.cb7`, `comic_solid.cb7` | StripWolf `StripWolf.Core.Tests/TestData` (made by its `generate_fixtures.py`) | GPL-3.0, same owner |
 | `rar4.rar`, `rar4-encrypted.rar`, `7zip-encrypted.7z` | Komga `komga/src/test/resources/archives` | MIT, Copyright (c) 2019 Gauthier Roebroeck |
+| `rar4_solid.rar` (solid RAR 4) | SharpCompress `tests/TestArchives/Archives/Rar.solid.rar` (https://github.com/adamhathcock/sharpcompress, branch `master`, fetched 2026-12-10), unchanged | MIT, Copyright (c) 2014 Adam Hathcock |
 
 The StripWolf archives contain, in scrambled physical order: `page10.jpg` (300×450), `Thumbs.db`, `ComicInfo.xml`, `page2.png`
 (300×450), `page1.jpg` (300×450), `page3-4.jpg` (600×450), `notes.txt` and `__MACOSX/._page1.jpg`.
+
+`rar4_solid.rar` contains `тест.txt` (text), `exe/test.exe` (a small Windows executable, never extracted: it checks that the CBZ
+conversion keeps no executables), `jpg/test.jpg` (the only page) and three folders. `comic_solid.cbr` is the solid RAR 5 fixture.

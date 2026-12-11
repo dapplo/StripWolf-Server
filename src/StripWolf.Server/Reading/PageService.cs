@@ -136,11 +136,18 @@ public sealed class PageService(
 
         try
         {
-            using var lease = await archives.AcquireAsync(book.Path, book.Info.FileSize, book.Info.FileLastModified, FormatOf(book.Info), cancellationToken);
-            var entry = lease.Archive.FindEntry(page.FileName) ?? throw ApiException.NotFound("Book analysis failed");
-            await using var source = lease.Archive.OpenEntry(entry);
-            SetHeaders(context, book, page.Number, page.MediaType, etag);
-            await CopyAsync(source, response.Body, cancellationToken);
+            var (lease, entry) = await OpenPageAsync(book, page, cancellationToken);
+            using (lease)
+            {
+                await using var source = lease.Archive.OpenEntry(entry);
+                SetHeaders(context, book, page.Number, page.MediaType, etag);
+                await CopyAsync(source, response.Body, cancellationToken);
+            }
+            if (ConversionService.IsSolidArchive(book.Info))
+            {
+                // A solid archive is slow to read page by page: convert it in the background, later pages then come from the CBZ
+                await conversions.RequestForReaderAsync(book.Info, CancellationToken.None);
+            }
         }
         catch (Exception exception) when (exception is ArchiveException or InvalidDataException or NotSupportedException or FileNotFoundException)
         {
@@ -298,8 +305,8 @@ public sealed class PageService(
     {
         try
         {
-            using var lease = await archives.AcquireAsync(book.Path, book.Info.FileSize, book.Info.FileLastModified, FormatOf(book.Info), cancellationToken);
-            var entry = lease.Archive.FindEntry(page.FileName) ?? throw ApiException.NotFound("Book analysis failed");
+            var (lease, entry) = await OpenPageAsync(book, page, cancellationToken);
+            using var _ = lease;
             if (entry.Size > images.Options.MaxSourceBytes)
             {
                 throw ApiException.NotFound("The page is too large to convert");
@@ -314,6 +321,39 @@ public sealed class PageService(
             logger.LogWarning("Page {Page} of book {BookId} could not be read: {Reason}", page.Number, book.Info.Id, exception.Message);
             throw ApiException.NotFound("Book analysis failed");
         }
+    }
+
+    /// <summary>
+    /// The archive and entry a page is read from: for a solid archive its converted CBZ when that is in the cache (same bytes, no
+    /// decompressing of the pages before it), else the book's own file. The caller disposes the lease.
+    /// </summary>
+    private async Task<(ArchiveLease Lease, BookArchiveEntry Entry)> OpenPageAsync(ReadableBook book, BookPageInfo page, CancellationToken cancellationToken)
+    {
+        if (ConversionService.IsSolidArchive(book.Info) && pdfPages.ConvertedFile(book.Info) is { } cbz)
+        {
+            try
+            {
+                var file = new FileInfo(cbz);
+                var converted = await archives.AcquireAsync(cbz, file.Length, file.LastWriteTimeUtc, BookFormat.Cbz, cancellationToken);
+                if (converted.Archive.FindEntry(ConversionService.PageEntryName(page.Number, page.MediaType)) is { } convertedEntry)
+                {
+                    return (converted, convertedEntry);
+                }
+                converted.Dispose();
+            }
+            catch (Exception exception) when (exception is ArchiveException or InvalidDataException or IOException)
+            {
+                logger.LogWarning("The converted CBZ of book {BookId} is unreadable, it is dropped: {Reason}", book.Info.Id, exception.Message);
+                pdfPages.DropConverted(book.Info);
+            }
+        }
+        var lease = await archives.AcquireAsync(book.Path, book.Info.FileSize, book.Info.FileLastModified, FormatOf(book.Info), cancellationToken);
+        if (lease.Archive.FindEntry(page.FileName) is { } entry)
+        {
+            return (lease, entry);
+        }
+        lease.Dispose();
+        throw ApiException.NotFound("Book analysis failed");
     }
 
     private static async Task CopyAsync(Stream source, Stream destination, CancellationToken cancellationToken, long limit = long.MaxValue)

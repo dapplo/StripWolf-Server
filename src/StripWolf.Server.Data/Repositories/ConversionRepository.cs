@@ -2,15 +2,16 @@ using StripWolf.Server.Data.Sql;
 
 namespace StripWolf.Server.Data.Repositories;
 
-/// <summary>A PDF/EPUB of a library with <c>convertToCbz</c> that has no current CBZ yet (see <see cref="ConversionRepository.ListCandidatesAsync"/>)</summary>
+/// <summary>A PDF, EPUB or solid archive of a library that has no current CBZ yet (see <see cref="ConversionRepository.ListCandidatesAsync"/>)</summary>
 /// <param name="Stamp">The source file's state (size:modification time) the conversion is recorded with</param>
-public sealed record ConversionCandidate(string BookId, string SeriesId, string Url, string MediaType, string? ContentKind, string Stamp);
+/// <param name="Solid">True for a solid RAR or 7z archive</param>
+public sealed record ConversionCandidate(string BookId, string SeriesId, string Url, string MediaType, string? ContentKind, string Stamp, bool Solid = false);
 
 /// <summary>The live CBZ a library conversion made from a book</summary>
 public sealed record ConvertedBook(string BookId, string LibraryId, string Url, string? Stamp);
 
 /// <summary>
-/// The book-side records of library conversions (<c>convertToCbz</c>): which CBZ was made from which PDF/EPUB and from which state of
+/// The book-side records of library conversions (<c>convertToCbz</c>): which CBZ was made from which PDF/EPUB/solid archive and from which state of
 /// its file (<c>book.converted_from_book_id</c>, <c>converted_source_stamp</c>). The CBZ supersedes its source exactly like an
 /// uploaded replacement (<c>supersedes_book_id</c>). The repository never touches files.
 /// </summary>
@@ -19,31 +20,33 @@ public sealed class ConversionRepository(Database database)
     private const string Stamp = "b.file_size || ':' || b.file_last_modified";
 
     /// <summary>
-    /// READY PDFs and comic EPUBs (and text PDFs with <paramref name="includeText"/>; text EPUBs never) of a library, not deleted,
-    /// without a live CBZ made from their current file state, and not superseded by an upload. Ordered by id.
+    /// READY PDFs and comic EPUBs (and text PDFs with <paramref name="includeText"/>; text EPUBs never; solid RAR/7z archives with
+    /// <paramref name="includeSolid"/>) of a library, not deleted, without a live CBZ made from their current file state, and not
+    /// superseded by an upload. Ordered by id.
     /// </summary>
-    public Task<List<ConversionCandidate>> ListCandidatesAsync(string libraryId, bool includeText, CancellationToken cancellationToken = default)
+    public Task<List<ConversionCandidate>> ListCandidatesAsync(string libraryId, bool includeText, bool includeSolid, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
             var command = session.Command($"""
-                SELECT b.id, b.series_id, b.url, md.media_type, md.content_kind, {Stamp}
+                SELECT b.id, b.series_id, b.url, md.media_type, md.content_kind, {Stamp}, md.solid
                 FROM book b JOIN media md ON md.book_id = b.id
                 WHERE b.library_id = $l AND b.deleted_date IS NULL AND b.ignored_reason IS NULL AND b.converted_from_book_id IS NULL AND md.status = 'READY'
                   AND md.page_count > 0
                   AND (md.media_type = 'application/epub+zip' AND md.content_kind = 'COMIC'
-                       OR md.media_type = 'application/pdf' AND (COALESCE(md.content_kind, 'UNKNOWN') <> 'TEXT' OR $text))
+                       OR md.media_type = 'application/pdf' AND (COALESCE(md.content_kind, 'UNKNOWN') <> 'TEXT' OR $text)
+                       OR md.solid = 1 AND $solid)
                   AND NOT EXISTS (SELECT 1 FROM book c WHERE c.converted_from_book_id = b.id AND c.deleted_date IS NULL AND c.converted_source_stamp = {Stamp})
                   AND NOT EXISTS (SELECT 1 FROM book r WHERE r.supersedes_book_id = b.id AND r.deleted_date IS NULL
                                   AND (r.converted_from_book_id IS NULL OR r.converted_from_book_id <> b.id))
                 ORDER BY b.id
                 """);
-            command.P("$l", libraryId).P("$text", includeText);
+            command.P("$l", libraryId).P("$text", includeText).P("$solid", includeSolid);
             var list = new List<ConversionCandidate>();
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
-                list.Add(new ConversionCandidate(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.StrOrNull(4), reader.GetString(5)));
+                list.Add(new ConversionCandidate(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.StrOrNull(4), reader.GetString(5), reader.Bool(6)));
             }
             return list;
         }, cancellationToken);
