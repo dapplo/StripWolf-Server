@@ -52,6 +52,7 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `PdfRenderLongEdge`, `PdfJpegQuality` | 2000, 88 | Long edge in pixels of a rendered PDF page (capped by `MaxImagePixels`) and its JPEG quality |
 | `PdfMaxPages` | 5 000 | PDFs with more pages are not read (status ERROR) |
 | `PdfRenderTimeoutSeconds` | 30 | A page that takes longer to render is refused (404 for that page) |
+| `AnalysisTimeoutMinutes` | 30 | Longest hashing plus analysis of one book (a stalled network share); then the book is ERROR and the scan goes on; 0: no limit |
 | `PageCacheMaxBytes` | 2 GiB | On-disk cache of rendered PDF pages (`DataPath/cache/pages`, least recently used go first) |
 | `ConvertedCacheMaxBytes` | 5 GiB | On-disk cache of CBZs made from PDFs, EPUBs and solid archives (`DataPath/cache/converted`); at most 80 % of it holds CBZs converted ahead of time |
 | `ConversionQueueMax` | 100 | Conversions requested by readers and clients waiting at most (503 beyond); background conversions do not count |
@@ -186,6 +187,18 @@ cover, else the newest upload is selected (Komga does this lazily when the cover
 or book) imports the artwork of its books (and series folders) again regardless of size and time, as Komga's. Artwork of uploads
 is picked up by the next full scan; local artwork cannot be deleted through the API (400, as Komga). With the option off, scans neither import nor
 check artwork, and covers imported earlier stay (as in Komga; an admin can select another thumbnail).
+
+**No book stays unanalyzed** ("Not analyzed yet", media status UNKNOWN): every scan, full or of changed folders, analyzes every
+book of the library that is UNKNOWN or OUTDATED after its comparison, whether or not its file changed, so the books a scan registered
+but did not get to (the server stopped, the task was cancelled) are analyzed by the next one; there is no limit on their number.
+At startup a library that is not scanned then (`ScanOnStartup` off and the library's own option off) gets the same analysis of its
+pending books without a walk (`AnalyzePendingTask`). Analysis never leaves a book UNKNOWN: the analyzer turns unreadable files into
+ERROR or UNSUPPORTED with Komga's comment; any other failure while processing one book (a database error, a bug) is logged and
+stored as ERROR (`ERR_1005`) unless its analysis was stored already, and the scan goes on with the next book (before, it ended the
+scan, and the next scan stopped at the same book again). Hashing and analysis of one book may take at most `AnalysisTimeoutMinutes`
+(30; a stalled network share): then the book is ERROR and the scan continues. A failure while comparing one folder or importing local
+artwork is logged and counted as a scan error; the folder is kept as it was and the rest of the scan, analysis included, goes on.
+Cover generation failures leave the book READY without a cover (logged).
 
 One background worker processes tasks from a bounded channel (a scan analyzes up to `ScanWorkers` books in parallel within its task); image work is limited by `ImageWorkers`, database writes go through the single writer. A scan runs at startup, on demand (`POST /api/v1/libraries/{id}/scan`), on each library's interval, and for the changed folders when the file watcher saw changes (see "Watching libraries").
 
@@ -503,6 +516,39 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   - Wire formats and examples: `docs/stripwolf-api.md`.
 - **Server-sent events**: `GET /sse/v1/events` (Komga's), see "Live updates".
 - **OPDS**: later.
+
+### Caching of covers and pages
+
+Komga's covers and pages are revalidated on every use (`Cache-Control: private, max-age=0, must-revalidate`, strong ETag, 304), so a
+browser asks again for every cover each time a page with covers is shown. The browser client versions its URLs instead, and the
+server lets a versioned URL be kept (`private, max-age=31536000, immutable`) only when the version is the current one:
+
+- Covers: `BookDto.thumbnailId` and `SeriesDto.thumbnailId` (StripWolf additions; the series' value is the cover the caller sees,
+  `Sql/ThumbnailSql.cs`, the same expression as `GET .../thumbnail`) become `?v=` of the cover URL (`LiveUpdates.Cover`). A new cover
+  has a new thumbnail id, so a new URL. After a live update of a book or series the client uses a counter as `?v=` for the rest of
+  the session (the DTO it holds may be older than the change); the server does not know that version and revalidates. A book or
+  series without a thumbnail id gets no image request at all (`Components/CoverImg.razor`): nothing to 404 on every visit.
+- Pages and page thumbnails: `?v={lastModified}-{sizeBytes}` of the book (Unix seconds and bytes in hex, `PageImages.Version`,
+  `PageService.PageVersion`). A scan that sees a changed or moved file and every analysis set the book's `lastModified`, so changed
+  pages get a new URL. Rendered PDF pages keep their URL when `PdfRenderLongEdge` or `PdfJpegQuality` change: a browser keeps the old
+  rendering until the book changes.
+- Requests without `v` (Komga clients, the StripWolf app) or with an older one are answered as before. Read list and collection
+  posters (mosaics) and error answers are not versioned.
+
+Measured with the end-to-end run (`cover-caching` step: library, home, library, home, library; then a reader page, its book page,
+the reader again): before, 19 cover requests and the page with its strip of page thumbnails reached the server again (200 or 304);
+now none.
+
+## Errors without exceptions
+
+Requests that a browser makes routinely while browsing a healthy library answer their 404 without throwing: the cover of a book or
+series without one, the next or previous book at the end of a series or read list, the pages, a page or a page thumbnail of a book
+not analyzed yet, a book or series by id (`Infrastructure/ApiErrors.cs`, `ApiErrorResult`: the same status and Komga error body as
+`ApiException` through `ApiErrorMiddleware`). An exception costs a stack trace and, under a debugger, a first-chance notice each time
+it passes an `await`; the end-to-end run threw 283 of them (`ApiException 'Not Found'`) before. `ApiException` stays for rare
+cases (bad input, missing permissions, unknown ids of other endpoints). The event stream's keep-alive and end are races, not
+cancelled reads, so an open stream throws nothing either (`Endpoints/SseEndpoints.cs`). `RoutineNotFoundTests` counts the
+first-chance exceptions of a browse session (none).
 
 ## Client (browser)
 

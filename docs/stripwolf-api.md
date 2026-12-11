@@ -17,6 +17,13 @@ Common rules:
 
 Detect the server first: `GET /api/stripwolf/v1/capabilities` answers 200 here and 404 on Komga.
 
+Covers and pages can be cached for good: every `SeriesDto` and `BookDto` (also in `sync`) carries `thumbnailId`, the id of the cover
+`GET .../thumbnail` serves now (`null` without a cover; the `coverETag` of the compact rows below). Request the cover as
+`GET /api/v1/books/{id}/thumbnail?v={thumbnailId}` (or `series`) and the answer is `Cache-Control: private, max-age=31536000,
+immutable`; a new cover has a new id. Pages and page thumbnails work the same with `?v={lastModified}-{sizeBytes}` of the `BookDto`
+(`lastModified` in Unix seconds, both in lower-case hex, e.g. `?v=6939a6c3-1f400`). A `v` that is not current is answered like no
+`v`: revalidated with the strong ETag (304), as Komga. Details: `docs/komga-compatibility.md`, "Deliberate additions for caching".
+
 ComicInfo data (`docs/comicinfo.md`) needs no extra endpoint: every `BookDto` (also in `sync`) carries `metadata.comicInfo`
 (`null` without ComicInfo.xml), and `GET /api/v1/books/{id}/pages` carries each page's `type`, `doublePage` and `bookmark`.
 Pages are deliberately not part of `sync` (too large); fetch them per book when a book is opened. A server without these
