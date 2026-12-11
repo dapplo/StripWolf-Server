@@ -28,7 +28,7 @@ public class ImageServiceTests
     }
 
     [Theory]
-    [InlineData(1200, 1800, 267, 400)]
+    [InlineData(1200, 1800, 200, 300)]
     [InlineData(1800, 1200, 300, 200)]
     [InlineData(100, 50, 100, 50)] // never upscaled
     public async Task Thumbnail_fits_the_box_as_jpeg(int width, int height, int expectedWidth, int expectedHeight)
@@ -37,7 +37,7 @@ public class ImageServiceTests
         using var source = new MemoryStream(CoreTestFiles.Png(width, height));
         using var destination = new MemoryStream();
 
-        var result = await service.CreateThumbnailAsync(source, destination, 300, 400, Token);
+        var result = await service.CreateThumbnailAsync(source, destination, 300, 300, Token);
 
         Assert.Equal(new ImageDetails(expectedWidth, expectedHeight, "image/jpeg"), result);
         destination.Position = 0;
@@ -47,17 +47,17 @@ public class ImageServiceTests
     }
 
     [Theory]
-    [InlineData(1988, 3056, 260, 400)] // decoded at 1/4 scale, then resized
-    [InlineData(3056, 1988, 300, 195)]
-    [InlineData(2600, 4000, 260, 400)] // decoded at 1/8 scale (325x500), then resized
-    [InlineData(500, 700, 286, 400)] // decoded at full size
+    [InlineData(1988, 3056, 196, 300)] // decoded at 1/8 scale (249x382, rounded up), then resized: 196 instead of 195.2
+    [InlineData(3056, 1988, 300, 196)]
+    [InlineData(2600, 4000, 195, 300)] // decoded at 1/8 scale (325x500), then resized
+    [InlineData(500, 700, 214, 300)] // decoded at full size
     public async Task Thumbnail_of_a_jpeg_keeps_size_and_colour(int width, int height, int expectedWidth, int expectedHeight)
     {
         using var service = new ImageService();
         using var source = new NonSeekableStream(CoreTestFiles.Jpeg(width, height, new Rgba32(200, 40, 40)));
         using var destination = new MemoryStream();
 
-        var result = await service.CreateThumbnailAsync(source, destination, 300, 400, Token);
+        var result = await service.CreateThumbnailAsync(source, destination, 300, 300, Token);
 
         Assert.Equal(new ImageDetails(expectedWidth, expectedHeight, "image/jpeg"), result);
         destination.Position = 0;
@@ -73,6 +73,8 @@ public class ImageServiceTests
     [InlineData(3056, 1988, 300, 400, 401, 262)] // landscape: 300x195 upright, but 400x260 when EXIF turns it into a portrait
     [InlineData(400, 300, 300, 400, 401, 301)] // turned it fills the box at full size
     [InlineData(200, 100, 300, 400, 201, 101)] // never larger than the page
+    [InlineData(1988, 3056, 300, 300, 197, 301)] // the default 300 x 300 box: 195x300
+    [InlineData(3056, 1988, 300, 300, 301, 197)]
     public void Jpeg_decode_target_covers_the_box_upright_and_turned(int width, int height, int boxWidth, int boxHeight, int expectedWidth, int expectedHeight)
     {
         var target = ImageService.JpegTarget(new ImageDetails(width, height, "image/jpeg"), boxWidth, boxHeight);

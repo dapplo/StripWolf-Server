@@ -108,7 +108,7 @@ file-system watcher: new files are picked up by the next scan.
 **What a scan costs.** A scan walks the folders and compares path, size and modification time with the database. An unchanged
 file costs one database lookup and is not opened, so a rescan of an unchanged library is cheap. Only new or changed books are
 **analyzed**: format detection, page list, image sizes (read from the first kilobytes of each image), `ComicInfo.xml`, and the
-cover thumbnail (a JPEG cover is decoded at reduced size). Several books are analyzed in parallel (`ScanWorkers`, by default the
+cover thumbnail (a JPEG of at most 300 × 300 pixels, Komga's default size; a JPEG cover is decoded at reduced size). Several books are analyzed in parallel (`ScanWorkers`, by default the
 number of processors, at most 4), while image work is limited by `ImageWorkers`. A **deep scan** analyzes every book again.
 
 **Hashing.** With the library option "Hash files" (on by default) each new or changed file gets an XXH128 hash, as in Komga.

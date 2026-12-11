@@ -73,6 +73,9 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, SyncRepo
                 // resolved here: the conversion service depends on the scanner, which depends on the task queue
                 await services.GetRequiredService<Conversion.ConversionService>().QueueLibraryAsync(convert.LibraryId, cancellationToken);
                 break;
+            case RegenerateCoversTask:
+                await scanner.RegenerateCoversAsync(cancellationToken);
+                break;
             case MaintenanceTask:
                 await services.GetRequiredService<Conversion.ConversionService>().PruneAheadOfTimeAsync(cancellationToken);
                 var pruned = await sync.PruneAsync(TimeSpan.FromDays(30), cancellationToken: cancellationToken);
@@ -104,6 +107,8 @@ public sealed class Scheduler(
         try
         {
             thumbnailFiles.CleanTemporaryFiles();
+            // after the startup scans (low priority): covers made for another ThumbnailWidth/ThumbnailHeight are made again
+            queue.Enqueue(new RegenerateCoversTask());
             foreach (var library in await libraries.ListAsync(LibraryAccess.All, stoppingToken))
             {
                 if (options.ScanOnStartup || library.ScanOnStartup)

@@ -113,7 +113,7 @@ Deliberate additions for writable libraries and uploads (`docs/stripwolf-api.md`
 | `GET /api/v1/series/{id}/books` | `BookRepository.OfSeriesAsync` | done | |
 | `PATCH /api/v1/series/{id}/metadata` | `SeriesMetadataUpdateDto`, `MetadataRepository.PatchSeriesAsync` | done | admin |
 | `POST/DELETE /api/v1/series/{id}/read-progress` | `MarkSeriesReadAsync`, `MarkSeriesUnreadAsync` | done | |
-| `GET /api/v1/series/{id}/thumbnail`, `GET/POST .../thumbnails`, `GET/DELETE .../thumbnails/{tid}`, `PUT .../thumbnails/{tid}/selected` | `ThumbnailRepository` | done | strong ETag, 304; uploads admin only (multipart `file`, `selected`), max `ThumbnailUploadMaxBytes` (5 MB), decoded to verify, JPEG/PNG/WebP/GIF only (else 415), stored unchanged; select/delete answer 202; generated covers cannot be deleted (400) |
+| `GET /api/v1/series/{id}/thumbnail`, `GET/POST .../thumbnails`, `GET/DELETE .../thumbnails/{tid}`, `PUT .../thumbnails/{tid}/selected` | `ThumbnailRepository` | done | generated covers fit 300 × 300 like Komga's default thumbnail size (`StripWolf:ThumbnailWidth`/`ThumbnailHeight`; Komga's size setting is not offered through `/api/v1/settings`); strong ETag, 304; uploads admin only (multipart `file`, `selected`), max `ThumbnailUploadMaxBytes` (5 MB), decoded to verify, JPEG/PNG/WebP/GIF only (else 415), stored unchanged; select/delete answer 202; generated covers cannot be deleted (400) |
 | `POST /api/v1/series/{id}/analyze`, `/metadata/refresh` | `AnalyzeSeriesTask`, `RefreshSeriesMetadataTask` | done | admin, 202 |
 | `GET /api/v1/series/{id}/collections` | `CollectionRepository.ListForSeriesAsync` | done | |
 | `GET /api/v1/books` (query filters), `POST /api/v1/books/list` | `BookRepository.SearchAsync` | done | |
@@ -121,7 +121,7 @@ Deliberate additions for writable libraries and uploads (`docs/stripwolf-api.md`
 | `GET /api/v1/books/{id}` | `BookRepository.GetAsync` | done | |
 | `GET /api/v1/books/{id}/previous`, `/next` | `SiblingInSeriesAsync` | done | |
 | `GET /api/v1/books/{id}/pages` | `PageDto`, `GetPagesAsync` | done | plus `type`, `doublePage`, `bookmark` (see deliberate additions) |
-| `GET /api/v1/books/{id}/pages/{n}`, `/thumbnail` | `GetPageInfosAsync`, `GetFileInfoAsync` | done | Core reads the archive |
+| `GET /api/v1/books/{id}/pages/{n}`, `/thumbnail` | `GetPageInfosAsync`, `GetFileInfoAsync` | done | Core reads the archive; page thumbnails are JPEGs with a 300-pixel longest edge, as Komga's |
 | `GET /api/v1/books/{id}/file`, `GET /api/v1/books/{id}/file/{name}` | `GetFileInfoAsync` | done | streamed with Range; the trailing name is ignored (Komga's download URL with a file name) |
 | `GET /api/v1/books/{id}/thumbnail`, `GET/POST .../thumbnails`, `GET/DELETE .../thumbnails/{tid}`, `PUT .../thumbnails/{tid}/selected` | `ThumbnailRepository` | done | as for series |
 | `POST /api/v1/books/{id}/analyze`, `/metadata/refresh` | `AnalyzeSeriesTask`, `RefreshSeriesMetadataTask` | done | admin, 202 |

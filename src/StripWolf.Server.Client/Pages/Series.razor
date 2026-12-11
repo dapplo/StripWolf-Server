@@ -15,7 +15,7 @@ else
 {
     var m = _series.Metadata;
     <div class="detail">
-        <div class="cover"><img src="@($"api/v1/series/{Esc(_series.Id)}/thumbnail")" alt="@Text.CoverOf(m.Title)" width="300" height="400" decoding="async" /></div>
+        <div class="cover"><img src="@($"api/v1/series/{Esc(_series.Id)}/thumbnail")" alt="@Text.CoverOf(m.Title)" width="225" height="300" decoding="async" /></div>
         <div>
             <h1 tabindex="-1">@m.Title</h1>
             <div class="subtitle">

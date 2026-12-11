@@ -21,11 +21,11 @@ public sealed class StripWolfOptions
     /// <summary>Scan all libraries when the server starts</summary>
     public bool ScanOnStartup { get; set; } = true;
 
-    /// <summary>Bounding box of generated covers</summary>
+    /// <summary>Bounding box of generated covers (300 × 300 like Komga's default: the longest edge is 300 pixels)</summary>
     public int ThumbnailWidth { get; set; } = 300;
 
-    /// <summary>Bounding box of generated covers</summary>
-    public int ThumbnailHeight { get; set; } = 400;
+    /// <summary>Bounding box of generated covers; also the height of read list and collection mosaics</summary>
+    public int ThumbnailHeight { get; set; } = 300;
 
     /// <summary>Larger images are refused for decoding (decompression-bomb guard)</summary>
     public long MaxImagePixels { get; set; } = 100_000_000;

@@ -24,6 +24,7 @@ public sealed class LibraryScanner(
     CollectionRepository collections,
     BookProcessor processor,
     ThumbnailFiles thumbnailFiles,
+    ThumbnailRepository thumbnails,
     TaskQueue queue,
     StripWolfOptions options,
     TimeProvider clock,
@@ -282,6 +283,61 @@ public sealed class LibraryScanner(
             {
                 await processor.HashAsync(info, library, cancellationToken);
             }
+        }
+    }
+
+    /// <summary>The cover box of the settings as stored in <c>meta.cover_box</c></summary>
+    public string CoverBox => $"{options.ThumbnailWidth}x{options.ThumbnailHeight}";
+
+    /// <summary>
+    /// After <c>ThumbnailWidth</c>/<c>ThumbnailHeight</c> changed: makes every generated book cover that does not fit the new box again
+    /// (one at a time, through the image worker slots), then records the box, so the pass runs once per change. Covers that already fit
+    /// are skipped, so a pass interrupted by a restart continues where it stopped. Series covers are book covers, read list and
+    /// collection mosaics carry the size in their cache key; uploaded posters are kept as they are.
+    /// </summary>
+    public async Task RegenerateCoversAsync(CancellationToken cancellationToken)
+    {
+        if (await thumbnails.GetCoverBoxAsync(cancellationToken) == CoverBox)
+        {
+            return;
+        }
+        var roots = (await libraries.ListAsync(LibraryAccess.All, cancellationToken)).ToDictionary(library => library.Id, StringComparer.Ordinal);
+        var after = "";
+        var done = 0;
+        var progress = Stopwatch.StartNew();
+        while (true)
+        {
+            var batch = await thumbnails.ListMisfitCoversAsync(options.ThumbnailWidth, options.ThumbnailHeight, after, 200, cancellationToken);
+            if (batch.Count == 0)
+            {
+                break;
+            }
+            if (done == 0)
+            {
+                logger.LogInformation("The cover size changed to {Box}: regenerating the covers", CoverBox);
+            }
+            foreach (var bookId in batch)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                after = bookId;
+                if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, cancellationToken) is not { Deleted: false } info)
+                {
+                    continue;
+                }
+                var path = roots.TryGetValue(info.LibraryId, out var library) && !library.Unavailable ? LibraryRoots.ResolveBookPath(info.Url, library.Root) : null;
+                await processor.RegenerateCoverAsync(info, path, cancellationToken);
+                done++;
+                if (progress.Elapsed > ProgressInterval)
+                {
+                    logger.LogInformation("Regenerated {Done} covers", done);
+                    progress.Restart();
+                }
+            }
+        }
+        await thumbnails.SetCoverBoxAsync(CoverBox, cancellationToken);
+        if (done > 0)
+        {
+            logger.LogInformation("Regenerated {Done} covers for the box {Box}", done, CoverBox);
         }
     }
 
