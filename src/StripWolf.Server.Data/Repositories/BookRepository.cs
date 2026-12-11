@@ -97,21 +97,7 @@ public sealed class BookRepository(Database database)
                     return null;
                 }
             }
-            var p = new SqlParams();
-            var series = p.Add(seriesId);
-            var user = p.Add(userId);
-            using var command = session.NewCommand($"""
-                SELECT b.id, bm.number, bm.number_sort, bm.title, md.page_count, md.status, bm.release_date, r.page, r.completed, b.deleted_date,
-                       (SELECT t.id FROM thumbnail t WHERE t.owner_kind = 'book' AND t.owner_id = b.id AND t.selected = 1 LIMIT 1)
-                FROM book b
-                JOIN book_metadata bm ON bm.book_id = b.id
-                JOIN media md ON md.book_id = b.id
-                JOIN series_metadata sm ON sm.series_id = b.series_id
-                LEFT JOIN read_progress r ON r.book_id = b.id AND r.user_id = {user}
-                WHERE b.series_id = {series} AND {AccessSql.Books(access, p)} AND {SupersedeSql.ListedFor(access, p)}
-                ORDER BY bm.number_sort, b.id
-                """);
-            p.ApplyTo(command);
+            using var command = SeriesRowsCommand(session, seriesId, userId, access);
             var rows = new List<SeriesBookRowDto>();
             using var reader = command.ExecuteReader();
             while (reader.Read())
@@ -123,6 +109,27 @@ public sealed class BookRepository(Database database)
             }
             return new SeriesBookListDto(seriesId, rows);
         }, cancellationToken);
+    }
+
+    /// <summary>The query of <see cref="SeriesRowsAsync"/> (internal for the query plan test: it must use <c>ix_book_series</c>)</summary>
+    internal static Microsoft.Data.Sqlite.SqliteCommand SeriesRowsCommand(DbSession session, string seriesId, string userId, LibraryAccess access)
+    {
+        var p = new SqlParams();
+        var series = p.Add(seriesId);
+        var user = p.Add(userId);
+        var command = session.NewCommand($"""
+            SELECT b.id, bm.number, bm.number_sort, bm.title, md.page_count, md.status, bm.release_date, r.page, r.completed, b.deleted_date,
+                   (SELECT t.id FROM thumbnail t WHERE t.owner_kind = 'book' AND t.owner_id = b.id AND t.selected = 1 LIMIT 1)
+            FROM book b
+            JOIN book_metadata bm ON bm.book_id = b.id
+            JOIN media md ON md.book_id = b.id
+            JOIN series_metadata sm ON sm.series_id = b.series_id
+            LEFT JOIN read_progress r ON r.book_id = b.id AND r.user_id = {user}
+            WHERE b.series_id = {series} AND {AccessSql.Books(access, p)} AND {SupersedeSql.ListedFor(access, p)}
+            ORDER BY bm.number_sort, b.id
+            """);
+        p.ApplyTo(command);
+        return command;
     }
 
     /// <summary>The books of a read list: in list order when it is ordered, else by release date (as Komga)</summary>

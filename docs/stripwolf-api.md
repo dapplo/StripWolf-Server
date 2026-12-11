@@ -35,7 +35,7 @@ X-API-Key: 4f0c...
   "server": "StripWolf",
   "version": "0.1.0",
   "api": 1,
-  "features": ["sync", "librarySeries", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing"],
+  "features": ["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing"],
   "limits": {
     "syncDefaultLimit": 500,
     "syncMaxLimit": 5000,
@@ -191,6 +191,36 @@ Content-Type: application/json; charset=utf-8
   access changes. Changes in other libraries or other users' reading do not change it.
 - `cursor` is a valid `since` for `GET sync`: load the rows, then follow `sync` from there.
 - 404 when the library does not exist or the caller cannot see it.
+
+## GET series/{seriesId}/books
+
+Every book of a series as compact rows, for a fast series screen: the books and the order of `GET /api/v1/series/{id}/books`
+(default sort `metadata.numberSort`, then id; deleted books included, superseded books and ignored files left out, as there),
+without the metadata details. For 250 books with ComicInfo the Komga list is about 550 KB of JSON, these rows about 55 KB; the
+browser client parses them about ten times faster (WebAssembly parses JSON slowly: the Komga list of a long series took most
+of the time its page needed to show).
+
+```http
+GET /api/stripwolf/v1/series/0SFXV9A0B1C2D/books
+X-API-Key: 4f0c...
+```
+```json
+{
+  "seriesId": "0SFXV9A0B1C2D",
+  "books": [
+    { "id": "0SFXV9B3C4D5E", "number": "1", "numberSort": 1, "title": "The Beginning", "pages": 24, "mediaStatus": "READY", "releaseDate": "2020-03-15", "readPage": 24, "completed": true, "deleted": false, "coverETag": "0SFXV9Q7W1E2S" },
+    { "id": "0SFXV9B3C4D5F", "number": "2", "numberSort": 2, "title": "The Middle", "pages": 22, "mediaStatus": "READY", "releaseDate": null, "readPage": null, "completed": false, "deleted": false, "coverETag": "0SFXV9Q7W1E2T" }
+  ]
+}
+```
+
+- `number`, `numberSort`, `title`, `releaseDate` are the book's `metadata` fields, `pages` and `mediaStatus` its `media.pagesCount`
+  and `media.status`, `deleted` its `deleted`.
+- `readPage` and `completed` are the caller's `readProgress.page` and `readProgress.completed`; `readPage` is null (and
+  `completed` false) without read progress.
+- `coverETag` is the id of the book's selected thumbnail (null before the first cover exists), the ETag that
+  `GET /api/v1/books/{id}/thumbnail` sends (with quotes there) and that `POST thumbnails` compares.
+- 404 when the series does not exist or the caller cannot see it.
 
 ## POST thumbnails
 

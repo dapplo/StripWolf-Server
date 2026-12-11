@@ -225,6 +225,7 @@ Deliberate differences:
 | `GET capabilities` | `CapabilitiesDto`, `StripWolfFeatures` | done |
 | `GET sync?since={cursor}&limit=`, `GET sync?continuation=` | `SyncResponseDto`, `SyncRepository.GetChangesAsync`, `GetSnapshotAsync` | done |
 | `GET libraries/{id}/series` | `LibrarySeriesListDto`, `SeriesRepository.ListLibraryRowsAsync`, `LibraryCursorAsync` | done (strong ETag, 304) |
+| `GET series/{id}/books` | `SeriesBookListDto`, `BookRepository.SeriesRowsAsync` | done (compact rows of `GET /api/v1/series/{id}/books`) |
 | `POST thumbnails` | `ThumbnailBatchRequestDto`, `ThumbnailRepository.GetCoversAsync` | done (binary `application/vnd.stripwolf.thumbnails`) |
 | `PUT read-progress` | `ReadProgressBatchRequestDto`, `ReadProgressRepository.ApplyBatchAsync` | done |
 | `POST uploads`, `GET`/`HEAD`/`PATCH`/`DELETE uploads/{id}`, `POST uploads/{id}/complete` | `UploadCreateDto`, `UploadSessionDto`, `UploadRepository`, host `UploadService` | done (`UPLOAD` role; `BOOK_REPLACE` too with `replacesBookId`) |

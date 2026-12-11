@@ -477,6 +477,7 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   - `GET capabilities`: server version, feature flags and limits, so the client can detect this server.
   - `GET sync`: without a cursor a paged full pass over everything the user can see; with `since={cursor}` every series, book, read-progress change and deletion since the cursor, with the next cursor (replaces one `GET /books/{id}` per book). A too old cursor or an access change answers `resync`.
   - `GET libraries/{id}/series`: the whole library as compact rows (id, title, sort title, counts, cover ETag) in one compressed response.
+  - `GET series/{id}/books`: the books of a series as compact rows (number, title, pages, the caller's progress, cover ETag); the browser's series page uses it.
   - `POST thumbnails`: several covers by id in one streamed binary response (skipping the ones whose ETag the client already has).
   - `PUT read-progress`: a batch of progress updates, each resolved with last-writer-wins on its timestamp.
   - `uploads` (resumable, chunked), `libraries/{id}/books` (one multipart request), `books/{id}/file`, `DELETE books/{id}`: upload, replace and delete book files of writable libraries (`UPLOAD` role; replacing also needs `BOOK_REPLACE`).
@@ -494,3 +495,8 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
 Blazor WebAssembly, served as static files by the server, talking to the same API with the session cookie. Pages: first-run setup (claim), sign in, home (keep reading, on deck, recently added), libraries, series, book, reader (single/double page, continuous scroll, left-to-right and right-to-left, fit modes, keyboard/touch/click zones, preloading, progress sync), search, collections, read lists, metadata editing, uploads (queue with pause, resume and retry, replace and delete files), administration (libraries with their tasks: scan, deep scan, analyze, refresh metadata, empty trash, and the progress of a running scan; users; server info;
 ignored files; conversions), account (password, API keys, pairing). Pages follow the server's events (`Services/LiveUpdates.cs`, `wwwroot/js/events.js`, see
 "Live updates"). User guide with screenshots: `docs/features.md`.
+
+The client runs in the browser's WebAssembly interpreter, where parsing JSON costs about 1.7 ms per Komga `BookDto` (with its
+ComicInfo, authors and links) and rendering a card well under a millisecond: lists the client loads whole must be compact. The series
+page therefore shows its header as soon as the series is loaded, takes its books from `GET /api/stripwolf/v1/series/{id}/books`
+(compact rows) and renders 60 cards first, 120 more each time the end of the list comes into view (`Logic/SeriesBooks.cs`).
