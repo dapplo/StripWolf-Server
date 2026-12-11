@@ -23,6 +23,11 @@ python3 bench.py --server komga ... --xmx 512m --phases first
 python3 bench.py --server stripwolf ... --env StripWolf__ConvertOnScan=false
 python3 bench.py --server komga ... --library-option importBarcodeIsbn=false --komga-task-pool 4
 
+# memory: a snapshot (RSS, PSS, private dirty, breakdown by mapping) 20 s after every phase, a reader's work (pages, page
+# thumbnails, a PDF page rendered by PDFium and converted again), 10 idle minutes, and a restart on the same data
+python3 bench.py --server stripwolf ... --mem --phases first,rescan,latency,mutate,reading,restart --idle-minutes 10
+python3 memmap.py <pid>                             # the breakdown of any running process
+
 python3 report.py                                   # Markdown tables of results/*.json
 python3 report.py --chart chart.png --chart-runs komga-large-1,sw-large-1 --chart-names Komga,StripWolf
 ```
@@ -42,7 +47,16 @@ python3 report.py --chart chart.png --chart-runs komga-large-1,sw-large-1 --char
    `GET /api/v1/books/{id}/thumbnail`; p50, p95 and max.
 6. **Rescan, 1 % changed**: `genlib.py mutate` gives 1 % of the CBZs a new modification time and adds 1 % new CBZs, then a
    scan as in 4 (done = the new books are in and everything is done again); the library is restored afterwards.
-7. Stops the server (SIGTERM) and writes `results/<label>.json` (every phase, the done state, an RSS/CPU time series).
+7. With `--phases ...,reading`: a reader's work (5 pages and a page thumbnail of 20 CBZs, one page converted to PNG, 5 pages of a
+   PDF whose converted CBZ was removed, so PDFium renders them, and the CBZ that this visit converts again).
+8. With `--idle-minutes N`: nothing for N minutes, snapshots after 1, 2, 5 and 10 of them. With `--phases ...,restart`: the server
+   is stopped and started again on the same data (claimed, with the scanned library; its startup scan finds nothing new).
+9. Stops the server (SIGTERM) and writes `results/<label>.json` (every phase, the done state, an RSS/CPU time series, and with
+   `--mem` the memory snapshots under `memory`).
+
+With `--mem` every phase ends with a snapshot after 20 quiet seconds (`memmap.py`): RSS, PSS (shared pages divided among the
+processes that map them), private dirty memory (what the process alone holds and the kernel cannot drop without swap), and RSS per
+group of mappings: the binary's code and its data, the GC heap, the native heap (glibc arenas), thread stacks, libraries.
 
 ## Done
 

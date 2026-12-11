@@ -4,6 +4,7 @@
     python3 bench.py --server stripwolf --bin /tmp/pub/StripWolf.Server --lib /var/tmp/bench-lib-small --label sw-small
     python3 bench.py --server komga --jar /opt/komga/komga-1.30.2.jar --lib /var/tmp/bench-lib-small --label komga-small
     options: --taskset 0,1  --xmx 512m (Komga)  --env StripWolf__ConvertOnScan=false  --phases first,rescan,mutate,latency
+    memory:  --mem (a settled memory snapshot after every phase)  --phases ...,reading,restart  --idle-minutes 10
 
 Each run starts the server from an empty data directory (/var/tmp/bench-data/<label>), drops the page cache before every
 scan phase (needs root; otherwise it says so and reads the library once instead), samples /proc/<pid> every 0.25 s and
@@ -25,6 +26,8 @@ import threading
 import time
 
 import requests
+
+import memmap
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CLK_TCK = os.sysconf("SC_CLK_TCK")
@@ -56,6 +59,22 @@ def proc_io(pid):
             return {k: int(v) for k, v in (line.split(": ") for line in f)}
     except OSError:
         return None
+
+
+def mem_snapshot(pid):
+    """RSS, PSS and private dirty memory (smaps_rollup) and the breakdown by mapping (memmap.py), in MiB"""
+    rollup = {}
+    with open(f"/proc/{pid}/smaps_rollup") as f:
+        for line in f:
+            key, _, rest = line.partition(":")
+            if key in ("Rss", "Pss", "Private_Dirty", "Private_Clean", "Shared_Clean", "Anonymous"):
+                rollup[key] = round(int(rest.split()[0]) / 1024, 1)
+    summary = memmap.summarize(pid)
+    groups = {name: {"rss": round(g["Rss"] / 1024, 1), "pss": round(g["Pss"] / 1024, 1), "private_dirty": round(g["Private_Dirty"] / 1024, 1)}
+              for name, g in summary["groups"].items()}
+    return {"rss_mib": rollup.get("Rss"), "pss_mib": rollup.get("Pss"), "private_dirty_mib": rollup.get("Private_Dirty"),
+            "anonymous_mib": rollup.get("Anonymous"), "file_mib": round(rollup.get("Rss", 0) - rollup.get("Anonymous", 0), 1),
+            "threads": summary["threads"], "groups": groups}
 
 
 class Sampler(threading.Thread):
@@ -263,9 +282,10 @@ class Bench:
         subprocess.run([sys.executable, os.path.join(HERE, "genlib.py"), command, "--out", self.args.lib], check=True,
                        stdout=subprocess.DEVNULL)
 
-    def start(self):
-        shutil.rmtree(self.data, ignore_errors=True)
-        os.makedirs(self.data)
+    def start(self, keep_data=False):
+        if not keep_data:
+            shutil.rmtree(self.data, ignore_errors=True)
+            os.makedirs(self.data)
         self.log_path = f"{self.data}.log"
         cmd = self.server.command()
         if self.args.taskset:
@@ -274,7 +294,7 @@ class Bench:
         for item in self.args.env:
             key, _, value = item.partition("=")
             env[key] = value
-        self.log = open(self.log_path, "w")
+        self.log = open(self.log_path, "a" if keep_data else "w")
         t0 = time.time()
         self.proc = subprocess.Popen(cmd, env=env, stdout=self.log, stderr=subprocess.STDOUT, cwd=self.data)
         self.sampler = Sampler(self.proc.pid)
@@ -292,14 +312,28 @@ class Bench:
         cpu = proc_cpu(self.proc.pid)
         time.sleep(10)
         status = proc_status(self.proc.pid)
-        self.results["phases"]["startup"] = {"wall_s": round(startup, 2), "cpu_s": round(cpu, 2),
+        self.results["phases"]["restart" if keep_data else "startup"] = {"wall_s": round(startup, 2), "cpu_s": round(cpu, 2),
                                              "idle_rss_mib": round(status["VmRSS"] / 1024, 1), "threads": status.get("Threads")}
-        print(f"  startup: {json.dumps(self.results['phases']['startup'])}", flush=True)
+        print(f"  startup: {json.dumps(self.results['phases']['restart' if keep_data else 'startup'])}", flush=True)
+        self.snapshot("restart_10s" if keep_data else "startup_10s", settle=0)
+        if keep_data:
+            return
         r = requests.post(self.server.base + "/api/v1/claim", headers={"X-Komga-Email": EMAIL, "X-Komga-Password": PASSWORD}, timeout=60)
         r.raise_for_status()
         if self.args.komga_task_pool:
             requests.patch(self.server.base + "/api/v1/settings", json={"taskPoolSize": self.args.komga_task_pool},
                            auth=(EMAIL, PASSWORD), timeout=60).raise_for_status()
+
+    def snapshot(self, name, settle=20):
+        """With --mem: waits until the server has been left alone for <settle> seconds and records its memory"""
+        if not self.args.mem:
+            return
+        time.sleep(settle)
+        snap = mem_snapshot(self.proc.pid)
+        self.results.setdefault("memory", {})[name] = snap
+        print(f"  memory {name}: RSS {snap['rss_mib']}, PSS {snap['pss_mib']}, private dirty {snap['private_dirty_mib']} MiB, "
+              f"{snap['threads']} threads; " + ", ".join(f"{k} {v['rss']}" for k, v in sorted(snap["groups"].items(), key=lambda kv: -kv[1]["rss"])),
+              flush=True)
 
     def wait_done(self, phase, expected, marker_before=None, timeout=4 * 3600):
         """Polls until the server's done condition holds; with marker_before, first waits for a new scan log line"""
@@ -355,6 +389,7 @@ class Bench:
         self.results["phases"]["first_scan"]["rss_settled_mib"] = round(proc_status(self.proc.pid)["VmRSS"] / 1024, 1)
         self.results["data_after_first_scan"] = self.server.data_sizes()
         print(f"  settled: {self.results['phases']['first_scan']['rss_settled_mib']} MiB, data {self.results['data_after_first_scan']}", flush=True)
+        self.snapshot("first_scan_settled", settle=0)
 
         if "rescan" in phases:
             self.drop_caches()
@@ -363,9 +398,11 @@ class Bench:
                 self.session.post(f"{self.server.base}/api/v1/libraries/{self.library_id}/scan", timeout=60).raise_for_status()
                 self.wait_done("rescan_unchanged", self.expected, marker)
             self.results["phases"]["rescan_unchanged"]["cpu_tail_10s"] = self.cpu_tail()
+            self.snapshot("rescan_settled")
 
         if "latency" in phases:
             self.latency()
+            self.snapshot("latency_settled")
 
         if "mutate" in phases:
             self.genlib("mutate")
@@ -381,6 +418,32 @@ class Bench:
                 self.results["phases"]["rescan_changed"]["cpu_tail_10s"] = self.cpu_tail()
             finally:
                 self.genlib("restore")
+            self.snapshot("rescan_changed_settled")
+
+        if "reading" in phases:
+            with Phase(self, "reading"):
+                self.reading()
+            self.snapshot("reading_settled")
+
+        for minutes in range(1, self.args.idle_minutes + 1):
+            # time since the last snapshot (which itself waited 20 s after the last request)
+            time.sleep(60 if minutes > 1 else 40)
+            if minutes in (1, 2, 5, 10, self.args.idle_minutes):
+                self.snapshot(f"idle_{minutes}m", settle=0)
+
+        if "restart" in phases:
+            # the server again on the same data: claimed, with the scanned library (the startup scan finds nothing new)
+            self.stop()
+            marker = self.server.log_count(self.log_path)
+            self.start(keep_data=True)
+            # the reading phase converted one PDF on demand (not pinned), so "done" is the startup scan's log line
+            deadline = time.time() + 600
+            while self.server.log_count(self.log_path) <= marker and time.time() < deadline:
+                time.sleep(0.2)
+            self.snapshot("restart_scanned", settle=0)
+            self.snapshot("restart_settled")
+            # long enough for the idle trimmer (StripWolf:IdleTrimSeconds, 60 s, checked every 30 s)
+            self.snapshot("restart_idle_2m", settle=100)
 
         self.results["log_errors"] = sum(1 for line in open(self.log_path, errors="replace") if " ERROR " in line or "fail:" in line)
         self.stop()
@@ -421,6 +484,37 @@ class Bench:
             print(f"  latency {name}: {result[name]}", flush=True)
         self.results["latency"] = result
 
+    def reading(self):
+        """A reader's work: pages and page thumbnails of CBZs, a page converted to PNG, and the pages of a PDF whose converted CBZ is
+        removed first, so PDFium renders them and the reader's visit converts it again (waits for the new CBZ)"""
+        base = self.server.base
+        books = self.session.get(f"{base}/api/v1/books?size=5000&media_status=READY", timeout=120).json()["content"]
+        cbz = sorted(book["id"] for book in books if book["media"]["mediaType"] == "application/zip")
+        pdfs = sorted(book["id"] for book in books if book["media"]["mediaType"] == "application/pdf")
+        accept = {"Accept": "image/jpeg,image/*,*/*"}
+        for i, book in enumerate(cbz[:20]):
+            for n in range(1, 6):
+                self.session.get(f"{base}/api/v1/books/{book}/pages/{n}", headers=accept, timeout=60).raise_for_status()
+            self.session.get(f"{base}/api/v1/books/{book}/pages/{1 + i % 5}/thumbnail", headers=accept, timeout=60).raise_for_status()
+        self.session.get(f"{base}/api/v1/books/{cbz[0]}/pages/2?convert=png", timeout=60).raise_for_status()
+        if not pdfs:
+            return
+        pdf = pdfs[0]
+        for path in glob.glob(f"{self.data}/cache/converted/{pdf}-*.cbz"):
+            os.remove(path)
+        pages = self.session.get(f"{base}/api/v1/books/{pdf}", timeout=60).json()["media"]["pagesCount"]
+        for n in range(1, min(pages, 5) + 1):
+            self.session.get(f"{base}/api/v1/books/{pdf}/pages/{n}", headers=accept, timeout=120).raise_for_status()
+        deadline = time.time() + 600
+        while time.time() < deadline:
+            r = self.session.get(f"{base}/api/v1/books/{pdf}/file?format=cbz", timeout=120, stream=True)
+            r.close()
+            if r.status_code == 200:
+                return
+            r.raise_for_status()
+            time.sleep(0.5)
+        raise RuntimeError("the PDF was not converted")
+
     def stop(self):
         self.sampler.stop_flag = True
         self.proc.send_signal(signal.SIGTERM)
@@ -445,7 +539,9 @@ def main():
     parser.add_argument("--port", type=int, default=25601)
     parser.add_argument("--taskset", help="CPU list, e.g. 0,1")
     parser.add_argument("--env", action="append", default=[], help="extra environment KEY=VALUE")
-    parser.add_argument("--phases", default="first,rescan,mutate,latency")
+    parser.add_argument("--phases", default="first,rescan,mutate,latency", help="also: reading, restart (memory runs)")
+    parser.add_argument("--mem", action="store_true", help="record a memory snapshot (smaps) 20 s after every phase")
+    parser.add_argument("--idle-minutes", type=int, default=0, help="with --mem: stay idle this long at the end, snapshots at 1, 2, 5, 10 min")
     args = parser.parse_args()
     args.convert = args.server == "stripwolf" and not any(e.lower() == "stripwolf__convertonscan=false" for e in args.env)
     bench = Bench(args)
