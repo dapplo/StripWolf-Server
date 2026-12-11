@@ -427,6 +427,7 @@ public static class Text
         + "Keep a scan interval as a safety net: changes made over a network share by another computer may not be noticed.";
     public const string WatchSettleSeconds = "Settle time (seconds)";
     public const string WatchSettleSecondsHint = "How long nothing may change in a folder before its changes are imported (2 to 3600).";
+    public static string WatchingFor(int settleSeconds) => $"watching for changes (settle time {settleSeconds} s)";
     public const string WatchSettleSecondsRange = "The settle time must be 2 to 3600 seconds.";
     public const string ScanForceModifiedTime = "Series time from its newest file";
     public const string SeriesCover = "Series cover";

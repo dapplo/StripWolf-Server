@@ -97,8 +97,11 @@ public sealed class EventHub : IDisposable
 
     private string? _lastTaskStatus;
 
-    /// <summary>The version of each library's scan progress last sent (a finished scan is sent once); used under the flush lock</summary>
-    private readonly Dictionary<string, int> _progressSent = new(StringComparer.Ordinal);
+    /// <summary>
+    /// The scan progress last sent per library and its version (a finished scan is sent once; a new scan of the library is another
+    /// object, whatever its version); used under the flush lock
+    /// </summary>
+    private readonly Dictionary<string, (ScanProgress Scan, int Version)> _progressSent = new(StringComparer.Ordinal);
 
     public EventHub(ChangeFeedRepository feed, TaskQueue tasks, ScanProgressTracker progress, Database database, StripWolfOptions options, TimeProvider clock,
         ILogger<EventHub> logger)
@@ -413,12 +416,12 @@ public sealed class EventHub : IDisposable
         {
             var version = scan.Version;
             var isRunning = scan.Running;
-            if (!isRunning && _progressSent.TryGetValue(scan.LibraryId, out var sent) && sent == version)
+            if (!isRunning && _progressSent.TryGetValue(scan.LibraryId, out var sent) && ReferenceEquals(sent.Scan, scan) && sent.Version == version)
             {
                 continue;
             }
             running |= isRunning;
-            _progressSent[scan.LibraryId] = version;
+            _progressSent[scan.LibraryId] = (scan, version);
             var message = ProgressMessage(scan.Snapshot());
             foreach (var subscriber in admins)
             {
