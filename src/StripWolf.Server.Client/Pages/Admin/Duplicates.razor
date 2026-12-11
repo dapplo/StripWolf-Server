@@ -1,0 +1,139 @@
+@page "/admin/duplicates"
+@inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
+
+<PageTitle>@Text.Duplicates · @Text.AppName</PageTitle>
+
+<AdminOnly>
+    <div class="page-head"><h1 tabindex="-1">@Text.Duplicates</h1></div>
+    <p class="muted page-intro">@Text.DuplicatesIntro</p>
+
+    <div class="ignored-filters">
+        <div class="field"><label for="dup-library">@Text.Library</label>
+            <select id="dup-library" @bind="_libraryId" @bind:after="ReloadAsync">
+                <option value="">@Text.AllLibraries</option>
+                @foreach (var library in Session.Libraries) { <option value="@library.Id">@library.Name</option> }
+            </select></div>
+    </div>
+    <div class="chips reason-chips" role="group" aria-label="@Text.IgnoredReason">
+        <button type="button" class="chip @(_reason is null ? "accent" : "")" aria-pressed="@(_reason is null ? "true" : "false")" data-testid="dup-reason-ALL" @onclick="() => SetReasonAsync(null)">@Text.AllDuplicates</button>
+        @foreach (var reason in DuplicateReasons.All)
+        {
+            <button type="button" class="chip @(_reason == reason ? "accent" : "")" aria-pressed="@(_reason == reason ? "true" : "false")" data-testid="@($"dup-reason-{reason}")" @onclick="() => SetReasonAsync(_reason == reason ? null : reason)">@Text.DuplicateReasonName(reason)</button>
+        }
+        @if (_page is not null)
+        {
+            <span class="muted small" data-testid="dup-count">@Text.DuplicatesCount(_page.TotalElements)</span>
+        }
+    </div>
+
+    @if (_page is null)
+    {
+        <div class="spinner"></div>
+    }
+    else if (_page.Content.Count == 0)
+    {
+        <div class="empty">@(_reason is null && _libraryId.Length == 0 ? Text.DuplicatesNone : Text.NothingFound)</div>
+    }
+    else
+    {
+        @foreach (var group in _page.Content)
+        {
+            <section class="panel dup-group" @key="@(group.Reason + group.Key)" data-testid="dup-group" data-reason="@group.Reason" data-key="@group.Key">
+                <h2 class="dup-title">
+                    <span class="chip @(group.Reason == DuplicateReasons.File ? "accent" : "")">@Text.DuplicateReasonName(group.Reason)</span>
+                    <span>@Text.DuplicateGroupTitle(group.Reason, group.Key, group.Books.Count)</span>
+                </h2>
+                <div class="table-wrap">
+                    <table class="table ignored-table dup-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">@Text.Book</th>
+                                <th scope="col">@Text.File</th>
+                                <th scope="col">@Text.Format</th>
+                                <th scope="col">@Text.ReadState</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var book in group.Books)
+                            {
+                                <tr @key="book.Id" data-testid="dup-book" data-book="@book.Id">
+                                    <td class="file-cell">
+                                        <a class="file-name" href="@($"book/{Uri.EscapeDataString(book.Id)}")">@Title(book)</a>
+                                        <a class="muted small" href="@($"series/{Uri.EscapeDataString(book.SeriesId)}")">@book.SeriesTitle</a>
+                                        @if (book.Isbn.Length > 0 && group.Reason == DuplicateReasons.File)
+                                        {
+                                            <span class="muted small"> · ISBN @book.Isbn</span>
+                                        }
+                                        @if (Text.IsbnFrom(book.IsbnSource) is { Length: > 0 } from && group.Reason == DuplicateReasons.Isbn)
+                                        {
+                                            <span class="muted small"> · ISBN @from</span>
+                                        }
+                                    </td>
+                                    <td class="file-cell"><span class="muted small mono file-path" data-testid="dup-path">@book.LibraryName: @book.Path</span></td>
+                                    <td class="small nowrap"><span class="label-sm">@Text.Format: </span>@book.Format · @Text.Bytes(book.Size) · @Text.PagesCount(book.PagesCount)</td>
+                                    <td class="small nowrap"><span class="label-sm">@Text.ReadState: </span>@ReadState(book)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+        @if (_page.TotalPages > 1)
+        {
+            <nav class="pager" aria-label="@Text.Pages">
+                <button type="button" class="btn small" disabled="@_page.First" @onclick="() => GoAsync(_pageNumber - 1)"><Icon Name="chevron-left" /> @Text.Previous</button>
+                <span class="muted small">@Text.PageOf(_pageNumber + 1, _page.TotalPages)</span>
+                <button type="button" class="btn small" disabled="@_page.Last" @onclick="() => GoAsync(_pageNumber + 1)">@Text.Next <Icon Name="chevron-right" /></button>
+            </nav>
+        }
+    }
+    <p class="muted small">@Text.DuplicatesHashHint</p>
+</AdminOnly>
+
+@code {
+    private const int PageSize = 25;
+    private KomgaPage<DuplicateGroupDto>? _page;
+    private string _libraryId = "";
+    private string? _reason;
+    private int _pageNumber;
+
+    /// <summary>Preselects a library (the links of "Manage libraries")</summary>
+    [SupplyParameterFromQuery(Name = "library")] public string? LibraryParameter { get; set; }
+
+    protected override Task OnInitializedAsync()
+    {
+        _libraryId = LibraryParameter ?? "";
+        return Session.IsAdmin ? ReloadAsync() : Task.CompletedTask;
+    }
+
+    private static string Title(DuplicateBookDto book) => book.Number.Length > 0 && book.Title != book.Number ? $"{book.Number} · {book.Title}" : book.Title;
+
+    private static string ReadState(DuplicateBookDto book) =>
+        book.Completed ? Text.StateRead : book.ReadPage is { } page ? Text.StateAtPage(page) : Text.StateUnread;
+
+    private async Task ReloadAsync()
+    {
+        _pageNumber = 0;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var token = RestartToken();
+        await TryAsync(async () => _page = await Api.DuplicatesAsync(_libraryId, _reason, _pageNumber, PageSize, token));
+    }
+
+    private Task SetReasonAsync(string? reason)
+    {
+        _reason = reason;
+        return ReloadAsync();
+    }
+
+    private Task GoAsync(int page)
+    {
+        _pageNumber = Math.Max(0, page);
+        return LoadAsync();
+    }
+}

@@ -125,7 +125,8 @@ public static class TestBarcodes
             {
                 barcode.Mutate(context => context.Rotate(degrees).BackgroundColor(Color.White));
             }
-            var margin = width / 16;
+            // the label's offset in pixels varies with the seed, so module edges fall between pixels differently after reduction
+            var margin = width / 16 + random.Next(0, 8);
             var location = position switch
             {
                 Position.BottomRight => new Point(width - barcode.Width - margin, height - barcode.Height - margin),

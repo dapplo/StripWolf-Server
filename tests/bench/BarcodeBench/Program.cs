@@ -8,18 +8,19 @@ using StripWolf.Server.Core.Images;
 using StripWolf.Server.Tests.Shared;
 
 var count = args.Length > 0 ? int.Parse(args[0]) : 200;
-var edges = (args.Length > 1 ? args[1] : "1000,1200,1400,1600,0").Split(',').Select(int.Parse).ToArray();
+var edges = (args.Length > 1 ? args[1] : "1000,1400,1800,2400,0").Split(',').Select(int.Parse).ToArray();
 
 var random = new Random(42);
 var pages = new List<(byte[] Jpeg, string? Code, string Label)>();
-(int W, int H)[] sizes = [(1200, 1800), (1600, 2400), (1988, 3056), (2480, 3508)];
+(int W, int H)[] sizes = [(1200, 1800), (1600, 2400), (1988, 3056), (2480, 3508), (3976, 6112)];
 var positions = Enum.GetValues<TestBarcodes.Position>();
 for (var i = 0; i < count; i++)
 {
     var (w, h) = sizes[random.Next(sizes.Length)];
     var has = random.NextDouble() >= 0.2;
-    // printed barcodes are 80 % to 100 % of the nominal 0.33 mm module: about 3 to 4 px at 300 dpi; small scans have less
-    var module = Math.Max(1, (int)Math.Round(w / 1988.0 * (3 + random.NextDouble() * 2)));
+    // printed barcodes are 80 % to 100 % of the nominal 0.33 mm module: about 3 to 4 px at 300 dpi (a 1988 × 3056 comic page);
+    // smaller scans have less, 600 dpi scans twice as much
+    var module = Math.Max(1, (int)Math.Round(w / 1988.0 * (3 + random.NextDouble() * 1.5)));
     var degrees = random.NextDouble() < 0.1 ? 90f : (float)(random.NextDouble() * 6 - 3);
     var quality = random.Next(55, 92);
     var noise = random.Next(0, 25);

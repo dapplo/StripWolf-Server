@@ -102,8 +102,31 @@ public static class LibraryCardView
         {
             parts.Add("local artwork");
         }
+        if (library.ImportBarcodeIsbn)
+        {
+            parts.Add("barcode ISBN");
+        }
         return parts.Count == 0 ? "None" : string.Join(", ", parts);
     }
+
+    /// <summary>
+    /// Where the ISBNs of the library's books come from ("12 from ComicInfo, 3 from barcode, 40 without"), plus the back covers still
+    /// to read; null for a library without books
+    /// </summary>
+    public static string? Isbns(LibraryStatsDto stats)
+    {
+        if (stats.BooksCount == 0)
+        {
+            return null;
+        }
+        var text = $"{N(stats.BooksIsbnComicInfoCount)} from ComicInfo, {N(stats.BooksIsbnBarcodeCount)} from barcode"
+            + (stats.BooksIsbnUserCount > 0 ? $", {N(stats.BooksIsbnUserCount)} edited" : "")
+            + $", {N(stats.BooksWithoutIsbnCount)} without";
+        return stats.BooksBarcodePendingCount > 0 ? text + $" ({N(stats.BooksBarcodePendingCount)} back covers still to read)" : text;
+    }
+
+    /// <summary>The duplicates page filtered to one library</summary>
+    public static string DuplicatesLink(string libraryId) => "admin/duplicates?library=" + Uri.EscapeDataString(libraryId);
 
     /// <summary>How long ago, in a few words: "just now", "5 min ago", "3 h ago", "2 days ago"</summary>
     public static string Ago(DateTime when, DateTime now)
@@ -150,6 +173,10 @@ public static class LibraryCardView
         if (stats.BooksInTrashCount > 0)
         {
             list.Add(("trash", $"{N(stats.BooksInTrashCount)} in the trash (file gone)"));
+        }
+        if (stats.DuplicateGroupsCount > 0)
+        {
+            list.Add(("duplicates", stats.DuplicateGroupsCount == 1 ? "1 group of duplicates" : $"{N(stats.DuplicateGroupsCount)} groups of duplicates"));
         }
         return list;
     }

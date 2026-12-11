@@ -33,7 +33,7 @@ public static class BackCoverBarcode
     /// The page is reduced by halves only while its longest edge stays at least this long (<c>ImageService.ReadLuminanceAsync</c>;
     /// measured in docs/benchmarks.md, "Barcodes")
     /// </summary>
-    public const int MinLongEdge = 1400;
+    public const int MinLongEdge = 1800;
 
     private static readonly Dictionary<DecodeHintType, object> Hints = new()
     {
