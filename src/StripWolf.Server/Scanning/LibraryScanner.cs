@@ -220,14 +220,15 @@ public sealed class LibraryScanner(
     {
         var owners = new List<LocalArtwork.Owner>();
         var notFound = false;
-        void AddBooks(IEnumerable<Core.Library.ScannedBook> books, IReadOnlyList<ScannedArtwork> candidates)
+        void AddBooks(IReadOnlyList<Core.Library.ScannedBook> books, IReadOnlyList<ScannedArtwork> candidates)
         {
             var index = LocalArtworkFiles.IndexForBooks(candidates);
+            var names = candidates.Count == 0 ? null : LocalArtworkFiles.BookNames(books.Select(book => book.FileName));
             foreach (var book in books)
             {
                 if (bookIds.TryGetValue(book.Path, out var id))
                 {
-                    owners.Add(new LocalArtwork.Owner(ThumbnailOwner.Book, id, candidates.Count == 0 ? [] : LocalArtworkFiles.ForBook(book.FileName, index)));
+                    owners.Add(new LocalArtwork.Owner(ThumbnailOwner.Book, id, candidates.Count == 0 ? [] : LocalArtworkFiles.ForBook(book.FileName, index, names)));
                 }
                 else
                 {
@@ -257,7 +258,7 @@ public sealed class LibraryScanner(
             }
             AddBooks(books, candidates);
         }
-        AddBooks(walk.OneShots.Where(book => Accepts(library, book.FileName)), walk.RootArtwork);
+        AddBooks(walk.OneShots.Where(book => Accepts(library, book.FileName)).ToList(), walk.RootArtwork);
         missing = notFound;
         return owners;
     }
@@ -356,6 +357,9 @@ public sealed class LibraryScanner(
     /// </summary>
     private async Task RefreshArtworkAsync(LibraryDto library, IReadOnlyList<BookFileRow> stored, bool withSeries, CancellationToken cancellationToken)
     {
+        var folderBooks = (await scans.ListBookFilesAsync(library.Id, cancellationToken)).Where(book => !book.Deleted)
+            .GroupBy(book => Path.GetDirectoryName(book.Url) ?? "", StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => LocalArtworkFiles.BookNames(group.Select(book => Path.GetFileName(book.Url))), StringComparer.Ordinal);
         var seriesUrls = (await scans.ListSeriesFilesAsync(library.Id, cancellationToken)).Where(row => !row.Deleted).ToDictionary(row => row.Id, row => row.Url, StringComparer.Ordinal);
         var owners = new List<LocalArtwork.Owner>();
         foreach (var folder in stored.GroupBy(book => Path.GetDirectoryName(book.Url) ?? "", StringComparer.Ordinal))
@@ -367,7 +371,7 @@ public sealed class LibraryScanner(
             var index = LocalArtworkFiles.IndexForBooks(candidates);
             foreach (var book in folder)
             {
-                owners.Add(new LocalArtwork.Owner(ThumbnailOwner.Book, book.Id, LocalArtworkFiles.ForBook(Path.GetFileName(book.Url), index)));
+                owners.Add(new LocalArtwork.Owner(ThumbnailOwner.Book, book.Id, LocalArtworkFiles.ForBook(Path.GetFileName(book.Url), index, folderBooks.GetValueOrDefault(folder.Key))));
             }
             if (withSeries)
             {

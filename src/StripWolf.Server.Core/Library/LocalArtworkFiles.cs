@@ -98,9 +98,28 @@ public static class LocalArtworkFiles
         return keyed.ToLookup(item => item.Key, item => item.File, StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>The artwork of one book from <see cref="IndexForBooks"/>, in natural order.</summary>
-    public static IReadOnlyList<ScannedArtwork> ForBook(string bookFileName, ILookup<string, ScannedArtwork> index) =>
-        Sorted(index[System.IO.Path.GetFileNameWithoutExtension(bookFileName)].Where(file => IsBookArtwork(bookFileName, file.FileName)).Distinct());
+    /// <summary>
+    /// The artwork of one book from <see cref="IndexForBooks"/>, in natural order. A file belongs to one book only, as in Komga: when
+    /// <paramref name="folderBookNames"/> (the names without extension of every book in the folder, any case) has a book named exactly
+    /// like the file (<c>Saga 1-2.jpg</c> and a book <c>Saga 1-2.cbz</c>), the file is that book's, not <c>Saga 1.cbz</c>'s.
+    /// </summary>
+    public static IReadOnlyList<ScannedArtwork> ForBook(string bookFileName, ILookup<string, ScannedArtwork> index, IReadOnlySet<string>? folderBookNames = null)
+    {
+        var baseName = System.IO.Path.GetFileNameWithoutExtension(bookFileName);
+        return Sorted(index[baseName].Where(file =>
+        {
+            if (!IsBookArtwork(bookFileName, file.FileName))
+            {
+                return false;
+            }
+            var name = System.IO.Path.GetFileNameWithoutExtension(file.FileName);
+            return folderBookNames is null || name.Equals(baseName, StringComparison.OrdinalIgnoreCase) || !folderBookNames.Contains(name);
+        }).Distinct());
+    }
+
+    /// <summary>The names without extension of a folder's books, for <see cref="ForBook(string, ILookup{string, ScannedArtwork}, IReadOnlySet{string})"/></summary>
+    public static IReadOnlySet<string> BookNames(IEnumerable<string> bookFileNames) =>
+        bookFileNames.Select(System.IO.Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.OrdinalIgnoreCase)!;
 
     private static List<ScannedArtwork> Sorted(IEnumerable<ScannedArtwork> files)
     {

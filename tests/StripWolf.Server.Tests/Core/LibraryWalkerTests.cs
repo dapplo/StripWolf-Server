@@ -214,4 +214,14 @@ public class LibraryWalkerTests
         Assert.Equal(["Saga 1.jpg", "Saga 1-2.jpg", "Saga 1-10.jpg"], LocalArtworkFiles.ForBook("Saga 1.cbz", LocalArtworkFiles.IndexForBooks(candidates)).Select(a => a.FileName));
         Assert.Equal(["cover.jpg", "poster.jpg"], LocalArtworkFiles.ForSeries(candidates).Select(a => a.FileName));
     }
+
+    [Fact]
+    public void An_artwork_file_belongs_to_one_book_the_one_named_exactly_like_it()
+    {
+        ScannedArtwork File(string name) => new("/x/" + name, name, 1, DateTime.UnixEpoch);
+        var index = LocalArtworkFiles.IndexForBooks([File("Saga 1.jpg"), File("Saga 1-2.jpg"), File("Saga 1-3.jpg")]);
+        var names = LocalArtworkFiles.BookNames(["Saga 1.cbz", "saga 1-2.cbr"]);
+        Assert.Equal(["Saga 1.jpg", "Saga 1-3.jpg"], LocalArtworkFiles.ForBook("Saga 1.cbz", index, names).Select(a => a.FileName));
+        Assert.Equal(["Saga 1-2.jpg"], LocalArtworkFiles.ForBook("saga 1-2.cbr", index, names).Select(a => a.FileName));
+    }
 }
