@@ -775,12 +775,25 @@ Admins (**403** otherwise), `Cache-Control: no-store`:
     "filesFound": 12408, "filesCompared": 12408, "booksTotal": 640, "booksDone": 212,
     "booksAdded": 590, "booksChanged": 50, "booksDeleted": 3, "seriesDeleted": 0, "errors": 1,
     "bytesDone": 7340032000, "startedAt": "2026-12-11T18:02:11Z", "endedAt": null, "elapsedSeconds": 95.4,
-    "booksPerSecond": 3.4, "bytesPerSecond": 118489088, "etaSeconds": 126, "throttled": false, "workers": 4
+    "booksPerSecond": 3.4, "bytesPerSecond": 118489088, "etaSeconds": 126, "throttled": false, "workers": 4,
+    "booksIgnored": 2, "conversionsWaiting": 0, "conversionsRunning": 0, "conversionsDone": 0, "conversionsFailed": 0
   }],
   "tasksPending": 3,
   "conversionsWaiting": 12,
-  "conversionRunning": true
+  "conversionRunning": true,
+  "libraries": null
 }
+```
+
+Query: `libraries=true` adds `libraries`, one entry per library the admin can see (else `null`):
+
+```json
+"libraries": [{
+  "libraryId": "0SG4X9P7Q1AB2",
+  "conversionsWaiting": 11, "conversionsRunning": 1, "conversionsFailed": 1,
+  "convertible": 240, "converted": 227, "notPreConverted": 0,
+  "ignored": 14, "needsALook": 2, "failed": 1
+}]
 ```
 
 `scans` holds the running scan or analysis of each library and otherwise its last finished one (for a day, in memory: a restart
@@ -802,11 +815,32 @@ watcher saw change (`CHANGES`, `docs/architecture.md`, "Watching libraries") and
 - `throttled`: someone reads right now, so the analysis takes one book at a time instead of `workers` (`StripWolf:ScanWorkers`;
   `docs/architecture.md`, "Readers before background work"); a client can say why it is slower.
 - `startedAt`, `endedAt` (`null` while running) and `elapsedSeconds` (until the end once ended).
-- `conversionsWaiting`, `conversionRunning`: the conversion queue a scan fills (details: `GET conversions`).
+- `booksIgnored`: books this task analyzed that are out of the catalogue now (text books, files an admin ignored; see "Ignored
+  files"). Unreadable and unsupported files count in `errors`.
+- `conversionsWaiting`, `conversionsRunning` (0 or 1), `conversionsDone`, `conversionsFailed`: the conversions to CBZ queued for the
+  library after this task (into the conversion target or ahead of time into the cache, `docs/architecture.md`, "PDF and EPUB").
+  Conversions of the library that still wait from an earlier pass count for the newest task, and a job that turns out to have
+  nothing to do (converted meanwhile, superseded, the cache share full) leaves the counts. A finished task keeps counting while
+  its conversions run, so `running` `false` with `conversionsWaiting` > 0 is normal. Conversions requested by readers or "convert
+  now" are not counted here (they are in the library's `conversionsWaiting` below).
+- Top level `conversionsWaiting`, `conversionRunning`: the whole conversion queue (details: `GET conversions`).
+- `libraries` (only with `libraries=true`; a few queries per library, so the library list asks for it when it opens and every few
+  seconds while conversions go on, and nothing else does):
+  - `conversionsWaiting`, `conversionsRunning`, `conversionsFailed`: the library's jobs of every kind in the queue (in memory) and
+    its recent failures (the list of `GET conversions`; a retry or a restart clears them).
+  - `convertible`: the books the server converts after a scan with the library's options: into the conversion target
+    (`convertToCbz` with a writable target) the comic and unclassified PDFs, comic EPUBs, solid archives with
+    `convertSolidArchives` and text PDFs with `convertTextBooks`; otherwise, with `StripWolf:ConvertOnScan`, ahead of time the comic
+    PDFs and EPUBs, solid archives and text PDFs with `convertTextBooks` and `includeTextBooks` (unclassified PDFs wait for a
+    reader); none when neither applies. Books superseded by an upload and CBZs made by a conversion are not counted.
+    `converted`: of those, the books with a CBZ of their current file (a library conversion, or a CBZ in the converted cache). One
+    indexed query over the library's convertible books and an in-memory lookup per book; no file is touched.
+  - `notPreConverted`: books not converted ahead of time because the pinned share of the converted cache is full.
+  - `ignored`, `needsALook`, `failed`: the library's entries on the ignored files list, as `GET ignored/summary` counts them.
 
 The same `ScanProgressDto` is pushed on the event stream as **`StripWolfScanProgress`** (`GET /sse/v1/events`), to admins who can
 see the library: when an admin connects (running scans), about once a second while a scan runs (at most once per flush of the
-event hub), and once when it ends. Nothing is computed while no admin listens. Komga clients ignore the event (see
+event hub), once when it ends, and again whenever the conversion counts of a finished task change. Nothing is computed while no admin listens. Komga clients ignore the event (see
 `docs/komga-compatibility.md`, "Server-sent events").
 
 ## Ignored files

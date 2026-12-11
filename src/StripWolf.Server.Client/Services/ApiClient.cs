@@ -399,9 +399,9 @@ public sealed class ApiClient(HttpClient http)
     public Task<StripWolf.Server.Contracts.StripWolf.ConversionOverviewDto> ConversionsAsync(CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/conversions", Sw.ConversionOverviewDto, ct);
 
-    /// <summary>Progress of library scans and analyses, and the task and conversion queues (admins)</summary>
-    public Task<StripWolf.Server.Contracts.StripWolf.TasksProgressDto> TasksProgressAsync(CancellationToken ct = default) =>
-        GetAsync("api/stripwolf/v1/tasks/progress", Sw.TasksProgressDto, ct);
+    /// <summary>Progress of library scans and analyses, and the task and conversion queues (admins); with <paramref name="libraries"/> each library's conversion and ignored-file counts</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.TasksProgressDto> TasksProgressAsync(bool libraries = false, CancellationToken ct = default) =>
+        GetAsync(libraries ? "api/stripwolf/v1/tasks/progress?libraries=true" : "api/stripwolf/v1/tasks/progress", Sw.TasksProgressDto, ct);
 
     /// <summary>"Convert now" / "Retry" (admins): puts the book at the front of the conversion queue</summary>
     public async Task<StripWolf.Server.Contracts.StripWolf.ConversionStatusDto> ConvertNowAsync(string bookId, CancellationToken ct = default)

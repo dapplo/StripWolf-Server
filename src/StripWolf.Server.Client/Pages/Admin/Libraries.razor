@@ -1,5 +1,6 @@
 @page "/admin/libraries"
 @inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
 
 <PageTitle>@Text.AdminLibraries · @Text.AppName</PageTitle>
 
@@ -41,6 +42,10 @@
                 {
                     <ScanProgressPanel Scan="scan" />
                 }
+                @if (_counts.TryGetValue(library.Id, out var counts))
+                {
+                    <LibraryCounts Counts="counts" />
+                }
                 <div class="btn-row">
                     <button type="button" class="btn small" @onclick='() => ActionAsync(library, "scan", false)'><Icon Name="refresh" /> @Text.Scan</button>
                     <button type="button" class="btn small" @onclick='() => ActionAsync(library, "scan", true)'>@Text.ScanDeep</button>
@@ -71,6 +76,13 @@
     private LibraryDto? _deleting;
 
     private string _conversions = "";
+    private Dictionary<string, LibraryCountsDto> _counts = new(StringComparer.Ordinal);
+    private readonly CancellationTokenSource _closed = new();
+    private bool _reloading;
+    private DateTime _lastLoad;
+
+    /// <summary>The counts are refreshed at most this often while conversions go on</summary>
+    private static readonly TimeSpan CountsInterval = TimeSpan.FromSeconds(5);
 
     protected override async Task OnInitializedAsync()
     {
@@ -79,12 +91,65 @@
             return;
         }
         Live.ProgressChanged += OnProgress;
-        // the live stream sends running scans; the endpoint also has the last finished one per library
-        var progress = Live.LoadProgressAsync();
+        // the live stream sends running scans; the endpoint also has the last finished one per library, and the library counts
+        var progress = LoadAsync();
         await Session.ReloadLibrariesAsync();
-        if (await progress is { } loaded)
+        await progress;
+        _ = RefreshWhileConvertingAsync();
+    }
+
+    /// <summary>Loads the progress with the library counts</summary>
+    private async Task LoadAsync()
+    {
+        _lastLoad = DateTime.UtcNow;
+        if (await Live.LoadProgressAsync(libraries: true) is { } loaded && !IsDisposed)
         {
             _conversions = Text.ConversionsPending(loaded.ConversionsWaiting, loaded.ConversionRunning);
+            _counts = (loaded.Libraries ?? []).ToDictionary(counts => counts.LibraryId, StringComparer.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// While conversions wait or run (or a scan does), the counts are loaded again every few seconds: conversions that no scan
+    /// queued send no event
+    /// </summary>
+    private async Task RefreshWhileConvertingAsync()
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(CountsInterval);
+            while (await timer.WaitForNextTickAsync(_closed.Token))
+            {
+                if ((_counts.Values.Any(ScanProgressView.Converting) || Live.RunningScans.Any()) && DateTime.UtcNow - _lastLoad >= CountsInterval)
+                {
+                    await InvokeAsync(ReloadAsync);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // the page closed
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        if (_reloading)
+        {
+            return;
+        }
+        _reloading = true;
+        try
+        {
+            await LoadAsync();
+        }
+        finally
+        {
+            _reloading = false;
+        }
+        if (!IsDisposed)
+        {
+            StateHasChanged();
         }
     }
 
@@ -92,18 +157,12 @@
 
     private void OnProgress()
     {
-        // a scan ended: the conversions it queued are worth a look
+        // a scan ended (the conversions it queued are worth a look), or a finished scan's conversions went on: the counts changed
         var running = Live.RunningScans.Any();
-        if (_scanWasRunning && !running)
+        var converting = Live.Scans.Values.Any(scan => !scan.Running && scan.ConversionsWaiting + scan.ConversionsRunning > 0);
+        if ((_scanWasRunning && !running) || (converting && DateTime.UtcNow - _lastLoad >= CountsInterval))
         {
-            _ = InvokeAsync(async () =>
-            {
-                if (await Live.LoadProgressAsync() is { } loaded && !IsDisposed)
-                {
-                    _conversions = Text.ConversionsPending(loaded.ConversionsWaiting, loaded.ConversionRunning);
-                    StateHasChanged();
-                }
-            });
+            _ = InvokeAsync(ReloadAsync);
         }
         _scanWasRunning = running;
         _ = InvokeAsync(StateHasChanged);
@@ -112,6 +171,7 @@
     public override void Dispose()
     {
         Live.ProgressChanged -= OnProgress;
+        _closed.Cancel();
         base.Dispose();
     }
 
@@ -121,7 +181,7 @@
         {
             // without the live stream the progress shows what it was when the task started
             await Task.Delay(500);
-            await Live.LoadProgressAsync();
+            await ReloadAsync();
         }
     }
 

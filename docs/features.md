@@ -154,12 +154,16 @@ with the database, analyzing books and making covers, finishing), a progress bar
 second over the last half minute), the time left, how long it has been running, and what it found (files, new, changed, removed,
 errors). Until the walk is over the total is not known, so the bar moves without a number. When someone reads, the scan takes one
 book at a time so the reader stays fast; the page then says "Slowed down while someone reads". After the end the panel keeps the
-result ("Done in 2 min 05 s", the counts and the average speed of the analysis), and the page links to the conversions the scan queued. In the
+result ("Done in 2 min 05 s", the counts and the average speed of the analysis), the books it ignored (text books), and the
+conversions to CBZ it queued as they go on ("3 of 4 converted to CBZ", waiting, converting, failed). Below it every library shows,
+also when no scan runs, its **CBZ conversions** ("227 of 240 books converted", waiting, converting, failed, not pre-converted
+because the cache is full) and its **ignored files** (kept out of the catalogue, need a look, unreadable), linking to the
+"Conversions" page and to the ignored files list of that library. In the
 navigation, "Manage libraries" carries the percentage of the running analysis (with a pause sign while slowed down; its tooltip
 names the library, the books and the time left) instead of the task count. The numbers come live from the server's event stream
 (`StripWolfScanProgress`), and from `GET /api/stripwolf/v1/tasks/progress` when the page opens.
 
-![A scan in progress on the "Manage libraries" page: 1,133 of 2,400 books, the speed, the time left and "Slowed down while someone reads"; the navigation shows 47 %](images/scan-progress.png)
+![The "Manage libraries" page: a scan of "Comics" in progress (1,116 of 2,400 books, the speed, the time left, "Slowed down while someone reads"; the navigation shows 46 %), and below it "Graphic novels" after its scan: 74 of 146 books converted to CBZ, one converting, 71 waiting, and its ignored files](images/scan-progress.png)
 
 **Missing files.** A file that disappears is soft-deleted (kept in the trash until "Empty trash", or automatically with the
 library's "Empty trash after scan"). When a library's root folder is missing (an unmounted disk), the library is marked

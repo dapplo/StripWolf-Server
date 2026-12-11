@@ -110,10 +110,37 @@ public sealed class IgnoredFileRepository(Database database)
             {
                 counts[reader.GetString(0)] = reader.GetInt32(1);
             }
-            var ignored = counts.Where(pair => IgnoredReasons.OutOfCatalogue(pair.Key)).Sum(pair => pair.Value);
-            var failed = counts[IgnoredReasons.Unreadable] + counts[IgnoredReasons.Encrypted] + counts[IgnoredReasons.Unsupported];
-            return new IgnoredSummaryDto(ignored, counts[IgnoredReasons.NeedsALook], failed, counts);
+            return Summary(counts);
         }, cancellationToken);
+    }
+
+    /// <summary>Counts per library (only libraries with entries) of the files <paramref name="access"/> can see, as <see cref="SummaryAsync"/></summary>
+    public Task<Dictionary<string, IgnoredSummaryDto>> SummaryByLibraryAsync(LibraryAccess access, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var p = new SqlParams();
+            using var command = session.NewCommand($"SELECT library_id, reason, COUNT(*) FROM ({Rows} AND {AccessSql.Books(access.WithIgnored(), p)}) GROUP BY library_id, reason");
+            p.ApplyTo(command);
+            var byLibrary = new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                if (!byLibrary.TryGetValue(reader.GetString(0), out var counts))
+                {
+                    byLibrary[reader.GetString(0)] = counts = IgnoredReasons.All.ToDictionary(reason => reason, _ => 0, StringComparer.Ordinal);
+                }
+                counts[reader.GetString(1)] = reader.GetInt32(2);
+            }
+            return byLibrary.ToDictionary(pair => pair.Key, pair => Summary(pair.Value), StringComparer.Ordinal);
+        }, cancellationToken);
+    }
+
+    private static IgnoredSummaryDto Summary(Dictionary<string, int> counts)
+    {
+        var ignored = counts.Where(pair => IgnoredReasons.OutOfCatalogue(pair.Key)).Sum(pair => pair.Value);
+        var failed = counts[IgnoredReasons.Unreadable] + counts[IgnoredReasons.Encrypted] + counts[IgnoredReasons.Unsupported];
+        return new IgnoredSummaryDto(ignored, counts[IgnoredReasons.NeedsALook], failed, counts);
     }
 
     /// <summary>

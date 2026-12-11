@@ -686,6 +686,20 @@ public static class Text
         var n => $"{N(n)} books are converted to CBZ, one at a time.",
     };
     public const string LastScan = "Last";
+    public static string ScanIgnored(int n) => $"{N(n)} ignored";
+    public const string ScanIgnoredHint = "Books this scan kept out of the catalogue (text books); see the ignored files list";
+    public static string ScanConversions(int done, int total) => $"{N(done)} of {N(total)} converted to CBZ";
+    public const string ScanConversionsHint = "Conversions to CBZ queued after this scan (and those still waiting from before)";
+    public static string ConversionsWaiting(int n) => $"{N(n)} waiting";
+    public const string ConversionRunning = "1 converting";
+    public static string ConversionsFailed(int n) => $"{N(n)} failed";
+    public const string LibraryConversions = "CBZ conversions";
+    public static string LibraryConverted(int converted, int convertible) => $"{N(converted)} of {N(convertible)} books converted";
+    public const string LibraryConvertedHint = "Comic PDFs and EPUBs and solid RAR/7z archives of this library that the server converts to CBZ, and how many of them have a CBZ of their current file";
+    public static string LibraryNotPreConverted(int n) => $"{N(n)} not pre-converted (cache full)";
+    public static string LibraryIgnored(int n) => $"{N(n)} kept out of the catalogue";
+    public static string LibraryNeedsALook(int n) => n == 1 ? "1 needs a look" : $"{N(n)} need a look";
+    public static string LibraryUnreadable(int n) => $"{N(n)} unreadable or unsupported";
 
     // ignored files (administration)
     public const string IgnoredFiles = "Ignored files";

@@ -45,4 +45,23 @@ public class ScanProgressViewTests
         Assert.Equal("almost done", Text.TimeLeft(2));
         Assert.Equal("1,234 of 5,000 books", Text.BooksOf(1234, 5000));
     }
+
+    [Fact]
+    public void Conversions_and_ignored_books_are_counted_for_the_panel()
+    {
+        var scan = Scan(ScanPhases.Done) with { ConversionsWaiting = 3, ConversionsRunning = 1, ConversionsDone = 5, ConversionsFailed = 1, BooksIgnored = 2 };
+        Assert.Equal(10, ScanProgressView.ConversionsTotal(scan));
+        Assert.Equal(0, ScanProgressView.ConversionsTotal(Scan(ScanPhases.Done)));
+        Assert.Equal("5 of 10 converted to CBZ", Text.ScanConversions(scan.ConversionsDone, ScanProgressView.ConversionsTotal(scan)));
+        Assert.Equal("2 ignored", Text.ScanIgnored(scan.BooksIgnored));
+        Assert.Equal("admin/ignored?library=a%20b", ScanProgressView.IgnoredLink("a b"));
+
+        var idle = new LibraryCountsDto("lib", 0, 0, 2, 40, 38, 0, 3, 1, 0);
+        Assert.False(ScanProgressView.Converting(idle));
+        Assert.True(ScanProgressView.Converting(idle with { ConversionsWaiting = 1 }));
+        Assert.True(ScanProgressView.Converting(idle with { ConversionsRunning = 1 }));
+        Assert.Equal("38 of 40 books converted", Text.LibraryConverted(idle.Converted, idle.Convertible));
+        Assert.Equal("1 needs a look", Text.LibraryNeedsALook(1));
+        Assert.Equal("1,234 kept out of the catalogue", Text.LibraryIgnored(1234));
+    }
 }
