@@ -27,6 +27,8 @@ namespace StripWolf.Server.Core.Images;
 /// </summary>
 public sealed class ImageService : IDisposable
 {
+    private const string JpegMediaType = "image/jpeg";
+
     private readonly ImageServiceOptions _options;
     private readonly Configuration _configuration;
     private readonly SemaphoreSlim _workers;
@@ -75,7 +77,18 @@ public sealed class ImageService : IDisposable
                 TargetSize = info.Width > maxSide || info.Height > maxSide ? new Size(maxSide, maxSide) : null,
             };
 
-            using var image = Image.Load<Rgba32>(decoderOptions, input);
+            // A JPEG is decoded with the scaled IDCT alone (1/2, 1/4 or 1/8 of its size) and then resized with Lanczos3 below:
+            // about half the work of ImageSharp's default, which decodes at the next larger scale and resamples inside the decoder
+            // before our own resize. The target is the smallest size of the page's aspect ratio that still fills the box, upright or
+            // turned by its EXIF orientation, so a large scan can take the cheaper 1/8 scale.
+            var jpeg = info.MediaType == JpegMediaType;
+            using var image = jpeg && decoderOptions.TargetSize is not null
+                ? JpegDecoder.Instance.Decode<Rgba32>(new JpegDecoderOptions
+                {
+                    GeneralOptions = new DecoderOptions { Configuration = _configuration, MaxFrames = 1, TargetSize = JpegTarget(info, maxWidth, maxHeight) },
+                    ResizeMode = JpegDecoderResizeMode.IdctOnly,
+                }, input)
+                : Image.Load<Rgba32>(decoderOptions, input);
             image.Mutate(context => context.AutoOrient());
 
             if (image.Width > maxWidth || image.Height > maxHeight)
@@ -88,9 +101,11 @@ public sealed class ImageService : IDisposable
                 }));
             }
 
-            using var flattened = Flatten(image);
-            flattened.Save(output, new JpegEncoder { Quality = _options.ThumbnailJpegQuality });
-            return new ImageDetails(flattened.Width, flattened.Height, "image/jpeg");
+            // A JPEG has no transparency: nothing to flatten
+            using var flattened = jpeg ? null : Flatten(image);
+            var result = flattened ?? image;
+            result.Save(output, new JpegEncoder { Quality = _options.ThumbnailJpegQuality });
+            return new ImageDetails(result.Width, result.Height, "image/jpeg");
         }).ConfigureAwait(false);
     }
 
@@ -393,6 +408,20 @@ public sealed class ImageService : IDisposable
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// The decode size for a JPEG thumbnail: the page scaled (keeping its aspect ratio) so that it covers the fitted thumbnail both
+    /// as stored and turned by 90° (EXIF orientation is applied after decoding), plus one pixel against rounding. ImageSharp picks
+    /// the smallest IDCT scale whose result is at least this large.
+    /// </summary>
+    internal static Size JpegTarget(ImageDetails info, int maxWidth, int maxHeight)
+    {
+        double width = info.Width, height = info.Height;
+        var upright = Math.Min(maxWidth / width, maxHeight / height);
+        var turned = Math.Min(maxWidth / height, maxHeight / width);
+        var scale = Math.Min(1, Math.Max(upright, turned));
+        return new Size((int)Math.Ceiling(width * scale) + 1, (int)Math.Ceiling(height * scale) + 1);
     }
 
     /// <summary>Maps ImageSharp's decode failures to <see cref="InvalidDataException"/>.</summary>

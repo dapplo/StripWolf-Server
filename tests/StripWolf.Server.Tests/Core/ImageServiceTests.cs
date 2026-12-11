@@ -46,6 +46,40 @@ public class ImageServiceTests
         Assert.Equal((expectedWidth, expectedHeight), (info.Width, info.Height));
     }
 
+    [Theory]
+    [InlineData(1988, 3056, 260, 400)] // decoded at 1/4 scale, then resized
+    [InlineData(3056, 1988, 300, 195)]
+    [InlineData(2600, 4000, 260, 400)] // decoded at 1/8 scale (325x500), then resized
+    [InlineData(500, 700, 286, 400)] // decoded at full size
+    public async Task Thumbnail_of_a_jpeg_keeps_size_and_colour(int width, int height, int expectedWidth, int expectedHeight)
+    {
+        using var service = new ImageService();
+        using var source = new NonSeekableStream(CoreTestFiles.Jpeg(width, height, new Rgba32(200, 40, 40)));
+        using var destination = new MemoryStream();
+
+        var result = await service.CreateThumbnailAsync(source, destination, 300, 400, Token);
+
+        Assert.Equal(new ImageDetails(expectedWidth, expectedHeight, "image/jpeg"), result);
+        destination.Position = 0;
+        using var image = Image.Load<Rgba32>(destination);
+        Assert.Equal((expectedWidth, expectedHeight), (image.Width, image.Height));
+        var pixel = image[expectedWidth / 2, expectedHeight / 2];
+        Assert.True(Math.Abs(pixel.R - 200) < 12 && Math.Abs(pixel.G - 40) < 12 && Math.Abs(pixel.B - 40) < 12, pixel.ToString());
+    }
+
+    [Theory]
+    [InlineData(1988, 3056, 300, 400, 262, 401)] // upright: 260x400
+    [InlineData(2600, 4000, 300, 400, 261, 401)]
+    [InlineData(3056, 1988, 300, 400, 401, 262)] // landscape: 300x195 upright, but 400x260 when EXIF turns it into a portrait
+    [InlineData(400, 300, 300, 400, 401, 301)] // turned it fills the box at full size
+    [InlineData(200, 100, 300, 400, 201, 101)] // never larger than the page
+    public void Jpeg_decode_target_covers_the_box_upright_and_turned(int width, int height, int boxWidth, int boxHeight, int expectedWidth, int expectedHeight)
+    {
+        var target = ImageService.JpegTarget(new ImageDetails(width, height, "image/jpeg"), boxWidth, boxHeight);
+
+        Assert.Equal((expectedWidth, expectedHeight), (target.Width, target.Height));
+    }
+
     [Fact]
     public async Task Thumbnail_flattens_transparency_on_white_from_a_non_seekable_stream()
     {
