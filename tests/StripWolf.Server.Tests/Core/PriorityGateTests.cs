@@ -79,6 +79,65 @@ public class PriorityGateTests
     }
 
     [Fact]
+    public async Task Background_work_is_not_starved_by_a_steady_stream_of_requests()
+    {
+        var gate = new PriorityGate(backgroundSlots: 1, reservedSlots: 1);
+        var cover = await gate.EnterAsync(WorkPriority.Background, Ct);
+        // a reader whose requests overlap: one request always runs, and the next one waits for a slot
+        var request = await gate.EnterAsync(WorkPriority.Interactive, Ct);
+        var done = 0;
+        for (var i = 0; i < 20; i++)
+        {
+            var queuedCover = gate.EnterAsync(WorkPriority.Background, Ct);
+            var nextRequest = gate.EnterAsync(WorkPriority.Interactive, Ct);
+            Assert.False(queuedCover.IsCompleted);
+            Assert.False(nextRequest.IsCompleted);
+
+            // the cover ends: the request that came later goes first
+            cover.Dispose();
+            var next = await nextRequest.AsTask().WaitAsync(TimeSpan.FromSeconds(5), Ct);
+            Assert.False(queuedCover.IsCompleted);
+
+            // the request before it ends: no request waits, so the cover goes on
+            request.Dispose();
+            cover = await queuedCover.AsTask().WaitAsync(TimeSpan.FromSeconds(5), Ct);
+            request = next;
+            done++;
+        }
+        cover.Dispose();
+        request.Dispose();
+        Assert.Equal(20, done);
+        Assert.Equal(0, gate.Running);
+    }
+
+    [Fact]
+    public async Task Cancelling_after_the_slot_was_granted_keeps_the_count_right()
+    {
+        var gate = new PriorityGate(backgroundSlots: 1, reservedSlots: 0);
+        var held = await gate.EnterAsync(WorkPriority.Background, Ct);
+        using var cancel = new CancellationTokenSource();
+        var waiting = gate.EnterAsync(WorkPriority.Background, cancel.Token);
+        held.Dispose();
+        var slot = await waiting.AsTask().WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await cancel.CancelAsync();
+        Assert.Equal(1, gate.Running);
+
+        slot.Dispose();
+        Assert.Equal(0, gate.Running);
+        using var again = await gate.EnterAsync(WorkPriority.Background, Ct);
+        Assert.Equal(1, gate.Running);
+    }
+
+    [Fact]
+    public async Task A_cancelled_token_fails_at_once_and_takes_no_slot()
+    {
+        var gate = new PriorityGate(backgroundSlots: 1, reservedSlots: 1);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => gate.EnterAsync(WorkPriority.Interactive, new CancellationToken(true)).AsTask());
+        Assert.Equal(0, gate.Running);
+        Assert.Equal(0, gate.Waiting);
+    }
+
+    [Fact]
     public async Task Disposing_a_slot_twice_releases_it_once()
     {
         var gate = new PriorityGate(backgroundSlots: 1, reservedSlots: 0);

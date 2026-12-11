@@ -497,12 +497,12 @@ public sealed class ImageService : IDisposable
     /// <summary>Runs decoding or encoding on the thread pool, or for background work on the background scheduler when there is one</summary>
     private Task<T> Run<T>(WorkPriority priority, Func<T> work, CancellationToken cancellationToken) =>
         priority == WorkPriority.Background && _options.BackgroundScheduler is { } scheduler
-            ? Task.Factory.StartNew(work, cancellationToken, TaskCreationOptions.DenyChildAttach, scheduler)
+            ? Task.Factory.StartNew(work, cancellationToken, TaskCreationOptions.DenyChildAttach | TaskCreationOptions.HideScheduler, scheduler)
             : Task.Run(work, cancellationToken);
 
     private Task Run(WorkPriority priority, Action work, CancellationToken cancellationToken) =>
         priority == WorkPriority.Background && _options.BackgroundScheduler is { } scheduler
-            ? Task.Factory.StartNew(work, cancellationToken, TaskCreationOptions.DenyChildAttach, scheduler)
+            ? Task.Factory.StartNew(work, cancellationToken, TaskCreationOptions.DenyChildAttach | TaskCreationOptions.HideScheduler, scheduler)
             : Task.Run(work, cancellationToken);
 
     /// <summary>Maps ImageSharp's decode failures to <see cref="InvalidDataException"/>.</summary>

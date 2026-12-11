@@ -307,6 +307,27 @@ public sealed class BackgroundPriorityTests
         Assert.InRange(threads.ThreadCount, 1, 2);
     }
 
+    [Fact]
+    public async Task Parallel_work_inside_background_work_does_not_wait_for_the_background_queue()
+    {
+        // ImageSharp runs its row processing with Parallel.For on TaskScheduler.Current: with the background scheduler current, its
+        // parts would queue behind other background work while the calling thread waits for them (a scan was 17 % slower)
+        var threads = new BackgroundThreads(1);
+        var (current, sum) = await threads.Run(() =>
+        {
+            var total = 0;
+            Parallel.For(0, 16, i =>
+            {
+                Thread.Sleep(1);
+                Interlocked.Add(ref total, i);
+            });
+            return (TaskScheduler.Current, total);
+        }, Ct).WaitAsync(Wait, Ct);
+
+        Assert.Same(TaskScheduler.Default, current);
+        Assert.Equal(120, sum);
+    }
+
     /// <summary>The calling thread's nice value from /proc (Linux), else 0</summary>
     private static int ReadNice()
     {

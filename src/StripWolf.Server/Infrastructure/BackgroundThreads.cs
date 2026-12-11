@@ -20,6 +20,13 @@ public sealed partial class BackgroundThreads : TaskScheduler
     /// <summary>The nice value of the threads on Linux (0 normal, 19 lowest): CFS gives a nice-10 thread about a tenth of a nice-0 one</summary>
     public const int Nice = 10;
 
+    /// <summary>
+    /// How work is queued here. HideScheduler: code inside the work that starts tasks or a <c>Parallel.For</c> without naming a
+    /// scheduler (ImageSharp's row-parallel processing does) must get the thread pool, not this scheduler: it does not run tasks
+    /// inline, so the calling thread would block while its own parallel work waited in this queue behind other work.
+    /// </summary>
+    internal const TaskCreationOptions Options = TaskCreationOptions.DenyChildAttach | TaskCreationOptions.HideScheduler;
+
     private static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(60);
 
     private readonly object _lock = new();
@@ -51,11 +58,11 @@ public sealed partial class BackgroundThreads : TaskScheduler
 
     /// <summary>Runs <paramref name="work"/> on a background thread</summary>
     public Task<T> Run<T>(Func<T> work, CancellationToken cancellationToken = default) =>
-        Task.Factory.StartNew(work, cancellationToken, TaskCreationOptions.DenyChildAttach, this);
+        Task.Factory.StartNew(work, cancellationToken, Options, this);
 
     /// <summary>Runs <paramref name="work"/> on a background thread</summary>
     public Task Run(Action work, CancellationToken cancellationToken = default) =>
-        Task.Factory.StartNew(work, cancellationToken, TaskCreationOptions.DenyChildAttach, this);
+        Task.Factory.StartNew(work, cancellationToken, Options, this);
 
     /// <inheritdoc />
     protected override void QueueTask(Task task)
