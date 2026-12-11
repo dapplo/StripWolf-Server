@@ -90,6 +90,18 @@ public sealed record LibraryDto
     /// writable target, else ahead of time into the converted cache (StripWolf:ConvertOnScan). Default true.
     /// </summary>
     public bool ConvertSolidArchives { get; init; } = true;
+
+    /// <summary>
+    /// StripWolf addition: watch the root for changes (inotify on Linux) and scan only the changed folders once they have been quiet
+    /// for <see cref="WatchSettleSeconds"/>; the scan interval keeps running as a fallback. Default true.
+    /// </summary>
+    public bool WatchForChanges { get; init; } = true;
+
+    /// <summary>
+    /// StripWolf addition used with <see cref="WatchForChanges"/>: how long (seconds, 2 to 3600) nothing may change under a path before
+    /// its changes are imported, so files being copied, moved or renamed are not imported half-way. Default 60.
+    /// </summary>
+    public int WatchSettleSeconds { get; init; } = 60;
 }
 
 /// <summary>Body of <c>POST /api/v1/libraries</c>; omitted fields take Komga's defaults</summary>
@@ -143,6 +155,12 @@ public sealed record LibraryCreationDto
 
     /// <summary>StripWolf addition: see <see cref="LibraryDto.ConvertSolidArchives"/> (default true)</summary>
     public bool ConvertSolidArchives { get; init; } = true;
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.WatchForChanges"/> (default true)</summary>
+    public bool WatchForChanges { get; init; } = true;
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.WatchSettleSeconds"/> (default 60)</summary>
+    public int WatchSettleSeconds { get; init; } = 60;
 }
 
 /// <summary>
@@ -203,4 +221,10 @@ public sealed record LibraryUpdateDto
 
     /// <summary>StripWolf addition: see <see cref="LibraryDto.ConvertSolidArchives"/></summary>
     public bool? ConvertSolidArchives { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.WatchForChanges"/></summary>
+    public bool? WatchForChanges { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.WatchSettleSeconds"/></summary>
+    public int? WatchSettleSeconds { get; init; }
 }

@@ -84,6 +84,53 @@ public sealed class ScanTests
     }
 
     [Fact]
+    public async Task A_renamed_or_moved_file_keeps_its_book()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var library = await db.AddLibraryAsync();
+        var first = await db.AddSeriesAsync(library, "S", 5, "1", "2");
+        var ids = await db.BookIdsAsync(first.SeriesId);
+        var url = library.Root + "/S";
+        var t = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var gone = new HashSet<string>(StringComparer.Ordinal);
+        bool FileGone(string path) => gone.Contains(path);
+
+        // renamed in its folder: 1.cbz is now One.cbz (same size and time)
+        gone.Add($"{url}/1.cbz");
+        var renamed = await db.Scan.ScanSeriesAsync(library.Id, new ScannedSeries(url, "S", t),
+            [new($"{url}/One.cbz", "One", 1001, t), new($"{url}/2.cbz", "2", 1001, t)], Ct, FileGone);
+        Assert.Empty(renamed.BooksAdded);
+        Assert.Empty(renamed.BooksDeleted);
+        Assert.Equal([ids[0]], renamed.BooksMoved);
+        var book = await db.Books.GetAsync(ids[0], "u", LibraryAccess.All, Ct);
+        Assert.Equal(("One", $"{url}/One.cbz", "READY", false), (book!.Name, book.Url, book.Media.Status, book.Deleted));
+
+        // moved to another series after its old folder was scanned (soft-deleted there): restored in the new one
+        gone.Add($"{url}/2.cbz");
+        var left = await db.Scan.ScanSeriesAsync(library.Id, new ScannedSeries(url, "S", t), [new($"{url}/One.cbz", "One", 1001, t)], Ct, FileGone);
+        Assert.Equal([ids[1]], left.BooksDeleted);
+        var other = library.Root + "/T";
+        var moved = await db.Scan.ScanSeriesAsync(library.Id, new ScannedSeries(other, "T", t), [new($"{other}/2.cbz", "2", 1001, t)], Ct, FileGone);
+        Assert.Empty(moved.BooksAdded);
+        Assert.Equal([ids[1]], moved.BooksRestored);
+        book = await db.Books.GetAsync(ids[1], "u", LibraryAccess.All, Ct);
+        Assert.Equal((moved.SeriesId, $"{other}/2.cbz", false), (book!.SeriesId, book.Url, book.Deleted));
+        Assert.Equal(1, (await db.Series.GetAsync(first.SeriesId, "u", LibraryAccess.All, Ct))!.BooksCount);
+
+        // a copy (the original is still there) and a file of another size are new books
+        var copied = await db.Scan.ScanSeriesAsync(library.Id, new ScannedSeries(other, "T", t),
+            [new($"{other}/2.cbz", "2", 1001, t), new($"{other}/One copy.cbz", "One copy", 1001, t), new($"{other}/3.cbz", "3", 4242, t)], Ct, FileGone);
+        Assert.Equal(2, copied.BooksAdded.Count);
+        Assert.Empty(copied.BooksMoved!);
+
+        // without the callback (the default) nothing is matched
+        gone.Add($"{url}/One.cbz");
+        var plain = await db.Scan.ScanSeriesAsync(library.Id, new ScannedSeries(url, "S", t), [new($"{url}/Uno.cbz", "Uno", 1001, t)], Ct);
+        Assert.Single(plain.BooksAdded);
+        Assert.Equal([ids[0]], plain.BooksDeleted);
+    }
+
+    [Fact]
     public async Task Missing_series_are_soft_deleted_and_trash_is_emptied()
     {
         await using var db = await TestDatabase.CreateAsync();

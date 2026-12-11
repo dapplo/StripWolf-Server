@@ -23,14 +23,18 @@ public sealed record SeriesFileRow(string Id, string Url, string Name, DateTime 
 /// <summary>A stored book, for diffing against the file system</summary>
 public sealed record BookFileRow(string Id, string SeriesId, string Url, long FileSize, DateTime FileLastModified, bool Deleted, string MediaStatus, string FileHash);
 
-/// <summary>What <see cref="ScanRepository.ScanSeriesAsync"/> changed. Added and changed books need (re-)analysis.</summary>
+/// <summary>
+/// What <see cref="ScanRepository.ScanSeriesAsync"/> changed. Added and changed books need (re-)analysis; moved books (a known file
+/// under a new path, see the method) keep their analysis.
+/// </summary>
 public sealed record SeriesScanResult(
     string SeriesId,
     bool SeriesCreated,
     IReadOnlyList<string> BooksAdded,
     IReadOnlyList<string> BooksChanged,
     IReadOnlyList<string> BooksRestored,
-    IReadOnlyList<string> BooksDeleted);
+    IReadOnlyList<string> BooksDeleted,
+    IReadOnlyList<string>? BooksMoved = null);
 
 /// <summary>Result of analyzing a book file (Core's archive reader), stored by <see cref="ScanRepository.SaveAnalysisAsync"/></summary>
 /// <param name="Status">READY, ERROR or UNSUPPORTED</param>

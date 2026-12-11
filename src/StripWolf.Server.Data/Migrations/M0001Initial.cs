@@ -53,6 +53,9 @@ internal static class M0001Initial
             -- 1: solid RAR and 7z archives are converted to CBZ too (like PDFs and comic EPUBs: into the conversion target, else ahead of time
             -- into the converted cache with StripWolf:ConvertOnScan)
             convert_solid_archives INTEGER NOT NULL DEFAULT 1,
+            -- 1: the server watches the root for changes and scans the changed folders after watch_settle_seconds without a change
+            watch_for_changes INTEGER NOT NULL DEFAULT 1,
+            watch_settle_seconds INTEGER NOT NULL DEFAULT 60,
             -- end of the last completed scan (the "last seen" of the files on the ignored files list)
             last_scan_date TEXT NULL,
             unavailable_date TEXT NULL,
@@ -207,6 +210,8 @@ internal static class M0001Initial
         CREATE INDEX ix_book_created ON book (created_date);
         CREATE INDEX ix_book_last_modified ON book (last_modified_date);
         CREATE INDEX ix_book_file_hash ON book (file_hash) WHERE file_hash <> '';
+        -- a new path whose file has the size and time of a book whose file is gone is that book, moved or renamed (ScanSeriesAsync)
+        CREATE INDEX ix_book_library_size ON book (library_id, file_size);
 
         CREATE TABLE book_metadata (
             book_id TEXT PRIMARY KEY NOT NULL REFERENCES book (id) ON DELETE CASCADE,

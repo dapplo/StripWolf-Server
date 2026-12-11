@@ -36,7 +36,7 @@
                         <span class="chip error-text">@Text.Unavailable</span>
                     }
                 </div>
-                <p class="muted small mono">@library.Root · @Text.Interval(KomgaEnumNames.Of(library.ScanInterval))</p>
+                <p class="muted small mono">@library.Root · @Text.Interval(KomgaEnumNames.Of(library.ScanInterval))@(library.WatchForChanges ? " · " + Text.WatchingFor(library.WatchSettleSeconds) : "")</p>
                 @if (Live.Scans.TryGetValue(library.Id, out var scan))
                 {
                     <ScanProgressPanel Scan="scan" />

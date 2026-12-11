@@ -34,10 +34,11 @@ public static class LibraryEndpoints
 
         var admin = group.MapGroup("").RequireAuthorization(Composition.Policies.Admin);
 
-        admin.MapPost("", async (HttpContext context, LibraryRepository libraries, LibraryRoots roots, TaskQueue queue, StripWolfOptions options, EventHub events) =>
+        admin.MapPost("", async (HttpContext context, LibraryRepository libraries, LibraryRoots roots, TaskQueue queue, StripWolfOptions options, EventHub events, LibraryWatcher watcher) =>
         {
             var creation = await Http.ReadJsonAsync<LibraryCreationDto>(context);
             ValidateName(creation.Name);
+            ValidateSettle(creation.WatchSettleSeconds);
             var root = await roots.ValidateAsync(creation.Root, null, context.RequestAborted, creation.Writable);
             // absent convertToCbz: on when the server converts on scan and the CBZs have a writable place (validated below)
             var convert = creation.ConvertToCbz ?? (options.ConvertOnScan && (creation.Writable || !string.IsNullOrEmpty(creation.ConvertTargetLibraryId)));
@@ -52,12 +53,17 @@ public static class LibraryEndpoints
             }, context.RequestAborted);
             events.PublishLibrary(SseEventNames.LibraryAdded, library.Id);
             queue.Enqueue(new ScanLibraryTask(library.Id));
+            watcher.Refresh();
             return TypedResults.Ok(library);
         });
 
-        admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, LibraryRepository libraries, LibraryRoots roots, TaskQueue queue, EventHub events) =>
+        admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, LibraryRepository libraries, LibraryRoots roots, TaskQueue queue, EventHub events, LibraryWatcher watcher) =>
         {
             var update = await Http.ReadJsonAsync<LibraryUpdateDto>(context);
+            if (update.WatchSettleSeconds is { } settle)
+            {
+                ValidateSettle(settle);
+            }
             var current = await libraries.GetAsync(id, LibraryAccess.All, context.RequestAborted) ?? throw ApiException.NotFound();
             if (update.Name is not null)
             {
@@ -84,12 +90,15 @@ public static class LibraryEndpoints
             _ = await libraries.UpdateAsync(id, update, context.RequestAborted) ?? throw ApiException.NotFound();
             events.PublishLibrary(SseEventNames.LibraryChanged, id);
             queue.Enqueue(new ScanLibraryTask(id));
+            watcher.Refresh();
             return TypedResults.NoContent();
         });
 
-        admin.MapDelete("/{id}", async (string id, HttpContext context, LibraryRepository libraries, ThumbnailFiles files, EventHub events, ScanProgressTracker progress) =>
+        admin.MapDelete("/{id}", async (string id, HttpContext context, LibraryRepository libraries, ThumbnailFiles files, EventHub events, ScanProgressTracker progress,
+            LibraryWatcher watcher) =>
         {
             var removed = await libraries.DeleteAsync(id, context.RequestAborted) ?? throw ApiException.NotFound();
+            watcher.Refresh();
             files.Delete(removed);
             progress.Remove(id);
             events.PublishLibrary(SseEventNames.LibraryDeleted, id);
@@ -143,6 +152,14 @@ public static class LibraryEndpoints
             throw ApiException.BadRequest($"convertTargetLibraryId must be an existing writable library: \"{target.Name}\" is read-only");
         }
         return targetId;
+    }
+
+    private static void ValidateSettle(int seconds)
+    {
+        if (seconds is < LibraryWatcher.MinSettleSeconds or > LibraryWatcher.MaxSettleSeconds)
+        {
+            throw ApiException.BadRequest($"watchSettleSeconds must be {LibraryWatcher.MinSettleSeconds} to {LibraryWatcher.MaxSettleSeconds}");
+        }
     }
 
     private static void ValidateName(string? name)

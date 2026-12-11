@@ -11,6 +11,9 @@ public static class ScanKinds
 
     /// <summary>"Analyze" of a library: every book is analyzed again, no walk</summary>
     public const string Analyze = "ANALYZE";
+
+    /// <summary>A scan of the folders the file watcher saw change (no full walk), then analysis of new and changed books</summary>
+    public const string Changes = "CHANGES";
 }
 
 /// <summary>Phases of a tracked library task (<see cref="ScanProgressDto.Phase"/>), in this order</summary>

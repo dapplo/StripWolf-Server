@@ -604,8 +604,10 @@ label.btn { cursor: pointer; }
 .upload-item.failed .upload-state { color: var(--danger); }
 .upload-row > .muted { min-width: 0; overflow-wrap: anywhere; }
 .upload-error { margin: 0; overflow-wrap: anywhere; }
-.writable-switch { max-width: 75ch; }
-.writable-switch .check { font-weight: 600; }
+.writable-switch, .watch-switch { max-width: 75ch; }
+.writable-switch .check, .watch-switch .check { font-weight: 600; }
+.watch-switch .field { margin-top: .5rem; }
+.watch-switch input[type=number] { max-width: 12ch; }
 .lock-note { display: inline-flex; vertical-align: -2px; margin-right: 4px; color: var(--text-muted); }
 .lock-note svg { width: 14px; height: 14px; }
 
