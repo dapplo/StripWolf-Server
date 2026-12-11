@@ -14,9 +14,16 @@
     <EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>
     <!-- Every Minimal API endpoint goes through the Request Delegate Generator (also under JIT, so tests run the AOT code path) -->
     <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
-    <!-- Source-generated P/Invoke (LibraryImport) of glibc's malloc_trim, see Infrastructure/NativeHeap.cs -->
+    <!-- Source-generated P/Invoke (LibraryImport) of glibc's malloc_trim and mallopt, see Infrastructure/NativeHeap.cs -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- At most 4 MiB of allocations between two gen0 collections. The default limit is up to 200 MiB for a workstation GC that
+         is not concurrent, and the GC keeps that much committed: a few hundred requests let the heap grow by 150 MiB. Collections
+         of a small heap are cheap (see docs/benchmarks.md, "Idle memory"). -->
+    <RuntimeHostConfigurationOption Include="System.GC.Gen0MaxBudget" Value="4194304" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\StripWolf.Server.Client\StripWolf.Server.Client.csproj" />

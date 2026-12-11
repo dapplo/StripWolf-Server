@@ -6,6 +6,9 @@ if (args is ["--self-check"])
     return await SelfCheck.RunAsync();
 }
 
+// Fewer glibc malloc arenas: less free but resident native heap (see NativeHeap)
+StripWolf.Server.Infrastructure.NativeHeap.LimitArenas();
+
 // A published server finds its client files next to the binary, whatever the working directory
 var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
 {
