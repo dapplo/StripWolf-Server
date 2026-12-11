@@ -9,3 +9,5 @@ docs/
 tests/
 *.user
 .env
+artifacts/
+build/

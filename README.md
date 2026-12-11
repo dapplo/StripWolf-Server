@@ -30,6 +30,7 @@ More, with screenshots: [docs/features.md](docs/features.md).
 ## Documentation
 
 - [Features](docs/features.md): what the server does, for people running it and for readers.
+- [Install without Docker](docs/install.md): standalone downloads for Windows, macOS and Linux, data folder, listening address, pairing the app, running as a service.
 - [Architecture](docs/architecture.md): projects, configuration settings, storage, scanning, reading, conversions, security.
 - [Komga compatibility](docs/komga-compatibility.md): which Komga endpoints are implemented, and the deliberate differences.
 - [StripWolf extension API](docs/stripwolf-api.md): the `/api/stripwolf/v1` endpoints with wire formats and examples.
@@ -52,7 +53,13 @@ dotnet build -c Release
 dotnet test -c Release
 dotnet run --project src/StripWolf.Server            # http://localhost:25600
 dotnet run --project src/StripWolf.Server.AppHost    # the same, with the Aspire dashboard (http profile)
+dotnet run --project src/StripWolf.Server.AppHost --launch-profile http-lan   # reachable from a phone: http://<hostname>:25600
+build/package.sh linux-x64 dev artifacts && build/smoke-test.sh artifacts/stripwolf-server-dev-linux-x64.tar.gz   # standalone download
 ```
+
+The Aspire app host is for development only (dashboard with logs, traces and metrics); the image and the downloads run the
+server alone. `http-lan` (the server project has a profile of the same name) listens on every interface instead of localhost,
+to test with the StripWolf app; see [docs/install.md](docs/install.md#development-with-aspire).
 
 The app host's default launch profile is `http` (`src/StripWolf.Server.AppHost/Properties/launchSettings.json`), also for
 `aspire run` and Visual Studio: the dashboard is at <http://localhost:15280> (the console prints the sign-in link with its token),
@@ -63,6 +70,13 @@ ASP.NET Core development certificate; create and trust it once with `dotnet dev-
 `dotnet dev-certs https --help` for trusting it), otherwise the dashboard cannot reach the resource service ("UntrustedRoot").
 
 See [docs/architecture.md](docs/architecture.md).
+
+## Without Docker
+
+Every [release](https://github.com/dapplo/StripWolf-Server/releases) has a standalone download for Windows (x64), macOS (Apple
+silicon and Intel) and Linux (x64 and arm64): unpack it, start `StripWolf.Server`, open <http://localhost:25600>. It listens on
+port 25600 on every network interface (so the StripWolf app can connect) and keeps its data in `data/` next to the executable.
+See [docs/install.md](docs/install.md) (also for Gatekeeper and SmartScreen, the firewall and running it as a service).
 
 ## Docker
 
