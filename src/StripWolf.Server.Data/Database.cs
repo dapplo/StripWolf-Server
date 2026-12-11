@@ -225,6 +225,49 @@ public sealed class Database : IAsyncDisposable, IDisposable
         }
     }
 
+    /// <summary>
+    /// Gives memory back while the server is idle: closes the idle read connections but one and empties the page cache of that one
+    /// and of the writer (<c>PRAGMA shrink_memory</c>). Connections in use are left alone; a later read opens a connection again.
+    /// Returns the number of closed connections.
+    /// </summary>
+    public async Task<int> ReleaseMemoryAsync(CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var closed = 0;
+        DbSession? kept = null;
+        while (_readers.TryTake(out var reader))
+        {
+            if (kept is null)
+            {
+                kept = reader;
+                continue;
+            }
+            reader.Dispose();
+            closed++;
+        }
+        if (kept is not null)
+        {
+            try
+            {
+                kept.Exec("PRAGMA shrink_memory;");
+            }
+            finally
+            {
+                _readers.Add(kept);
+            }
+        }
+        await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            _writer.Exec("PRAGMA shrink_memory;");
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+        return closed;
+    }
+
     public void Dispose()
     {
         if (_disposed)

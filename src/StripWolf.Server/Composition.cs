@@ -127,6 +127,8 @@ public static class Composition
         services.AddSingleton<UploadService>();
         services.AddHostedService<UploadSweeper>();
         services.AddHostedService<Scheduler>();
+        services.AddSingleton<IdleTrimmer>();
+        services.AddHostedService(provider => provider.GetRequiredService<IdleTrimmer>());
         services.Configure<HostOptions>(host => host.ShutdownTimeout = TimeSpan.FromSeconds(20));
 
         // HTTP
@@ -203,6 +205,7 @@ public static class Composition
     public static WebApplication UseStripWolf(this WebApplication app)
     {
         var options = app.Services.GetRequiredService<StripWolfOptions>();
+        app.UseMiddleware<IdleTrimMiddleware>();
         if (options.ForwardedHeaders.Enabled)
         {
             app.UseForwardedHeaders();

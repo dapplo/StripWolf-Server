@@ -28,6 +28,7 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `ThumbnailWidth`, `ThumbnailHeight` | 300 × 400 | Bounding box of generated covers (same as the StripWolf client) |
 | `MaxImagePixels` | 100 000 000 | Larger pages are refused for decoding (decompression-bomb guard) |
 | `ImageWorkers` | 2 | Concurrent image decode/encode operations |
+| `ScanWorkers` | 0 | Books a scan analyzes at the same time (0: the number of processors, at most 4); their covers still share the `ImageWorkers` slots |
 | `LibraryRoots` | empty | When set (`StripWolf__LibraryRoots__0=/comics`), library roots must be inside one of these folders |
 | `OpenArchives`, `ArchiveIdleSeconds` | 4, 120 | Archives kept open for page streaming, and when an unused one is closed |
 | `SessionHours`, `RememberMeDays` | 12, 30 | Lifetime of a browser session cookie without / with "remember me" |
@@ -45,12 +46,13 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `PdfMaxPages` | 5 000 | PDFs with more pages are not read (status ERROR) |
 | `PdfRenderTimeoutSeconds` | 30 | A page that takes longer to render is refused (404 for that page) |
 | `PageCacheMaxBytes` | 2 GiB | On-disk cache of rendered PDF pages (`DataPath/cache/pages`, least recently used go first) |
-| `ConvertedCacheMaxBytes` | 5 GiB | On-disk cache of CBZs made from PDFs and EPUBs (`DataPath/cache/converted`); at most 80 % of it holds CBZs converted ahead of time |
+| `ConvertedCacheMaxBytes` | 5 GiB | On-disk cache of CBZs made from PDFs, EPUBs and solid archives (`DataPath/cache/converted`); at most 80 % of it holds CBZs converted ahead of time |
 | `ConversionQueueMax` | 100 | Conversions requested by readers and clients waiting at most (503 beyond); background conversions do not count |
-| `ConvertOnScan` | `true` | Convert every comic PDF and EPUB to CBZ right after a scan (see "PDF and EPUB"); `false`: only on demand, and new libraries do not default to `convertToCbz` |
+| `ConvertOnScan` | `true` | Convert every comic PDF and EPUB, and every solid RAR/7z archive of a library with `convertSolidArchives`, to CBZ right after a scan (see "PDF and EPUB", "Solid archives"); `false`: only on demand, and new libraries do not default to `convertToCbz` |
 | `PublicUrl` | unset | The address apps use to reach the server (`https://comics.example.org`): the default of pairing links and `publicUrl` of `capabilities`; unset: the address the browser used. Absolute http(s), no user info, query or fragment (an invalid value is logged and ignored) |
 | `PairingMinutes` | 5 | How long a pairing code works (1 to 60) |
 | `ServerName` | `StripWolf Server` | The name an app shows after pairing |
+| `IdleTrimSeconds` | 60 | Seconds without requests and background work after which the server gives memory back once (see "Memory"); 0 turns it off |
 | `ForwardedHeaders:Enabled`, `KnownProxies`, `KnownNetworks` | off | Honour `X-Forwarded-For`/`-Proto` from these proxies (loopback is always trusted), for HTTPS termination in a reverse proxy |
 
 Libraries are created through the API/UI (a name and a root folder inside the container, e.g. `/comics`), as in Komga.
@@ -95,14 +97,14 @@ hidden by B, hidden by C). When a replacement disappears (deleted through the AP
 gone), the book it replaced comes back; deleting a hidden book in the middle of a chain links its replacement to the book before
 it. A rescan does not undo the supersede.
 
-The library option `convertToCbz` uses the same mechanism: the CBZ made from a PDF or comic EPUB is stored through `LibraryFiles`
+The library option `convertToCbz` uses the same mechanism: the CBZ made from a PDF, comic EPUB or solid archive is stored through `LibraryFiles`
 (next to the original in a writable library, else in the library's `convertTargetLibraryId`), registered by a scan of its file,
 and recorded with `book.converted_from_book_id` and the source's file state (`converted_source_stamp`) besides
 `supersedes_book_id`. See "PDF and EPUB" below.
 
 ## Identity and access
 
-- **Users** have an email, a password and roles: `ADMIN`, `FILE_DOWNLOAD`, `PAGE_STREAMING` (Komga's role names; `USER` is implicit) and `UPLOAD` (StripWolf: upload and delete book files in writable libraries; admins have it implicitly) and `BOOK_REPLACE` (StripWolf: with `UPLOAD`, upload a file that replaces a book, which is then hidden, never changed or deleted; never granted by default, admins have it implicitly). A user sees all libraries or a chosen subset; every repository query takes the caller's `LibraryAccess` so restricted users can never reach other libraries by id.
+- **Users** have an email, a password and roles: `ADMIN`, `FILE_DOWNLOAD`, `PAGE_STREAMING` (Komga's role names; `USER` is implicit; Komga's `KOBO_SYNC` and `KOREADER_SYNC` are stored but have no effect) and `UPLOAD` (StripWolf: upload and delete book files in writable libraries; admins have it implicitly) and `BOOK_REPLACE` (StripWolf: with `UPLOAD`, upload a file that replaces a book, which is then hidden, never changed or deleted; never granted by default, admins have it implicitly). A user sees all libraries or a chosen subset; every repository query takes the caller's `LibraryAccess` so restricted users can never reach other libraries by id.
 - **Passwords**: PBKDF2-HMAC-SHA256, 600 000 iterations, per-user random salt, stored as `pbkdf2-sha256$iterations$salt$hash`. Compared in constant time.
 - **API keys** (what StripWolf uses): 32 random bytes as 64 hex characters, shown once; only an HMAC-SHA256 of the key (keyed with a value derived from `secret.key`) is stored. Sent as `X-API-Key`.
 - **Authentication schemes**, all resolved by one handler:
@@ -128,7 +130,7 @@ and recorded with `book.converted_from_book_id` and the source's file state (`co
 
 SQLite in WAL mode, `synchronous=NORMAL`, `foreign_keys=ON`, one writer connection guarded by a lock and pooled read connections. Ids are 13-character time-sortable TSIDs (Crockford base32), like Komga's.
 
-Tables (see `StripWolf.Server.Data/Migrations`): `library` (with `writable`, `convert_target_library_id`, `convert_text_books`, `include_text_books`, `last_scan_date`), `series` (with `ignored`), `series_metadata` (+ `series_genre`, `series_tag`, `series_sharing_label`, `series_link`, `series_alternate_title`), `book` (with `uploaded_by`, `uploaded_date`, `supersedes_book_id`, `converted_from_book_id`, `converted_source_stamp`, `ignored_reason`), `file_override` (an admin's include/ignore decision per library and relative path), `book_metadata` (+ `book_author`, `book_tag`, `book_link`), `book_comicinfo` (+ `book_character`, `book_team`, `book_location`: the ComicInfo values Komga does not keep, see `docs/comicinfo.md`), `media` (status, media type, page count, comment, content kind of PDFs and EPUBs), `media_page` (number, file name, media type, width, height, size, ComicInfo page type, double page, bookmark), `user`, `user_library`, `api_key`, `pairing` (one-time codes connecting an app: HMACs of the codes, address, expiry, the security stamp it is bound to, the API key it created), `read_progress` (user, book, page, completed, read date, device), `collection` + `collection_series`, `readlist` + `readlist_book`, `thumbnail` (owner type and id, kind, selected, file name, size, dimensions), `search_fts` (FTS5 over series and book titles), `change_log` (monotonic sequence of changed entities, feeding the StripWolf sync endpoint), `upload` (resumable upload sessions: owner, target library, sanitized series and file name, size, optional XXH128, replaced book, bytes received).
+Tables (see `StripWolf.Server.Data/Migrations`): `library` (with `writable`, `convert_target_library_id`, `convert_text_books`, `include_text_books`, `convert_solid_archives`, `last_scan_date`), `series` (with `ignored`), `series_metadata` (+ `series_genre`, `series_tag`, `series_sharing_label`, `series_link`, `series_alternate_title`), `book` (with `uploaded_by`, `uploaded_date`, `supersedes_book_id`, `converted_from_book_id`, `converted_source_stamp`, `ignored_reason`), `file_override` (an admin's include/ignore decision per library and relative path), `book_metadata` (+ `book_author`, `book_tag`, `book_link`), `book_comicinfo` (+ `book_character`, `book_team`, `book_location`: the ComicInfo values Komga does not keep, see `docs/comicinfo.md`), `media` (status, media type, page count, comment, content kind of PDFs and EPUBs, solid flag of RAR/7z archives), `media_page` (number, file name, media type, width, height, size, ComicInfo page type, double page, bookmark), `user`, `user_library`, `api_key`, `pairing` (one-time codes connecting an app: HMACs of the codes, address, expiry, the security stamp it is bound to, the API key it created), `read_progress` (user, book, page, completed, read date, device), `collection` + `collection_series`, `readlist` + `readlist_book`, `thumbnail` (owner type and id, kind, selected, file name, size, dimensions), `search_fts` (FTS5 over series and book titles), `change_log` (monotonic sequence of changed entities, feeding the StripWolf sync endpoint), `upload` (resumable upload sessions: owner, target library, sanitized series and file name, size, optional XXH128, replaced book, bytes received).
 
 Thumbnails are files under `DataPath/thumbnails/` (served with `ETag`/`If-None-Match`), not blobs, so SQLite stays small and responses can stream from disk.
 
@@ -138,11 +140,11 @@ Timestamps are stored as UTC ISO-8601 text and serialized exactly as Komga does:
 
 As in Komga: each folder under a library root that directly contains book files is a **series** (named after the folder); each `.cbz/.zip/.cbr/.rar/.cb7/.7z/.cbt/.tar/.pdf/.epub` file is a **book**. Files directly in the root are one-shot series.
 
-1. **Scan** (cheap): walk the tree, compare path + size + modification time with the database, add/update/soft-delete series and books.
-2. **Analyze** (per new or changed book, background queue): detect the real format by magic bytes, list the image entries in natural order, record page media types, read `ComicInfo.xml`, generate the cover thumbnail, then hash the file (XXH128, as Komga).
+1. **Scan** (cheap): walk the tree, compare path + size + modification time with the database, add/update/soft-delete series and books. An unchanged folder costs one indexed lookup per file and writes nothing (no renumbering, no aggregates, no change log rows); no file is opened.
+2. **Analyze** (per new or changed book, `ScanWorkers` books at a time): hash the file (XXH128, as Komga; one sequential read that leaves the file in the page cache, so analysis and cover do not read it from disk again), detect the real format by magic bytes, list the image entries in natural order, record page media types, whether a RAR/7z archive is solid, and dimensions (from the first 16 KiB of each image, 64 KiB or the whole entry only when the header is further back), read `ComicInfo.xml`, generate the cover thumbnail (a JPEG is decoded with the scaled IDCT at 1/2, 1/4 or 1/8 of its size and then resized). The series aggregates are refreshed once per series after the books are done.
 3. **Metadata**: ComicInfo fields fill book metadata (title, number, summary, release date, authors by role, tags, links, ISBN/GTIN) and series metadata (series title, publisher, age rating, language, genres, reading direction from `Manga`, total book count from `Count`), unless that field is locked by a manual edit. `SeriesGroup` feeds collections, `StoryArc`/`StoryArcNumber` and `AlternateSeries` feed read lists (as Komga). Every other ComicInfo element is kept too (read-only `metadata.comicInfo`), and the `Pages` list gives each page its types, double-page flag and bookmark; the cover is the first `FrontCover` page. The mapping of every element: `docs/comicinfo.md`.
 
-One background worker processes tasks from a bounded channel; image work is limited by `ImageWorkers`. A scan runs at startup, on demand (`POST /api/v1/libraries/{id}/scan`) and on each library's interval.
+One background worker processes tasks from a bounded channel (a scan analyzes up to `ScanWorkers` books in parallel within its task); image work is limited by `ImageWorkers`, database writes go through the single writer. A scan runs at startup, on demand (`POST /api/v1/libraries/{id}/scan`) and on each library's interval.
 
 ### Text books and the ignored files list
 
@@ -171,7 +173,28 @@ and last seen; the admin navigation shows the number of entries that need a deci
 
 `GET /api/v1/books/{id}/pages` lists the pages with ComicInfo's page type, double-page flag and bookmark; page numbers always follow the archive (a page typed `Deleted` is listed and served; the browser reader skips it). `GET /api/v1/books/{id}/pages/{n}` streams one page straight from the archive entry (1-based, `zero_based=true` supported). `convert=jpeg|png` and the `Accept` header trigger conversion only when needed (e.g. TIFF for a browser). A small LRU keeps the last few archives open so consecutive pages do not reopen the file. Page thumbnails and book files (`/file`, with `Range`, `ETag`, `If-Range`) are streamed, never buffered whole.
 
-Solid RAR and 7z archives can only be decompressed from the start, so reading page *n* decompresses every page before it: page access in large solid archives is slow and costs CPU on a NAS. CBZ (or non-solid RAR) is recommended; the archive cache (`OpenArchives`) helps only within one archive.
+### Solid archives
+
+Solid RAR and 7z archives can only be decompressed from the start, so reading page *n* decompresses every page before it: page
+access in large solid archives is slow and costs CPU on a NAS (the archive cache, `OpenArchives`, helps only within one archive).
+The analysis therefore records whether a CBR (RAR4 and RAR5: the archive header's solid flag) or CB7 is solid (`media.solid`, from
+SharpCompress' `IArchive.IsSolid`; 7-Zip writes solid archives by default, so most CB7 files are solid), and solid books are
+converted to CBZ by the conversion worker below, exactly like comic PDFs and EPUBs: after a scan (`ConvertOnScan`, library option
+`convertSolidArchives`, default on), when a reader opens one (unless the option is off), or on request. Where the CBZ goes is the
+same: a superseding book in the conversion target (`convertToCbz`), else the converted cache (ahead of time, pinned); once the CBZ is
+in the cache, `PageService` reads pages and page thumbnails from it (the entry `0001.jpg` … of the page; same bytes, so ETags and
+media types do not change). Until then, and when the conversion fails, pages come from the solid archive as before.
+
+`Core/Archives/CbzRepacker.cs` writes the CBZ in **one sequential pass** (`IBookArchive.ReadEntries`, never random access): each page
+entry is copied byte for byte into a stored (not deflated) ZIP entry named by its page number, in page order. A page that comes
+earlier in the archive's physical order than its turn is spilled to a temporary file (in `DataPath/cache/tmp`, deleted at once and
+swept at startup) and written when its turn comes, so memory stays at one copy buffer plus the small metadata files. The
+archive's shallowest `ComicInfo.xml` is copied unchanged (one is generated from the book's metadata when there is none) and other
+small text metadata files (`.xml .txt .nfo .json .acbf`, at most 1 MiB each, 16 files) are kept under their sanitized final name
+component; entry names are only looked up, never used as paths, and junk is skipped. Limits: the archive's entry count and entry
+size (`ArchiveLimits`, as for analysis and reading) and in total 20 times the file size plus 64 MiB (like uploads). The CBZ is
+written to a temp file and moved into place (cache commit or `LibraryFiles.MoveInto`), like PDF and EPUB conversions. Encrypted
+archives are UNSUPPORTED at analysis and never converted; a damaged one fails with the reason on the Conversions page.
 
 ### PDF and EPUB
 
@@ -205,7 +228,7 @@ linux-arm64, glibc, needs only libc, libm, libpthread and libgcc_s) and is publi
 process: a crash in it (malformed input that its own checks miss) would end the process; the container restarts it.
 
 **Conversion** (`Conversion/ConversionService.cs`, one job at a time, background): a CBZ of stored (not deflated) page images
-(`0001.jpg` …, PDF pages as above, EPUB images as they are) and a `ComicInfo.xml` (`Core/Metadata/ComicInfoWriter.cs`: the book
+(`0001.jpg` …, PDF pages as above, EPUB images and solid archive pages as they are, see "Solid archives") and a `ComicInfo.xml` (`Core/Metadata/ComicInfoWriter.cs`: the book
 and series metadata, the PDF's title/author/subject/keywords as defaults, page types, the PDF outline as bookmarks). Requested
 conversions (`?format=cbz`, a reader opening the PDF) go to `DataPath/cache/converted/{bookId}-{hash}.cbz` (atomic: temp file and
 rename; a changed source gets a new name and the old file goes); library conversions (`convertToCbz`) are stored as books (see
@@ -213,7 +236,8 @@ rename; a changed source gets a new name and the old file goes); library convers
 
 **Conversion right after the scan** (`ConvertOnScan`, default on): when a scan has analyzed a library, a low-priority task (after
 every queued analysis and its covers, alongside hashing) queues every READY comic PDF and comic EPUB (text PDFs only with
-`includeTextBooks` and `convertTextBooks`; PDFs of kind `UNKNOWN` wait for a reader) that has no current CBZ. Where it goes:
+`includeTextBooks` and `convertTextBooks`; PDFs of kind `UNKNOWN` wait for a reader) and every READY solid archive (with
+`convertSolidArchives`) that has no current CBZ. Where it goes:
 
 - the library has a conversion target (`convertToCbz` with `convertTargetLibraryId` or a writable library itself): a library
   conversion, stored as a book as above. `convertToCbz` defaults to `true` for a new library whose creation request does not send
@@ -227,12 +251,30 @@ every queued analysis and its covers, alongside hashing) queues every READY comi
 
 The conversion worker runs one job at a time in priority order: requested (`?format=cbz`, "convert now"), a reader who opened the
 book, library conversions, conversions ahead of time; PDF rendering for it uses PDFium's lowest priority, so readers always come
-first. It stops with the server (the half-written temp file is deleted). Jobs are in memory; at startup the scheduler queues every
+first. It stops with the server (the half-written temp file is deleted; the conversion temp folder is emptied at startup). Jobs are in memory; at startup the scheduler queues every
 library again, and books with a current CBZ are skipped, so a restart resumes without converting anything twice. While a comic EPUB
-waits, it is read from the EPUB as before. Admins see the queue, the running book with its progress, recent failures (the latest
-200, in memory) with "retry", and the cache in the "Conversions" view (`/api/stripwolf/v1/conversions`). Both caches are bounded LRUs (`Reading/DiskCache.cs`): names are made by the server and
+waits, it is read from the EPUB as before. Admins see the queue, the running book with its progress and source (PDF, EPUB, solid RAR,
+solid 7z), recent failures (the latest 200, in memory) with "retry", and the cache in the "Conversions" view (`/api/stripwolf/v1/conversions`). Both caches are bounded LRUs (`Reading/DiskCache.cs`): names are made by the server and
 checked against `[A-Za-z0-9._-]`, leftovers are swept and the size trimmed at startup, a file in use by a response stays readable
 when evicted.
+
+## Memory
+
+A NAS has little RAM, so the server keeps what it holds while idle small (measured in `docs/benchmarks.md`, "Idle memory"):
+
+- **Garbage collector**: workstation GC, not concurrent (no background GC thread), with a gen0 budget of at most 4 MiB
+  (`System.GC.Gen0MaxBudget` in the project file). The runtime's own limit for this GC mode is up to 200 MiB, and the GC keeps a
+  budget's worth of memory committed; with it 1,500 requests grew the heap to 150 MiB, which stayed.
+- **Native heap**: glibc is limited to two malloc arenas at startup (`Infrastructure/NativeHeap.cs`, unless `MALLOC_ARENA_MAX`
+  is set); the default of eight per core leaves freed memory of SQLite, ImageSharp, zlib and PDFium spread over many arenas.
+- **Idle trimmer** (`Infrastructure/IdleTrimmer.cs`): requests (a middleware first in the pipeline) and background work (each
+  task of the task worker, each conversion) are counted. When nothing has run for `IdleTrimSeconds` (default 60) and something ran
+  since the last trim, it closes the archives no one reads, releases ImageSharp's pooled buffers, closes the database's idle read
+  connections but one and empties SQLite's page caches (`PRAGMA shrink_memory`), runs one blocking, compacting garbage collection
+  (`GCCollectionMode.Aggressive`, which also returns the freed heap regions) and trims glibc's heap (`malloc_trim(0)`, glibc only).
+  That takes some tens of milliseconds once per idle period and never runs while a request or task is in flight.
+- **Startup**: no configuration file watcher (settings are read once), no EventSource/EventPipe (`EventSourceSupport=false`:
+  `dotnet-counters` and `dotnet-trace` cannot attach; OpenTelemetry does not need it), PDFium is loaded but initialized on first use.
 
 ## APIs
 
@@ -244,7 +286,7 @@ when evicted.
   - `POST thumbnails`: several covers by id in one streamed binary response (skipping the ones whose ETag the client already has).
   - `PUT read-progress`: a batch of progress updates, each resolved with last-writer-wins on its timestamp.
   - `uploads` (resumable, chunked), `libraries/{id}/books` (one multipart request), `books/{id}/file`, `DELETE books/{id}`: upload, replace and delete book files of writable libraries (`UPLOAD` role; replacing also needs `BOOK_REPLACE`).
-  - `books/{id}/file?format=cbz`, `GET`/`POST books/{id}/conversion`: PDFs and comic EPUBs as CBZ, converted by the server.
+  - `books/{id}/file?format=cbz`, `GET`/`POST books/{id}/conversion`: PDFs, comic EPUBs and solid RAR/7z archives as CBZ, converted by the server.
   - `ignored`, `ignored/summary`, `ignored/{id}/include`, `books/{id}/ignore` (admins): the ignored files list and per-file overrides.
   - `conversions`, `conversions/{bookId}` (admins): the conversion queue, failures, "convert now" and "retry".
   - `pairing`, `pairing/{id}`, `pairing/redeem`: connecting the StripWolf app with a QR code or short code.
@@ -253,4 +295,5 @@ when evicted.
 
 ## Client (browser)
 
-Blazor WebAssembly, served as static files by the server, talking to the same API with the session cookie. Pages: first-run setup (claim), sign in, home (keep reading, on deck, recently added), libraries, series, book, reader (single/double page, continuous scroll, left-to-right and right-to-left, fit modes, keyboard/touch/click zones, preloading, progress sync), search, collections, read lists, metadata editing, uploads (queue with pause, resume and retry, replace and delete files), administration (libraries, users, API keys, tasks, ignored files, conversions).
+Blazor WebAssembly, served as static files by the server, talking to the same API with the session cookie. Pages: first-run setup (claim), sign in, home (keep reading, on deck, recently added), libraries, series, book, reader (single/double page, continuous scroll, left-to-right and right-to-left, fit modes, keyboard/touch/click zones, preloading, progress sync), search, collections, read lists, metadata editing, uploads (queue with pause, resume and retry, replace and delete files), administration (libraries with their tasks: scan, deep scan, analyze, refresh metadata, empty trash; users; server info;
+ignored files; conversions), account (password, API keys, pairing). User guide with screenshots: `docs/features.md`.

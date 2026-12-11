@@ -1,0 +1,192 @@
+# Benchmarks: scanning a library, StripWolf Server vs Komga
+
+Measured on 2026-12-11 with the scripts in [`tests/bench`](../tests/bench/README.md). The raw results of every run are in
+`tests/bench/results/*.json`.
+
+## Summary
+
+First full scan of 3,067 books (about 15 GB) on 4 cores, each server from an empty data directory and a cold page cache:
+
+| | Wall time | CPU time | Peak memory (RSS) | Memory after the scan |
+|---|---|---|---|---|
+| Komga 1.30.2, default settings | 53 min 56 s | 3,353 s | 1,895 MiB | 1,894 MiB |
+| Komga, barcode search off | 7 min 31 s | 494 s | 1,879 MiB | 1,756 MiB |
+| Komga, barcode search off, 512 MB heap | 7 min 53 s | 711 s | 965 MiB | 696 MiB |
+| Komga, barcode search off, 4 task threads | 2 min 54 s | 599 s | 2,482 MiB | 774 MiB |
+| **StripWolf Server, default settings** (includes converting 60 PDFs/EPUBs) | **37 s** | **82 s** | **172 MiB** | **88 MiB** |
+| StripWolf Server, conversion off | 32 s | 74 s | 175 MiB | 120 MiB |
+| StripWolf Server on 2 cores | 42 s | 72 s | 154 MiB | 76 MiB |
+
+![Wall time, CPU time and peak memory of the first full scan](images/benchmark-first-scan.png)
+
+Against Komga's fastest configuration measured here (barcode search off, 4 task threads), StripWolf Server with default
+settings needed about a fifth of the wall time, a seventh of the CPU time and a fourteenth of the peak memory. Against Komga's
+defaults the gap is much larger, but most of that is one Komga feature (see "Why Komga's default run is so slow").
+
+Where Komga is ahead:
+
+- **Disk use of the data directory.** Komga: 57 MiB. StripWolf Server: 78 MiB without conversion (the cover thumbnails are
+  files, 60 MiB), 334 MiB with it (257 MiB of converted CBZ files in the conversion cache, which is bounded at 5 GiB).
+- **Barcode ISBN search.** Komga can read an ISBN from a barcode on the pages. StripWolf Server does not have this feature.
+
+## What was measured
+
+| | Komga | StripWolf Server |
+|---|---|---|
+| Startup until the API answers | 10.1 s | 0.18 s |
+| Idle memory (RSS) 10 s after startup | 535 MiB | 66 MiB (51 MiB since the idle memory work, see "Idle memory") |
+| Rescan, nothing changed | 0.50 s, 1.15 s CPU | 0.22 s, 0.12 s CPU |
+| Rescan, 1 % of the books changed and 1 % added | 32.8 s, 38.1 s CPU | 1.2 s, 1.8 s CPU |
+| Series list page, p50 / p95 | 6.7 / 11.4 ms | 3.7 / 5.2 ms |
+| One page image, p50 / p95 | 6.2 / 9.1 ms | 2.2 / 4.6 ms |
+| One cover thumbnail, p50 / p95 | 2.8 / 3.7 ms | 1.5 / 2.2 ms |
+
+(Komga with default settings, run `komga-large-1`; StripWolf Server with default settings, run `sw-after-large-1`. Latencies are
+500 requests each over one local keep-alive connection, so they show the server's own work, not a network.)
+
+The first scan was repeated: Komga defaults 3,236 s and 3,197 s; StripWolf Server 37.0 s and 35.1 s.
+
+## Method
+
+- **Machine**: a cloud VM with 4 cores (Intel Xeon, 2.1 GHz), 15 GiB RAM, local SSD, Linux. Both servers ran as plain
+  processes, one at a time, never together.
+- **Versions**: Komga 1.30.2 run from its release jar with Java 21 (OpenJDK 21.0.13); StripWolf Server as the Native AOT
+  binary published from this repository (`linux-x64`).
+- **Library** (`genlib.py`, identical for both): 3,000 CBZ files in 300 series, 20 to 30 pages each, pages are 1988x3056
+  JPEGs of 170 to 250 KB; 85 % of the books have a `ComicInfo.xml`; plus 30 image PDFs, 30 image EPUBs and 7 text EPUBs.
+  No CBR files: there is no free RAR encoder to generate them with.
+- **Settings**: every library option at the server's default, except where a row says otherwise. Komga's JVM sized its own
+  heap (a quarter of the RAM) unless the row says "512 MB heap" (`-Xmx512m`).
+- **Done** means: every book file is in the database, none is waiting for analysis, every book has its file hash, every
+  readable book has its cover thumbnail, Komga's task queue is empty, and for StripWolf Server the conversion queue is empty
+  with every comic PDF and EPUB converted. The state is polled from each server's own SQLite files.
+- **Cold cache**: the page cache was dropped before each scan phase.
+- **CPU time** is user plus system time of the whole process; **peak memory** is the kernel's high-water mark of the resident
+  set (`VmHWM`).
+
+## Why Komga's default run is so slow
+
+Komga's task log shows where its 54 minutes go: 2,791 s are spent in `RefreshBookMetadata`, 323 s in generating
+thumbnails, 97 s in analysing books and 30 s in hashing. `RefreshBookMetadata` is slow because the library option
+"import ISBN from barcode" is on by default: Komga decodes pages of every book to look for a barcode. With that option off
+the same scan takes 7.5 minutes.
+
+Komga also runs one task at a time by default ("task threads" in its server settings). With 4 threads it finishes in under
+3 minutes and uses 2.5 GiB at its peak.
+
+## What changed in StripWolf Server for this
+
+Before this work a first scan of the same library took 176 s (164 s in the repetition) with 174 s of CPU time. Now it takes
+37 s with 82 s of CPU time. The changes:
+
+- Books are analysed in parallel (`ScanWorkers`, default: the number of processors, at most 4). Each file is hashed right
+  before its analysis, so it is read from disk once instead of in a second pass over the whole library.
+- Page dimensions are read from the first 16 KiB of each image (more only when the header is further back) instead of a
+  64 KiB prefix, from a pooled buffer.
+- JPEG covers are decoded at 1/2, 1/4 or 1/8 size by the decoder and resized once: 20 ms instead of 42 ms per cover.
+- A rescan of an unchanged folder writes nothing. Before, it renumbered every series and wrote about 46 MB to the
+  write-ahead log for 3,000 unchanged books.
+- The series totals are refreshed once per series after its books are done, not after every book.
+
+With `ImageWorkers=4` (default 2) the scan takes 25 s at the same peak memory; the default stays at 2 to leave room for
+readers on a small NAS.
+
+## Idle memory
+
+Measured on 2026-12-11 on the same machine and library, with `bench.py --mem` (runs `idle-before-large` and `idle-after-large`;
+the timing pairs `-t2` and `-t3`). Every number is MiB. **RSS** counts every resident page, also pages of files the kernel can drop
+and read again (the binary's code); **PSS** divides shared pages among the processes that map them; **private dirty** is what the
+process alone holds and the kernel cannot give to anyone else without swap. Private dirty is the honest cost on a NAS.
+
+### Before and after
+
+"Settled" is 20 s after the last request of a phase; the phases run one after another on one server.
+
+| Moment | Before: RSS / PSS / private dirty | After: RSS / PSS / private dirty |
+|---|---|---|
+| Fresh start, unclaimed, 10 s | 58.6 / 56.7 / 29.7 | 50.9 / 49.0 / 22.5 |
+| Fresh start, unclaimed, after the first idle trim (100 s) | 59.5 / 57.5 / 29.5 | 48.3 / 46.3 / 19.2 |
+| Claimed, first scan of 3,067 books done, settled | 100.1 / 95.9 / 74.1 | 78.8 / 76.8 / 56.6 |
+| Rescan (nothing changed), settled | 129.9 / 125.7 / 103.7 | 78.3 / 76.3 / 55.5 |
+| 1,500 requests (series pages, page images, covers), settled | 235.4 / 231.3 / 207.9 | 92.2 / 90.2 / 66.9 |
+| Rescan with 1 % changed and 1 % new books, settled | 238.8 / 234.6 / 211.4 | 116.3 / 114.3 / 90.7 |
+| Reading: 100 pages, 20 page thumbnails, a PNG conversion, 5 PDF pages rendered by PDFium, the PDF converted again, settled | 249.4 / 245.3 / 221.5 | 116.7 / 114.7 / 90.6 |
+| … then 2 minutes idle | 229.5 / 225.3 / 201.5 | 53.6 / 51.6 / 27.5 |
+| … then 10 minutes idle | 229.5 / 225.4 / 201.5 | 54.0 / 52.0 / 27.9 |
+| Restart on the same data (claimed, one library, startup scan), 10 s | 154.2 / 150.2 / 121.3 | 95.6 / 93.7 / 63.6 |
+| … 2 minutes later | 151.5 / 149.5 / 118.4 | 56.5 / 54.5 / 24.4 |
+
+Peak RSS of the first scan: 165 MiB before, 114 to 119 MiB after. The fresh-start rows were measured separately (`memmap.py`,
+same binaries, empty data folder).
+
+Before, the server never gave anything back: after a scan and some reading it stayed at 230 MiB for good, and a restart only went
+back to 150 MiB because the startup scan grew it again.
+
+### Where the idle memory goes
+
+After the workload above and 10 idle minutes:
+
+| Part | Before: RSS / private dirty | After: RSS / private dirty | What it is |
+|---|---|---|---|
+| GC heap | 158.5 / 158.5 | 11.3 / 11.3 | Managed objects. After: the live objects after a compacting collection (5.9 MiB on a fresh start, for example dependency injection, the 330 endpoints of the browser client's files and the API, Kestrel and logging; the rest is state of the work done, such as in-memory caches) |
+| Native heap (glibc) | 31.4 / 31.4 | 5.0 / 5.0 | SQLite's two remaining connections, PDFium's state after its first use, zlib, OpenSSL (2.3 MiB on a fresh start) |
+| Binary: code and read-only data | 20.1 / 0 | 18.8 / 0 | The executable's pages that were touched (of 37 MB). Clean and file-backed: the kernel drops them under memory pressure and reads them again when needed. Counted in RSS and PSS, not in private dirty |
+| Binary: .bss and .hydrated | 10.2 / 10.2 | 9.8 / 9.8 | Native AOT's runtime data structures (type and method tables), written at startup from a compressed form in the binary. A fixed cost that grows with the amount of code compiled in |
+| System libraries | 5.5 / 0.5 | 5.1 / 0.5 | libc, libm, libstdc++, libssl/libcrypto (hashing). Shared with every other process that uses them (PSS 1.4 to 3.1 here) |
+| libpdfium, libe_sqlite3 | 2.7 / 0.1 | 2.6 / 0.1 | Their code pages, file-backed like the binary's |
+| Thread stacks, other | 0.5 / 0.5 | 0.9 / 0.9 | 10 to 12 threads |
+
+What remains in private dirty (28 MiB) is the hydrated runtime data (10), the live managed heap (11), the native heap (5) and small
+change. The 19 to 25 MiB of code pages are not memory the server takes from other programs; on a NAS under pressure the kernel
+reclaims them first.
+
+### What changed
+
+| Change | Effect | Cost |
+|---|---|---|
+| **Idle trimmer** (`StripWolf:IdleTrimSeconds`, default 60; see `docs/architecture.md`, "Memory"): after a minute without requests and background work it closes unused archives, releases ImageSharp's pool, closes idle database readers but one and shrinks SQLite's caches, runs one compacting collection and `malloc_trim` | 109 → 54 MiB RSS, 83 → 28 MiB private dirty after the workload (`idle-after-large-notrim` vs `idle-after-large`); restart 96 → 57 MiB | Once per idle period: one blocking full collection of a small heap (about 40 ms here) plus the trim. A request arriving in that moment waits for it; nothing runs while work is in flight. The next request opens a database connection again, and a page request its archive |
+| **Gen0 budget at most 4 MiB** (`System.GC.Gen0MaxBudget`). The non-concurrent workstation GC allows up to 200 MiB between gen0 collections (and on this machine its starting budget, derived from the 260 MiB L3 cache, is just as large); the GC keeps that much committed, so 1,500 requests grew the GC heap to 150 MiB with almost no collection | Fresh start 56.5 → 51.9 MiB RSS; after the 1,500 requests 229 → 109 MiB, peak of the first scan 168 → 137 MiB (measured without the arena limit) | More frequent gen0 collections; scan and request times unchanged (below) |
+| **Two glibc malloc arenas** (`mallopt(M_ARENA_MAX, 2)` at startup unless `MALLOC_ARENA_MAX` is set; the default allows 8 per core) | After the trim the native heap is 5 MiB instead of 20 (`idle-after-large-arenas32`, `MALLOC_ARENA_MAX=32`); settled values 7 to 15 MiB lower, scan peak 126 → 114 MiB | None measured (scan 34.3 s with 32 arenas, 33.7 to 36.2 s with 2) |
+| **No EventSource/EventPipe, no config file watcher** (`EventSourceSupport=false`; `appsettings.json` is read once) | Fresh start 60.2 → 56.5 MiB RSS, 2 threads fewer, binary 2.2 MB smaller | `dotnet-counters`/`dotnet-trace` cannot attach. OpenTelemetry was checked with an OTLP receiver: logs, metrics (with the runtime's `dotnet.gc.*`) and traces still arrive |
+
+### Scan and request times
+
+| Run (3 each, alternating) | First scan wall / CPU | Rescan unchanged | Rescan 1 % | Page image p50 / p95 | Cover p50 / p95 | Series page p50 / p95 |
+|---|---|---|---|---|---|---|
+| Before | 33.6, 36.3, 35.3 s / 79, 97, 93 s | 0.22 s | 1.11 to 1.22 s | 2.1 to 3.0 / 4.0 to 5.5 ms | 1.2 to 1.3 / 1.5 to 1.8 ms | 3.1 to 3.6 / 3.9 to 4.8 ms |
+| After | 33.7, 36.2, 33.7 s / 80, 95, 89 s | 0.22 s | 1.11 to 1.22 s | 2.0 to 2.7 / 4.2 to 5.2 ms | 1.3 to 1.4 / 1.6 to 2.0 ms | 3.1 to 3.3 / 4.0 to 4.6 ms |
+
+Within the noise of this VM (the same binary varies by 3 s between runs).
+
+### Tried and not kept
+
+- **Concurrent GC** (`DOTNET_gcConcurrent=1`): it limits gen0 to 6 MiB only on machines with small caches; here the budget stayed
+  large and the heap grew the same (and it adds a background GC thread). The explicit gen0 limit does it on every machine.
+- **`OptimizationPreference=Size`**: the binary is 1 MB smaller, the resident memory is the same within the noise. Not worth a
+  slower build of the code.
+- **`StackTraceSupport=false`, `UseSystemResourceKeys=true`** (not tried): their data are only read when an exception is formatted,
+  so they should cost no resident memory, and they would take method names and messages out of the logs.
+- **`DOTNET_GCgen0MaxBudget`**: Native AOT ignores this spelling; the setting is `GCGen0MaxBudget` (environment) or
+  `System.GC.Gen0MaxBudget` (runtime configuration, used here).
+- **A smaller SQLite cache**: the trimmer empties the caches when idle; during work the 4 MiB per connection keep queries fast.
+
+### Limits
+
+- This VM's 260 MiB L3 cache makes the runtime's default gen0 budget extreme; on a NAS processor with a few MiB of cache the
+  "before" numbers would have been lower between collections, but the budget may still grow to 200 MiB when little survives. With the
+  limit both behave the same.
+- The trimmer works when the server is idle: a client that sends a request more often than every `IdleTrimSeconds` keeps it
+  from trimming (the memory then stays at the "settled" values above).
+
+## Limits of this comparison
+
+- The library is synthetic. Real comics are larger (30 to 100 MB a book is common), which adds reading time for hashing to
+  both servers equally and makes the difference in wall time smaller on slow disks.
+- One machine with a local SSD, not a NAS with spinning disks and a slower CPU.
+- Komga ran from its jar with the Java 21 installed here, not from its Docker image (which could not be downloaded in the
+  test environment). The JVM flags of the official image may differ.
+- The container image sizes could not be compared here for the same reason. For orientation: StripWolf Server's published
+  folder is 63 MB (a 40 MB binary, 9 MB PDFium, 15 MB browser client) on a chiseled base image without a shell or package
+  manager; Komga's jar alone is 127 MB and its image also carries a Java runtime.
+- Komga 1.30.2 is the version in the fork this project started from; a newer release may behave differently.
+- No CBR or CB7 files were in the benchmark library, so the conversion of solid archives is not part of these numbers.

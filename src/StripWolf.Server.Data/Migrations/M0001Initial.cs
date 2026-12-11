@@ -50,6 +50,9 @@ internal static class M0001Initial
             convert_text_books INTEGER NOT NULL DEFAULT 0,
             -- 0: text books (TEXT PDFs and EPUBs) are kept out of the catalogue and listed as ignored files; 1: listed like comics
             include_text_books INTEGER NOT NULL DEFAULT 0,
+            -- 1: solid RAR and 7z archives are converted to CBZ too (like PDFs and comic EPUBs: into the conversion target, else ahead of time
+            -- into the converted cache with StripWolf:ConvertOnScan)
+            convert_solid_archives INTEGER NOT NULL DEFAULT 1,
             -- end of the last completed scan (the "last seen" of the files on the ignored files list)
             last_scan_date TEXT NULL,
             unavailable_date TEXT NULL,
@@ -320,6 +323,8 @@ internal static class M0001Initial
             epub_is_kepub INTEGER NOT NULL DEFAULT 0,
             -- PDF and EPUB: COMIC (image pages), TEXT (a text book), UNKNOWN; NULL for comic archives
             content_kind TEXT NULL,
+            -- 1: a solid RAR or 7z archive (a page needs every entry before it decompressed), converted to CBZ like PDFs
+            solid INTEGER NOT NULL DEFAULT 0,
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL
         );

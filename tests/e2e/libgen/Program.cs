@@ -7,7 +7,7 @@ using StripWolf.Server.Tests.Shared;
 
 // Generates the E2E library: dotnet run -- <root> <kidsRoot> <fixturesDir>
 // Files for the upload step go to upload-src next to <root> (never inside a library); PDFs and EPUBs for the document steps
-// go to docs next to <root> (a library of their own)
+// go to docs next to <root> (a library of their own), solid RAR/7z archives to solid next to <root>
 var root = args[0];
 var kids = args[1];
 var fixtures = args[2];
@@ -217,4 +217,10 @@ File.WriteAllBytes(Path.Combine(docs, "Paper Planes", "Paper Planes 02.epub"), T
     [.. Enumerable.Range(1, 6).Select(p => Page(5, 2, p, false))], fixedLayout: true, title: "Paper Planes: Crosswind", series: "Paper Planes", seriesIndex: "2"));
 File.WriteAllBytes(Path.Combine(docs, "Reading", "Field Guide.pdf"), TestPdf.Text(6, title: "Field Guide"));
 File.WriteAllBytes(Path.Combine(docs, "Reading", "Night Train.epub"), TestEpub.Novel(4, Page(6, 1, 1, false), "Night Train"));
+
+// the solid archive library: a solid 7z (CB7) and a solid RAR 5 (CBR), converted to CBZ after the scan
+var solid = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar))!, "solid");
+Directory.CreateDirectory(Path.Combine(solid, "Solid Saga"));
+File.Copy(Path.Combine(fixtures, "comic_solid.cb7"), Path.Combine(solid, "Solid Saga", "Solid Saga 01.cb7"), true);
+File.Copy(Path.Combine(fixtures, "comic_solid.cbr"), Path.Combine(solid, "Solid Saga", "Solid Saga 02.cbr"), true);
 Console.WriteLine("ok");

@@ -18,7 +18,8 @@ public sealed record BookFileInfo(
     string MediaType,
     int PageCount,
     bool Deleted,
-    string? ContentKind = null);
+    string? ContentKind = null,
+    bool Solid = false);
 
 /// <summary>One stored page of a book (1-based number), with ComicInfo's page types (space separated), double page and bookmark</summary>
 public sealed record BookPageInfo(int Number, string FileName, string MediaType, int? Width, int? Height, long? FileSize,
@@ -219,7 +220,7 @@ public sealed class BookRepository(Database database)
         {
             var p = new SqlParams();
             using var command = session.NewCommand($"""
-                SELECT b.id, b.series_id, b.library_id, b.name, b.url, b.file_size, b.file_last_modified, b.file_hash, md.status, md.media_type, md.page_count, b.deleted_date, md.content_kind
+                SELECT b.id, b.series_id, b.library_id, b.name, b.url, b.file_size, b.file_last_modified, b.file_hash, md.status, md.media_type, md.page_count, b.deleted_date, md.content_kind, md.solid
                 FROM book b JOIN media md ON md.book_id = b.id JOIN series_metadata sm ON sm.series_id = b.series_id
                 WHERE b.id = {p.Add(bookId)} AND {AccessSql.Books(access, p)}
                 """);
@@ -227,7 +228,7 @@ public sealed class BookRepository(Database database)
             using var reader = command.ExecuteReader();
             return reader.Read()
                 ? new BookFileInfo(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4), reader.Long(5),
-                    reader.Time(6), reader.GetString(7), reader.GetString(8), reader.GetString(9), reader.Int(10), !reader.IsDBNull(11), reader.StrOrNull(12))
+                    reader.Time(6), reader.GetString(7), reader.GetString(8), reader.GetString(9), reader.Int(10), !reader.IsDBNull(11), reader.StrOrNull(12), reader.Bool(13))
                 : null;
         }, cancellationToken);
     }

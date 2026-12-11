@@ -1,0 +1,330 @@
+using System.IO.Compression;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json.Nodes;
+using StripWolf.Server.Core.Archives;
+using StripWolf.Server.Tests.Core;
+
+namespace StripWolf.Server.Tests.Server;
+
+/// <summary>
+/// Solid RAR and 7z archives (docs/architecture.md, "Solid archives"): detected at analysis (<c>media.solid</c>), converted to CBZ by
+/// the conversion pipeline of PDFs and EPUBs (ahead of time into the cache, or as a superseding book of a writable target), pages
+/// served from the CBZ, the library option <c>convertSolidArchives</c>, failures and retry.
+/// </summary>
+public class SolidArchiveServerTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    /// <summary>The sample comic's pages in page order</summary>
+    private static readonly string[] SamplePages = ["page1.jpg", "page2.png", "page3-4.jpg", "page10.jpg"];
+
+    /// <summary>A checked-in archive of Core/Fixtures</summary>
+    private static string Fixture(string name, [System.Runtime.CompilerServices.CallerFilePath] string callerFile = "") =>
+        Path.Combine(Path.GetDirectoryName(callerFile)!, "..", "Core", "Fixtures", name);
+
+    private static TestServer Server(bool convertOnScan = true)
+    {
+        var server = new TestServer();
+        server.Settings["StripWolf:ConvertOnScan"] = convertOnScan ? "true" : "false";
+        return server;
+    }
+
+    /// <summary>Solid/Solid RAR.cbr (RAR5), Solid/Solid 7z.cb7, Solid/Plain.cbr (not solid)</summary>
+    private static void WriteSolidSeries(string root)
+    {
+        Directory.CreateDirectory(Path.Combine(root, "Solid"));
+        File.Copy(Fixture("comic_solid.cbr"), Path.Combine(root, "Solid", "Solid RAR.cbr"));
+        File.Copy(Fixture("comic_solid.cb7"), Path.Combine(root, "Solid", "Solid 7z.cb7"));
+        File.Copy(Fixture("comic.cbr"), Path.Combine(root, "Solid", "Plain.cbr"));
+    }
+
+    private static string ConvertedFolder(TestServer server) => Path.Combine(server.DataPath, "cache", "converted");
+
+    private static List<string> CachedCbzs(TestServer server) =>
+        Directory.Exists(ConvertedFolder(server)) ? Directory.GetFiles(ConvertedFolder(server), "*.cbz").Select(path => Path.GetFileName(path)!).Order().ToList() : [];
+
+    private static async Task<JsonNode> LibraryAsync(HttpClient admin, object body)
+    {
+        using var response = await admin.PostAsJsonAsync("/api/v1/libraries", body, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await TestServer.JsonAsync(response);
+    }
+
+    private static async Task<Dictionary<string, JsonNode>> BooksAsync(HttpClient client, string libraryId) =>
+        (await TestServer.JsonAsync(await client.GetAsync($"/api/v1/books?library_id={libraryId}&unpaged=true", Ct)))["content"]!.AsArray()
+            .ToDictionary(book => book!["name"]!.GetValue<string>(), book => book!);
+
+    private static async Task<string> StateAsync(HttpClient client, string bookId) =>
+        (await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/books/{bookId}/conversion", Ct)))["state"]!.GetValue<string>();
+
+    private static async Task<byte[]> PageAsync(HttpClient client, string bookId, int page)
+    {
+        using var response = await client.GetAsync($"/api/v1/books/{bookId}/pages/{page}", Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadAsByteArrayAsync(Ct);
+    }
+
+    /// <summary>The sample comic's entries as stored in a fixture</summary>
+    private static Dictionary<string, byte[]> Entries(string fixture)
+    {
+        var result = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        using var archive = BookArchive.Open(Fixture(fixture));
+        archive.ReadEntries(_ => true, (entry, stream) =>
+        {
+            using var buffer = new MemoryStream();
+            stream.CopyTo(buffer);
+            result[entry.Name] = buffer.ToArray();
+        });
+        return result;
+    }
+
+    private static async Task AssertPagesAsync(HttpClient client, string bookId, string fixture)
+    {
+        var expected = Entries(fixture);
+        for (var i = 0; i < SamplePages.Length; i++)
+        {
+            Assert.Equal(expected[SamplePages[i]], await PageAsync(client, bookId, i + 1));
+        }
+    }
+
+    /// <summary>Overwrites a file with zeros, keeping its size and modification time, so the server still takes it for the analyzed file</summary>
+    private static void Wipe(string path)
+    {
+        var time = File.GetLastWriteTimeUtc(path);
+        File.WriteAllBytes(path, new byte[new FileInfo(path).Length]);
+        File.SetLastWriteTimeUtc(path, time);
+    }
+
+    [Fact]
+    public async Task Solid_archives_are_detected_and_converted_ahead_of_time_into_the_cache()
+    {
+        using var server = Server();
+        WriteSolidSeries(server.LibraryPath);
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        var library = await LibraryAsync(admin, new { name = "Comics", root = server.LibraryPath });
+        Assert.True(library["convertSolidArchives"]!.GetValue<bool>(), "solid archives are converted by default");
+        var libraryId = library["id"]!.GetValue<string>();
+        await DocumentTests.SettleAsync(server);
+
+        var books = await BooksAsync(admin, libraryId);
+        Assert.Equal(["Plain", "Solid 7z", "Solid RAR"], books.Keys.Order());
+        Assert.True(books["Solid RAR"]["media"]!["solid"]!.GetValue<bool>());
+        Assert.True(books["Solid 7z"]["media"]!["solid"]!.GetValue<bool>());
+        Assert.False(books["Plain"]["media"]!["solid"]!.GetValue<bool>());
+        var rar = books["Solid RAR"]["id"]!.GetValue<string>();
+        var sevenZip = books["Solid 7z"]["id"]!.GetValue<string>();
+        var plain = books["Plain"]["id"]!.GetValue<string>();
+
+        // both solid books are in the cache (pinned), the plain CBR is not converted
+        var cached = CachedCbzs(server);
+        Assert.Equal(2, cached.Count);
+        Assert.All(cached, name => Assert.EndsWith(".pinned.cbz", name, StringComparison.Ordinal));
+        Assert.Contains(cached, name => name.StartsWith(rar + "-", StringComparison.Ordinal));
+        Assert.Contains(cached, name => name.StartsWith(sevenZip + "-", StringComparison.Ordinal));
+        Assert.Equal("ready", await StateAsync(admin, rar));
+        Assert.Equal("ready", await StateAsync(admin, sevenZip));
+        Assert.Equal("unsupported", await StateAsync(admin, plain));
+
+        // the CBZ holds the original page images byte for byte in page order and the archive's ComicInfo.xml
+        var cbzPath = Path.Combine(ConvertedFolder(server), cached.Single(name => name.StartsWith(sevenZip + "-", StringComparison.Ordinal)));
+        using (var zip = ZipFile.OpenRead(cbzPath))
+        {
+            Assert.Equal(["0001.jpg", "0002.png", "0003.jpg", "0004.jpg", "ComicInfo.xml", "notes.txt"], zip.Entries.Select(entry => entry.FullName));
+            using var comicInfo = zip.GetEntry("ComicInfo.xml")!.Open();
+            using var buffer = new MemoryStream();
+            comicInfo.CopyTo(buffer);
+            Assert.Equal(Entries("comic_solid.cb7")["ComicInfo.xml"], buffer.ToArray());
+        }
+
+        // pages are the original bytes, and they come from the CBZ: wiping the originals (same size and time) changes nothing
+        Wipe(Path.Combine(server.LibraryPath, "Solid", "Solid RAR.cbr"));
+        Wipe(Path.Combine(server.LibraryPath, "Solid", "Solid 7z.cb7"));
+        await AssertPagesAsync(admin, rar, "comic_solid.cbr");
+        await AssertPagesAsync(admin, sevenZip, "comic_solid.cb7");
+        using (var thumbnail = await admin.GetAsync($"/api/v1/books/{sevenZip}/pages/3/thumbnail", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, thumbnail.StatusCode);
+        }
+        // the CBZ download needs no waiting
+        using (var download = await admin.GetAsync($"/api/stripwolf/v1/books/{rar}/file?format=cbz", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+        }
+
+        var overview = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/conversions", Ct));
+        Assert.Equal(0, overview["waiting"]!.GetValue<int>());
+        Assert.Empty(overview["failures"]!.AsArray());
+        Assert.True(overview["pinnedBytes"]!.GetValue<long>() > 0);
+    }
+
+    [Fact]
+    public async Task With_the_option_off_solid_archives_are_read_as_before_and_converted_only_on_request()
+    {
+        using var server = Server();
+        WriteSolidSeries(server.LibraryPath);
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        var libraryId = (await LibraryAsync(admin, new { name = "Comics", root = server.LibraryPath, convertSolidArchives = false }))["id"]!.GetValue<string>();
+        await DocumentTests.SettleAsync(server);
+        Assert.False((await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/libraries/{libraryId}", Ct)))["convertSolidArchives"]!.GetValue<bool>());
+        Assert.Empty(CachedCbzs(server));
+
+        // reading works from the solid archive itself (and does not queue a conversion)
+        var sevenZip = (await BooksAsync(admin, libraryId))["Solid 7z"]["id"]!.GetValue<string>();
+        await AssertPagesAsync(admin, sevenZip, "comic_solid.cb7");
+        await DocumentTests.SettleAsync(server);
+        Assert.Equal("none", await StateAsync(admin, sevenZip));
+        Assert.Empty(CachedCbzs(server));
+
+        // an explicit request converts it
+        using (var start = await admin.PostAsync($"/api/stripwolf/v1/books/{sevenZip}/conversion", null, Ct))
+        {
+            Assert.True(start.StatusCode is HttpStatusCode.Accepted or HttpStatusCode.OK, start.StatusCode.ToString());
+        }
+        await DocumentTests.SettleAsync(server);
+        Assert.Equal("ready", await StateAsync(admin, sevenZip));
+        Assert.Single(CachedCbzs(server));
+        await AssertPagesAsync(admin, sevenZip, "comic_solid.cb7");
+
+        // switching the option on converts the rest after the scan the change starts
+        (await admin.PatchAsJsonAsync($"/api/v1/libraries/{libraryId}", new { convertSolidArchives = true }, Ct)).EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(server);
+        Assert.Equal(2, CachedCbzs(server).Count);
+    }
+
+    [Fact]
+    public async Task Reading_a_solid_archive_converts_it_when_nothing_converted_it_after_the_scan()
+    {
+        using var server = Server(convertOnScan: false);
+        WriteSolidSeries(server.LibraryPath);
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        var libraryId = (await LibraryAsync(admin, new { name = "Comics", root = server.LibraryPath }))["id"]!.GetValue<string>();
+        await DocumentTests.SettleAsync(server);
+        Assert.Empty(CachedCbzs(server));
+
+        var rar = (await BooksAsync(admin, libraryId))["Solid RAR"]["id"]!.GetValue<string>();
+        Assert.Equal(Entries("comic_solid.cbr")["page1.jpg"], await PageAsync(admin, rar, 1));
+        await DocumentTests.SettleAsync(server);
+        Assert.Equal("ready", await StateAsync(admin, rar));
+        Assert.Single(CachedCbzs(server));
+        await AssertPagesAsync(admin, rar, "comic_solid.cbr");
+    }
+
+    [Fact]
+    public async Task A_solid_archive_is_converted_into_a_writable_target_and_the_cbz_takes_its_place()
+    {
+        using var server = Server();
+        WriteSolidSeries(server.LibraryPath);
+        var key = await UploadServer.ClaimAndKeyAsync(server);
+        using var admin = server.WithApiKey(key);
+        var targetRoot = Path.Combine(server.Root, "target");
+        var target = (await LibraryAsync(admin, new { name = "Target", root = targetRoot, writable = true }))["id"]!.GetValue<string>();
+        // first without solid archives, so the reader can make progress and edit metadata that the CBZ must take over
+        var source = (await LibraryAsync(admin, new { name = "Source", root = server.LibraryPath, convertTargetLibraryId = target, convertSolidArchives = false }))["id"]!.GetValue<string>();
+        await DocumentTests.SettleAsync(server);
+        Assert.Empty(Directory.GetFiles(targetRoot, "*.cbz", SearchOption.AllDirectories));
+        var original = (await BooksAsync(admin, source))["Solid 7z"]["id"]!.GetValue<string>();
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PatchAsJsonAsync($"/api/v1/books/{original}/read-progress", new { page = 3 }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PatchAsJsonAsync($"/api/v1/books/{original}/metadata", new { title = "Edited Title", titleLock = true }, Ct)).StatusCode);
+
+        (await admin.PatchAsJsonAsync($"/api/v1/libraries/{source}", new { convertSolidArchives = true }, Ct)).EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(server);
+
+        Assert.Equal(["Solid 7z.cbz", "Solid RAR.cbz"], Directory.GetFiles(targetRoot, "*.cbz", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
+        Assert.Empty(CachedCbzs(server)); // library conversions are books, not cache files
+        // the originals are hidden (never changed), the plain CBR stays
+        Assert.Equal(["Plain"], (await BooksAsync(admin, source)).Keys);
+        Assert.True(File.Exists(Path.Combine(server.LibraryPath, "Solid", "Solid 7z.cb7")));
+        var converted = (await BooksAsync(admin, target)).Values.Single(book => book["metadata"]!["title"]!.GetValue<string>() == "Edited Title");
+        var cbz = converted["id"]!.GetValue<string>();
+        Assert.Equal("READY", converted["media"]!["status"]!.GetValue<string>());
+        Assert.False(converted["media"]!["solid"]!.GetValue<bool>());
+        Assert.Equal(4, converted["media"]!["pagesCount"]!.GetValue<int>());
+        Assert.True(converted["metadata"]!["titleLock"]!.GetValue<bool>());
+        Assert.Equal(3, converted["readProgress"]!["page"]!.GetValue<int>());
+        var state = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{cbz}/file", Ct));
+        Assert.True(state["converted"]!.GetValue<bool>());
+        Assert.Equal(original, state["supersedes"]!.GetValue<string>());
+        await AssertPagesAsync(admin, cbz, "comic_solid.cb7");
+        Assert.Equal("ready", await StateAsync(admin, original));
+
+        // a changed source is converted again into the same CBZ book
+        var cbzFile = Path.Combine(targetRoot, "Solid", "Solid 7z.cbz");
+        var before = File.GetLastWriteTimeUtc(cbzFile);
+        var sourceFile = Path.Combine(server.LibraryPath, "Solid", "Solid 7z.cb7");
+        File.SetLastWriteTimeUtc(sourceFile, File.GetLastWriteTimeUtc(sourceFile).AddMinutes(1));
+        (await admin.PostAsync($"/api/v1/libraries/{source}/scan", null, Ct)).EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(server);
+        Assert.NotEqual(before, File.GetLastWriteTimeUtc(cbzFile));
+        var again = (await BooksAsync(admin, target)).Values.Single(book => book["metadata"]!["title"]!.GetValue<string>() == "Edited Title");
+        Assert.Equal(cbz, again["id"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_failed_conversion_is_listed_with_its_reason_and_can_be_retried()
+    {
+        using var server = Server(convertOnScan: false);
+        WriteSolidSeries(server.LibraryPath);
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        var libraryId = (await LibraryAsync(admin, new { name = "Comics", root = server.LibraryPath, convertSolidArchives = false }))["id"]!.GetValue<string>();
+        await DocumentTests.SettleAsync(server);
+        var rar = (await BooksAsync(admin, libraryId))["Solid RAR"]["id"]!.GetValue<string>();
+
+        // damage the compressed data in place (same size and time: the server still takes it for the analyzed file)
+        var path = Path.Combine(server.LibraryPath, "Solid", "Solid RAR.cbr");
+        var good = File.ReadAllBytes(path);
+        var time = File.GetLastWriteTimeUtc(path);
+        var bad = good.ToArray();
+        for (var i = bad.Length / 2; i < bad.Length / 2 + 2000; i++)
+        {
+            bad[i] ^= 0x5A;
+        }
+        File.WriteAllBytes(path, bad);
+        File.SetLastWriteTimeUtc(path, time);
+
+        (await admin.PostAsync($"/api/stripwolf/v1/books/{rar}/conversion", null, Ct)).Dispose();
+        await DocumentTests.SettleAsync(server);
+        var status = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{rar}/conversion", Ct));
+        Assert.Equal("failed", status["state"]!.GetValue<string>());
+        Assert.False(string.IsNullOrWhiteSpace(status["error"]!.GetValue<string>()));
+        Assert.Empty(CachedCbzs(server));
+        Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(server.DataPath, "cache", "tmp")));
+        var failure = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/conversions", Ct)))["failures"]!.AsArray().Single()!;
+        Assert.Equal((rar, "SOLID_RAR"), (failure["bookId"]!.GetValue<string>(), failure["source"]!.GetValue<string>()));
+        Assert.False(string.IsNullOrWhiteSpace(failure["reason"]!.GetValue<string>()));
+        // the book stays as it was
+        Assert.Equal("READY", (await BooksAsync(admin, libraryId))["Solid RAR"]["media"]!["status"]!.GetValue<string>());
+
+        // repaired: "retry" converts it
+        File.WriteAllBytes(path, good);
+        File.SetLastWriteTimeUtc(path, time);
+        using (var retry = await admin.PostAsync($"/api/stripwolf/v1/conversions/{rar}", null, Ct))
+        {
+            Assert.True(retry.IsSuccessStatusCode, retry.StatusCode.ToString());
+        }
+        await DocumentTests.SettleAsync(server);
+        Assert.Equal("ready", await StateAsync(admin, rar));
+        Assert.Empty((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/conversions", Ct)))["failures"]!.AsArray());
+        await AssertPagesAsync(admin, rar, "comic_solid.cbr");
+    }
+
+    [Fact]
+    public async Task Encrypted_archives_are_not_converted()
+    {
+        using var server = Server();
+        File.Copy(Fixture("rar4-encrypted.rar"), Path.Combine(server.LibraryPath, "Locked RAR.cbr"));
+        File.Copy(Fixture("7zip-encrypted.7z"), Path.Combine(server.LibraryPath, "Locked 7z.cb7"));
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        var libraryId = (await LibraryAsync(admin, new { name = "Comics", root = server.LibraryPath }))["id"]!.GetValue<string>();
+        await DocumentTests.SettleAsync(server);
+
+        var books = await BooksAsync(admin, libraryId);
+        Assert.Equal(2, books.Count);
+        foreach (var book in books.Values)
+        {
+            Assert.Equal("UNSUPPORTED", book["media"]!["status"]!.GetValue<string>());
+            Assert.Equal("unsupported", await StateAsync(admin, book["id"]!.GetValue<string>()));
+        }
+        Assert.Empty(CachedCbzs(server));
+    }
+}

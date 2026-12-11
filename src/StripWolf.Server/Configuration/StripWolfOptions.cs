@@ -34,6 +34,18 @@ public sealed class StripWolfOptions
     public int ImageWorkers { get; set; } = 2;
 
     /// <summary>
+    /// Books a scan analyzes at the same time (reading the file, hashing it, parsing ComicInfo; their cover thumbnails still share
+    /// the <see cref="ImageWorkers"/> slots). 0: the number of processors, at most 4.
+    /// </summary>
+    public int ScanWorkers { get; set; }
+
+    /// <summary>The effective number of <see cref="ScanWorkers"/></summary>
+    public int EffectiveScanWorkers => ScanWorkersFor(Environment.ProcessorCount);
+
+    /// <summary><see cref="ScanWorkers"/> on a machine with <paramref name="processors"/> processors (at most 16 when set)</summary>
+    public int ScanWorkersFor(int processors) => ScanWorkers > 0 ? Math.Min(ScanWorkers, 16) : Math.Clamp(processors, 1, 4);
+
+    /// <summary>
     /// When not empty, library roots must be inside one of these folders. When empty, any existing folder outside the data folder
     /// is allowed.
     /// </summary>
@@ -126,6 +138,13 @@ public sealed class StripWolfOptions
 
     /// <summary>The server's name shown to apps after pairing</summary>
     public string ServerName { get; set; } = "StripWolf Server";
+
+    /// <summary>
+    /// Seconds without any request or background work (scan, analysis, conversion) after which the server gives memory back to the
+    /// operating system once: unused archives and database connections are closed, caches emptied, the managed heap compacted and
+    /// the native heap trimmed (see <c>Infrastructure/IdleTrimmer.cs</c>). 0 turns it off.
+    /// </summary>
+    public int IdleTrimSeconds { get; set; } = 60;
 
     /// <summary>Reverse proxy support (<c>X-Forwarded-For</c>, <c>X-Forwarded-Proto</c>); off by default</summary>
     public ForwardedHeadersSettings ForwardedHeaders { get; set; } = new();

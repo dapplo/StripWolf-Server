@@ -14,7 +14,19 @@
     <EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>
     <!-- Every Minimal API endpoint goes through the Request Delegate Generator (also under JIT, so tests run the AOT code path) -->
     <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
+    <!-- The Web SDK turns EventSource on for Native AOT (for dotnet-counters/dotnet-trace); it costs the EventPipe diagnostics thread
+         and its socket, and OpenTelemetry does not need it (metrics and traces use Meter and ActivitySource) -->
+    <EventSourceSupport>false</EventSourceSupport>
+    <!-- Source-generated P/Invoke (LibraryImport) of glibc's malloc_trim and mallopt, see Infrastructure/NativeHeap.cs -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- At most 4 MiB of allocations between two gen0 collections. The default limit is up to 200 MiB for a workstation GC that
+         is not concurrent, and the GC keeps that much committed: 1,500 requests let the heap grow to 150 MiB. Collections
+         of a small heap are cheap (see docs/benchmarks.md, "Idle memory"). -->
+    <RuntimeHostConfigurationOption Include="System.GC.Gen0MaxBudget" Value="4194304" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\StripWolf.Server.Client\StripWolf.Server.Client.csproj" />
@@ -27,5 +39,12 @@
   <ItemGroup>
     <InternalsVisibleTo Include="StripWolf.Server.Tests" />
   </ItemGroup>
+
+  <!-- The referenced projects' .pdb files (about 1 MB) are of no use next to a native binary: keep them out of the publish folder and the image -->
+  <Target Name="RemoveReferencedSymbolsFromPublish" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
 
 </Project>

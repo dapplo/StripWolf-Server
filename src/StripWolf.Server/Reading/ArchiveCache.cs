@@ -164,7 +164,12 @@ public sealed class ArchiveCache : IDisposable
         }
     }
 
-    private void CloseIdle()
+    /// <summary>Closes every cached archive that no one is reading now (the server is idle); returns how many were closed</summary>
+    public int CloseUnused() => CloseIdle(0);
+
+    private int CloseIdle() => CloseIdle(_idleMilliseconds);
+
+    private int CloseIdle(long idleMilliseconds)
     {
         var now = Environment.TickCount64;
         List<Entry> idle;
@@ -172,9 +177,9 @@ public sealed class ArchiveCache : IDisposable
         {
             if (_disposed)
             {
-                return;
+                return 0;
             }
-            idle = _lru.Where(entry => now - Volatile.Read(ref entry.LastUsed) > _idleMilliseconds && entry.Lock.CurrentCount == 1).ToList();
+            idle = _lru.Where(entry => now - Volatile.Read(ref entry.LastUsed) >= idleMilliseconds && entry.Lock.CurrentCount == 1).ToList();
             foreach (var entry in idle)
             {
                 RemoveLocked(entry);
@@ -184,6 +189,7 @@ public sealed class ArchiveCache : IDisposable
         {
             _ = DisposeWhenFreeAsync(entry);
         }
+        return idle.Count;
     }
 
     private async Task DisposeWhenFreeAsync(Entry entry)

@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using StripWolf.Server.Configuration;
+using StripWolf.Server.Core.Analysis;
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Core.Archives;
@@ -26,8 +27,10 @@ public enum ConversionPriority
 }
 
 /// <summary>
-/// Converts PDFs and comic EPUBs to CBZ in the background, one book at a time (all PDF rendering goes through the single PDFium
-/// thread anyway, at the lowest priority so readers come first).
+/// Converts PDFs, comic EPUBs and solid RAR/7z archives to CBZ in the background, one book at a time (all PDF rendering goes through
+/// the single PDFium thread anyway, at the lowest priority so readers come first). A solid archive is repacked in one sequential pass
+/// (<see cref="CbzRepacker"/>): its page images are copied unchanged, so afterwards every page can be read without decompressing the
+/// pages before it.
 /// <list type="bullet">
 /// <item><b>Cache conversions</b> (a reader opened a PDF, or a client asked for <c>?format=cbz</c>): the CBZ goes to
 /// <c>DataPath/cache/converted/{bookId}-{stamp}.cbz</c> (bounded LRU). Once it exists, the PDF's pages are served from it and the
@@ -58,6 +61,7 @@ public sealed class ConversionService(
     TaskQueue queue,
     ServerPaths paths,
     StripWolfOptions options,
+    IdleTrimmer trimmer,
     ILogger<ConversionService> logger) : BackgroundService
 {
     public const string StateNone = "none";
@@ -103,10 +107,57 @@ public sealed class ConversionService(
         public int PagesTotal;
     }
 
-    /// <summary>True for books that can be converted: READY PDFs, READY comic EPUBs</summary>
+    /// <summary>True for books that can be converted: READY PDFs, READY comic EPUBs, READY solid RAR and 7z archives</summary>
     public static bool CanConvert(BookFileInfo info) =>
         info.MediaStatus == "READY" && info.PageCount > 0 && !info.Deleted
-        && (PdfPages.IsPdf(info) || (PdfPages.IsEpub(info) && info.ContentKind == BookContentKinds.Comic));
+        && (PdfPages.IsPdf(info) || (PdfPages.IsEpub(info) && info.ContentKind == BookContentKinds.Comic) || IsSolidArchive(info));
+
+    /// <summary>True for a solid RAR (CBR) or 7z (CB7) archive: page n needs every entry before it decompressed</summary>
+    public static bool IsSolidArchive(BookFileInfo info) =>
+        info.Solid && BookFormats.FromMediaType(info.MediaType) is BookFormat.Cbr or BookFormat.Cb7;
+
+    /// <summary>What a book's conversion converts: one of <see cref="ConversionSources"/>, "" when it cannot be converted</summary>
+    public static string SourceOf(BookFileInfo? info) => info is null ? "" : PdfPages.IsPdf(info) ? ConversionSources.Pdf
+        : PdfPages.IsEpub(info) ? ConversionSources.Epub
+        : IsSolidArchive(info) ? (BookFormats.FromMediaType(info.MediaType) == BookFormat.Cbr ? ConversionSources.SolidRar : ConversionSources.Solid7z)
+        : "";
+
+    /// <summary>The entry name of page <paramref name="number"/> in a CBZ made from an EPUB or a solid archive: <c>0001.jpg</c> …</summary>
+    public static string PageEntryName(int number, string mediaType) =>
+        number.ToString("D4", System.Globalization.CultureInfo.InvariantCulture) + Extension(mediaType);
+
+    /// <summary>
+    /// A reader opened a page of a solid archive that has no CBZ yet: queue its conversion into the cache (like opening a PDF), unless
+    /// its library turned <c>convertSolidArchives</c> off. Never throws for a full queue (reading works without the CBZ).
+    /// </summary>
+    public async Task RequestForReaderAsync(BookFileInfo info, CancellationToken cancellationToken)
+    {
+        if (!IsSolidArchive(info) || !CanConvert(info) || pdfPages.HasConverted(info))
+        {
+            return;
+        }
+        lock (_lock)
+        {
+            if (_jobs.ContainsKey(CacheKey(info.Id)) || _jobs.ContainsKey(LibraryKey(info.Id))
+                || (_failures.TryGetValue(CacheKey(info.Id), out var failure) && DateTime.UtcNow - failure.Time < FailureMemory))
+            {
+                return;
+            }
+        }
+        var library = await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken);
+        if (library is not { ConvertSolidArchives: true })
+        {
+            return;
+        }
+        try
+        {
+            Request(info, ConversionPriority.Reading);
+        }
+        catch (ApiException)
+        {
+            // the conversion queue is full: reading works without it
+        }
+    }
 
     /// <summary>The state of a book's conversion (cache or library)</summary>
     public ConversionStatusDto GetStatus(BookFileInfo info)
@@ -199,7 +250,7 @@ public sealed class ConversionService(
             return GetStatus(info);
         }
         var library = await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken);
-        if (library is { ConvertToCbz: true } && await TargetLibraryAsync(library, cancellationToken) is not null)
+        if (library is { ConvertToCbz: true } && (library.ConvertSolidArchives || !IsSolidArchive(info)) && await TargetLibraryAsync(library, cancellationToken) is not null)
         {
             lock (_lock)
             {
@@ -246,7 +297,7 @@ public sealed class ConversionService(
 
     private async Task QueueLibraryConversionsAsync(LibraryDto library, CancellationToken cancellationToken)
     {
-        var candidates = await conversions.ListCandidatesAsync(library.Id, library.ConvertTextBooks, cancellationToken);
+        var candidates = await conversions.ListCandidatesAsync(library.Id, library.ConvertTextBooks, library.ConvertSolidArchives, cancellationToken);
         var queued = 0;
         lock (_lock)
         {
@@ -272,17 +323,17 @@ public sealed class ConversionService(
     }
 
     /// <summary>
-    /// Queues the comic PDFs and EPUBs of a library without a CBZ in the cache, as long as their sizes fit the pinned share of the
+    /// Queues the comic PDFs, EPUBs and solid archives of a library without a CBZ in the cache, as long as their sizes fit the pinned share of the
     /// converted cache (what is already pinned plus what is queued); the rest is counted as not pre-converted
     /// </summary>
     private async Task QueueAheadOfTimeAsync(LibraryDto library, CancellationToken cancellationToken)
     {
         var convertText = library.ConvertTextBooks && library.IncludeTextBooks;
-        var candidates = await conversions.ListCandidatesAsync(library.Id, convertText, cancellationToken);
+        var candidates = await conversions.ListCandidatesAsync(library.Id, convertText, library.ConvertSolidArchives, cancellationToken);
         var pending = new List<BookFileInfo>();
         foreach (var candidate in candidates)
         {
-            var wanted = candidate.ContentKind == BookContentKinds.Comic
+            var wanted = candidate.ContentKind == BookContentKinds.Comic || candidate.Solid
                 || (convertText && candidate.ContentKind == BookContentKinds.Text && candidate.MediaType == "application/pdf");
             if (!wanted)
             {
@@ -352,7 +403,7 @@ public sealed class ConversionService(
         foreach (var (job, running, done, total) in shown)
         {
             var info = await books.GetFileInfoAsync(job.BookId, LibraryAccess.System, cancellationToken);
-            jobs.Add(new ConversionJobDto(job.BookId, info?.Name ?? "", job.LibraryId, job.Kind, running, done, total > 0 ? total : info?.PageCount ?? 0));
+            jobs.Add(new ConversionJobDto(job.BookId, info?.Name ?? "", job.LibraryId, job.Kind, running, done, total > 0 ? total : info?.PageCount ?? 0, SourceOf(info)));
         }
         var current = jobs.FirstOrDefault(job => job.Running);
         return new ConversionOverviewDto(options.ConvertOnScan, waiting, current, jobs.Where(job => !job.Running).ToList(), failures, notPreConverted,
@@ -397,6 +448,7 @@ public sealed class ConversionService(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        SweepTempFolder();
         try
         {
             await PruneAheadOfTimeAsync(stoppingToken);
@@ -425,6 +477,7 @@ public sealed class ConversionService(
                 }
                 job.Running = true;
             }
+            using var work = trimmer.Begin();
             try
             {
                 if (job.Kind == ConversionKinds.Library)
@@ -446,12 +499,15 @@ public sealed class ConversionService(
             }
             catch (Exception exception)
             {
-                var reason = exception is PdfException or IOException or ApiException or InvalidDataException ? exception.Message : exception.GetType().Name;
+                var reason = exception is PdfException or IOException or ApiException or InvalidDataException or NotSupportedException ? exception.Message : exception.GetType().Name;
                 logger.LogWarning("Converting book {BookId} to CBZ failed: {Reason}", job.BookId, exception.Message);
                 var name = "";
+                var source = "";
                 try
                 {
-                    name = (await books.GetFileInfoAsync(job.BookId, LibraryAccess.System, CancellationToken.None))?.Name ?? "";
+                    var info = await books.GetFileInfoAsync(job.BookId, LibraryAccess.System, CancellationToken.None);
+                    name = info?.Name ?? "";
+                    source = SourceOf(info);
                 }
                 catch (Exception lookup) when (lookup is not OperationCanceledException)
                 {
@@ -460,7 +516,7 @@ public sealed class ConversionService(
                 lock (_lock)
                 {
                     _failures[job.Key] = (DateTime.UtcNow, reason);
-                    _failureLog[job.BookId] = new ConversionFailureDto(job.BookId, name, job.LibraryId, job.Kind, reason, DateTime.UtcNow);
+                    _failureLog[job.BookId] = new ConversionFailureDto(job.BookId, name, job.LibraryId, job.Kind, reason, DateTime.UtcNow, source);
                     PruneFailures();
                 }
             }
@@ -547,7 +603,8 @@ public sealed class ConversionService(
         var book = await ResolveAsync(job.BookId, cancellationToken);
         var source = await libraries.GetAsync(book.Info.LibraryId, LibraryAccess.All, cancellationToken) ?? throw new IOException("The library is gone");
         if (!source.ConvertToCbz || !CanConvert(book.Info)
-            || (book.Info.ContentKind == BookContentKinds.Text && !(source.ConvertTextBooks && PdfPages.IsPdf(book.Info))))
+            || (book.Info.ContentKind == BookContentKinds.Text && !(source.ConvertTextBooks && PdfPages.IsPdf(book.Info)))
+            || (IsSolidArchive(book.Info) && !source.ConvertSolidArchives))
         {
             return;
         }
@@ -638,6 +695,11 @@ public sealed class ConversionService(
     {
         var pages = await books.GetPageInfosAsync(book.Info.Id, LibraryAccess.System, cancellationToken) ?? throw new IOException("The book is gone");
         job.PagesTotal = pages.Count;
+        if (IsSolidArchive(book.Info))
+        {
+            await WriteSolidCbzAsync(book, pages, destination, job, cancellationToken);
+            return;
+        }
         var isPdf = PdfPages.IsPdf(book.Info);
         PdfDocumentInfo? pdfInfo = null;
         if (isPdf)
@@ -670,8 +732,7 @@ public sealed class ConversionService(
                     {
                         var source = epub!.FindEntry(page.FileName) ?? throw new IOException("A page of the EPUB is missing");
                         await using var input = epub.OpenEntry(source);
-                        await using var entry = await zip.CreateEntry(page.Number.ToString("D4", System.Globalization.CultureInfo.InvariantCulture) + Extension(page.MediaType),
-                            CompressionLevel.NoCompression).OpenAsync(cancellationToken);
+                        await using var entry = await zip.CreateEntry(PageEntryName(page.Number, page.MediaType), CompressionLevel.NoCompression).OpenAsync(cancellationToken);
                         await input.CopyToAsync(entry, cancellationToken);
                     }
                     job.PagesDone = page.Number;
@@ -687,6 +748,61 @@ public sealed class ConversionService(
         }
         await file.FlushAsync(cancellationToken);
         file.Flush(flushToDisk: true);
+    }
+
+    /// <summary>
+    /// The CBZ of a solid archive: one sequential pass over it (<see cref="CbzRepacker"/>), the page images copied byte for byte as
+    /// <c>0001.jpg</c> … in page order (stored, not deflated), the archive's own ComicInfo.xml unchanged (or one made from the book's
+    /// metadata when it has none) and its other small metadata files. Bounded like the analysis (<see cref="ArchiveLimits"/>) and in
+    /// total by 20 times the file size plus 64 MiB, the bound uploads use.
+    /// </summary>
+    private async Task WriteSolidCbzAsync(ReadableBook book, IReadOnlyList<BookPageInfo> pages, string destination, Job job, CancellationToken cancellationToken)
+    {
+        var fallback = ComicInfoWriter.Write(await BuildComicInfoAsync(book.Info, pages, null, cancellationToken));
+        var format = BookFormats.FromMediaType(book.Info.MediaType);
+        var repackPages = pages.Select(page => new RepackPage(page.FileName, PageEntryName(page.Number, page.MediaType))).ToList();
+        var repackOptions = new RepackOptions
+        {
+            MaxTotalBytes = (book.Info.FileSize * 20) + (64L * 1024 * 1024),
+            SpillDirectory = paths.ConversionTempPath,
+            FallbackComicInfo = fallback,
+        };
+        await Task.Run(() =>
+        {
+            using var archive = BookArchive.Open(book.Path, null, format);
+            if (!archive.IsSolid)
+            {
+                logger.LogInformation("Book {BookId} is no longer a solid archive; it is converted anyway", book.Info.Id);
+            }
+            using var file = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None, 64 * 1024);
+            var result = CbzRepacker.Repack(archive, repackPages, file, repackOptions, done => job.PagesDone = done, cancellationToken);
+            file.Flush(flushToDisk: true);
+            logger.LogDebug("Book {BookId}: {Pages} pages repacked ({Spilled} out of order), metadata files {Files}", book.Info.Id, result.Pages, result.SpilledPages,
+                string.Join(", ", result.MetadataFiles));
+        }, cancellationToken);
+    }
+
+    /// <summary>Deletes what a conversion stopped by a crash left in the conversion temp folder (no job runs yet)</summary>
+    private void SweepTempFolder()
+    {
+        try
+        {
+            foreach (var entry in new DirectoryInfo(paths.ConversionTempPath).EnumerateFileSystemInfos())
+            {
+                if (entry is DirectoryInfo folder)
+                {
+                    folder.Delete(recursive: true);
+                }
+                else
+                {
+                    entry.Delete();
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning("The conversion temp folder could not be cleaned: {Reason}", exception.Message);
+        }
     }
 
     /// <summary>ComicInfo of the CBZ: the book's (and its series') metadata as stored, page types and bookmarks (for PDFs: the outline)</summary>
@@ -726,7 +842,13 @@ public sealed class ConversionService(
             LanguageISO = seriesDto?.Metadata.Language is { Length: > 0 } language ? language : null,
             Manga = seriesDto?.Metadata.ReadingDirection == "RIGHT_TO_LEFT" ? Manga.YesAndRightToLeft : null,
             GTIN = metadata?.Isbn is { Length: > 0 } isbn ? isbn : null,
-            Notes = "Converted by StripWolf Server from " + (PdfPages.IsPdf(info) ? "PDF" : "EPUB"),
+            Notes = "Converted by StripWolf Server from " + SourceOf(info) switch
+            {
+                ConversionSources.Pdf => "PDF",
+                ConversionSources.SolidRar => "a solid RAR archive",
+                ConversionSources.Solid7z => "a solid 7z archive",
+                _ => "EPUB",
+            },
         };
         var isPdf = PdfPages.IsPdf(info);
         foreach (var page in pages)

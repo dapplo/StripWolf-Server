@@ -285,32 +285,51 @@ public sealed class LibraryScanner(
         }
     }
 
+    /// <summary>
+    /// Analyzes books, <see cref="StripWolfOptions.EffectiveScanWorkers"/> at a time (file reading overlaps with image work and
+    /// database writes; covers still share the image worker slots, writes the single writer), hashing each file right before its
+    /// analysis when the library hashes files, so the file is read from disk once.
+    /// </summary>
     private async Task<int> AnalyzeBooksAsync(LibraryDto library, IReadOnlyList<string> bookIds, CancellationToken cancellationToken)
     {
-        var patches = new Dictionary<string, SeriesPatch?>(StringComparer.Ordinal);
-        var series = new HashSet<string>(StringComparer.Ordinal);
+        var patches = new ConcurrentDictionary<string, SeriesPatch?>(StringComparer.Ordinal);
+        var series = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
         var progress = Stopwatch.StartNew();
         var done = 0;
-        foreach (var bookId in bookIds)
+        var parallel = new ParallelOptions { MaxDegreeOfParallelism = options.EffectiveScanWorkers, CancellationToken = cancellationToken };
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, cancellationToken) is not { Deleted: false } info)
+            await Parallel.ForEachAsync(bookIds, parallel, async (bookId, token) =>
             {
-                continue;
-            }
-            var result = await processor.ProcessAsync(info, library, cancellationToken);
-            patches[bookId] = result.SeriesPatch;
-            series.Add(info.SeriesId);
-            done++;
-            if (progress.Elapsed > ProgressInterval)
+                if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, token) is not { Deleted: false } info)
+                {
+                    return;
+                }
+                series.TryAdd(info.SeriesId, 0);
+                var result = await processor.ProcessAsync(info, library, token, hash: library.HashFiles);
+                patches[bookId] = result.SeriesPatch;
+                var count = Interlocked.Increment(ref done);
+                lock (progress)
+                {
+                    if (progress.Elapsed > ProgressInterval)
+                    {
+                        logger.LogInformation("Library {Library}: analyzed {Done} of {Total} books", library.Name, count, bookIds.Count);
+                        progress.Restart();
+                    }
+                }
+            });
+        }
+        finally
+        {
+            // once per series instead of once per book (also when the scan was cancelled, so no series keeps stale aggregates)
+            foreach (var seriesId in series.Keys)
             {
-                logger.LogInformation("Library {Library}: analyzed {Done} of {Total} books", library.Name, done, bookIds.Count);
-                progress.Restart();
+                await scans.RefreshSeriesAggregatesAsync(seriesId, CancellationToken.None);
             }
         }
-        if (series.Count > 0)
+        if (!series.IsEmpty)
         {
-            await RefreshSeriesAsync(library, series, patches, cancellationToken);
+            await RefreshSeriesAsync(library, series.Keys.ToHashSet(StringComparer.Ordinal), patches, cancellationToken);
         }
         return done;
     }
@@ -319,7 +338,7 @@ public sealed class LibraryScanner(
     /// Series metadata from the ComicInfo of all their books (Komga reads every book of the series), collections from SeriesGroup.
     /// Patches of books processed in this task are reused; the others are read from their files.
     /// </summary>
-    private async Task RefreshSeriesAsync(LibraryDto library, IReadOnlySet<string> seriesIds, Dictionary<string, SeriesPatch?> known, CancellationToken cancellationToken)
+    private async Task RefreshSeriesAsync(LibraryDto library, IReadOnlySet<string> seriesIds, IReadOnlyDictionary<string, SeriesPatch?> known, CancellationToken cancellationToken)
     {
         if (!library.ImportComicInfoSeries && !library.ImportComicInfoCollection)
         {

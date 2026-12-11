@@ -129,7 +129,7 @@ else
                 }
                 <dt>@Text.Pages</dt><dd>@pages</dd>
                 <dt>@Text.Size</dt><dd>@_book.Size</dd>
-                <dt>@Text.Format</dt><dd data-testid="format">@Text.FormatName(_book.Media)@(IsTextEpub ? "" : $" ({Text.MediaStatus(_book.Media.Status)})")</dd>
+                <dt>@Text.Format</dt><dd data-testid="format">@Text.FormatName(_book.Media)@(IsTextEpub ? "" : IsSolid && Readable ? $" ({Text.SolidState(_conversion?.State)})" : $" ({Text.MediaStatus(_book.Media.Status)})")</dd>
                 <dt>@Text.File</dt><dd class="small mono">@if (_file is { Writable: false }) { <span class="lock-note" title="@Text.ReadOnlyHint"><Icon Name="lock" /></span> }@_book.Url</dd>
                 @if (_file?.UploadedDate is { } uploaded)
                 {
@@ -274,9 +274,12 @@ else
 
     private bool IsTextEpub => _book is { Media.MediaProfile: "EPUB", Media.ContentKind: "TEXT" };
 
-    /// <summary>PDFs and comic EPUBs can be downloaded as CBZ (converted by the server)</summary>
+    /// <summary>PDFs, comic EPUBs and solid archives can be downloaded as CBZ (converted by the server)</summary>
     private bool Convertible => _book is { Media.Status: "READY", Media.PagesCount: > 0 }
-        && (_book.Media.MediaProfile == "PDF" || _book.Media is { MediaProfile: "EPUB", ContentKind: "COMIC" });
+        && (_book.Media.MediaProfile == "PDF" || _book.Media is { MediaProfile: "EPUB", ContentKind: "COMIC" } || _book.Media.Solid);
+
+    /// <summary>A solid RAR or 7z archive: its format line shows whether the server converted it yet</summary>
+    private bool IsSolid => _book is { Media.Solid: true };
 
     private StripWolf.Server.Contracts.StripWolf.ConversionStatusDto? _conversion;
 
@@ -313,7 +316,8 @@ else
             _file = await file;
             _originalTitle = _file?.Supersedes is { } originalId ? (await Api.BookAsync(originalId, token))?.Metadata.Title : null;
             _replacementTitle = _file?.SupersededBy is { } replacementId ? (await Api.BookAsync(replacementId, token))?.Metadata.Title : null;
-            _conversion = Convertible && Session.CanDownload ? await Api.ConversionAsync(Id, token) : null;
+            // the state is readable by everyone who can see the book; a solid archive shows it in its format line
+            _conversion = Convertible && (Session.CanDownload || IsSolid) ? await Api.ConversionAsync(Id, token) : null;
         });
         if (_conversion is { State: "queued" or "running" })
         {

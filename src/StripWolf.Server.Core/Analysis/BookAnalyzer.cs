@@ -1,3 +1,4 @@
+using System.Buffers;
 using StripWolf.Server.Core.Archives;
 using StripWolf.Server.Core.Epub;
 using StripWolf.Server.Core.Formats;
@@ -23,7 +24,10 @@ public static class BookAnalyzer
     /// <summary>Bytes read from each image entry when only the media type is needed.</summary>
     private const int SniffBytes = PageMediaTypes.SniffHeaderSize;
 
-    /// <summary>Bytes read from each image entry for its dimensions; enough for the headers of nearly all files.</summary>
+    /// <summary>Bytes read first from each image entry for its dimensions; enough for most JPEG, PNG, WebP and GIF headers.</summary>
+    private const int FirstIdentifyBytes = 16 * 1024;
+
+    /// <summary>Bytes read from each image entry for its dimensions when the first part was not enough (large EXIF or ICC data).</summary>
     private const int IdentifyPrefixBytes = 64 * 1024;
 
     /// <summary>Analyzes a book file. Never throws except for cancellation.</summary>
@@ -389,6 +393,7 @@ public static class BookAnalyzer
                     Status = MediaStatus.Error,
                     Comment = MediaComments.NoPages,
                     Detail = errorSummary ?? "The archive contains no images.",
+                    IsSolid = archive.IsSolid,
                     Files = files,
                     ComicInfo = comicInfo,
                     ComicInfoEntryName = comicInfo is null ? null : comicInfoEntry?.Name,
@@ -403,6 +408,7 @@ public static class BookAnalyzer
                 Comment = errorSummary,
                 Detail = errorSummary,
                 Pages = bookPages,
+                IsSolid = archive.IsSolid,
                 Files = files,
                 ComicInfo = comicInfo,
                 ComicInfoEntryName = comicInfo is null ? null : comicInfoEntry?.Name,
@@ -413,10 +419,23 @@ public static class BookAnalyzer
     /// <summary>Sniffs the media type and (optionally) reads the dimensions of one entry; null when it is not an image.</summary>
     private static (string MediaType, int? Width, int? Height)? AnalyzePage(BookArchiveEntry entry, Stream stream, bool analyzeDimensions)
     {
-        var buffer = new byte[analyzeDimensions ? IdentifyPrefixBytes : SniffBytes];
-        var length = stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
-        var prefix = buffer.AsSpan(0, length);
-        var mediaType = PageMediaTypes.Sniff(prefix);
+        var buffer = ArrayPool<byte>.Shared.Rent(IdentifyPrefixBytes);
+        try
+        {
+            return AnalyzePage(stream, analyzeDimensions, buffer);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    private static (string MediaType, int? Width, int? Height)? AnalyzePage(Stream stream, bool analyzeDimensions, byte[] buffer)
+    {
+        // Only as much of the entry as needed: 16 KiB, then 64 KiB, then (rarely) the whole entry, bounded by the entry limit
+        var wanted = analyzeDimensions ? FirstIdentifyBytes : SniffBytes;
+        var length = stream.ReadAtLeast(buffer.AsSpan(0, wanted), wanted, throwOnEndOfStream: false);
+        var mediaType = PageMediaTypes.Sniff(buffer.AsSpan(0, length));
         if (mediaType is null)
         {
             return null;
@@ -427,12 +446,18 @@ public static class BookAnalyzer
             return (mediaType, null, null);
         }
 
-        var details = ImageService.Identify(prefix);
-        if (details is null && length == buffer.Length)
+        var details = ImageService.Identify(buffer.AsSpan(0, length));
+        if (details is null && length == FirstIdentifyBytes)
+        {
+            length += stream.ReadAtLeast(buffer.AsSpan(length, IdentifyPrefixBytes - length), IdentifyPrefixBytes - length, throwOnEndOfStream: false);
+            details = ImageService.Identify(buffer.AsSpan(0, length));
+        }
+
+        if (details is null && length == IdentifyPrefixBytes)
         {
             // The header did not fit into the prefix (e.g. a TIFF with its directory at the end): read the rest, bounded by the entry limit
             using var whole = new MemoryStream();
-            whole.Write(prefix);
+            whole.Write(buffer, 0, length);
             stream.CopyTo(whole);
             details = ImageService.Identify(whole.GetBuffer().AsSpan(0, (int)whole.Length));
         }

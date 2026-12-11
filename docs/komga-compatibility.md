@@ -28,11 +28,11 @@ Deliberate deviations:
 - `PATCH .../read-progress` with `completed: true` accepts `page: 0` (StripWolf sends it); Komga rejects only a missing page with `completed: false`, and so does this server.
 - `search_regex` is not run as a regex: only the prefix forms clients send (`^text.*` with `\` escapes, `^[0-9].*`) on `TITLE`/`TITLE_SORT` are translated to `beginsWith`; any other pattern is a 400 (no ReDoS).
 - Anonymous requests to unknown `/api/...` paths answer 401 (authentication comes first); authenticated ones get a 404 error body. Other unknown paths serve the browser client's `index.html`.
-- Archives are read as ZIP/CBZ, RAR/CBR and 7z/CB7. PDF pages are served as JPEG images (rendered with PDFium, or the page's own JPEG);
+- Archives are read as ZIP/CBZ, RAR/CBR (RAR4 and RAR5), 7z/CB7 and TAR/CBT. PDF pages are served as JPEG images (rendered with PDFium, or the page's own JPEG);
   comic EPUBs (fixed layout or one image per page) are READY with their images as pages, so Komga's DIVINA reading works for them;
   text EPUBs are UNSUPPORTED (Komga reads them as EPUB books; this server offers only the download). The EPUB web-publication
   endpoints (`/api/v1/books/{id}/manifest`, `.../resource/...`, positions) are not implemented. For a PDF, `PageDto.width`/`height`
-  are the page box scaled to the render size and `fileName` is `""`. Solid RAR and 7z archives have to be decompressed from the start up to the requested page, so random page access in them is slow; CBZ is recommended.
+  are the page box scaled to the render size and `fileName` is `""`. Solid RAR and 7z archives have to be decompressed from the start up to the requested page, so the server converts them to CBZ once (see `MediaDto.solid` below) and serves their pages from the CBZ; until then random page access in them is slow.
 
 Deliberate additions (from ComicInfo.xml, see `docs/comicinfo.md`). New fields come after Komga's, existing fields are unchanged;
 clients that ignore unknown properties (the StripWolf client, Komga's own clients) are not affected, only a client that rejects
@@ -55,9 +55,13 @@ unknown properties would be:
 
 Deliberate additions for PDF and EPUB (`docs/stripwolf-api.md`, "CBZ from PDF and EPUB"):
 
-- `MediaDto.contentKind` (last field): `COMIC`, `TEXT` or `UNKNOWN` for PDFs and EPUBs, `null` for comic archives.
-- `LibraryDto.convertToCbz` keeps Komga's name but means: store a CBZ of every PDF and comic EPUB of the library as a book that
-  supersedes the original (Komga converts other archive formats to CBZ in place). New fields after `writable`:
+- `MediaDto.contentKind` (after Komga's fields): `COMIC`, `TEXT` or `UNKNOWN` for PDFs and EPUBs, `null` for comic archives.
+- `MediaDto.solid` (last field, bool): `true` for a solid RAR or 7z archive, which the server converts to CBZ like a PDF (pages are
+  read from the CBZ once it exists; the Komga page endpoints do not change). `LibraryDto.convertSolidArchives` (last field, bool,
+  default `true`; also in `LibraryCreationDto` (absent: `true`) and `LibraryUpdateDto` (absent keeps it)): convert them at all.
+  Unlike Komga's `convertToCbz` for archives, the original is never replaced or deleted.
+- `LibraryDto.convertToCbz` keeps Komga's name but means: store a CBZ of every PDF and comic EPUB (and, with
+  `convertSolidArchives`, every solid RAR/7z archive) of the library as a book that supersedes the original (Komga converts other archive formats to CBZ in place). New fields after `writable`:
   `convertTargetLibraryId` (string or `null`: the writable library the CBZs go to; `null` = next to the originals) and
   `convertTextBooks` (bool, default `false`: text PDFs too), also in `LibraryCreationDto` and `LibraryUpdateDto` (absent keeps the
   value, `null` clears the target). `convertToCbz: true` without a writable place is 400. **Default**: Komga's default is `false`;
@@ -65,7 +69,7 @@ Deliberate additions for PDF and EPUB (`docs/stripwolf-api.md`, "CBZ from PDF an
   and the CBZs have a writable place (`writable: true` or a valid `convertTargetLibraryId`), else `false`. Komga clients that send
   the field explicitly get exactly what they send.
 - Text books (`contentKind` `TEXT`) are not part of the catalogue unless the library has the StripWolf field
-  `includeTextBooks` (bool, last field of `LibraryDto`, default `false`; also in `LibraryCreationDto` and `LibraryUpdateDto`,
+  `includeTextBooks` (bool, after `convertTextBooks` in `LibraryDto`, default `false`; also in `LibraryCreationDto` and `LibraryUpdateDto`,
   absent keeps the value): the Komga API does not list, count, search or serve them (404 by id, except for admins), and a series of
   only text books does not exist for it. Komga lists them. `convertTextBooks` only has an effect when `includeTextBooks` is on.
   Unreadable and unsupported files stay listed with their `media.status`, as in Komga; admins see them on the ignored files list
@@ -93,7 +97,8 @@ Deliberate additions for writable libraries and uploads (`docs/stripwolf-api.md`
 |---|---|---|---|
 | `GET /api/v1/actuator/info` | `ActuatorInfoDto` | done | `build.version` |
 | `GET /api/v1/claim`, `POST /api/v1/claim` | `ClaimStatusDto`, `UserRepository.CountAsync/CreateAsync` | done | |
-| `GET /api/v2/users/me` | `UserDto`, `UserRepository.GetAsync` | done | |
+| `GET /api/v2/users/me` | `UserDto`, `UserRepository.GetAsync` | done | issues the browser session cookie (`docs/api-auth.md`) |
+| `POST /api/v1/users/logout`, `POST /api/logout` | - | done | ends the cookie session (the second path is StripWolf's) |
 | `GET/POST /api/v2/users`, `PATCH/DELETE /api/v2/users/{id}` | `UserCreationDto`, `UserUpdateDto`, `UserRepository` | done | admin |
 | `PATCH /api/v2/users/me/password`, `PATCH /api/v2/users/{id}/password` | `PasswordUpdateDto`, `UpdatePasswordAsync` | done | host hashes |
 | `GET/POST /api/v2/users/me/api-keys`, `DELETE .../{keyId}` | `ApiKeyDto`, `ApiKeyRequestDto`, `UserRepository` API key methods | done | only the hash is stored; key shown once; StripWolf addition `lastUsedDate` (last field, recorded at most hourly, `null` when never used) |
@@ -117,7 +122,7 @@ Deliberate additions for writable libraries and uploads (`docs/stripwolf-api.md`
 | `GET /api/v1/books/{id}/previous`, `/next` | `SiblingInSeriesAsync` | done | |
 | `GET /api/v1/books/{id}/pages` | `PageDto`, `GetPagesAsync` | done | plus `type`, `doublePage`, `bookmark` (see deliberate additions) |
 | `GET /api/v1/books/{id}/pages/{n}`, `/thumbnail` | `GetPageInfosAsync`, `GetFileInfoAsync` | done | Core reads the archive |
-| `GET /api/v1/books/{id}/file` | `GetFileInfoAsync` | done | streamed with Range |
+| `GET /api/v1/books/{id}/file`, `GET /api/v1/books/{id}/file/{name}` | `GetFileInfoAsync` | done | streamed with Range; the trailing name is ignored (Komga's download URL with a file name) |
 | `GET /api/v1/books/{id}/thumbnail`, `GET/POST .../thumbnails`, `GET/DELETE .../thumbnails/{tid}`, `PUT .../thumbnails/{tid}/selected` | `ThumbnailRepository` | done | as for series |
 | `POST /api/v1/books/{id}/analyze`, `/metadata/refresh` | `AnalyzeSeriesTask`, `RefreshSeriesMetadataTask` | done | admin, 202 |
 | `DELETE /api/v1/books/{id}/file`, `DELETE /api/v1/series/{id}/file` | - | not planned | destructive file deletion is deliberately not offered |
@@ -127,7 +132,7 @@ Deliberate additions for writable libraries and uploads (`docs/stripwolf-api.md`
 | `GET/POST /api/v1/collections`, `GET/PATCH/DELETE /api/v1/collections/{id}` | `CollectionDto`, `CollectionRepository` | done | writes admin; `search`, `library_id`, `unpaged` |
 | `GET /api/v1/collections/{id}/series` | `SeriesRepository.SearchAsync` with `collectionId` | done | Komga's series filters; sort fixed as Komga (`collection.number` when ordered, else title) |
 | `GET /api/v1/collections/{id}/thumbnail`, `GET/POST .../thumbnails`, `GET/DELETE .../thumbnails/{tid}`, `PUT .../selected` | `ThumbnailRepository` | done | selected poster or a mosaic of the first four series covers; Komga has no previous/next for collections |
-| `GET/POST /api/v1/readlists`, `GET/PATCH/DELETE /api/v1/readlists/{id}` | `ReadListDto`, `ReadListRepository` | done | |
+| `GET/POST /api/v1/readlists`, `GET/PATCH/DELETE /api/v1/readlists/{id}` | `ReadListDto`, `ReadListRepository` | done | writes admin |
 | `GET /api/v1/readlists/{id}/books`, `.../books/{bookId}/previous|next` | `OfReadListAsync`, `SiblingInReadListAsync` | done | |
 | `GET /api/v1/readlists/{id}/thumbnail`, `GET/POST .../thumbnails`, `GET/DELETE .../thumbnails/{tid}`, `PUT .../selected` | `ThumbnailRepository` | done | selected poster or a mosaic of the first four book covers |
 | `GET /api/v1/genres`, `/tags`, `/tags/series`, `/tags/book`, `/sharing-labels`, `/publishers`, `/languages`, `/age-ratings`, `/series/release-dates` | `ReferentialRepository` | done | `library_id` (repeatable, narrows the access), `collection_id`, `series_id` and `readlist_id` (`tags/book`); one id each for the latter three |
@@ -151,5 +156,7 @@ Deliberate additions for writable libraries and uploads (`docs/stripwolf-api.md`
 | `POST pairing`, `GET`/`DELETE pairing/{id}`, `POST pairing/redeem` (anonymous) | `PairingDto`, `PairingStatusDto`, `PairingResultDto`, `PairingRepository`, host `PairingCodes`, `ShortCodeGuard` | done |
 | `GET conversions`, `POST conversions/{bookId}` | `ConversionOverviewDto`, `ConversionService.GetOverviewAsync`, `ConvertNowAsync` | done (admins) |
 | `GET books/{id}/file`, `DELETE books/{id}` | `BookFileStateDto`, `UploadRepository.GetFileStateAsync`, `DeleteBookAsync` | done |
+| `GET books/{id}/file?format=cbz`, `GET`/`POST books/{id}/conversion` | `ConversionStatusDto`, host `ConversionService` | done (the download and `POST` need `FILE_DOWNLOAD`) |
+| `POST users/me/logout-everywhere` | `UserRepository` (security stamp) | done (`docs/api-auth.md`) |
 
 Wire formats with examples: `docs/stripwolf-api.md`.

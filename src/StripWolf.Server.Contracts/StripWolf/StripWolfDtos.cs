@@ -159,7 +159,7 @@ public sealed record ThumbnailBatchItemDto(string Kind, string Id, string? ETag 
 /// </summary>
 /// <param name="BookId">The book</param>
 /// <param name="State"><c>none</c> (not started), <c>queued</c>, <c>running</c>, <c>ready</c> (download it), <c>failed</c> (see
-/// <see cref="Error"/>; a POST retries), <c>unsupported</c> (not a READY PDF or comic EPUB)</param>
+/// <see cref="Error"/>; a POST retries), <c>unsupported</c> (not a READY PDF, comic EPUB or solid RAR/7z archive)</param>
 /// <param name="PagesDone">Pages written so far</param>
 /// <param name="PagesTotal">Pages of the book</param>
 /// <param name="Size">Size of the CBZ in bytes when ready</param>

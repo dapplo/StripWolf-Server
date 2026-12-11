@@ -83,6 +83,13 @@ public sealed record LibraryDto
     /// keeps them out of the catalogue: they are on the admins' ignored files list instead.
     /// </summary>
     public bool IncludeTextBooks { get; init; }
+
+    /// <summary>
+    /// StripWolf addition: convert solid RAR and 7z archives (CBR/CB7 whose pages can only be decompressed in order, so reading page n
+    /// decompresses every page before it) to CBZ like PDFs and comic EPUBs: stored as books with <see cref="ConvertToCbz"/> and a
+    /// writable target, else ahead of time into the converted cache (StripWolf:ConvertOnScan). Default true.
+    /// </summary>
+    public bool ConvertSolidArchives { get; init; } = true;
 }
 
 /// <summary>Body of <c>POST /api/v1/libraries</c>; omitted fields take Komga's defaults</summary>
@@ -133,6 +140,9 @@ public sealed record LibraryCreationDto
 
     /// <summary>StripWolf addition: see <see cref="LibraryDto.IncludeTextBooks"/> (default false)</summary>
     public bool IncludeTextBooks { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.ConvertSolidArchives"/> (default true)</summary>
+    public bool ConvertSolidArchives { get; init; } = true;
 }
 
 /// <summary>
@@ -190,4 +200,7 @@ public sealed record LibraryUpdateDto
 
     /// <summary>StripWolf addition: see <see cref="LibraryDto.IncludeTextBooks"/></summary>
     public bool? IncludeTextBooks { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.ConvertSolidArchives"/></summary>
+    public bool? ConvertSolidArchives { get; init; }
 }

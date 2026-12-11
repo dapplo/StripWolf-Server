@@ -1203,6 +1203,63 @@ step('conversions', async (state) => {
   await mobile.context().close();
 });
 
+const solidRoot = path.join(path.dirname(path.resolve(libraryRoot)), 'solid');
+
+step('solid-archives', async (state) => {
+  const page = state.page;
+  // a library of a solid CB7 and a solid CBR: detected at analysis and converted ahead of time into the cache
+  await page.goto('/admin/libraries');
+  await page.getByRole('button', { name: 'New library' }).click();
+  await page.fill('#lib-name', 'Solid');
+  await page.fill('#lib-root', solidRoot);
+  const dialog = page.getByRole('dialog');
+  const convertSwitch = dialog.getByTestId('convert-switch');
+  await waitFor(async () => await convertSwitch.isChecked(), 'the preselected conversion');
+  await convertSwitch.uncheck();
+  assert.ok(await dialog.getByTestId('convert-solid-switch').isChecked(), 'solid archives are converted by default');
+  const [created] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
+    dialog.getByRole('button', { name: 'Create' }).click(),
+  ]);
+  assert.equal(created.status(), 200);
+  const library = (await created.json()).id;
+  assert.equal((await created.json()).convertSolidArchives, true);
+  const books = await waitFor(async () => {
+    const list = (await api(page, 'GET', `/api/v1/books?library_id=${library}&unpaged=true`)).json?.content ?? [];
+    return list.length === 2 && list.every((b) => b.media.status === 'READY') && list;
+  }, 'the solid archive scan', 60000);
+  assert.ok(books.every((b) => b.media.solid === true), 'both archives are solid');
+  for (const book of books) {
+    await waitFor(async () => (await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}/conversion`)).json?.state === 'ready',
+      `the conversion of ${book.name}`, 60000);
+  }
+  const overview = (await api(page, 'GET', '/api/stripwolf/v1/conversions')).json;
+  assert.deepEqual(overview.failures, []);
+
+  // the book page says so; the reader shows its pages (now read from the CBZ)
+  const book = books.find((b) => b.name === 'Solid Saga 01');
+  await page.goto(`/book/${book.id}`);
+  await page.getByTestId('format').getByText('Solid archive (converted)').waitFor();
+  await page.getByTestId('download-cbz').waitFor();
+  await shot(page, 'book-solid');
+  await page.goto(`/book/${book.id}/read`);
+  await page.locator('.viewport .page-img').first().waitFor();
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'first page of the solid archive');
+  assert.equal((await readerState(page)).label, `1 / ${book.media.pagesCount}`);
+  await page.keyboard.press('End');
+  await waitFor(async () => (await readerState(page)).label === `${book.media.pagesCount} / ${book.media.pagesCount}`, 'the last page');
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'last page of the solid archive');
+
+  // the library editor shows the switch with its hint
+  await page.goto('/admin/libraries');
+  const panel = page.locator('section.panel', { has: page.getByRole('heading', { name: 'Solid' }) });
+  await panel.getByRole('button', { name: 'Edit' }).click();
+  await page.getByRole('dialog').getByTestId('convert-solid-switch').waitFor();
+  await page.getByRole('dialog').getByText('Solid RAR and 7z archives must be unpacked').waitFor();
+  await shot(page, 'library-editor-solid');
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+});
+
 step('library-convert', async (state) => {
   const page = state.page;
   // the Documents library converts into the writable Uploads library (created by the uploads step)
@@ -1235,7 +1292,7 @@ step('library-convert', async (state) => {
   const cbz = converted.find((b) => b.name === 'Paper Planes 01');
   assert.equal(cbz.media.pagesCount, 8);
   await page.goto(`/book/${cbz.id}`);
-  await page.getByText('converted by the server from a PDF or EPUB').waitFor();
+  await page.getByText('converted by the server from a PDF, an EPUB or a solid archive').waitFor();
   await page.getByTestId('format').getByText('Comic archive').waitFor();
   // a rescan converts nothing twice
   await api(page, 'POST', `/api/v1/libraries/${state.docsLibrary}/scan`);

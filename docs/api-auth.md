@@ -140,12 +140,17 @@ X-API-Key: 4f0c...
 and always reported) plus two of StripWolf's. Admins set them with `POST /api/v2/users` and `PATCH /api/v2/users/{id}` (`roles`,
 case-insensitive; an unknown role is **400**). A user created without `roles` has none of them; the claimed first admin has all.
 
-| StripWolf role | Allows | Admins |
+| Role | Allows | Admins |
 |---|---|---|
-| `UPLOAD` | uploads of new books into writable libraries; deleting one's own uploads | always allowed |
-| `BOOK_REPLACE` | only together with `UPLOAD`: an upload that names a book it replaces (`replacesBookId`, any book the user can see, in any library: the upload becomes a new book and the original is only hidden, never changed or deleted; `docs/stripwolf-api.md`, "Replacing a file") | always allowed |
+| `USER` | implicit, always reported; every authenticated user: browse and search the libraries they may see, read progress, own API keys and pairing | - |
+| `ADMIN` | (Komga) libraries, users, scans and other tasks, metadata edits, collections and read lists, thumbnails uploads, the ignored files list and conversions view; implies `UPLOAD` and `BOOK_REPLACE` | - |
+| `FILE_DOWNLOAD` | (Komga) `GET /api/v1/books/{id}/file`, the CBZ download (`/api/stripwolf/v1/books/{id}/file?format=cbz`) and `POST .../conversion` | **not** implied, as in Komga |
+| `PAGE_STREAMING` | (Komga) `GET /api/v1/books/{id}/pages/{n}`: reading pages in any client | **not** implied, as in Komga |
+| `KOBO_SYNC`, `KOREADER_SYNC` | (Komga) stored and reported only; this server has no Kobo or KOReader sync | - |
+| `UPLOAD` | (StripWolf) uploads of new books into writable libraries; deleting one's own uploads | always allowed |
+| `BOOK_REPLACE` | (StripWolf) only together with `UPLOAD`: an upload that names a book it replaces (`replacesBookId`, any book the user can see, in any library: the upload becomes a new book and the original is only hidden, never changed or deleted; `docs/stripwolf-api.md`, "Replacing a file") | always allowed |
 
-Neither is granted by default, and `UPLOAD` does not imply `BOOK_REPLACE`. Roles are read with the user on every request, so a
+Neither StripWolf role is granted by default, and `UPLOAD` does not imply `BOOK_REPLACE`. Roles are read with the user on every request, so a
 role taken away counts at once (an upload session started with `BOOK_REPLACE` is refused at `complete` once the role is gone).
 
 ## Failures

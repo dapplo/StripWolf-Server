@@ -34,8 +34,12 @@ public sealed class BookProcessor(
     StripWolfOptions options,
     ILogger<BookProcessor> logger)
 {
-    /// <summary>Analyzes a book and stores everything derived from it</summary>
-    public async Task<BookProcessResult> ProcessAsync(BookFileInfo book, LibraryDto library, CancellationToken cancellationToken)
+    /// <summary>
+    /// Analyzes a book and stores everything derived from it. With <paramref name="hash"/> the file is hashed first: one
+    /// sequential read that leaves the file in the page cache for the analysis and the cover, instead of a second pass over the
+    /// library later. The series aggregates are not refreshed; the caller does that once per series.
+    /// </summary>
+    public async Task<BookProcessResult> ProcessAsync(BookFileInfo book, LibraryDto library, CancellationToken cancellationToken, bool hash = false)
     {
         var path = LibraryRoots.ResolveBookPath(book.Url, library.Root);
         BookAnalysis analysis;
@@ -45,6 +49,10 @@ public sealed class BookProcessor(
         }
         else
         {
+            if (hash)
+            {
+                await HashAsync(book, path, cancellationToken);
+            }
             var analysisOptions = new BookAnalysisOptions { AnalyzeDimensions = library.AnalyzeDimensions, Pdf = pdf };
             analysis = await Task.Run(() => BookAnalyzer.Analyze(path, analysisOptions, cancellationToken), cancellationToken);
         }
@@ -74,12 +82,12 @@ public sealed class BookProcessor(
             analysis.Pages.Select((page, i) => new MediaPageInput(page.FileName, page.MediaType, page.Width ?? pageData[i].Width, page.Height ?? pageData[i].Height,
                 page.Size, PageType: pageData[i].Type, DoublePage: pageData[i].DoublePage, Bookmark: pageData[i].Bookmark ?? outline.GetValueOrDefault(i))).ToList(),
             EpubDivinaCompatible: analysis.Format == BookFormat.Epub && analysis.Status == MediaStatus.Ready,
-            ContentKind: analysis.ContentKind?.ToApiName()), cancellationToken);
+            ContentKind: analysis.ContentKind?.ToApiName(), Solid: analysis.IsSolid), cancellationToken);
 
         SeriesPatch? seriesPatch = null;
         if (analysis.ComicInfo is { } comicInfo)
         {
-            await ApplyBookMetadataAsync(book.Id, comicInfo, library, cancellationToken);
+            await ApplyBookMetadataAsync(book.Id, comicInfo, library, cancellationToken, refreshSeries: false);
             seriesPatch = ComicInfoMapping.ToSeriesPatch(comicInfo, library.ImportComicInfoSeriesAppendVolume);
         }
         else if (analysis.Epub is { } epub)
@@ -88,7 +96,7 @@ public sealed class BookProcessor(
             var fromEpub = EpubReader.ToComicInfo(epub.Metadata);
             if (library.ImportEpubBook)
             {
-                await scans.ApplyBookMetadataAsync(book.Id, ComicInfoMapping.ToBookMetadata(fromEpub), cancellationToken);
+                await scans.ApplyBookMetadataAsync(book.Id, ComicInfoMapping.ToBookMetadata(fromEpub), cancellationToken, refreshSeries: false);
             }
             if (library.ImportEpubSeries)
             {
@@ -117,7 +125,7 @@ public sealed class BookProcessor(
             // a text EPUB keeps its cover image
             await GenerateCoverAsync(book.Id, path, BookFormat.Epub, coverEntry, cancellationToken);
         }
-        if (ready && (library.ConvertToCbz || options.ConvertOnScan) && analysis.Format is BookFormat.Pdf or BookFormat.Epub)
+        if (ready && (library.ConvertToCbz || options.ConvertOnScan) && (analysis.Format is BookFormat.Pdf or BookFormat.Epub || analysis.IsSolid))
         {
             queue.Enqueue(new ConvertLibraryTask(library.Id));
         }
@@ -125,11 +133,11 @@ public sealed class BookProcessor(
     }
 
     /// <summary>Applies a book's ComicInfo (book metadata and read lists, per the library's import flags)</summary>
-    public async Task ApplyBookMetadataAsync(string bookId, ComicInfo comicInfo, LibraryDto library, CancellationToken cancellationToken)
+    public async Task ApplyBookMetadataAsync(string bookId, ComicInfo comicInfo, LibraryDto library, CancellationToken cancellationToken, bool refreshSeries = true)
     {
         if (library.ImportComicInfoBook)
         {
-            await scans.ApplyBookMetadataAsync(bookId, ComicInfoMapping.ToBookMetadata(comicInfo), cancellationToken);
+            await scans.ApplyBookMetadataAsync(bookId, ComicInfoMapping.ToBookMetadata(comicInfo), cancellationToken, refreshSeries);
             await scans.SaveComicInfoAsync(bookId, ComicInfoMapping.ToComicInfoInput(comicInfo), cancellationToken);
         }
         if (library.ImportComicInfoReadList)
@@ -185,10 +193,14 @@ public sealed class BookProcessor(
     /// <summary>Computes and stores the XXH128 hash of a book file</summary>
     public async Task HashAsync(BookFileInfo book, LibraryDto library, CancellationToken cancellationToken)
     {
-        if (LibraryRoots.ResolveBookPath(book.Url, library.Root) is not { } path)
+        if (LibraryRoots.ResolveBookPath(book.Url, library.Root) is { } path)
         {
-            return;
+            await HashAsync(book, path, cancellationToken);
         }
+    }
+
+    private async Task HashAsync(BookFileInfo book, string path, CancellationToken cancellationToken)
+    {
         try
         {
             var hash = await FileHasher.ComputeXxh128Async(path, cancellationToken);

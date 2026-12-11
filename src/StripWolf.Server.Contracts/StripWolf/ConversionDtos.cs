@@ -13,20 +13,38 @@ public static class ConversionKinds
     public const string Library = "LIBRARY";
 }
 
+/// <summary>What a conversion converts (<see cref="ConversionJobDto.Source"/>)</summary>
+public static class ConversionSources
+{
+    /// <summary>A PDF (pages rendered or passed through as JPEG)</summary>
+    public const string Pdf = "PDF";
+
+    /// <summary>A comic EPUB (its page images copied)</summary>
+    public const string Epub = "EPUB";
+
+    /// <summary>A solid RAR archive (CBR; RAR4 or RAR5): its page images copied in one sequential pass</summary>
+    public const string SolidRar = "SOLID_RAR";
+
+    /// <summary>A solid 7z archive (CB7): its page images copied in one sequential pass</summary>
+    public const string Solid7z = "SOLID_7Z";
+}
+
 /// <summary>A waiting or running conversion</summary>
-/// <param name="BookId">The source book (PDF or EPUB)</param>
+/// <param name="BookId">The source book (PDF, EPUB or solid archive)</param>
 /// <param name="Name">The book's name, or "" when it is gone</param>
 /// <param name="LibraryId">The book's library</param>
 /// <param name="Kind">One of <see cref="ConversionKinds"/></param>
 /// <param name="Running">True for the job the worker is on</param>
 /// <param name="PagesDone">Pages written so far</param>
 /// <param name="PagesTotal">Pages of the book (0 until the job starts)</param>
-public sealed record ConversionJobDto(string BookId, string Name, string LibraryId, string Kind, bool Running, int PagesDone, int PagesTotal);
+/// <param name="Source">One of <see cref="ConversionSources"/>, "" when the book is gone</param>
+public sealed record ConversionJobDto(string BookId, string Name, string LibraryId, string Kind, bool Running, int PagesDone, int PagesTotal, string Source = "");
 
 /// <summary>A conversion that failed (kept in memory, the latest 200)</summary>
 /// <param name="Reason">Why, in words</param>
 /// <param name="Time">When it failed</param>
-public sealed record ConversionFailureDto(string BookId, string Name, string LibraryId, string Kind, string Reason, DateTime Time);
+/// <param name="Source">One of <see cref="ConversionSources"/>, "" when the book is gone</param>
+public sealed record ConversionFailureDto(string BookId, string Name, string LibraryId, string Kind, string Reason, DateTime Time, string Source = "");
 
 /// <summary>
 /// <c>GET /api/stripwolf/v1/conversions</c> (admins): the conversion worker at a glance.
@@ -36,7 +54,7 @@ public sealed record ConversionFailureDto(string BookId, string Name, string Lib
 /// <param name="Current">The running job, or null</param>
 /// <param name="Next">The next waiting jobs in order (at most 10)</param>
 /// <param name="Failures">Recent failures, newest first</param>
-/// <param name="NotPreConverted">Comic PDFs and EPUBs that were not converted ahead of time because the converted cache's share for
+/// <param name="NotPreConverted">Comic PDFs, EPUBs and solid archives that were not converted ahead of time because the converted cache's share for
 /// them is full (they are converted when first read)</param>
 /// <param name="CacheBytes">Bytes in the converted cache</param>
 /// <param name="CacheMaxBytes">Its limit (StripWolf:ConvertedCacheMaxBytes)</param>

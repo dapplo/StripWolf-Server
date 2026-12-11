@@ -44,6 +44,12 @@ public sealed record MediaDto
     /// still readable page by page) or <c>UNKNOWN</c>; null for comic archives and before the analysis
     /// </summary>
     public string? ContentKind { get; init; }
+
+    /// <summary>
+    /// StripWolf addition: true for a solid RAR or 7z archive (a page can only be decompressed after every page before it; the server
+    /// converts such books to CBZ, see <c>GET /api/stripwolf/v1/books/{id}/conversion</c>); false for every other book
+    /// </summary>
+    public bool Solid { get; init; }
 }
 
 /// <summary>Komga's <c>BookMetadataDto</c>, plus the StripWolf addition <see cref="ComicInfo"/> (last)</summary>

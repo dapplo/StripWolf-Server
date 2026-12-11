@@ -1,0 +1,378 @@
+# Features
+
+StripWolf Server is a self-hosted comic book server. It scans folders of comic files, keeps a catalogue of series and books
+with their metadata, and serves them to the [StripWolf](https://github.com/dapplo/StripWolf) app and to a reader in the browser.
+It runs as one small Docker image, made for a NAS.
+
+It is meant for people who keep a comic collection on their own storage and want to read it on a tablet, phone or computer
+without a cloud service. It speaks the [Komga](https://komga.org) REST API, so StripWolf (and other clients that use the same
+endpoints) can use it in place of Komga; on top of that it has a few StripWolf endpoints for fast syncing, uploads and
+conversions.
+
+![The home page: shelves of recently added books and series, with the library navigation on the left](images/home.png)
+*The home page in the browser (light theme).*
+
+Contents: [Formats](#supported-formats) · [Libraries and scanning](#libraries-and-scanning) · [Metadata](#metadata) ·
+[Reading in the browser](#reading-in-the-browser) · [Uploads, replacing, deleting](#uploads-replacing-and-deleting) ·
+[Conversions and ignored files](#conversions-and-ignored-files) · [Users and the app](#users-rights-and-the-stripwolf-app) ·
+[API clients](#for-api-clients) · [Running it](#running-it) · [Not there yet](#not-there-yet)
+
+## Supported formats
+
+A file is a book candidate when it has one of the extensions `.cbz .zip .cbr .rar .cb7 .7z .cbt .tar .pdf .epub`. The real
+format is then **detected from the file's first bytes** (magic numbers), not from the extension: a CBR that is really a ZIP is
+read as a ZIP. (One exception, as in Komga: a `.epub` that is a plain ZIP without EPUB structure is marked as an error.)
+
+| Format | Detected by | How pages are read | Converted to CBZ? |
+|---|---|---|---|
+| **CBZ / ZIP** | `PK` ZIP signature | Image entries in natural sort order (`2.jpg` before `10.jpg`); each page is streamed straight from its entry | Never needed |
+| **CBR / RAR** (RAR4 and RAR5) | `Rar!` signature (version from the header) | As above | Only **solid** archives, see below |
+| **CB7 / 7z** | 7z signature | As above | Only **solid** archives (7-Zip writes solid archives by default, so most CB7 files are) |
+| **CBT / TAR** | `ustar` header, or a valid old-style TAR header checksum | As above | Never needed |
+| **PDF** | `%PDF-` in the first 1 KiB | Each page is sent as a JPEG: the page's own JPEG when the page is exactly one plain JPEG image, else rendered with PDFium (long edge 2000 px) and cached on disk | Comic PDFs, right after the scan |
+| **EPUB** | ZIP whose first entry is `mimetype` = `application/epub+zip` | Comic EPUBs (fixed layout, or one image per document): the images in spine order, streamed like CBZ pages | Comic EPUBs, right after the scan |
+
+Junk is skipped inside archives: `__MACOSX` folders, dot files, and entries that are not images. Entries without an extension
+are checked by content.
+
+**Page image types**: JPEG, PNG, GIF, WebP, BMP, TIFF, AVIF and JPEG XL (detected by content). Pages are sent as they are; the
+browser reader asks the server for a JPEG only when the browser cannot show the type (for example TIFF).
+
+### PDFs and EPUBs: comic or text?
+
+At scan time the server looks at up to ten pages spread over a PDF (nothing is rendered): pages covered by one large image with
+almost no text count as image pages, pages with a lot of text as text pages. The book is classified **comic**, **text** or
+**unknown**. An EPUB is a comic when it is fixed layout with image pages, or when every document shows one image with almost no
+text; a reflowable EPUB is text.
+
+- **Comic** PDFs and EPUBs are read page by page like any comic, in the browser and in the app, and are converted to CBZ in the
+  background right after the scan (see [Conversions](#conversions-and-ignored-files)), so later reading does not need PDFium.
+- **Text** PDFs and EPUBs are **kept out of the catalogue**: they do not appear in lists, search, counts or the API. They are
+  shown on the admin page **Ignored files**, where an admin can include any of them anyway ("Treat as comic"). A library can also
+  include all its text books (library option "Include text books"). An included text PDF is read page by page (rendered images
+  of the pages); a text EPUB stays download only, because the server has no text reader.
+- **Unknown** PDFs stay in the catalogue and are also listed on Ignored files for a decision; they are converted only when
+  someone opens them.
+
+![A comic PDF open in the browser reader, with the page slider and thumbnail strip](images/reader-pdf.png)
+*A comic PDF in the browser reader: pages look and behave like those of a CBZ.*
+
+### Solid RAR and 7z archives
+
+In a **solid** archive the files are compressed as one stream, so the server has to decompress everything from the start of the
+archive to reach page *n*. On a NAS that makes paging through a large solid CBR or CB7 slow and CPU heavy. The analysis notes
+which RAR and 7z archives are solid, and the server converts each one **once** to a CBZ in the background: the page images are
+copied byte for byte (no re-encoding), in page order, together with the archive's own `ComicInfo.xml`. After that, pages come
+from the CBZ. Until the CBZ exists, or if the conversion fails, pages are read from the original archive.
+
+The library option "Convert solid CBR and CB7 archives to CBZ" is on by default. Originals are never changed.
+
+![The library editor with the options List text books, Convert PDFs and comic EPUBs to CBZ, and Convert solid CBR and CB7 archives to CBZ](images/library-editor-conversion.png)
+*The conversion options of a library.*
+
+### Limits and safety
+
+Files and archive contents are treated as untrusted:
+
+- **Zip bombs**: an archive may have at most 20 000 entries, and an entry may unpack to at most 200 MB (checked against the header
+  and again while reading, in case the header lies). Uploads and conversions are also refused when the archive would unpack to
+  more than 20 times its size plus 64 MiB. Entry names are only used to look entries up, never as paths on disk.
+- **Huge images**: decoding (covers, page thumbnails, conversion of formats the browser cannot show) is refused for images over
+  `MaxImagePixels` (100 megapixels by default). PDF pages with an oversized image or more than 200 000 objects are not rendered,
+  rendering a page is stopped after `PdfRenderTimeoutSeconds` (30 s), and PDFs with more than `PdfMaxPages` (5 000) pages are not
+  read.
+- **Encrypted files**: password-protected ZIP, RAR, 7z and PDF files get the status **UNSUPPORTED** ("encrypted") and have no pages.
+  They stay in the catalogue with that status (as in Komga), can be downloaded, appear on the Ignored files list for a look, and are
+  never converted. Multi-volume RAR sets are UNSUPPORTED as well.
+- **Damaged files** get the status **ERROR** with a reason; the book stays visible and is listed on Ignored files. An archive with
+  some unreadable images keeps its readable pages and notes the failed entries.
+
+## Libraries and scanning
+
+A **library** is a folder inside the container (for example `/comics`), added by an admin on "Manage libraries". Inside it, as in
+Komga:
+
+- every folder that directly contains book files is a **series**, named after the folder;
+- each book file is a **book** of that series;
+- files directly in the library root are **one-shots** (a series of one book each). A library can also name a one-shots folder
+  whose files are each treated as one-shots.
+
+**Read-only and writable.** Every library is read-only unless an admin switches on "Writable (uploads)". The server never
+creates, changes, renames or deletes anything in a read-only library; that is the right mode for a collection you manage
+elsewhere (mount it `:ro`). A writable library is where uploads, replacement files and stored CBZ conversions go.
+
+**When a scan runs**: at server start (`ScanOnStartup`, on by default), on each library's scan interval (hourly, every 6 hours
+(default), every 12 hours, daily or weekly, or disabled), and when an admin presses "Scan" (or "Deep scan") on the libraries page. There is no
+file-system watcher: new files are picked up by the next scan.
+
+**What a scan costs.** A scan walks the folders and compares path, size and modification time with the database. An unchanged
+file costs one database lookup and is not opened, so a rescan of an unchanged library is cheap. Only new or changed books are
+**analyzed**: format detection, page list, image sizes (read from the first kilobytes of each image), `ComicInfo.xml`, and the
+cover thumbnail (a JPEG cover is decoded at reduced size). Several books are analyzed in parallel (`ScanWorkers`, by default the
+number of processors, at most 4), while image work is limited by `ImageWorkers`. A **deep scan** analyzes every book again.
+
+**Hashing.** With the library option "Hash files" (on by default) each new or changed file gets an XXH128 hash, as in Komga.
+
+**Missing files.** A file that disappears is soft-deleted (kept in the trash until "Empty trash", or automatically with the
+library's "Empty trash after scan"). When a library's root folder is missing (an unmounted disk), the library is marked
+unavailable and nothing is deleted.
+
+Admins also have per library: "Analyze" (re-read every book), "Refresh metadata" and "Empty trash", plus Komga's library options
+(scan interval, excluded folder names, series cover, ComicInfo import switches).
+
+## Metadata
+
+### ComicInfo.xml
+
+When a book contains a `ComicInfo.xml`, the server reads every element of the ComicInfo v2.1 schema:
+
+- The fields Komga knows go where Komga puts them: title, number, summary, release date, authors by role, tags, web links, ISBN
+  (book); series title, publisher, age rating, language, genres, reading direction (from `Manga`) and total book count (series).
+- Everything else is **kept too** and shown in the collapsible "Details" block of the book page: characters, teams, locations,
+  story arc, series group, imprint, format, notes, review, community rating, black and white, scan information and more.
+  Characters, teams and locations link to a search for other books with them.
+- The `Pages` list gives each page its **type** (front cover, story, advertisement, letters, back cover, deleted, …), a
+  **double-page** flag and a **bookmark** title. The cover is the first page typed `FrontCover`. The reader uses these: see below.
+
+Every element and where it ends up is listed in [comicinfo.md](comicinfo.md). EPUB metadata (title, creators, publisher, language,
+date, description, ISBN, subjects, Calibre series) is read the same way. A CBZ that the server makes from a PDF or EPUB gets a
+generated `ComicInfo.xml`, including the PDF's outline as bookmarks.
+
+### Editing and locks
+
+Admins edit series metadata ("Edit metadata" on the series page) and book metadata ("Edit details" on the book page). A field
+edited by hand is **locked**: a rescan or metadata refresh does not overwrite it. The lock can be released in the editor. The
+ComicInfo "Details" block itself is read-only: it always shows what the file says.
+
+### Collections and read lists
+
+- A **collection** groups series (for example "Wolf Universe"). ComicInfo's `SeriesGroup` creates and fills collections.
+- A **read list** is an ordered list of books across series (for example a crossover event). ComicInfo's `StoryArc` with
+  `StoryArcNumber`, and `AlternateSeries` with `AlternateNumber`, create and fill read lists.
+
+Both can be switched off per library (the "import ComicInfo" options). Admins also create and edit collections and read lists by
+hand ("Add to collection" on a series, "Add to read list" on a book). Reading from a read list moves to the next book of that list.
+
+![A series page on a phone: cover, actions, metadata and the start of the book list](images/series-phone.png)
+*A series page on a phone (390 px wide): the navigation folds into a menu.*
+
+## Reading in the browser
+
+The browser client is a single-page app served by the server itself. It has a home page (keep reading, on deck, recently added
+books and series, recently updated series), library and series browsing with filters, full-text search, collections, read lists, and book pages with all
+metadata. A theme switch in the top bar toggles light and dark; until you choose, it follows the system setting. The layout
+adapts to phones: the navigation folds into a menu and pages stack into one column.
+
+The **reader**:
+
+- **Modes**: single page, **double page** (two pages side by side; the cover alone, like a printed book, optional), and
+  **continuous scroll** (vertical strip, for webtoons).
+- **Reading direction**: left to right, right to left (manga) and vertical. The default comes from the series metadata
+  (ComicInfo `Manga`); webtoon series open in continuous scroll.
+- **Fit**: screen, width, height or original size; background black, gray or white.
+- **Double pages**: in double-page mode a page declared a double page in ComicInfo, or a landscape page, is shown alone.
+- **Page types**: pages typed `Deleted` are always skipped; advertisements are skipped with "Skip advertisements" (off by default).
+  Page numbers never change, so progress stays the same on every device.
+- **Bookmarks** from ComicInfo: a list in the toolbar (key B) and marks on the page slider.
+- **Thumbnail strip** under the page slider, with labels for special pages (cover, ad, letters, back cover, …); it can be hidden.
+- **Navigation**: keyboard, tap or click zones (left and right third turn pages, the centre shows the toolbar), swipes, mouse
+  wheel, the slider and "go to page". At the end of a book it offers the next book of the series (or read list).
+- **Keyboard**: arrows (they follow the reading direction), Space / Shift+Space, Page Up / Page Down, Home / End, F (fullscreen),
+  D (double page), C (continuous), R (direction), W (fit), G (go to page), B (bookmarks), M (toolbar), ? or H (help), Esc (close).
+- **Progress** is saved while reading (also when the tab closes) and shared with the StripWolf app through the server. Reaching the
+  last page marks the book read.
+- The next pages are preloaded. Settings are remembered per series in the browser.
+
+![Two pages side by side in double-page mode, with the page slider and thumbnail strip](images/reader-double-page.png)
+*Double-page mode: pages 2 and 3 as one spread.*
+
+![The reader with the bookmarks panel open; the thumbnail strip labels the inner cover, cover, ad, letters and back cover pages](images/reader-bookmarks.png)
+*Bookmarks and page types from ComicInfo.xml: the bookmark list, marks on the slider and labelled thumbnails.*
+
+![A book page with the actions Read, Mark as read, Download, Add to read list, Edit details, Replace with another file and Ignore this file](images/book-page.png)
+*A book page as an admin sees it. The "Details" block below holds the extra ComicInfo fields.*
+
+## Uploads, replacing and deleting
+
+**Uploading** (users with the "Upload comics" right, and admins): the "Upload" page takes CBZ, CBR, CB7, CBT, PDF and EPUB files
+by drag and drop or a file picker, into a writable library and a series folder (an existing one or a new name; empty: the files
+become one-shots). Files are sent in chunks: large files work, uploads can be paused and resumed (also after a lost connection),
+and they continue while you browse. The server checks each file again: size (`UploadMaxBytes`, 2 GiB), format by content, the
+archive must have pages, not be encrypted and not be a zip bomb, and enough free disk space must remain. A name that already exists
+in the folder is refused; files are never overwritten.
+
+![The upload page with a library and series folder chosen, the drop zone, and a queue with one finished and two refused files](images/upload.png)
+*Uploading: refused files say why (here: not a comic format).*
+
+![The upload page on a phone](images/upload-phone.png)
+*The same page on a phone.*
+
+**Replacing a book** ("Replace with another file…" on the book page; needs the "Replace books" right on top of "Upload comics",
+or an admin): the new file is uploaded into a writable library as a **new book**, and the original is **only hidden**, never
+overwritten or deleted. This works for books in read-only libraries too. The replacement takes the original's place: number,
+hand-edited details, every user's read progress and read list positions. Deleting the replacement brings the original back.
+Replacing a replacement builds a chain. A file name alone never makes an upload a replacement.
+
+![The confirmation before replacing: the original file is never changed or deleted, only hidden](images/replace-confirm.png)
+*Replacing asks for confirmation and says what will happen.*
+
+**Deleting** ("Delete file", confirmed): only in a writable library, by an admin or the user who uploaded the book. The file is
+deleted from disk and the book from the catalogue. This is the only way the server ever removes a file.
+
+## Conversions and ignored files
+
+**Conversions** (admin page "Conversions"). One background worker converts books to CBZ, one at a time, and always gives way to
+readers: comic PDFs, comic EPUBs and solid RAR/7z archives, right after each scan (`ConvertOnScan`, on by default). Where the CBZ
+goes:
+
+- if the library option "Convert PDFs and comic EPUBs to CBZ" is on and there is a writable place (the library itself, or a
+  writable library chosen as target): stored as a book of its own that takes the original's place in lists;
+- otherwise into the server's conversion cache in `/data/cache/converted` (bounded by `ConvertedCacheMaxBytes`, 5 GiB; up to
+  80 % of it for conversions made ahead of time). When that share is full, the remaining books are converted the first time someone
+  opens them.
+
+The page shows the running book with its progress, the waiting books ("Convert now"), failures with their reason ("Retry"), and
+the cache use. Anyone with the download right can also get any comic PDF, EPUB or solid archive as CBZ ("Download as CBZ" on the
+book page).
+
+![The Conversions page: what is being converted now, the waiting books, the cache use and failed conversions](images/conversions.png)
+*The Conversions page when the queue is empty.*
+
+**Ignored files** (admin page "Ignored files", with a count badge in the menu). It lists files kept out of the catalogue (text
+books, files an admin ignored) and files that need a decision (PDFs the server could not classify, unreadable, encrypted or
+unsupported files), with library, path, size, format, reason and dates. Per file: "Treat as comic" (include it), "Keep", "Ignore",
+"Undo", and a download link. Decisions are stored by library and path, so they survive rescans. Admins can also take any book out
+of the catalogue with "Ignore this file" on its book page.
+
+![The Ignored files page: filters by library and reason, and rows for an unreadable PDF and two text books](images/ignored-files.png)
+*Ignored files: text books can be included with "Treat as comic".*
+
+## Users, rights and the StripWolf app
+
+**First start**: the first person to open the server in a browser creates the admin account ("claim", as in Komga). Alternatively
+set `StripWolf__AdminEmail` and `StripWolf__AdminPassword` to create it at startup. Claim the server right after starting it.
+
+**Users and rights** (admin page "Users"). Each user sees all libraries (including future ones) or a chosen set. Rights:
+
+| Right (role) | Allows |
+|---|---|
+| Administrator (`ADMIN`) | Manage libraries, users, metadata, collections, read lists, conversions and ignored files; upload, replace and delete files |
+| Download files (`FILE_DOWNLOAD`) | Download book files (also as CBZ) |
+| Page streaming (`PAGE_STREAMING`) | Read pages (browser reader, StripWolf, Komga clients) |
+| Upload comics (`UPLOAD`) | Upload books into writable libraries; delete one's own uploads |
+| Replace books (`BOOK_REPLACE`) | With "Upload comics": replace a book with another file (the original is hidden, not changed) |
+
+The first admin gets every right. A new user gets none of them by default. As in Komga, "Administrator" does not include
+"Download files" or "Page streaming": an admin who should read or download needs those too. Komga's `KOBO_SYNC` and `KOREADER_SYNC` roles can be
+stored through the API but have no effect (there is no Kobo or KOReader sync). Details: [api-auth.md](api-auth.md#roles).
+
+![The user editor with the roles Administrator, Download files, Page streaming, Upload comics and Replace books, and the library access list](images/user-editor.png)
+*The user editor: rights and library access.*
+
+**Passwords** are stored as salted PBKDF2 hashes; failed sign-ins are slowed down per address and per account. Browser sessions
+last 12 hours, or 30 days with "remember me".
+
+**API keys** (Account page): for the StripWolf app and scripts. A key is shown once; the server stores only a keyed hash. The
+list shows when each key was last used, and a key can be revoked at any time.
+
+**Connecting the StripWolf app** (Account page, "Connect the StripWolf app"): the page shows a QR code and a short code (like
+`RM2T-2694`). Scan the QR code with the app, or type the short code; the app then gets its own API key for your account. A code
+works once and for 5 minutes (`PairingMinutes`). The page warns when the address in the code would not work from a phone
+(localhost, plain http, private addresses). Set `PublicUrl` to the address your devices use (for example
+`https://comics.example.org`) so the code carries that address by default.
+
+![The Connect the StripWolf app panel with the server address, a device name, a QR code and the short code](images/pairing.png)
+*Pairing the app. The warnings appear because this example uses http://127.0.0.1.*
+
+## For API clients
+
+The **Komga-compatible API** (`/api/v1/...`, `/api/v2/users/...`) uses Komga's field names, paging and sorting, search
+conditions and status codes, so Komga clients work against it. Authentication is an `X-API-Key` header, HTTP Basic, or the
+browser's session cookie. The deliberate differences and additions (ComicInfo details, page types, solid and content-kind flags,
+writable libraries, the extra roles) are listed in [komga-compatibility.md](komga-compatibility.md); sign-in in
+[api-auth.md](api-auth.md).
+
+The **StripWolf extensions** under `/api/stripwolf/v1/` are for fewer round trips: a capabilities document, an incremental
+`sync` (all changes since a cursor), a whole library's series in one response, many covers in one request, batched read progress,
+resumable uploads, CBZ downloads and conversions, pairing, and the admin views for conversions and ignored files. Wire formats and
+examples: [stripwolf-api.md](stripwolf-api.md).
+
+## Running it
+
+The image is `ghcr.io/dapplo/stripwolf-server` (`latest`, and a version tag per release), for x64 and arm64. It contains a single
+native binary, runs as a non-root user (uid 1654) and listens on port **25600**.
+
+| Path | Use |
+|---|---|
+| `/data` | Database, thumbnails, caches, upload temp files and `secret.key`. Back it up; losing `secret.key` invalidates every API key and session |
+| `/library` | Optional writable library (uploads, replacements, stored conversions); must be writable by uid 1654 |
+| `/comics` (any path you choose) | Your collection, mounted read-only |
+
+```bash
+docker run -d --name stripwolf -p 25600:25600 \
+  -v stripwolf-data:/data \
+  -v /volume1/comics:/comics:ro \
+  -v stripwolf-library:/library \
+  ghcr.io/dapplo/stripwolf-server:latest
+```
+
+```yaml
+services:
+  stripwolf:
+    image: ghcr.io/dapplo/stripwolf-server:latest
+    restart: unless-stopped
+    ports:
+      - "25600:25600"
+    volumes:
+      - stripwolf-data:/data
+      - /volume1/comics:/comics:ro
+      - stripwolf-library:/library
+    environment:
+      StripWolf__PublicUrl: "https://comics.example.org"   # optional: the address your devices use
+volumes:
+  stripwolf-data:
+  stripwolf-library:
+```
+
+Then open `http://<nas>:25600`, claim the server, and add `/comics` as a library (and `/library` with "Writable (uploads)" on, if
+you want uploads). For HTTPS put a reverse proxy in front and set `StripWolf__ForwardedHeaders__Enabled=true`.
+`docker run --rm ghcr.io/dapplo/stripwolf-server:latest --self-check` checks that PDF rendering works in the image.
+
+**Settings** are environment variables `StripWolf__<Name>`. The most useful ones (all of them: [architecture.md](architecture.md#configuration)):
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `AdminEmail`, `AdminPassword` | unset | Create the first admin at startup instead of the browser claim |
+| `PublicUrl` | unset | Address apps use to reach the server (pairing codes) |
+| `ScanOnStartup` | `true` | Scan every library when the server starts |
+| `ScanWorkers` | 0 (processors, at most 4) | Books analyzed at the same time during a scan |
+| `ImageWorkers` | 2 | Concurrent image decode/encode operations |
+| `MaxImagePixels` | 100 000 000 | Larger images are not decoded |
+| `LibraryRoots` | empty | When set (`StripWolf__LibraryRoots__0=/comics`), library folders must be inside these |
+| `ConvertOnScan` | `true` | Convert comic PDFs/EPUBs and solid archives to CBZ after each scan |
+| `ConvertedCacheMaxBytes` | 5 GiB | Disk space for CBZs in the conversion cache |
+| `PageCacheMaxBytes` | 2 GiB | Disk space for rendered PDF pages |
+| `UploadMaxBytes` | 2 GiB | Largest uploaded file |
+| `SessionHours`, `RememberMeDays` | 12, 30 | Browser session lifetime |
+| `ForwardedHeaders__Enabled` | `false` | Trust `X-Forwarded-*` from a reverse proxy |
+
+**Resources.** The server is a native binary without a .NET runtime and keeps its work bounded: files are streamed rather than
+loaded whole, caches have size limits, image work runs on `ImageWorkers` threads and conversions one at a time. The first scan of
+a large collection is the most expensive part (every book is opened once); later scans only open new or changed files. A minute
+after the last request or task (`IdleTrimSeconds`) the server gives the memory it used for the work back to the system, so an idle
+server stays at about 55 MiB (28 MiB of it its own, the rest code pages the system can reclaim) however much it did before. Measured numbers: [benchmarks.md](benchmarks.md).
+
+## Not there yet
+
+- **OPDS** is not implemented.
+- **OIDC / single sign-on** is not implemented; accounts have email and password (plus API keys).
+- **Text EPUBs** cannot be read in the browser or through Komga's EPUB reader endpoints (`manifest`, `resource`, positions); they
+  are download only.
+- **Kobo and KOReader sync** are not implemented (the roles exist only for Komga compatibility).
+- **Local artwork** (cover images next to the files), Komga's "force modified time" and barcode ISBN options are stored with the
+  library but have no effect.
+- **Age restrictions and sharing labels** per user are enforced by the server but can only be set through the API, not in the
+  browser's user editor.
+- No file-system watcher: changes are found by the next scheduled or manual scan.
+- Komga's v2 referential lists other than authors (`/api/v2/genres`, …) are not implemented.
+- The browser UI is in English only.
