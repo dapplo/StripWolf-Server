@@ -218,44 +218,6 @@ public sealed class ThumbnailRepository(Database database)
         }, cancellationToken);
     }
 
-    /// <summary>The cover box the generated covers were made for (<c>meta.cover_box</c>, e.g. <c>300x300</c>); null on a new database</summary>
-    public Task<string?> GetCoverBoxAsync(CancellationToken cancellationToken = default) =>
-        database.ReadAsync(session => session.Command("SELECT value FROM meta WHERE key = 'cover_box'").ExecuteScalar() as string, cancellationToken);
-
-    /// <summary>Records the cover box the generated covers now fit</summary>
-    public Task SetCoverBoxAsync(string box, CancellationToken cancellationToken = default) =>
-        database.WriteAsync(session =>
-        {
-            var command = session.Command("INSERT INTO meta (key, value) VALUES ('cover_box', $v) ON CONFLICT (key) DO UPDATE SET value = excluded.value");
-            command.P("$v", box);
-            return command.ExecuteNonQuery();
-        }, cancellationToken);
-
-    /// <summary>
-    /// Books whose generated cover does not fit a <paramref name="width"/> × <paramref name="height"/> box: larger than the box, or smaller
-    /// than it in both directions (made for a smaller box, or from a small image). Ordered by book id, after <paramref name="afterBookId"/>.
-    /// </summary>
-    public Task<List<string>> ListMisfitCoversAsync(int width, int height, string afterBookId, int limit, CancellationToken cancellationToken = default)
-    {
-        return database.ReadAsync(session =>
-        {
-            var command = session.Command("""
-                SELECT DISTINCT owner_id FROM thumbnail
-                WHERE owner_kind = 'book' AND type = 'GENERATED' AND owner_id > $after
-                  AND (width > $w OR height > $h OR (width < $w - 1 AND height < $h - 1))
-                ORDER BY owner_id LIMIT $limit
-                """);
-            command.P("$after", afterBookId).P("$w", width).P("$h", height).P("$limit", limit);
-            var ids = new List<string>();
-            using var reader = command.ExecuteReader();
-            while (reader.Read())
-            {
-                ids.Add(reader.GetString(0));
-            }
-            return ids;
-        }, cancellationToken);
-    }
-
     private static Dictionary<string, ThumbnailRecord> Covers(DbSession session, ThumbnailOwner owner, IReadOnlyCollection<string> ids, string userId, LibraryAccess access)
     {
         var result = new Dictionary<string, ThumbnailRecord>(StringComparer.Ordinal);

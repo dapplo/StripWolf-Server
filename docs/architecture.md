@@ -25,7 +25,7 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `DataPath` | `./data` (`/data` in the image) | `stripwolf.db`, `thumbnails/`, `secret.key` (64 random bytes, mode 600: signs session cookies and keys the API-key HMAC; back it up with the database, losing it invalidates every API key and session) |
 | `AdminEmail`, `AdminPassword` | unset | Creates the first admin on an empty database; otherwise the first visitor claims the server in the browser (like Komga) |
 | `ScanOnStartup` | `true` | Scan all libraries when the server starts |
-| `ThumbnailWidth`, `ThumbnailHeight` | 300 × 300 | Bounding box of generated covers: the longest edge is 300 pixels, as Komga's default thumbnail size (JPEG, quality 85, never upscaled); the height is also that of read list and collection mosaics (212 × 300, as Komga). Changing it regenerates the generated covers once, in the background (see "Storage") |
+| `ThumbnailWidth`, `ThumbnailHeight` | 300 × 300 | Bounding box of generated covers: the longest edge is 300 pixels, as Komga's default thumbnail size (JPEG, quality 85, never upscaled); the height is also that of read list and collection mosaics (212 × 300, as Komga). A change applies to covers generated from then on; stored covers are kept (see "Storage") |
 | `MaxImagePixels` | 100 000 000 | Larger pages are refused for decoding (decompression-bomb guard) |
 | `ImageWorkers` | 2 | Concurrent image decode/encode operations |
 | `ScanWorkers` | 0 | Books a scan analyzes at the same time (0: the number of processors, at most 4); their covers still share the `ImageWorkers` slots |
@@ -138,12 +138,10 @@ Sizes: generated book covers (and with them series covers) fit `ThumbnailWidth` 
 read list and collection mosaics are 212 × 300 (Komga's ratio) and are cached under a name that includes their size; page thumbnails
 (`GET .../pages/{n}/thumbnail`) are made on request with their longest edge at 300 pixels, as Komga's (not cached on the server; the
 reader's strip shows them at 54 × 76 CSS pixels, so 300 is enough for screens up to 3x); uploaded posters are stored and served as
-uploaded. **When the cover box changes** (a new default or a changed setting), `meta.cover_box` (the box the stored covers were made
-for) no longer matches: a low-priority background task after the startup scans makes every generated book cover that does not fit
-the new box again (larger than the box, or smaller than it in both directions), from its cover page (a book that is not READY, such
-as a text EPUB, gets its stored cover scaled down), and then records the new box. Each new cover gets a new id, so its ETag, the
-series' `coverETag` and the sync change log tell clients to fetch it again. The pass skips covers that already fit, so a restart in
-the middle continues where it stopped; a cover made from an image smaller than the box is made again once per box change.
+uploaded. **The cover box applies to covers generated from then on** (new or changed books, a deep scan, or "Analyze" of a
+library, series or book: `POST /api/v1/{libraries,series,books}/{id}/analyze`); stored covers are never remade on their own, so covers
+of different sizes coexist. Nothing assumes a stored cover has the configured size: covers are served as stored with their own ETag,
+mosaics scale every tile into its cell, and clients only get width and height as layout hints.
 
 Timestamps are stored as UTC ISO-8601 text and serialized exactly as Komga does: `yyyy-MM-dd'T'HH:mm:ss'Z'`.
 

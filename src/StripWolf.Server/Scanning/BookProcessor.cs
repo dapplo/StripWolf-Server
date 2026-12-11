@@ -213,49 +213,6 @@ public sealed class BookProcessor(
         }
     }
 
-    /// <summary>
-    /// Makes a book's generated cover again for the current cover box (after <c>ThumbnailWidth</c>/<c>ThumbnailHeight</c> changed): from
-    /// the book's cover page when the book is READY, otherwise (a text EPUB's cover image, a missing file) by scaling the stored cover
-    /// down when it is larger than the box. Failures are logged and leave the old cover.
-    /// </summary>
-    public async Task RegenerateCoverAsync(BookFileInfo book, string? path, CancellationToken cancellationToken)
-    {
-        if (book.MediaStatus == "READY" && path is not null && File.Exists(path)
-            && await books.GetPageInfosAsync(book.Id, LibraryAccess.System, cancellationToken) is { Count: > 0 } pages)
-        {
-            var cover = ComicInfoPages.CoverPage(pages.Select(page => page.PageType).ToList());
-            var format = BookFormats.FromMediaType(book.MediaType);
-            if (format == BookFormat.Pdf)
-            {
-                await GeneratePdfCoverAsync(book.Id, path, cover - 1, cancellationToken);
-            }
-            else
-            {
-                await GenerateCoverAsync(book.Id, path, format, pages[cover - 1].FileName, cancellationToken);
-            }
-            return;
-        }
-        var stored = (await thumbnails.ListAsync(ThumbnailOwner.Book, book.Id, cancellationToken)).FirstOrDefault(thumbnail => thumbnail.Type == ThumbnailType.Generated);
-        if (stored is null || (stored.Width <= options.ThumbnailWidth && stored.Height <= options.ThumbnailHeight) || thumbnailFiles.Find(stored.FileName) is not { } file)
-        {
-            return;
-        }
-        try
-        {
-            var thumbnail = await thumbnailFiles.WriteAsync("b", book.Id, ThumbnailType.Generated, async destination =>
-            {
-                await using var source = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 16 * 1024, FileOptions.Asynchronous);
-                return await images.CreateThumbnailAsync(source, destination, options.ThumbnailWidth, options.ThumbnailHeight, cancellationToken);
-            }, cancellationToken);
-            var added = await thumbnails.AddAsync(ThumbnailOwner.Book, book.Id, thumbnail, select: stored.Selected, replaceSameType: true, cancellationToken);
-            thumbnailFiles.Delete(added.RemovedFiles);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            logger.LogWarning("The cover of book {BookId} could not be scaled down: {Reason}", book.Id, exception.Message);
-        }
-    }
-
     private async Task GeneratePdfCoverAsync(string bookId, string path, int pageIndex, CancellationToken cancellationToken)
     {
         try

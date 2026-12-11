@@ -25,6 +25,9 @@ public class ImageServiceTests
         Assert.True(image[150, 20].R < 40 && image[150, 20].B < 40 && image[150, 20].G < 40, "top right stays black");
         Assert.True(image[20, 160].B > 200, "bottom left is the blue image");
         Assert.True(image[110, 160].G > 200, "bottom right is the green image");
+        // sources of any size are scaled into their 106 × 150 cell, not cropped: 300 × 400 becomes 106 × 141, 400 × 300 becomes 106 × 80
+        Assert.True(image[20, 146].R < 40, "below the scaled red image is black");
+        Assert.True(image[20, 240].B < 40, "below the scaled blue image is black");
     }
 
     [Theory]

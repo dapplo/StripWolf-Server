@@ -61,14 +61,6 @@ public sealed record ConvertLibraryTask(string LibraryId) : ServerTask
     public override bool LowPriority => true;
 }
 
-/// <summary>Make the generated covers again when the cover box (ThumbnailWidth/ThumbnailHeight) changed since they were made</summary>
-public sealed record RegenerateCoversTask : ServerTask
-{
-    public override string Key => "covers";
-
-    public override bool LowPriority => true;
-}
-
 /// <summary>Daily database maintenance (change log pruning, SQLite optimize)</summary>
 public sealed record MaintenanceTask : ServerTask
 {
