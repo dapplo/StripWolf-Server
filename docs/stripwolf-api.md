@@ -35,7 +35,7 @@ X-API-Key: 4f0c...
   "server": "StripWolf",
   "version": "0.1.0",
   "api": 1,
-  "features": ["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing"],
+  "features": ["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats"],
   "limits": {
     "syncDefaultLimit": 500,
     "syncMaxLimit": 5000,
@@ -61,7 +61,7 @@ writable library). The response is not cached (`Cache-Control: no-store`): it de
 
 `pdfPages`: PDFs (and comic EPUBs) are READY books whose pages `GET /api/v1/books/{id}/pages/{n}` serves as JPEG images; it is
 missing when the server's PDF library could not be loaded (then PDFs stay download-only). `cbzConversion`: the endpoints of
-"CBZ from PDF and EPUB" below.
+"CBZ from PDF and EPUB" below. `libraryStats`: `GET libraries/stats`.
 
 ## GET sync
 
@@ -191,6 +191,36 @@ Content-Type: application/json; charset=utf-8
   access changes. Changes in other libraries or other users' reading do not change it.
 - `cursor` is a valid `since` for `GET sync`: load the rows, then follow `sync` from there.
 - 404 when the library does not exist or the caller cannot see it.
+
+## GET libraries/stats
+
+Totals of every library the caller can see, sorted by name, for a library overview (the browser's "Manage libraries" shows them).
+`Cache-Control: no-store`.
+
+```json
+[{
+  "libraryId": "0SFXV8STHA79N",
+  "seriesCount": 112, "booksCount": 1834, "pagesCount": 61210, "fileSize": 48213450752,
+  "booksReadCount": 640, "booksInProgressCount": 3, "booksUnreadCount": 1191,
+  "booksNotAnalyzedCount": 0, "booksErrorCount": 2, "booksInTrashCount": 1,
+  "fileSizeOnDisk": 49001234432, "lastScanDate": "2026-12-11T06:00:12Z"
+}]
+```
+
+- Counted over what the caller sees, so the numbers match the Komga lists: series and books not in the trash, no ignored files,
+  no books hidden by a replacement, content restrictions (age rating, sharing labels) applied. A library without books has zeros.
+- `fileSize`: the sum of those books' file sizes as stored by the last scan (no file is read). `pagesCount`: their pages (0 for books
+  not analyzed yet).
+- `booksReadCount`, `booksInProgressCount`, `booksUnreadCount`: the caller's own reading of those books (they add up to `booksCount`);
+  names as in Komga's `SeriesDto`.
+- `booksNotAnalyzedCount`: waiting for (re)analysis (`media.status` `UNKNOWN`, `OUTDATED`). `booksErrorCount`: books the server
+  cannot show (`ERROR`, `UNSUPPORTED`; listed with a reason under "Ignored files" until an admin decides).
+- `booksInTrashCount`: books whose file is gone, kept until "Empty trash" (`POST /api/v1/libraries/{id}/empty-trash`).
+- `fileSizeOnDisk`: admins only (`null` for others): every file of the library the server knows, also ignored files, originals
+  hidden by a replacement and series an admin's own restrictions would hide; books in the trash do not count.
+- `lastScanDate`: when the last complete scan of the library ended (`null`: never).
+- Cost: two grouped queries (one pass over the caller's libraries' books with their media and the caller's progress, joined by
+  key; one over the series); about 0.1 s for 50 000 books.
 
 ## GET series/{seriesId}/books
 
