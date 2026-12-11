@@ -142,6 +142,8 @@ public sealed class LibraryWatcherServerTests
         // the root disappears (an unmounted share): watching stops, nothing is deleted; it resumes with a full scan when it is back
         var parked = server.LibraryPath + "-parked";
         Directory.Move(server.LibraryPath, parked);
+        // the watcher reports it at once (.NET: the watched directory "was deleted or moved"); the minute check would as well
+        await WaitUntilAsync(() => Task.FromResult(watcher.StateOf(libraryId) == LibraryWatcher.State.RootMissing), "the watcher notices");
         await watcher.SyncAsync(Ct);
         Assert.Equal(LibraryWatcher.State.RootMissing, watcher.StateOf(libraryId));
         await server.WaitForIdleAsync();

@@ -115,7 +115,7 @@ read them; the browser's library editor offers only the ones that do something.
 | `scanCbx`, `scanPdf`, `scanEpub` | implemented | |
 | `scanDirectoryExclusions` | implemented | matched against folder names (whole name, ignoring case), added to the built-in exclusions (`@eaDir`, `#recycle`, ...); Komga excludes every folder whose path contains the text |
 | `oneshotsDirectory` | implemented | a folder of that name (ignoring case) holds one-shots; Komga matches any path that contains the text |
-| `emptyTrashAfterScan` | implemented | |
+| `emptyTrashAfterScan` | implemented | after full scans; not after the scans of changed folders that `watchForChanges` runs (a book moved in two steps must still be in the trash) |
 | `seriesCover` | implemented | |
 | `hashFiles` | implemented | XXH128, as Komga |
 | `hashPages` | not implemented | no page hashes (Komga uses them for duplicate pages) |

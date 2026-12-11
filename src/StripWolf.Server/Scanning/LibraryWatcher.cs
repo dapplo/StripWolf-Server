@@ -40,7 +40,7 @@ public sealed class LibraryWatcher(TaskQueue queue, LibraryRepository libraries,
     private readonly SemaphoreSlim _sync = new(1, 1);
     private ITimer? _timer;
     private DateTimeOffset? _due;
-    private bool _disposed;
+    private volatile bool _disposed;
 
     /// <summary>Watching state of a library (for tests and logs)</summary>
     public enum State
@@ -91,6 +91,10 @@ public sealed class LibraryWatcher(TaskQueue queue, LibraryRepository libraries,
     /// </summary>
     public async Task SyncAsync(CancellationToken cancellationToken)
     {
+        if (_disposed)
+        {
+            return;
+        }
         await _sync.WaitAsync(cancellationToken);
         try
         {
@@ -175,7 +179,6 @@ public sealed class LibraryWatcher(TaskQueue queue, LibraryRepository libraries,
             watch.Disposed = true;
             watch.StopWatcher();
         }
-        _sync.Dispose();
     }
 
     private static string Signature(LibraryDto library) =>
@@ -184,43 +187,36 @@ public sealed class LibraryWatcher(TaskQueue queue, LibraryRepository libraries,
     /// <summary>The periodic health check of one library's watcher (see <see cref="SyncAsync"/>)</summary>
     private void Check(Watch watch)
     {
-        var now = clock.GetUtcNow();
-        var exists = Directory.Exists(watch.Root);
-        switch (watch.State)
+        if (!Directory.Exists(watch.Root))
         {
-            case State.Watching when !exists:
-                watch.StopWatcher();
-                SetState(watch, State.RootMissing);
-                logger.LogWarning("The root of library {Library} is gone ({Root}); watching resumes when it is back", watch.Name, watch.Root);
-                break;
-            case State.Watching:
-                break;
-            case State.Off or State.RootMissing when !exists:
-                if (watch.State == State.Off)
-                {
-                    SetState(watch, State.RootMissing);
-                    logger.LogWarning("The root of library {Library} does not exist ({Root}); watching starts when it does", watch.Name, watch.Root);
-                }
-                break;
-            case State.Failed when now < watch.RetryAt:
-                break;
-            default:
-                // first start (Off), root back (RootMissing), retry (Failed): only the first start needs no catch-up scan
-                var catchUp = watch.State != State.Off;
-                if (Start(watch) && catchUp)
-                {
-                    queue.Enqueue(new ScanLibraryTask(watch.LibraryId));
-                }
-                break;
+            RootGone(watch);
+            return;
+        }
+        if (watch.State == State.Watching || (watch.State == State.Failed && clock.GetUtcNow() < watch.RetryAt))
+        {
+            return;
+        }
+        // first start (Off), root back (RootMissing), retry (Failed): only the first start needs no catch-up scan
+        var catchUp = watch.State != State.Off;
+        if (Start(watch) && catchUp)
+        {
+            queue.Enqueue(new ScanLibraryTask(watch.LibraryId));
         }
     }
 
-    private void SetState(Watch watch, State state)
+    /// <summary>The root does not exist (an unmounted share): stop watching, touch nothing; <see cref="Check"/> restarts when it is back</summary>
+    private void RootGone(Watch watch)
     {
+        watch.StopWatcher();
         lock (_lock)
         {
-            watch.State = state;
+            if (watch.State == State.RootMissing || watch.Disposed)
+            {
+                return;
+            }
+            watch.State = State.RootMissing;
         }
+        logger.LogWarning("The root of library {Library} does not exist ({Root}); watching starts again when it is back", watch.Name, watch.Root);
     }
 
     private bool Start(Watch watch)
@@ -312,6 +308,12 @@ public sealed class LibraryWatcher(TaskQueue queue, LibraryRepository libraries,
         // the watcher stopped (or cannot watch everything): stop it outside its own callback, scan in full
         _ = Task.Run(() =>
         {
+            if (exception is DirectoryNotFoundException || !Directory.Exists(watch.Root))
+            {
+                // the root was deleted, moved or unmounted: nothing to scan
+                RootGone(watch);
+                return;
+            }
             lock (_lock)
             {
                 if (watch.Disposed || watch.State != State.Watching)

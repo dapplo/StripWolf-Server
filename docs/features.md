@@ -112,7 +112,9 @@ or that another program still holds open, waits another round. So copying a larg
 few files one after the other ends up as one import of the finished result, and folders where nothing happens are imported
 while another folder is still being copied. Temporary files of copy tools and browsers (`.part`, `.crdownload`, `.tmp`,
 `~$...`, names starting with a dot) and excluded folders (`@eaDir`, `#recycle` and the library's own exclusions) are ignored.
-A renamed or moved book stays the same book (same read progress, edits and lists), as long as its size and time did not change.
+A renamed or moved book stays the same book (same read progress, edits and lists), as long as its size and time did not change
+(this holds for every scan, not only for watching). "Empty trash after scan" waits for the next full scan, so a book moved in two
+steps is still recognised.
 The scan progress panel shows such a scan as "Scan of changed folders".
 
 Watching has limits; keep a scan interval (daily, say) as a safety net:

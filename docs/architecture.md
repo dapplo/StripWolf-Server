@@ -221,15 +221,19 @@ A library with `watchForChanges` (StripWolf addition, default on) has a `FileSys
   the root, books in the root are one-shots), and `LibraryScanner.ScanChangesAsync` runs the same comparison as the full scan on
   the result: series and books by path (moves and renames included), soft-deletion of the series inside the scopes that are gone
   (nothing outside them, nothing below unreadable folders), local artwork of the walked folders, then analysis of new and changed
-  books, empty trash, hashing and conversion as after a full scan. It is tracked like a scan (`kind` `CHANGES`, live progress and
+  books, hashing and conversion as after a full scan. It does not empty the trash (`emptyTrashAfterScan` applies to full scans):
+  when the destination folder of a move is still busy, the source folder is handed over first, and its book must still be in the
+  trash when the destination follows, to be recognised as moved. It is tracked like a scan (`kind` `CHANGES`, live progress and
   events) and is a background task like any other: same threads, priorities and throttling while someone reads. It does not
   update the library's last scan time (interval scans keep their schedule).
 - **Failures**: the inotify limits (`fs.inotify.max_user_watches`, one per folder, and `max_user_instances`; .NET shares one
   inotify instance among all watchers of the process, so the server needs one instance; .NET reports both as an `IOException`
   naming inotify) are logged with the `sysctl` to raise on the host (the container
-  shares the host kernel's limits); the library is then scanned in full every hour, which is also when watching is retried. Any
-  other watcher error stops the watcher and queues a full scan; it is restarted at the next minute. A missing root never deletes
-  anything (the incremental scan marks the library unavailable, as the full scan).
+  shares the host kernel's limits); the library is then scanned in full every hour, which is also when watching is retried. A
+  root that is deleted, moved or unmounted is reported by the watcher at once (and found by the minute check otherwise): watching
+  stops and nothing is scanned or deleted until it is back. Any other watcher error stops the watcher and queues a full scan; it
+  is restarted at the next minute. A missing root never deletes anything (the incremental scan marks the library unavailable, as
+  the full scan).
 - **Not seen**: changes made by other machines on a network file system mounted into the container (SMB/CIFS, NFS: inotify only
   reports changes made through this kernel), changes inside folders reached through a symbolic link (the walker follows links
   that stay in the root; the watcher does not), and changes made while the server was stopped. Changes made on the NAS itself,
@@ -237,8 +241,8 @@ A library with `watchForChanges` (StripWolf addition, default on) has a `FileSys
   `ScanOnStartup` cover the rest; keep a daily interval as a safety net.
 - **Cost**: the kernel memory of the watches (about 1 KiB per folder, on the host's account), .NET's map of watched folders
   (a path string per folder), one 64 KiB event buffer per library and one reader thread for all of them, and no work while
-  nothing changes. Measured on the end-to-end data (six libraries, 18 folders, published server, RSS after the idle trim, two to
-  four runs each): 57.0 MB without watching, 57.3 to 61.1 MB (median 57.9) with all six watched, one thread more; the difference
+  nothing changes. Measured on the end-to-end data (five libraries, 18 folders, published server, RSS after the idle trim, two to
+  four runs each): 57.0 MB without watching, 57.3 to 61.1 MB (median 57.9) with all five watched, one thread more; the difference
   is within the run-to-run noise. Synology
   creates an `@eaDir` in every folder; the watcher cannot skip those, so they count against the limit as well (their events are
   dropped by the filter).

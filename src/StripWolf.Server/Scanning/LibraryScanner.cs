@@ -182,7 +182,9 @@ public sealed class LibraryScanner(
             await scans.SoftDeleteSeriesAsync(gone, cancellationToken);
             progress.SeriesDeleted(gone.Count);
         }
-        var analyzed = await FinishAsync(library, walk, storedSeries, storedBooks, deep: false, progress, cancellationToken);
+        // the trash is not emptied here: the other half of a move (its new folder still busy) may come with a later batch and should
+        // find the book in the trash; the next full scan empties it
+        var analyzed = await FinishAsync(library, walk, storedSeries, storedBooks, deep: false, progress, cancellationToken, emptyTrash: false);
         logger.LogInformation("Scanned {Folders} changed folders of library {Library} in {Seconds:0.0} s: {Series} series folders, {Analyzed} books analyzed, {Deleted} series gone",
             scopes.Count, library.Name, watch.Elapsed.TotalSeconds, walk.Series.Count + walk.OneShots.Count, analyzed, gone.Count);
     }
@@ -311,9 +313,12 @@ public sealed class LibraryScanner(
         return presentSeries;
     }
 
-    /// <summary>After the comparison: local artwork, analysis of new and changed books (all with <paramref name="deep"/>), then empty trash, hashing and conversion as configured</summary>
+    /// <summary>
+    /// After the comparison: local artwork, analysis of new and changed books (all with <paramref name="deep"/>), then empty trash
+    /// (only with <paramref name="emptyTrash"/>), hashing and conversion as configured
+    /// </summary>
     private async Task<int> FinishAsync(LibraryDto library, LibraryScan walk, List<SeriesFileRow> storedSeries, List<BookFileRow> storedBooks, bool deep,
-        ScanProgress progress, CancellationToken cancellationToken)
+        ScanProgress progress, CancellationToken cancellationToken, bool emptyTrash = true)
     {
         var libraryId = library.Id;
         if (library.ImportLocalArtwork)
@@ -327,7 +332,7 @@ public sealed class LibraryScanner(
         var analyzed = await AnalyzeBooksAsync(library, toAnalyze, cancellationToken, progress);
         progress.SetPhase(ScanPhases.Finishing);
 
-        if (library.EmptyTrashAfterScan)
+        if (emptyTrash && library.EmptyTrashAfterScan)
         {
             thumbnailFiles.Delete(await scans.EmptyTrashAsync(libraryId, cancellationToken));
         }
