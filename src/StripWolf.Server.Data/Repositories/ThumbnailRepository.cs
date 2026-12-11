@@ -52,6 +52,16 @@ public sealed record NewThumbnail(string Type, string FileName, string MediaType
 /// <summary>Result of adding a thumbnail: the new row and the files of rows it replaced (delete them from disk)</summary>
 public sealed record ThumbnailAdded(ThumbnailRecord Thumbnail, IReadOnlyList<string> RemovedFiles);
 
+/// <summary>The library image file a SIDECAR thumbnail was made from, with the size and time it had then</summary>
+public sealed record SidecarSource(string Path, long Size, DateTime Modified);
+
+/// <summary>A stored SIDECAR thumbnail (local artwork) of a series or book, for diffing against the files a scan found</summary>
+public sealed record SidecarRow(string Id, ThumbnailOwner Owner, string OwnerId, bool Selected, string SourcePath, long SourceSize, string SourceModified)
+{
+    /// <summary>The file still has the size and time (to the stored millisecond) it had when the thumbnail was made</summary>
+    public bool IsSameFile(long size, DateTime modified) => SourceSize == size && SourceModified == Db.Ts(modified);
+}
+
 /// <summary>Thumbnail rows of books, series, read lists and collections (the images are files managed by the host)</summary>
 public sealed class ThumbnailRepository(Database database)
 {
@@ -99,6 +109,133 @@ public sealed class ThumbnailRepository(Database database)
             LogOwner(session, owner, ownerId);
             return new ThumbnailAdded(new ThumbnailRecord(id, owner, ownerId, thumbnail.Type, selected, thumbnail.FileName, thumbnail.MediaType,
                 thumbnail.FileSize, thumbnail.Width, thumbnail.Height, now), removed);
+        }, cancellationToken);
+    }
+
+    /// <summary>The SIDECAR thumbnails of the series and books of a library (one indexed query; the scan diffs them in memory)</summary>
+    public Task<List<SidecarRow>> ListSidecarsAsync(string libraryId, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command("""
+                SELECT t.id, t.owner_kind, t.owner_id, t.selected, t.source_path, t.source_size, t.source_modified
+                FROM thumbnail t
+                WHERE t.type = 'SIDECAR' AND t.source_path IS NOT NULL
+                  AND ((t.owner_kind = 'book' AND t.owner_id IN (SELECT id FROM book WHERE library_id = $l))
+                    OR (t.owner_kind = 'series' AND t.owner_id IN (SELECT id FROM series WHERE library_id = $l)))
+                """);
+            command.P("$l", libraryId);
+            var list = new List<SidecarRow>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add(new SidecarRow(reader.GetString(0), reader.GetString(1) == "book" ? ThumbnailOwner.Book : ThumbnailOwner.Series, reader.GetString(2),
+                    reader.Bool(3), reader.GetString(4), reader.Long(5), reader.Str(6)));
+            }
+            return list;
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Stores the thumbnail made from a local artwork file, replacing the owner's SIDECAR row of the same file (Komga: "delete existing
+    /// thumbnail with the same url"). It is selected when the row it replaces was, or, with <paramref name="selectIfNoneOrGenerated"/>
+    /// (the owner's first artwork file), when the owner has no selected thumbnail or a generated one (Komga's
+    /// <c>MarkSelectedPreference.IF_NONE_OR_GENERATED</c>): an uploaded poster the admin chose stays selected.
+    /// </summary>
+    public Task<ThumbnailAdded> PutSidecarAsync(ThumbnailOwner owner, string ownerId, NewThumbnail thumbnail, SidecarSource source, bool selectIfNoneOrGenerated,
+        CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var kind = Kind(owner);
+            var removed = new List<string>();
+            var wasSelected = false;
+            var delete = session.Command("DELETE FROM thumbnail WHERE owner_kind = $k AND owner_id = $o AND type = 'SIDECAR' AND source_path = $p RETURNING file_name, selected");
+            delete.P("$k", kind).P("$o", ownerId).P("$p", source.Path);
+            using (var reader = delete.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    removed.Add(reader.GetString(0));
+                    wasSelected |= reader.Bool(1);
+                }
+            }
+            var selected = wasSelected;
+            if (!selected && selectIfNoneOrGenerated)
+            {
+                var current = session.Command("SELECT type FROM thumbnail WHERE owner_kind = $k AND owner_id = $o AND selected = 1 LIMIT 1");
+                current.P("$k", kind).P("$o", ownerId);
+                selected = current.ScalarString() is null or ThumbnailType.Generated;
+            }
+            if (!selected)
+            {
+                var any = session.Command("SELECT COUNT(*) FROM thumbnail WHERE owner_kind = $k AND owner_id = $o AND selected = 1");
+                any.P("$k", kind).P("$o", ownerId);
+                selected = any.ScalarLong() == 0;
+            }
+            if (selected)
+            {
+                var unselect = session.Command("UPDATE thumbnail SET selected = 0 WHERE owner_kind = $k AND owner_id = $o");
+                unselect.P("$k", kind).P("$o", ownerId);
+                unselect.ExecuteNonQuery();
+            }
+            var id = Tsid.New();
+            var now = session.Now();
+            var insert = session.Command("""
+                INSERT INTO thumbnail (id, owner_kind, owner_id, type, selected, file_name, media_type, file_size, width, height,
+                    source_path, source_size, source_modified, created_date, last_modified_date)
+                VALUES ($id, $k, $o, 'SIDECAR', $s, $f, $m, $size, $w, $h, $sp, $ss, $sm, $now, $now)
+                """);
+            insert.P("$id", id).P("$k", kind).P("$o", ownerId).P("$s", selected).P("$f", thumbnail.FileName).P("$m", thumbnail.MediaType)
+                .P("$size", thumbnail.FileSize).P("$w", thumbnail.Width).P("$h", thumbnail.Height)
+                .P("$sp", source.Path).P("$ss", source.Size).P("$sm", source.Modified).P("$now", now);
+            insert.ExecuteNonQuery();
+            LogOwner(session, owner, ownerId);
+            return new ThumbnailAdded(new ThumbnailRecord(id, owner, ownerId, ThumbnailType.Sidecar, selected, thumbnail.FileName, thumbnail.MediaType,
+                thumbnail.FileSize, thumbnail.Width, thumbnail.Height, now), removed);
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Removes SIDECAR rows whose file is gone and returns their stored files. When a removed row was selected, the owner's next
+    /// thumbnail is selected: another artwork file first, then the generated cover, then the most recent upload.
+    /// </summary>
+    public Task<List<string>> RemoveSidecarsAsync(IReadOnlyCollection<SidecarRow> rows, CancellationToken cancellationToken = default)
+    {
+        if (rows.Count == 0)
+        {
+            return Task.FromResult(new List<string>());
+        }
+        return database.WriteAsync(session =>
+        {
+            var files = new List<string>();
+            foreach (var row in rows)
+            {
+                var kind = Kind(row.Owner);
+                var delete = session.Command("DELETE FROM thumbnail WHERE id = $id AND type = 'SIDECAR' RETURNING file_name, selected");
+                delete.P("$id", row.Id);
+                var wasSelected = false;
+                using (var reader = delete.ExecuteReader())
+                {
+                    if (!reader.Read())
+                    {
+                        continue;
+                    }
+                    files.Add(reader.GetString(0));
+                    wasSelected = reader.Bool(1);
+                }
+                if (wasSelected)
+                {
+                    var select = session.Command("""
+                        UPDATE thumbnail SET selected = 1 WHERE id = (SELECT id FROM thumbnail WHERE owner_kind = $k AND owner_id = $o
+                            ORDER BY type = 'SIDECAR' DESC, type = 'GENERATED' DESC, created_date DESC LIMIT 1)
+                        """);
+                    select.P("$k", kind).P("$o", row.OwnerId);
+                    select.ExecuteNonQuery();
+                }
+                LogOwner(session, row.Owner, row.OwnerId);
+            }
+            return files;
         }, cancellationToken);
     }
 

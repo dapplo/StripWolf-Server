@@ -142,4 +142,76 @@ public class LibraryWalkerTests
         Assert.False(PathSafety.IsUnder("/comics-other/b.cbz", "/comics"));
         Assert.False(PathSafety.IsUnder("/etc/passwd", "/comics"));
     }
+
+    [Fact]
+    public void Artwork_candidates_are_listed_only_when_asked_and_never_outside_the_root()
+    {
+        using var temp = new TempFolder();
+        var root = Directory.CreateDirectory(temp.File("lib")).FullName;
+        var outside = Directory.CreateDirectory(temp.File("outside")).FullName;
+        Touch(Path.Combine(root, "Saga", "Saga 1.cbz"));
+        Touch(Path.Combine(root, "Saga", "cover.JPG"), 5);
+        Touch(Path.Combine(root, "Saga", "Saga 1.webp"));
+        Touch(Path.Combine(root, "Saga", "notes.txt"));
+        Touch(Path.Combine(root, "Saga", ".cover.jpg"));
+        Touch(Path.Combine(root, "Lonely.cbz"));
+        Touch(Path.Combine(root, "Lonely.png"));
+        Touch(Path.Combine(root, "NoBooks", "cover.jpg"));
+        Touch(Path.Combine(outside, "secret.jpg"));
+        if (!OperatingSystem.IsWindows())
+        {
+            File.CreateSymbolicLink(Path.Combine(root, "Saga", "folder.jpg"), Path.Combine(outside, "secret.jpg"));
+            File.CreateSymbolicLink(Path.Combine(root, "Saga", "poster.jpg"), Path.Combine(root, "Saga", "cover.JPG"));
+        }
+
+        Assert.Empty(LibraryWalker.Scan(root, Token).Series[0].Artwork ?? []);
+
+        var scan = LibraryWalker.Scan(root, new LibraryWalkerOptions { CollectArtwork = true }, Token);
+        Assert.Empty(scan.Errors);
+        var saga = Assert.Single(scan.Series);
+        var names = saga.Artwork!.Select(a => a.FileName).Order(StringComparer.Ordinal).ToList();
+        Assert.Equal(OperatingSystem.IsWindows() ? ["Saga 1.webp", "cover.JPG"] : ["Saga 1.webp", "cover.JPG", "poster.jpg"], names);
+        Assert.Equal(5, saga.Artwork!.Single(a => a.FileName == "cover.JPG").Size);
+        Assert.Equal("Lonely.png", Assert.Single(scan.RootArtwork).FileName);
+        Assert.Equal(["cover.JPG"], LibraryWalker.ListArtwork(saga.Path, root)!.Where(a => a.FileName.StartsWith('c')).Select(a => a.FileName));
+        Assert.Null(LibraryWalker.ListArtwork(outside, root));
+    }
+
+    [Theory]
+    [InlineData("cover.jpg", true)]
+    [InlineData("Folder.PNG", true)]
+    [InlineData("poster.tbn", true)]
+    [InlineData("series.webp", true)]
+    [InlineData("default.gif", true)]
+    [InlineData("cover.bmp", false)]
+    [InlineData("cover-2.jpg", false)]
+    [InlineData("covers.jpg", false)]
+    public void Series_artwork_names_follow_Komga(string fileName, bool expected) => Assert.Equal(expected, LocalArtworkFiles.IsSeriesArtwork(fileName));
+
+    [Theory]
+    [InlineData("Saga 01.cbz", "Saga 01.jpg", true)]
+    [InlineData("Saga 01.cbz", "saga 01.JPEG", true)]
+    [InlineData("Saga 01.cbz", "Saga 01-2.png", true)]
+    [InlineData("Saga 01.cbz", "Saga 01-12.webp", true)]
+    [InlineData("Saga 01.cbz", "Saga 010.jpg", false)]
+    [InlineData("Saga 01.cbz", "Saga 01-.jpg", false)]
+    [InlineData("Saga 01.cbz", "Saga 01-a.jpg", false)]
+    [InlineData("Saga 01.cbz", "Saga 01.txt", false)]
+    [InlineData("Saga 01.cbz", "Saga 0.jpg", false)]
+    [InlineData("Saga 1-2.cbz", "Saga 1-2-3.jpg", true)]
+    public void Book_artwork_names_follow_Komga(string book, string fileName, bool expected)
+    {
+        Assert.Equal(expected, LocalArtworkFiles.IsBookArtwork(book, fileName));
+        var candidate = new ScannedArtwork("/x/" + fileName, fileName, 1, DateTime.UnixEpoch);
+        Assert.Equal(expected, LocalArtworkFiles.ForBook(book, LocalArtworkFiles.IndexForBooks([candidate])).Count == 1);
+    }
+
+    [Fact]
+    public void Artwork_matches_come_in_natural_order()
+    {
+        ScannedArtwork File(string name) => new("/x/" + name, name, 1, DateTime.UnixEpoch);
+        var candidates = new[] { File("Saga 1-10.jpg"), File("poster.jpg"), File("Saga 1-2.jpg"), File("Saga 1.jpg"), File("cover.jpg") };
+        Assert.Equal(["Saga 1.jpg", "Saga 1-2.jpg", "Saga 1-10.jpg"], LocalArtworkFiles.ForBook("Saga 1.cbz", LocalArtworkFiles.IndexForBooks(candidates)).Select(a => a.FileName));
+        Assert.Equal(["cover.jpg", "poster.jpg"], LocalArtworkFiles.ForSeries(candidates).Select(a => a.FileName));
+    }
 }

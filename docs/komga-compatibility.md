@@ -25,6 +25,10 @@ Deliberate deviations:
 - `PageDto.width`, `height` and `sizeBytes` are `0` instead of `null` when unknown, so clients that expect numbers do not break.
 - Notable entities are not stored: always `[]`, `notableEntity is` matches nothing, and patched values are ignored.
 - Full-text search uses SQLite FTS5 with prefix matching on every word, not Lucene. Results are similar but not identical.
+- Local artwork (`importLocalArtwork`, `SIDECAR` thumbnails): Komga stores the image's URL and serves the original file, reporting
+  its size and dimensions; this server stores a JPEG cover made from it at the cover box (300 × 300) and serves and reports that,
+  so a multi-megabyte poster is not sent to list views. The file rules and selection are Komga's; a removed file is noticed by the
+  next scan (Komga: when the cover is next requested). Details: `docs/architecture.md`, "Local artwork".
 - `PATCH .../read-progress` with `completed: true` accepts `page: 0` (StripWolf sends it); Komga rejects only a missing page with `completed: false`, and so does this server.
 - `search_regex` is not run as a regex: only the prefix forms clients send (`^text.*` with `\` escapes, `^[0-9].*`) on `TITLE`/`TITLE_SORT` are translated to `beginsWith`; any other pattern is a 400 (no ReDoS).
 - Anonymous requests to unknown `/api/...` paths answer 401 (authentication comes first); authenticated ones get a 404 error body. Other unknown paths serve the browser client's `index.html`.
@@ -113,7 +117,7 @@ Deliberate additions for writable libraries and uploads (`docs/stripwolf-api.md`
 | `GET /api/v1/series/{id}/books` | `BookRepository.OfSeriesAsync` | done | |
 | `PATCH /api/v1/series/{id}/metadata` | `SeriesMetadataUpdateDto`, `MetadataRepository.PatchSeriesAsync` | done | admin |
 | `POST/DELETE /api/v1/series/{id}/read-progress` | `MarkSeriesReadAsync`, `MarkSeriesUnreadAsync` | done | |
-| `GET /api/v1/series/{id}/thumbnail`, `GET/POST .../thumbnails`, `GET/DELETE .../thumbnails/{tid}`, `PUT .../thumbnails/{tid}/selected` | `ThumbnailRepository` | done | generated covers fit 300 × 300 like Komga's default thumbnail size (`StripWolf:ThumbnailWidth`/`ThumbnailHeight`; Komga's size setting is not offered through `/api/v1/settings`); strong ETag, 304; uploads admin only (multipart `file`, `selected`), max `ThumbnailUploadMaxBytes` (5 MB), decoded to verify, JPEG/PNG/WebP/GIF only (else 415), stored unchanged; select/delete answer 202; generated covers cannot be deleted (400) |
+| `GET /api/v1/series/{id}/thumbnail`, `GET/POST .../thumbnails`, `GET/DELETE .../thumbnails/{tid}`, `PUT .../thumbnails/{tid}/selected` | `ThumbnailRepository` | done | generated covers fit 300 × 300 like Komga's default thumbnail size (`StripWolf:ThumbnailWidth`/`ThumbnailHeight`; Komga's size setting is not offered through `/api/v1/settings`); strong ETag, 304; uploads admin only (multipart `file`, `selected`), max `ThumbnailUploadMaxBytes` (5 MB), decoded to verify, JPEG/PNG/WebP/GIF only (else 415), stored unchanged; select/delete answer 202; generated covers and local artwork cannot be deleted (400, as Komga); local artwork (`SIDECAR`) is listed and served like the others, as a cover made at the cover box (see "Deliberate deviations") |
 | `POST /api/v1/series/{id}/analyze`, `/metadata/refresh` | `AnalyzeSeriesTask`, `RefreshSeriesMetadataTask` | done | admin, 202 |
 | `GET /api/v1/series/{id}/collections` | `CollectionRepository.ListForSeriesAsync` | done | |
 | `GET /api/v1/books` (query filters), `POST /api/v1/books/list` | `BookRepository.SearchAsync` | done | |

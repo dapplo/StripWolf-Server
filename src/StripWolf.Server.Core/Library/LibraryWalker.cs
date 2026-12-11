@@ -14,7 +14,11 @@ public sealed record ScannedBook(string Path, string FileName, long Size, DateTi
 /// <param name="Path">The folder path as reached from the library root.</param>
 /// <param name="Name">The folder name.</param>
 /// <param name="Books">The books directly in the folder, in natural order of their file names.</param>
-public sealed record ScannedSeries(string Path, string Name, IReadOnlyList<ScannedBook> Books);
+/// <param name="Artwork">
+/// Image files directly in the folder that may be local artwork (<see cref="LocalArtworkFiles.IsCandidate"/>), only when
+/// <see cref="LibraryWalkerOptions.CollectArtwork"/> is set; never opened.
+/// </param>
+public sealed record ScannedSeries(string Path, string Name, IReadOnlyList<ScannedBook> Books, IReadOnlyList<ScannedArtwork>? Artwork = null);
 
 /// <summary>A folder or file the walker could not read or refused (recorded, the walk continued).</summary>
 public sealed record ScanError(string Path, string Message);
@@ -30,6 +34,9 @@ public sealed class LibraryScan
 
     /// <summary>Books directly in the root: one-shots (each becomes its own series).</summary>
     public required IReadOnlyList<ScannedBook> OneShots { get; init; }
+
+    /// <summary>Artwork candidates directly in the root, when there are one-shots and <see cref="LibraryWalkerOptions.CollectArtwork"/> is set.</summary>
+    public IReadOnlyList<ScannedArtwork> RootArtwork { get; init; } = [];
 
     /// <summary>
     /// What could not be read or was refused. When this is not empty the scan is incomplete: the scanner must not treat books
@@ -55,6 +62,12 @@ public sealed class LibraryWalkerOptions
 
     /// <summary>Folders deeper than this below the root are not entered (recorded as an error).</summary>
     public int MaxDepth { get; init; } = 64;
+
+    /// <summary>
+    /// Also list image files next to books (<see cref="LocalArtworkFiles.IsCandidate"/>) with size and time, for the library option
+    /// <c>importLocalArtwork</c>. Same safety rules as books (no dot files, links only inside the root); nothing is opened.
+    /// </summary>
+    public bool CollectArtwork { get; init; }
 }
 
 /// <summary>
@@ -93,6 +106,7 @@ public static class LibraryWalker
 
         var series = new List<ScannedSeries>();
         var oneShots = new List<ScannedBook>();
+        IReadOnlyList<ScannedArtwork> rootArtwork = [];
         var errors = new List<ScanError>();
         var visited = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal) { canonicalRoot };
         var pending = new Stack<(string Path, string Canonical, int Depth)>();
@@ -112,6 +126,7 @@ public static class LibraryWalker
             cancellationToken.ThrowIfCancellationRequested();
             var (directory, canonicalDirectory, depth) = pending.Pop();
             var books = new List<ScannedBook>();
+            List<ScannedArtwork>? artwork = null;
 
             foreach (var item in Enumerate(directory, enumerationOptions, errors))
             {
@@ -170,6 +185,10 @@ public static class LibraryWalker
                         errors.Add(new ScanError(item.FullName, exception.Message));
                     }
                 }
+                else if (options.CollectArtwork && LocalArtworkFiles.IsCandidate(name) && TryGetArtwork((FileInfo)item, canonicalDirectory, canonicalRoot) is { } image)
+                {
+                    (artwork ??= []).Add(image);
+                }
             }
 
             if (books.Count == 0)
@@ -181,15 +200,75 @@ public static class LibraryWalker
             if (depth == 0)
             {
                 oneShots.AddRange(books);
+                rootArtwork = artwork ?? (IReadOnlyList<ScannedArtwork>)[];
             }
             else
             {
-                series.Add(new ScannedSeries(directory, Path.GetFileName(directory), books));
+                series.Add(new ScannedSeries(directory, Path.GetFileName(directory), books, artwork ?? (IReadOnlyList<ScannedArtwork>)[]));
             }
         }
 
         series.Sort((x, y) => NaturalComparer.Instance.Compare(x.Path, y.Path));
-        return new LibraryScan { Root = canonicalRoot, Series = series, OneShots = oneShots, Errors = errors };
+        return new LibraryScan { Root = canonicalRoot, Series = series, OneShots = oneShots, RootArtwork = rootArtwork, Errors = errors };
+    }
+
+    /// <summary>
+    /// The artwork candidates directly in one folder under <paramref name="root"/> (for a metadata refresh of single series or books,
+    /// without a walk), with the walker's rules. Null when the folder cannot be read or is not under the root.
+    /// </summary>
+    public static IReadOnlyList<ScannedArtwork>? ListArtwork(string directory, string root)
+    {
+        var list = new List<ScannedArtwork>();
+        try
+        {
+            var canonicalRoot = PathSafety.GetCanonicalPath(root);
+            var canonicalDirectory = PathSafety.GetCanonicalPath(directory);
+            if (!PathSafety.IsUnder(canonicalDirectory, canonicalRoot))
+            {
+                return null;
+            }
+            foreach (var file in new DirectoryInfo(directory).EnumerateFiles("*", new EnumerationOptions { AttributesToSkip = 0, MatchType = MatchType.Simple }))
+            {
+                if (!file.Name.StartsWith('.') && LocalArtworkFiles.IsCandidate(file.Name) && TryGetArtwork(file, canonicalDirectory, canonicalRoot) is { } image)
+                {
+                    list.Add(image);
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return null;
+        }
+        return list;
+    }
+
+    /// <summary>
+    /// An artwork candidate with the size and time of the file (of the target for a link that stays inside the root). A link that
+    /// leaves the root, a broken link or an unreadable entry is skipped silently: artwork is optional, so it is not a scan error.
+    /// </summary>
+    private static ScannedArtwork? TryGetArtwork(FileInfo file, string canonicalDirectory, string canonicalRoot)
+    {
+        try
+        {
+            if (file.LinkTarget is not null)
+            {
+                var canonical = PathSafety.GetCanonicalPath(Path.Join(canonicalDirectory, file.Name));
+                if (!PathSafety.IsUnder(canonical, canonicalRoot))
+                {
+                    return null;
+                }
+                file = new FileInfo(file.FullName);
+                if (!file.Exists)
+                {
+                    return null;
+                }
+            }
+            return new ScannedArtwork(file.FullName, file.Name, file.Length, file.LastWriteTimeUtc);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>

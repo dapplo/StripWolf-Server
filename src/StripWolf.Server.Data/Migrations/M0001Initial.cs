@@ -512,10 +512,16 @@ internal static class M0001Initial
             file_size INTEGER NOT NULL,
             width INTEGER NOT NULL,
             height INTEGER NOT NULL,
+            -- SIDECAR (local artwork): the image file in the library the stored cover was made from, with its size and time, so a
+            -- rescan notices a changed or removed file without opening it
+            source_path TEXT NULL,
+            source_size INTEGER NULL,
+            source_modified TEXT NULL,
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL
         );
         CREATE INDEX ix_thumbnail_owner ON thumbnail (owner_kind, owner_id, selected);
+        CREATE INDEX ix_thumbnail_sidecar ON thumbnail (type) WHERE type = 'SIDECAR';
 
         -- full-text search: one document per series and book; search_doc maps the FTS rowid to the entity
         CREATE TABLE search_doc (

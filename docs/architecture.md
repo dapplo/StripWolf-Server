@@ -130,7 +130,7 @@ and recorded with `book.converted_from_book_id` and the source's file state (`co
 
 SQLite in WAL mode, `synchronous=NORMAL`, `foreign_keys=ON`, one writer connection guarded by a lock and pooled read connections. Ids are 13-character time-sortable TSIDs (Crockford base32), like Komga's.
 
-Tables (see `StripWolf.Server.Data/Migrations`): `library` (with `writable`, `convert_target_library_id`, `convert_text_books`, `include_text_books`, `convert_solid_archives`, `last_scan_date`), `series` (with `ignored`), `series_metadata` (+ `series_genre`, `series_tag`, `series_sharing_label`, `series_link`, `series_alternate_title`), `book` (with `uploaded_by`, `uploaded_date`, `supersedes_book_id`, `converted_from_book_id`, `converted_source_stamp`, `ignored_reason`), `file_override` (an admin's include/ignore decision per library and relative path), `book_metadata` (+ `book_author`, `book_tag`, `book_link`), `book_comicinfo` (+ `book_character`, `book_team`, `book_location`: the ComicInfo values Komga does not keep, see `docs/comicinfo.md`), `media` (status, media type, page count, comment, content kind of PDFs and EPUBs, solid flag of RAR/7z archives), `media_page` (number, file name, media type, width, height, size, ComicInfo page type, double page, bookmark), `user`, `user_library`, `api_key`, `pairing` (one-time codes connecting an app: HMACs of the codes, address, expiry, the security stamp it is bound to, the API key it created), `read_progress` (user, book, page, completed, read date, device), `collection` + `collection_series`, `readlist` + `readlist_book`, `thumbnail` (owner type and id, kind, selected, file name, size, dimensions), `search_fts` (FTS5 over series and book titles), `change_log` (monotonic sequence of changed entities, feeding the StripWolf sync endpoint), `upload` (resumable upload sessions: owner, target library, sanitized series and file name, size, optional XXH128, replaced book, bytes received).
+Tables (see `StripWolf.Server.Data/Migrations`): `library` (with `writable`, `convert_target_library_id`, `convert_text_books`, `include_text_books`, `convert_solid_archives`, `last_scan_date`), `series` (with `ignored`), `series_metadata` (+ `series_genre`, `series_tag`, `series_sharing_label`, `series_link`, `series_alternate_title`), `book` (with `uploaded_by`, `uploaded_date`, `supersedes_book_id`, `converted_from_book_id`, `converted_source_stamp`, `ignored_reason`), `file_override` (an admin's include/ignore decision per library and relative path), `book_metadata` (+ `book_author`, `book_tag`, `book_link`), `book_comicinfo` (+ `book_character`, `book_team`, `book_location`: the ComicInfo values Komga does not keep, see `docs/comicinfo.md`), `media` (status, media type, page count, comment, content kind of PDFs and EPUBs, solid flag of RAR/7z archives), `media_page` (number, file name, media type, width, height, size, ComicInfo page type, double page, bookmark), `user`, `user_library`, `api_key`, `pairing` (one-time codes connecting an app: HMACs of the codes, address, expiry, the security stamp it is bound to, the API key it created), `read_progress` (user, book, page, completed, read date, device), `collection` + `collection_series`, `readlist` + `readlist_book`, `thumbnail` (owner type and id, kind, selected, file name, size, dimensions; for local artwork the library file's path, size and time), `search_fts` (FTS5 over series and book titles), `change_log` (monotonic sequence of changed entities, feeding the StripWolf sync endpoint), `upload` (resumable upload sessions: owner, target library, sanitized series and file name, size, optional XXH128, replaced book, bytes received).
 
 Thumbnails are files under `DataPath/thumbnails/` (served with `ETag`/`If-None-Match`), not blobs, so SQLite stays small and responses can stream from disk.
 
@@ -138,7 +138,7 @@ Sizes: generated book covers (and with them series covers) fit `ThumbnailWidth` 
 read list and collection mosaics are 212 × 300 (Komga's ratio) and are cached under a name that includes their size; page thumbnails
 (`GET .../pages/{n}/thumbnail`) are made on request with their longest edge at 300 pixels, as Komga's (not cached on the server; the
 reader's strip shows them at 54 × 76 CSS pixels, so 300 is enough for screens up to 3x); uploaded posters are stored and served as
-uploaded. **The cover box applies to covers generated from then on** (new or changed books, a deep scan, or "Analyze" of a
+uploaded; local artwork is stored as a cover made at the cover box (see "Local artwork"). **The cover box applies to covers generated from then on** (new or changed books, a deep scan, or "Analyze" of a
 library, series or book: `POST /api/v1/{libraries,series,books}/{id}/analyze`); stored covers are never remade on their own, so covers
 of different sizes coexist. Nothing assumes a stored cover has the configured size: covers are served as stored with their own ETag,
 mosaics scale every tile into its cell, and clients only get width and height as layout hints.
@@ -152,6 +152,31 @@ As in Komga: each folder under a library root that directly contains book files 
 1. **Scan** (cheap): walk the tree, compare path + size + modification time with the database, add/update/soft-delete series and books. An unchanged folder costs one indexed lookup per file and writes nothing (no renumbering, no aggregates, no change log rows); no file is opened.
 2. **Analyze** (per new or changed book, `ScanWorkers` books at a time): hash the file (XXH128, as Komga; one sequential read that leaves the file in the page cache, so analysis and cover do not read it from disk again), detect the real format by magic bytes, list the image entries in natural order, record page media types, whether a RAR/7z archive is solid, and dimensions (from the first 16 KiB of each image, 64 KiB or the whole entry only when the header is further back), read `ComicInfo.xml`, generate the cover thumbnail (a JPEG is decoded with the scaled IDCT at 1/2, 1/4 or 1/8 of its size and then resized). The series aggregates are refreshed once per series after the books are done.
 3. **Metadata**: ComicInfo fields fill book metadata (title, number, summary, release date, authors by role, tags, links, ISBN/GTIN) and series metadata (series title, publisher, age rating, language, genres, reading direction from `Manga`, total book count from `Count`), unless that field is locked by a manual edit. `SeriesGroup` feeds collections, `StoryArc`/`StoryArcNumber` and `AlternateSeries` feed read lists (as Komga). Every other ComicInfo element is kept too (read-only `metadata.comicInfo`), and the `Pages` list gives each page its types, double-page flag and bookmark; the cover is the first `FrontCover` page. The mapping of every element: `docs/comicinfo.md`.
+
+### Local artwork
+
+With the library option `importLocalArtwork` (default `true`, as Komga) image files next to the books become `SIDECAR` thumbnails,
+by Komga's rules (`LocalArtworkProvider`, here `Core/Library/LocalArtworkFiles.cs`): extensions `png jpeg jpg tbn webp gif`; in a
+series folder `cover`, `default`, `folder`, `poster` and `series` belong to the series (not for one-shots: root files and the
+oneshots folder); a file whose name without extension is a book's name without extension, optionally followed by `-digits`
+(ignoring case), belongs to that book. The walker lists the candidates with size and time while it enumerates the folder anyway
+(same rules as books: no dot files, links only inside the root) and opens none of them.
+
+`Scanning/LocalArtwork.cs` diffs them after the series are scanned: one query lists the library's `SIDECAR` rows (`thumbnail.source_path`,
+`source_size`, `source_modified`), ids come from the lists read before the walk, and a file is read only when it is new or its size
+or time differ, so an unchanged rescan neither writes nor opens an image. A new or changed file must resolve inside the root, be at
+most 32 MiB, be JPEG, PNG, WebP or GIF by its magic bytes and pass `MaxImagePixels`; refused files are remembered (bounded, in memory)
+by size and time so they are not opened again. It is stored like a generated cover: **a JPEG made at the cover box in
+`DataPath/thumbnails/`** (`as-…`/`ab-…`), so list views get a small cover with its own ETag and the original is neither copied nor
+served. Komga keeps only the file's URL and serves the original bytes (and reports its size and dimensions); here `fileSize`,
+`width` and `height` are those of the stored cover. Selection follows Komga: an owner's first file (natural order) is selected when
+the owner has no selected thumbnail or a generated one (`IF_NONE_OR_GENERATED`), so an uploaded poster the admin chose stays; a
+regenerated cover never takes the selection from artwork. A changed file replaces its row (new id, so new ETag; selected if the old
+one was); a file that is gone (or now refused) removes its row, and when it was selected the owner's next artwork, else the generated
+cover, else the newest upload is selected (Komga does this lazily when the cover is next requested). Every change goes through
+`ThumbnailRepository`, which logs the book and its series (or the series) in the change log. A metadata refresh (library, series
+or book) imports the artwork of its books (and series folders) again regardless of size and time, as Komga's. Artwork of uploads
+is picked up by the next full scan; local artwork cannot be deleted through the API (400, as Komga).
 
 One background worker processes tasks from a bounded channel (a scan analyzes up to `ScanWorkers` books in parallel within its task); image work is limited by `ImageWorkers`, database writes go through the single writer. A scan runs at startup, on demand (`POST /api/v1/libraries/{id}/scan`) and on each library's interval.
 

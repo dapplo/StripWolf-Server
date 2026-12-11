@@ -113,6 +113,14 @@ number of processors, at most 4), while image work is limited by `ImageWorkers`.
 
 **Hashing.** With the library option "Hash files" (on by default) each new or changed file gets an XXH128 hash, as in Komga.
 
+**Local artwork** (library option "Local artwork (cover files)", on by default, as in Komga). Cover images next to the books are
+used as posters: `cover`, `default`, `folder`, `poster` or `series` (`.jpg`, `.jpeg`, `.png`, `.webp`, `.gif`, `.tbn`) in a series
+folder for the series, and an image named like the book (`Saga 01.jpg`, or `Saga 01-2.jpg` for more than one) for that book.
+Such a file becomes the selected cover unless an admin chose an uploaded poster; the server makes a 300 × 300 cover from it (the
+original stays where it is and is not copied). A changed file is picked up by the next scan, a removed one gives its place back to
+the next cover file or the generated cover. "Refresh metadata" reads the files again. One-shots in the library root get book
+covers only.
+
 **Missing files.** A file that disappears is soft-deleted (kept in the trash until "Empty trash", or automatically with the
 library's "Empty trash after scan"). When a library's root folder is missing (an unmounted disk), the library is marked
 unavailable and nothing is deleted.
@@ -372,8 +380,7 @@ server stays at about 55 MiB (28 MiB of it its own, the rest code pages the syst
 - **Text EPUBs** cannot be read in the browser or through Komga's EPUB reader endpoints (`manifest`, `resource`, positions); they
   are download only.
 - **Kobo and KOReader sync** are not implemented (the roles exist only for Komga compatibility).
-- **Local artwork** (cover images next to the files), Komga's "force modified time" and barcode ISBN options are stored with the
-  library but have no effect.
+- Komga's "force modified time" and barcode ISBN options are stored with the library but have no effect.
 - **Age restrictions and sharing labels** per user are enforced by the server but can only be set through the API, not in the
   browser's user editor.
 - No file-system watcher: changes are found by the next scheduled or manual scan.
