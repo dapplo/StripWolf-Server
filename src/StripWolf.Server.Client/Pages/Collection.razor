@@ -46,7 +46,10 @@ else
     <div class="page-head">
         <h1 tabindex="-1">@_collection.Name</h1>
         <span class="result-count">@Text.SeriesCount(_series.Count)</span>
-        <button type="button" class="btn" @onclick="StartEdit"><Icon Name="edit" /> @Text.Edit</button>
+        @if (Session.IsAdmin)
+        {
+            <button type="button" class="btn" @onclick="StartEdit"><Icon Name="edit" /> @Text.Edit</button>
+        }
     </div>
     @if (_series.Count == 0)
     {

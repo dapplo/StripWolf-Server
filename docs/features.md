@@ -265,6 +265,9 @@ set `StripWolf__AdminEmail` and `StripWolf__AdminPassword` to create it at start
 The first admin gets every right. A new user gets none of them by default. As in Komga, "Administrator" does not include
 "Download files" or "Page streaming": an admin who should read or download needs those too. Komga's `KOBO_SYNC` and `KOREADER_SYNC` roles can be
 stored through the API but have no effect (there is no Kobo or KOReader sync). Details: [api-auth.md](api-auth.md#roles).
+The browser shows only what the server allows the user: "Read" and "Continue" need "Page streaming" (without it the book page
+says so), "Download" and the CBZ download need "Download files", creating and editing collections and read lists (and "Add to
+collection/read list") need "Administrator", upload and replace follow "Upload comics" and "Replace books".
 
 ![The user editor with the roles Administrator, Download files, Page streaming, Upload comics and Replace books, and the library access list](images/user-editor.png)
 *The user editor: rights and library access.*

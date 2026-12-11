@@ -178,6 +178,7 @@ public static class Text
     };
     public static string Role(string role) => role.Length == 0 ? role : char.ToUpperInvariant(role[0]) + role[1..];
     public const string NotReadable = "This book cannot be read in the browser yet.";
+    public const string NoPageStreaming = "Your account may not read pages (it lacks the page streaming role); ask an admin.";
     public static string NotReadableReason(string status, string profile) =>
         status != "READY" ? $"Media status: {MediaStatus(status)}." : "The book has no pages.";
 

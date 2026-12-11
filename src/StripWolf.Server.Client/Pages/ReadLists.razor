@@ -5,7 +5,10 @@
 
 <div class="page-head">
     <h1 tabindex="-1">@Text.ReadLists</h1>
-    <button type="button" class="btn primary" @onclick="() => _creating = true"><Icon Name="plus" /> @Text.NewReadList</button>
+    @if (Session.IsAdmin)
+    {
+        <button type="button" class="btn primary" @onclick="() => _creating = true"><Icon Name="plus" /> @Text.NewReadList</button>
+    }
 </div>
 
 @if (_items is null)

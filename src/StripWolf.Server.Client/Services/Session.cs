@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using StripWolf.Server.Client.Logic;
 using StripWolf.Server.Contracts.Komga;
 
 namespace StripWolf.Server.Client.Services;
@@ -24,15 +25,22 @@ public sealed class Session
 
     public IReadOnlyList<LibraryDto> Libraries { get; private set; } = [];
 
-    public bool IsAdmin => User?.Roles.Contains(UserRoles.Admin) == true;
+    // Every capability mirrors a server policy exactly (Logic/Capabilities.cs), so no button leads to a 403.
 
-    public bool CanDownload => User?.Roles.Contains(UserRoles.FileDownload) == true || IsAdmin;
+    /// <summary>ADMIN: administration, metadata edits, collections and read lists</summary>
+    public bool IsAdmin => Capabilities.IsAdmin(User?.Roles);
+
+    /// <summary>FILE_DOWNLOAD (not implied by ADMIN, as in Komga)</summary>
+    public bool CanDownload => Capabilities.CanDownload(User?.Roles);
+
+    /// <summary>PAGE_STREAMING (not implied by ADMIN, as in Komga): the reader</summary>
+    public bool CanReadPages => Capabilities.CanStreamPages(User?.Roles);
 
     /// <summary>The user has the UPLOAD role (admins implicitly)</summary>
-    public bool HasUploadRole => User?.Roles.Contains(UserRoles.Upload) == true || IsAdmin;
+    public bool HasUploadRole => Capabilities.HasUploadRole(User?.Roles);
 
     /// <summary>The user may upload a new version of a book: UPLOAD and BOOK_REPLACE (admins implicitly; the server checks again)</summary>
-    public bool CanReplaceBooks => (HasUploadRole && User?.Roles.Contains(UserRoles.BookReplace) == true) || IsAdmin;
+    public bool CanReplaceBooks => Capabilities.CanReplaceBooks(User?.Roles);
 
     /// <summary>The writable libraries the user can see (the server checks again on every upload)</summary>
     public IEnumerable<LibraryDto> UploadLibraries => HasUploadRole ? Libraries.Where(l => l.Writable && !l.Unavailable) : [];

@@ -1,3 +1,4 @@
+@inject Session Session
 <div class="card">
     <a class="card-link" href="@Href">
         <span class="cover">
@@ -29,7 +30,7 @@
         {
             var id = Uri.EscapeDataString(Book.Id);
             var context = ReadListId is null ? "" : "readlist=" + Uri.EscapeDataString(ReadListId);
-            if (OpenReader)
+            if (OpenReader && Session.CanReadPages)
             {
                 return $"book/{id}/read" + (context.Length > 0 ? "?" + context : "");
             }

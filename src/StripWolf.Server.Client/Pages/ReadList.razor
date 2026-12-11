@@ -47,11 +47,14 @@ else
     <div class="page-head">
         <h1 tabindex="-1">@_list.Name</h1>
         <span class="result-count">@Text.BooksCount(_books.Count)</span>
-        @if (FirstToRead is { } first)
+        @if (Session.CanReadPages && FirstToRead is { } first)
         {
             <a class="btn primary" href="@($"book/{Uri.EscapeDataString(first.Id)}/read?readlist={Uri.EscapeDataString(Id)}")"><Icon Name="play" /> @(first.ReadProgress is null && first == _books[0] ? Text.StartReading : Text.Continue)</a>
         }
-        <button type="button" class="btn" @onclick="StartEdit"><Icon Name="edit" /> @Text.Edit</button>
+        @if (Session.IsAdmin)
+        {
+            <button type="button" class="btn" @onclick="StartEdit"><Icon Name="edit" /> @Text.Edit</button>
+        }
     </div>
     @if (_list.Summary.Length > 0)
     {

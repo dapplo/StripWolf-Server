@@ -280,6 +280,46 @@ public class SecurityTests(ScannedServer server) : IClassFixture<ScannedServer>
     }
 
     [Fact]
+    public async Task Admin_without_download_and_streaming_roles_is_refused_like_in_Komga()
+    {
+        var alpha = await server.SeriesAsync("Alpha Saga");
+        var bookId = (await server.BooksOfAsync(alpha["id"]!.GetValue<string>()))[0]!["id"]!.GetValue<string>();
+        using (var admin = server.Admin())
+        {
+            var created = await admin.PostAsJsonAsync("/api/v2/users", new { email = "bare-admin@example.com", password = "bare-admin-password", roles = new[] { "ADMIN" } }, Ct);
+            var user = await TestServer.JsonAsync(created);
+            Assert.Contains("ADMIN", user["roles"]!.AsArray().Select(r => r!.GetValue<string>()));
+            Assert.DoesNotContain("FILE_DOWNLOAD", user["roles"]!.AsArray().Select(r => r!.GetValue<string>()));
+        }
+        using var bareAdmin = server.WithBasic("bare-admin@example.com", "bare-admin-password");
+
+        // ADMIN does not imply FILE_DOWNLOAD or PAGE_STREAMING (Komga: @PreAuthorize("hasRole('FILE_DOWNLOAD')") etc., no role hierarchy)
+        foreach (var (method, path) in new[]
+        {
+            (HttpMethod.Get, $"/api/v1/books/{bookId}/pages/1"),
+            (HttpMethod.Get, $"/api/v1/books/{bookId}/file"),
+            (HttpMethod.Get, $"/api/v1/books/{bookId}/file/name.cbz"),
+            (HttpMethod.Get, $"/api/stripwolf/v1/books/{bookId}/file?format=cbz"),
+            (HttpMethod.Post, $"/api/stripwolf/v1/books/{bookId}/conversion"),
+        })
+        {
+            using var request = new HttpRequestMessage(method, path);
+            using var response = await bareAdmin.SendAsync(request, Ct);
+            Assert.True(response.StatusCode == HttpStatusCode.Forbidden, $"{method} {path}: {(int)response.StatusCode}");
+        }
+
+        // everything else an admin may do still works: page list and thumbnails (no role in Komga), administration, uploads (implied)
+        foreach (var path in new[] { $"/api/v1/books/{bookId}/pages", $"/api/v1/books/{bookId}/pages/1/thumbnail", "/api/v2/users", "/api/stripwolf/v1/ignored/summary" })
+        {
+            using var response = await bareAdmin.GetAsync(path, Ct);
+            Assert.True(response.StatusCode == HttpStatusCode.OK, $"{path}: {(int)response.StatusCode}");
+        }
+        using var upload = await bareAdmin.PostAsync("/api/stripwolf/v1/uploads", Json("{}"), Ct);
+        Assert.NotEqual(HttpStatusCode.Forbidden, upload.StatusCode);
+        Assert.NotEqual(HttpStatusCode.Unauthorized, upload.StatusCode);
+    }
+
+    [Fact]
     public async Task Library_roots_are_validated()
     {
         using var admin = server.Admin();
