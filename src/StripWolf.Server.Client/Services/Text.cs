@@ -421,6 +421,13 @@ public static class Text
     public const string ImportEpubBook = "EPUB: book metadata";
     public const string ImportEpubSeries = "EPUB: series metadata";
     public const string EmptyTrashAfterScan = "Empty trash after scan";
+    public const string WatchForChanges = "Watch for changes";
+    public const string WatchForChangesHint = "New, changed, moved and deleted files are picked up by themselves, without a full scan. "
+        + "Changes wait until the folder has been quiet for the settle time, so copies and renames in progress are not imported half-way. "
+        + "Keep a scan interval as a safety net: changes made over a network share by another computer may not be noticed.";
+    public const string WatchSettleSeconds = "Settle time (seconds)";
+    public const string WatchSettleSecondsHint = "How long nothing may change in a folder before its changes are imported (2 to 3600).";
+    public const string WatchSettleSecondsRange = "The settle time must be 2 to 3600 seconds.";
     public const string ScanForceModifiedTime = "Series time from its newest file";
     public const string SeriesCover = "Series cover";
     public const string HashFiles = "Hash files";
@@ -630,6 +637,7 @@ public static class Text
     {
         "DEEP_SCAN" => "Deep scan",
         "ANALYZE" => "Analysis",
+        "CHANGES" => "Scan of changed folders",
         _ => "Scan",
     };
     public static string ScanPhase(string phase) => phase switch

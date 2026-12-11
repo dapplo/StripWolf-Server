@@ -13,6 +13,35 @@ public class LibraryWalkerTests
     }
 
     [Fact]
+    public void A_folder_is_walked_alone_with_the_rules_of_the_whole_library()
+    {
+        using var temp = new TempFolder();
+        var root = PathSafety.GetCanonicalPath(Directory.CreateDirectory(temp.File("lib")).FullName);
+        Touch(Path.Combine(root, "One Shot.cbz"));
+        Touch(Path.Combine(root, "Asterix", "Asterix 1.cbz"));
+        Touch(Path.Combine(root, "Asterix", "Specials", "Special 1.cbz"));
+        Touch(Path.Combine(root, "Asterix", "@eaDir", "Special 2.cbz"));
+        Touch(Path.Combine(root, "Other", "Other 1.cbz"));
+
+        var folder = LibraryWalker.ScanFolder(root, Path.Combine(root, "Asterix"), recursive: false, LibraryWalkerOptions.Default, Token);
+        Assert.Empty(folder.OneShots);
+        var series = Assert.Single(folder.Series);
+        Assert.Equal((Path.Combine(root, "Asterix"), "Asterix"), (series.Path, series.Name));
+        Assert.Equal(["Asterix 1.cbz"], series.Books.Select(book => book.FileName));
+
+        var tree = LibraryWalker.ScanFolder(root, Path.Combine(root, "Asterix"), recursive: true, LibraryWalkerOptions.Default, Token);
+        Assert.Equal(["Asterix", "Specials"], tree.Series.Select(s => s.Name));
+
+        // the root's own files are one-shots, its folders are not entered
+        var top = LibraryWalker.ScanFolder(root, root, recursive: false, LibraryWalkerOptions.Default, Token);
+        Assert.Equal(["One Shot.cbz"], top.OneShots.Select(book => book.FileName));
+        Assert.Empty(top.Series);
+
+        Assert.Throws<DirectoryNotFoundException>(() => LibraryWalker.ScanFolder(root, Path.Combine(root, "Gone"), recursive: true, LibraryWalkerOptions.Default, Token));
+        Assert.Throws<DirectoryNotFoundException>(() => LibraryWalker.ScanFolder(root, temp.Path, recursive: true, LibraryWalkerOptions.Default, Token));
+    }
+
+    [Fact]
     public void Finds_series_folders_and_one_shots()
     {
         using var temp = new TempFolder();
