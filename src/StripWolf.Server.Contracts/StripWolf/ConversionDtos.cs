@@ -70,4 +70,17 @@ public sealed record ConversionOverviewDto(
     long CacheBytes,
     long CacheMaxBytes,
     long PinnedBytes,
-    long PinnedMaxBytes);
+    long PinnedMaxBytes)
+{
+    /// <summary>
+    /// Libraries with <c>convertToCbz</c> whose CBZs have no writable place any more (the target library was made read-only, is unavailable
+    /// or was deleted; or the library itself was made read-only), so their books are converted into the cache instead
+    /// </summary>
+    public IReadOnlyList<ConversionTargetProblemDto> TargetProblems { get; init; } = [];
+}
+
+/// <summary>A library that converts to CBZ but cannot store the CBZs as books (<see cref="ConversionOverviewDto.TargetProblems"/>)</summary>
+/// <param name="LibraryId">The library with <c>convertToCbz</c></param>
+/// <param name="LibraryName">Its name</param>
+/// <param name="Reason">What is wrong and what the server does instead, in words</param>
+public sealed record ConversionTargetProblemDto(string LibraryId, string LibraryName, string Reason);

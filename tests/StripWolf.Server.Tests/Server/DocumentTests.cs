@@ -371,8 +371,25 @@ public class LibraryConversionTests
         }
         using (var self = await admin.PatchAsJsonAsync($"/api/v1/libraries/{readOnly}", new { convertTargetLibraryId = readOnly }, Ct))
         {
-            Assert.Equal(HttpStatusCode.BadRequest, self.StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, self.StatusCode); // itself only when writable
+            Assert.Contains("read-only", JsonNode.Parse(await self.Content.ReadAsStringAsync(Ct))!["message"]!.GetValue<string>(), StringComparison.Ordinal);
         }
+        using (var unknown = await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "X", root = server.OtherLibraryPath, convertToCbz = true, convertTargetLibraryId = "nope" }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+        }
+        // making a library read-only while it converts next to its originals needs a target too
+        var selfConverting = await LibraryAsync(admin, new { name = "Self", root = Path.Combine(server.Root, "self"), writable = true, convertToCbz = true });
+        using (var unwritable = await admin.PatchAsJsonAsync($"/api/v1/libraries/{selfConverting}", new { writable = false }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, unwritable.StatusCode);
+        }
+        // a writable library may name itself: stored as "next to the originals"
+        using (var ownId = await admin.PatchAsJsonAsync($"/api/v1/libraries/{selfConverting}", new { convertTargetLibraryId = selfConverting }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, ownId.StatusCode);
+        }
+        Assert.Null((await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/libraries/{selfConverting}", Ct)))["convertTargetLibraryId"]);
         var target = await LibraryAsync(admin, new { name = "Target", root = Path.Combine(server.Root, "target"), writable = true });
         using (var ok = await admin.PatchAsJsonAsync($"/api/v1/libraries/{readOnly}", new { convertToCbz = true, convertTargetLibraryId = target }, Ct))
         {

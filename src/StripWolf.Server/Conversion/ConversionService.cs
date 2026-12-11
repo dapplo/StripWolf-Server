@@ -39,6 +39,10 @@ public enum ConversionPriority
 /// converted and stored as a real book through <see cref="LibraryFiles"/>: next to the original in a writable library, else in the
 /// library's <c>convertTargetLibraryId</c>. The CBZ supersedes its source (hidden, never deleted). The source's file state is
 /// recorded, so rescans do not convert twice; a changed source is converted again, replacing the old CBZ.</item>
+/// <item>A library whose target is no longer writable (made read-only, unavailable or deleted after it was chosen; the library
+/// endpoints refuse to set such a target) stores nothing as a book: its books are converted into the cache like those of a library
+/// without <c>convertToCbz</c> (ahead of time with StripWolf:ConvertOnScan, else when first used). The reason is logged once and listed in
+/// <see cref="ConversionOverviewDto.TargetProblems"/>; library jobs that were already queued move to the cache.</item>
 /// <item><b>Conversions ahead of time</b> (StripWolf:ConvertOnScan, libraries without a conversion target): after a scan every comic
 /// PDF/EPUB is converted into the cache as <c>{bookId}-{stamp}.pinned.cbz</c>. Pinned CBZs use at most
 /// <see cref="CacheFolders.PinnedBudget"/> and are never evicted for other files; when that share is full the remaining books are
@@ -84,6 +88,8 @@ public sealed class ConversionService(
     private readonly Dictionary<string, (DateTime Time, string Reason)> _failures = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ConversionFailureDto> _failureLog = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _notPreConverted = new(StringComparer.Ordinal);
+    /// <summary>Libraries converting to CBZ without a writable target, with the reason last logged (logged once per reason)</summary>
+    private readonly Dictionary<string, string> _targetProblems = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _signal = new(0);
     private long _sequence;
     private long _reserved;
@@ -282,12 +288,13 @@ public sealed class ConversionService(
         }
         if (library.ConvertToCbz)
         {
-            if (await TargetLibraryAsync(library, cancellationToken) is not null)
+            var problem = await TargetProblemAsync(library, cancellationToken);
+            NoteTargetProblem(library, problem);
+            if (problem is null)
             {
                 await QueueLibraryConversionsAsync(library, cancellationToken);
                 return;
             }
-            logger.LogWarning("Library {Library} converts to CBZ but has no writable target library; nothing is stored as a book", library.Name);
         }
         if (options.ConvertOnScan)
         {
@@ -406,8 +413,19 @@ public sealed class ConversionService(
             jobs.Add(new ConversionJobDto(job.BookId, info?.Name ?? "", job.LibraryId, job.Kind, running, done, total > 0 ? total : info?.PageCount ?? 0, SourceOf(info)));
         }
         var current = jobs.FirstOrDefault(job => job.Running);
+        var targetProblems = new List<ConversionTargetProblemDto>();
+        foreach (var library in await libraries.ListAsync(LibraryAccess.All, cancellationToken))
+        {
+            if (libraryVisible(library.Id) && await TargetProblemAsync(library, cancellationToken) is { } problem)
+            {
+                targetProblems.Add(new ConversionTargetProblemDto(library.Id, library.Name, problem));
+            }
+        }
         return new ConversionOverviewDto(options.ConvertOnScan, waiting, current, jobs.Where(job => !job.Running).ToList(), failures, notPreConverted,
-            caches.Converted.TotalBytes, caches.Converted.MaxBytes, caches.Converted.PinnedBytes, caches.PinnedBudget);
+            caches.Converted.TotalBytes, caches.Converted.MaxBytes, caches.Converted.PinnedBytes, caches.PinnedBudget)
+        {
+            TargetProblems = targetProblems,
+        };
     }
 
     /// <summary>Completes when no conversion is waiting or running (tests)</summary>
@@ -608,7 +626,17 @@ public sealed class ConversionService(
         {
             return;
         }
-        var target = await TargetLibraryAsync(source, cancellationToken) ?? throw new IOException("No writable target library for the conversion");
+        var target = await TargetLibraryAsync(source, cancellationToken);
+        if (target is null)
+        {
+            // the target became read-only (or went away) after the job was queued: convert into the cache instead, as after a scan
+            NoteTargetProblem(source, await TargetProblemAsync(source, cancellationToken));
+            if (options.ConvertOnScan)
+            {
+                Request(book.Info, ConversionPriority.AheadOfTime, ConversionKinds.AheadOfTime);
+            }
+            return;
+        }
         var stamp = await conversions.GetStampAsync(book.Info.Id, cancellationToken) ?? throw new IOException("The book is gone");
         var previous = await conversions.FindConvertedAsync(book.Info.Id, cancellationToken);
         if (previous?.Stamp == stamp)
@@ -668,14 +696,64 @@ public sealed class ConversionService(
     }
 
     /// <summary>The library the CBZs of <paramref name="library"/> go to: its convertTargetLibraryId when writable, else itself when writable</summary>
-    public async Task<LibraryDto?> TargetLibraryAsync(LibraryDto library, CancellationToken cancellationToken)
+    public async Task<LibraryDto?> TargetLibraryAsync(LibraryDto library, CancellationToken cancellationToken) =>
+        (await ResolveTargetAsync(library, cancellationToken)).Target;
+
+    /// <summary>The target library, or null with the reason why there is none</summary>
+    private async Task<(LibraryDto? Target, string? Problem)> ResolveTargetAsync(LibraryDto library, CancellationToken cancellationToken)
     {
-        if (library.ConvertTargetLibraryId is { } targetId)
+        if (!string.IsNullOrEmpty(library.ConvertTargetLibraryId))
         {
-            var target = await libraries.GetAsync(targetId, LibraryAccess.All, cancellationToken);
-            return target is { Writable: true, Unavailable: false } ? target : null;
+            var target = await libraries.GetAsync(library.ConvertTargetLibraryId, LibraryAccess.All, cancellationToken);
+            return target switch
+            {
+                null => (null, "its conversion target library is gone"),
+                { Writable: false } => (null, $"its conversion target library \"{target.Name}\" is read-only"),
+                { Unavailable: true } => (null, $"its conversion target library \"{target.Name}\" is unavailable"),
+                _ => (target, null),
+            };
         }
-        return library.Writable ? library : null;
+        return library.Writable ? (library, null) : (null, "it is read-only and has no conversion target library");
+    }
+
+    /// <summary>
+    /// Why a library with <c>convertToCbz</c> stores no CBZ as a book, and what happens instead; null when it has a writable target or does
+    /// not convert to CBZ
+    /// </summary>
+    public async Task<string?> TargetProblemAsync(LibraryDto library, CancellationToken cancellationToken)
+    {
+        if (!library.ConvertToCbz)
+        {
+            return null;
+        }
+        var (_, problem) = await ResolveTargetAsync(library, cancellationToken);
+        return problem is null
+            ? null
+            : $"No CBZ is stored as a book: {problem}. Its PDFs, EPUBs and solid archives are converted into the conversion cache "
+              + (options.ConvertOnScan ? "after each scan" : "when they are first read")
+              + " instead. Choose a writable target library in the library settings.";
+    }
+
+    /// <summary>Logs a library's missing conversion target once per reason, and forgets it when the target is fine again</summary>
+    private void NoteTargetProblem(LibraryDto library, string? problem)
+    {
+        lock (_lock)
+        {
+            if (problem is null)
+            {
+                if (_targetProblems.Remove(library.Id))
+                {
+                    logger.LogInformation("Library {Library} stores its converted CBZs as books again", library.Name);
+                }
+                return;
+            }
+            if (_targetProblems.TryGetValue(library.Id, out var logged) && logged == problem)
+            {
+                return;
+            }
+            _targetProblems[library.Id] = problem;
+        }
+        logger.LogWarning("Library {Library} converts to CBZ: {Problem}", library.Name, problem);
     }
 
     private async Task<ReadableBook> ResolveAsync(string bookId, CancellationToken cancellationToken)

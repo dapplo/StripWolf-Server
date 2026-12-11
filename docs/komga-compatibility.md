@@ -68,7 +68,10 @@ Deliberate additions for PDF and EPUB (`docs/stripwolf-api.md`, "CBZ from PDF an
   `convertSolidArchives`, every solid RAR/7z archive) of the library as a book that supersedes the original (Komga converts other archive formats to CBZ in place). New fields after `writable`:
   `convertTargetLibraryId` (string or `null`: the writable library the CBZs go to; `null` = next to the originals) and
   `convertTextBooks` (bool, default `false`: text PDFs too), also in `LibraryCreationDto` and `LibraryUpdateDto` (absent keeps the
-  value, `null` clears the target). `convertToCbz: true` without a writable place is 400. **Default**: Komga's default is `false`;
+  value, `null` clears the target). `convertToCbz: true` without a writable place is 400, and so is a `convertTargetLibraryId` that
+is not an existing writable library (the library's own id is accepted only when it is writable, and stored as `null`). A `PATCH`
+checks this only when it sends `convertToCbz`, `writable` or `convertTargetLibraryId`, so a target that was made read-only later does
+not block other changes (the library then converts into the cache, `docs/stripwolf-api.md`, "Library conversions"). **Default**: Komga's default is `false`;
   here a `LibraryCreationDto` without `convertToCbz` gets `true` when the server option `StripWolf:ConvertOnScan` is on (default)
   and the CBZs have a writable place (`writable: true` or a valid `convertTargetLibraryId`), else `false`. Komga clients that send
   the field explicitly get exactly what they send.

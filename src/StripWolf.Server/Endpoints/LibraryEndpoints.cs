@@ -1,4 +1,5 @@
 using StripWolf.Server.Configuration;
+using StripWolf.Server.Contracts.Json;
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
@@ -39,10 +40,11 @@ public static class LibraryEndpoints
             var root = await roots.ValidateAsync(creation.Root, null, context.RequestAborted, creation.Writable);
             // absent convertToCbz: on when the server converts on scan and the CBZs have a writable place (validated below)
             var convert = creation.ConvertToCbz ?? (options.ConvertOnScan && (creation.Writable || !string.IsNullOrEmpty(creation.ConvertTargetLibraryId)));
-            await ValidateConversionAsync(null, convert, creation.Writable, creation.ConvertTargetLibraryId, libraries, context.RequestAborted);
+            var convertTarget = await ValidateConversionAsync(null, convert, creation.Writable, creation.ConvertTargetLibraryId, libraries, context.RequestAborted);
             var library = await libraries.CreateAsync(creation with
             {
                 ConvertToCbz = convert,
+                ConvertTargetLibraryId = convertTarget,
                 Name = creation.Name.Trim(),
                 Root = root,
                 OneshotsDirectory = string.IsNullOrWhiteSpace(creation.OneshotsDirectory) ? null : creation.OneshotsDirectory,
@@ -66,8 +68,17 @@ public static class LibraryEndpoints
                 // switching to writable checks that the server can really write to the root
                 update = update with { Root = await roots.ValidateAsync(update.Root ?? current.Root, id, context.RequestAborted, writable) };
             }
-            await ValidateConversionAsync(id, update.ConvertToCbz ?? current.ConvertToCbz, writable,
-                update.ConvertTargetLibraryId.IsSet ? update.ConvertTargetLibraryId.Value : current.ConvertTargetLibraryId, libraries, context.RequestAborted);
+            // The conversion settings are checked when the request touches them. A target that became read-only later (or a library made
+            // read-only by a client that does not know these fields) does not block other changes: conversions then go to the cache.
+            if (update.ConvertToCbz is not null || update.Writable is not null || update.ConvertTargetLibraryId.IsSet)
+            {
+                var convertTarget = await ValidateConversionAsync(id, update.ConvertToCbz ?? current.ConvertToCbz, writable,
+                    update.ConvertTargetLibraryId.IsSet ? update.ConvertTargetLibraryId.Value : current.ConvertTargetLibraryId, libraries, context.RequestAborted);
+                if (update.ConvertTargetLibraryId.IsSet || convertTarget != current.ConvertTargetLibraryId)
+                {
+                    update = update with { ConvertTargetLibraryId = new Optional<string?>(convertTarget) };
+                }
+            }
             _ = await libraries.UpdateAsync(id, update, context.RequestAborted) ?? throw ApiException.NotFound();
             queue.Enqueue(new ScanLibraryTask(id));
             return TypedResults.NoContent();
@@ -103,28 +114,30 @@ public static class LibraryEndpoints
     }
 
     /// <summary>
-    /// <c>convertToCbz</c> stores the CBZ as a real book, so it needs somewhere to write: <c>convertTargetLibraryId</c> (another existing,
-    /// writable library) or the library itself when it is writable. A target that is set must be valid even while conversion is off.
+    /// <c>convertToCbz</c> stores the CBZ as a real book, so it needs a writable library to write to: <c>convertTargetLibraryId</c> (another
+    /// existing, writable library) or the library itself (no target, or its own id) only when it is writable. A target that is set must be
+    /// valid even while conversion is off. Returns the target to store: null for "next to the originals".
     /// </summary>
-    private static async Task ValidateConversionAsync(string? id, bool convertToCbz, bool writable, string? targetId, LibraryRepository libraries,
+    private static async Task<string?> ValidateConversionAsync(string? id, bool convertToCbz, bool writable, string? targetId, LibraryRepository libraries,
         CancellationToken cancellationToken)
     {
-        if (!string.IsNullOrEmpty(targetId))
+        var self = !string.IsNullOrEmpty(targetId) && targetId == id;
+        if (string.IsNullOrEmpty(targetId) || self)
         {
-            if (targetId == id)
+            if (!writable && (convertToCbz || self))
             {
-                throw ApiException.BadRequest("convertTargetLibraryId must be another library; leave it empty to write next to the originals");
+                throw ApiException.BadRequest("convertToCbz needs a writable library for the CBZ files: this library is read-only, so make it writable "
+                    + "or set convertTargetLibraryId to another, writable library");
             }
-            var target = await libraries.GetAsync(targetId, LibraryAccess.All, cancellationToken);
-            if (target is null || !target.Writable)
-            {
-                throw ApiException.BadRequest("convertTargetLibraryId must be an existing writable library");
-            }
+            return null;
         }
-        else if (convertToCbz && !writable)
+        var target = await libraries.GetAsync(targetId, LibraryAccess.All, cancellationToken)
+            ?? throw ApiException.BadRequest("convertTargetLibraryId must be an existing writable library: there is no library " + targetId);
+        if (!target.Writable)
         {
-            throw ApiException.BadRequest("convertToCbz needs a writable library: make this library writable or choose a writable convertTargetLibraryId");
+            throw ApiException.BadRequest($"convertTargetLibraryId must be an existing writable library: \"{target.Name}\" is read-only");
         }
+        return targetId;
     }
 
     private static void ValidateName(string? name)

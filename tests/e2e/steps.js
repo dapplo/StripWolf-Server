@@ -44,6 +44,12 @@ step('create-library-and-scan', async (state) => {
   await page.getByRole('button', { name: 'New library' }).click();
   await page.fill('#lib-name', 'Comics');
   await page.fill('#lib-root', libraryRoot);
+  // no writable library exists yet: converting to CBZ says what to do instead of offering a place it cannot write to
+  const convert = page.getByRole('dialog').getByTestId('convert-switch');
+  await convert.check();
+  await page.getByRole('dialog').getByTestId('convert-no-target').getByText('There is no writable library').waitFor();
+  assert.equal(await page.getByRole('dialog').getByTestId('convert-target').count(), 0);
+  await convert.uncheck();
   const started = Date.now();
   const [created] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
@@ -1326,11 +1332,21 @@ step('library-convert', async (state) => {
   await panel.getByRole('button', { name: 'Edit' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByTestId('convert-switch').check();
-  // a read-only library cannot store its CBZs next to the originals
-  await dialog.getByRole('button', { name: 'Save' }).click();
-  await dialog.getByText('Converting to CBZ needs a writable place').waitFor();
-  await dialog.getByTestId('convert-target').selectOption({ label: 'Uploads' });
+  // a read-only library cannot store its CBZs next to the originals: only the other writable libraries are offered
+  const target = dialog.getByTestId('convert-target');
+  const labels = async () => (await target.locator('option').allTextContents()).map((t) => t.trim());
+  assert.deepEqual(await labels(), ['Uploads']);
+  assert.equal(await target.inputValue(), state.uploadsLibrary);
   await shot(page, 'library-convert');
+  // ticking "Writable" offers this library; unticking it while chosen switches back to a writable library and says so
+  const writable = dialog.getByTestId('writable-switch');
+  await writable.check();
+  assert.deepEqual(await labels(), ['This library, next to the originals', 'Uploads']);
+  await target.selectOption({ label: 'This library, next to the originals' });
+  await writable.uncheck();
+  await dialog.getByTestId('convert-target-note').getByText('the CBZ files now go to “Uploads”').waitFor();
+  assert.equal(await target.inputValue(), state.uploadsLibrary);
+  assert.deepEqual(await labels(), ['Uploads']);
   await dialog.getByRole('button', { name: 'Save' }).click();
   await dialog.waitFor({ state: 'detached' });
   const library = (await api(page, 'GET', `/api/v1/libraries/${state.docsLibrary}`)).json;

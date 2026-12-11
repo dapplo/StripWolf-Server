@@ -65,12 +65,15 @@ Besides the routes in `komga-compatibility.md` the client uses:
   ("PDF (comic)", "PDF (text)", "EPUB (comic)", "Book (text)"), opens READY PDFs and EPUBs in the reader like archives, says
   that a text EPUB is for download only, and offers "Download as CBZ" (`POST .../conversion`, then polling `GET .../conversion`
   every 2 s until `ready`, then a plain link to `file?format=cbz`); the library editor sets `convertToCbz`,
-  `convertTargetLibraryId` (writable libraries only), `convertTextBooks` and `convertSolidArchives`. Against Komga the fields are
+  `convertTargetLibraryId` (other writable libraries; "This library, next to the originals" only while the library is writable:
+unticking "Writable" switches to another writable library with a one-line note, a stored target that is read-only now is replaced
+the same way, and without any writable library the editor says what to do instead of showing the list; `Logic/ConvertTargets.cs`),
+`convertTextBooks` and `convertSolidArchives`. Against Komga the fields are
   absent: PDFs and EPUBs behave as before.
 - `media.solid`: the book page's format line says "Solid archive" with the conversion state from `GET .../conversion` instead of
   the media status ("Solid archive (converted)", "(waiting for conversion)", "(converting)", "(not converted)"), and offers
   "Download as CBZ" like for PDFs; the "Conversions" admin page labels each job and failure with its `source` ("PDF", "EPUB",
-  "Solid RAR", "Solid 7z").
+  "Solid RAR", "Solid 7z"), and names each library in `targetProblems` (its CBZ target is no longer writable) with the reason.
 - The ignored files list (`docs/stripwolf-api.md`, "Ignored files"): the admin page `/admin/ignored` (filters by library,
   reason chips and a name search; "Treat as comic", "Keep", "Ignore" and "Undo" per file; a download link; a card layout on
   phones), a count badge next to "Ignored files" in the admin navigation (`ignored/summary`: `needsALook` + `failed`), the

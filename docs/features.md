@@ -241,6 +241,14 @@ goes:
   80 % of it for conversions made ahead of time). When that share is full, the remaining books are converted the first time someone
   opens them.
 
+In the library editor, "Store the CBZ files in" offers "This library, next to the originals" only while the library is (being
+made) writable; a read-only library chooses one of the other writable libraries. Unticking "Writable" while "This library" is
+chosen switches to another writable library and says so; when there is no writable library at all, the editor says so and what to
+do (make this or another library writable, or leave the option off: the books are then converted into the cache only, and no new
+book is created). The server checks the same (400). If a chosen target library is made read-only (or becomes unavailable, or is
+deleted) later, nothing is stored as a book any more: the books are converted into the cache as for a library without the option,
+the server logs it once, and the Conversions page names the library and the reason until a writable target is chosen again.
+
 The page shows the running book with its progress, the waiting books ("Convert now"), failures with their reason ("Retry"), and
 the cache use. Anyone with the download right can also get any comic PDF, EPUB or solid archive as CBZ ("Download as CBZ" on the
 book page).

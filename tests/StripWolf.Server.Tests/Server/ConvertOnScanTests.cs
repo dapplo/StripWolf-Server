@@ -255,4 +255,53 @@ public class ConvertOnScanTests
         Assert.Equal(2, Directory.GetFiles(ConvertedFolder(server), "*.cbz").Length);
         Assert.Equal(1, (await OverviewAsync(admin2))["notPreConverted"]!.GetValue<int>());
     }
+    [Fact]
+    public async Task A_target_made_read_only_later_falls_back_to_the_cache_and_is_shown()
+    {
+        using var server = Server();
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        var targetRoot = Path.Combine(server.Root, "target");
+        var target = (await LibraryAsync(admin, new { name = "Target", root = targetRoot, writable = true, convertToCbz = false }))["id"]!.GetValue<string>();
+        var source = (await LibraryAsync(admin, new { name = "Docs", root = server.LibraryPath, convertToCbz = true, convertTargetLibraryId = target }))["id"]!.GetValue<string>();
+        await DocumentTests.SettleAsync(server);
+        Assert.Empty((await OverviewAsync(admin))["targetProblems"]!.AsArray());
+
+        // the target becomes read-only after it was chosen: allowed, the source keeps its settings
+        using (var readOnly = await admin.PatchAsJsonAsync($"/api/v1/libraries/{target}", new { writable = false }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, readOnly.StatusCode);
+        }
+        WriteSaga(server);
+        (await admin.PostAsync($"/api/v1/libraries/{source}/scan", null, Ct)).EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(server);
+
+        // nothing is written to the read-only target; the comic PDF and EPUB are converted into the cache instead
+        Assert.Empty(Directory.Exists(targetRoot) ? Directory.GetFiles(targetRoot, "*.cbz", SearchOption.AllDirectories) : []);
+        Assert.Equal(2, Pinned(server).Count);
+        Assert.Equal(["Saga 1", "Saga 2"], (await BookIdsAsync(admin, source)).Keys.Order()); // not superseded
+        var problem = Assert.Single((await OverviewAsync(admin))["targetProblems"]!.AsArray())!;
+        Assert.Equal((source, "Docs"), (problem["libraryId"]!.GetValue<string>(), problem["libraryName"]!.GetValue<string>()));
+        var reason = problem["reason"]!.GetValue<string>();
+        Assert.Contains("\"Target\" is read-only", reason, StringComparison.Ordinal);
+        Assert.Contains("conversion cache", reason, StringComparison.Ordinal);
+        Assert.Empty((await OverviewAsync(admin))["failures"]!.AsArray());
+
+        // other changes of the source still work; changing its conversion settings asks for a writable target
+        using (var rename = await admin.PatchAsJsonAsync($"/api/v1/libraries/{source}", new { name = "Documents" }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, rename.StatusCode);
+        }
+        using (var convert = await admin.PatchAsJsonAsync($"/api/v1/libraries/{source}", new { convertToCbz = true }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, convert.StatusCode);
+            Assert.Contains("read-only", JsonNode.Parse(await convert.Content.ReadAsStringAsync(Ct))!["message"]!.GetValue<string>(), StringComparison.Ordinal);
+        }
+
+        // writable again: the problem is gone and the next scan stores the CBZs as books of the target
+        (await admin.PatchAsJsonAsync($"/api/v1/libraries/{target}", new { writable = true }, Ct)).EnsureSuccessStatusCode();
+        Assert.Empty((await OverviewAsync(admin))["targetProblems"]!.AsArray());
+        (await admin.PostAsync($"/api/v1/libraries/{source}/scan", null, Ct)).EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(server);
+        Assert.Equal(["Saga 1.cbz", "Saga 2.cbz"], Directory.GetFiles(targetRoot, "*.cbz", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
+    }
 }

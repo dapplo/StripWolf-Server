@@ -18,6 +18,10 @@
         {
             <p class="notice" role="status" data-testid="convert-on-scan-off">@Text.ConvertOnScanOff</p>
         }
+        @foreach (var problem in _overview.TargetProblems)
+        {
+            <p class="notice warn" role="status" data-testid="conversion-target-problem"><a href="admin/libraries">@problem.LibraryName</a>: @problem.Reason</p>
+        }
         @if (_overview.NotPreConverted > 0)
         {
             <p class="notice warn" role="status" data-testid="not-pre-converted">@Text.NotPreConverted(_overview.NotPreConverted)</p>

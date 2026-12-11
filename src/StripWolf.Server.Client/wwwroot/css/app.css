@@ -161,6 +161,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
 .field input, .field select, .field textarea { width: 100%; }
 .field .hint, fieldset > .hint { font-size: .8rem; color: var(--text-muted); }
 fieldset > .hint { display: block; margin: -4px 0 6px; }
+.field .hint.warn, fieldset .hint.warn { display: block; color: var(--accent-strong); font-weight: 500; margin: 2px 0 0; }
 .field-row { display: flex; gap: 8px; align-items: center; }
 .field-row > input, .field-row > select, .field-row > textarea { flex: 1; min-width: 0; }
 .check { display: flex; gap: 8px; align-items: center; margin: 6px 0; cursor: pointer; }
