@@ -41,6 +41,9 @@ public static class Composition
     public static WebApplicationBuilder AddStripWolf(this WebApplicationBuilder builder)
     {
         var options = builder.Configuration.GetSection(StripWolfOptions.Section).Get<StripWolfOptions>() ?? new StripWolfOptions();
+        // A relative data folder is relative to the content root: the binary's folder when published (data/ next to the
+        // executable, whatever the working directory), the working directory under dotnet run
+        options.DataPath = Path.GetFullPath(options.DataPath, builder.Environment.ContentRootPath);
         var services = builder.Services;
         if (builder.Environment.IsDevelopment())
         {
@@ -202,6 +205,7 @@ public static class Composition
         var services = app.Services;
         _ = services.GetRequiredService<Database>();
         _ = services.GetRequiredService<ServerSecret>();
+        app.Logger.LogInformation("StripWolf Server {Version}, data folder {DataPath}", UserEndpoints.Version, services.GetRequiredService<ServerPaths>().DataPath);
         await services.GetRequiredService<UserAdministration>().CreateConfiguredAdminAsync(app.Lifetime.ApplicationStopping);
         if (!PdfService.IsAvailable)
         {

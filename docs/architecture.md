@@ -367,7 +367,9 @@ cancellation (a closed connection stops the work) and `PdfRenderTimeoutSeconds`.
 never decoded. At most two documents stay open (closed after 60 s idle, or after 48 MB of image data was read through them,
 because PDFium keeps loaded data until the document closes). The bindings (`Core/Pdf/PdfiumNative.cs`) are source-generated
 `LibraryImport`s (Native AOT safe); `libpdfium.so` comes from the NuGet package `bblanchon.PDFium.Linux` (linux-x64 and
-linux-arm64, glibc, needs only libc, libm, libpthread and libgcc_s) and is published next to the binary.
+linux-arm64, glibc, needs only libc, libm, libpthread and libgcc_s) and is published next to the binary; the standalone
+downloads for Windows and macOS (`docs/install.md`) take `pdfium.dll`/`libpdfium.dylib` from `bblanchon.PDFium.Win32`/`macOS` of
+the same version (`Core.csproj` restores only the package of the target operating system).
 `StripWolf.Server --self-check` renders a built-in PDF page; the Dockerfile runs it in the final image. PDFium runs in the server
 process: a crash in it (malformed input that its own checks miss) would end the process; the container restarts it.
 

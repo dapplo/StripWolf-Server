@@ -9,7 +9,10 @@ public sealed class StripWolfOptions
     /// <summary>The configuration section name</summary>
     public const string Section = "StripWolf";
 
-    /// <summary>Folder of <c>stripwolf.db</c>, <c>thumbnails/</c> and <c>secret.key</c>; created when missing</summary>
+    /// <summary>
+    /// Folder of <c>stripwolf.db</c>, <c>thumbnails/</c> and <c>secret.key</c>; created when missing. A relative path is relative to
+    /// the content root (the executable's folder when published, see <c>Program.cs</c>)
+    /// </summary>
     public string DataPath { get; set; } = "./data";
 
     /// <summary>Creates the first admin on an empty database (together with <see cref="AdminPassword"/>)</summary>
