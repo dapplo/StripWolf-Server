@@ -1,6 +1,7 @@
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using StripWolf.Server.Core.Images;
+using StripWolf.Server.Core.Threading;
 
 namespace StripWolf.Server.Tests.Core;
 
@@ -267,16 +268,31 @@ public class ImageServiceTests
     {
         using var service = new ImageService(new ImageServiceOptions { MaxConcurrency = 1 });
         var gate = new BlockingStream(CoreTestFiles.Jpeg(10, 10));
-        var first = service.ConvertAsync(gate, Stream.Null, ImageTargetFormat.Png, Token);
+        var first = service.ConvertAsync(gate, Stream.Null, ImageTargetFormat.Png, Token, WorkPriority.Background);
         await gate.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), Token);
 
-        // The only slot is busy: a second call waits and can be cancelled while waiting
+        // The only background slot is busy: more background work waits and can be cancelled while waiting
         using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ConvertAsync(new MemoryStream(CoreTestFiles.Jpeg(4, 4)), Stream.Null, ImageTargetFormat.Png, cancel.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ConvertAsync(new MemoryStream(CoreTestFiles.Jpeg(4, 4)), Stream.Null,
+            ImageTargetFormat.Png, cancel.Token, WorkPriority.Background));
+
+        // a request takes the slot reserved for requests and does not wait for the background work
+        await service.ConvertAsync(new MemoryStream(CoreTestFiles.Jpeg(4, 4)), Stream.Null, ImageTargetFormat.Png, Token)
+            .WaitAsync(TimeSpan.FromSeconds(10), Token);
+
+        // the reserved slot is busy too: a second request waits
+        var second = new BlockingStream(CoreTestFiles.Jpeg(10, 10));
+        var blocked = service.ConvertAsync(second, Stream.Null, ImageTargetFormat.Png, Token);
+        await second.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), Token);
+        using var cancel2 = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ConvertAsync(new MemoryStream(CoreTestFiles.Jpeg(4, 4)), Stream.Null,
+            ImageTargetFormat.Png, cancel2.Token));
 
         gate.Release.SetResult();
+        second.Release.SetResult();
         await first;
-        await service.ConvertAsync(new MemoryStream(CoreTestFiles.Jpeg(4, 4)), Stream.Null, ImageTargetFormat.Png, Token);
+        await blocked;
+        await service.ConvertAsync(new MemoryStream(CoreTestFiles.Jpeg(4, 4)), Stream.Null, ImageTargetFormat.Png, Token, WorkPriority.Background);
     }
 
     [Fact]

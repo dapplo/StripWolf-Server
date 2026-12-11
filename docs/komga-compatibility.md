@@ -173,6 +173,50 @@ read them; the browser's library editor offers only the ones that do something.
 | `GET /api/v2/authors`, `/api/v2/authors/names`, `/api/v2/authors/roles` | `AuthorsAsync` | done | paged in the host (at most 10 000 authors), `search` (contains), `role`, `library_id`, `collection_id`, `series_id`, `readlist_id`; the other v2 referential lists (`/api/v2/genres` ...) are todo |
 | OPDS | - | later | |
 
+## Server-sent events
+
+`GET /sse/v1/events` (`text/event-stream`), authenticated like every endpoint, implemented in `Endpoints/SseEndpoints.cs` and
+`Events/EventHub.cs` (design and limits: `docs/architecture.md`, "Live updates"). Event names and JSON payloads are Komga's
+(`SseController`, `interfaces/sse/dto`), DTOs in `Contracts/Komga/SseDtos.cs`:
+
+| Event | Data | State |
+|---|---|---|
+| `LibraryAdded`, `LibraryChanged`, `LibraryDeleted` | `{libraryId}` | done (create, update, delete through the API) |
+| `SeriesAdded`, `SeriesChanged`, `SeriesDeleted` | `{seriesId, libraryId}` | done |
+| `BookAdded`, `BookChanged`, `BookDeleted` | `{bookId, seriesId, libraryId}` | done (`seriesId` is `""` for a book whose row is gone) |
+| `ReadProgressChanged`, `ReadProgressDeleted` | `{bookId, userId}` | done, only to that user |
+| `ReadProgressSeriesChanged` | `{seriesId, userId}` | done, only to that user |
+| `ReadProgressSeriesDeleted` | `{seriesId, userId}` | not sent: a series whose progress was removed gets `ReadProgressSeriesChanged` |
+| `CollectionAdded`, `CollectionChanged`, `CollectionDeleted` | `{collectionId, seriesIds}` | done |
+| `ReadListAdded`, `ReadListChanged`, `ReadListDeleted` | `{readListId, bookIds}` | done |
+| `TaskQueueStatus` | `{count, countByType}` | done, admins only; type names without `Task` (`ScanLibrary`, `AnalyzeSeries`, `HashLibrary`, ...) |
+| `SessionExpired` | `{userId}` | done, only to that user; the stream ends after it |
+| `StripWolfScanProgress` | `ScanProgressDto` (`docs/stripwolf-api.md`, "Task progress") | **StripWolf addition**, admins only (see below) |
+| `BookImported` | `{bookId, sourceFile, success, message}` | not sent (Komga's book import has no counterpart; uploads produce `BookAdded`) |
+| `ThumbnailBookAdded/Deleted`, `ThumbnailSeriesAdded/Deleted`, `ThumbnailSeriesCollectionAdded/Deleted`, `ThumbnailReadListAdded/Deleted` | | not sent: a cover change is a `BookChanged`/`SeriesChanged` (collections and read lists: `...Changed`) |
+
+Deliberate differences:
+
+- **Filtered by access.** Komga sends every library, series, book, collection and read list event to every user. Here a user
+  gets only events about what they can see (libraries, content restrictions, ignored files); collection and read list events
+  carry only the visible ids.
+- **Coalesced.** Events are sent at most once a second per stream; when one second holds more than 50 events for a stream, book
+  events become one `SeriesChanged` per series and, if still too many, series events one `LibraryChanged` per library. A client
+  should treat every event as "reload this" (as Komga's web client does), not count on one event per book.
+- **`TaskQueueStatus`** is sent when the count changes (at most once a second) and when an admin connects; Komga sends it every
+  10 seconds. Komga counts its many small tasks; a scan here is one `ScanLibrary` task.
+- **Keep-alive** is a comment every 30 seconds (Komga: every 15); a comment `:open` starts the stream. Streams end after an hour
+  and when the user's credentials, roles or access change (`SessionExpired` first); a client reconnects.
+- **Limits**: 4 open streams per user and 64 in total (`StripWolf:EventStreamsPerUser`, `EventStreamsTotal`); more answer 429.
+- Each event is `event:<name>` and one `data:<json>` line, as Spring writes them.
+- **Added event `StripWolfScanProgress`** (admins who can see the library, like `TaskQueueStatus`): the progress of a library scan or
+  analysis, about once a second while it runs and once when it ends. Komga has no such event. It is safe for Komga clients
+  because every Komga event is a *named* event: an `EventSource` delivers a named event only to listeners registered for that
+  name (`onmessage` gets only unnamed events, whose type is `message`), and Komga's web client registers one listener per Komga
+  event name, so a name it does not know is dropped by the browser; a client that parses the stream itself sees an unknown
+  `event:` name and, like Komga's own clients, has no handler for it. The `StripWolf` prefix keeps it from clashing with a
+  future Komga event.
+
 ## StripWolf extensions (`/api/stripwolf/v1/`)
 
 | Endpoint | Contracts/Data | Endpoint |
@@ -188,6 +232,7 @@ read them; the browser's library editor offers only the ones that do something.
 | `GET ignored`, `GET ignored/summary`, `POST`/`DELETE ignored/{id}/include`, `POST`/`DELETE books/{id}/ignore` | `IgnoredFileDto`, `IgnoredSummaryDto`, `IgnoredFileRepository` | done (admins) |
 | `POST pairing`, `GET`/`DELETE pairing/{id}`, `POST pairing/redeem` (anonymous) | `PairingDto`, `PairingStatusDto`, `PairingResultDto`, `PairingRepository`, host `PairingCodes`, `ShortCodeGuard` | done |
 | `GET conversions`, `POST conversions/{bookId}` | `ConversionOverviewDto`, `ConversionService.GetOverviewAsync`, `ConvertNowAsync` | done (admins) |
+| `GET tasks/progress` | `TasksProgressDto`, `ScanProgressDto`, host `ScanProgressTracker` | done (admins; also the event `StripWolfScanProgress`) |
 | `GET books/{id}/file`, `DELETE books/{id}` | `BookFileStateDto`, `UploadRepository.GetFileStateAsync`, `DeleteBookAsync` | done |
 | `GET books/{id}/file?format=cbz`, `GET`/`POST books/{id}/conversion` | `ConversionStatusDto`, host `ConversionService` | done (the download and `POST` need `FILE_DOWNLOAD`) |
 | `POST users/me/logout-everywhere` | `UserRepository` (security stamp) | done (`docs/api-auth.md`) |

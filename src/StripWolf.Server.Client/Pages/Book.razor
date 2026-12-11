@@ -23,7 +23,7 @@ else
     </nav>
     <div class="detail">
         <div class="cover">
-            <img src="@($"api/v1/books/{Esc(_book.Id)}/thumbnail")" alt="@Text.CoverOf(m.Title)" width="200" height="300" decoding="async" />
+            <img src="@Live.Cover("books", _book.Id)" alt="@Text.CoverOf(m.Title)" width="200" height="300" decoding="async" />
             @if (_book.ReadProgress is { Completed: false } rp && pages > 0)
             {
                 <progress max="@pages" value="@rp.Page" aria-label="@Text.ProgressText(rp.Page, pages)"></progress>
@@ -286,6 +286,24 @@ else
     private bool IsSolid => _book is { Media.Solid: true };
 
     private StripWolf.Server.Contracts.StripWolf.ConversionStatusDto? _conversion;
+
+    protected override void OnInitialized()
+    {
+        // the book changed (analysis, metadata, progress from another device, deleted): show its current state
+        OnLiveChange(async change =>
+        {
+            if (_book is not null && (change.All || change.Books.Contains(Id)))
+            {
+                var token = Token;
+                var book = await Api.BookAsync(Id, token);
+                if (!token.IsCancellationRequested)
+                {
+                    _book = book;
+                    _notFound = book is null;
+                }
+            }
+        });
+    }
 
     protected override async Task OnParametersSetAsync()
     {

@@ -625,8 +625,62 @@ public static class Text
     };
     public static string DateAndTime(System.DateTime value) => value.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
 
+    // scan progress (administration)
+    public static string ScanKind(string kind) => kind switch
+    {
+        "DEEP_SCAN" => "Deep scan",
+        "ANALYZE" => "Analysis",
+        _ => "Scan",
+    };
+    public static string ScanPhase(string phase) => phase switch
+    {
+        "DISCOVERING" => "Looking for files",
+        "COMPARING" => "Comparing with the database",
+        "ANALYZING" => "Analyzing books and making covers",
+        "FINISHING" => "Finishing",
+        "DONE" => "Done",
+        "FAILED" => "Failed",
+        "CANCELLED" => "Stopped",
+        _ => phase,
+    };
+    private static string N(long n) => n.ToString("N0", CultureInfo.InvariantCulture);
+    public static string FilesFound(int n) => n == 1 ? "1 file found" : $"{N(n)} files found";
+    public static string FilesCompared(int done, int total) => $"{N(done)} of {N(total)} files compared";
+    public static string BooksOf(int done, int total) => $"{N(done)} of {N(total)} books";
+    public static string BooksAnalyzed(int n) => n == 1 ? "1 book analyzed" : $"{N(n)} books analyzed";
+    public const string TotalUnknown = "total not known yet";
+    public static string Speed(double? booksPerSecond, double? bytesPerSecond) => booksPerSecond is not { } books
+        ? "measuring speed…"
+        : (books >= 10 ? books.ToString("0", CultureInfo.InvariantCulture) : books.ToString("0.#", CultureInfo.InvariantCulture)) + " books/s"
+          + (bytesPerSecond is { } bytes and > 0 ? " · " + Bytes((long)bytes) + "/s" : "");
+    public static string Duration(double seconds) => Math.Round(seconds) switch
+    {
+        < 1 => "under a second",
+        < 60 and var s => $"{s.ToString(CultureInfo.InvariantCulture)} s",
+        < 3600 and var s => $"{Math.Floor(s / 60).ToString(CultureInfo.InvariantCulture)} min {(s % 60).ToString("00", CultureInfo.InvariantCulture)} s",
+        var s => $"{Math.Floor(s / 3600).ToString(CultureInfo.InvariantCulture)} h {Math.Floor(s % 3600 / 60).ToString("00", CultureInfo.InvariantCulture)} min",
+    };
+    public static string TimeLeft(double seconds) => seconds < 5 ? "almost done" : $"about {Duration(seconds)} left";
+    public static string Elapsed(double seconds) => $"running for {Duration(seconds)}";
+    public static string FinishedIn(string phase, double seconds) => $"{ScanPhase(phase)} in {Duration(seconds)}";
+    public const string ScanThrottled = "Slowed down while someone reads";
+    public const string ScanThrottledHint = "Someone is reading, so the scan analyzes one book at a time; it speeds up again when they pause.";
+    public static string ScanAdded(int n) => $"{N(n)} new";
+    public static string ScanChanged(int n) => $"{N(n)} changed";
+    public static string ScanRemoved(int n) => $"{N(n)} removed";
+    public static string ScanSeriesRemoved(int n) => n == 1 ? "1 series removed" : $"{N(n)} series removed";
+    public static string ScanErrors(int n) => n == 1 ? "1 error" : $"{N(n)} errors";
+    public static string ConversionsPending(int waiting, bool running) => (waiting + (running ? 1 : 0)) switch
+    {
+        0 => "",
+        1 => "1 book is being converted to CBZ.",
+        var n => $"{N(n)} books are converted to CBZ, one at a time.",
+    };
+    public const string LastScan = "Last";
+
     // ignored files (administration)
     public const string IgnoredFiles = "Ignored files";
+    public static string TasksRunning(int n) => n == 1 ? "1 background task (scan, analysis) queued or running" : $"{n} background tasks (scan, analysis) queued or running";
     public static string IgnoredAttention(int n) => n == 1 ? "1 file needs a look" : $"{n} files need a look";
     public const string IgnoredIntro = "Files the server keeps out of the comic catalogue (text books, files an admin ignored), and files that need a decision: PDFs it could not classify and files it could not read. Readers never see the ignored ones.";
     public const string Library = "Library";

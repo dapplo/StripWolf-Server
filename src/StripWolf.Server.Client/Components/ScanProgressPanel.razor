@@ -1,0 +1,68 @@
+@using StripWolf.Server.Contracts.StripWolf
+@using StripWolf.Server.Client.Logic
+
+@* The progress of one library scan or analysis (running, or the last one finished), from LiveUpdates.Scans *@
+<div class="scan-progress @(Scan.Running ? "running" : "ended")" data-testid="scan-progress" data-phase="@Scan.Phase">
+    <div class="scan-progress-head">
+        <strong>@(Scan.Running ? Text.ScanKind(Scan.Kind) : Text.LastScan + " " + Text.ScanKind(Scan.Kind).ToLowerInvariant())</strong>
+        <span class="@(Scan.Phase == ScanPhases.Failed ? "error-text" : "muted")" data-testid="scan-phase">
+            @(Scan.Running ? Text.ScanPhase(Scan.Phase) : Text.FinishedIn(Scan.Phase, Scan.ElapsedSeconds))
+        </span>
+        @if (Scan.Throttled)
+        {
+            <span class="chip warn" title="@Text.ScanThrottledHint" data-testid="scan-throttled"><Icon Name="pause" /> @Text.ScanThrottled</span>
+        }
+    </div>
+    @if (Scan.Running)
+    {
+        var bar = ScanProgressView.Bar(Scan);
+        <progress max="@(bar?.Max)" value="@(bar?.Value)" aria-label="@Text.ScanPhase(Scan.Phase)"></progress>
+        <div class="scan-progress-line">
+            @switch (Scan.Phase)
+            {
+                case ScanPhases.Discovering:
+                    <span data-testid="scan-count">@Text.FilesFound(Scan.FilesFound)</span>
+                    <span class="muted">@Text.TotalUnknown</span>
+                    break;
+                case ScanPhases.Comparing:
+                    <span data-testid="scan-count">@Text.FilesCompared(Scan.FilesCompared, Scan.FilesFound)</span>
+                    break;
+                case ScanPhases.Analyzing:
+                    <span data-testid="scan-count"><strong>@Text.BooksOf(Scan.BooksDone, Scan.BooksTotal ?? 0)</strong>@if (ScanProgressView.Percent(Scan) is { } percent) { <span class="muted"> (@percent%)</span> }</span>
+                    <span data-testid="scan-speed">@Text.Speed(Scan.BooksPerSecond, Scan.BytesPerSecond)</span>
+                    @if (Scan.EtaSeconds is { } eta)
+                    {
+                        <span data-testid="scan-eta">@Text.TimeLeft(eta)</span>
+                    }
+                    break;
+                default:
+                    <span data-testid="scan-count">@Text.BooksAnalyzed(Scan.BooksDone)</span>
+                    break;
+            }
+            <span class="muted">@Text.Elapsed(Scan.ElapsedSeconds)</span>
+        </div>
+    }
+    <ul class="chips scan-counts" data-testid="scan-counts">
+        @if (Scan.Kind != ScanKinds.Analyze)
+        {
+            <li class="chip">@Text.FilesFound(Scan.FilesFound)</li>
+        }
+        @if (Scan.BooksAdded > 0) { <li class="chip tag-ok" data-testid="scan-added">@Text.ScanAdded(Scan.BooksAdded)</li> }
+        @if (Scan.BooksChanged > 0) { <li class="chip">@Text.ScanChanged(Scan.BooksChanged)</li> }
+        @if (Scan.BooksDeleted > 0) { <li class="chip">@Text.ScanRemoved(Scan.BooksDeleted)</li> }
+        @if (Scan.SeriesDeleted > 0) { <li class="chip">@Text.ScanSeriesRemoved(Scan.SeriesDeleted)</li> }
+        @if (!Scan.Running && Scan.BooksDone > 0)
+        {
+            <li class="chip" data-testid="scan-analyzed">@Text.BooksAnalyzed(Scan.BooksDone)</li>
+            @if (Scan.BooksPerSecond is { } speed)
+            {
+                <li class="chip" data-testid="scan-average-speed"><span class="count">@Text.Speed(speed, Scan.BytesPerSecond)</span></li>
+            }
+        }
+        @if (Scan.Errors > 0) { <li class="chip error-text" data-testid="scan-errors">@Text.ScanErrors(Scan.Errors)</li> }
+    </ul>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ScanProgressDto Scan { get; set; } = default!;
+}

@@ -50,6 +50,20 @@ step('create-library-and-scan', async (state) => {
   await page.getByRole('dialog').getByTestId('convert-no-target').getByText('There is no writable library').waitFor();
   assert.equal(await page.getByRole('dialog').getByTestId('convert-target').count(), 0);
   await convert.uncheck();
+  // record what the scan progress shows while the scan runs (the panel under the library, the badge in the navigation)
+  await page.evaluate(() => {
+    const seen = window.__scanSeen = { phases: [], counts: [], badge: false };
+    const look = () => {
+      for (const panel of document.querySelectorAll('[data-testid=scan-progress]')) {
+        const phase = panel.dataset.phase;
+        if (seen.phases[seen.phases.length - 1] !== phase) seen.phases.push(phase);
+        const count = panel.querySelector('[data-testid=scan-count]')?.textContent.trim();
+        if (count && seen.counts[seen.counts.length - 1] !== count) seen.counts.push(count);
+      }
+      if (document.querySelector('[data-testid=scan-badge]')) seen.badge = true;
+    };
+    new MutationObserver(look).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+  });
   const started = Date.now();
   const [created] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
@@ -68,12 +82,33 @@ step('create-library-and-scan', async (state) => {
   timings.scanMs = Date.now() - started;
   const books = (await api(page, 'GET', `/api/v1/books?library_id=${state.libraryId}&unpaged=true`)).json.content;
   const manual = books.find((b) => b.name === 'Manual');
-  allow(404, new RegExp(`^/api/v1/(books/${manual.id}|series/${manual.seriesId})/thumbnail$`));
+  // (?v=N: the cover URL the client uses after a live update of that book or series)
+  allow(404, new RegExp(`^/api/v1/(books/${manual.id}|series/${manual.seriesId})/thumbnail(\\?v=\\d+)?$`));
   const statuses = Object.fromEntries(books.map((b) => [b.name, b.media.status]));
   assert.equal(statuses['Manual'], 'ERROR'); // PDFium reads it: a PDF without pages
   assert.equal(statuses['Fixture 01'], 'READY');
   assert.equal(statuses['Fixture 02'], 'READY');
   assert.equal(books.filter((b) => b.media.status === 'READY').length, EXPECTED_BOOKS - 1);
+
+  // the scan's progress: seen while it ran, and its result once it ended (live from StripWolfScanProgress)
+  const panel = page.getByTestId('scan-progress');
+  await panel.and(page.locator('[data-phase=DONE]')).waitFor({ timeout: 15000 });
+  const seen = await page.evaluate(() => window.__scanSeen);
+  // (this scan takes well under a second: the running view is checked in the step 'scan-progress')
+  assert.equal(seen.phases[seen.phases.length - 1], 'DONE', JSON.stringify(seen));
+  await panel.getByText(/^Last scan$/).waitFor();
+  await panel.getByTestId('scan-phase').getByText(/^Done in /).waitFor();
+  const counts = await panel.getByTestId('scan-counts').innerText();
+  assert.match(counts, new RegExp(`${EXPECTED_BOOKS} files found`));
+  assert.match(counts, new RegExp(`${EXPECTED_BOOKS} new`));
+  assert.match(counts, new RegExp(`${EXPECTED_BOOKS} books analyzed`));
+  assert.match(counts, /1 error/); // the PDF without pages
+  assert.equal(await page.getByTestId('scan-badge').count(), 0);
+  const progress = (await api(page, 'GET', '/api/stripwolf/v1/tasks/progress')).json;
+  const scan = progress.scans.find((s) => s.libraryId === state.libraryId);
+  assert.equal(scan.phase, 'DONE');
+  assert.equal(scan.booksDone, EXPECTED_BOOKS);
+  assert.equal(scan.booksAdded, EXPECTED_BOOKS);
   await shot(page, 'admin-libraries');
 });
 
@@ -304,6 +339,7 @@ step('comicinfo-reader', async (state) => {
   await page.goto(`/book/${book.id}/read?page=1`);
   await page.locator('.viewport .page-img').first().waitFor();
   await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'first page');
+  await waitFor(async () => (await readerState(page)).label === '1 / 18', 'the reader listens for keys');
   // bookmarks: marks on the slider (positioned by reader.js) and a jump list
   assert.equal(await page.locator('.bm-mark').count(), 3);
   await waitFor(() => page.evaluate(() => [...document.querySelectorAll('.bm-mark')].every((m) => m.style.getPropertyValue('--pos') !== '')), 'marks placed');
@@ -378,9 +414,11 @@ step('comicinfo-reader', async (state) => {
 
 async function readerState(page) {
   return page.evaluate(() => {
-    const visible = [...document.querySelectorAll('.viewport .page-img')].map((img) => Number(img.dataset.page));
-    // no label until the reader listens for keys, so a wait for a label also waits for that
-    const label = document.querySelector('[data-keys="on"]') ? document.querySelector('.page-no')?.textContent?.trim() : undefined;
+    // nothing until the reader listens for keys, so every wait for pages or a label also waits for that (the first page may be on
+    // screen before: a key pressed then would be lost)
+    const keys = document.querySelector('[data-keys="on"]') !== null;
+    const visible = keys ? [...document.querySelectorAll('.viewport .page-img')].map((img) => Number(img.dataset.page)) : [];
+    const label = keys ? document.querySelector('.page-no')?.textContent?.trim() : undefined;
     return { visible, label };
   });
 }
@@ -756,7 +794,7 @@ step('restricted-user', async (state) => {
     page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
     page.getByRole('button', { name: 'Create' }).click(),
   ]);
-  const kidsLibrary = (await created.json()).id;
+  const kidsLibrary = state.kidsLibrary = (await created.json()).id;
   await waitFor(async () => {
     const books = (await api(page, 'GET', `/api/v1/books?library_id=${kidsLibrary}&unpaged=true`)).json?.content ?? [];
     return books.length === 2 && books.every((b) => b.media.status === 'READY');
@@ -1374,6 +1412,113 @@ step('library-convert', async (state) => {
   const again = (await api(page, 'GET', `/api/v1/books?library_id=${state.uploadsLibrary}&unpaged=true`)).json.content
     .filter((b) => b.name.startsWith('Paper Planes'));
   assert.deepEqual(again.map((b) => b.id).sort(), converted.map((b) => b.id).sort());
+});
+
+step('live-updates', async (state) => {
+  // a book that appears during a session shows up without a reload: for the admin and for the child who may see the library
+  const page = state.page;
+  const series = (await api(page, 'GET', `/api/v1/series?library_id=${state.kidsLibrary}&unpaged=true`)).json.content[0];
+  const books = 'section[aria-labelledby=books-head] .card';
+  const opened = [];
+  const kidPage = await newPage(state.browser, 'kid-live');
+  await signIn(kidPage, reader);
+  for (const p of [page, kidPage]) {
+    const stream = p.waitForResponse((r) => r.url().endsWith('/sse/v1/events') && r.status() === 200);
+    await p.goto(`/series/${series.id}`);
+    await stream;
+    await p.locator(books).nth(1).waitFor();
+    assert.equal(await p.locator(books).count(), 2);
+    await p.evaluate(() => { window.__noReload = true; });
+    opened.push(p);
+  }
+  const file = path.join(kidsRoot, 'Little Wolf', 'Little Wolf 03.cbz');
+  fs.copyFileSync(path.join(kidsRoot, 'Little Wolf', 'Little Wolf 02.cbz'), file);
+  const started = Date.now();
+  assert.equal((await api(page, 'POST', `/api/v1/libraries/${state.kidsLibrary}/scan`)).status, 202);
+  for (const p of opened) {
+    await waitFor(async () => (await p.locator(books).count()) === 3, 'the new book on the open series page', 30000);
+    assert.equal(await p.evaluate(() => window.__noReload), true, 'the page was not reloaded');
+  }
+  timings.liveUpdateMs = Date.now() - started;
+  await waitFor(() => imagesLoaded(page, `${books} .cover img`), 'the new book\'s cover');
+  await shot(page, 'live-update');
+  // and gone again when the file goes and the trash is emptied (a scan only marks the book deleted, as Komga)
+  fs.unlinkSync(file);
+  await api(page, 'POST', `/api/v1/libraries/${state.kidsLibrary}/scan`);
+  await waitFor(async () => (await api(page, 'GET', `/api/v1/series/${series.id}/books?unpaged=true`)).json.content.some((b) => b.deleted), 'the book marked deleted');
+  await api(page, 'POST', `/api/v1/libraries/${state.kidsLibrary}/empty-trash`);
+  await waitFor(async () => (await page.locator(books).count()) === 2, 'the removed book gone from the open series page', 30000);
+  await kidPage.context().close();
+});
+
+step('scan-progress', async (state) => {
+  // a scan large enough to watch: 900 books (hard links of the generated comics, so no disk space), while a child reads
+  // (one book at a time this takes about ten seconds here)
+  const page = state.page;
+  const bulkRoot = path.join(path.dirname(path.resolve(libraryRoot)), 'bulk');
+  const sources = fs.readdirSync(libraryRoot, { recursive: true }).filter((f) => f.endsWith('.cbz')).map((f) => path.join(libraryRoot, f));
+  const total = 900;
+  for (let i = 0; i < total; i++) {
+    const folder = path.join(bulkRoot, `Bulk ${String(Math.floor(i / 20) + 1).padStart(2, '0')}`);
+    fs.mkdirSync(folder, { recursive: true });
+    fs.linkSync(sources[i % sources.length], path.join(folder, `Bulk ${String(i + 1).padStart(3, '0')}.cbz`));
+  }
+  const kidPage = await newPage(state.browser, 'kid-reading');
+  await signIn(kidPage, reader);
+  await page.goto('/admin/libraries');
+  await page.getByRole('heading', { name: 'Manage libraries' }).waitFor();
+
+  // reading: one request after another keeps the server interactive, so the scan analyzes one book at a time
+  let reading = true;
+  const readLoop = (async () => {
+    while (reading) {
+      await api(kidPage, 'GET', '/api/v1/books?size=1').catch(() => {});
+      await kidPage.waitForTimeout(150).catch(() => {});
+    }
+  })();
+  try {
+    const created = await api(page, 'POST', '/api/v1/libraries', { name: 'Bulk', root: bulkRoot });
+    assert.equal(created.status, 200);
+    state.bulkLibrary = created.json.id;
+    await page.locator('#main').getByRole('link', { name: 'Bulk' }).waitFor();
+    const panel = page.locator('section', { has: page.getByRole('link', { name: 'Bulk' }) }).getByTestId('scan-progress');
+    await panel.and(page.locator('[data-phase=ANALYZING]')).waitFor({ timeout: 30000 });
+    await panel.getByTestId('scan-count').getByText(new RegExp(`of ${total} books`)).waitFor();
+    await panel.getByTestId('scan-throttled').getByText('Slowed down while someone reads').waitFor({ timeout: 10000 });
+    // the endpoint agrees (asked while the panel shows the analysis, so the scan still runs)
+    const running = (await api(page, 'GET', '/api/stripwolf/v1/tasks/progress')).json.scans.find((s) => s.libraryId === state.bulkLibrary);
+    assert.equal(running.running, true, JSON.stringify(running));
+    assert.equal(running.booksTotal, total);
+    assert.equal(running.throttled, true, JSON.stringify(running));
+    await panel.getByTestId('scan-speed').getByText(/books\/s/).waitFor({ timeout: 10000 });
+    await panel.getByTestId('scan-eta').getByText(/left|almost done/).waitFor({ timeout: 10000 });
+    assert.match(await panel.getByTestId('scan-counts').innerText(), new RegExp(`${total} files found`));
+    assert.match(await panel.getByTestId('scan-counts').innerText(), new RegExp(`${total} new`));
+    // the navigation carries the percentage instead of the task count
+    await page.getByTestId('scan-badge').getByText(/^\d+%$/).waitFor();
+    const value = Number(await panel.locator('progress').getAttribute('value'));
+    assert.ok(value >= 0 && value < total, `the bar: ${value}`);
+    await shot(page, 'scan-progress');
+  } finally {
+    reading = false;
+    await readLoop;
+  }
+  // without the reader it speeds up and ends; the panel keeps the result
+  const panel = page.locator('section', { has: page.getByRole('link', { name: 'Bulk' }) }).getByTestId('scan-progress');
+  await panel.and(page.locator('[data-phase=DONE]')).waitFor({ timeout: 120000 });
+  await panel.getByTestId('scan-phase').getByText(/^Done in /).waitFor();
+  const counts = await panel.getByTestId('scan-counts').innerText();
+  assert.match(counts, new RegExp(`${total} files found`));
+  assert.match(counts, new RegExp(`${total} new`));
+  assert.match(counts, new RegExp(`${total} books analyzed`));
+  assert.doesNotMatch(counts, /error/);
+  assert.equal(await panel.getByTestId('scan-throttled').count(), 0);
+  await waitFor(async () => (await page.getByTestId('scan-badge').count()) === 0, 'the navigation badge gone');
+  await shot(page, 'scan-progress-done');
+
+  await kidPage.context().close();
+  assert.equal((await api(page, 'DELETE', `/api/v1/libraries/${state.bulkLibrary}`)).status, 204);
+  fs.rmSync(bulkRoot, { recursive: true, force: true });
 });
 
 step('sign-out', async (state) => {

@@ -124,7 +124,9 @@ public sealed class PdfService : IDisposable
             await destination.WriteAsync(image.Jpeg, cancellationToken).ConfigureAwait(false);
             return true;
         }
-        await _images.EncodeAsJpegAsync(image, jpegQuality, destination, cancellationToken).ConfigureAwait(false);
+        // covers and conversions take the image workers' background slots, a reader's page an interactive one
+        await _images.EncodeAsJpegAsync(image, jpegQuality, destination, cancellationToken,
+            priority == PdfPriority.Interactive ? Threading.WorkPriority.Interactive : Threading.WorkPriority.Background).ConfigureAwait(false);
         return false;
     }
 

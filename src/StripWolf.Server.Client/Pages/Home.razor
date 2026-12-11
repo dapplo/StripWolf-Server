@@ -85,6 +85,14 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        // new books, progress from another device: the shelves follow (without the skeletons)
+        OnLiveChange(change => change.TouchesContent() ? LoadAsync() : Task.CompletedTask);
+        await LoadAsync();
+        _loading = false;
+    }
+
+    private async Task LoadAsync()
+    {
         var token = Token;
         // all five in parallel; one failing shelf does not hide the others
         var keep = Load(() => Api.BooksListAsync(new SearchBody().Is("readStatus", "IN_PROGRESS").ToJson(), 0, ShelfSize, "readProgress.readDate,desc", token));
@@ -97,7 +105,6 @@ else
         _latestBooks = await latest;
         _newSeries = await added;
         _updatedSeries = await updated;
-        _loading = false;
     }
 
     private async Task<IReadOnlyList<T>> Load<T>(Func<Task<KomgaPage<T>>> call)

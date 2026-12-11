@@ -8,7 +8,7 @@ using StripWolf.Server.Reading;
 namespace StripWolf.Server.Scanning;
 
 /// <summary>The single background worker: runs queued tasks one at a time until shutdown (cancellation stops the running task)</summary>
-public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, SyncRepository sync, Database database, IdleTrimmer trimmer, IServiceProvider services,
+public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, SyncRepository sync, Database database, ServerActivity activity, IServiceProvider services,
     ILogger<TaskWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -24,7 +24,7 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, SyncRepo
             {
                 break;
             }
-            using var work = trimmer.Begin();
+            using var work = activity.Begin();
             try
             {
                 await RunAsync(task, stoppingToken);
@@ -39,7 +39,7 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, SyncRepo
             }
             finally
             {
-                queue.Done();
+                queue.Done(task);
             }
         }
     }

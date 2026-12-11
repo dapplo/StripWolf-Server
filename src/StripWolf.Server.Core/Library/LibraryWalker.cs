@@ -68,6 +68,11 @@ public sealed class LibraryWalkerOptions
     /// <c>importLocalArtwork</c>. Same safety rules as books (no dot files, links only inside the root); nothing is opened.
     /// </summary>
     public bool CollectArtwork { get; init; }
+
+    /// <summary>
+    /// Called with the number of book files of each folder that has some, as the walk goes (scan progress); must return at once.
+    /// </summary>
+    public Action<int>? BooksFound { get; init; }
 }
 
 /// <summary>
@@ -196,6 +201,7 @@ public static class LibraryWalker
                 continue;
             }
 
+            options.BooksFound?.Invoke(books.Count);
             books.Sort((x, y) => NaturalComparer.Instance.Compare(x.FileName, y.FileName));
             if (depth == 0)
             {

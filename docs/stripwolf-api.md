@@ -729,6 +729,56 @@ Answers like `POST books/{id}/conversion`: **202** with the state (`Location`, `
 for a book that cannot be converted (a text EPUB, an unreadable file), **404** for an unknown book or one outside the admin's
 access. Not counted against `ConversionQueueMax`.
 
+## Task progress
+
+How far a library scan or analysis is, for admins (who start them). The scanner counts as it goes (no cost per book beyond a few
+counters); speed and ETA are computed when someone asks.
+
+### GET tasks/progress
+
+Admins (**403** otherwise), `Cache-Control: no-store`:
+
+```json
+{
+  "scans": [{
+    "libraryId": "0SG4X9P7Q1AB2", "kind": "SCAN", "phase": "ANALYZING", "running": true,
+    "filesFound": 12408, "filesCompared": 12408, "booksTotal": 640, "booksDone": 212,
+    "booksAdded": 590, "booksChanged": 50, "booksDeleted": 3, "seriesDeleted": 0, "errors": 1,
+    "bytesDone": 7340032000, "startedAt": "2026-12-11T18:02:11Z", "endedAt": null, "elapsedSeconds": 95.4,
+    "booksPerSecond": 3.4, "bytesPerSecond": 118489088, "etaSeconds": 126, "throttled": false, "workers": 4
+  }],
+  "tasksPending": 3,
+  "conversionsWaiting": 12,
+  "conversionRunning": true
+}
+```
+
+`scans` holds the running scan or analysis of each library and otherwise its last finished one (for a day, in memory: a restart
+forgets them), running first, only libraries the admin can see. Tracked are scans (`kind` `SCAN`, `DEEP_SCAN`) and "Analyze" of a
+whole library (`ANALYZE`); analyses of single series or books, metadata refreshes and hashing are not (they count in
+`tasksPending`, the number of `TaskQueueStatus`).
+
+- `phase`, in order: `DISCOVERING` (walking the folder: `filesFound` grows, `booksTotal` is `null` because the work ahead is not
+  known yet), `COMPARING` (`filesCompared` of `filesFound` compared with the database; this finds `booksAdded`, `booksChanged`
+  (also books that came back), `booksDeleted` and, at its end, `seriesDeleted`), `ANALYZING` (`booksDone` of `booksTotal`: the
+  new and changed books, every book on a deep scan or an analysis; each one's cover is made as part of its analysis),
+  `FINISHING` (series metadata, collections, aggregates, the trash), then `DONE`, `FAILED` (for example the library folder is
+  missing) or `CANCELLED` (server shutdown); `running` is `false` from then on. An analysis starts at `ANALYZING`.
+- `errors`: folders or files the walk could not read, and books whose analysis ended in `ERROR` or `UNSUPPORTED` (a text EPUB is
+  not an error).
+- `booksPerSecond`, `bytesPerSecond` (the analyzed files' sizes): over the last 30 seconds while analyzing (`null` until two
+  seconds were measured, `0` when nothing finished in the window); after the end, the average of the whole analysis.
+  `etaSeconds`: the books left at the current speed, `null` when the total or the speed is not known or the task is not analyzing.
+- `throttled`: someone reads right now, so the analysis takes one book at a time instead of `workers` (`StripWolf:ScanWorkers`;
+  `docs/architecture.md`, "Readers before background work"); a client can say why it is slower.
+- `startedAt`, `endedAt` (`null` while running) and `elapsedSeconds` (until the end once ended).
+- `conversionsWaiting`, `conversionRunning`: the conversion queue a scan fills (details: `GET conversions`).
+
+The same `ScanProgressDto` is pushed on the event stream as **`StripWolfScanProgress`** (`GET /sse/v1/events`), to admins who can
+see the library: when an admin connects (running scans), about once a second while a scan runs (at most once per flush of the
+event hub), and once when it ends. Nothing is computed while no admin listens. Komga clients ignore the event (see
+`docs/komga-compatibility.md`, "Server-sent events").
+
 ## Ignored files
 
 The catalogue is for comics. Text books (`contentKind` `TEXT`) are kept out of it unless their library has `includeTextBooks`

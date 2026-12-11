@@ -5,6 +5,7 @@
     python3 bench.py --server komga --jar /opt/komga/komga-1.30.2.jar --lib /var/tmp/bench-lib-small --label komga-small
     options: --taskset 0,1  --xmx 512m (Komga)  --env StripWolf__ConvertOnScan=false  --phases first,rescan,mutate,latency
     memory:  --mem (a settled memory snapshot after every phase)  --phases ...,reading,restart  --idle-minutes 10
+    reading while a scan runs: --phases scanlat --reader-lib /var/tmp/bench-lib-small [--conv-lib DIR] (instead of "first")
 
 Each run starts the server from an empty data directory (/var/tmp/bench-data/<label>), drops the page cache before every
 scan phase (needs root; otherwise it says so and reads the library once instead), samples /proc/<pid> every 0.25 s and
@@ -134,6 +135,65 @@ class Phase:
         return False
 
 
+# ---------------------------------------------------------------- a reader
+
+class ReaderLoad(threading.Thread):
+    """One browser reader, request after request: book details, its pages list, a page of the series list, a cover, then pages one
+    after the other (a page thumbnail every 4th, the read progress every 3rd page), with a short pause between pages"""
+
+    def __init__(self, base, auth, plan, others, think=0.1):
+        super().__init__(daemon=True)
+        self.base, self.plan, self.others, self.think = base, plan, others, think
+        self.session = requests.Session()
+        self.session.auth = auth
+        self.samples = []  # (time, kind, ms)
+        self.errors = 0
+        self.stop_flag = False
+
+    def timed(self, kind, method, url, **kwargs):
+        t = time.perf_counter()
+        r = self.session.request(method, url, timeout=120, **kwargs)
+        _ = r.content
+        ms = (time.perf_counter() - t) * 1000
+        if r.status_code >= 400:
+            self.errors += 1
+        self.samples.append((time.time(), kind, ms))
+
+    def run(self):
+        base, accept = self.base, {"Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"}
+        i = 0
+        while not self.stop_flag:
+            book, series, pages = self.plan[i % len(self.plan)]
+            i += 1
+            self.timed("book_detail", "GET", f"{base}/api/v1/books/{book}")
+            self.timed("pages_list", "GET", f"{base}/api/v1/books/{book}/pages")
+            self.timed("series_list", "GET", f"{base}/api/v1/series?page={i % 10}&size=20")
+            self.timed("cover", "GET", f"{base}/api/v1/books/{self.others[(i * 7) % len(self.others)]}/thumbnail", headers=accept)
+            for n in range(1, min(pages, 12) + 1):
+                if self.stop_flag:
+                    break
+                self.timed("page_image", "GET", f"{base}/api/v1/books/{book}/pages/{n}", headers=accept)
+                if n % 4 == 0:
+                    self.timed("page_thumbnail", "GET", f"{base}/api/v1/books/{book}/pages/{min(pages, n + 2)}/thumbnail", headers=accept)
+                if n % 3 == 0:
+                    self.timed("read_progress", "PATCH", f"{base}/api/v1/books/{book}/read-progress", json={"page": n, "completed": False},
+                               headers={"X-Requested-With": "XMLHttpRequest"})
+                time.sleep(self.think)
+
+    def summary(self, since):
+        result = {"errors": self.errors}
+        kinds = sorted({kind for _, kind, _ in self.samples})
+        for kind in kinds:
+            times = sorted(ms for t, k, ms in self.samples if k == kind and t >= since)
+            if not times:
+                continue
+            pick = lambda q: round(times[min(len(times) - 1, int(len(times) * q))], 1)
+            result[kind] = {"n": len(times), "p50": pick(0.5), "p95": pick(0.95), "p99": pick(0.99), "max": round(times[-1], 1)}
+        # the slow requests with their time since the start of the situation, to line them up with the server's log
+        result["slow"] = [(round(t - since, 2), kind, round(ms)) for t, kind, ms in self.samples if t >= since and ms >= 50]
+        return result
+
+
 # ---------------------------------------------------------------- servers
 
 class Server:
@@ -175,7 +235,9 @@ class StripWolf(Server):
             thumbs = db.execute("SELECT count(DISTINCT t.owner_id) FROM thumbnail t JOIN book b ON b.id = t.owner_id JOIN media m ON m.book_id = b.id WHERE t.owner_kind = 'book' AND b.deleted_date IS NULL AND m.status = 'READY'").fetchone()[0]
         state = {"books": books, "pending": pending, "unhashed": unhashed, "ready": ready, "thumbs": thumbs}
         done = books == expected and pending == 0 and unhashed == 0 and thumbs == ready and ready >= expected - self.args.text_books
-        if self.args.convert and convertible:
+        # the conversion state is a request: asked only once the database says the scan is done, so the polling does not count as
+        # someone using the server (which slows a scan down, see "Readers before background work" in docs/architecture.md)
+        if self.args.convert and convertible and done:
             overview = session.get(self.base + "/api/stripwolf/v1/conversions", timeout=30).json()
             pinned = len(glob.glob(f"{self.data}/cache/converted/*.pinned.cbz"))
             state.update({"conv_waiting": overview["waiting"], "conv_running": overview["current"] is not None, "pinned": pinned})
@@ -378,12 +440,15 @@ class Bench:
         for option in args.library_option:
             key, _, value = option.partition("=")
             body[key] = json.loads(value)
-        with Phase(self, "first_scan") as phase:
-            marker = self.server.log_count(self.log_path)
-            r = self.session.post(self.server.base + "/api/v1/libraries", json=body, timeout=60)
-            r.raise_for_status()
-            self.library_id = r.json()["id"]
-            self.wait_done("first_scan", self.expected, marker)
+        if "scanlat" in phases:
+            self.scan_latency()
+        else:
+            with Phase(self, "first_scan"):
+                marker = self.server.log_count(self.log_path)
+                r = self.session.post(self.server.base + "/api/v1/libraries", json=body, timeout=60)
+                r.raise_for_status()
+                self.library_id = r.json()["id"]
+                self.wait_done("first_scan", self.expected, marker)
         self.results["phases"]["first_scan"]["cpu_tail_10s"] = self.cpu_tail()
         time.sleep(20)
         self.results["phases"]["first_scan"]["rss_settled_mib"] = round(proc_status(self.proc.pid)["VmRSS"] / 1024, 1)
@@ -515,6 +580,118 @@ class Bench:
             time.sleep(0.5)
         raise RuntimeError("the PDF was not converted")
 
+    # ------------------------------------------------------------ reading while a scan or conversion runs
+
+    def create_library(self, name, root):
+        r = self.session.post(self.server.base + "/api/v1/libraries", json={"name": name, "root": root}, timeout=60)
+        r.raise_for_status()
+        return r.json()["id"]
+
+    def scan_latency(self):
+        """--phases scanlat: a reader reads books of --reader-lib (scanned first) while nothing runs, during the first scan of --lib,
+        and (with --conv-lib) while the PDFs of that library are converted to CBZ; latency of every request type per situation"""
+        args = self.args
+        with open(args.reader_lib.rstrip("/") + ".json") as f:
+            reader_info = json.load(f)
+        reader_books = reader_info["cbz"] + reader_info["pdf"] + reader_info["epub_comic"] + reader_info["epub_text"]
+        convertible = self.convertible
+        text_books = args.text_books
+        self.convertible = reader_info["pdf"] + reader_info["epub_comic"]
+        args.text_books = reader_info["epub_text"]
+        marker = self.server.log_count(self.log_path)
+        self.reader_library = self.create_library("reader", args.reader_lib)
+        self.wait_done("reader_scan", reader_books, marker)
+        books = self.session.get(f"{self.server.base}/api/v1/books?size=5000&media_status=READY&library_id={self.reader_library}", timeout=120).json()["content"]
+        books = sorted((b for b in books if b["media"]["mediaType"] == "application/zip"), key=lambda b: b["id"])
+        random.Random(3).shuffle(books)
+        others = [b["id"] for b in books]
+        plan = [(b["id"], b["seriesId"], b["media"]["pagesCount"]) for b in books]
+        time.sleep(5)
+
+        def measure(name, until):
+            if args.browser:
+                return measure_browser(name, until)
+            reader = ReaderLoad(self.server.base, (EMAIL, PASSWORD), plan, others, think=args.reader_think)
+            reader.start()
+            t0 = time.time()
+            try:
+                until()
+            finally:
+                reader.stop_flag = True
+                reader.join()
+            self.results.setdefault("reading_latency", {})[name] = reader.summary(t0)
+            print(f"  reading {name}: " + json.dumps({k: v for k, v in self.results["reading_latency"][name].items() if k != "slow"}), flush=True)
+
+        def measure_browser(name, until):
+            """--browser: a Chromium reads (browser-reading.js) until the situation ends; "Read" to first page, key press to next page"""
+            samples = []
+
+            def browse():
+                while not done.is_set():
+                    process = subprocess.run(["node", os.path.join(HERE, "browser-reading.js"), self.server.base, EMAIL, PASSWORD,
+                                              self.reader_library, "600"], capture_output=True, text=True, timeout=3600,
+                                             env=dict(os.environ, BROWSER_STOP_FILE=stop_file))
+                    for line in process.stdout.splitlines():
+                        samples.append(json.loads(line))
+                    if process.returncode != 0:
+                        print(process.stderr[-2000:], flush=True)
+                        return
+            stop_file = f"{self.data}.browser-stop"
+            if os.path.exists(stop_file):
+                os.remove(stop_file)
+            done = threading.Event()
+            thread = threading.Thread(target=browse, daemon=True)
+            thread.start()
+            try:
+                until()
+            finally:
+                done.set()
+                open(stop_file, "w").close()
+                thread.join()
+            result = {}
+            for kind in ("open", "turn"):
+                times = sorted(sample["ms"] for sample in samples if sample["kind"] == kind and "ms" in sample)
+                timeouts = sum(1 for sample in samples if sample["kind"] == kind and sample.get("timeout"))
+                if times or timeouts:
+                    pick = lambda q: times[min(len(times) - 1, int(len(times) * q))] if times else None
+                    result[kind] = {"n": len(times), "p50": pick(0.5), "p95": pick(0.95), "max": pick(1.0), "timeouts": timeouts}
+            self.results.setdefault("browser_latency", {})[name] = result
+            print(f"  browser {name}: " + json.dumps(result), flush=True)
+
+        self.drop_caches()
+        measure("idle", lambda: time.sleep(args.latency_seconds))
+
+        self.convertible = convertible + reader_info["pdf"] + reader_info["epub_comic"]
+        args.text_books = text_books + reader_info["epub_text"]
+        self.drop_caches()
+        with Phase(self, "first_scan"):
+            marker = self.server.log_count(self.log_path)
+
+            def scan():
+                self.library_id = self.create_library("bench", args.lib)
+                self.wait_done("first_scan", self.expected + reader_books, marker)
+            measure("scan", scan)
+
+        if args.conv_lib:
+            pdfs = sum(1 for _, _, files in os.walk(args.conv_lib) for f in files if f.endswith(".pdf"))
+            self.convertible += pdfs
+
+            def convert():
+                self.create_library("conv", args.conv_lib)
+                deadline = time.time() + 3600
+                seen = False
+                while time.time() < deadline:
+                    overview = self.session.get(self.server.base + "/api/stripwolf/v1/conversions", timeout=30).json()
+                    busy = overview["waiting"] > 0 or overview["current"] is not None
+                    seen = seen or busy
+                    pinned = len(glob.glob(f"{self.data}/cache/converted/*.pinned.cbz"))
+                    if seen and not busy and pinned >= self.convertible:
+                        return
+                    time.sleep(0.5)
+                raise RuntimeError("conversions did not finish")
+            with Phase(self, "conversions"):
+                measure("conversion", convert)
+
     def stop(self):
         self.sampler.stop_flag = True
         self.proc.send_signal(signal.SIGTERM)
@@ -541,6 +718,11 @@ def main():
     parser.add_argument("--env", action="append", default=[], help="extra environment KEY=VALUE")
     parser.add_argument("--phases", default="first,rescan,mutate,latency", help="also: reading, restart (memory runs)")
     parser.add_argument("--mem", action="store_true", help="record a memory snapshot (smaps) 20 s after every phase")
+    parser.add_argument("--reader-lib", help="scanlat: the library a reader reads from (scanned before --lib)")
+    parser.add_argument("--conv-lib", help="scanlat: a library of PDFs whose conversion is measured after the scan")
+    parser.add_argument("--latency-seconds", type=int, default=30, help="scanlat: how long the reader reads while nothing else runs")
+    parser.add_argument("--browser", action="store_true", help="scanlat: read with Chromium (browser-reading.js) instead of plain requests")
+    parser.add_argument("--reader-think", type=float, default=0.1, help="scanlat: the reader's pause between pages in seconds")
     parser.add_argument("--idle-minutes", type=int, default=0, help="with --mem: stay idle this long at the end, snapshots at 1, 2, 5, 10 min")
     args = parser.parse_args()
     args.convert = args.server == "stripwolf" and not any(e.lower() == "stripwolf__convertonscan=false" for e in args.env)

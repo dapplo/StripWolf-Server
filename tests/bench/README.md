@@ -64,11 +64,36 @@ Polled every 0.5 s from the servers' own SQLite files, opened read-only:
 
 - **StripWolf Server**: every book file is in the database and not deleted; no book has media status `UNKNOWN` or `OUTDATED`
   (all analyzed); every book has its file hash (`hashFiles` is on by default); every `READY` book has a cover thumbnail row;
-  and, with `ConvertOnScan` on (the default), the conversion queue is empty and idle (`GET /api/stripwolf/v1/conversions`) and
-  every comic PDF and EPUB has its CBZ in `cache/converted` (`*.pinned.cbz`, converted ahead of time).
+  and, with `ConvertOnScan` on (the default), the conversion queue is empty and idle (`GET /api/stripwolf/v1/conversions`, asked
+  only once the database part holds: a request counts as someone using the server, which slows a scan down) and every comic PDF
+  and EPUB has its CBZ in `cache/converted` (`*.pinned.cbz`, converted ahead of time).
 - **Komga**: its task queue (`tasks.sqlite`, table `TASK`) is empty; every book file is in the database and not deleted; no
   book has media status `UNKNOWN` or `OUTDATED`; every book has its file hash; every `READY` book has a thumbnail row
   (`THUMBNAIL_BOOK`; text EPUBs without a cover image are allowed to have none).
+
+## Reading while a scan runs
+
+`--phases scanlat` (instead of `first`) measures what a reader feels while the server is busy. The reader library (a second,
+smaller library) is scanned first; then a reader reads it for `--latency-seconds` (default 40) while nothing else runs ("idle"),
+during the first scan of `--lib` ("scan"), and with `--conv-lib` while the PDFs of that library are converted to CBZ
+("conversion"). The reader (`ReaderLoad`) requests book details, the pages list, a page of the series list and a cover, then
+pages one after the other (a page thumbnail every 4th page, the read progress every 3rd) with `--reader-think` seconds (0.1)
+between them; p50, p95, p99 and max per request type and situation go to `reading_latency` in the result.
+
+With `--browser` a Chromium reads instead (`browser-reading.js`, needs Node.js with the `playwright` package and its browser): it
+signs in, opens books inside the app as a person does and measures, in the page, the time from clicking "Read" to the first page
+on screen and from a key press to the next page on screen (`browser_latency`; a page that does not show within 15 s counts as a
+timeout).
+
+```sh
+python3 bench.py --server stripwolf --bin /tmp/pub/StripWolf.Server --lib /var/tmp/bench-lib-large \
+    --reader-lib /var/tmp/bench-lib-small --conv-lib /var/tmp/bench-convlib --phases scanlat --taskset 0,1 --label lat-2c
+python3 bench.py ... --phases scanlat --browser --label browser-2c
+```
+
+The conversion library used in `docs/benchmarks.md` is four copies of the 200-page image PDF of `genconv.py` (see below):
+`mkdir -p /var/tmp/bench-convlib/Heavy` and hard-link `/var/tmp/bench-conv/Conv/Image PDF 200.pdf` there as `Image PDF 1.pdf`
+to `Image PDF 4.pdf`.
 
 ## Conversion benchmark
 

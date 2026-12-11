@@ -121,6 +121,22 @@ original stays where it is and is not copied). A changed file is picked up by th
 the next cover file or the generated cover. "Refresh metadata" reads the files again. One-shots in the library root get book
 covers only.
 
+**Live updates.** What a scan finds shows up in open browser tabs without reloading: the server pushes Komga's server-sent
+events (`/sse/v1/events`), and the library grid, home shelves, series and book pages load again within seconds (at most every
+five seconds while a scan keeps changing things); admins see the number of running background tasks next to "Manage libraries".
+
+**Scan progress.** While a scan runs, "Manage libraries" shows it under its library: what it does (looking for files, comparing
+with the database, analyzing books and making covers, finishing), a progress bar, "212 of 640 books", the speed (books and MB per
+second over the last half minute), the time left, how long it has been running, and what it found (files, new, changed, removed,
+errors). Until the walk is over the total is not known, so the bar moves without a number. When someone reads, the scan takes one
+book at a time so the reader stays fast; the page then says "Slowed down while someone reads". After the end the panel keeps the
+result ("Done in 2 min 05 s", the counts and the average speed of the analysis), and the page links to the conversions the scan queued. In the
+navigation, "Manage libraries" carries the percentage of the running analysis (with a pause sign while slowed down; its tooltip
+names the library, the books and the time left) instead of the task count. The numbers come live from the server's event stream
+(`StripWolfScanProgress`), and from `GET /api/stripwolf/v1/tasks/progress` when the page opens.
+
+![A scan in progress on the "Manage libraries" page: 1,133 of 2,400 books, the speed, the time left and "Slowed down while someone reads"; the navigation shows 47 %](images/scan-progress.png)
+
 **Missing files.** A file that disappears is soft-deleted (kept in the trash until "Empty trash", or automatically with the
 library's "Empty trash after scan"). When a library's root folder is missing (an unmounted disk), the library is marked
 unavailable and nothing is deleted.
@@ -192,6 +208,8 @@ The **reader**:
 - **Progress** is saved while reading (also when the tab closes) and shared with the StripWolf app through the server. Reaching the
   last page marks the book read.
 - The next pages are preloaded. Settings are remembered per series in the browser.
+- Reading stays fast while a scan or conversion runs: the first page is loaded before anything else, and the server gives
+  readers priority over background work (see "Readers before background work" in `docs/architecture.md`).
 
 ![Two pages side by side in double-page mode, with the page slider and thumbnail strip](images/reader-double-page.png)
 *Double-page mode: pages 2 and 3 as one spread.*
@@ -317,6 +335,9 @@ The **StripWolf extensions** under `/api/stripwolf/v1/` are for fewer round trip
 `sync` (all changes since a cursor), a whole library's series in one response, many covers in one request, batched read progress,
 resumable uploads, CBZ downloads and conversions, pairing, and the admin views for conversions and ignored files. Wire formats and
 examples: [stripwolf-api.md](stripwolf-api.md).
+
+**Server-sent events** (`GET /sse/v1/events`) tell clients what changed, with Komga's event names and payloads, filtered by what
+each user may see: [komga-compatibility.md](komga-compatibility.md#server-sent-events).
 
 ## Running it
 

@@ -22,6 +22,35 @@ public static class FileHasher
         return await ComputeXxh128Async(stream, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Hashes a file with synchronous reads (for a dedicated background thread).</summary>
+    public static string ComputeXxh128(string path, CancellationToken cancellationToken = default)
+    {
+        using var stream = new FileStream(path, new FileStreamOptions
+        {
+            Mode = FileMode.Open,
+            Access = FileAccess.Read,
+            Share = FileShare.Read,
+            BufferSize = 0,
+            Options = FileOptions.SequentialScan,
+        });
+        var hash = new XxHash128();
+        var buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
+        try
+        {
+            int read;
+            while ((read = stream.Read(buffer, 0, BufferSize)) > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                hash.Append(buffer.AsSpan(0, read));
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+        return Convert.ToHexStringLower(hash.GetCurrentHash());
+    }
+
     /// <summary>Hashes a stream from its current position to its end.</summary>
     public static async Task<string> ComputeXxh128Async(Stream stream, CancellationToken cancellationToken = default)
     {

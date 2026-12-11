@@ -12,9 +12,19 @@ namespace StripWolf.Server.Client.Services;
 /// <summary>Adds <c>X-Requested-With: XMLHttpRequest</c> to every request (required by the server for cookie-authenticated writes)</summary>
 public sealed class XhrHeaderHandler : DelegatingHandler
 {
+    /// <summary>
+    /// True while a page reloads itself after a live update: its requests carry <c>X-StripWolf-Refresh: live</c>, so the server does
+    /// not count them as someone waiting (a scan keeps all its workers)
+    /// </summary>
+    public static readonly AsyncLocal<bool> LiveRefresh = new();
+
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         request.Headers.TryAddWithoutValidation("X-Requested-With", "XMLHttpRequest");
+        if (LiveRefresh.Value)
+        {
+            request.Headers.TryAddWithoutValidation("X-StripWolf-Refresh", "live");
+        }
         return base.SendAsync(request, cancellationToken);
     }
 }
@@ -384,6 +394,10 @@ public sealed class ApiClient(HttpClient http)
     /// <summary>The conversion worker at a glance (admins)</summary>
     public Task<StripWolf.Server.Contracts.StripWolf.ConversionOverviewDto> ConversionsAsync(CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/conversions", Sw.ConversionOverviewDto, ct);
+
+    /// <summary>Progress of library scans and analyses, and the task and conversion queues (admins)</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.TasksProgressDto> TasksProgressAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/tasks/progress", Sw.TasksProgressDto, ct);
 
     /// <summary>"Convert now" / "Retry" (admins): puts the book at the front of the conversion queue</summary>
     public async Task<StripWolf.Server.Contracts.StripWolf.ConversionStatusDto> ConvertNowAsync(string bookId, CancellationToken ct = default)

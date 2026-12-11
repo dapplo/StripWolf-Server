@@ -15,6 +15,7 @@ using StripWolf.Server.Core.Pdf;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Endpoints;
+using StripWolf.Server.Events;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
 using StripWolf.Server.Scanning;
@@ -73,12 +74,17 @@ public static class Composition
         services.AddSingleton<ConversionRepository>();
         services.AddSingleton<IgnoredFileRepository>();
         services.AddSingleton<PairingRepository>();
+        services.AddSingleton<ChangeFeedRepository>();
 
         // Core
-        services.AddSingleton(_ => new ImageService(new ImageServiceOptions
+        // What the server is doing (requests, background work) and the low-priority threads background work computes on
+        services.AddSingleton<ServerActivity>();
+        services.AddSingleton(_ => new BackgroundThreads(options.EffectiveScanWorkers + Math.Clamp(options.ImageWorkers, 1, 16) + 1));
+        services.AddSingleton(provider => new ImageService(new ImageServiceOptions
         {
             MaxImagePixels = Math.Max(1, options.MaxImagePixels),
             MaxConcurrency = Math.Clamp(options.ImageWorkers, 1, 16),
+            BackgroundScheduler = provider.GetRequiredService<BackgroundThreads>(),
         }));
         // PDFium runs on one thread of its own (it is not thread-safe); every PDF request is queued there with a priority
         services.AddSingleton(provider => new PdfService(new PdfOptions
@@ -112,6 +118,7 @@ public static class Composition
         services.AddSingleton<LibraryRoots>();
         services.AddSingleton<ThumbnailFiles>();
         services.AddSingleton<TaskQueue>();
+        services.AddSingleton<ScanProgressTracker>();
         services.AddSingleton<BookProcessor>();
         services.AddSingleton<LocalArtwork>();
         services.AddSingleton<LibraryScanner>();
@@ -122,6 +129,8 @@ public static class Composition
         services.AddHostedService(provider => provider.GetRequiredService<ConversionService>());
         services.AddSingleton<PageService>();
         services.AddHostedService<TaskWorker>();
+        // Server-sent events: one hub, idle (no reads, no payloads) while no stream is open
+        services.AddSingleton<EventHub>();
 
         // Uploads into writable libraries
         services.AddSingleton<DiskSpace>();
@@ -206,7 +215,9 @@ public static class Composition
     public static WebApplication UseStripWolf(this WebApplication app)
     {
         var options = app.Services.GetRequiredService<StripWolfOptions>();
-        app.UseMiddleware<IdleTrimMiddleware>();
+        app.UseMiddleware<ActivityMiddleware>();
+        // open event streams end at shutdown instead of holding it up
+        app.Lifetime.ApplicationStopping.Register(() => app.Services.GetRequiredService<EventHub>().CloseAll());
         if (options.ForwardedHeaders.Enabled)
         {
             app.UseForwardedHeaders();

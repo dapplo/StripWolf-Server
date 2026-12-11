@@ -27,8 +27,9 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `ScanOnStartup` | `true` | Scan all libraries when the server starts |
 | `ThumbnailWidth`, `ThumbnailHeight` | 300 × 300 | Bounding box of generated covers: the longest edge is 300 pixels, as Komga's default thumbnail size (JPEG, quality 85, never upscaled); the height is also that of read list and collection mosaics (212 × 300, as Komga). A change applies to covers generated from then on; stored covers are kept (see "Storage") |
 | `MaxImagePixels` | 100 000 000 | Larger pages are refused for decoding (decompression-bomb guard) |
-| `ImageWorkers` | 2 | Concurrent image decode/encode operations |
-| `ScanWorkers` | 0 | Books a scan analyzes at the same time (0: the number of processors, at most 4); their covers still share the `ImageWorkers` slots |
+| `ImageWorkers` | 2 | Concurrent image decode/encode operations of background work (covers of a scan, conversions); requests may use one slot more and go first (see "Readers before background work") |
+| `ScanWorkers` | 0 | Books a scan analyzes at the same time (0: the number of processors, at most 4); their covers still share the `ImageWorkers` slots; one book at a time while someone uses the server |
+| `InteractiveQuietMilliseconds` | 2000 | How long after the last read request (GET, HEAD) background work stays slowed down (see "Readers before background work"); 0 turns that off |
 | `LibraryRoots` | empty | When set (`StripWolf__LibraryRoots__0=/comics`), library roots must be inside one of these folders |
 | `OpenArchives`, `ArchiveIdleSeconds` | 4, 120 | Archives kept open for page streaming, and when an unused one is closed |
 | `SessionHours`, `RememberMeDays` | 12, 30 | Lifetime of a browser session cookie without / with "remember me" |
@@ -52,6 +53,7 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `PublicUrl` | unset | The address apps use to reach the server (`https://comics.example.org`): the default of pairing links and `publicUrl` of `capabilities`; unset: the address the browser used. Absolute http(s), no user info, query or fragment (an invalid value is logged and ignored) |
 | `PairingMinutes` | 5 | How long a pairing code works (1 to 60) |
 | `ServerName` | `StripWolf Server` | The name an app shows after pairing |
+| `EventStreamsPerUser`, `EventStreamsTotal` | 4, 64 | Open event streams (`GET /sse/v1/events`) per user and in total (429 beyond); see "Live updates" |
 | `IdleTrimSeconds` | 60 | Seconds without requests and background work after which the server gives memory back once (see "Memory"); 0 turns it off |
 | `ForwardedHeaders:Enabled`, `KnownProxies`, `KnownNetworks` | off | Honour `X-Forwarded-For`/`-Proto` from these proxies (loopback is always trusted), for HTTPS termination in a reverse proxy |
 
@@ -150,7 +152,7 @@ Timestamps are stored as UTC ISO-8601 text and serialized exactly as Komga does:
 As in Komga: each folder under a library root that directly contains book files is a **series** (named after the folder); each `.cbz/.zip/.cbr/.rar/.cb7/.7z/.cbt/.tar/.pdf/.epub` file is a **book**. Files directly in the root are one-shot series.
 
 1. **Scan** (cheap): walk the tree, compare path + size + modification time with the database, add/update/soft-delete series and books. An unchanged folder costs one indexed lookup per file and writes nothing (no renumbering, no aggregates, no change log rows); no file is opened. Every file is compared, so a folder whose time did not change is still checked (Komga's `scanForceModifiedTime` only dates the series by its newest file). Which of Komga's library options have an effect: `docs/komga-compatibility.md`, "Library options".
-2. **Analyze** (per new or changed book, `ScanWorkers` books at a time): hash the file (XXH128, as Komga; one sequential read that leaves the file in the page cache, so analysis and cover do not read it from disk again), detect the real format by magic bytes, list the image entries in natural order, record page media types, whether a RAR/7z archive is solid, and dimensions (from the first 16 KiB of each image, 64 KiB or the whole entry only when the header is further back), read `ComicInfo.xml`, generate the cover thumbnail (a JPEG is decoded with the scaled IDCT at 1/2, 1/4 or 1/8 of its size and then resized). The series aggregates are refreshed once per series after the books are done.
+2. **Analyze** (per new or changed book, `ScanWorkers` books at a time): hash the file (XXH128, as Komga; one sequential read that leaves the file in the page cache, so analysis and cover do not read it from disk again), detect the real format by magic bytes, list the image entries in natural order, record page media types, whether a RAR/7z archive is solid, and dimensions (read by `Core/Images/ImageHeaders.cs` from the first 16 KiB of each JPEG, PNG, GIF, WebP, BMP or QOI page without ImageSharp and without exceptions; a JPEG whose frame header lies behind large EXIF, ICC or Photoshop segments has those skipped in the stream, not buffered; other formats such as TIFF, and headers the parser calls malformed, go to ImageSharp with the whole entry), read `ComicInfo.xml`, generate the cover thumbnail (a JPEG is decoded with the scaled IDCT at 1/2, 1/4 or 1/8 of its size and then resized). The series aggregates are refreshed once per series after the books are done.
 3. **Metadata**: ComicInfo fields fill book metadata (title, number, summary, release date, authors by role, tags, links, ISBN/GTIN) and series metadata (series title, publisher, age rating, language, genres, reading direction from `Manga`, total book count from `Count`), unless that field is locked by a manual edit. `SeriesGroup` feeds collections, `StoryArc`/`StoryArcNumber` and `AlternateSeries` feed read lists (as Komga). Every other ComicInfo element is kept too (read-only `metadata.comicInfo`), and the `Pages` list gives each page its types, double-page flag and bookmark; the cover is the first `FrontCover` page. The mapping of every element: `docs/comicinfo.md`.
 
 ### Local artwork
@@ -180,6 +182,47 @@ is picked up by the next full scan; local artwork cannot be deleted through the 
 check artwork, and covers imported earlier stay (as in Komga; an admin can select another thumbnail).
 
 One background worker processes tasks from a bounded channel (a scan analyzes up to `ScanWorkers` books in parallel within its task); image work is limited by `ImageWorkers`, database writes go through the single writer. A scan runs at startup, on demand (`POST /api/v1/libraries/{id}/scan`) and on each library's interval.
+
+### Readers before background work
+
+A scan or conversion must not make reading slow, also on a NAS with one or two cores (measured in `docs/benchmarks.md`,
+"Reading while a scan runs"). Four parts, none of them tuned to one machine:
+
+- **Background computing runs on its own threads, not the thread pool** (`Infrastructure/BackgroundThreads.cs`): a scan's book
+  analysis (opening the archive, reading every page header, ComicInfo), file hashing (synchronous sequential reads), reading the cover
+  page, cover and conversion image decoding and encoding, the library walk and solid archive repacking. Requests run on the pool,
+  which starts with one thread per core and adds more only about every half second when all are busy; before this, two scan workers
+  on a two-core machine held the pool and a page request waited for a new thread (p95 200 to 500 ms). The threads exist while
+  there is work (at most `ScanWorkers` + `ImageWorkers` + 1, ended after a minute without work). The work does not see them as
+  `TaskScheduler.Current` (`HideScheduler`): ImageSharp's row-parallel `Parallel.For` goes to the pool as before instead of queueing
+  behind other background work while its caller waits (that cost an unattended scan 17 % on two cores).
+- **Lower CPU priority**: these threads run at nice 10 on Linux (`setpriority` per thread; .NET's `Thread.Priority` alone does
+  nothing there) and `BelowNormal` on Windows, so when the processor is busy the kernel runs requests first. Their I/O is in the lowest
+  best-effort class (`ioprio_set`; only the BFQ I/O scheduler honours it). PDFium's thread keeps its own priority queue (readers
+  first).
+- **Image slots with priority** (`Core/Threading/PriorityGate.cs`): background image work may hold at most `ImageWorkers` slots,
+  requests (page thumbnails, converted pages, rendered PDF pages, mosaics) may use one more, and a waiting request gets the next free
+  slot before any waiting cover or conversion. So a page thumbnail waits for at most one running image operation, never for a queue
+  of covers.
+- **Fewer scan workers while someone uses the server** (`Infrastructure/ServerActivity.cs`, `BackgroundThrottle.cs`): every
+  read request (GET and HEAD, except the health probes `/health` and `/alive`) counts as interactive while it runs and for
+  `InteractiveQuietMilliseconds` (2 s) after it; meanwhile a scan analyzes one book at a time instead of `ScanWorkers` (each worker
+  takes a turn per book). Writes (read progress, starting a scan, creating a library) are activity but not interactive: nobody
+  waits for something to show, and a scan started by a request does not begin slowed down. One worker always continues, so a client
+  that polls without pause keeps a scan at one worker (a reader reading without pause made a scan with conversions on four cores
+  take 2.6 times as long, see `docs/benchmarks.md`) but never stops it; `InteractiveQuietMilliseconds: 0` turns this part off.
+  The same counter feeds the idle trimmer (see "Memory").
+
+The settings (section `StripWolf`, see "Configuration"): `InteractiveQuietMilliseconds` (2000; 0 turns the throttling off),
+`ImageWorkers` (2 background image slots, plus one for requests) and `ScanWorkers` (0: the number of processors, at most 4). The
+priority of the background threads is fixed. In the browser the reader adds its part: the first page is requested at high fetch
+priority together with the pages list, and the thumbnail strip and the preloads wait until it is on screen (at most 2 s;
+`Reader.razor`, `reader.js`).
+
+Database: SQLite in WAL mode lets the pooled read connections read while the scan writes (readers never wait for the writer); each
+scan write is one short transaction per book step, so a request write (read progress) waits for at most one of them (p99 below
+10 ms during a scan on two cores), and the writer needs no priority of its own. The WAL is checkpointed automatically (SQLite's
+default of 1000 pages) and passively after a scan.
 
 ### Text books and the ignored files list
 
@@ -306,6 +349,45 @@ solid 7z), recent failures (the latest 200, in memory) with "retry", and the cac
 checked against `[A-Za-z0-9._-]`, leftovers are swept and the size trimmed at startup, a file in use by a response stays readable
 when evicted.
 
+## Live updates
+
+`GET /sse/v1/events` streams Komga's server-sent events (names and payloads: `docs/komga-compatibility.md`, "Server-sent
+events"), authenticated like every endpoint (API key, Basic or the session cookie; the browser reads it with `fetch` and
+`X-Requested-With`, so a 401 never opens a password dialog). Everything goes through one in-process hub, `Events/EventHub.cs`:
+
+- **Source**: the change log (the table behind the StripWolf sync), so every write that a client could see is covered without
+  hooks in the scanner or the repositories. `Database.Committed` (raised after each write transaction) and `TaskQueue.Changed` only
+  set a flag and schedule a flush; publishing never waits and never slows a scan.
+- **Nothing while nobody listens**: with no open stream the signals return at once, no change log row is read and no payload built;
+  the next subscriber starts at the latest change (nothing is replayed).
+- **Flushes** run at most once a second (`FlushInterval`), read at most 5 000 change log rows (`ChangeFeedRepository`, coalesced per
+  entity; a larger backlog continues in the next flush) and build each event once per distinct access. "Added" versus "Changed"
+  comes from the entity's creation time against the last change already read.
+- **Filtering**: series and book events go to a user only when that user's access sees them (the same SQL as every list: libraries,
+  age and label restrictions, ignored files); deletions by the library the entity was in; read progress only to its owner;
+  collections and read lists with their series or book ids reduced to the visible ones (restricted users hear only of those
+  that show them something); library events by library; `TaskQueueStatus` only to admins (when it changed, at most once a flush).
+- **Scan progress** (`Scanning/ScanProgress.cs`): the scanner adds to a few `Interlocked` counters per library task (files found,
+  compared, books analyzed and their bytes, new, changed, deleted, errors) and, at most once a second as books finish, writes a
+  sample into a fixed ring for the speed over the last 30 seconds; nothing is allocated per book. Its change signal only sets a
+  flag in the hub; with an admin listening, each flush sends `StripWolfScanProgress` for every running scan the admin can see
+  (once a second while one runs, for elapsed time, speed and throttling) and once more when it ended. The same numbers answer
+  `GET /api/stripwolf/v1/tasks/progress`.
+- **Coalescing**: more than 50 events for one subscriber in a flush (a scan adding many books) become one `SeriesChanged` per series
+  (and `ReadProgressSeriesChanged` for read progress); still more become one `LibraryChanged` per library. A full scan of thousands
+  of books therefore sends a handful of events per second.
+- **Bounds**: each stream has a queue of 128 events that drops the oldest when the client does not keep up; at most
+  `EventStreamsPerUser` (4) streams per user and `EventStreamsTotal` (64) in total (429 with `Retry-After`); a comment every 30 s
+  keeps idle streams and proxies alive (`X-Accel-Buffering: no`); a stream ends after an hour, so the client reconnects and is
+  authenticated again; a disconnect removes the subscriber at once.
+- **Credentials**: a stream must not outlive what it was opened with. A user's streams get `SessionExpired` and end when an admin
+  edits or deletes the user, the password changes, an API key is deleted, the user signs out or logs out everywhere, or their
+  access changes; server shutdown ends every stream.
+- **Activity**: open streams do not count as requests for "Readers before background work" or the idle trimmer, and the browser's
+  reloads after an event carry `X-StripWolf-Refresh: live` and are not interactive, so a tab left open does not slow a scan down.
+
+Idle memory with one browser connected is the same as without (about 75 MB RSS after the idle trim in a quick measurement).
+
 ## Memory
 
 A NAS has little RAM, so the server keeps what it holds while idle small (measured in `docs/benchmarks.md`, "Idle memory"):
@@ -315,8 +397,8 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   budget's worth of memory committed; with it 1,500 requests grew the heap to 150 MiB, which stayed.
 - **Native heap**: glibc is limited to two malloc arenas at startup (`Infrastructure/NativeHeap.cs`, unless `MALLOC_ARENA_MAX`
   is set); the default of eight per core leaves freed memory of SQLite, ImageSharp, zlib and PDFium spread over many arenas.
-- **Idle trimmer** (`Infrastructure/IdleTrimmer.cs`): requests (a middleware first in the pipeline) and background work (each
-  task of the task worker, each conversion) are counted. When nothing has run for `IdleTrimSeconds` (default 60) and something ran
+- **Idle trimmer** (`Infrastructure/IdleTrimmer.cs`): requests (a middleware first in the pipeline; health probes do not count)
+  and background work (each task of the task worker, each conversion) are counted (`Infrastructure/ServerActivity.cs`). When nothing has run for `IdleTrimSeconds` (default 60) and something ran
   since the last trim, it closes the archives no one reads, releases ImageSharp's pooled buffers, closes the database's idle read
   connections but one and empties SQLite's page caches (`PRAGMA shrink_memory`), runs one blocking, compacting garbage collection
   (`GCCollectionMode.Aggressive`, which also returns the freed heap regions) and trims glibc's heap (`malloc_trim(0)`, glibc only).
@@ -337,11 +419,14 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   - `books/{id}/file?format=cbz`, `GET`/`POST books/{id}/conversion`: PDFs, comic EPUBs and solid RAR/7z archives as CBZ, converted by the server.
   - `ignored`, `ignored/summary`, `ignored/{id}/include`, `books/{id}/ignore` (admins): the ignored files list and per-file overrides.
   - `conversions`, `conversions/{bookId}` (admins): the conversion queue, failures, "convert now" and "retry".
+  - `tasks/progress` (admins): the progress of library scans and analyses (also pushed as the event `StripWolfScanProgress`).
   - `pairing`, `pairing/{id}`, `pairing/redeem`: connecting the StripWolf app with a QR code or short code.
   - Wire formats and examples: `docs/stripwolf-api.md`.
+- **Server-sent events**: `GET /sse/v1/events` (Komga's), see "Live updates".
 - **OPDS**: later.
 
 ## Client (browser)
 
-Blazor WebAssembly, served as static files by the server, talking to the same API with the session cookie. Pages: first-run setup (claim), sign in, home (keep reading, on deck, recently added), libraries, series, book, reader (single/double page, continuous scroll, left-to-right and right-to-left, fit modes, keyboard/touch/click zones, preloading, progress sync), search, collections, read lists, metadata editing, uploads (queue with pause, resume and retry, replace and delete files), administration (libraries with their tasks: scan, deep scan, analyze, refresh metadata, empty trash; users; server info;
-ignored files; conversions), account (password, API keys, pairing). User guide with screenshots: `docs/features.md`.
+Blazor WebAssembly, served as static files by the server, talking to the same API with the session cookie. Pages: first-run setup (claim), sign in, home (keep reading, on deck, recently added), libraries, series, book, reader (single/double page, continuous scroll, left-to-right and right-to-left, fit modes, keyboard/touch/click zones, preloading, progress sync), search, collections, read lists, metadata editing, uploads (queue with pause, resume and retry, replace and delete files), administration (libraries with their tasks: scan, deep scan, analyze, refresh metadata, empty trash, and the progress of a running scan; users; server info;
+ignored files; conversions), account (password, API keys, pairing). Pages follow the server's events (`Services/LiveUpdates.cs`, `wwwroot/js/events.js`, see
+"Live updates"). User guide with screenshots: `docs/features.md`.

@@ -13,6 +13,38 @@ public abstract class AppComponent : ComponentBase, IDisposable
     [Inject] protected Toaster Toaster { get; set; } = default!;
     [Inject] protected NavigationManager Nav { get; set; } = default!;
     [Inject] protected Interop Interop { get; set; } = default!;
+    [Inject] protected LiveUpdates Live { get; set; } = default!;
+
+    private Action<LiveChange>? _liveHandler;
+
+    /// <summary>
+    /// Calls <paramref name="refresh"/> (on the UI thread, then re-renders) whenever the server reports changes, debounced by
+    /// <see cref="LiveUpdates"/>; its requests are marked as a live refresh. Call it once, e.g. in <c>OnInitialized</c>.
+    /// </summary>
+    protected void OnLiveChange(Func<LiveChange, Task> refresh)
+    {
+        _liveHandler = change => _ = InvokeAsync(async () =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+            XhrHeaderHandler.LiveRefresh.Value = true;
+            try
+            {
+                await refresh(change);
+            }
+            catch (Exception e) when (e is ApiException or HttpRequestException or OperationCanceledException)
+            {
+                // a refresh is a bonus: the page keeps what it shows
+            }
+            if (!_disposed)
+            {
+                StateHasChanged();
+            }
+        });
+        Live.Changed += _liveHandler;
+    }
 
     private bool _disposed;
 
@@ -57,6 +89,10 @@ public abstract class AppComponent : ComponentBase, IDisposable
     {
         _disposed = true;
         _cts.Cancel();
+        if (_liveHandler is not null)
+        {
+            Live.Changed -= _liveHandler;
+        }
         GC.SuppressFinalize(this);
     }
 }

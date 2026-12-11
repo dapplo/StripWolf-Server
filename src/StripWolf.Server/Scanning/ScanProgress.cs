@@ -1,0 +1,346 @@
+using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Infrastructure;
+
+namespace StripWolf.Server.Scanning;
+
+/// <summary>
+/// The progress of one library scan or analysis (<see cref="ScanProgressTracker"/>). The scanner only adds to counters
+/// (<see cref="Interlocked"/>, no allocation per book); speed, ETA and the DTO are computed when someone asks
+/// (<see cref="Snapshot"/>). Speed comes from a small ring of samples taken at most once per <see cref="SampleInterval"/> as books
+/// finish, over the last <see cref="Window"/>.
+/// </summary>
+public sealed class ScanProgress
+{
+    /// <summary>The window the speed is measured over</summary>
+    public static readonly TimeSpan Window = TimeSpan.FromSeconds(30);
+
+    /// <summary>The shortest time between two speed samples</summary>
+    public static readonly TimeSpan SampleInterval = TimeSpan.FromSeconds(1);
+
+    /// <summary>A speed is reported only over at least this much time</summary>
+    public static readonly TimeSpan MinRateSpan = TimeSpan.FromSeconds(2);
+
+    private const int Samples = 40;
+
+    private static readonly string[] PhaseNames =
+        [ScanPhases.Discovering, ScanPhases.Comparing, ScanPhases.Analyzing, ScanPhases.Finishing, ScanPhases.Done, ScanPhases.Failed, ScanPhases.Cancelled];
+
+    private readonly ScanProgressTracker _tracker;
+    private readonly TimeProvider _clock;
+    private readonly long _startTimestamp;
+    private readonly object _sampleLock = new();
+    private readonly long[] _sampleTimes = new long[Samples];
+    private readonly int[] _sampleBooks = new int[Samples];
+    private readonly long[] _sampleBytes = new long[Samples];
+    private int _sampleCount;
+    private int _sampleNext;
+    private long _lastSample;
+    private long _endTimestamp;
+    private long _analysisStart;
+    private long _analysisEnd;
+    private int _phase;
+    private int _filesFound;
+    private int _filesCompared;
+    private int _booksTotal = -1;
+    private int _booksDone;
+    private int _added;
+    private int _changed;
+    private int _deleted;
+    private int _seriesDeleted;
+    private int _errors;
+    private long _bytesDone;
+    private int _version;
+    private volatile BackgroundThrottle? _throttle;
+
+    internal ScanProgress(ScanProgressTracker tracker, TimeProvider clock, string libraryId, string kind, int workers, string phase)
+    {
+        _tracker = tracker;
+        _clock = clock;
+        LibraryId = libraryId;
+        Kind = kind;
+        Workers = workers;
+        StartedAt = clock.GetUtcNow().UtcDateTime;
+        _startTimestamp = clock.GetTimestamp();
+        _phase = Array.IndexOf(PhaseNames, phase);
+    }
+
+    public string LibraryId { get; }
+
+    /// <summary>One of <see cref="ScanKinds"/></summary>
+    public string Kind { get; }
+
+    public int Workers { get; }
+
+    public DateTime StartedAt { get; }
+
+    /// <summary>One of <see cref="ScanPhases"/></summary>
+    public string Phase => PhaseNames[Volatile.Read(ref _phase)];
+
+    public bool Running => Volatile.Read(ref _phase) < 4;
+
+    /// <summary>Grows with every change (the event hub sends a finished task once)</summary>
+    public int Version => Volatile.Read(ref _version);
+
+    internal long EndTimestamp => Volatile.Read(ref _endTimestamp);
+
+    /// <summary>Book files found by the walk (adds up)</summary>
+    public void FilesFound(int count)
+    {
+        Interlocked.Add(ref _filesFound, count);
+        Changed();
+    }
+
+    /// <summary>The walk is over: the book files it found that the library scans</summary>
+    public void SetFilesFound(int count)
+    {
+        Volatile.Write(ref _filesFound, count);
+        Changed();
+    }
+
+    /// <summary>Book files compared with the database, and what that found</summary>
+    public void Compared(int files, int added, int changed, int deleted)
+    {
+        Interlocked.Add(ref _filesCompared, files);
+        Interlocked.Add(ref _added, added);
+        Interlocked.Add(ref _changed, changed);
+        Interlocked.Add(ref _deleted, deleted);
+        Changed();
+    }
+
+    public void SeriesDeleted(int count)
+    {
+        Interlocked.Add(ref _seriesDeleted, count);
+        Changed();
+    }
+
+    public void Errors(int count)
+    {
+        Interlocked.Add(ref _errors, count);
+        Changed();
+    }
+
+    /// <summary>Discovery is over: <paramref name="total"/> books are analyzed now, by the workers of <paramref name="throttle"/></summary>
+    public void StartAnalysis(int total, BackgroundThrottle? throttle)
+    {
+        _throttle = throttle;
+        Volatile.Write(ref _booksTotal, total);
+        lock (_sampleLock)
+        {
+            // the speed is measured from here
+            _sampleCount = 0;
+            _sampleNext = 0;
+            var now = _clock.GetTimestamp();
+            Interlocked.Exchange(ref _analysisStart, now);
+            AddSample(now);
+        }
+        SetPhase(ScanPhases.Analyzing);
+    }
+
+    /// <summary>One book analyzed (<paramref name="bytes"/>: its file size; <paramref name="error"/>: ERROR or UNSUPPORTED)</summary>
+    public void BookDone(long bytes, bool error)
+    {
+        Interlocked.Add(ref _bytesDone, bytes);
+        if (error)
+        {
+            Interlocked.Increment(ref _errors);
+        }
+        Interlocked.Increment(ref _booksDone);
+        var now = _clock.GetTimestamp();
+        if (_clock.GetElapsedTime(Volatile.Read(ref _lastSample), now) >= SampleInterval)
+        {
+            lock (_sampleLock)
+            {
+                if (_clock.GetElapsedTime(_lastSample, now) >= SampleInterval)
+                {
+                    AddSample(now);
+                }
+            }
+        }
+        Changed();
+    }
+
+    public void SetPhase(string phase)
+    {
+        var index = Array.IndexOf(PhaseNames, phase);
+        if (Volatile.Read(ref _phase) == 2 && index != 2)
+        {
+            Interlocked.CompareExchange(ref _analysisEnd, _clock.GetTimestamp(), 0);
+        }
+        if (index >= 4)
+        {
+            Interlocked.CompareExchange(ref _endTimestamp, _clock.GetTimestamp(), 0);
+            _throttle = null;
+        }
+        Volatile.Write(ref _phase, index);
+        Changed();
+    }
+
+    /// <summary>Ends the task: <see cref="ScanPhases.Done"/> unless it already ended otherwise</summary>
+    public void End(string phase = ScanPhases.Done)
+    {
+        if (Running)
+        {
+            SetPhase(phase);
+        }
+    }
+
+    private void AddSample(long now)
+    {
+        _sampleTimes[_sampleNext] = now;
+        _sampleBooks[_sampleNext] = Volatile.Read(ref _booksDone);
+        _sampleBytes[_sampleNext] = Interlocked.Read(ref _bytesDone);
+        _sampleNext = (_sampleNext + 1) % Samples;
+        _sampleCount = Math.Min(_sampleCount + 1, Samples);
+        Volatile.Write(ref _lastSample, now);
+    }
+
+    private void Changed()
+    {
+        Interlocked.Increment(ref _version);
+        _tracker.OnChanged();
+    }
+
+    /// <summary>The progress now, with speed and ETA</summary>
+    public ScanProgressDto Snapshot()
+    {
+        var now = _clock.GetTimestamp();
+        var end = EndTimestamp;
+        var phase = Phase;
+        var running = Running;
+        var done = Volatile.Read(ref _booksDone);
+        var bytes = Interlocked.Read(ref _bytesDone);
+        var total = Volatile.Read(ref _booksTotal);
+        double? booksPerSecond = null, bytesPerSecond = null, eta = null;
+        if (running && phase == ScanPhases.Analyzing && Rate(now, done, bytes) is { } rate)
+        {
+            (booksPerSecond, bytesPerSecond) = rate;
+            if (total >= 0 && booksPerSecond > 0)
+            {
+                eta = Math.Max(0, total - done) / booksPerSecond.Value;
+            }
+        }
+        else if (!running && done > 0)
+        {
+            // the average of the whole analysis
+            var from = Interlocked.Read(ref _analysisStart);
+            var to = Interlocked.Read(ref _analysisEnd);
+            var seconds = from == 0 ? 0 : _clock.GetElapsedTime(from, to != 0 ? to : end).TotalSeconds;
+            if (seconds > 0)
+            {
+                booksPerSecond = done / seconds;
+                bytesPerSecond = bytes / seconds;
+            }
+        }
+        var throttle = _throttle;
+        var elapsed = _clock.GetElapsedTime(_startTimestamp, end != 0 ? end : now);
+        return new ScanProgressDto(
+            LibraryId, Kind, phase, running,
+            Volatile.Read(ref _filesFound), Volatile.Read(ref _filesCompared),
+            total >= 0 ? total : null, done,
+            Volatile.Read(ref _added), Volatile.Read(ref _changed), Volatile.Read(ref _deleted), Volatile.Read(ref _seriesDeleted), Volatile.Read(ref _errors),
+            bytes, StartedAt, end != 0 ? StartedAt + elapsed : null, Math.Round(elapsed.TotalSeconds, 1),
+            Round(booksPerSecond), Round(bytesPerSecond), eta is { } e ? Math.Round(e) : null,
+            running && throttle is not null && throttle.Workers > 1 && throttle.Allowed < throttle.Workers,
+            Workers);
+    }
+
+    /// <summary>Books and bytes per second since the oldest sample in the window (now counts as the newest)</summary>
+    private (double Books, double Bytes)? Rate(long now, int done, long bytes)
+    {
+        lock (_sampleLock)
+        {
+            if (_sampleCount == 0)
+            {
+                return null;
+            }
+            // oldest first: take the first sample that is inside the window, else the newest one (nothing finished for a while)
+            var newest = (_sampleNext - 1 + Samples) % Samples;
+            var chosen = newest;
+            for (var i = 0; i < _sampleCount; i++)
+            {
+                var index = (_sampleNext - _sampleCount + i + Samples) % Samples;
+                if (_clock.GetElapsedTime(_sampleTimes[index], now) <= Window)
+                {
+                    chosen = index;
+                    break;
+                }
+            }
+            var span = _clock.GetElapsedTime(_sampleTimes[chosen], now);
+            if (span < MinRateSpan)
+            {
+                return null;
+            }
+            var seconds = span.TotalSeconds;
+            return ((done - _sampleBooks[chosen]) / seconds, (bytes - _sampleBytes[chosen]) / seconds);
+        }
+    }
+
+    private static double? Round(double? value) => value is { } v ? Math.Round(v, 2) : null;
+}
+
+/// <summary>
+/// Progress of library scans and analyses for admins (<c>GET /api/stripwolf/v1/tasks/progress</c>, the event
+/// <c>StripWolfScanProgress</c>): the running task and the last finished one per library. Costs counters while a scan runs and
+/// nothing else; <see cref="Changed"/> handlers must return at once (the event hub only sets a flag while nobody listens).
+/// </summary>
+public sealed class ScanProgressTracker(TimeProvider clock)
+{
+    /// <summary>Finished tasks are reported this long</summary>
+    public static readonly TimeSpan KeepFinished = TimeSpan.FromDays(1);
+
+    private readonly object _lock = new();
+    private readonly Dictionary<string, ScanProgress> _byLibrary = new(StringComparer.Ordinal);
+
+    /// <summary>Raised on every change of a tracked task (often: per book); handlers must return at once</summary>
+    public event Action? Changed;
+
+    /// <summary>Starts tracking a task of <paramref name="libraryId"/> (replacing its last one)</summary>
+    public ScanProgress Start(string libraryId, string kind, int workers, string phase = ScanPhases.Discovering)
+    {
+        var progress = new ScanProgress(this, clock, libraryId, kind, workers, phase);
+        lock (_lock)
+        {
+            _byLibrary[libraryId] = progress;
+        }
+        OnChanged();
+        return progress;
+    }
+
+    /// <summary>Forgets a library (deleted)</summary>
+    public void Remove(string libraryId)
+    {
+        lock (_lock)
+        {
+            _byLibrary.Remove(libraryId);
+        }
+    }
+
+    /// <summary>A task is running</summary>
+    public bool AnyRunning
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _byLibrary.Values.Any(progress => progress.Running);
+            }
+        }
+    }
+
+    /// <summary>The tracked tasks: running ones and those finished within <see cref="KeepFinished"/>, running first, then by start</summary>
+    public List<ScanProgress> List()
+    {
+        var now = clock.GetTimestamp();
+        lock (_lock)
+        {
+            var stale = _byLibrary.Values.Where(progress => !progress.Running && clock.GetElapsedTime(progress.EndTimestamp, now) > KeepFinished).ToList();
+            foreach (var progress in stale)
+            {
+                _byLibrary.Remove(progress.LibraryId);
+            }
+            return _byLibrary.Values.OrderByDescending(progress => progress.Running).ThenByDescending(progress => progress.StartedAt).ToList();
+        }
+    }
+
+    internal void OnChanged() => Changed?.Invoke();
+}

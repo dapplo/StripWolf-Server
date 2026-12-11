@@ -120,6 +120,52 @@
 
     private string PageName => LibraryId is null ? Text.AllLibraries : Session.LibraryName(LibraryId) is { Length: > 0 } name ? name : Text.Libraries;
 
+    protected override void OnInitialized()
+    {
+        // series added, changed or removed in what this page lists: load the pages on screen again, keeping the scroll position
+        OnLiveChange(change => !_loading && change.TouchesContent(LibraryId) ? RefreshLoadedAsync() : Task.CompletedTask);
+    }
+
+    private bool _refreshing;
+
+    private async Task RefreshLoadedAsync()
+    {
+        if (_refreshing || _busy)
+        {
+            return;
+        }
+        _refreshing = true;
+        try
+        {
+            var token = Token;
+            var key = _stateKey;
+            var pages = Math.Max(1, (_items.Count + PageSize - 1) / PageSize);
+            var items = new List<SeriesDto>();
+            KomgaPage<SeriesDto>? last = null;
+            for (var page = _startPage; page < _startPage + pages; page++)
+            {
+                last = await Api.SeriesListAsync(_body, page, PageSize, _query.KomgaSort, token);
+                items.AddRange(last.Content);
+                if (last.Last || last.Content.Count == 0)
+                {
+                    break;
+                }
+            }
+            if (token.IsCancellationRequested || key != _stateKey || _busy || last is null)
+            {
+                return;
+            }
+            _items.Clear();
+            _items.AddRange(items);
+            _total = last.TotalElements;
+            _nextPage = last.Last || last.Content.Count == 0 ? null : last.Number + 1;
+        }
+        finally
+        {
+            _refreshing = false;
+        }
+    }
+
     protected override async Task OnParametersSetAsync()
     {
         _query = BrowseQuery.From(QSort, QDir, QRead, QGenre, QTag, QPublisher, QLanguage, QAge, QLetter);
@@ -226,7 +272,7 @@
 
     private async Task LoadMore()
     {
-        if (_busy || _nextPage is not { } page)
+        if (_busy || _refreshing || _nextPage is not { } page)
         {
             return;
         }
