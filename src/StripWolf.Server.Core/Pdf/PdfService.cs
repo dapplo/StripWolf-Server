@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using StripWolf.Server.Core.Images;
+using StripWolf.Server.Core.IO;
 using Native = StripWolf.Server.Core.Pdf.PdfiumNative;
 
 namespace StripWolf.Server.Core.Pdf;
@@ -22,8 +23,10 @@ namespace StripWolf.Server.Core.Pdf;
 /// documents are an LRU of <see cref="PdfOptions.OpenDocuments"/>, closed when idle.
 /// </para>
 /// <para>
-/// Encoding the rendered pixels (JPEG) is left to the caller (<see cref="ImageService.EncodeBgraAsJpegAsync"/>), so the PDFium
-/// thread can start on the next page meanwhile. A singleton; disposing it stops the thread.
+/// Encoding the rendered pixels (JPEG) is left to the caller (<see cref="ImageService.EncodeAsJpegAsync"/>), so the PDFium
+/// thread can start on the next page meanwhile. Rendered pixels and passed-through JPEGs are returned in native memory
+/// (<see cref="PdfPageImage"/>, disposable), so a page costs no managed allocation: a 2000-pixel page is 8 MB of pixels.
+/// A singleton; disposing it stops the thread.
 /// </para>
 /// </summary>
 public sealed class PdfService : IDisposable
@@ -35,6 +38,11 @@ public sealed class PdfService : IDisposable
     /// holds this lock. In the server only its single PDFium thread takes it, so it is never contended.
     /// </summary>
     private static readonly object NativeLock = new();
+
+    /// <summary>
+    /// The pixel layout pages are rendered in: 24-bit BGR, a quarter less memory than BGRA and no alpha for the JPEG encoder to skip
+    /// </summary>
+    private const PdfPixelFormat RenderFormat = PdfPixelFormat.Bgr24;
     private static bool _libraryInitialized;
 
     /// <summary>End of the current progressive render slice (Stopwatch ticks); only the PDFium thread renders</summary>
@@ -89,14 +97,15 @@ public sealed class PdfService : IDisposable
     /// <summary>
     /// One page (0-based): the page's own JPEG when the page is exactly one upright JPEG image covering it (served without
     /// re-encoding: lossless and fast), else the page rendered with its long edge at <paramref name="longEdge"/> pixels (white
-    /// background, annotations drawn).
+    /// background, annotations drawn). The caller disposes the image.
     /// </summary>
     /// <exception cref="PdfRenderLimitException">Too many objects, a too large image, or the time limit was hit.</exception>
     public async Task<PdfPageImage> GetPageImageAsync(string path, int pageIndex, int longEdge, PdfPriority priority, CancellationToken cancellationToken = default)
     {
         var image = await EnqueueAsync(priority, cancellationToken, token => GetPage(path, pageIndex, longEdge, allowPassthrough: true, token)).ConfigureAwait(false);
-        if (image.Jpeg is { } jpeg && !_images.IsPlainJpeg(jpeg))
+        if (image.IsJpeg && !_images.IsPlainJpeg(image.Jpeg.Span))
         {
+            image.Dispose();
             image = await EnqueueAsync(priority, cancellationToken, token => GetPage(path, pageIndex, longEdge, allowPassthrough: false, token)).ConfigureAwait(false);
         }
         return image;
@@ -109,13 +118,13 @@ public sealed class PdfService : IDisposable
     public async Task<bool> WritePageJpegAsync(string path, int pageIndex, int longEdge, int jpegQuality, PdfPriority priority, Stream destination,
         CancellationToken cancellationToken = default)
     {
-        var image = await GetPageImageAsync(path, pageIndex, longEdge, priority, cancellationToken).ConfigureAwait(false);
-        if (image.Jpeg is { } jpeg)
+        using var image = await GetPageImageAsync(path, pageIndex, longEdge, priority, cancellationToken).ConfigureAwait(false);
+        if (image.IsJpeg)
         {
-            await destination.WriteAsync(jpeg, cancellationToken).ConfigureAwait(false);
+            await destination.WriteAsync(image.Jpeg, cancellationToken).ConfigureAwait(false);
             return true;
         }
-        await _images.EncodeBgraAsJpegAsync(image.Pixels!, image.Width, image.Height, jpegQuality, destination, cancellationToken).ConfigureAwait(false);
+        await _images.EncodeAsJpegAsync(image, jpegQuality, destination, cancellationToken).ConfigureAwait(false);
         return false;
     }
 
@@ -133,14 +142,15 @@ public sealed class PdfService : IDisposable
         {
             await File.WriteAllBytesAsync(path, SelfCheckPdf(), cancellationToken).ConfigureAwait(false);
             var info = await InspectAsync(path, PdfPriority.Interactive, cancellationToken).ConfigureAwait(false);
-            var page = await GetPageImageAsync(path, 0, 300, PdfPriority.Interactive, cancellationToken).ConfigureAwait(false);
-            if (info.PageCount != 1 || page.Pixels is null || page.Width != 200 || page.Height != 300)
+            using var page = await GetPageImageAsync(path, 0, 300, PdfPriority.Interactive, cancellationToken).ConfigureAwait(false);
+            if (info.PageCount != 1 || page.IsJpeg || page.Width != 200 || page.Height != 300)
             {
                 throw new PdfException("The check page was not rendered as expected");
             }
-            // the rectangle is red, the rest white (BGRA)
-            var center = ((150 * page.Width) + 100) * 4;
-            if (page.Pixels[center + 2] < 200 || page.Pixels[center + 1] > 60)
+            // the rectangle is red, the rest white (blue, green, red)
+            var center = ((150 * page.Width) + 100) * page.BytesPerPixel;
+            var pixels = page.Pixels.Span;
+            if (pixels[center + 2] < 200 || pixels[center + 1] > 60)
             {
                 throw new PdfException("The check page rendered with wrong colors");
             }
@@ -654,8 +664,8 @@ public sealed class PdfService : IDisposable
             }
             if (allowPassthrough && PassthroughJpeg(page) is { } jpeg)
             {
-                loaded = jpeg.Length;
-                return new PdfPageImage { Jpeg = jpeg };
+                loaded = jpeg.Jpeg.Length;
+                return jpeg;
             }
             return Render(page, longEdge, cancellationToken);
         }
@@ -670,7 +680,7 @@ public sealed class PdfService : IDisposable
     /// The raw JPEG of a page that consists of exactly one upright image covering (nearly) all of it, stored with the single filter
     /// DCTDecode; null otherwise
     /// </summary>
-    private unsafe byte[]? PassthroughJpeg(IntPtr page)
+    private unsafe PdfPageImage? PassthroughJpeg(IntPtr page)
     {
         if (Native.GetPageRotation(page) != 0 || Native.CountPageObjects(page) != 1)
         {
@@ -704,12 +714,15 @@ public sealed class PdfService : IDisposable
         {
             return null;
         }
-        var data = new byte[length];
-        fixed (byte* pointer = data)
+        // native memory, not a new large array per page
+        var data = new NativeBuffer((int)length);
+        var written = (long)Native.GetImageDataRaw(image, data.Pointer, new CULong((nuint)length)).Value;
+        if (written != length)
         {
-            Native.GetImageDataRaw(image, pointer, new CULong((nuint)length));
+            ((IDisposable)data).Dispose();
+            return null;
         }
-        return data;
+        return new PdfPageImage(data, (int)length, isJpeg: true, 0, 0, RenderFormat);
     }
 
     private unsafe static string? ImageFilter(IntPtr image)
@@ -731,13 +744,14 @@ public sealed class PdfService : IDisposable
     {
         var size = new PdfPageSize(Native.GetPageWidthF(page), Native.GetPageHeightF(page));
         var (width, height) = size.Scaled(Math.Clamp(longEdge, 16, 16_384), _options.MaxImagePixels);
-        // Pinned: PDFium writes into it directly; freed by the GC once the caller encoded it
-        var pixels = GC.AllocateUninitializedArray<byte>(width * height * 4, pinned: true);
+        var bytesPerPixel = RenderFormat == PdfPixelFormat.Bgr24 ? 3 : 4;
+        // Native memory that PDFium renders into directly and the encoder reads in place; freed when the caller disposes the image
+        var pixels = new NativeBuffer(checked(width * height * bytesPerPixel));
         var deadline = Stopwatch.GetTimestamp() + (long)(_options.RenderTimeout.TotalSeconds * Stopwatch.Frequency);
         var slice = Stopwatch.Frequency / 20;
-        fixed (byte* pointer = pixels)
+        try
         {
-            var bitmap = Native.CreateBitmap(width, height, Native.BitmapBgra, pointer, width * 4);
+            var bitmap = Native.CreateBitmap(width, height, RenderFormat == PdfPixelFormat.Bgr24 ? Native.BitmapBgr : Native.BitmapBgrx, pixels.Pointer, width * bytesPerPixel);
             if (bitmap == IntPtr.Zero)
             {
                 throw new PdfRenderLimitException("The page bitmap could not be created");
@@ -774,7 +788,12 @@ public sealed class PdfService : IDisposable
                 Native.DestroyBitmap(bitmap);
             }
         }
-        return new PdfPageImage { Pixels = pixels, Width = width, Height = height };
+        catch
+        {
+            ((IDisposable)pixels).Dispose();
+            throw;
+        }
+        return new PdfPageImage(pixels, pixels.Length, isJpeg: false, width, height, RenderFormat);
     }
 
     // ---------------------------------------------------------------- work items
@@ -801,7 +820,12 @@ public sealed class PdfService : IDisposable
             }
             try
             {
-                _completion.TrySetResult(work(cancellationToken));
+                var result = work(cancellationToken);
+                if (!_completion.TrySetResult(result) && result is IDisposable unclaimed)
+                {
+                    // cancelled while it ran: nobody takes the page, free its native memory now
+                    unclaimed.Dispose();
+                }
             }
             catch (OperationCanceledException)
             {

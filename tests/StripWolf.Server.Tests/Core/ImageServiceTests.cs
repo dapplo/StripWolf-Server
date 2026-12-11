@@ -114,6 +114,43 @@ public class ImageServiceTests
     }
 
     [Fact]
+    public async Task A_jpeg_converted_to_png_keeps_every_pixel_and_has_no_alpha_channel()
+    {
+        using var service = new ImageService();
+        var jpeg = CoreTestFiles.Jpeg(300, 200, new Rgba32(30, 160, 90));
+        using var output = new MemoryStream();
+
+        await service.ConvertAsync(new MemoryStream(jpeg), output, ImageTargetFormat.Png, Token);
+
+        output.Position = 0;
+        var info = Image.Identify(output);
+        Assert.Equal(SixLabors.ImageSharp.Formats.Png.PngColorType.Rgb, info.Metadata.GetPngMetadata().ColorType);
+        output.Position = 0;
+        using var png = Image.Load<Rgb24>(output);
+        using var original = Image.Load<Rgb24>(jpeg);
+        for (var y = 0; y < png.Height; y += 7)
+        {
+            for (var x = 0; x < png.Width; x += 7)
+            {
+                Assert.Equal(original[x, y], png[x, y]);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Transparency_converted_to_jpeg_is_flattened_on_white()
+    {
+        using var service = new ImageService();
+        using var output = new MemoryStream();
+
+        await service.ConvertAsync(new MemoryStream(CoreTestFiles.Png(20, 20, new Rgba32(0, 0, 0, 0))), output, ImageTargetFormat.Jpeg, Token);
+
+        output.Position = 0;
+        using var image = Image.Load<Rgba32>(output);
+        Assert.True(image[10, 10].R > 245 && image[10, 10].G > 245 && image[10, 10].B > 245, image[10, 10].ToString());
+    }
+
+    [Fact]
     public async Task Refuses_images_with_too_many_pixels_before_decoding()
     {
         using var service = new ImageService(new ImageServiceOptions { MaxImagePixels = 1_000_000 });

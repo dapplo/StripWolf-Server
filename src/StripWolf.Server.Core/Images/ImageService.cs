@@ -5,6 +5,8 @@ using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.Formats.Webp;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
+using StripWolf.Server.Core.IO;
+using StripWolf.Server.Core.Pdf;
 
 namespace StripWolf.Server.Core.Images;
 
@@ -21,7 +23,10 @@ namespace StripWolf.Server.Core.Images;
 /// Memory: the service has its own ImageSharp configuration whose buffer pool is capped at
 /// <see cref="ImageServiceOptions.MemoryPoolMegabytes"/>, and the pool is released after
 /// <see cref="ImageServiceOptions.ReleaseRetainedResourcesAfter"/> without work (not after every image, which would
-/// throw the pool away in the middle of a burst such as a library scan).
+/// throw the pool away in the middle of a burst such as a library scan). Sources that cannot seek and encoded results are buffered in
+/// <see cref="PooledBufferStream"/>s (64 KiB blocks from the shared array pool), never in growing arrays on the large object heap.
+/// JPEGs, which have no transparency, are decoded as 24-bit RGB; other formats as RGBA and flattened onto white where the target
+/// has no alpha.
 /// </para>
 /// Thread-safe; meant to be a singleton.
 /// </summary>
@@ -81,32 +86,41 @@ public sealed class ImageService : IDisposable
             // about half the work of ImageSharp's default, which decodes at the next larger scale and resamples inside the decoder
             // before our own resize. The target is the smallest size of the page's aspect ratio that still fills the box, upright or
             // turned by its EXIF orientation, so a large scan can take the cheaper 1/8 scale.
-            var jpeg = info.MediaType == JpegMediaType;
-            using var image = jpeg && decoderOptions.TargetSize is not null
-                ? JpegDecoder.Instance.Decode<Rgba32>(new JpegDecoderOptions
-                {
-                    GeneralOptions = new DecoderOptions { Configuration = _configuration, MaxFrames = 1, TargetSize = JpegTarget(info, maxWidth, maxHeight) },
-                    ResizeMode = JpegDecoderResizeMode.IdctOnly,
-                }, input)
-                : Image.Load<Rgba32>(decoderOptions, input);
-            image.Mutate(context => context.AutoOrient());
-
-            if (image.Width > maxWidth || image.Height > maxHeight)
+            // A JPEG has no transparency: decoded as RGB (a quarter less memory than RGBA), nothing to flatten
+            if (info.MediaType == JpegMediaType)
             {
-                image.Mutate(context => context.Resize(new ResizeOptions
-                {
-                    Mode = ResizeMode.Max,
-                    Size = new Size(maxWidth, maxHeight),
-                    Sampler = KnownResamplers.Lanczos3,
-                }));
+                using var rgb = decoderOptions.TargetSize is not null
+                    ? JpegDecoder.Instance.Decode<Rgb24>(new JpegDecoderOptions
+                    {
+                        GeneralOptions = new DecoderOptions { Configuration = _configuration, MaxFrames = 1, TargetSize = JpegTarget(info, maxWidth, maxHeight) },
+                        ResizeMode = JpegDecoderResizeMode.IdctOnly,
+                    }, input)
+                    : Image.Load<Rgb24>(decoderOptions, input);
+                return SaveThumbnail(rgb, output, maxWidth, maxHeight, flatten: false);
             }
-
-            // A JPEG has no transparency: nothing to flatten
-            using var flattened = jpeg ? null : Flatten(image);
-            var result = flattened ?? image;
-            result.Save(output, new JpegEncoder { Quality = _options.ThumbnailJpegQuality });
-            return new ImageDetails(result.Width, result.Height, "image/jpeg");
+            using var image = Image.Load<Rgba32>(decoderOptions, input);
+            return SaveThumbnail(image, output, maxWidth, maxHeight, flatten: true);
         }).ConfigureAwait(false);
+    }
+
+    /// <summary>Orients, fits into the box (Lanczos3, never larger), flattens onto white when asked and writes the JPEG</summary>
+    private ImageDetails SaveThumbnail<TPixel>(Image<TPixel> image, Stream output, int maxWidth, int maxHeight, bool flatten)
+        where TPixel : unmanaged, IPixel<TPixel>
+    {
+        image.Mutate(context =>
+        {
+            context.AutoOrient();
+            if (context.GetCurrentSize() is var size && (size.Width > maxWidth || size.Height > maxHeight))
+            {
+                context.Resize(new ResizeOptions { Mode = ResizeMode.Max, Size = new Size(maxWidth, maxHeight), Sampler = KnownResamplers.Lanczos3 });
+            }
+            if (flatten)
+            {
+                context.BackgroundColor(Color.White);
+            }
+        });
+        image.Save(output, new JpegEncoder { Quality = _options.ThumbnailJpegQuality });
+        return new ImageDetails(image.Width, image.Height, "image/jpeg");
     }
 
     /// <summary>
@@ -121,30 +135,45 @@ public sealed class ImageService : IDisposable
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(destination);
 
-        return await RunAsync(source, destination, cancellationToken, (input, _, output) =>
+        ArgumentOutOfRangeException.ThrowIfGreaterThan((int)target, (int)ImageTargetFormat.Webp, nameof(target));
+        return await RunAsync(source, destination, cancellationToken, (input, info, output) =>
         {
             var decoderOptions = new DecoderOptions { Configuration = _configuration, MaxFrames = 1 };
-            using var image = Image.Load<Rgba32>(decoderOptions, input);
-            switch (target)
-            {
-                case ImageTargetFormat.Jpeg:
-                    using (var flattened = Flatten(image))
-                    {
-                        flattened.Metadata.ExifProfile = image.Metadata.ExifProfile;
-                        flattened.Save(output, new JpegEncoder { Quality = _options.ConvertJpegQuality });
-                    }
-
-                    return new ImageDetails(image.Width, image.Height, "image/jpeg");
-                case ImageTargetFormat.Png:
-                    image.Save(output, new PngEncoder());
-                    return new ImageDetails(image.Width, image.Height, "image/png");
-                case ImageTargetFormat.Webp:
-                    image.Save(output, new WebpEncoder { Quality = _options.ConvertWebpQuality, FileFormat = WebpFileFormatType.Lossy });
-                    return new ImageDetails(image.Width, image.Height, "image/webp");
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(target), target, null);
-            }
+            // A JPEG has no alpha: RGB is a quarter less memory, the PNG gets no alpha channel and nothing needs flattening
+            return info.MediaType == JpegMediaType
+                ? Encode(Image.Load<Rgb24>(decoderOptions, input), target, output, flatten: false)
+                : Encode(Image.Load<Rgba32>(decoderOptions, input), target, output, flatten: target == ImageTargetFormat.Jpeg);
         }).ConfigureAwait(false);
+    }
+
+    private ImageDetails Encode<TPixel>(Image<TPixel> decoded, ImageTargetFormat target, Stream output, bool flatten)
+        where TPixel : unmanaged, IPixel<TPixel>
+    {
+        using var image = decoded;
+        switch (target)
+        {
+            case ImageTargetFormat.Jpeg:
+                if (flatten)
+                {
+                    // in place: the EXIF orientation stays in the metadata
+                    image.Mutate(context => context.BackgroundColor(Color.White));
+                }
+                image.Save(output, new JpegEncoder { Quality = _options.ConvertJpegQuality });
+                return new ImageDetails(image.Width, image.Height, "image/jpeg");
+            case ImageTargetFormat.Png:
+                // the fastest zlib level: a page is decoded and sent at once, and higher levels cost several times the time for a few
+                // per cent (a 2000x3000 page: 0.2 s instead of 1.4 s)
+                image.Save(output, new PngEncoder
+                {
+                    CompressionLevel = PngCompressionLevel.BestSpeed,
+                    // an opaque source (RGB) gets no alpha channel; otherwise the encoder decides from the image
+                    ColorType = typeof(TPixel) == typeof(Rgb24) ? PngColorType.Rgb : null,
+                });
+                return new ImageDetails(image.Width, image.Height, "image/png");
+            default:
+                image.Save(output, new WebpEncoder { Quality = _options.ConvertWebpQuality, FileFormat = WebpFileFormatType.Lossy });
+                return new ImageDetails(image.Width, image.Height, "image/webp");
+        }
     }
 
     /// <summary>
@@ -182,7 +211,7 @@ public sealed class ImageService : IDisposable
         Interlocked.Increment(ref _active);
         try
         {
-            using var output = new MemoryStream();
+            await using var output = new PooledBufferStream();
             await Task.Run(() =>
             {
                 using var mosaic = new Image<Rgba32>(_configuration, width, height, Color.Black.ToPixel<Rgba32>());
@@ -252,19 +281,19 @@ public sealed class ImageService : IDisposable
     }
 
     /// <summary>
-    /// Encodes raw BGRA pixels (a rendered PDF page, <paramref name="width"/> × <paramref name="height"/>, 4 bytes per pixel, rows
-    /// without padding) as a JPEG of <paramref name="quality"/> into <paramref name="destination"/>. The pixels are wrapped, not
-    /// copied. Takes a worker slot like every other image operation.
+    /// Encodes a rendered PDF page (<see cref="PdfPageImage.Pixels"/>, read in place) as a JPEG of <paramref name="quality"/> into
+    /// <paramref name="destination"/> (written synchronously from a worker thread: pass a file, zip entry or memory stream, not a
+    /// response body). A page whose pixels are all gray (text, black and white art) is written as a one-channel grayscale JPEG: the same
+    /// pixels, about a fifth less encoding time and no colour planes. Takes a worker slot like every other image operation. The page
+    /// stays owned by the caller.
     /// </summary>
-    public async Task<ImageDetails> EncodeBgraAsJpegAsync(byte[] pixels, int width, int height, int quality, Stream destination, CancellationToken cancellationToken = default)
+    public async Task<ImageDetails> EncodeAsJpegAsync(PdfPageImage page, int quality, Stream destination, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(pixels);
+        ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(destination);
-        ArgumentOutOfRangeException.ThrowIfLessThan(width, 1);
-        ArgumentOutOfRangeException.ThrowIfLessThan(height, 1);
-        if ((long)width * height * 4 > pixels.Length)
+        if (page.IsJpeg || page.Width < 1 || page.Height < 1)
         {
-            throw new ArgumentException("The pixel buffer is smaller than the image", nameof(pixels));
+            throw new ArgumentException("The page has no rendered pixels", nameof(page));
         }
         ObjectDisposedException.ThrowIf(_disposed, this);
         await _workers.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -273,10 +302,20 @@ public sealed class ImageService : IDisposable
         {
             await Task.Run(() =>
             {
-                using var image = Image.WrapMemory<Bgra32>(_configuration, pixels.AsMemory(0, width * height * 4), width, height);
-                image.Save(destination, new JpegEncoder { Quality = Math.Clamp(quality, 1, 100) });
+                var gray = IsGray(page.Pixels.Span, page.BytesPerPixel);
+                var encoder = new JpegEncoder { Quality = Math.Clamp(quality, 1, 100), ColorType = gray ? JpegColorType.Luminance : null };
+                if (page.Format == PdfPixelFormat.Bgr24)
+                {
+                    using var image = Image.WrapMemory<Bgr24>(_configuration, page.Pixels, page.Width, page.Height);
+                    image.Save(destination, encoder);
+                }
+                else
+                {
+                    using var image = Image.WrapMemory<Bgra32>(_configuration, page.Pixels, page.Width, page.Height);
+                    image.Save(destination, encoder);
+                }
             }, cancellationToken).ConfigureAwait(false);
-            return new ImageDetails(width, height, "image/jpeg");
+            return new ImageDetails(page.Width, page.Height, "image/jpeg");
         }
         finally
         {
@@ -293,6 +332,23 @@ public sealed class ImageService : IDisposable
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// True when every pixel's blue, green and red differ by at most 2 (rendered text, gray scans); stops at the first coloured pixel.
+    /// </summary>
+    internal static bool IsGray(ReadOnlySpan<byte> pixels, int bytesPerPixel)
+    {
+        const int tolerance = 2;
+        for (var i = 0; i + 2 < pixels.Length; i += bytesPerPixel)
+        {
+            int b = pixels[i], g = pixels[i + 1], r = pixels[i + 2];
+            if (Math.Abs(b - g) > tolerance || Math.Abs(g - r) > tolerance || Math.Abs(b - r) > tolerance)
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     /// <summary>
@@ -379,7 +435,7 @@ public sealed class ImageService : IDisposable
                 }
 
                 input.Position = start;
-                using var output = new MemoryStream();
+                await using var output = new PooledBufferStream();
                 var result = await Task.Run(() => Decode(() => work(input, info, output)), cancellationToken).ConfigureAwait(false);
                 output.Position = 0;
                 await output.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
@@ -449,22 +505,9 @@ public sealed class ImageService : IDisposable
             return source;
         }
 
-        var buffer = new MemoryStream();
-        var chunk = new byte[81920];
-        int read;
-        while ((read = await source.ReadAsync(chunk, cancellationToken).ConfigureAwait(false)) > 0)
-        {
-            if (buffer.Length + read > _options.MaxSourceBytes)
-            {
-                await buffer.DisposeAsync().ConfigureAwait(false);
-                throw new ImageTooLargeException($"The image is larger than the limit of {_options.MaxSourceBytes} bytes.");
-            }
-
-            buffer.Write(chunk, 0, read);
-        }
-
-        buffer.Position = 0;
-        return buffer;
+        // pooled 64 KiB blocks: an entry of a few hundred KB would otherwise grow a MemoryStream through several large arrays
+        return await PooledBufferStream.CopyFromAsync(source, _options.MaxSourceBytes,
+            () => new ImageTooLargeException($"The image is larger than the limit of {_options.MaxSourceBytes} bytes."), cancellationToken).ConfigureAwait(false);
     }
 
     private static ImageDetails? IdentifyCore(Stream source, Configuration configuration)
@@ -488,13 +531,6 @@ public sealed class ImageService : IDisposable
 
     private static bool IsImageFormatException(Exception exception) =>
         exception is UnknownImageFormatException or InvalidImageContentException or NotSupportedException or ImageFormatException;
-
-    private Image<Rgba32> Flatten(Image<Rgba32> image)
-    {
-        var flattened = new Image<Rgba32>(_configuration, image.Width, image.Height, Color.White.ToPixel<Rgba32>());
-        flattened.Mutate(context => context.DrawImage(image, 1f));
-        return flattened;
-    }
 
     private void ReleaseIfIdle()
     {

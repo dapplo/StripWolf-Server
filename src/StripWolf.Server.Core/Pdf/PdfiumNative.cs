@@ -18,6 +18,8 @@ internal static unsafe partial class PdfiumNative
     public const int ObjectText = 1;
     public const int ObjectImage = 3;
     public const int ObjectForm = 5;
+    public const int BitmapBgr = 2;
+    public const int BitmapBgrx = 3;
     public const int BitmapBgra = 4;
     public const int RenderAnnotations = 0x01;
     public const int RenderLimitedImageCache = 0x200;

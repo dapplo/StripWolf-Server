@@ -724,9 +724,9 @@ public sealed class ConversionService(
                     cancellationToken.ThrowIfCancellationRequested();
                     if (isPdf)
                     {
-                        var bytes = await pdfPages.GetForConversionAsync(book, page.Number, cancellationToken);
+                        // encoded straight into the entry: no page is held in memory
                         await using var entry = await zip.CreateEntry(PdfPages.PdfEntryName(page.Number), CompressionLevel.NoCompression).OpenAsync(cancellationToken);
-                        await entry.WriteAsync(bytes, cancellationToken);
+                        await pdfPages.WriteForConversionAsync(book, page.Number, entry, cancellationToken);
                     }
                     else
                     {

@@ -177,6 +177,26 @@ public class DocumentTests(DocumentServer server) : IClassFixture<DocumentServer
     }
 
     [Fact]
+    public async Task Reading_a_text_pdf_does_not_convert_it_but_asking_for_its_cbz_does()
+    {
+        using var admin = server.Admin();
+        var textId = server.Books["text"];
+
+        (await admin.GetAsync($"/api/v1/books/{textId}/pages/1", Ct)).EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(server);
+
+        var status = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{textId}/conversion", Ct));
+        Assert.Equal("none", status["state"]!.GetValue<string>());
+        using (var start = await admin.PostAsync($"/api/stripwolf/v1/books/{textId}/conversion", null, Ct))
+        {
+            Assert.True(start.IsSuccessStatusCode, start.StatusCode.ToString());
+        }
+        await DocumentTests.SettleAsync(server);
+        status = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{textId}/conversion", Ct));
+        Assert.Equal("ready", status["state"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task The_komga_file_endpoint_sends_the_original_bytes()
     {
         using var admin = server.Admin();

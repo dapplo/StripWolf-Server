@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Net.Http.Headers;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Core.Images;
+using StripWolf.Server.Core.IO;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Infrastructure;
@@ -133,6 +134,7 @@ public static class ThumbnailEndpoints
         {
             await EnsureVisibleAsync(context, owner, id);
             var (data, selected) = await ReadUploadAsync(context, options.ThumbnailUploadMaxBytes);
+            await using var _ = data;
             ImageDetails details;
             try
             {
@@ -200,7 +202,8 @@ public static class ThumbnailEndpoints
     /// Reads a <c>multipart/form-data</c> body with one file part named <c>file</c> (at most <paramref name="maxBytes"/>) and an
     /// optional <c>selected</c> field. The request body limit is raised for this request only.
     /// </summary>
-    private static async Task<(MemoryStream Data, bool Selected)> ReadUploadAsync(HttpContext context, long maxBytes)
+    /// <summary>The poster's bytes in a pooled buffer (the caller disposes it) and the <c>selected</c> flag</summary>
+    private static async Task<(PooledBufferStream Data, bool Selected)> ReadUploadAsync(HttpContext context, long maxBytes)
     {
         if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
         {
@@ -213,46 +216,45 @@ public static class ThumbnailEndpoints
             throw new ApiException(StatusCodes.Status415UnsupportedMediaType, "Expected multipart/form-data");
         }
         var reader = new MultipartReader(boundary, context.Request.Body) { HeadersCountLimit = 16, HeadersLengthLimit = 8 * 1024 };
-        MemoryStream? data = null;
+        PooledBufferStream? data = null;
         var selected = true;
         var sections = 0;
-        while (await reader.ReadNextSectionAsync(context.RequestAborted) is { } section)
+        try
         {
-            if (++sections > 8)
+            while (await reader.ReadNextSectionAsync(context.RequestAborted) is { } section)
             {
-                throw ApiException.BadRequest("Too many form fields");
-            }
-            if (!ContentDispositionHeaderValue.TryParse(section.ContentDisposition, out var disposition) || !disposition.DispositionType.Equals("form-data", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-            var name = HeaderUtilities.RemoveQuotes(disposition.Name).Value;
-            if (name == "file" && data is null)
-            {
-                data = new MemoryStream();
-                var buffer = new byte[16 * 1024];
-                int read;
-                while ((read = await section.Body.ReadAsync(buffer, context.RequestAborted)) > 0)
+                if (++sections > 8)
                 {
-                    if (data.Length + read > maxBytes)
-                    {
-                        throw new ApiException(StatusCodes.Status413PayloadTooLarge, $"Posters are limited to {maxBytes / 1024 / 1024} MB");
-                    }
-                    data.Write(buffer, 0, read);
+                    throw ApiException.BadRequest("Too many form fields");
+                }
+                if (!ContentDispositionHeaderValue.TryParse(section.ContentDisposition, out var disposition) || !disposition.DispositionType.Equals("form-data", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                var name = HeaderUtilities.RemoveQuotes(disposition.Name).Value;
+                if (name == "file" && data is null)
+                {
+                    data = await PooledBufferStream.CopyFromAsync(section.Body, maxBytes,
+                        () => new ApiException(StatusCodes.Status413PayloadTooLarge, $"Posters are limited to {maxBytes / 1024 / 1024} MB"), context.RequestAborted);
+                }
+                else if (name == "selected")
+                {
+                    using var text = new StreamReader(section.Body);
+                    var value = new char[16];
+                    var count = await text.ReadBlockAsync(value, context.RequestAborted);
+                    selected = !bool.TryParse(new string(value, 0, count).Trim(), out var flag) || flag;
                 }
             }
-            else if (name == "selected")
+            if (Http.Flag(context, "selected") is { } query)
             {
-                using var text = new StreamReader(section.Body);
-                var value = new char[16];
-                var count = await text.ReadBlockAsync(value, context.RequestAborted);
-                selected = !bool.TryParse(new string(value, 0, count).Trim(), out var flag) || flag;
+                selected = query;
             }
+            return (data is { Length: > 0 } ? data : throw ApiException.BadRequest("A file part named 'file' is required"), selected);
         }
-        if (Http.Flag(context, "selected") is { } query)
+        catch
         {
-            selected = query;
+            data?.Dispose();
+            throw;
         }
-        return (data is { Length: > 0 } ? data : throw ApiException.BadRequest("A file part named 'file' is required"), selected);
     }
 }
