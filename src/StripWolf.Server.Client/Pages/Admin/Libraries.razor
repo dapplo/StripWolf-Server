@@ -21,31 +21,96 @@
     {
         @foreach (var library in Session.Libraries)
         {
-            <section class="panel" @key="library.Id" aria-labelledby="@($"lib-{library.Id}")">
+            var stats = _stats.GetValueOrDefault(library.Id);
+            var running = Live.Scans.TryGetValue(library.Id, out var scan) && scan.Running;
+            <section class="panel library-card" @key="library.Id" aria-labelledby="@($"lib-{library.Id}")" data-library="@library.Id">
                 <div class="page-head">
                     <h2 id="@($"lib-{library.Id}")"><a href="@($"libraries/{Uri.EscapeDataString(library.Id)}")">@library.Name</a></h2>
-                    @if (library.Writable)
-                    {
-                        <span class="chip tag-ok"><Icon Name="upload" /> @Text.WritableBadge</span>
-                    }
-                    else
-                    {
-                        <span class="chip" title="@Text.ReadOnlyHint"><Icon Name="lock" /> @Text.ReadOnly</span>
-                    }
                     @if (library.Unavailable)
                     {
                         <span class="chip error-text">@Text.Unavailable</span>
                     }
                 </div>
-                <p class="muted small mono">@library.Root · @Text.Interval(KomgaEnumNames.Of(library.ScanInterval))@(library.WatchForChanges ? " · " + Text.WatchingFor(library.WatchSettleSeconds) : "")</p>
-                @if (Live.Scans.TryGetValue(library.Id, out var scan))
+                @if (stats is not null)
                 {
-                    <ScanProgressPanel Scan="scan" />
+                    <dl class="library-stats" data-testid="library-stats" aria-label="@Text.LibraryStatistics">
+                        <div><dt>@Text.StatSeries</dt><dd data-testid="stat-series">@LibraryCardView.Count(stats.SeriesCount)</dd></div>
+                        <div><dt>@Text.StatBooks</dt><dd data-testid="stat-books">@LibraryCardView.Count(stats.BooksCount)</dd></div>
+                        <div><dt>@Text.StatPages</dt><dd data-testid="stat-pages">@LibraryCardView.Count(stats.PagesCount)</dd></div>
+                        <div title="@(stats.FileSizeOnDisk is null ? null : Text.StatOnDiskHint)"><dt>@(stats.FileSizeOnDisk is null ? Text.StatSize : Text.StatOnDisk)</dt><dd data-testid="stat-size">@Text.Bytes(LibraryCardView.Size(stats))</dd></div>
+                    </dl>
                 }
-                @if (_counts.TryGetValue(library.Id, out var counts))
-                {
-                    <LibraryCounts Counts="counts" />
-                }
+                <dl class="library-facts">
+                    <div class="fact"><dt>@Text.LibraryLocation</dt><dd class="mono" data-testid="library-root">@library.Root</dd></div>
+                    <div class="fact" data-testid="library-access">
+                        <dt>@Text.LibraryFiles</dt>
+                        <dd>
+                            @if (library.Writable)
+                            {
+                                <span class="chip tag-ok"><Icon Name="upload" /> @Text.WritableBadge</span> <span class="muted">@Text.WritableHintShort</span>
+                            }
+                            else
+                            {
+                                <span class="chip"><Icon Name="lock" /> @Text.ReadOnly</span> <span class="muted">@Text.ReadOnlyHintShort</span>
+                            }
+                        </dd>
+                    </div>
+                    <div class="fact"><dt>@Text.ScanSchedule</dt><dd data-testid="library-schedule">@LibraryCardView.Schedule(library.ScanInterval, library.ScanOnStartup)</dd></div>
+                    <div class="fact"><dt>@Text.WatchingForChanges</dt><dd data-testid="library-watch">@LibraryCardView.Watching(library.WatchForChanges, library.WatchSettleSeconds)</dd></div>
+                    <div class="fact" data-testid="library-last-scan">
+                        <dt>@(running ? Text.ScanningNow : Text.LastScan)</dt>
+                        <dd>
+                            @if (scan is not null)
+                            {
+                                <ScanProgressPanel Scan="scan" />
+                            }
+                            else if (stats is not null)
+                            {
+                                @LibraryCardView.LastScan(stats.LastScanDate, DateTime.UtcNow)
+                            }
+                        </dd>
+                    </div>
+                    <div class="fact"><dt>@Text.LibraryFormats</dt><dd>@LibraryCardView.Formats(library)</dd></div>
+                    <div class="fact"><dt>@Text.ConversionToCbz</dt><dd data-testid="library-conversion">@LibraryCardView.Conversion(library, Session.Libraries.FirstOrDefault(l => l.Id == library.ConvertTargetLibraryId)?.Name)</dd></div>
+                    @if (_counts.TryGetValue(library.Id, out var counts))
+                    {
+                        <LibraryCounts Counts="counts" />
+                    }
+                    <div class="fact"><dt>@Text.LibraryMetadata</dt><dd>@LibraryCardView.Metadata(library)</dd></div>
+                    @if (library.ScanDirectoryExclusions.Count > 0)
+                    {
+                        <div class="fact"><dt>@Text.ExcludedFolders</dt><dd class="mono">@string.Join(", ", library.ScanDirectoryExclusions)</dd></div>
+                    }
+                    @if (stats is not null && LibraryCardView.Reading(stats) is { } reading)
+                    {
+                        <div class="fact"><dt>@Text.YourReading</dt><dd data-testid="library-reading">@reading</dd></div>
+                    }
+                    @if (stats is not null && LibraryCardView.Attention(stats) is { Count: > 0 } attention)
+                    {
+                        <div class="fact" data-testid="library-attention">
+                            <dt>@Text.NeedsAttention</dt>
+                            <dd>
+                                <ul class="chips">
+                                    @foreach (var (kind, text) in attention)
+                                    {
+                                        @switch (kind)
+                                        {
+                                            case "errors":
+                                                <li class="chip error-text" data-testid="library-errors"><a href="@ScanProgressView.IgnoredLink(library.Id)">@text</a></li>
+                                                break;
+                                            case "trash":
+                                                <li class="chip" title="@Text.TrashHint" data-testid="library-trash">@text</li>
+                                                break;
+                                            default:
+                                                <li class="chip warn" data-testid="library-not-analyzed">@text</li>
+                                                break;
+                                        }
+                                    }
+                                </ul>
+                            </dd>
+                        </div>
+                    }
+                </dl>
                 <div class="btn-row">
                     <button type="button" class="btn small" @onclick='() => ActionAsync(library, "scan", false)'><Icon Name="refresh" /> @Text.Scan</button>
                     <button type="button" class="btn small" @onclick='() => ActionAsync(library, "scan", true)'>@Text.ScanDeep</button>
@@ -77,6 +142,7 @@
 
     private string _conversions = "";
     private Dictionary<string, LibraryCountsDto> _counts = new(StringComparer.Ordinal);
+    private Dictionary<string, LibraryStatsDto> _stats = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _closed = new();
     private bool _reloading;
     private DateTime _lastLoad;
@@ -98,14 +164,32 @@
         _ = RefreshWhileConvertingAsync();
     }
 
-    /// <summary>Loads the progress with the library counts</summary>
+    /// <summary>Loads the progress with the library counts, and the library statistics</summary>
     private async Task LoadAsync()
     {
         _lastLoad = DateTime.UtcNow;
+        var stats = LoadStatsAsync();
         if (await Live.LoadProgressAsync(libraries: true) is { } loaded && !IsDisposed)
         {
             _conversions = Text.ConversionsPending(loaded.ConversionsWaiting, loaded.ConversionRunning);
             _counts = (loaded.Libraries ?? []).ToDictionary(counts => counts.LibraryId, StringComparer.Ordinal);
+        }
+        if (await stats is { } loadedStats && !IsDisposed)
+        {
+            _stats = loadedStats.ToDictionary(s => s.LibraryId, StringComparer.Ordinal);
+        }
+    }
+
+    /// <summary>Series, books, pages and size per library; null when they could not be loaded (the card then shows the settings only)</summary>
+    private async Task<List<LibraryStatsDto>?> LoadStatsAsync()
+    {
+        try
+        {
+            return await Api.LibraryStatsAsync(_closed.Token);
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            return null;
         }
     }
 

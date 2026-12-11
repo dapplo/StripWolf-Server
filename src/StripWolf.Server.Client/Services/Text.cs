@@ -427,7 +427,6 @@ public static class Text
         + "Keep a scan interval as a safety net: changes made over a network share by another computer may not be noticed.";
     public const string WatchSettleSeconds = "Settle time (seconds)";
     public const string WatchSettleSecondsHint = "How long nothing may change in a folder before its changes are imported (2 to 3600).";
-    public static string WatchingFor(int settleSeconds) => $"watching for changes (settle time {settleSeconds} s)";
     public const string WatchSettleSecondsRange = "The settle time must be 2 to 3600 seconds.";
     public const string ScanForceModifiedTime = "Series time from its newest file";
     public const string SeriesCover = "Series cover";
@@ -441,8 +440,8 @@ public static class Text
     public const string KomgaApi = "Komga-compatible API";
     public static string Interval(string v) => v switch
     {
-        "DISABLED" => "Disabled",
-        "HOURLY" => "Hourly",
+        "DISABLED" => "Manual only",
+        "HOURLY" => "Every hour",
         "EVERY_12H" => "Every 12 hours",
         "DAILY" => "Daily",
         "WEEKLY" => "Weekly",
@@ -685,7 +684,30 @@ public static class Text
         1 => "1 book is being converted to CBZ.",
         var n => $"{N(n)} books are converted to CBZ, one at a time.",
     };
-    public const string LastScan = "Last";
+    public const string LastScan = "Last scan";
+    public const string ScanningNow = "Scanning now";
+
+    // library cards (Manage libraries)
+    public const string LibraryLocation = "Location";
+    public const string LibraryFiles = "Files";
+    public const string WritableHintShort = "uploads and converted books are stored here";
+    public const string ReadOnlyHintShort = "StripWolf never changes files here";
+    public const string ScanSchedule = "Scan schedule";
+    public const string WatchingForChanges = "Watching for changes";
+    public const string LibraryFormats = "Formats";
+    public const string LibraryMetadata = "Metadata import";
+    public const string ConversionToCbz = "Conversion to CBZ";
+    public const string ExcludedFolders = "Excluded folders";
+    public const string YourReading = "Your reading";
+    public const string NeedsAttention = "Needs attention";
+    public const string StatSeries = "Series";
+    public const string StatBooks = "Books";
+    public const string StatPages = "Pages";
+    public const string StatOnDisk = "On disk";
+    public const string StatSize = "Size";
+    public const string StatOnDiskHint = "All files of this library the server knows, from the last scan (also ignored files and originals hidden by a replacement)";
+    public const string LibraryStatistics = "Statistics";
+    public const string TrashHint = "Books whose file is gone; Empty trash removes them";
     public static string ScanIgnored(int n) => $"{N(n)} ignored";
     public const string ScanIgnoredHint = "Books this scan kept out of the catalogue (text books); see the ignored files list";
     public static string ScanConversions(int done, int total) => $"{N(done)} of {N(total)} converted to CBZ";
