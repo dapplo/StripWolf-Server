@@ -1452,11 +1452,12 @@ step('live-updates', async (state) => {
 });
 
 step('scan-progress', async (state) => {
-  // a scan large enough to watch: 300 books (hard links of the generated comics, so no disk space), while a child reads
+  // a scan large enough to watch: 900 books (hard links of the generated comics, so no disk space), while a child reads
+  // (one book at a time this takes about ten seconds here)
   const page = state.page;
   const bulkRoot = path.join(path.dirname(path.resolve(libraryRoot)), 'bulk');
   const sources = fs.readdirSync(libraryRoot, { recursive: true }).filter((f) => f.endsWith('.cbz')).map((f) => path.join(libraryRoot, f));
-  const total = 300;
+  const total = 900;
   for (let i = 0; i < total; i++) {
     const folder = path.join(bulkRoot, `Bulk ${String(Math.floor(i / 20) + 1).padStart(2, '0')}`);
     fs.mkdirSync(folder, { recursive: true });
@@ -1484,6 +1485,11 @@ step('scan-progress', async (state) => {
     await panel.and(page.locator('[data-phase=ANALYZING]')).waitFor({ timeout: 30000 });
     await panel.getByTestId('scan-count').getByText(new RegExp(`of ${total} books`)).waitFor();
     await panel.getByTestId('scan-throttled').getByText('Slowed down while someone reads').waitFor({ timeout: 10000 });
+    // the endpoint agrees (asked while the panel shows the analysis, so the scan still runs)
+    const running = (await api(page, 'GET', '/api/stripwolf/v1/tasks/progress')).json.scans.find((s) => s.libraryId === state.bulkLibrary);
+    assert.equal(running.running, true, JSON.stringify(running));
+    assert.equal(running.booksTotal, total);
+    assert.equal(running.throttled, true, JSON.stringify(running));
     await panel.getByTestId('scan-speed').getByText(/books\/s/).waitFor({ timeout: 10000 });
     await panel.getByTestId('scan-eta').getByText(/left|almost done/).waitFor({ timeout: 10000 });
     assert.match(await panel.getByTestId('scan-counts').innerText(), new RegExp(`${total} files found`));
@@ -1493,11 +1499,6 @@ step('scan-progress', async (state) => {
     const value = Number(await panel.locator('progress').getAttribute('value'));
     assert.ok(value >= 0 && value < total, `the bar: ${value}`);
     await shot(page, 'scan-progress');
-    // the endpoint agrees
-    const running = (await api(page, 'GET', '/api/stripwolf/v1/tasks/progress')).json.scans.find((s) => s.libraryId === state.bulkLibrary);
-    assert.equal(running.running, true);
-    assert.equal(running.booksTotal, total);
-    assert.equal(running.throttled, true, JSON.stringify(running));
   } finally {
     reading = false;
     await readLoop;

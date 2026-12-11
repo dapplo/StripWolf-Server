@@ -17,7 +17,9 @@ library as conversion target, the library option `convertToCbz` storing CBZs in 
 once), solid archives (a library of a solid CB7 and a solid CBR: `media.solid`, the "Convert solid CBR and CB7 archives" switch on
 by default, both converted ahead of time, "Solid archive (converted)" on the book page, first and last page in the reader), live
 updates (a book copied into a library and scanned appears on the open series page of the admin and of the restricted user
-without a reload, and goes again after "Empty trash"), with
+without a reload, and goes again after "Empty trash"), scan progress (the panel on "Manage libraries" and the badge in the
+navigation while a 900-book scan runs and a child reads: phase, "x of 900 books", speed, time left, "Slowed down while someone
+reads", the same numbers from `GET /api/stripwolf/v1/tasks/progress`, and the result once it ended), with
 screenshots at 1280x800 and 390x844.
 
 Every step fails on a console error, a CSP violation, a failed request or an HTTP error that the step did not provoke on
