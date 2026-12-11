@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using StripWolf.Server.Core.IO;
 using StripWolf.Server.Conversion;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Core.Barcodes;
@@ -34,6 +35,7 @@ public sealed class BarcodeService(
     BookRepository books,
     BarcodeRepository barcodes,
     PageService pages,
+    ArchiveCache archives,
     PdfPages pdfPages,
     PdfService pdf,
     ImageService images,
@@ -75,8 +77,10 @@ public sealed class BarcodeService(
         {
             return;
         }
-        var own = progressTracker.Find(libraryId) is null;
-        var progress = progressTracker.Find(libraryId) ?? progressTracker.Start(libraryId, ScanKinds.Barcodes, 1, ScanPhases.Analyzing);
+        // counted with the library's last task (like its conversions, also after it ended), else as a task of its own
+        var current = progressTracker.Find(libraryId);
+        var own = current is null;
+        var progress = current ?? progressTracker.Start(libraryId, ScanKinds.Barcodes, 1, ScanPhases.Analyzing);
         progress.BarcodesStarted(pending.Count);
         logger.LogInformation("Reading the barcodes of {Count} books of library {Library}", pending.Count, library.Name);
         var watch = Stopwatch.StartNew();
@@ -91,7 +95,12 @@ public sealed class BarcodeService(
                     Yield(libraryId);
                     return;
                 }
-                await WaitForReadersAsync(cancellationToken);
+                if (!await WaitForReadersAsync(cancellationToken))
+                {
+                    logger.LogInformation("Reading barcodes of library {Library} paused after {Done} books: other work is queued", library.Name, done);
+                    Yield(libraryId);
+                    return;
+                }
                 var isbn = await ScanAsync(library.Root, bookId, cancellationToken);
                 done++;
                 if (isbn)
@@ -163,8 +172,25 @@ public sealed class BarcodeService(
             }
             return await background.Run(() => BackCoverBarcode.FindInPixels(image.Pixels.Span, image.Width, image.Height, image.BytesPerPixel), cancellationToken);
         }
-        await using var bytes = await pages.ReadPageAsync(book, page, cancellationToken);
-        return await images.ReadLuminanceAsync(bytes, BackCoverBarcode.MinLongEdge, BackCoverBarcode.Find, cancellationToken, WorkPriority.Background);
+        // The archive cache is for readers: an archive opened only for this page is closed again right away (it would push out
+        // a reader's archive and keep the file open for nothing)
+        var cached = archives.Contains(book.Path);
+        PooledBufferStream bytes;
+        try
+        {
+            bytes = await pages.ReadPageAsync(book, page, cancellationToken);
+        }
+        finally
+        {
+            if (!cached)
+            {
+                archives.Invalidate(book.Path);
+            }
+        }
+        await using (bytes)
+        {
+            return await images.ReadLuminanceAsync(bytes, BackCoverBarcode.MinLongEdge, BackCoverBarcode.Find, cancellationToken, WorkPriority.Background);
+        }
     }
 
     /// <summary>Queues the task again (it runs when nothing else waits)</summary>
@@ -184,15 +210,23 @@ public sealed class BarcodeService(
         return true;
     }
 
-    /// <summary>Pauses while someone reads (read requests in the last <c>InteractiveQuietMilliseconds</c>), at most <see cref="MaxReaderPause"/></summary>
-    private async Task WaitForReadersAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Pauses while someone reads (read requests in the last <c>InteractiveQuietMilliseconds</c>), at most <see cref="MaxReaderPause"/>;
+    /// false when another task was queued meanwhile (the run gives way)
+    /// </summary>
+    private async Task<bool> WaitForReadersAsync(CancellationToken cancellationToken)
     {
         var start = clock.GetTimestamp();
         while (activity.IsInteractive && clock.GetElapsedTime(start) < MaxReaderPause)
         {
+            if (queue.HasWaitingAbove)
+            {
+                return false;
+            }
             var wait = activity.InteractiveRemaining;
             await Task.Delay(wait < TimeSpan.FromMilliseconds(50) ? TimeSpan.FromMilliseconds(50) : wait > TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : wait,
                 clock, cancellationToken);
         }
+        return !queue.HasWaitingAbove;
     }
 }
