@@ -674,3 +674,20 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
     .pairing-code { flex-direction: column; align-items: flex-start; }
 }
 
+
+/* scan progress (administration: libraries, navigation badge) */
+.scan-progress { margin: 0 0 12px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-sunken); display: grid; gap: 8px; }
+.scan-progress.running { border-left: 3px solid var(--accent); }
+.scan-progress-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.scan-progress progress { height: 8px; background: var(--bg-hover); }
+.scan-progress progress::-webkit-progress-bar { background: var(--bg-hover); }
+.scan-progress progress:indeterminate { background: linear-gradient(90deg, var(--bg-hover) 0%, color-mix(in srgb, var(--accent) 55%, var(--bg-hover)) 50%, var(--bg-hover) 100%) 0 0 / 200% 100%; animation: scan-sweep 1.6s linear infinite; }
+.scan-progress progress:indeterminate::-webkit-progress-bar { background: transparent; }
+.scan-progress progress:indeterminate::-moz-progress-bar { background: transparent; }
+@keyframes scan-sweep { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .scan-progress progress:indeterminate { animation: none; } }
+.scan-progress-line { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.scan-counts { font-variant-numeric: tabular-nums; }
+.chip.warn { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.nav-item .nav-count.nav-scan { display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; }
+.nav-item .nav-count.nav-scan svg { width: 10px; height: 10px; }

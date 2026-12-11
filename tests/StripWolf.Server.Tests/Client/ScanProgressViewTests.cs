@@ -1,0 +1,48 @@
+using StripWolf.Server.Client.Logic;
+using StripWolf.Server.Client.Services;
+using StripWolf.Server.Contracts.StripWolf;
+
+namespace StripWolf.Server.Tests.Client;
+
+/// <summary>How the browser shows a scan's progress: the bar per phase, the navigation badge, speeds and durations</summary>
+public class ScanProgressViewTests
+{
+    private static ScanProgressDto Scan(string phase, int found = 0, int compared = 0, int? total = null, int done = 0) =>
+        new("lib", ScanKinds.Scan, phase, phase is not (ScanPhases.Done or ScanPhases.Failed or ScanPhases.Cancelled), found, compared, total, done,
+            0, 0, 0, 0, 0, 0, DateTime.UtcNow, null, 1, null, null, null, false, 2);
+
+    [Fact]
+    public void The_bar_is_indeterminate_while_the_work_ahead_is_unknown()
+    {
+        Assert.Null(ScanProgressView.Bar(Scan(ScanPhases.Discovering, found: 120)));
+        Assert.Equal((30, 120), ScanProgressView.Bar(Scan(ScanPhases.Comparing, found: 120, compared: 30)));
+        Assert.Equal((5, 20), ScanProgressView.Bar(Scan(ScanPhases.Analyzing, found: 120, compared: 120, total: 20, done: 5)));
+        Assert.Null(ScanProgressView.Bar(Scan(ScanPhases.Analyzing, total: 0)));
+        Assert.Null(ScanProgressView.Bar(Scan(ScanPhases.Finishing, total: 20, done: 20)));
+        Assert.Equal((1, 1), ScanProgressView.Bar(Scan(ScanPhases.Done)));
+    }
+
+    [Fact]
+    public void The_badge_shows_the_analysis_percentage()
+    {
+        Assert.Equal("25%", ScanProgressView.Badge(Scan(ScanPhases.Analyzing, total: 20, done: 5)));
+        Assert.Equal("…", ScanProgressView.Badge(Scan(ScanPhases.Discovering, found: 3)));
+        Assert.Equal("…", ScanProgressView.Badge(Scan(ScanPhases.Comparing, found: 10, compared: 5)));
+        Assert.Equal(99, ScanProgressView.Percent(Scan(ScanPhases.Analyzing, total: 1000, done: 999)));
+    }
+
+    [Fact]
+    public void Speeds_and_durations_read_naturally()
+    {
+        Assert.Equal("measuring speed…", Text.Speed(null, null));
+        Assert.Equal("2.5 books/s · 40 MB/s", Text.Speed(2.5, 40 * 1024 * 1024));
+        Assert.Equal("12 books/s", Text.Speed(12.4, 0));
+        Assert.Equal("45 s", Text.Duration(45.2));
+        Assert.Equal("2 min 00 s", Text.Duration(119.7));
+        Assert.Equal("2 min 05 s", Text.Duration(125));
+        Assert.Equal("1 h 01 min", Text.Duration(3660));
+        Assert.Equal("about 3 min 20 s left", Text.TimeLeft(200));
+        Assert.Equal("almost done", Text.TimeLeft(2));
+        Assert.Equal("1,234 of 5,000 books", Text.BooksOf(1234, 5000));
+    }
+}

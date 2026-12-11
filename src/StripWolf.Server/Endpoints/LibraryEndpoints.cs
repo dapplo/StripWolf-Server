@@ -87,10 +87,11 @@ public static class LibraryEndpoints
             return TypedResults.NoContent();
         });
 
-        admin.MapDelete("/{id}", async (string id, HttpContext context, LibraryRepository libraries, ThumbnailFiles files, EventHub events) =>
+        admin.MapDelete("/{id}", async (string id, HttpContext context, LibraryRepository libraries, ThumbnailFiles files, EventHub events, ScanProgressTracker progress) =>
         {
             var removed = await libraries.DeleteAsync(id, context.RequestAborted) ?? throw ApiException.NotFound();
             files.Delete(removed);
+            progress.Remove(id);
             events.PublishLibrary(SseEventNames.LibraryDeleted, id);
             return TypedResults.NoContent();
         });

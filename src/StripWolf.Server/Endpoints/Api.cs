@@ -18,6 +18,7 @@ public static class Api
         ConversionEndpoints.Map(app);
         IgnoredEndpoints.Map(app);
         ConversionAdminEndpoints.Map(app);
+        TaskProgressEndpoints.Map(app);
         PairingEndpoints.Map(app);
         SseEndpoints.Map(app);
         return app;

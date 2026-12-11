@@ -118,6 +118,7 @@ public static class Composition
         services.AddSingleton<LibraryRoots>();
         services.AddSingleton<ThumbnailFiles>();
         services.AddSingleton<TaskQueue>();
+        services.AddSingleton<ScanProgressTracker>();
         services.AddSingleton<BookProcessor>();
         services.AddSingleton<LocalArtwork>();
         services.AddSingleton<LibraryScanner>();

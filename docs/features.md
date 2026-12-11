@@ -125,6 +125,18 @@ covers only.
 events (`/sse/v1/events`), and the library grid, home shelves, series and book pages load again within seconds (at most every
 five seconds while a scan keeps changing things); admins see the number of running background tasks next to "Manage libraries".
 
+**Scan progress.** While a scan runs, "Manage libraries" shows it under its library: what it does (looking for files, comparing
+with the database, analyzing books and making covers, finishing), a progress bar, "212 of 640 books", the speed (books and MB per
+second over the last half minute), the time left, how long it has been running, and what it found (files, new, changed, removed,
+errors). Until the walk is over the total is not known, so the bar moves without a number. When someone reads, the scan takes one
+book at a time so the reader stays fast; the page then says "Slowed down while someone reads". After the end the panel keeps the
+result ("Done in 2 min 05 s", the counts and the average speed), and the page links to the conversions the scan queued. In the
+navigation, "Manage libraries" carries the percentage of the running analysis (with a pause sign while slowed down; its tooltip
+names the library, the books and the time left) instead of the task count. The numbers come live from the server's event stream
+(`StripWolfScanProgress`), and from `GET /api/stripwolf/v1/tasks/progress` when the page opens.
+
+![A scan in progress on the "Manage libraries" page](images/scan-progress.png)
+
 **Missing files.** A file that disappears is soft-deleted (kept in the trash until "Empty trash", or automatically with the
 library's "Empty trash after scan"). When a library's root folder is missing (an unmounted disk), the library is marked
 unavailable and nothing is deleted.

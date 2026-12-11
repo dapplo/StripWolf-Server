@@ -66,7 +66,9 @@ Besides the routes in `komga-compatibility.md` the client uses:
   after a gap in the stream every page loads again. The pages (home, library grid, series, book) reload in place, keeping the
   scroll position, and send those requests with `X-StripWolf-Refresh: live` (not counted as someone waiting, so a scan keeps its
   workers); the navigation reloads the library list on library events and shows admins the number of background tasks
-  (`TaskQueueStatus`). Cover URLs get `?v=N` after an event about that book or series, so a cover generated after its card
+  (`TaskQueueStatus`), or the percentage of a running scan (`StripWolfScanProgress`, a StripWolf event; the "Manage libraries"
+  page shows the whole progress per library with `Components/ScanProgressPanel.razor` and loads `GET
+  /api/stripwolf/v1/tasks/progress` when it opens). Cover URLs get `?v=N` after an event about that book or series, so a cover generated after its card
   appeared is fetched again; the server ignores the parameter. Against Komga (which sends every event to everyone) the same code works.
 - `PATCH /api/v1/books/{id}/read-progress` is also sent with `fetch(..., { keepalive: true })` when the tab closes
 - Deep links need an SPA fallback to `index.html` for every non-API path

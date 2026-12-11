@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Core.Formats;
 using StripWolf.Server.Core.Library;
 using StripWolf.Server.Data;
@@ -31,6 +32,7 @@ public sealed class LibraryScanner(
     StripWolfOptions options,
     ServerActivity activity,
     BackgroundThreads background,
+    ScanProgressTracker progressTracker,
     TimeProvider clock,
     ILogger<LibraryScanner> logger)
 {
@@ -48,6 +50,33 @@ public sealed class LibraryScanner(
             return;
         }
         _lastScan[libraryId] = clock.GetUtcNow();
+        var progress = progressTracker.Start(libraryId, deep ? ScanKinds.DeepScan : ScanKinds.Scan, options.EffectiveScanWorkers);
+        await TrackAsync(progress, () => ScanAsync(library, deep, progress, cancellationToken));
+    }
+
+    /// <summary>Runs a tracked task and ends its progress: done, failed, or cancelled by shutdown</summary>
+    private static async Task TrackAsync(ScanProgress progress, Func<Task> work)
+    {
+        try
+        {
+            await work();
+            progress.End();
+        }
+        catch (OperationCanceledException)
+        {
+            progress.End(ScanPhases.Cancelled);
+            throw;
+        }
+        catch
+        {
+            progress.End(ScanPhases.Failed);
+            throw;
+        }
+    }
+
+    private async Task ScanAsync(LibraryDto library, bool deep, ScanProgress progress, CancellationToken cancellationToken)
+    {
+        var libraryId = library.Id;
         var watch = Stopwatch.StartNew();
         logger.LogInformation("Scanning library {Library}{Deep}", library.Name, deep ? " (deep)" : "");
 
@@ -60,13 +89,15 @@ public sealed class LibraryScanner(
             }
             var excluded = new HashSet<string>(LibraryWalkerOptions.Default.ExcludedDirectoryNames, StringComparer.OrdinalIgnoreCase);
             excluded.UnionWith(library.ScanDirectoryExclusions.Where(name => !string.IsNullOrWhiteSpace(name)));
-            var walkerOptions = new LibraryWalkerOptions { ExcludedDirectoryNames = excluded, CollectArtwork = library.ImportLocalArtwork };
+            var walkerOptions = new LibraryWalkerOptions { ExcludedDirectoryNames = excluded, CollectArtwork = library.ImportLocalArtwork, BooksFound = progress.FilesFound };
             walk = await background.Run(() => LibraryWalker.Scan(library.Root, walkerOptions, cancellationToken), cancellationToken);
         }
         catch (DirectoryNotFoundException)
         {
             logger.LogWarning("The root of library {Library} is missing; the library is marked unavailable and nothing is deleted", library.Name);
             await libraries.SetUnavailableAsync(libraryId, true, cancellationToken);
+            progress.Errors(1);
+            progress.End(ScanPhases.Failed);
             return;
         }
         if (library.Unavailable)
@@ -77,6 +108,11 @@ public sealed class LibraryScanner(
         {
             logger.LogWarning("Scan of {Library}: {Message}", library.Name, error.Message);
         }
+
+        progress.SetFilesFound(walk.Series.Sum(series => series.Books.Count(book => Accepts(library, book.FileName)))
+            + walk.OneShots.Count(book => Accepts(library, book.FileName)));
+        progress.Errors(walk.Errors.Count);
+        progress.SetPhase(ScanPhases.Comparing);
 
         var errorPaths = walk.Errors.Select(error => error.Path).ToList();
         var storedBooks = await scans.ListBookFilesAsync(libraryId, cancellationToken);
@@ -96,7 +132,7 @@ public sealed class LibraryScanner(
                 foreach (var book in bookFiles)
                 {
                     presentSeries.Add(book.Path);
-                    await ScanOneshotAsync(libraryId, book, cancellationToken);
+                    Compared(progress, 1, await ScanOneshotAsync(libraryId, book, cancellationToken));
                 }
                 continue;
             }
@@ -123,12 +159,13 @@ public sealed class LibraryScanner(
                 }
             }
             presentSeries.Add(series.Path);
-            await scans.ScanSeriesAsync(libraryId, new DataScannedSeries(series.Path, series.Name, SeriesTime(library, series.Path, scanned)), scanned, cancellationToken);
+            Compared(progress, bookFiles.Count,
+                await scans.ScanSeriesAsync(libraryId, new DataScannedSeries(series.Path, series.Name, SeriesTime(library, series.Path, scanned)), scanned, cancellationToken));
         }
         foreach (var oneshot in walk.OneShots.Where(book => Accepts(library, book.FileName)))
         {
             presentSeries.Add(oneshot.Path);
-            await ScanOneshotAsync(libraryId, oneshot, cancellationToken);
+            Compared(progress, 1, await ScanOneshotAsync(libraryId, oneshot, cancellationToken));
         }
 
         foreach (var stored in storedSeries)
@@ -153,6 +190,7 @@ public sealed class LibraryScanner(
             }
         }
         var deleted = await scans.SoftDeleteMissingSeriesAsync(libraryId, presentSeries, cancellationToken);
+        progress.SeriesDeleted(deleted.Count);
         if (library.ImportLocalArtwork)
         {
             await SyncArtworkAsync(library, walk, storedSeries, storedBooks, cancellationToken);
@@ -161,7 +199,8 @@ public sealed class LibraryScanner(
         var toAnalyze = deep
             ? (await scans.ListBookFilesAsync(libraryId, cancellationToken)).Where(book => !book.Deleted).Select(book => book.Id).ToList()
             : await scans.ListBooksToAnalyzeAsync(libraryId, cancellationToken: cancellationToken);
-        var analyzed = await AnalyzeBooksAsync(library, toAnalyze, cancellationToken);
+        var analyzed = await AnalyzeBooksAsync(library, toAnalyze, cancellationToken, progress);
+        progress.SetPhase(ScanPhases.Finishing);
         await libraries.SetLastScanAsync(libraryId, cancellationToken);
 
         if (library.EmptyTrashAfterScan)
@@ -315,7 +354,16 @@ public sealed class LibraryScanner(
             .Select(book => book.Id)
             .ToList();
         logger.LogInformation("Analyzing {Count} books of library {Library}", ids.Count, library.Name);
-        await AnalyzeBooksAsync(library, ids, cancellationToken);
+        if (seriesId is null && bookId is null)
+        {
+            // a whole library: tracked like a scan (single series and books are quick)
+            var progress = progressTracker.Start(libraryId, ScanKinds.Analyze, options.EffectiveScanWorkers, ScanPhases.Analyzing);
+            await TrackAsync(progress, () => AnalyzeBooksAsync(library, ids, cancellationToken, progress));
+        }
+        else
+        {
+            await AnalyzeBooksAsync(library, ids, cancellationToken);
+        }
     }
 
     /// <summary>Re-reads ComicInfo.xml of every book (of the library, one series or one book) and refreshes the series (Komga's metadata refresh)</summary>
@@ -427,7 +475,7 @@ public sealed class LibraryScanner(
     /// analysis when the library hashes files, so the file is read from disk once. While someone uses the server
     /// (<see cref="ServerActivity.IsInteractive"/>) only one book is analyzed at a time (<see cref="BackgroundThrottle"/>).
     /// </summary>
-    private async Task<int> AnalyzeBooksAsync(LibraryDto library, IReadOnlyList<string> bookIds, CancellationToken cancellationToken)
+    private async Task<int> AnalyzeBooksAsync(LibraryDto library, IReadOnlyList<string> bookIds, CancellationToken cancellationToken, ScanProgress? tracked = null)
     {
         var patches = new ConcurrentDictionary<string, SeriesPatch?>(StringComparer.Ordinal);
         var series = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
@@ -435,6 +483,7 @@ public sealed class LibraryScanner(
         var done = 0;
         var throttle = new BackgroundThrottle(activity, clock, options.EffectiveScanWorkers);
         var parallel = new ParallelOptions { MaxDegreeOfParallelism = throttle.Workers, CancellationToken = cancellationToken };
+        tracked?.StartAnalysis(bookIds.Count, throttle);
         try
         {
             await Parallel.ForEachAsync(bookIds, parallel, async (bookId, token) =>
@@ -442,11 +491,13 @@ public sealed class LibraryScanner(
                 using var turn = await throttle.EnterAsync(token);
                 if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, token) is not { Deleted: false } info)
                 {
+                    tracked?.BookDone(0, error: false);
                     return;
                 }
                 series.TryAdd(info.SeriesId, 0);
                 var result = await processor.ProcessAsync(info, library, token, hash: library.HashFiles);
                 patches[bookId] = result.SeriesPatch;
+                tracked?.BookDone(info.FileSize, result.Problem);
                 var count = Interlocked.Increment(ref done);
                 lock (progress)
                 {
@@ -460,6 +511,7 @@ public sealed class LibraryScanner(
         }
         finally
         {
+            tracked?.SetPhase(ScanPhases.Finishing);
             // once per series instead of once per book (also when the scan was cancelled, so no series keeps stale aggregates)
             foreach (var seriesId in series.Keys)
             {
@@ -521,11 +573,14 @@ public sealed class LibraryScanner(
         }
     }
 
-    private async Task ScanOneshotAsync(string libraryId, Core.Library.ScannedBook book, CancellationToken cancellationToken)
+    private async Task<SeriesScanResult> ScanOneshotAsync(string libraryId, Core.Library.ScannedBook book, CancellationToken cancellationToken)
     {
         var data = ToData(book, true);
-        await scans.ScanSeriesAsync(libraryId, new DataScannedSeries(book.Path, data.Name, book.LastWriteUtc, Oneshot: true), [data], cancellationToken);
+        return await scans.ScanSeriesAsync(libraryId, new DataScannedSeries(book.Path, data.Name, book.LastWriteUtc, Oneshot: true), [data], cancellationToken);
     }
+
+    private static void Compared(ScanProgress progress, int files, SeriesScanResult result) =>
+        progress.Compared(files, result.BooksAdded.Count, result.BooksChanged.Count + result.BooksRestored.Count, result.BooksDeleted.Count);
 
     private static DataScannedBook ToData(Core.Library.ScannedBook book, bool oneshot) =>
         new(book.Path, Path.GetFileNameWithoutExtension(book.FileName), book.Size, book.LastWriteUtc, oneshot);

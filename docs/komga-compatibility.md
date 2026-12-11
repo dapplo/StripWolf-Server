@@ -191,6 +191,7 @@ read them; the browser's library editor offers only the ones that do something.
 | `ReadListAdded`, `ReadListChanged`, `ReadListDeleted` | `{readListId, bookIds}` | done |
 | `TaskQueueStatus` | `{count, countByType}` | done, admins only; type names without `Task` (`ScanLibrary`, `AnalyzeSeries`, `HashLibrary`, ...) |
 | `SessionExpired` | `{userId}` | done, only to that user; the stream ends after it |
+| `StripWolfScanProgress` | `ScanProgressDto` (`docs/stripwolf-api.md`, "Task progress") | **StripWolf addition**, admins only (see below) |
 | `BookImported` | `{bookId, sourceFile, success, message}` | not sent (Komga's book import has no counterpart; uploads produce `BookAdded`) |
 | `ThumbnailBookAdded/Deleted`, `ThumbnailSeriesAdded/Deleted`, `ThumbnailSeriesCollectionAdded/Deleted`, `ThumbnailReadListAdded/Deleted` | | not sent: a cover change is a `BookChanged`/`SeriesChanged` (collections and read lists: `...Changed`) |
 
@@ -208,6 +209,13 @@ Deliberate differences:
   and when the user's credentials, roles or access change (`SessionExpired` first); a client reconnects.
 - **Limits**: 4 open streams per user and 64 in total (`StripWolf:EventStreamsPerUser`, `EventStreamsTotal`); more answer 429.
 - Each event is `event:<name>` and one `data:<json>` line, as Spring writes them.
+- **Added event `StripWolfScanProgress`** (admins who can see the library, like `TaskQueueStatus`): the progress of a library scan or
+  analysis, about once a second while it runs and once when it ends. Komga has no such event. It is safe for Komga clients
+  because every Komga event is a *named* event: an `EventSource` delivers a named event only to listeners registered for that
+  name (`onmessage` gets only unnamed events, whose type is `message`), and Komga's web client registers one listener per Komga
+  event name, so a name it does not know is dropped by the browser; a client that parses the stream itself sees an unknown
+  `event:` name and, like Komga's own clients, has no handler for it. The `StripWolf` prefix keeps it from clashing with a
+  future Komga event.
 
 ## StripWolf extensions (`/api/stripwolf/v1/`)
 
@@ -224,6 +232,7 @@ Deliberate differences:
 | `GET ignored`, `GET ignored/summary`, `POST`/`DELETE ignored/{id}/include`, `POST`/`DELETE books/{id}/ignore` | `IgnoredFileDto`, `IgnoredSummaryDto`, `IgnoredFileRepository` | done (admins) |
 | `POST pairing`, `GET`/`DELETE pairing/{id}`, `POST pairing/redeem` (anonymous) | `PairingDto`, `PairingStatusDto`, `PairingResultDto`, `PairingRepository`, host `PairingCodes`, `ShortCodeGuard` | done |
 | `GET conversions`, `POST conversions/{bookId}` | `ConversionOverviewDto`, `ConversionService.GetOverviewAsync`, `ConvertNowAsync` | done (admins) |
+| `GET tasks/progress` | `TasksProgressDto`, `ScanProgressDto`, host `ScanProgressTracker` | done (admins; also the event `StripWolfScanProgress`) |
 | `GET books/{id}/file`, `DELETE books/{id}` | `BookFileStateDto`, `UploadRepository.GetFileStateAsync`, `DeleteBookAsync` | done |
 | `GET books/{id}/file?format=cbz`, `GET`/`POST books/{id}/conversion` | `ConversionStatusDto`, host `ConversionService` | done (the download and `POST` need `FILE_DOWNLOAD`) |
 | `POST users/me/logout-everywhere` | `UserRepository` (security stamp) | done (`docs/api-auth.md`) |

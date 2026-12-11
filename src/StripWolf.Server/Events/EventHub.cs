@@ -4,6 +4,7 @@ using System.Threading.Channels;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Contracts.Json;
 using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Scanning;
@@ -76,6 +77,7 @@ public sealed class EventHub : IDisposable
 
     private readonly ChangeFeedRepository _feed;
     private readonly TaskQueue _tasks;
+    private readonly ScanProgressTracker _progress;
     private readonly Database _database;
     private readonly ILogger<EventHub> _logger;
     private readonly TimeProvider _clock;
@@ -86,6 +88,7 @@ public sealed class EventHub : IDisposable
     private int _count;
     private int _changesPending;
     private int _tasksPending;
+    private int _progressPending;
     private int _flushScheduled;
     private long _lastFlushTicks;
 
@@ -94,10 +97,15 @@ public sealed class EventHub : IDisposable
 
     private string? _lastTaskStatus;
 
-    public EventHub(ChangeFeedRepository feed, TaskQueue tasks, Database database, StripWolfOptions options, TimeProvider clock, ILogger<EventHub> logger)
+    /// <summary>The version of each library's scan progress last sent (a finished scan is sent once); used under the flush lock</summary>
+    private readonly Dictionary<string, int> _progressSent = new(StringComparer.Ordinal);
+
+    public EventHub(ChangeFeedRepository feed, TaskQueue tasks, ScanProgressTracker progress, Database database, StripWolfOptions options, TimeProvider clock,
+        ILogger<EventHub> logger)
     {
         _feed = feed;
         _tasks = tasks;
+        _progress = progress;
         _database = database;
         _clock = clock;
         _logger = logger;
@@ -106,6 +114,7 @@ public sealed class EventHub : IDisposable
         _lastFlushTicks = clock.GetUtcNow().UtcTicks;
         database.Committed += OnCommitted;
         tasks.Changed += OnTasksChanged;
+        progress.Changed += OnProgressChanged;
     }
 
     /// <summary>Open streams per user at most (<c>StripWolf:EventStreamsPerUser</c>)</summary>
@@ -160,6 +169,13 @@ public sealed class EventHub : IDisposable
             if (subscriber.IsAdmin)
             {
                 subscriber.Send(TaskStatus());
+                foreach (var scan in _progress.List())
+                {
+                    if (scan.Running && subscriber.Access.CanSeeLibrary(scan.LibraryId))
+                    {
+                        subscriber.Send(ProgressMessage(scan.Snapshot()));
+                    }
+                }
             }
             return subscriber;
         }
@@ -262,6 +278,17 @@ public sealed class EventHub : IDisposable
         Schedule();
     }
 
+    private void OnProgressChanged()
+    {
+        // called per book of a scan: a flag at most
+        if (Volatile.Read(ref _count) == 0 || Volatile.Read(ref _progressPending) == 1)
+        {
+            return;
+        }
+        Volatile.Write(ref _progressPending, 1);
+        Schedule();
+    }
+
     private void Schedule()
     {
         if (Interlocked.Exchange(ref _flushScheduled, 1) == 1 || _stopping.IsCancellationRequested)
@@ -296,13 +323,14 @@ public sealed class EventHub : IDisposable
     public async Task FlushAsync(CancellationToken cancellationToken = default)
     {
         await _flushLock.WaitAsync(cancellationToken);
-        bool more;
+        bool more, scanRunning;
         try
         {
             // a change from now on schedules the next flush
             Volatile.Write(ref _flushScheduled, 0);
             Volatile.Write(ref _lastFlushTicks, _clock.GetUtcNow().UtcTicks);
             more = await FlushCoreAsync(cancellationToken);
+            scanRunning = FlushProgress();
         }
         finally
         {
@@ -311,6 +339,14 @@ public sealed class EventHub : IDisposable
         if (more)
         {
             Volatile.Write(ref _changesPending, 1);
+        }
+        if (scanRunning)
+        {
+            // elapsed time, speed and throttling change without a counter: once a flush while a scan runs and an admin listens
+            Volatile.Write(ref _progressPending, 1);
+        }
+        if (more || scanRunning)
+        {
             Schedule();
         }
     }
@@ -356,6 +392,47 @@ public sealed class EventHub : IDisposable
         }
         return more;
     }
+
+    /// <summary>
+    /// <c>StripWolfScanProgress</c> to admins who can see the library: every running scan, and a finished one once. True when a scan
+    /// runs and an admin listens (the next flush sends it again).
+    /// </summary>
+    private bool FlushProgress()
+    {
+        if (Interlocked.Exchange(ref _progressPending, 0) == 0)
+        {
+            return false;
+        }
+        var admins = Snapshot().Where(subscriber => subscriber.IsAdmin).ToList();
+        if (admins.Count == 0)
+        {
+            return false;
+        }
+        var running = false;
+        foreach (var scan in _progress.List())
+        {
+            var version = scan.Version;
+            var isRunning = scan.Running;
+            if (!isRunning && _progressSent.TryGetValue(scan.LibraryId, out var sent) && sent == version)
+            {
+                continue;
+            }
+            running |= isRunning;
+            _progressSent[scan.LibraryId] = version;
+            var message = ProgressMessage(scan.Snapshot());
+            foreach (var subscriber in admins)
+            {
+                if (subscriber.Access.CanSeeLibrary(scan.LibraryId))
+                {
+                    subscriber.Send(message);
+                }
+            }
+        }
+        return running;
+    }
+
+    private static SseMessage ProgressMessage(ScanProgressDto progress) =>
+        Message(StripWolfSseEventNames.ScanProgress, progress, StripWolfJsonContext.Default.ScanProgressDto);
 
     private SseMessage TaskStatus()
     {
@@ -566,6 +643,7 @@ public sealed class EventHub : IDisposable
     {
         _database.Committed -= OnCommitted;
         _tasks.Changed -= OnTasksChanged;
+        _progress.Changed -= OnProgressChanged;
         CloseAll();
     }
 }

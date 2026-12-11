@@ -3,6 +3,7 @@ using System.Text.Json.Serialization.Metadata;
 using Microsoft.JSInterop;
 using StripWolf.Server.Contracts.Json;
 using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Contracts.StripWolf;
 
 namespace StripWolf.Server.Client.Services;
 
@@ -67,6 +68,8 @@ public sealed class LiveUpdates : IAsyncDisposable
 
     private readonly Interop _interop;
     private readonly Session _session;
+    private readonly ApiClient _api;
+    private readonly Dictionary<string, ScanProgressDto> _scans = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _covers = new(StringComparer.Ordinal);
     private DotNetObjectReference<LiveUpdates>? _self;
     private IJSObjectReference? _stream;
@@ -76,10 +79,11 @@ public sealed class LiveUpdates : IAsyncDisposable
     private DateTime _lastDispatch = DateTime.MinValue;
     private string? _userId;
 
-    public LiveUpdates(Interop interop, Session session)
+    public LiveUpdates(Interop interop, Session session, ApiClient api)
     {
         _interop = interop;
         _session = session;
+        _api = api;
         _session.Changed += OnSessionChanged;
         OnSessionChanged();
     }
@@ -89,6 +93,51 @@ public sealed class LiveUpdates : IAsyncDisposable
 
     /// <summary>Raised when <see cref="Tasks"/> or <see cref="Connected"/> changes</summary>
     public event Action? StatusChanged;
+
+    /// <summary>Raised when <see cref="Scans"/> changed (a <c>StripWolfScanProgress</c> event, at most about once a second, or a load)</summary>
+    public event Action? ProgressChanged;
+
+    /// <summary>
+    /// Scan progress by library (admins): running scans and analyses and the last finished one, from the event
+    /// <c>StripWolfScanProgress</c> and <see cref="LoadProgressAsync"/>
+    /// </summary>
+    public IReadOnlyDictionary<string, ScanProgressDto> Scans => _scans;
+
+    /// <summary>The running scans, oldest first</summary>
+    public IEnumerable<ScanProgressDto> RunningScans => _scans.Values.Where(scan => scan.Running).OrderBy(scan => scan.StartedAt);
+
+    /// <summary>
+    /// Loads the progress from <c>tasks/progress</c> (a page opening, or the stream was down); marked as a refresh, so it does not
+    /// slow a running scan. Null when it could not be loaded.
+    /// </summary>
+    public async Task<TasksProgressDto?> LoadProgressAsync()
+    {
+        if (!_session.IsAdmin)
+        {
+            return null;
+        }
+        TasksProgressDto progress;
+        XhrHeaderHandler.LiveRefresh.Value = true;
+        try
+        {
+            progress = await _api.TasksProgressAsync();
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            return null;
+        }
+        finally
+        {
+            XhrHeaderHandler.LiveRefresh.Value = false;
+        }
+        _scans.Clear();
+        foreach (var scan in progress.Scans)
+        {
+            _scans[scan.LibraryId] = scan;
+        }
+        ProgressChanged?.Invoke();
+        return progress;
+    }
 
     /// <summary>Background tasks queued or running on the server (admins only; 0 for others)</summary>
     public int Tasks { get; private set; }
@@ -143,6 +192,7 @@ public sealed class LiveUpdates : IAsyncDisposable
         _stream = null;
         _wasOpen = false;
         await Interop.DisposeObjectAsync(stream);
+        _scans.Clear();
         SetStatus(connected: false, tasks: 0);
     }
 
@@ -155,6 +205,11 @@ public sealed class LiveUpdates : IAsyncDisposable
             if (_wasOpen)
             {
                 Add(new LiveChange { All = true });
+                // a scan may have ended while the stream was down (running ones are sent again when the stream opens)
+                if (_scans.Count > 0)
+                {
+                    _ = LoadProgressAsync();
+                }
             }
             _wasOpen = true;
             SetStatus(connected: true, Tasks);
@@ -236,6 +291,13 @@ public sealed class LiveUpdates : IAsyncDisposable
                 break;
             case SseEventNames.ReadListAdded or SseEventNames.ReadListChanged or SseEventNames.ReadListDeleted:
                 change.ReadLists = true;
+                break;
+            case StripWolfSseEventNames.ScanProgress:
+                if (Parse(json, StripWolfJsonContext.Default.ScanProgressDto) is { } scan)
+                {
+                    _scans[scan.LibraryId] = scan;
+                    ProgressChanged?.Invoke();
+                }
                 break;
             case SseEventNames.TaskQueueStatus:
                 if (Parse(json, types.TaskQueueSseDto) is { } tasks)

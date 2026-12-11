@@ -429,6 +429,16 @@ public sealed class ConversionService(
         };
     }
 
+    /// <summary>Conversions waiting and whether one runs (server-wide, for the task progress)</summary>
+    public (int Waiting, bool Running) QueueCounts()
+    {
+        lock (_lock)
+        {
+            var running = _jobs.Values.Any(job => job.Running);
+            return (_jobs.Count - (running ? 1 : 0), running);
+        }
+    }
+
     /// <summary>Completes when no conversion is waiting or running (tests)</summary>
     public async Task WaitForIdleAsync(CancellationToken cancellationToken)
     {

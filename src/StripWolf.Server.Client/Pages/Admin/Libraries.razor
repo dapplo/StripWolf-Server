@@ -8,6 +8,10 @@
         <h1 tabindex="-1">@Text.AdminLibraries</h1>
         <button type="button" class="btn primary" @onclick="() => { _editing = null; _editorOpen = true; }"><Icon Name="plus" /> @Text.NewLibrary</button>
     </div>
+    @if (_conversions.Length > 0)
+    {
+        <p class="muted small" data-testid="conversions-pending"><a href="admin/conversions">@_conversions</a></p>
+    }
     @if (Session.Libraries.Count == 0)
     {
         <div class="empty">@Text.NoLibraries @Text.NoLibrariesAdmin</div>
@@ -33,6 +37,10 @@
                     }
                 </div>
                 <p class="muted small mono">@library.Root · @Text.Interval(KomgaEnumNames.Of(library.ScanInterval))</p>
+                @if (Live.Scans.TryGetValue(library.Id, out var scan))
+                {
+                    <ScanProgressPanel Scan="scan" />
+                }
                 <div class="btn-row">
                     <button type="button" class="btn small" @onclick='() => ActionAsync(library, "scan", false)'><Icon Name="refresh" /> @Text.Scan</button>
                     <button type="button" class="btn small" @onclick='() => ActionAsync(library, "scan", true)'>@Text.ScanDeep</button>
@@ -62,9 +70,60 @@
     private LibraryDto? _editing;
     private LibraryDto? _deleting;
 
-    protected override Task OnInitializedAsync() => Session.IsAdmin ? Session.ReloadLibrariesAsync() : Task.CompletedTask;
+    private string _conversions = "";
 
-    private Task ActionAsync(LibraryDto library, string action, bool deep) => TryAsync(() => Api.LibraryActionAsync(library.Id, action, deep), Text.TaskQueued);
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Session.IsAdmin)
+        {
+            return;
+        }
+        Live.ProgressChanged += OnProgress;
+        // the live stream sends running scans; the endpoint also has the last finished one per library
+        var progress = Live.LoadProgressAsync();
+        await Session.ReloadLibrariesAsync();
+        if (await progress is { } loaded)
+        {
+            _conversions = Text.ConversionsPending(loaded.ConversionsWaiting, loaded.ConversionRunning);
+        }
+    }
+
+    private bool _scanWasRunning;
+
+    private void OnProgress()
+    {
+        // a scan ended: the conversions it queued are worth a look
+        var running = Live.RunningScans.Any();
+        if (_scanWasRunning && !running)
+        {
+            _ = InvokeAsync(async () =>
+            {
+                if (await Live.LoadProgressAsync() is { } loaded && !IsDisposed)
+                {
+                    _conversions = Text.ConversionsPending(loaded.ConversionsWaiting, loaded.ConversionRunning);
+                    StateHasChanged();
+                }
+            });
+        }
+        _scanWasRunning = running;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public override void Dispose()
+    {
+        Live.ProgressChanged -= OnProgress;
+        base.Dispose();
+    }
+
+    private async Task ActionAsync(LibraryDto library, string action, bool deep)
+    {
+        if (await TryAsync(() => Api.LibraryActionAsync(library.Id, action, deep), Text.TaskQueued) && !Live.Connected)
+        {
+            // without the live stream the progress shows what it was when the task started
+            await Task.Delay(500);
+            await Live.LoadProgressAsync();
+        }
+    }
 
     private async Task DeleteAsync()
     {

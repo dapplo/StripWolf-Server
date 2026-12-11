@@ -21,6 +21,7 @@ public sealed class EventHubTests
         public required TestDatabase Db { get; init; }
         public required EventHub Hub { get; init; }
         public required TaskQueue Tasks { get; init; }
+        public required ScanProgressTracker Progress { get; init; }
         public required LibraryDto Comics { get; init; }
         public required LibraryDto Other { get; init; }
         public required AuthenticatedUser Admin { get; init; }
@@ -41,12 +42,13 @@ public sealed class EventHubTests
         var admin = await db.AddUserAsync("admin@example.com", admin: true);
         var reader = await db.AddUserAsync("reader@example.com", libraries: [other.Id]);
         var tasks = new TaskQueue(NullLogger<TaskQueue>.Instance);
+        var progress = new ScanProgressTracker(TimeProvider.System);
         // the hub flushes only when a test asks (FlushAsync): the timer would wait an hour
-        var hub = new EventHub(new ChangeFeedRepository(db.Database), tasks, db.Database, options ?? new StripWolfOptions(), TimeProvider.System,
+        var hub = new EventHub(new ChangeFeedRepository(db.Database), tasks, progress, db.Database, options ?? new StripWolfOptions(), TimeProvider.System,
             NullLogger<EventHub>.Instance) { FlushInterval = TimeSpan.FromHours(1) };
         return new Setup
         {
-            Db = db, Hub = hub, Tasks = tasks, Comics = comics, Other = other,
+            Db = db, Hub = hub, Tasks = tasks, Progress = progress, Comics = comics, Other = other,
             Admin = await UserAsync(db, admin.Id), Reader = await UserAsync(db, reader.Id),
         };
     }
@@ -237,5 +239,49 @@ public sealed class EventHubTests
         s.Tasks.Enqueue(new ScanLibraryTask(s.Other.Id));
         await s.Hub.FlushAsync(Ct);
         Assert.Empty(Drain(admin, withTasks: true));
+    }
+
+    [Fact]
+    public async Task Scan_progress_goes_to_admins_who_can_see_the_library_and_a_finished_scan_once()
+    {
+        await using var s = await CreateAsync();
+        var restricted = await UserAsync(s.Db, (await s.Db.AddUserAsync("other-admin@example.com", admin: true, libraries: [s.Other.Id])).Id);
+        using var admin = (await s.Hub.SubscribeAsync(s.Admin, Ct))!;
+        using var otherAdmin = (await s.Hub.SubscribeAsync(restricted, Ct))!;
+        using var reader = (await s.Hub.SubscribeAsync(s.Reader, Ct))!;
+        Drain(admin);
+        Drain(otherAdmin);
+
+        var comics = s.Progress.Start(s.Comics.Id, "SCAN", 2);
+        comics.FilesFound(12);
+        await s.Hub.FlushAsync(Ct);
+        var first = Assert.Single(Drain(admin));
+        Assert.Equal("StripWolfScanProgress", first.Name);
+        var data = JsonNode.Parse(first.Data)!;
+        Assert.Equal(s.Comics.Id, data["libraryId"]!.GetValue<string>());
+        Assert.Equal("DISCOVERING", data["phase"]!.GetValue<string>());
+        Assert.Equal(12, data["filesFound"]!.GetValue<int>());
+        Assert.Null(data["booksTotal"]);
+        Assert.True(data["running"]!.GetValue<bool>());
+        Assert.Empty(Drain(otherAdmin));
+        Assert.Empty(Drain(reader, withTasks: true));
+
+        // running: sent at every flush (elapsed time, speed); ended: once
+        await s.Hub.FlushAsync(Ct);
+        Assert.Single(Drain(admin));
+        comics.End();
+        await s.Hub.FlushAsync(Ct);
+        var last = JsonNode.Parse(Assert.Single(Drain(admin)).Data)!;
+        Assert.Equal("DONE", last["phase"]!.GetValue<string>());
+        Assert.False(last["running"]!.GetValue<bool>());
+        await s.Hub.FlushAsync(Ct);
+        Assert.Empty(Drain(admin));
+
+        // a new stream of an admin gets the running scans at once
+        var other = s.Progress.Start(s.Other.Id, "ANALYZE", 2, "ANALYZING");
+        using var late = (await s.Hub.SubscribeAsync(restricted, Ct))!;
+        var initial = Assert.Single(Drain(late));
+        Assert.Equal(s.Other.Id, Field(initial, "libraryId"));
+        other.End();
     }
 }

@@ -17,7 +17,8 @@ using StripWolf.Server.Reading;
 namespace StripWolf.Server.Scanning;
 
 /// <summary>Outcome of processing one book: whether it is readable and what its ComicInfo says about the series</summary>
-public sealed record BookProcessResult(bool Ready, SeriesPatch? SeriesPatch);
+/// <param name="Problem">The analysis ended in ERROR or UNSUPPORTED (not a text EPUB, which is download-only by design)</param>
+public sealed record BookProcessResult(bool Ready, SeriesPatch? SeriesPatch, bool Problem = false);
 
 /// <summary>
 /// The per-book steps of a scan: analyze the file (Core's <see cref="BookAnalyzer"/>), store media and pages, apply ComicInfo
@@ -132,7 +133,7 @@ public sealed class BookProcessor(
         {
             queue.Enqueue(new ConvertLibraryTask(library.Id));
         }
-        return new BookProcessResult(ready, seriesPatch);
+        return new BookProcessResult(ready, seriesPatch, analysis.Status != MediaStatus.Ready && analysis.ContentKind != BookContentKind.Text);
     }
 
     /// <summary>Applies a book's ComicInfo (book metadata and read lists, per the library's import flags)</summary>

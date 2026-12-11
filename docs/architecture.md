@@ -367,6 +367,12 @@ events"), authenticated like every endpoint (API key, Basic or the session cooki
   age and label restrictions, ignored files); deletions by the library the entity was in; read progress only to its owner;
   collections and read lists with their series or book ids reduced to the visible ones (restricted users hear only of those
   that show them something); library events by library; `TaskQueueStatus` only to admins (when it changed, at most once a flush).
+- **Scan progress** (`Scanning/ScanProgress.cs`): the scanner adds to a few `Interlocked` counters per library task (files found,
+  compared, books analyzed and their bytes, new, changed, deleted, errors) and, at most once a second as books finish, writes a
+  sample into a fixed ring for the speed over the last 30 seconds; nothing is allocated per book. Its change signal only sets a
+  flag in the hub; with an admin listening, each flush sends `StripWolfScanProgress` for every running scan the admin can see
+  (once a second while one runs, for elapsed time, speed and throttling) and once more when it ended. The same numbers answer
+  `GET /api/stripwolf/v1/tasks/progress`.
 - **Coalescing**: more than 50 events for one subscriber in a flush (a scan adding many books) become one `SeriesChanged` per series
   (and `ReadProgressSeriesChanged` for read progress); still more become one `LibraryChanged` per library. A full scan of thousands
   of books therefore sends a handful of events per second.
@@ -413,6 +419,7 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   - `books/{id}/file?format=cbz`, `GET`/`POST books/{id}/conversion`: PDFs, comic EPUBs and solid RAR/7z archives as CBZ, converted by the server.
   - `ignored`, `ignored/summary`, `ignored/{id}/include`, `books/{id}/ignore` (admins): the ignored files list and per-file overrides.
   - `conversions`, `conversions/{bookId}` (admins): the conversion queue, failures, "convert now" and "retry".
+  - `tasks/progress` (admins): the progress of library scans and analyses (also pushed as the event `StripWolfScanProgress`).
   - `pairing`, `pairing/{id}`, `pairing/redeem`: connecting the StripWolf app with a QR code or short code.
   - Wire formats and examples: `docs/stripwolf-api.md`.
 - **Server-sent events**: `GET /sse/v1/events` (Komga's), see "Live updates".
@@ -420,6 +427,6 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
 
 ## Client (browser)
 
-Blazor WebAssembly, served as static files by the server, talking to the same API with the session cookie. Pages: first-run setup (claim), sign in, home (keep reading, on deck, recently added), libraries, series, book, reader (single/double page, continuous scroll, left-to-right and right-to-left, fit modes, keyboard/touch/click zones, preloading, progress sync), search, collections, read lists, metadata editing, uploads (queue with pause, resume and retry, replace and delete files), administration (libraries with their tasks: scan, deep scan, analyze, refresh metadata, empty trash; users; server info;
+Blazor WebAssembly, served as static files by the server, talking to the same API with the session cookie. Pages: first-run setup (claim), sign in, home (keep reading, on deck, recently added), libraries, series, book, reader (single/double page, continuous scroll, left-to-right and right-to-left, fit modes, keyboard/touch/click zones, preloading, progress sync), search, collections, read lists, metadata editing, uploads (queue with pause, resume and retry, replace and delete files), administration (libraries with their tasks: scan, deep scan, analyze, refresh metadata, empty trash, and the progress of a running scan; users; server info;
 ignored files; conversions), account (password, API keys, pairing). Pages follow the server's events (`Services/LiveUpdates.cs`, `wwwroot/js/events.js`, see
 "Live updates"). User guide with screenshots: `docs/features.md`.
