@@ -192,6 +192,8 @@ The **reader**:
 - **Progress** is saved while reading (also when the tab closes) and shared with the StripWolf app through the server. Reaching the
   last page marks the book read.
 - The next pages are preloaded. Settings are remembered per series in the browser.
+- Reading stays fast while a scan or conversion runs: the first page is loaded before anything else, and the server gives
+  readers priority over background work (see "Readers before background work" in `docs/architecture.md`).
 
 ![Two pages side by side in double-page mode, with the page slider and thumbnail strip](images/reader-double-page.png)
 *Double-page mode: pages 2 and 3 as one spread.*

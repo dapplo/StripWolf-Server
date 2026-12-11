@@ -1,4 +1,5 @@
-// The comic reader's browser side: input (keys, tap zones, swipes, wheel), image preloading, image load state,
+// The comic reader's browser side: input (keys, tap zones, swipes, wheel), image preloading (after the first page is on screen, the
+// pages after the next one at low fetch priority), image load state,
 // continuous-mode page tracking, fullscreen and read-progress saving (debounced, flushed with fetch keepalive on leave).
 // Rendering stays in Blazor; this module only reports actions to .NET (DotNetObjectReference).
 
@@ -7,6 +8,8 @@ const FORWARDED_KEYS = new Set(['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp
 const SCROLL_DOWN_KEYS = new Set([' ', 'PageDown', 'ArrowDown']);
 const SCROLL_UP_KEYS = new Set(['PageUp', 'ArrowUp']);
 const MAX_PRELOADED = 6;
+// Preloads and the thumbnail strip wait for the first page, but not longer than this (a page that hangs must not block them)
+const FIRST_PAGE_WAIT_MS = 2000;
 
 export function createReader(root, dotnet) {
     const state = {
@@ -20,6 +23,9 @@ export function createReader(root, dotnet) {
         wheelAt: 0,
         touch: null,
         disposed: false,
+        firstShown: false,
+        firstTimer: 0,
+        pendingPreload: null,
     };
     const viewport = () => root.querySelector('.viewport');
     const call = (method, ...args) => { if (!state.disposed) dotnet.invokeMethodAsync(method, ...args).catch(() => { }); };
@@ -106,12 +112,27 @@ export function createReader(root, dotnet) {
     };
     root.addEventListener('wheel', onWheel, { passive: true });
 
+    // ---------- the first page: everything else waits for it ----------
+    const firstShown = () => {
+        if (state.firstShown || state.disposed) return;
+        state.firstShown = true;
+        clearTimeout(state.firstTimer);
+        call('OnFirstPageShown');
+        if (state.pendingPreload) {
+            const urls = state.pendingPreload;
+            state.pendingPreload = null;
+            reader.preload(urls);
+        }
+    };
+    state.firstTimer = setTimeout(firstShown, FIRST_PAGE_WAIT_MS);
+
     // ---------- image load state (load/error do not bubble: capture) ----------
     const onLoad = e => {
         const img = e.target;
         if (!(img instanceof HTMLImageElement) || !img.classList.contains('page-img')) return;
         const page = img.closest('.page');
         if (page) { page.classList.add('loaded'); page.classList.remove('failed'); }
+        firstShown();
     };
     const onError = e => {
         const img = e.target;
@@ -119,6 +140,7 @@ export function createReader(root, dotnet) {
         const page = img.closest('.page');
         if (page) page.classList.add('failed');
         call('OnImageError', Number(img.dataset.page || 0));
+        firstShown();
     };
     root.addEventListener('load', onLoad, true);
     root.addEventListener('error', onError, true);
@@ -127,7 +149,7 @@ export function createReader(root, dotnet) {
         if (!img.complete) continue;
         const page = img.closest('.page');
         if (!page) continue;
-        if (img.naturalWidth > 0) page.classList.add('loaded');
+        if (img.naturalWidth > 0) { page.classList.add('loaded'); firstShown(); }
         else if (img.currentSrc) onError({ target: img });
     }
 
@@ -184,15 +206,28 @@ export function createReader(root, dotnet) {
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', onPageHide);
 
-    return {
+    const reader = {
         setOptions(continuous, vertical) {
             state.continuous = continuous;
             state.vertical = vertical;
             state.visiblePage = 0;
         },
 
-        /** Keeps decoded copies of the given page URLs; drops (and cancels) the others */
+        /** Another book opens in the same reader: its first page goes first again */
+        newBook() {
+            state.firstShown = false;
+            state.pendingPreload = null;
+            clearTimeout(state.firstTimer);
+            state.firstTimer = setTimeout(firstShown, FIRST_PAGE_WAIT_MS);
+        },
+
+        /** Keeps decoded copies of the given page URLs (the first is the next page); drops (and cancels) the others */
         preload(urls) {
+            if (!state.firstShown) {
+                // the page on screen first: its request must not share the connections with these
+                state.pendingPreload = urls;
+                return;
+            }
             const wanted = new Set(urls.slice(0, MAX_PRELOADED));
             for (const [url, img] of state.preloaded) {
                 if (!wanted.has(url)) {
@@ -204,6 +239,8 @@ export function createReader(root, dotnet) {
                 if (state.preloaded.has(url)) continue;
                 const img = new Image();
                 img.decoding = 'async';
+                // the next page at normal priority, the ones after it (and the page before) behind any image the reader shows
+                if (url !== urls[0]) img.fetchPriority = 'low';
                 img.src = url;
                 img.decode().catch(() => { /* errors are shown when the page is displayed */ });
                 state.preloaded.set(url, img);
@@ -255,6 +292,7 @@ export function createReader(root, dotnet) {
         dispose() {
             sendProgress(true);
             state.disposed = true;
+            clearTimeout(state.firstTimer);
             clearTimeout(state.visibleTimer);
             for (const img of state.preloaded.values()) img.src = '';
             state.preloaded.clear();
@@ -274,4 +312,5 @@ export function createReader(root, dotnet) {
             if (document.fullscreenElement) document.exitFullscreen().catch(() => { });
         },
     };
+    return reader;
 }
