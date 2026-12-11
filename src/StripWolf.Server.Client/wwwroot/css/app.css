@@ -236,7 +236,7 @@ legend { padding: 0 6px; color: var(--text-muted); font-size: .875rem; }
     color: var(--text); background: none; border: 0; font: inherit; text-align: left; cursor: pointer;
 }
 .suggestions li a:hover, .suggestions li .active, .suggestions li button:hover { background: var(--bg-hover); text-decoration: none; }
-.suggestions img { width: 32px; height: 43px; object-fit: cover; border-radius: 3px; background: var(--bg-sunken); flex: none; }
+.suggestions img { width: 32px; height: 48px; object-fit: contain; border-radius: 3px; background: var(--bg-sunken); flex: none; }
 .suggestions .group { font-size: .75rem; text-transform: uppercase; color: var(--text-muted); padding: 6px 8px 2px; }
 
 .account-menu { position: relative; }
@@ -283,16 +283,19 @@ a.chip:hover { text-decoration: none; background: var(--border); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--card-w), 1fr)); gap: 18px 14px; }
 @media (max-width: 600px) { :root { --card-w: 104px; } .grid { gap: 14px 10px; } }
 
-.card { position: relative; min-width: 0; content-visibility: auto; contain-intrinsic-size: auto calc(var(--card-w) * 4 / 3 + 64px); }
+.card { position: relative; min-width: 0; content-visibility: auto; contain-intrinsic-size: auto calc(var(--card-w) * 3 / 2 + 64px); }
 .shelf-track .card { content-visibility: visible; }
 .card-link { display: block; color: var(--text); }
 .card-link:hover { text-decoration: none; }
 .card-link:hover .cover img { filter: brightness(1.08); }
+/* Covers are fitted, never cropped: the server scales them into a box keeping their shape (a page is about 2:3), so the tile
+   has that shape and the image is contained in it, sitting on the bottom edge (next to the title); a wider or narrower cover
+   (a spread, a square poster) leaves a neutral band. The tile's size never depends on the image, so grids don't jump. */
 .cover {
-    position: relative; display: block; aspect-ratio: 3 / 4; border-radius: var(--radius-sm); overflow: hidden;
+    position: relative; display: block; aspect-ratio: 2 / 3; border-radius: var(--radius-sm); overflow: hidden;
     background: var(--bg-sunken); box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
 }
-.cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cover img { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; display: block; }
 img.img-missing { visibility: hidden; }
 .card-title { margin: 6px 0 0; font-size: .875rem; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .card-sub { font-size: .8rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -384,7 +387,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 .book-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .book-row { display: grid; grid-template-columns: 48px 1fr auto; gap: 12px; align-items: center; padding: 6px; border-radius: var(--radius-sm); color: var(--text); }
 .book-row:hover { background: var(--bg-hover); text-decoration: none; }
-.book-row img { width: 48px; height: 64px; object-fit: cover; border-radius: 4px; background: var(--bg-sunken); }
+.book-row img { width: 48px; height: 72px; object-fit: contain; border-radius: 4px; background: var(--bg-sunken); }
 .book-row .row-progress { width: 120px; }
 @media (max-width: 600px) { .book-row .row-progress { width: 60px; } }
 
@@ -397,7 +400,7 @@ table.table { width: 100%; border-collapse: collapse; }
 
 .member-list { list-style: none; margin: 0; padding: 0; }
 .member-list li { display: flex; gap: 10px; align-items: center; padding: 6px 4px; border-bottom: 1px solid var(--border); }
-.member-list img { width: 36px; height: 48px; object-fit: cover; border-radius: 4px; background: var(--bg-sunken); }
+.member-list img { width: 36px; height: 54px; object-fit: contain; flex: none; border-radius: 4px; background: var(--bg-sunken); }
 .member-list .grow { flex: 1; min-width: 0; }
 
 .key-box { display: flex; gap: 8px; align-items: center; padding: 10px; background: var(--bg-sunken); border: 1px solid var(--accent); border-radius: var(--radius-sm); }
@@ -504,8 +507,8 @@ table.table { width: 100%; border-collapse: collapse; }
 .thumbs.rtl { flex-direction: row-reverse; }
 .thumbs button { flex: none; padding: 0; border: 2px solid transparent; border-radius: 4px; background: #222; cursor: pointer; line-height: 0; }
 .thumbs button.current { border-color: var(--accent); }
-.thumbs img { width: 54px; height: 76px; object-fit: cover; border-radius: 2px; }
-@media (max-height: 520px), (max-width: 600px) { .thumbs img { width: 40px; height: 56px; } }
+.thumbs img { width: 54px; height: 81px; object-fit: contain; border-radius: 2px; }
+@media (max-height: 520px), (max-width: 600px) { .thumbs img { width: 40px; height: 60px; } }
 
 .reader-panel {
     position: absolute; z-index: 3; top: calc(56px + env(safe-area-inset-top)); right: 8px; width: min(340px, calc(100vw - 16px));
@@ -528,7 +531,7 @@ table.table { width: 100%; border-collapse: collapse; }
 
 .reader-overlay { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; background: rgb(0 0 0 / 60%); padding: 16px; }
 .reader-card { width: min(440px, 100%); background: #1d1d23; color: #eee; border-radius: 14px; padding: 22px; text-align: center; box-shadow: var(--shadow); }
-.reader-card img { width: 110px; height: 147px; object-fit: cover; border-radius: 6px; margin: 4px auto 12px; display: block; }
+.reader-card img { width: 110px; height: 165px; object-fit: contain; background: #111; border-radius: 6px; margin: 4px auto 12px; display: block; }
 .reader-card .btn-row { justify-content: center; margin-top: 14px; }
 .reader .btn { background: #2a2a32; color: #eee; border-color: #3a3a44; }
 .reader .btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }

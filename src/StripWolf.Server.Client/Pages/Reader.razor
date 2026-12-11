@@ -114,7 +114,7 @@
                         }
                         var label = ReaderPages.LabelType(page.Type);
                         <button type="button" role="listitem" class="@(IsCurrent(n) ? "current" : "")" aria-label="@(label is null ? Text.PageThumb(n) : $"{Text.PageThumb(n)} ({Text.PageType(label)})")" aria-current="@(IsCurrent(n) ? "page" : null)" @onclick="() => GoToPage(n)" @key="n">
-                            <img src="@PageImages.ThumbnailUrl(_book.Id, n)" alt="" width="54" height="76" loading="lazy" decoding="async" />
+                            <img src="@PageImages.ThumbnailUrl(_book.Id, n)" alt="" width="54" height="81" loading="lazy" decoding="async" />
                             @if (label is not null)
                             {
                                 <span class="thumb-type" aria-hidden="true">@Text.PageType(label)</span>
@@ -225,7 +225,7 @@
                     }
                     else if (_sibling is { } sibling)
                     {
-                        <img src="@($"api/v1/books/{Esc(sibling.Id)}/thumbnail")" alt="" width="110" height="147" />
+                        <img src="@($"api/v1/books/{Esc(sibling.Id)}/thumbnail")" alt="" width="110" height="165" />
                         <p><strong>@sibling.Metadata.Title</strong><br /><span class="muted">@sibling.SeriesTitle · #@sibling.Metadata.Number</span></p>
                     }
                     else

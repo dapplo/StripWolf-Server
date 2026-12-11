@@ -96,6 +96,45 @@ async function imagesLoaded(page, selector) {
   }, selector);
 }
 
+/**
+ * Every loaded cover or thumbnail matching the selector shows the whole image with its aspect ratio: the image drawn inside
+ * the element's content box (object-fit contain/scale-down, or a box of the image's own shape) is never larger than the box.
+ */
+async function assertCoversWhole(page, selector, what, min = 1) {
+  const bad = await page.evaluate((selector) => {
+    const result = { checked: 0, problems: [] };
+    for (const img of document.querySelectorAll(selector)) {
+      if (!img.complete || !img.naturalWidth || img.classList.contains('img-missing')) {
+        continue;
+      }
+      const style = getComputedStyle(img);
+      const box = img.getBoundingClientRect();
+      if (box.width === 0) {
+        continue;
+      }
+      result.checked++;
+      const natural = img.naturalWidth / img.naturalHeight;
+      const fit = style.objectFit;
+      const boxRatio = box.width / box.height;
+      const sameShape = Math.abs(boxRatio - natural) * box.height <= 1.5; // within a pixel of rounding
+      if (!(fit === 'contain' || fit === 'scale-down' || ((fit === 'fill' || fit === 'none') && sameShape))) {
+        result.problems.push(`${img.src.replace(location.origin, '')}: object-fit ${fit}, image ${img.naturalWidth}x${img.naturalHeight}, box ${Math.round(box.width)}x${Math.round(box.height)}`);
+      }
+      // the drawn image fits inside its own element, and the element inside its tile (no ancestor clips it)
+      const tile = img.closest('.cover');
+      if (tile) {
+        const t = tile.getBoundingClientRect();
+        if (box.left < t.left - 0.5 || box.right > t.right + 0.5 || box.top < t.top - 0.5 || box.bottom > t.bottom + 0.5) {
+          result.problems.push(`${img.src.replace(location.origin, '')}: larger than its tile`);
+        }
+      }
+    }
+    return result;
+  }, selector);
+  assert.ok(bad.checked >= min, `${what}: only ${bad.checked} cover(s) checked for ${selector}`);
+  assert.deepEqual(bad.problems, [], `${what}: cropped covers`);
+}
+
 /** Nothing is wider than the viewport (no horizontal scrolling on phones) */
 async function assertNoOverflow(page, what) {
   const r = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: innerWidth }));
@@ -112,6 +151,7 @@ step('home-shelves', async (state) => {
     assert.ok(titles.includes(t), `series shelf lacks ${t}: ${titles}`);
   }
   await waitFor(() => imagesLoaded(page, '.shelf .cover img'), 'shelf covers');
+  await assertCoversWhole(page, '.shelf .cover img', 'home', 4);
   await shot(page, 'home');
 });
 
@@ -124,6 +164,7 @@ step('library-grid-filters-sort', async (state) => {
   const titles = await page.locator('.grid .card-title').allTextContents();
   assert.deepEqual(titles, ['Manual', 'Moonlit Blade', 'Paper Kites', 'Quiet Harbor', 'StripWolf Test Series (2)', LONG]);
   await waitFor(() => imagesLoaded(page, '.grid .cover img'), 'grid covers');
+  await assertCoversWhole(page, '.grid .cover img', 'library grid', 5);
   await shot(page, 'library');
 
   // sort by book count (most first), then flip the direction
@@ -163,6 +204,7 @@ step('series-page', async (state) => {
   assert.ok(meta.includes('Wolf Universe'), 'collection from SeriesGroup: ' + meta);
   assert.equal(await page.locator('section[aria-labelledby=books-head] .card').count(), 5);
   await waitFor(() => imagesLoaded(page, '.detail .cover img, section[aria-labelledby=books-head] .cover img'), 'series covers');
+  await assertCoversWhole(page, '.detail .cover img, section[aria-labelledby=books-head] .cover img', 'series page', 6);
   await shot(page, 'series');
 });
 
@@ -179,6 +221,8 @@ step('book-page', async (state) => {
   // previous and next in the series
   assert.ok(await page.getByRole('link', { name: 'Previous book' }).isVisible());
   assert.ok(await page.getByRole('link', { name: 'Next book' }).isVisible());
+  await waitFor(() => imagesLoaded(page, '.detail .cover img'), 'book cover');
+  await assertCoversWhole(page, '.detail .cover img', 'book page', 1);
   await shot(page, 'book');
 });
 
@@ -273,6 +317,7 @@ step('comicinfo-reader', async (state) => {
   assert.equal(await page.locator('.thumbs button').count(), 17);
   await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'page 12 image');
   await shot(page, 'reader-thumb-labels');
+  await assertCoversWhole(page, '.thumbs img', 'reader thumbnails', 3);
   // the Deleted page 7 is skipped
   await page.goto(`/book/${book.id}/read?page=6`);
   await waitFor(async () => (await readerState(page)).label === '6 / 18', 'page 6');
@@ -445,6 +490,8 @@ step('search', async (state) => {
   // the suggestions list under the search box
   await page.fill('#app-search', 'kites');
   await page.locator('#search-suggestions').getByText('Paper Kites').first().waitFor();
+  await waitFor(() => imagesLoaded(page, '#search-suggestions img'), 'suggestion thumbnails');
+  await assertCoversWhole(page, '#search-suggestions img', 'search suggestions', 1);
   await page.keyboard.press('Enter');
   await page.waitForURL('**/search?q=kites');
   await page.getByRole('heading', { name: /kites/ }).waitFor();
@@ -489,6 +536,7 @@ step('collections-crud', async (state) => {
   // the mosaic thumbnail of the collection list
   await page.goto('/collections');
   await waitFor(() => imagesLoaded(page, '.grid .cover img'), 'collection mosaics');
+  await assertCoversWhole(page, '.grid .cover img', 'collections', 1);
   await shot(page, 'collections');
   // a new, empty collection from the collections page, then delete both
   await page.getByRole('button', { name: 'New collection' }).click();
@@ -778,11 +826,13 @@ step('mobile-screens', async (state) => {
   await page.goto(`/libraries/${state.libraryId}`);
   await page.locator('.result-count').waitFor();
   await waitFor(() => imagesLoaded(page, '.grid .cover img'), 'mobile grid covers');
+  await assertCoversWhole(page, '.grid .cover img', 'mobile library grid', 3);
   await shot(page, 'library');
   await assertNoOverflow(page, 'library');
   await page.goto(`/series/${state.longSeries.id}`);
   await page.getByRole('heading', { name: LONG }).waitFor();
   await waitFor(() => imagesLoaded(page, '.detail .cover img'), 'mobile series cover');
+  await assertCoversWhole(page, '.detail .cover img', 'mobile series page', 1);
   await shot(page, 'series');
   await assertNoOverflow(page, 'series');
   await page.goto(`/book/${state.longBooks[2].id}`);

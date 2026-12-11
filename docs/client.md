@@ -90,6 +90,11 @@ Besides the routes in `komga-compatibility.md` the client uses:
   converted cache and the notice "N books not pre-converted" when its share for conversions ahead of time is full; it refreshes
   every 2 s while open. The library editor preselects the only writable library as conversion target for a new library (switch
   on when the server converts on scan) and sends no target while the switch is off.
+- Covers and thumbnails are always shown whole, never cropped: the server fits them into 300 × 300 keeping their shape (a page
+  is about 2:3), and every place that shows one (cards, detail pages, list rows, member lists, search suggestions, the reader's
+  thumbnail strip and end card) uses a box of a fixed 2:3 shape with `object-fit: contain` on a neutral background, so a
+  landscape spread or a square poster shows whole with a band and grids don't jump while images load. Cards align the image to
+  the bottom (next to the title). The e2e run checks this (`assertCoversWhole`).
 - A missing cover (`thumbnail` answers 404, as Komga does for a book without pages, e.g. an unsupported PDF) is hidden by
   `js/theme.js` (`img.img-missing`), so the card shows its empty placeholder instead of a broken image
 
