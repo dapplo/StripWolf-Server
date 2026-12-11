@@ -6,6 +6,39 @@ It speaks the [Komga](https://komga.org) REST API, so StripWolf (and other Komga
 
 Built with .NET 11 (Native AOT), ASP.NET Core, Blazor, Aspire and SQLite. Work in progress.
 
+## Features
+
+- Reads CBZ/ZIP, CBR/RAR (RAR4 and RAR5), CB7/7z, CBT/TAR, PDF and EPUB, detected by content, not by extension.
+- Comic PDFs and image EPUBs are read page by page and converted to CBZ in the background; solid RAR/7z archives (slow to page
+  through) are converted to CBZ once, page images copied unchanged. Originals are never changed.
+- Text PDFs and EPUBs stay out of the comic catalogue, on an "Ignored files" list where an admin can include them.
+- Folder = series, as in Komga; cheap rescans that only open new or changed files.
+- Every ComicInfo.xml element is kept: page types, double pages and bookmarks are used by the reader; `SeriesGroup` and `StoryArc`
+  fill collections and read lists. Hand-edited metadata is locked against rescans.
+- Browser reader: single page, double page and continuous scroll; left to right, right to left and vertical; fit modes,
+  keyboard, touch and click zones, thumbnail strip, bookmarks, progress shared with the app. Light and dark theme, phone layout.
+- Read-only libraries are never written to. Writable libraries take uploads (resumable) and replacements, which hide the original
+  instead of overwriting it.
+- Users with per-library access and rights, API keys, and pairing of the StripWolf app by QR code or short code.
+
+![The home page in the browser](docs/images/home.png)
+
+![Double-page mode in the browser reader](docs/images/reader-double-page.png)
+
+More, with screenshots: [docs/features.md](docs/features.md).
+
+## Documentation
+
+- [Features](docs/features.md): what the server does, for people running it and for readers.
+- [Architecture](docs/architecture.md): projects, configuration settings, storage, scanning, reading, conversions, security.
+- [Komga compatibility](docs/komga-compatibility.md): which Komga endpoints are implemented, and the deliberate differences.
+- [StripWolf extension API](docs/stripwolf-api.md): the `/api/stripwolf/v1` endpoints with wire formats and examples.
+- [API authentication](docs/api-auth.md): claim, sign-in, sessions, API keys, roles.
+- [ComicInfo.xml](docs/comicinfo.md): how each ComicInfo element is read, stored and used.
+- [Data layer](docs/data-layer.md): SQLite schema, migrations, access control and repositories.
+- [Browser client](docs/client.md): structure of the Blazor client and the routes it uses.
+- [Benchmarks](docs/benchmarks.md): measured scan and reading performance.
+
 ## License
 
 GPL-3.0, see [LICENSE](LICENSE). The API design follows Komga (MIT, © Gauthier Roebroeck). PDFs are rendered with PDFium
@@ -33,9 +66,10 @@ docker run -d -p 25600:25600 -v stripwolf-data:/data -v /path/to/comics:/comics:
 `/comics` is your collection, mounted read-only: add it as a library and the server only reads it. `/library` is a volume the
 server may write to: add it as a library with "Writable (uploads)" switched on to upload comics from the browser or the API, and
 to replace books with another file (replacing never overwrites or deletes a file: the original is only hidden, and deleting the
-new file brings it back). Uploading
-needs the "Upload comics" right and replacing a book the separate "Replace books" right (admins have both; new users neither). A bind
-mount for `/library` must be writable by uid 1654. See [docs/architecture.md](docs/architecture.md#read-only-and-writable-libraries).
+new file brings it back). Uploading needs the "Upload comics" right and replacing a book the separate "Replace books" right
+(admins have both; new users neither). A bind mount for `/library` must be writable by uid 1654. See
+[docs/architecture.md](docs/architecture.md#read-only-and-writable-libraries) and, for a compose example and the most useful
+settings, [docs/features.md](docs/features.md#running-it).
 
 PDFs and comic EPUBs are read page by page in the browser and by StripWolf; the server can also hand them out as CBZ, or store
 CBZ copies in a writable library (library option "Convert PDFs and comic EPUBs to CBZ"). Text EPUBs are offered for download.
