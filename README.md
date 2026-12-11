@@ -51,8 +51,16 @@ dotnet tool install -g Aspire.Cli --version 17.0.1   # once, for the Aspire app 
 dotnet build -c Release
 dotnet test -c Release
 dotnet run --project src/StripWolf.Server            # http://localhost:25600
-dotnet run --project src/StripWolf.Server.AppHost    # the same, with the Aspire dashboard
+dotnet run --project src/StripWolf.Server.AppHost    # the same, with the Aspire dashboard (http profile)
 ```
+
+The app host's default launch profile is `http` (`src/StripWolf.Server.AppHost/Properties/launchSettings.json`), also for
+`aspire run` and Visual Studio: the dashboard is at <http://localhost:15280> (the console prints the sign-in link with its token),
+its resource service and OTLP endpoints use plain http on localhost (`ASPIRE_ALLOW_UNSECURED_TRANSPORT=true`), so no certificate is
+needed, and the server runs on its own http profile, <http://localhost:25600>. The `https` profile
+(`dotnet run --project src/StripWolf.Server.AppHost --launch-profile https`, dashboard at <https://localhost:17280>) needs a trusted
+ASP.NET Core development certificate; create and trust it once with `dotnet dev-certs https --trust` (on Linux, see
+`dotnet dev-certs https --help` for trusting it), otherwise the dashboard cannot reach the resource service ("UntrustedRoot").
 
 See [docs/architecture.md](docs/architecture.md).
 
