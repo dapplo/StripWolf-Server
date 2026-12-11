@@ -28,4 +28,11 @@
     <InternalsVisibleTo Include="StripWolf.Server.Tests" />
   </ItemGroup>
 
+  <!-- The referenced projects' .pdb files (about 1 MB) are of no use next to a native binary: keep them out of the publish folder and the image -->
+  <Target Name="RemoveReferencedSymbolsFromPublish" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+
 </Project>
