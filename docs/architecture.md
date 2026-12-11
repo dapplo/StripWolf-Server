@@ -192,9 +192,7 @@ small text metadata files (`.xml .txt .nfo .json .acbf`, at most 1 MiB each, 16 
 component; entry names are only looked up, never used as paths, and junk is skipped. Limits: the archive's entry count and entry
 size (`ArchiveLimits`, as for analysis and reading) and in total 20 times the file size plus 64 MiB (like uploads). The CBZ is
 written to a temp file and moved into place (cache commit or `LibraryFiles.MoveInto`), like PDF and EPUB conversions. Encrypted
-archives are UNSUPPORTED at analysis and never converted; a damaged one fails with the reason on the Conversions page. Known
-limit: SharpCompress allocates an LZMA/PPMd decoder's dictionary as declared by the archive (as during analysis and reading
-already), so a crafted 7z can make the server allocate up to that size once.
+archives are UNSUPPORTED at analysis and never converted; a damaged one fails with the reason on the Conversions page.
 
 ### PDF and EPUB
 
