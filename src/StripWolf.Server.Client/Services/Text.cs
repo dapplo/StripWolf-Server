@@ -627,6 +627,7 @@ public static class Text
 
     // ignored files (administration)
     public const string IgnoredFiles = "Ignored files";
+    public static string TasksRunning(int n) => n == 1 ? "1 background task (scan, analysis) queued or running" : $"{n} background tasks (scan, analysis) queued or running";
     public static string IgnoredAttention(int n) => n == 1 ? "1 file needs a look" : $"{n} files need a look";
     public const string IgnoredIntro = "Files the server keeps out of the comic catalogue (text books, files an admin ignored), and files that need a decision: PDFs it could not classify and files it could not read. Readers never see the ignored ones.";
     public const string Library = "Library";

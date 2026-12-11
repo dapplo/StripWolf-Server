@@ -68,7 +68,8 @@ step('create-library-and-scan', async (state) => {
   timings.scanMs = Date.now() - started;
   const books = (await api(page, 'GET', `/api/v1/books?library_id=${state.libraryId}&unpaged=true`)).json.content;
   const manual = books.find((b) => b.name === 'Manual');
-  allow(404, new RegExp(`^/api/v1/(books/${manual.id}|series/${manual.seriesId})/thumbnail$`));
+  // (?v=N: the cover URL the client uses after a live update of that book or series)
+  allow(404, new RegExp(`^/api/v1/(books/${manual.id}|series/${manual.seriesId})/thumbnail(\\?v=\\d+)?$`));
   const statuses = Object.fromEntries(books.map((b) => [b.name, b.media.status]));
   assert.equal(statuses['Manual'], 'ERROR'); // PDFium reads it: a PDF without pages
   assert.equal(statuses['Fixture 01'], 'READY');
@@ -759,7 +760,7 @@ step('restricted-user', async (state) => {
     page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
     page.getByRole('button', { name: 'Create' }).click(),
   ]);
-  const kidsLibrary = (await created.json()).id;
+  const kidsLibrary = state.kidsLibrary = (await created.json()).id;
   await waitFor(async () => {
     const books = (await api(page, 'GET', `/api/v1/books?library_id=${kidsLibrary}&unpaged=true`)).json?.content ?? [];
     return books.length === 2 && books.every((b) => b.media.status === 'READY');
@@ -1377,6 +1378,43 @@ step('library-convert', async (state) => {
   const again = (await api(page, 'GET', `/api/v1/books?library_id=${state.uploadsLibrary}&unpaged=true`)).json.content
     .filter((b) => b.name.startsWith('Paper Planes'));
   assert.deepEqual(again.map((b) => b.id).sort(), converted.map((b) => b.id).sort());
+});
+
+step('live-updates', async (state) => {
+  // a book that appears during a session shows up without a reload: for the admin and for the child who may see the library
+  const page = state.page;
+  const series = (await api(page, 'GET', `/api/v1/series?library_id=${state.kidsLibrary}&unpaged=true`)).json.content[0];
+  const books = 'section[aria-labelledby=books-head] .card';
+  const opened = [];
+  const kidPage = await newPage(state.browser, 'kid-live');
+  await signIn(kidPage, reader);
+  for (const p of [page, kidPage]) {
+    const stream = p.waitForResponse((r) => r.url().endsWith('/sse/v1/events') && r.status() === 200);
+    await p.goto(`/series/${series.id}`);
+    await stream;
+    await p.locator(books).nth(1).waitFor();
+    assert.equal(await p.locator(books).count(), 2);
+    await p.evaluate(() => { window.__noReload = true; });
+    opened.push(p);
+  }
+  const file = path.join(kidsRoot, 'Little Wolf', 'Little Wolf 03.cbz');
+  fs.copyFileSync(path.join(kidsRoot, 'Little Wolf', 'Little Wolf 02.cbz'), file);
+  const started = Date.now();
+  assert.equal((await api(page, 'POST', `/api/v1/libraries/${state.kidsLibrary}/scan`)).status, 202);
+  for (const p of opened) {
+    await waitFor(async () => (await p.locator(books).count()) === 3, 'the new book on the open series page', 30000);
+    assert.equal(await p.evaluate(() => window.__noReload), true, 'the page was not reloaded');
+  }
+  timings.liveUpdateMs = Date.now() - started;
+  await waitFor(() => imagesLoaded(page, `${books} .cover img`), 'the new book\'s cover');
+  await shot(page, 'live-update');
+  // and gone again when the file goes and the trash is emptied (a scan only marks the book deleted, as Komga)
+  fs.unlinkSync(file);
+  await api(page, 'POST', `/api/v1/libraries/${state.kidsLibrary}/scan`);
+  await waitFor(async () => (await api(page, 'GET', `/api/v1/series/${series.id}/books?unpaged=true`)).json.content.some((b) => b.deleted), 'the book marked deleted');
+  await api(page, 'POST', `/api/v1/libraries/${state.kidsLibrary}/empty-trash`);
+  await waitFor(async () => (await page.locator(books).count()) === 2, 'the removed book gone from the open series page', 30000);
+  await kidPage.context().close();
 });
 
 step('sign-out', async (state) => {

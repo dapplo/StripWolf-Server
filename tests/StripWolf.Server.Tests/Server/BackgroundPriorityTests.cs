@@ -155,7 +155,7 @@ public sealed class BackgroundPriorityTests
     }
 
     [Fact]
-    public async Task Health_probes_count_neither_as_activity_nor_as_interactive()
+    public async Task Health_probes_and_event_streams_count_neither_as_activity_nor_as_interactive()
     {
         var activity = Activity(new ManualClock());
         activity.TakePending();
@@ -167,7 +167,7 @@ public sealed class BackgroundPriorityTests
             return Task.CompletedTask;
         }, activity);
 
-        foreach (var path in new[] { "/health", "/alive" })
+        foreach (var path in new[] { "/health", "/alive", "/sse/v1/events" })
         {
             await middleware.InvokeAsync(new DefaultHttpContext { Request = { Path = path } });
             Assert.Equal((false, false), (busy, interactive));
@@ -201,6 +201,13 @@ public sealed class BackgroundPriorityTests
         }
         Assert.True(activity.HasPending);
         Assert.Equal(4, new BackgroundThrottle(activity, clock, 4).Allowed);
+
+        // the browser reloading a page after a live update is a read nobody waits for
+        var refresh = new DefaultHttpContext { Request = { Method = "GET", Path = "/api/v1/series/list" } };
+        refresh.Request.Headers["X-StripWolf-Refresh"] = "live";
+        await middleware.InvokeAsync(refresh);
+        Assert.Equal((true, false), (busy, interactive));
+        Assert.False(activity.IsInteractive);
 
         await middleware.InvokeAsync(new DefaultHttpContext { Request = { Method = "HEAD", Path = "/api/v1/books/0A/file" } });
         Assert.True(activity.IsInteractive);

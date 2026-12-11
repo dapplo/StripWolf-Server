@@ -107,8 +107,9 @@ public sealed class ServerActivity
 /// Counts every request for <see cref="ServerActivity"/> (first in the pipeline). Interactive: the reads (GET, HEAD) a person or an
 /// app waits for, pages and the browser client's files included. Writes (saving read progress, starting a scan, creating a library)
 /// count as activity but not as interactive: nobody waits for something to show, and a scan started by a request should not begin
-/// slowed down. Not counted at all: the health probes (<c>/health</c>, <c>/alive</c>), so a container health check neither keeps
-/// the server from trimming its memory nor slows a scan, and the event streams (<c>/sse/v1/events</c>), which stay open for hours.
+/// slowed down; so do reads marked <c>X-StripWolf-Refresh</c> (the browser reloading a page after a live update during a scan).
+/// Not counted at all: the health probes (<c>/health</c>, <c>/alive</c>), so a container health check neither keeps the server from
+/// trimming its memory nor slows a scan, and the event streams (<c>/sse/v1/events</c>), which stay open for hours.
 /// </summary>
 public sealed class ActivityMiddleware(RequestDelegate next, ServerActivity activity)
 {
@@ -122,7 +123,9 @@ public sealed class ActivityMiddleware(RequestDelegate next, ServerActivity acti
             return;
         }
         var method = context.Request.Method;
-        using var work = activity.BeginRequest(interactive: HttpMethods.IsGet(method) || HttpMethods.IsHead(method));
+        // the browser reloading a page after a live update (X-StripWolf-Refresh) is a read nobody waits for
+        var interactive = (HttpMethods.IsGet(method) || HttpMethods.IsHead(method)) && !context.Request.Headers.ContainsKey("X-StripWolf-Refresh");
+        using var work = activity.BeginRequest(interactive);
         await next(context);
     }
 }

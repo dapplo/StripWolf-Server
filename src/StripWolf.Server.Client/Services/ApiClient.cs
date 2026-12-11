@@ -12,9 +12,19 @@ namespace StripWolf.Server.Client.Services;
 /// <summary>Adds <c>X-Requested-With: XMLHttpRequest</c> to every request (required by the server for cookie-authenticated writes)</summary>
 public sealed class XhrHeaderHandler : DelegatingHandler
 {
+    /// <summary>
+    /// True while a page reloads itself after a live update: its requests carry <c>X-StripWolf-Refresh: live</c>, so the server does
+    /// not count them as someone waiting (a scan keeps all its workers)
+    /// </summary>
+    public static readonly AsyncLocal<bool> LiveRefresh = new();
+
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         request.Headers.TryAddWithoutValidation("X-Requested-With", "XMLHttpRequest");
+        if (LiveRefresh.Value)
+        {
+            request.Headers.TryAddWithoutValidation("X-StripWolf-Refresh", "live");
+        }
         return base.SendAsync(request, cancellationToken);
     }
 }

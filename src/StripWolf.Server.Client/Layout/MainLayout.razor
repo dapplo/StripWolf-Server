@@ -4,6 +4,7 @@
 @inject NavigationManager Nav
 @inject Interop Interop
 @inject UploadQueue Uploads
+@inject LiveUpdates Live
 
 <div class="shell @(_drawerOpen ? "drawer-open" : "")">
     <a class="skip-link" href="#main">@Text.SkipToContent</a>
@@ -67,7 +68,7 @@
                 {
                     <h2 class="nav-heading">@Text.Administration</h2>
                     <ul class="nav-list">
-                        <li><NavLink class="nav-item" href="admin/libraries"><Icon Name="settings" /><span>@Text.AdminLibraries</span></NavLink></li>
+                        <li><NavLink class="nav-item" href="admin/libraries"><Icon Name="settings" /><span>@Text.AdminLibraries</span>@if (Live.Tasks > 0) { <span class="nav-count" title="@Text.TasksRunning(Live.Tasks)" data-testid="tasks-badge">@Live.Tasks</span> }</NavLink></li>
                         <li><NavLink class="nav-item" href="admin/users"><Icon Name="users" /><span>@Text.AdminUsers</span></NavLink></li>
                         <li><NavLink class="nav-item" href="admin/ignored"><Icon Name="filter" /><span>@Text.IgnoredFiles</span>@if (Session.IgnoredAttention > 0) { <span class="nav-count" title="@Text.IgnoredAttention(Session.IgnoredAttention)" data-testid="ignored-badge">@Session.IgnoredAttention</span> }</NavLink></li>
                         <li><NavLink class="nav-item" href="admin/conversions"><Icon Name="refresh" /><span>@Text.Conversions</span></NavLink></li>
@@ -109,6 +110,29 @@
         Session.Changed += OnSessionChanged;
         Nav.LocationChanged += OnLocationChanged;
         Uploads.Changed += OnUploadsChanged;
+        Live.StatusChanged += OnLiveStatus;
+        Live.Changed += OnLiveChange;
+    }
+
+    private int _tasks;
+
+    private void OnLiveStatus()
+    {
+        // a scan or analysis finished: the ignored files badge may have changed
+        if (_tasks > 0 && Live.Tasks == 0)
+        {
+            _ = Session.RefreshIgnoredAsync();
+        }
+        _tasks = Live.Tasks;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void OnLiveChange(LiveChange change)
+    {
+        if (change.LibraryList || change.All)
+        {
+            _ = InvokeAsync(Session.ReloadLibrariesAsync);
+        }
     }
 
     private int _activeUploads;
@@ -168,5 +192,7 @@
         Session.Changed -= OnSessionChanged;
         Nav.LocationChanged -= OnLocationChanged;
         Uploads.Changed -= OnUploadsChanged;
+        Live.StatusChanged -= OnLiveStatus;
+        Live.Changed -= OnLiveChange;
     }
 }

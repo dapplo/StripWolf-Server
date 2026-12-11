@@ -15,7 +15,7 @@ else
 {
     var m = _series.Metadata;
     <div class="detail">
-        <div class="cover"><img src="@($"api/v1/series/{Esc(_series.Id)}/thumbnail")" alt="@Text.CoverOf(m.Title)" width="200" height="300" decoding="async" /></div>
+        <div class="cover"><img src="@Live.Cover("series", _series.Id)" alt="@Text.CoverOf(m.Title)" width="200" height="300" decoding="async" /></div>
         <div>
             <h1 tabindex="-1">@m.Title</h1>
             <div class="subtitle">
@@ -120,7 +120,7 @@ else
                 {
                     <li @key="b.Id">
                         <a class="book-row" href="@($"book/{Esc(b.Id)}")">
-                            <img src="@($"api/v1/books/{Esc(b.Id)}/thumbnail")" alt="" width="48" height="72" loading="lazy" decoding="async" />
+                            <img src="@Live.Cover("books", b.Id)" alt="" width="48" height="72" loading="lazy" decoding="async" />
                             <span class="ellipsis"><strong>@b.Metadata.Number</strong> · @b.Metadata.Title<br /><span class="muted small">@Text.PagesCount(b.Media.PagesCount) · @Text.Date(b.Metadata.ReleaseDate)</span></span>
                             <span class="row-progress">
                                 @if (b.ReadProgress is { Completed: true })
@@ -172,6 +172,27 @@ else
     private string? _loadedId;
 
     private static string Esc(string v) => Uri.EscapeDataString(v);
+
+    protected override void OnInitialized()
+    {
+        // this series, its books or the user's progress in it changed: load it again in place
+        OnLiveChange(change => _series is not null && (change.All || change.Series.Contains(Id)) ? RefreshAsync() : Task.CompletedTask);
+    }
+
+    private async Task RefreshAsync()
+    {
+        var token = Token;
+        var series = Api.SeriesAsync(Id, token);
+        var books = Api.SeriesBooksAsync(Id, token);
+        var loaded = await series;
+        IEnumerable<BookDto> list = loaded is null ? [] : (await books).Content;
+        if (!token.IsCancellationRequested)
+        {
+            _series = loaded;
+            _notFound = loaded is null;
+            _books = [.. list];
+        }
+    }
 
     protected override async Task OnParametersSetAsync()
     {

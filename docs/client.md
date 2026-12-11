@@ -59,6 +59,15 @@ Besides the routes in `komga-compatibility.md` the client uses:
 - The upload routes under `/api/stripwolf/v1/` (`docs/stripwolf-api.md`, "Uploads")
 - `metadata.comicInfo`, the page fields `type`, `doublePage`, `bookmark` and the book search conditions `character`, `team`,
   `location` (StripWolf additions; against Komga they are absent and the features stay hidden)
+- `GET /sse/v1/events` (Komga's server-sent events), read by `wwwroot/js/events.js` with `fetch` (so it carries
+  `X-Requested-With`) and handed to `Services/LiveUpdates.cs` in batches. The script reconnects with backoff (1 s doubling to
+  60 s), stops on 401/403 until the next sign-in and closes the stream after the tab has been hidden for a minute. `LiveUpdates`
+  hands the changes to the pages at most once a second, and at most every five seconds while changes keep coming (a scan);
+  after a gap in the stream every page loads again. The pages (home, library grid, series, book) reload in place, keeping the
+  scroll position, and send those requests with `X-StripWolf-Refresh: live` (not counted as someone waiting, so a scan keeps its
+  workers); the navigation reloads the library list on library events and shows admins the number of background tasks
+  (`TaskQueueStatus`). Cover URLs get `?v=N` after an event about that book or series, so a cover generated after its card
+  appeared is fetched again; the server ignores the parameter. Against Komga (which sends every event to everyone) the same code works.
 - `PATCH /api/v1/books/{id}/read-progress` is also sent with `fetch(..., { keepalive: true })` when the tab closes
 - Deep links need an SPA fallback to `index.html` for every non-API path
 - `media.contentKind` and the routes of `docs/stripwolf-api.md`, "CBZ from PDF and EPUB": the book page names the format

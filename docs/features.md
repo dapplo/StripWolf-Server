@@ -121,6 +121,10 @@ original stays where it is and is not copied). A changed file is picked up by th
 the next cover file or the generated cover. "Refresh metadata" reads the files again. One-shots in the library root get book
 covers only.
 
+**Live updates.** What a scan finds shows up in open browser tabs without reloading: the server pushes Komga's server-sent
+events (`/sse/v1/events`), and the library grid, home shelves, series and book pages load again within seconds (at most every
+five seconds while a scan keeps changing things); admins see the number of running background tasks next to "Manage libraries".
+
 **Missing files.** A file that disappears is soft-deleted (kept in the trash until "Empty trash", or automatically with the
 library's "Empty trash after scan"). When a library's root folder is missing (an unmounted disk), the library is marked
 unavailable and nothing is deleted.
@@ -319,6 +323,9 @@ The **StripWolf extensions** under `/api/stripwolf/v1/` are for fewer round trip
 `sync` (all changes since a cursor), a whole library's series in one response, many covers in one request, batched read progress,
 resumable uploads, CBZ downloads and conversions, pairing, and the admin views for conversions and ignored files. Wire formats and
 examples: [stripwolf-api.md](stripwolf-api.md).
+
+**Server-sent events** (`GET /sse/v1/events`) tell clients what changed, with Komga's event names and payloads, filtered by what
+each user may see: [komga-compatibility.md](komga-compatibility.md#server-sent-events).
 
 ## Running it
 

@@ -53,6 +53,7 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `PublicUrl` | unset | The address apps use to reach the server (`https://comics.example.org`): the default of pairing links and `publicUrl` of `capabilities`; unset: the address the browser used. Absolute http(s), no user info, query or fragment (an invalid value is logged and ignored) |
 | `PairingMinutes` | 5 | How long a pairing code works (1 to 60) |
 | `ServerName` | `StripWolf Server` | The name an app shows after pairing |
+| `EventStreamsPerUser`, `EventStreamsTotal` | 4, 64 | Open event streams (`GET /sse/v1/events`) per user and in total (429 beyond); see "Live updates" |
 | `IdleTrimSeconds` | 60 | Seconds without requests and background work after which the server gives memory back once (see "Memory"); 0 turns it off |
 | `ForwardedHeaders:Enabled`, `KnownProxies`, `KnownNetworks` | off | Honour `X-Forwarded-For`/`-Proto` from these proxies (loopback is always trusted), for HTTPS termination in a reverse proxy |
 
@@ -348,6 +349,39 @@ solid 7z), recent failures (the latest 200, in memory) with "retry", and the cac
 checked against `[A-Za-z0-9._-]`, leftovers are swept and the size trimmed at startup, a file in use by a response stays readable
 when evicted.
 
+## Live updates
+
+`GET /sse/v1/events` streams Komga's server-sent events (names and payloads: `docs/komga-compatibility.md`, "Server-sent
+events"), authenticated like every endpoint (API key, Basic or the session cookie; the browser reads it with `fetch` and
+`X-Requested-With`, so a 401 never opens a password dialog). Everything goes through one in-process hub, `Events/EventHub.cs`:
+
+- **Source**: the change log (the table behind the StripWolf sync), so every write that a client could see is covered without
+  hooks in the scanner or the repositories. `Database.Committed` (raised after each write transaction) and `TaskQueue.Changed` only
+  set a flag and schedule a flush; publishing never waits and never slows a scan.
+- **Nothing while nobody listens**: with no open stream the signals return at once, no change log row is read and no payload built;
+  the next subscriber starts at the latest change (nothing is replayed).
+- **Flushes** run at most once a second (`FlushInterval`), read at most 5 000 change log rows (`ChangeFeedRepository`, coalesced per
+  entity; a larger backlog continues in the next flush) and build each event once per distinct access. "Added" versus "Changed"
+  comes from the entity's creation time against the last change already read.
+- **Filtering**: series and book events go to a user only when that user's access sees them (the same SQL as every list: libraries,
+  age and label restrictions, ignored files); deletions by the library the entity was in; read progress only to its owner;
+  collections and read lists with their series or book ids reduced to the visible ones (restricted users hear only of those
+  that show them something); library events by library; `TaskQueueStatus` only to admins (when it changed, at most once a flush).
+- **Coalescing**: more than 50 events for one subscriber in a flush (a scan adding many books) become one `SeriesChanged` per series
+  (and `ReadProgressSeriesChanged` for read progress); still more become one `LibraryChanged` per library. A full scan of thousands
+  of books therefore sends a handful of events per second.
+- **Bounds**: each stream has a queue of 128 events that drops the oldest when the client does not keep up; at most
+  `EventStreamsPerUser` (4) streams per user and `EventStreamsTotal` (64) in total (429 with `Retry-After`); a comment every 30 s
+  keeps idle streams and proxies alive (`X-Accel-Buffering: no`); a stream ends after an hour, so the client reconnects and is
+  authenticated again; a disconnect removes the subscriber at once.
+- **Credentials**: a stream must not outlive what it was opened with. A user's streams get `SessionExpired` and end when an admin
+  edits or deletes the user, the password changes, an API key is deleted, the user signs out or logs out everywhere, or their
+  access changes; server shutdown ends every stream.
+- **Activity**: open streams do not count as requests for "Readers before background work" or the idle trimmer, and the browser's
+  reloads after an event carry `X-StripWolf-Refresh: live` and are not interactive, so a tab left open does not slow a scan down.
+
+Idle memory with one browser connected is the same as without (about 75 MB RSS after the idle trim in a quick measurement).
+
 ## Memory
 
 A NAS has little RAM, so the server keeps what it holds while idle small (measured in `docs/benchmarks.md`, "Idle memory"):
@@ -381,9 +415,11 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   - `conversions`, `conversions/{bookId}` (admins): the conversion queue, failures, "convert now" and "retry".
   - `pairing`, `pairing/{id}`, `pairing/redeem`: connecting the StripWolf app with a QR code or short code.
   - Wire formats and examples: `docs/stripwolf-api.md`.
+- **Server-sent events**: `GET /sse/v1/events` (Komga's), see "Live updates".
 - **OPDS**: later.
 
 ## Client (browser)
 
 Blazor WebAssembly, served as static files by the server, talking to the same API with the session cookie. Pages: first-run setup (claim), sign in, home (keep reading, on deck, recently added), libraries, series, book, reader (single/double page, continuous scroll, left-to-right and right-to-left, fit modes, keyboard/touch/click zones, preloading, progress sync), search, collections, read lists, metadata editing, uploads (queue with pause, resume and retry, replace and delete files), administration (libraries with their tasks: scan, deep scan, analyze, refresh metadata, empty trash; users; server info;
-ignored files; conversions), account (password, API keys, pairing). User guide with screenshots: `docs/features.md`.
+ignored files; conversions), account (password, API keys, pairing). Pages follow the server's events (`Services/LiveUpdates.cs`, `wwwroot/js/events.js`, see
+"Live updates"). User guide with screenshots: `docs/features.md`.
