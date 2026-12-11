@@ -50,7 +50,7 @@ text; a reflowable EPUB is text.
 - **Text** PDFs and EPUBs are **kept out of the catalogue**: they do not appear in lists, search, counts or the API. They are
   shown on the admin page **Ignored files**, where an admin can include any of them anyway ("Treat as comic"). A library can also
   include all its text books (library option "Include text books"). An included text PDF is read page by page (rendered images
-  of the pages); a text EPUB stays download only, because the server has no text reader.
+  of the pages, gray pages as gray JPEGs) and, unlike a comic, is not converted to CBZ just because someone opens it; a text EPUB stays download only, because the server has no text reader.
 - **Unknown** PDFs stay in the catalogue and are also listed on Ignored files for a decision; they are converted only when
   someone opens them.
 

@@ -8,10 +8,11 @@ Starts the server on an empty data folder (ConvertOnScan off, so every conversio
 on <inputs>/Conv (text books included) and waits for the analysis. Then, each with the peak RSS reset first (/proc/<pid>/clear_refs,
 needs root) and CPU time (utime + stime) and wall time measured:
 
-- pdf_pages: the first 20 pages of the render-path PDF, rendered by PDFium on request (reader path: render, encode, page cache);
+- one conversion to CBZ per book (POST .../conversion, polled until ready): wall, CPU, peak RSS and the CBZ size;
+- pdf_pages: the first 20 pages of a second render-path PDF, rendered by PDFium on request (reader path: render, encode, page
+  cache; opening it also queues its conversion in the background, which is why the conversions come first);
 - page_thumbnails: 100 page thumbnails of CBZ-like pages (EPUB pages, 1988x3056 JPEGs, resized to 300);
-- png_pages: 10 EPUB pages converted to PNG (convert=png);
-- one conversion to CBZ per book (POST .../conversion, polled until ready): wall, CPU, peak RSS and the CBZ size.
+- png_pages: 10 EPUB pages converted to PNG (convert=png).
 
 Writes results/<label>.json and prints a table.
 """
@@ -157,7 +158,7 @@ class Run:
         self.measure("pdf_pages", lambda: self.get_all([f"/api/v1/books/{pdf}/pages/{n}" for n in range(1, 21)]))
         self.measure("page_thumbnails", lambda: self.get_all([f"/api/v1/books/{epub}/pages/{n % 60 + 1}/thumbnail" for n in range(100)]))
         self.measure("png_pages", lambda: self.get_all([f"/api/v1/books/{epub}/pages/{n}?convert=png" for n in range(1, 11)]))
-        self.results["peak_rss_total_mib"] = round(status(self.proc.pid)["VmPeak"] / 1024, 1)
+        self.results["vm_peak_total_mib"] = round(status(self.proc.pid)["VmPeak"] / 1024, 1)  # virtual size, not RSS
         self.stop()
         os.makedirs(os.path.join(HERE, "results"), exist_ok=True)
         with open(os.path.join(HERE, "results", self.args.label + ".json"), "w") as f:

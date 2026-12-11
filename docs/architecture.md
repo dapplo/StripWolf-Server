@@ -224,7 +224,9 @@ metadata (title, creators by role, publisher, language, date, description, ISBN,
 (`DataPath/cache/pages/{bookId}-{hash}-{n}.jpg`; the hash covers the file state and the render settings), as the page's own JPEG
 (exactly one upright JPEG image covering the page, single DCTDecode filter, not CMYK: the bytes are sent unchanged), or rendered
 with its long edge at `PdfRenderLongEdge` and encoded as JPEG (`PdfJpegQuality`) into the page cache. Comic EPUB pages are streamed
-from the ZIP entry like a CBZ page. Opening a PDF also queues its conversion to CBZ.
+from the ZIP entry like a CBZ page. Opening a comic or unknown PDF also queues its conversion to CBZ; opening an included text PDF
+does not (its pages are rendered and cached on request, the conversion only runs when its CBZ is asked for or `convertTextBooks` is on),
+because converting a long text PDF renders every page for a reader who usually looks at a few.
 
 **PDFium** is not thread-safe: `Core/Pdf/PdfService.cs` runs every call on one dedicated thread (16 MB stack) fed by a priority
 queue (reader requests before covers and analysis before conversions; at most 256 waiting, then 503), and a process-wide lock
@@ -237,6 +239,17 @@ because PDFium keeps loaded data until the document closes). The bindings (`Core
 linux-arm64, glibc, needs only libc, libm, libpthread and libgcc_s) and is published next to the binary.
 `StripWolf.Server --self-check` renders a built-in PDF page; the Dockerfile runs it in the final image. PDFium runs in the server
 process: a crash in it (malformed input that its own checks miss) would end the process; the container restarts it.
+
+**Image pipeline** (`Core/Images/ImageService.cs`, at most `ImageWorkers` at a time, ImageSharp with a capped pool that the idle
+trimmer releases): no page, upload or rendered bitmap is held in one large managed array. Request and conversion buffers are
+`Core/IO/PooledBufferStream.cs` (64 KiB pooled blocks, seekable, bounded by the caller's limit), so a 3 MB page never lands on the
+large object heap; PDFium renders 24-bit BGR into native memory (`Core/IO/NativeBuffer.cs`, freed when the page is disposed), which
+ImageSharp encodes in place (`Image.WrapMemory`, no copy); a page whose pixels are all gray (within 2 levels) is encoded as a
+one-channel JPEG. JPEG sources are decoded as RGB (no alpha) and thumbnails use the decoder's DCT scaling; PNG and other sources
+with transparency are flattened on white for JPEG targets. Transcoding to PNG uses the fastest zlib level (about five times faster
+than the default, files about 15 % larger). Thumbnails drop EXIF, XMP and IPTC metadata after orienting (an editor's XMP packet can
+be larger than the thumbnail) and keep the ICC profile. The converted CBZ is written entry by entry into a temp file: PDF pages are
+encoded straight into the zip entry (or copied from the page cache), other pages are copied, all stored without compression.
 
 **Conversion** (`Conversion/ConversionService.cs`, one job at a time, background): a CBZ of stored (not deflated) page images
 (`0001.jpg` …, PDF pages as above, EPUB images and solid archive pages as they are, see "Solid archives") and a `ComicInfo.xml` (`Core/Metadata/ComicInfoWriter.cs`: the book

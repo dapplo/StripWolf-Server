@@ -69,3 +69,31 @@ Polled every 0.5 s from the servers' own SQLite files, opened read-only:
 - **Komga**: its task queue (`tasks.sqlite`, table `TASK`) is empty; every book file is in the database and not deleted; no
   book has media status `UNKNOWN` or `OUTDATED`; every book has its file hash; every `READY` book has a thumbnail row
   (`THUMBNAIL_BOOK`; text EPUBs without a cover image are allowed to have none).
+
+## Conversion benchmark
+
+Measures the image and conversion code (PDF, EPUB and solid archive to CBZ, page transcoding, covers and page thumbnails); the
+results are in `docs/benchmarks.md`, "Conversion and covers". Needs `py7zr` in addition to the packages above.
+
+```sh
+python3 genconv.py --out /var/tmp/bench-conv        # inputs: <out>/Conv (a library) and <out>/pages (single pages)
+
+# through the API of the published (AOT) server: one conversion per book, then PDF pages, page thumbnails and PNG pages, each
+# with wall time, CPU time and peak RSS (reset per phase, needs root); writes results/<label>.json
+python3 convbench.py --bin /tmp/pub/StripWolf.Server --inputs /var/tmp/bench-conv --label conv-after-1
+
+# in the process (not part of the solution): allocated bytes, LOH/POH allocations (GCAllocationTick events), gen2 collections,
+# CPU time and peak RSS per scenario, each scenario in a process of its own
+dotnet build -c Release ConvBench
+./convbench-inproc.sh ConvBench/bin/Release/net11.0/ConvBench.dll /var/tmp/bench-conv            # or name scenarios:
+./convbench-inproc.sh ConvBench/bin/Release/net11.0/ConvBench.dll /var/tmp/bench-conv cover pdf-text
+
+# cover sizes: a scan without conversion of the small library; the result's data_after_first_scan has thumbnails_mib
+python3 bench.py --server stripwolf --bin /tmp/pub/StripWolf.Server --lib /var/tmp/bench-lib-small --label covers-a \
+    --phases first --env StripWolf__ConvertOnScan=false
+```
+
+To compare with an older commit, check it out into a worktree (`git worktree add /tmp/sw-base <commit>`), publish it, and run the
+Python scripts against both binaries one after the other, never at the same time. ConvBench calls `StripWolf.Server.Core`
+directly, so for commits before "Keep pages and rendered PDF bitmaps off the large object heap" its PDF scenarios need the older
+API (`PdfPageImage` held managed byte arrays then, and BGRA pixels were encoded with `EncodeBgraAsJpegAsync`).
