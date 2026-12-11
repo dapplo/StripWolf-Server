@@ -50,6 +50,33 @@ public class BookAnalyzerTests
     }
 
     [Theory]
+    [InlineData(100)] // header in the first 16 KiB
+    [InlineData(30_000)] // header in the first 64 KiB
+    [InlineData(100_000)] // header beyond 64 KiB: the whole entry is read
+    public void Dimensions_are_found_behind_large_metadata_segments(int commentBytes)
+    {
+        using var temp = new TempFolder();
+        var path = temp.File("book.cbz");
+        var jpeg = CoreTestFiles.Jpeg(120, 180);
+        // JPEG comment segments (at most 65 533 bytes each) right after SOI push the frame header back
+        var padded = new MemoryStream();
+        padded.Write(jpeg, 0, 2);
+        for (var left = commentBytes; left > 0; left -= 60_000)
+        {
+            var size = Math.Min(left, 60_000);
+            padded.Write([0xFF, 0xFE, (byte)((size + 2) >> 8), (byte)((size + 2) & 0xFF)]);
+            padded.Write(new byte[size]);
+        }
+        padded.Write(jpeg, 2, jpeg.Length - 2);
+        CoreTestFiles.WriteZip(path, [("p1.jpg", padded.ToArray())]);
+
+        var analysis = BookAnalyzer.Analyze(path, cancellationToken: Token);
+
+        var page = Assert.Single(analysis.Pages);
+        Assert.Equal(("image/jpeg", 120, 180), (page.MediaType, page.Width, page.Height));
+    }
+
+    [Theory]
     [InlineData("comic.cbr", "application/x-rar-compressed; version=5")]
     [InlineData("comic_solid.cbr", "application/x-rar-compressed; version=5")]
     [InlineData("comic.cb7", "application/x-7z-compressed")]
