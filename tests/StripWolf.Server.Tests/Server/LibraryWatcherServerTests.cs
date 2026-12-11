@@ -69,17 +69,27 @@ public sealed class LibraryWatcherServerTests
         var bytes = await File.ReadAllBytesAsync(source, Ct);
         var folder = Directory.CreateDirectory(Path.Combine(server.LibraryPath, "Gamma")).FullName;
         var book = Path.Combine(folder, "Gamma 01.cbz");
+        // Timings are measured, not assumed: under load (the whole suite in parallel) a delay or a write can take longer than asked,
+        // and the assertions must only claim what the settle period guarantees
+        Stopwatch written;
         await using (var stream = new FileStream(book, FileMode.CreateNew))
         {
             await stream.WriteAsync(bytes.AsMemory(0, bytes.Length / 2), Ct);
             await stream.FlushAsync(Ct);
+            var halfWritten = Stopwatch.StartNew();
             await Task.Delay(TimeSpan.FromSeconds(SettleSeconds / 2.0), Ct);
-            Assert.Null(await BookAsync(server, libraryId, book));
+            var half = await BookAsync(server, libraryId, book);
+            if (halfWritten.Elapsed < TimeSpan.FromSeconds(SettleSeconds))
+            {
+                // still within the settle period of the last write: not imported yet
+                Assert.Null(half);
+            }
+            // started before the last write: the import cannot come earlier than the settle period after this
+            written = Stopwatch.StartNew();
             await stream.WriteAsync(bytes.AsMemory(bytes.Length / 2), Ct);
         }
         // copy tools write under a temporary name: never imported
         await File.WriteAllBytesAsync(Path.Combine(folder, "Gamma 02.cbz.part"), bytes, Ct);
-        var written = Stopwatch.StartNew();
         await WaitUntilAsync(async () => await BookAsync(server, libraryId, book) is { MediaStatus: "READY" }, "the copied book is analyzed");
         Assert.True(written.Elapsed >= TimeSpan.FromSeconds(SettleSeconds - 0.2), $"imported after {written.Elapsed} only");
         var added = (await BookAsync(server, libraryId, book))!;
