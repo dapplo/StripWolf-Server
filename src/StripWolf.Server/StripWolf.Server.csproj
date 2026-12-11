@@ -14,6 +14,9 @@
     <EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>
     <!-- Every Minimal API endpoint goes through the Request Delegate Generator (also under JIT, so tests run the AOT code path) -->
     <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
+    <!-- The Web SDK turns EventSource on for Native AOT (for dotnet-counters/dotnet-trace); it costs the EventPipe diagnostics thread
+         and its socket, and OpenTelemetry does not need it (metrics and traces use Meter and ActivitySource) -->
+    <EventSourceSupport>false</EventSourceSupport>
     <!-- Source-generated P/Invoke (LibraryImport) of glibc's malloc_trim and mallopt, see Infrastructure/NativeHeap.cs -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>

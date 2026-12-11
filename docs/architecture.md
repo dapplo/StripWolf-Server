@@ -273,6 +273,8 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   connections but one and empties SQLite's page caches (`PRAGMA shrink_memory`), runs one blocking, compacting garbage collection
   (`GCCollectionMode.Aggressive`, which also returns the freed heap regions) and trims glibc's heap (`malloc_trim(0)`, glibc only).
   That takes some tens of milliseconds once per idle period and never runs while a request or task is in flight.
+- **Startup**: no configuration file watcher (settings are read once), no EventSource/EventPipe (`EventSourceSupport=false`:
+  `dotnet-counters` and `dotnet-trace` cannot attach; OpenTelemetry does not need it), PDFium is loaded but initialized on first use.
 
 ## APIs
 
