@@ -3,6 +3,7 @@ using StripWolf.Server.Core.Archives;
 using StripWolf.Server.Core.Epub;
 using StripWolf.Server.Core.Formats;
 using StripWolf.Server.Core.Images;
+using StripWolf.Server.Core.IO;
 using StripWolf.Server.Core.Metadata;
 using StripWolf.Server.Core.Pdf;
 using StripWolf.Server.Core.Sorting;
@@ -24,10 +25,10 @@ public static class BookAnalyzer
     /// <summary>Bytes read from each image entry when only the media type is needed.</summary>
     private const int SniffBytes = PageMediaTypes.SniffHeaderSize;
 
-    /// <summary>Bytes read first from each image entry for its dimensions; enough for most JPEG, PNG, WebP and GIF headers.</summary>
+    /// <summary>Bytes read first from each image entry for its dimensions, and per refill; enough for most JPEG, PNG, WebP and GIF headers.</summary>
     private const int FirstIdentifyBytes = 16 * 1024;
 
-    /// <summary>Bytes read from each image entry for its dimensions when the first part was not enough (large EXIF or ICC data).</summary>
+    /// <summary>The pooled buffer per page: the prefix plus room for a refill (a JPEG's segments that do not fit are skipped, not kept).</summary>
     private const int IdentifyPrefixBytes = 64 * 1024;
 
     /// <summary>Analyzes a book file. Never throws except for cancellation.</summary>
@@ -432,7 +433,7 @@ public static class BookAnalyzer
 
     private static (string MediaType, int? Width, int? Height)? AnalyzePage(Stream stream, bool analyzeDimensions, byte[] buffer)
     {
-        // Only as much of the entry as needed: 16 KiB, then 64 KiB, then (rarely) the whole entry, bounded by the entry limit
+        // Only as much of the entry as its header needs: 16 KiB first (enough for almost every page), more only when the header says so
         var wanted = analyzeDimensions ? FirstIdentifyBytes : SniffBytes;
         var length = stream.ReadAtLeast(buffer.AsSpan(0, wanted), wanted, throwOnEndOfStream: false);
         var mediaType = PageMediaTypes.Sniff(buffer.AsSpan(0, length));
@@ -446,23 +447,104 @@ public static class BookAnalyzer
             return (mediaType, null, null);
         }
 
-        var details = ImageService.Identify(buffer.AsSpan(0, length));
-        if (details is null && length == FirstIdentifyBytes)
+        // Our own header parser (JPEG, PNG, GIF, WebP, BMP, QOI): no exception for a prefix that ends too early
+        var header = ImageHeaders.Read(buffer.AsSpan(0, length));
+        var dropped = false;
+        if (header.Status == ImageHeaderStatus.NeedMoreData)
         {
-            length += stream.ReadAtLeast(buffer.AsSpan(length, IdentifyPrefixBytes - length), IdentifyPrefixBytes - length, throwOnEndOfStream: false);
-            details = ImageService.Identify(buffer.AsSpan(0, length));
+            header = ReadMore(stream, buffer, length, header, out length, out dropped);
+        }
+        switch (header.Status)
+        {
+            case ImageHeaderStatus.Found:
+                return (mediaType, header.Width, header.Height);
+            case ImageHeaderStatus.NeedMoreData:
+                // the entry ends before its dimensions (truncated)
+                return (mediaType, null, null);
+            case ImageHeaderStatus.Invalid when dropped:
+                // a malformed JPEG found after skipping segments that were not kept: nothing left to show ImageSharp
+                return (mediaType, null, null);
         }
 
-        if (details is null && length == IdentifyPrefixBytes)
-        {
-            // The header did not fit into the prefix (e.g. a TIFF with its directory at the end): read the rest, bounded by the entry limit
-            using var whole = new MemoryStream();
-            whole.Write(buffer, 0, length);
-            stream.CopyTo(whole);
-            details = ImageService.Identify(whole.GetBuffer().AsSpan(0, (int)whole.Length));
-        }
-
+        // Formats the parser does not read (TIFF, TGA, ...) and headers it calls malformed: ImageSharp on the whole entry, bounded by the
+        // entry limit (a TIFF may have its directory at the end)
+        using var whole = new PooledBufferStream();
+        whole.Write(buffer, 0, length);
+        stream.CopyTo(whole);
+        whole.Position = 0;
+        var details = ImageService.IdentifyDetection(whole);
         return (mediaType, details?.Width, details?.Height);
+    }
+
+    /// <summary>
+    /// Reads on until the header is complete: for JPEG, segments before the frame header that do not fit (EXIF, ICC profiles,
+    /// thumbnails) are skipped in the stream without being kept, so the buffer never holds more than one refill; other formats get one
+    /// longer prefix. <paramref name="dropped"/> tells whether bytes of the entry were skipped (the buffer no longer starts at the
+    /// entry's start).
+    /// </summary>
+    private static ImageHeader ReadMore(Stream stream, byte[] buffer, int length, ImageHeader header, out int newLength, out bool dropped)
+    {
+        dropped = false;
+        if (header.MediaType != "image/jpeg")
+        {
+            if (length < buffer.Length)
+            {
+                length += stream.ReadAtLeast(buffer.AsSpan(length), buffer.Length - length, throwOnEndOfStream: false);
+                header = ImageHeaders.Read(buffer.AsSpan(0, length));
+            }
+            newLength = length;
+            return header;
+        }
+
+        while (header.Status == ImageHeaderStatus.NeedMoreData)
+        {
+            var resume = header.Resume;
+            if (resume >= length)
+            {
+                if (!Skip(stream, buffer, resume - length))
+                {
+                    break;
+                }
+                length = 0;
+                dropped = true;
+            }
+            else if (resume > 0)
+            {
+                buffer.AsSpan((int)resume, length - (int)resume).CopyTo(buffer);
+                length -= (int)resume;
+                dropped = true;
+            }
+            else if (length == buffer.Length)
+            {
+                // no progress possible (a buffer of fill bytes)
+                header = ImageHeader.Invalid(header.MediaType);
+                break;
+            }
+            var read = stream.ReadAtLeast(buffer.AsSpan(length, Math.Min(buffer.Length - length, FirstIdentifyBytes)), 1, throwOnEndOfStream: false);
+            if (read == 0)
+            {
+                break;
+            }
+            length += read;
+            header = ImageHeaders.ContinueJpeg(buffer.AsSpan(0, length));
+        }
+        newLength = length;
+        return header;
+    }
+
+    /// <summary>Reads and discards <paramref name="count"/> bytes; false when the stream ends first</summary>
+    private static bool Skip(Stream stream, byte[] buffer, long count)
+    {
+        while (count > 0)
+        {
+            var read = stream.Read(buffer, 0, (int)Math.Min(buffer.Length, count));
+            if (read == 0)
+            {
+                return false;
+            }
+            count -= read;
+        }
+        return true;
     }
 
     /// <summary>Entries that may be pages: an image extension, or no extension at all (sniffed by content).</summary>

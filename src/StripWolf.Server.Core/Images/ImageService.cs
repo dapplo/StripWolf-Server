@@ -398,11 +398,14 @@ public sealed class ImageService : IDisposable
             var info = Image.Identify(ImageSharpConfigurations.DetectionOptions, data);
             return ToDetails(info);
         }
-        catch (Exception exception) when (IsImageFormatException(exception))
+        catch (Exception exception) when (IsIdentifyFailure(exception))
         {
             return null;
         }
     }
+
+    /// <summary>Like <see cref="Identify(Stream)"/> with the shared detection configuration (no worker slot, no service needed)</summary>
+    internal static ImageDetails? IdentifyDetection(Stream source) => IdentifyCore(source, ImageSharpConfigurations.Detection);
 
     /// <summary>Returns ImageSharp's pooled buffers to the operating system now (also done automatically when idle).</summary>
     public void ReleaseRetainedResources() => _configuration.MemoryAllocator.ReleaseRetainedResources();
@@ -522,7 +525,7 @@ public sealed class ImageService : IDisposable
             var info = Image.Identify(new DecoderOptions { Configuration = configuration, SkipMetadata = true, MaxFrames = 1 }, source);
             return ToDetails(info);
         }
-        catch (Exception exception) when (IsImageFormatException(exception))
+        catch (Exception exception) when (IsIdentifyFailure(exception))
         {
             return null;
         }
@@ -536,6 +539,14 @@ public sealed class ImageService : IDisposable
 
     private static bool IsImageFormatException(Exception exception) =>
         exception is UnknownImageFormatException or InvalidImageContentException or NotSupportedException or ImageFormatException;
+
+    /// <summary>
+    /// Identification reads nothing but the header of untrusted bytes, so any decoder failure means "not an image we can read": also
+    /// the <see cref="NullReferenceException"/> and index errors ImageSharp's JPEG header parser throws on some malformed or truncated
+    /// headers (seen with ImageSharp 4.1). Our own code does not run inside these calls, so nothing of ours is hidden.
+    /// </summary>
+    private static bool IsIdentifyFailure(Exception exception) =>
+        IsImageFormatException(exception) || exception is NullReferenceException or IndexOutOfRangeException or ArgumentOutOfRangeException or EndOfStreamException;
 
     private void ReleaseIfIdle()
     {
