@@ -103,7 +103,7 @@ and recorded with `book.converted_from_book_id` and the source's file state (`co
 
 ## Identity and access
 
-- **Users** have an email, a password and roles: `ADMIN`, `FILE_DOWNLOAD`, `PAGE_STREAMING` (Komga's role names; `USER` is implicit) and `UPLOAD` (StripWolf: upload and delete book files in writable libraries; admins have it implicitly) and `BOOK_REPLACE` (StripWolf: with `UPLOAD`, upload a file that replaces a book, which is then hidden, never changed or deleted; never granted by default, admins have it implicitly). A user sees all libraries or a chosen subset; every repository query takes the caller's `LibraryAccess` so restricted users can never reach other libraries by id.
+- **Users** have an email, a password and roles: `ADMIN`, `FILE_DOWNLOAD`, `PAGE_STREAMING` (Komga's role names; `USER` is implicit; Komga's `KOBO_SYNC` and `KOREADER_SYNC` are stored but have no effect) and `UPLOAD` (StripWolf: upload and delete book files in writable libraries; admins have it implicitly) and `BOOK_REPLACE` (StripWolf: with `UPLOAD`, upload a file that replaces a book, which is then hidden, never changed or deleted; never granted by default, admins have it implicitly). A user sees all libraries or a chosen subset; every repository query takes the caller's `LibraryAccess` so restricted users can never reach other libraries by id.
 - **Passwords**: PBKDF2-HMAC-SHA256, 600 000 iterations, per-user random salt, stored as `pbkdf2-sha256$iterations$salt$hash`. Compared in constant time.
 - **API keys** (what StripWolf uses): 32 random bytes as 64 hex characters, shown once; only an HMAC-SHA256 of the key (keyed with a value derived from `secret.key`) is stored. Sent as `X-API-Key`.
 - **Authentication schemes**, all resolved by one handler:
@@ -276,4 +276,5 @@ when evicted.
 
 ## Client (browser)
 
-Blazor WebAssembly, served as static files by the server, talking to the same API with the session cookie. Pages: first-run setup (claim), sign in, home (keep reading, on deck, recently added), libraries, series, book, reader (single/double page, continuous scroll, left-to-right and right-to-left, fit modes, keyboard/touch/click zones, preloading, progress sync), search, collections, read lists, metadata editing, uploads (queue with pause, resume and retry, replace and delete files), administration (libraries, users, API keys, tasks, ignored files, conversions).
+Blazor WebAssembly, served as static files by the server, talking to the same API with the session cookie. Pages: first-run setup (claim), sign in, home (keep reading, on deck, recently added), libraries, series, book, reader (single/double page, continuous scroll, left-to-right and right-to-left, fit modes, keyboard/touch/click zones, preloading, progress sync), search, collections, read lists, metadata editing, uploads (queue with pause, resume and retry, replace and delete files), administration (libraries with their tasks: scan, deep scan, analyze, refresh metadata, empty trash; users; server info;
+ignored files; conversions), account (password, API keys, pairing). User guide with screenshots: `docs/features.md`.
