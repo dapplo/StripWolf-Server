@@ -304,6 +304,7 @@ step('comicinfo-reader', async (state) => {
   await page.goto(`/book/${book.id}/read?page=1`);
   await page.locator('.viewport .page-img').first().waitFor();
   await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'first page');
+  await waitFor(async () => (await readerState(page)).label === '1 / 18', 'the reader listens for keys');
   // bookmarks: marks on the slider (positioned by reader.js) and a jump list
   assert.equal(await page.locator('.bm-mark').count(), 3);
   await waitFor(() => page.evaluate(() => [...document.querySelectorAll('.bm-mark')].every((m) => m.style.getPropertyValue('--pos') !== '')), 'marks placed');
@@ -378,9 +379,11 @@ step('comicinfo-reader', async (state) => {
 
 async function readerState(page) {
   return page.evaluate(() => {
-    const visible = [...document.querySelectorAll('.viewport .page-img')].map((img) => Number(img.dataset.page));
-    // no label until the reader listens for keys, so a wait for a label also waits for that
-    const label = document.querySelector('[data-keys="on"]') ? document.querySelector('.page-no')?.textContent?.trim() : undefined;
+    // nothing until the reader listens for keys, so every wait for pages or a label also waits for that (the first page may be on
+    // screen before: a key pressed then would be lost)
+    const keys = document.querySelector('[data-keys="on"]') !== null;
+    const visible = keys ? [...document.querySelectorAll('.viewport .page-img')].map((img) => Number(img.dataset.page)) : [];
+    const label = keys ? document.querySelector('.page-no')?.textContent?.trim() : undefined;
     return { visible, label };
   });
 }
