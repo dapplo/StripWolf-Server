@@ -277,6 +277,15 @@ public sealed class EventHubTests
         await s.Hub.FlushAsync(Ct);
         Assert.Empty(Drain(admin));
 
+        // a quick scan that starts and ends between two flushes (a scan of changed folders) is sent too, though its version may be the
+        // one sent for the previous scan
+        var quick = s.Progress.Start(s.Comics.Id, "CHANGES", 2);
+        quick.FilesFound(12);
+        quick.End();
+        await s.Hub.FlushAsync(Ct);
+        var changes = JsonNode.Parse(Assert.Single(Drain(admin)).Data)!;
+        Assert.Equal(("CHANGES", "DONE"), (changes["kind"]!.GetValue<string>(), changes["phase"]!.GetValue<string>()));
+
         // a new stream of an admin gets the running scans at once
         var other = s.Progress.Start(s.Other.Id, "ANALYZE", 2, "ANALYZING");
         using var late = (await s.Hub.SubscribeAsync(restricted, Ct))!;

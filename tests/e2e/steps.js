@@ -1451,6 +1451,73 @@ step('live-updates', async (state) => {
   await kidPage.context().close();
 });
 
+step('watch-for-changes', async (state) => {
+  // the kids library watches its folder (on by default); a short settle time makes the test quick
+  const page = state.page;
+  await page.goto('/admin/libraries');
+  const card = page.locator('section', { has: page.getByRole('link', { name: 'Kids' }) });
+  await card.getByText(/watching for changes \(settle time 60 s\)/).waitFor();
+  await card.getByRole('button', { name: 'Edit' }).click();
+  const dialog = page.getByRole('dialog');
+  const watch = dialog.getByTestId('watch-switch');
+  assert.equal(await watch.isChecked(), true);
+  await watch.uncheck();
+  assert.equal(await dialog.getByTestId('watch-settle').count(), 0);
+  await watch.check();
+  await dialog.getByTestId('watch-settle').fill('2');
+  const [saved] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith(`/api/v1/libraries/${state.kidsLibrary}`) && r.request().method() === 'PATCH'),
+    dialog.getByRole('button', { name: 'Save' }).click(),
+  ]);
+  assert.equal(saved.status(), 204);
+  await card.getByText(/settle time 2 s/).waitFor();
+  const library = (await api(page, 'GET', `/api/v1/libraries/${state.kidsLibrary}`)).json;
+  assert.equal(library.watchForChanges, true);
+  assert.equal(library.watchSettleSeconds, 2);
+  // saving queued a scan; let it end (and the watcher restart with the new settle time)
+  await waitFor(async () => (await api(page, 'GET', '/api/stripwolf/v1/tasks/progress')).json.tasksPending === 0, 'the scan after saving');
+  await page.waitForTimeout(1500);
+
+  const byUrl = async (file) => {
+    const books = (await api(page, 'GET', `/api/v1/books?library_id=${state.kidsLibrary}&unpaged=true`)).json.content;
+    return books.find((b) => b.url === file);
+  };
+  // a new series folder copied in (first under a temporary name, as copy tools do): no "Scan" pressed
+  const folder = path.join(kidsRoot, 'Wolf Pack');
+  fs.mkdirSync(folder);
+  const source = path.join(kidsRoot, 'Little Wolf', 'Little Wolf 02.cbz');
+  const file = path.join(folder, 'Wolf Pack 01.cbz');
+  fs.copyFileSync(source, file + '.part');
+  fs.renameSync(file + '.part', file);
+  const copied = Date.now();
+  const added = await waitFor(async () => {
+    const book = await byUrl(file);
+    return book && book.media.status === 'READY' && book;
+  }, 'the copied book imported by the watcher', 30000);
+  timings.watchImportMs = Date.now() - copied;
+  assert.ok(timings.watchImportMs >= 1800, `imported after ${timings.watchImportMs} ms, before the settle time`);
+  // a series of its own (named after the folder; its title comes from the book's ComicInfo)
+  assert.equal((await api(page, 'GET', `/api/v1/series/${added.seriesId}`)).json.name, 'Wolf Pack');
+  // the scan of the changed folder is tracked like a scan
+  const progress = (await api(page, 'GET', '/api/stripwolf/v1/tasks/progress')).json.scans.find((s) => s.libraryId === state.kidsLibrary);
+  assert.equal(progress.kind, 'CHANGES', JSON.stringify(progress));
+  await card.getByTestId('scan-progress').getByText(/scan of changed folders/i).waitFor();
+  await shot(page, 'watch-for-changes');
+
+  // a rename keeps the book
+  const renamed = path.join(folder, 'Wolf Pack 1.cbz');
+  fs.renameSync(file, renamed);
+  const after = await waitFor(async () => byUrl(renamed), 'the renamed book', 30000);
+  assert.equal(after.id, added.id);
+  assert.equal(after.deleted, false);
+
+  // deleting the folder removes the book and the series
+  fs.rmSync(folder, { recursive: true });
+  await waitFor(async () => (await byUrl(renamed))?.deleted === true, 'the deleted book marked deleted', 30000);
+  await api(page, 'POST', `/api/v1/libraries/${state.kidsLibrary}/empty-trash`);
+  await waitFor(async () => (await byUrl(renamed)) === undefined, 'the trash emptied');
+});
+
 step('scan-progress', async (state) => {
   // a scan large enough to watch: 900 books (hard links of the generated comics, so no disk space), while a child reads
   // (one book at a time this takes about ten seconds here)

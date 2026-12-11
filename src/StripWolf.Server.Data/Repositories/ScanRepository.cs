@@ -81,8 +81,17 @@ public sealed class ScanRepository(Database database)
     /// soft-deletes its books that are gone, renumbers the books (natural order of names) and refreshes the aggregates.
     /// A book found under a different series' folder before is moved here (same library and path never happens twice).
     /// A changed file (size or modification time) gets media status OUTDATED and an empty hash.
+    /// <para>
+    /// Moves and renames: with <paramref name="fileGone"/>, a path the library does not know yet is matched with a book of the library
+    /// that has the same file size and modification time and whose file is gone (<paramref name="fileGone"/> answers true for its
+    /// path; soft-deleted or not yet noticed). That book takes the new path (same id, so read progress, metadata, thumbnails and list
+    /// memberships stay; restored when it was soft-deleted) instead of a new book being added. A move keeps size and time (a rename
+    /// in the same file system always does). Several candidates: the one with the same file name, else the one whose file vanished
+    /// last.
+    /// </para>
     /// </summary>
-    public Task<SeriesScanResult> ScanSeriesAsync(string libraryId, ScannedSeries series, IReadOnlyList<ScannedBook> books, CancellationToken cancellationToken = default)
+    public Task<SeriesScanResult> ScanSeriesAsync(string libraryId, ScannedSeries series, IReadOnlyList<ScannedBook> books, CancellationToken cancellationToken = default,
+        Func<string, bool>? fileGone = null)
     {
         return database.WriteAsync(session =>
         {
@@ -93,6 +102,7 @@ public sealed class ScanRepository(Database database)
             var added = new List<string>();
             var changed = new List<string>();
             var restored = new List<string>();
+            var movedBooks = new List<string>();
             var touchedSeries = new HashSet<string>(StringComparer.Ordinal) { seriesId };
             var seen = new HashSet<string>(StringComparer.Ordinal);
 
@@ -125,6 +135,13 @@ public sealed class ScanRepository(Database database)
                         oneshot = reader.Bool(6);
                     }
                 }
+                var moved = false;
+                if (id is null && fileGone is not null && FindMoved(session, libraryId, book, books, fileGone) is { } previous)
+                {
+                    (id, oldSeries, size, modified, deleted, name, oneshot) = previous;
+                    moved = true;
+                    movedBooks.Add(id);
+                }
                 if (id is null)
                 {
                     added.Add(InsertBook(session, libraryId, seriesId, book, now));
@@ -132,16 +149,16 @@ public sealed class ScanRepository(Database database)
                     continue;
                 }
                 var fileChanged = size != book.FileSize || modified != Db.Ts(book.FileLastModified);
-                if (!fileChanged && !deleted && oldSeries == seriesId && name == book.Name && oneshot == book.Oneshot)
+                if (!fileChanged && !moved && !deleted && oldSeries == seriesId && name == book.Name && oneshot == book.Oneshot)
                 {
                     continue;
                 }
                 var update = session.Command("""
-                    UPDATE book SET series_id = $s, name = $n, file_size = $size, file_last_modified = $m, oneshot = $o, deleted_date = NULL,
+                    UPDATE book SET series_id = $s, url = $u, name = $n, file_size = $size, file_last_modified = $m, oneshot = $o, deleted_date = NULL,
                         file_hash = CASE WHEN $changed THEN '' ELSE file_hash END, last_modified_date = $now
                     WHERE id = $id
                     """);
-                update.P("$s", seriesId).P("$n", book.Name).P("$size", book.FileSize).P("$m", book.FileLastModified).P("$o", book.Oneshot)
+                update.P("$s", seriesId).P("$u", book.Url).P("$n", book.Name).P("$size", book.FileSize).P("$m", book.FileLastModified).P("$o", book.Oneshot)
                     .P("$changed", fileChanged).P("$now", now).P("$id", id);
                 update.ExecuteNonQuery();
                 booksChanged = true;
@@ -198,8 +215,53 @@ public sealed class ScanRepository(Database database)
                 // a restored replacement hides its original again
                 SupersedeSql.RefreshOriginalsOf(session, restored);
             }
-            return new SeriesScanResult(seriesId, created, added, changed, restored, deletedBooks);
+            return new SeriesScanResult(seriesId, created, added, changed, restored, deletedBooks, movedBooks);
         }, cancellationToken);
+    }
+
+    /// <summary>
+    /// The book that <paramref name="book"/> (a path the library does not know) was before a move or rename: same library, file size
+    /// and modification time, another path whose file is gone and that is not one of the folder's files now. Null when none.
+    /// </summary>
+    private static (string Id, string SeriesId, long Size, string Modified, bool Deleted, string Name, bool Oneshot)? FindMoved(DbSession session, string libraryId,
+        ScannedBook book, IReadOnlyList<ScannedBook> present, Func<string, bool> fileGone)
+    {
+        var command = session.Command("""
+            SELECT id, series_id, file_size, file_last_modified, deleted_date, name, oneshot, url FROM book
+            WHERE library_id = $l AND file_size = $size AND file_last_modified = $m AND url <> $u
+            ORDER BY deleted_date IS NOT NULL, deleted_date DESC
+            LIMIT 20
+            """);
+        command.P("$l", libraryId).P("$size", book.FileSize).P("$m", book.FileLastModified).P("$u", book.Url);
+        var candidates = new List<(string Id, string SeriesId, long Size, string Modified, bool Deleted, string Name, bool Oneshot, string Url)>();
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                candidates.Add((reader.GetString(0), reader.GetString(1), reader.GetInt64(2), reader.GetString(3), !reader.IsDBNull(4), reader.GetString(5),
+                    reader.Bool(6), reader.GetString(7)));
+            }
+        }
+        if (candidates.Count == 0)
+        {
+            return null;
+        }
+        var fileName = Path.GetFileName(book.Url);
+        (string Id, string SeriesId, long Size, string Modified, bool Deleted, string Name, bool Oneshot)? best = null;
+        foreach (var candidate in candidates)
+        {
+            if (present.Any(file => file.Url == candidate.Url) || !fileGone(candidate.Url))
+            {
+                continue;
+            }
+            var match = (candidate.Id, candidate.SeriesId, candidate.Size, candidate.Modified, candidate.Deleted, candidate.Name, candidate.Oneshot);
+            if (string.Equals(Path.GetFileName(candidate.Url), fileName, StringComparison.Ordinal))
+            {
+                return match;
+            }
+            best ??= match;
+        }
+        return best;
     }
 
     /// <summary>Soft-deletes the library's series (and their books) whose path is not in <paramref name="presentSeriesUrls"/>; returns their ids</summary>

@@ -754,8 +754,8 @@ Admins (**403** otherwise), `Cache-Control: no-store`:
 ```
 
 `scans` holds the running scan or analysis of each library and otherwise its last finished one (for a day, in memory: a restart
-forgets them), running first, only libraries the admin can see. Tracked are scans (`kind` `SCAN`, `DEEP_SCAN`) and "Analyze" of a
-whole library (`ANALYZE`); analyses of single series or books, metadata refreshes and hashing are not (they count in
+forgets them), running first, only libraries the admin can see. Tracked are scans (`kind` `SCAN`, `DEEP_SCAN`), scans of the folders the file
+watcher saw change (`CHANGES`, `docs/architecture.md`, "Watching libraries") and "Analyze" of a whole library (`ANALYZE`); analyses of single series or books, metadata refreshes and hashing are not (they count in
 `tasksPending`, the number of `TaskQueueStatus`).
 
 - `phase`, in order: `DISCOVERING` (walking the folder: `filesFound` grows, `booksTotal` is `null` because the work ahead is not

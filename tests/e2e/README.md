@@ -17,7 +17,9 @@ library as conversion target, the library option `convertToCbz` storing CBZs in 
 once), solid archives (a library of a solid CB7 and a solid CBR: `media.solid`, the "Convert solid CBR and CB7 archives" switch on
 by default, both converted ahead of time, "Solid archive (converted)" on the book page, first and last page in the reader), live
 updates (a book copied into a library and scanned appears on the open series page of the admin and of the restricted user
-without a reload, and goes again after "Empty trash"), scan progress (the panel on "Manage libraries" and the badge in the
+without a reload, and goes again after "Empty trash"), watching for changes (the kids library's "Watch for changes" switch and a settle time of 2 s in the library editor, a series
+folder copied in under a temporary name and renamed, imported by itself after the settle time and shown as "Scan of changed
+folders", a rename keeping the book, the deleted folder marked deleted), scan progress (the panel on "Manage libraries" and the badge in the
 navigation while a 900-book scan runs and a child reads: phase, "x of 900 books", speed, time left, "Slowed down while someone
 reads", the same numbers from `GET /api/stripwolf/v1/tasks/progress`, and the result once it ended), with
 screenshots at 1280x800 and 390x844.

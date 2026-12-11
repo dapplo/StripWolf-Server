@@ -17,6 +17,16 @@
                         @foreach (var v in new[] { "FIRST", "FIRST_UNREAD_OR_FIRST", "FIRST_UNREAD_OR_LAST", "LAST" }) { <option value="@v">@Text.Cover(v)</option> }
                     </select></div>
             </div>
+            <div class="field watch-switch">
+                <label class="check"><input type="checkbox" role="switch" @bind="_watch" aria-describedby="lib-watch-hint" data-testid="watch-switch" /> @Text.WatchForChanges</label>
+                <span id="lib-watch-hint" class="hint">@Text.WatchForChangesHint</span>
+                @if (_watch)
+                {
+                    <div class="field"><label for="lib-settle">@Text.WatchSettleSeconds</label>
+                        <input id="lib-settle" type="number" min="2" max="3600" step="1" @bind="_settle" aria-describedby="lib-settle-hint" data-testid="watch-settle" />
+                        <span id="lib-settle-hint" class="hint">@Text.WatchSettleSecondsHint</span></div>
+                }
+            </div>
             <div class="field writable-switch">
                 <label class="check"><input type="checkbox" role="switch" @bind="_writable" @bind:after="WritableChanged" aria-describedby="lib-writable-hint" data-testid="writable-switch" /> @Text.Writable</label>
                 <span id="lib-writable-hint" class="hint">@Text.WritableHint</span>
@@ -96,7 +106,9 @@
 
     private string _name = "", _root = "", _interval = "EVERY_6H", _cover = "FIRST", _exclusions = "", _oneshots = "";
     private bool _scanOnStartup, _forceModified, _emptyTrash, _hashFiles = true, _dimensions = true, _cbx = true, _pdf = true, _epub = true,
-        _ciBook = true, _ciSeries = true, _ciCollection = true, _ciReadList = true, _ciAppendVolume = true, _epubBook = true, _epubSeries = true, _artwork = true, _writable, _convert, _convertText, _includeText, _convertSolid = true;
+        _ciBook = true, _ciSeries = true, _ciCollection = true, _ciReadList = true, _ciAppendVolume = true, _epubBook = true, _epubSeries = true, _artwork = true, _writable, _convert, _convertText, _includeText, _convertSolid = true,
+        _watch = true;
+    private int _settle = 60;
     private string _convertTarget = "";
     private List<LibraryDto> _targets = [];
     private List<LibraryDto> _libraries = [];
@@ -171,6 +183,8 @@
         _convertText = l.ConvertTextBooks;
         _includeText = l.IncludeTextBooks;
         _convertSolid = l.ConvertSolidArchives;
+        _watch = l.WatchForChanges;
+        _settle = l.WatchSettleSeconds;
     }
 
     /// <summary>"This library" is a choice only while the library is writable: unticking switches to another writable library</summary>
@@ -195,6 +209,11 @@
             _error = Text.Name + " / " + Text.Root + ": required";
             return;
         }
+        if (_watch && _settle is < 2 or > 3600)
+        {
+            _error = Text.WatchSettleSecondsRange;
+            return;
+        }
         if (_convert && _convertTarget.Length == 0 && !_writable)
         {
             _error = Text.ConvertNeedsTarget;
@@ -215,7 +234,7 @@
                 ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries, ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList,
                 ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook, ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, Writable = _writable,
                 ConvertToCbz = _convert, ConvertTargetLibraryId = target, ConvertTextBooks = _convertText, IncludeTextBooks = _includeText,
-                ConvertSolidArchives = _convertSolid,
+                ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _settle,
             };
             ok = await TryAsync(() => Api.CreateLibraryAsync(body), Text.Saved);
         }
@@ -229,7 +248,7 @@
                 AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub, ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries,
                 ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList, ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook,
                 ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, Writable = _writable, ConvertToCbz = _convert, ConvertTargetLibraryId = new Optional<string?>(target), ConvertTextBooks = _convertText,
-                IncludeTextBooks = _includeText, ConvertSolidArchives = _convertSolid,
+                IncludeTextBooks = _includeText, ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _watch ? _settle : null,
             };
             ok = await TryAsync(() => Api.UpdateLibraryAsync(Library.Id, body), Text.Saved);
         }

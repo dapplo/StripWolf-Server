@@ -8,7 +8,7 @@ using StripWolf.Server.Reading;
 namespace StripWolf.Server.Scanning;
 
 /// <summary>The single background worker: runs queued tasks one at a time until shutdown (cancellation stops the running task)</summary>
-public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, SyncRepository sync, Database database, ServerActivity activity, IServiceProvider services,
+public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryWatcher watcher, SyncRepository sync, Database database, ServerActivity activity, IServiceProvider services,
     ILogger<TaskWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -51,6 +51,17 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, SyncRepo
             case ScanLibraryTask scan:
                 await scanner.ScanAsync(scan.LibraryId, scan.Deep, cancellationToken);
                 break;
+            case ScanChangesTask changes:
+                switch (watcher.TakeBatch(changes.LibraryId))
+                {
+                    case { FullScan: true }:
+                        await scanner.ScanAsync(changes.LibraryId, deep: false, cancellationToken);
+                        break;
+                    case { } batch:
+                        await scanner.ScanChangesAsync(changes.LibraryId, batch.Paths, cancellationToken);
+                        break;
+                }
+                break;
             case AnalyzeLibraryTask analyze:
                 await scanner.AnalyzeAsync(analyze.LibraryId, cancellationToken);
                 break;
@@ -85,13 +96,15 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, SyncRepo
 
 /// <summary>
 /// Startup scans (<c>StripWolf:ScanOnStartup</c> or the library's own scanOnStartup), per-library interval scans (Komga's
-/// scanInterval values) and daily maintenance. Also removes temporary thumbnail files left by a crash.
+/// scanInterval values) and daily maintenance. Also removes temporary thumbnail files left by a crash, and once a minute lets the
+/// <see cref="LibraryWatcher"/> check its watchers (libraries changed, roots gone or back, failed watchers).
 /// </summary>
 public sealed class Scheduler(
     TaskQueue queue,
     LibraryRepository libraries,
     LibraryScanner scanner,
     ThumbnailFiles thumbnailFiles,
+    LibraryWatcher watcher,
     StripWolfOptions options,
     TimeProvider clock,
     ILogger<Scheduler> logger) : BackgroundService
@@ -117,6 +130,8 @@ public sealed class Scheduler(
                 }
             }
 
+            await SyncWatchersAsync(stoppingToken);
+
             var lastMaintenance = started;
             using var timer = new PeriodicTimer(Tick, clock);
             while (await timer.WaitForNextTickAsync(stoppingToken))
@@ -129,6 +144,7 @@ public sealed class Scheduler(
                         queue.Enqueue(new ScanLibraryTask(library.Id));
                     }
                 }
+                await SyncWatchersAsync(stoppingToken);
                 if (now - lastMaintenance >= TimeSpan.FromDays(1))
                 {
                     lastMaintenance = now;
@@ -143,6 +159,18 @@ public sealed class Scheduler(
         catch (Exception exception)
         {
             logger.LogError(exception, "The scheduler stopped");
+        }
+    }
+
+    private async Task SyncWatchersAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await watcher.SyncAsync(cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning(exception, "Updating the library watchers failed");
         }
     }
 
