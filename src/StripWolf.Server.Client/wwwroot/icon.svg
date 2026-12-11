@@ -1,9 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <symbol id="logo" viewBox="0 0 64 64">
-    <rect x="2" y="2" width="60" height="60" rx="14" fill="#e8613c"/>
-    <path d="M14 50 L18 14 L28 26 L36 26 L46 14 L50 50 L32 42 Z" fill="#121216"/>
-    <circle cx="25" cy="33" r="2.6" fill="#ffd166"/>
-    <circle cx="39" cy="33" r="2.6" fill="#ffd166"/>
-  </symbol>
-  <use href="#logo"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><symbol id="logo" viewBox="0 0 64 64"><rect width="60" height="60" x="2" y="2" fill="#e8613c" rx="14"/><path fill="#121216" d="M14 50 L18 14 L28 26 L36 26 L46 14 L50 50 L32 42 Z"/><circle cx="25" cy="33" r="2.6" fill="#ffd166"/><circle cx="39" cy="33" r="2.6" fill="#ffd166"/></symbol><use href="#logo"/></svg>
