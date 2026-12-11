@@ -176,7 +176,8 @@ one was); a file that is gone (or now refused) removes its row, and when it was 
 cover, else the newest upload is selected (Komga does this lazily when the cover is next requested). Every change goes through
 `ThumbnailRepository`, which logs the book and its series (or the series) in the change log. A metadata refresh (library, series
 or book) imports the artwork of its books (and series folders) again regardless of size and time, as Komga's. Artwork of uploads
-is picked up by the next full scan; local artwork cannot be deleted through the API (400, as Komga).
+is picked up by the next full scan; local artwork cannot be deleted through the API (400, as Komga). With the option off, scans neither import nor
+check artwork, and covers imported earlier stay (as in Komga; an admin can select another thumbnail).
 
 One background worker processes tasks from a bounded channel (a scan analyzes up to `ScanWorkers` books in parallel within its task); image work is limited by `ImageWorkers`, database writes go through the single writer. A scan runs at startup, on demand (`POST /api/v1/libraries/{id}/scan`) and on each library's interval.
 
