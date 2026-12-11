@@ -75,6 +75,15 @@ var scenarios = new List<(string Name, Func<Task<object?>> Run)>
     ("pdf-render", () => PdfToZip(Path.Combine(lib, "Image PDF 200.pdf"), 60)),
     ("pdf-text", () => PdfToZip(Path.Combine(lib, "Text PDF.pdf"), 60)),
     ("pdf-passthrough", () => PdfToZip(Path.Combine(lib, "Passthrough PDF 200.pdf"), 200)),
+    ("open-zip", () =>
+    {
+        // what every analysis, cover and page reader pays to open a ZIP-based book (here the EPUB, 64 entries)
+        for (var i = 0; i < 200; i++)
+        {
+            using var archive = BookArchive.Open(Path.Combine(lib, "Image EPUB.epub"));
+        }
+        return Task.FromResult<object?>(new { opened = 200 });
+    }),
     ("solid-7z", () =>
     {
         using var archive = BookArchive.Open(Path.Combine(lib, "Solid 7z.cb7"));

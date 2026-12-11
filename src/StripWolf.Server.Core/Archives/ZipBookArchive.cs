@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.IO.Compression;
 using StripWolf.Server.Core.Formats;
@@ -133,18 +134,35 @@ internal sealed class ZipBookArchive : IBookArchive
         }
 
         var tailLength = (int)Math.Min(length, eocdSize + ushort.MaxValue + zip64LocatorSize);
-        var tail = new byte[tailLength];
-        file.Position = length - tailLength;
-        file.ReadExactly(tail);
+        // pooled: 64 KiB per opened archive (every analysis, cover and page reader) adds up during a scan
+        var rented = ArrayPool<byte>.Shared.Rent(tailLength);
+        try
+        {
+            var tail = rented.AsSpan(0, tailLength);
+            file.Position = length - tailLength;
+            file.ReadExactly(tail);
+            return FindEntryCount(file, length, tail);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(rented);
+        }
+    }
+
+    private static long FindEntryCount(FileStream file, long length, ReadOnlySpan<byte> tail)
+    {
+        const int eocdSize = 22;
+        const int zip64LocatorSize = 20;
+        var tailLength = tail.Length;
 
         for (var position = tailLength - eocdSize; position >= 0; position--)
         {
-            if (tail[position] != 0x50 || BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(position)) != 0x06054B50)
+            if (tail[position] != 0x50 || BinaryPrimitives.ReadUInt32LittleEndian(tail[position..]) != 0x06054B50)
             {
                 continue;
             }
 
-            long total = BinaryPrimitives.ReadUInt16LittleEndian(tail.AsSpan(position + 10));
+            long total = BinaryPrimitives.ReadUInt16LittleEndian(tail[(position + 10)..]);
             if (total != ushort.MaxValue)
             {
                 return total;
@@ -152,12 +170,12 @@ internal sealed class ZipBookArchive : IBookArchive
 
             // ZIP64: the locator right before the record points to the ZIP64 end of central directory record
             var locator = position - zip64LocatorSize;
-            if (locator < 0 || BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(locator)) != 0x07064B50)
+            if (locator < 0 || BinaryPrimitives.ReadUInt32LittleEndian(tail[locator..]) != 0x07064B50)
             {
                 return total;
             }
 
-            var recordOffset = BinaryPrimitives.ReadUInt64LittleEndian(tail.AsSpan(locator + 8));
+            var recordOffset = BinaryPrimitives.ReadUInt64LittleEndian(tail[(locator + 8)..]);
             if (recordOffset > (ulong)(length - 56))
             {
                 return long.MaxValue;
