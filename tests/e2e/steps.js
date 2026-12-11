@@ -1530,6 +1530,17 @@ step('scan-progress', async (state) => {
     fs.mkdirSync(folder, { recursive: true });
     fs.linkSync(sources[i % sources.length], path.join(folder, `Bulk ${String(i + 1).padStart(3, '0')}.cbz`));
   }
+  // and the PDFs, EPUBs and solid archives of the earlier steps: two comics and two solid archives to convert, two text books to ignore
+  const extras = [
+    path.join(docsRoot, 'Paper Planes', 'Paper Planes 01.pdf'), path.join(docsRoot, 'Paper Planes', 'Paper Planes 02.epub'),
+    path.join(docsRoot, 'Reading', 'Field Guide.pdf'), path.join(docsRoot, 'Reading', 'Night Train.epub'),
+    path.join(solidRoot, 'Solid Saga', 'Solid Saga 01.cb7'), path.join(solidRoot, 'Solid Saga', 'Solid Saga 02.cbr'),
+  ];
+  fs.mkdirSync(path.join(bulkRoot, 'Bulk Docs'), { recursive: true });
+  for (const file of extras) {
+    fs.linkSync(file, path.join(bulkRoot, 'Bulk Docs', path.basename(file)));
+  }
+  const all = total + extras.length;
   const kidPage = await newPage(state.browser, 'kid-reading');
   await signIn(kidPage, reader);
   await page.goto('/admin/libraries');
@@ -1544,23 +1555,24 @@ step('scan-progress', async (state) => {
     }
   })();
   try {
-    const created = await api(page, 'POST', '/api/v1/libraries', { name: 'Bulk', root: bulkRoot });
+    // into the conversion cache (not the writable library of the upload steps)
+    const created = await api(page, 'POST', '/api/v1/libraries', { name: 'Bulk', root: bulkRoot, convertToCbz: false });
     assert.equal(created.status, 200);
     state.bulkLibrary = created.json.id;
     await page.locator('#main').getByRole('link', { name: 'Bulk' }).waitFor();
     const panel = page.locator('section', { has: page.getByRole('link', { name: 'Bulk' }) }).getByTestId('scan-progress');
     await panel.and(page.locator('[data-phase=ANALYZING]')).waitFor({ timeout: 30000 });
-    await panel.getByTestId('scan-count').getByText(new RegExp(`of ${total} books`)).waitFor();
+    await panel.getByTestId('scan-count').getByText(new RegExp(`of ${all} books`)).waitFor();
     await panel.getByTestId('scan-throttled').getByText('Slowed down while someone reads').waitFor({ timeout: 10000 });
     // the endpoint agrees (asked while the panel shows the analysis, so the scan still runs)
     const running = (await api(page, 'GET', '/api/stripwolf/v1/tasks/progress')).json.scans.find((s) => s.libraryId === state.bulkLibrary);
     assert.equal(running.running, true, JSON.stringify(running));
-    assert.equal(running.booksTotal, total);
+    assert.equal(running.booksTotal, all);
     assert.equal(running.throttled, true, JSON.stringify(running));
     await panel.getByTestId('scan-speed').getByText(/books\/s/).waitFor({ timeout: 10000 });
     await panel.getByTestId('scan-eta').getByText(/left|almost done/).waitFor({ timeout: 10000 });
-    assert.match(await panel.getByTestId('scan-counts').innerText(), new RegExp(`${total} files found`));
-    assert.match(await panel.getByTestId('scan-counts').innerText(), new RegExp(`${total} new`));
+    assert.match(await panel.getByTestId('scan-counts').innerText(), new RegExp(`${all} files found`));
+    assert.match(await panel.getByTestId('scan-counts').innerText(), new RegExp(`${all} new`));
     // the navigation carries the percentage instead of the task count
     await page.getByTestId('scan-badge').getByText(/^\d+%$/).waitFor();
     const value = Number(await panel.locator('progress').getAttribute('value'));
@@ -1575,13 +1587,33 @@ step('scan-progress', async (state) => {
   await panel.and(page.locator('[data-phase=DONE]')).waitFor({ timeout: 120000 });
   await panel.getByTestId('scan-phase').getByText(/^Done in /).waitFor();
   const counts = await panel.getByTestId('scan-counts').innerText();
-  assert.match(counts, new RegExp(`${total} files found`));
-  assert.match(counts, new RegExp(`${total} new`));
-  assert.match(counts, new RegExp(`${total} books analyzed`));
+  assert.match(counts, new RegExp(`${all} files found`));
+  assert.match(counts, new RegExp(`${all} new`));
+  assert.match(counts, new RegExp(`${all} books analyzed`));
   assert.doesNotMatch(counts, /error/);
   assert.equal(await panel.getByTestId('scan-throttled').count(), 0);
   await waitFor(async () => (await page.getByTestId('scan-badge').count()) === 0, 'the navigation badge gone');
+  // the two text books the scan kept out of the catalogue, and the conversions it queued, live until all four are done
+  await panel.getByTestId('scan-ignored').getByText('2 ignored').waitFor();
+  await panel.getByTestId('scan-converted').getByText('4 of 4 converted to CBZ').waitFor({ timeout: 120000 });
+  // the library's totals, kept when no scan runs, link to the Conversions page and the ignored files list
+  const section = page.locator('section', { has: page.getByRole('link', { name: 'Bulk' }) });
+  await section.getByTestId('library-converted').getByText('4 of 4 books converted').waitFor({ timeout: 15000 });
+  await section.getByTestId('library-ignored-count').getByText('2 kept out of the catalogue').waitFor();
+  const done = (await api(page, 'GET', '/api/stripwolf/v1/tasks/progress?libraries=true')).json;
+  const scanned = done.scans.find((s) => s.libraryId === state.bulkLibrary);
+  assert.deepEqual([scanned.booksIgnored, scanned.conversionsWaiting, scanned.conversionsRunning, scanned.conversionsDone, scanned.conversionsFailed], [2, 0, 0, 4, 0], JSON.stringify(scanned));
+  const totals = done.libraries.find((l) => l.libraryId === state.bulkLibrary);
+  assert.deepEqual([totals.convertible, totals.converted, totals.ignored], [4, 4, 2], JSON.stringify(totals));
   await shot(page, 'scan-progress-done');
+  await section.getByTestId('library-ignored').getByRole('link', { name: 'Ignored files' }).click();
+  await page.waitForURL(/admin\/ignored\?library=/);
+  assert.equal(await page.locator('#ignored-library').inputValue(), state.bulkLibrary);
+  await page.locator('tr[data-path="Bulk Docs/Field Guide.pdf"]').waitFor();
+  // only the files of that library
+  assert.equal(await page.locator('tr[data-path="Reading/Field Guide.pdf"]').count(), 0);
+  await page.goto('/admin/libraries');
+  await page.getByRole('heading', { name: 'Manage libraries' }).waitFor();
 
   await kidPage.context().close();
   assert.equal((await api(page, 'DELETE', `/api/v1/libraries/${state.bulkLibrary}`)).status, 204);

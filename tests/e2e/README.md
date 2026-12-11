@@ -21,7 +21,9 @@ without a reload, and goes again after "Empty trash"), watching for changes (the
 folder copied in under a temporary name and renamed, imported by itself after the settle time and shown as "Scan of changed
 folders", a rename keeping the book, the deleted folder marked deleted), scan progress (the panel on "Manage libraries" and the badge in the
 navigation while a 900-book scan runs and a child reads: phase, "x of 900 books", speed, time left, "Slowed down while someone
-reads", the same numbers from `GET /api/stripwolf/v1/tasks/progress`, and the result once it ended), with
+reads", the same numbers from `GET /api/stripwolf/v1/tasks/progress`, and the result once it ended; with two comics, two solid
+archives and two text books among the books: "2 ignored", "4 of 4 converted to CBZ" as the conversions finish, the library's
+"4 of 4 books converted" and "2 kept out of the catalogue", and its link to the ignored files list filtered to that library), with
 screenshots at 1280x800 and 390x844.
 
 Every step fails on a console error, a CSP violation, a failed request or an HTTP error that the step did not provoke on

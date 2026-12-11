@@ -433,10 +433,16 @@ events"), authenticated like every endpoint (API key, Basic or the session cooki
   that show them something); library events by library; `TaskQueueStatus` only to admins (when it changed, at most once a flush).
 - **Scan progress** (`Scanning/ScanProgress.cs`): the scanner adds to a few `Interlocked` counters per library task (files found,
   compared, books analyzed and their bytes, new, changed, deleted, errors) and, at most once a second as books finish, writes a
-  sample into a fixed ring for the speed over the last 30 seconds; nothing is allocated per book. Its change signal only sets a
+  sample into a fixed ring for the speed over the last 30 seconds; nothing is allocated per book. It also counts the analyzed books
+  that ended out of the catalogue, and the conversion worker counts the conversions queued after the scan (each job points at the
+  library's current task; waiting jobs move to the next scan) as they start, convert or fail, so a finished scan is sent again
+  while its conversions go on. Its change signal only sets a
   flag in the hub; with an admin listening, each flush sends `StripWolfScanProgress` for every running scan the admin can see
   (once a second while one runs, for elapsed time, speed and throttling) and once more when it ended. The same numbers answer
-  `GET /api/stripwolf/v1/tasks/progress`.
+  `GET /api/stripwolf/v1/tasks/progress`. With `?libraries=true` (the library list, when it opens and every 5 s while conversions
+  go on) that adds per library the conversion queue and failures (in memory), how many of the books it converts have a CBZ (one
+  indexed query over the library's convertible books, an in-memory lookup of the converted cache per book) and the counts of the
+  ignored files list; nothing of this is computed otherwise.
 - **Coalescing**: more than 50 events for one subscriber in a flush (a scan adding many books) become one `SeriesChanged` per series
   (and `ReadProgressSeriesChanged` for read progress); still more become one `LibraryChanged` per library. A full scan of thousands
   of books therefore sends a handful of events per second.
@@ -483,7 +489,7 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   - `books/{id}/file?format=cbz`, `GET`/`POST books/{id}/conversion`: PDFs, comic EPUBs and solid RAR/7z archives as CBZ, converted by the server.
   - `ignored`, `ignored/summary`, `ignored/{id}/include`, `books/{id}/ignore` (admins): the ignored files list and per-file overrides.
   - `conversions`, `conversions/{bookId}` (admins): the conversion queue, failures, "convert now" and "retry".
-  - `tasks/progress` (admins): the progress of library scans and analyses (also pushed as the event `StripWolfScanProgress`).
+  - `tasks/progress` (admins): the progress of library scans and analyses (also pushed as the event `StripWolfScanProgress`), with the conversions and ignored books per scan and, on request, per library.
   - `pairing`, `pairing/{id}`, `pairing/redeem`: connecting the StripWolf app with a QR code or short code.
   - Wire formats and examples: `docs/stripwolf-api.md`.
 - **Server-sent events**: `GET /sse/v1/events` (Komga's), see "Live updates".
