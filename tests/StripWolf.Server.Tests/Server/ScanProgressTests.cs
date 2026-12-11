@@ -185,4 +185,57 @@ public sealed class ScanProgressTests
             Assert.False(single.Snapshot().Throttled);
         }
     }
+
+    [Fact]
+    public void Ignored_books_and_conversions_are_counted_after_the_scan_ended()
+    {
+        var clock = new StepClock();
+        var tracker = new ScanProgressTracker(clock);
+        var changes = 0;
+        tracker.Changed += () => changes++;
+        var first = tracker.Start("lib", "SCAN", 2);
+        first.StartAnalysis(3, null);
+        first.BookDone(100, error: false);
+        first.BookDone(100, error: false, ignored: true);
+        first.BookDone(100, error: true);
+        first.End();
+        Assert.Same(first, tracker.Find("lib"));
+        Assert.Null(tracker.Find("other"));
+
+        // three conversions queued after the scan: one runs, one converts, one fails, one had nothing to do
+        first.ConversionAttached(running: false);
+        first.ConversionAttached(running: false);
+        first.ConversionAttached(running: false);
+        var queued = first.Snapshot();
+        Assert.Equal((1, 1), (queued.BooksIgnored, queued.Errors));
+        Assert.Equal((3, 0, 0, 0), (queued.ConversionsWaiting, queued.ConversionsRunning, queued.ConversionsDone, queued.ConversionsFailed));
+        var version = first.Version;
+        var before = changes;
+        first.ConversionStarted();
+        Assert.True(first.Version > version, "a finished task changes (and is sent again) while its conversions go on");
+        Assert.True(changes > before);
+        var running = first.Snapshot();
+        Assert.Equal((2, 1), (running.ConversionsWaiting, running.ConversionsRunning));
+        first.ConversionEnded(converted: true);
+        first.ConversionStarted();
+        first.ConversionEnded(converted: false);
+        first.ConversionStarted();
+        first.ConversionEnded(converted: null);
+        var ended = first.Snapshot();
+        Assert.Equal((0, 0, 1, 1), (ended.ConversionsWaiting, ended.ConversionsRunning, ended.ConversionsDone, ended.ConversionsFailed));
+        Assert.False(ended.Running);
+
+        // a waiting and a running conversion move to the next scan of the library
+        first.ConversionAttached(running: false);
+        first.ConversionAttached(running: false);
+        first.ConversionStarted();
+        var second = tracker.Start("lib", "SCAN", 2);
+        first.ConversionDetached(running: true);
+        second.ConversionAttached(running: true);
+        first.ConversionDetached(running: false);
+        second.ConversionAttached(running: false);
+        Assert.Equal((0, 0), (first.Snapshot().ConversionsWaiting, first.Snapshot().ConversionsRunning));
+        var moved = second.Snapshot();
+        Assert.Equal((1, 1, 0, 0, 0), (moved.ConversionsWaiting, moved.ConversionsRunning, moved.ConversionsDone, moved.ConversionsFailed, moved.BooksIgnored));
+    }
 }

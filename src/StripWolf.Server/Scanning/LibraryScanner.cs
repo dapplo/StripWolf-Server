@@ -625,7 +625,7 @@ public sealed class LibraryScanner(
                 series.TryAdd(info.SeriesId, 0);
                 var result = await processor.ProcessAsync(info, library, token, hash: library.HashFiles);
                 patches[bookId] = result.SeriesPatch;
-                tracked?.BookDone(info.FileSize, result.Problem);
+                tracked?.BookDone(info.FileSize, result.Problem, result.Ignored);
                 var count = Interlocked.Increment(ref done);
                 lock (progress)
                 {

@@ -48,6 +48,11 @@ public sealed class ScanProgress
     private int _deleted;
     private int _seriesDeleted;
     private int _errors;
+    private int _booksIgnored;
+    private int _conversionsQueued;
+    private int _conversionsRunning;
+    private int _conversionsDone;
+    private int _conversionsFailed;
     private long _bytesDone;
     private int _version;
     private volatile BackgroundThrottle? _throttle;
@@ -136,13 +141,20 @@ public sealed class ScanProgress
         SetPhase(ScanPhases.Analyzing);
     }
 
-    /// <summary>One book analyzed (<paramref name="bytes"/>: its file size; <paramref name="error"/>: ERROR or UNSUPPORTED)</summary>
-    public void BookDone(long bytes, bool error)
+    /// <summary>
+    /// One book analyzed (<paramref name="bytes"/>: its file size; <paramref name="error"/>: ERROR or UNSUPPORTED;
+    /// <paramref name="ignored"/>: it is out of the catalogue now)
+    /// </summary>
+    public void BookDone(long bytes, bool error, bool ignored = false)
     {
         Interlocked.Add(ref _bytesDone, bytes);
         if (error)
         {
             Interlocked.Increment(ref _errors);
+        }
+        if (ignored)
+        {
+            Interlocked.Increment(ref _booksIgnored);
         }
         Interlocked.Increment(ref _booksDone);
         var now = _clock.GetTimestamp();
@@ -182,6 +194,54 @@ public sealed class ScanProgress
         {
             SetPhase(phase);
         }
+    }
+
+    /// <summary>A conversion of the library is counted for this task from now on (queued after it, or moved over from the task before)</summary>
+    internal void ConversionAttached(bool running)
+    {
+        Interlocked.Increment(ref _conversionsQueued);
+        if (running)
+        {
+            Interlocked.Increment(ref _conversionsRunning);
+        }
+        Changed();
+    }
+
+    /// <summary>A conversion counted here is counted for a newer task of the library from now on</summary>
+    internal void ConversionDetached(bool running)
+    {
+        Interlocked.Decrement(ref _conversionsQueued);
+        if (running)
+        {
+            Interlocked.Decrement(ref _conversionsRunning);
+        }
+        Changed();
+    }
+
+    /// <summary>A conversion counted here started</summary>
+    internal void ConversionStarted()
+    {
+        Interlocked.Increment(ref _conversionsRunning);
+        Changed();
+    }
+
+    /// <summary>
+    /// A conversion counted here ended: <paramref name="converted"/> true when it made a CBZ, false when it failed, null when there
+    /// was nothing to do (converted meanwhile, superseded, or the cache share is full)
+    /// </summary>
+    internal void ConversionEnded(bool? converted)
+    {
+        Interlocked.Decrement(ref _conversionsQueued);
+        Interlocked.Decrement(ref _conversionsRunning);
+        if (converted == true)
+        {
+            Interlocked.Increment(ref _conversionsDone);
+        }
+        else if (converted == false)
+        {
+            Interlocked.Increment(ref _conversionsFailed);
+        }
+        Changed();
     }
 
     private void AddSample(long now)
@@ -241,7 +301,12 @@ public sealed class ScanProgress
             bytes, StartedAt, end != 0 ? StartedAt + elapsed : null, Math.Round(elapsed.TotalSeconds, 1),
             Round(booksPerSecond), Round(bytesPerSecond), eta is { } e ? Math.Round(e) : null,
             running && throttle is not null && throttle.Workers > 1 && throttle.Allowed < throttle.Workers,
-            Workers);
+            Workers,
+            Volatile.Read(ref _booksIgnored),
+            Math.Max(0, Volatile.Read(ref _conversionsQueued) - Volatile.Read(ref _conversionsRunning)),
+            Math.Max(0, Volatile.Read(ref _conversionsRunning)),
+            Volatile.Read(ref _conversionsDone),
+            Volatile.Read(ref _conversionsFailed));
     }
 
     /// <summary>Books and bytes per second since the oldest sample in the window (now counts as the newest)</summary>
@@ -304,6 +369,15 @@ public sealed class ScanProgressTracker(TimeProvider clock)
         }
         OnChanged();
         return progress;
+    }
+
+    /// <summary>The task tracked for a library (running, or the last one finished), or null</summary>
+    public ScanProgress? Find(string libraryId)
+    {
+        lock (_lock)
+        {
+            return _byLibrary.GetValueOrDefault(libraryId);
+        }
     }
 
     /// <summary>Forgets a library (deleted)</summary>

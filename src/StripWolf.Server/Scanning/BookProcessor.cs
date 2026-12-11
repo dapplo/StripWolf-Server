@@ -18,7 +18,8 @@ namespace StripWolf.Server.Scanning;
 
 /// <summary>Outcome of processing one book: whether it is readable and what its ComicInfo says about the series</summary>
 /// <param name="Problem">The analysis ended in ERROR or UNSUPPORTED (not a text EPUB, which is download-only by design)</param>
-public sealed record BookProcessResult(bool Ready, SeriesPatch? SeriesPatch, bool Problem = false);
+/// <param name="Ignored">The book is out of the catalogue now (a text book, or ignored by an admin; docs/architecture.md, "Text books and the ignored files list")</param>
+public sealed record BookProcessResult(bool Ready, SeriesPatch? SeriesPatch, bool Problem = false, bool Ignored = false);
 
 /// <summary>
 /// The per-book steps of a scan: analyze the file (Core's <see cref="BookAnalyzer"/>), store media and pages, apply ComicInfo
@@ -79,7 +80,7 @@ public sealed class BookProcessor(
                 outline.TryAdd(entry.PageIndex, entry.Title);
             }
         }
-        await scans.SaveAnalysisAsync(book.Id, new MediaAnalysis(
+        var saved = await scans.SaveAnalysisAsync(book.Id, new MediaAnalysis(
             analysis.Status.ToKomgaName(),
             analysis.MediaType ?? "",
             analysis.Comment ?? "",
@@ -133,7 +134,8 @@ public sealed class BookProcessor(
         {
             queue.Enqueue(new ConvertLibraryTask(library.Id));
         }
-        return new BookProcessResult(ready, seriesPatch, analysis.Status != MediaStatus.Ready && analysis.ContentKind != BookContentKind.Text);
+        return new BookProcessResult(ready, seriesPatch, analysis.Status != MediaStatus.Ready && analysis.ContentKind != BookContentKind.Text,
+            saved?.IgnoredReason is not null);
     }
 
     /// <summary>Applies a book's ComicInfo (book metadata and read lists, per the library's import flags)</summary>

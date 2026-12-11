@@ -383,8 +383,8 @@ public sealed class ScanRepository(Database database)
         }, cancellationToken);
     }
 
-    /// <summary>Stores the result of analyzing a book (media and pages); false when the book does not exist</summary>
-    public Task<bool> SaveAnalysisAsync(string bookId, MediaAnalysis analysis, CancellationToken cancellationToken = default)
+    /// <summary>Stores the result of analyzing a book (media and pages); null when the book does not exist</summary>
+    public Task<SavedAnalysis?> SaveAnalysisAsync(string bookId, MediaAnalysis analysis, CancellationToken cancellationToken = default)
     {
         return database.WriteAsync(session =>
         {
@@ -398,7 +398,7 @@ public sealed class ScanRepository(Database database)
                 .P("$divina", analysis.EpubDivinaCompatible).P("$kepub", analysis.EpubIsKepub).P("$kind", analysis.ContentKind).P("$solid", analysis.Solid).P("$now", now).P("$b", bookId);
             if (media.ExecuteNonQuery() == 0)
             {
-                return false;
+                return null;
             }
             var delete = session.Command("DELETE FROM media_page WHERE book_id = $b");
             delete.P("$b", bookId);
@@ -423,7 +423,9 @@ public sealed class ScanRepository(Database database)
                 // progress pages may now be out of range; counts stay valid. The series DTO does not embed media.
                 Writes.Log(session, ChangeKind.Series, seriesId);
             }
-            return true;
+            var reason = session.Command("SELECT ignored_reason FROM book WHERE id = $b");
+            reason.P("$b", bookId);
+            return new SavedAnalysis(reason.ScalarString());
         }, cancellationToken);
     }
 

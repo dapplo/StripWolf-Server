@@ -91,7 +91,14 @@ public sealed class PdfPages(PdfService pdf, ImageService images, CacheFolders c
     public string PinnedName(BookFileInfo info) => $"{info.Id}-{Stamp(info)}{CacheFolders.PinnedSuffix}";
 
     /// <summary>True when the CBZ of the book's current state is in the cache (its use is not recorded)</summary>
-    public bool HasConverted(BookFileInfo info) => caches.Converted.Contains(ConvertedName(info)) || caches.Converted.Contains(PinnedName(info));
+    public bool HasConverted(BookFileInfo info) => HasConverted(info.Id, info.FileSize, info.FileLastModified);
+
+    /// <summary>True when the CBZ of a book in this file state is in the cache (its use is not recorded; an in-memory lookup)</summary>
+    public bool HasConverted(string bookId, long fileSize, DateTime fileLastModified)
+    {
+        var stamp = Stamp(bookId, fileSize, fileLastModified);
+        return caches.Converted.Contains($"{bookId}-{stamp}.cbz") || caches.Converted.Contains($"{bookId}-{stamp}{CacheFolders.PinnedSuffix}");
+    }
 
     /// <summary>The entry name of page <paramref name="number"/> in a CBZ made from a PDF</summary>
     public static string PdfEntryName(int number) => number.ToString("D4", CultureInfo.InvariantCulture) + ".jpg";
@@ -195,10 +202,12 @@ public sealed class PdfPages(PdfService pdf, ImageService images, CacheFolders c
         }
     }
 
-    private string Stamp(BookFileInfo info)
+    private string Stamp(BookFileInfo info) => Stamp(info.Id, info.FileSize, info.FileLastModified);
+
+    private string Stamp(string bookId, long fileSize, DateTime fileLastModified)
     {
-        var text = string.Join('|', info.Id, info.FileSize.ToString(CultureInfo.InvariantCulture),
-            info.FileLastModified.Ticks.ToString(CultureInfo.InvariantCulture), Variant);
+        var text = string.Join('|', bookId, fileSize.ToString(CultureInfo.InvariantCulture),
+            fileLastModified.Ticks.ToString(CultureInfo.InvariantCulture), Variant);
         return Convert.ToHexStringLower(XxHash64.Hash(Encoding.UTF8.GetBytes(text)));
     }
 }
