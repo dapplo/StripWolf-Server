@@ -70,11 +70,11 @@ step('create-library-and-scan', async (state) => {
   await page.getByRole('button', { name: 'New library' }).click();
   await page.fill('#lib-name', 'Comics');
   await page.fill('#lib-root', libraryRoot);
-  // no writable library exists yet: converting to CBZ says what to do instead of offering a place it cannot write to
+  // a read-only library without a write folder: converting to CBZ says where the CBZs would go (only the cache) and what to do
   const convert = page.getByRole('dialog').getByTestId('convert-switch');
+  assert.equal(await convert.isChecked(), false, 'no place for CBZs: not converting by default');
   await convert.check();
-  await page.getByRole('dialog').getByTestId('convert-no-target').getByText('There is no writable library').waitFor();
-  assert.equal(await page.getByRole('dialog').getByTestId('convert-target').count(), 0);
+  await page.getByRole('dialog').getByTestId('convert-place').getByText('Set a write folder above').waitFor();
   await convert.uncheck();
   // record what the scan progress shows while the scan runs (the panel under the library, the badge in the navigation)
   await page.evaluate(() => {
@@ -1188,7 +1188,9 @@ step('browser-sign-in-code', async (state) => {
   await phone.waitForURL((u) => !u.pathname.endsWith('/code'));
   await phone.locator('#main h1').first().waitFor();
 
-  // "Sign out everywhere" ends every session, the tablet's and the phone's too
+  // "Sign out everywhere" ends every session, the tablet's and the phone's too (covers the phone's open home page still asks for
+  // answer 401 until it is back on the sign-in page)
+  const undoCovers = allow(401, /^\/api\/v1\/(books|series)\/[^/]+\/thumbnail(\?v=\w+)?$/);
   await page.getByTestId('sign-out-everywhere').getByRole('button', { name: 'Sign out everywhere' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Sign out everywhere' }).click();
   await page.waitForURL('**/login**');
@@ -1197,6 +1199,7 @@ step('browser-sign-in-code', async (state) => {
     await device.waitForURL('**/login**');
     await device.context().close();
   }
+  undoCovers();
   await signIn(page, admin);
 });
 
@@ -1335,7 +1338,7 @@ step('uploads', async (state) => {
   await page.getByRole('button', { name: 'New library' }).click();
   await page.fill('#lib-name', 'Uploads');
   await page.fill('#lib-root', uploadRoot);
-  await page.getByLabel('Writable (uploads)').check();
+  await page.getByLabel('Root is writable').check();
   const [created] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
     page.getByRole('button', { name: 'Create' }).click(),
@@ -1505,6 +1508,7 @@ step('uploads', async (state) => {
 });
 
 const docsRoot = path.join(path.dirname(path.resolve(libraryRoot)), 'docs');
+const docsWriteRoot = path.join(path.dirname(path.resolve(libraryRoot)), 'docs-write');
 
 /** One entry of a ZIP file (from its central directory; stored or deflated) */
 function zipEntry(zip, name) {
@@ -1529,11 +1533,9 @@ step('documents', async (state) => {
   await page.getByRole('button', { name: 'New library' }).click();
   await page.fill('#lib-name', 'Documents');
   await page.fill('#lib-root', docsRoot);
-  // the only writable library (Uploads) is preselected as conversion target; this library converts ahead of time into the cache instead
+  // no write folder yet: this library converts ahead of time into the cache, not into a folder (other libraries are no place for its CBZs)
   const convertSwitch = page.getByRole('dialog').getByTestId('convert-switch');
-  await waitFor(async () => await convertSwitch.isChecked(), 'the preselected conversion');
-  assert.equal(await page.getByRole('dialog').getByTestId('convert-target').inputValue(), state.uploadsLibrary);
-  await convertSwitch.uncheck();
+  assert.equal(await convertSwitch.isChecked(), false);
   const [created] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
     page.getByRole('button', { name: 'Create' }).click(),
@@ -1732,9 +1734,8 @@ step('solid-archives', async (state) => {
   await page.fill('#lib-name', 'Solid');
   await page.fill('#lib-root', solidRoot);
   const dialog = page.getByRole('dialog');
-  const convertSwitch = dialog.getByTestId('convert-switch');
-  await waitFor(async () => await convertSwitch.isChecked(), 'the preselected conversion');
-  await convertSwitch.uncheck();
+  // no write folder: nothing is stored, the conversions go into the cache
+  assert.equal(await dialog.getByTestId('convert-switch').isChecked(), false);
   assert.ok(await dialog.getByTestId('convert-solid-switch').isChecked(), 'solid archives are converted by default');
   const [created] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
@@ -1781,55 +1782,53 @@ step('solid-archives', async (state) => {
 
 step('library-convert', async (state) => {
   const page = state.page;
-  // the Documents library converts into the writable Uploads library (created by the uploads step)
+  // the read-only Documents library gets a write folder: the CBZs are stored there for the same books, which stay where they are
   await page.goto('/admin/libraries');
   const panel = page.locator('section.panel', { has: page.getByRole('heading', { name: 'Documents' }) });
+  const before = (await api(page, 'GET', `/api/v1/books?library_id=${state.docsLibrary}&unpaged=true`)).json.content
+    .filter((b) => b.name.startsWith('Paper Planes'));
+  assert.equal(before.length, 2);
   await panel.getByRole('button', { name: 'Edit' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByTestId('convert-switch').check();
-  // a read-only library cannot store its CBZs next to the originals: only the other writable libraries are offered
-  const target = dialog.getByTestId('convert-target');
-  const labels = async () => (await target.locator('option').allTextContents()).map((t) => t.trim());
-  assert.deepEqual(await labels(), ['Uploads']);
-  assert.equal(await target.inputValue(), state.uploadsLibrary);
+  await dialog.getByTestId('convert-place').getByText('Set a write folder above').waitFor();
+  await dialog.getByTestId('write-path').fill(docsWriteRoot);
+  await dialog.getByTestId('convert-place').getByText(`The CBZ files are stored in ${docsWriteRoot}/.stripwolf-converted.`).waitFor();
+  assert.equal(await dialog.getByTestId('writable-switch').isChecked(), false, 'the root stays read-only');
   await shot(page, 'library-convert');
-  // ticking "Writable" offers this library; unticking it while chosen switches back to a writable library and says so
-  const writable = dialog.getByTestId('writable-switch');
-  await writable.check();
-  assert.deepEqual(await labels(), ['This library, next to the originals', 'Uploads']);
-  await target.selectOption({ label: 'This library, next to the originals' });
-  await writable.uncheck();
-  await dialog.getByTestId('convert-target-note').getByText('the CBZ files now go to “Uploads”').waitFor();
-  assert.equal(await target.inputValue(), state.uploadsLibrary);
-  assert.deepEqual(await labels(), ['Uploads']);
   await dialog.getByRole('button', { name: 'Save' }).click();
   await dialog.waitFor({ state: 'detached' });
   const library = (await api(page, 'GET', `/api/v1/libraries/${state.docsLibrary}`)).json;
   assert.equal(library.convertToCbz, true);
-  assert.equal(library.convertTargetLibraryId, state.uploadsLibrary);
-  await panel.getByTestId('library-conversion').getByText(/to CBZ books in “Uploads”$/).waitFor();
-  // the comic PDF and EPUB become CBZ books of Uploads that supersede them; the text books stay
-  const converted = await waitFor(async () => {
-    const list = (await api(page, 'GET', `/api/v1/books?library_id=${state.uploadsLibrary}&unpaged=true`)).json.content
-      .filter((b) => b.name.startsWith('Paper Planes'));
-    return list.length === 2 && list.every((b) => b.media.status === 'READY') && list;
-  }, 'the library conversion', 120000);
-  assert.ok(converted.every((b) => b.media.mediaType === 'application/zip'));
-  assert.ok(fs.existsSync(path.join(uploadRoot, 'Paper Planes', 'Paper Planes 01.cbz')));
+  assert.equal(library.writable, false);
+  assert.equal(library.writePath, docsWriteRoot);
+  assert.ok(fs.statSync(docsWriteRoot).isDirectory(), 'the server created the write folder');
+  await panel.getByTestId('library-write-folder').waitFor();
+  await panel.getByTestId('library-conversion').getByText(`to CBZ, stored in ${docsWriteRoot} for the same books`).waitFor();
+  await shot(page, 'library-write-folder');
+  // the comic PDF and EPUB get a CBZ in the write folder; the books keep their ids and stay in Documents
+  const stored = (name) => path.join(docsWriteRoot, '.stripwolf-converted', 'Paper Planes', name);
+  await waitFor(async () => fs.existsSync(stored('Paper Planes 01.pdf.cbz')) && fs.existsSync(stored('Paper Planes 02.epub.cbz')),
+    'the library conversion', 120000);
+  const pdf = before.find((b) => b.name === 'Paper Planes 01');
+  await waitFor(async () => (await api(page, 'GET', `/api/stripwolf/v1/books/${pdf.id}/file`)).json?.converted === true, 'the stored CBZ recorded', 30000);
   assert.ok(fs.existsSync(path.join(docsRoot, 'Paper Planes', 'Paper Planes 01.pdf')), 'the original stays');
-  const left = (await api(page, 'GET', `/api/v1/books?library_id=${state.docsLibrary}&unpaged=true`)).json.content.map((b) => b.name).sort();
-  assert.deepEqual(left, [], 'the comics are superseded by their CBZs and the text books are ignored files');
-  const cbz = converted.find((b) => b.name === 'Paper Planes 01');
-  assert.equal(cbz.media.pagesCount, 8);
-  await page.goto(`/book/${cbz.id}`);
-  await page.getByText('converted by the server from a PDF, an EPUB or a solid archive').waitFor();
-  await page.getByTestId('format').getByText('Comic archive').waitFor();
+  const after = (await api(page, 'GET', `/api/v1/books?library_id=${state.docsLibrary}&unpaged=true`)).json.content
+    .filter((b) => b.name.startsWith('Paper Planes'));
+  assert.deepEqual(after.map((b) => b.id).sort(), before.map((b) => b.id).sort(), 'the same books, no copies');
+  const uploads = (await api(page, 'GET', `/api/v1/books?library_id=${state.uploadsLibrary}&unpaged=true`)).json.content;
+  assert.ok(!uploads.some((b) => b.name.startsWith('Paper Planes')), 'nothing lands in another library');
+  await page.goto(`/book/${pdf.id}`);
+  await page.getByText("stored it in the library's write folder").waitFor();
+  await shot(page, 'book-converted-in-write-folder');
   // a rescan converts nothing twice
+  const mtime = fs.statSync(stored('Paper Planes 01.pdf.cbz')).mtimeMs;
   await api(page, 'POST', `/api/v1/libraries/${state.docsLibrary}/scan`);
   await page.waitForTimeout(3000);
-  const again = (await api(page, 'GET', `/api/v1/books?library_id=${state.uploadsLibrary}&unpaged=true`)).json.content
+  assert.equal(fs.statSync(stored('Paper Planes 01.pdf.cbz')).mtimeMs, mtime);
+  const again = (await api(page, 'GET', `/api/v1/books?library_id=${state.docsLibrary}&unpaged=true`)).json.content
     .filter((b) => b.name.startsWith('Paper Planes'));
-  assert.deepEqual(again.map((b) => b.id).sort(), converted.map((b) => b.id).sort());
+  assert.deepEqual(again.map((b) => b.id).sort(), before.map((b) => b.id).sort());
 });
 
 step('live-updates', async (state) => {

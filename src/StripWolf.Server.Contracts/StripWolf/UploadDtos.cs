@@ -67,13 +67,13 @@ public sealed record BookFileStateDto
     public string BookId { get; init; } = "";
     public string LibraryId { get; init; } = "";
 
-    /// <summary>The book lives in a writable library</summary>
+    /// <summary>The server may change the book's file: it lies in its library's write folder (or the root of a writable library)</summary>
     public bool Writable { get; init; }
 
     /// <summary>The caller may upload a file that replaces this book (a new book; this one is then hidden, its file never changed)</summary>
     public bool CanReplace { get; init; }
 
-    /// <summary>The caller may delete the file (writable library, own upload or admin)</summary>
+    /// <summary>The caller may delete the file (<see cref="Writable"/>, own upload or admin)</summary>
     public bool CanDelete { get; init; }
 
     /// <summary>Id of the user who uploaded the file (null for files found by the scanner or when that user is gone)</summary>
@@ -86,9 +86,12 @@ public sealed record BookFileStateDto
     /// <summary>The live replacement of this book, when the caller can see it (this book is then hidden from lists)</summary>
     public string? SupersededBy { get; init; }
 
-    /// <summary>This book is a CBZ the server made from the book <see cref="Supersedes"/> (library option <c>convertToCbz</c>)</summary>
+    /// <summary>
+    /// The server stored a CBZ made from this book's current file in its library's write folder (library option <c>convertToCbz</c>):
+    /// pages are read from it and <c>GET books/{id}/file?format=cbz</c> sends it
+    /// </summary>
     public bool Converted { get; init; }
 }
 
-/// <summary><c>GET /api/stripwolf/v1/libraries/{id}/folders</c>: the existing series folder names of a writable library</summary>
+/// <summary><c>GET /api/stripwolf/v1/libraries/{id}/folders</c>: the existing series folder names of a library that takes uploads</summary>
 public sealed record LibraryFoldersDto(string LibraryId, IReadOnlyList<string> Folders);

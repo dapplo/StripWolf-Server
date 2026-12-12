@@ -211,18 +211,17 @@ public class SolidArchiveServerTests
     }
 
     [Fact]
-    public async Task A_solid_archive_is_converted_into_a_writable_target_and_the_cbz_takes_its_place()
+    public async Task A_solid_archive_is_converted_into_the_write_folder_and_its_book_reads_from_the_cbz()
     {
         using var server = Server();
         WriteSolidSeries(server.LibraryPath);
         var key = await UploadServer.ClaimAndKeyAsync(server);
         using var admin = server.WithApiKey(key);
-        var targetRoot = Path.Combine(server.Root, "target");
-        var target = (await LibraryAsync(admin, new { name = "Target", root = targetRoot, writable = true }))["id"]!.GetValue<string>();
-        // first without solid archives, so the reader can make progress and edit metadata that the CBZ must take over
-        var source = (await LibraryAsync(admin, new { name = "Source", root = server.LibraryPath, convertTargetLibraryId = target, convertSolidArchives = false }))["id"]!.GetValue<string>();
+        var writePath = Path.Combine(server.Root, "extra");
+        // first without solid archives, so the reader can make progress and edit metadata that must stay with the book
+        var source = (await LibraryAsync(admin, new { name = "Source", root = server.LibraryPath, writePath, convertSolidArchives = false }))["id"]!.GetValue<string>();
         await DocumentTests.SettleAsync(server);
-        Assert.Empty(Directory.GetFiles(targetRoot, "*.cbz", SearchOption.AllDirectories));
+        Assert.Empty(Directory.GetFiles(writePath, "*.cbz", SearchOption.AllDirectories));
         var original = (await BooksAsync(admin, source))["Solid 7z"]["id"]!.GetValue<string>();
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PatchAsJsonAsync($"/api/v1/books/{original}/read-progress", new { page = 3 }, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PatchAsJsonAsync($"/api/v1/books/{original}/metadata", new { title = "Edited Title", titleLock = true, isbn = "9780306406157", isbnLock = true }, Ct)).StatusCode);
@@ -230,41 +229,37 @@ public class SolidArchiveServerTests
         (await admin.PatchAsJsonAsync($"/api/v1/libraries/{source}", new { convertSolidArchives = true }, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
 
-        Assert.Equal(["Solid 7z.cbz", "Solid RAR.cbz"], Directory.GetFiles(targetRoot, "*.cbz", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
-        Assert.Empty(CachedCbzs(server)); // library conversions are books, not cache files
-        // the originals are hidden (never changed), the plain CBR stays
-        Assert.Equal(["Plain"], (await BooksAsync(admin, source)).Keys);
+        var stored = Path.Combine(writePath, ".stripwolf-converted", "Solid");
+        Assert.Equal(["Solid 7z.cb7.cbz", "Solid RAR.cbr.cbz"], Directory.GetFiles(writePath, "*.cbz", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
+        Assert.Empty(CachedCbzs(server)); // stored in the write folder, not in the cache
+        // the books stay as they were (never changed, nothing hidden), with their progress and edited metadata
+        var books = await BooksAsync(admin, source);
+        Assert.Equal(["Plain", "Solid 7z", "Solid RAR"], books.Keys.Order());
+        var book = books["Solid 7z"];
+        Assert.Equal(original, book["id"]!.GetValue<string>());
+        Assert.Equal("Edited Title", book["metadata"]!["title"]!.GetValue<string>());
+        Assert.Equal(3, book["readProgress"]!["page"]!.GetValue<int>());
         Assert.True(File.Exists(Path.Combine(server.LibraryPath, "Solid", "Solid 7z.cb7")));
-        var converted = (await BooksAsync(admin, target)).Values.Single(book => book["metadata"]!["title"]!.GetValue<string>() == "Edited Title");
-        var cbz = converted["id"]!.GetValue<string>();
-        Assert.Equal("READY", converted["media"]!["status"]!.GetValue<string>());
-        Assert.False(converted["media"]!["solid"]!.GetValue<bool>());
-        Assert.Equal(4, converted["media"]!["pagesCount"]!.GetValue<int>());
-        Assert.True(converted["metadata"]!["titleLock"]!.GetValue<bool>());
-        Assert.Equal(3, converted["readProgress"]!["page"]!.GetValue<int>());
-        var state = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{cbz}/file", Ct));
+        var state = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{original}/file", Ct));
         Assert.True(state["converted"]!.GetValue<bool>());
-        Assert.Equal(original, state["supersedes"]!.GetValue<string>());
-        await AssertPagesAsync(admin, cbz, "comic_solid.cb7");
         Assert.Equal("ready", await StateAsync(admin, original));
-        // the CBZ took the source's ISBN, but a converted copy is not a duplicate of its (hidden) source
-        Assert.Equal("9780306406157", converted["metadata"]!["isbn"]!.GetValue<string>());
-        // (the two fixtures hold the same pages, so their two CBZs are identical files: that group is a real duplicate)
+        // the pages come from the stored CBZ: they are still served when the archive itself is unreadable
+        await AssertPagesAsync(admin, original, "comic_solid.cb7");
+        Wipe(Path.Combine(server.LibraryPath, "Solid", "Solid 7z.cb7"));
+        await AssertPagesAsync(admin, original, "comic_solid.cb7");
+        // one book, one ISBN: no duplicate of itself
         var groups = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/duplicates", Ct)))["content"]!.AsArray();
         Assert.DoesNotContain(groups, g => g!["reason"]!.GetValue<string>() == "ISBN");
-        Assert.DoesNotContain(groups.SelectMany(g => g!["books"]!.AsArray()), b => b!["id"]!.GetValue<string>() == original);
-        Assert.All(groups.SelectMany(g => g!["books"]!.AsArray()), b => Assert.True(b!["converted"]!.GetValue<bool>()));
 
-        // a changed source is converted again into the same CBZ book
-        var cbzFile = Path.Combine(targetRoot, "Solid", "Solid 7z.cbz");
+        // a changed source is converted again into the same file, for the same book
+        var cbzFile = Path.Combine(stored, "Solid RAR.cbr.cbz");
         var before = File.GetLastWriteTimeUtc(cbzFile);
-        var sourceFile = Path.Combine(server.LibraryPath, "Solid", "Solid 7z.cb7");
+        var sourceFile = Path.Combine(server.LibraryPath, "Solid", "Solid RAR.cbr");
         File.SetLastWriteTimeUtc(sourceFile, File.GetLastWriteTimeUtc(sourceFile).AddMinutes(1));
         (await admin.PostAsync($"/api/v1/libraries/{source}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         Assert.NotEqual(before, File.GetLastWriteTimeUtc(cbzFile));
-        var again = (await BooksAsync(admin, target)).Values.Single(book => book["metadata"]!["title"]!.GetValue<string>() == "Edited Title");
-        Assert.Equal(cbz, again["id"]!.GetValue<string>());
+        Assert.Equal(books["Solid RAR"]["id"]!.GetValue<string>(), (await BooksAsync(admin, source))["Solid RAR"]["id"]!.GetValue<string>());
     }
 
     [Fact]

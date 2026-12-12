@@ -44,8 +44,8 @@ public sealed record DuplicateChoiceDto(string Reason, string Key, string KeptBo
 /// <param name="IsbnSource">Where the ISBN came from (<c>BookMetadataDto.isbnSource</c>), null without one</param>
 /// <param name="ReadPage">The caller's read progress: the page, null when not started</param>
 /// <param name="Completed">The caller has read the book</param>
-/// <param name="Writable">Its library is writable (the server may delete the file)</param>
-/// <param name="Converted">A CBZ the server made from a PDF, EPUB or solid archive (<c>convertToCbz</c>); its source is never in a group</param>
+/// <param name="Writable">The server may delete the file: it lies in its library's write folder, or the library is writable</param>
+/// <param name="Converted">The server stored a CBZ made from this book in its library's write folder (<c>convertToCbz</c>); deleting the book deletes that CBZ too</param>
 public sealed record DuplicateBookDto(
     string Id,
     string SeriesId,

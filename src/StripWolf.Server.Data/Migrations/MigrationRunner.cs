@@ -44,6 +44,7 @@ internal static class MigrationRunner
         session.Exec(M0001Initial.ConversionHistorySql);
         session.Exec(M0001Initial.PendingTaskSql);
         session.Exec(M0001Initial.DuplicateChoiceSql);
+        M0001Initial.PatchPreRelease(session);
         return current;
     }
 }

@@ -166,7 +166,8 @@ public sealed class DuplicateRepository(Database database)
             using var command = session.NewCommand($"""
                 WITH m AS MATERIALIZED ({members}), {GroupsCte},
                      d AS MATERIALIZED (SELECT g.reason, g.key, {KeptOfGroup} AS kept FROM g)
-                SELECT m.reason, m.key, b.id, l.name, b.url, {IgnoreSql.RelativePath("b", "l")}, b.file_size, md.media_type, kb.url, l.writable
+                SELECT m.reason, m.key, b.id, l.name, b.url, {IgnoreSql.RelativePath("b", "l")}, b.file_size, md.media_type, kb.url,
+                    (l.writable OR (l.write_path IS NOT NULL AND substr(b.url, 1, length(l.write_path) + 1) = l.write_path || '/'))
                 FROM m JOIN d ON d.reason = m.reason AND d.key = m.key AND d.kept IS NOT NULL
                     JOIN book b ON b.id = m.id JOIN library l ON l.id = b.library_id JOIN media md ON md.book_id = b.id
                     JOIN book kb ON kb.id = d.kept
@@ -204,8 +205,9 @@ public sealed class DuplicateRepository(Database database)
         var visible = $"b.deleted_date IS NULL AND {AccessSql.Books(access, p)} AND {SupersedeSql.ListedFor(access, p)}";
         const string Columns = """
             b.id, b.series_id, b.library_id, l.name, sm.title, bm.title, bm.number, b.file_size, md.media_type, b.url, md.page_count, bm.isbn,
-            bm.isbn_source, r.page, r.completed, l.name COLLATE NOCASE, sm.title_sort_key, bm.number_sort, l.writable,
-            b.converted_from_book_id IS NOT NULL
+            bm.isbn_source, r.page, r.completed, l.name COLLATE NOCASE, sm.title_sort_key, bm.number_sort,
+            (l.writable OR (l.write_path IS NOT NULL AND substr(b.url, 1, length(l.write_path) + 1) = l.write_path || '/')),
+            b.converted_file IS NOT NULL
             """;
         var rel = IgnoreSql.RelativePath("b", "l");
         var from = $"""
@@ -274,6 +276,6 @@ public sealed class DuplicateRepository(Database database)
 /// <param name="Size">File size in bytes</param>
 /// <param name="Format">CBZ, CBR, PDF ...</param>
 /// <param name="KeptPath">The full path of the copy that is kept</param>
-/// <param name="Writable">Its library is writable</param>
+/// <param name="Writable">The server may delete the file: it lies in its library's write folder, or the library is writable</param>
 public sealed record DuplicateCleanupRow(string Reason, string Key, string BookId, string LibraryName, string Path, string RelativePath, long Size,
     string Format, string KeptPath, bool Writable);

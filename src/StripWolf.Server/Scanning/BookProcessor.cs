@@ -46,7 +46,7 @@ public sealed class BookProcessor(
     /// </summary>
     public async Task<BookProcessResult> ProcessAsync(BookFileInfo book, LibraryDto library, CancellationToken cancellationToken, bool hash = false)
     {
-        var path = LibraryRoots.ResolveBookPath(book.Url, library.Root);
+        var path = LibraryRoots.ResolveBookPath(book.Url, library);
         BookAnalysis analysis;
         if (path is null)
         {
@@ -230,7 +230,7 @@ public sealed class BookProcessor(
     /// <summary>Computes and stores the XXH128 hash of a book file</summary>
     public async Task HashAsync(BookFileInfo book, LibraryDto library, CancellationToken cancellationToken)
     {
-        if (LibraryRoots.ResolveBookPath(book.Url, library.Root) is { } path)
+        if (LibraryRoots.ResolveBookPath(book.Url, library) is { } path)
         {
             await HashAsync(book, path, cancellationToken);
         }

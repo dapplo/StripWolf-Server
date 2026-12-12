@@ -34,10 +34,22 @@ public sealed class DatabaseTests
             await second.DisposeAsync();
             await using var third = await Database.OpenAsync(new DatabaseOptions { DataPath = folder }, Ct);
             var history = new StripWolf.Server.Data.Repositories.ConversionHistoryRepository(third);
-            await history.AddAsync(new(0, default, "b1", "Saga 1", libraryId, "PDF", "SCAN", "CACHE", null, null, null, 3, 10, 1.25, null), Ct);
+            await history.AddAsync(new(0, default, "b1", "Saga 1", libraryId, "PDF", "SCAN", "CACHE", null, 3, 10, 1.25, null), Ct);
             var page = await history.ListAsync([libraryId], null, 10, Ct);
             Assert.Equal("Saga 1", Assert.Single(page.Content).BookName);
             Assert.Empty((await history.ListAsync(["other"], null, 10, Ct)).Content);
+
+            // a pre-release database from before the write folder: the new columns are added, the old conversion column is let be
+            await third.WriteAsync(session => session.Exec("""
+                ALTER TABLE library DROP COLUMN write_path;
+                ALTER TABLE book DROP COLUMN converted_file;
+                ALTER TABLE book ADD COLUMN converted_from_book_id TEXT NULL;
+                """), Ct);
+            await third.DisposeAsync();
+            await using var fourth = await Database.OpenAsync(new DatabaseOptions { DataPath = folder }, Ct);
+            var libraries = new StripWolf.Server.Data.Repositories.LibraryRepository(fourth);
+            await libraries.UpdateAsync(libraryId, new() { WritePath = new("/extra") }, Ct);
+            Assert.Equal("/extra", (await libraries.GetAsync(libraryId, LibraryAccess.All, Ct))!.WritePath);
 
         }
         finally

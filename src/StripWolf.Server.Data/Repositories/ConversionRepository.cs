@@ -11,13 +11,13 @@ public sealed record ConversionCandidate(string BookId, string SeriesId, string 
 /// <param name="LibraryCbz">A live CBZ made from its current file state exists (a library conversion)</param>
 public sealed record ConvertibleBook(string BookId, long FileSize, DateTime FileLastModified, string MediaType, string? ContentKind, bool Solid, bool LibraryCbz);
 
-/// <summary>The live CBZ a library conversion made from a book</summary>
-public sealed record ConvertedBook(string BookId, string LibraryId, string Url, string? Stamp);
+/// <summary>The CBZ a library conversion stored for a book (<c>book.converted_file</c>) and the file state it was made from</summary>
+public sealed record StoredConversion(string File, string? Stamp);
 
 /// <summary>
-/// The book-side records of library conversions (<c>convertToCbz</c>): which CBZ was made from which PDF/EPUB/solid archive and from which state of
-/// its file (<c>book.converted_from_book_id</c>, <c>converted_source_stamp</c>). The CBZ supersedes its source exactly like an
-/// uploaded replacement (<c>supersedes_book_id</c>). The repository never touches files.
+/// The book-side records of library conversions (<c>convertToCbz</c>): the CBZ stored in the library's write folder for a
+/// PDF/EPUB/solid archive and the state of the book's file it was made from (<c>book.converted_file</c>, <c>converted_source_stamp</c>).
+/// The CBZ belongs to the book (same id, read progress, metadata): it is never a book of its own. The repository never touches files.
 /// </summary>
 public sealed class ConversionRepository(Database database)
 {
@@ -25,21 +25,19 @@ public sealed class ConversionRepository(Database database)
 
     /// <summary>
     /// READY PDFs and comic EPUBs (text PDFs with <c>$text</c>, solid archives with <c>$solid</c>) of library <c>$l</c>, not deleted,
-    /// not ignored, not a CBZ made by a conversion and not superseded by an upload (aliases b, md)
+    /// not ignored and not superseded by an upload (aliases b, md)
     /// </summary>
     private const string Convertible = """
-        b.library_id = $l AND b.deleted_date IS NULL AND b.ignored_reason IS NULL AND b.converted_from_book_id IS NULL AND md.status = 'READY'
+        b.library_id = $l AND b.deleted_date IS NULL AND b.ignored_reason IS NULL AND md.status = 'READY'
           AND md.page_count > 0
           AND (md.media_type = 'application/epub+zip' AND md.content_kind = 'COMIC'
                OR md.media_type = 'application/pdf' AND (COALESCE(md.content_kind, 'UNKNOWN') <> 'TEXT' OR $text)
                OR md.solid = 1 AND $solid)
-          AND NOT EXISTS (SELECT 1 FROM book r WHERE r.supersedes_book_id = b.id AND r.deleted_date IS NULL
-                          AND (r.converted_from_book_id IS NULL OR r.converted_from_book_id <> b.id))
+          AND NOT EXISTS (SELECT 1 FROM book r WHERE r.supersedes_book_id = b.id AND r.deleted_date IS NULL)
         """;
 
-    /// <summary>A live CBZ made from the current file state of book b exists</summary>
-    private const string HasLibraryCbz =
-        $"EXISTS (SELECT 1 FROM book c WHERE c.converted_from_book_id = b.id AND c.deleted_date IS NULL AND c.converted_source_stamp = {Stamp})";
+    /// <summary>A CBZ made from the current file state of book b is recorded (the file itself is not checked)</summary>
+    private const string HasLibraryCbz = $"(b.converted_file IS NOT NULL AND b.converted_source_stamp = {Stamp})";
 
     /// <summary>
     /// READY PDFs and comic EPUBs (and text PDFs with <paramref name="includeText"/>; text EPUBs never; solid RAR/7z archives with
@@ -102,42 +100,48 @@ public sealed class ConversionRepository(Database database)
         }, cancellationToken);
     }
 
-    /// <summary>The live (not deleted) CBZ made from a book, or null</summary>
-    public Task<ConvertedBook?> FindConvertedAsync(string sourceBookId, CancellationToken cancellationToken = default)
+    /// <summary>The CBZ recorded for a book (made from its current file or an earlier state), or null</summary>
+    public Task<StoredConversion?> GetStoredAsync(string bookId, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
-            var command = session.Command("""
-                SELECT id, library_id, url, converted_source_stamp FROM book
-                WHERE converted_from_book_id = $s AND deleted_date IS NULL ORDER BY id LIMIT 1
-                """);
-            command.P("$s", sourceBookId);
+            var command = session.Command("SELECT converted_file, converted_source_stamp FROM book WHERE id = $b AND converted_file IS NOT NULL");
+            command.P("$b", bookId);
             using var reader = command.ExecuteReader();
-            return reader.Read() ? new ConvertedBook(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.StrOrNull(3)) : null;
+            return reader.Read() ? new StoredConversion(reader.GetString(0), reader.StrOrNull(1)) : null;
         }, cancellationToken);
     }
 
     /// <summary>
-    /// Records that <paramref name="bookId"/> (a CBZ registered by a scan of its file) was converted from <paramref name="sourceBookId"/>
-    /// in the state <paramref name="stamp"/>: the CBZ supersedes the source (hidden while the CBZ lives) and takes its place like an
-    /// uploaded replacement (<see cref="UploadRepository.CarryOver"/>). False when the CBZ's book is gone.
+    /// Records that the CBZ <paramref name="file"/> (in the library's write folder) was made from <paramref name="bookId"/> in the
+    /// state <paramref name="stamp"/>; from now on the book's pages and its <c>?format=cbz</c> download come from it. False when the
+    /// book is gone.
     /// </summary>
-    public Task<bool> RecordAsync(string bookId, string sourceBookId, string stamp, int pageCount, CancellationToken cancellationToken = default)
+    public Task<bool> RecordAsync(string bookId, string file, string stamp, CancellationToken cancellationToken = default)
     {
         return database.WriteAsync(session =>
         {
-            var now = session.Now();
             var update = session.Command("""
-                UPDATE book SET converted_from_book_id = $s, converted_source_stamp = $stamp, supersedes_book_id = $s, last_modified_date = $now
-                WHERE id = $b AND id <> $s
+                UPDATE book SET converted_file = $f, converted_source_stamp = $stamp, last_modified_date = $now WHERE id = $b
                 """);
-            update.P("$s", sourceBookId).P("$stamp", stamp).P("$now", now).P("$b", bookId);
+            update.P("$f", file).P("$stamp", stamp).P("$now", session.Now()).P("$b", bookId);
             if (update.ExecuteNonQuery() == 0)
             {
                 return false;
             }
             Writes.Log(session, ChangeKind.Book, bookId);
-            UploadRepository.CarryOver(session, bookId, sourceBookId, pageCount, now);
+            return true;
+        }, cancellationToken);
+    }
+
+    /// <summary>Forgets the CBZ recorded for a book (its file was deleted)</summary>
+    public Task ClearAsync(string bookId, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var update = session.Command("UPDATE book SET converted_file = NULL, converted_source_stamp = NULL WHERE id = $b");
+            update.P("$b", bookId);
+            update.ExecuteNonQuery();
             return true;
         }, cancellationToken);
     }

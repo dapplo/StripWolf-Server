@@ -46,7 +46,7 @@
                 <p class="muted">@Text.ConversionIdle</p>
             }
             <p class="muted small" data-testid="conversion-waiting">@Text.ConversionWaiting(_overview.Waiting)</p>
-            @* only once something uses the cache: CBZs stored as books (a library's conversion target) never do *@
+            @* only once something uses the cache: CBZs stored in a library's write folder never do *@
             @if (_overview.CacheBytes > 0 || _overview.PinnedBytes > 0)
             {
                 <dl class="meta conv-cache" data-testid="conversion-cache">
@@ -121,14 +121,7 @@
                                 {
                                     <span class="small conv-target" data-testid="conversion-history-destination">
                                         →
-                                        @if (entry.TargetBookId is { } target)
-                                        {
-                                            <a href="@($"book/{target}")">@Text.ConversionDestination(entry.Destination, entry.TargetLibraryName, entry.TargetFile)</a>
-                                        }
-                                        else
-                                        {
-                                            @Text.ConversionDestination(entry.Destination, entry.TargetLibraryName, entry.TargetFile)
-                                        }
+                                        @Text.ConversionDestination(entry.Destination, entry.TargetFile)
                                     </span>
                                 }
                             </span>
