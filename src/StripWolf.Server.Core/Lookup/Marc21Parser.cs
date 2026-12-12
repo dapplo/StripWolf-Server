@@ -5,17 +5,19 @@ using StripWolf.Server.Core.Metadata;
 namespace StripWolf.Server.Core.Lookup;
 
 /// <summary>
-/// Reads the answer of the Deutsche Nationalbibliothek's SRU interface (<c>recordSchema=MARC21-xml</c>) into a <see cref="BookRecord"/>.
+/// Reads a MARC 21 (MARCXML, "slim" schema) SRU answer into a <see cref="BookRecord"/>: the Deutsche Nationalbibliothek's
+/// (<c>recordSchema=MARC21-xml</c>) and the Library of Congress' (<c>recordSchema=marcxml</c>).
 /// The fields used (MARC 21 bibliographic, as the DNB catalogues comic albums), see docs/isbn-lookup.md:
 /// <list type="bullet">
 /// <item>245 title: <c>$a</c>, or with a part (<c>$n</c> number, <c>$p</c> name) <c>$p</c> as the title and <c>$a</c> as the series</item>
 /// <item>490 / 830 / 800 <c>$a</c>/<c>$t</c> + <c>$v</c>, 773 <c>$t</c> + <c>$q</c>: series and volume number</item>
 /// <item>264 (else 260) <c>$b</c> publisher, <c>$c</c> year (else 008/07-10)</item>
 /// <item>041 <c>$a</c> (else 008/35-37) language; 520 <c>$a</c> summary</item>
-/// <item>100 / 700 <c>$a</c> name with the relator code <c>$4</c> or term <c>$e</c> as the role; 001 the record id (link to d-nb.info)</item>
+/// <item>100 / 700 <c>$a</c> name with the relator code <c>$4</c> or term <c>$e</c> as the role</item>
+/// <item>the link: DNB 001 (the record id, d-nb.info), LoC 010 <c>$a</c> (the LCCN, lccn.loc.gov)</item>
 /// </list>
 /// </summary>
-public static class DnbMarcParser
+public static class Marc21Parser
 {
     private static readonly XNamespace Marc = "http://www.loc.gov/MARC21/slim";
 
@@ -23,7 +25,7 @@ public static class DnbMarcParser
     /// The record of <paramref name="isbn"/> (ISBN-13 digits) in an SRU answer: the first one that lists this ISBN in field 020, else
     /// the first one; null when the answer has no record. Throws <see cref="XmlException"/> on malformed XML.
     /// </summary>
-    public static BookRecord? Parse(Stream xml, string isbn)
+    public static BookRecord? Parse(Stream xml, string isbn, string source = LookupSources.Dnb)
     {
         var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, IgnoreComments = true, MaxCharactersInDocument = 20_000_000 };
         using var reader = XmlReader.Create(xml, settings);
@@ -35,7 +37,7 @@ public static class DnbMarcParser
         }
         var record = records.FirstOrDefault(r => Fields(r, "020").SelectMany(f => Subfields(f, 'a').Concat(Subfields(f, '9'))).Any(v => Isbn.Normalize(IsbnPart(v)) == isbn))
             ?? records[0];
-        return Map(record);
+        return Map(record, source);
     }
 
     /// <summary>The ISBN at the start of a 020 value ("978-3-95839-223-0 Festeinband")</summary>
@@ -49,15 +51,15 @@ public static class DnbMarcParser
         return value[..end];
     }
 
-    private static BookRecord Map(XElement record)
+    private static BookRecord Map(XElement record, string source)
     {
         var title245 = Fields(record, "245").FirstOrDefault();
         string? title = null, series = null, number = null;
         if (title245 is not null)
         {
-            var main = BookRecords.Clean(Subfields(title245, 'a').FirstOrDefault());
+            var main = BookRecords.TrimPeriod(BookRecords.Clean(Subfields(title245, 'a').FirstOrDefault()));
             var partNumber = Subfields(title245, 'n').LastOrDefault();
-            var partName = BookRecords.Clean(Subfields(title245, 'p').LastOrDefault());
+            var partName = BookRecords.TrimPeriod(BookRecords.Clean(Subfields(title245, 'p').LastOrDefault()));
             if (partName is not null || partNumber is not null)
             {
                 series = main;
@@ -75,7 +77,7 @@ public static class DnbMarcParser
             {
                 foreach (var field in Fields(record, tag))
                 {
-                    var name = BookRecords.Clean(Subfields(field, nameCode).FirstOrDefault());
+                    var name = BookRecords.TrimPeriod(BookRecords.Clean(Subfields(field, nameCode).FirstOrDefault()));
                     var volume = Subfields(field, numberCode).FirstOrDefault();
                     if (name is not null && volume is null && tag == "490")
                     {
@@ -84,7 +86,7 @@ public static class DnbMarcParser
                         if (semicolon > 0)
                         {
                             volume = name[(semicolon + 1)..];
-                            name = BookRecords.Clean(name[..semicolon]);
+                            name = BookRecords.TrimPeriod(BookRecords.Clean(name[..semicolon]));
                         }
                     }
                     if (name is null)
@@ -147,10 +149,9 @@ public static class DnbMarcParser
             }
         }
 
-        var id = ControlField(record, "001");
         return new BookRecord
         {
-            Source = LookupSources.Dnb,
+            Source = source,
             Title = title,
             Series = series,
             Number = number,
@@ -159,8 +160,20 @@ public static class DnbMarcParser
             Summary = summary,
             Language = language,
             Authors = authors,
-            Url = id is not null && id.All(c => char.IsAsciiLetterOrDigit(c) || c == '-') ? "https://d-nb.info/" + id : null,
+            Url = Link(record, source),
         };
+    }
+
+    /// <summary>The record's page: DNB by its id (001), LoC by its LCCN (010 $a, "  2019012345" or "sn 85012345")</summary>
+    private static string? Link(XElement record, string source)
+    {
+        if (source == LookupSources.Loc)
+        {
+            var lccn = Fields(record, "010").SelectMany(f => Subfields(f, 'a')).FirstOrDefault()?.Replace(" ", "", StringComparison.Ordinal);
+            return lccn is { Length: > 0 and <= 20 } && lccn.All(char.IsAsciiLetterOrDigit) ? "https://lccn.loc.gov/" + lccn : null;
+        }
+        var id = ControlField(record, "001");
+        return source == LookupSources.Dnb && id is { Length: > 0 and <= 40 } && id.All(c => char.IsAsciiLetterOrDigit(c) || c == '-') ? "https://d-nb.info/" + id : null;
     }
 
     /// <summary>A MARC relator code as a Komga author role, or null for roles Komga has none for</summary>

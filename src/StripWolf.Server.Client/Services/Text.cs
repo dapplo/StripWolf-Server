@@ -424,9 +424,9 @@ public static class Text
     public const string ImportBarcodeIsbn = "ISBN from the barcode on the back cover";
     public const string ImportBarcodeIsbnHint = "Books without an ISBN in their ComicInfo.xml get the one printed as a barcode on their last page. Runs in the background after scans and conversions, one book at a time.";
     public const string LookupIsbnMetadata = "Fill in book details by ISBN (online)";
-    public const string LookupIsbnMetadataHint = "Books with an ISBN get their empty details (title, summary, number, date, authors, the series' publisher and language) from the Deutsche Nationalbibliothek, Open Library and Google Books. Sends only the ISBNs; details from ComicInfo.xml and your edits always win. Runs in the background.";
+    public const string LookupIsbnMetadataHint = "Books with an ISBN get their empty details (title, summary, number, date, authors, the series' publisher and language) from the national library of the ISBN's country (Germany, France, the US), Open Library and Google Books. Sends only the ISBNs; details from ComicInfo.xml and your edits always win. Runs in the background.";
     public const string LookupIsbn = "Fill in by ISBN";
-    public const string LookupIsbnHint = "Fill the empty details of this book from the Deutsche Nationalbibliothek, Open Library and Google Books by its ISBN. Details that are already there stay.";
+    public const string LookupIsbnHint = "Fill the empty details of this book by its ISBN from the national library of its country (Germany, France, the US), Open Library and Google Books. Details that are already there stay.";
 
     /// <summary>The toast after looking up one book by its ISBN</summary>
     public static string IsbnLookupResult(string? result, IReadOnlyList<string> fields) => result switch

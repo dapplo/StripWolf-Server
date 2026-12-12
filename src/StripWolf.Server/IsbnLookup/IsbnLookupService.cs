@@ -36,6 +36,8 @@ public sealed class IsbnLookupService(
     private static readonly IReadOnlyDictionary<string, string> LinkLabels = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         [LookupSources.Dnb] = "Deutsche Nationalbibliothek",
+        [LookupSources.Bnf] = "Bibliothèque nationale de France",
+        [LookupSources.Loc] = "Library of Congress",
         [LookupSources.OpenLibrary] = "Open Library",
         [LookupSources.GoogleBooks] = "Google Books",
     };
@@ -54,7 +56,7 @@ public sealed class IsbnLookupService(
     public async Task RunAsync(string libraryId, CancellationToken cancellationToken)
     {
         var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);
-        if (library is not { LookupIsbnMetadata: true } || catalogues.Sources.Count == 0)
+        if (library is not { LookupIsbnMetadata: true } || catalogues.Groups.InUse.Count == 0)
         {
             return;
         }
@@ -76,7 +78,7 @@ public sealed class IsbnLookupService(
                     queue.Enqueue(new LookupIsbnTask(libraryId));
                     return;
                 }
-                if (catalogues.Sources.All(source => catalogues.BlockedUntil(source) is not null))
+                if (catalogues.Groups.InUse.All(source => catalogues.BlockedUntil(source) is not null))
                 {
                     logger.LogInformation("ISBN lookup of library {Library} stopped after {Done} books: every catalogue asked to slow down", library.Name, done);
                     return;
@@ -113,7 +115,7 @@ public sealed class IsbnLookupService(
         var (isbn, name, libraryId) = book;
         var records = new List<BookRecord>();
         var failed = false;
-        foreach (var source in catalogues.Sources)
+        foreach (var source in catalogues.SourcesFor(isbn))
         {
             if (Complete(records))
             {

@@ -47,6 +47,16 @@ public class IsbnLookupServerTests
                         ? BookLookupParserTests.DnbAnswer()
                         : """<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"><numberOfRecords>0</numberOfRecords></searchRetrieveResponse>""";
                     break;
+                case "catalogue.bnf.fr":
+                    body = query.Contains(NationalLibraryParserTests.FrenchIsbn, StringComparison.Ordinal)
+                        ? NationalLibraryParserTests.BnfAnswer()
+                        : """<srw:searchRetrieveResponse xmlns:srw="http://www.loc.gov/zing/srw/"><srw:numberOfRecords>0</srw:numberOfRecords></srw:searchRetrieveResponse>""";
+                    break;
+                case "lx2.loc.gov":
+                    body = query.Contains(NationalLibraryParserTests.EnglishIsbn, StringComparison.Ordinal)
+                        ? NationalLibraryParserTests.LocAnswer()
+                        : """<zs:searchRetrieveResponse xmlns:zs="http://www.loc.gov/zing/srw/"><zs:numberOfRecords>0</zs:numberOfRecords></zs:searchRetrieveResponse>""";
+                    break;
                 case "openlibrary.org":
                     body = query.Contains(Known, StringComparison.Ordinal) ? BookLookupParserTests.OpenLibraryAnswer() : "{}";
                     break;
@@ -195,6 +205,48 @@ public class IsbnLookupServerTests
         Assert.Contains("isbnLookup", capabilities["features"]!.AsArray().Select(f => f!.GetValue<string>()));
         var stats = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/libraries/stats", Ct))).AsArray();
         Assert.All(stats, s => Assert.Equal(0, s!["booksIsbnLookupPendingCount"]!.GetValue<int>()));
+    }
+
+    [Fact]
+    public async Task Each_isbn_asks_the_national_library_of_its_country()
+    {
+        var fake = new FakeCatalogues();
+        using var server = Server(fake);
+        // the Dutch group asks only Google Books here (configured), the others keep their built-in lists
+        server.Settings["StripWolf:IsbnLookup:SourcesByGroup:97890:0"] = "GOOGLEBOOKS";
+        const string dutch = "9789024566211";
+        WriteComic(Path.Combine(server.LibraryPath, "Dragonniers", "Dragonniers 01.cbz"), NationalLibraryParserTests.FrenchIsbn);
+        WriteComic(Path.Combine(server.LibraryPath, "Saga", "Saga 01.cbz"), NationalLibraryParserTests.EnglishIsbn);
+        WriteComic(Path.Combine(server.LibraryPath, "Suske", "Suske 01.cbz"), dutch);
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        using (var created = await admin.PostAsJsonAsync("/api/v1/libraries",
+            new { name = "Comics", root = server.LibraryPath, importBarcodeIsbn = false, lookupIsbnMetadata = true }, Ct))
+        {
+            created.EnsureSuccessStatusCode();
+        }
+        await DocumentTests.SettleAsync(server);
+
+        var books = await BooksAsync(admin);
+        var french = books["Dragonniers 01"]["metadata"]!;
+        Assert.Equal("Jaïna", french["title"]!.GetValue<string>());
+        Assert.Equal("Les dragonnières partent en chasse.", french["summary"]!.GetValue<string>());
+        Assert.Equal(["Jean-Luc Istin/writer", "Ange/penciller"],
+            french["authors"]!.AsArray().Select(a => a!["name"]!.GetValue<string>() + "/" + a["role"]!.GetValue<string>()));
+        Assert.Equal("Bibliothèque nationale de France", french["links"]![0]!["label"]!.GetValue<string>());
+        var english = books["Saga 01"]["metadata"]!;
+        Assert.Equal("Saga 1", english["title"]!.GetValue<string>());
+        Assert.Equal("Library of Congress", english["links"]![0]!["label"]!.GetValue<string>());
+        Assert.Equal("https://lccn.loc.gov/2012277012", english["links"]![0]!["url"]!.GetValue<string>());
+
+        // nobody asked the DNB; the BnF only about the French ISBN, the LoC only about the English one
+        Assert.DoesNotContain(fake.Requests, r => r.Host == "services.dnb.de");
+        Assert.Equal(1, fake.Requests.Count(r => r.Host == "catalogue.bnf.fr"));
+        Assert.Equal(1, fake.Count("catalogue.bnf.fr", NationalLibraryParserTests.FrenchIsbn));
+        Assert.Equal(1, fake.Requests.Count(r => r.Host == "lx2.loc.gov"));
+        Assert.Equal(1, fake.Count("lx2.loc.gov", NationalLibraryParserTests.EnglishIsbn));
+        // the Dutch ISBN went to Google Books alone
+        Assert.Equal(1, fake.Count("www.googleapis.com", dutch));
+        Assert.Equal(0, fake.Count("openlibrary.org", dutch));
     }
 
     [Fact]

@@ -72,7 +72,7 @@ public static class StripWolfFeatures
 /// <c>NONE</c> (no catalogue knew it), <c>FAILED</c> (a catalogue could not be asked; tried again later), or null when the book has no ISBN</param>
 /// <param name="Fields">The filled fields: <c>title</c>, <c>summary</c>, <c>number</c>, <c>releaseDate</c>, <c>authors</c>, <c>links</c>,
 /// <c>seriesPublisher</c>, <c>seriesLanguage</c></param>
-/// <param name="Sources">The catalogues that knew the ISBN: <c>DNB</c>, <c>OPENLIBRARY</c>, <c>GOOGLEBOOKS</c></param>
+/// <param name="Sources">The catalogues that knew the ISBN: <c>DNB</c>, <c>BNF</c>, <c>LOC</c>, <c>OPENLIBRARY</c>, <c>GOOGLEBOOKS</c></param>
 public sealed record IsbnLookupResultDto(string? Result, IReadOnlyList<string> Fields, IReadOnlyList<string> Sources);
 
 /// <summary>

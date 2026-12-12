@@ -50,8 +50,9 @@ public enum CatalogueOutcome
 public sealed record CatalogueAnswer(CatalogueOutcome Outcome, BookRecord? Record = null, DateTimeOffset? RetryAfter = null);
 
 /// <summary>
-/// Asks one catalogue about one ISBN (docs/isbn-lookup.md): Deutsche Nationalbibliothek (SRU, MARC21-xml), Open Library (Books API)
-/// or Google Books (volumes API). One request at a time per catalogue, at least <see cref="IsbnLookupSettings.RequestIntervalMilliseconds"/>
+/// Asks one catalogue about one ISBN (docs/isbn-lookup.md): Deutsche Nationalbibliothek (SRU, MARC21-xml), Bibliothèque nationale
+/// de France (SRU, UNIMARC), Library of Congress (SRU, MARCXML), Open Library (Books API) or Google Books (volumes API). Which ones,
+/// and in which order, depends on the ISBN's registration group (<see cref="IsbnSourceGroups"/>). One request at a time per catalogue, at least <see cref="IsbnLookupSettings.RequestIntervalMilliseconds"/>
 /// apart; a catalogue that answered 429 or 503 is not asked again before its Retry-After (at least a minute). Answers are bounded
 /// (<see cref="MaxAnswerBytes"/>) and parsed without DTDs or reflection. The User-Agent names the server and, when configured, a
 /// contact address (Open Library asks for one); nothing else about the server or its users is sent, only the ISBN.
@@ -76,23 +77,42 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
         public DateTimeOffset BlockedUntil;
     }
 
-    private IReadOnlyList<string>? _configured;
+    private IsbnSourceGroups? _groups;
 
-    /// <summary>The configured catalogues in their order (unknown names left out, logged once)</summary>
-    public IReadOnlyList<string> Sources => _configured ??= Configured();
+    /// <summary>The configured catalogue lists by ISBN registration group (unknown names left out, logged once)</summary>
+    public IsbnSourceGroups Groups => _groups ??= Configured();
 
-    private List<string> Configured()
+    /// <summary>The catalogues to ask about <paramref name="isbn"/>, in order</summary>
+    public IReadOnlyList<string> SourcesFor(string isbn) => Groups.For(isbn);
+
+    private IsbnSourceGroups Configured()
     {
-        if (_settings.Sources.Count == 0)
+        var fallback = _settings.Sources.Count == 0 ? LookupSources.Default : Known(_settings.Sources, "Sources");
+        var overrides = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        foreach (var (prefix, sources) in _settings.SourcesByGroup)
         {
-            return [.. LookupSources.Default];
+            if (IsbnSourceGroups.NormalizePrefix(prefix) is null)
+            {
+                logger.LogWarning("Ignoring StripWolf:IsbnLookup:SourcesByGroup:{Prefix}: not an ISBN prefix (like 9783 or 978-3)", prefix);
+                continue;
+            }
+            overrides[prefix] = Known(sources, "SourcesByGroup:" + prefix);
         }
+        return new IsbnSourceGroups(fallback, overrides);
+    }
+
+    private List<string> Known(IEnumerable<string> values, string key)
+    {
         var list = new List<string>();
-        foreach (var value in _settings.Sources)
+        foreach (var value in values)
         {
+            if (string.Equals(value?.Trim(), "NONE", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
             if (LookupSources.Parse(value) is not { } source)
             {
-                logger.LogWarning("Unknown ISBN lookup source {Source} in StripWolf:IsbnLookup:Sources (known: DNB, OPENLIBRARY, GOOGLEBOOKS)", value);
+                logger.LogWarning("Unknown ISBN lookup source {Source} in StripWolf:IsbnLookup:{Key} (known: {Known})", value, key, string.Join(", ", LookupSources.All));
             }
             else if (!list.Contains(source))
             {
@@ -159,6 +179,9 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
     private string? Url(string source, string isbn) => source switch
     {
         LookupSources.Dnb => $"https://services.dnb.de/sru/dnb?version=1.1&operation=searchRetrieve&query=num%3D{isbn}&recordSchema=MARC21-xml&maximumRecords=5",
+        LookupSources.Bnf => $"https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&query=bib.isbn%20all%20%22{isbn}%22&recordSchema=unimarcxchange&maximumRecords=5",
+        // the Library of Congress serves SRU over plain HTTP only (port 210): only the ISBN is sent, the answer is parsed as untrusted
+        LookupSources.Loc => $"http://lx2.loc.gov:210/LCDB?version=1.1&operation=searchRetrieve&query=bath.isbn%3D{isbn}&recordSchema=marcxml&maximumRecords=5",
         LookupSources.OpenLibrary => $"https://openlibrary.org/api/books?bibkeys=ISBN:{isbn}&jscmd=data&format=json",
         LookupSources.GoogleBooks => $"https://www.googleapis.com/books/v1/volumes?q=isbn:{isbn}&maxResults=5"
             + (string.IsNullOrWhiteSpace(_settings.GoogleBooksApiKey) ? "" : "&key=" + Uri.EscapeDataString(_settings.GoogleBooksApiKey.Trim())),
@@ -173,7 +196,7 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.TryAddWithoutValidation("User-Agent", UserAgent());
-            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(source == LookupSources.Dnb ? "application/xml" : "application/json"));
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(source is LookupSources.Dnb or LookupSources.Bnf or LookupSources.Loc ? "application/xml" : "application/json"));
             using var response = await transport.Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
             if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable
                 || (source == LookupSources.GoogleBooks && response.StatusCode == HttpStatusCode.Forbidden))
@@ -211,7 +234,8 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
             body.Position = 0;
             var record = source switch
             {
-                LookupSources.Dnb => DnbMarcParser.Parse(body, isbn),
+                LookupSources.Dnb or LookupSources.Loc => Marc21Parser.Parse(body, isbn, source),
+                LookupSources.Bnf => UnimarcParser.Parse(body, isbn),
                 LookupSources.OpenLibrary => OpenLibraryParser.Parse(body, isbn),
                 _ => GoogleBooksParser.Parse(body, isbn),
             };
