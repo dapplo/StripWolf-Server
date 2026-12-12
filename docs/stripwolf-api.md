@@ -925,6 +925,31 @@ Answers like `POST books/{id}/conversion`: **202** with the state (`Location`, `
 for a book that cannot be converted (a text EPUB, an unreadable file), **404** for an unknown book or one outside the admin's
 access. Not counted against `ConversionQueueMax`.
 
+### GET conversions/history
+
+Admins (**403** otherwise), `Cache-Control: no-store`. The finished conversions, newest first, of the libraries the admin can see
+(the server keeps the newest 2,000 in `conversion_history`; a conversion that turned out to have nothing to do is not recorded).
+Query: `size` (1 to 200, default 50), `before` (the `nextBefore` of the previous page).
+
+```json
+{
+  "content": [{
+    "id": 412, "endedAt": "2026-12-12T16:40:03.120Z",
+    "bookId": "0SG4X9P7Q1AB2", "bookName": "Saga 1", "libraryId": "0SG4X9P7Q1AB0", "libraryName": "Comics",
+    "source": "SOLID_RAR", "reason": "SCAN", "destination": "LIBRARY",
+    "targetLibraryId": "0SG4X9P7Q1AB9", "targetBookId": "0SG4X9P7Q1ABZ", "targetFile": "Saga/Saga 1.cbz", "targetLibraryName": "Converted",
+    "pages": 48, "bytes": 52428800, "seconds": 12.4, "error": null
+  }],
+  "nextBefore": 412
+}
+```
+
+- `reason`: `SCAN` (after a scan or at startup: a library conversion or ahead of time), `READER` (a PDF or solid archive was opened in
+  the reader), `REQUESTED` (a CBZ download, `POST books/{id}/conversion`, "convert now" or "retry").
+- `destination`: `LIBRARY` (a book of `targetLibraryId`, `targetFile` relative to that library's folder), `CACHE_PINNED` (the cache,
+  kept until the book changes), `CACHE` (the cache, least recently used first out), `NONE` (failed: `error` says why).
+- `libraryName`, `targetLibraryName`: the names now (`""` when the library is gone or the admin cannot see it).
+
 ## Task progress
 
 How far a library scan or analysis is, for admins (who start them). The scanner counts as it goes (no cost per book beyond a few

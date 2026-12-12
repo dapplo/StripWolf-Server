@@ -688,6 +688,8 @@ public static class Text
     public static string PagesOf(int done, int total) => $"{done} of {total} pages";
     public const string ConvertedCache = "Conversion cache";
     public const string ConvertedAhead = "Converted ahead of time";
+    public const string ConvertedCacheHint = "CBZs made for reading PDFs, EPUBs and solid RAR/7z archives of libraries without a conversion target (StripWolf:ConvertedCacheMaxBytes; the least recently used go first). CBZs stored as books of a target library are not in it";
+    public const string ConvertedAheadHint = "The part of the cache made right after a scan (StripWolf:ConvertOnScan): kept until the book changes, at most this share of the cache";
     public static string BytesOf(long used, long max) => $"{Bytes(used)} of {Bytes(max)}";
     public const string ConversionNext = "Up next";
     public const string ConvertNow = "Convert now";
@@ -708,6 +710,25 @@ public static class Text
         "ON_DEMAND" => "On request",
         _ => kind,
     };
+    public const string ConversionHistory = "History";
+    public const string ConversionHistoryEmpty = "No book was converted yet.";
+    public const string ConversionHistoryHint = "The latest 2,000 finished conversions: what was converted, why, where the CBZ went and how long it took";
+    public static string ConversionReason(string reason) => reason switch
+    {
+        "SCAN" => "After a scan",
+        "READER" => "Opened in the reader",
+        "REQUESTED" => "Requested",
+        _ => reason,
+    };
+    public static string ConversionDestination(string destination, string? targetLibrary, string? targetFile) => destination switch
+    {
+        "LIBRARY" => $"Stored as a book in {(string.IsNullOrEmpty(targetLibrary) ? "a library" : targetLibrary)}" + (targetFile is null ? "" : $": {targetFile}"),
+        "CACHE_PINNED" => "Conversion cache, kept until the book changes",
+        "CACHE" => "Conversion cache, removed first when it is full",
+        _ => "Not stored",
+    };
+    public static string ConversionTook(double seconds, int pages, long bytes) =>
+        $"took {Duration(seconds)} · {PagesCount(pages)}" + (bytes > 0 ? $" · {Bytes(bytes)}" : "");
     public static string DateAndTime(System.DateTime value) => value.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
 
     // scan progress (administration)

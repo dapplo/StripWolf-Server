@@ -8,7 +8,7 @@ namespace StripWolf.Server.Endpoints;
 
 /// <summary>
 /// The conversion worker for admins (docs/stripwolf-api.md, "Conversions"): <c>GET conversions</c> (queue, current book, failures,
-/// the converted cache) and <c>POST conversions/{bookId}</c> ("convert now" and "retry"). Books and failures of libraries outside the
+/// the converted cache), <c>GET conversions/history</c> (finished conversions) and <c>POST conversions/{bookId}</c> ("convert now" and "retry"). Books and failures of libraries outside the
 /// admin's own access are not shown (the counts are server-wide).
 /// </summary>
 public static class ConversionAdminEndpoints
@@ -22,6 +22,22 @@ public static class ConversionAdminEndpoints
             var visible = (await libraries.ListAsync(context.CurrentUser().Access, context.RequestAborted)).Select(library => library.Id).ToHashSet(StringComparer.Ordinal);
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(await conversions.GetOverviewAsync(visible.Contains, context.RequestAborted));
+        });
+
+        // the finished conversions, newest first: what, why, where the CBZ went, how long it took (?before= the previous page's nextBefore)
+        group.MapGet("/history", async (HttpContext context, LibraryRepository libraries, ConversionHistoryRepository history, long? before, int? size) =>
+        {
+            var visible = (await libraries.ListAsync(context.CurrentUser().Access, context.RequestAborted)).ToDictionary(library => library.Id, library => library.Name, StringComparer.Ordinal);
+            var page = await history.ListAsync(visible.Keys, before, Math.Clamp(size ?? 50, 1, 200), context.RequestAborted);
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(page with
+            {
+                Content = page.Content.Select(entry => entry with
+                {
+                    LibraryName = visible.GetValueOrDefault(entry.LibraryId) ?? "",
+                    TargetLibraryName = entry.TargetLibraryId is { } target ? visible.GetValueOrDefault(target) ?? "" : null,
+                }).ToList(),
+            });
         });
 
         group.MapPost("/{bookId}", async Task<IResult> (string bookId, HttpContext context, ConversionService conversions, BookRepository books) =>
