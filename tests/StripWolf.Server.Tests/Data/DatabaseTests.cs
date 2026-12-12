@@ -39,6 +39,15 @@ public sealed class DatabaseTests
             Assert.Equal("Saga 1", Assert.Single(page.Content).BookName);
             Assert.Empty((await history.ListAsync(["other"], null, 10, Ct)).Content);
 
+            // ... and so does one made before the OCR search existed: its table and the library option (off)
+            await third.WriteAsync(session => session.Exec("DROP TABLE book_ocr; ALTER TABLE library DROP COLUMN import_ocr_isbn;"), Ct);
+            await third.DisposeAsync();
+            await using var fourth = await Database.OpenAsync(new DatabaseOptions { DataPath = folder }, Ct);
+            var libraries = new StripWolf.Server.Data.Repositories.LibraryRepository(fourth);
+            Assert.False((await libraries.GetAsync(libraryId, LibraryAccess.All, Ct))!.ImportOcrIsbn);
+            await libraries.UpdateAsync(libraryId, new() { ImportOcrIsbn = true }, Ct);
+            Assert.True((await libraries.GetAsync(libraryId, LibraryAccess.All, Ct))!.ImportOcrIsbn);
+            Assert.Empty(await new StripWolf.Server.Data.Repositories.OcrRepository(fourth).ListPendingAsync(libraryId, 1, Ct));
         }
         finally
         {

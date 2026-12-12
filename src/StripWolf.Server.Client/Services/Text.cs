@@ -423,6 +423,8 @@ public static class Text
     public const string ImportLocalArtwork = "Local artwork (cover files)";
     public const string ImportBarcodeIsbn = "ISBN from the barcode on the back cover";
     public const string ImportBarcodeIsbnHint = "Books without an ISBN in their ComicInfo.xml get the one printed as a barcode on their last page. Runs in the background after scans and conversions, one book at a time.";
+    public const string ImportOcrIsbn = "ISBN from the imprint page (text recognition)";
+    public const string ImportOcrIsbnHint = "Books still without an ISBN after the barcode search: the first pages after the cover and the last before the back cover that hold only text (the imprint, with publisher, credits and ISBN) are read by text recognition (OCR) on the server. Nothing is sent anywhere. Takes about a second per text page (longer on a small NAS) and about 200 MB of memory while it runs, in the background at the lowest priority.";
     public const string LookupIsbnMetadata = "Fill in book details by ISBN (online)";
     public const string LookupIsbnMetadataHint = "Books with an ISBN get their empty details (title, summary, number, date, authors, the series' publisher and language) from the national library of the ISBN's country (Germany, France, the Netherlands, the US), Open Library and Google Books. Sends only the ISBNs; details from ComicInfo.xml and your edits always win. Runs in the background.";
     public const string LookupIsbn = "Fill in by ISBN";
@@ -929,6 +931,9 @@ public static class Text
         $"converting for {Duration(seconds)}" + (perBook is { } average ? $" · {Duration(average)} per book" : "");
     public static string ReadingBarcodes(int done, int total) => $"Reading barcodes: {N(done)} of {N(total)}";
     public static string BarcodesRead(int done) => done == 1 ? "1 back cover read" : $"{N(done)} back covers read";
+    public static string ReadingImprints(int done, int total) => $"Reading imprint pages (OCR): {N(done)} of {N(total)} books";
+    public static string ImprintsRead(int done) => done == 1 ? "imprint pages of 1 book read" : $"imprint pages of {N(done)} books read";
+    public const string OcrHint = "Books still without an ISBN after the barcode search: the first and last pages that hold only text (the imprint, with publisher, credits and ISBN) are read by text recognition, at the lowest priority.";
     public static string BarcodesFound(int n) => n == 1 ? "1 ISBN found" : $"{N(n)} ISBNs found";
     public const string BarcodesHint = "The last pages of books without an ISBN are searched for the barcode printed on the back cover, after the scan and its conversions";
     public const string LibraryIsbn = "ISBN";
@@ -959,8 +964,10 @@ public static class Text
             return "Why: the files have the same content hash, so they are byte for byte the same file under another name or in another folder or library. Keeping any one of them loses nothing.";
         }
         var barcode = isbnSources.Contains("BARCODE");
+        var ocr = isbnSources.Contains("OCR");
         return $"Why: the books have the same ISBN {key}, but the files differ: the same edition in another scan, size or format. Compare pages and quality before you choose."
-            + (barcode ? " At least one ISBN was read from a back-cover barcode; if two different albums ended up here, correct the ISBN on the book page." : "");
+            + (barcode ? " At least one ISBN was read from a back-cover barcode; if two different albums ended up here, correct the ISBN on the book page." : "")
+            + (ocr ? " At least one ISBN was read by text recognition from an imprint page; check it on the book page if the albums differ." : "");
     }
     public const string DuplicatesDecided = "Decided";
     public const string DuplicatesUndecided = "Not decided";
@@ -1007,6 +1014,7 @@ public static class Text
     {
         "COMICINFO" => "from ComicInfo",
         "BARCODE" => "from barcode",
+        "OCR" => "from imprint (OCR)",
         "USER" => "edited",
         _ => "",
     };
@@ -1015,6 +1023,7 @@ public static class Text
     {
         "COMICINFO" => "from ComicInfo",
         "BARCODE" => "from the barcode on the back cover",
+        "OCR" => "read by text recognition on the imprint page",
         "USER" => "edited",
         _ => "",
     };
@@ -1114,6 +1123,7 @@ public static class Text
     {
         "COMICINFO" => "ComicInfo.xml",
         "BARCODE" => "Barcode",
+        "OCR" => "Imprint page (OCR)",
         "USER" => "Edited",
         "FOUND" => "Found an ISBN",
         "NONE" => "Found nothing",

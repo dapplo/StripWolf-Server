@@ -63,6 +63,12 @@ public static class StripWolfFeatures
     /// <c>POST books/{id}/isbn-lookup</c> to look up one book now
     /// </summary>
     public const string IsbnLookup = "isbnLookup";
+
+    /// <summary>
+    /// ISBNs read by text recognition (OCR) on a book's imprint page (library option <c>importOcrIsbn</c>), with
+    /// <c>metadata.isbnSource</c> <c>OCR</c>; only listed when this server can run OCR (models and ONNX Runtime for its platform)
+    /// </summary>
+    public const string OcrIsbn = "ocrIsbn";
 }
 
 /// <summary>
@@ -316,4 +322,14 @@ public sealed record LibraryStatsDto(
     int BooksWithoutIsbnCount = 0,
     int BooksBarcodePendingCount = 0,
     int DuplicateGroupsCount = 0,
-    int BooksIsbnLookupPendingCount = 0);
+    int BooksIsbnLookupPendingCount = 0)
+{
+    /// <summary>Of the books counted, those whose ISBN was read by OCR on the imprint page</summary>
+    public int BooksIsbnOcrCount { get; init; }
+
+    /// <summary>
+    /// Admins only: of the books without an ISBN, those whose imprint pages were not searched by OCR yet (0 when the library's
+    /// <c>importOcrIsbn</c> is off, or OCR is not available on this server)
+    /// </summary>
+    public int BooksOcrPendingCount { get; init; }
+}

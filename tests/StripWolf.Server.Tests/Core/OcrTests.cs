@@ -1,0 +1,148 @@
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
+using StripWolf.Server.Core.Barcodes;
+using StripWolf.Server.Core.Ocr;
+
+namespace StripWolf.Server.Tests.Core;
+
+/// <summary>
+/// OCR of imprint pages (docs/ocr.md): the ISBN rules, the page choice, the text page test and the models on a generated imprint page
+/// (Fixtures/imprint.jpg, made by Fixtures/make_imprint.py)
+/// </summary>
+public class OcrTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private const string Isbn = "9783161484100";
+
+    [Theory]
+    [InlineData("ISBN: 978-3-16-148410-0")]
+    [InlineData("ISBN 978 3 16 148410 0")]
+    [InlineData("ISBN-13: 9783161484100")]
+    [InlineData("Printed in Germany · ISBN 978-3-16-148410-0 · www.example.org")]
+    [InlineData("I5BN: 978-3-l6-I48410-O")]
+    [InlineData("ISBN 3-16-148410-X")]
+    [InlineData("ISBN-10 316148410x")]
+    [InlineData("978-3-16-148410-0")]
+    public void A_labelled_or_thirteen_digit_isbn_is_found(string line)
+    {
+        var found = IsbnText.Find(["Alle Rechte vorbehalten", line, "www.example.org"]);
+        Assert.NotNull(found);
+        Assert.Equal(Isbn, found.Isbn);
+        Assert.Equal(line, found.Line);
+    }
+
+    [Theory]
+    // a phone number with a fitting ISBN-10 check digit, without "ISBN"
+    [InlineData("Tel. 316148410X")]
+    [InlineData("Tel. 3-16-148410-X")]
+    // a wrong check digit
+    [InlineData("ISBN 978-3-16-148410-1")]
+    // not a Bookland prefix
+    [InlineData("EAN 4006381333931")]
+    // a date and a year
+    [InlineData("1. Auflage 06/2016 · Bielefeld 2016")]
+    public void Other_numbers_are_not_taken(string line) => Assert.Null(IsbnText.Find(["Some text", line]));
+
+    [Fact]
+    public void The_label_may_be_a_box_of_its_own() =>
+        Assert.Equal(Isbn, IsbnText.Find(["Printed in Germany", "ISBN:", "3-16-148410-X"])?.Isbn);
+
+    [Fact]
+    public void The_first_labelled_isbn_wins_and_different_bare_ones_are_not_taken()
+    {
+        Assert.Equal(Isbn, IsbnText.Find(["Hardcover ISBN 978-3-16-148410-0", "Softcover ISBN 978-0-306-40615-7"])?.Isbn);
+        Assert.Equal("9780306406157", IsbnText.Find(["Original edition 978-3-16-148410-0", "ISBN 978-0-306-40615-7"])?.Isbn);
+        Assert.Null(IsbnText.Find(["978-3-16-148410-0", "978-0-306-40615-7"]));
+        Assert.Equal(Isbn, IsbnText.Find(["978-3-16-148410-0", "again 9783161484100"])?.Isbn);
+    }
+
+    [Fact]
+    public void Candidates_are_the_front_pages_then_the_last_inner_pages()
+    {
+        Assert.Empty(ImprintPages.Candidates(2));
+        Assert.Equal([2], ImprintPages.Candidates(3));
+        Assert.Equal([2, 3, 4, 5, 6, 7, 8, 9], ImprintPages.Candidates(10));
+        Assert.Equal([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 14], ImprintPages.Candidates(16));
+        Assert.Equal([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 47, 46, 45], ImprintPages.Candidates(48));
+    }
+
+    [Fact]
+    public void A_page_of_text_is_told_from_panels_and_blank_pages()
+    {
+        Assert.True(TextPage.Measure(Load(ImprintFixture(), TextPage.MinLongEdge)).IsText);
+        // dark paper with light text works the same way
+        var dark = Load(ImprintFixture(), TextPage.MinLongEdge);
+        for (var i = 0; i < dark.Width * dark.Height; i++)
+        {
+            dark.Pixels[i] = (byte)(255 - dark.Pixels[i]);
+        }
+        Assert.True(TextPage.IsText(dark));
+        Assert.False(TextPage.IsText(Panels(400, 560)));
+        Assert.False(TextPage.IsText(new LuminanceImage(Enumerable.Repeat((byte)250, 400 * 560).ToArray(), 400, 560)));
+    }
+
+    [Fact]
+    public void Reduce_halves_while_the_long_edge_stays_long_enough()
+    {
+        var page = new LuminanceImage(Enumerable.Range(0, 1000 * 1400).Select(i => (byte)(i % 2 * 200)).ToArray(), 1000, 1400);
+        var reduced = ImprintPages.Reduce(page, 400);
+        Assert.Equal((500, 700), (reduced.Width, reduced.Height));
+        Assert.Equal(100, reduced.Pixels[0]);
+        Assert.Same(page.Pixels, ImprintPages.Reduce(page, 1000).Pixels);
+    }
+
+    [Fact]
+    public void The_models_read_the_isbn_of_an_imprint_page()
+    {
+        var models = Path.Combine(AppContext.BaseDirectory, "ocr");
+        using var reader = new PageTextReader(Path.Combine(models, "PP-OCRv6_det_small_int8.onnx"), Path.Combine(models, "PP-OCRv6_rec_tiny.onnx"), 1);
+        var lines = reader.Read(Load(ImprintFixture(), 1600), out var times, Ct);
+        Assert.True(lines.Count >= 10, string.Join(" | ", lines.Select(line => line.Text)));
+        Assert.Contains(lines, line => line.Text == "Printed in Germany");
+        // top to bottom
+        Assert.Equal(lines.OrderBy(line => line.Box.Top).Select(line => line.Text), lines.Select(line => line.Text));
+        var found = IsbnText.Find(lines.Select(line => line.Text));
+        Assert.Equal(Isbn, found?.Isbn);
+        Assert.True(found!.Labelled);
+        Assert.Equal(lines.Count, times.Lines);
+        Assert.DoesNotContain(reader.Read(Panels(800, 1120), out _, Ct), line => IsbnText.Find([line.Text]) is not null);
+    }
+
+    [Fact]
+    public void A_missing_model_is_an_invalid_data_error() =>
+        Assert.Throws<InvalidDataException>(() => new PageTextReader(Path.Combine(AppContext.BaseDirectory, "ocr", "missing.onnx"),
+            Path.Combine(AppContext.BaseDirectory, "ocr", "PP-OCRv6_rec_tiny.onnx"), 1));
+
+    /// <summary>The generated imprint page (Fixtures/imprint.jpg)</summary>
+    internal static string ImprintFixture() => CoreTestFiles.Fixture("imprint.jpg");
+
+    /// <summary>A page reduced by halves like ImageService.ReadLuminanceAsync</summary>
+    internal static LuminanceImage Load(string path, int minLongEdge)
+    {
+        using var image = Image.Load<L8>(path);
+        var pixels = new byte[image.Width * image.Height];
+        image.CopyPixelDataTo(pixels);
+        return ImprintPages.Reduce(new LuminanceImage(pixels, image.Width, image.Height), minLongEdge);
+    }
+
+    /// <summary>Panels: framed rectangles full of grey shapes</summary>
+    internal static LuminanceImage Panels(int width, int height)
+    {
+        var random = new Random(7);
+        var pixels = Enumerable.Repeat((byte)250, width * height).ToArray();
+        for (var panel = 0; panel < 4; panel++)
+        {
+            int left = 20 + panel % 2 * width / 2, top = 20 + panel / 2 * height / 2, right = left + width / 2 - 40, bottom = top + height / 2 - 40;
+            for (var y = top; y < bottom; y++)
+            {
+                for (var x = left; x < right; x++)
+                {
+                    var border = x - left < 4 || right - x <= 4 || y - top < 4 || bottom - y <= 4;
+                    pixels[y * width + x] = border ? (byte)0 : (byte)(((x / 23) * 37 + (y / 31) * 53 + random.Next(30)) % 200);
+                }
+            }
+        }
+        return new LuminanceImage(pixels, width, height);
+    }
+}

@@ -79,6 +79,7 @@ public static class Composition
         services.AddSingleton<PendingTaskRepository>();
         services.AddSingleton<IgnoredFileRepository>();
         services.AddSingleton<BarcodeRepository>();
+        services.AddSingleton<OcrRepository>();
         services.AddSingleton<IsbnLookupRepository>();
         services.AddSingleton<DuplicateRepository>();
         services.AddSingleton<PairingRepository>();
@@ -139,6 +140,8 @@ public static class Composition
         services.AddHostedService(provider => provider.GetRequiredService<ConversionService>());
         services.AddSingleton<PageService>();
         services.AddSingleton<Barcodes.BarcodeService>();
+        services.AddSingleton<Ocr.OcrEngine>();
+        services.AddSingleton<Ocr.OcrService>();
         services.AddSingleton<IsbnLookup.CatalogueTransport>();
         services.AddSingleton<IsbnLookup.CatalogueClient>();
         services.AddSingleton<IsbnLookup.IsbnLookupService>();

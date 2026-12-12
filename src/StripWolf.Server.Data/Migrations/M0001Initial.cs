@@ -28,6 +28,9 @@ internal static class M0001Initial
             import_barcode_isbn INTEGER NOT NULL DEFAULT 1,
             -- 1: books with an ISBN get empty metadata filled from online catalogues (docs/isbn-lookup.md); off by default: it sends ISBNs out
             lookup_isbn_metadata INTEGER NOT NULL DEFAULT 0,
+            -- 1: books without an ISBN after the barcode search get the one on their imprint page, read by OCR (docs/ocr.md); off by
+            -- default: it costs processor time and memory
+            import_ocr_isbn INTEGER NOT NULL DEFAULT 0,
             scan_force_modified_time INTEGER NOT NULL DEFAULT 0,
             scan_interval TEXT NOT NULL DEFAULT 'EVERY_6H',
             scan_on_startup INTEGER NOT NULL DEFAULT 0,
@@ -593,7 +596,7 @@ internal static class M0001Initial
 
         """ + ConversionHistorySql + PendingTaskSql + """
 
-        """ + DuplicateChoiceSql + """
+        """ + DuplicateChoiceSql + BookOcrSql + """
 
         -- monotonic log of changes for the StripWolf sync endpoint (user_id null: visible to everyone with access);
         -- hard deletions of series and books record their library_id, so /sync lists a deleted id only to users who could see it
@@ -655,6 +658,30 @@ internal static class M0001Initial
             PRIMARY KEY (reason, key)
         ) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS ix_duplicate_choice_kept ON duplicate_choice (kept_book_id);
+        """;
+
+    /// <summary>
+    /// The OCR search of imprint pages (added in place before the first release; <see cref="MigrationRunner"/> also runs it on
+    /// databases made before it existed, so it must stay idempotent)
+    /// </summary>
+    internal const string BookOcrSql = """
+        -- the OCR search for an ISBN on a book's imprint page (library option importOcrIsbn, docs/ocr.md): the file state it read
+        -- (size, modification time) and the reader version; read again only when the file changed, or when nothing was found and the
+        -- reader is newer. result: FOUND (isbn holds it, page and line where it was read), NONE (text pages were read, no ISBN),
+        -- NO_TEXT_PAGE (none of the pages looked at holds only text), FAILED (a page could not be read). pages: the text pages read
+        CREATE TABLE IF NOT EXISTS book_ocr (
+            book_id TEXT PRIMARY KEY NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            file_size INTEGER NOT NULL,
+            file_last_modified TEXT NOT NULL,
+            reader_version INTEGER NOT NULL,
+            result TEXT NOT NULL,
+            isbn TEXT NULL,
+            page INTEGER NULL,
+            line TEXT NULL,
+            pages INTEGER NOT NULL DEFAULT 0,
+            seconds REAL NOT NULL DEFAULT 0,
+            scanned_date TEXT NOT NULL
+        ) WITHOUT ROWID;
         """;
 
     internal const string ConversionHistorySql = """

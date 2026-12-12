@@ -40,6 +40,40 @@
     <InternalsVisibleTo Include="StripWolf.Server.Tests" />
   </ItemGroup>
 
+  <!--
+    The OCR models (docs/ocr.md): RapidOCR's PP-OCRv6 models as Greenshot publishes them (its release rapidocr-models-1), downloaded
+    once into obj/ocr-models and checked by SHA-256, then copied into the folder "ocr" next to the binary (build, tests, publish,
+    Docker image) with their licenses and ONNX Runtime's notices. Set SkipOcrModels=true to build without them (OCR is then
+    reported as not available).
+  -->
+  <PropertyGroup>
+    <OcrModelBase>https://github.com/greenshot/greenshot/releases/download/rapidocr-models-1/</OcrModelBase>
+    <OcrModelCache>$(MSBuildProjectDirectory)/obj/ocr-models/</OcrModelCache>
+  </PropertyGroup>
+  <ItemGroup>
+    <OcrModel Include="PP-OCRv6_det_small_int8.onnx" Hash="ef1cc35437cd3038a6909da6b37a6813f9ac513ce1d42b6c9466e3b9e8684239" />
+    <OcrModel Include="PP-OCRv6_rec_tiny.onnx" Hash="e16e242de5937ad92609223f19bc2aff3727ee40b095f996907c24749bad251b" />
+  </ItemGroup>
+  <Target Name="DownloadOcrModels" BeforeTargets="AssignTargetPaths" Condition="'$(SkipOcrModels)' != 'true'">
+    <DownloadFile SourceUrl="$(OcrModelBase)%(OcrModel.Identity)" DestinationFolder="$(OcrModelCache)" SkipUnchangedFiles="true" Retries="3"
+                  Condition="!Exists('$(OcrModelCache)%(OcrModel.Identity)')" />
+    <VerifyFileHash File="$(OcrModelCache)%(OcrModel.Identity)" Hash="%(OcrModel.Hash)" Algorithm="SHA256" />
+    <ItemGroup>
+      <None Include="$(OcrModelCache)%(OcrModel.Identity)" Link="ocr/%(OcrModel.Identity)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+      <_OcrLicense Include="Ocr/Licenses/*" />
+      <None Include="@(_OcrLicense)" Link="ocr/%(_OcrLicense.Filename)%(_OcrLicense.Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+      <None Include="$(NuGetPackageRoot)microsoft.ml.onnxruntime/$(OnnxRuntimeVersion)/ThirdPartyNotices.txt" Link="ocr/onnxruntime-ThirdPartyNotices.txt"
+            CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(NuGetPackageRoot)microsoft.ml.onnxruntime/$(OnnxRuntimeVersion)/ThirdPartyNotices.txt')" />
+    </ItemGroup>
+  </Target>
+
+  <!-- The onnxruntime package also copies its Windows library into every output: only Windows needs it -->
+  <Target Name="RemoveForeignOnnxRuntime" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(RuntimeIdentifier)' != '' and !$(RuntimeIdentifier.StartsWith('win'))">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'onnxruntime.dll' or '%(Filename)%(Extension)' == 'onnxruntime_providers_shared.dll'" />
+    </ItemGroup>
+  </Target>
+
   <!-- The referenced projects' .pdb files (about 1 MB) are of no use next to a native binary: keep them out of the publish folder and the image -->
   <Target Name="RemoveReferencedSymbolsFromPublish" AfterTargets="ComputeResolvedFilesToPublishList">
     <ItemGroup>

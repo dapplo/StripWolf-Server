@@ -116,6 +116,11 @@ public sealed class BarcodeService(
             {
                 progress.End(cancellationToken.IsCancellationRequested ? ScanPhases.Cancelled : ScanPhases.Done);
             }
+            if (done > 0 && library.ImportOcrIsbn)
+            {
+                // the books without a barcode ISBN are the OCR's now (it reads only books searched for a barcode)
+                queue.Enqueue(new ReadIsbnTextTask(libraryId));
+            }
             if (found > 0 && library.LookupIsbnMetadata)
             {
                 // the new ISBNs can be looked up

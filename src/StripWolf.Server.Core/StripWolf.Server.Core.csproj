@@ -13,6 +13,7 @@
     <PackageReference Include="SharpCompress" />
     <PackageReference Include="System.IO.Hashing" />
     <PackageReference Include="ZXing.Net" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" />
   </ItemGroup>
 
   <!-- Native PDFium from bblanchon/pdfium-binaries (libpdfium.so, pdfium.dll, libpdfium.dylib); the bindings are our own

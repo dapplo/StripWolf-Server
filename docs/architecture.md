@@ -399,11 +399,21 @@ on their back cover, read from the **last page only** (`Barcodes/BarcodeService.
   kind `BARCODES`: `barcodesTotal`, `barcodesDone`, `barcodesFound` in `ScanProgressDto`. The library stats count books per ISBN
   source and, for admins, the books still pending.
 
+### ISBNs from imprint pages (OCR)
+
+Library option `importOcrIsbn` (off by default: processor time and memory). Books still without an ISBN after the barcode search
+get the one printed on their imprint page, read by text recognition (`Ocr/OcrService.cs`, `Core/Ocr/`): a `ReadIsbnTextTask` of
+the lowest tier, queued after the barcode search, one book at a time with the same rules for giving way, conversions and readers.
+A cheap text page test (`TextPage`, a small greyscale copy) picks the front and back pages that hold only text; only those are read
+by ONNX Runtime with RapidOCR's PP-OCRv6 models (detection, then recognition per line; models loaded for one run), and
+`IsbnText` takes a labelled or 13-digit ISBN with a valid check digit. State per book in `book_ocr` (file state, reader version,
+result, page, line), `isbn_source = 'OCR'`. Pipeline, rules, memory and platforms: `docs/ocr.md`.
+
 ### ISBN lookup
 
 Library option `lookupIsbnMetadata` (off by default: it sends ISBNs to third parties). Books with an ISBN get their empty details
 from the Deutsche Nationalbibliothek (SRU, MARC 21), Open Library and Google Books (`IsbnLookup/IsbnLookupService.cs`, parsers in
-`Core/Lookup/`): a `LookupIsbnTask` of the lowest tier after the barcode search, network only, one book at a time, giving way to any
+`Core/Lookup/`): a `LookupIsbnTask` of the lowest tier after the barcode and OCR searches, network only, one book at a time, giving way to any
 other task. Answers are cached per ISBN and catalogue, books are recorded with the ISBN they were looked up with; values from
 ComicInfo.xml, EPUB metadata and edits always win, locked fields are never touched. Rules, limits and configuration:
 `docs/isbn-lookup.md`.

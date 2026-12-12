@@ -1,11 +1,13 @@
 # Test fixtures
 
-Small archives that cannot be created by the tests (there is no RAR writer, and SharpCompress cannot write 7-Zip).
+Small archives that cannot be created by the tests (there is no RAR writer, and SharpCompress cannot write 7-Zip), and an imprint
+page with text for the OCR (the tests have no text renderer).
 
 | File | Origin | License |
 |---|---|---|
 | `comic.cbr`, `comic_solid.cbr` (RAR 5), `comic.cb7`, `comic_solid.cb7` | StripWolf `StripWolf.Core.Tests/TestData` (made by its `generate_fixtures.py`) | GPL-3.0, same owner |
 | `rar4.rar`, `rar4-encrypted.rar`, `7zip-encrypted.7z` | Komga `komga/src/test/resources/archives` | MIT, Copyright (c) 2019 Gauthier Roebroeck |
+| `imprint.jpg` (1200×1650, an imprint page of made-up text with the ISBN 978-3-16-148410-0) | made by `make_imprint.py` (Pillow, Liberation Sans) | GPL-3.0, this project |
 | `rar4_solid.rar` (solid RAR 4) | SharpCompress `tests/TestArchives/Archives/Rar.solid.rar` (https://github.com/adamhathcock/sharpcompress, branch `master`, fetched 2026-12-10), unchanged | MIT, Copyright (c) 2014 Adam Hathcock |
 
 The StripWolf archives contain, in scrambled physical order: `page10.jpg` (300×450), `Thumbs.db`, `ComicInfo.xml`, `page2.png`

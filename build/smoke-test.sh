@@ -27,7 +27,7 @@ exe="$dir/StripWolf.Server"
 [ -f "$exe.exe" ] && exe="$exe.exe"
 echo "Package contents:"; ls -la "$dir"
 
-echo "== self-check (PDFium renders a page, ImageSharp encodes it)"
+echo "== self-check (PDFium renders a page, ImageSharp encodes it, ONNX Runtime loads the OCR models)"
 "$exe" --self-check
 
 echo "== start"

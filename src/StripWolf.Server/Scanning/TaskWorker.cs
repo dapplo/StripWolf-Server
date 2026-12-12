@@ -120,6 +120,9 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
                 // resolved here, like the conversion service (it depends on it)
                 await services.GetRequiredService<Barcodes.BarcodeService>().RunAsync(barcodes.LibraryId, cancellationToken);
                 break;
+            case ReadIsbnTextTask ocr:
+                await services.GetRequiredService<Ocr.OcrService>().RunAsync(ocr.LibraryId, cancellationToken);
+                break;
             case LookupIsbnTask lookup:
                 await services.GetRequiredService<IsbnLookup.IsbnLookupService>().RunAsync(lookup.LibraryId, cancellationToken);
                 break;
@@ -187,6 +190,11 @@ public sealed class Scheduler(
                 {
                     // books whose barcode was not read yet (the lowest priority: after the scans and conversions)
                     queue.Enqueue(new ReadBarcodesTask(library.Id));
+                }
+                if (library.ImportOcrIsbn)
+                {
+                    // books whose imprint page was not read yet (after the barcodes, which are cheaper)
+                    queue.Enqueue(new ReadIsbnTextTask(library.Id));
                 }
                 if (library.LookupIsbnMetadata)
                 {

@@ -301,6 +301,9 @@
 
     /// <summary>The back covers read per library that the counts already include</summary>
     private readonly Dictionary<string, int> _barcodesSeen = new(StringComparer.Ordinal);
+
+    /// <summary>The books whose imprint pages were read per library that the counts already include</summary>
+    private readonly Dictionary<string, int> _ocrSeen = new(StringComparer.Ordinal);
     private bool _loading;
 
     private void OnProgress()
@@ -323,6 +326,22 @@
             {
                 _barcodesSeen[scan.LibraryId] = scan.BarcodesDone;
                 if (scan.BarcodesDone >= total)
+                {
+                    ended = true;
+                }
+                else
+                {
+                    converting = true;
+                }
+            }
+        }
+        // imprint pages read by OCR (after the barcodes): the same
+        foreach (var scan in Live.Scans.Values)
+        {
+            if (scan.OcrTotal is { } total && _ocrSeen.GetValueOrDefault(scan.LibraryId, -1) != scan.OcrDone)
+            {
+                _ocrSeen[scan.LibraryId] = scan.OcrDone;
+                if (scan.OcrDone >= total)
                 {
                     ended = true;
                 }

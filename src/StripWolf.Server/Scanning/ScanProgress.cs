@@ -63,6 +63,9 @@ public sealed class ScanProgress
     private int _barcodesTotal = -1;
     private int _barcodesDone;
     private int _barcodesFound;
+    private int _ocrTotal = -1;
+    private int _ocrDone;
+    private int _ocrFound;
     private long _bytesDone;
     private int _version;
     private volatile BackgroundThrottle? _throttle;
@@ -304,6 +307,27 @@ public sealed class ScanProgress
         Changed();
     }
 
+    /// <summary>
+    /// The OCR search of the library's imprint pages starts or resumes with <paramref name="remaining"/> books: the total becomes the
+    /// books searched so far plus these
+    /// </summary>
+    internal void OcrStarted(int remaining)
+    {
+        Volatile.Write(ref _ocrTotal, Volatile.Read(ref _ocrDone) + remaining);
+        Changed();
+    }
+
+    /// <summary>One more book was searched by OCR; <paramref name="found"/>: an ISBN was read and stored</summary>
+    internal void OcrBookDone(bool found)
+    {
+        if (found)
+        {
+            Interlocked.Increment(ref _ocrFound);
+        }
+        Interlocked.Increment(ref _ocrDone);
+        Changed();
+    }
+
     private void AddSample(long now)
     {
         _sampleTimes[_sampleNext] = now;
@@ -378,6 +402,9 @@ public sealed class ScanProgress
             ConversionsElapsedSeconds = conversionsElapsed,
             ConversionSecondsPerBook = perBook,
             ConversionsEtaSeconds = conversionsEta,
+            OcrTotal = Volatile.Read(ref _ocrTotal) is >= 0 and var ocr ? ocr : null,
+            OcrDone = Volatile.Read(ref _ocrDone),
+            OcrFound = Volatile.Read(ref _ocrFound),
         };
     }
 

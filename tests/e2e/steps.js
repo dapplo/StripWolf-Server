@@ -1995,6 +1995,70 @@ step('barcodes-and-duplicates', async (state) => {
   assert.equal((await api(page, 'DELETE', `/api/v1/libraries/${library}`)).status, 204);
 });
 
+const imprintRoot = path.join(path.dirname(path.resolve(libraryRoot)), 'imprints');
+const IMPRINT_ISBN = '9783161484100';
+
+step('ocr-imprint-isbn', async (state) => {
+  const page = state.page;
+  // a library with "ISBN from the imprint page (text recognition)" switched on (off by default): a book whose fourth page is an
+  // imprint page with "ISBN: 978-3-16-148410-0" and no barcode, and a book without one
+  await page.goto('/admin/libraries');
+  await page.getByRole('button', { name: 'New library' }).click();
+  await page.fill('#lib-name', 'Imprints');
+  await page.fill('#lib-root', imprintRoot);
+  const dialog = page.getByRole('dialog');
+  const ocr = dialog.getByTestId('import-ocr-isbn');
+  assert.ok(!(await ocr.isChecked()), 'OCR is off by default');
+  await ocr.check();
+  const convertSwitch = dialog.getByTestId('convert-switch');
+  if (await convertSwitch.isChecked()) {
+    await convertSwitch.uncheck();
+  }
+  await ocr.scrollIntoViewIfNeeded();
+  await shot(page, 'library-editor-ocr');
+  const [created] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
+    dialog.getByRole('button', { name: 'Create' }).click(),
+  ]);
+  assert.equal(created.status(), 200);
+  const library = (await created.json()).id;
+  assert.equal((await created.json()).importOcrIsbn, true);
+
+  // after the scan and the barcode search, the imprint page is read
+  const books = await waitFor(async () => {
+    const list = (await api(page, 'GET', `/api/v1/books?library_id=${library}&unpaged=true`)).json?.content ?? [];
+    return list.length === 2 && list.some((b) => b.metadata.isbn === IMPRINT_ISBN) && list;
+  }, 'the ISBN read from the imprint page', 90000);
+  const byName = Object.fromEntries(books.map((b) => [b.name, b]));
+  assert.equal(byName['Harbor Tales 001'].metadata.isbnSource, 'OCR');
+  assert.deepEqual([byName['Harbor Tales 002'].metadata.isbn, byName['Harbor Tales 002'].metadata.isbnSource], ['', null]);
+
+  // the book page shows the ISBN with its source
+  await page.goto(`/book/${byName['Harbor Tales 001'].id}`);
+  await page.getByTestId('book-isbn').getByText(IMPRINT_ISBN).waitFor();
+  assert.match(await page.getByTestId('book-isbn-source').innerText(), /read by text recognition on the imprint page/);
+  await shot(page, 'book-isbn-ocr');
+
+  // the library card counts it and shows the OCR search
+  const hd = await newPage(state.browser, 'admin-hidpi-ocr', { width: 1280, height: 800 }, { deviceScaleFactor: 2 });
+  await signIn(hd, admin);
+  await hd.goto('/admin/libraries');
+  const card = hd.locator('section.library-card', { has: hd.getByRole('link', { name: 'Imprints' }) });
+  await waitFor(async () => (await card.getByTestId('library-isbn').innerText()) === '0 from ComicInfo, 0 from barcode, 1 from imprint (OCR), 1 without',
+    'the ISBN counts on the library card', 60000);
+  await card.getByTestId('scan-ocr-read').getByText('imprint pages of 2 books read').waitFor();
+  await card.getByTestId('scan-ocr-found').getByText('1 ISBN found').waitFor();
+  await card.scrollIntoViewIfNeeded();
+  await shotElement(card, 'library-card-ocr@2x');
+  await hd.context().close();
+
+  // "Find books" lists it by its ISBN source
+  await page.goto('/books/search?isbnSource=OCR');
+  await page.locator('#main').getByText('Harbor Tales 1', { exact: true }).waitFor();
+  await shot(page, 'find-books-ocr');
+  assert.equal((await api(page, 'DELETE', `/api/v1/libraries/${library}`)).status, 204);
+});
+
 step('sign-out', async (state) => {
   const page = state.page;
   await page.goto('/');

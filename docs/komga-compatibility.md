@@ -61,7 +61,8 @@ unknown properties would be:
 - The book cover is generated from the first page typed `FrontCover` (else the first image, as Komga).
 - Full-text search of books also matches ComicInfo characters, teams, locations and story arcs.
 - `BookMetadataDto.isbnSource` (after `comicInfo`): where `isbn` came from, `COMICINFO` (ComicInfo `GTIN` or EPUB metadata),
-  `BARCODE` (read from the back cover, library option `importBarcodeIsbn`), `USER` (edited), or `null` when `isbn` is empty.
+  `BARCODE` (read from the back cover, library option `importBarcodeIsbn`), `OCR` (read from the imprint page by text recognition,
+  library option `importOcrIsbn`), `USER` (edited), or `null` when `isbn` is empty.
   Read-only: `PATCH` sets it to `USER` when it changes `isbn`.
 - A search for an ISBN (`978-3-551-...`, with hyphens or spaces, or an ISBN-10) finds the book by its ISBN-13.
 
@@ -143,6 +144,7 @@ read them; the browser's library editor offers only the ones that do something.
 | `convertToCbz` | implemented, StripWolf meaning | see "Deliberate additions for PDF and EPUB" |
 | `namingLanguages` | StripWolf addition (after `watchSettleSeconds`) | languages of the file names (`de`, `en`, `fr`, `nl`; another code is 400), default `[]` ("fits most"). See "Names from file names" below |
 | `watchForChanges`, `watchSettleSeconds` | StripWolf additions (after Komga's fields and StripWolf's earlier additions) | Komga has no file watcher. `watchForChanges` (default `true`) watches the root and scans the changed folders once nothing changed under them for `watchSettleSeconds` (default 60, 2 to 3600, else 400); `docs/architecture.md`, "Watching libraries". Komga clients that do not send them get the defaults on creation and keep the stored values on PATCH |
+| `importOcrIsbn` | StripWolf addition (after `lookupIsbnMetadata`) | Komga has no OCR. Default `false`: books still without an ISBN after the barcode search get the one on their imprint page, read by text recognition of the front and back pages that hold only text, in the background at the lowest priority; `metadata.isbnSource` = `OCR`; `docs/ocr.md`. Komga clients that do not send it get `false` on creation and keep the stored value on PATCH |
 | `lookupIsbnMetadata` | StripWolf addition (after `namingLanguages`) | Komga has no online metadata. Default `false`: books with an ISBN get their empty details (title while it is the file name, summary, number, release date, authors, links, the series' publisher and language) from the Deutsche Nationalbibliothek, Open Library and Google Books, in the background; ComicInfo and edits win; `docs/isbn-lookup.md`. Komga clients that do not send it get `false` on creation and keep the stored value on PATCH |
 
 ### Names from file names
