@@ -50,7 +50,9 @@ Keep the files together: the server finds the libraries and the client next to i
 2. Double-click `StripWolf.Server.exe`, or run it in a terminal. The binary is not code-signed, so **SmartScreen** may show
    "Windows protected your PC": click "More info", then "Run anyway".
 3. When Windows Firewall asks, allow access on **private networks** if phones or tablets should connect.
-4. Open <http://localhost:25600>. The console window is the server: closing it stops the server.
+4. Open <http://localhost:25600>. The console window is the server: press Ctrl+C in it to stop the server. That is safe at any
+   time: interrupted scans, analyses, conversions and lookups continue after the next start. Closing the window works too, but
+   Windows gives a program only a few seconds then, so scans you started by hand may not be resumed.
 
 ### macOS
 

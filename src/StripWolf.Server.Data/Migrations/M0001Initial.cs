@@ -591,7 +591,7 @@ internal static class M0001Initial
         );
         CREATE VIRTUAL TABLE search_fts USING fts5 (title, extra, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');
 
-        """ + ConversionHistorySql + """
+        """ + ConversionHistorySql + PendingTaskSql + """
 
         -- monotonic log of changes for the StripWolf sync endpoint (user_id null: visible to everyone with access);
         -- hard deletions of series and books record their library_id, so /sync lists a deleted id only to users who could see it
@@ -655,6 +655,24 @@ internal static class M0001Initial
             bytes INTEGER NOT NULL,
             seconds REAL NOT NULL,
             error TEXT NULL
+        );
+        """;
+
+    /// <summary>
+    /// The background tasks that were queued or running when the server stopped (added in place before the first release, run on
+    /// every open like <see cref="ConversionHistorySql"/>, so it must stay idempotent)
+    /// </summary>
+    internal const string PendingTaskSql = """
+        -- tasks an admin, a schedule or the file watcher asked for that had not finished when the server stopped
+        -- (PendingTaskRepository): written at shutdown, queued again and deleted at the next start; no foreign keys, a task whose
+        -- library, series or book is gone does nothing
+        CREATE TABLE IF NOT EXISTS pending_task (
+            position INTEGER PRIMARY KEY,
+            kind TEXT NOT NULL,
+            library_id TEXT NOT NULL,
+            series_id TEXT NULL,
+            book_id TEXT NULL,
+            deep INTEGER NOT NULL DEFAULT 0
         );
         """;
 }
