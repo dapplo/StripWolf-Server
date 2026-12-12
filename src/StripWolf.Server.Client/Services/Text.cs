@@ -819,7 +819,41 @@ public static class Text
 
     // duplicates (administration)
     public const string Duplicates = "Duplicates";
-    public const string DuplicatesIntro = "Books that are the same comic: identical files (the same file hash), or different files with the same ISBN (for example a CBZ and a PDF of one album, or a copy in two libraries). Nothing is changed or deleted here.";
+    public const string DuplicatesIntro = "Books that are the same comic: identical files (the same file hash), or different files with the same ISBN (for example a CBZ and a PDF of one album, or a copy in two libraries). Pick the copy you keep in each group, then download the list of the other copies to clean them up.";
+    public const string DuplicatesWhatHappens = "What the server does with duplicates: nothing by itself. Every copy stays in its series and in the apps, and your choice of the copy to keep is only remembered for the cleanup list. A CBZ the server converted from a PDF, EPUB or solid archive replaces its source and is never listed here; the source file stays where it is.";
+    public static string DuplicateWhy(string reason, string key, IEnumerable<string?> isbnSources)
+    {
+        if (reason != "ISBN")
+        {
+            return "Why: the files have the same content hash, so they are byte for byte the same file under another name or in another folder or library. Keeping any one of them loses nothing.";
+        }
+        var barcode = isbnSources.Contains("BARCODE");
+        return $"Why: the books have the same ISBN {key}, but the files differ: the same edition in another scan, size or format. Compare pages and quality before you choose."
+            + (barcode ? " At least one ISBN was read from a back-cover barcode; if two different albums ended up here, correct the ISBN on the book page." : "");
+    }
+    public const string DuplicatesDecided = "Decided";
+    public const string DuplicatesUndecided = "Not decided";
+    public const string DuplicateKeep = "Keep";
+    public const string DuplicateKeepColumn = "Keep";
+    public static string DuplicateKeepThis(string title) => $"Keep {title}";
+    public const string DuplicateKept = "kept";
+    public const string DuplicateToCleanUp = "to clean up";
+    public static string DuplicateGroupState(int toCleanUp) => toCleanUp == 1 ? "Keeping one · 1 copy to clean up" : $"Keeping one · {N(toCleanUp)} copies to clean up";
+    public const string DuplicateChooseHint = "Choose the copy to keep";
+    public const string DuplicateUndo = "Undo choice";
+    public const string DuplicateChoiceSaved = "Choice saved.";
+    public const string DuplicateConverted = "converted CBZ";
+    public const string DuplicateWritable = "writable library";
+    public const string DuplicateReadOnly = "read-only library";
+    public const string DuplicateDeleteOthers = "Delete the other copies";
+    public const string DuplicateDeleteOthersTitle = "Delete the other copies?";
+    public static string DuplicateDeleteOthersMessage(IEnumerable<string> files) =>
+        $"These files are deleted from the server's disk, with their read progress: {string.Join(", ", files)}. This cannot be undone.";
+    public static string DuplicatesDeleted(int n) => n == 1 ? "1 file deleted." : $"{N(n)} files deleted.";
+    public const string DuplicatesCleanupList = "Cleanup list";
+    public const string DuplicatesCleanupCsv = "Download CSV";
+    public const string DuplicatesCleanupText = "Download paths (text)";
+    public const string DuplicatesCleanupHint = "The copies of decided groups that you do not keep, with their full paths as the server sees them (in Docker: the paths inside the container). Read-only libraries are never changed by the server: delete or move those files yourself, then scan the library.";
     public const string DuplicatesNone = "No duplicates: every book is a different file and no ISBN appears twice.";
     public const string DuplicatesHashHint = "Identical files are found by their hash; libraries with \"Hash files\" turned off are not compared.";
     public static string DuplicateReasonName(string reason) => reason switch

@@ -225,7 +225,7 @@ public class SolidArchiveServerTests
         Assert.Empty(Directory.GetFiles(targetRoot, "*.cbz", SearchOption.AllDirectories));
         var original = (await BooksAsync(admin, source))["Solid 7z"]["id"]!.GetValue<string>();
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PatchAsJsonAsync($"/api/v1/books/{original}/read-progress", new { page = 3 }, Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.PatchAsJsonAsync($"/api/v1/books/{original}/metadata", new { title = "Edited Title", titleLock = true }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PatchAsJsonAsync($"/api/v1/books/{original}/metadata", new { title = "Edited Title", titleLock = true, isbn = "9780306406157", isbnLock = true }, Ct)).StatusCode);
 
         (await admin.PatchAsJsonAsync($"/api/v1/libraries/{source}", new { convertSolidArchives = true }, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
@@ -247,6 +247,13 @@ public class SolidArchiveServerTests
         Assert.Equal(original, state["supersedes"]!.GetValue<string>());
         await AssertPagesAsync(admin, cbz, "comic_solid.cb7");
         Assert.Equal("ready", await StateAsync(admin, original));
+        // the CBZ took the source's ISBN, but a converted copy is not a duplicate of its (hidden) source
+        Assert.Equal("9780306406157", converted["metadata"]!["isbn"]!.GetValue<string>());
+        // (the two fixtures hold the same pages, so their two CBZs are identical files: that group is a real duplicate)
+        var groups = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/duplicates", Ct)))["content"]!.AsArray();
+        Assert.DoesNotContain(groups, g => g!["reason"]!.GetValue<string>() == "ISBN");
+        Assert.DoesNotContain(groups.SelectMany(g => g!["books"]!.AsArray()), b => b!["id"]!.GetValue<string>() == original);
+        Assert.All(groups.SelectMany(g => g!["books"]!.AsArray()), b => Assert.True(b!["converted"]!.GetValue<bool>()));
 
         // a changed source is converted again into the same CBZ book
         var cbzFile = Path.Combine(targetRoot, "Solid", "Solid 7z.cbz");

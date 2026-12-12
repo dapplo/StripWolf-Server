@@ -13,6 +13,7 @@ internal static class MigrationRunner
     public static IReadOnlyList<Migration> All { get; } =
     [
         M0001Initial.Migration,
+        M0002DuplicateChoices.Migration,
     ];
 
     public static int Apply(DbSession session)
