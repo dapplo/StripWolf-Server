@@ -135,6 +135,9 @@ img { max-width: 100%; }
 /* a long series title in the back link shrinks with an ellipsis instead of widening the page */
 .btn.back-link { min-width: 0; max-width: 100%; flex: 0 1 auto; }
 .btn.small { min-height: 30px; padding: 0 10px; font-size: .875rem; }
+/* every <Icon> has a text-sized default, so an icon outside a styled container (a plain link, a paragraph)
+   never grows to the full width of an unsized inline SVG; the container rules below override it */
+.icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: -.2em; }
 .btn svg { width: 18px; height: 18px; flex: none; }
 
 .icon-btn {

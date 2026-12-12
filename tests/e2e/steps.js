@@ -1797,6 +1797,9 @@ step('barcodes-and-duplicates', async (state) => {
 
   // the duplicates page is linked from "Manage libraries"
   await page.goto('/admin/libraries');
+  // its icon stays text-sized (an unsized inline SVG once filled the whole page)
+  const linkIcon = await page.getByTestId('duplicates-link').locator('svg').boundingBox();
+  assert.ok(linkIcon && linkIcon.width < 40 && linkIcon.height < 40, `duplicates link icon is ${JSON.stringify(linkIcon)}`);
   await page.getByTestId('duplicates-link').click();
   await page.waitForURL(/admin\/duplicates$/);
   await page.getByRole('heading', { name: 'Duplicates' }).waitFor();
