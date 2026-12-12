@@ -688,6 +688,8 @@ public static class Text
     public static string PagesOf(int done, int total) => $"{done} of {total} pages";
     public const string ConvertedCache = "Conversion cache";
     public const string ConvertedAhead = "Converted ahead of time";
+    public const string ConvertedCacheHint = "CBZs made for reading PDFs, EPUBs and solid RAR/7z archives of libraries without a conversion target (StripWolf:ConvertedCacheMaxBytes; the least recently used go first). CBZs stored as books of a target library are not in it";
+    public const string ConvertedAheadHint = "The part of the cache made right after a scan (StripWolf:ConvertOnScan): kept until the book changes, at most this share of the cache";
     public static string BytesOf(long used, long max) => $"{Bytes(used)} of {Bytes(max)}";
     public const string ConversionNext = "Up next";
     public const string ConvertNow = "Convert now";
@@ -708,6 +710,25 @@ public static class Text
         "ON_DEMAND" => "On request",
         _ => kind,
     };
+    public const string ConversionHistory = "History";
+    public const string ConversionHistoryEmpty = "No book was converted yet.";
+    public const string ConversionHistoryHint = "The latest 2,000 finished conversions: what was converted, why, where the CBZ went and how long it took";
+    public static string ConversionReason(string reason) => reason switch
+    {
+        "SCAN" => "After a scan",
+        "READER" => "Opened in the reader",
+        "REQUESTED" => "Requested",
+        _ => reason,
+    };
+    public static string ConversionDestination(string destination, string? targetLibrary, string? targetFile) => destination switch
+    {
+        "LIBRARY" => $"Stored as a book in {(string.IsNullOrEmpty(targetLibrary) ? "a library" : targetLibrary)}" + (targetFile is null ? "" : $": {targetFile}"),
+        "CACHE_PINNED" => "Conversion cache, kept until the book changes",
+        "CACHE" => "Conversion cache, removed first when it is full",
+        _ => "Not stored",
+    };
+    public static string ConversionTook(double seconds, int pages, long bytes) =>
+        $"took {Duration(seconds)} · {PagesCount(pages)}" + (bytes > 0 ? $" · {Bytes(bytes)}" : "");
     public static string DateAndTime(System.DateTime value) => value.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
 
     // scan progress (administration)
@@ -931,4 +952,82 @@ public static class Text
     public const string IncludeTextBooks = "List text books";
     public const string IncludeTextBooksHint = "Text PDFs and EPUBs (novels, manuals) are kept out of the comic catalogue and shown under Administration, Ignored files. Turn this on to list them here as \"Book (text)\", for download only.";
     public const string ConvertTextBooksNeedsInclude = "Needs \"List text books\": text books that are not listed are never converted.";
+
+    // book search (find books by file, metadata, ISBN, pages)
+    public const string FindBooks = "Find books";
+    public const string CoverColumn = "Cover";
+    public const string FindBooksIntro = "Combine any of these filters: a book is listed when it matches all of them. The address of this page keeps the search, so you can bookmark or share it.";
+    public const string SearchAction = "Search";
+    public const string Any = "Any";
+    public const string Yes = "Yes";
+    public const string No = "No";
+    public const string FilterTextGroup = "Names and text";
+    public const string FilterMetadataGroup = "Metadata and ISBN";
+    public const string FilterFileGroup = "File";
+    public const string FilterPagesGroup = "Pages";
+    public const string FullTextField = "Words (title, series, authors…)";
+    public const string TitleContains = "Title contains";
+    public const string FileNameContains = "File name contains";
+    public const string PathContains = "Folder or path contains";
+    public const string AuthorContains = "Author contains";
+    public const string HasIsbn = "Has an ISBN";
+    public const string IsbnSourceField = "ISBN from";
+    public const string BarcodeField = "Barcode search";
+    public const string HasComicInfo = "Has ComicInfo.xml";
+    public const string FileFormatField = "Format";
+    public const string MediaStatusField = "File status";
+    public const string SolidField = "Solid RAR/7z archive";
+    public const string ConvertedField = "Converted by the server";
+    public const string UploadedField = "Uploaded";
+    public const string DoublePageField = "Has double pages";
+    public const string InTrashField = "In the trash";
+    public const string PageCountField = "Number of pages";
+    public const string PageHeightField = "Height of the largest page (px)";
+    public const string PageWidthField = "Width of the largest page (px)";
+    public const string FileSizeField = "File size (MB)";
+    public const string AtLeast = "at least";
+    public const string AtMost = "at most";
+    public const string PresetNoIsbn = "Without ISBN";
+    public const string PresetNoComicInfo = "Without ComicInfo.xml";
+    public const string PresetLowResolution = "Low resolution (under 1200 px)";
+    public const string PresetErrors = "Unreadable files";
+    public const string PresetBarcodeNone = "No ISBN, barcode not found";
+    public const string Presets = "Quick searches";
+    public const string ResultFile = "File";
+    public const string ResultIsbn = "ISBN";
+    public const string ResultAdded = "Added";
+    public const string NoIsbn = "none";
+    public const string SortedAscending = "sorted ascending";
+    public const string SortedDescending = "sorted descending";
+    public static string BooksFound(long n) => n == 1 ? "1 book" : $"{N(n)} books";
+    public static string FilterValueName(string value) => value switch
+    {
+        "COMICINFO" => "ComicInfo.xml",
+        "BARCODE" => "Barcode",
+        "USER" => "Edited",
+        "FOUND" => "Found an ISBN",
+        "NONE" => "Found nothing",
+        "FAILED" => "Failed",
+        "NOT_SCANNED" => "Not run",
+        "READY" => "Readable",
+        "ERROR" => "Error",
+        "UNSUPPORTED" => "Unsupported",
+        "UNKNOWN" => "Not analyzed yet",
+        "OUTDATED" => "Changed, analysis pending",
+        "UNREAD" => Unread,
+        "IN_PROGRESS" => InProgress,
+        "READ" => Read,
+        _ => value,
+    };
+    public static string SortColumnName(string key) => key switch
+    {
+        "series" => Series,
+        "title" => SortTitle,
+        "file" => ResultFile,
+        "pages" => Pages,
+        "size" => Size,
+        "added" => ResultAdded,
+        "release" => SortReleaseDate,
+        _ => key,
+    };
 }

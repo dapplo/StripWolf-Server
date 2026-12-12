@@ -440,6 +440,11 @@ public sealed class ApiClient(HttpClient http)
     public Task<StripWolf.Server.Contracts.StripWolf.ConversionOverviewDto> ConversionsAsync(CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/conversions", Sw.ConversionOverviewDto, ct);
 
+    /// <summary>Finished conversions, newest first (admins); <paramref name="before"/>: the previous page's nextBefore</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.ConversionHistoryPageDto> ConversionHistoryAsync(long? before = null, CancellationToken ct = default) =>
+        GetAsync(before is { } b ? $"api/stripwolf/v1/conversions/history?before={b.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : "api/stripwolf/v1/conversions/history",
+            Sw.ConversionHistoryPageDto, ct);
+
     /// <summary>Totals per visible library: series, books, pages, size, the caller's reading (<c>GET libraries/stats</c>)</summary>
     public Task<List<StripWolf.Server.Contracts.StripWolf.LibraryStatsDto>> LibraryStatsAsync(CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/libraries/stats", Sw.ListLibraryStatsDto, ct);
@@ -479,5 +484,8 @@ public sealed class ApiClient(HttpClient http)
     public static string Esc(string value) => Uri.EscapeDataString(value);
 
     /// <summary>"metadata.titleSort,asc" (one Komga sort parameter)</summary>
-    private static string SortQuery(string? sort) => string.IsNullOrEmpty(sort) ? "" : "&sort=" + Uri.EscapeDataString(sort).Replace("%2C", ",");
+    // several sorts are separated by ';' ("series,asc;metadata.numberSort,asc")
+    private static string SortQuery(string? sort) => string.IsNullOrEmpty(sort)
+        ? ""
+        : string.Concat(sort.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(s => "&sort=" + Uri.EscapeDataString(s).Replace("%2C", ",")));
 }

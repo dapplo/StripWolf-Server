@@ -299,7 +299,9 @@ A scan or conversion must not make reading slow, also on a NAS with one or two c
   read request (GET and HEAD, except the health probes `/health` and `/alive`) counts as interactive while it runs and for
   `InteractiveQuietMilliseconds` (2 s) after it; meanwhile a scan analyzes one book at a time instead of `ScanWorkers` (each worker
   takes a turn per book). Writes (read progress, starting a scan, creating a library) are activity but not interactive: nobody
-  waits for something to show, and a scan started by a request does not begin slowed down. One worker always continues, so a client
+  waits for something to show, and a scan started by a request does not begin slowed down. Neither are the monitoring reads that
+  pages poll while background work runs (`ActivityMiddleware.IsMonitoring`: `tasks/progress`, `libraries/stats`, `conversions`, a
+  book's `conversion`, a pairing's state), so watching a scan never slows it down. One worker always continues, so a client
   that polls without pause keeps a scan at one worker (a reader reading without pause made a scan with conversions on four cores
   take 2.6 times as long, see `docs/benchmarks.md`) but never stops it; `InteractiveQuietMilliseconds: 0` turns this part off.
   The same counter feeds the idle trimmer (see "Memory").

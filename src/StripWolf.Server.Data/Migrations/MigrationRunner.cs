@@ -41,6 +41,8 @@ internal static class MigrationRunner
             });
             current = migration.Version;
         }
+        // tables added to the initial migration after pre-releases had applied it (nothing is released yet, see M0001Initial)
+        session.Exec(M0001Initial.ConversionHistorySql);
         return current;
     }
 }

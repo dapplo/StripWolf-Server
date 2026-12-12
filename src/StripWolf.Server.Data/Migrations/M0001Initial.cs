@@ -591,6 +591,8 @@ internal static class M0001Initial
         );
         CREATE VIRTUAL TABLE search_fts USING fts5 (title, extra, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');
 
+        """ + ConversionHistorySql + """
+
         -- monotonic log of changes for the StripWolf sync endpoint (user_id null: visible to everyone with access);
         -- hard deletions of series and books record their library_id, so /sync lists a deleted id only to users who could see it
         CREATE TABLE change_log (
@@ -629,4 +631,30 @@ internal static class M0001Initial
 
         INSERT INTO meta (key, value) VALUES ('change_log_min_cursor', '0');
         """);
+
+    /// <summary>
+    /// The conversion history (added in place before the first release; <see cref="MigrationRunner"/> also runs it on databases made
+    /// before it existed, so it must stay idempotent)
+    /// </summary>
+    internal const string ConversionHistorySql = """
+        -- the latest finished conversions to CBZ (ConversionHistoryRepository keeps the newest 2,000): what was converted, why, where
+        -- the CBZ went, how long it took, or why it failed; ids and names are copies (no foreign keys: the history outlives the book)
+        CREATE TABLE IF NOT EXISTS conversion_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ended_date TEXT NOT NULL,
+            book_id TEXT NOT NULL,
+            book_name TEXT NOT NULL,
+            library_id TEXT NOT NULL,
+            source TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            destination TEXT NOT NULL,
+            target_library_id TEXT NULL,
+            target_book_id TEXT NULL,
+            target_file TEXT NULL,
+            pages INTEGER NOT NULL,
+            bytes INTEGER NOT NULL,
+            seconds REAL NOT NULL,
+            error TEXT NULL
+        );
+        """;
 }

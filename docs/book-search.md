@@ -1,0 +1,80 @@
+# Book search
+
+The browser's **Find books** page (`/books/search`, in the main navigation, for every user) finds books by file, metadata, ISBN,
+pages and flags, for example every book without an ISBN. It is a front end for `POST /api/v1/books/list`, Komga's book search,
+with the StripWolf book conditions below; any client (the StripWolf app, scripts) can send the same conditions.
+
+## The page
+
+![The Find books page with its filters](images/book-search.png)
+
+- Every filter is one URL query parameter, so a search can be bookmarked or shared; back and forward work. A link with a search
+  shows its results first (the form is folded), an empty search shows the form. All filters must match (`allOf`).
+- Quick searches: "Without ISBN" (`isbn=no`), "No ISBN, barcode not found" (`isbn=no&barcode=NONE`), "Without ComicInfo.xml"
+  (`comicInfo=no`), "Low resolution" (`heightMax=1199`), "Unreadable files" (`status=ERROR`).
+- Text fields (words, title, file name, path, author) are applied with "Search" or Enter; choices apply at once.
+- Results: 50 per page, a table (a card per book on phones) with cover, title and series, file name and library, pages, format
+  and file status, ISBN and its source, size and date added. Sortable by series (then number), title, file name, pages, size and
+  date added; the same column again flips the direction.
+- Books in the trash are left out unless "In the trash" is set.
+- Logic: `Logic/BookSearchQuery.cs` (URL parameters, validation, the search body), tested in `tests/StripWolf.Server.Tests/Client/`.
+
+| Parameter | Condition | Values |
+|---|---|---|
+| `q` | `fullTextSearch` | words |
+| `library` | `libraryId` `is` | a library id |
+| `title`, `file`, `path`, `author` | `title`, `fileName`, `filePath`, `authorName` `contains` | text |
+| `publisher` | `publisher` `is` | from `GET /api/v1/publishers` |
+| `isbn` | `isbn` `isNotNull` / `isNull` | `yes`, `no` |
+| `isbnSource`, `barcode`, `format`, `status`, `read` | `isbnSource`, `barcode`, `fileFormat`, `mediaStatus`, `readStatus` `is` | see below |
+| `comicInfo`, `manga`, `bw`, `solid`, `converted`, `uploaded`, `double`, `deleted` | the boolean condition (`bw`: `blackAndWhite`, `double`: `doublePage`) | `yes`, `no` |
+| `pagesMin`/`pagesMax`, `heightMin`/`heightMax`, `widthMin`/`widthMax` | `pageCount`, `pageHeight`, `pageWidth` `greaterThan` / `lessThan` | whole numbers |
+| `sizeMin`/`sizeMax` | `fileSize` `greaterThan` / `lessThan` | MiB (decimals allowed), sent in bytes |
+| `sort`, `dir`, `page` | the sort and page of the request | `series`, `title`, `file`, `pages`, `size`, `added`, `release`; `desc`; from 1 |
+
+## StripWolf book conditions
+
+Books only (400 for series, as Komga answers 400 for any of them). `greaterThan`/`lessThan` include the value, as Komga's.
+
+| Condition | Operators | Matches |
+|---|---|---|
+| `fileName` | all string operators | the file name with extension (the last path segment), ignoring case and accents |
+| `filePath` | all string operators | the whole path (`url`), ignoring case and accents |
+| `authorName` | all string operators | any author of any role; the negated operators match books where no author matches (also books without authors) |
+| `isbn` | all string operators, `isNull`, `isNotNull` | the ISBN-13 (hyphens and spaces in the value are ignored); `isNull`: no ISBN |
+| `isbnSource` | `is`, `isNot` | `COMICINFO`, `BARCODE`, `USER` (`isNot` also matches books without an ISBN) |
+| `barcode` | `is`, `isNot` | the back-cover barcode search: `FOUND`, `NONE` (nothing found), `FAILED` (the page could not be read), `NOT_SCANNED` (not run) |
+| `comicInfo` | `isTrue`, `isFalse` | the file has a ComicInfo.xml |
+| `manga` | `isTrue`, `isFalse` | ComicInfo `Manga` is `Yes` or `YesAndRightToLeft` |
+| `blackAndWhite` | `isTrue`, `isFalse` | ComicInfo `BlackAndWhite` is `Yes` |
+| `pageCount` | `is`, `isNot`, `greaterThan`, `lessThan` | the number of pages |
+| `pageWidth`, `pageHeight` | `is`, `isNot`, `greaterThan`, `lessThan` | the width / height in pixels of the book's **largest** page (pages of unknown size do not count; a book without any never matches) |
+| `fileSize` | `is`, `isNot`, `greaterThan`, `lessThan` | the file size in bytes |
+| `fileFormat` | `is`, `isNot` | `CBZ`, `CBR`, `CB7`, `CBT`, `PDF`, `EPUB`, by the detected media type |
+| `solid` | `isTrue`, `isFalse` | a solid RAR or 7z archive |
+| `converted` | `isTrue`, `isFalse` | a CBZ the server made from a PDF, EPUB or solid archive |
+| `uploaded` | `isTrue`, `isFalse` | stored through an upload |
+| `doublePage` | `isTrue`, `isFalse` | at least one page is a declared double page |
+
+Also for books (series only in Komga): `publisher` and `language` (`is`, `isNot`, case-insensitive) match the book's series.
+
+```json
+POST /api/v1/books/list?sort=series,asc&sort=metadata.numberSort,asc
+{"condition":{"allOf":[
+  {"deleted":{"operator":"isFalse"}},
+  {"isbn":{"operator":"isNull"}},
+  {"fileFormat":{"operator":"isNot","value":"PDF"}},
+  {"pageHeight":{"operator":"lessThan","value":1199}}
+]}}
+```
+
+## Speed
+
+The conditions are SQL over the book's own rows (`book`, `book_metadata`, `media`) or `EXISTS`/correlated subqueries on primary
+keys (`book_comicinfo`, `book_barcode`, `media_page` by book): at worst one pass over the books with one index lookup per book,
+and no schema change was needed. File and author names are compared through the SQL function `sw_fold` (the same folding as the stored `*_key` columns,
+`TextKey.Fold`), registered on every connection. Paging and the count are those of every book list.
+
+Measured by `PerformanceTests` (50 000 books with 500 000 pages, in memory): no ISBN + file name contains + largest page + no
+ComicInfo, sorted by size, page 4: about 240 ms; author contains: about 130 ms. Simple conditions on a library stay in single
+milliseconds.

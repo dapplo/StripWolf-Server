@@ -29,6 +29,16 @@ public sealed class DatabaseTests
             var library = await new StripWolf.Server.Data.Repositories.LibraryRepository(second).GetAsync(libraryId, LibraryAccess.All, Ct);
             Assert.NotNull(library);
 
+            // a pre-release database made before the conversion history existed gets the table when it is opened
+            await second.WriteAsync(session => session.Exec("DROP TABLE conversion_history"), Ct);
+            await second.DisposeAsync();
+            await using var third = await Database.OpenAsync(new DatabaseOptions { DataPath = folder }, Ct);
+            var history = new StripWolf.Server.Data.Repositories.ConversionHistoryRepository(third);
+            await history.AddAsync(new(0, default, "b1", "Saga 1", libraryId, "PDF", "SCAN", "CACHE", null, null, null, 3, 10, 1.25, null), Ct);
+            var page = await history.ListAsync([libraryId], null, 10, Ct);
+            Assert.Equal("Saga 1", Assert.Single(page.Content).BookName);
+            Assert.Empty((await history.ListAsync(["other"], null, 10, Ct)).Content);
+
         }
         finally
         {

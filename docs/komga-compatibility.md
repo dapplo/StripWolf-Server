@@ -54,6 +54,10 @@ unknown properties would be:
   case-insensitive, like `tag`) and `pageType` (`is`, `isNot`; the value is a page type, matched case-insensitively: books with at
   least one page of that type). They are books only (400 for series) and Komga answers 400 for them; every Komga condition behaves
   as before.
+- More book search conditions for the advanced book search (`docs/book-search.md`): `fileName`, `filePath`, `authorName`, `isbn`,
+  `isbnSource`, `barcode`, `comicInfo`, `manga`, `blackAndWhite`, `pageCount`, `pageWidth`, `pageHeight`, `fileSize`,
+  `fileFormat`, `solid`, `converted`, `uploaded`, `doublePage` (books only, 400 for series and in Komga); `publisher` and
+  `language` (series only in Komga) also filter books by their series.
 - The book cover is generated from the first page typed `FrontCover` (else the first image, as Komga).
 - Full-text search of books also matches ComicInfo characters, teams, locations and story arcs.
 - `BookMetadataDto.isbnSource` (after `comicInfo`): where `isbn` came from, `COMICINFO` (ComicInfo `GTIN` or EPUB metadata),

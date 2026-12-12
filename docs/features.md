@@ -267,6 +267,7 @@ book by its ISBN, with or without hyphens, as ISBN-13 or ISBN-10.
 
 - **Duplicates**: two files with the same ISBN are the same edition, even when the scans differ (see below).
 - **Search**: type or paste the number from a shop or a list to find out whether the book is already in the collection.
+- **Find books** (`docs/book-search.md`) lists the books without an ISBN, or those whose barcode search found nothing.
 - **Metadata from outside**: tools that fill in metadata from online catalogues (Komga's metadata plugins, ComicTagger, Calibre,
   Open Library, Google Books, national library catalogues) look a book up most reliably by its ISBN; the server itself can do
   that too (see "Book details from online catalogues" below).

@@ -49,6 +49,7 @@
                     <li><NavLink class="nav-item" href="series" Match="NavLinkMatch.All"><Icon Name="grid" /><span>@Text.AllLibraries</span></NavLink></li>
                     <li><NavLink class="nav-item" href="collections"><Icon Name="collections" /><span>@Text.Collections</span></NavLink></li>
                     <li><NavLink class="nav-item" href="readlists"><Icon Name="readlist" /><span>@Text.ReadLists</span></NavLink></li>
+                    <li><NavLink class="nav-item" href="books/search"><Icon Name="search" /><span>@Text.FindBooks</span></NavLink></li>
                     @if (Session.CanUpload)
                     {
                         <li><NavLink class="nav-item" href="upload"><Icon Name="upload" /><span>@Text.Upload</span>@if (Uploads.HasActive) { <span class="nav-count" title="@Text.UploadLeaving">@Uploads.Items.Count(i => i.Active)</span> }</NavLink></li>

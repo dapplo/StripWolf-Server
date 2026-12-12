@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO.Compression;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Core.Analysis;
@@ -64,6 +65,7 @@ public sealed class ConversionService(
     SeriesRepository series,
     LibraryRepository libraries,
     ConversionRepository conversions,
+    ConversionHistoryRepository history,
     UploadRepository uploads,
     LibraryScanner scanner,
     TaskQueue queue,
@@ -122,8 +124,29 @@ public sealed class ConversionService(
         /// <summary>The library task whose conversions this job counts for (the scan after which it was queued), or null; changed under the lock</summary>
         public ScanProgress? Scan;
 
-        /// <summary>The book's name for the progress, set when the job starts converting</summary>
+        /// <summary>The book's name for the progress and the history, set when the job starts converting</summary>
         public string BookName = "";
+
+        /// <summary>Why it was queued (one of <see cref="ConversionReasons"/>), from its kind and first priority</summary>
+        public readonly string Reason = kind is ConversionKinds.Library or ConversionKinds.AheadOfTime ? ConversionReasons.Scan
+            : priority == ConversionPriority.Requested ? ConversionReasons.Requested : ConversionReasons.Reader;
+
+        // for the history, set by the run: what was converted and where the CBZ went
+        public string Source = "";
+        public int Pages;
+        public long Bytes;
+        public string Destination = ConversionDestinations.None;
+        public string? TargetLibraryId;
+        public string? TargetBookId;
+        public string? TargetFile;
+
+        /// <summary>Notes the book being converted (for the progress and the history)</summary>
+        public void Describe(BookFileInfo info)
+        {
+            Volatile.Write(ref BookName, info.Name);
+            Source = SourceOf(info);
+            Pages = info.PageCount;
+        }
 
         /// <summary>One more page was written (from the converting thread): the task's progress shows it with its next push</summary>
         public void SetPagesDone(int done)
@@ -621,8 +644,10 @@ public sealed class ConversionService(
                 job.Scan?.ConversionStarted(job);
             }
             using var work = activity.Begin();
+            var started = Stopwatch.GetTimestamp();
             // for the task the job counts for: converted, failed, or nothing to do (null)
             bool? outcome = null;
+            string? failed = null;
             try
             {
                 outcome = job.Kind == ConversionKinds.Library
@@ -658,6 +683,12 @@ public sealed class ConversionService(
                     // the name is for display only
                 }
                 outcome = false;
+                failed = reason;
+                if (job.BookName.Length == 0)
+                {
+                    job.BookName = name;
+                    job.Source = source;
+                }
                 lock (_lock)
                 {
                     _failures[job.Key] = (DateTime.UtcNow, reason);
@@ -672,7 +703,26 @@ public sealed class ConversionService(
                     Remove(job);
                     job.Scan?.ConversionEnded(outcome);
                 }
+                if (outcome is not null)
+                {
+                    await RecordHistoryAsync(job, failed, Stopwatch.GetElapsedTime(started));
+                }
             }
+        }
+    }
+
+    /// <summary>Adds a converted or failed book to the history (a failure to write it is logged, never thrown)</summary>
+    private async Task RecordHistoryAsync(Job job, string? error, TimeSpan took)
+    {
+        try
+        {
+            await history.AddAsync(new ConversionHistoryDto(0, default, job.BookId, job.BookName, job.LibraryId, job.Source, job.Reason,
+                error is null ? job.Destination : ConversionDestinations.None, job.TargetLibraryId, job.TargetBookId, job.TargetFile,
+                job.Pages, error is null ? job.Bytes : 0, took.TotalSeconds, error), CancellationToken.None);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning("The conversion of book {BookId} was not added to the history: {Reason}", job.BookId, exception.Message);
         }
     }
 
@@ -703,6 +753,7 @@ public sealed class ConversionService(
     private async Task<bool> RunCacheJobAsync(Job job, CancellationToken cancellationToken)
     {
         var book = await ResolveAsync(job.BookId, cancellationToken);
+        job.Describe(book.Info);
         if (!CanConvert(book.Info) || pdfPages.HasConverted(book.Info))
         {
             return false;
@@ -711,6 +762,7 @@ public sealed class ConversionService(
         try
         {
             await WriteCbzAsync(book, temp, job, cancellationToken);
+            job.Bytes = new FileInfo(temp).Length;
             // Older CBZs of this book (an earlier state of its file) go
             caches.Converted.RemoveByPrefix(book.Info.Id + "-");
             var pinned = job.Kind == ConversionKinds.AheadOfTime && caches.Converted.TryCommitPinned(pdfPages.PinnedName(book.Info), temp, caches.PinnedBudget);
@@ -735,6 +787,7 @@ public sealed class ConversionService(
             {
                 _notPreConverted.Remove(book.Info.Id);
             }
+            job.Destination = pinned ? ConversionDestinations.CachePinned : ConversionDestinations.Cache;
             // The pages now come from the CBZ
             caches.Pages.RemoveByPrefix(book.Info.Id + "-");
             logger.LogInformation("Book {BookId} converted to CBZ ({Pages} pages{Pinned})", book.Info.Id, book.Info.PageCount, pinned ? ", ahead of time" : "");
@@ -749,6 +802,7 @@ public sealed class ConversionService(
     private async Task<bool> RunLibraryJobAsync(Job job, CancellationToken cancellationToken)
     {
         var book = await ResolveAsync(job.BookId, cancellationToken);
+        job.Describe(book.Info);
         var source = await libraries.GetAsync(book.Info.LibraryId, LibraryAccess.All, cancellationToken) ?? throw new IOException("The library is gone");
         if (!source.ConvertToCbz || !CanConvert(book.Info)
             || (book.Info.ContentKind == BookContentKinds.Text && !(source.ConvertTextBooks && PdfPages.IsPdf(book.Info)))
@@ -829,6 +883,11 @@ public sealed class ConversionService(
         var registered = await scanner.ScanFileAsync(target, destination, CancellationToken.None)
             ?? throw new IOException("The converted file was not registered");
         await conversions.RecordAsync(registered.BookId, book.Info.Id, stamp, book.Info.PageCount, CancellationToken.None);
+        job.Destination = ConversionDestinations.Library;
+        job.TargetLibraryId = target.Id;
+        job.TargetBookId = registered.BookId;
+        job.TargetFile = Path.GetRelativePath(target.Root, destination).Replace('\\', '/');
+        job.Bytes = File.Exists(destination) ? new FileInfo(destination).Length : 0;
         queue.Enqueue(new AnalyzeSeriesTask(target.Id, registered.SeriesId, registered.BookId));
         logger.LogInformation("Book {BookId} converted to CBZ as book {Converted} in library {Library}", book.Info.Id, registered.BookId, target.Name);
         return true;
@@ -911,7 +970,6 @@ public sealed class ConversionService(
     private async Task WriteCbzAsync(ReadableBook book, string destination, Job job, CancellationToken cancellationToken)
     {
         var pages = await books.GetPageInfosAsync(book.Info.Id, LibraryAccess.System, cancellationToken) ?? throw new IOException("The book is gone");
-        job.BookName = book.Info.Name;
         job.PagesTotal = pages.Count;
         if (IsSolidArchive(book.Info))
         {
