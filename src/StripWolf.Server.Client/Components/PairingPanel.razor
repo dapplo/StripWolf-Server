@@ -44,7 +44,7 @@
             }
             else
             {
-                <QrSvg Value="@pairing.Uri" Label="@(Browser ? Text.SignInQrCodeLabel : Text.QrCodeLabel)" TestId="@(Browser ? "sign-in-qr" : "pairing-qr")" />
+                <QrSvg Value="@(Browser ? pairing.Uri : PairingAddress.WebLink(pairing.BaseUrl, pairing.Code))" Label="@(Browser ? Text.SignInQrCodeLabel : Text.QrCodeLabel)" TestId="@(Browser ? "sign-in-qr" : "pairing-qr")" />
                 <div class="pairing-side">
                     <p class="small muted">@(Browser ? Text.ScanWithCamera : Text.ScanWithApp)</p>
                     <p class="small muted">@(Browser ? Text.OrOpenAndType(pairing.BaseUrl) : Text.OrTypeCode)</p>

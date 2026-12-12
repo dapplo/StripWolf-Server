@@ -69,6 +69,7 @@ public class PairingTests
         Assert.Matches("^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{4}$", pairing["shortCode"]!.GetValue<string>());
         Assert.Equal("http://localhost", pairing["baseUrl"]!.GetValue<string>());
         Assert.Equal("stripwolf://pair?url=http%3A%2F%2Flocalhost&code=" + code, pairing["uri"]!.GetValue<string>());
+        Assert.Equal("http://localhost/pair.html#" + code, PairingAddress.WebLink(pairing["baseUrl"]!.GetValue<string>(), code));
         Assert.Equal("Kitchen tablet", pairing["deviceName"]!.GetValue<string>());
         var expires = pairing["expires"]!.GetValue<DateTime>();
         Assert.InRange(expires - DateTime.UtcNow, TimeSpan.FromMinutes(4), TimeSpan.FromMinutes(5.1));

@@ -719,9 +719,25 @@ priority, and stores each CBZ as a real book through the same path as uploads:
 
 Connecting the StripWolf app without typing a password or an API key: a signed-in user asks for a one-time pairing, the browser
 shows it as a QR code (and a short code to type), and the app redeems it for an ordinary API key of that user. The app side
-(scanning, storing the key) is up to the app; this section is its contract.
+(handling the link, storing the key) is up to the app; this section is its contract.
 
-### The link in the QR code
+### The QR code and the app link
+
+The QR code holds a web link to the server, because camera apps (Android's camera and Google Lens in particular) offer to open
+web links but show a `stripwolf:` link only as text:
+
+```
+<base url>/pair.html#<code>
+```
+
+`pair.html` is a static, public page of the client (`wwwroot/pair.html`, `js/pair.js`). It reads the code from the fragment (so
+the code never reaches the server or its logs), removes it from the address bar, and opens the **app link** below at once (iOS
+asks "Open in StripWolf?"), with an "Open in StripWolf" button for browsers that need a tap and a pointer to the app's download
+page. The base URL in the app link is the address the page was served from, which is the pairing's `baseUrl`. A fragment that is
+not a long code shows an error instead. An app with its own scanner may accept this form as well and skip the page.
+
+The app link, which the StripWolf app registers (Android intent filter, `CFBundleURLTypes` on iOS and macOS, the protocol handler on
+Windows and Linux):
 
 ```
 stripwolf://pair?url=<base url>&code=<code>

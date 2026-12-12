@@ -586,7 +586,7 @@ public static class Text
     public const string ShowQrCode = "Show QR code";
     public const string NewCode = "New code";
     public const string QrCodeLabel = "QR code for the StripWolf app";
-    public const string ScanWithApp = "Scan this code with the StripWolf app.";
+    public const string ScanWithApp = "Scan this code with your phone's camera to open the StripWolf app.";
     public const string OrTypeCode = "Or type this code in the app:";
     public static string PairingFor(string url) => $"Connects to {url}";
     public static string ExpiresIn(TimeSpan left) => left <= TimeSpan.Zero
