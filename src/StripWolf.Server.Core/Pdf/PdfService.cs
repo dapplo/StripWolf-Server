@@ -131,6 +131,27 @@ public sealed class PdfService : IDisposable
     }
 
     /// <summary>
+    /// Closes the open documents of <paramref name="path"/> (every version of the file), so it can be deleted, moved or replaced:
+    /// Windows refuses that while PDFium holds the file open.
+    /// </summary>
+    public Task CloseAsync(string path, CancellationToken cancellationToken = default)
+    {
+        var prefix = Path.GetFullPath(path) + "|";
+        return EnqueueAsync(PdfPriority.Interactive, cancellationToken, _ =>
+        {
+            for (var i = _documents.Count - 1; i >= 0; i--)
+            {
+                if (_documents[i].Key.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    Native.CloseDocument(_documents[i].Handle);
+                    _documents.RemoveAt(i);
+                }
+            }
+            return true;
+        });
+    }
+
+    /// <summary>
     /// Proves that PDF support works in this installation (native library and its dependencies loaded, a page rendered): opens a
     /// built-in one-page PDF and renders it. Used by <c>StripWolf.Server --self-check</c> (the Docker build runs it in the final image).
     /// </summary>
@@ -160,6 +181,8 @@ public sealed class PdfService : IDisposable
         }
         finally
         {
+            // PDFium keeps the document open for reuse; Windows does not delete an open file
+            await CloseAsync(path, CancellationToken.None).ConfigureAwait(false);
             File.Delete(path);
         }
     }
