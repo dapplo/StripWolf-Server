@@ -1,5 +1,6 @@
 using System.Text;
-using StripWolf.Server.Core.Metadata;
+using StripWolf.Server.Domain.Metadata;
+using StripWolf.Server.Files.Metadata;
 
 namespace StripWolf.Server.Tests.Core;
 

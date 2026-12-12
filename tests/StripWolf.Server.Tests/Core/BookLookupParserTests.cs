@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.Json;
-using StripWolf.Server.Core.Lookup;
+using StripWolf.Server.Domain.Lookup;
+using StripWolf.Server.Application.IsbnLookup;
+using StripWolf.Server.Catalogues;
 
 namespace StripWolf.Server.Tests.Core;
 

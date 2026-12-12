@@ -4,8 +4,9 @@
 // (0: full size, no reduction). Also reports the managed bytes allocated per page while decoding and searching (the pages
 // themselves are generated up front).
 using System.Diagnostics;
-using StripWolf.Server.Core.Barcodes;
-using StripWolf.Server.Core.Images;
+using StripWolf.Server.Application.Imaging;
+using StripWolf.Server.Imaging;
+using StripWolf.Server.Files.Images;
 using StripWolf.Server.Tests.Shared;
 
 var count = args.Length > 0 ? int.Parse(args[0]) : 200;

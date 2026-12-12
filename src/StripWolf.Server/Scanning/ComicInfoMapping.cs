@@ -1,7 +1,8 @@
 using StripWolf.Server.Application.Persistence;
 using System.Text.RegularExpressions;
 using StripWolf.Server.Domain;
-using StripWolf.Server.Core.Metadata;
+using StripWolf.Server.Domain.Metadata;
+using StripWolf.Server.Files.Metadata;
 using StripWolf.Server.Persistence.Repositories;
 
 namespace StripWolf.Server.Scanning;
@@ -281,7 +282,7 @@ public static partial class ComicInfoMapping
     }
 
     /// <summary>Validates an ISBN-10 or ISBN-13 (hyphens and spaces allowed) and returns it as ISBN-13 digits, like Apache's ISBNValidator</summary>
-    public static string? ValidateIsbn(string? code) => Core.Metadata.Isbn.Normalize(code);
+    public static string? ValidateIsbn(string? code) => Domain.Metadata.Isbn.Normalize(code);
 
     private static void AddAuthors(List<Author> authors, string? value, string role)
     {

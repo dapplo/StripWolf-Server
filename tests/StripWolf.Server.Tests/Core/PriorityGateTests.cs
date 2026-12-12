@@ -1,4 +1,4 @@
-using StripWolf.Server.Core.Threading;
+using StripWolf.Server.Application.Threading;
 
 namespace StripWolf.Server.Tests.Core;
 

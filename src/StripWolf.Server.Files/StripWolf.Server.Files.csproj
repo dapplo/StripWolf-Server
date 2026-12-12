@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Driven adapter for the comic files: reading archives (ZIP, RAR, 7z, TAR), PDF (PDFium) and EPUB, ComicInfo.xml and ACBF, walking and watching library folders, hashing, writing into libraries and the caches on disk (docs/architecture.md) -->
+
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- PDFium bindings: source-generated LibraryImport with pointers and function pointers -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- ImageSharp only to detect and identify page images by their headers (Images/ImageDetection.cs) -->
+    <PackageReference Include="SixLabors.ImageSharp" />
+    <PackageReference Include="SharpCompress" />
+    <PackageReference Include="System.IO.Hashing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StripWolf.Server.Application\StripWolf.Server.Application.csproj" />
+    <ProjectReference Include="..\StripWolf.Server.Domain\StripWolf.Server.Domain.csproj" />
+  </ItemGroup>
+
+  <!-- Native PDFium from bblanchon/pdfium-binaries (libpdfium.so, pdfium.dll, libpdfium.dylib); the bindings are our own
+       (Pdf/PdfiumNative.cs). Only the package of the operating system published for (-r win-x64, osx-arm64, linux-x64, ...) is
+       restored, or of this machine's when there is no runtime identifier (build, tests, dotnet run); the publish copies the one
+       native library of the runtime identifier next to the binary. -->
+  <PropertyGroup>
+    <PdfiumPlatform Condition="$(RuntimeIdentifier.StartsWith('win'))">Win32</PdfiumPlatform>
+    <PdfiumPlatform Condition="$(RuntimeIdentifier.StartsWith('osx'))">macOS</PdfiumPlatform>
+    <PdfiumPlatform Condition="$(RuntimeIdentifier.StartsWith('linux'))">Linux</PdfiumPlatform>
+    <PdfiumPlatform Condition="'$(PdfiumPlatform)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">Win32</PdfiumPlatform>
+    <PdfiumPlatform Condition="'$(PdfiumPlatform)' == '' and $([MSBuild]::IsOSPlatform('OSX'))">macOS</PdfiumPlatform>
+    <PdfiumPlatform Condition="'$(PdfiumPlatform)' == ''">Linux</PdfiumPlatform>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="bblanchon.PDFium.$(PdfiumPlatform)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="StripWolf.Server.Tests" />
+  </ItemGroup>
+
+</Project>

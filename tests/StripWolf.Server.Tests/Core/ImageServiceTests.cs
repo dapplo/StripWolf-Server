@@ -1,7 +1,9 @@
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
-using StripWolf.Server.Core.Images;
-using StripWolf.Server.Core.Threading;
+using StripWolf.Server.Application.Imaging;
+using StripWolf.Server.Files.Images;
+using StripWolf.Server.Imaging;
+using StripWolf.Server.Application.Threading;
 
 namespace StripWolf.Server.Tests.Core;
 

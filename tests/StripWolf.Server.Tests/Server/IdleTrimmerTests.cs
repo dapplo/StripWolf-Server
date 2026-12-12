@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using StripWolf.Server.Configuration;
-using StripWolf.Server.Core.Images;
+using StripWolf.Server.Application.Imaging;
+using StripWolf.Server.Files.Images;
+using StripWolf.Server.Imaging;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
 using StripWolf.Server.Tests.Core;

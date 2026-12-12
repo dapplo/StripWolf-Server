@@ -3,9 +3,12 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Xml;
 using StripWolf.Server.Configuration;
-using StripWolf.Server.Core.IO;
-using StripWolf.Server.Core.Lookup;
-using StripWolf.Server.Core.Metadata;
+using StripWolf.Server.Application.IO;
+using StripWolf.Server.Domain.Lookup;
+using StripWolf.Server.Application.IsbnLookup;
+using StripWolf.Server.Catalogues;
+using StripWolf.Server.Domain.Metadata;
+using StripWolf.Server.Files.Metadata;
 using StripWolf.Server.Endpoints;
 
 namespace StripWolf.Server.IsbnLookup;

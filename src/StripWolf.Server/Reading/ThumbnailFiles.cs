@@ -1,6 +1,8 @@
 using StripWolf.Server.Domain;
 using StripWolf.Server.Application.Persistence;
-using StripWolf.Server.Core.Images;
+using StripWolf.Server.Application.Imaging;
+using StripWolf.Server.Files.Images;
+using StripWolf.Server.Imaging;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;

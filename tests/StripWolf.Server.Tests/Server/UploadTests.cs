@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.PixelFormats;
-using StripWolf.Server.Core.Hashing;
+using StripWolf.Server.Files.Hashing;
 using StripWolf.Server.Tests.Core;
 using StripWolf.Server.Uploads;
 

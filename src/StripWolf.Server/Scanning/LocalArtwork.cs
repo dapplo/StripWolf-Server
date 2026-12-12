@@ -2,9 +2,16 @@ using StripWolf.Server.Domain;
 using StripWolf.Server.Application.Persistence;
 using System.Collections.Concurrent;
 using StripWolf.Server.Configuration;
-using StripWolf.Server.Core.Formats;
-using StripWolf.Server.Core.Images;
-using StripWolf.Server.Core.Library;
+using StripWolf.Server.Domain.Formats;
+using StripWolf.Server.Application.ComicFiles;
+using StripWolf.Server.Files.Formats;
+using StripWolf.Server.Application.Imaging;
+using StripWolf.Server.Files.Images;
+using StripWolf.Server.Imaging;
+using StripWolf.Server.Domain.Naming;
+using StripWolf.Server.Domain.Artwork;
+using StripWolf.Server.Application.IO;
+using StripWolf.Server.Files.Library;
 using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Reading;
 
@@ -112,7 +119,7 @@ public sealed class LocalArtwork(IThumbnailRepository thumbnails, ThumbnailFiles
             source.Position = 0;
             var thumbnail = await files.WriteAsync(owner.Kind == ThumbnailOwner.Series ? "as" : "ab", owner.Id, ThumbnailType.Sidecar,
                 destination => images.CreateThumbnailAsync(source, destination, options.ThumbnailWidth, options.ThumbnailHeight, cancellationToken,
-                    Core.Threading.WorkPriority.Background), cancellationToken);
+                    Application.Threading.WorkPriority.Background), cancellationToken);
             try
             {
                 var added = await thumbnails.PutSidecarAsync(owner.Kind, owner.Id, thumbnail, new SidecarSource(file.Path, file.Size, file.LastWriteUtc), first, cancellationToken);

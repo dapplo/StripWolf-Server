@@ -3,9 +3,13 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Domain;
-using StripWolf.Server.Core.Formats;
-using StripWolf.Server.Core.Library;
-using StripWolf.Server.Core.Naming;
+using StripWolf.Server.Domain.Formats;
+using StripWolf.Server.Application.ComicFiles;
+using StripWolf.Server.Files.Formats;
+using StripWolf.Server.Domain.Naming;
+using StripWolf.Server.Domain.Artwork;
+using StripWolf.Server.Application.IO;
+using StripWolf.Server.Files.Library;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
@@ -198,8 +202,8 @@ public sealed class LibraryScanner(
     /// <summary>The walks of the scopes as one walk (they do not overlap, see <see cref="ChangeScopes"/>); a folder that is gone adds nothing</summary>
     private static LibraryScan WalkScopes(string root, IReadOnlyList<ChangeScope> scopes, LibraryWalkerOptions walkerOptions, CancellationToken cancellationToken)
     {
-        var series = new List<Core.Library.ScannedSeries>();
-        var oneShots = new List<Core.Library.ScannedBook>();
+        var series = new List<WalkedSeries>();
+        var oneShots = new List<WalkedBook>();
         IReadOnlyList<ScannedArtwork> rootArtwork = [];
         var errors = new List<ScanError>();
         foreach (var scope in scopes)
@@ -268,7 +272,7 @@ public sealed class LibraryScanner(
             return walk;
         }
         var options = WriteOptions(walkerOptions);
-        var series = new List<Core.Library.ScannedSeries>(walk.Series.Count);
+        var series = new List<WalkedSeries>(walk.Series.Count);
         var errors = new List<ScanError>(walk.Errors);
         foreach (var part in walk.Series)
         {
@@ -501,7 +505,7 @@ public sealed class LibraryScanner(
     {
         var owners = new List<LocalArtwork.Owner>();
         var notFound = false;
-        void AddBooks(IReadOnlyList<Core.Library.ScannedBook> books, IReadOnlyList<ScannedArtwork> candidates)
+        void AddBooks(IReadOnlyList<WalkedBook> books, IReadOnlyList<ScannedArtwork> candidates)
         {
             var index = LocalArtworkFiles.IndexForBooks(candidates);
             var names = candidates.Count == 0 ? null : LocalArtworkFiles.BookNames(books.Select(book => book.FileName));
@@ -563,7 +567,7 @@ public sealed class LibraryScanner(
         if (oneshot)
         {
             var info = new FileInfo(path);
-            await ScanOneshotAsync(library, new Core.Library.ScannedBook(path, name, info.Length, info.LastWriteTimeUtc), cancellationToken);
+            await ScanOneshotAsync(library, new WalkedBook(path, name, info.Length, info.LastWriteTimeUtc), cancellationToken);
         }
         else
         {
@@ -869,7 +873,7 @@ public sealed class LibraryScanner(
         }
     }
 
-    private async Task<SeriesScanResult> ScanOneshotAsync(Library library, Core.Library.ScannedBook book, CancellationToken cancellationToken)
+    private async Task<SeriesScanResult> ScanOneshotAsync(Library library, WalkedBook book, CancellationToken cancellationToken)
     {
         var rules = NamingRules.For(library.NamingLanguages);
         var data = ToData(book, true, rules);
@@ -881,7 +885,7 @@ public sealed class LibraryScanner(
     private static void Compared(ScanProgress progress, int files, SeriesScanResult result) =>
         progress.Compared(files, result.BooksAdded.Count, result.BooksChanged.Count + result.BooksRestored.Count, result.BooksDeleted.Count);
 
-    private static DataScannedBook ToData(Core.Library.ScannedBook book, bool oneshot, NamingRules rules) =>
+    private static DataScannedBook ToData(WalkedBook book, bool oneshot, NamingRules rules) =>
         Book(book.Path, book.Size, book.LastWriteUtc, oneshot, rules);
 
     /// <summary>A book file with what its name says (title and number, see <see cref="BookNameParser"/>)</summary>

@@ -3,7 +3,9 @@ using StripWolf.Server.Application.Persistence;
 using System.Diagnostics;
 using System.Runtime;
 using StripWolf.Server.Configuration;
-using StripWolf.Server.Core.Images;
+using StripWolf.Server.Application.Imaging;
+using StripWolf.Server.Files.Images;
+using StripWolf.Server.Imaging;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Reading;
 

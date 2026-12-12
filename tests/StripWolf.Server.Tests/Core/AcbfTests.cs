@@ -1,9 +1,12 @@
 using System.IO.Compression;
 using System.Text;
-using StripWolf.Server.Core.Analysis;
-using StripWolf.Server.Core.Archives;
-using StripWolf.Server.Core.Formats;
-using StripWolf.Server.Core.Metadata;
+using StripWolf.Server.Application.ComicFiles;
+using StripWolf.Server.Files.Analysis;
+using StripWolf.Server.Files.Archives;
+using StripWolf.Server.Domain.Formats;
+using StripWolf.Server.Files.Formats;
+using StripWolf.Server.Domain.Metadata;
+using StripWolf.Server.Files.Metadata;
 
 namespace StripWolf.Server.Tests.Core;
 

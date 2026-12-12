@@ -5,7 +5,10 @@
     <Project Path="src/StripWolf.Server.AppHost/StripWolf.Server.AppHost.csproj" />
     <Project Path="src/StripWolf.Server.Client/StripWolf.Server.Client.csproj" />
     <Project Path="src/StripWolf.Server.Contracts/StripWolf.Server.Contracts.csproj" />
-    <Project Path="src/StripWolf.Server.Core/StripWolf.Server.Core.csproj" />
+    <Project Path="src/StripWolf.Server.Catalogues/StripWolf.Server.Catalogues.csproj" />
+    <Project Path="src/StripWolf.Server.Files/StripWolf.Server.Files.csproj" />
+    <Project Path="src/StripWolf.Server.Imaging/StripWolf.Server.Imaging.csproj" />
+    <Project Path="src/StripWolf.Server.Ocr/StripWolf.Server.Ocr.csproj" />
     <Project Path="src/StripWolf.Server.Persistence/StripWolf.Server.Persistence.csproj" />
     <Project Path="src/StripWolf.Server.Domain/StripWolf.Server.Domain.csproj" />
     <Project Path="src/StripWolf.Server.ServiceDefaults/StripWolf.Server.ServiceDefaults.csproj" />

@@ -1,4 +1,4 @@
-using StripWolf.Server.Core.Naming;
+using StripWolf.Server.Domain.Naming;
 
 namespace StripWolf.Server.Tests.Core.Naming;
 

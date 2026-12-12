@@ -1,4 +1,5 @@
-using StripWolf.Server.Core.Ocr;
+using StripWolf.Server.Application.Ocr;
+using StripWolf.Server.Ocr;
 namespace StripWolf.Server.Configuration;
 
 /// <summary>

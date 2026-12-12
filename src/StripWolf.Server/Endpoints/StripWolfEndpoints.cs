@@ -8,8 +8,10 @@ using System.Text;
 using Microsoft.Net.Http.Headers;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Domain;
-using StripWolf.Server.Core.Barcodes;
-using StripWolf.Server.Core.Ocr;
+using StripWolf.Server.Application.Imaging;
+using StripWolf.Server.Imaging;
+using StripWolf.Server.Application.Ocr;
+using StripWolf.Server.Ocr;
 using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
@@ -45,7 +47,7 @@ public static class StripWolfEndpoints
         {
             var targets = await uploads.UploadLibrariesAsync(context.CurrentUser(), context.RequestAborted);
             context.Response.Headers.CacheControl = "no-store";
-            List<string> features = Core.Pdf.PdfService.IsAvailable
+            List<string> features = Files.Pdf.PdfService.IsAvailable
                     ? [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.SeriesBooks, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
                         StripWolfFeatures.PdfPages, StripWolfFeatures.CbzConversion, StripWolfFeatures.Pairing, StripWolfFeatures.LibraryStats,
                         StripWolfFeatures.Duplicates, StripWolfFeatures.BarcodeIsbn, StripWolfFeatures.IsbnLookup]

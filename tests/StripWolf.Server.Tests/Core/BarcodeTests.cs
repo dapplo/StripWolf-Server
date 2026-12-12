@@ -1,9 +1,11 @@
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
-using StripWolf.Server.Core.Barcodes;
-using StripWolf.Server.Core.Images;
-using StripWolf.Server.Core.Metadata;
+using StripWolf.Server.Application.Imaging;
+using StripWolf.Server.Imaging;
+using StripWolf.Server.Files.Images;
+using StripWolf.Server.Domain.Metadata;
+using StripWolf.Server.Files.Metadata;
 using StripWolf.Server.Persistence.Sql;
 using StripWolf.Server.Tests.Shared;
 

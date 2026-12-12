@@ -1,17 +1,19 @@
 using StripWolf.Server.Application.Persistence;
 using System.Diagnostics;
-using StripWolf.Server.Core.IO;
+using StripWolf.Server.Application.IO;
 using StripWolf.Server.Conversion;
 using StripWolf.Server.Domain;
-using StripWolf.Server.Core.Barcodes;
-using StripWolf.Server.Core.Pdf;
-using StripWolf.Server.Core.Threading;
+using StripWolf.Server.Application.Imaging;
+using StripWolf.Server.Imaging;
+using StripWolf.Server.Application.Pdf;
+using StripWolf.Server.Files.Pdf;
+using StripWolf.Server.Application.Threading;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
 using StripWolf.Server.Scanning;
-using ImageService = StripWolf.Server.Core.Images.ImageService;
+using ImageService = StripWolf.Server.Imaging.ImageService;
 
 namespace StripWolf.Server.Barcodes;
 
