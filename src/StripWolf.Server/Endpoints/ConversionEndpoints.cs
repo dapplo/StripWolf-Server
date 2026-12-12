@@ -41,7 +41,7 @@ public static class ConversionEndpoints
             var book = await pages.ResolveAsync(id, user.Access, context.RequestAborted);
             if (!ConversionService.CanConvert(book.Info))
             {
-                throw new ApiException(StatusCodes.Status409Conflict, "Only PDFs, comic EPUBs and solid RAR/7z archives can be converted to CBZ");
+                throw new ApiException(StatusCodes.Status409Conflict, "Only PDFs, comic EPUBs, solid RAR/7z archives and ACBF files can be converted to CBZ");
             }
             var status = conversions.Request(book.Info, ConversionPriority.Requested);
             context.Response.Headers.CacheControl = "no-store";
@@ -85,7 +85,7 @@ public static class ConversionEndpoints
         {
             throw new ApiException(StatusCodes.Status409Conflict, book.Info.ContentKind == "TEXT"
                 ? "This is a text book; it is not converted to CBZ"
-                : "Only PDFs, comic EPUBs and solid RAR/7z archives can be converted to CBZ");
+                : "Only PDFs, comic EPUBs, solid RAR/7z archives and ACBF files can be converted to CBZ");
         }
         if (services.GetRequiredService<PdfPages>().ConvertedFile(book.Info) is { } file)
         {

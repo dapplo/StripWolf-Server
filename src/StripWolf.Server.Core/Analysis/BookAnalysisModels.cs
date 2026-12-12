@@ -116,6 +116,9 @@ public sealed class BookAnalysisOptions
     /// <summary>A larger ComicInfo.xml is ignored.</summary>
     public int MaxComicInfoBytes { get; init; } = ComicInfoParser.DefaultMaxBytes;
 
+    /// <summary>A larger ACBF document inside an archive is ignored.</summary>
+    public int MaxAcbfBytes { get; init; } = AcbfParser.DefaultMaxBytes;
+
     /// <summary>
     /// The PDF service: PDFs get their page count, page sizes and content kind from it. Without it (or without the native PDFium
     /// library) PDFs are UNSUPPORTED (download only).
@@ -147,11 +150,20 @@ public sealed class BookAnalysis
     /// <summary>The other (non-page, non-junk) files of the archive.</summary>
     public IReadOnlyList<BookMediaFile> Files { get; init; } = [];
 
-    /// <summary>The parsed ComicInfo.xml, or null when there is none or it could not be parsed.</summary>
+    /// <summary>
+    /// The parsed ComicInfo.xml, or null when there is none or it could not be parsed. Without a ComicInfo.xml, the metadata of an ACBF
+    /// document (a standalone .acbf, or an .acbf inside the archive) mapped to ComicInfo (<see cref="Acbf"/> is set then).
+    /// </summary>
     public ComicInfo? ComicInfo { get; init; }
 
-    /// <summary>The entry name the ComicInfo was read from.</summary>
+    /// <summary>The entry name the ComicInfo was read from (null when it came from ACBF).</summary>
     public string? ComicInfoEntryName { get; init; }
+
+    /// <summary>The ACBF document <see cref="ComicInfo"/> was mapped from (and the page order taken from), or null.</summary>
+    public AcbfDocument? Acbf { get; init; }
+
+    /// <summary>The entry name of the ACBF document inside the archive; null for a standalone .acbf and without ACBF.</summary>
+    public string? AcbfEntryName { get; init; }
 
     /// <summary>For PDF and EPUB: comic (image pages), text book or unknown; null for comic archives</summary>
     public BookContentKind? ContentKind { get; init; }
@@ -166,8 +178,8 @@ public sealed class BookAnalysis
     public string? CoverEntryName { get; init; }
 
     /// <summary>
-    /// True for solid RAR (RAR4 and RAR5) and solid 7-Zip archives: a page can only be decompressed after every entry before it, so
-    /// such books are converted to CBZ (see <see cref="IBookArchive.IsSolid"/>). False for every other format.
+    /// True for solid RAR (RAR4 and RAR5) and solid 7-Zip archives, and for standalone ACBF documents: a page can only be read after
+    /// everything before it, so such books are converted to CBZ (see <see cref="IBookArchive.IsSolid"/>). False for every other format.
     /// </summary>
     public bool IsSolid { get; init; }
 }

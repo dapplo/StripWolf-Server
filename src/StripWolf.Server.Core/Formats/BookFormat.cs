@@ -20,6 +20,9 @@ public enum BookFormat
 
     /// <summary>EPUB (a ZIP archive with an <c>application/epub+zip</c> mimetype entry).</summary>
     Epub,
+
+    /// <summary>A standalone ACBF document (.acbf): XML with the page images embedded as base64 (docs/acbf.md).</summary>
+    Acbf,
 }
 
 /// <summary>Media types and file extensions of book files, with the same media type strings as Komga.</summary>
@@ -49,13 +52,19 @@ public static class BookFormats
     /// <summary>Komga's media type of an EPUB.</summary>
     public const string EpubMediaType = "application/epub+zip";
 
+    /// <summary>
+    /// The media type of a standalone ACBF document. ACBF has no registered media type; this one says what it is (an XML document)
+    /// and is what Komga-compatible clients see as <c>media.mediaType</c> (with <c>mediaProfile</c> DIVINA).
+    /// </summary>
+    public const string AcbfMediaType = "application/x-acbf+xml";
+
     /// <summary>Media type of a file whose format is not recognized.</summary>
     public const string UnknownMediaType = "application/octet-stream";
 
     /// <summary>The file extensions (lower case, with the dot) that the library scanner treats as books.</summary>
     public static IReadOnlySet<string> BookExtensions { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        ".cbz", ".zip", ".cbr", ".rar", ".cb7", ".7z", ".cbt", ".tar", ".pdf", ".epub",
+        ".cbz", ".zip", ".cbr", ".rar", ".cb7", ".7z", ".cbt", ".tar", ".pdf", ".epub", ".acbf",
     };
 
     /// <summary>True when the file name has one of the <see cref="BookExtensions"/>.</summary>
@@ -70,6 +79,7 @@ public static class BookFormats
         ".cbt" or ".tar" => BookFormat.Cbt,
         ".pdf" => BookFormat.Pdf,
         ".epub" => BookFormat.Epub,
+        ".acbf" => BookFormat.Acbf,
         _ => null,
     };
 
@@ -87,6 +97,7 @@ public static class BookFormats
         BookFormat.Cbt => TarMediaType,
         BookFormat.Pdf => PdfMediaType,
         BookFormat.Epub => EpubMediaType,
+        BookFormat.Acbf => AcbfMediaType,
         _ => UnknownMediaType,
     };
 
@@ -108,6 +119,7 @@ public static class BookFormats
             TarMediaType => BookFormat.Cbt,
             PdfMediaType => BookFormat.Pdf,
             EpubMediaType => BookFormat.Epub,
+            AcbfMediaType => BookFormat.Acbf,
             _ => null,
         };
     }

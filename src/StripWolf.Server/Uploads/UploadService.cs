@@ -449,7 +449,7 @@ public sealed class UploadService(
                 throw new ApiException(StatusCodes.Status422UnprocessableEntity, "The file's XXH128 does not match: the upload is corrupt");
             }
             var format = BookFormatDetector.Detect(path)?.Format
-                ?? throw new ApiException(StatusCodes.Status415UnsupportedMediaType, "Not a supported book format (CBZ, CBR, CB7, CBT, PDF, EPUB)");
+                ?? throw new ApiException(StatusCodes.Status415UnsupportedMediaType, "Not a supported book format (CBZ, CBR, CB7, CBT, PDF, EPUB, ACBF)");
             CheckAccepted(target.Library, format);
             var analysis = await Task.Run(() => BookAnalyzer.Analyze(path, new BookAnalysisOptions { AnalyzeDimensions = false }, cancellationToken), cancellationToken);
             Verify(analysis, format, size);

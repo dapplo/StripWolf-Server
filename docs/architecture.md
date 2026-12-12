@@ -476,6 +476,10 @@ size (`ArchiveLimits`, as for analysis and reading) and in total 20 times the fi
 written to a temp file and moved into place (cache commit or `LibraryFiles.MoveInto`), like PDF and EPUB conversions. Encrypted
 archives are UNSUPPORTED at analysis and never converted; a damaged one fails with the reason on the Conversions page.
 
+Standalone **ACBF** documents (`.acbf`, the page images embedded as base64 in one XML file) take the same path: page *n* is found by
+reading the document from the start, so they are `media.solid` and repacked by `CbzRepacker` (whatever `convertSolidArchives` says),
+and their CBZ gets a `book.acbf` that keeps the frames for the StripWolf app. Metadata, page order and limits: `docs/acbf.md`.
+
 ### PDF and EPUB
 
 **Scan time** (no rendering): a PDF is opened with PDFium, its page count and page sizes read, and up to ten pages spread over the

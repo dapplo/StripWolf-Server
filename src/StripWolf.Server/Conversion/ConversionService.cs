@@ -189,19 +189,29 @@ public sealed class ConversionService(
         }
     }
 
-    /// <summary>True for books that can be converted: READY PDFs, READY comic EPUBs, READY solid RAR and 7z archives</summary>
+    /// <summary>True for books that can be converted: READY PDFs, READY comic EPUBs, READY solid RAR and 7z archives, READY standalone ACBF</summary>
     public static bool CanConvert(BookFileInfo info) =>
         info.MediaStatus == "READY" && info.PageCount > 0 && !info.Deleted
-        && (PdfPages.IsPdf(info) || (PdfPages.IsEpub(info) && info.ContentKind == BookContentKinds.Comic) || IsSolidArchive(info));
+        && (PdfPages.IsPdf(info) || (PdfPages.IsEpub(info) && info.ContentKind == BookContentKinds.Comic) || IsSequential(info));
 
     /// <summary>True for a solid RAR (CBR) or 7z (CB7) archive: page n needs every entry before it decompressed</summary>
     public static bool IsSolidArchive(BookFileInfo info) =>
         info.Solid && BookFormats.FromMediaType(info.MediaType) is BookFormat.Cbr or BookFormat.Cb7;
 
+    /// <summary>True for a standalone ACBF document: its pages are base64 inside one XML file, found by reading it from the start</summary>
+    public static bool IsAcbf(BookFileInfo info) => BookFormats.FromMediaType(info.MediaType) == BookFormat.Acbf;
+
+    /// <summary>
+    /// A book whose pages are read in one sequential pass (solid archives, standalone ACBF): converted by repacking (<see cref="CbzRepacker"/>),
+    /// and its pages come from the CBZ once there is one. Unlike solid archives, ACBF does not depend on <c>convertSolidArchives</c>.
+    /// </summary>
+    public static bool IsSequential(BookFileInfo info) => IsSolidArchive(info) || IsAcbf(info);
+
     /// <summary>What a book's conversion converts: one of <see cref="ConversionSources"/>, "" when it cannot be converted</summary>
     public static string SourceOf(BookFileInfo? info) => info is null ? "" : PdfPages.IsPdf(info) ? ConversionSources.Pdf
         : PdfPages.IsEpub(info) ? ConversionSources.Epub
         : IsSolidArchive(info) ? (BookFormats.FromMediaType(info.MediaType) == BookFormat.Cbr ? ConversionSources.SolidRar : ConversionSources.Solid7z)
+        : IsAcbf(info) ? ConversionSources.Acbf
         : "";
 
     /// <summary>The entry name of page <paramref name="number"/> in a CBZ made from an EPUB or a solid archive: <c>0001.jpg</c> …</summary>
@@ -214,7 +224,7 @@ public sealed class ConversionService(
     /// </summary>
     public async Task RequestForReaderAsync(BookFileInfo info, CancellationToken cancellationToken)
     {
-        if (!IsSolidArchive(info) || !CanConvert(info) || pdfPages.HasConverted(info))
+        if (!IsSequential(info) || !CanConvert(info) || pdfPages.HasConverted(info))
         {
             return;
         }
@@ -227,7 +237,7 @@ public sealed class ConversionService(
             }
         }
         var library = await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken);
-        if (library is not { ConvertSolidArchives: true })
+        if (library is null || (IsSolidArchive(info) && !library.ConvertSolidArchives))
         {
             return;
         }
@@ -1017,7 +1027,7 @@ public sealed class ConversionService(
     {
         var pages = await books.GetPageInfosAsync(book.Info.Id, LibraryAccess.System, cancellationToken) ?? throw new IOException("The book is gone");
         job.PagesTotal = pages.Count;
-        if (IsSolidArchive(book.Info))
+        if (IsSequential(book.Info))
         {
             await WriteSolidCbzAsync(book, pages, destination, job, cancellationToken);
             return;

@@ -36,6 +36,7 @@ More, with screenshots: [docs/features.md](docs/features.md).
 - [StripWolf extension API](docs/stripwolf-api.md): the `/api/stripwolf/v1` endpoints with wire formats and examples.
 - [API authentication](docs/api-auth.md): claim, sign-in, sessions, API keys, roles.
 - [ComicInfo.xml](docs/comicinfo.md): how each ComicInfo element is read, stored and used.
+- [ACBF](docs/acbf.md): ACBF documents inside archives and standalone `.acbf` books, and how they map to ComicInfo.
 - [Data layer](docs/data-layer.md): SQLite schema, migrations, access control and repositories.
 - [Browser client](docs/client.md): structure of the Blazor client and the routes it uses.
 - [Benchmarks](docs/benchmarks.md): measured scan and reading performance.

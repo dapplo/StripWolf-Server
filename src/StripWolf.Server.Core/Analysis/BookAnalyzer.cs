@@ -84,6 +84,11 @@ public static class BookAnalyzer
                 return AnalyzeEpub(path, format, options, cancellationToken);
             }
 
+            if (format.Format == BookFormat.Acbf)
+            {
+                return AnalyzeAcbf(path, format, options, cancellationToken);
+            }
+
             if (!BookFormats.IsComicArchive(format.Format))
             {
                 return Failure(format, MediaStatus.Unsupported, MediaComments.UnsupportedMediaType, $"Pages of {format.Format} files are not supported.");
@@ -248,6 +253,198 @@ public static class BookAnalyzer
         };
     }
 
+    /// <summary>
+    /// A standalone ACBF document: the pages are the embedded images the cover page and the body name (<c>#id</c>), in that order (an
+    /// image named twice is shown twice, as ACBF viewers do); when they name none, every embedded image in document order. Its
+    /// metadata becomes the book's ComicInfo. Without embedded images (pages are files next to the document) it is UNSUPPORTED.
+    /// </summary>
+    private static BookAnalysis AnalyzeAcbf(string path, DetectedBookFormat format, BookAnalysisOptions options, CancellationToken cancellationToken)
+    {
+        AcbfBookArchive archive;
+        try
+        {
+            archive = new AcbfBookArchive(path, options.Limits);
+        }
+        catch (ArchiveException exception)
+        {
+            return Failure(format, MediaStatus.Error, MediaComments.EntriesError, exception.Message);
+        }
+
+        using (archive)
+        {
+            var document = archive.Document;
+            var order = new List<(BookArchiveEntry Entry, AcbfPage? Page)>();
+            foreach (var page in document.Pages)
+            {
+                if (AcbfPages.EmbeddedId(page.ImageHref) is { } id && archive.FindEntry(id) is { } entry)
+                {
+                    order.Add((entry, page));
+                }
+            }
+            if (order.Count == 0)
+            {
+                order.AddRange(archive.Entries.Select(entry => (entry, (AcbfPage?)null)));
+            }
+            if (order.Count == 0)
+            {
+                return Failure(format, MediaStatus.Unsupported, MediaComments.UnsupportedMediaType,
+                    "The ACBF document embeds no images (its pages are separate files).");
+            }
+
+            var wanted = new HashSet<int>();
+            var failed = new List<string>();
+            foreach (var (entry, _) in order)
+            {
+                if (entry.Size > options.Limits.MaxEntrySize)
+                {
+                    failed.Add(entry.Name);
+                }
+                else
+                {
+                    wanted.Add(entry.Index);
+                }
+            }
+            var details = new Dictionary<int, (string MediaType, int? Width, int? Height)>();
+            try
+            {
+                archive.ReadEntries(entry => wanted.Contains(entry.Index), (entry, stream) =>
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    try
+                    {
+                        if (AnalyzePage(entry, stream, options.AnalyzeDimensions) is { } page)
+                        {
+                            details[entry.Index] = page;
+                        }
+                    }
+                    catch (Exception exception) when (exception is ArchiveLimitExceededException or InvalidDataException)
+                    {
+                        // listed as failed below
+                    }
+                }, cancellationToken);
+            }
+            catch (ArchiveException exception)
+            {
+                return Failure(format, MediaStatus.Error, MediaComments.EntriesError, exception.Message);
+            }
+
+            var pages = new List<BookPage>();
+            var acbfPages = new List<AcbfPage?>();
+            var files = new List<BookMediaFile>();
+            foreach (var (entry, page) in order)
+            {
+                if (details.TryGetValue(entry.Index, out var image))
+                {
+                    pages.Add(new BookPage(pages.Count + 1, entry.Name, image.MediaType, image.Width, image.Height, entry.Size));
+                    acbfPages.Add(page);
+                }
+                else if (page is not null || wanted.Contains(entry.Index))
+                {
+                    // named as a page, or the fallback took it: an embedded file that is no image is a file when nothing named it
+                    if (page is null)
+                    {
+                        files.Add(new BookMediaFile(entry.Name, null, entry.Size));
+                    }
+                    else
+                    {
+                        failed.Add(entry.Name);
+                    }
+                }
+            }
+            var errorSummary = failed.Count > 0 ? $"{MediaComments.SomeEntriesFailed} [{string.Join(", ", failed.Distinct())}]" : null;
+            var comicInfo = document.ToComicInfo(acbfPages);
+            if (pages.Count == 0)
+            {
+                return new BookAnalysis
+                {
+                    Format = format.Format,
+                    MediaType = format.MediaType,
+                    Status = MediaStatus.Error,
+                    Comment = MediaComments.NoPages,
+                    Detail = errorSummary ?? "The ACBF document has no readable page images.",
+                    IsSolid = true,
+                    Files = files,
+                    ComicInfo = comicInfo,
+                    Acbf = document,
+                };
+            }
+            return new BookAnalysis
+            {
+                Format = format.Format,
+                MediaType = format.MediaType,
+                Status = MediaStatus.Ready,
+                Comment = errorSummary,
+                Detail = errorSummary,
+                Pages = pages,
+                IsSolid = true,
+                Files = files,
+                ComicInfo = comicInfo,
+                Acbf = document,
+            };
+        }
+    }
+
+    /// <summary>
+    /// The metadata of an open archive without a full analysis (metadata refresh, series aggregation): its ComicInfo.xml (the one with
+    /// the shortest name), else its ACBF document mapped to ComicInfo with the page order the analysis gives (pages are taken by file
+    /// name here, not sniffed). Null when it has neither or they cannot be read.
+    /// </summary>
+    /// <exception cref="ArchiveException">The archive cannot be read.</exception>
+    public static ComicInfo? ReadMetadata(IBookArchive archive, BookAnalysisOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(archive);
+        options ??= BookAnalysisOptions.Default;
+        var comicInfoEntry = archive.Entries
+            .Where(entry => ComicInfoParser.IsComicInfoFileName(entry.Name) && !IsJunkEntry(entry.Name))
+            .OrderBy(entry => entry.Name.Length)
+            .FirstOrDefault();
+        if (comicInfoEntry is not null && comicInfoEntry.Size <= options.MaxComicInfoBytes)
+        {
+            using var stream = archive.OpenEntry(comicInfoEntry);
+            if (ComicInfoParser.Parse(stream, options.MaxComicInfoBytes) is { } comicInfo)
+            {
+                return comicInfo;
+            }
+        }
+
+        if (archive is AcbfBookArchive standalone)
+        {
+            var pages = new List<AcbfPage?>();
+            foreach (var page in standalone.Document.Pages)
+            {
+                if (AcbfPages.EmbeddedId(page.ImageHref) is { } id && standalone.FindEntry(id) is not null)
+                {
+                    pages.Add(page);
+                }
+            }
+            return standalone.Document.ToComicInfo(pages.Count > 0 ? pages : null);
+        }
+
+        var acbfEntry = archive.Entries
+            .Where(entry => AcbfParser.IsAcbfFileName(entry.Name) && !IsJunkEntry(entry.Name))
+            .OrderBy(entry => Depth(entry.Name))
+            .FirstOrDefault();
+        if (acbfEntry is null || acbfEntry.Size > options.MaxAcbfBytes)
+        {
+            return null;
+        }
+        AcbfDocument? acbf;
+        using (var stream = archive.OpenEntry(acbfEntry))
+        {
+            acbf = AcbfParser.Parse(stream, options.MaxAcbfBytes);
+        }
+        if (acbf is null)
+        {
+            return null;
+        }
+        var names = archive.Entries
+            .Where(entry => !IsJunkEntry(entry.Name) && PageMediaTypes.IsImageFileName(entry.Name))
+            .Select(entry => entry.Name)
+            .Order(NaturalPathComparer.Instance)
+            .ToList();
+        return acbf.ToComicInfo(AcbfPages.Order(acbf, acbfEntry.Name, names)?.Select(page => page.Page).ToList());
+    }
+
     /// <summary>True when an entry is junk that is never a page: anything in a <c>__MACOSX</c> folder, dot-files and dot-folders.</summary>
     public static bool IsJunkEntry(string name)
     {
@@ -288,8 +485,9 @@ public static class BookAnalyzer
 
         using (archive)
         {
-            // The shallowest ComicInfo.xml wins (normally the one in the root)
+            // The shallowest ComicInfo.xml wins (normally the one in the root); the same for an ACBF document
             BookArchiveEntry? comicInfoEntry = null;
+            BookArchiveEntry? acbfEntry = null;
             var candidates = new HashSet<int>();
             var failed = new List<string>();
             var files = new List<BookMediaFile>();
@@ -305,6 +503,15 @@ public static class BookAnalyzer
                     if (comicInfoEntry is null || Depth(entry.Name) < Depth(comicInfoEntry.Name))
                     {
                         comicInfoEntry = entry;
+                    }
+
+                    files.Add(new BookMediaFile(entry.Name, "application/xml", entry.Size));
+                }
+                else if (AcbfParser.IsAcbfFileName(entry.Name))
+                {
+                    if (acbfEntry is null || Depth(entry.Name) < Depth(acbfEntry.Name))
+                    {
+                        acbfEntry = entry;
                     }
 
                     files.Add(new BookMediaFile(entry.Name, "application/xml", entry.Size));
@@ -328,16 +535,23 @@ public static class BookAnalyzer
 
             var pages = new List<(BookArchiveEntry Entry, string MediaType, int? Width, int? Height)>();
             ComicInfo? comicInfo = null;
+            AcbfDocument? acbf = null;
             try
             {
                 archive.ReadEntries(
-                    entry => candidates.Contains(entry.Index) || entry == comicInfoEntry,
+                    entry => candidates.Contains(entry.Index) || entry == comicInfoEntry || entry == acbfEntry,
                     (entry, stream) =>
                     {
                         cancellationToken.ThrowIfCancellationRequested();
                         if (entry == comicInfoEntry)
                         {
                             comicInfo = entry.Size <= options.MaxComicInfoBytes ? ComicInfoParser.Parse(stream, options.MaxComicInfoBytes) : null;
+                            return;
+                        }
+
+                        if (entry == acbfEntry)
+                        {
+                            acbf = entry.Size <= options.MaxAcbfBytes ? AcbfParser.Parse(stream, options.MaxAcbfBytes) : null;
                             return;
                         }
 
@@ -375,6 +589,21 @@ public static class BookAnalyzer
             }
 
             pages.Sort((x, y) => NaturalPathComparer.Instance.Compare(x.Entry.Name, y.Entry.Name));
+
+            // Without ComicInfo.xml, an ACBF document gives the metadata and the page order (ComicInfo's Pages index the natural order,
+            // so with a ComicInfo.xml the order stays natural and ACBF is not used)
+            AcbfDocument? usedAcbf = null;
+            if (comicInfo is null && acbf is not null && acbfEntry is not null)
+            {
+                var ordered = AcbfPages.Order(acbf, acbfEntry.Name, pages.ConvertAll(page => page.Entry.Name));
+                if (ordered is not null)
+                {
+                    pages = ordered.Select(page => pages[page.Source]).ToList();
+                }
+                comicInfo = acbf.ToComicInfo(ordered?.Select(page => page.Page).ToList());
+                usedAcbf = acbf;
+            }
+
             var bookPages = new List<BookPage>(pages.Count);
             foreach (var (entry, mediaType, width, height) in pages)
             {
@@ -397,7 +626,9 @@ public static class BookAnalyzer
                     IsSolid = archive.IsSolid,
                     Files = files,
                     ComicInfo = comicInfo,
-                    ComicInfoEntryName = comicInfo is null ? null : comicInfoEntry?.Name,
+                    ComicInfoEntryName = comicInfo is null || usedAcbf is not null ? null : comicInfoEntry?.Name,
+                    Acbf = usedAcbf,
+                    AcbfEntryName = usedAcbf is null ? null : acbfEntry?.Name,
                 };
             }
 
@@ -412,7 +643,9 @@ public static class BookAnalyzer
                 IsSolid = archive.IsSolid,
                 Files = files,
                 ComicInfo = comicInfo,
-                ComicInfoEntryName = comicInfo is null ? null : comicInfoEntry?.Name,
+                ComicInfoEntryName = comicInfo is null || usedAcbf is not null ? null : comicInfoEntry?.Name,
+                Acbf = usedAcbf,
+                AcbfEntryName = usedAcbf is null ? null : acbfEntry?.Name,
             };
         }
     }

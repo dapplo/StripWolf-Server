@@ -207,6 +207,7 @@ public static class Text
     /// <summary>The format line of a book: "Comic archive", "PDF (comic)", "Book (text)" …</summary>
     public static string FormatName(MediaDto media) => (media.MediaProfile, media.ContentKind) switch
     {
+        ("DIVINA", _) when media.MediaType == "application/x-acbf+xml" => "ACBF",
         ("DIVINA", _) when media.Solid => "Solid archive",
         ("DIVINA", _) => "Comic archive",
         ("PDF", "COMIC") => "PDF (comic)",
@@ -815,6 +816,7 @@ public static class Text
     {
         "SOLID_RAR" => "Solid RAR",
         "SOLID_7Z" => "Solid 7z",
+        "ACBF" => "ACBF",
         _ => source,
     };
     public static string ConversionKind(string kind) => kind switch

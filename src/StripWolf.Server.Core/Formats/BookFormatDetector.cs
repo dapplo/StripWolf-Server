@@ -72,6 +72,12 @@ public static class BookFormatDetector
             return Create(BookFormat.Cbz);
         }
 
+        // Before the PDF check, which looks for its magic anywhere in the first kilobyte
+        if (IsAcbfHeader(header))
+        {
+            return Create(BookFormat.Acbf);
+        }
+
         // A PDF may have a few bytes of garbage before the header; readers accept it within the first 1024 bytes
         if (header[..Math.Min(header.Length, HeaderSize)].IndexOf(PdfMagic) >= 0)
         {
@@ -114,6 +120,62 @@ public static class BookFormatDetector
         }
 
         return header.Slice(30, nameLength).SequenceEqual(EpubMimetypeName) && header[dataStart..].StartsWith(EpubMimetype);
+    }
+
+    /// <summary>
+    /// A standalone ACBF document: an XML document whose first element is <c>ACBF</c> (optionally after a byte order mark, the XML
+    /// declaration, processing instructions such as a stylesheet, comments and whitespace) within the header.
+    /// </summary>
+    internal static bool IsAcbfHeader(ReadOnlySpan<byte> header)
+    {
+        string text;
+        if (header.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xFE]))
+        {
+            text = System.Text.Encoding.Unicode.GetString(header[2..(header.Length & ~1)]);
+        }
+        else if (header.StartsWith((ReadOnlySpan<byte>)[0xFE, 0xFF]))
+        {
+            text = System.Text.Encoding.BigEndianUnicode.GetString(header[2..(header.Length & ~1)]);
+        }
+        else
+        {
+            // ASCII is enough: everything before the root element is ASCII in practice, and the root's name is
+            text = System.Text.Encoding.Latin1.GetString(header.StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]) ? header[3..] : header);
+        }
+
+        var position = 0;
+        while (position < text.Length)
+        {
+            if (char.IsWhiteSpace(text[position]))
+            {
+                position++;
+                continue;
+            }
+            if (text[position] != '<')
+            {
+                return false;
+            }
+            var rest = text.AsSpan(position);
+            if (rest.StartsWith("<?", StringComparison.Ordinal) || rest.StartsWith("<!--", StringComparison.Ordinal))
+            {
+                var end = rest.StartsWith("<?", StringComparison.Ordinal) ? rest.IndexOf("?>", StringComparison.Ordinal) : rest.IndexOf("-->", StringComparison.Ordinal);
+                if (end < 0)
+                {
+                    return false;
+                }
+                position += end + (rest[1] == '?' ? 2 : 3);
+                continue;
+            }
+            // the first element: <ACBF followed by whitespace, '>' or '/' (a prefixed <x:ACBF is accepted too)
+            var name = rest[1..];
+            var colon = name.IndexOfAny(':', ' ', '>');
+            if (colon >= 0 && name[colon] == ':')
+            {
+                name = name[(colon + 1)..];
+            }
+            return name.Length > 4 && name.StartsWith("ACBF", StringComparison.Ordinal) && (char.IsWhiteSpace(name[4]) || name[4] is '>' or '/');
+        }
+        return false;
     }
 
     /// <summary>Validates the checksum of a TAR header block (bytes 148-155, computed with the checksum field as spaces).</summary>

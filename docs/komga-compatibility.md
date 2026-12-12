@@ -133,7 +133,7 @@ read them; the browser's library editor offers only the ones that do something.
 | `importBarcodeIsbn` | implemented (default `true`, as Komga) | books without an ISBN get the EAN-13 ISBN barcode of their **last page** only (Komga may look at more pages). A ComicInfo or EPUB ISBN wins, a locked or edited ISBN is untouched; runs as the lowest-priority background task after scans and conversions, once per unchanged book; `metadata.isbnSource` = `BARCODE` (see deliberate additions); `docs/architecture.md`, "Barcodes" |
 | `scanForceModifiedTime` | implemented | a series' `fileLastModified` is the latest of its folder and its books, as Komga; the scanner compares every file's size and time anyway, so changed books are found with or without it |
 | `scanInterval`, `scanOnStartup` | implemented | `scanOnStartup` adds to the server's `StripWolf:ScanOnStartup` |
-| `scanCbx`, `scanPdf`, `scanEpub` | implemented | |
+| `scanCbx`, `scanPdf`, `scanEpub` | implemented | `scanCbx` also takes standalone ACBF documents (`.acbf`, media type `application/x-acbf+xml`, profile `DIVINA`; Komga has no ACBF), see `docs/acbf.md` |
 | `scanDirectoryExclusions` | implemented | matched against folder names (whole name, ignoring case), added to the built-in exclusions (`@eaDir`, `#recycle`, ...); Komga excludes every folder whose path contains the text |
 | `oneshotsDirectory` | implemented | a folder of that name (ignoring case) holds one-shots; Komga matches any path that contains the text |
 | `emptyTrashAfterScan` | implemented | after full scans; not after the scans of changed folders that `watchForChanges` runs (a book moved in two steps must still be in the trash) |

@@ -44,7 +44,7 @@ public static class LibraryCardView
         var formats = new List<string>();
         if (library.ScanCbx)
         {
-            formats.Add("CBZ, CBR, CB7, CBT");
+            formats.Add("CBZ, CBR, CB7, CBT, ACBF");
         }
         if (library.ScanPdf)
         {
@@ -68,7 +68,7 @@ public static class LibraryCardView
     /// </summary>
     public static string Conversion(LibraryDto library)
     {
-        var what = new List<string> { "PDFs", "comic EPUBs" };
+        var what = new List<string> { "PDFs", "comic EPUBs", "ACBF files" };
         if (library.ConvertSolidArchives)
         {
             what.Add("solid CBR/CB7");

@@ -203,26 +203,20 @@ public sealed class BookProcessor(
         }
     }
 
-    /// <summary>Reads ComicInfo.xml of a book without a full analysis (metadata refresh, series aggregation); null when absent or unreadable</summary>
+    /// <summary>
+    /// Reads the metadata of a book without a full analysis (metadata refresh, series aggregation): its ComicInfo.xml, else its ACBF
+    /// document mapped to ComicInfo (docs/acbf.md); null when absent or unreadable
+    /// </summary>
     public ComicInfo? ReadComicInfo(string path)
     {
         try
         {
             using var archive = BookArchive.Open(path);
-            var entry = archive.Entries
-                .Where(candidate => ComicInfoParser.IsComicInfoFileName(candidate.Name))
-                .OrderBy(candidate => candidate.Name.Length)
-                .FirstOrDefault();
-            if (entry is null)
-            {
-                return null;
-            }
-            using var stream = archive.OpenEntry(entry);
-            return ComicInfoParser.Parse(stream);
+            return BookAnalyzer.ReadMetadata(archive);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            logger.LogDebug(exception, "Could not read ComicInfo.xml of {File}", Path.GetFileName(path));
+            logger.LogDebug(exception, "Could not read the metadata of {File}", Path.GetFileName(path));
             return null;
         }
     }
