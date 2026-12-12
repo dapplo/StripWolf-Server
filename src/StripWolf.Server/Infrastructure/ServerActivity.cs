@@ -111,7 +111,8 @@ public sealed class ServerActivity
 /// the monitoring reads (<see cref="IsMonitoring"/>: the progress, counts and states that admin pages poll while a scan or a
 /// conversion runs), so watching a scan never slows it down.
 /// Not counted at all: the health probes (<c>/health</c>, <c>/alive</c>), so a container health check neither keeps the server from
-/// trimming its memory nor slows a scan, and the event streams (<c>/sse/v1/events</c>), which stay open for hours.
+/// trimming its memory nor slows a scan, the event streams (<c>/sse/v1/events</c>), which stay open for hours, and the server status
+/// (<c>GET /api/stripwolf/v1/server</c>), which must not change the activity it reports.
 /// </summary>
 public sealed class ActivityMiddleware(RequestDelegate next, ServerActivity activity)
 {
@@ -119,7 +120,8 @@ public sealed class ActivityMiddleware(RequestDelegate next, ServerActivity acti
     {
         var path = context.Request.Path;
         // an event stream stays open for as long as a browser tab does: it must neither keep scans slowed down nor the trimmer away
-        if (path.StartsWithSegments("/health") || path.StartsWithSegments("/alive") || path.StartsWithSegments("/sse"))
+        // nor must the admin's server status, which reports what the trimmer and the scans do (it reads no database and no book)
+        if (path.StartsWithSegments("/health") || path.StartsWithSegments("/alive") || path.StartsWithSegments("/sse") || IsServerStatus(context.Request))
         {
             await next(context);
             return;
@@ -131,6 +133,10 @@ public sealed class ActivityMiddleware(RequestDelegate next, ServerActivity acti
         using var work = activity.BeginRequest(interactive);
         await next(context);
     }
+
+    /// <summary><c>GET /api/stripwolf/v1/server</c>: the server status page, not counted at all</summary>
+    public static bool IsServerStatus(HttpRequest request) =>
+        HttpMethods.IsGet(request.Method) && request.Path.Equals("/api/stripwolf/v1/server", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// The reads that only watch background work and are polled while it runs, by any client and with or without

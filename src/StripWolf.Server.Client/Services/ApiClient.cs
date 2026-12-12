@@ -436,6 +436,18 @@ public sealed class ApiClient(HttpClient http)
     /// <summary>Cancels an unused pairing code</summary>
     public Task CancelPairingAsync(string id, CancellationToken ct = default) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/pairing/{Esc(id)}", ct);
 
+    /// <summary>What the server process uses: memory, processor, database and data folder (admins)</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.ServerStatusDto> ServerStatusAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/server", Sw.ServerStatusDto, ct);
+
+    /// <summary>"Free memory now" (admins): gives memory back like the idle trim, returns the status afterwards</summary>
+    public async Task<StripWolf.Server.Contracts.StripWolf.ServerStatusDto> TrimServerMemoryAsync(CancellationToken ct = default)
+    {
+        using var response = await http.PostAsync("api/stripwolf/v1/server/trim", null, ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(Sw.ServerStatusDto, ct))!;
+    }
+
     /// <summary>The conversion worker at a glance (admins)</summary>
     public Task<StripWolf.Server.Contracts.StripWolf.ConversionOverviewDto> ConversionsAsync(CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/conversions", Sw.ConversionOverviewDto, ct);
