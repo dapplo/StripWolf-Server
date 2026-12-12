@@ -250,7 +250,7 @@ public static class BookSearchValues
     public static IReadOnlyList<string> FileFormats { get; } = ["CBZ", "CBR", "CB7", "CBT", "PDF", "EPUB", "ACBF"];
 
     /// <summary><c>isbnSource</c>: where the ISBN came from (<c>BookMetadataDto.isbnSource</c>)</summary>
-    public static IReadOnlyList<string> IsbnSources { get; } = ["COMICINFO", "BARCODE", "USER"];
+    public static IReadOnlyList<string> IsbnSources { get; } = ["COMICINFO", "BARCODE", "OCR", "USER"];
 
     /// <summary><c>barcode</c>: the result of the barcode search on the last page; NOT_SCANNED when it has not run</summary>
     public static IReadOnlyList<string> BarcodeResults { get; } = ["FOUND", "NONE", "FAILED", "NOT_SCANNED"];

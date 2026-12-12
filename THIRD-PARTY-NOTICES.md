@@ -80,6 +80,51 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
+## ONNX Runtime, RapidOCR and the PP-OCR models (text recognition)
+
+The ISBN search on imprint pages (`docs/ocr.md`) runs two neural networks with [ONNX Runtime](https://github.com/microsoft/onnxruntime)
+1.32 (NuGet package `Microsoft.ML.OnnxRuntime`), loaded as the native library `libonnxruntime.so` (Linux), `onnxruntime.dll`
+(Windows) or `libonnxruntime.dylib` (macOS) next to the server binary. The notices of the libraries built into it are in
+`ocr/onnxruntime-ThirdPartyNotices.txt`.
+
+```
+MIT License
+
+Copyright (c) Microsoft Corporation
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+The models in the folder `ocr` next to the binary, `PP-OCRv6_det_small_int8.onnx` and `PP-OCRv6_rec_tiny.onnx`, are the PP-OCRv6
+models of [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (weights copyright Baidu and/or the PaddleOCR rights holders) as
+[RapidOCR](https://github.com/RapidAI/RapidOCR) converts them to ONNX, published by [Greenshot](https://github.com/greenshot/greenshot)
+(release `rapidocr-models-1`): the recognition model unchanged, the detection model converted to ONNX opset 13 and quantized to
+8 bit by the Greenshot developers. They are licensed under the Apache License, Version 2.0 (`ocr/RapidOCR-LICENSE.txt`, with
+RapidOCR's model attribution in `ocr/RapidOCR-MODEL_LICENSES.md`).
+
+The text detection and recognition steps (`src/StripWolf.Server.Core/Ocr/PageTextReader.cs`, `TextLineFinder.cs`) are ported from
+RapidOCR 3.10 (Copyright (c) 2021 RapidOCR Authors, Apache License, Version 2.0) by way of Greenshot's C# port (GPL-3.0) and
+changed for this server (greyscale pages, upright lines, no word boxes); the files say so in their headers.
+
+RapidOCR, PaddleOCR and ONNX Runtime are names of their owners, named here only to say where these parts come from; their owners
+do not endorse this server.
+
 ## Test fixtures (not shipped)
 
 The test archives in `tests/StripWolf.Server.Tests/Core/Fixtures` are not part of the image; their origins are listed in that

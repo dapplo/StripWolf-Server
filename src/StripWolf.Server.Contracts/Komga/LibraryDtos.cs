@@ -121,6 +121,13 @@ public sealed record LibraryDto
     /// these services.
     /// </summary>
     public bool LookupIsbnMetadata { get; init; }
+
+    /// <summary>
+    /// StripWolf addition: books still without an ISBN after the barcode search get the one printed on their imprint page, read by
+    /// text recognition (OCR) of the first and last pages that hold only text, in the background at the lowest priority
+    /// (docs/ocr.md). Default false: it costs processor time (seconds per text page) and about 150 MB of memory while it runs.
+    /// </summary>
+    public bool ImportOcrIsbn { get; init; }
 }
 
 /// <summary>Body of <c>POST /api/v1/libraries</c>; omitted fields take Komga's defaults</summary>
@@ -186,6 +193,9 @@ public sealed record LibraryCreationDto
 
     /// <summary>StripWolf addition: see <see cref="LibraryDto.LookupIsbnMetadata"/> (default false)</summary>
     public bool LookupIsbnMetadata { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.ImportOcrIsbn"/> (default false)</summary>
+    public bool ImportOcrIsbn { get; init; }
 }
 
 /// <summary>
@@ -258,4 +268,7 @@ public sealed record LibraryUpdateDto
 
     /// <summary>StripWolf addition: see <see cref="LibraryDto.LookupIsbnMetadata"/></summary>
     public bool? LookupIsbnMetadata { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.ImportOcrIsbn"/></summary>
+    public bool? ImportOcrIsbn { get; init; }
 }

@@ -39,6 +39,11 @@ test -f "$stage/StripWolf.Server.staticwebassets.endpoints.json"
 any_exists() { for file in "$@"; do [ -e "$file" ] && return 0; done; return 1; }
 any_exists "$stage/libpdfium.so" "$stage/pdfium.dll" "$stage/libpdfium.dylib" || { echo "PDFium is missing in $stage" >&2; exit 1; }
 any_exists "$stage/libe_sqlite3.so" "$stage/e_sqlite3.dll" "$stage/libe_sqlite3.dylib" || { echo "SQLite is missing in $stage" >&2; exit 1; }
+# OCR of imprint pages (docs/ocr.md): the models, and ONNX Runtime (which has no build for Intel Macs)
+test -f "$stage/ocr/PP-OCRv6_det_small_int8.onnx" && test -f "$stage/ocr/PP-OCRv6_rec_tiny.onnx" || { echo "The OCR models are missing in $stage" >&2; exit 1; }
+if [ "$rid" != "osx-x64" ]; then
+  any_exists "$stage/libonnxruntime.so" "$stage/onnxruntime.dll" "$stage/libonnxruntime.dylib" || { echo "ONNX Runtime is missing in $stage" >&2; exit 1; }
+fi
 
 # zip for Windows (Explorer opens it), tar.gz elsewhere (keeps the executable bit)
 cd "$out"

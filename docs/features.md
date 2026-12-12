@@ -275,7 +275,7 @@ by default as in Komga) the server looks for that barcode and uses it as the boo
   An interrupted run (restart, cancel) continues where it stopped.
 
 While it runs, the library card says "Reading barcodes: 120 of 400" with the ISBNs found. The card's **ISBN** row counts the
-library's books by where their ISBN comes from: "312 from ComicInfo, 75 from barcode, 13 without (4 back covers still to read)" (an ISBN from an EPUB's metadata counts as ComicInfo, one typed in by hand as "edited").
+library's books by where their ISBN comes from: "312 from ComicInfo, 75 from barcode, 13 without (4 back covers still to read)" (an ISBN from an EPUB's metadata counts as ComicInfo, one typed in by hand as "edited"; one read from the imprint page by text recognition as "from imprint (OCR)", see below).
 The book page shows the ISBN with its source ("from the barcode on the back cover") and links it to a search, and the search box finds a
 book by its ISBN, with or without hyphens, as ISBN-13 or ISBN-10.
 
@@ -292,6 +292,25 @@ book by its ISBN, with or without hyphens, as ISBN-13 or ISBN-10.
 - **Editions and translations**: books with the same title but different ISBNs are different editions (hardcover, softcover,
   translation, reprint), which the ISBN tells apart where the file name does not.
 - **Clients**: the ISBN is part of Komga's book metadata, so the StripWolf app and other Komga clients show and use it.
+
+### ISBNs from imprint pages (text recognition)
+
+Not every scan has a back cover with a readable barcode, but most albums print the ISBN once more on the **imprint page**, the
+page of small print near the front (or the back) with the publisher, the translator, the copyright and "ISBN: 978-3-…". With the
+library option **"ISBN from the imprint page (text recognition)"** (off by default) the server reads that page itself:
+
+- Only books still **without an ISBN** after the barcode search are read, and only pages that hold **text only** (no panels, no
+  pictures): the pages after the cover and the last ones before the back cover. A quick look at a small copy of each page decides;
+  only those pages are read by text recognition (OCR), at most three per book, and the search stops at the first ISBN.
+- Only a number with a valid ISBN check digit counts, one after "ISBN" first; the usual misreadings (an "O" for a zero, an "l" for
+  a one) are corrected. The ISBN gets the source "read by text recognition on the imprint page"; a barcode, ComicInfo or an edit
+  always wins.
+- Everything happens on the server, nothing is sent anywhere. It costs about a second per text page on a desktop processor (several
+  on a small NAS) and about 200 MB of memory while it runs, in the background after the barcodes, with the lowest priority.
+- Every book is read **once** (again only when its file changes), and an interrupted run continues where it stopped.
+
+The library card shows "Reading imprint pages (OCR): 12 of 40 books" while it runs, and the ISBN row counts the books "from imprint
+(OCR)". How it works, the models and its limits: [ocr.md](ocr.md).
 
 ### Book details from online catalogues (by ISBN)
 

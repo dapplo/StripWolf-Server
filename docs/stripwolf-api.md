@@ -73,7 +73,9 @@ missing when the server's PDF library could not be loaded (then PDFs stay downlo
 option `importBarcodeIsbn` has an effect (ISBNs read from back-cover barcodes, `metadata.isbnSource` `BARCODE`, the barcode
 fields of `GET libraries/stats` and `GET tasks/progress`). `isbnLookup`: the library option `lookupIsbnMetadata` has an effect
 (empty book details filled from online catalogues by ISBN, `booksIsbnLookupPendingCount` in `GET libraries/stats`) and
-`POST books/{id}/isbn-lookup` exists (see "ISBN lookup").
+`POST books/{id}/isbn-lookup` exists (see "ISBN lookup"). `ocrIsbn`: the library option `importOcrIsbn` has an effect (ISBNs read
+from imprint pages by text recognition, `metadata.isbnSource` `OCR`, the OCR fields of `GET libraries/stats` and `GET tasks/progress`);
+only listed when this server can run OCR (`docs/ocr.md`, "Models and platforms").
 
 ## GET sync
 
@@ -238,6 +240,10 @@ Totals of every library the caller can see, sorted by name, for a library overvi
   to `booksCount`.
 - `booksBarcodePendingCount`: admins only (`0` for others, and when the library's `importBarcodeIsbn` is off): books whose back
   cover is still to be searched for a barcode (`docs/architecture.md`, "Barcodes"), counted over the whole library.
+- `booksIsbnOcrCount` (after `booksIsbnLookupPendingCount`): of the books counted, those whose ISBN was read from the imprint page
+  by OCR (`metadata.isbnSource` `OCR`). Not part of `booksIsbnUserCount`; with the four counts above it adds up to `booksCount`.
+- `booksOcrPendingCount`: admins only (`0` for others, when the library's `importOcrIsbn` is off, and when the server cannot run
+  OCR): books without an ISBN whose imprint pages are still to be read (`docs/ocr.md`), over the whole library.
 - `duplicateGroupsCount`: groups of `GET duplicates` with a book in this library, as the caller sees them.
 - `booksIsbnLookupPendingCount`: admins only (`0` for others, and when the library's `lookupIsbnMetadata` is off): books with an
   ISBN still to be looked up in the online catalogues, or due for another try (`docs/isbn-lookup.md`), over the whole library.
@@ -1152,6 +1158,8 @@ search when no other task of the library is tracked (`BARCODES`); analyses of si
   library has no tracked task (for example after a restart), the search is a task of its own with `kind` `BARCODES` and `phase`
   `ANALYZING` until it is `DONE`. The search gives way to every other task, so it can stop and be continued later; `barcodesTotal`
   then grows by what is still left.
+- `ocrTotal`, `ocrDone`, `ocrFound` (after `conversionsEtaSeconds`): the same for the OCR search of imprint pages (library option
+  `importOcrIsbn`, `docs/ocr.md`), which runs after the barcode search; a task of its own has `kind` `OCR`.
 - Top level `conversionsWaiting`, `conversionRunning`: the whole conversion queue (details: `GET conversions`).
 - `libraries` (only with `libraries=true`; a few queries per library, so the library list asks for it when it opens and every few
   seconds while conversions go on, and nothing else does):

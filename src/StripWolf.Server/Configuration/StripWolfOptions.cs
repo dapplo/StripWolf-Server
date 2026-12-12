@@ -1,3 +1,4 @@
+using StripWolf.Server.Core.Ocr;
 namespace StripWolf.Server.Configuration;
 
 /// <summary>
@@ -172,6 +173,34 @@ public sealed class StripWolfOptions
 
     /// <summary>Looking up book metadata by ISBN in online catalogues (library option <c>lookupIsbnMetadata</c>, docs/isbn-lookup.md)</summary>
     public IsbnLookupSettings IsbnLookup { get; set; } = new();
+
+    /// <summary>Text recognition of imprint pages (library option importOcrIsbn, docs/ocr.md)</summary>
+    public OcrSettings Ocr { get; set; } = new();
+}
+
+/// <summary><c>StripWolf:Ocr</c></summary>
+public sealed class OcrSettings
+{
+    /// <summary>
+    /// The folder with the models (<c>PP-OCRv6_det_small_int8.onnx</c> and <c>PP-OCRv6_rec_tiny.onnx</c>); empty: the <c>ocr</c>
+    /// folder next to the server binary, where the build puts them
+    /// </summary>
+    public string? ModelPath { get; set; }
+
+    /// <summary>
+    /// The threads one page is read with. 1 (default): the work stays on one background thread of low priority; more threads read a
+    /// page faster but run at normal priority (ONNX Runtime's own threads)
+    /// </summary>
+    public int Threads { get; set; } = 1;
+
+    /// <summary>The most pages of text read per book before it gives up (each takes about a second, longer on a small NAS)</summary>
+    public int MaxTextPages { get; set; } = 3;
+
+    /// <summary>
+    /// The long edge, in pixels, a page is scaled to for finding its lines (default 1280). Memory during a read grows with its
+    /// square; small print may need more, a small NAS may want less (at least 320)
+    /// </summary>
+    public int DetectionSide { get; set; } = PageTextReader.MaxDetectionSide;
 }
 
 /// <summary><c>StripWolf:IsbnLookup</c></summary>

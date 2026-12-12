@@ -256,4 +256,25 @@ WriteBackCovers(Path.Combine(barcodes, "Back Covers 001.cbz"), 1, null, BarcodeI
 File.Copy(Path.Combine(barcodes, "Back Covers 001.cbz"), Path.Combine(barcodes, "Back Covers 001 (copy).cbz"), true);
 WriteBackCovers(Path.Combine(barcodes, "Back Covers 002.cbz"), 2, "978-3-551-71234-9", null);
 WriteBackCovers(Path.Combine(barcodes, "Back Covers 003.cbz"), 3, null, null);
+// the OCR library: a book whose fourth page is an imprint page with its ISBN (the fixture imprint.jpg) and no barcode, and a book
+// without an imprint page
+var imprints = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar))!, "imprints", "Harbor Tales");
+Directory.CreateDirectory(imprints);
+void WriteImprints(string path, int book, bool imprint)
+{
+    using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
+    var info = zip.CreateEntry("ComicInfo.xml");
+    using (var writer = new StreamWriter(info.Open(), new UTF8Encoding(false)))
+    {
+        writer.Write(Info("Harbor Tales", book, $"Harbor Tales {book}", "A book with an imprint page.", "Ida Imprint", "Adventure", "Wolf Press", 2019));
+    }
+    for (var p = 1; p <= 8; p++)
+    {
+        var entry = zip.CreateEntry($"page {p}.jpg", CompressionLevel.NoCompression);
+        using var s = entry.Open();
+        s.Write(imprint && p == 4 ? File.ReadAllBytes(Path.Combine(fixtures, "imprint.jpg")) : Page(9, book, p, false));
+    }
+}
+WriteImprints(Path.Combine(imprints, "Harbor Tales 001.cbz"), 1, true);
+WriteImprints(Path.Combine(imprints, "Harbor Tales 002.cbz"), 2, false);
 Console.WriteLine("ok");

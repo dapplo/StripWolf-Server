@@ -1,0 +1,107 @@
+# ISBNs from imprint pages (OCR)
+
+Library option `importOcrIsbn` (browser: "ISBN from the imprint page (text recognition)", **off** by default). Books that still
+have no ISBN after the barcode search get the one printed on their **imprint page**: the page of small print near the front (or the
+back) with the publisher, the credits, the copyright and "ISBN 978-…". Many scans have no back cover, or a back cover without a
+readable barcode, but they do have that page. Code: `Core/Ocr/` (text page test, models, ISBN rules; no storage, no HTTP),
+`Server/Ocr/` (the background task, the models of this installation), `Data/Repositories/OcrRepository.cs`.
+
+It is off by default because it costs processor time: about a second per page of text on a desktop processor with one thread,
+several seconds on a small NAS, and about 200 MB more memory for the minutes it runs (given back afterwards). Nothing leaves the server: the text is read locally.
+
+## How it works
+
+The recognition follows RapidOCR (the Python OCR pipeline around Baidu's PaddleOCR models), as Greenshot's RapidOCR plug-in ported
+it to C# (Greenshot, `Greenshot.Plugin.RapidOcr`, GPL-3.0 like this project; RapidOCR's steps are Apache-2.0):
+
+1. **Which pages.** `ImprintPages.Candidates`: the pages after the cover (pages 2 to 13), then the last three pages before the
+   back cover, nearest to it first. German and Dutch albums have the imprint on page 2 to about 6, French albums often on the last
+   inner page. The covers themselves are left out (the back cover belongs to the barcode search).
+2. **Text pages only.** `TextPage.Measure` decodes each page small (longer edge at least 400 px, a JPEG through the scaled IDCT)
+   and looks at it in 16 × 16 px tiles: a page of text only is at least 80 % plain paper, at most 15 % ink, at most 6 % of its tiles
+   are mostly ink or grey (a small logo or vignette is fine, a panel is not), and at least 4 tiles have some ink (not a blank page).
+   The paper may be of any shade, so light text on a dark page works too. The page's outer 4 % are left out (a scanner's dark edge).
+   This costs a few milliseconds per page; only pages that pass are read by OCR.
+3. **Find the lines.** The detection model (PP-OCRv6 small, 8-bit) sees the page at up to 1280 px on its longer side (`StripWolf:Ocr:DetectionSide`) and gives a
+   probability per pixel of being text; `TextLineFinder` turns it into line boxes as PaddleOCR's DB post-processing does
+   (threshold 0.3, connected areas, mean probability at least 0.5, each box grown by area × 1.6 / perimeter). Upright boxes only:
+   an imprint page is not rotated, and a slightly skewed scan still fits.
+4. **Read the lines.** Each box is cut out of the page at its own resolution, scaled to 48 px high, and read by the recognition
+   model (PP-OCRv6 tiny, CTC), six lines per run; lines whose characters are on average less likely than 0.5 are dropped.
+5. **Find the ISBN.** `IsbnText` looks for runs of 10 to 13 digits with hyphens, spaces or dots, reading the usual OCR confusions
+   inside a run (`O`/`o` as 0, `I`/`l`/`|` as 1, `S` as 5, `B` as 8, `Z` as 2). A run counts when it is a valid ISBN-13 with 978 or
+   979, or a valid ISBN-10 (converted to ISBN-13). Rules against false hits:
+   - A labelled ISBN ("ISBN", "ISBN-13:", "ISBN 10", also when the label is a box of its own left of the number) wins.
+   - An ISBN-10 is taken only after a label: one in eleven of all ten-digit numbers (a phone number) has a fitting check digit.
+   - Several different labelled ISBNs (hardcover and softcover, the original edition): the first one. Several different
+     unlabelled ISBN-13s: none.
+6. At most `StripWolf:Ocr:MaxTextPages` (3) text pages per book are read; the search stops at the first page with an ISBN.
+
+The ISBN is stored like the barcode's (`metadata.isbn`, ISBN-13) with `isbnSource` `OCR`, only while the book has no ISBN and it
+is not locked; a later barcode, ComicInfo or edit is never overwritten by it. `book_ocr` keeps, per book, the file state and reader
+version it searched, the result (`FOUND`, `NONE`: text pages read, no ISBN; `NO_TEXT_PAGE`: none of the pages looked at holds only
+text; `FAILED`: a page could not be read), the page and the line the ISBN was read from, the text pages read and the seconds it
+took.
+
+## When it runs
+
+- **Which books**: like the barcode search (READY, in the catalogue, no ISBN, none locked, no ComicInfo `GTIN`), and only after the
+  barcode search is done with the book when the library reads barcodes (the barcode is cheaper and more reliable). A book is read
+  again only when its file changes, or when nothing was found and `ImprintPages.Version` grew.
+- **When**: a `ReadIsbnTextTask` per library, queued after each analysis that analyzed books, after the barcode search, when the
+  option is switched on, and at startup. It is the queue's lowest tier, like the barcode search and the ISBN lookup: it waits while
+  conversions run, gives way as soon as another task is queued (and continues later), and pauses while someone reads. A found ISBN
+  queues the ISBN lookup when the library has it on.
+- **Threads**: the decoding goes through the background image slots (readers first); the OCR itself runs on one background thread of
+  low priority (nice 10). `StripWolf:Ocr:Threads` gives ONNX Runtime more threads for one page: faster, but those threads run at
+  normal priority.
+- **Memory**: the models are loaded when a run starts and unloaded when it ends (about 30 MB). A page is decoded into one grey
+  buffer reused for the whole run (about 3 MB for a 1600 × 2200 page; lines are cut from this 1600 px page, the detection model sees a smaller copy); the model inputs and outputs live in ONNX Runtime's native
+  memory, and its memory arena gives its working memory back after every model run (`memory.enable_memory_arena_shrinkage`, memory
+  patterns off: every page has another size). Most of the working memory is the detection model's
+  feature maps, which grow with the square of `DetectionSide`. Measured with the published server (12 books, 8 imprints at
+  1988 × 2700, 4 without a text page, one thread): RSS 87 MB before, peak 308 MB during the run (+220 MB), 6.5 s in all. With
+  `DetectionSide` 1024: peak 264 MB (+177 MB), 5.1 s; with 1600: +265 MB. The idle trimmer gives it back after the run (about 105 MB).
+  1280 is the default because a slightly skewed test page loses lines at 1024 (the ISBN was still found on every test page).
+
+Progress: counted with the library's last tracked task, else a task of its own of kind `OCR` (`ocrTotal`, `ocrDone`, `ocrFound` in
+`ScanProgressDto`); the library card says "Reading imprint pages (OCR): 12 of 40 books", and its ISBN row counts the books "from
+imprint (OCR)" and those still to read (`booksIsbnOcrCount`, `booksOcrPendingCount` in `GET libraries/stats`). "Find books" can
+list the books by ISBN source `OCR`. The capability `ocrIsbn` is listed only when this server can run OCR.
+
+## Models and platforms
+
+| Part | Where | Size |
+|---|---|---|
+| ONNX Runtime 1.32 (`Microsoft.ML.OnnxRuntime`, MIT) | `libonnxruntime.so` / `onnxruntime.dll` / `libonnxruntime.dylib` next to the binary | 27 MB (linux-arm64), 35 MB (linux-x64) |
+| `PP-OCRv6_det_small_int8.onnx` (detection, Apache-2.0) | `ocr/` next to the binary | 2.9 MB |
+| `PP-OCRv6_rec_tiny.onnx` (recognition, Apache-2.0) | `ocr/` next to the binary | 4.5 MB |
+
+- The models are RapidOCR's PP-OCRv6 models as Greenshot publishes them (release `rapidocr-models-1` of greenshot/greenshot; the
+  detection model quantized to 8 bit by Greenshot, about 2.5 times faster for the same text). The build downloads them once into
+  `src/StripWolf.Server/obj/ocr-models`, checks their SHA-256 and copies them into `ocr/` with their licenses (build, tests, publish,
+  Docker image, standalone downloads). `-p:SkipOcrModels=true` builds without them; OCR is then reported as not available.
+- The recognition model is the "tiny" one: it reads digits and Latin letters with accents as well as the "small" one on imprint
+  pages (the same lines on the test pages), at a fifth of the size, and reads the lines about five times faster.
+- No OpenCV: the few image steps RapidOCR takes from OpenCV (resize, threshold, connected areas, boxes) are plain C#, so nothing
+  else native is needed. ONNX Runtime's managed API is source-generated P/Invoke and trim- and AOT-clean.
+- Platforms: linux-x64 and linux-arm64 (Docker), win-x64, osx-arm64. ONNX Runtime has no build for Intel Macs (osx-x64): there
+  OCR is reported as not available and the option does nothing. `StripWolf.Server --self-check` loads ONNX Runtime and the models
+  and reads a blank page; the Docker build and the release smoke test run it.
+
+## Configuration
+
+| Setting | Default | |
+|---|---|---|
+| `StripWolf:Ocr:ModelPath` | `ocr` next to the binary | the folder with the two model files |
+| `StripWolf:Ocr:Threads` | 1 | ONNX Runtime threads for one page (more is faster, but runs at normal priority) |
+| `StripWolf:Ocr:MaxTextPages` | 3 | text pages read per book at most |
+| `StripWolf:Ocr:DetectionSide` | 1280 | long edge in pixels for finding the lines; memory grows with its square (1024 saves about 45 MB, small print may want 1600) |
+
+## Limits
+
+- Text that is not upright (an imprint printed along the spine) is not read: there is no orientation model.
+- Very small print on a low-resolution scan (letters under about 8 px high) is read poorly. The example from a real album (1988 ×
+  2700, `tests/StripWolf.Server.Tests/Core/Fixtures/make_imprint.py` makes a similar page) is read line for line.
+- The text page test is a heuristic: an imprint page with a large illustration is not read, and a sparse page of art may be read
+  for nothing (it costs time, not correctness: without an ISBN line nothing is stored).

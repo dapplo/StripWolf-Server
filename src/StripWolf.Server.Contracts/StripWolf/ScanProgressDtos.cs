@@ -20,6 +20,12 @@ public static class ScanKinds
     /// tracked since the server started; otherwise the barcodes count for the library's last scan
     /// </summary>
     public const string Barcodes = "BARCODES";
+
+    /// <summary>
+    /// Reading imprint pages by OCR only (<see cref="ScanProgressDto.OcrTotal"/>), like <see cref="Barcodes"/>: books left from before,
+    /// when no task of the library was tracked since the server started
+    /// </summary>
+    public const string Ocr = "OCR";
 }
 
 /// <summary>Phases of a tracked library task (<see cref="ScanProgressDto.Phase"/>), in this order</summary>
@@ -131,6 +137,18 @@ public sealed record ScanProgressDto(
 
     /// <summary>Seconds until the waiting and running conversions are done at that average; null when not known or nothing is left</summary>
     public double? ConversionsEtaSeconds { get; init; }
+
+    /// <summary>
+    /// Books whose imprint page is searched for an ISBN by OCR after this task, its conversions and barcodes (library option
+    /// <c>importOcrIsbn</c>); null when none were
+    /// </summary>
+    public int? OcrTotal { get; init; }
+
+    /// <summary>Of <see cref="OcrTotal"/>, searched</summary>
+    public int OcrDone { get; init; }
+
+    /// <summary>Of <see cref="OcrTotal"/>, the books that got an ISBN from their imprint page</summary>
+    public int OcrFound { get; init; }
 }
 
 /// <summary><c>GET /api/stripwolf/v1/tasks/progress</c> (admins): library tasks with their progress, and the queues behind them</summary>

@@ -42,7 +42,7 @@ Books only (400 for series, as Komga answers 400 for any of them). `greaterThan`
 | `filePath` | all string operators | the whole path (`url`), ignoring case and accents |
 | `authorName` | all string operators | any author of any role; the negated operators match books where no author matches (also books without authors) |
 | `isbn` | all string operators, `isNull`, `isNotNull` | the ISBN-13 (hyphens and spaces in the value are ignored); `isNull`: no ISBN |
-| `isbnSource` | `is`, `isNot` | `COMICINFO`, `BARCODE`, `USER` (`isNot` also matches books without an ISBN) |
+| `isbnSource` | `is`, `isNot` | `COMICINFO`, `BARCODE`, `OCR`, `USER` (`isNot` also matches books without an ISBN) |
 | `barcode` | `is`, `isNot` | the back-cover barcode search: `FOUND`, `NONE` (nothing found), `FAILED` (the page could not be read), `NOT_SCANNED` (not run) |
 | `comicInfo` | `isTrue`, `isFalse` | the file has a ComicInfo.xml |
 | `manga` | `isTrue`, `isFalse` | ComicInfo `Manga` is `Yes` or `YesAndRightToLeft` |

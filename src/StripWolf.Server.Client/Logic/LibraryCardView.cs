@@ -110,6 +110,10 @@ public static class LibraryCardView
         {
             parts.Add("barcode ISBN");
         }
+        if (library.ImportOcrIsbn)
+        {
+            parts.Add("imprint ISBN (OCR)");
+        }
         if (library.LookupIsbnMetadata)
         {
             parts.Add("ISBN lookup");
@@ -128,11 +132,16 @@ public static class LibraryCardView
             return null;
         }
         var text = $"{N(stats.BooksIsbnComicInfoCount)} from ComicInfo, {N(stats.BooksIsbnBarcodeCount)} from barcode"
+            + (stats.BooksIsbnOcrCount > 0 ? $", {N(stats.BooksIsbnOcrCount)} from imprint (OCR)" : "")
             + (stats.BooksIsbnUserCount > 0 ? $", {N(stats.BooksIsbnUserCount)} edited" : "")
             + $", {N(stats.BooksWithoutIsbnCount)} without";
         if (stats.BooksBarcodePendingCount > 0)
         {
             text += stats.BooksBarcodePendingCount == 1 ? " (1 back cover still to read)" : $" ({N(stats.BooksBarcodePendingCount)} back covers still to read)";
+        }
+        if (stats.BooksOcrPendingCount > 0)
+        {
+            text += stats.BooksOcrPendingCount == 1 ? " (1 imprint still to read)" : $" ({N(stats.BooksOcrPendingCount)} imprints still to read)";
         }
         if (stats.BooksIsbnLookupPendingCount > 0)
         {

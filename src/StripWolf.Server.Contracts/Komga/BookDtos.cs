@@ -91,7 +91,8 @@ public sealed record BookMetadataDto
 
     /// <summary>
     /// StripWolf addition: where <see cref="Isbn"/> came from, one of <see cref="IsbnSources"/> (<c>COMICINFO</c>: the file's
-    /// ComicInfo.xml or EPUB metadata, <c>BARCODE</c>: read from the barcode on the last page, <c>USER</c>: edited); null without an ISBN
+    /// ComicInfo.xml or EPUB metadata, <c>BARCODE</c>: read from the barcode on the last page, <c>OCR</c>: read by text recognition on the imprint
+    /// page, <c>USER</c>: edited); null without an ISBN
     /// </summary>
     public string? IsbnSource { get; init; }
 }
@@ -104,6 +105,9 @@ public static class IsbnSources
 
     /// <summary>Read from the EAN-13 barcode on the book's last page (library option <c>importBarcodeIsbn</c>)</summary>
     public const string Barcode = "BARCODE";
+
+    /// <summary>Read by text recognition (OCR) on the book's imprint page (library option <c>importOcrIsbn</c>)</summary>
+    public const string Ocr = "OCR";
 
     /// <summary>Set by a metadata edit</summary>
     public const string User = "USER";

@@ -1,6 +1,8 @@
 <Project>
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- also names the package folder of its notices (src/StripWolf.Server/StripWolf.Server.csproj, "ocr") -->
+    <OnnxRuntimeVersion>1.32.0</OnnxRuntimeVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" />
@@ -10,6 +12,9 @@
     <PackageVersion Include="System.IO.Hashing" Version="11.0.1" />
     <!-- EAN-13 barcodes on back covers (Apache-2.0), see THIRD-PARTY-NOTICES.md; only the core reader, no imaging binding -->
     <PackageVersion Include="ZXing.Net" Version="0.16.11" />
+    <!-- Text recognition (OCR) of imprint pages (MIT), see THIRD-PARTY-NOTICES.md and docs/ocr.md: the managed API and the native
+         onnxruntime library of the runtime identifier -->
+    <PackageVersion Include="Microsoft.ML.OnnxRuntime" Version="$(OnnxRuntimeVersion)" />
     <!-- Native PDFium binaries (Apache-2.0; PDFium itself BSD-3-Clause), see THIRD-PARTY-NOTICES.md; keep the three versions equal -->
     <PackageVersion Include="bblanchon.PDFium.Linux" Version="161.0.8206" />
     <PackageVersion Include="bblanchon.PDFium.Win32" Version="161.0.8206" />

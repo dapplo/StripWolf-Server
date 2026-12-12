@@ -35,6 +35,9 @@
                 case ScanPhases.Analyzing when Scan.Kind == ScanKinds.Barcodes:
                     <span data-testid="scan-count"><strong>@Text.ReadingBarcodes(Scan.BarcodesDone, Scan.BarcodesTotal ?? 0)</strong></span>
                     break;
+                case ScanPhases.Analyzing when Scan.Kind == ScanKinds.Ocr:
+                    <span data-testid="scan-count"><strong>@Text.ReadingImprints(Scan.OcrDone, Scan.OcrTotal ?? 0)</strong></span>
+                    break;
                 case ScanPhases.Analyzing:
                     <span data-testid="scan-count"><strong>@Text.BooksOf(Scan.BooksDone, Scan.BooksTotal ?? 0)</strong>@if (ScanProgressView.Percent(Scan) is { } percent) { <span class="muted"> (@percent%)</span> }</span>
                     <span data-testid="scan-speed">@Text.Speed(Scan.BooksPerSecond, Scan.BytesPerSecond)</span>
@@ -101,6 +104,15 @@
                 @(Scan.BarcodesDone >= barcodes ? Text.BarcodesRead(Scan.BarcodesDone) : Text.ReadingBarcodes(Scan.BarcodesDone, barcodes))
             </li>
             @if (Scan.BarcodesFound > 0) { <li class="chip" data-testid="scan-barcodes-found">@Text.BarcodesFound(Scan.BarcodesFound)</li> }
+        </ul>
+    }
+    @if (Scan.OcrTotal is > 0 and var imprints)
+    {
+        <ul class="chips scan-ocr" data-testid="scan-ocr" title="@Text.OcrHint">
+            <li class="chip @(Scan.OcrDone >= imprints ? "tag-ok" : "")" data-testid="scan-ocr-read">
+                @(Scan.OcrDone >= imprints ? Text.ImprintsRead(Scan.OcrDone) : Text.ReadingImprints(Scan.OcrDone, imprints))
+            </li>
+            @if (Scan.OcrFound > 0) { <li class="chip" data-testid="scan-ocr-found">@Text.BarcodesFound(Scan.OcrFound)</li> }
         </ul>
     }
 </div>

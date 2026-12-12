@@ -94,6 +94,17 @@ public sealed record ReadBarcodesTask(string LibraryId) : ServerTask
 }
 
 /// <summary>
+/// Read the ISBN on the imprint page of the books of a library that still have none after the barcode search, by OCR (library
+/// option importOcrIsbn), after its scan, conversions and barcodes (see <see cref="Ocr.OcrService"/>)
+/// </summary>
+public sealed record ReadIsbnTextTask(string LibraryId) : ServerTask
+{
+    public override string Key => "ocr:" + LibraryId;
+
+    public override bool Lowest => true;
+}
+
+/// <summary>
 /// Fill empty metadata of the books of a library from online catalogues by their ISBN (library option lookupIsbnMetadata), after
 /// its scan and barcode search (see <see cref="IsbnLookup.IsbnLookupService"/>)
 /// </summary>
