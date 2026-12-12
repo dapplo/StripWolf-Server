@@ -196,6 +196,7 @@ public sealed class IgnoredFileRepository(Database database)
         "application/x-rar-compressed" or "application/x-rar-compressed; version=4" or "application/vnd.rar" => "CBR",
         "application/x-7z-compressed" => "CB7",
         "application/x-tar" => "CBT",
+        "application/x-acbf+xml" => "ACBF",
         _ => Path.GetExtension(url).TrimStart('.').ToUpperInvariant() is { Length: > 0 and <= 8 } extension ? extension : "?",
     };
 }

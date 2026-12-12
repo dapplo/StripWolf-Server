@@ -27,6 +27,8 @@ public static class BookArchive
             // An EPUB is a ZIP container: opening it lists its files (the analyzer does not treat them as pages)
             BookFormat.Cbz or BookFormat.Epub => new ZipBookArchive(path, actual, limits),
             BookFormat.Cbr or BookFormat.Cb7 or BookFormat.Cbt => new SharpCompressBookArchive(path, actual, limits),
+            // A standalone ACBF document: its embedded images are the entries
+            BookFormat.Acbf => new AcbfBookArchive(path, limits),
             _ => throw new NotSupportedException($"{actual} files are not comic archives."),
         };
     }

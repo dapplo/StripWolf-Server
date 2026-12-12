@@ -219,6 +219,8 @@ public static class MediaProfiles
         "application/x-cbt",
         "application/x-7z-compressed",
         "application/x-tar",
+        // a standalone ACBF document (StripWolf: its embedded images are the pages)
+        "application/x-acbf+xml",
     ];
 
     public static readonly IReadOnlyList<string> PdfMediaTypes = ["application/pdf"];

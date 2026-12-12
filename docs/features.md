@@ -67,6 +67,19 @@ from the CBZ. Until the CBZ exists, or if the conversion fails, pages are read f
 
 The library option "Convert solid CBR and CB7 archives to CBZ" is on by default. Originals are never changed.
 
+### ACBF comics
+
+ACBF is an XML comic format that describes the book and every page, including its panels. The server reads it in two forms:
+
+- An **`.acbf` file inside a CBZ** (or CBR, CB7, CBT): when the archive has no `ComicInfo.xml`, the ACBF document gives the book
+  its title, series and number, authors, genres, characters, summary, publisher, release date, ISBN and language, the cover, and the
+  page order. A `ComicInfo.xml` always wins.
+- A **standalone `.acbf` file**, with the page images embedded in it: it is a book of its own, scanned like a CBZ. Like a solid
+  archive it is converted once to a CBZ in the background; that CBZ keeps the panel data in a `book.acbf`, so the StripWolf app's
+  guided reading still works after a download.
+
+Details: `docs/acbf.md`.
+
 ![The library editor with the options List text books, Convert PDFs and comic EPUBs to CBZ, and Convert solid CBR and CB7 archives to CBZ](images/library-editor-conversion.png)
 *The conversion options of a library.*
 
@@ -376,7 +389,7 @@ The **reader**:
 
 ## Uploads, replacing and deleting
 
-**Uploading** (users with the "Upload comics" right, and admins): the "Upload" page takes CBZ, CBR, CB7, CBT, PDF and EPUB files
+**Uploading** (users with the "Upload comics" right, and admins): the "Upload" page takes CBZ, CBR, CB7, CBT, PDF, EPUB and ACBF files
 by drag and drop or a file picker, into a writable library and a series folder (an existing one or a new name; empty: the files
 become one-shots). Files are sent in chunks: large files work, uploads can be paused and resumed (also after a lost connection),
 and they continue while you browse. The server checks each file again: size (`UploadMaxBytes`, 2 GiB), format by content, the

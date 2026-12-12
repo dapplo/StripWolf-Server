@@ -24,7 +24,7 @@ public sealed class ConversionRepository(Database database)
     private const string Stamp = "b.file_size || ':' || b.file_last_modified";
 
     /// <summary>
-    /// READY PDFs and comic EPUBs (text PDFs with <c>$text</c>, solid archives with <c>$solid</c>) of library <c>$l</c>, not deleted,
+    /// READY PDFs, comic EPUBs and standalone ACBF documents (text PDFs with <c>$text</c>, solid archives with <c>$solid</c>) of library <c>$l</c>, not deleted,
     /// not ignored, not a CBZ made by a conversion and not superseded by an upload (aliases b, md)
     /// </summary>
     private const string Convertible = """
@@ -32,7 +32,8 @@ public sealed class ConversionRepository(Database database)
           AND md.page_count > 0
           AND (md.media_type = 'application/epub+zip' AND md.content_kind = 'COMIC'
                OR md.media_type = 'application/pdf' AND (COALESCE(md.content_kind, 'UNKNOWN') <> 'TEXT' OR $text)
-               OR md.solid = 1 AND $solid)
+               OR md.solid = 1 AND $solid
+               OR md.media_type = 'application/x-acbf+xml')
           AND NOT EXISTS (SELECT 1 FROM book r WHERE r.supersedes_book_id = b.id AND r.deleted_date IS NULL
                           AND (r.converted_from_book_id IS NULL OR r.converted_from_book_id <> b.id))
         """;

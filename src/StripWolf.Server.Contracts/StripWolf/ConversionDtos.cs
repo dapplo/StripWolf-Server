@@ -27,6 +27,9 @@ public static class ConversionSources
 
     /// <summary>A solid 7z archive (CB7): its page images copied in one sequential pass</summary>
     public const string Solid7z = "SOLID_7Z";
+
+    /// <summary>A standalone ACBF document: its embedded page images decoded in one sequential pass, its frames kept in <c>book.acbf</c></summary>
+    public const string Acbf = "ACBF";
 }
 
 /// <summary>A waiting or running conversion</summary>

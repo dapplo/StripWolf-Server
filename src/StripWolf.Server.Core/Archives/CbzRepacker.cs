@@ -26,6 +26,9 @@ public sealed class RepackOptions
     /// <summary>Metadata files (ComicInfo.xml, .txt, .nfo, ...) larger than this are left out.</summary>
     public long MaxMetadataFileBytes { get; init; } = 1024 * 1024;
 
+    /// <summary>ACBF documents (.acbf) larger than this are left out (their text layers make them bigger than other metadata files).</summary>
+    public long MaxAcbfBytes { get; init; } = AcbfParser.DefaultMaxBytes;
+
     /// <summary>At most this many metadata files are kept (ComicInfo.xml first).</summary>
     public int MaxMetadataFiles { get; init; } = 16;
 
@@ -47,7 +50,9 @@ public sealed record RepackResult(int Pages, IReadOnlyList<string> MetadataFiles
 /// byte for byte under the caller's names in the given order, followed by ComicInfo.xml (the source's shallowest one, unchanged) and
 /// the other small metadata files (<c>.xml .txt .nfo .json .acbf</c>, final path component only, sanitized). Pages that come before
 /// their turn in the source's physical order are spilled to temporary files and written when their turn comes, so the CBZ's entries
-/// are in page order while memory stays bounded (one copy buffer plus the small metadata files).
+/// are in page order while memory stays bounded (one copy buffer plus the small metadata files). An ACBF document keeps its frames:
+/// its image hrefs are changed to the pages' new names (<see cref="AcbfRewriter"/>), and a standalone .acbf gets a copy of itself
+/// without the embedded images as <c>book.acbf</c> (docs/acbf.md).
 /// <para>
 /// Source entry names are untrusted: they are only looked up, never used as paths; metadata names are reduced to one sanitized
 /// component and junk (<c>__MACOSX</c>, dot files) is skipped. Every entry is bounded by <see cref="ArchiveLimits.MaxEntrySize"/>
@@ -56,6 +61,9 @@ public sealed record RepackResult(int Pages, IReadOnlyList<string> MetadataFiles
 /// </summary>
 public static class CbzRepacker
 {
+    /// <summary>The name of the ACBF document a CBZ made from a standalone .acbf gets.</summary>
+    public const string StandaloneAcbfName = "book.acbf";
+
     private static readonly HashSet<string> MetadataExtensions = new(StringComparer.OrdinalIgnoreCase) { ".xml", ".txt", ".nfo", ".json", ".acbf" };
 
     /// <summary>Repacks <paramref name="archive"/> into <paramref name="output"/> (a new, empty, writable stream).</summary>
@@ -144,12 +152,13 @@ public static class CbzRepacker
             archive.ReadEntries(entry => positions.ContainsKey(entry.Index) || metadata.ContainsKey(entry.Index), (entry, stream) =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (metadata.ContainsKey(entry.Index))
+                if (metadata.TryGetValue(entry.Index, out var metadataName))
                 {
-                    if (ReadSmall(stream, options.MaxMetadataFileBytes) is { } bytes)
+                    var isAcbf = AcbfParser.IsAcbfFileName(metadataName);
+                    if (ReadSmall(stream, isAcbf ? options.MaxAcbfBytes : options.MaxMetadataFileBytes) is { } bytes)
                     {
                         total += bytes.Length;
-                        metadataBytes[entry.Index] = bytes;
+                        metadataBytes[entry.Index] = isAcbf ? RenamePages(bytes, entry.Name, pages, options) : bytes;
                     }
                     return;
                 }
@@ -200,6 +209,19 @@ public static class CbzRepacker
                     kept.Add(name);
                 }
             }
+            if (archive is AcbfBookArchive acbf)
+            {
+                var names = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (var page in pages)
+                {
+                    names.TryAdd(page.EntryName, page.TargetName);
+                }
+                if (acbf.WritePageDocument(names, (int)Math.Min(options.MaxAcbfBytes, int.MaxValue)) is { } document)
+                {
+                    WriteSmall(zip, StandaloneAcbfName, document);
+                    kept.Add(StandaloneAcbfName);
+                }
+            }
             return new RepackResult(pages.Count, kept, total, spillCount, comicInfoFromSource);
         }
         finally
@@ -229,7 +251,8 @@ public static class CbzRepacker
         var others = new List<BookArchiveEntry>();
         foreach (var entry in archive.Entries)
         {
-            if (pages.ContainsKey(entry.Index) || BookAnalyzer.IsJunkEntry(entry.Name) || entry.Size > options.MaxMetadataFileBytes)
+            var limit = AcbfParser.IsAcbfFileName(entry.Name) ? options.MaxAcbfBytes : options.MaxMetadataFileBytes;
+            if (pages.ContainsKey(entry.Index) || BookAnalyzer.IsJunkEntry(entry.Name) || entry.Size > limit)
             {
                 continue;
             }
@@ -266,6 +289,18 @@ public static class CbzRepacker
             }
         }
         return selected;
+    }
+
+    /// <summary>
+    /// An ACBF document of the source with its image hrefs changed to the pages' names in the CBZ (it lands in the CBZ's root, like the
+    /// pages); unchanged when it cannot be read.
+    /// </summary>
+    private static byte[] RenamePages(byte[] document, string entryName, IReadOnlyList<RepackPage> pages, RepackOptions options)
+    {
+        var resolve = AcbfPages.Resolver(entryName, pages.Select(page => page.EntryName).ToList());
+        using var source = new MemoryStream(document, writable: false);
+        return AcbfRewriter.Rewrite(source, href => resolve(href) is { } index ? pages[index].TargetName : null, dropData: false,
+            (int)Math.Min(options.MaxAcbfBytes * 2, int.MaxValue)) ?? document;
     }
 
     /// <summary>Reads a small entry whole; null when it turns out larger than <paramref name="max"/> (a lying header)</summary>

@@ -622,7 +622,7 @@ limit open sessions (**429**).
    | 201 | stored as a new book | ended |
    | 409 with `Upload-Offset` | incomplete (send the rest) or busy | kept |
    | 409 without `Upload-Offset` | a file with this name already exists in the series (not for a replacement, which takes a free name); the library became read-only; the book to replace was replaced meanwhile | ended |
-   | 415 | not a supported book (content sniffed: CBZ, CBR, CB7, CBT, PDF, EPUB), or a format the library does not scan | ended |
+   | 415 | not a supported book (content sniffed: CBZ, CBR, CB7, CBT, PDF, EPUB, ACBF), or a format the library does not scan | ended |
    | 422 | size or `xxh128` mismatch; damaged archive; encrypted archive; no pages; a decompression bomb (unpacks to far more than its size) | ended |
    | 403 / 404 | the role or the access to the library or the replaced book was lost meanwhile | ended |
    | 429, 5xx | try again later | kept |
@@ -972,7 +972,7 @@ Admins (**403** otherwise), `Cache-Control: no-store`:
 ```
 
 `kind` is `ON_DEMAND` (a reader or `?format=cbz`), `AHEAD_OF_TIME` (into the cache after a scan) or `LIBRARY` (`convertToCbz`).
-`source` is what is converted: `PDF`, `EPUB`, `SOLID_RAR` or `SOLID_7Z` (`""` when the book is gone).
+`source` is what is converted: `PDF`, `EPUB`, `SOLID_RAR`, `SOLID_7Z` or `ACBF` (`""` when the book is gone).
 `waiting` counts every waiting job; `next` lists the first ten in the order they run (requested, reading, library, ahead of
 time), and `current` the running one. `failures` holds the latest 200 failures, newest first (in memory: a restart forgets them,
 and a failed book is tried again by the next scan after ten minutes). `notPreConverted` counts comic PDFs, EPUBs and solid archives that were not

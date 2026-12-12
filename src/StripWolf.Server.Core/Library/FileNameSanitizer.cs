@@ -111,6 +111,7 @@ public static class FileNameSanitizer
         BookFormat.Cbt => ".cbt",
         BookFormat.Pdf => ".pdf",
         BookFormat.Epub => ".epub",
+        BookFormat.Acbf => ".acbf",
         _ => throw new ArgumentOutOfRangeException(nameof(format)),
     };
 

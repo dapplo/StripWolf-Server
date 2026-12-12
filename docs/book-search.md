@@ -50,7 +50,7 @@ Books only (400 for series, as Komga answers 400 for any of them). `greaterThan`
 | `pageCount` | `is`, `isNot`, `greaterThan`, `lessThan` | the number of pages |
 | `pageWidth`, `pageHeight` | `is`, `isNot`, `greaterThan`, `lessThan` | the width / height in pixels of the book's **largest** page (pages of unknown size do not count; a book without any never matches) |
 | `fileSize` | `is`, `isNot`, `greaterThan`, `lessThan` | the file size in bytes |
-| `fileFormat` | `is`, `isNot` | `CBZ`, `CBR`, `CB7`, `CBT`, `PDF`, `EPUB`, by the detected media type |
+| `fileFormat` | `is`, `isNot` | `CBZ`, `CBR`, `CB7`, `CBT`, `PDF`, `EPUB`, `ACBF`, by the detected media type |
 | `solid` | `isTrue`, `isFalse` | a solid RAR or 7z archive |
 | `converted` | `isTrue`, `isFalse` | a CBZ the server made from a PDF, EPUB or solid archive |
 | `uploaded` | `isTrue`, `isFalse` | stored through an upload |

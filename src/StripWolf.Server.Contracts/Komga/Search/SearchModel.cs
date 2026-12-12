@@ -247,7 +247,7 @@ public static class PageTypeNames
 public static class BookSearchValues
 {
     /// <summary><c>fileFormat</c>: the format of the book file, by its detected media type</summary>
-    public static IReadOnlyList<string> FileFormats { get; } = ["CBZ", "CBR", "CB7", "CBT", "PDF", "EPUB"];
+    public static IReadOnlyList<string> FileFormats { get; } = ["CBZ", "CBR", "CB7", "CBT", "PDF", "EPUB", "ACBF"];
 
     /// <summary><c>isbnSource</c>: where the ISBN came from (<c>BookMetadataDto.isbnSource</c>)</summary>
     public static IReadOnlyList<string> IsbnSources { get; } = ["COMICINFO", "BARCODE", "USER"];
@@ -265,6 +265,7 @@ public static class BookSearchValues
         "CBT" => ["application/x-tar", "application/x-cbt"],
         "PDF" => MediaProfiles.PdfMediaTypes,
         "EPUB" => MediaProfiles.EpubMediaTypes,
+        "ACBF" => ["application/x-acbf+xml"],
         _ => [],
     };
 }

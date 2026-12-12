@@ -45,8 +45,8 @@ public class LibraryCardViewTests
     [Fact]
     public void Formats_and_metadata()
     {
-        Assert.Equal("CBZ, CBR, CB7, CBT, PDF, EPUB; text books kept out", LibraryCardView.Formats(new LibraryDto()));
-        Assert.Equal("CBZ, CBR, CB7, CBT", LibraryCardView.Formats(new LibraryDto { ScanPdf = false, ScanEpub = false }));
+        Assert.Equal("CBZ, CBR, CB7, CBT, ACBF, PDF, EPUB; text books kept out", LibraryCardView.Formats(new LibraryDto()));
+        Assert.Equal("CBZ, CBR, CB7, CBT, ACBF", LibraryCardView.Formats(new LibraryDto { ScanPdf = false, ScanEpub = false }));
         Assert.Equal("PDF; text books listed", LibraryCardView.Formats(new LibraryDto { ScanCbx = false, ScanEpub = false, IncludeTextBooks = true }));
         Assert.Equal("ComicInfo, EPUB, local artwork, barcode ISBN", LibraryCardView.Metadata(new LibraryDto()));
         Assert.Equal("None", LibraryCardView.Metadata(new LibraryDto
@@ -71,11 +71,11 @@ public class LibraryCardViewTests
     [Fact]
     public void The_conversion_says_what_and_where()
     {
-        Assert.Equal("PDFs, comic EPUBs and solid CBR/CB7 to CBZ in the server's cache only (no new books)", LibraryCardView.Conversion(new LibraryDto(), null));
-        Assert.Equal("PDFs and comic EPUBs to CBZ in the server's cache only (no new books)", LibraryCardView.Conversion(new LibraryDto { ConvertSolidArchives = false }, null));
-        Assert.Equal("PDFs, comic EPUBs and solid CBR/CB7 to CBZ books in this library, next to the originals",
+        Assert.Equal("PDFs, comic EPUBs, ACBF files and solid CBR/CB7 to CBZ in the server's cache only (no new books)", LibraryCardView.Conversion(new LibraryDto(), null));
+        Assert.Equal("PDFs, comic EPUBs and ACBF files to CBZ in the server's cache only (no new books)", LibraryCardView.Conversion(new LibraryDto { ConvertSolidArchives = false }, null));
+        Assert.Equal("PDFs, comic EPUBs, ACBF files and solid CBR/CB7 to CBZ books in this library, next to the originals",
             LibraryCardView.Conversion(new LibraryDto { ConvertToCbz = true, Writable = true }, null));
-        Assert.Equal("PDFs, comic EPUBs, solid CBR/CB7 and text PDFs to CBZ books in “Uploads”",
+        Assert.Equal("PDFs, comic EPUBs, ACBF files, solid CBR/CB7 and text PDFs to CBZ books in “Uploads”",
             LibraryCardView.Conversion(new LibraryDto { ConvertToCbz = true, ConvertTargetLibraryId = "u", ConvertTextBooks = true, IncludeTextBooks = true }, "Uploads"));
         // text PDFs that are not listed are never converted
         Assert.DoesNotContain("text PDFs", LibraryCardView.Conversion(new LibraryDto { ConvertToCbz = true, ConvertTextBooks = true }, null));

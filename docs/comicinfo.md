@@ -6,6 +6,9 @@ StripWolf Server reads every element of the [ComicInfo v2.1 schema](https://gith
 `book_comicinfo` (one row per book that has a ComicInfo.xml), the side tables `book_character`, `book_team`, `book_location`, and
 the columns `page_type`, `double_page`, `bookmark` of `media_page`.
 
+Without a ComicInfo.xml, an ACBF document (an `.acbf` in the archive, or a standalone `.acbf` book) is mapped to ComicInfo and
+used in its place, with the same rules; a ComicInfo.xml always wins. See `docs/acbf.md`.
+
 Rules:
 
 - **When**: on every analysis (new or changed file) and every metadata refresh (`POST .../metadata/refresh`), if the library's

@@ -180,7 +180,7 @@ public sealed class PageService(
                 SetHeaders(context, book, page.Number, page.MediaType, etag);
                 await CopyAsync(source, response.Body, cancellationToken);
             }
-            if (ConversionService.IsSolidArchive(book.Info))
+            if (ConversionService.IsSequential(book.Info))
             {
                 // A solid archive is slow to read page by page: convert it in the background, later pages then come from the CBZ
                 await conversions.RequestForReaderAsync(book.Info, CancellationToken.None);
@@ -383,7 +383,7 @@ public sealed class PageService(
     /// </summary>
     private async Task<(ArchiveLease Lease, BookArchiveEntry Entry)> OpenPageAsync(ReadableBook book, BookPageInfo page, CancellationToken cancellationToken)
     {
-        if (ConversionService.IsSolidArchive(book.Info) && pdfPages.ConvertedFile(book.Info) is { } cbz)
+        if (ConversionService.IsSequential(book.Info) && pdfPages.ConvertedFile(book.Info) is { } cbz)
         {
             try
             {

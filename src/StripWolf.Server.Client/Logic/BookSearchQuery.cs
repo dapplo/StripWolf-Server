@@ -50,7 +50,7 @@ public sealed class BookSearchQuery
         new("comicInfo", Kind.YesNo, "comicInfo", YesNo),
         new("manga", Kind.YesNo, "manga", YesNo),
         new("bw", Kind.YesNo, "blackAndWhite", YesNo),
-        new("format", Kind.Is, "fileFormat", ["CBZ", "CBR", "CB7", "CBT", "PDF", "EPUB"]),
+        new("format", Kind.Is, "fileFormat", ["CBZ", "CBR", "CB7", "CBT", "PDF", "EPUB", "ACBF"]),
         new("status", Kind.Is, "mediaStatus", ["READY", "ERROR", "UNSUPPORTED", "UNKNOWN", "OUTDATED"]),
         new("read", Kind.Is, "readStatus", ["UNREAD", "IN_PROGRESS", "READ"]),
         new("solid", Kind.YesNo, "solid", YesNo),
