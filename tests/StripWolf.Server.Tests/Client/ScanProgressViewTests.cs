@@ -54,12 +54,19 @@ public class ScanProgressViewTests
         Assert.Equal(0, ScanProgressView.ConversionsTotal(Scan(ScanPhases.Done)));
         Assert.Equal("5 of 10 converted to CBZ", Text.ScanConversions(scan.ConversionsDone, ScanProgressView.ConversionsTotal(scan)));
         Assert.Equal("2 ignored", Text.ScanIgnored(scan.BooksIgnored));
+        Assert.Equal("Converting Alpha 001: page 12 of 48", Text.ConversionCurrent("Alpha 001", 12, 48));
+        Assert.Equal("Converting", Text.ConversionCurrent(null, 0, 0));
+        Assert.Equal("took 12 min 05 s · 23 s per book", Text.ConversionsTook(725, 23));
+        Assert.Equal("converting for 40 s", Text.ConversionsRunningFor(40, null));
         Assert.Equal("admin/ignored?library=a%20b", ScanProgressView.IgnoredLink("a b"));
 
         var idle = new LibraryCountsDto("lib", 0, 0, 2, 40, 38, 0, 3, 1, 0);
         Assert.False(ScanProgressView.Converting(idle));
         Assert.True(ScanProgressView.Converting(idle with { ConversionsWaiting = 1 }));
         Assert.True(ScanProgressView.Converting(idle with { ConversionsRunning = 1 }));
+        Assert.True(ScanProgressView.Converting(idle with { ConversionsStartAfter = ConversionStartsAfter.Hashing }));
+        Assert.Equal("starts after file hashing", Text.ConversionsStartAfter(ConversionStartsAfter.Hashing));
+        Assert.Equal("starts after the tasks ahead", Text.ConversionsStartAfter(ConversionStartsAfter.Tasks));
         Assert.Equal("38 of 40 books converted", Text.LibraryConverted(idle.Converted, idle.Convertible));
         Assert.Equal("1 needs a look", Text.LibraryNeedsALook(1));
         Assert.Equal("1,234 kept out of the catalogue", Text.LibraryIgnored(1234));
