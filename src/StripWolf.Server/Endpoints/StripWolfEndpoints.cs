@@ -143,10 +143,70 @@ public static class StripWolfEndpoints
                 throw ApiException.BadRequest("Unknown reason; use one of " + string.Join(", ", DuplicateReasons.All));
             }
             var libraryId = query["library_id"].ToString();
+            bool? decided = query["decided"].ToString() switch
+            {
+                "" => null,
+                "true" => true,
+                "false" => false,
+                _ => throw ApiException.BadRequest("decided must be true or false"),
+            };
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(await duplicates.ListAsync(user.Access, user.Id, Http.Paging(context, withSort: false),
-                libraryId.Length > 0 ? libraryId : null, reason.Length > 0 ? reason : null, context.RequestAborted));
+                libraryId.Length > 0 ? libraryId : null, reason.Length > 0 ? reason : null, decided, context.RequestAborted));
         });
+
+        // the copy an admin keeps of a group; only recorded, nothing is hidden or deleted (docs/stripwolf-api.md, "Duplicates")
+        group.MapPut("/duplicates/choice", async (HttpContext context, DuplicateRepository duplicates) =>
+        {
+            var user = context.CurrentUser();
+            var choice = await Http.ReadJsonAsync<DuplicateChoiceDto>(context);
+            if (!DuplicateReasons.All.Contains(choice.Reason ?? "") || string.IsNullOrEmpty(choice.Key) || choice.Key.Length > 64
+                || string.IsNullOrEmpty(choice.KeptBookId) || choice.KeptBookId.Length > 64)
+            {
+                throw ApiException.BadRequest("reason (FILE or ISBN), key and keptBookId are required");
+            }
+            if (!await duplicates.ChooseAsync(user.Access, choice.Reason!, choice.Key, choice.KeptBookId, user.Id, context.RequestAborted))
+            {
+                throw ApiException.NotFound();
+            }
+            return Results.NoContent();
+        }).RequireAuthorization(Composition.Policies.Admin);
+
+        group.MapDelete("/duplicates/choice", async (HttpContext context, DuplicateRepository duplicates) =>
+        {
+            var query = context.Request.Query;
+            var reason = query["reason"].ToString();
+            var key = query["key"].ToString();
+            if (!DuplicateReasons.All.Contains(reason) || key.Length == 0)
+            {
+                throw ApiException.BadRequest("reason (FILE or ISBN) and key are required");
+            }
+            await duplicates.ClearAsync(reason, key, context.RequestAborted);
+            return Results.NoContent();
+        }).RequireAuthorization(Composition.Policies.Admin);
+
+        // the copies that are not kept, with their full paths, as CSV or one path per line (for a cleanup by hand or a script)
+        group.MapGet("/duplicates/cleanup", async (HttpContext context, DuplicateRepository duplicates) =>
+        {
+            var user = context.CurrentUser();
+            var query = context.Request.Query;
+            var format = query["format"].ToString();
+            if (format.Length == 0)
+            {
+                format = "csv";
+            }
+            if (format is not ("csv" or "txt"))
+            {
+                throw ApiException.BadRequest("format must be csv or txt");
+            }
+            var libraryId = query["library_id"].ToString();
+            var rows = await duplicates.CleanupAsync(user.Access, libraryId.Length > 0 ? libraryId : null, context.RequestAborted);
+            context.Response.Headers.CacheControl = "no-store";
+            var name = $"duplicates-to-clean-up.{format}";
+            return format == "csv"
+                ? Results.File(System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(DuplicateCleanup.Csv(rows))).ToArray(), "text/csv; charset=utf-8", name)
+                : Results.File(System.Text.Encoding.UTF8.GetBytes(DuplicateCleanup.Text(rows)), "text/plain; charset=utf-8", name);
+        }).RequireAuthorization(Composition.Policies.Admin);
 
         group.MapGet("/libraries/{id}/series", async (string id, HttpContext context, SeriesRepository series, LibraryRepository libraries) =>
         {

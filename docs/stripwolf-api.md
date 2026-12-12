@@ -267,8 +267,9 @@ The changed book and series come through `GET sync` and the event stream like an
 
 ## GET duplicates
 
-Groups of books the caller can see that are in the collection more than once. Read-only; any authenticated user (each sees only
-what their access allows: a group needs two visible books), `Cache-Control: no-store`. The browser's admin page "Duplicates" shows it.
+Groups of books the caller can see that are in the collection more than once. Any authenticated user (each sees only
+what their access allows: a group needs two visible books), `Cache-Control: no-store`. The server does nothing with duplicates by
+itself; admins can record the copy to keep per group and download the other copies as a cleanup list (below). The browser's admin page "Duplicates" shows it.
 
 ```http
 GET /api/stripwolf/v1/duplicates?reason=FILE&library_id=0SFXV8STHA79N&page=0&size=20
@@ -281,8 +282,10 @@ GET /api/stripwolf/v1/duplicates?reason=FILE&library_id=0SFXV8STHA79N&page=0&siz
     "books": [{
       "id": "0SG4XH7TQ2B1C", "seriesId": "0SG4XH7S0Q9MN", "libraryId": "0SFXV8STHA79N", "libraryName": "Comics",
       "seriesTitle": "Saga", "title": "Saga 1", "number": "1", "path": "Saga/Saga 1.cbz", "size": 52428800, "format": "CBZ",
-      "pagesCount": 160, "isbn": "9781607066019", "isbnSource": "BARCODE", "readPage": 12, "completed": false
-    }, { "id": "0SG4XJ0A1B2C3", "libraryName": "Inbox", "path": "Saga 1 (copy).cbz", "...": "..." }]
+      "pagesCount": 160, "isbn": "9781607066019", "isbnSource": "BARCODE", "readPage": 12, "completed": false,
+      "writable": false, "converted": false
+    }, { "id": "0SG4XJ0A1B2C3", "libraryName": "Inbox", "path": "Saga 1 (copy).cbz", "...": "..." }],
+    "keptBookId": "0SG4XH7TQ2B1C"
   }],
   "pageable": { "...": "..." }, "totalElements": 4, "totalPages": 1, "...": "..."
 }
@@ -292,15 +295,47 @@ GET /api/stripwolf/v1/duplicates?reason=FILE&library_id=0SFXV8STHA79N&page=0&siz
   (Komga's `hashFiles`) have no hash and are not compared. `ISBN`: the same ISBN-13 (`key`) among books whose files are not all
   identical (a group of identical files with one ISBN is only listed as `FILE`). A book can be in one group of each reason.
 - Query: `reason` (`FILE` or `ISBN`; anything else is 400), `library_id` (groups with at least one book in that library; the group
-  still lists its visible books in other libraries), `page`, `size`, `unpaged` as in Komga. The result is a Komga page (`Page`
+  still lists its visible books in other libraries), `decided` (`true`: groups with a kept copy, `false`: undecided ones; anything
+  else is 400), `page`, `size`, `unpaged` as in Komga. The result is a Komga page (`Page`
   shape of `/api/v1/...`), ordered by reason (`FILE` first), then the smallest series sort title of the group, then the key.
 - `books`: ordered by library name, series and number. `path`: relative to the library root. `format`: `CBZ`, `CBR`, `CB7`,
   `CBT`, `PDF`, `EPUB`. `pagesCount` `0` for books not analyzed. `readPage`/`completed`: the caller's own read progress (`null`/`false`
   when unread). `isbnSource` as in `BookMetadataDto` (`null` without an ISBN).
+  `writable`: the book's library is writable. `converted`: a CBZ the server made by a conversion (`convertToCbz`); its source is
+  superseded and never a member.
+- `keptBookId`: the copy an admin keeps (`PUT duplicates/choice`), `null` while undecided or when that book is no longer one of the
+  group's books (deleted, moved out, its hash or ISBN changed).
 - Not in any group: books in the trash, ignored files, originals hidden by a replacement. Books that only share some pages (an issue
   and the collection that contains it) are not found: page hashes are not computed.
 - Cost: the candidate keys come from partial indexes on `book.file_hash` and `book_metadata.isbn` (keys that occur more than once);
   only their books are checked against the caller's access, so the query grows with the number of duplicates, not the collection.
+
+### PUT duplicates/choice, DELETE duplicates/choice
+
+Admins only (others 403). Records which copy of a group is kept; nothing is hidden, moved or deleted because of it.
+
+```http
+PUT /api/stripwolf/v1/duplicates/choice
+{ "reason": "FILE", "key": "6c1e0f6d4ad6a0a2b4c0d7b6f7e81a2c", "keptBookId": "0SG4XH7TQ2B1C" }
+```
+
+204; 400 without a valid `reason`, `key` and `keptBookId`; 404 when there is no such group or the book is not one of its books (as
+the admin sees them). A second `PUT` replaces the choice. `DELETE /api/stripwolf/v1/duplicates/choice?reason=FILE&key=...` forgets
+it (204, also when there was none).
+
+### GET duplicates/cleanup
+
+Admins only. The copies to clean up: every book of a decided group that is not its kept copy, and not the kept copy of another
+decided group either (a file kept as the best of its identical copies is never listed because its ISBN group kept another file).
+Each book once, ordered by library name and path. `Cache-Control: no-store`, sent as a download (`Content-Disposition: attachment`).
+
+- `format=csv` (default): `text/csv`, UTF-8 with a byte order mark (spreadsheets read the umlauts), comma separated, CRLF, every
+  value quoted, a header row: `path,library,relativePath,size,format,reason,key,keptPath,libraryWritable,bookId`. `path` and
+  `keptPath` are full paths as the server sees them (in a container: the mounted paths). A library name starting with `=`, `+`,
+  `-` or `@` gets a leading apostrophe so a spreadsheet does not run it as a formula.
+- `format=txt`: `text/plain`, one full path per line (LF) after `#` comment lines, for a script. A path containing a line break is
+  left out (a script would read it as two paths) and counted in a comment; the CSV lists it.
+- `library_id`: only copies in that library. Any other `format` is 400.
 
 ## GET series/{seriesId}/books
 

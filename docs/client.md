@@ -117,8 +117,12 @@ the same way, and without any writable library the editor says what to do instea
   syndromes, byte mode).
 - Duplicates and barcode ISBNs (`docs/stripwolf-api.md`, "GET duplicates"; `docs/architecture.md`, "Barcodes"): the admin page
   `/admin/duplicates` (`Pages/Admin/Duplicates.razor`; filters by library (`?library=`) and reason chips; each group with its
-  reason and key and its books with library, series, path, size, format, pages and read state, linking to book and series; a
-  pager; read-only), linked from the admin navigation, the links row of "Manage libraries" and a library card's "Needs attention"
+  reason and key, a "Why" sentence (identical bytes, or the same ISBN with different files, warning when a barcode ISBN is
+  involved) and its books with library, series, path, writable/read-only library, "converted CBZ", size, format, pages and read
+  state, linking to book and series; a "Keep" radio per book (`PUT duplicates/choice`), "Undo choice", "Delete the other copies"
+  only when every other copy is in a writable library (a confirmation, then `DELETE books/{id}` per copy), the
+  "Not decided"/"Decided" chips (`decided=`), the cleanup list download as CSV or text (`GET duplicates/cleanup`, library filter
+  carried over); a pager), linked from the admin navigation, the links row of "Manage libraries" and a library card's "Needs attention"
   ("2 groups of duplicates"). The library card's ISBN row ("n from ComicInfo, m from barcode, k without", `LibraryCardView.Isbns`),
   the scan panel's "Reading barcodes: x of y" with books read and ISBNs found, the library editor's "ISBN from the barcode on the
   back cover" switch (`importBarcodeIsbn`) and the book page's ISBN with its source, linked to a search; the "Fill in book details by

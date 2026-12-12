@@ -401,13 +401,26 @@ public sealed class ApiClient(HttpClient http)
 
     /// <summary>Groups of duplicates the caller can see (<c>GET duplicates</c>)</summary>
     public Task<KomgaPage<StripWolf.Server.Contracts.StripWolf.DuplicateGroupDto>> DuplicatesAsync(string? libraryId, string? reason, int page, int size,
-        CancellationToken ct = default)
+        bool? decided = null, CancellationToken ct = default)
     {
         var query = $"api/stripwolf/v1/duplicates?page={page}&size={size}";
         if (!string.IsNullOrEmpty(libraryId)) query += "&library_id=" + Esc(libraryId);
         if (!string.IsNullOrEmpty(reason)) query += "&reason=" + Esc(reason);
+        if (decided is { } d) query += "&decided=" + (d ? "true" : "false");
         return GetAsync(query, Sw.KomgaPageDuplicateGroupDto, ct);
     }
+
+    /// <summary>Keeps one book of a group of duplicates (<c>PUT duplicates/choice</c>, admins)</summary>
+    public Task ChooseDuplicateAsync(string reason, string key, string bookId) =>
+        SendAsync(HttpMethod.Put, "api/stripwolf/v1/duplicates/choice", new StripWolf.Server.Contracts.StripWolf.DuplicateChoiceDto(reason, key, bookId), Sw.DuplicateChoiceDto);
+
+    /// <summary>Forgets the kept book of a group (<c>DELETE duplicates/choice</c>, admins)</summary>
+    public Task ClearDuplicateChoiceAsync(string reason, string key) =>
+        SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/duplicates/choice?reason={Esc(reason)}&key={Esc(key)}");
+
+    /// <summary>The download link of the cleanup list (<c>GET duplicates/cleanup</c>): <paramref name="format"/> csv or txt</summary>
+    public static string DuplicateCleanupUrl(string format, string? libraryId) =>
+        $"api/stripwolf/v1/duplicates/cleanup?format={format}" + (string.IsNullOrEmpty(libraryId) ? "" : "&library_id=" + Esc(libraryId));
 
     public Task<StripWolf.Server.Contracts.StripWolf.IgnoredSummaryDto> IgnoredSummaryAsync(CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/ignored/summary", Sw.IgnoredSummaryDto, ct);

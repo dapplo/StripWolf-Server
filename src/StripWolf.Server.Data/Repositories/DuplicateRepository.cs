@@ -6,11 +6,12 @@ namespace StripWolf.Server.Data.Repositories;
 
 /// <summary>
 /// Duplicates (<c>GET /api/stripwolf/v1/duplicates</c>): groups of books the caller can see that are identical files (the same file
-/// hash) or the same comic in different files (the same ISBN). Read-only. The candidate keys come from the indexes
+/// hash) or the same comic in different files (the same ISBN). The candidate keys come from the indexes
 /// (<c>ix_book_file_hash</c>, <c>ix_book_metadata_isbn</c>: a hash or ISBN that occurs more than once among the books not in the
 /// trash); only the books of those keys are then checked against the caller's access (libraries, content restrictions, ignored files,
 /// originals hidden by a replacement), so the cost grows with the number of duplicates, not with the library. An ISBN group whose
-/// books are all one identical file is left out (the file group shows them).
+/// books are all one identical file is left out (the file group shows them). Admins record which copy of a group they keep
+/// (<c>duplicate_choice</c>); the other copies are listed for cleanup. Nothing is hidden or deleted here.
 /// </summary>
 public sealed class DuplicateRepository(Database database)
 {
@@ -32,13 +33,26 @@ public sealed class DuplicateRepository(Database database)
             """;
     }
 
+    /// <summary>The groups among <c>m</c> (the CTE of <see cref="Members"/>): at least two different files, or two identical ones</summary>
+    private const string GroupsCte = $"""
+        g AS (SELECT reason, key FROM m GROUP BY reason, key
+              HAVING COUNT(DISTINCT hash) > 1 OR (reason = '{DuplicateReasons.File}' AND COUNT(*) > 1))
+        """;
+
+    /// <summary>The kept book of group <c>g</c>: the admin's choice while that book is still one of the group's books, else NULL</summary>
+    private const string KeptOfGroup = """
+        (SELECT dc.kept_book_id FROM duplicate_choice dc WHERE dc.reason = g.reason AND dc.key = g.key
+            AND EXISTS (SELECT 1 FROM m WHERE m.reason = g.reason AND m.key = g.key AND m.id = dc.kept_book_id))
+        """;
+
     /// <summary>
     /// One page of groups, ordered by reason (identical files first) and the series title of their first book. <paramref name="libraryId"/>
     /// keeps the groups with a book in that library (the group still lists its books in other visible libraries);
-    /// <paramref name="reason"/> one of <see cref="DuplicateReasons"/>. Read state is <paramref name="userId"/>'s.
+    /// <paramref name="reason"/> one of <see cref="DuplicateReasons"/>; <paramref name="decided"/> true keeps the groups with a kept
+    /// copy, false the undecided ones. Read state is <paramref name="userId"/>'s.
     /// </summary>
     public Task<KomgaPage<DuplicateGroupDto>> ListAsync(LibraryAccess access, string userId, PageRequest page, string? libraryId = null, string? reason = null,
-        CancellationToken cancellationToken = default)
+        bool? decided = null, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
@@ -54,14 +68,20 @@ public sealed class DuplicateRepository(Database database)
                 filters.Add($"EXISTS (SELECT 1 FROM m WHERE m.reason = g.reason AND m.key = g.key AND m.library_id = {p.Add(libraryId)})");
             }
             var where = filters.Count > 0 ? "WHERE " + string.Join(" AND ", filters) : "";
+            var outer = decided switch
+            {
+                true => "WHERE x.kept IS NOT NULL",
+                false => "WHERE x.kept IS NULL",
+                null => "",
+            };
             var groupsSql = $"""
-                WITH m AS MATERIALIZED ({members}),
-                     g AS (SELECT reason, key FROM m GROUP BY reason, key
-                           HAVING COUNT(DISTINCT hash) > 1 OR (reason = '{DuplicateReasons.File}' AND COUNT(*) > 1))
-                SELECT g.reason, g.key,
-                    (SELECT MIN(sm.title_sort_key) FROM m JOIN book b ON b.id = m.id JOIN series_metadata sm ON sm.series_id = b.series_id
-                     WHERE m.reason = g.reason AND m.key = g.key) AS sort
-                FROM g {where}
+                WITH m AS MATERIALIZED ({members}), {GroupsCte}
+                SELECT x.reason, x.key, x.sort, x.kept FROM (
+                    SELECT g.reason, g.key,
+                        (SELECT MIN(sm.title_sort_key) FROM m JOIN book b ON b.id = m.id JOIN series_metadata sm ON sm.series_id = b.series_id
+                         WHERE m.reason = g.reason AND m.key = g.key) AS sort,
+                        {KeptOfGroup} AS kept
+                    FROM g {where}) x {outer}
                 """;
             long total;
             using (var count = session.NewCommand($"SELECT COUNT(*) FROM ({groupsSql})"))
@@ -70,21 +90,102 @@ public sealed class DuplicateRepository(Database database)
                 total = count.ScalarLong();
             }
             var limit = page.Unpaged ? "" : $" LIMIT {page.Size} OFFSET {(long)page.Page * page.Size}";
-            var keys = new List<(string Reason, string Key)>();
-            using (var command = session.NewCommand($"{groupsSql} ORDER BY g.reason, sort, g.key{limit}"))
+            var keys = new List<(string Reason, string Key, string? Kept)>();
+            using (var command = session.NewCommand($"{groupsSql} ORDER BY x.reason, x.sort, x.key{limit}"))
             {
                 p.ApplyTo(command);
                 using var reader = command.ExecuteReader();
                 while (reader.Read())
                 {
-                    keys.Add((reader.GetString(0), reader.GetString(1)));
+                    keys.Add((reader.GetString(0), reader.GetString(1), reader.StrOrNull(3)));
                 }
             }
-            var books = Books(session, access, userId, keys);
-            var content = keys.Select(k => new DuplicateGroupDto(k.Reason, k.Key, books.GetValueOrDefault(k) ?? [])).ToList();
+            var books = Books(session, access, userId, keys.Select(k => (k.Reason, k.Key)).ToList());
+            var content = keys.Select(k => new DuplicateGroupDto(k.Reason, k.Key, books.GetValueOrDefault((k.Reason, k.Key)) ?? [], k.Kept)).ToList();
             return page.Unpaged
                 ? KomgaPage.Create<DuplicateGroupDto>(content, 0, (int)Math.Max(total, 20), total, true)
                 : KomgaPage.Create<DuplicateGroupDto>(content, page.Page, page.Size, total, true);
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Keeps <paramref name="bookId"/> of the group (<paramref name="reason"/>, <paramref name="key"/>), replacing an earlier choice.
+    /// False when there is no such group the caller sees or the book is not one of its books.
+    /// </summary>
+    public Task<bool> ChooseAsync(LibraryAccess access, string reason, string key, string bookId, string userId, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var p = new SqlParams();
+            var members = Members(access, p);
+            using (var check = session.NewCommand($"""
+                WITH m AS MATERIALIZED ({members}), {GroupsCte}
+                SELECT COUNT(*) FROM g WHERE g.reason = {p.Add(reason)} AND g.key = {p.Add(key)}
+                    AND EXISTS (SELECT 1 FROM m WHERE m.reason = g.reason AND m.key = g.key AND m.id = {p.Add(bookId)})
+                """))
+            {
+                p.ApplyTo(check);
+                if (check.ScalarLong() == 0)
+                {
+                    return false;
+                }
+            }
+            using var upsert = session.NewCommand("""
+                INSERT INTO duplicate_choice (reason, key, kept_book_id, chosen_by, chosen_date) VALUES ($r, $k, $b, $u, $d)
+                ON CONFLICT (reason, key) DO UPDATE SET kept_book_id = excluded.kept_book_id, chosen_by = excluded.chosen_by, chosen_date = excluded.chosen_date
+                """);
+            upsert.P("$r", reason).P("$k", key).P("$b", bookId).P("$u", userId).P("$d", Db.Ts(session.Now()));
+            upsert.ExecuteNonQuery();
+            return true;
+        }, cancellationToken);
+    }
+
+    /// <summary>Forgets the kept copy of a group (it is undecided again); false when there was no choice</summary>
+    public Task<bool> ClearAsync(string reason, string key, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            using var command = session.NewCommand("DELETE FROM duplicate_choice WHERE reason = $r AND key = $k");
+            command.P("$r", reason).P("$k", key);
+            return command.ExecuteNonQuery() > 0;
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// The copies to clean up: every book of a decided group (as the caller sees it) that is not the kept copy, and not the kept copy
+    /// of another decided group either (a book kept in its FILE group is never listed because its ISBN group kept another file).
+    /// Each book once, ordered by library and path. <paramref name="libraryId"/> keeps the copies in that library.
+    /// </summary>
+    public Task<List<DuplicateCleanupRow>> CleanupAsync(LibraryAccess access, string? libraryId = null, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var p = new SqlParams();
+            var members = Members(access, p);
+            var library = string.IsNullOrEmpty(libraryId) ? "" : $"AND b.library_id = {p.Add(libraryId)}";
+            using var command = session.NewCommand($"""
+                WITH m AS MATERIALIZED ({members}), {GroupsCte},
+                     d AS MATERIALIZED (SELECT g.reason, g.key, {KeptOfGroup} AS kept FROM g)
+                SELECT m.reason, m.key, b.id, l.name, b.url, {IgnoreSql.RelativePath("b", "l")}, b.file_size, md.media_type, kb.url, l.writable
+                FROM m JOIN d ON d.reason = m.reason AND d.key = m.key AND d.kept IS NOT NULL
+                    JOIN book b ON b.id = m.id JOIN library l ON l.id = b.library_id JOIN media md ON md.book_id = b.id
+                    JOIN book kb ON kb.id = d.kept
+                WHERE m.id NOT IN (SELECT kept FROM d WHERE kept IS NOT NULL) {library}
+                ORDER BY l.name COLLATE NOCASE, l.id, b.url, m.reason
+                """);
+            p.ApplyTo(command);
+            var rows = new List<DuplicateCleanupRow>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                if (seen.Add(reader.GetString(2)))
+                {
+                    rows.Add(new DuplicateCleanupRow(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4),
+                        reader.GetString(5), reader.Long(6), IgnoredFileRepository.Format(reader.GetString(7), reader.GetString(4)), reader.GetString(8), reader.Bool(9)));
+                }
+            }
+            return rows;
         }, cancellationToken);
     }
 
@@ -103,7 +204,8 @@ public sealed class DuplicateRepository(Database database)
         var visible = $"b.deleted_date IS NULL AND {AccessSql.Books(access, p)} AND {SupersedeSql.ListedFor(access, p)}";
         const string Columns = """
             b.id, b.series_id, b.library_id, l.name, sm.title, bm.title, bm.number, b.file_size, md.media_type, b.url, md.page_count, bm.isbn,
-            bm.isbn_source, r.page, r.completed, l.name COLLATE NOCASE, sm.title_sort_key, bm.number_sort
+            bm.isbn_source, r.page, r.completed, l.name COLLATE NOCASE, sm.title_sort_key, bm.number_sort, l.writable,
+            b.converted_from_book_id IS NOT NULL
             """;
         var rel = IgnoreSql.RelativePath("b", "l");
         var from = $"""
@@ -132,7 +234,7 @@ public sealed class DuplicateRepository(Database database)
                 reader.GetString(3), reader.GetString(4), reader.GetString(5), reader.GetString(6), reader.GetString(7), reader.GetString(8),
                 reader.GetString(9), reader.GetString(2), reader.Long(10), IgnoredFileRepository.Format(reader.GetString(11), reader.GetString(12)),
                 reader.Int(13), isbn, isbn.Length == 0 ? null : reader.StrOrNull(15) is { Length: > 0 } source ? source : null,
-                reader.IntOrNull(16), reader.Bool(17)));
+                reader.IntOrNull(16), reader.Bool(17), reader.Bool(21), reader.Bool(22)));
         }
         return result;
     }
@@ -145,9 +247,7 @@ public sealed class DuplicateRepository(Database database)
             var p = new SqlParams();
             var members = Members(access, p);
             using var command = session.NewCommand($"""
-                WITH m AS MATERIALIZED ({members}),
-                     g AS (SELECT reason, key FROM m GROUP BY reason, key
-                           HAVING COUNT(DISTINCT hash) > 1 OR (reason = '{DuplicateReasons.File}' AND COUNT(*) > 1))
+                WITH m AS MATERIALIZED ({members}), {GroupsCte}
                 SELECT m.library_id, COUNT(DISTINCT m.reason || ':' || m.key) FROM m JOIN g ON g.reason = m.reason AND g.key = m.key GROUP BY m.library_id
                 """);
             p.ApplyTo(command);
@@ -161,3 +261,19 @@ public sealed class DuplicateRepository(Database database)
         }, cancellationToken);
     }
 }
+
+/// <summary>
+/// One copy to clean up (<see cref="DuplicateRepository.CleanupAsync"/>): a book of a decided group that is not the kept copy
+/// </summary>
+/// <param name="Reason">The group's reason (<see cref="DuplicateReasons"/>)</param>
+/// <param name="Key">The group's file hash or ISBN</param>
+/// <param name="BookId">The book</param>
+/// <param name="LibraryName">Its library</param>
+/// <param name="Path">The file's full path as the server sees it (inside a container: the mounted path)</param>
+/// <param name="RelativePath">The path inside the library root</param>
+/// <param name="Size">File size in bytes</param>
+/// <param name="Format">CBZ, CBR, PDF ...</param>
+/// <param name="KeptPath">The full path of the copy that is kept</param>
+/// <param name="Writable">Its library is writable</param>
+public sealed record DuplicateCleanupRow(string Reason, string Key, string BookId, string LibraryName, string Path, string RelativePath, long Size,
+    string Format, string KeptPath, bool Writable);
