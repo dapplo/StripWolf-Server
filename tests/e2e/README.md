@@ -1,8 +1,7 @@
 # End-to-end tests
 
 A Playwright script that drives the real browser client against a running, published server: claim, sign-in, a library
-scan (with the library card: its totals from `GET /api/stripwolf/v1/libraries/stats` and its labelled settings), home, the library grid with filters and sorting, series and book pages, the reader (keys, click zones, double
-page, right-to-left, continuous, progress resume, next book), search, the "Find books" page (a quick search, filters from the form and the address, sorting by a column, a shared link, the page on a phone), collections and read lists, the metadata editors,
+scan (with the library card: its totals from `GET /api/stripwolf/v1/libraries/stats` and its labelled settings), home, the library grid with filters and sorting, series and book pages, the reader (keys, click zones, pan and zoom with the mouse, the keys and a phone's pinch, one-finger panning, double tap and a swipe at the page's edge, double, right-to-left, continuous, progress resume, next book), search, the "Find books" page (a quick search, filters from the form and the address, sorting by a column, a shared link, the page on a phone), collections and read lists, the metadata editors,
 the account page (password change, API key), connecting the app by pairing (the QR code decoded from the page's SVG by `qrdecode.js`, the `pair.html` page it leads to offering the `stripwolf://pair` app link, the short code, redeeming it over HTTP, "Connected", the key's revocation), signing in a browser on another device with a code (the QR code's `/code#<code>` link opened by a tablet over plain http on a host name, the code gone from the address bar and never in a request URL, a persistent HttpOnly cookie, "Signed in on E2E tablet", a used link refused, a phone typing the short code from the sign-in page's link, "Sign out everywhere" ending both), a restricted user (no download link without `FILE_DOWNLOAD`) and sign-out, local artwork (a `cover.jpg` next to the kids series becomes its selected `SIDECAR` poster), ComicInfo page data (types, a declared double
 page, bookmarks, a FrontCover that is not the first image, the book details block and the character search), uploads (a
 writable library created by the server, the Upload role in the users admin and the Replace books role off by default, a ~30 MB comic sent in chunks with pause and
@@ -12,9 +11,9 @@ library and bringing it back, deleting files, the upload page on a phone), PDFs 
 text PDF, a comic EPUB and a text EPUB: the text books kept out of the catalogue and listed on the "Ignored files" page
 (filters, download link, "Treat as comic" and undo, the page on a phone), the format labels, the PDF and the EPUB in the reader, the text EPUB's download-only
 note, "Download as CBZ" with the ComicInfo.xml and bookmarks checked, the original still sent by the Komga download, and
-the conversions ahead of time into the cache and the "Conversions" admin page, the library editor preselecting the writable
-library as conversion target, the library option `convertToCbz` storing CBZs in the writable library that supersede their sources,
-once), solid archives (a library of a solid CB7 and a solid CBR: `media.solid`, the "Convert solid CBR and CB7 archives" switch on
+the conversions ahead of time into the cache and the "Conversions" admin page, the library editor's write folder (created by
+the server, the "Write folder" chip and the conversion line on the library card), the library option `convertToCbz` storing
+CBZs in that write folder for the same books (no copies, nothing in another library), once), solid archives (a library of a solid CB7 and a solid CBR: `media.solid`, the "Convert solid CBR and CB7 archives" switch on
 by default, both converted ahead of time, "Solid archive (converted)" on the book page, first and last page in the reader), live
 updates (a book copied into a library and scanned appears on the open series page of the admin and of the restricted user
 without a reload, and goes again after "Empty trash"), watching for changes (the kids library's "Watch for changes" switch and a settle time of 2 s in the library editor, a series
@@ -44,7 +43,7 @@ It is not part of `dotnet test`: it needs a published server, a generated librar
 # 1. a library: 4 generated series (19 CBZ with ComicInfo, a manga, spreads, one book with a ComicInfo <Pages> list), the CBR/CB7 fixtures, a PDF without pages, and a kids library (with a cover.jpg);
 #    plus /tmp/e2e-lib/upload-src (files for the upload step), /tmp/e2e-lib/docs (PDFs and EPUBs, written with tests/Shared/TestDocuments.cs)
 #    /tmp/e2e-lib/solid (the solid CB7 and CBR fixtures) and /tmp/e2e-lib/barcodes (back covers with an ISBN barcode).
-#    The run creates the writable library /tmp/e2e-lib/uploads itself.
+#    The run creates the writable library /tmp/e2e-lib/uploads and the write folder /tmp/e2e-lib/docs-write itself.
 dotnet run --project tests/e2e/libgen -c Release -- /tmp/e2e-lib/comics /tmp/e2e-lib/kids tests/StripWolf.Server.Tests/Core/Fixtures
 
 # 2. a fresh server (an unclaimed data directory) that may read /tmp/e2e-lib
@@ -59,4 +58,4 @@ node tests/e2e/e2e.js http://127.0.0.1:5280 /tmp/e2e-lib/comics /tmp/e2e-lib/kid
 state from earlier ones, so keep the prefix they need). The exit code is 0 only when every step passed and no problem
 was recorded; a failing step leaves `/tmp/e2e-fail-<step>.png`.
 
-The run claims the server and creates `/tmp/e2e-lib/uploads`, so start each run with an empty data directory and without that folder.
+The run claims the server and creates `/tmp/e2e-lib/uploads` and `/tmp/e2e-lib/docs-write`, so start each run with an empty data directory and without those folders.

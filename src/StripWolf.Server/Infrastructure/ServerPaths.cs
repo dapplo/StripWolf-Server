@@ -42,7 +42,7 @@ public sealed class ServerPaths
     /// <summary>CBZ files made from PDFs and EPUBs (bounded LRU)</summary>
     public string ConvertedPath { get; }
 
-    /// <summary>CBZ files being written for a library conversion before they are moved into the target library</summary>
+    /// <summary>CBZ files being written for a library conversion before they are moved into the library's write folder</summary>
     public string ConversionTempPath { get; }
 
     /// <summary>Parent of the caches</summary>

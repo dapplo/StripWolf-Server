@@ -35,7 +35,6 @@ public static class ConversionAdminEndpoints
                 Content = page.Content.Select(entry => entry with
                 {
                     LibraryName = visible.GetValueOrDefault(entry.LibraryId) ?? "",
-                    TargetLibraryName = entry.TargetLibraryId is { } target ? visible.GetValueOrDefault(target) ?? "" : null,
                 }).ToList(),
             });
         });

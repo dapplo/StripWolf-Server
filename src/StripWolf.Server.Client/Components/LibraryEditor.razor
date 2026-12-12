@@ -35,35 +35,26 @@
                         <span id="lib-settle-hint" class="hint">@Text.WatchSettleSecondsHint</span></div>
                 }
             </div>
+            <div class="field write-path">
+                <label for="lib-write-path">@Text.WritePath</label>
+                <input id="lib-write-path" @bind="_writePath" @bind:event="oninput" @bind:after="FollowPlace" maxlength="1000" placeholder="@Text.WritePathPlaceholder" aria-describedby="lib-write-path-hint" data-testid="write-path" />
+                <span id="lib-write-path-hint" class="hint">@Text.WritePathHint</span>
+            </div>
             <div class="field writable-switch">
-                <label class="check"><input type="checkbox" role="switch" @bind="_writable" @bind:after="WritableChanged" aria-describedby="lib-writable-hint" data-testid="writable-switch" /> @Text.Writable</label>
+                <label class="check"><input type="checkbox" role="switch" @bind="_writable" @bind:after="FollowPlace" aria-describedby="lib-writable-hint" data-testid="writable-switch" /> @Text.Writable</label>
                 <span id="lib-writable-hint" class="hint">@Text.WritableHint</span>
             </div>
             <fieldset class="convert-options">
                 <legend>@Text.ConvertLegend</legend>
                 <label class="check"><input type="checkbox" role="switch" @bind="_includeText" aria-describedby="lib-include-text-hint" data-testid="include-text-switch" /> @Text.IncludeTextBooks</label>
                 <span id="lib-include-text-hint" class="hint">@Text.IncludeTextBooksHint</span>
-                <label class="check"><input type="checkbox" role="switch" @bind="_convert" aria-describedby="lib-convert-hint" data-testid="convert-switch" /> @Text.ConvertToCbz</label>
+                <label class="check"><input type="checkbox" role="switch" @bind="_convert" @bind:after="() => _convertTouched = true" aria-describedby="lib-convert-hint" data-testid="convert-switch" /> @Text.ConvertToCbz</label>
                 <span id="lib-convert-hint" class="hint">@Text.ConvertToCbzHint</span>
                 <label class="check"><input type="checkbox" role="switch" @bind="_convertSolid" aria-describedby="lib-convert-solid-hint" data-testid="convert-solid-switch" /> @Text.ConvertSolidArchives</label>
                 <span id="lib-convert-solid-hint" class="hint">@Text.ConvertSolidArchivesHint</span>
                 @if (_convert)
                 {
-                    <div class="field"><label for="lib-convert-target">@Text.ConvertTarget</label>
-                        @if (_writable || _targets.Count > 0)
-                        {
-                            <select id="lib-convert-target" @bind="_convertTarget" @bind:after="() => _targetNote = null" aria-describedby="lib-convert-target-hint" data-testid="convert-target">
-                                @if (_writable) { <option value="">@Text.ConvertNextToOriginals</option> }
-                                @foreach (var target in _targets) { <option value="@target.Id">@target.Name</option> }
-                            </select>
-                            @if (_targetNote is not null) { <span class="hint warn" role="status" data-testid="convert-target-note">@_targetNote</span> }
-                            <span id="lib-convert-target-hint" class="hint">@(_writable ? Text.ConvertTargetHint : Text.ConvertTargetHintReadOnly)</span>
-                        }
-                        else
-                        {
-                            <p id="lib-convert-target-hint" class="hint warn" role="status" data-testid="convert-no-target">@Text.ConvertNoWritableLibrary</p>
-                        }
-                    </div>
+                    <p class="hint @(HasPlace ? "" : "warn")" role="status" data-testid="convert-place">@Text.ConvertPlace(_writePath.Trim(), _writable)</p>
                     <label class="check @(_includeText ? "" : "disabled")"><input type="checkbox" role="switch" @bind="_convertText" disabled="@(!_includeText)" aria-describedby="lib-convert-text-hint" data-testid="convert-text-switch" /> @Text.ConvertTextBooks</label>
                     <span id="lib-convert-text-hint" class="hint">@(_includeText ? Text.ConvertTextBooksHint : Text.ConvertTextBooksNeedsInclude)</span>
                 }
@@ -135,43 +126,40 @@
 
     /// <summary>The ticked languages in display order; none: "fits most"</summary>
     private IReadOnlyList<string> Languages() => Text.NamingLanguageCodes.Where(_languages.Contains).ToList();
-    private string _convertTarget = "";
-    private List<LibraryDto> _targets = [];
-    private List<LibraryDto> _libraries = [];
-    private string? _targetNote;
+    private string _writePath = "";
     private string? _error;
     private bool _busy;
+
+    /// <summary>The CBZs have a place: the write folder, or the root of a writable library</summary>
+    private bool HasPlace => _writable || !string.IsNullOrWhiteSpace(_writePath);
+
+    // a new library follows the server's default (StripWolf:ConvertOnScan) while it has a place for the CBZs, until the switch is used
+    private bool _convertOnScan, _convertTouched;
+
+    private void FollowPlace()
+    {
+        if (Library is null && !_convertTouched)
+        {
+            _convert = _convertOnScan && HasPlace;
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
         InitializeFields();
-        var token = Token;
-        await TryAsync(async () => _libraries = await Api.LibrariesAsync(token));
-        _targets = ConvertTargets.Choices(_libraries, Library?.Id);
-        if (_convertTarget.Length > 0 && !_targets.Any(t => t.Id == _convertTarget))
+        if (Library is null)
         {
-            // the target chosen before is read-only (or gone) now: the server stores nothing there (it converts into its cache), choose again
-            var previous = _libraries.FirstOrDefault(l => l.Id == _convertTarget)?.Name;
-            _convertTarget = ConvertTargets.Fallback(_targets, _writable);
-            _targetNote = _convert ? Text.ConvertTargetNoLongerWritable(previous, _targets.FirstOrDefault(t => t.Id == _convertTarget)?.Name) : null;
-        }
-        else if (!_writable && _convertTarget.Length == 0)
-        {
-            // "This library" is not offered for a read-only library: show (and send) the first writable one
-            _convertTarget = ConvertTargets.Fallback(_targets, writable: false);
-        }
-        if (Library is null && _targets.Count == 1)
-        {
-            // a new library converts into the only writable library, as the server does by default (StripWolf:ConvertOnScan)
-            _convertTarget = _targets[0].Id;
+            // a new library converts as the server does by default (StripWolf:ConvertOnScan) once it gets a place for the CBZs
+            var token = Token;
             try
             {
-                _convert = (await Api.ConversionsAsync(token)).ConvertOnScan;
+                _convertOnScan = (await Api.ConversionsAsync(token)).ConvertOnScan;
             }
             catch (Exception e) when (e is ApiException or HttpRequestException)
             {
-                _convert = false;
+                _convertOnScan = false;
             }
+            FollowPlace();
         }
     }
 
@@ -207,7 +195,7 @@
         _isbnLookup = l.LookupIsbnMetadata;
         _writable = l.Writable;
         _convert = l.ConvertToCbz;
-        _convertTarget = l.ConvertTargetLibraryId ?? "";
+        _writePath = l.WritePath ?? "";
         _convertText = l.ConvertTextBooks;
         _includeText = l.IncludeTextBooks;
         _convertSolid = l.ConvertSolidArchives;
@@ -215,20 +203,6 @@
         _settle = l.WatchSettleSeconds;
         _languages.Clear();
         _languages.UnionWith(l.NamingLanguages);
-    }
-
-    /// <summary>"This library" is a choice only while the library is writable: unticking switches to another writable library</summary>
-    private void WritableChanged()
-    {
-        _targetNote = null;
-        if (!_writable && _convertTarget.Length == 0)
-        {
-            _convertTarget = ConvertTargets.Fallback(_targets, writable: false);
-            if (_convert && _convertTarget.Length > 0)
-            {
-                _targetNote = Text.ConvertTargetSwitched(_targets.First(t => t.Id == _convertTarget).Name);
-            }
-        }
     }
 
     private async Task SaveAsync()
@@ -244,12 +218,12 @@
             _error = Text.WatchSettleSecondsRange;
             return;
         }
-        if (_convert && _convertTarget.Length == 0 && !_writable)
+        if (_convert && !HasPlace)
         {
             _error = Text.ConvertNeedsTarget;
             return;
         }
-        var target = !_convert || _convertTarget.Length == 0 ? null : _convertTarget; // a target without conversion means nothing
+        var writePath = string.IsNullOrWhiteSpace(_writePath) ? null : _writePath.Trim();
         var exclusions = EditField.SplitLines(_exclusions);
         var oneshots = string.IsNullOrWhiteSpace(_oneshots) ? null : _oneshots.Trim();
         _busy = true;
@@ -263,7 +237,7 @@
                 EmptyTrashAfterScan = _emptyTrash, HashFiles = _hashFiles, AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub,
                 ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries, ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList,
                 ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook, ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, ImportBarcodeIsbn = _barcode, LookupIsbnMetadata = _isbnLookup, Writable = _writable,
-                ConvertToCbz = _convert, ConvertTargetLibraryId = target, ConvertTextBooks = _convertText, IncludeTextBooks = _includeText,
+                ConvertToCbz = _convert, WritePath = writePath, ConvertTextBooks = _convertText, IncludeTextBooks = _includeText,
                 ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _settle, NamingLanguages = Languages(),
             };
             ok = await TryAsync(() => Api.CreateLibraryAsync(body), Text.Saved);
@@ -277,7 +251,7 @@
                 ScanOnStartup = _scanOnStartup, ScanForceModifiedTime = _forceModified, EmptyTrashAfterScan = _emptyTrash, HashFiles = _hashFiles,
                 AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub, ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries,
                 ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList, ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook,
-                ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, ImportBarcodeIsbn = _barcode, LookupIsbnMetadata = _isbnLookup, Writable = _writable, ConvertToCbz = _convert, ConvertTargetLibraryId = new Optional<string?>(target), ConvertTextBooks = _convertText,
+                ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, ImportBarcodeIsbn = _barcode, LookupIsbnMetadata = _isbnLookup, Writable = _writable, ConvertToCbz = _convert, WritePath = new Optional<string?>(writePath), ConvertTextBooks = _convertText,
                 IncludeTextBooks = _includeText, ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _watch ? _settle : null,
                 NamingLanguages = Languages(),
             };

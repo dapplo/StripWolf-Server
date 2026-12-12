@@ -160,24 +160,25 @@ public class ScanCountsTests
     }
 
     [Fact]
-    public async Task Library_conversions_count_the_cbzs_stored_in_the_target()
+    public async Task Library_conversions_count_the_cbzs_stored_in_the_write_folder()
     {
         using var server = Server();
         WriteBooks(server.LibraryPath);
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        var target = await LibraryAsync(admin, new { name = "Target", root = Path.Combine(server.Root, "target"), writable = true });
-        var libraryId = (await LibraryAsync(admin, new { name = "Source", root = server.LibraryPath, convertTargetLibraryId = target["id"]!.GetValue<string>() }))["id"]!
+        var libraryId = (await LibraryAsync(admin, new { name = "Source", root = server.LibraryPath, writePath = Path.Combine(server.Root, "extra") }))["id"]!
             .GetValue<string>();
         await DocumentTests.SettleAsync(server);
 
         var (scan, library) = await CountsAsync(admin, libraryId);
         Assert.Equal(1, scan["booksIgnored"]!.GetValue<int>());
-        // the comic PDF and EPUB and both solid archives, stored as books in the target
+        // the comic PDF and EPUB and both solid archives, stored in the write folder for their books
         Assert.Equal((0, 0, 4, 0), Conversions(scan));
         Assert.Equal((0, 0, 0, 4, 4), LibraryConversions(library));
         Assert.Equal((1, 0, 0), Ignored(library));
-        // the CBZs in the target are not converted again
-        var (_, targetCounts) = await CountsAsync(admin, target["id"]!.GetValue<string>());
-        Assert.Equal((0, 0, 0, 0, 0), LibraryConversions(targetCounts));
+        // the stored CBZs are not books: a rescan finds and converts nothing new
+        (await admin.PostAsync($"/api/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(server);
+        (_, library) = await CountsAsync(admin, libraryId);
+        Assert.Equal((0, 0, 0, 4, 4), LibraryConversions(library));
     }
 }

@@ -1009,6 +1009,95 @@ public class UploadLifecycleTests
         return await client.SendAsync(request, Ct);
     }
 
+    /// <summary>Uploads a small file in one go; the status and body of complete</summary>
+    private static async Task<(HttpStatusCode Status, JsonNode? Body)> UploadSmallAsync(HttpClient client, object start, byte[] data)
+    {
+        var session = await TestServer.JsonAsync(await client.PostAsJsonAsync("/api/stripwolf/v1/uploads", start, Ct));
+        var id = session["id"]!.GetValue<string>();
+        for (var offset = 0; offset < data.Length; offset += UploadServer.Chunk)
+        {
+            (await PatchAsync(client, id, offset, data[offset..Math.Min(data.Length, offset + UploadServer.Chunk)])).EnsureSuccessStatusCode();
+        }
+        using var complete = await client.PostAsync($"/api/stripwolf/v1/uploads/{id}/complete", null, Ct);
+        var text = await complete.Content.ReadAsStringAsync(Ct);
+        return (complete.StatusCode, text.Length > 0 ? JsonNode.Parse(text) : null);
+    }
+
+    [Fact]
+    public async Task Uploads_into_a_read_only_library_land_in_its_write_folder_and_join_its_series()
+    {
+        using var server = new TestServer();
+        UploadServer.ConfigureUploads(server);
+        var nested = Path.Combine(server.LibraryPath, "Publisher", "Saga");
+        Directory.CreateDirectory(nested);
+        CoreTestFiles.WriteZip(Path.Combine(nested, "Saga 1.cbz"), [("01.jpg", CoreTestFiles.Jpeg(300, 450))]);
+        var key = await UploadServer.ClaimAndKeyAsync(server);
+        using var admin = server.WithApiKey(key);
+        var writePath = Path.Combine(server.Root, "extra");
+        var libraryId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Comics", root = server.LibraryPath, writePath, convertToCbz = false }, Ct)))["id"]!
+            .GetValue<string>();
+        await server.WaitForIdleAsync();
+        Assert.Contains(libraryId, (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/capabilities", Ct)))["uploads"]!["libraryIds"]!.AsArray()
+            .Select(id => id!.GetValue<string>()));
+        async Task<(string Id, List<string> Books)> SeriesAsync(string name)
+        {
+            var page = await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/series?library_id={libraryId}&unpaged=true", Ct));
+            var series = page["content"]!.AsArray().Single(series => series!["name"]!.GetValue<string>() == name)!;
+            var id = series["id"]!.GetValue<string>();
+            var books = await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/series/{id}/books?unpaged=true", Ct));
+            return (id, books["content"]!.AsArray().Select(book => book!["name"]!.GetValue<string>()).Order().ToList());
+        }
+        var (sagaId, sagaBooks) = await SeriesAsync("Saga");
+        async Task AssertSagaAsync(string[] expected)
+        {
+            var (id, books) = await SeriesAsync("Saga");
+            Assert.Equal(sagaId, id);
+            Assert.Equal(expected, books);
+        }
+        Assert.Equal(["Saga 1"], sagaBooks);
+        var original = (await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/series/{sagaId}/books", Ct)))["content"]![0]!["id"]!.GetValue<string>();
+
+        // an upload into the existing series goes to the same place in the write folder and joins that series
+        var data = UploadTests.Cbz(2, seed: 300);
+        var (status, body) = await UploadSmallAsync(admin, new { libraryId, series = "Saga", fileName = "Saga 2.cbz", size = data.Length }, data);
+        Assert.Equal(HttpStatusCode.Created, status);
+        Assert.Equal(data, await File.ReadAllBytesAsync(Path.Combine(writePath, "Publisher", "Saga", "Saga 2.cbz"), Ct));
+        Assert.False(File.Exists(Path.Combine(nested, "Saga 2.cbz")));
+        var uploaded = body!["id"]!.GetValue<string>();
+        await AssertSagaAsync(["Saga 1", "Saga 2"]);
+        // a new series is a folder of its own there
+        var fresh = UploadTests.Cbz(2, seed: 301);
+        (status, body) = await UploadSmallAsync(admin, new { libraryId, series = "Fresh", fileName = "Fresh 1.cbz", size = fresh.Length }, fresh);
+        Assert.True(status == HttpStatusCode.Created, body?.ToJsonString());
+        Assert.True(File.Exists(Path.Combine(writePath, "Fresh", "Fresh 1.cbz")));
+        Assert.Equal(["Fresh 1"], (await SeriesAsync("Fresh")).Books);
+
+        // a full scan keeps both halves of the series together, with the same books
+        (await admin.PostAsync($"/api/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        await server.WaitForIdleAsync();
+        await AssertSagaAsync(["Saga 1", "Saga 2"]);
+        Assert.Equal(["Fresh 1"], (await SeriesAsync("Fresh")).Books);
+        Assert.Equal(uploaded, (await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/books/{uploaded}", Ct)))["id"]!.GetValue<string>());
+
+        // only files in the write folder can be deleted; the root is never touched
+        var state = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{uploaded}/file", Ct));
+        Assert.True(state["writable"]!.GetValue<bool>() && state["canDelete"]!.GetValue<bool>());
+        var originalState = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{original}/file", Ct));
+        Assert.False(originalState["writable"]!.GetValue<bool>() || originalState["canDelete"]!.GetValue<bool>());
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.DeleteAsync($"/api/stripwolf/v1/books/{original}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/stripwolf/v1/books/{uploaded}", Ct)).StatusCode);
+        Assert.False(File.Exists(Path.Combine(writePath, "Publisher", "Saga", "Saga 2.cbz")));
+        Assert.True(File.Exists(Path.Combine(nested, "Saga 1.cbz")));
+        await AssertSagaAsync(["Saga 1"]);
+
+        // a replacement of a book of the read-only library goes into the same library by default, next to its series
+        (status, body) = await UploadSmallAsync(admin, new { replacesBookId = original, fileName = "Saga 1.cbz", size = data.Length }, data);
+        Assert.Equal(HttpStatusCode.Created, status);
+        Assert.True(File.Exists(Path.Combine(writePath, "Publisher", "Saga", "Saga 1.cbz")));
+        await AssertSagaAsync(["Saga 1"]); // the replacement takes the original's place
+        Assert.NotEqual(original, body!["id"]!.GetValue<string>());
+    }
+
     [Fact]
     public async Task A_session_survives_a_restart()
     {

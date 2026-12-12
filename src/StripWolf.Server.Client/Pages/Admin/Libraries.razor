@@ -54,6 +54,10 @@
                             {
                                 <span class="chip"><Icon Name="lock" /> @Text.ReadOnly</span> <span class="muted">@Text.ReadOnlyHintShort</span>
                             }
+                            @if (library.WritePath is { } writePath)
+                            {
+                                <br /><span class="chip tag-ok" data-testid="library-write-folder"><Icon Name="upload" /> @Text.WriteFolderBadge</span> <span class="muted">@Text.WriteFolderHintShort(writePath)</span>
+                            }
                         </dd>
                     </div>
                     <div class="fact"><dt>@Text.ScanSchedule</dt><dd data-testid="library-schedule">@LibraryCardView.Schedule(library.ScanInterval, library.ScanOnStartup)</dd></div>
@@ -72,7 +76,7 @@
                         </dd>
                     </div>
                     <div class="fact"><dt>@Text.LibraryFormats</dt><dd>@LibraryCardView.Formats(library)</dd></div>
-                    <div class="fact"><dt>@Text.ConversionToCbz</dt><dd data-testid="library-conversion">@LibraryCardView.Conversion(library, Session.Libraries.FirstOrDefault(l => l.Id == library.ConvertTargetLibraryId)?.Name)</dd></div>
+                    <div class="fact"><dt>@Text.ConversionToCbz</dt><dd data-testid="library-conversion">@LibraryCardView.Conversion(library)</dd></div>
                     @if (_counts.TryGetValue(library.Id, out var counts))
                     {
                         <LibraryCounts Counts="counts" />

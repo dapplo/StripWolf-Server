@@ -1,5 +1,6 @@
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Core.Library;
+using StripWolf.Server.Scanning;
 
 namespace StripWolf.Server.Uploads;
 
@@ -11,11 +12,13 @@ public sealed class LibraryWriteException(string message, bool conflict = false)
 }
 
 /// <summary>
-/// The only way the server writes under a library root. Every method refuses read-only libraries (<see cref="LibraryDto.Writable"/>
-/// false) and any path whose canonical form (all links resolved) is not strictly inside the canonical root, and never follows a
-/// symbolic link at the final component. Series folders must be plain folders directly in the root: a linked folder is refused even
-/// when it points inside the root, so the path the scanner sees is the path that was written. Nothing else in the server creates,
-/// changes, moves or deletes files under a library root (the scanner and the readers only read).
+/// The only way the server writes into a library. New files go to the library's write folder (<see cref="LibraryRoots.WriteFolder"/>:
+/// its <see cref="LibraryDto.WritePath"/>, else its root when <see cref="LibraryDto.Writable"/>); deleting is allowed there and, in a
+/// writable library, under its root. Every method refuses a library without such a folder and any path whose canonical form (all
+/// links resolved) is not strictly inside it, and never follows a symbolic link at the final component. Series folders must be
+/// plain folders directly in the write folder: a linked folder is refused even when it points inside it, so the path the scanner
+/// sees is the path that was written. Nothing else in the server creates, changes, moves or deletes files of a library (the
+/// scanner and the readers only read).
 /// </summary>
 public static class LibraryFiles
 {
@@ -25,52 +28,90 @@ public static class LibraryFiles
     /// <summary>Mode of stored book files: readable by other NAS users (the library may be shared over SMB), writable by the server only</summary>
     private const UnixFileMode StoredFileMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
 
-    /// <summary>The canonical root of a writable library; refuses read-only libraries</summary>
-    public static string WritableRoot(LibraryDto library)
+    /// <summary>The canonical write folder of a library (<see cref="LibraryRoots.WriteFolder"/>); refuses a library without one</summary>
+    public static string WritableRoot(LibraryDto library) =>
+        Canonical(LibraryRoots.WriteFolder(library) ?? throw new LibraryWriteException("The library is read-only and has no write folder"));
+
+    /// <summary>The canonical folders files may be deleted from: the write folder, and the root of a writable library</summary>
+    private static List<string> DeletableRoots(LibraryDto library)
     {
-        if (!library.Writable)
+        var roots = new List<string> { WritableRoot(library) };
+        if (library.Writable && !string.IsNullOrEmpty(library.WritePath))
         {
-            throw new LibraryWriteException("The library is read-only");
+            roots.Add(Canonical(library.Root));
         }
+        return roots;
+    }
+
+    private static string Canonical(string folder)
+    {
         string root;
         try
         {
-            root = PathSafety.GetCanonicalPath(library.Root);
+            root = PathSafety.GetCanonicalPath(folder);
         }
         catch (Exception exception) when (exception is IOException or ArgumentException)
         {
-            throw new LibraryWriteException("The library root cannot be resolved");
+            throw new LibraryWriteException("The library folder cannot be resolved");
         }
         if (!Directory.Exists(root))
         {
-            throw new LibraryWriteException("The library root does not exist");
+            throw new LibraryWriteException("The library folder does not exist");
         }
         return root;
     }
 
     /// <summary>
-    /// The folder for a series (a single sanitized name, or null/empty for the root itself), created when missing. Refuses a folder
-    /// that is a link or resolves anywhere but directly inside the root.
+    /// The folder of a converted CBZ: <paramref name="relativeFolder"/> (the original's folder relative to its library folder, "" for
+    /// the top, '/' separated) inside <see cref="LibraryRoots.ConvertedFolderName"/> of the write folder, created when missing
     /// </summary>
-    public static string EnsureSeriesFolder(LibraryDto library, string? folderName)
+    public static string EnsureConvertedFolder(LibraryDto library, string relativeFolder) =>
+        EnsurePlainFolders(WritableRoot(library), [LibraryRoots.ConvertedFolderName, .. Components(relativeFolder)]);
+
+    /// <summary>
+    /// The folder for a series, created when missing: a sanitized folder path relative to the write folder ('/' separated: a series
+    /// of the root in a sub-folder keeps its place, so the scanner sees it as part of that series), or null/empty for the write
+    /// folder itself. Every component must be a plain folder (no link) whose canonical path is its lexical one.
+    /// </summary>
+    public static string EnsureSeriesFolder(LibraryDto library, string? folderPath)
     {
         var root = WritableRoot(library);
-        if (string.IsNullOrEmpty(folderName))
+        return string.IsNullOrEmpty(folderPath) ? root : EnsurePlainFolders(root, Components(folderPath));
+    }
+
+    private static List<string> Components(string relative)
+    {
+        var components = relative.Split('/', StringSplitOptions.RemoveEmptyEntries).ToList();
+        if (components.Count > 64)
         {
-            return root;
+            throw new LibraryWriteException("Invalid folder");
         }
-        CheckSingleComponent(folderName);
-        var folder = Path.Join(root, folderName);
-        if (new FileInfo(folder).LinkTarget is not null)
+        return components;
+    }
+
+    private static string EnsurePlainFolders(string root, IReadOnlyList<string> components)
+    {
+        var folder = root.TrimEnd(Path.DirectorySeparatorChar);
+        foreach (var component in components)
         {
-            throw new LibraryWriteException("The series folder is a link");
+            CheckSingleComponent(component);
+            var parent = folder;
+            folder = Path.Join(parent, component);
+            if (new FileInfo(folder).LinkTarget is not null)
+            {
+                throw new LibraryWriteException("The folder is a link");
+            }
+            if (File.Exists(folder))
+            {
+                throw new LibraryWriteException("A file is in the way of the folder", conflict: true);
+            }
+            Directory.CreateDirectory(folder);
+            var canonical = CheckCanonical(folder, root, mustBeDirectChild: false);
+            if (canonical != folder || Path.GetDirectoryName(canonical) != parent)
+            {
+                throw new LibraryWriteException("The folder must be a plain folder in the library folder");
+            }
         }
-        if (File.Exists(folder))
-        {
-            throw new LibraryWriteException("A file is in the way of the series folder", conflict: true);
-        }
-        Directory.CreateDirectory(folder);
-        CheckCanonical(folder, root, mustBeDirectChild: true);
         return folder;
     }
 
@@ -137,11 +178,10 @@ public static class LibraryFiles
         }
     }
 
-    /// <summary>Deletes a book file of a writable library (not a link, inside the root)</summary>
+    /// <summary>Deletes a book file in the write folder, or under the root of a writable library (not a link, inside the folder)</summary>
     public static void Delete(LibraryDto library, string path)
     {
-        var root = WritableRoot(library);
-        CheckCanonical(path, root, mustBeDirectChild: false);
+        CheckDeletable(library, path);
         if (new FileInfo(path).LinkTarget is not null)
         {
             throw new LibraryWriteException("The file is a link");
@@ -149,15 +189,55 @@ public static class LibraryFiles
         File.Delete(path);
     }
 
-    /// <summary>Removes a folder of a writable library when it is empty (never the root); false when it stays</summary>
+    /// <summary>True when <see cref="Delete"/> would accept the path (a file in the write folder, or under a writable root)</summary>
+    public static bool CanDelete(LibraryDto library, string path)
+    {
+        try
+        {
+            CheckDeletable(library, path);
+            return true;
+        }
+        catch (LibraryWriteException)
+        {
+            return false;
+        }
+    }
+
+    private static string CheckDeletable(LibraryDto library, string path)
+    {
+        LibraryWriteException? refused = null;
+        foreach (var root in DeletableRoots(library))
+        {
+            try
+            {
+                CheckCanonical(path, root, mustBeDirectChild: false);
+                return root;
+            }
+            catch (LibraryWriteException exception)
+            {
+                refused = exception;
+            }
+        }
+        throw refused ?? new LibraryWriteException("The path leaves the library folder");
+    }
+
+    /// <summary>Removes a folder of the write folder (or of a writable root) when it is empty (never the folder itself); false when it stays</summary>
     public static bool DeleteFolderIfEmpty(LibraryDto library, string folder)
     {
-        var root = WritableRoot(library);
         if (!Directory.Exists(folder) || new FileInfo(folder).LinkTarget is not null)
         {
             return false;
         }
-        var canonical = CheckCanonical(folder, root, mustBeDirectChild: false);
+        string root;
+        try
+        {
+            root = CheckDeletable(library, folder);
+        }
+        catch (LibraryWriteException)
+        {
+            return false;
+        }
+        var canonical = PathSafety.GetCanonicalPath(folder);
         if (canonical == root || Directory.EnumerateFileSystemEntries(folder).Any())
         {
             return false;
@@ -197,11 +277,11 @@ public static class LibraryFiles
         }
         if (!PathSafety.IsUnder(canonical, root) || canonical == root.TrimEnd(Path.DirectorySeparatorChar) && mustBeDirectChild)
         {
-            throw new LibraryWriteException("The path leaves the library root");
+            throw new LibraryWriteException("The path leaves the library folder");
         }
         if (mustBeDirectChild && (canonical != path || Path.GetDirectoryName(canonical) != root.TrimEnd(Path.DirectorySeparatorChar)))
         {
-            throw new LibraryWriteException("The series folder must be a plain folder in the library root");
+            throw new LibraryWriteException("The series folder must be a plain folder in the library folder");
         }
         return canonical;
     }

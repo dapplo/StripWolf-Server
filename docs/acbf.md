@@ -73,8 +73,8 @@ type; `mediaProfile` is `DIVINA`, so Komga clients read it page by page) and the
 
 XML has no index, so reaching page *n* means reading the document from the start and decoding base64: like a solid archive, the
 analysis reports it as `media.solid` and the server converts it **once** to a CBZ (`ConversionSources.Acbf`, `"ACBF"`): after a scan
-(`ConvertOnScan`), when a reader opens it, or on request; into the cache, or, with the library option `convertToCbz`, as a book in
-the conversion target, exactly like PDFs and EPUBs. Unlike solid archives this does not depend on `convertSolidArchives`. Once the
+(`ConvertOnScan`), when a reader opens it, or on request; into the cache, or, with the library option `convertToCbz`, stored in the
+library's write folder (or its writable root) for the same book, exactly like PDFs and EPUBs (`docs/architecture.md`). Unlike solid archives this does not depend on `convertSolidArchives`. Once the
 CBZ exists pages come from it; until then they are decoded from the document (`AcbfBookArchive`, one forward pass per page, memory
 bounded to one buffer).
 

@@ -63,10 +63,10 @@ public static class LibraryCardView
     }
 
     /// <summary>
-    /// What is converted to CBZ and where it goes: books of a writable library (<c>convertToCbz</c>), or the server's cache (read
-    /// faster, nothing stored in a library). <paramref name="targetName"/>: the name of <c>convertTargetLibraryId</c>, if known.
+    /// What is converted to CBZ and where it goes: the library's write folder (<c>convertToCbz</c>; its root when writable and there is
+    /// none), or the server's cache (read faster, nothing stored in the library)
     /// </summary>
-    public static string Conversion(LibraryDto library, string? targetName)
+    public static string Conversion(LibraryDto library)
     {
         var what = new List<string> { "PDFs", "comic EPUBs", "ACBF files" };
         if (library.ConvertSolidArchives)
@@ -78,12 +78,16 @@ public static class LibraryCardView
             what.Add("text PDFs");
         }
         var list = what.Count == 2 ? $"{what[0]} and {what[1]}" : string.Join(", ", what[..^1]) + " and " + what[^1];
+        if (library.ConvertToCbz && (library.WritePath is not null || library.Writable))
+        {
+            var place = library.WritePath is { Length: > 0 } path ? path : library.WritePath is not null ? "the write folder" : "the root";
+            return $"{list} to CBZ, stored in {place} for the same books";
+        }
         if (library.ConvertToCbz)
         {
-            var target = library.ConvertTargetLibraryId is null ? "this library, next to the originals" : targetName is null ? "another library" : $"“{targetName}”";
-            return $"{list} to CBZ books in {target}";
+            return $"{list} to CBZ in the server's cache only (no write folder)";
         }
-        return $"{list} to CBZ in the server's cache only (no new books)";
+        return $"{list} to CBZ in the server's cache only";
     }
 
     /// <summary>The metadata a scan imports, as a short list ("ComicInfo, EPUB, local artwork"), or "None"</summary>

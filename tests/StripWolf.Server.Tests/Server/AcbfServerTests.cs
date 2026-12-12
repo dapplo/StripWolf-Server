@@ -85,6 +85,34 @@ public class AcbfServerTests
     }
 
     [Fact]
+    public async Task With_a_write_folder_the_cbz_of_an_acbf_is_stored_there_for_the_same_book()
+    {
+        using var server = new TestServer();
+        server.Settings["StripWolf:ConvertOnScan"] = "true";
+        var page1 = CoreTestFiles.Jpeg(60, 45);
+        Directory.CreateDirectory(Path.Combine(server.LibraryPath, "Wolf"));
+        File.WriteAllText(Path.Combine(server.LibraryPath, "Wolf", "Wolf 7.acbf"), AcbfTests.Standalone(CoreTestFiles.Jpeg(30, 45), page1, CoreTestFiles.Png(30, 40)));
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        var writePath = Path.Combine(server.Root, "extra");
+        using var created = await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Comics", root = server.LibraryPath, writePath }, Ct);
+        var libraryId = (await TestServer.JsonAsync(created))["id"]!.GetValue<string>();
+        await DocumentTests.SettleAsync(server);
+
+        var books = await BooksAsync(admin, libraryId);
+        Assert.Equal(["Wolf 7"], books.Keys);
+        var bookId = books["Wolf 7"]["id"]!.GetValue<string>();
+        var stored = Path.Combine(writePath, ".stripwolf-converted", "Wolf", "Wolf 7.acbf.cbz");
+        Assert.True(File.Exists(stored));
+        Assert.Empty(Directory.Exists(ConvertedFolder(server)) ? Directory.GetFiles(ConvertedFolder(server), "*.cbz") : []);
+        using (var zip = ZipFile.OpenRead(stored))
+        {
+            Assert.Contains(zip.Entries, entry => entry.FullName == "book.acbf");
+        }
+        Assert.Equal("ready", (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{bookId}/conversion", Ct)))["state"]!.GetValue<string>());
+        Assert.Equal(page1, await PageAsync(admin, bookId, 2));
+    }
+
+    [Fact]
     public async Task An_acbf_inside_a_cbz_gives_the_book_its_metadata_and_page_order()
     {
         using var server = new TestServer();

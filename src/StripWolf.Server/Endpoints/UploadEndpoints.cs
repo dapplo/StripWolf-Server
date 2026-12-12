@@ -81,7 +81,7 @@ public static class UploadEndpoints
             return TypedResults.Ok(new LibraryFoldersDto(library.Id, await repository.ListSeriesFoldersAsync(library.Id, context.RequestAborted)));
         });
 
-        group.MapGet("/books/{id}/file", async Task<IResult> (string id, HttpContext context, UploadRepository repository) =>
+        group.MapGet("/books/{id}/file", async Task<IResult> (string id, HttpContext context, UploadRepository repository, LibraryRepository libraries) =>
         {
             if (context.Request.Query.ContainsKey("format"))
             {
@@ -93,15 +93,18 @@ public static class UploadEndpoints
             // a hidden book is replaced through its replacement (also one the caller cannot see)
             var mayReplace = UploadService.MayReplace(user) && await repository.FindLiveReplacementAsync(state.BookId, context.RequestAborted) is null;
             var own = user.IsAdmin || (state.UploadedBy is not null && state.UploadedBy == user.Id);
+            // the file can be changed only in the write folder (or under the root of a writable library)
+            var writable = state.Writable && await libraries.GetAsync(state.LibraryId, LibraryAccess.All, context.RequestAborted) is { } library
+                && LibraryFiles.CanDelete(library, state.Url);
             // Replacing never touches the book's file (it is only hidden), so it needs no ownership: the role and the access suffice
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(new BookFileStateDto
             {
                 BookId = state.BookId,
                 LibraryId = state.LibraryId,
-                Writable = state.Writable,
+                Writable = writable,
                 CanReplace = mayReplace,
-                CanDelete = mayUpload && state.Writable && own,
+                CanDelete = mayUpload && writable && own,
                 UploadedBy = state.UploadedBy,
                 UploadedDate = state.UploadedDate,
                 Supersedes = state.Supersedes,
@@ -111,19 +114,19 @@ public static class UploadEndpoints
         });
 
         upload.MapDelete("/books/{id}", async (string id, HttpContext context, UploadRepository repository, LibraryRepository libraries, ThumbnailFiles thumbnails,
-            ILogger<UploadService> logger) =>
+            ConversionRepository conversions, ILogger<UploadService> logger) =>
         {
             var user = context.CurrentUser();
             var state = await repository.GetFileStateAsync(id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
-            if (!state.Writable)
+            var library = await libraries.GetAsync(state.LibraryId, LibraryAccess.All, context.RequestAborted) ?? throw ApiException.NotFound();
+            if (!state.Writable || !LibraryFiles.CanDelete(library, state.Url))
             {
-                throw new ApiException(StatusCodes.Status409Conflict, "Files of read-only libraries are never deleted");
+                throw new ApiException(StatusCodes.Status409Conflict, "Files of read-only libraries are never deleted (only files in the write folder)");
             }
             if (!user.IsAdmin && state.UploadedBy != user.Id)
             {
                 throw new ApiException(StatusCodes.Status403Forbidden, "Only admins and the uploader may delete this file");
             }
-            var library = await libraries.GetAsync(state.LibraryId, LibraryAccess.All, context.RequestAborted) ?? throw ApiException.NotFound();
             try
             {
                 LibraryFiles.Delete(library, state.Url);
@@ -132,7 +135,20 @@ public static class UploadEndpoints
             {
                 throw new ApiException(StatusCodes.Status409Conflict, "The file cannot be deleted: " + exception.Message);
             }
+            // the CBZ the server stored for the book goes with it
+            var stored = await conversions.GetStoredAsync(state.BookId, CancellationToken.None);
             thumbnails.Delete(await repository.DeleteBookAsync(state.BookId, CancellationToken.None));
+            if (stored is not null && File.Exists(stored.File))
+            {
+                try
+                {
+                    LibraryFiles.Delete(library, stored.File);
+                }
+                catch (IOException exception)
+                {
+                    logger.LogWarning("The stored CBZ of book {Book} could not be deleted: {Reason}", state.BookId, exception.Message);
+                }
+            }
             if (Path.GetDirectoryName(state.Url) is { } folder)
             {
                 LibraryFiles.DeleteFolderIfEmpty(library, folder);

@@ -222,8 +222,8 @@ WantedBy=multi-user.target
 ```
 
 `sudo systemctl daemon-reload && sudo systemctl enable --now stripwolf-server`; logs: `journalctl -u stripwolf-server -f`. The
-user needs read access to the comic folders (`ProtectHome=read-only` keeps `/home` readable); a writable library needs a
-`ReadWritePaths=` line for its folder.
+user needs read access to the comic folders (`ProtectHome=read-only` keeps `/home` readable); a library's write folder (or a writable
+library root) needs a `ReadWritePaths=` line.
 
 **Windows**: the simplest is Task Scheduler: a task "At startup" (or "At log on") that runs `C:\StripWolf\StripWolf.Server.exe`,
 "Run whether user is logged on or not", with "Stop the task if it runs longer than" switched off. To run it as a real Windows

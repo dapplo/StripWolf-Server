@@ -144,37 +144,86 @@ public class ConvertOnScanTests
     }
 
     [Fact]
-    public async Task New_libraries_convert_into_a_writable_target_by_default()
+    public async Task New_libraries_convert_into_their_write_folder_by_default_and_the_books_stay_the_same()
     {
         using var server = Server();
         WriteSaga(server);
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        var targetRoot = Path.Combine(server.Root, "target");
-        var target = await LibraryAsync(admin, new { name = "Target", root = targetRoot, writable = true });
-        Assert.True(target["convertToCbz"]!.GetValue<bool>(), "a writable library converts next to its originals by default");
-        var source = await LibraryAsync(admin, new { name = "Source", root = server.LibraryPath, convertTargetLibraryId = target["id"]!.GetValue<string>() });
-        Assert.True(source["convertToCbz"]!.GetValue<bool>());
+        var writePath = Path.Combine(server.Root, "extra");
+        var writable = await LibraryAsync(admin, new { name = "Writable", root = Path.Combine(server.Root, "writable"), writable = true });
+        Assert.True(writable["convertToCbz"]!.GetValue<bool>(), "a writable library converts into its root by default");
+        var source = await LibraryAsync(admin, new { name = "Source", root = server.LibraryPath, writePath });
+        Assert.True(source["convertToCbz"]!.GetValue<bool>(), "a library with a write folder converts by default");
+        Assert.Equal(writePath, source["writePath"]!.GetValue<string>());
         // an explicit false stays false (Komga clients send the field)
         var explicitOff = await LibraryAsync(admin, new { name = "Off", root = server.OtherLibraryPath, writable = true, convertToCbz = false });
         Assert.False(explicitOff["convertToCbz"]!.GetValue<bool>());
         await DocumentTests.SettleAsync(server);
 
-        Assert.Equal(["Saga 1.cbz", "Saga 2.cbz"], Directory.GetFiles(targetRoot, "*.cbz", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
-        Assert.Empty(Pinned(server)); // library conversions are books, not cache files
-        Assert.Empty(await BookIdsAsync(admin, source["id"]!.GetValue<string>()));
+        // the CBZs are in the write folder's hidden folder, laid out like the library; the root is never touched
+        var converted = Path.Combine(writePath, ".stripwolf-converted", "Saga");
+        Assert.Equal(["Saga 1.pdf.cbz", "Saga 2.epub.cbz"], Directory.GetFiles(writePath, "*.cbz", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
+        Assert.True(File.Exists(Path.Combine(converted, "Saga 1.pdf.cbz")));
+        Assert.Empty(Directory.GetFiles(server.LibraryPath, "*.cbz", SearchOption.AllDirectories));
+        Assert.Empty(Pinned(server)); // stored in the library, not in the cache
 
-        // the history says where each CBZ landed: a book of the target library
+        // the books stay the books of their library and series: no new book, nothing hidden
+        var sourceId = source["id"]!.GetValue<string>();
+        var books = await BookIdsAsync(admin, sourceId);
+        Assert.Equal(["Saga 1", "Saga 2"], books.Keys.Order());
+        var file = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{books["Saga 1"]}/file", Ct));
+        Assert.True(file["converted"]!.GetValue<bool>());
+        Assert.False(file["writable"]!.GetValue<bool>()); // the original lies in the read-only root
+        var status = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{books["Saga 1"]}/conversion", Ct));
+        Assert.Equal("ready", status["state"]!.GetValue<string>());
+        using (var cbz = await admin.GetAsync($"/api/stripwolf/v1/books/{books["Saga 1"]}/file?format=cbz", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, cbz.StatusCode);
+            Assert.Equal(new FileInfo(Path.Combine(converted, "Saga 1.pdf.cbz")).Length, (await cbz.Content.ReadAsByteArrayAsync(Ct)).Length);
+        }
+        using (var page = await admin.GetAsync($"/api/v1/books/{books["Saga 1"]}/pages/1", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        }
+
+        // the history says where each CBZ landed
         var history = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/conversions/history", Ct)))["content"]!.AsArray();
         Assert.Equal(2, history.Count);
-        var targetBooks = await BookIdsAsync(admin, target["id"]!.GetValue<string>());
         Assert.All(history, entry =>
         {
             Assert.Equal("LIBRARY", entry!["destination"]!.GetValue<string>());
             Assert.Equal("Source", entry["libraryName"]!.GetValue<string>());
-            Assert.Equal("Target", entry["targetLibraryName"]!.GetValue<string>());
-            Assert.Contains(entry["targetBookId"]!.GetValue<string>(), targetBooks.Values);
-            Assert.EndsWith(".cbz", entry["targetFile"]!.GetValue<string>());
+            Assert.StartsWith(".stripwolf-converted/Saga/Saga ", entry["targetFile"]!.GetValue<string>());
         });
+
+        // a rescan converts nothing again, and finds no new books in the write folder
+        (await admin.PostAsync($"/api/v1/libraries/{sourceId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(server);
+        Assert.Equal(2, (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/conversions/history", Ct)))["content"]!.AsArray().Count);
+        Assert.Equal(books, await BookIdsAsync(admin, sourceId));
+    }
+
+    [Fact]
+    public async Task A_database_that_forgot_its_conversions_takes_the_stored_cbzs_as_they_are()
+    {
+        using var server = Server();
+        WriteSaga(server);
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        var writePath = Path.Combine(server.Root, "extra");
+        var first = (await LibraryAsync(admin, new { name = "Source", root = server.LibraryPath, writePath }))["id"]!.GetValue<string>();
+        await DocumentTests.SettleAsync(server);
+        var cbz = Path.Combine(writePath, ".stripwolf-converted", "Saga", "Saga 1.pdf.cbz");
+        var time = File.GetLastWriteTimeUtc(cbz);
+
+        // the library is added again (a new database would do the same): the CBZs already there are used, nothing is converted twice
+        (await admin.DeleteAsync($"/api/v1/libraries/{first}", Ct)).EnsureSuccessStatusCode();
+        var second = (await LibraryAsync(admin, new { name = "Source", root = server.LibraryPath, writePath }))["id"]!.GetValue<string>();
+        await DocumentTests.SettleAsync(server);
+        Assert.Equal(time, File.GetLastWriteTimeUtc(cbz));
+        // (the history lists the libraries that exist: the first library's two conversions are gone with it, and none is new)
+        Assert.Empty((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/conversions/history", Ct)))["content"]!.AsArray());
+        var books = await BookIdsAsync(admin, second);
+        Assert.True((await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{books["Saga 1"]}/file", Ct)))["converted"]!.GetValue<bool>());
     }
 
     [Fact]
@@ -291,52 +340,48 @@ public class ConvertOnScanTests
         Assert.Equal(1, (await OverviewAsync(admin2))["notPreConverted"]!.GetValue<int>());
     }
     [Fact]
-    public async Task A_target_made_read_only_later_falls_back_to_the_cache_and_is_shown()
+    public async Task A_missing_write_folder_falls_back_to_the_cache_and_is_shown()
     {
         using var server = Server();
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        var targetRoot = Path.Combine(server.Root, "target");
-        var target = (await LibraryAsync(admin, new { name = "Target", root = targetRoot, writable = true, convertToCbz = false }))["id"]!.GetValue<string>();
-        var source = (await LibraryAsync(admin, new { name = "Docs", root = server.LibraryPath, convertToCbz = true, convertTargetLibraryId = target }))["id"]!.GetValue<string>();
+        var writePath = Path.Combine(server.Root, "extra");
+        var source = (await LibraryAsync(admin, new { name = "Docs", root = server.LibraryPath, convertToCbz = true, writePath }))["id"]!.GetValue<string>();
         await DocumentTests.SettleAsync(server);
         Assert.Empty((await OverviewAsync(admin))["targetProblems"]!.AsArray());
 
-        // the target becomes read-only after it was chosen: allowed, the source keeps its settings
-        using (var readOnly = await admin.PatchAsJsonAsync($"/api/v1/libraries/{target}", new { writable = false }, Ct))
-        {
-            Assert.Equal(HttpStatusCode.NoContent, readOnly.StatusCode);
-        }
+        // the write folder goes away (an unmounted share): the library keeps its settings
+        Directory.Delete(writePath, recursive: true);
         WriteSaga(server);
         (await admin.PostAsync($"/api/v1/libraries/{source}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
 
-        // nothing is written to the read-only target; the comic PDF and EPUB are converted into the cache instead
-        Assert.Empty(Directory.Exists(targetRoot) ? Directory.GetFiles(targetRoot, "*.cbz", SearchOption.AllDirectories) : []);
+        // nothing is written; the comic PDF and EPUB are converted into the cache instead
+        Assert.False(Directory.Exists(writePath));
         Assert.Equal(2, Pinned(server).Count);
-        Assert.Equal(["Saga 1", "Saga 2"], (await BookIdsAsync(admin, source)).Keys.Order()); // not superseded
+        Assert.Equal(["Saga 1", "Saga 2"], (await BookIdsAsync(admin, source)).Keys.Order());
         var problem = Assert.Single((await OverviewAsync(admin))["targetProblems"]!.AsArray())!;
         Assert.Equal((source, "Docs"), (problem["libraryId"]!.GetValue<string>(), problem["libraryName"]!.GetValue<string>()));
         var reason = problem["reason"]!.GetValue<string>();
-        Assert.Contains("\"Target\" is read-only", reason, StringComparison.Ordinal);
+        Assert.Contains("does not exist", reason, StringComparison.Ordinal);
         Assert.Contains("conversion cache", reason, StringComparison.Ordinal);
         Assert.Empty((await OverviewAsync(admin))["failures"]!.AsArray());
 
-        // other changes of the source still work; changing its conversion settings asks for a writable target
+        // other changes still work; removing the write folder of a read-only library that converts is refused
         using (var rename = await admin.PatchAsJsonAsync($"/api/v1/libraries/{source}", new { name = "Documents" }, Ct))
         {
             Assert.Equal(HttpStatusCode.NoContent, rename.StatusCode);
         }
-        using (var convert = await admin.PatchAsJsonAsync($"/api/v1/libraries/{source}", new { convertToCbz = true }, Ct))
+        using (var remove = await admin.PatchAsJsonAsync($"/api/v1/libraries/{source}", new { writePath = (string?)null }, Ct))
         {
-            Assert.Equal(HttpStatusCode.BadRequest, convert.StatusCode);
-            Assert.Contains("read-only", JsonNode.Parse(await convert.Content.ReadAsStringAsync(Ct))!["message"]!.GetValue<string>(), StringComparison.Ordinal);
+            Assert.Equal(HttpStatusCode.BadRequest, remove.StatusCode);
+            Assert.Contains("read-only", JsonNode.Parse(await remove.Content.ReadAsStringAsync(Ct))!["message"]!.GetValue<string>(), StringComparison.Ordinal);
         }
 
-        // writable again: the problem is gone and the next scan stores the CBZs as books of the target
-        (await admin.PatchAsJsonAsync($"/api/v1/libraries/{target}", new { writable = true }, Ct)).EnsureSuccessStatusCode();
+        // back again: the problem is gone and the next scan stores the CBZs there
+        Directory.CreateDirectory(writePath);
         Assert.Empty((await OverviewAsync(admin))["targetProblems"]!.AsArray());
         (await admin.PostAsync($"/api/v1/libraries/{source}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
-        Assert.Equal(["Saga 1.cbz", "Saga 2.cbz"], Directory.GetFiles(targetRoot, "*.cbz", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
+        Assert.Equal(["Saga 1.pdf.cbz", "Saga 2.epub.cbz"], Directory.GetFiles(writePath, "*.cbz", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
     }
 }
