@@ -438,7 +438,9 @@ each user may see: [komga-compatibility.md](komga-compatibility.md#server-sent-e
 
 Without Docker: standalone downloads for Windows, macOS and Linux, see [install.md](install.md).
 
-The image is `ghcr.io/dapplo/stripwolf-server` (`latest`, and a version tag per release), for x64 and arm64. It contains a single
+The image is `ghcr.io/dapplo/stripwolf-server`, for x64 and arm64. Tags: `latest` and `main` are the newest build of `main`, each
+of those builds also has its pre-release version (`0.2.0-ci.137`, as the GitHub pre-release); a release has its version (`1.2.0`,
+`1.2`) and the newest stable one is `stable`. It contains a single
 native binary, runs as a non-root user (uid 1654) and listens on port **25600**.
 
 | Path | Use |
