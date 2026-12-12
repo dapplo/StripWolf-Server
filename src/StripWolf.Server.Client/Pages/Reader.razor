@@ -33,7 +33,7 @@
             <div class="btn-row">
                 @if (Session.CanDownload)
                 {
-                    <a class="btn primary" href="@($"api/v1/books/{Esc(_book.Id)}/file")" download><Icon Name="download" /> @Text.Download</a>
+                    <a class="btn primary" href="@($"api/stripwolf/v1/books/{Esc(_book.Id)}/file")" download><Icon Name="download" /> @Text.Download</a>
                 }
                 <a class="btn" href="@ExitHref">@Text.BackToSeries</a>
             </div>
@@ -825,7 +825,7 @@
         // skipped pages after the last shown one do not keep a book from being complete
         var completed = AtEnd;
         var page = completed ? PageCount : LastVisiblePage;
-        await Interop.CallOnAsync(_reader, "queueProgress", $"api/v1/books/{Esc(Id)}/read-progress", page, completed);
+        await Interop.CallOnAsync(_reader, "queueProgress", $"api/stripwolf/v1/books/{Esc(Id)}/read-progress", page, completed);
     }
 
     private Task FlushProgressAsync() => Interop.CallOnAsync(_reader, "flushProgress");

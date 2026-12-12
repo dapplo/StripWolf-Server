@@ -24,14 +24,14 @@ public sealed class LibraryWatcherServerTests
     {
         var server = new TestServer();
         using var anonymous = server.Anonymous();
-        using (var claim = new HttpRequestMessage(HttpMethod.Post, "/api/v1/claim"))
+        using (var claim = new HttpRequestMessage(HttpMethod.Post, "/api/stripwolf/v1/claim"))
         {
             claim.Headers.Add("X-Komga-Email", TestServer.AdminEmail);
             claim.Headers.Add("X-Komga-Password", TestServer.AdminPassword);
             (await anonymous.SendAsync(claim, Ct)).EnsureSuccessStatusCode();
         }
         var admin = server.WithBasic(TestServer.AdminEmail, TestServer.AdminPassword);
-        var library = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/v1/libraries",
+        var library = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries",
             new { name = "Watched", root = server.LibraryPath, watchForChanges = watch, watchSettleSeconds = SettleSeconds }, Ct));
         Assert.Equal(watch, library["watchForChanges"]!.GetValue<bool>());
         Assert.Equal(SettleSeconds, library["watchSettleSeconds"]!.GetValue<int>());
@@ -98,7 +98,7 @@ public sealed class LibraryWatcherServerTests
         await WaitUntilAsync(async () => await BookAsync(server, libraryId, book) is { MediaStatus: "READY" }, "the copied book is analyzed");
         Assert.True(written.Elapsed >= TimeSpan.FromSeconds(SettleSeconds - 0.2), $"imported after {written.Elapsed} only");
         var added = (await BookAsync(server, libraryId, book))!;
-        var page = await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/books/{added.Id}", Ct));
+        var page = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{added.Id}", Ct));
         Assert.Equal(4, page["media"]!["pagesCount"]!.GetValue<int>());
         Assert.Single(await server.Services.GetRequiredService<IScanRepository>().ListBookFilesAsync(libraryId, Ct));
 
@@ -108,7 +108,7 @@ public sealed class LibraryWatcherServerTests
         await WaitUntilAsync(async () => await BookAsync(server, libraryId, second) is { MediaStatus: "READY" }, "the renamed temporary file is a book");
 
         // a rename keeps the book (read progress, metadata and its id)
-        await admin.PatchAsJsonAsync($"/api/v1/books/{added.Id}/read-progress", new { page = 2 }, Ct);
+        await admin.PatchAsJsonAsync($"/api/stripwolf/v1/books/{added.Id}/read-progress", new { page = 2 }, Ct);
         var renamed = Path.Combine(folder, "Gamma 1.cbz");
         File.Move(book, renamed);
         await WaitUntilAsync(async () => await BookAsync(server, libraryId, renamed) is not null, "the rename is seen");
@@ -121,14 +121,14 @@ public sealed class LibraryWatcherServerTests
         await WaitUntilAsync(async () => await BookAsync(server, libraryId, movedBook) is { Deleted: false }, "the moved folder is seen");
         var row = (await BookAsync(server, libraryId, movedBook))!;
         Assert.Equal(added.Id, row.Id);
-        var progress = await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/books/{added.Id}", Ct));
+        var progress = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{added.Id}", Ct));
         Assert.Equal(2, progress["readProgress"]!["page"]!.GetValue<int>());
         Assert.Equal("Delta", progress["seriesTitle"]!.GetValue<string>());
 
         // deleting the files removes the books and the series
         Directory.Delete(moved, recursive: true);
         await WaitUntilAsync(async () => await BookAsync(server, libraryId, movedBook) is { Deleted: true }, "the deletion is seen");
-        var series = await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/series/{row.SeriesId}", Ct));
+        var series = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/series/{row.SeriesId}", Ct));
         Assert.True(series["deleted"]!.GetValue<bool>());
     }
 
@@ -149,7 +149,7 @@ public sealed class LibraryWatcherServerTests
         Assert.Equal(0, watcher.PendingCount(libraryId));
         Assert.Null(await BookAsync(server, libraryId, book));
 
-        (await admin.PatchAsJsonAsync($"/api/v1/libraries/{libraryId}", new { watchForChanges = true }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{libraryId}", new { watchForChanges = true }, Ct)).EnsureSuccessStatusCode();
         await WaitUntilAsync(() => Task.FromResult(watcher.StateOf(libraryId) == LibraryWatcher.State.Watching), "watching starts");
         await server.WaitForIdleAsync();
         Assert.NotNull(await BookAsync(server, libraryId, book));
@@ -174,7 +174,7 @@ public sealed class LibraryWatcherServerTests
         Assert.NotNull(await BookAsync(server, libraryId, Path.Combine(server.LibraryPath, "Second.cbz")));
 
         // the settle period is validated
-        using var invalid = await admin.PatchAsJsonAsync($"/api/v1/libraries/{libraryId}", new { watchSettleSeconds = 1 }, Ct);
+        using var invalid = await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{libraryId}", new { watchSettleSeconds = 1 }, Ct);
         Assert.Equal(System.Net.HttpStatusCode.BadRequest, invalid.StatusCode);
     }
 }

@@ -56,14 +56,14 @@ public class BarcodeServerTests
 
     private static async Task<string> LibraryAsync(HttpClient admin, string name, string root, bool barcodes)
     {
-        using var response = await admin.PostAsJsonAsync("/api/v1/libraries", new { name, root, importBarcodeIsbn = barcodes }, Ct);
+        using var response = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name, root, importBarcodeIsbn = barcodes }, Ct);
         var library = await TestServer.JsonAsync(response);
         Assert.Equal(barcodes, library["importBarcodeIsbn"]!.GetValue<bool>());
         return library["id"]!.GetValue<string>();
     }
 
     private static async Task<Dictionary<string, JsonNode>> BooksAsync(HttpClient client) =>
-        (await TestServer.JsonAsync(await client.GetAsync("/api/v1/books?unpaged=true", Ct)))["content"]!.AsArray()
+        (await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/books?unpaged=true", Ct)))["content"]!.AsArray()
             .ToDictionary(book => book!["name"]!.GetValue<string>(), book => book!);
 
     private static (string Isbn, string? Source, bool Locked) Isbn(JsonNode book) =>
@@ -96,8 +96,8 @@ public class BarcodeServerTests
         await DocumentTests.SettleAsync(server);
         var books = await BooksAsync(admin);
         Assert.Equal(7, books.Count);
-        (await admin.PatchAsJsonAsync($"/api/v1/books/{books["Saga 4"]["id"]}/metadata", new { isbnLock = true }, Ct)).EnsureSuccessStatusCode();
-        (await admin.PatchAsJsonAsync($"/api/v1/books/{books["Saga 5"]["id"]}/metadata", new { isbn = UserIsbn }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/books/{books["Saga 4"]["id"]}/metadata", new { isbnLock = true }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/books/{books["Saga 5"]["id"]}/metadata", new { isbn = UserIsbn }, Ct)).EnsureSuccessStatusCode();
 
         // the option is off: nothing was read
         books = await BooksAsync(admin);
@@ -107,8 +107,8 @@ public class BarcodeServerTests
         Assert.Equal(0, (await StatsAsync(admin, comics))["booksBarcodePendingCount"]!.GetValue<int>());
 
         // switched on: the books without an ISBN are read in the background
-        (await admin.PatchAsJsonAsync($"/api/v1/libraries/{comics}", new { importBarcodeIsbn = true }, Ct)).EnsureSuccessStatusCode();
-        (await admin.PatchAsJsonAsync($"/api/v1/libraries/{other}", new { importBarcodeIsbn = true }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{comics}", new { importBarcodeIsbn = true }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{other}", new { importBarcodeIsbn = true }, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
 
         books = await BooksAsync(admin);
@@ -185,7 +185,7 @@ public class BarcodeServerTests
         Assert.Equal(1, (await StatsAsync(narrow, other))["duplicateGroupsCount"]!.GetValue<int>());
 
         // search by ISBN, typed with hyphens
-        var found = (await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/books?search=978-3-551-71234-{IsbnA[12]}&unpaged=true", Ct)))["content"]!.AsArray();
+        var found = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books?search=978-3-551-71234-{IsbnA[12]}&unpaged=true", Ct)))["content"]!.AsArray();
         Assert.Equal(["Saga 1", "Saga 1 copy", "Saga One"], found.Select(b => b!["name"]!.GetValue<string>()).Order());
     }
 
@@ -283,7 +283,7 @@ public class BarcodeServerTests
         {
             using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
             // the option's default, as Komga's: on
-            using (var response = await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Docs", root = server.LibraryPath }, Ct))
+            using (var response = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Docs", root = server.LibraryPath }, Ct))
             {
                 Assert.True((await TestServer.JsonAsync(response))["importBarcodeIsbn"]!.GetValue<bool>());
             }

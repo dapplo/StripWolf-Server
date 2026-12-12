@@ -34,7 +34,7 @@ public class DuplicateChoiceTests
 
     private static async Task<string> LibraryAsync(HttpClient admin, string name, string root)
     {
-        using var response = await admin.PostAsJsonAsync("/api/v1/libraries", new { name, root, importBarcodeIsbn = false }, Ct);
+        using var response = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name, root, importBarcodeIsbn = false }, Ct);
         return (await TestServer.JsonAsync(response))["id"]!.GetValue<string>();
     }
 
@@ -132,7 +132,7 @@ public class DuplicateChoiceTests
 
         // the kept file is gone: the group is undecided again and nothing is listed
         File.Delete(first);
-        (await admin.PostAsync($"/api/v1/libraries/{comics}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{comics}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         Assert.Empty(CsvPaths((await CleanupAsync(admin))));
         Assert.All(await GroupsAsync(admin), g => Assert.Null(g!["keptBookId"]?.GetValue<string>()));

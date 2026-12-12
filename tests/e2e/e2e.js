@@ -123,7 +123,7 @@ async function signIn(page, user) {
   await page.fill('#login-email', user.email);
   await page.fill('#login-password', user.password);
   await Promise.all([
-    page.waitForResponse((r) => r.url().includes('/api/v2/users/me') && r.request().method() === 'GET'),
+    page.waitForResponse((r) => r.url().includes('/api/stripwolf/v1/users/me') && r.request().method() === 'GET'),
     page.click('button[type=submit]'),
   ]);
   await page.waitForURL((url) => !url.pathname.endsWith('/login'));

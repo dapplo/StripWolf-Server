@@ -97,12 +97,12 @@ public class PairingTests
 
         // the key works like any API key and is listed with its comment
         using var app = server.WithApiKey(apiKey);
-        Assert.Equal(TestServer.AdminEmail, (await TestServer.JsonAsync(await app.GetAsync("/api/v2/users/me", Ct)))["email"]!.GetValue<string>());
+        Assert.Equal(TestServer.AdminEmail, (await TestServer.JsonAsync(await app.GetAsync("/api/stripwolf/v1/users/me", Ct)))["email"]!.GetValue<string>());
         status = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/pairing/{id}", Ct));
         Assert.Equal("connected", status["state"]!.GetValue<string>());
         Assert.Equal("Pixel 9", status["deviceName"]!.GetValue<string>());
         var keyId = status["apiKeyId"]!.GetValue<string>();
-        var keys = (await TestServer.JsonAsync(await admin.GetAsync("/api/v2/users/me/api-keys", Ct))).AsArray();
+        var keys = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/users/me/api-keys", Ct))).AsArray();
         var listed = keys.Single(key => key!["id"]!.GetValue<string>() == keyId)!;
         Assert.Equal("StripWolf on Pixel 9", listed["comment"]!.GetValue<string>());
         Assert.Equal("******", listed["key"]!.GetValue<string>());
@@ -110,7 +110,7 @@ public class PairingTests
         for (var i = 0; i < 40 && listed["lastUsedDate"] is null; i++)
         {
             await Task.Delay(50, Ct);
-            listed = (await TestServer.JsonAsync(await admin.GetAsync("/api/v2/users/me/api-keys", Ct))).AsArray().Single(key => key!["id"]!.GetValue<string>() == keyId)!;
+            listed = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/users/me/api-keys", Ct))).AsArray().Single(key => key!["id"]!.GetValue<string>() == keyId)!;
         }
         Assert.NotNull(listed["lastUsedDate"]);
 
@@ -120,8 +120,8 @@ public class PairingTests
         await AssertInvalidAsync(await RedeemAsync(anonymous, "not a code"));
 
         // revoked: the key stops working
-        (await admin.DeleteAsync($"/api/v2/users/me/api-keys/{keyId}", Ct)).EnsureSuccessStatusCode();
-        Assert.Equal(HttpStatusCode.Unauthorized, (await app.GetAsync("/api/v2/users/me", Ct)).StatusCode);
+        (await admin.DeleteAsync($"/api/stripwolf/v1/users/me/api-keys/{keyId}", Ct)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await app.GetAsync("/api/stripwolf/v1/users/me", Ct)).StatusCode);
     }
 
     [Fact]
@@ -140,7 +140,7 @@ public class PairingTests
         var third = await CreateAsync(admin, new { deviceName = "Pixel9 phone" });
         (await RedeemAsync(anonymous, third["code"]!.GetValue<string>(), "Pixel9 phone")).EnsureSuccessStatusCode();
 
-        var comments = (await TestServer.JsonAsync(await admin.GetAsync("/api/v2/users/me/api-keys", Ct))).AsArray()
+        var comments = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/users/me/api-keys", Ct))).AsArray()
             .Select(key => key!["comment"]!.GetValue<string>()).ToList();
         Assert.Contains("StripWolf on Pixel9 phone " + new string('x', 27), comments);
         Assert.Contains("StripWolf on Pixel9 phone", comments);
@@ -158,7 +158,7 @@ public class PairingTests
         // expired
         var repository = server.Services.GetRequiredService<IPairingRepository>();
         var codes = server.Services.GetRequiredService<PairingCodes>();
-        var userId = (await TestServer.JsonAsync(await admin.GetAsync("/api/v2/users/me", Ct)))["id"]!.GetValue<string>();
+        var userId = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/users/me", Ct)))["id"]!.GetValue<string>();
         var expiredCode = PairingCodes.NewLongCode();
         var expiredId = await repository.CreateAsync(userId, codes.Hash(expiredCode, false), codes.Hash(PairingCodes.NewShortCode(), true), null,
             "http://localhost", DateTime.UtcNow.AddSeconds(-1), PairingEndpointsLimit, Ct);
@@ -184,7 +184,7 @@ public class PairingTests
 
         // so does a password change
         var afterLogout = await CreateAsync(admin);
-        (await admin.PatchAsJsonAsync("/api/v2/users/me/password", new { password = "another-password-2" }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PatchAsJsonAsync("/api/stripwolf/v1/users/me/password", new { password = "another-password-2" }, Ct)).EnsureSuccessStatusCode();
         await AssertInvalidAsync(await RedeemAsync(anonymous, afterLogout["code"]!.GetValue<string>()));
 
         // another user cannot see or cancel someone's pairing (404, as if it did not exist)

@@ -29,15 +29,15 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Riok.Mapperly" PrivateAssets="all" ExcludeAssets="runtime" />
     <ProjectReference Include="..\StripWolf.Server.Application\StripWolf.Server.Application.csproj" />
     <ProjectReference Include="..\StripWolf.Server.Client\StripWolf.Server.Client.csproj" />
-    <ProjectReference Include="..\StripWolf.Server.Contracts\StripWolf.Server.Contracts.csproj" />
     <ProjectReference Include="..\StripWolf.Server.Catalogues\StripWolf.Server.Catalogues.csproj" />
     <ProjectReference Include="..\StripWolf.Server.Files\StripWolf.Server.Files.csproj" />
     <ProjectReference Include="..\StripWolf.Server.Imaging\StripWolf.Server.Imaging.csproj" />
     <ProjectReference Include="..\StripWolf.Server.Ocr\StripWolf.Server.Ocr.csproj" />
     <ProjectReference Include="..\StripWolf.Server.Web\StripWolf.Server.Web.csproj" />
+    <ProjectReference Include="..\StripWolf.Server.StripWolfApi\StripWolf.Server.StripWolfApi.csproj" />
+    <ProjectReference Include="..\StripWolf.Server.KomgaApi\StripWolf.Server.KomgaApi.csproj" />
     <ProjectReference Include="..\StripWolf.Server.Persistence\StripWolf.Server.Persistence.csproj" />
     <ProjectReference Include="..\StripWolf.Server.Domain\StripWolf.Server.Domain.csproj" />
     <ProjectReference Include="..\StripWolf.Server.ServiceDefaults\StripWolf.Server.ServiceDefaults.csproj" />

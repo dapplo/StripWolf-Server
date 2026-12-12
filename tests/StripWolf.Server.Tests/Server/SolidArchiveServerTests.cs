@@ -47,13 +47,13 @@ public class SolidArchiveServerTests
 
     private static async Task<JsonNode> LibraryAsync(HttpClient admin, object body)
     {
-        using var response = await admin.PostAsJsonAsync("/api/v1/libraries", body, Ct);
+        using var response = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", body, Ct);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await TestServer.JsonAsync(response);
     }
 
     private static async Task<Dictionary<string, JsonNode>> BooksAsync(HttpClient client, string libraryId) =>
-        (await TestServer.JsonAsync(await client.GetAsync($"/api/v1/books?library_id={libraryId}&unpaged=true", Ct)))["content"]!.AsArray()
+        (await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/books?library_id={libraryId}&unpaged=true", Ct)))["content"]!.AsArray()
             .ToDictionary(book => book!["name"]!.GetValue<string>(), book => book!);
 
     private static async Task<string> StateAsync(HttpClient client, string bookId) =>
@@ -61,7 +61,7 @@ public class SolidArchiveServerTests
 
     private static async Task<byte[]> PageAsync(HttpClient client, string bookId, int page)
     {
-        using var response = await client.GetAsync($"/api/v1/books/{bookId}/pages/{page}", Ct);
+        using var response = await client.GetAsync($"/api/stripwolf/v1/books/{bookId}/pages/{page}", Ct);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await response.Content.ReadAsByteArrayAsync(Ct);
     }
@@ -143,7 +143,7 @@ public class SolidArchiveServerTests
         Wipe(Path.Combine(server.LibraryPath, "Solid", "Solid 7z.cb7"));
         await AssertPagesAsync(admin, rar, "comic_solid.cbr");
         await AssertPagesAsync(admin, sevenZip, "comic_solid.cb7");
-        using (var thumbnail = await admin.GetAsync($"/api/v1/books/{sevenZip}/pages/3/thumbnail", Ct))
+        using (var thumbnail = await admin.GetAsync($"/api/stripwolf/v1/books/{sevenZip}/pages/3/thumbnail", Ct))
         {
             Assert.Equal(HttpStatusCode.OK, thumbnail.StatusCode);
         }
@@ -167,7 +167,7 @@ public class SolidArchiveServerTests
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
         var libraryId = (await LibraryAsync(admin, new { name = "Comics", root = server.LibraryPath, convertSolidArchives = false }))["id"]!.GetValue<string>();
         await DocumentTests.SettleAsync(server);
-        Assert.False((await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/libraries/{libraryId}", Ct)))["convertSolidArchives"]!.GetValue<bool>());
+        Assert.False((await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/libraries/{libraryId}", Ct)))["convertSolidArchives"]!.GetValue<bool>());
         Assert.Empty(CachedCbzs(server));
 
         // reading works from the solid archive itself (and does not queue a conversion)
@@ -188,7 +188,7 @@ public class SolidArchiveServerTests
         await AssertPagesAsync(admin, sevenZip, "comic_solid.cb7");
 
         // switching the option on converts the rest after the scan the change starts
-        (await admin.PatchAsJsonAsync($"/api/v1/libraries/{libraryId}", new { convertSolidArchives = true }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{libraryId}", new { convertSolidArchives = true }, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         Assert.Equal(2, CachedCbzs(server).Count);
     }
@@ -224,10 +224,10 @@ public class SolidArchiveServerTests
         await DocumentTests.SettleAsync(server);
         Assert.Empty(Directory.GetFiles(writePath, "*.cbz", SearchOption.AllDirectories));
         var original = (await BooksAsync(admin, source))["Solid 7z"]["id"]!.GetValue<string>();
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.PatchAsJsonAsync($"/api/v1/books/{original}/read-progress", new { page = 3 }, Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.PatchAsJsonAsync($"/api/v1/books/{original}/metadata", new { title = "Edited Title", titleLock = true, isbn = "9780306406157", isbnLock = true }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/books/{original}/read-progress", new { page = 3 }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/books/{original}/metadata", new { title = "Edited Title", titleLock = true, isbn = "9780306406157", isbnLock = true }, Ct)).StatusCode);
 
-        (await admin.PatchAsJsonAsync($"/api/v1/libraries/{source}", new { convertSolidArchives = true }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{source}", new { convertSolidArchives = true }, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
 
         var stored = Path.Combine(writePath, ".stripwolf-converted", "Solid");
@@ -241,7 +241,7 @@ public class SolidArchiveServerTests
         Assert.Equal("Edited Title", book["metadata"]!["title"]!.GetValue<string>());
         Assert.Equal(3, book["readProgress"]!["page"]!.GetValue<int>());
         Assert.True(File.Exists(Path.Combine(server.LibraryPath, "Solid", "Solid 7z.cb7")));
-        var state = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{original}/file", Ct));
+        var state = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{original}/file-state", Ct));
         Assert.True(state["converted"]!.GetValue<bool>());
         Assert.Equal("ready", await StateAsync(admin, original));
         // the pages come from the stored CBZ: they are still served when the archive itself is unreadable
@@ -257,7 +257,7 @@ public class SolidArchiveServerTests
         var before = File.GetLastWriteTimeUtc(cbzFile);
         var sourceFile = Path.Combine(server.LibraryPath, "Solid", "Solid RAR.cbr");
         File.SetLastWriteTimeUtc(sourceFile, File.GetLastWriteTimeUtc(sourceFile).AddMinutes(1));
-        (await admin.PostAsync($"/api/v1/libraries/{source}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{source}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         Assert.NotEqual(before, File.GetLastWriteTimeUtc(cbzFile));
         Assert.Equal(books["Solid RAR"]["id"]!.GetValue<string>(), (await BooksAsync(admin, source))["Solid RAR"]["id"]!.GetValue<string>());

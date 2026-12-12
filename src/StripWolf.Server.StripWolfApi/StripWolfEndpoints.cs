@@ -1,0 +1,390 @@
+using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Contracts.Komga;
+using System.Buffers.Binary;
+using System.Globalization;
+using System.IO.Hashing;
+using System.Text;
+using Microsoft.Net.Http.Headers;
+
+namespace StripWolf.Server.StripWolfApi;
+
+/// <summary>The StripWolf extension API under <c>/api/stripwolf/v1/</c>; wire formats in docs/stripwolf-api.md</summary>
+public static class StripWolfEndpoints
+{
+    public const int SyncMaxLimit = 5000;
+    public const int ThumbnailBatchMaxItems = 100;
+    public const int ReadProgressBatchMaxItems = 1000;
+    public const string ThumbnailBatchMediaType = "application/vnd.stripwolf.thumbnails";
+
+    /// <summary>The first bytes of a thumbnail batch response (format version 1)</summary>
+    public static ReadOnlySpan<byte> ThumbnailBatchMagic => "SWT1"u8;
+
+    /// <summary>Record status values of the thumbnail batch response</summary>
+    public enum ThumbnailBatchStatus : byte
+    {
+        Ok = 0,
+        Unchanged = 1,
+        Missing = 2,
+    }
+
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/stripwolf/v1");
+
+        group.MapGet("/capabilities", async (HttpContext context, StripWolfOptions options, UploadService uploads, ITextRecognition ocrEngine, IPdfRenderer pdf) =>
+        {
+            var targets = await uploads.UploadLibrariesAsync(context.CurrentUser(), context.RequestAborted);
+            context.Response.Headers.CacheControl = "no-store";
+            List<string> features = pdf.CanRender
+                    ? [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.SeriesBooks, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
+                        StripWolfFeatures.PdfPages, StripWolfFeatures.CbzConversion, StripWolfFeatures.Pairing, StripWolfFeatures.LibraryStats,
+                        StripWolfFeatures.Duplicates, StripWolfFeatures.BarcodeIsbn, StripWolfFeatures.IsbnLookup]
+                    : [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.SeriesBooks, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
+                        StripWolfFeatures.CbzConversion, StripWolfFeatures.Pairing, StripWolfFeatures.LibraryStats, StripWolfFeatures.Duplicates,
+                        StripWolfFeatures.BarcodeIsbn, StripWolfFeatures.IsbnLookup];
+            if (ocrEngine.IsAvailable)
+            {
+                features.Add(StripWolfFeatures.OcrIsbn);
+            }
+            return TypedResults.Ok(new CapabilitiesDto(
+                "StripWolf",
+                ServerVersion.Current,
+                1,
+                features,
+                new CapabilitiesLimitsDto(ISyncRepository.DefaultLimit, SyncMaxLimit, ThumbnailBatchMaxItems, ReadProgressBatchMaxItems, options.ThumbnailUploadMaxBytes),
+                new UploadCapabilitiesDto(targets.Select(library => library.Id).ToList(), uploads.MaxBytes, uploads.ChunkBytes, Math.Max(1, options.UploadSessionsPerUser)),
+                PairingEndpoints.PublicUrl(options)));
+        });
+
+        group.MapGet("/sync", async (HttpContext context, ISyncRepository sync) =>
+        {
+            var user = context.CurrentUser();
+            var query = context.Request.Query;
+            var limit = ISyncRepository.DefaultLimit;
+            if (query["limit"].ToString() is { Length: > 0 } limitText)
+            {
+                limit = int.TryParse(limitText, NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value >= 1
+                    ? Math.Min(value, SyncMaxLimit)
+                    : throw ServiceException.BadRequest("limit must be a positive number");
+            }
+            var since = query["since"].ToString();
+            var continuation = query["continuation"].ToString();
+            if (since.Length > 0 && continuation.Length > 0)
+            {
+                throw ServiceException.BadRequest("Use either since or continuation");
+            }
+            SyncResult response;
+            if (since.Length > 0)
+            {
+                var cursor = long.TryParse(since, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)
+                    ? parsed
+                    : throw ServiceException.BadRequest("since must be a cursor returned by this server");
+                response = await sync.GetChangesAsync(cursor, user.Id, user.Access, limit, context.RequestAborted);
+            }
+            else
+            {
+                SyncPosition? position = null;
+                if (continuation.Length > 0)
+                {
+                    position = SyncPosition.Parse(continuation) ?? throw ServiceException.BadRequest("Invalid continuation");
+                }
+                response = await sync.GetSnapshotAsync(position, user.Id, user.Access, limit, context.RequestAborted);
+            }
+            var dto = response.ToDto() with
+            {
+                Series = response.Series.ToDto(series => Http.Restrict(series, user)),
+                Books = response.Books.ToDto(book => Http.Restrict(book, user)),
+            };
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(dto);
+        });
+
+        // totals per visible library for the library cards (docs/stripwolf-api.md, "GET libraries/stats")
+        group.MapGet("/libraries/stats", async (HttpContext context, ILibraryRepository libraries, IDuplicateRepository duplicates, IBarcodeRepository barcodes,
+            IOcrRepository ocr, ITextRecognition ocrEngine, IsbnLookupService isbnLookup, IBarcodeReader barcodeReader) =>
+        {
+            var user = context.CurrentUser();
+            context.Response.Headers.CacheControl = "no-store";
+            var stats = await libraries.StatsAsync(user.Id, user.Access, user.IsAdmin, context.RequestAborted);
+            var groups = await duplicates.CountByLibraryAsync(user.Access, context.RequestAborted);
+            // the barcode queue is the admins' business (it counts books of the whole library)
+            var pending = user.IsAdmin ? await barcodes.CountPendingAsync(barcodeReader.Version, context.RequestAborted) : [];
+            var options = user.IsAdmin ? (await libraries.ListAsync(user.Access, context.RequestAborted)).ToDictionary(l => l.Id, l => l.ImportBarcodeIsbn, StringComparer.Ordinal) : [];
+            var lookupPending = user.IsAdmin ? await isbnLookup.CountPendingAsync(context.RequestAborted) : [];
+            var ocrPending = user.IsAdmin && ocrEngine.IsAvailable ? await ocr.CountPendingAsync(ImprintPages.Version, context.RequestAborted) : [];
+            return TypedResults.Ok(stats.Select(s => (s with
+            {
+                DuplicateGroupsCount = groups.GetValueOrDefault(s.LibraryId),
+                BooksBarcodePendingCount = options.GetValueOrDefault(s.LibraryId) ? pending.GetValueOrDefault(s.LibraryId) : 0,
+                BooksIsbnLookupPendingCount = lookupPending.GetValueOrDefault(s.LibraryId),
+                BooksOcrPendingCount = ocrPending.GetValueOrDefault(s.LibraryId),
+            }).ToDto()).ToList());
+        });
+
+        // fills a book's empty metadata from the online catalogues by its ISBN now (docs/stripwolf-api.md, "ISBN lookup")
+        group.MapPost("/books/{id}/isbn-lookup", async (string id, HttpContext context, IBookRepository books, IsbnLookupService isbnLookup) =>
+        {
+            _ = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            var result = await isbnLookup.LookupBookAsync(id, context.RequestAborted);
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(new IsbnLookupResultDto(result.Result, result.Fields, result.Sources, result.FieldSources));
+        }).RequireAuthorization(Policies.Admin);
+
+        // the book's last ISBN lookup: what was filled from which catalogue (docs/stripwolf-api.md, "ISBN lookup"); 204 when never looked up
+        group.MapGet("/books/{id}/isbn-lookup", async Task<IResult> (string id, HttpContext context, IBookRepository books, IIsbnLookupRepository lookups) =>
+        {
+            _ = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            context.Response.Headers.CacheControl = "no-store";
+            if (await lookups.GetBookLookupAsync(id, context.RequestAborted) is not { } lookup)
+            {
+                return TypedResults.NoContent();
+            }
+            return TypedResults.Ok(new BookIsbnLookupDto(lookup.Isbn, lookup.Result, lookup.LookedUp,
+                lookup.Fields.Select(f => new IsbnFilledFieldDto(f.Field, f.Sources)).ToList()));
+        }).RequireAuthorization(Policies.Admin);
+
+        // how each online catalogue has answered since the start (docs/isbn-lookup.md, "Catalogue health")
+        group.MapGet("/isbn-lookup/catalogues", (HttpContext context, IBookCatalogues catalogues) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(catalogues.Health().Select(h => new IsbnCatalogueDto(h.Source, catalogues.Groups.PrefixesOf(h.Source),
+                CatalogueStatus.Status(h), h.Asked, h.Found, h.NotFound, h.Failed, h.Unreadable, h.RateLimited, h.ProblemsInARow,
+                h.LastAsked, h.LastFound, h.LastProblem, h.LastProblemReason, h.BlockedUntil)).ToList());
+        }).RequireAuthorization(Policies.Admin);
+
+        // groups of books that are the same comic (docs/stripwolf-api.md, "Duplicates"); read-only, filtered by the caller's access
+        group.MapGet("/duplicates", async (HttpContext context, IDuplicateRepository duplicates) =>
+        {
+            var user = context.CurrentUser();
+            var query = context.Request.Query;
+            var reason = query["reason"].ToString();
+            if (reason.Length > 0 && !DuplicateReasons.All.Contains(reason))
+            {
+                throw ServiceException.BadRequest("Unknown reason; use one of " + string.Join(", ", DuplicateReasons.All));
+            }
+            var libraryId = query["library_id"].ToString();
+            bool? decided = query["decided"].ToString() switch
+            {
+                "" => null,
+                "true" => true,
+                "false" => false,
+                _ => throw ServiceException.BadRequest("decided must be true or false"),
+            };
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok((await duplicates.ListAsync(user.Access, user.Id, Http.Paging(context, withSort: false),
+                libraryId.Length > 0 ? libraryId : null, reason.Length > 0 ? reason : null, decided, context.RequestAborted)).ToDto(group => group.ToDto()));
+        });
+
+        // the copy an admin keeps of a group; only recorded, nothing is hidden or deleted (docs/stripwolf-api.md, "Duplicates")
+        group.MapPut("/duplicates/choice", async (HttpContext context, IDuplicateRepository duplicates) =>
+        {
+            var user = context.CurrentUser();
+            var choice = (await Http.ReadJsonAsync<DuplicateChoiceDto>(context)).ToDomain();
+            if (!DuplicateReasons.All.Contains(choice.Reason ?? "") || string.IsNullOrEmpty(choice.Key) || choice.Key.Length > 64
+                || string.IsNullOrEmpty(choice.KeptBookId) || choice.KeptBookId.Length > 64)
+            {
+                throw ServiceException.BadRequest("reason (FILE or ISBN), key and keptBookId are required");
+            }
+            if (!await duplicates.ChooseAsync(user.Access, choice.Reason!, choice.Key, choice.KeptBookId, user.Id, context.RequestAborted))
+            {
+                throw ServiceException.NotFound();
+            }
+            return Results.NoContent();
+        }).RequireAuthorization(Policies.Admin);
+
+        group.MapDelete("/duplicates/choice", async (HttpContext context, IDuplicateRepository duplicates) =>
+        {
+            var query = context.Request.Query;
+            var reason = query["reason"].ToString();
+            var key = query["key"].ToString();
+            if (!DuplicateReasons.All.Contains(reason) || key.Length == 0)
+            {
+                throw ServiceException.BadRequest("reason (FILE or ISBN) and key are required");
+            }
+            await duplicates.ClearAsync(reason, key, context.RequestAborted);
+            return Results.NoContent();
+        }).RequireAuthorization(Policies.Admin);
+
+        // the copies that are not kept, with their full paths, as CSV or one path per line (for a cleanup by hand or a script)
+        group.MapGet("/duplicates/cleanup", async (HttpContext context, IDuplicateRepository duplicates) =>
+        {
+            var user = context.CurrentUser();
+            var query = context.Request.Query;
+            var format = query["format"].ToString();
+            if (format.Length == 0)
+            {
+                format = "csv";
+            }
+            if (format is not ("csv" or "txt"))
+            {
+                throw ServiceException.BadRequest("format must be csv or txt");
+            }
+            var libraryId = query["library_id"].ToString();
+            var rows = await duplicates.CleanupAsync(user.Access, libraryId.Length > 0 ? libraryId : null, context.RequestAborted);
+            context.Response.Headers.CacheControl = "no-store";
+            var name = $"duplicates-to-clean-up.{format}";
+            return format == "csv"
+                ? Results.File(System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(DuplicateCleanup.Csv(rows))).ToArray(), "text/csv; charset=utf-8", name)
+                : Results.File(System.Text.Encoding.UTF8.GetBytes(DuplicateCleanup.Text(rows)), "text/plain; charset=utf-8", name);
+        }).RequireAuthorization(Policies.Admin);
+
+        group.MapGet("/libraries/{id}/series", async (string id, HttpContext context, ISeriesRepository series, ILibraryRepository libraries) =>
+        {
+            var user = context.CurrentUser();
+            var library = await libraries.GetAsync(id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            var cursor = await series.LibraryCursorAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            var etag = LibraryETag(id, cursor, library.SeriesCover.ToString(), user);
+            context.Response.Headers.CacheControl = "private, no-cache";
+            if (IfNoneMatch(context, etag))
+            {
+                context.Response.Headers.ETag = etag;
+                return Results.StatusCode(StatusCodes.Status304NotModified);
+            }
+            var rows = await series.ListLibraryRowsAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            context.Response.Headers.ETag = LibraryETag(id, rows.Cursor, library.SeriesCover.ToString(), user);
+            return Results.Ok(rows.ToDto());
+        });
+
+        group.MapGet("/series/{id}/book-rows", async (string id, HttpContext context, IBookRepository books) =>
+        {
+            var user = context.CurrentUser();
+            return TypedResults.Ok((await books.SeriesRowsAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound()).ToDto());
+        });
+
+        group.MapPost("/thumbnails", ThumbnailBatchAsync);
+
+        group.MapPut("/read-progress", async (HttpContext context, IReadProgressRepository progress, TimeProvider clock) =>
+        {
+            var user = context.CurrentUser();
+            var request = (await Http.ReadJsonAsync<ReadProgressBatchRequestDto>(context)).ToDomain();
+            if (request.Items is null || request.Items.Count > ReadProgressBatchMaxItems)
+            {
+                throw ServiceException.BadRequest($"items must be a list of at most {ReadProgressBatchMaxItems} updates");
+            }
+            var now = clock.GetUtcNow().UtcDateTime;
+            var items = new List<ReadProgressBatchItem>(request.Items.Count);
+            foreach (var item in request.Items)
+            {
+                if (item is null || string.IsNullOrEmpty(item.BookId) || item.BookId.Length > 64 || item.Timestamp == default)
+                {
+                    throw ServiceException.BadRequest("Every item needs a bookId and a timestamp");
+                }
+                // a client clock running ahead must not win every future conflict
+                items.Add(item.Timestamp > now ? item with { Timestamp = now } : item);
+            }
+            var result = await progress.ApplyBatchAsync(user.Id, items, user.Access, context.RequestAborted);
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(result.ToDto());
+        });
+    }
+
+    /// <summary>
+    /// Strong ETag of a library's row list for one user: it covers everything the rows depend on (the library's change cursor,
+    /// which includes the user's progress, the series cover setting and the user's access), so equal tags mean equal bodies.
+    /// </summary>
+    private static string LibraryETag(string libraryId, long cursor, string seriesCover, AuthenticatedUser user)
+    {
+        var key = string.Create(CultureInfo.InvariantCulture, $"v1|{libraryId}|{cursor}|{seriesCover}|{user.Id}|{user.IsAdmin}|{user.Access.Fingerprint()}");
+        return "\"" + Convert.ToHexStringLower(XxHash128.Hash(Encoding.UTF8.GetBytes(key))) + "\"";
+    }
+
+    private static bool IfNoneMatch(HttpContext context, string etag)
+    {
+        var header = context.Request.Headers.IfNoneMatch;
+        if (header.Count == 0 || !EntityTagHeaderValue.TryParseList(header, out var tags))
+        {
+            return false;
+        }
+        var current = new EntityTagHeaderValue(etag);
+        return tags.Any(tag => tag.Equals(EntityTagHeaderValue.Any) || tag.Compare(current, useStrongComparison: false));
+    }
+
+    /// <summary>
+    /// <c>POST thumbnails</c>: covers of up to <see cref="ThumbnailBatchMaxItems"/> series or books as one binary stream. Covers are
+    /// looked up with the caller's access (an invisible id is "missing", exactly like an unknown one) and copied from disk one after
+    /// the other, never buffered whole.
+    /// </summary>
+    private static async Task ThumbnailBatchAsync(HttpContext context, IThumbnailRepository thumbnails, ThumbnailFiles files)
+    {
+        var user = context.CurrentUser();
+        var request = (await Http.ReadJsonAsync<ThumbnailBatchRequestDto>(context)).ToDomain();
+        if (request.Items is null || request.Items.Count > ThumbnailBatchMaxItems)
+        {
+            throw ServiceException.BadRequest($"items must be a list of at most {ThumbnailBatchMaxItems} entries");
+        }
+        foreach (var item in request.Items)
+        {
+            if (item is null || item.Kind is not ("series" or "book") || item.Id is not { Length: > 0 and <= 64 } || !item.Id.All(char.IsAsciiLetterOrDigit)
+                || (item.ETag is { } tag && (tag.Length > 200 || !tag.All(char.IsAscii))))
+            {
+                throw ServiceException.BadRequest("Every item needs a kind (series or book) and an id");
+            }
+        }
+        var series = await thumbnails.GetCoversAsync(ThumbnailOwner.Series,
+            request.Items.Where(i => i.Kind == "series").Select(i => i.Id).Distinct().ToList(), user.Id, user.Access, context.RequestAborted);
+        var books = await thumbnails.GetCoversAsync(ThumbnailOwner.Book,
+            request.Items.Where(i => i.Kind == "book").Select(i => i.Id).Distinct().ToList(), user.Id, user.Access, context.RequestAborted);
+
+        var response = context.Response;
+        response.ContentType = ThumbnailBatchMediaType;
+        response.Headers.CacheControl = "no-store";
+        var body = response.Body;
+        await body.WriteAsync(ThumbnailBatchMagic.ToArray(), context.RequestAborted);
+        foreach (var item in request.Items)
+        {
+            var covers = item.Kind == "series" ? series : books;
+            var cover = covers.GetValueOrDefault(item.Id);
+            if (cover is null)
+            {
+                await WriteRecordAsync(body, ThumbnailBatchStatus.Missing, item, "", "", 0, context.RequestAborted);
+                continue;
+            }
+            if (item.ETag is { } known && known.Trim('"') == cover.Id)
+            {
+                await WriteRecordAsync(body, ThumbnailBatchStatus.Unchanged, item, cover.Id, "", 0, context.RequestAborted);
+                continue;
+            }
+            FileStream? file = null;
+            try
+            {
+                if (files.Find(cover.FileName) is { } path)
+                {
+                    file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 16 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                }
+            }
+            catch (IOException)
+            {
+                file = null;
+            }
+            if (file is null || file.Length > uint.MaxValue)
+            {
+                file?.Dispose();
+                await WriteRecordAsync(body, ThumbnailBatchStatus.Missing, item, "", "", 0, context.RequestAborted);
+                continue;
+            }
+            await using (file)
+            {
+                var mediaType = string.IsNullOrEmpty(cover.MediaType) ? "image/jpeg" : cover.MediaType;
+                await WriteRecordAsync(body, ThumbnailBatchStatus.Ok, item, cover.Id, mediaType, (uint)file.Length, context.RequestAborted);
+                await file.CopyToAsync(body, context.RequestAborted);
+            }
+        }
+    }
+
+    /// <summary>One record header: status (u8), kind, id, etag, media type (each u8 length + ASCII), length (u32 big-endian)</summary>
+    private static async Task WriteRecordAsync(Stream body, ThumbnailBatchStatus status, ThumbnailBatchItem item, string etag, string mediaType, uint length, CancellationToken cancellationToken)
+    {
+        var buffer = new byte[1 + 4 * 256 + 4];
+        var position = 0;
+        buffer[position++] = (byte)status;
+        foreach (var text in new[] { item.Kind, item.Id, etag, mediaType })
+        {
+            var count = Encoding.ASCII.GetBytes(text.Length > 255 ? text[..255] : text, buffer.AsSpan(position + 1));
+            buffer[position] = (byte)count;
+            position += 1 + count;
+        }
+        BinaryPrimitives.WriteUInt32BigEndian(buffer.AsSpan(position), length);
+        position += 4;
+        await body.WriteAsync(buffer.AsMemory(0, position), cancellationToken);
+    }
+}

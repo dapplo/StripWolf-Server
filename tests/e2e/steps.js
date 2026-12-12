@@ -5,7 +5,7 @@ const qr = require('./qrdecode.js');
 const EXPECTED_BOOKS = 22; // 19 generated CBZ + CBR + CB7 + a PDF without pages
 const state0 = {};
 
-// The client asks GET /api/v2/users/me on start to learn whether it is signed in: 401 is the documented "no" answer
+// The client asks GET /api/stripwolf/v1/users/me on start to learn whether it is signed in: 401 is the documented "no" answer
 allow(401, /^\/api\/v2\/users\/me$/);
 // Komga answers 404 when a book has no previous or next book in its series (first and last book); the book page asks both
 allow(404, /^\/api\/v1\/books\/[^/]+\/(previous|next)$/);
@@ -92,7 +92,7 @@ step('create-library-and-scan', async (state) => {
   });
   const started = Date.now();
   const [created] = await Promise.all([
-    page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
+    page.waitForResponse((r) => r.url().endsWith('/api/stripwolf/v1/libraries') && r.request().method() === 'POST'),
     page.getByRole('button', { name: 'Create' }).click(),
   ]);
   assert.equal(created.status(), 200);
@@ -101,15 +101,15 @@ step('create-library-and-scan', async (state) => {
   await page.locator('#main').getByRole('link', { name: 'Comics' }).waitFor();
   // the creation queues a scan; wait until every book is analyzed
   await waitFor(async () => {
-    const r = await api(page, 'GET', `/api/v1/books?library_id=${state.libraryId}&unpaged=true`);
+    const r = await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${state.libraryId}&unpaged=true`);
     const books = r.json?.content ?? [];
     return books.length === EXPECTED_BOOKS && books.every((b) => !['UNKNOWN', 'OUTDATED'].includes(b.media.status)) && books;
   }, 'the scan', 120000);
   timings.scanMs = Date.now() - started;
-  const books = (await api(page, 'GET', `/api/v1/books?library_id=${state.libraryId}&unpaged=true`)).json.content;
+  const books = (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${state.libraryId}&unpaged=true`)).json.content;
   const manual = books.find((b) => b.name === 'Manual');
   // (?v=N: the cover URL the client uses after a live update of that book or series)
-  allow(404, new RegExp(`^/api/v1/(books/${manual.id}|series/${manual.seriesId})/thumbnail(\\?v=\\d+)?$`));
+  allow(404, new RegExp(`^/api/stripwolf/v1/(books/${manual.id}|series/${manual.seriesId})/thumbnail(\\?v=\\d+)?$`));
   const statuses = Object.fromEntries(books.map((b) => [b.name, b.media.status]));
   assert.equal(statuses['Manual'], 'ERROR'); // PDFium reads it: a PDF without pages
   assert.equal(statuses['Fixture 01'], 'READY');
@@ -158,12 +158,12 @@ step('create-library-and-scan', async (state) => {
 const LONG = 'The Long Voyage of the Starship Wolfhound - Collected Edition';
 
 async function seriesByTitle(page, title) {
-  const r = await api(page, 'GET', '/api/v1/series?unpaged=true');
+  const r = await api(page, 'GET', '/api/stripwolf/v1/series?unpaged=true');
   return r.json.content.find((s) => s.metadata.title === title);
 }
 
 async function booksOf(page, seriesId) {
-  return (await api(page, 'GET', `/api/v1/series/${seriesId}/books?unpaged=true&sort=metadata.numberSort,asc`)).json.content;
+  return (await api(page, 'GET', `/api/stripwolf/v1/series/${seriesId}/books?unpaged=true&sort=metadata.numberSort,asc`)).json.content;
 }
 
 /** Every <img> on the page that should show something has loaded (natural size > 0); missing covers are marked and skipped */
@@ -336,7 +336,7 @@ step('comicinfo-book-details', async (state) => {
   const book = (await booksOf(page, harbor.id))[1];
   state.harborBook = book;
   // the pages endpoint carries ComicInfo's page data; page numbers stay aligned with the archive (Deleted page 7 is listed)
-  const pages = (await api(page, 'GET', `/api/v1/books/${book.id}/pages`)).json;
+  const pages = (await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}/pages`)).json;
   assert.equal(pages.length, 18);
   assert.equal(pages[0].type, 'InnerCover');
   assert.equal(pages[1].type, 'FrontCover');
@@ -351,9 +351,9 @@ step('comicinfo-book-details', async (state) => {
   const other = (await booksOf(page, harbor.id))[0];
   assert.equal(other.metadata.comicInfo.imprint, null, 'a book without the extra elements still has a comicInfo block');
   // the cover is the FrontCover page (2), not the first image
-  const cover = await averageColor(page, `/api/v1/books/${book.id}/thumbnail`);
-  const first = await averageColor(page, `/api/v1/books/${book.id}/pages/1/thumbnail`);
-  const second = await averageColor(page, `/api/v1/books/${book.id}/pages/2/thumbnail`);
+  const cover = await averageColor(page, `/api/stripwolf/v1/books/${book.id}/thumbnail`);
+  const first = await averageColor(page, `/api/stripwolf/v1/books/${book.id}/pages/1/thumbnail`);
+  const second = await averageColor(page, `/api/stripwolf/v1/books/${book.id}/pages/2/thumbnail`);
   assert.ok(distance(cover, second) < distance(cover, first), `cover ${cover} should look like page 2 ${second}, not page 1 ${first}`);
 
   // the book page: a collapsed Details block with the ComicInfo values
@@ -500,7 +500,7 @@ step('reader-single', async (state) => {
   await shot(page, 'reader-single');
   // progress is saved (debounced) and resumed after a reload
   await waitFor(async () => {
-    const b = (await api(page, 'GET', `/api/v1/books/${book.id}`)).json;
+    const b = (await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}`)).json;
     return b.readProgress?.page === 5;
   }, 'progress saved', 15000);
   await page.reload();
@@ -744,7 +744,7 @@ step('reader-double-and-end', async (state) => {
   await page.waitForURL(`**/book/${books[1].id}/read**`);
   await page.locator('.viewport .page-img').first().waitFor();
   // the finished book is complete
-  await waitFor(async () => (await api(page, 'GET', `/api/v1/books/${book.id}`)).json.readProgress?.completed === true, 'book completed', 15000);
+  await waitFor(async () => (await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}`)).json.readProgress?.completed === true, 'book completed', 15000);
   await page.keyboard.press('d'); // back to single for later steps
 });
 
@@ -805,7 +805,7 @@ step('search', async (state) => {
 step('book-search', async (state) => {
   const page = state.page;
   const count = async (condition) =>
-    (await api(page, 'POST', '/api/v1/books/list?size=1', { condition: { allOf: [{ deleted: { operator: 'isFalse' } }, condition] } })).json.totalElements;
+    (await api(page, 'POST', '/api/stripwolf/v1/books/list?size=1', { condition: { allOf: [{ deleted: { operator: 'isFalse' } }, condition] } })).json.totalElements;
   await page.goto('/');
   await page.locator('#nav').getByRole('link', { name: 'Find books' }).click();
   await page.waitForURL('**/books/search');
@@ -908,7 +908,7 @@ step('collections-crud', async (state) => {
     await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
     await page.waitForURL((url) => url.pathname === '/collections');
   }
-  const left = (await api(page, 'GET', '/api/v1/collections?unpaged=true')).json.content.map((c) => c.name);
+  const left = (await api(page, 'GET', '/api/stripwolf/v1/collections?unpaged=true')).json.content.map((c) => c.name);
   assert.deepEqual(left, ['Wolf Universe']);
 });
 
@@ -945,7 +945,7 @@ step('readlists-crud', async (state) => {
   await page.getByRole('button', { name: 'Delete' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
   await page.waitForURL((url) => url.pathname === '/readlists');
-  const left = (await api(page, 'GET', '/api/v1/readlists?unpaged=true')).json.content.map((c) => c.name);
+  const left = (await api(page, 'GET', '/api/stripwolf/v1/readlists?unpaged=true')).json.content.map((c) => c.name);
   assert.deepEqual(left, ['The Grand Crossover']);
 });
 
@@ -961,7 +961,7 @@ step('metadata-edit', async (state) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
   await page.locator('dl.meta').getByRole('link', { name: 'Harbor House' }).waitFor();
-  const series = (await api(page, 'GET', `/api/v1/series/${harbor.id}`)).json.metadata;
+  const series = (await api(page, 'GET', `/api/stripwolf/v1/series/${harbor.id}`)).json.metadata;
   assert.equal(series.publisher, 'Harbor House');
   assert.equal(series.publisherLock, true);
   assert.deepEqual([...series.genres].sort(), ['drama', 'mystery']);
@@ -975,7 +975,7 @@ step('metadata-edit', async (state) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
   await page.getByRole('heading', { name: 'Harbor Lights' }).waitFor();
-  const meta = (await api(page, 'GET', `/api/v1/books/${book.id}`)).json.metadata;
+  const meta = (await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}`)).json.metadata;
   assert.equal(meta.title, 'Harbor Lights');
   assert.equal(meta.titleLock, true);
   assert.deepEqual(meta.authors.map((a) => `${a.name}/${a.role}`).sort(), ['Mira Writer/writer', 'Otto Inker/inker']);
@@ -999,7 +999,7 @@ step('account', async (state) => {
   await page.locator('table').getByText('e2e smoke').waitFor();
   await shot(page, 'account');
   const ctx = await state.browser.newContext();
-  const r = await ctx.request.get(`${page.url().replace(/\/account.*$/, '')}/api/v2/users/me`, { headers: { 'X-API-Key': key } });
+  const r = await ctx.request.get(`${page.url().replace(/\/account.*$/, '')}/api/stripwolf/v1/users/me`, { headers: { 'X-API-Key': key } });
   assert.equal(r.status(), 200);
   assert.equal((await r.json()).email, admin.email);
   await ctx.close();
@@ -1088,7 +1088,7 @@ step('pairing', async (state) => {
   const result = await redeem.json();
   assert.equal(result.baseUrl, base);
   assert.equal(result.user.email, admin.email);
-  const me = await fetch(`${base}/api/v2/users/me`, { headers: { 'X-API-Key': result.apiKey } });
+  const me = await fetch(`${base}/api/stripwolf/v1/users/me`, { headers: { 'X-API-Key': result.apiKey } });
   assert.equal(me.status, 200);
   // a second redeem is refused like an unknown code
   const again = await fetch(`${base}/api/stripwolf/v1/pairing/redeem`, {
@@ -1105,7 +1105,7 @@ step('pairing', async (state) => {
   await row.getByRole('button', { name: /Delete/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: /Delete|OK|Confirm/ }).click();
   await row.waitFor({ state: 'detached' });
-  const revoked = await fetch(`${base}/api/v2/users/me`, { headers: { 'X-API-Key': result.apiKey } });
+  const revoked = await fetch(`${base}/api/stripwolf/v1/users/me`, { headers: { 'X-API-Key': result.apiKey } });
   assert.equal(revoked.status, 401);
 });
 
@@ -1211,20 +1211,20 @@ step('restricted-user', async (state) => {
   await page.fill('#lib-name', 'Kids');
   await page.fill('#lib-root', kidsRoot);
   const [created] = await Promise.all([
-    page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
+    page.waitForResponse((r) => r.url().endsWith('/api/stripwolf/v1/libraries') && r.request().method() === 'POST'),
     page.getByRole('button', { name: 'Create' }).click(),
   ]);
   const kidsLibrary = state.kidsLibrary = (await created.json()).id;
   await waitFor(async () => {
-    const books = (await api(page, 'GET', `/api/v1/books?library_id=${kidsLibrary}&unpaged=true`)).json?.content ?? [];
+    const books = (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${kidsLibrary}&unpaged=true`)).json?.content ?? [];
     return books.length === 2 && books.every((b) => b.media.status === 'READY');
   }, 'the kids scan', 60000);
   await page.reload();
   await page.locator('table, .library-list, #main').getByText('Kids').first().waitFor();
   await shot(page, 'admin-libraries');
   // the series poster next to the books became the selected SIDECAR cover
-  const littleWolf = (await api(page, 'GET', `/api/v1/series?library_id=${kidsLibrary}&unpaged=true`)).json.content[0];
-  const posters = (await api(page, 'GET', `/api/v1/series/${littleWolf.id}/thumbnails`)).json;
+  const littleWolf = (await api(page, 'GET', `/api/stripwolf/v1/series?library_id=${kidsLibrary}&unpaged=true`)).json.content[0];
+  const posters = (await api(page, 'GET', `/api/stripwolf/v1/series/${littleWolf.id}/thumbnails`)).json;
   assert.deepEqual(posters.map((t) => [t.type, t.selected]), [['SIDECAR', true]], JSON.stringify(posters));
 
   await page.goto('/admin/users');
@@ -1250,19 +1250,19 @@ step('restricted-user', async (state) => {
   const nav = await kidPage.locator('#nav').textContent();
   assert.ok(nav.includes('Kids') && !nav.includes('Comics'), nav);
   assert.ok(!nav.includes('Manage libraries'), 'no admin links: ' + nav);
-  const libs = (await api(kidPage, 'GET', '/api/v1/libraries')).json.map((l) => l.name);
+  const libs = (await api(kidPage, 'GET', '/api/stripwolf/v1/libraries')).json.map((l) => l.name);
   assert.deepEqual(libs, ['Kids']);
   const kites = state.kitesBooks[0];
-  const undo = allow(404, new RegExp(`^/api/v1/books/${kites.id}`));
+  const undo = allow(404, new RegExp(`^/api/stripwolf/v1/books/${kites.id}`));
   const undo403 = allow(403, /^\/api\/v2\/users$/);
-  assert.equal((await api(kidPage, 'GET', `/api/v1/books/${kites.id}`)).status, 404);
-  assert.equal((await api(kidPage, 'GET', `/api/v1/books/${kites.id}/pages/1`)).status, 404);
-  assert.equal((await api(kidPage, 'GET', '/api/v2/users')).status, 403);
+  assert.equal((await api(kidPage, 'GET', `/api/stripwolf/v1/books/${kites.id}`)).status, 404);
+  assert.equal((await api(kidPage, 'GET', `/api/stripwolf/v1/books/${kites.id}/pages/1`)).status, 404);
+  assert.equal((await api(kidPage, 'GET', '/api/stripwolf/v1/users')).status, 403);
   await kidPage.goto(`/book/${kites.id}`);
   await kidPage.getByText(/does not exist/).first().waitFor();
   undo(); undo403();
   // the child can read their own books
-  const little = (await api(kidPage, 'GET', '/api/v1/books?unpaged=true')).json.content;
+  const little = (await api(kidPage, 'GET', '/api/stripwolf/v1/books?unpaged=true')).json.content;
   assert.equal(little.length, 2);
   // without FILE_DOWNLOAD the book page offers no download (the server would answer 403)
   await kidPage.goto(`/book/${little[0].id}`);
@@ -1340,7 +1340,7 @@ step('uploads', async (state) => {
   await page.fill('#lib-root', uploadRoot);
   await page.getByLabel('Root is writable').check();
   const [created] = await Promise.all([
-    page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
+    page.waitForResponse((r) => r.url().endsWith('/api/stripwolf/v1/libraries') && r.request().method() === 'POST'),
     page.getByRole('button', { name: 'Create' }).click(),
   ]);
   assert.equal(created.status(), 200);
@@ -1403,7 +1403,7 @@ step('uploads', async (state) => {
   const href = await bigItem.getByRole('link', { name: 'Open book' }).getAttribute('href');
   const bookId = href.split('/').pop();
   const book = await waitFor(async () => {
-    const b = (await api(page, 'GET', `/api/v1/books/${bookId}`)).json;
+    const b = (await api(page, 'GET', `/api/stripwolf/v1/books/${bookId}`)).json;
     return b?.media?.status === 'READY' && b;
   }, 'the uploaded book analyzed', 60000);
   assert.equal(book.libraryId, uploads.id);
@@ -1429,7 +1429,7 @@ step('uploads', async (state) => {
   const replacingId = (await replacingLink.getAttribute('href')).split('/').pop();
   assert.notEqual(replacingId, bookId, 'a replacement is a new book');
   const replacing = await waitFor(async () => {
-    const b = (await api(page, 'GET', `/api/v1/books/${replacingId}`)).json;
+    const b = (await api(page, 'GET', `/api/stripwolf/v1/books/${replacingId}`)).json;
     return b?.media?.status === 'READY' && b.media.pagesCount === 4 && b;
   }, 'the replacement analyzed', 60000);
   assert.equal(replacing.seriesId, book.seriesId, 'in the original\'s series');
@@ -1454,7 +1454,7 @@ step('uploads', async (state) => {
   // supersede a book of the read-only library: the original stays on disk and is hidden while the replacement exists
   const kites = (await booksOf(page, state.kitesBooks[0].seriesId));
   const original = kites[1];
-  const originalFile = (await api(page, 'GET', `/api/stripwolf/v1/books/${original.id}/file`)).json;
+  const originalFile = (await api(page, 'GET', `/api/stripwolf/v1/books/${original.id}/file-state`)).json;
   assert.equal(originalFile.writable, false);
   assert.equal(originalFile.canDelete, false);
   await page.goto(`/book/${original.id}`);
@@ -1487,8 +1487,8 @@ step('uploads', async (state) => {
   await page.getByRole('dialog').getByText('cannot be undone').waitFor();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete file' }).click();
   await page.waitForURL(`**/libraries/${uploads.id}`);
-  const undo404 = allow(404, new RegExp(`^/api/v1/books/${bookId}$`));
-  assert.equal((await api(page, 'GET', `/api/v1/books/${bookId}`)).status, 404);
+  const undo404 = allow(404, new RegExp(`^/api/stripwolf/v1/books/${bookId}$`));
+  assert.equal((await api(page, 'GET', `/api/stripwolf/v1/books/${bookId}`)).status, 404);
   undo404();
   assert.ok(!fs.existsSync(path.join(uploadRoot, 'E2E Uploads')), 'the file and its empty folder are gone');
   // the original read-only file was never touched
@@ -1537,20 +1537,20 @@ step('documents', async (state) => {
   const convertSwitch = page.getByRole('dialog').getByTestId('convert-switch');
   assert.equal(await convertSwitch.isChecked(), false);
   const [created] = await Promise.all([
-    page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
+    page.waitForResponse((r) => r.url().endsWith('/api/stripwolf/v1/libraries') && r.request().method() === 'POST'),
     page.getByRole('button', { name: 'Create' }).click(),
   ]);
   assert.equal(created.status(), 200);
   const library = state.docsLibrary = (await created.json()).id;
   // text books are not part of the catalogue: only the comic PDF and the comic EPUB are listed
   const comics = await waitFor(async () => {
-    const r = await api(page, 'GET', `/api/v1/books?library_id=${library}&unpaged=true`);
+    const r = await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${library}&unpaged=true`);
     const list = r.json?.content ?? [];
     const ignored = (await api(page, 'GET', `/api/stripwolf/v1/ignored?library_id=${library}&reason=TEXT_BOOK`)).json?.content ?? [];
     return list.length === 2 && ignored.length === 2 && list.every((b) => !['UNKNOWN', 'OUTDATED'].includes(b.media.status)) && list;
   }, 'the document scan', 60000);
   assert.deepEqual(comics.map((b) => b.name).sort(), ['Paper Planes 01', 'Paper Planes 02']);
-  const search = (await api(page, 'POST', '/api/v1/books/list', { fullTextSearch: 'Night Train' })).json;
+  const search = (await api(page, 'POST', '/api/stripwolf/v1/books/list', { fullTextSearch: 'Night Train' })).json;
   assert.equal(search.content.length, 0, 'an ignored text book is not found by search');
 
   // the Ignored files page lists them; "Treat as comic" brings them into the catalogue
@@ -1582,7 +1582,7 @@ step('documents', async (state) => {
   await guideRow.getByTestId('include').click();
   await guideRow.getByText('Treated as comic').waitFor();
   const books = await waitFor(async () => {
-    const list = (await api(page, 'GET', `/api/v1/books?library_id=${library}&unpaged=true`)).json?.content ?? [];
+    const list = (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${library}&unpaged=true`)).json?.content ?? [];
     return list.length === 4 && list;
   }, 'the included text books');
   assert.ok(books.some((b) => b.id === novelId));
@@ -1611,7 +1611,7 @@ step('documents', async (state) => {
   await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'PDF page 2 image');
   await shot(page, 'reader-pdf');
   const firstPage = await page.evaluate(async (id) => {
-    const r = await fetch(`/api/v1/books/${id}/pages/1`);
+    const r = await fetch(`/api/stripwolf/v1/books/${id}/pages/1`);
     return { status: r.status, type: r.headers.get('content-type'), size: (await r.arrayBuffer()).byteLength };
   }, pdf.id);
   assert.equal(firstPage.status, 200);
@@ -1650,8 +1650,8 @@ step('documents', async (state) => {
     await row.getByTestId('undo').click();
     await row.getByText('Text book').waitFor();
   }
-  await waitFor(async () => (await api(page, 'GET', `/api/v1/books?library_id=${library}&unpaged=true`)).json.content.length === 2, 'the text books gone again');
-  const undo404 = allow(404, new RegExp(`^/api/v1/books/${novel.id}$`));
+  await waitFor(async () => (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${library}&unpaged=true`)).json.content.length === 2, 'the text books gone again');
+  const undo404 = allow(404, new RegExp(`^/api/stripwolf/v1/books/${novel.id}$`));
   await page.goto('/');
   await page.waitForTimeout(200);
   undo404();
@@ -1674,7 +1674,7 @@ step('documents', async (state) => {
   assert.ok(zipEntry(cbz, '0001.jpg').length > 1000, 'pages are named in order');
   // the Komga download still sends the original PDF
   const original = await page.evaluate(async (id) => {
-    const r = await fetch(`/api/v1/books/${id}/file`);
+    const r = await fetch(`/api/stripwolf/v1/books/${id}/file`);
     const bytes = new Uint8Array(await r.arrayBuffer());
     return { status: r.status, size: bytes.length, head: String.fromCharCode(...bytes.slice(0, 5)) };
   }, pdf.id);
@@ -1701,7 +1701,7 @@ step('conversions', async (state) => {
   assert.equal(overview.notPreConverted, 0);
   assert.deepEqual(overview.failures, []);
   for (const name of ['Paper Planes 01', 'Paper Planes 02']) {
-    const book = (await api(page, 'GET', `/api/v1/books?library_id=${state.docsLibrary}&unpaged=true`)).json.content.find((b) => b.name === name);
+    const book = (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${state.docsLibrary}&unpaged=true`)).json.content.find((b) => b.name === name);
     assert.equal((await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}/conversion`)).json.state, 'ready', name);
   }
   // a text book that cannot be converted is refused by "convert now"
@@ -1738,14 +1738,14 @@ step('solid-archives', async (state) => {
   assert.equal(await dialog.getByTestId('convert-switch').isChecked(), false);
   assert.ok(await dialog.getByTestId('convert-solid-switch').isChecked(), 'solid archives are converted by default');
   const [created] = await Promise.all([
-    page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
+    page.waitForResponse((r) => r.url().endsWith('/api/stripwolf/v1/libraries') && r.request().method() === 'POST'),
     dialog.getByRole('button', { name: 'Create' }).click(),
   ]);
   assert.equal(created.status(), 200);
   const library = (await created.json()).id;
   assert.equal((await created.json()).convertSolidArchives, true);
   const books = await waitFor(async () => {
-    const list = (await api(page, 'GET', `/api/v1/books?library_id=${library}&unpaged=true`)).json?.content ?? [];
+    const list = (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${library}&unpaged=true`)).json?.content ?? [];
     return list.length === 2 && list.every((b) => b.media.status === 'READY') && list;
   }, 'the solid archive scan', 60000);
   assert.ok(books.every((b) => b.media.solid === true), 'both archives are solid');
@@ -1785,7 +1785,7 @@ step('library-convert', async (state) => {
   // the read-only Documents library gets a write folder: the CBZs are stored there for the same books, which stay where they are
   await page.goto('/admin/libraries');
   const panel = page.locator('section.panel', { has: page.getByRole('heading', { name: 'Documents' }) });
-  const before = (await api(page, 'GET', `/api/v1/books?library_id=${state.docsLibrary}&unpaged=true`)).json.content
+  const before = (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${state.docsLibrary}&unpaged=true`)).json.content
     .filter((b) => b.name.startsWith('Paper Planes'));
   assert.equal(before.length, 2);
   await panel.getByRole('button', { name: 'Edit' }).click();
@@ -1798,7 +1798,7 @@ step('library-convert', async (state) => {
   await shot(page, 'library-convert');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await dialog.waitFor({ state: 'detached' });
-  const library = (await api(page, 'GET', `/api/v1/libraries/${state.docsLibrary}`)).json;
+  const library = (await api(page, 'GET', `/api/stripwolf/v1/libraries/${state.docsLibrary}`)).json;
   assert.equal(library.convertToCbz, true);
   assert.equal(library.writable, false);
   assert.equal(library.writePath, docsWriteRoot);
@@ -1811,22 +1811,22 @@ step('library-convert', async (state) => {
   await waitFor(async () => fs.existsSync(stored('Paper Planes 01.pdf.cbz')) && fs.existsSync(stored('Paper Planes 02.epub.cbz')),
     'the library conversion', 120000);
   const pdf = before.find((b) => b.name === 'Paper Planes 01');
-  await waitFor(async () => (await api(page, 'GET', `/api/stripwolf/v1/books/${pdf.id}/file`)).json?.converted === true, 'the stored CBZ recorded', 30000);
+  await waitFor(async () => (await api(page, 'GET', `/api/stripwolf/v1/books/${pdf.id}/file-state`)).json?.converted === true, 'the stored CBZ recorded', 30000);
   assert.ok(fs.existsSync(path.join(docsRoot, 'Paper Planes', 'Paper Planes 01.pdf')), 'the original stays');
-  const after = (await api(page, 'GET', `/api/v1/books?library_id=${state.docsLibrary}&unpaged=true`)).json.content
+  const after = (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${state.docsLibrary}&unpaged=true`)).json.content
     .filter((b) => b.name.startsWith('Paper Planes'));
   assert.deepEqual(after.map((b) => b.id).sort(), before.map((b) => b.id).sort(), 'the same books, no copies');
-  const uploads = (await api(page, 'GET', `/api/v1/books?library_id=${state.uploadsLibrary}&unpaged=true`)).json.content;
+  const uploads = (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${state.uploadsLibrary}&unpaged=true`)).json.content;
   assert.ok(!uploads.some((b) => b.name.startsWith('Paper Planes')), 'nothing lands in another library');
   await page.goto(`/book/${pdf.id}`);
   await page.getByText("stored it in the library's write folder").waitFor();
   await shot(page, 'book-converted-in-write-folder');
   // a rescan converts nothing twice
   const mtime = fs.statSync(stored('Paper Planes 01.pdf.cbz')).mtimeMs;
-  await api(page, 'POST', `/api/v1/libraries/${state.docsLibrary}/scan`);
+  await api(page, 'POST', `/api/stripwolf/v1/libraries/${state.docsLibrary}/scan`);
   await page.waitForTimeout(3000);
   assert.equal(fs.statSync(stored('Paper Planes 01.pdf.cbz')).mtimeMs, mtime);
-  const again = (await api(page, 'GET', `/api/v1/books?library_id=${state.docsLibrary}&unpaged=true`)).json.content
+  const again = (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${state.docsLibrary}&unpaged=true`)).json.content
     .filter((b) => b.name.startsWith('Paper Planes'));
   assert.deepEqual(again.map((b) => b.id).sort(), before.map((b) => b.id).sort());
 });
@@ -1834,13 +1834,13 @@ step('library-convert', async (state) => {
 step('live-updates', async (state) => {
   // a book that appears during a session shows up without a reload: for the admin and for the child who may see the library
   const page = state.page;
-  const series = (await api(page, 'GET', `/api/v1/series?library_id=${state.kidsLibrary}&unpaged=true`)).json.content[0];
+  const series = (await api(page, 'GET', `/api/stripwolf/v1/series?library_id=${state.kidsLibrary}&unpaged=true`)).json.content[0];
   const books = 'section[aria-labelledby=books-head] .card:not([aria-hidden])';
   const opened = [];
   const kidPage = await newPage(state.browser, 'kid-live');
   await signIn(kidPage, reader);
   for (const p of [page, kidPage]) {
-    const stream = p.waitForResponse((r) => r.url().endsWith('/sse/v1/events') && r.status() === 200);
+    const stream = p.waitForResponse((r) => r.url().endsWith('/api/stripwolf/v1/events') && r.status() === 200);
     await p.goto(`/series/${series.id}`);
     await stream;
     await p.locator(books).nth(1).waitFor();
@@ -1851,7 +1851,7 @@ step('live-updates', async (state) => {
   const file = path.join(kidsRoot, 'Little Wolf', 'Little Wolf 03.cbz');
   fs.copyFileSync(path.join(kidsRoot, 'Little Wolf', 'Little Wolf 02.cbz'), file);
   const started = Date.now();
-  assert.equal((await api(page, 'POST', `/api/v1/libraries/${state.kidsLibrary}/scan`)).status, 202);
+  assert.equal((await api(page, 'POST', `/api/stripwolf/v1/libraries/${state.kidsLibrary}/scan`)).status, 202);
   for (const p of opened) {
     await waitFor(async () => (await p.locator(books).count()) === 3, 'the new book on the open series page', 30000);
     assert.equal(await p.evaluate(() => window.__noReload), true, 'the page was not reloaded');
@@ -1861,9 +1861,9 @@ step('live-updates', async (state) => {
   await shot(page, 'live-update');
   // and gone again when the file goes and the trash is emptied (a scan only marks the book deleted, as Komga)
   fs.unlinkSync(file);
-  await api(page, 'POST', `/api/v1/libraries/${state.kidsLibrary}/scan`);
-  await waitFor(async () => (await api(page, 'GET', `/api/v1/series/${series.id}/books?unpaged=true`)).json.content.some((b) => b.deleted), 'the book marked deleted');
-  await api(page, 'POST', `/api/v1/libraries/${state.kidsLibrary}/empty-trash`);
+  await api(page, 'POST', `/api/stripwolf/v1/libraries/${state.kidsLibrary}/scan`);
+  await waitFor(async () => (await api(page, 'GET', `/api/stripwolf/v1/series/${series.id}/books?unpaged=true`)).json.content.some((b) => b.deleted), 'the book marked deleted');
+  await api(page, 'POST', `/api/stripwolf/v1/libraries/${state.kidsLibrary}/empty-trash`);
   await waitFor(async () => (await page.locator(books).count()) === 2, 'the removed book gone from the open series page', 30000);
   await kidPage.context().close();
 });
@@ -1883,12 +1883,12 @@ step('watch-for-changes', async (state) => {
   await watch.check();
   await dialog.getByTestId('watch-settle').fill('2');
   const [saved] = await Promise.all([
-    page.waitForResponse((r) => r.url().endsWith(`/api/v1/libraries/${state.kidsLibrary}`) && r.request().method() === 'PATCH'),
+    page.waitForResponse((r) => r.url().endsWith(`/api/stripwolf/v1/libraries/${state.kidsLibrary}`) && r.request().method() === 'PATCH'),
     dialog.getByRole('button', { name: 'Save' }).click(),
   ]);
   assert.equal(saved.status(), 204);
   await card.getByTestId('library-watch').getByText('On, imports changes after 2 s of quiet').waitFor();
-  const library = (await api(page, 'GET', `/api/v1/libraries/${state.kidsLibrary}`)).json;
+  const library = (await api(page, 'GET', `/api/stripwolf/v1/libraries/${state.kidsLibrary}`)).json;
   assert.equal(library.watchForChanges, true);
   assert.equal(library.watchSettleSeconds, 2);
   // saving queued a scan; let it end (and the watcher restart with the new settle time)
@@ -1896,7 +1896,7 @@ step('watch-for-changes', async (state) => {
   await page.waitForTimeout(1500);
 
   const byUrl = async (file) => {
-    const books = (await api(page, 'GET', `/api/v1/books?library_id=${state.kidsLibrary}&unpaged=true`)).json.content;
+    const books = (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${state.kidsLibrary}&unpaged=true`)).json.content;
     return books.find((b) => b.url === file);
   };
   // a new series folder copied in (first under a temporary name, as copy tools do): no "Scan" pressed
@@ -1914,7 +1914,7 @@ step('watch-for-changes', async (state) => {
   timings.watchImportMs = Date.now() - copied;
   assert.ok(timings.watchImportMs >= 1800, `imported after ${timings.watchImportMs} ms, before the settle time`);
   // a series of its own (named after the folder; its title comes from the book's ComicInfo)
-  assert.equal((await api(page, 'GET', `/api/v1/series/${added.seriesId}`)).json.name, 'Wolf Pack');
+  assert.equal((await api(page, 'GET', `/api/stripwolf/v1/series/${added.seriesId}`)).json.name, 'Wolf Pack');
   // the scan of the changed folder is tracked like a scan
   const progress = (await api(page, 'GET', '/api/stripwolf/v1/tasks/progress')).json.scans.find((s) => s.libraryId === state.kidsLibrary);
   assert.equal(progress.kind, 'CHANGES', JSON.stringify(progress));
@@ -1931,7 +1931,7 @@ step('watch-for-changes', async (state) => {
   // deleting the folder removes the book and the series
   fs.rmSync(folder, { recursive: true });
   await waitFor(async () => (await byUrl(renamed))?.deleted === true, 'the deleted book marked deleted', 30000);
-  await api(page, 'POST', `/api/v1/libraries/${state.kidsLibrary}/empty-trash`);
+  await api(page, 'POST', `/api/stripwolf/v1/libraries/${state.kidsLibrary}/empty-trash`);
   await waitFor(async () => (await byUrl(renamed)) === undefined, 'the trash emptied');
 });
 
@@ -1967,13 +1967,13 @@ step('scan-progress', async (state) => {
   let reading = true;
   const readLoop = (async () => {
     while (reading) {
-      await api(kidPage, 'GET', '/api/v1/books?size=1').catch(() => {});
+      await api(kidPage, 'GET', '/api/stripwolf/v1/books?size=1').catch(() => {});
       await kidPage.waitForTimeout(150).catch(() => {});
     }
   })();
   try {
     // into the conversion cache (not the writable library of the upload steps)
-    const created = await api(page, 'POST', '/api/v1/libraries', { name: 'Bulk', root: bulkRoot, convertToCbz: false });
+    const created = await api(page, 'POST', '/api/stripwolf/v1/libraries', { name: 'Bulk', root: bulkRoot, convertToCbz: false });
     assert.equal(created.status, 200);
     state.bulkLibrary = created.json.id;
     await page.locator('#main').getByRole('link', { name: 'Bulk' }).waitFor();
@@ -2036,7 +2036,7 @@ step('scan-progress', async (state) => {
   await page.getByRole('heading', { name: 'Manage libraries' }).waitFor();
 
   await kidPage.context().close();
-  assert.equal((await api(page, 'DELETE', `/api/v1/libraries/${state.bulkLibrary}`)).status, 204);
+  assert.equal((await api(page, 'DELETE', `/api/stripwolf/v1/libraries/${state.bulkLibrary}`)).status, 204);
   fs.rmSync(bulkRoot, { recursive: true, force: true });
 });
 
@@ -2058,7 +2058,7 @@ step('barcodes-and-duplicates', async (state) => {
     await convertSwitch.uncheck();
   }
   const [created] = await Promise.all([
-    page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
+    page.waitForResponse((r) => r.url().endsWith('/api/stripwolf/v1/libraries') && r.request().method() === 'POST'),
     dialog.getByRole('button', { name: 'Create' }).click(),
   ]);
   assert.equal(created.status(), 200);
@@ -2067,7 +2067,7 @@ step('barcodes-and-duplicates', async (state) => {
 
   // the background search runs after the scan: the original and its copy get the ISBN from the barcode
   const books = await waitFor(async () => {
-    const list = (await api(page, 'GET', `/api/v1/books?library_id=${library}&unpaged=true`)).json?.content ?? [];
+    const list = (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${library}&unpaged=true`)).json?.content ?? [];
     const copies = list.filter((b) => b.name.startsWith('Back Covers 001'));
     return list.length === 4 && copies.length === 2 && copies.every((b) => b.metadata.isbn === BARCODE_ISBN) && list;
   }, 'the ISBNs read from the back covers', 60000);
@@ -2128,7 +2128,7 @@ step('barcodes-and-duplicates', async (state) => {
   await page.getByTestId('duplicates-link').click();
   await page.waitForURL(/admin\/duplicates$/);
   await page.getByRole('heading', { name: 'Duplicates' }).waitFor();
-  assert.equal((await api(page, 'DELETE', `/api/v1/libraries/${library}`)).status, 204);
+  assert.equal((await api(page, 'DELETE', `/api/stripwolf/v1/libraries/${library}`)).status, 204);
 });
 
 const imprintRoot = path.join(path.dirname(path.resolve(libraryRoot)), 'imprints');
@@ -2153,7 +2153,7 @@ step('ocr-imprint-isbn', async (state) => {
   await ocr.scrollIntoViewIfNeeded();
   await shot(page, 'library-editor-ocr');
   const [created] = await Promise.all([
-    page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
+    page.waitForResponse((r) => r.url().endsWith('/api/stripwolf/v1/libraries') && r.request().method() === 'POST'),
     dialog.getByRole('button', { name: 'Create' }).click(),
   ]);
   assert.equal(created.status(), 200);
@@ -2162,7 +2162,7 @@ step('ocr-imprint-isbn', async (state) => {
 
   // after the scan and the barcode search, the imprint page is read
   const books = await waitFor(async () => {
-    const list = (await api(page, 'GET', `/api/v1/books?library_id=${library}&unpaged=true`)).json?.content ?? [];
+    const list = (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${library}&unpaged=true`)).json?.content ?? [];
     return list.length === 2 && list.some((b) => b.metadata.isbn === IMPRINT_ISBN) && list;
   }, 'the ISBN read from the imprint page', 90000);
   const byName = Object.fromEntries(books.map((b) => [b.name, b]));
@@ -2192,7 +2192,7 @@ step('ocr-imprint-isbn', async (state) => {
   await page.goto('/books/search?isbnSource=OCR');
   await page.locator('#main').getByText('Harbor Tales 1', { exact: true }).waitFor();
   await shot(page, 'find-books-ocr');
-  assert.equal((await api(page, 'DELETE', `/api/v1/libraries/${library}`)).status, 204);
+  assert.equal((await api(page, 'DELETE', `/api/stripwolf/v1/libraries/${library}`)).status, 204);
 });
 
 step('sign-out', async (state) => {
@@ -2203,6 +2203,6 @@ step('sign-out', async (state) => {
   await page.waitForURL('**/login**');
   // the session is gone on the server, too
   const undo = allow(401, /^\/api\/v1\/libraries$/);
-  assert.equal((await api(page, 'GET', '/api/v1/libraries')).status, 401);
+  assert.equal((await api(page, 'GET', '/api/stripwolf/v1/libraries')).status, 401);
   undo();
 });

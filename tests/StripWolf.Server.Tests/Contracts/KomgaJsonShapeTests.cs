@@ -265,7 +265,7 @@ public class KomgaJsonShapeTests
     [Fact]
     public void Error_claim_and_actuator_bodies()
     {
-        var error = ToJson(new KomgaErrorDto(new DateTimeOffset(2024, 5, 17, 12, 0, 0, TimeSpan.Zero), 404, "Not Found", "", "/api/v1/books/x"), KomgaJsonContext.Default.KomgaErrorDto);
+        var error = ToJson(new KomgaErrorDto(new DateTimeOffset(2024, 5, 17, 12, 0, 0, TimeSpan.Zero), 404, "Not Found", "", "/api/stripwolf/v1/books/x"), KomgaJsonContext.Default.KomgaErrorDto);
         Assert.Equal(["timestamp", "status", "error", "message", "path"], Keys(error));
         Assert.Equal("2024-05-17T12:00:00.000+00:00", error["timestamp"]!.GetValue<string>());
         Assert.Equal("""{"isClaimed":true}""", JsonSerializer.Serialize(new ClaimStatusDto(true), KomgaJsonContext.Default.ClaimStatusDto));

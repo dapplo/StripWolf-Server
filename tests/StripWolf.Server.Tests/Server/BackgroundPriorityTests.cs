@@ -166,14 +166,14 @@ public sealed class BackgroundPriorityTests
             return Task.CompletedTask;
         }, activity);
 
-        foreach (var path in new[] { "/health", "/alive", "/sse/v1/events" })
+        foreach (var path in new[] { "/health", "/alive", "/api/stripwolf/v1/events" })
         {
             await middleware.InvokeAsync(new DefaultHttpContext { Request = { Path = path } });
             Assert.Equal((false, false), (busy, interactive));
         }
         Assert.False(activity.HasPending);
 
-        await middleware.InvokeAsync(new DefaultHttpContext { Request = { Method = "GET", Path = "/api/v1/books/0A/pages/1" } });
+        await middleware.InvokeAsync(new DefaultHttpContext { Request = { Method = "GET", Path = "/api/stripwolf/v1/books/0A/pages/1" } });
         Assert.Equal((true, true), (busy, interactive));
         Assert.True(activity.HasPending);
     }
@@ -194,7 +194,7 @@ public sealed class BackgroundPriorityTests
 
         foreach (var method in new[] { "POST", "PATCH", "PUT", "DELETE" })
         {
-            await middleware.InvokeAsync(new DefaultHttpContext { Request = { Method = method, Path = "/api/v1/libraries" } });
+            await middleware.InvokeAsync(new DefaultHttpContext { Request = { Method = method, Path = "/api/stripwolf/v1/libraries" } });
             Assert.Equal((true, false), (busy, interactive));
             Assert.False(activity.IsInteractive);
         }
@@ -202,13 +202,13 @@ public sealed class BackgroundPriorityTests
         Assert.Equal(4, new BackgroundThrottle(activity, clock, 4).Allowed);
 
         // the browser reloading a page after a live update is a read nobody waits for
-        var refresh = new DefaultHttpContext { Request = { Method = "GET", Path = "/api/v1/series/list" } };
+        var refresh = new DefaultHttpContext { Request = { Method = "GET", Path = "/api/stripwolf/v1/series/list" } };
         refresh.Request.Headers["X-StripWolf-Refresh"] = "live";
         await middleware.InvokeAsync(refresh);
         Assert.Equal((true, false), (busy, interactive));
         Assert.False(activity.IsInteractive);
 
-        await middleware.InvokeAsync(new DefaultHttpContext { Request = { Method = "HEAD", Path = "/api/v1/books/0A/file" } });
+        await middleware.InvokeAsync(new DefaultHttpContext { Request = { Method = "HEAD", Path = "/api/stripwolf/v1/books/0A/file" } });
         Assert.True(activity.IsInteractive);
     }
 

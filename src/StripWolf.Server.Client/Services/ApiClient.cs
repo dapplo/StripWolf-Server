@@ -139,11 +139,11 @@ public sealed class ApiClient(HttpClient http)
 
     // ---------- claim and sign-in ----------
 
-    public Task<ClaimStatusDto> ClaimStatusAsync(CancellationToken ct = default) => GetAsync("api/v1/claim", Json.ClaimStatusDto, ct);
+    public Task<ClaimStatusDto> ClaimStatusAsync(CancellationToken ct = default) => GetAsync("api/stripwolf/v1/claim", Json.ClaimStatusDto, ct);
 
     public async Task<UserDto> ClaimAsync(string email, string password, CancellationToken ct = default)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, "api/v1/claim");
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/stripwolf/v1/claim");
         request.Headers.TryAddWithoutValidation("X-Komga-Email", email);
         request.Headers.TryAddWithoutValidation("X-Komga-Password", password);
         using var response = await http.SendAsync(request, ct);
@@ -154,7 +154,7 @@ public sealed class ApiClient(HttpClient http)
     /// <summary>Signs in with Basic credentials once; the server answers with the session cookie used from then on</summary>
     public async Task<UserDto> SignInAsync(string email, string password, CancellationToken ct = default)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, "api/v2/users/me?remember-me=true");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "api/stripwolf/v1/users/me?remember-me=true");
         request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(email + ":" + password)));
         using var response = await http.SendAsync(request, ct);
         await EnsureSuccessAsync(response, ct, signIn: true);
@@ -164,7 +164,7 @@ public sealed class ApiClient(HttpClient http)
     /// <summary>The current user from the cookie session, null when not signed in (no redirect event)</summary>
     public async Task<UserDto?> MeOrNullAsync(CancellationToken ct = default)
     {
-        using var response = await http.GetAsync("api/v2/users/me", ct);
+        using var response = await http.GetAsync("api/stripwolf/v1/users/me", ct);
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
             return null;
@@ -175,7 +175,7 @@ public sealed class ApiClient(HttpClient http)
 
     public async Task LogoutAsync()
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, "api/logout");
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/stripwolf/v1/logout");
         using var _ = await http.SendAsync(request);
     }
 
@@ -199,127 +199,127 @@ public sealed class ApiClient(HttpClient http)
 
     // ---------- libraries ----------
 
-    public Task<List<LibraryDto>> LibrariesAsync(CancellationToken ct = default) => GetAsync("api/v1/libraries", Json.ListLibraryDto, ct);
+    public Task<List<LibraryDto>> LibrariesAsync(CancellationToken ct = default) => GetAsync("api/stripwolf/v1/libraries", Json.ListLibraryDto, ct);
 
-    public Task<LibraryDto> CreateLibraryAsync(LibraryCreationDto body) => SendAsync(HttpMethod.Post, "api/v1/libraries", body, Json.LibraryCreationDto, Json.LibraryDto);
+    public Task<LibraryDto> CreateLibraryAsync(LibraryCreationDto body) => SendAsync(HttpMethod.Post, "api/stripwolf/v1/libraries", body, Json.LibraryCreationDto, Json.LibraryDto);
 
-    public Task UpdateLibraryAsync(string id, LibraryUpdateDto body) => SendAsync(HttpMethod.Patch, $"api/v1/libraries/{Esc(id)}", body, Json.LibraryUpdateDto);
+    public Task UpdateLibraryAsync(string id, LibraryUpdateDto body) => SendAsync(HttpMethod.Patch, $"api/stripwolf/v1/libraries/{Esc(id)}", body, Json.LibraryUpdateDto);
 
-    public Task DeleteLibraryAsync(string id) => SendAsync(HttpMethod.Delete, $"api/v1/libraries/{Esc(id)}");
+    public Task DeleteLibraryAsync(string id) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/libraries/{Esc(id)}");
 
     /// <summary>action: scan, analyze, refresh-metadata, empty-trash</summary>
     public Task LibraryActionAsync(string id, string action, bool deep = false) =>
-        SendAsync(HttpMethod.Post, $"api/v1/libraries/{Esc(id)}/{action}" + (deep ? "?deep=true" : ""));
+        SendAsync(HttpMethod.Post, $"api/stripwolf/v1/libraries/{Esc(id)}/{action}" + (deep ? "?deep=true" : ""));
 
     // ---------- series ----------
 
     public Task<KomgaPage<SeriesDto>> SeriesListAsync(string searchJson, int page, int size, string? sort, CancellationToken ct = default) =>
-        PostJsonTextAsync($"api/v1/series/list?page={page}&size={size}" + SortQuery(sort), searchJson, Json.KomgaPageSeriesDto, ct);
+        PostJsonTextAsync($"api/stripwolf/v1/series/list?page={page}&size={size}" + SortQuery(sort), searchJson, Json.KomgaPageSeriesDto, ct);
 
     public Task<List<GroupCountDto>> SeriesAlphabeticalGroupsAsync(string searchJson, CancellationToken ct = default) =>
-        PostJsonTextAsync("api/v1/series/list/alphabetical-groups", searchJson, Json.ListGroupCountDto, ct);
+        PostJsonTextAsync("api/stripwolf/v1/series/list/alphabetical-groups", searchJson, Json.ListGroupCountDto, ct);
 
-    public Task<KomgaPage<SeriesDto>> SeriesNewAsync(int size, CancellationToken ct = default) => GetAsync($"api/v1/series/new?size={size}", Json.KomgaPageSeriesDto, ct);
+    public Task<KomgaPage<SeriesDto>> SeriesNewAsync(int size, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/series/new?size={size}", Json.KomgaPageSeriesDto, ct);
 
-    public Task<KomgaPage<SeriesDto>> SeriesUpdatedAsync(int size, CancellationToken ct = default) => GetAsync($"api/v1/series/updated?size={size}", Json.KomgaPageSeriesDto, ct);
+    public Task<KomgaPage<SeriesDto>> SeriesUpdatedAsync(int size, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/series/updated?size={size}", Json.KomgaPageSeriesDto, ct);
 
-    public Task<SeriesDto?> SeriesAsync(string id, CancellationToken ct = default) => GetOrNullAsync($"api/v1/series/{Esc(id)}", Json.SeriesDto, ct);
+    public Task<SeriesDto?> SeriesAsync(string id, CancellationToken ct = default) => GetOrNullAsync($"api/stripwolf/v1/series/{Esc(id)}", Json.SeriesDto, ct);
 
     /// <summary>
-    /// The books of a series as compact rows (StripWolf, <c>series/{id}/books</c>): a tenth of the JSON of the Komga list, whose
+    /// The books of a series as compact rows (StripWolf, <c>series/{id}/book-rows</c>): a tenth of the JSON of the Komga list, whose
     /// parsing took most of the time a long series needed to show (about 1.7 ms per <see cref="BookDto"/> in WebAssembly)
     /// </summary>
     public Task<StripWolf.Server.Contracts.StripWolf.SeriesBookListDto> SeriesBookRowsAsync(string id, CancellationToken ct = default) =>
-        GetAsync($"api/stripwolf/v1/series/{Esc(id)}/books", StripWolfJsonContext.Default.SeriesBookListDto, ct);
+        GetAsync($"api/stripwolf/v1/series/{Esc(id)}/book-rows", StripWolfJsonContext.Default.SeriesBookListDto, ct);
 
-    public Task<List<CollectionDto>> SeriesCollectionsAsync(string id, CancellationToken ct = default) => GetAsync($"api/v1/series/{Esc(id)}/collections", Json.ListCollectionDto, ct);
+    public Task<List<CollectionDto>> SeriesCollectionsAsync(string id, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/series/{Esc(id)}/collections", Json.ListCollectionDto, ct);
 
-    public Task MarkSeriesAsync(string id, bool read) => SendAsync(read ? HttpMethod.Post : HttpMethod.Delete, $"api/v1/series/{Esc(id)}/read-progress");
+    public Task MarkSeriesAsync(string id, bool read) => SendAsync(read ? HttpMethod.Post : HttpMethod.Delete, $"api/stripwolf/v1/series/{Esc(id)}/read-progress");
 
-    public Task PatchSeriesMetadataAsync(string id, SeriesMetadataUpdateDto body) => SendAsync(HttpMethod.Patch, $"api/v1/series/{Esc(id)}/metadata", body, Json.SeriesMetadataUpdateDto);
+    public Task PatchSeriesMetadataAsync(string id, SeriesMetadataUpdateDto body) => SendAsync(HttpMethod.Patch, $"api/stripwolf/v1/series/{Esc(id)}/metadata", body, Json.SeriesMetadataUpdateDto);
 
     // ---------- books ----------
 
     public Task<KomgaPage<BookDto>> BooksListAsync(string searchJson, int page, int size, string? sort, CancellationToken ct = default) =>
-        PostJsonTextAsync($"api/v1/books/list?page={page}&size={size}" + SortQuery(sort), searchJson, Json.KomgaPageBookDto, ct);
+        PostJsonTextAsync($"api/stripwolf/v1/books/list?page={page}&size={size}" + SortQuery(sort), searchJson, Json.KomgaPageBookDto, ct);
 
-    public Task<KomgaPage<BookDto>> BooksLatestAsync(int size, CancellationToken ct = default) => GetAsync($"api/v1/books/latest?size={size}", Json.KomgaPageBookDto, ct);
+    public Task<KomgaPage<BookDto>> BooksLatestAsync(int size, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/books/latest?size={size}", Json.KomgaPageBookDto, ct);
 
-    public Task<KomgaPage<BookDto>> BooksOnDeckAsync(int size, CancellationToken ct = default) => GetAsync($"api/v1/books/ondeck?size={size}", Json.KomgaPageBookDto, ct);
+    public Task<KomgaPage<BookDto>> BooksOnDeckAsync(int size, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/books/ondeck?size={size}", Json.KomgaPageBookDto, ct);
 
-    public Task<BookDto?> BookAsync(string id, CancellationToken ct = default) => GetOrNullAsync($"api/v1/books/{Esc(id)}", Json.BookDto, ct);
+    public Task<BookDto?> BookAsync(string id, CancellationToken ct = default) => GetOrNullAsync($"api/stripwolf/v1/books/{Esc(id)}", Json.BookDto, ct);
 
     /// <summary>The previous/next book in the series, or in the read list when <paramref name="readListId"/> is set; null at the ends</summary>
     public Task<BookDto?> SiblingAsync(string bookId, bool next, string? readListId, CancellationToken ct = default) =>
         GetOrNullAsync(readListId is null
-            ? $"api/v1/books/{Esc(bookId)}/{(next ? "next" : "previous")}"
-            : $"api/v1/readlists/{Esc(readListId)}/books/{Esc(bookId)}/{(next ? "next" : "previous")}", Json.BookDto, ct);
+            ? $"api/stripwolf/v1/books/{Esc(bookId)}/{(next ? "next" : "previous")}"
+            : $"api/stripwolf/v1/readlists/{Esc(readListId)}/books/{Esc(bookId)}/{(next ? "next" : "previous")}", Json.BookDto, ct);
 
-    public Task<List<PageDto>> PagesAsync(string id, CancellationToken ct = default) => GetAsync($"api/v1/books/{Esc(id)}/pages", Json.ListPageDto, ct);
+    public Task<List<PageDto>> PagesAsync(string id, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/books/{Esc(id)}/pages", Json.ListPageDto, ct);
 
-    public Task<List<ReadListDto>> BookReadListsAsync(string id, CancellationToken ct = default) => GetAsync($"api/v1/books/{Esc(id)}/readlists", Json.ListReadListDto, ct);
+    public Task<List<ReadListDto>> BookReadListsAsync(string id, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/books/{Esc(id)}/readlists", Json.ListReadListDto, ct);
 
-    public Task MarkBookReadAsync(string id) => SendAsync(HttpMethod.Patch, $"api/v1/books/{Esc(id)}/read-progress", new ReadProgressUpdateDto(null, true), Json.ReadProgressUpdateDto);
+    public Task MarkBookReadAsync(string id) => SendAsync(HttpMethod.Patch, $"api/stripwolf/v1/books/{Esc(id)}/read-progress", new ReadProgressUpdateDto(null, true), Json.ReadProgressUpdateDto);
 
-    public Task MarkBookUnreadAsync(string id) => SendAsync(HttpMethod.Delete, $"api/v1/books/{Esc(id)}/read-progress");
+    public Task MarkBookUnreadAsync(string id) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/books/{Esc(id)}/read-progress");
 
-    public Task PatchBookMetadataAsync(string id, BookMetadataUpdateDto body) => SendAsync(HttpMethod.Patch, $"api/v1/books/{Esc(id)}/metadata", body, Json.BookMetadataUpdateDto);
+    public Task PatchBookMetadataAsync(string id, BookMetadataUpdateDto body) => SendAsync(HttpMethod.Patch, $"api/stripwolf/v1/books/{Esc(id)}/metadata", body, Json.BookMetadataUpdateDto);
 
     // ---------- collections and read lists ----------
 
     public Task<KomgaPage<CollectionDto>> CollectionsAsync(string? search = null, CancellationToken ct = default) =>
-        GetAsync("api/v1/collections?unpaged=true" + (string.IsNullOrWhiteSpace(search) ? "" : "&search=" + Esc(search)), Json.KomgaPageCollectionDto, ct);
+        GetAsync("api/stripwolf/v1/collections?unpaged=true" + (string.IsNullOrWhiteSpace(search) ? "" : "&search=" + Esc(search)), Json.KomgaPageCollectionDto, ct);
 
-    public Task<CollectionDto?> CollectionAsync(string id, CancellationToken ct = default) => GetOrNullAsync($"api/v1/collections/{Esc(id)}", Json.CollectionDto, ct);
+    public Task<CollectionDto?> CollectionAsync(string id, CancellationToken ct = default) => GetOrNullAsync($"api/stripwolf/v1/collections/{Esc(id)}", Json.CollectionDto, ct);
 
-    public Task<KomgaPage<SeriesDto>> CollectionSeriesAsync(string id, CancellationToken ct = default) => GetAsync($"api/v1/collections/{Esc(id)}/series?unpaged=true", Json.KomgaPageSeriesDto, ct);
+    public Task<KomgaPage<SeriesDto>> CollectionSeriesAsync(string id, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/collections/{Esc(id)}/series?unpaged=true", Json.KomgaPageSeriesDto, ct);
 
-    public Task<CollectionDto> CreateCollectionAsync(CollectionCreationDto body) => SendAsync(HttpMethod.Post, "api/v1/collections", body, Json.CollectionCreationDto, Json.CollectionDto);
+    public Task<CollectionDto> CreateCollectionAsync(CollectionCreationDto body) => SendAsync(HttpMethod.Post, "api/stripwolf/v1/collections", body, Json.CollectionCreationDto, Json.CollectionDto);
 
-    public Task UpdateCollectionAsync(string id, CollectionUpdateDto body) => SendAsync(HttpMethod.Patch, $"api/v1/collections/{Esc(id)}", body, Json.CollectionUpdateDto);
+    public Task UpdateCollectionAsync(string id, CollectionUpdateDto body) => SendAsync(HttpMethod.Patch, $"api/stripwolf/v1/collections/{Esc(id)}", body, Json.CollectionUpdateDto);
 
-    public Task DeleteCollectionAsync(string id) => SendAsync(HttpMethod.Delete, $"api/v1/collections/{Esc(id)}");
+    public Task DeleteCollectionAsync(string id) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/collections/{Esc(id)}");
 
     public Task<KomgaPage<ReadListDto>> ReadListsAsync(string? search = null, CancellationToken ct = default) =>
-        GetAsync("api/v1/readlists?unpaged=true" + (string.IsNullOrWhiteSpace(search) ? "" : "&search=" + Esc(search)), Json.KomgaPageReadListDto, ct);
+        GetAsync("api/stripwolf/v1/readlists?unpaged=true" + (string.IsNullOrWhiteSpace(search) ? "" : "&search=" + Esc(search)), Json.KomgaPageReadListDto, ct);
 
-    public Task<ReadListDto?> ReadListAsync(string id, CancellationToken ct = default) => GetOrNullAsync($"api/v1/readlists/{Esc(id)}", Json.ReadListDto, ct);
+    public Task<ReadListDto?> ReadListAsync(string id, CancellationToken ct = default) => GetOrNullAsync($"api/stripwolf/v1/readlists/{Esc(id)}", Json.ReadListDto, ct);
 
-    public Task<KomgaPage<BookDto>> ReadListBooksAsync(string id, CancellationToken ct = default) => GetAsync($"api/v1/readlists/{Esc(id)}/books?unpaged=true", Json.KomgaPageBookDto, ct);
+    public Task<KomgaPage<BookDto>> ReadListBooksAsync(string id, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/readlists/{Esc(id)}/books?unpaged=true", Json.KomgaPageBookDto, ct);
 
-    public Task<ReadListDto> CreateReadListAsync(ReadListCreationDto body) => SendAsync(HttpMethod.Post, "api/v1/readlists", body, Json.ReadListCreationDto, Json.ReadListDto);
+    public Task<ReadListDto> CreateReadListAsync(ReadListCreationDto body) => SendAsync(HttpMethod.Post, "api/stripwolf/v1/readlists", body, Json.ReadListCreationDto, Json.ReadListDto);
 
-    public Task UpdateReadListAsync(string id, ReadListUpdateDto body) => SendAsync(HttpMethod.Patch, $"api/v1/readlists/{Esc(id)}", body, Json.ReadListUpdateDto);
+    public Task UpdateReadListAsync(string id, ReadListUpdateDto body) => SendAsync(HttpMethod.Patch, $"api/stripwolf/v1/readlists/{Esc(id)}", body, Json.ReadListUpdateDto);
 
-    public Task DeleteReadListAsync(string id) => SendAsync(HttpMethod.Delete, $"api/v1/readlists/{Esc(id)}");
+    public Task DeleteReadListAsync(string id) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/readlists/{Esc(id)}");
 
     // ---------- referential ----------
 
     /// <summary>kind: genres, tags/series, publishers, languages, age-ratings</summary>
     public Task<List<string>> ReferentialAsync(string kind, string? libraryId, CancellationToken ct = default) =>
-        GetAsync($"api/v1/{kind}" + (libraryId is null ? "" : "?library_id=" + Esc(libraryId)), Json.ListString, ct);
+        GetAsync($"api/stripwolf/v1/{kind}" + (libraryId is null ? "" : "?library_id=" + Esc(libraryId)), Json.ListString, ct);
 
     // ---------- users, account, server ----------
 
-    public Task<List<UserDto>> UsersAsync(CancellationToken ct = default) => GetAsync("api/v2/users", Json.ListUserDto, ct);
+    public Task<List<UserDto>> UsersAsync(CancellationToken ct = default) => GetAsync("api/stripwolf/v1/users", Json.ListUserDto, ct);
 
-    public Task<UserDto> CreateUserAsync(UserCreationDto body) => SendAsync(HttpMethod.Post, "api/v2/users", body, Json.UserCreationDto, Json.UserDto);
+    public Task<UserDto> CreateUserAsync(UserCreationDto body) => SendAsync(HttpMethod.Post, "api/stripwolf/v1/users", body, Json.UserCreationDto, Json.UserDto);
 
-    public Task UpdateUserAsync(string id, UserUpdateDto body) => SendAsync(HttpMethod.Patch, $"api/v2/users/{Esc(id)}", body, Json.UserUpdateDto);
+    public Task UpdateUserAsync(string id, UserUpdateDto body) => SendAsync(HttpMethod.Patch, $"api/stripwolf/v1/users/{Esc(id)}", body, Json.UserUpdateDto);
 
-    public Task DeleteUserAsync(string id) => SendAsync(HttpMethod.Delete, $"api/v2/users/{Esc(id)}");
+    public Task DeleteUserAsync(string id) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/users/{Esc(id)}");
 
     /// <summary>userId null: the caller's own password</summary>
     public Task ChangePasswordAsync(string? userId, string password) =>
-        SendAsync(HttpMethod.Patch, userId is null ? "api/v2/users/me/password" : $"api/v2/users/{Esc(userId)}/password", new PasswordUpdateDto(password), Json.PasswordUpdateDto);
+        SendAsync(HttpMethod.Patch, userId is null ? "api/stripwolf/v1/users/me/password" : $"api/stripwolf/v1/users/{Esc(userId)}/password", new PasswordUpdateDto(password), Json.PasswordUpdateDto);
 
-    public Task<List<ApiKeyDto>> ApiKeysAsync(CancellationToken ct = default) => GetAsync("api/v2/users/me/api-keys", Json.ListApiKeyDto, ct);
+    public Task<List<ApiKeyDto>> ApiKeysAsync(CancellationToken ct = default) => GetAsync("api/stripwolf/v1/users/me/api-keys", Json.ListApiKeyDto, ct);
 
-    public Task<ApiKeyDto> CreateApiKeyAsync(string comment) => SendAsync(HttpMethod.Post, "api/v2/users/me/api-keys", new ApiKeyRequestDto(comment), Json.ApiKeyRequestDto, Json.ApiKeyDto);
+    public Task<ApiKeyDto> CreateApiKeyAsync(string comment) => SendAsync(HttpMethod.Post, "api/stripwolf/v1/users/me/api-keys", new ApiKeyRequestDto(comment), Json.ApiKeyRequestDto, Json.ApiKeyDto);
 
-    public Task DeleteApiKeyAsync(string id) => SendAsync(HttpMethod.Delete, $"api/v2/users/me/api-keys/{Esc(id)}");
+    public Task DeleteApiKeyAsync(string id) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/users/me/api-keys/{Esc(id)}");
 
-    public Task<ActuatorInfoDto> ServerInfoAsync(CancellationToken ct = default) => GetAsync("api/v1/actuator/info", Json.ActuatorInfoDto, ct);
+    public Task<ActuatorInfoDto> ServerInfoAsync(CancellationToken ct = default) => GetAsync("api/stripwolf/v1/actuator/info", Json.ActuatorInfoDto, ct);
 
     public Task<StripWolf.Server.Contracts.StripWolf.CapabilitiesDto?> CapabilitiesAsync(CancellationToken ct = default) =>
         GetOrNullAsync("api/stripwolf/v1/capabilities", StripWolfJsonContext.Default.CapabilitiesDto, ct);
@@ -357,7 +357,7 @@ public sealed class ApiClient(HttpClient http)
     {
         try
         {
-            return await GetOrNullAsync($"api/stripwolf/v1/books/{Esc(bookId)}/file", Sw.BookFileStateDto, ct);
+            return await GetOrNullAsync($"api/stripwolf/v1/books/{Esc(bookId)}/file-state", Sw.BookFileStateDto, ct);
         }
         catch (ApiException exception) when (exception.Status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
@@ -383,7 +383,7 @@ public sealed class ApiClient(HttpClient http)
     public Task DeleteBookFileAsync(string bookId) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/books/{Esc(bookId)}");
 
     /// <summary>Admins: the books hidden because an upload superseded them</summary>
-    public Task<KomgaPage<BookDto>> SupersededBooksAsync(CancellationToken ct = default) => GetAsync("api/v1/books?superseded=true&unpaged=true", Json.KomgaPageBookDto, ct);
+    public Task<KomgaPage<BookDto>> SupersededBooksAsync(CancellationToken ct = default) => GetAsync("api/stripwolf/v1/books?superseded=true&unpaged=true", Json.KomgaPageBookDto, ct);
 
     // ---------- helpers ----------
 
@@ -507,7 +507,7 @@ public sealed class ApiClient(HttpClient http)
     public Task IgnoreBookAsync(string bookId) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/books/{Esc(bookId)}/ignore");
 
     /// <summary>The original file of a book (admins also reach ignored files)</summary>
-    public static string FileUrl(string bookId) => $"api/v1/books/{Esc(bookId)}/file";
+    public static string FileUrl(string bookId) => $"api/stripwolf/v1/books/{Esc(bookId)}/file";
 
     public static string Esc(string value) => Uri.EscapeDataString(value);
 

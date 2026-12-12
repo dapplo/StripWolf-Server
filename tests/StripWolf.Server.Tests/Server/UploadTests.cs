@@ -52,9 +52,9 @@ public sealed class UploadServer : TestServer, IAsyncLifetime
         TestComics.WriteLibrary(LibraryPath);
         AdminKey = await ClaimAndKeyAsync(this);
         using var admin = WithApiKey(AdminKey);
-        ComicsId = (await JsonAsync(await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Comics", root = LibraryPath })))["id"]!.GetValue<string>();
+        ComicsId = (await JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = LibraryPath })))["id"]!.GetValue<string>();
         // A writable library whose folder does not exist yet: the server creates it
-        UploadsId = (await JsonAsync(await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Uploads", root = UploadsPath, writable = true })))["id"]!.GetValue<string>();
+        UploadsId = (await JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Uploads", root = UploadsPath, writable = true })))["id"]!.GetValue<string>();
 
         (UploaderKey, UploaderId) = await UserAsync(admin, "uploader@example.com", ["UPLOAD", "PAGE_STREAMING", "BOOK_REPLACE"], null);
         (Uploader2Key, _) = await UserAsync(admin, "uploader2@example.com", ["UPLOAD", "BOOK_REPLACE"], null);
@@ -67,19 +67,19 @@ public sealed class UploadServer : TestServer, IAsyncLifetime
     public static async Task<string> ClaimAndKeyAsync(TestServer server)
     {
         using var anonymous = server.Anonymous();
-        using (var claim = new HttpRequestMessage(HttpMethod.Post, "/api/v1/claim"))
+        using (var claim = new HttpRequestMessage(HttpMethod.Post, "/api/stripwolf/v1/claim"))
         {
             claim.Headers.Add("X-Komga-Email", AdminEmail);
             claim.Headers.Add("X-Komga-Password", AdminPassword);
             (await anonymous.SendAsync(claim)).EnsureSuccessStatusCode();
         }
         using var basic = server.WithBasic(AdminEmail, AdminPassword);
-        return (await JsonAsync(await basic.PostAsJsonAsync("/api/v2/users/me/api-keys", new { comment = "admin" })))["key"]!.GetValue<string>();
+        return (await JsonAsync(await basic.PostAsJsonAsync("/api/stripwolf/v1/users/me/api-keys", new { comment = "admin" })))["key"]!.GetValue<string>();
     }
 
     public async Task<(string Key, string Id)> UserAsync(HttpClient admin, string email, string[] roles, string[]? libraries)
     {
-        var id = (await JsonAsync(await admin.PostAsJsonAsync("/api/v2/users", new
+        var id = (await JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/users", new
         {
             email,
             password = "user-password-1",
@@ -87,7 +87,7 @@ public sealed class UploadServer : TestServer, IAsyncLifetime
             sharedLibraries = new { all = libraries is null, libraryIds = libraries ?? [] },
         })))["id"]!.GetValue<string>();
         using var basic = WithBasic(email, "user-password-1");
-        var key = (await JsonAsync(await basic.PostAsJsonAsync("/api/v2/users/me/api-keys", new { comment = "key" })))["key"]!.GetValue<string>();
+        var key = (await JsonAsync(await basic.PostAsJsonAsync("/api/stripwolf/v1/users/me/api-keys", new { comment = "key" })))["key"]!.GetValue<string>();
         return (key, id);
     }
 
@@ -193,19 +193,19 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
     private async Task<JsonNode> BookAsync(string id)
     {
         using var admin = server.Admin();
-        return await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/books/{id}", Ct));
+        return await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{id}", Ct));
     }
 
     private async Task<JsonNode> SeriesNamedAsync(string libraryId, string name)
     {
         using var admin = server.Admin();
-        var page = await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/series?library_id={libraryId}&unpaged=true", Ct));
+        var page = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/series?library_id={libraryId}&unpaged=true", Ct));
         return page["content"]!.AsArray().First(series => series!["name"]!.GetValue<string>() == name)!;
     }
 
     private async Task<List<string>> BookIdsOfSeriesAsync(HttpClient client, string seriesId)
     {
-        var page = await TestServer.JsonAsync(await client.GetAsync($"/api/v1/series/{seriesId}/books?unpaged=true", Ct));
+        var page = await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/series/{seriesId}/books?unpaged=true", Ct));
         return page["content"]!.AsArray().Select(book => book!["id"]!.GetValue<string>()).ToList();
     }
 
@@ -298,7 +298,7 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         Assert.Equal(HttpStatusCode.Created, complete.StatusCode);
         var book = await TestServer.JsonAsync(complete);
         var bookId = book["id"]!.GetValue<string>();
-        Assert.Equal($"/api/v1/books/{bookId}", complete.Headers.Location!.ToString());
+        Assert.Equal($"/api/stripwolf/v1/books/{bookId}", complete.Headers.Location!.ToString());
         Assert.Equal("My Book.cbz", book["url"]!.GetValue<string>()); // non-admins see the file name only
 
         var stored = Path.Combine(server.UploadsPath, "My Series", "My Book.cbz");
@@ -311,7 +311,7 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         Assert.Equal("READY", analyzed["media"]!["status"]!.GetValue<string>());
         Assert.Equal(3, analyzed["media"]!["pagesCount"]!.GetValue<int>());
         Assert.Equal(stored, analyzed["url"]!.GetValue<string>());
-        var file = await TestServer.JsonAsync(await client.GetAsync($"{Base}/books/{bookId}/file", Ct));
+        var file = await TestServer.JsonAsync(await client.GetAsync($"{Base}/books/{bookId}/file-state", Ct));
         Assert.Equal(server.UploaderId, file["uploadedBy"]!.GetValue<string>());
         Assert.True(file["writable"]!.GetValue<bool>());
         Assert.True(file["canDelete"]!.GetValue<bool>());
@@ -516,16 +516,16 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         await server.WaitForIdleAsync();
 
         // What the replacement must take over: a user's progress, an edited title and tags, a read list position
-        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(owner.PatchAsJsonAsync($"/api/v1/books/{a}/read-progress", new { page = 3 }, Ct)));
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(owner.PatchAsJsonAsync($"/api/stripwolf/v1/books/{a}/read-progress", new { page = 3 }, Ct)));
         using var admin = server.Admin();
-        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.PatchAsJsonAsync($"/api/v1/books/{a}/metadata",
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.PatchAsJsonAsync($"/api/stripwolf/v1/books/{a}/metadata",
             new { title = "Edited Title", titleLock = true, tags = new[] { "edited" }, tagsLock = true }, Ct)));
-        var readList = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/v1/readlists",
+        var readList = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/readlists",
             new { name = "Replace Me List", bookIds = new[] { issue2, a } }, Ct)))["id"]!.GetValue<string>();
 
         // Another user with BOOK_REPLACE (not the uploader) may replace it: it never changes the file
         using var other = server.WithApiKey(server.Uploader2Key);
-        var state = await TestServer.JsonAsync(await other.GetAsync($"{Base}/books/{a}/file", Ct));
+        var state = await TestServer.JsonAsync(await other.GetAsync($"{Base}/books/{a}/file-state", Ct));
         Assert.True(state["canReplace"]!.GetValue<bool>());
         Assert.False(state["canDelete"]!.GetValue<bool>());
 
@@ -542,7 +542,7 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         // The replacement takes the original's place; the original is hidden but answers by id
         Assert.Equal([b, issue2], await BookIdsOfSeriesAsync(owner, seriesId));
         Assert.Equal(2, (await SeriesNamedAsync(server.UploadsId, "Replace Me"))["booksCount"]!.GetValue<int>());
-        var replacement = await TestServer.JsonAsync(await owner.GetAsync($"/api/v1/books/{b}", Ct));
+        var replacement = await TestServer.JsonAsync(await owner.GetAsync($"/api/stripwolf/v1/books/{b}", Ct));
         Assert.Equal("Edited Title", replacement["metadata"]!["title"]!.GetValue<string>());
         Assert.True(replacement["metadata"]!["titleLock"]!.GetValue<bool>());
         Assert.Equal(["edited"], replacement["metadata"]!["tags"]!.AsArray().Select(t => t!.GetValue<string>()));
@@ -552,14 +552,14 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         // 3 of 4 pages read; the new file has 2: clamped, not completed
         Assert.Equal(2, replacement["readProgress"]!["page"]!.GetValue<int>());
         Assert.False(replacement["readProgress"]!["completed"]!.GetValue<bool>());
-        var listBooks = await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/readlists/{readList}/books?unpaged=true", Ct));
+        var listBooks = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/readlists/{readList}/books?unpaged=true", Ct));
         Assert.Equal([issue2, b], Ids(listBooks["content"]));
-        Assert.Equal(HttpStatusCode.OK, await StatusOfAsync(owner.GetAsync($"/api/v1/books/{a}", Ct)));
-        Assert.Equal(b, (await TestServer.JsonAsync(await owner.GetAsync($"{Base}/books/{a}/file", Ct)))["supersededBy"]!.GetValue<string>());
-        Assert.Equal(a, (await TestServer.JsonAsync(await owner.GetAsync($"{Base}/books/{b}/file", Ct)))["supersedes"]!.GetValue<string>());
-        Assert.Contains(a, Ids((await TestServer.JsonAsync(await admin.GetAsync("/api/v1/books?superseded=true&unpaged=true", Ct)))["content"]));
+        Assert.Equal(HttpStatusCode.OK, await StatusOfAsync(owner.GetAsync($"/api/stripwolf/v1/books/{a}", Ct)));
+        Assert.Equal(b, (await TestServer.JsonAsync(await owner.GetAsync($"{Base}/books/{a}/file-state", Ct)))["supersededBy"]!.GetValue<string>());
+        Assert.Equal(a, (await TestServer.JsonAsync(await owner.GetAsync($"{Base}/books/{b}/file-state", Ct)))["supersedes"]!.GetValue<string>());
+        Assert.Contains(a, Ids((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/books?superseded=true&unpaged=true", Ct)))["content"]));
         // The hidden book is replaced through its replacement
-        Assert.False((await TestServer.JsonAsync(await owner.GetAsync($"{Base}/books/{a}/file", Ct)))["canReplace"]!.GetValue<bool>());
+        Assert.False((await TestServer.JsonAsync(await owner.GetAsync($"{Base}/books/{a}/file-state", Ct)))["canReplace"]!.GetValue<bool>());
         Assert.Equal(HttpStatusCode.Conflict, await StatusOfAsync(StartAsync(owner, new { replacesBookId = a, fileName = "x.cbz", size = 10 })));
 
         // A chain: B replaced by C hides both A and B
@@ -568,9 +568,9 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         await server.WaitForIdleAsync();
         Assert.Equal([c, issue2], await BookIdsOfSeriesAsync(owner, seriesId));
         Assert.Equal("Edited Title", (await BookAsync(c))["metadata"]!["title"]!.GetValue<string>());
-        Assert.Equal(2, (await TestServer.JsonAsync(await owner.GetAsync($"/api/v1/books/{c}", Ct)))["readProgress"]!["page"]!.GetValue<int>());
-        Assert.Equal([issue2, c], Ids((await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/readlists/{readList}/books?unpaged=true", Ct)))["content"]));
-        var hidden = Ids((await TestServer.JsonAsync(await admin.GetAsync("/api/v1/books?superseded=true&unpaged=true", Ct)))["content"]);
+        Assert.Equal(2, (await TestServer.JsonAsync(await owner.GetAsync($"/api/stripwolf/v1/books/{c}", Ct)))["readProgress"]!["page"]!.GetValue<int>());
+        Assert.Equal([issue2, c], Ids((await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/readlists/{readList}/books?unpaged=true", Ct)))["content"]));
+        var hidden = Ids((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/books?superseded=true&unpaged=true", Ct)))["content"]);
         Assert.Contains(a, hidden);
         Assert.Contains(b, hidden);
 
@@ -582,7 +582,7 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         var d = (await UploadOkAsync(owner, null, "Issue 1.cbz", Cbz(2, seed: 45), replaces: b))["id"]!.GetValue<string>();
         Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.DeleteAsync($"{Base}/books/{b}", Ct)));
         Assert.Equal([d, issue2], await BookIdsOfSeriesAsync(owner, seriesId));
-        Assert.Equal(a, (await TestServer.JsonAsync(await owner.GetAsync($"{Base}/books/{d}/file", Ct)))["supersedes"]!.GetValue<string>());
+        Assert.Equal(a, (await TestServer.JsonAsync(await owner.GetAsync($"{Base}/books/{d}/file-state", Ct)))["supersedes"]!.GetValue<string>());
 
         // Deleting the last replacement brings the first book back, at its place; its file was never touched
         Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(owner.DeleteAsync($"{Base}/books/{d}", Ct)));
@@ -592,7 +592,7 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         Assert.Equal(["Issue 1.cbz", "Issue 2.cbz"], Directory.GetFiles(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal));
 
         // A rescan keeps everything
-        Assert.Equal(HttpStatusCode.Accepted, await StatusOfAsync(admin.PostAsync($"/api/v1/libraries/{server.UploadsId}/scan", null, Ct)));
+        Assert.Equal(HttpStatusCode.Accepted, await StatusOfAsync(admin.PostAsync($"/api/stripwolf/v1/libraries/{server.UploadsId}/scan", null, Ct)));
         await server.WaitForIdleAsync();
         Assert.Equal([a, issue2], await BookIdsOfSeriesAsync(owner, seriesId));
     }
@@ -623,7 +623,7 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         Assert.Equal([otherId], await BookIdsOfSeriesAsync(client, elsewhere["seriesId"]!.GetValue<string>()));
         foreach (var book in new[] { id, otherId })
         {
-            var state = await TestServer.JsonAsync(await client.GetAsync($"{Base}/books/{book}/file", Ct));
+            var state = await TestServer.JsonAsync(await client.GetAsync($"{Base}/books/{book}/file-state", Ct));
             Assert.Null(state["supersedes"]);
             Assert.Null(state["supersededBy"]);
         }
@@ -635,7 +635,7 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         var originalName = Path.GetFileName((await BookAsync(originals[^1]))["url"]!.GetValue<string>());
         var lookalike = await UploadOkAsync(client, "Alpha", originalName, Cbz(1, seed: 132));
         Assert.Equal(originals, await BookIdsOfSeriesAsync(admin, alphaId));
-        Assert.Null((await TestServer.JsonAsync(await client.GetAsync($"{Base}/books/{lookalike["id"]!.GetValue<string>()}/file", Ct)))["supersedes"]);
+        Assert.Null((await TestServer.JsonAsync(await client.GetAsync($"{Base}/books/{lookalike["id"]!.GetValue<string>()}/file-state", Ct)))["supersedes"]);
         Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(client.DeleteAsync($"{Base}/books/{lookalike["id"]!.GetValue<string>()}", Ct)));
     }
 
@@ -651,7 +651,7 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         var originalBytes = await File.ReadAllBytesAsync(originalPath, Ct);
 
         using var client = server.Uploader();
-        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(client.PatchAsJsonAsync($"/api/v1/books/{originalId}/read-progress", new { page = 2 }, Ct)));
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(client.PatchAsJsonAsync($"/api/stripwolf/v1/books/{originalId}/read-progress", new { page = 2 }, Ct)));
         var cursor = await CursorAsync(client);
 
         // A read-only original needs a writable target library
@@ -671,12 +671,12 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
 
         // Hidden from lists, search, on-deck and sync; still reachable by id
         Assert.DoesNotContain(originalId, await BookIdsOfSeriesAsync(client, alphaId));
-        Assert.DoesNotContain(originalId, Ids((await TestServer.JsonAsync(await client.GetAsync("/api/v1/books?unpaged=true", Ct)))["content"]));
-        Assert.Equal(HttpStatusCode.OK, await StatusOfAsync(client.GetAsync($"/api/v1/books/{originalId}", Ct)));
+        Assert.DoesNotContain(originalId, Ids((await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/books?unpaged=true", Ct)))["content"]));
+        Assert.Equal(HttpStatusCode.OK, await StatusOfAsync(client.GetAsync($"/api/stripwolf/v1/books/{originalId}", Ct)));
         Assert.Equal(1, (await SeriesNamedAsync(server.ComicsId, "Alpha"))["booksCount"]!.GetValue<int>());
-        var superseded = await TestServer.JsonAsync(await admin.GetAsync("/api/v1/books?superseded=true&unpaged=true", Ct));
+        var superseded = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/books?superseded=true&unpaged=true", Ct));
         Assert.Equal([originalId], Ids(superseded["content"]));
-        Assert.Equal(HttpStatusCode.Forbidden, await StatusOfAsync(client.GetAsync("/api/v1/books?superseded=true", Ct)));
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusOfAsync(client.GetAsync("/api/stripwolf/v1/books?superseded=true", Ct)));
         var changes = await ChangesAsync(client, cursor);
         Assert.Contains(originalId, Ids(changes["deleted"]!["books"]));
         Assert.Contains(replacementId, Ids(changes["books"]));
@@ -685,12 +685,12 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         Assert.DoesNotContain(originalId, Ids(full["books"]));
 
         // The links, both ways
-        var originalFile = await TestServer.JsonAsync(await client.GetAsync($"{Base}/books/{originalId}/file", Ct));
+        var originalFile = await TestServer.JsonAsync(await client.GetAsync($"{Base}/books/{originalId}/file-state", Ct));
         Assert.Equal(replacementId, originalFile["supersededBy"]!.GetValue<string>());
         Assert.False(originalFile["writable"]!.GetValue<bool>());
         Assert.False(originalFile["canDelete"]!.GetValue<bool>());
         Assert.False(originalFile["canReplace"]!.GetValue<bool>());
-        Assert.Equal(originalId, (await TestServer.JsonAsync(await client.GetAsync($"{Base}/books/{replacementId}/file", Ct)))["supersedes"]!.GetValue<string>());
+        Assert.Equal(originalId, (await TestServer.JsonAsync(await client.GetAsync($"{Base}/books/{replacementId}/file-state", Ct)))["supersedes"]!.GetValue<string>());
 
         // A user who cannot see the writable library keeps seeing the original
         using (var narrow = server.WithApiKey(server.NarrowKey))
@@ -699,8 +699,8 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         }
 
         // Rescans of both libraries change nothing
-        Assert.Equal(HttpStatusCode.Accepted, await StatusOfAsync(admin.PostAsync($"/api/v1/libraries/{server.ComicsId}/scan", null, Ct)));
-        Assert.Equal(HttpStatusCode.Accepted, await StatusOfAsync(admin.PostAsync($"/api/v1/libraries/{server.UploadsId}/scan", null, Ct)));
+        Assert.Equal(HttpStatusCode.Accepted, await StatusOfAsync(admin.PostAsync($"/api/stripwolf/v1/libraries/{server.ComicsId}/scan", null, Ct)));
+        Assert.Equal(HttpStatusCode.Accepted, await StatusOfAsync(admin.PostAsync($"/api/stripwolf/v1/libraries/{server.UploadsId}/scan", null, Ct)));
         await server.WaitForIdleAsync();
         Assert.DoesNotContain(originalId, await BookIdsOfSeriesAsync(client, alphaId));
 
@@ -714,7 +714,7 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         Assert.Contains(replacementId, Ids(changes["deleted"]!["books"]));
         Assert.Contains(originalId, Ids(changes["books"]));
         Assert.Equal(originalBytes, await File.ReadAllBytesAsync(originalPath, Ct));
-        Assert.Equal(HttpStatusCode.NotFound, await StatusOfAsync(client.GetAsync($"/api/v1/books/{replacementId}", Ct)));
+        Assert.Equal(HttpStatusCode.NotFound, await StatusOfAsync(client.GetAsync($"/api/stripwolf/v1/books/{replacementId}", Ct)));
     }
 
     [Fact]
@@ -723,9 +723,9 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         var beta = await SeriesNamedAsync(server.ComicsId, "Beta");
         using var admin = server.Admin();
         var originalId = (await BookIdsOfSeriesAsync(admin, beta["id"]!.GetValue<string>()))[0];
-        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.PatchAsJsonAsync($"/api/v1/books/{originalId}/read-progress", new { completed = true }, Ct)));
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.PatchAsJsonAsync($"/api/stripwolf/v1/books/{originalId}/read-progress", new { completed = true }, Ct)));
         using var client = server.Uploader();
-        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(client.PatchAsJsonAsync($"/api/v1/books/{originalId}/read-progress", new { page = 1 }, Ct)));
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(client.PatchAsJsonAsync($"/api/stripwolf/v1/books/{originalId}/read-progress", new { page = 1 }, Ct)));
 
         // The admin uploads (admins have the upload right implicitly)
         var replacement = await UploadOkAsync(admin, "Beta Fixed", "Beta 01.cbz", Cbz(3, seed: 60), replaces: originalId, libraryId: server.UploadsId);
@@ -733,7 +733,7 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         Assert.True(replacement["readProgress"]!["completed"]!.GetValue<bool>());
         Assert.Equal(3, replacement["readProgress"]!["page"]!.GetValue<int>());
         // The uploader was on page 1 of a 2-page book: page 1 of the 3-page book, not completed
-        var progress = (await TestServer.JsonAsync(await client.GetAsync($"/api/v1/books/{replacementId}", Ct)))["readProgress"]!;
+        var progress = (await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/books/{replacementId}", Ct)))["readProgress"]!;
         Assert.Equal(1, progress["page"]!.GetValue<int>());
         Assert.False(progress["completed"]!.GetValue<bool>());
 
@@ -768,12 +768,12 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
             Assert.Equal(HttpStatusCode.Forbidden, await StatusOfAsync(other.DeleteAsync($"{Base}/books/{id}", Ct)));
         }
         // Komga's file deletion stays unimplemented
-        Assert.NotEqual(HttpStatusCode.NoContent, await StatusOfAsync(client.DeleteAsync($"/api/v1/books/{id}/file", Ct)));
+        Assert.NotEqual(HttpStatusCode.NoContent, await StatusOfAsync(client.DeleteAsync($"/api/stripwolf/v1/books/{id}/file", Ct)));
 
         Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(client.DeleteAsync($"{Base}/books/{id}", Ct)));
         Assert.False(File.Exists(Path.Combine(server.UploadsPath, "Deletable", "One.cbz")));
         Assert.True(File.Exists(Path.Combine(server.UploadsPath, "Deletable", "Two.cbz")));
-        Assert.Equal(HttpStatusCode.NotFound, await StatusOfAsync(client.GetAsync($"/api/v1/books/{id}", Ct)));
+        Assert.Equal(HttpStatusCode.NotFound, await StatusOfAsync(client.GetAsync($"/api/stripwolf/v1/books/{id}", Ct)));
 
         // Admins may delete anyone's upload
         using (var admin = server.Admin())
@@ -872,17 +872,17 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         // The file state does not offer it; deleting the own upload stays allowed
         foreach (var id in new[] { ownId, originalId })
         {
-            Assert.False((await TestServer.JsonAsync(await plain.GetAsync($"{Base}/books/{id}/file", Ct)))["canReplace"]!.GetValue<bool>());
+            Assert.False((await TestServer.JsonAsync(await plain.GetAsync($"{Base}/books/{id}/file-state", Ct)))["canReplace"]!.GetValue<bool>());
         }
-        Assert.True((await TestServer.JsonAsync(await plain.GetAsync($"{Base}/books/{ownId}/file", Ct)))["canDelete"]!.GetValue<bool>());
-        Assert.True((await TestServer.JsonAsync(await admin.GetAsync($"{Base}/books/{ownId}/file", Ct)))["canReplace"]!.GetValue<bool>());
+        Assert.True((await TestServer.JsonAsync(await plain.GetAsync($"{Base}/books/{ownId}/file-state", Ct)))["canDelete"]!.GetValue<bool>());
+        Assert.True((await TestServer.JsonAsync(await admin.GetAsync($"{Base}/books/{ownId}/file-state", Ct)))["canReplace"]!.GetValue<bool>());
 
         // BOOK_REPLACE without UPLOAD is not enough either
         var (replaceOnlyKey, _) = await server.UserAsync(admin, "replace-only@example.com", ["BOOK_REPLACE"], null);
         using (var replaceOnly = server.WithApiKey(replaceOnlyKey))
         {
             Assert.Equal(HttpStatusCode.Forbidden, await StatusOfAsync(StartAsync(replaceOnly, new { libraryId = server.UploadsId, replacesBookId = originalId, fileName = "x.cbz", size = 10 })));
-            Assert.False((await TestServer.JsonAsync(await replaceOnly.GetAsync($"{Base}/books/{originalId}/file", Ct)))["canReplace"]!.GetValue<bool>());
+            Assert.False((await TestServer.JsonAsync(await replaceOnly.GetAsync($"{Base}/books/{originalId}/file-state", Ct)))["canReplace"]!.GetValue<bool>());
         }
     }
 
@@ -895,7 +895,7 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         var book = await UploadOkAsync(client, "Revoked", "Issue 1.cbz", Cbz(2, seed: 120));
         var id = book["id"]!.GetValue<string>();
         var original = await File.ReadAllBytesAsync(Path.Combine(server.UploadsPath, "Revoked", "Issue 1.cbz"), Ct);
-        Assert.True((await TestServer.JsonAsync(await client.GetAsync($"{Base}/books/{id}/file", Ct)))["canReplace"]!.GetValue<bool>());
+        Assert.True((await TestServer.JsonAsync(await client.GetAsync($"{Base}/books/{id}/file-state", Ct)))["canReplace"]!.GetValue<bool>());
 
         var data = Cbz(3, seed: 121);
         var session = await StartOkAsync(client, new { replacesBookId = id, fileName = "x.cbz", size = data.Length });
@@ -903,7 +903,7 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         await SendAllAsync(client, sessionId, data);
 
         // The admin takes the right away while the upload runs: complete refuses it and ends the session
-        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.PatchAsJsonAsync($"/api/v2/users/{userId}", new { roles = new[] { "UPLOAD" } }, Ct)));
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.PatchAsJsonAsync($"/api/stripwolf/v1/users/{userId}", new { roles = new[] { "UPLOAD" } }, Ct)));
         using (var response = await CompleteAsync(client, sessionId))
         {
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
@@ -911,7 +911,7 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         }
         Assert.Equal(HttpStatusCode.NotFound, await StatusOfAsync(client.GetAsync($"{Base}/uploads/{sessionId}", Ct)));
         Assert.Equal(original, await File.ReadAllBytesAsync(Path.Combine(server.UploadsPath, "Revoked", "Issue 1.cbz"), Ct));
-        Assert.False((await TestServer.JsonAsync(await client.GetAsync($"{Base}/books/{id}/file", Ct)))["canReplace"]!.GetValue<bool>());
+        Assert.False((await TestServer.JsonAsync(await client.GetAsync($"{Base}/books/{id}/file-state", Ct)))["canReplace"]!.GetValue<bool>());
     }
 
     [Fact]
@@ -921,26 +921,26 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         static List<string> Roles(JsonNode user) => user["roles"]!.AsArray().Select(role => role!.GetValue<string>()).ToList();
 
         // Not granted when roles are omitted, nor with UPLOAD alone
-        var bare = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/v2/users", new { email = "bare@example.com", password = "user-password-1" }, Ct));
+        var bare = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/users", new { email = "bare@example.com", password = "user-password-1" }, Ct));
         Assert.DoesNotContain("BOOK_REPLACE", Roles(bare));
-        var uploader = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/v2/users", new { email = "roundtrip@example.com", password = "user-password-1", roles = new[] { "UPLOAD" } }, Ct));
+        var uploader = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/users", new { email = "roundtrip@example.com", password = "user-password-1", roles = new[] { "UPLOAD" } }, Ct));
         Assert.Equal(["UPLOAD", "USER"], Roles(uploader).Order());
         var id = uploader["id"]!.GetValue<string>();
 
         // Granted and taken away through the user API (case-insensitive like the other roles)
-        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.PatchAsJsonAsync($"/api/v2/users/{id}", new { roles = new[] { "UPLOAD", "book_replace" } }, Ct)));
-        var users = (await TestServer.JsonAsync(await admin.GetAsync("/api/v2/users", Ct))).AsArray();
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.PatchAsJsonAsync($"/api/stripwolf/v1/users/{id}", new { roles = new[] { "UPLOAD", "book_replace" } }, Ct)));
+        var users = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/users", Ct))).AsArray();
         Assert.Equal(["BOOK_REPLACE", "UPLOAD", "USER"], Roles(users.Single(user => user!["id"]!.GetValue<string>() == id)!).Order());
         using (var basic = server.WithBasic("roundtrip@example.com", "user-password-1"))
         {
-            Assert.Contains("BOOK_REPLACE", Roles(await TestServer.JsonAsync(await basic.GetAsync("/api/v2/users/me", Ct))));
+            Assert.Contains("BOOK_REPLACE", Roles(await TestServer.JsonAsync(await basic.GetAsync("/api/stripwolf/v1/users/me", Ct))));
         }
-        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.PatchAsJsonAsync($"/api/v2/users/{id}", new { roles = new[] { "UPLOAD" } }, Ct)));
-        users = (await TestServer.JsonAsync(await admin.GetAsync("/api/v2/users", Ct))).AsArray();
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.PatchAsJsonAsync($"/api/stripwolf/v1/users/{id}", new { roles = new[] { "UPLOAD" } }, Ct)));
+        users = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/users", Ct))).AsArray();
         Assert.DoesNotContain("BOOK_REPLACE", Roles(users.Single(user => user!["id"]!.GetValue<string>() == id)!));
 
         // Created with it
-        var granted = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/v2/users", new { email = "granted@example.com", password = "user-password-1", roles = new[] { "UPLOAD", "BOOK_REPLACE" } }, Ct));
+        var granted = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/users", new { email = "granted@example.com", password = "user-password-1", roles = new[] { "UPLOAD", "BOOK_REPLACE" } }, Ct));
         Assert.Contains("BOOK_REPLACE", Roles(granted));
     }
 
@@ -949,7 +949,7 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
     {
         using var signIn = server.WithBasic(TestServer.AdminEmail, TestServer.AdminPassword);
         signIn.DefaultRequestHeaders.Add("X-Requested-With", "XMLHttpRequest");
-        using var me = await signIn.GetAsync("/api/v2/users/me", Ct);
+        using var me = await signIn.GetAsync("/api/stripwolf/v1/users/me", Ct);
         var cookie = me.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
         using var browser = server.Anonymous();
         browser.DefaultRequestHeaders.Add("Cookie", cookie);
@@ -966,23 +966,23 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
     {
         using var admin = server.Admin();
         // A read-only library needs an existing folder; a writable one may create it when the parent exists
-        Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Missing", root = Path.Combine(server.Root, "missing") }, Ct)));
-        Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Deep", root = Path.Combine(server.Root, "no", "parent"), writable = true }, Ct)));
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Missing", root = Path.Combine(server.Root, "missing") }, Ct)));
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Deep", root = Path.Combine(server.Root, "no", "parent"), writable = true }, Ct)));
         Assert.False(Directory.Exists(Path.Combine(server.Root, "no")));
         // Inside the data folder: never
-        Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Data", root = Path.Combine(server.DataPath, "library"), writable = true }, Ct)));
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Data", root = Path.Combine(server.DataPath, "library"), writable = true }, Ct)));
         Assert.False(Directory.Exists(Path.Combine(server.DataPath, "library")));
 
-        var library = await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/libraries/{server.UploadsId}", Ct));
+        var library = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/libraries/{server.UploadsId}", Ct));
         Assert.True(library["writable"]!.GetValue<bool>());
-        Assert.False((await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/libraries/{server.ComicsId}", Ct)))["writable"]!.GetValue<bool>());
+        Assert.False((await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/libraries/{server.ComicsId}", Ct)))["writable"]!.GetValue<bool>());
 
         if (!OperatingSystem.IsWindows() && Environment.UserName != "root")
         {
             var locked = Path.Combine(server.Root, "locked");
             Directory.CreateDirectory(locked);
             File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserExecute);
-            Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Locked", root = locked, writable = true }, Ct)));
+            Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Locked", root = locked, writable = true }, Ct)));
             File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
     }
@@ -997,7 +997,7 @@ public class UploadLifecycleTests
     {
         var key = await UploadServer.ClaimAndKeyAsync(server);
         using var admin = server.WithApiKey(key);
-        var library = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Uploads", root = Path.Combine(server.Root, "uploads-library"), writable = true }, Ct));
+        var library = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Uploads", root = Path.Combine(server.Root, "uploads-library"), writable = true }, Ct));
         return (key, library["id"]!.GetValue<string>());
     }
 
@@ -1033,17 +1033,17 @@ public class UploadLifecycleTests
         var key = await UploadServer.ClaimAndKeyAsync(server);
         using var admin = server.WithApiKey(key);
         var writePath = Path.Combine(server.Root, "extra");
-        var libraryId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Comics", root = server.LibraryPath, writePath, convertToCbz = false }, Ct)))["id"]!
+        var libraryId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath, writePath, convertToCbz = false }, Ct)))["id"]!
             .GetValue<string>();
         await server.WaitForIdleAsync();
         Assert.Contains(libraryId, (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/capabilities", Ct)))["uploads"]!["libraryIds"]!.AsArray()
             .Select(id => id!.GetValue<string>()));
         async Task<(string Id, List<string> Books)> SeriesAsync(string name)
         {
-            var page = await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/series?library_id={libraryId}&unpaged=true", Ct));
+            var page = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/series?library_id={libraryId}&unpaged=true", Ct));
             var series = page["content"]!.AsArray().Single(series => series!["name"]!.GetValue<string>() == name)!;
             var id = series["id"]!.GetValue<string>();
-            var books = await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/series/{id}/books?unpaged=true", Ct));
+            var books = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/series/{id}/books?unpaged=true", Ct));
             return (id, books["content"]!.AsArray().Select(book => book!["name"]!.GetValue<string>()).Order().ToList());
         }
         var (sagaId, sagaBooks) = await SeriesAsync("Saga");
@@ -1054,7 +1054,7 @@ public class UploadLifecycleTests
             Assert.Equal(expected, books);
         }
         Assert.Equal(["Saga 1"], sagaBooks);
-        var original = (await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/series/{sagaId}/books", Ct)))["content"]![0]!["id"]!.GetValue<string>();
+        var original = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/series/{sagaId}/books", Ct)))["content"]![0]!["id"]!.GetValue<string>();
 
         // an upload into the existing series goes to the same place in the write folder and joins that series
         var data = UploadTests.Cbz(2, seed: 300);
@@ -1072,16 +1072,16 @@ public class UploadLifecycleTests
         Assert.Equal(["Fresh 1"], (await SeriesAsync("Fresh")).Books);
 
         // a full scan keeps both halves of the series together, with the same books
-        (await admin.PostAsync($"/api/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
         await server.WaitForIdleAsync();
         await AssertSagaAsync(["Saga 1", "Saga 2"]);
         Assert.Equal(["Fresh 1"], (await SeriesAsync("Fresh")).Books);
-        Assert.Equal(uploaded, (await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/books/{uploaded}", Ct)))["id"]!.GetValue<string>());
+        Assert.Equal(uploaded, (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{uploaded}", Ct)))["id"]!.GetValue<string>());
 
         // only files in the write folder can be deleted; the root is never touched
-        var state = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{uploaded}/file", Ct));
+        var state = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{uploaded}/file-state", Ct));
         Assert.True(state["writable"]!.GetValue<bool>() && state["canDelete"]!.GetValue<bool>());
-        var originalState = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{original}/file", Ct));
+        var originalState = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{original}/file-state", Ct));
         Assert.False(originalState["writable"]!.GetValue<bool>() || originalState["canDelete"]!.GetValue<bool>());
         Assert.Equal(HttpStatusCode.Conflict, (await admin.DeleteAsync($"/api/stripwolf/v1/books/{original}", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/stripwolf/v1/books/{uploaded}", Ct)).StatusCode);

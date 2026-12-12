@@ -19,7 +19,7 @@ public sealed class ActivityMiddleware(RequestDelegate next, ServerActivity acti
         var path = context.Request.Path;
         // an event stream stays open for as long as a browser tab does: it must neither keep scans slowed down nor the trimmer away
         // nor must the admin's server status, which reports what the trimmer and the scans do (it reads no database and no book)
-        if (path.StartsWithSegments("/health") || path.StartsWithSegments("/alive") || path.StartsWithSegments("/sse") || IsServerStatus(context.Request))
+        if (path.StartsWithSegments("/health") || path.StartsWithSegments("/alive") || path.StartsWithSegments("/sse") || path.Equals("/api/stripwolf/v1/events", StringComparison.OrdinalIgnoreCase) || IsServerStatus(context.Request))
         {
             await next(context);
             return;

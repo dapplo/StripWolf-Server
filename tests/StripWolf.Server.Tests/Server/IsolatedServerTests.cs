@@ -13,7 +13,7 @@ public class IsolatedServerTests
     private static async Task<HttpResponseMessage> ClaimAsync(TestServer server, string email, string password)
     {
         using var client = server.Anonymous();
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/claim");
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/stripwolf/v1/claim");
         request.Headers.Add("X-Komga-Email", email);
         request.Headers.Add("X-Komga-Password", password);
         return await client.SendAsync(request, Ct);
@@ -24,7 +24,7 @@ public class IsolatedServerTests
     {
         using var server = new TestServer();
         using var anonymous = server.Anonymous();
-        Assert.False((await TestServer.JsonAsync(await anonymous.GetAsync("/api/v1/claim", Ct)))["isClaimed"]!.GetValue<bool>());
+        Assert.False((await TestServer.JsonAsync(await anonymous.GetAsync("/api/stripwolf/v1/claim", Ct)))["isClaimed"]!.GetValue<bool>());
 
         using (var invalid = await ClaimAsync(server, "not-an-email", "admin-password-1"))
         {
@@ -45,7 +45,7 @@ public class IsolatedServerTests
 
         using var again = await ClaimAsync(server, "attacker@example.com", "attacker-password");
         Assert.Equal(HttpStatusCode.BadRequest, again.StatusCode);
-        Assert.True((await TestServer.JsonAsync(await anonymous.GetAsync("/api/v1/claim", Ct)))["isClaimed"]!.GetValue<bool>());
+        Assert.True((await TestServer.JsonAsync(await anonymous.GetAsync("/api/stripwolf/v1/claim", Ct)))["isClaimed"]!.GetValue<bool>());
 
         // The password is stored hashed only
         var database = await File.ReadAllBytesAsync(Directory.GetFiles(server.DataPath, "*.db").Single(), Ct);
@@ -63,7 +63,7 @@ public class IsolatedServerTests
         HttpResponseMessage? throttled = null;
         for (var attempt = 0; attempt < 10 && throttled is null; attempt++)
         {
-            var response = await wrong.GetAsync("/api/v1/libraries", Ct);
+            var response = await wrong.GetAsync("/api/stripwolf/v1/libraries", Ct);
             last = response.StatusCode;
             if (last == HttpStatusCode.TooManyRequests)
             {
@@ -81,7 +81,7 @@ public class IsolatedServerTests
 
         // Even the right password is not checked while blocked
         using var right = server.WithBasic(TestServer.AdminEmail, TestServer.AdminPassword);
-        using var blocked = await right.GetAsync("/api/v1/libraries", Ct);
+        using var blocked = await right.GetAsync("/api/stripwolf/v1/libraries", Ct);
         Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
     }
 
@@ -94,7 +94,7 @@ public class IsolatedServerTests
         async Task<HttpClient> SignInAsync(string password)
         {
             using var basic = server.WithBasic(TestServer.AdminEmail, password);
-            using var response = await basic.GetAsync("/api/v2/users/me?remember-me=true", Ct);
+            using var response = await basic.GetAsync("/api/stripwolf/v1/users/me?remember-me=true", Ct);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             var client = server.Anonymous();
             client.DefaultRequestHeaders.Add("Cookie", response.Headers.GetValues("Set-Cookie").Single().Split(';')[0]);
@@ -106,22 +106,22 @@ public class IsolatedServerTests
         using var second = await SignInAsync(TestServer.AdminPassword);
 
         // A password change through the first session keeps it (new cookie) and ends the second
-        using var change = await first.PatchAsync("/api/v2/users/me/password", Json("""{"password":"new-password-1"}"""), Ct);
+        using var change = await first.PatchAsync("/api/stripwolf/v1/users/me/password", Json("""{"password":"new-password-1"}"""), Ct);
         Assert.Equal(HttpStatusCode.NoContent, change.StatusCode);
         var renewed = change.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
-        using (var secondAfter = await second.GetAsync("/api/v2/users/me", Ct))
+        using (var secondAfter = await second.GetAsync("/api/stripwolf/v1/users/me", Ct))
         {
             Assert.Equal(HttpStatusCode.Unauthorized, secondAfter.StatusCode);
         }
         using (var oldBasic = server.WithBasic(TestServer.AdminEmail, TestServer.AdminPassword))
-        using (var oldPassword = await oldBasic.GetAsync("/api/v2/users/me", Ct))
+        using (var oldPassword = await oldBasic.GetAsync("/api/stripwolf/v1/users/me", Ct))
         {
             Assert.Equal(HttpStatusCode.Unauthorized, oldPassword.StatusCode);
         }
         using var current = server.Anonymous();
         current.DefaultRequestHeaders.Add("Cookie", renewed);
         current.DefaultRequestHeaders.Add("X-Requested-With", "XMLHttpRequest");
-        using (var ok = await current.GetAsync("/api/v2/users/me", Ct))
+        using (var ok = await current.GetAsync("/api/stripwolf/v1/users/me", Ct))
         {
             Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
         }
@@ -131,9 +131,9 @@ public class IsolatedServerTests
         {
             Assert.Equal(HttpStatusCode.NoContent, everywhere.StatusCode);
         }
-        using var thirdAfter = await third.GetAsync("/api/v2/users/me", Ct);
+        using var thirdAfter = await third.GetAsync("/api/stripwolf/v1/users/me", Ct);
         Assert.Equal(HttpStatusCode.Unauthorized, thirdAfter.StatusCode);
-        using var currentAfter = await current.GetAsync("/api/v2/users/me", Ct);
+        using var currentAfter = await current.GetAsync("/api/stripwolf/v1/users/me", Ct);
         Assert.Equal(HttpStatusCode.Unauthorized, currentAfter.StatusCode);
     }
 
@@ -144,52 +144,52 @@ public class IsolatedServerTests
         TestComics.WriteLibrary(server.LibraryPath);
         (await ClaimAsync(server, TestServer.AdminEmail, TestServer.AdminPassword)).EnsureSuccessStatusCode();
         using var admin = server.WithBasic(TestServer.AdminEmail, TestServer.AdminPassword);
-        var libraryId = (await TestServer.JsonAsync(await admin.PostAsync("/api/v1/libraries",
+        var libraryId = (await TestServer.JsonAsync(await admin.PostAsync("/api/stripwolf/v1/libraries",
             Json(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["name"] = "Comics", ["root"] = server.LibraryPath })), Ct)))["id"]!.GetValue<string>();
         await server.WaitForIdleAsync();
 
-        // Komga's GET /api/v1/books has no deleted filter; the search body has
+        // Komga's GET /api/stripwolf/v1/books has no deleted filter; the search body has
         async Task<int> CountAsync(string path)
         {
             var body = path.EndsWith("deleted=true", StringComparison.Ordinal) ? """{"condition":{"deleted":{"operator":"isTrue"}}}"""
                 : path.EndsWith("deleted=false", StringComparison.Ordinal) ? """{"condition":{"deleted":{"operator":"isFalse"}}}""" : "{}";
-            return (await TestServer.JsonAsync(await admin.PostAsync("/api/v1/books/list", Json(body), Ct)))["totalElements"]!.GetValue<int>();
+            return (await TestServer.JsonAsync(await admin.PostAsync("/api/stripwolf/v1/books/list", Json(body), Ct)))["totalElements"]!.GetValue<int>();
         }
-        Assert.Equal(4, await CountAsync("/api/v1/books"));
+        Assert.Equal(4, await CountAsync("/api/stripwolf/v1/books"));
 
         // A new book and a removed book
         File.Copy(Path.Combine(server.LibraryPath, "Alpha", "Alpha 002.cbz"), Path.Combine(server.LibraryPath, "Alpha", "Alpha 003.cbz"));
         File.Delete(Path.Combine(server.LibraryPath, "Lonely.cbz"));
-        using (var scan = await admin.PostAsync($"/api/v1/libraries/{libraryId}/scan", null, Ct))
+        using (var scan = await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct))
         {
             Assert.Equal(HttpStatusCode.Accepted, scan.StatusCode);
         }
         await server.WaitForIdleAsync();
-        Assert.Equal(4, await CountAsync("/api/v1/books?deleted=false"));
-        Assert.Equal(1, await CountAsync("/api/v1/books?deleted=true"));
+        Assert.Equal(4, await CountAsync("/api/stripwolf/v1/books?deleted=false"));
+        Assert.Equal(1, await CountAsync("/api/stripwolf/v1/books?deleted=true"));
 
-        using (var empty = await admin.PostAsync($"/api/v1/libraries/{libraryId}/empty-trash", null, Ct))
+        using (var empty = await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/empty-trash", null, Ct))
         {
             Assert.Equal(HttpStatusCode.Accepted, empty.StatusCode);
         }
         await server.WaitForIdleAsync();
-        Assert.Equal(0, await CountAsync("/api/v1/books?deleted=true"));
+        Assert.Equal(0, await CountAsync("/api/stripwolf/v1/books?deleted=true"));
 
         // The root disappears (unmounted share): the library is unavailable, nothing is deleted
         var moved = server.LibraryPath + "-away";
         Directory.Move(server.LibraryPath, moved);
-        (await admin.PostAsync($"/api/v1/libraries/{libraryId}/scan", null, Ct)).Dispose();
+        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct)).Dispose();
         await server.WaitForIdleAsync();
-        var library = await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/libraries/{libraryId}", Ct));
+        var library = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/libraries/{libraryId}", Ct));
         Assert.True(library["unavailable"]!.GetValue<bool>());
-        Assert.Equal(4, await CountAsync("/api/v1/books?deleted=false"));
+        Assert.Equal(4, await CountAsync("/api/stripwolf/v1/books?deleted=false"));
 
         Directory.Move(moved, server.LibraryPath);
-        (await admin.PostAsync($"/api/v1/libraries/{libraryId}/scan?deep=true", null, Ct)).Dispose();
+        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan?deep=true", null, Ct)).Dispose();
         await server.WaitForIdleAsync();
-        library = await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/libraries/{libraryId}", Ct));
+        library = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/libraries/{libraryId}", Ct));
         Assert.False(library["unavailable"]!.GetValue<bool>());
-        Assert.Equal(4, await CountAsync("/api/v1/books?deleted=false"));
+        Assert.Equal(4, await CountAsync("/api/stripwolf/v1/books?deleted=false"));
     }
 
     [Fact]
@@ -198,12 +198,12 @@ public class IsolatedServerTests
         using var server = new RestrictedRootsServer();
         (await ClaimAsync(server, TestServer.AdminEmail, TestServer.AdminPassword)).EnsureSuccessStatusCode();
         using var admin = server.WithBasic(TestServer.AdminEmail, TestServer.AdminPassword);
-        using (var outside = await admin.PostAsync("/api/v1/libraries",
+        using (var outside = await admin.PostAsync("/api/stripwolf/v1/libraries",
             Json(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["name"] = "Outside", ["root"] = server.OtherLibraryPath })), Ct))
         {
             Assert.Equal(HttpStatusCode.BadRequest, outside.StatusCode);
         }
-        using var inside = await admin.PostAsync("/api/v1/libraries",
+        using var inside = await admin.PostAsync("/api/stripwolf/v1/libraries",
             Json(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["name"] = "Inside", ["root"] = server.LibraryPath })), Ct);
         Assert.Equal(HttpStatusCode.OK, inside.StatusCode);
     }

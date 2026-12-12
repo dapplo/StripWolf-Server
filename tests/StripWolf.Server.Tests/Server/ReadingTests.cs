@@ -21,28 +21,28 @@ public class ReadingTests(ScannedServer server) : IClassFixture<ScannedServer>
         var bookId = await FirstBookAsync("Alpha Saga");
         using var client = server.Admin();
 
-        using (var zero = await client.GetAsync($"/api/v1/books/{bookId}/pages/1?zero_based=true", Ct))
+        using (var zero = await client.GetAsync($"/api/stripwolf/v1/books/{bookId}/pages/1?zero_based=true", Ct))
         {
             Assert.Equal("image/png", zero.Content.Headers.ContentType?.MediaType);
         }
-        using (var converted = await client.GetAsync($"/api/v1/books/{bookId}/pages/2?convert=jpeg", Ct))
+        using (var converted = await client.GetAsync($"/api/stripwolf/v1/books/{bookId}/pages/2?convert=jpeg", Ct))
         {
             Assert.Equal(HttpStatusCode.OK, converted.StatusCode);
             Assert.Equal("image/jpeg", converted.Content.Headers.ContentType?.MediaType);
             var image = Image.Identify(await converted.Content.ReadAsByteArrayAsync(Ct));
             Assert.Equal(400, image.Width);
         }
-        using (var invalid = await client.GetAsync($"/api/v1/books/{bookId}/pages/2?convert=gif", Ct))
+        using (var invalid = await client.GetAsync($"/api/stripwolf/v1/books/{bookId}/pages/2?convert=gif", Ct))
         {
             Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         }
-        using (var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/books/{bookId}/pages/2"))
+        using (var request = new HttpRequestMessage(HttpMethod.Get, $"/api/stripwolf/v1/books/{bookId}/pages/2"))
         {
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("image/jpeg"));
             using var negotiated = await client.SendAsync(request, Ct);
             Assert.Equal("image/jpeg", negotiated.Content.Headers.ContentType?.MediaType);
         }
-        using (var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/books/{bookId}/pages/2?contentNegotiation=false"))
+        using (var request = new HttpRequestMessage(HttpMethod.Get, $"/api/stripwolf/v1/books/{bookId}/pages/2?contentNegotiation=false"))
         {
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("image/jpeg"));
             using var raw = await client.SendAsync(request, Ct);
@@ -55,7 +55,7 @@ public class ReadingTests(ScannedServer server) : IClassFixture<ScannedServer>
     {
         var bookId = await FirstBookAsync("Beta");
         using var client = server.Admin();
-        using var page = await client.GetAsync($"/api/v1/books/{bookId}/pages/2", Ct);
+        using var page = await client.GetAsync($"/api/stripwolf/v1/books/{bookId}/pages/2", Ct);
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
         Assert.Contains(page.Content.Headers.ContentType?.MediaType, new[] { "image/jpeg", "image/png" });
         var image = Image.Identify(await page.Content.ReadAsByteArrayAsync(Ct));
@@ -67,16 +67,16 @@ public class ReadingTests(ScannedServer server) : IClassFixture<ScannedServer>
     {
         var bookId = await FirstBookAsync("Alpha Saga");
         using var client = server.Admin();
-        using var first = await client.GetAsync($"/api/v1/books/{bookId}/pages/1", Ct);
+        using var first = await client.GetAsync($"/api/stripwolf/v1/books/{bookId}/pages/1", Ct);
         var cache = first.Headers.CacheControl!;
         Assert.True(cache.Private && cache.MustRevalidate && cache.MaxAge == TimeSpan.Zero, cache.ToString());
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/books/{bookId}/pages/1");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/stripwolf/v1/books/{bookId}/pages/1");
         request.Headers.IfNoneMatch.Add(first.Headers.ETag!);
         using var second = await client.SendAsync(request, Ct);
         Assert.Equal(HttpStatusCode.NotModified, second.StatusCode);
 
         // The converted variant has its own ETag
-        using var converted = await client.GetAsync($"/api/v1/books/{bookId}/pages/1?convert=png", Ct);
+        using var converted = await client.GetAsync($"/api/stripwolf/v1/books/{bookId}/pages/1?convert=png", Ct);
         Assert.NotEqual(first.Headers.ETag, converted.Headers.ETag);
     }
 
@@ -85,7 +85,7 @@ public class ReadingTests(ScannedServer server) : IClassFixture<ScannedServer>
     {
         var bookId = await FirstBookAsync("Alpha Saga");
         using var client = server.Admin();
-        using var thumbnail = await client.GetAsync($"/api/v1/books/{bookId}/pages/1/thumbnail", Ct);
+        using var thumbnail = await client.GetAsync($"/api/stripwolf/v1/books/{bookId}/pages/1/thumbnail", Ct);
         Assert.Equal(HttpStatusCode.OK, thumbnail.StatusCode);
         Assert.Equal("image/jpeg", thumbnail.Content.Headers.ContentType?.MediaType);
         var image = Image.Identify(await thumbnail.Content.ReadAsByteArrayAsync(Ct));
@@ -101,9 +101,9 @@ public class ReadingTests(ScannedServer server) : IClassFixture<ScannedServer>
         var second = books[1]!["id"]!.GetValue<string>();
         using var client = server.Admin();
 
-        Assert.Equal(second, (await TestServer.JsonAsync(await client.GetAsync($"/api/v1/books/{first}/next", Ct)))["id"]!.GetValue<string>());
-        Assert.Equal(first, (await TestServer.JsonAsync(await client.GetAsync($"/api/v1/books/{second}/previous", Ct)))["id"]!.GetValue<string>());
-        using var none = await client.GetAsync($"/api/v1/books/{first}/previous", Ct);
+        Assert.Equal(second, (await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/books/{first}/next", Ct)))["id"]!.GetValue<string>());
+        Assert.Equal(first, (await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/books/{second}/previous", Ct)))["id"]!.GetValue<string>());
+        using var none = await client.GetAsync($"/api/stripwolf/v1/books/{first}/previous", Ct);
         Assert.Equal(HttpStatusCode.NotFound, none.StatusCode);
     }
 
@@ -112,7 +112,7 @@ public class ReadingTests(ScannedServer server) : IClassFixture<ScannedServer>
     {
         var series = await server.SeriesAsync("Alpha Saga");
         using var client = server.Admin();
-        var collections = await TestServer.JsonAsync(await client.GetAsync($"/api/v1/series/{series["id"]!.GetValue<string>()}/collections", Ct));
+        var collections = await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/series/{series["id"]!.GetValue<string>()}/collections", Ct));
         Assert.Equal("Wolf Universe", Assert.Single(collections.AsArray())!["name"]!.GetValue<string>());
     }
 }

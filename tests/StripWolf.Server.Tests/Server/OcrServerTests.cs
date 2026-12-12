@@ -56,7 +56,7 @@ public class OcrServerTests
     }
 
     private static async Task<Dictionary<string, JsonNode>> BooksAsync(HttpClient client) =>
-        (await TestServer.JsonAsync(await client.GetAsync("/api/v1/books?unpaged=true", Ct)))["content"]!.AsArray()
+        (await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/books?unpaged=true", Ct)))["content"]!.AsArray()
             .ToDictionary(book => book!["name"]!.GetValue<string>(), book => book!);
 
     private static (string Isbn, string? Source) IsbnOf(JsonNode book) =>
@@ -73,7 +73,7 @@ public class OcrServerTests
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
         var capabilities = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/capabilities", Ct));
         Assert.Contains(StripWolfFeatures.OcrIsbn, capabilities["features"]!.AsArray().Select(feature => feature!.GetValue<string>()));
-        using var created = await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct);
+        using var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct);
         var library = await TestServer.JsonAsync(created);
         // off by default: it costs processor time
         Assert.False(library["importOcrIsbn"]!.GetValue<bool>());
@@ -83,7 +83,7 @@ public class OcrServerTests
         Assert.Equal(("", null), IsbnOf(books["Harbor 1"]));
 
         // switched on: after the barcode search (on by default), the imprint pages are read in the background
-        (await admin.PatchAsJsonAsync($"/api/v1/libraries/{libraryId}", new { importOcrIsbn = true }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{libraryId}", new { importOcrIsbn = true }, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
 
         books = await BooksAsync(admin);
@@ -104,7 +104,7 @@ public class OcrServerTests
         Assert.Equal(1, stats["booksIsbnOcrCount"]!.GetValue<int>());
         Assert.Equal(0, stats["booksIsbnUserCount"]!.GetValue<int>());
         Assert.Equal(0, stats["booksOcrPendingCount"]!.GetValue<int>());
-        var search = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/v1/books/list?unpaged=true",
+        var search = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/books/list?unpaged=true",
             JsonNode.Parse("""{"condition":{"isbnSource":{"operator":"is","value":"OCR"}}}"""), Ct));
         Assert.Equal(["Harbor 1"], search["content"]!.AsArray().Select(book => book!["name"]!.GetValue<string>()));
 
@@ -120,7 +120,7 @@ public class OcrServerTests
         using var server = new TestServer();
         WriteComic(Path.Combine(server.LibraryPath, "Harbor", "Harbor 1.cbz"), Imprint());
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        using var created = await admin.PostAsJsonAsync("/api/v1/libraries",
+        using var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries",
             new { name = "Comics", root = server.LibraryPath, importBarcodeIsbn = true, importOcrIsbn = true }, Ct);
         var libraryId = (await TestServer.JsonAsync(created))["id"]!.GetValue<string>();
         await DocumentTests.SettleAsync(server);

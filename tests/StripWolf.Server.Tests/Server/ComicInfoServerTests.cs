@@ -61,7 +61,7 @@ public class ComicInfoServerTests
 
     private static async Task<Rgba32> CoverColorAsync(HttpClient client, string bookId)
     {
-        var bytes = await client.GetByteArrayAsync($"/api/v1/books/{bookId}/thumbnail", Ct);
+        var bytes = await client.GetByteArrayAsync($"/api/stripwolf/v1/books/{bookId}/thumbnail", Ct);
         using var image = Image.Load<Rgba32>(bytes);
         return image[image.Width / 2, image.Height / 2];
     }
@@ -79,29 +79,29 @@ public class ComicInfoServerTests
         CoreTestFiles.WriteZip(Path.Combine(server.LibraryPath, "Typed", "Typed 2.cbz"), [("1.jpg", CoreTestFiles.Jpeg(200, 300, Blue))]);
 
         using (var anonymous = server.Anonymous())
-        using (var claim = new HttpRequestMessage(HttpMethod.Post, "/api/v1/claim"))
+        using (var claim = new HttpRequestMessage(HttpMethod.Post, "/api/stripwolf/v1/claim"))
         {
             claim.Headers.Add("X-Komga-Email", TestServer.AdminEmail);
             claim.Headers.Add("X-Komga-Password", TestServer.AdminPassword);
             (await anonymous.SendAsync(claim, Ct)).EnsureSuccessStatusCode();
         }
         using var client = server.WithBasic(TestServer.AdminEmail, TestServer.AdminPassword);
-        (await client.PostAsJsonAsync("/api/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct)).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct)).EnsureSuccessStatusCode();
         await server.WaitForIdleAsync();
 
-        var books = (await TestServer.JsonAsync(await client.GetAsync("/api/v1/books?sort=name,asc", Ct)))["content"]!.AsArray();
+        var books = (await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/books?sort=name,asc", Ct)))["content"]!.AsArray();
         var typed = books.First(b => b!["name"]!.GetValue<string>() == "Typed 1")!;
         var plain = books.First(b => b!["name"]!.GetValue<string>() == "Typed 2")!;
         var typedId = typed["id"]!.GetValue<string>();
 
         // pages: numbers stay aligned with the archive (the Deleted page is listed), ComicInfo data per page
-        var pages = (await TestServer.JsonAsync(await client.GetAsync($"/api/v1/books/{typedId}/pages", Ct))).AsArray();
+        var pages = (await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/books/{typedId}/pages", Ct))).AsArray();
         Assert.Equal(4, pages.Count);
         Assert.Equal(["InnerCover", "FrontCover", "Story Advertisement", "Deleted"], pages.Select(p => p!["type"]!.GetValue<string>()));
         Assert.Equal([false, false, true, false], pages.Select(p => p!["doublePage"]!.GetValue<bool>()));
         Assert.Equal([null, "Cover", null, "The end"], pages.Select(p => p!["bookmark"]?.GetValue<string>()));
         Assert.Equal(200, pages[0]!["width"]!.GetValue<int>());
-        var plainPages = (await TestServer.JsonAsync(await client.GetAsync($"/api/v1/books/{plain["id"]!.GetValue<string>()}/pages", Ct))).AsArray();
+        var plainPages = (await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/books/{plain["id"]!.GetValue<string>()}/pages", Ct))).AsArray();
         Assert.Null(plainPages[0]!["type"]);
         Assert.False(plainPages[0]!["doublePage"]!.GetValue<bool>());
 
@@ -134,25 +134,25 @@ public class ComicInfoServerTests
         Assert.Equal("Wolf Imprint", synced["metadata"]!["comicInfo"]!["imprint"]!.GetValue<string>());
 
         // StripWolf search conditions
-        using (var search = await client.PostAsync("/api/v1/books/list",
+        using (var search = await client.PostAsync("/api/stripwolf/v1/books/list",
             new StringContent("""{"condition":{"character":{"operator":"is","value":"old fisher"}}}""", Encoding.UTF8, "application/json"), Ct))
         {
             var found = (await TestServer.JsonAsync(search))["content"]!.AsArray();
             Assert.Equal(typedId, Assert.Single(found)!["id"]!.GetValue<string>());
         }
-        using (var search = await client.PostAsync("/api/v1/books/list",
+        using (var search = await client.PostAsync("/api/stripwolf/v1/books/list",
             new StringContent("""{"condition":{"pageType":{"operator":"is","value":"Deleted"}}}""", Encoding.UTF8, "application/json"), Ct))
         {
             Assert.Single((await TestServer.JsonAsync(search))["content"]!.AsArray());
         }
 
         // PATCH metadata ignores comicInfo (read-only) and keeps it
-        using (var patch = await client.PatchAsync($"/api/v1/books/{typedId}/metadata",
+        using (var patch = await client.PatchAsync($"/api/stripwolf/v1/books/{typedId}/metadata",
             new StringContent("""{"title":"Renamed","comicInfo":{"imprint":"Hacked"}}""", Encoding.UTF8, "application/json"), Ct))
         {
             Assert.True(patch.IsSuccessStatusCode, await patch.Content.ReadAsStringAsync(Ct));
         }
-        var patched = await TestServer.JsonAsync(await client.GetAsync($"/api/v1/books/{typedId}", Ct));
+        var patched = await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/books/{typedId}", Ct));
         Assert.Equal("Renamed", patched["metadata"]!["title"]!.GetValue<string>());
         Assert.Equal("Wolf Imprint", patched["metadata"]!["comicInfo"]!["imprint"]!.GetValue<string>());
 
@@ -160,9 +160,9 @@ public class ComicInfoServerTests
         var lastWrite = File.GetLastWriteTimeUtc(typedPath);
         WriteBook(typedPath, frontCoverImage: 2);
         File.SetLastWriteTimeUtc(typedPath, lastWrite);
-        (await client.PostAsync($"/api/v1/books/{typedId}/metadata/refresh", null, Ct)).EnsureSuccessStatusCode();
+        (await client.PostAsync($"/api/stripwolf/v1/books/{typedId}/metadata/refresh", null, Ct)).EnsureSuccessStatusCode();
         await server.WaitForIdleAsync();
-        pages = (await TestServer.JsonAsync(await client.GetAsync($"/api/v1/books/{typedId}/pages", Ct))).AsArray();
+        pages = (await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/books/{typedId}/pages", Ct))).AsArray();
         Assert.Equal("InnerCover", pages[0]!["type"]!.GetValue<string>());
         Assert.Null(pages[1]!["type"]);
         Assert.Equal("FrontCover", pages[2]!["type"]!.GetValue<string>());

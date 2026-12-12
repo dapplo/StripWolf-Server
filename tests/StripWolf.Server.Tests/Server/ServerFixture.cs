@@ -156,7 +156,7 @@ public sealed class ScannedServer : TestServer, IAsyncLifetime
         TestComics.WriteOtherLibrary(OtherLibraryPath);
 
         using var anonymous = Anonymous();
-        using (var claim = new HttpRequestMessage(HttpMethod.Post, "/api/v1/claim"))
+        using (var claim = new HttpRequestMessage(HttpMethod.Post, "/api/stripwolf/v1/claim"))
         {
             claim.Headers.Add("X-Komga-Email", AdminEmail);
             claim.Headers.Add("X-Komga-Password", AdminPassword);
@@ -164,13 +164,13 @@ public sealed class ScannedServer : TestServer, IAsyncLifetime
         }
 
         using var basic = WithBasic(AdminEmail, AdminPassword);
-        AdminKey = (await JsonAsync(await basic.PostAsJsonAsync("/api/v2/users/me/api-keys", new { comment = "StripWolf" })))["key"]!.GetValue<string>();
+        AdminKey = (await JsonAsync(await basic.PostAsJsonAsync("/api/stripwolf/v1/users/me/api-keys", new { comment = "StripWolf" })))["key"]!.GetValue<string>();
 
         using var admin = WithApiKey(AdminKey);
-        LibraryId = (await JsonAsync(await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Comics", root = LibraryPath })))["id"]!.GetValue<string>();
-        OtherLibraryId = (await JsonAsync(await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Other", root = OtherLibraryPath })))["id"]!.GetValue<string>();
+        LibraryId = (await JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = LibraryPath })))["id"]!.GetValue<string>();
+        OtherLibraryId = (await JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Other", root = OtherLibraryPath })))["id"]!.GetValue<string>();
 
-        ReaderId = (await JsonAsync(await admin.PostAsJsonAsync("/api/v2/users", new
+        ReaderId = (await JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/users", new
         {
             email = ReaderEmail,
             password = ReaderPassword,
@@ -178,7 +178,7 @@ public sealed class ScannedServer : TestServer, IAsyncLifetime
             sharedLibraries = new { all = false, libraryIds = new[] { OtherLibraryId } },
         })))["id"]!.GetValue<string>();
         using var reader = WithBasic(ReaderEmail, ReaderPassword);
-        ReaderKey = (await JsonAsync(await reader.PostAsJsonAsync("/api/v2/users/me/api-keys", new { comment = "Reader" })))["key"]!.GetValue<string>();
+        ReaderKey = (await JsonAsync(await reader.PostAsJsonAsync("/api/stripwolf/v1/users/me/api-keys", new { comment = "Reader" })))["key"]!.GetValue<string>();
 
         await WaitForIdleAsync();
     }
@@ -191,14 +191,14 @@ public sealed class ScannedServer : TestServer, IAsyncLifetime
     public async Task<JsonNode> SeriesAsync(string title)
     {
         using var client = Admin();
-        var page = await JsonAsync(await client.GetAsync("/api/v1/series?unpaged=true"));
+        var page = await JsonAsync(await client.GetAsync("/api/stripwolf/v1/series?unpaged=true"));
         return page["content"]!.AsArray().First(series => series!["metadata"]!["title"]!.GetValue<string>() == title)!;
     }
 
     public async Task<JsonArray> BooksOfAsync(string seriesId)
     {
         using var client = Admin();
-        return (await JsonAsync(await client.GetAsync($"/api/v1/series/{seriesId}/books")))["content"]!.AsArray();
+        return (await JsonAsync(await client.GetAsync($"/api/stripwolf/v1/series/{seriesId}/books")))["content"]!.AsArray();
     }
 }
 

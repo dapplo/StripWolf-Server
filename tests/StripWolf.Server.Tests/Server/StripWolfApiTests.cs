@@ -97,7 +97,7 @@ public class StripWolfApiTests(ScannedServer server) : IClassFixture<ScannedServ
 
         var (cursor, series, books, _, pages) = await FullPassAsync(admin, 2);
         Assert.True(pages >= 3);
-        var allSeries = await TestServer.JsonAsync(await admin.GetAsync("/api/v1/series?unpaged=true", Ct));
+        var allSeries = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/series?unpaged=true", Ct));
         Assert.Equal(allSeries["content"]!.AsArray().Select(s => s!["id"]!.GetValue<string>()).Order(), series.Select(s => s["id"]!.GetValue<string>()).Order());
         Assert.Equal(5, books.Count);
         Assert.Equal(series.Count, series.Select(s => s["id"]!.GetValue<string>()).Distinct().Count());
@@ -118,7 +118,7 @@ public class StripWolfApiTests(ScannedServer server) : IClassFixture<ScannedServ
         // read progress of the admin: visible to the admin's sync, not to the reader's
         var alpha = (await server.SeriesAsync("Alpha Saga"))["id"]!.GetValue<string>();
         var book = (await server.BooksOfAsync(alpha))[0]!["id"]!.GetValue<string>();
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.PatchAsJsonAsync($"/api/v1/books/{book}/read-progress", new { page = 2 }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/books/{book}/read-progress", new { page = 2 }, Ct)).StatusCode);
         var changes = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/sync?since={cursor}", Ct));
         var progress = changes["readProgress"]!.AsArray().Single()!;
         Assert.Equal(book, progress["bookId"]!.GetValue<string>());
@@ -138,9 +138,9 @@ public class StripWolfApiTests(ScannedServer server) : IClassFixture<ScannedServ
         var lonelyBook = (await server.BooksOfAsync(lonely))[0]!["id"]!.GetValue<string>();
         var before = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/sync?since={cursor}", Ct)))["cursor"]!.GetValue<long>();
         File.Delete(Path.Combine(server.LibraryPath, "Lonely.cbz"));
-        Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsync($"/api/v1/libraries/{server.LibraryId}/scan", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsync($"/api/stripwolf/v1/libraries/{server.LibraryId}/scan", null, Ct)).StatusCode);
         await server.WaitForIdleAsync();
-        Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsync($"/api/v1/libraries/{server.LibraryId}/empty-trash", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsync($"/api/stripwolf/v1/libraries/{server.LibraryId}/empty-trash", null, Ct)).StatusCode);
         await server.WaitForIdleAsync();
         var deleted = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/sync?since={before}", Ct));
         Assert.Contains(lonelyBook, deleted["deleted"]!["books"]!.AsArray().Select(id => id!.GetValue<string>()));
@@ -176,7 +176,7 @@ public class StripWolfApiTests(ScannedServer server) : IClassFixture<ScannedServ
     public async Task Access_change_forces_a_resync()
     {
         using var admin = server.Admin();
-        var user = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/v2/users", new
+        var user = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/users", new
         {
             email = "changing@example.com",
             password = "changing-password-1",
@@ -187,7 +187,7 @@ public class StripWolfApiTests(ScannedServer server) : IClassFixture<ScannedServ
         var cursor = (await TestServer.JsonAsync(await changing.GetAsync("/api/stripwolf/v1/sync", Ct)))["cursor"]!.GetValue<long>();
         Assert.False((await TestServer.JsonAsync(await changing.GetAsync($"/api/stripwolf/v1/sync?since={cursor}", Ct)))["resync"]!.GetValue<bool>());
 
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.PatchAsJsonAsync($"/api/v2/users/{user["id"]}",
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/users/{user["id"]}",
             new { sharedLibraries = new { all = false, libraryIds = new[] { server.OtherLibraryId } } }, Ct)).StatusCode);
         var after = await TestServer.JsonAsync(await changing.GetAsync($"/api/stripwolf/v1/sync?since={cursor}", Ct));
         Assert.True(after["resync"]!.GetValue<bool>());
@@ -211,7 +211,7 @@ public class StripWolfApiTests(ScannedServer server) : IClassFixture<ScannedServ
         Assert.Contains("Beta", titles);
         var alphaRow = rows["series"]!.AsArray().Single(r => r!["title"]!.GetValue<string>() == "Alpha Saga")!;
         Assert.Equal(2, alphaRow["books"]!.GetValue<int>());
-        var cover = (await admin.GetAsync($"/api/v1/series/{alphaRow["id"]}/thumbnail", Ct)).Headers.ETag!.Tag;
+        var cover = (await admin.GetAsync($"/api/stripwolf/v1/series/{alphaRow["id"]}/thumbnail", Ct)).Headers.ETag!.Tag;
         Assert.Equal($"\"{alphaRow["coverETag"]}\"", cover);
 
         HttpRequestMessage Conditional(EntityTagHeaderValue tag)
@@ -228,9 +228,9 @@ public class StripWolfApiTests(ScannedServer server) : IClassFixture<ScannedServ
 
         // a change in another library does not invalidate this one; the user's own progress here does
         var gamma = (await server.SeriesAsync("Gamma"))["id"]!.GetValue<string>();
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync($"/api/v1/series/{gamma}/read-progress", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync($"/api/stripwolf/v1/series/{gamma}/read-progress", null, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotModified, (await admin.SendAsync(Conditional(etag), Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync($"/api/v1/series/{alphaRow["id"]}/read-progress", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync($"/api/stripwolf/v1/series/{alphaRow["id"]}/read-progress", null, Ct)).StatusCode);
         using var changed = await admin.SendAsync(Conditional(etag), Ct);
         Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
         Assert.NotEqual(etag, changed.Headers.ETag);
@@ -252,16 +252,16 @@ public class StripWolfApiTests(ScannedServer server) : IClassFixture<ScannedServ
         var alpha = (await server.SeriesAsync("Alpha Saga"))["id"]!.GetValue<string>();
         var komga = await server.BooksOfAsync(alpha);
         var first = komga[0]!["id"]!.GetValue<string>();
-        using (var progress = await admin.PatchAsJsonAsync($"/api/v1/books/{first}/read-progress", new { page = 2, completed = false }, Ct))
+        using (var progress = await admin.PatchAsJsonAsync($"/api/stripwolf/v1/books/{first}/read-progress", new { page = 2, completed = false }, Ct))
         {
             Assert.Equal(HttpStatusCode.NoContent, progress.StatusCode);
         }
         komga = await server.BooksOfAsync(alpha);
 
-        var list = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/series/{alpha}/books", Ct));
+        var list = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/series/{alpha}/book-rows", Ct));
         Assert.Equal(alpha, list["seriesId"]!.GetValue<string>());
         var rows = list["books"]!.AsArray();
-        // the same books in the same order as GET /api/v1/series/{id}/books, with the fields the series page shows
+        // the same books in the same order as GET /api/stripwolf/v1/series/{id}/books, with the fields the series page shows
         Assert.Equal(komga.Select(b => b!["id"]!.GetValue<string>()), rows.Select(r => r!["id"]!.GetValue<string>()));
         foreach (var (row, book) in rows.Zip(komga))
         {
@@ -274,7 +274,7 @@ public class StripWolfApiTests(ScannedServer server) : IClassFixture<ScannedServ
             Assert.Equal(book["deleted"]!.GetValue<bool>(), row["deleted"]!.GetValue<bool>());
             Assert.Equal(book["readProgress"]?["page"]?.GetValue<int>(), row["readPage"]?.GetValue<int>());
             Assert.Equal(book["readProgress"]?["completed"]?.GetValue<bool>() ?? false, row["completed"]!.GetValue<bool>());
-            var cover = (await admin.GetAsync($"/api/v1/books/{row["id"]}/thumbnail", Ct)).Headers.ETag!.Tag;
+            var cover = (await admin.GetAsync($"/api/stripwolf/v1/books/{row["id"]}/thumbnail", Ct)).Headers.ETag!.Tag;
             Assert.Equal($"\"{row["coverETag"]}\"", cover);
         }
         var firstRow = rows.Single(r => r!["id"]!.GetValue<string>() == first)!;
@@ -283,8 +283,8 @@ public class StripWolfApiTests(ScannedServer server) : IClassFixture<ScannedServ
 
         // a series the caller cannot see behaves like one that does not exist
         using var reader = server.Reader();
-        Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"/api/stripwolf/v1/series/{alpha}/books", Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync("/api/stripwolf/v1/series/0000000000000/books", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"/api/stripwolf/v1/series/{alpha}/book-rows", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync("/api/stripwolf/v1/series/0000000000000/book-rows", Ct)).StatusCode);
     }
 
     [Fact]
@@ -294,7 +294,7 @@ public class StripWolfApiTests(ScannedServer server) : IClassFixture<ScannedServ
         var alpha = (await server.SeriesAsync("Alpha Saga"))["id"]!.GetValue<string>();
         var gamma = (await server.SeriesAsync("Gamma"))["id"]!.GetValue<string>();
         var book = (await server.BooksOfAsync(alpha))[0]!["id"]!.GetValue<string>();
-        using var cover = await admin.GetAsync($"/api/v1/books/{book}/thumbnail", Ct);
+        using var cover = await admin.GetAsync($"/api/stripwolf/v1/books/{book}/thumbnail", Ct);
         var coverBytes = await cover.Content.ReadAsByteArrayAsync(Ct);
         var coverTag = cover.Headers.ETag!.Tag.Trim('"');
 
@@ -392,7 +392,7 @@ public class StripWolfApiTests(ScannedServer server) : IClassFixture<ScannedServ
         }, Ct));
         Assert.Equal("applied", later["results"]![0]!["status"]!.GetValue<string>());
         Assert.Null(later["results"]![0]!["current"]);
-        Assert.Null((await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/books/{book}", Ct)))["readProgress"]);
+        Assert.Null((await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{book}", Ct)))["readProgress"]);
 
         // the reader cannot write progress in another library
         using var reader = server.Reader();

@@ -15,7 +15,7 @@ public class ServerStatusTests
         using var server = new TestServer();
         TestComics.WriteLibrary(server.LibraryPath);
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        using (var created = await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct))
+        using (var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct))
         {
             created.EnsureSuccessStatusCode();
         }
@@ -106,7 +106,7 @@ public class ServerStatusTests
         Assert.False(activity.IsInteractive);
 
         // anything else is
-        (await admin.GetAsync("/api/v1/libraries", Ct)).EnsureSuccessStatusCode();
+        (await admin.GetAsync("/api/stripwolf/v1/libraries", Ct)).EnsureSuccessStatusCode();
         Assert.True(activity.HasPending);
     }
 

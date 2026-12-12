@@ -1,6 +1,4 @@
 using StripWolf.Server.Application.Persistence;
-using StripWolf.Server.Contracts.Json;
-using StripWolf.Server.Contracts.Komga;
 using System.Net;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -21,7 +19,6 @@ using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Catalogues;
 using StripWolf.Server.Files;
 using StripWolf.Server.Ocr;
-using StripWolf.Server.Endpoints;
 
 namespace StripWolf.Server;
 
@@ -142,8 +139,8 @@ public static class Composition
         services.AddSingleton<IsbnLookupService>();
         services.AddHostedService<TaskWorker>();
         // Server-sent events: one hub, idle (no reads, no payloads) while no stream is open
-        services.AddSingleton<IStripWolfEventFormat, Endpoints.StripWolfEventFormat>();
         services.AddSingleton<EventHub>();
+        StripWolf.Server.StripWolfApi.Api.AddStripWolfApi(services);
 
         // Uploads into writable libraries
         services.AddSingleton<DiskSpace>();
@@ -192,8 +189,8 @@ public static class Composition
     }
 
     /// <summary>
-    /// The JSON settings of every API response and request body: exactly those of <see cref="KomgaJsonContext"/> (camelCase, nulls
-    /// written, strict numbers, Komga's date formats), with non-ASCII written as raw UTF-8 like Komga.
+    /// The JSON settings of every API response and request body (both APIs use Komga's conventions: camelCase, nulls written,
+    /// strict numbers, Komga's date formats), with non-ASCII written as raw UTF-8 like Komga; each API adds its own contracts.
     /// </summary>
     public static void ConfigureJson(JsonSerializerOptions json)
     {
@@ -202,10 +199,9 @@ public static class Composition
         json.PropertyNameCaseInsensitive = true;
         json.NumberHandling = JsonNumberHandling.Strict;
         json.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
-        json.Converters.Add(new KomgaDateTimeConverter());
-        json.Converters.Add(new KomgaDateOnlyConverter());
-        json.TypeInfoResolverChain.Insert(0, KomgaJsonContext.Default);
-        json.TypeInfoResolverChain.Insert(1, StripWolfJsonContext.Default);
+        StripWolf.Server.StripWolfApi.Api.AddStripWolfApiJson(json);
+        StripWolf.Server.KomgaApi.Api.AddKomgaApiJson(json);
+        json.TypeInfoResolverChain.Insert(0, WebJsonContext.Default);
     }
 
     /// <summary>Opens the database, creates the configured admin and checks the data folder before the server listens</summary>
@@ -252,7 +248,8 @@ public static class Composition
         app.UseAuthorization();
 
         app.MapDefaultEndpoints();
-        app.MapStripWolfApi();
+        StripWolf.Server.KomgaApi.Api.MapKomgaApi(app);
+        StripWolf.Server.StripWolfApi.Api.MapStripWolfApi(app);
         app.MapStaticAssets().AllowAnonymous();
         // Unknown API paths are a JSON 404, never the client's index.html
         app.MapFallback("/api/{**path}", () => Results.NotFound());

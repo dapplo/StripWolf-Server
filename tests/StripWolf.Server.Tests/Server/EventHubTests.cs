@@ -44,7 +44,7 @@ public sealed class EventHubTests
         var progress = new ScanProgressTracker(TimeProvider.System);
         // the hub flushes only when a test asks (FlushAsync): the timer would wait an hour
         var hub = new EventHub(new ChangeFeedRepository(db.Database), tasks, progress, db.Database, options ?? new StripWolfOptions(), TimeProvider.System,
-            NullLogger<EventHub>.Instance, new StripWolf.Server.Endpoints.StripWolfEventFormat()) { FlushInterval = TimeSpan.FromHours(1) };
+            NullLogger<EventHub>.Instance, new StripWolf.Server.StripWolfApi.StripWolfEventFormat()) { FlushInterval = TimeSpan.FromHours(1) };
         return new Setup
         {
             Db = db, Hub = hub, Tasks = tasks, Progress = progress, Comics = comics, Other = other,

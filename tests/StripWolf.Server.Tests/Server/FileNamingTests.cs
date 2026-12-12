@@ -34,11 +34,11 @@ public class FileNamingTests
         }
 
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        var libraryId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Deutsch", root = server.LibraryPath }, Ct)))["id"]!
+        var libraryId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Deutsch", root = server.LibraryPath }, Ct)))["id"]!
             .GetValue<string>();
         await server.WaitForIdleAsync();
 
-        var series = Assert.Single((await TestServer.JsonAsync(await admin.GetAsync("/api/v1/series?unpaged=true", Ct)))["content"]!.AsArray())!;
+        var series = Assert.Single((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/series?unpaged=true", Ct)))["content"]!.AsArray())!;
         Assert.Equal("Comic  die.schiffbruechigen.von.ythaq", series["name"]!.GetValue<string>());
         Assert.Equal("Die Schiffbrüchigen von Ythaq", series["metadata"]!["title"]!.GetValue<string>());
 
@@ -54,32 +54,32 @@ public class FileNamingTests
 
         // a locked title stays when the rules change
         var locked = books[1]!["id"]!.GetValue<string>();
-        using (var patch = await admin.PatchAsJsonAsync($"/api/v1/books/{locked}/metadata", new { title = "Mine", titleLock = true }, Ct))
+        using (var patch = await admin.PatchAsJsonAsync($"/api/stripwolf/v1/books/{locked}/metadata", new { title = "Mine", titleLock = true }, Ct))
         {
             Assert.Equal(HttpStatusCode.NoContent, patch.StatusCode);
         }
 
         // English only: "ue" no longer matches "ü", so the series takes the spelling of the other eleven files
-        using (var patch = await admin.PatchAsJsonAsync($"/api/v1/libraries/{libraryId}", new { namingLanguages = new[] { "en" } }, Ct))
+        using (var patch = await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{libraryId}", new { namingLanguages = new[] { "en" } }, Ct))
         {
             Assert.Equal(HttpStatusCode.NoContent, patch.StatusCode);
         }
         await server.WaitForIdleAsync();
-        var library = await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/libraries/{libraryId}", Ct));
+        var library = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/libraries/{libraryId}", Ct));
         Assert.Equal(["en"], library["namingLanguages"]!.AsArray().Select(code => code!.GetValue<string>()));
-        var renamed = await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/series/{series["id"]!.GetValue<string>()}", Ct));
+        var renamed = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/series/{series["id"]!.GetValue<string>()}", Ct));
         Assert.Equal("Die schiffbruechigen von ythaq", renamed["metadata"]!["title"]!.GetValue<string>());
         books = await BooksAsync(admin, series["id"]!.GetValue<string>());
         Assert.Equal("Mine", Title(books[1]));
         Assert.Equal("Seufzer der Sterne", Title(books[2]));
 
         // only known languages
-        using var bad = await admin.PatchAsJsonAsync($"/api/v1/libraries/{libraryId}", new { namingLanguages = new[] { "xx" } }, Ct);
+        using var bad = await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{libraryId}", new { namingLanguages = new[] { "xx" } }, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
     }
 
     private static string Title(JsonNode? book) => book!["metadata"]!["title"]!.GetValue<string>();
 
     private static async Task<JsonArray> BooksAsync(HttpClient admin, string seriesId) =>
-        (await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/series/{seriesId}/books?unpaged=true&sort=metadata.numberSort,asc", Ct)))["content"]!.AsArray();
+        (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/series/{seriesId}/books?unpaged=true&sort=metadata.numberSort,asc", Ct)))["content"]!.AsArray();
 }

@@ -49,12 +49,12 @@ public sealed class DocumentServer : TestServer, IAsyncLifetime
         AdminKey = await UploadServer.ClaimAndKeyAsync(this);
         using var admin = WithApiKey(AdminKey);
         // text books listed as before (includeTextBooks); IgnoredFileTests cover the default
-        DocsId = (await JsonAsync(await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Docs", root = LibraryPath, includeTextBooks = true })))["id"]!.GetValue<string>();
-        var otherId = (await JsonAsync(await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Other", root = OtherLibraryPath })))["id"]!.GetValue<string>();
+        DocsId = (await JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Docs", root = LibraryPath, includeTextBooks = true })))["id"]!.GetValue<string>();
+        var otherId = (await JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Other", root = OtherLibraryPath })))["id"]!.GetValue<string>();
         ReaderKey = await DocumentTests.UserAsync(this, admin, "reader@example.com", ["PAGE_STREAMING", "FILE_DOWNLOAD"], [otherId]);
         NoDownloadKey = await DocumentTests.UserAsync(this, admin, "nodownload@example.com", ["PAGE_STREAMING"], null);
         await DocumentTests.SettleAsync(this);
-        var books = (await JsonAsync(await admin.GetAsync($"/api/v1/books?library_id={DocsId}&size=50")))["content"]!.AsArray();
+        var books = (await JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books?library_id={DocsId}&size=50")))["content"]!.AsArray();
         foreach (var book in books)
         {
             Books[book!["name"]!.GetValue<string>()] = book["id"]!.GetValue<string>();
@@ -71,7 +71,7 @@ public class DocumentTests(DocumentServer server) : IClassFixture<DocumentServer
 
     internal static async Task<string> UserAsync(TestServer server, HttpClient admin, string email, string[] roles, string[]? libraries)
     {
-        (await admin.PostAsJsonAsync("/api/v2/users", new
+        (await admin.PostAsJsonAsync("/api/stripwolf/v1/users", new
         {
             email,
             password = "user-password-1",
@@ -79,7 +79,7 @@ public class DocumentTests(DocumentServer server) : IClassFixture<DocumentServer
             sharedLibraries = new { all = libraries is null, libraryIds = libraries ?? [] },
         })).EnsureSuccessStatusCode();
         using var basic = server.WithBasic(email, "user-password-1");
-        return (await TestServer.JsonAsync(await basic.PostAsJsonAsync("/api/v2/users/me/api-keys", new { comment = "key" })))["key"]!.GetValue<string>();
+        return (await TestServer.JsonAsync(await basic.PostAsJsonAsync("/api/stripwolf/v1/users/me/api-keys", new { comment = "key" })))["key"]!.GetValue<string>();
     }
 
     /// <summary>Waits until scans, analyses and conversions are all done (each can start the other)</summary>
@@ -95,7 +95,7 @@ public class DocumentTests(DocumentServer server) : IClassFixture<DocumentServer
     }
 
     private async Task<JsonNode> BookAsync(HttpClient client, string name) =>
-        await TestServer.JsonAsync(await client.GetAsync($"/api/v1/books/{server.Books[name]}", Ct));
+        await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/books/{server.Books[name]}", Ct));
 
     [Fact]
     public async Task Pdfs_and_epubs_are_classified_at_scan_time()
@@ -121,13 +121,13 @@ public class DocumentTests(DocumentServer server) : IClassFixture<DocumentServer
         Assert.Equal(("READY", "EPUB", "COMIC", 3, true), (epub["media"]!["status"]!.GetValue<string>(), epub["media"]!["mediaProfile"]!.GetValue<string>(),
             epub["media"]!["contentKind"]!.GetValue<string>(), epub["media"]!["pagesCount"]!.GetValue<int>(), epub["media"]!["epubDivinaCompatible"]!.GetValue<bool>()));
         Assert.Equal("4", epub["metadata"]!["number"]!.GetValue<string>());
-        var series = await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/series/{epub["seriesId"]!.GetValue<string>()}", Ct));
+        var series = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/series/{epub["seriesId"]!.GetValue<string>()}", Ct));
         Assert.Equal("Epub Saga", series["metadata"]!["title"]!.GetValue<string>());
 
-        var pages = (await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/books/{epub["id"]!.GetValue<string>()}/pages", Ct))).AsArray();
+        var pages = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{epub["id"]!.GetValue<string>()}/pages", Ct))).AsArray();
         Assert.Equal(3, pages.Count);
         Assert.Equal((60, 90), (pages[0]!["width"]!.GetValue<int>(), pages[0]!["height"]!.GetValue<int>()));
-        using var page = await admin.GetAsync($"/api/v1/books/{epub["id"]!.GetValue<string>()}/pages/2", Ct);
+        using var page = await admin.GetAsync($"/api/stripwolf/v1/books/{epub["id"]!.GetValue<string>()}/pages/2", Ct);
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
         Assert.Equal("image/jpeg", page.Content.Headers.ContentType!.MediaType);
     }
@@ -138,26 +138,26 @@ public class DocumentTests(DocumentServer server) : IClassFixture<DocumentServer
         using var admin = server.Admin();
         var comicId = server.Books["comic"];
 
-        var pages = (await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/books/{comicId}/pages", Ct))).AsArray();
+        var pages = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{comicId}/pages", Ct))).AsArray();
         Assert.Equal(3, pages.Count);
         Assert.Equal(("image/jpeg", 667, 1000), (pages[0]!["mediaType"]!.GetValue<string>(), pages[0]!["width"]!.GetValue<int>(), pages[0]!["height"]!.GetValue<int>()));
 
-        using (var first = await admin.GetAsync($"/api/v1/books/{comicId}/pages/1", Ct))
+        using (var first = await admin.GetAsync($"/api/stripwolf/v1/books/{comicId}/pages/1", Ct))
         {
             Assert.Equal(HttpStatusCode.OK, first.StatusCode);
             Assert.Equal(DocumentServer.FirstJpeg, await first.Content.ReadAsByteArrayAsync(Ct));
             Assert.NotNull(first.Headers.ETag);
         }
 
-        using var text = await admin.GetAsync($"/api/v1/books/{server.Books["text"]}/pages/2", Ct);
+        using var text = await admin.GetAsync($"/api/stripwolf/v1/books/{server.Books["text"]}/pages/2", Ct);
         Assert.Equal(HttpStatusCode.OK, text.StatusCode);
         Assert.Equal("image/jpeg", text.Content.Headers.ContentType!.MediaType);
         using var image = Image.Load<Rgb24>(await text.Content.ReadAsByteArrayAsync(Ct));
         Assert.Equal((707, 1000), (image.Width, image.Height));
 
-        using var missing = await admin.GetAsync($"/api/v1/books/{comicId}/pages/9", Ct);
+        using var missing = await admin.GetAsync($"/api/stripwolf/v1/books/{comicId}/pages/9", Ct);
         Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
-        using var thumbnail = await admin.GetAsync($"/api/v1/books/{comicId}/thumbnail", Ct);
+        using var thumbnail = await admin.GetAsync($"/api/stripwolf/v1/books/{comicId}/thumbnail", Ct);
         Assert.Equal(HttpStatusCode.OK, thumbnail.StatusCode);
     }
 
@@ -168,7 +168,7 @@ public class DocumentTests(DocumentServer server) : IClassFixture<DocumentServer
         var paths = server.Services.GetRequiredService<ServerPaths>();
         var textId = server.Books["text"];
 
-        (await admin.GetAsync($"/api/v1/books/{textId}/pages/3", Ct)).EnsureSuccessStatusCode();
+        (await admin.GetAsync($"/api/stripwolf/v1/books/{textId}/pages/3", Ct)).EnsureSuccessStatusCode();
 
         var cached = Directory.GetFiles(paths.PageCachePath, textId + "-*").Concat(Directory.GetFiles(paths.ConvertedPath, textId + "-*")).ToList();
         Assert.NotEmpty(cached);
@@ -181,7 +181,7 @@ public class DocumentTests(DocumentServer server) : IClassFixture<DocumentServer
         using var admin = server.Admin();
         var textId = server.Books["text"];
 
-        (await admin.GetAsync($"/api/v1/books/{textId}/pages/1", Ct)).EnsureSuccessStatusCode();
+        (await admin.GetAsync($"/api/stripwolf/v1/books/{textId}/pages/1", Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
 
         var status = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{textId}/conversion", Ct));
@@ -199,7 +199,7 @@ public class DocumentTests(DocumentServer server) : IClassFixture<DocumentServer
     public async Task The_komga_file_endpoint_sends_the_original_bytes()
     {
         using var admin = server.Admin();
-        using var file = await admin.GetAsync($"/api/v1/books/{server.Books["comic"]}/file", Ct);
+        using var file = await admin.GetAsync($"/api/stripwolf/v1/books/{server.Books["comic"]}/file", Ct);
 
         Assert.Equal(HttpStatusCode.OK, file.StatusCode);
         Assert.Equal(await File.ReadAllBytesAsync(Path.Combine(server.LibraryPath, "Comic Pdf", "comic.pdf"), Ct), await file.Content.ReadAsByteArrayAsync(Ct));
@@ -264,7 +264,7 @@ public class DocumentTests(DocumentServer server) : IClassFixture<DocumentServer
         Assert.Equal("PK\u0003\u0004"u8.ToArray(), await range.Content.ReadAsByteArrayAsync(Ct));
 
         // and the pages now come from the CBZ, still byte-identical
-        using var again = await admin.GetAsync($"/api/v1/books/{comicId}/pages/1", Ct);
+        using var again = await admin.GetAsync($"/api/stripwolf/v1/books/{comicId}/pages/1", Ct);
         Assert.Equal(DocumentServer.FirstJpeg, await again.Content.ReadAsByteArrayAsync(Ct));
     }
 
@@ -300,8 +300,8 @@ public class DocumentTests(DocumentServer server) : IClassFixture<DocumentServer
         var comicId = server.Books["comic"];
         foreach (var url in new[]
         {
-            $"/api/v1/books/{comicId}/pages/1",
-            $"/api/v1/books/{comicId}/file",
+            $"/api/stripwolf/v1/books/{comicId}/pages/1",
+            $"/api/stripwolf/v1/books/{comicId}/file",
             $"/api/stripwolf/v1/books/{comicId}/file?format=cbz",
             $"/api/stripwolf/v1/books/{comicId}/conversion",
         })
@@ -344,10 +344,10 @@ public class LibraryConversionTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static async Task<string> LibraryAsync(HttpClient admin, object body) =>
-        (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/v1/libraries", body, Ct)))["id"]!.GetValue<string>();
+        (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", body, Ct)))["id"]!.GetValue<string>();
 
     private static async Task<JsonArray> BooksAsync(HttpClient client, string libraryId) =>
-        (await TestServer.JsonAsync(await client.GetAsync($"/api/v1/books?library_id={libraryId}&size=50", Ct)))["content"]!.AsArray();
+        (await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/books?library_id={libraryId}&size=50", Ct)))["content"]!.AsArray();
 
     [Fact]
     public async Task Convert_to_cbz_needs_a_write_folder_or_a_writable_root()
@@ -356,11 +356,11 @@ public class LibraryConversionTests
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
         var readOnly = await LibraryAsync(admin, new { name = "Read only", root = server.LibraryPath });
 
-        using (var noPlace = await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "X", root = server.OtherLibraryPath, convertToCbz = true }, Ct))
+        using (var noPlace = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "X", root = server.OtherLibraryPath, convertToCbz = true }, Ct))
         {
             Assert.Equal(HttpStatusCode.BadRequest, noPlace.StatusCode);
         }
-        using (var patch = await admin.PatchAsJsonAsync($"/api/v1/libraries/{readOnly}", new { convertToCbz = true }, Ct))
+        using (var patch = await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{readOnly}", new { convertToCbz = true }, Ct))
         {
             Assert.Equal(HttpStatusCode.BadRequest, patch.StatusCode);
             Assert.Contains("writePath", JsonNode.Parse(await patch.Content.ReadAsStringAsync(Ct))!["message"]!.GetValue<string>(), StringComparison.Ordinal);
@@ -369,44 +369,44 @@ public class LibraryConversionTests
         foreach (var bad in new[] { Path.Combine(server.LibraryPath, "extra"), server.OtherLibraryPath, Path.Combine(server.Root, "data", "x"), "relative/path" })
         {
             var other = await LibraryAsync(admin, new { name = "Other", root = server.OtherLibraryPath });
-            using var refused = await admin.PatchAsJsonAsync($"/api/v1/libraries/{readOnly}", new { convertToCbz = true, writePath = bad }, Ct);
+            using var refused = await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{readOnly}", new { convertToCbz = true, writePath = bad }, Ct);
             Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
-            (await admin.DeleteAsync($"/api/v1/libraries/{other}", Ct)).EnsureSuccessStatusCode();
+            (await admin.DeleteAsync($"/api/stripwolf/v1/libraries/{other}", Ct)).EnsureSuccessStatusCode();
         }
         // a root may not move into another library's write folder either
         var extra = Path.Combine(server.Root, "extra");
-        using (var ok = await admin.PatchAsJsonAsync($"/api/v1/libraries/{readOnly}", new { convertToCbz = true, writePath = extra }, Ct))
+        using (var ok = await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{readOnly}", new { convertToCbz = true, writePath = extra }, Ct))
         {
             Assert.Equal(HttpStatusCode.NoContent, ok.StatusCode);
         }
         Assert.True(Directory.Exists(extra)); // created, its parent exists
-        using (var inside = await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Inside", root = extra }, Ct))
+        using (var inside = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Inside", root = extra }, Ct))
         {
             Assert.Equal(HttpStatusCode.BadRequest, inside.StatusCode);
         }
-        var library = await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/libraries/{readOnly}", Ct));
+        var library = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/libraries/{readOnly}", Ct));
         Assert.Equal((true, extra, false), (library["convertToCbz"]!.GetValue<bool>(), library["writePath"]!.GetValue<string>(), library["convertTextBooks"]!.GetValue<bool>()));
         // making a library read-only while it converts into its root needs a write folder
         var selfConverting = await LibraryAsync(admin, new { name = "Self", root = Path.Combine(server.Root, "self"), writable = true, convertToCbz = true });
-        using (var unwritable = await admin.PatchAsJsonAsync($"/api/v1/libraries/{selfConverting}", new { writable = false }, Ct))
+        using (var unwritable = await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{selfConverting}", new { writable = false }, Ct))
         {
             Assert.Equal(HttpStatusCode.BadRequest, unwritable.StatusCode);
         }
         // "" clears the write folder (refused here: the library converts and is read-only)
-        using (var cleared = await admin.PatchAsJsonAsync($"/api/v1/libraries/{readOnly}", new { writePath = "" }, Ct))
+        using (var cleared = await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{readOnly}", new { writePath = "" }, Ct))
         {
             Assert.Equal(HttpStatusCode.BadRequest, cleared.StatusCode);
         }
-        using (var cleared = await admin.PatchAsJsonAsync($"/api/v1/libraries/{readOnly}", new { writePath = "", convertToCbz = false }, Ct))
+        using (var cleared = await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{readOnly}", new { writePath = "", convertToCbz = false }, Ct))
         {
             Assert.Equal(HttpStatusCode.NoContent, cleared.StatusCode);
         }
-        Assert.Null((await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/libraries/{readOnly}", Ct)))["writePath"]);
+        Assert.Null((await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/libraries/{readOnly}", Ct)))["writePath"]);
         // non-admins see that there is a write folder, not where it is
-        (await admin.PatchAsJsonAsync($"/api/v1/libraries/{readOnly}", new { writePath = extra }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{readOnly}", new { writePath = extra }, Ct)).EnsureSuccessStatusCode();
         var readerKey = await DocumentTests.UserAsync(server, admin, "reader@example.com", ["PAGE_STREAMING"], null);
         using var reader = server.WithApiKey(readerKey);
-        Assert.Equal("", (await TestServer.JsonAsync(await reader.GetAsync($"/api/v1/libraries/{readOnly}", Ct)))["writePath"]!.GetValue<string>());
+        Assert.Equal("", (await TestServer.JsonAsync(await reader.GetAsync($"/api/stripwolf/v1/libraries/{readOnly}", Ct)))["writePath"]!.GetValue<string>());
     }
 
     [Fact]
@@ -436,13 +436,13 @@ public class LibraryConversionTests
         Assert.Equal(["Saga/Notes.pdf", "Saga/Novel.epub"], ignored.Select(file => file!["path"]!.GetValue<string>()).Order());
         Assert.True(File.Exists(pdfPath));
         var bookId = books.Single(book => book!["name"]!.GetValue<string>() == "Saga 1")!["id"]!.GetValue<string>();
-        var state = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{bookId}/file", Ct));
+        var state = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{bookId}/file-state", Ct));
         Assert.True(state["converted"]!.GetValue<bool>());
         Assert.Null(state["supersedes"]);
 
         // a rescan converts nothing twice
         var before = File.GetLastWriteTimeUtc(Path.Combine(stored, "Saga 1.pdf.cbz"));
-        (await admin.PostAsync($"/api/v1/libraries/{source}/scan?deep=true", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{source}/scan?deep=true", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         Assert.Equal(before, File.GetLastWriteTimeUtc(Path.Combine(stored, "Saga 1.pdf.cbz")));
         Assert.Equal(2, (await BooksAsync(admin, source)).Count);
@@ -457,7 +457,7 @@ public class LibraryConversionTests
         // a changed source is converted again, replacing the old CBZ (same book, now with 4 pages)
         File.WriteAllBytes(pdfPath, TestPdf.Images([.. Enumerable.Range(0, 4).Select(_ => (CoreTestFiles.Jpeg(300, 450), 300, 450))]));
         File.SetLastWriteTimeUtc(pdfPath, DateTime.UtcNow.AddMinutes(1));
-        (await admin.PostAsync($"/api/v1/libraries/{source}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{source}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         var after = await BooksAsync(admin, source);
         Assert.Equal(2, after.Count);
@@ -472,7 +472,7 @@ public class LibraryConversionTests
 
         // an original that is gone takes its CBZ with it at the next conversion pass
         File.Delete(Path.Combine(server.LibraryPath, "Saga", "Saga 2.epub"));
-        (await admin.PostAsync($"/api/v1/libraries/{source}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{source}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         Assert.Equal(["Saga 1.pdf.cbz"], Directory.GetFiles(writePath, "*.cbz", SearchOption.AllDirectories).Select(Path.GetFileName));
     }
@@ -496,10 +496,10 @@ public class LibraryConversionTests
         Assert.Equal([("Solo", "application/pdf")], books); // the text PDF is an ignored file; the CBZ is not a book of its own
 
         // convertTextBooks alone does nothing: text books are not in the catalogue
-        (await admin.PatchAsJsonAsync($"/api/v1/libraries/{library}", new { convertTextBooks = true }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{library}", new { convertTextBooks = true }, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         Assert.False(File.Exists(Path.Combine(stored, "Words.pdf.cbz")));
-        (await admin.PatchAsJsonAsync($"/api/v1/libraries/{library}", new { includeTextBooks = true }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{library}", new { includeTextBooks = true }, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         Assert.True(File.Exists(Path.Combine(stored, "Words.pdf.cbz")));
         Assert.Equal(2, (await BooksAsync(admin, library)).Count);

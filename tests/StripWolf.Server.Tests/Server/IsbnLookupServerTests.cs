@@ -106,11 +106,11 @@ public class IsbnLookupServerTests
     }
 
     private static async Task<Dictionary<string, JsonNode>> BooksAsync(HttpClient client) =>
-        (await TestServer.JsonAsync(await client.GetAsync("/api/v1/books?unpaged=true", Ct)))["content"]!.AsArray()
+        (await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/books?unpaged=true", Ct)))["content"]!.AsArray()
             .ToDictionary(book => book!["name"]!.GetValue<string>(), book => book!);
 
     private static async Task<JsonNode> SeriesAsync(HttpClient client, string seriesId) =>
-        await TestServer.JsonAsync(await client.GetAsync($"/api/v1/series/{seriesId}", Ct));
+        await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/series/{seriesId}", Ct));
 
     private static TestServer Server(FakeCatalogues fake)
     {
@@ -138,13 +138,13 @@ public class IsbnLookupServerTests
         WriteComic(Path.Combine(server.OtherLibraryPath, "Kopien", "Drachenritter Kopie.cbz"), Known);
 
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        using (var created = await admin.PostAsJsonAsync("/api/v1/libraries",
+        using (var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries",
             new { name = "Comics", root = server.LibraryPath, importBarcodeIsbn = false, lookupIsbnMetadata = true }, Ct))
         {
             Assert.True((await TestServer.JsonAsync(created))["lookupIsbnMetadata"]!.GetValue<bool>());
         }
         string other;
-        using (var created = await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Other", root = server.OtherLibraryPath, importBarcodeIsbn = false }, Ct))
+        using (var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Other", root = server.OtherLibraryPath, importBarcodeIsbn = false }, Ct))
         {
             var library = await TestServer.JsonAsync(created);
             Assert.False(library["lookupIsbnMetadata"]!.GetValue<bool>());
@@ -194,12 +194,12 @@ public class IsbnLookupServerTests
         var asked = fake.Requests.Count;
 
         // a rescan and another run ask nobody again
-        (await admin.PostAsync($"/api/v1/libraries/{books["Drachenritter 01"]["libraryId"]!.GetValue<string>()}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{books["Drachenritter 01"]["libraryId"]!.GetValue<string>()}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         Assert.Equal(asked, fake.Requests.Count);
 
         // switched on in the other library: filled from the cache
-        (await admin.PatchAsJsonAsync($"/api/v1/libraries/{other}", new { lookupIsbnMetadata = true }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{other}", new { lookupIsbnMetadata = true }, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         books = await BooksAsync(admin);
         Assert.Equal("Jaina", books["Drachenritter Kopie"]["metadata"]!["title"]!.GetValue<string>());
@@ -207,13 +207,13 @@ public class IsbnLookupServerTests
 
         // an edit wins: a locked summary stays empty, and asking again by hand changes nothing
         var firstId = books["Drachenritter 01"]["id"]!.GetValue<string>();
-        (await admin.PatchAsJsonAsync($"/api/v1/books/{firstId}/metadata", new { summary = "", summaryLock = true, title = "Eigener", titleLock = true }, Ct))
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/books/{firstId}/metadata", new { summary = "", summaryLock = true, title = "Eigener", titleLock = true }, Ct))
             .EnsureSuccessStatusCode();
         var result = await TestServer.JsonAsync(await admin.PostAsync($"/api/stripwolf/v1/books/{firstId}/isbn-lookup", null, Ct));
         Assert.Equal("APPLIED", result["result"]!.GetValue<string>());
         Assert.Empty(result["fields"]!.AsArray());
         Assert.Equal(["DNB"], result["sources"]!.AsArray().Select(s => s!.GetValue<string>()));
-        var metadata = (await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/books/{firstId}", Ct)))["metadata"]!;
+        var metadata = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{firstId}", Ct)))["metadata"]!;
         Assert.Equal("", metadata["summary"]!.GetValue<string>());
         Assert.Equal("Eigener", metadata["title"]!.GetValue<string>());
 
@@ -239,7 +239,7 @@ public class IsbnLookupServerTests
         WriteComic(Path.Combine(server.LibraryPath, "Saga", "Saga 01.cbz"), NationalLibraryParserTests.EnglishIsbn);
         WriteComic(Path.Combine(server.LibraryPath, "Suske", "Suske 01.cbz"), dutch);
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        using (var created = await admin.PostAsJsonAsync("/api/v1/libraries",
+        using (var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries",
             new { name = "Comics", root = server.LibraryPath, importBarcodeIsbn = false, lookupIsbnMetadata = true }, Ct))
         {
             created.EnsureSuccessStatusCode();
@@ -278,7 +278,7 @@ public class IsbnLookupServerTests
         WriteComic(Path.Combine(server.LibraryPath, "Drachenritter", "Drachenritter 01.cbz"), Known);
         WriteComic(Path.Combine(server.LibraryPath, "Suske", "Suske 350.cbz"), NationalLibraryParserTests.DutchIsbn);
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        using (var created = await admin.PostAsJsonAsync("/api/v1/libraries",
+        using (var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries",
             new { name = "Comics", root = server.LibraryPath, importBarcodeIsbn = false, lookupIsbnMetadata = true }, Ct))
         {
             created.EnsureSuccessStatusCode();
@@ -327,7 +327,7 @@ public class IsbnLookupServerTests
         WriteComic(Path.Combine(server.LibraryPath, "Reihe", "Reihe 1.cbz"), Known);
         WriteComic(Path.Combine(server.LibraryPath, "Reihe", "Reihe 2.cbz"), OnlyGoogle);
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        using (var created = await admin.PostAsJsonAsync("/api/v1/libraries",
+        using (var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries",
             new { name = "Comics", root = server.LibraryPath, importBarcodeIsbn = false, lookupIsbnMetadata = true }, Ct))
         {
             created.EnsureSuccessStatusCode();

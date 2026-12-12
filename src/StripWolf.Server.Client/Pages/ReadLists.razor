@@ -24,7 +24,7 @@ else
     <div class="grid">
         @foreach (var c in _items)
         {
-            <ListCard Href="@($"readlists/{Uri.EscapeDataString(c.Id)}")" Thumbnail="@($"api/v1/readlists/{Uri.EscapeDataString(c.Id)}/thumbnail")" Title="@c.Name" Sub="@Text.BooksCount(c.BookIds.Count)" @key="c.Id" />
+            <ListCard Href="@($"readlists/{Uri.EscapeDataString(c.Id)}")" Thumbnail="@($"api/stripwolf/v1/readlists/{Uri.EscapeDataString(c.Id)}/thumbnail")" Title="@c.Name" Sub="@Text.BooksCount(c.BookIds.Count)" @key="c.Id" />
         }
     </div>
 }

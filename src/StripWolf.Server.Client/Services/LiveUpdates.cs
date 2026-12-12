@@ -55,7 +55,7 @@ public sealed class LiveChange
 }
 
 /// <summary>
-/// Live updates from the server's event stream (<c>sse/v1/events</c>, read by <c>wwwroot/js/events.js</c>) while someone is signed
+/// Live updates from the server's event stream (<c>api/stripwolf/v1/events</c>, read by <c>wwwroot/js/events.js</c>) while someone is signed
 /// in. Events are collected and handed to the pages at most once a <see cref="Debounce"/>, and while changes keep coming (a scan)
 /// at most every <see cref="BusyInterval"/>, so a scan of thousands of books does not reload a page more than that. When the stream
 /// drops, the script reconnects with backoff; after a gap every page loads again (<see cref="LiveChange.All"/>). Also keeps the task
@@ -155,7 +155,7 @@ public sealed class LiveUpdates : IAsyncDisposable
     public string? Cover(string kind, string id, string? thumbnailId)
     {
         return _covers.TryGetValue(id, out var version)
-            ? $"api/v1/{kind}/{Uri.EscapeDataString(id)}/thumbnail?v=" + version.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            ? $"api/stripwolf/v1/{kind}/{Uri.EscapeDataString(id)}/thumbnail?v=" + version.ToString(System.Globalization.CultureInfo.InvariantCulture)
             : CoverUrl(kind, id, thumbnailId);
     }
 
@@ -164,7 +164,7 @@ public sealed class LiveUpdates : IAsyncDisposable
     /// has no cover (nothing to ask for)
     /// </summary>
     public static string? CoverUrl(string kind, string id, string? thumbnailId) =>
-        thumbnailId is null ? null : $"api/v1/{kind}/{Uri.EscapeDataString(id)}/thumbnail?v=" + Uri.EscapeDataString(thumbnailId);
+        thumbnailId is null ? null : $"api/stripwolf/v1/{kind}/{Uri.EscapeDataString(id)}/thumbnail?v=" + Uri.EscapeDataString(thumbnailId);
 
     private void OnSessionChanged()
     {

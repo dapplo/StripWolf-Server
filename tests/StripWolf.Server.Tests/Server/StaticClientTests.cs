@@ -55,7 +55,7 @@ public partial class StaticClientTests(ScannedServer server) : IClassFixture<Sca
     public async Task Api_responses_keep_their_own_cache_headers()
     {
         using var client = server.Admin();
-        using var response = await client.GetAsync("/api/v1/libraries", Ct);
+        using var response = await client.GetAsync("/api/stripwolf/v1/libraries", Ct);
         Assert.NotEqual(true, response.Headers.CacheControl?.NoCache);
     }
 }

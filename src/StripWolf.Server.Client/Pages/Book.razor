@@ -55,7 +55,7 @@ else
                 }
                 @if (Session.CanDownload)
                 {
-                    <a class="btn" href="@($"api/v1/books/{Esc(_book.Id)}/file")" download><Icon Name="download" /> @Text.Download</a>
+                    <a class="btn" href="@($"api/stripwolf/v1/books/{Esc(_book.Id)}/file")" download><Icon Name="download" /> @Text.Download</a>
                     @if (Convertible)
                     {
                         @if (_conversion is { State: "ready" })

@@ -40,21 +40,21 @@ public class ParallelScanTests
             }
         }
         using var client = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        (await client.PostAsJsonAsync("/api/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct)).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct)).EnsureSuccessStatusCode();
         await server.WaitForIdleAsync();
 
-        var books = (await TestServer.JsonAsync(await client.GetAsync("/api/v1/books?unpaged=true", Ct)))["content"]!.AsArray();
+        var books = (await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/books?unpaged=true", Ct)))["content"]!.AsArray();
         Assert.Equal(12, books.Count);
         foreach (var book in books)
         {
             Assert.Equal("READY", book!["media"]!["status"]!.GetValue<string>());
             Assert.Equal(2, book["media"]!["pagesCount"]!.GetValue<int>());
             Assert.Matches("^[0-9a-f]{32}$", book["fileHash"]!.GetValue<string>());
-            using var cover = await client.GetAsync($"/api/v1/books/{book["id"]!.GetValue<string>()}/thumbnail", Ct);
+            using var cover = await client.GetAsync($"/api/stripwolf/v1/books/{book["id"]!.GetValue<string>()}/thumbnail", Ct);
             Assert.Equal(HttpStatusCode.OK, cover.StatusCode);
         }
 
-        var allSeries = (await TestServer.JsonAsync(await client.GetAsync("/api/v1/series?unpaged=true", Ct)))["content"]!.AsArray();
+        var allSeries = (await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/series?unpaged=true", Ct)))["content"]!.AsArray();
         Assert.Equal(3, allSeries.Count);
         foreach (var item in allSeries)
         {

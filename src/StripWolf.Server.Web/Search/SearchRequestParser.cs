@@ -55,7 +55,9 @@ public static class SearchRequestParser
         WholeNumber,
     }
 
-    private sealed record FieldSpec(SearchField Field, Family Family, bool Series, bool Book, string[]? EnumValues = null);
+    /// <param name="Extension">A StripWolf condition, refused by the Komga API (as Komga refuses any unknown condition)</param>
+    /// <param name="KomgaBook">The condition applies to books in Komga (Komga's publisher and language are series only)</param>
+    private sealed record FieldSpec(SearchField Field, Family Family, bool Series, bool Book, string[]? EnumValues = null, bool Extension = false, bool KomgaBook = true);
 
     private static readonly FieldSpec[] Specs =
     [
@@ -72,8 +74,8 @@ public static class SearchRequestParser
         new(SearchField.NumberSort, Family.Float, false, true),
         new(SearchField.Tag, Family.NullableEquality, true, true),
         new(SearchField.SharingLabel, Family.NullableEquality, true, false),
-        new(SearchField.Publisher, Family.StringEquality, true, true),
-        new(SearchField.Language, Family.StringEquality, true, true),
+        new(SearchField.Publisher, Family.StringEquality, true, true, KomgaBook: false),
+        new(SearchField.Language, Family.StringEquality, true, true, KomgaBook: false),
         new(SearchField.Genre, Family.NullableEquality, true, false),
         new(SearchField.AgeRating, Family.NullableInt, true, false),
         new(SearchField.ReadStatus, Family.EnumEquality, true, true, ["UNREAD", "READ", "IN_PROGRESS"]),
@@ -84,35 +86,35 @@ public static class SearchRequestParser
         new(SearchField.NotableEntity, Family.NotableEntity, true, true),
         new(SearchField.Poster, Family.Poster, false, true),
         // StripWolf extensions (books only); Komga answers 400 for them, as for any unknown condition
-        new(SearchField.Character, Family.NullableEquality, false, true),
-        new(SearchField.Team, Family.NullableEquality, false, true),
-        new(SearchField.Location, Family.NullableEquality, false, true),
-        new(SearchField.PageType, Family.PageType, false, true),
-        new(SearchField.FileName, Family.StringOp, false, true),
-        new(SearchField.FilePath, Family.StringOp, false, true),
-        new(SearchField.AuthorName, Family.StringOp, false, true),
-        new(SearchField.ComicInfo, Family.Boolean, false, true),
-        new(SearchField.Isbn, Family.NullableStringOp, false, true),
-        new(SearchField.IsbnSource, Family.EnumEquality, false, true, [.. BookSearchValues.IsbnSources]),
-        new(SearchField.Barcode, Family.EnumEquality, false, true, [.. BookSearchValues.BarcodeResults]),
-        new(SearchField.PageCount, Family.WholeNumber, false, true),
-        new(SearchField.PageWidth, Family.WholeNumber, false, true),
-        new(SearchField.PageHeight, Family.WholeNumber, false, true),
-        new(SearchField.FileSize, Family.WholeNumber, false, true),
-        new(SearchField.FileFormat, Family.EnumEquality, false, true, [.. BookSearchValues.FileFormats]),
-        new(SearchField.Manga, Family.Boolean, false, true),
-        new(SearchField.BlackAndWhite, Family.Boolean, false, true),
-        new(SearchField.Solid, Family.Boolean, false, true),
-        new(SearchField.Converted, Family.Boolean, false, true),
-        new(SearchField.Uploaded, Family.Boolean, false, true),
-        new(SearchField.DoublePage, Family.Boolean, false, true),
+        new(SearchField.Character, Family.NullableEquality, false, true, Extension: true),
+        new(SearchField.Team, Family.NullableEquality, false, true, Extension: true),
+        new(SearchField.Location, Family.NullableEquality, false, true, Extension: true),
+        new(SearchField.PageType, Family.PageType, false, true, Extension: true),
+        new(SearchField.FileName, Family.StringOp, false, true, Extension: true),
+        new(SearchField.FilePath, Family.StringOp, false, true, Extension: true),
+        new(SearchField.AuthorName, Family.StringOp, false, true, Extension: true),
+        new(SearchField.ComicInfo, Family.Boolean, false, true, Extension: true),
+        new(SearchField.Isbn, Family.NullableStringOp, false, true, Extension: true),
+        new(SearchField.IsbnSource, Family.EnumEquality, false, true, [.. BookSearchValues.IsbnSources], Extension: true),
+        new(SearchField.Barcode, Family.EnumEquality, false, true, [.. BookSearchValues.BarcodeResults], Extension: true),
+        new(SearchField.PageCount, Family.WholeNumber, false, true, Extension: true),
+        new(SearchField.PageWidth, Family.WholeNumber, false, true, Extension: true),
+        new(SearchField.PageHeight, Family.WholeNumber, false, true, Extension: true),
+        new(SearchField.FileSize, Family.WholeNumber, false, true, Extension: true),
+        new(SearchField.FileFormat, Family.EnumEquality, false, true, [.. BookSearchValues.FileFormats], Extension: true),
+        new(SearchField.Manga, Family.Boolean, false, true, Extension: true),
+        new(SearchField.BlackAndWhite, Family.Boolean, false, true, Extension: true),
+        new(SearchField.Solid, Family.Boolean, false, true, Extension: true),
+        new(SearchField.Converted, Family.Boolean, false, true, Extension: true),
+        new(SearchField.Uploaded, Family.Boolean, false, true, Extension: true),
+        new(SearchField.DoublePage, Family.Boolean, false, true, Extension: true),
     ];
 
     private static readonly string[] PosterTypes = ["GENERATED", "SIDECAR", "USER_UPLOADED"];
 
     /// <summary>Parses a UTF-8 JSON body; an empty body means "no condition"</summary>
     /// <exception cref="SearchRequestException">The body is not a valid search request</exception>
-    public static SearchRequest Parse(ReadOnlyMemory<byte> utf8Json, SearchTarget target)
+    public static SearchRequest Parse(ReadOnlyMemory<byte> utf8Json, SearchTarget target, bool komgaOnly = false)
     {
         if (IsBlank(utf8Json.Span))
         {
@@ -129,13 +131,14 @@ public static class SearchRequestParser
         }
         using (document)
         {
-            return Parse(document.RootElement, target);
+            return Parse(document.RootElement, target, komgaOnly);
         }
     }
 
     /// <summary>Parses a body that is already a <see cref="JsonElement"/></summary>
     /// <exception cref="SearchRequestException">The body is not a valid search request</exception>
-    public static SearchRequest Parse(JsonElement root, SearchTarget target)
+    /// <param name="komgaOnly">Only Komga's conditions (the Komga API): the StripWolf extensions are a 400</param>
+    public static SearchRequest Parse(JsonElement root, SearchTarget target, bool komgaOnly = false)
     {
         if (root.ValueKind == JsonValueKind.Null || root.ValueKind == JsonValueKind.Undefined)
         {
@@ -146,7 +149,7 @@ public static class SearchRequestParser
             throw new SearchRequestException("The search body must be a JSON object");
         }
 
-        var state = new State(target);
+        var state = new State(target, komgaOnly);
         SearchCondition? condition = null;
         string? fullText = null;
         foreach (var property in root.EnumerateObject())
@@ -173,9 +176,11 @@ public static class SearchRequestParser
         return new SearchRequest(condition, string.IsNullOrWhiteSpace(fullText) ? null : fullText);
     }
 
-    private sealed class State(SearchTarget target)
+    private sealed class State(SearchTarget target, bool komgaOnly)
     {
         public SearchTarget Target { get; } = target;
+
+        public bool KomgaOnly { get; } = komgaOnly;
         public int Nodes { get; set; }
     }
 
@@ -226,7 +231,8 @@ public static class SearchRequestParser
         }
 
         var spec = FindSpec(name) ?? throw new SearchRequestException($"Unknown condition '{name}' at {path}");
-        if ((state.Target == SearchTarget.Series && !spec.Series) || (state.Target == SearchTarget.Book && !spec.Book))
+        if ((state.Target == SearchTarget.Series && !spec.Series) || (state.Target == SearchTarget.Book && !spec.Book)
+            || (state.KomgaOnly && (spec.Extension || (state.Target == SearchTarget.Book && !spec.KomgaBook))))
         {
             throw new SearchRequestException($"Condition '{SearchFields.JsonName(spec.Field)}' at {path} is not supported for {(state.Target == SearchTarget.Series ? "series" : "books")}");
         }

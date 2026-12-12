@@ -131,10 +131,10 @@ public class PageImagesTests
     [Fact]
     public void ConvertsOnlyWhatTheBrowserCannotShow()
     {
-        Assert.Equal("api/v1/books/B1/pages/3", PageImages.Url("B1", 3, "image/jpeg"));
-        Assert.Equal("api/v1/books/B1/pages/3?convert=jpeg", PageImages.Url("B1", 3, "image/tiff"));
-        Assert.Equal("api/v1/books/B1/pages/3?convert=jpeg&retry=2", PageImages.Url("B1", 3, "image/jxl", 2));
-        Assert.Equal("api/v1/books/a%2Fb/pages/1", PageImages.Url("a/b", 1, ""));
+        Assert.Equal("api/stripwolf/v1/books/B1/pages/3", PageImages.Url("B1", 3, "image/jpeg"));
+        Assert.Equal("api/stripwolf/v1/books/B1/pages/3?convert=jpeg", PageImages.Url("B1", 3, "image/tiff"));
+        Assert.Equal("api/stripwolf/v1/books/B1/pages/3?convert=jpeg&retry=2", PageImages.Url("B1", 3, "image/jxl", 2));
+        Assert.Equal("api/stripwolf/v1/books/a%2Fb/pages/1", PageImages.Url("a/b", 1, ""));
     }
 
     [Fact]
@@ -147,9 +147,9 @@ public class PageImagesTests
         Assert.Equal($"{new DateTimeOffset(book.LastModified).ToUnixTimeSeconds():x}-1000", version);
         Assert.Equal(version, StripWolf.Server.Web.Reading.PageService.PageVersion(new StripWolf.Server.Application.Persistence.BookFileInfo(
             "B1", "S1", "L1", "Book", "/b.cbz", 4096, DateTime.UtcNow, "", "READY", "", 1, false, LastModified: book.LastModified)));
-        Assert.Equal($"api/v1/books/B1/pages/3?v={version}", PageImages.Url("B1", 3, "image/jpeg", version: version));
-        Assert.Equal($"api/v1/books/B1/pages/3?v={version}&convert=jpeg&retry=1", PageImages.Url("B1", 3, "image/tiff", 1, version));
-        Assert.Equal($"api/v1/books/B1/pages/3/thumbnail?v={version}", PageImages.ThumbnailUrl("B1", 3, version));
+        Assert.Equal($"api/stripwolf/v1/books/B1/pages/3?v={version}", PageImages.Url("B1", 3, "image/jpeg", version: version));
+        Assert.Equal($"api/stripwolf/v1/books/B1/pages/3?v={version}&convert=jpeg&retry=1", PageImages.Url("B1", 3, "image/tiff", 1, version));
+        Assert.Equal($"api/stripwolf/v1/books/B1/pages/3/thumbnail?v={version}", PageImages.ThumbnailUrl("B1", 3, version));
     }
 }
 

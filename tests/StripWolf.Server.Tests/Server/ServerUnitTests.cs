@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Domain.Search;
 using StripWolf.Server.Persistence.Repositories;
-using StripWolf.Server.Endpoints;
+using StripWolf.Server.StripWolfApi;
 
 namespace StripWolf.Server.Tests.Server;
 
@@ -82,7 +82,7 @@ public class ServerUnitTests
     {
         using var server = new TestServer();
         using var client = server.Anonymous();
-        using var claim = new HttpRequestMessage(HttpMethod.Post, "/api/v1/claim");
+        using var claim = new HttpRequestMessage(HttpMethod.Post, "/api/stripwolf/v1/claim");
         claim.Headers.Add("X-Komga-Email", TestServer.AdminEmail);
         claim.Headers.Add("X-Komga-Password", TestServer.AdminPassword);
         var id = (await TestServer.JsonAsync(await client.SendAsync(claim, Ct)))["id"]!.GetValue<string>();

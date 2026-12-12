@@ -322,7 +322,7 @@ public static class PageImages
 
     public static string Url(string bookId, int page, string? mediaType, int retry = 0, string? version = null)
     {
-        var url = $"api/v1/books/{Uri.EscapeDataString(bookId)}/pages/{page}";
+        var url = $"api/stripwolf/v1/books/{Uri.EscapeDataString(bookId)}/pages/{page}";
         var query = version is null ? "" : "v=" + Uri.EscapeDataString(version);
         if (!IsDisplayable(mediaType))
         {
@@ -336,7 +336,7 @@ public static class PageImages
     }
 
     public static string ThumbnailUrl(string bookId, int page, string? version = null) =>
-        $"api/v1/books/{Uri.EscapeDataString(bookId)}/pages/{page}/thumbnail" + (version is null ? "" : "?v=" + Uri.EscapeDataString(version));
+        $"api/stripwolf/v1/books/{Uri.EscapeDataString(bookId)}/pages/{page}/thumbnail" + (version is null ? "" : "?v=" + Uri.EscapeDataString(version));
 }
 
 /// <summary>Validates links from metadata: only absolute http/https URLs become clickable</summary>
