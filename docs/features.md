@@ -209,6 +209,31 @@ Every element and where it ends up is listed in [comicinfo.md](comicinfo.md). EP
 date, description, ISBN, subjects, Calibre series) is read the same way. A CBZ that the server makes from a PDF or EPUB gets a
 generated `ComicInfo.xml`, including the PDF's outline as bookmarks.
 
+### Names from file names
+
+Books without `ComicInfo.xml` (or without a title or number in it) get their names from the file names, which are often written
+by different people in different styles. A folder `Comic  die.schiffbruechigen.von.ythaq` with
+`die.schiffbruechigen.von.ythaq.01--terra.incognita.(splitter.2006).cbr` and
+`Die Schiffbrüchigen von Ythaq 12 - Die Schlüssel des Nichts (Splitter 2015-02) (2560-600) (T_Cecc).cbr` becomes the series
+**Die Schiffbrüchigen von Ythaq** with **#1 Terra incognita** to **#12 Die Schlüssel des Nichts**, in that order:
+
+- Dots and underscores are spaces (a dot between digits is a decimal point, `12.5`); `--`, ` - ` and `:` separate number and
+  title; a name written all in lower case gets a capital first letter (nothing else is guessed: `Der spiegel der luegen` stays).
+- The **number** is the one before such a separator, else the one at the end, else the first standalone one. Leading zeros go
+  (`01` is 1), `12a` sorts after 12, a year (`1989`) is never a number. Words like `Band`, `Bd.`, `Heft`, `Tome`, `Vol.`, `#` before
+  it belong to neither series nor title.
+- **Bracket groups** with a year are publisher and date (`(Splitter 2015-02)`); all other groups are release or scanner tags
+  (`(2560-600)`, `(T_Cecc)`) and are dropped.
+- The **series title** is the folder name made readable, or, when the books' names spell the same name (the folder may add words
+  in front, like `Comic`), the nicest spelling among them: umlauts and accents first (`ü` over `ue`), then capitals.
+- Books are **sorted by number** when every book of the series has one (from ComicInfo or the file name), else by name as Komga does.
+- **ComicInfo always wins**, and so does anything typed in and locked. The file's own name (`name` in the API) is never changed.
+
+Each library has the **languages of its file names** (German, English, French, Dutch). They decide which words announce a number
+(German `Band`, `Heft`; French `Tome`, `T.`; English `Vol.`, `Issue`; Dutch `Deel`) and whether `ue` matches `ü`. None ticked means
+"fits most": every language's rules together, the default. Changing them renames the books at the next scan. Details:
+[file-names.md](file-names.md).
+
 ### Editing and locks
 
 Admins edit series metadata ("Edit metadata" on the series page) and book metadata ("Edit details" on the book page). A field

@@ -1,0 +1,54 @@
+# Names from file names
+
+Many comics have no `ComicInfo.xml`, and their file names were written by different people in different styles. The scanner reads
+series, number, title, publisher and year from the names (`src/StripWolf.Server.Core/Naming`), so such a folder still shows as one
+cleanly named series in reading order. ComicInfo values always win; so do fields typed in and locked.
+
+## Book names: `BookNameParser`
+
+| Step | Example |
+|---|---|
+| Unicode is composed (NFC), so names from macOS match | `u` + `¨` → `ü` |
+| Bracket groups `(...)`, `[...]`, `{...}` are taken out. The first one with a year gives year, month and the publisher (the words before the year); all others are release or scanner tags and dropped | `(Splitter 2015-02)` → Splitter, 2015, February; `(2560-600)`, `(T_Cecc)`, `(das)` dropped; `(splitter.2013-12.das.panini)` → Splitter, 2013, December |
+| Dots and underscores become spaces, except a dot between digits; dashes are unified; whitespace collapses | `die.schiffbruechigen.von.ythaq.01--terra.incognita` → `die schiffbruechigen von ythaq 01--terra incognita` |
+| The number: every standalone number is a candidate. Best is one followed by `-`, `--` or `:`, then one at the end, then one followed by a word; a number word or `#` before it adds weight; on a tie the first wins. A year (1900 to 2099) is only a number after a number word | `Ythaq 12 - Die Schlüssel des Nichts` → 12; `100 Bullets 05 - ...` → 5; `Batman 1989 - 01 - ...` → 1; `Saga Vol. 2` → 2 |
+| Series is the text before the number (without the number word), title the text after the separator | `Asterix Band 5 - Die Tour de France` → Asterix, 5, Die Tour de France |
+| Number: leading zeros removed, `,` read as `.`, a letter suffix kept (`12a` sorts as 12.01) | `007` → 7, `12.5`, `3a` |
+| Case: a part written all in lower case gets a capital first letter; anything else is kept as written. Spellings like `ue` are not turned into umlauts in titles (it cannot be told from `Feuer` or `Queen`) | `terra incognita` → `Terra incognita` |
+
+The book's default title is the title, else the whole readable name (`the.long.halloween.(dc.2011)` → `The long halloween`).
+A one-shot's series title is its readable name.
+
+## Series names: `SeriesNameChooser`
+
+The folder name is made readable the same way. When the series names read from its books spell that name, or the end or middle of
+it as whole words covering at least half of it (`Comic  die.schiffbruechigen.von.ythaq` contains `die schiffbruechigen von
+ythaq`), the nicest of those spellings (and the folder's, when it is the same name) is the title: most accented letters, then most
+capitals, then the most frequent. Spellings are compared folded: lower case, accents removed, `ß` → `ss`, and with German rules `ä`,
+`ö`, `ü` → `ae`, `oe`, `ue`. So `Die Schiffbrüchigen von Ythaq` from book 12 names the folder above.
+
+## Languages: `NamingRules`
+
+A library lists the languages of its file names (`namingLanguages`, ISO 639-1). None is "fits most": all rules together.
+
+| Language | Number words | Spelling |
+|---|---|---|
+| German (`de`) | Band, Bd., Heft, Nr., Teil, Folge, Album | `ae`/`oe`/`ue` match `ä`/`ö`/`ü` |
+| English (`en`) | Vol., Volume, Issue, No., Book, Part, Chapter, Ch. | |
+| French (`fr`) | Tome, T., Album, Vol., N°, No., Numéro, Épisode | |
+| Dutch (`nl`) | Deel, Album, Nr., Vol. | |
+
+Naming a language avoids mix-ups from the others: with English only, `Blacksad Tome 3` keeps "Blacksad Tome" as its series name.
+
+## Order and numbers
+
+`ScanRepository.SortBooks` (Komga's `sortBooks`) orders a series' books by number (ComicInfo's when it was imported or locked,
+else the file name's) when every book has one, else by name in natural order as Komga does, so one numbered book does not jump
+ahead of unnumbered ones. `number` is the position in that order; `metadata.number` and `numberSort` are the file name's number,
+else the position (kept above the numbers before it), unless locked or from ComicInfo.
+
+## When names change
+
+The scanner stores what it read (`book.file_title`, `file_number`, `file_number_sort`, `series.file_title`). When a later scan
+reads something else (the file was renamed, or the library's languages changed), the stored values are updated and the metadata
+title follows while it is unlocked and still the scanner's own (the old file name or the old title read from it).

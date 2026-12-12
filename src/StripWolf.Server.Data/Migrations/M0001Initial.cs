@@ -58,6 +58,8 @@ internal static class M0001Initial
             -- 1: the server watches the root for changes and scans the changed folders after watch_settle_seconds without a change
             watch_for_changes INTEGER NOT NULL DEFAULT 1,
             watch_settle_seconds INTEGER NOT NULL DEFAULT 60,
+            -- JSON array of the languages file names are written in (ISO 639-1 codes, see NamingLanguages); empty: "fits most"
+            naming_languages TEXT NOT NULL DEFAULT '[]',
             -- end of the last completed scan (the "last seen" of the files on the ignored files list)
             last_scan_date TEXT NULL,
             unavailable_date TEXT NULL,
@@ -73,6 +75,9 @@ internal static class M0001Initial
             file_last_modified TEXT NOT NULL,
             book_count INTEGER NOT NULL DEFAULT 0,
             oneshot INTEGER NOT NULL DEFAULT 0,
+            -- the title read from the folder and its books' file names (BookNameParser, SeriesNameChooser); the metadata title
+            -- follows it while that title is neither locked nor set from a file (ComicInfo)
+            file_title TEXT NULL,
             -- 1: every book of the series is an ignored file (book.ignored_reason): the series is not part of the catalogue
             ignored INTEGER NOT NULL DEFAULT 0,
             deleted_date TEXT NULL,
@@ -187,6 +192,11 @@ internal static class M0001Initial
             file_last_modified TEXT NOT NULL,
             file_hash TEXT NOT NULL DEFAULT '',
             oneshot INTEGER NOT NULL DEFAULT 0,
+            -- what the file name says (BookNameParser): title, number as written and as a value; the book order and the metadata
+            -- title and number follow them unless locked or set from the file (ComicInfo)
+            file_title TEXT NULL,
+            file_number TEXT NULL,
+            file_number_sort REAL NULL,
             deleted_date TEXT NULL,
             -- uploads: who stored the file through the API and when (null for files found by the scanner)
             uploaded_by TEXT NULL REFERENCES "user" (id) ON DELETE SET NULL,

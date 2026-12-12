@@ -102,6 +102,8 @@ public class IsbnLookupServerTests
         WriteComic(Path.Combine(series, "Drachenritter 01.cbz"), Known);
         WriteComic(Path.Combine(series, "Drachenritter 02.cbz"), OnlyGoogle, title: "Mein Titel", summary: "Eigene Zusammenfassung");
         WriteComic(Path.Combine(series, "Drachenritter 03.cbz"), Unknown);
+        // a title and number read from the file name stay (the same ISBN as 01: answered from the cache)
+        WriteComic(Path.Combine(series, "Drachenritter 04 - Eigener Name.cbz"), Known);
         // the same ISBN in another library (off): never looked up there; then switched on, answered from the cache
         WriteComic(Path.Combine(server.OtherLibraryPath, "Kopien", "Drachenritter Kopie.cbz"), Known);
 
@@ -137,6 +139,11 @@ public class IsbnLookupServerTests
         Assert.Equal("Mein Titel", second["title"]!.GetValue<string>());
         Assert.Equal("Eigene Zusammenfassung", second["summary"]!.GetValue<string>());
         Assert.Equal("2019-03-27", second["releaseDate"]!.GetValue<string>());
+        // 4: the file name's title and number stay, the rest is filled
+        var fourth = books["Drachenritter 04 - Eigener Name"]["metadata"]!;
+        Assert.Equal("Eigener Name", fourth["title"]!.GetValue<string>());
+        Assert.Equal("4", fourth["number"]!.GetValue<string>());
+        Assert.Equal("Die Drachenritterinnen ziehen aus.", fourth["summary"]!.GetValue<string>());
         // 3: nobody knows it
         Assert.Equal("Drachenritter 03", books["Drachenritter 03"]["metadata"]!["title"]!.GetValue<string>());
         // the series got publisher and language

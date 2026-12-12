@@ -1,6 +1,7 @@
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Contracts.Json;
 using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Core.Naming;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Events;
@@ -50,6 +51,7 @@ public static class LibraryEndpoints
                 Name = creation.Name.Trim(),
                 Root = root,
                 OneshotsDirectory = string.IsNullOrWhiteSpace(creation.OneshotsDirectory) ? null : creation.OneshotsDirectory,
+                NamingLanguages = ValidateLanguages(creation.NamingLanguages),
             }, context.RequestAborted);
             events.PublishLibrary(SseEventNames.LibraryAdded, library.Id);
             queue.Enqueue(new ScanLibraryTask(library.Id));
@@ -63,6 +65,10 @@ public static class LibraryEndpoints
             if (update.WatchSettleSeconds is { } settle)
             {
                 ValidateSettle(settle);
+            }
+            if (update.NamingLanguages is { } languages)
+            {
+                update = update with { NamingLanguages = ValidateLanguages(languages) };
             }
             var current = await libraries.GetAsync(id, LibraryAccess.All, context.RequestAborted) ?? throw ApiException.NotFound();
             if (update.Name is not null)
@@ -162,6 +168,17 @@ public static class LibraryEndpoints
             throw ApiException.BadRequest($"convertTargetLibraryId must be an existing writable library: \"{target.Name}\" is read-only");
         }
         return targetId;
+    }
+
+    /// <summary>The known language codes, in their usual order; an unknown code is a bad request</summary>
+    private static IReadOnlyList<string> ValidateLanguages(IReadOnlyList<string>? languages)
+    {
+        var known = NamingLanguages.Normalize(languages);
+        if (languages is not null && languages.Any(code => !known.Contains(code?.Trim().ToLowerInvariant() ?? "")))
+        {
+            throw ApiException.BadRequest($"namingLanguages may only contain {string.Join(", ", NamingLanguages.All)}");
+        }
+        return known;
     }
 
     private static void ValidateSettle(int seconds)

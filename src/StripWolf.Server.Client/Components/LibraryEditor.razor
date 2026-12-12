@@ -17,6 +17,14 @@
                         @foreach (var v in new[] { "FIRST", "FIRST_UNREAD_OR_FIRST", "FIRST_UNREAD_OR_LAST", "LAST" }) { <option value="@v">@Text.Cover(v)</option> }
                     </select></div>
             </div>
+            <fieldset class="naming-languages" aria-describedby="lib-languages-hint" data-testid="naming-languages">
+                <legend>@Text.NamingLanguages</legend>
+                @foreach (var code in Text.NamingLanguageCodes)
+                {
+                    <label class="check"><input type="checkbox" checked="@_languages.Contains(code)" @onchange="e => ToggleLanguage(code, e.Value is true)" data-testid="@("naming-language-" + code)" /> @Text.NamingLanguage(code)</label>
+                }
+                <span id="lib-languages-hint" class="hint">@(_languages.Count == 0 ? Text.NamingLanguagesFitsMost : Text.NamingLanguagesHint)</span>
+            </fieldset>
             <div class="field watch-switch">
                 <label class="check"><input type="checkbox" role="switch" @bind="_watch" aria-describedby="lib-watch-hint" data-testid="watch-switch" /> @Text.WatchForChanges</label>
                 <span id="lib-watch-hint" class="hint">@Text.WatchForChangesHint</span>
@@ -111,6 +119,22 @@
         _ciBook = true, _ciSeries = true, _ciCollection = true, _ciReadList = true, _ciAppendVolume = true, _epubBook = true, _epubSeries = true, _artwork = true, _barcode = true, _isbnLookup, _writable, _convert, _convertText, _includeText, _convertSolid = true,
         _watch = true;
     private int _settle = 60;
+    private readonly HashSet<string> _languages = new(StringComparer.Ordinal);
+
+    private void ToggleLanguage(string code, bool on)
+    {
+        if (on)
+        {
+            _languages.Add(code);
+        }
+        else
+        {
+            _languages.Remove(code);
+        }
+    }
+
+    /// <summary>The ticked languages in display order; none: "fits most"</summary>
+    private IReadOnlyList<string> Languages() => Text.NamingLanguageCodes.Where(_languages.Contains).ToList();
     private string _convertTarget = "";
     private List<LibraryDto> _targets = [];
     private List<LibraryDto> _libraries = [];
@@ -189,6 +213,8 @@
         _convertSolid = l.ConvertSolidArchives;
         _watch = l.WatchForChanges;
         _settle = l.WatchSettleSeconds;
+        _languages.Clear();
+        _languages.UnionWith(l.NamingLanguages);
     }
 
     /// <summary>"This library" is a choice only while the library is writable: unticking switches to another writable library</summary>
@@ -238,7 +264,7 @@
                 ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries, ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList,
                 ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook, ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, ImportBarcodeIsbn = _barcode, LookupIsbnMetadata = _isbnLookup, Writable = _writable,
                 ConvertToCbz = _convert, ConvertTargetLibraryId = target, ConvertTextBooks = _convertText, IncludeTextBooks = _includeText,
-                ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _settle,
+                ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _settle, NamingLanguages = Languages(),
             };
             ok = await TryAsync(() => Api.CreateLibraryAsync(body), Text.Saved);
         }
@@ -253,6 +279,7 @@
                 ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList, ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook,
                 ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, ImportBarcodeIsbn = _barcode, LookupIsbnMetadata = _isbnLookup, Writable = _writable, ConvertToCbz = _convert, ConvertTargetLibraryId = new Optional<string?>(target), ConvertTextBooks = _convertText,
                 IncludeTextBooks = _includeText, ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _watch ? _settle : null,
+                NamingLanguages = Languages(),
             };
             ok = await TryAsync(() => Api.UpdateLibraryAsync(Library.Id, body), Text.Saved);
         }

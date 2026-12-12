@@ -25,8 +25,9 @@ public static class PairingPurposes
 /// <param name="Code">The one-time code in the QR code (256 random bits, base64url)</param>
 /// <param name="ShortCode">The same pairing for typing: 8 characters of <see cref="PairingAddress.ShortCodeAlphabet"/>, shown as XXXX-XXXX</param>
 /// <param name="Expires">When both codes stop working</param>
-/// <param name="Uri">What the QR code holds: <c>stripwolf://pair?url=&lt;base url&gt;&amp;code=&lt;code&gt;</c> for the app,
-/// <c>&lt;base url&gt;/code#&lt;code&gt;</c> for a browser (the code in the fragment never reaches a server or a log)</param>
+/// <param name="Uri"><c>stripwolf://pair?url=&lt;base url&gt;&amp;code=&lt;code&gt;</c> for the app (the link it handles; its QR code
+/// holds <see cref="PairingAddress.WebLink"/>, which leads to it), <c>&lt;base url&gt;/code#&lt;code&gt;</c> for a browser (what
+/// its QR code holds; the code in the fragment never reaches a server or a log)</param>
 /// <param name="BaseUrl">The server address the app or browser will use</param>
 /// <param name="DeviceName">The device name given, or null</param>
 /// <param name="Purpose"><see cref="PairingPurposes.App"/> or <see cref="PairingPurposes.Browser"/></param>
@@ -153,6 +154,16 @@ public static class PairingAddress
 
     /// <summary>The link in the QR code: <c>stripwolf://pair?url=&lt;base url, percent-encoded&gt;&amp;code=&lt;code&gt;</c></summary>
     public static string Link(string baseUrl, string code) => $"stripwolf://pair?url={Uri.EscapeDataString(baseUrl)}&code={Uri.EscapeDataString(code)}";
+
+    /// <summary>The page the QR code leads to (<c>wwwroot/pair.html</c>), relative to the base URL</summary>
+    public const string WebPage = "pair.html";
+
+    /// <summary>
+    /// What the QR code holds: <c>&lt;base url&gt;/pair.html#&lt;code&gt;</c>. Camera apps (Android's in particular) offer to open web
+    /// links but not <c>stripwolf:</c> links; that static page opens <see cref="Link"/> in the app. The code is in the fragment, so
+    /// it never reaches the server.
+    /// </summary>
+    public static string WebLink(string baseUrl, string code) => $"{baseUrl}/{WebPage}#{Uri.EscapeDataString(code)}";
 
     /// <summary>The browser client's page that signs in with a code</summary>
     public const string SignInPath = "code";

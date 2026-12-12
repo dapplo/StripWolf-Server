@@ -111,15 +111,18 @@ public sealed class IsbnLookupRepository(Database database)
         }, cancellationToken);
     }
 
-    /// <summary>The ISBN of a book that may be looked up (not deleted), or null</summary>
-    public Task<string?> GetIsbnAsync(string bookId, CancellationToken cancellationToken = default)
+    /// <summary>The ISBN, file name and library of a book that may be looked up (not deleted, with an ISBN), or null</summary>
+    public Task<(string Isbn, string Name, string LibraryId)?> GetIsbnAsync(string bookId, CancellationToken cancellationToken = default)
     {
-        return database.ReadAsync(session =>
+        return database.ReadAsync<(string, string, string)?>(session =>
         {
-            var command = session.Command("SELECT bm.isbn FROM book b JOIN book_metadata bm ON bm.book_id = b.id WHERE b.id = $b AND b.deleted_date IS NULL");
+            var command = session.Command("""
+                SELECT bm.isbn, b.name, b.library_id FROM book b JOIN book_metadata bm ON bm.book_id = b.id
+                WHERE b.id = $b AND b.deleted_date IS NULL AND bm.isbn <> ''
+                """);
             command.P("$b", bookId);
-            var isbn = command.ScalarString();
-            return string.IsNullOrEmpty(isbn) ? null : isbn;
+            using var reader = command.ExecuteReader();
+            return reader.Read() ? (reader.GetString(0), reader.GetString(1), reader.GetString(2)) : null;
         }, cancellationToken);
     }
 
@@ -165,17 +168,18 @@ public sealed class IsbnLookupRepository(Database database)
     /// is written: the next run looks up the new one), and records the lookup. Never overwrites a value from ComicInfo.xml, EPUB
     /// metadata or an edit, and never a locked field:
     /// <list type="bullet">
-    /// <item>title: only while it is still the file name the scanner set</item>
+    /// <item>title: only while it is still the plain file name the scanner set (<c>book.name</c>, or <paramref name="placeholderTitle"/>:
+    /// the readable file name when the name holds no title of its own); a title read from the file name stays</item>
     /// <item>summary: only while empty; release date: only while unset; authors: only while the book has none</item>
-    /// <item>number: only while it is the position in the series (not imported, not locked) and the catalogue's series matches the
-    /// book's series title (a publisher's collection numbers its volumes differently)</item>
+    /// <item>number: only while it is the position in the series (not imported, not locked, no number in the file name) and the
+    /// catalogue's series matches the book's series title (a publisher's collection numbers its volumes differently)</item>
     /// <item>links: the catalogue pages are added when not there yet</item>
     /// <item>the series' publisher and language: only while empty</item>
     /// </list>
     /// Filled values are not locked, so a ComicInfo.xml added later still wins. Returns the names of the filled fields
     /// (<see cref="IsbnLookupFields"/>), or null when the book is gone or its ISBN changed.
     /// </summary>
-    public Task<List<string>?> ApplyAsync(string bookId, string isbn, IsbnMetadataInput input, CancellationToken cancellationToken = default)
+    public Task<List<string>?> ApplyAsync(string bookId, string isbn, IsbnMetadataInput input, string? placeholderTitle = null, CancellationToken cancellationToken = default)
     {
         return database.WriteAsync(session =>
         {
@@ -183,7 +187,7 @@ public sealed class IsbnLookupRepository(Database database)
                 SELECT b.name, b.series_id, bm.isbn, bm.title, bm.title_lock, bm.summary, bm.summary_lock, bm.number_lock, bm.number_sort_lock,
                        bm.number_source, bm.release_date, bm.release_date_lock, bm.authors_lock, bm.links_lock,
                        EXISTS (SELECT 1 FROM book_author a WHERE a.book_id = b.id),
-                       sm.title, sm.publisher, sm.publisher_lock, sm.language, sm.language_lock
+                       sm.title, sm.publisher, sm.publisher_lock, sm.language, sm.language_lock, b.file_number
                 FROM book b JOIN book_metadata bm ON bm.book_id = b.id JOIN series_metadata sm ON sm.series_id = b.series_id
                 WHERE b.id = $b AND b.deleted_date IS NULL
                 """);
@@ -216,11 +220,13 @@ public sealed class IsbnLookupRepository(Database database)
                 publisherLock = reader.Bool(17);
                 language = reader.GetString(18);
                 languageLock = reader.Bool(19);
+                // the file name's number orders the series (docs/file-names.md): it stays
+                numberImported |= !reader.IsDBNull(20);
             }
 
             var now = session.Now();
             var filled = new List<string>();
-            var newTitle = !titleLock && title == name && !string.IsNullOrWhiteSpace(input.Title) && input.Title.Trim() != title ? input.Title.Trim() : null;
+            var newTitle = !titleLock && (title == name || (placeholderTitle is not null && title == placeholderTitle)) && !string.IsNullOrWhiteSpace(input.Title) && input.Title.Trim() != title ? input.Title.Trim() : null;
             if (newTitle is not null) filled.Add(IsbnLookupFields.Title);
             var newSummary = !summaryLock && summary.Length == 0 && !string.IsNullOrWhiteSpace(input.Summary) ? input.Summary.Trim() : null;
             if (newSummary is not null) filled.Add(IsbnLookupFields.Summary);

@@ -39,10 +39,10 @@ Only **empty** values, never a locked one, never one from ComicInfo.xml, EPUB me
 
 | Value | Filled when |
 |---|---|
-| Book title | it is still the file name the scanner set |
+| Book title | it is still the plain file name the scanner set ("Drachenritter 01"); a title read from the file name ("Drachenritter 01 - Jaina", docs/file-names.md) stays |
 | Summary | empty |
 | Release date | unset (a year alone becomes January 1st, as ComicInfo's `Year` without `Month`) |
-| Number (and sort number) | it is the book's position in its series (not from ComicInfo, not edited) **and** the catalogue's series is the book's series: their titles are equal, or the catalogue's ends with the folder's ("Die Legende der Drachenritter" for the folder "Drachenritter"); a publisher's collection ("Die große Asterix-Comic-Kollektion") or a spin-off numbers its volumes on its own and is not used |
+| Number (and sort number) | it is the book's position in its series (not from ComicInfo, not edited, no number in the file name) **and** the catalogue's series is the book's series: their titles are equal, or the catalogue's ends with the folder's ("Die Legende der Drachenritter" for the folder "Drachenritter"); a publisher's collection ("Die große Asterix-Comic-Kollektion") or a spin-off numbers its volumes on its own and is not used |
 | Authors | the book has none |
 | Links | the catalogue pages ("Deutsche Nationalbibliothek", "Open Library", "Google Books") are added when not there |
 | Series publisher, language | empty |

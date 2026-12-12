@@ -3,6 +3,7 @@ using System.Text.Json;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Core.Lookup;
+using StripWolf.Server.Core.Naming;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Scanning;
@@ -105,10 +106,11 @@ public sealed class IsbnLookupService(
     /// <summary>Looks up one book now (also for a library without the option: an admin asked for it) and fills its empty fields</summary>
     public async Task<BookLookupResult> LookupBookAsync(string bookId, CancellationToken cancellationToken)
     {
-        if (await lookups.GetIsbnAsync(bookId, cancellationToken) is not { } isbn)
+        if (await lookups.GetIsbnAsync(bookId, cancellationToken) is not { } book)
         {
             return new BookLookupResult(null, [], []);
         }
+        var (isbn, name, libraryId) = book;
         var records = new List<BookRecord>();
         var failed = false;
         foreach (var source in catalogues.Sources)
@@ -151,7 +153,11 @@ public sealed class IsbnLookupService(
             Authors = merged.Authors.Select(a => new AuthorDto(a.Name, a.Role)).ToList(),
             Links = records.Where(r => r.Url is not null).Select(r => new WebLinkDto(LinkLabels.GetValueOrDefault(r.Source, r.Source), r.Url!)).ToList(),
         };
-        var fields = await lookups.ApplyAsync(bookId, isbn, input, cancellationToken);
+        // the title the scanner made from a file name without a title of its own ("Drachenritter 01") may be replaced; a title
+        // read from the file name ("Drachenritter 01 - Jaina") stays (docs/file-names.md)
+        var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);
+        var parsed = BookNameParser.Parse(name, NamingRules.For(library?.NamingLanguages));
+        var fields = await lookups.ApplyAsync(bookId, isbn, input, parsed.Title is null ? parsed.CleanName : null, cancellationToken);
         return fields is null ? new BookLookupResult(null, [], sources) : new BookLookupResult(IsbnLookupResults.Applied, fields, sources);
     }
 

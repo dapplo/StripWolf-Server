@@ -104,6 +104,13 @@ public sealed record LibraryDto
     public int WatchSettleSeconds { get; init; } = 60;
 
     /// <summary>
+    /// StripWolf addition: the languages the library's file names are written in (ISO 639-1: de, en, fr, nl). They decide which words
+    /// announce a book's number ("Band", "Tome", "Vol.") and whether "ue" matches "ü" when names are read from files without
+    /// ComicInfo.xml. Empty (the default): "fits most", every language's rules together.
+    /// </summary>
+    public IReadOnlyList<string> NamingLanguages { get; init; } = [];
+
+    /// <summary>
     /// StripWolf addition: books with an ISBN get their empty metadata (title, summary, number, release date, authors, the series'
     /// publisher and language) filled from online catalogues (Deutsche Nationalbibliothek, Open Library, Google Books), in the
     /// background; values from ComicInfo.xml and edits always win (docs/isbn-lookup.md). Default false: it sends the ISBNs to
@@ -169,6 +176,9 @@ public sealed record LibraryCreationDto
 
     /// <summary>StripWolf addition: see <see cref="LibraryDto.WatchSettleSeconds"/> (default 60)</summary>
     public int WatchSettleSeconds { get; init; } = 60;
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.NamingLanguages"/> (default empty: "fits most")</summary>
+    public IReadOnlyList<string> NamingLanguages { get; init; } = [];
 
     /// <summary>StripWolf addition: see <see cref="LibraryDto.LookupIsbnMetadata"/> (default false)</summary>
     public bool LookupIsbnMetadata { get; init; }
@@ -238,6 +248,9 @@ public sealed record LibraryUpdateDto
 
     /// <summary>StripWolf addition: see <see cref="LibraryDto.WatchSettleSeconds"/></summary>
     public int? WatchSettleSeconds { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.NamingLanguages"/>; absent or null keeps them, empty means "fits most"</summary>
+    public IReadOnlyList<string>? NamingLanguages { get; init; }
 
     /// <summary>StripWolf addition: see <see cref="LibraryDto.LookupIsbnMetadata"/></summary>
     public bool? LookupIsbnMetadata { get; init; }
