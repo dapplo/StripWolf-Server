@@ -3,20 +3,35 @@ using System.Net.Sockets;
 
 namespace StripWolf.Server.Contracts.StripWolf;
 
-/// <summary>Body of <c>POST /api/stripwolf/v1/pairing</c> (both fields optional)</summary>
+/// <summary>Body of <c>POST /api/stripwolf/v1/pairing</c> (all fields optional)</summary>
 /// <param name="DeviceName">A name for the device to connect (used when the app sends none)</param>
 /// <param name="BaseUrl">The address the app should use, when not the server's default (validated, see <see cref="PairingAddress"/>)</param>
-public sealed record PairingRequestDto(string? DeviceName = null, string? BaseUrl = null);
+/// <param name="Purpose"><see cref="PairingPurposes.App"/> (default: the code gives the StripWolf app an API key) or
+/// <see cref="PairingPurposes.Browser"/> (the code signs a browser in, <c>POST pairing/sign-in</c>)</param>
+public sealed record PairingRequestDto(string? DeviceName = null, string? BaseUrl = null, string? Purpose = null);
+
+/// <summary>What a pairing code is for (<see cref="PairingRequestDto.Purpose"/>); a code of one purpose never works for the other</summary>
+public static class PairingPurposes
+{
+    /// <summary>Connects the StripWolf app: redeemed with <c>POST pairing/redeem</c> for a new API key</summary>
+    public const string App = "app";
+
+    /// <summary>Signs in a browser on another device: redeemed with <c>POST pairing/sign-in</c> for a session cookie</summary>
+    public const string Browser = "browser";
+}
 
 /// <summary>A new pairing (answer of <c>POST /api/stripwolf/v1/pairing</c>; the codes are shown once)</summary>
 /// <param name="Id">For <c>GET</c>/<c>DELETE pairing/{id}</c></param>
 /// <param name="Code">The one-time code in the QR code (256 random bits, base64url)</param>
 /// <param name="ShortCode">The same pairing for typing: 8 characters of <see cref="PairingAddress.ShortCodeAlphabet"/>, shown as XXXX-XXXX</param>
 /// <param name="Expires">When both codes stop working</param>
-/// <param name="Uri"><c>stripwolf://pair?url=&lt;base url&gt;&amp;code=&lt;code&gt;</c> (what the QR code holds)</param>
-/// <param name="BaseUrl">The server address the app will use</param>
+/// <param name="Uri">What the QR code holds: <c>stripwolf://pair?url=&lt;base url&gt;&amp;code=&lt;code&gt;</c> for the app,
+/// <c>&lt;base url&gt;/code#&lt;code&gt;</c> for a browser (the code in the fragment never reaches a server or a log)</param>
+/// <param name="BaseUrl">The server address the app or browser will use</param>
 /// <param name="DeviceName">The device name given, or null</param>
-public sealed record PairingDto(string Id, string Code, string ShortCode, DateTime Expires, string Uri, string BaseUrl, string? DeviceName);
+/// <param name="Purpose"><see cref="PairingPurposes.App"/> or <see cref="PairingPurposes.Browser"/></param>
+public sealed record PairingDto(string Id, string Code, string ShortCode, DateTime Expires, string Uri, string BaseUrl, string? DeviceName,
+    string Purpose = PairingPurposes.App);
 
 /// <summary><c>GET /api/stripwolf/v1/pairing/{id}</c>: whether the app has connected</summary>
 /// <param name="State"><c>pending</c>, <c>connected</c> or <c>expired</c></param>
@@ -29,6 +44,12 @@ public sealed record PairingStatusDto(string Id, string State, DateTime Expires,
 /// <param name="Code">The code from the QR code, or the short code as typed (case, spaces and dashes do not matter)</param>
 /// <param name="DeviceName">The app's device name (for the API key's comment "StripWolf on &lt;device&gt;")</param>
 public sealed record PairingRedeemDto(string? Code, string? DeviceName);
+
+/// <summary>Body of <c>POST /api/stripwolf/v1/pairing/sign-in</c> (anonymous): signs this browser in with a one-time code</summary>
+/// <param name="Code">The code from the QR code's link, or the short code as typed (case, spaces and dashes do not matter)</param>
+/// <param name="DeviceName">A name for this device (shown to the user who made the code)</param>
+/// <param name="RememberMe">true: a persistent cookie (<c>RememberMeDays</c>); false: until the browser closes (at most <c>SessionHours</c>)</param>
+public sealed record PairingSignInDto(string? Code, string? DeviceName = null, bool RememberMe = false);
 
 /// <summary>The account a redeemed pairing connects to</summary>
 public sealed record PairingUserDto(string Email);
@@ -132,6 +153,15 @@ public static class PairingAddress
 
     /// <summary>The link in the QR code: <c>stripwolf://pair?url=&lt;base url, percent-encoded&gt;&amp;code=&lt;code&gt;</c></summary>
     public static string Link(string baseUrl, string code) => $"stripwolf://pair?url={Uri.EscapeDataString(baseUrl)}&code={Uri.EscapeDataString(code)}";
+
+    /// <summary>The browser client's page that signs in with a code</summary>
+    public const string SignInPath = "code";
+
+    /// <summary>
+    /// The link in a browser sign-in QR code: <c>&lt;base url&gt;/code#&lt;code&gt;</c>. A camera app opens it in the browser; the
+    /// code is in the fragment, so it is never sent to the server, kept in its logs or passed on as a referrer.
+    /// </summary>
+    public static string SignInLink(string baseUrl, string code) => $"{baseUrl}/{SignInPath}#{Uri.EscapeDataString(code)}";
 
     /// <summary>A short code as shown: XXXX-XXXX</summary>
     public static string Display(string shortCode) => shortCode.Length == ShortCodeLength ? shortCode[..4] + "-" + shortCode[4..] : shortCode;

@@ -739,13 +739,13 @@ stripwolf://pair?url=<base url>&code=<code>
 
 ### POST pairing
 
-Any signed-in user, for their own account. Body (optional, JSON): `{"deviceName": "Pixel 9", "baseUrl": "https://comics.example.org"}`.
+Any signed-in user, for their own account. Body (optional, JSON): `{"deviceName": "Pixel 9", "baseUrl": "https://comics.example.org", "purpose": "app"}` (`purpose` `browser`: see "Browser sign-in with a code").
 **201**, `Location: /api/stripwolf/v1/pairing/{id}`, `Cache-Control: no-store`, never compressed:
 
 ```json
 {"id": "0SG5A1B2C3D4E", "code": "q2Zr8x0-aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789", "shortCode": "GVK8-Y68R",
  "expires": "2026-12-10T08:20:30Z", "uri": "stripwolf://pair?url=https%3A%2F%2Fcomics.example.org&code=q2Zr8x0-...",
- "baseUrl": "https://comics.example.org", "deviceName": "Pixel 9"}
+ "baseUrl": "https://comics.example.org", "deviceName": "Pixel 9", "purpose": "app"}
 ```
 
 `baseUrl` is the body's `baseUrl` (validated as above, **400** otherwise), else `StripWolf:PublicUrl`, else the origin of this
@@ -795,6 +795,47 @@ unused codes on the server, an attacker limited to 20 guesses per 10 minutes (2 
 a chance of about 2.6 × 10^-7 per day, 10^-4 per year. The long code (256 bits) cannot be guessed. The cost of the server-wide
 limit: someone who sends 20 wrong short codes every 10 minutes keeps manual entry unavailable for everyone (the QR code still
 works).
+
+## Browser sign-in with a code
+
+The same one-time codes can sign in a **browser** on another device (a tablet or a computer without the app), so the user does not
+type their password there. The account page's "Sign in on another device" makes one with:
+
+```http
+POST /api/stripwolf/v1/pairing
+Content-Type: application/json
+
+{"purpose": "browser", "deviceName": "Living-room tablet", "baseUrl": "http://nas:25600"}
+```
+
+The answer is the `PairingDto` above with `"purpose": "browser"` and `"uri": "http://nas:25600/code#q2Zr8x0-..."`: a web link a
+camera app opens in the browser. The code is in the fragment, which browsers never send to a server, so it appears in no server,
+proxy or referrer log; the page `/code` takes it out of the address bar and the history at once. The short code is typed on the
+same page (`<address>/code`, also linked from the sign-in page). `purpose` is `app` (the default, everything above) or `browser`;
+anything else is **400**. App and browser pairings share the limit of 3 unused per user, the expiry and the invalidation rules, and
+`GET`/`DELETE pairing/{id}` work the same (`state` turns `connected` once the browser signed in; `apiKeyId` stays empty).
+
+### POST pairing/sign-in
+
+Anonymous, like `pairing/redeem`. `Content-Type: application/json` (**415** otherwise) and `X-Requested-With: XMLHttpRequest`
+(**403** otherwise: a page of another site can send neither without a CORS preflight, which the server never allows, so it cannot
+sign a visitor in to an account of its choosing):
+
+```json
+{"code": "q2Zr8x0-aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789", "deviceName": "Living-room tablet", "rememberMe": true}
+```
+
+**200** with the user (`UserDto`, as `GET /api/v2/users/me`), `Cache-Control: no-store`, and the session cookie of a password
+sign-in (`docs/api-auth.md`): persistent for `RememberMeDays` with `rememberMe`, otherwise until the browser closes. The cookie is
+bound to the user's security stamp and password hash like every session, so it ends with sign-out on that device, "Sign out
+everywhere" on the account page (`POST /api/stripwolf/v1/users/me/logout-everywhere`) or a password change. No API key is created.
+
+Errors and attempt limits are those of `pairing/redeem`: the same **400** for every bad code, failures counted per address like
+failed logins, wrong short codes also server-wide (one budget for both endpoints). A browser code is stored under another HMAC
+label than an app code, so `pairing/redeem` never accepts a browser code and `pairing/sign-in` never an app code.
+
+Over plain http (a NAS at home, `http://nas:25600`) the code and the cookie travel unencrypted like a password sign-in would; the
+page that makes the code warns about it. The code still works only once and only for a few minutes.
 
 ## Conversions
 

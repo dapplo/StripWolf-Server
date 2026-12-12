@@ -125,6 +125,23 @@ The StripWolf app usually gets its key by **pairing** instead: the account page 
 the app redeems it at `POST /api/stripwolf/v1/pairing/redeem` for a key with the comment "StripWolf on <device>"
 (`docs/stripwolf-api.md`, "Pairing").
 
+## Browser sign-in with a code
+
+A signed-in user can sign in a browser on another device (a tablet without the app) without typing the password there: the
+account page ("Sign in on another device") shows a QR code with the link `<address>/code#<code>` and a short code; the other device
+opens the link (or `<address>/code` and types the short code) and the page calls:
+
+```http
+POST /api/stripwolf/v1/pairing/sign-in
+Content-Type: application/json
+X-Requested-With: XMLHttpRequest
+
+{"code":"q2Zr8x0-...","rememberMe":true}
+```
+
+**200** with the `UserDto` and the same session cookie as a password sign-in (`rememberMe` as `remember-me`). Wrong, used or
+expired codes answer **400**, too many attempts **429**; details in `docs/stripwolf-api.md`, "Browser sign-in with a code".
+
 The key is shown only in this response (sent with `Cache-Control: no-store`, never compressed). The server stores only an HMAC of it. `GET /api/v2/users/me/api-keys` lists the keys with the secret redacted; `DELETE /api/v2/users/me/api-keys/{id}` revokes one (204).
 
 Use it:
