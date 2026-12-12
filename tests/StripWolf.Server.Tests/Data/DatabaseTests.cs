@@ -1,6 +1,8 @@
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Migrations;
-using StripWolf.Server.Data.Sql;
+using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Persistence;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Migrations;
+using StripWolf.Server.Persistence.Sql;
 
 namespace StripWolf.Server.Tests.Data;
 
@@ -18,7 +20,7 @@ public sealed class DatabaseTests
             await using (var first = await Database.OpenAsync(new DatabaseOptions { DataPath = folder }, Ct))
             {
                 Assert.Equal(MigrationRunner.All[^1].Version, first.SchemaVersion);
-                libraryId = (await new StripWolf.Server.Data.Repositories.LibraryRepository(first)
+                libraryId = (await new StripWolf.Server.Persistence.Repositories.LibraryRepository(first)
                     .CreateAsync(new() { Name = "Comics", Root = "/c" }, Ct)).Id;
             }
             // reopening applies nothing again and keeps the data
@@ -26,14 +28,14 @@ public sealed class DatabaseTests
             Assert.Equal(MigrationRunner.All[^1].Version, second.SchemaVersion);
             var rows = await second.ReadAsync(s => s.Command("SELECT COUNT(*) FROM schema_version").ScalarLong(), Ct);
             Assert.Equal(MigrationRunner.All.Count, rows);
-            var library = await new StripWolf.Server.Data.Repositories.LibraryRepository(second).GetAsync(libraryId, LibraryAccess.All, Ct);
+            var library = await new StripWolf.Server.Persistence.Repositories.LibraryRepository(second).GetAsync(libraryId, LibraryAccess.All, Ct);
             Assert.NotNull(library);
 
             // a pre-release database made before the conversion history existed gets the table when it is opened
             await second.WriteAsync(session => session.Exec("DROP TABLE conversion_history"), Ct);
             await second.DisposeAsync();
             await using var third = await Database.OpenAsync(new DatabaseOptions { DataPath = folder }, Ct);
-            var history = new StripWolf.Server.Data.Repositories.ConversionHistoryRepository(third);
+            var history = new StripWolf.Server.Persistence.Repositories.ConversionHistoryRepository(third);
             await history.AddAsync(new(0, default, "b1", "Saga 1", libraryId, "PDF", "SCAN", "CACHE", null, 3, 10, 1.25, null), Ct);
             var page = await history.ListAsync([libraryId], null, 10, Ct);
             Assert.Equal("Saga 1", Assert.Single(page.Content).BookName);
@@ -47,7 +49,7 @@ public sealed class DatabaseTests
                 """), Ct);
             await third.DisposeAsync();
             await using var fourth = await Database.OpenAsync(new DatabaseOptions { DataPath = folder }, Ct);
-            var libraries = new StripWolf.Server.Data.Repositories.LibraryRepository(fourth);
+            var libraries = new StripWolf.Server.Persistence.Repositories.LibraryRepository(fourth);
             await libraries.UpdateAsync(libraryId, new() { WritePath = new("/extra") }, Ct);
             Assert.Equal("/extra", (await libraries.GetAsync(libraryId, LibraryAccess.All, Ct))!.WritePath);
 
@@ -55,11 +57,11 @@ public sealed class DatabaseTests
             await fourth.WriteAsync(session => session.Exec("DROP TABLE book_ocr; ALTER TABLE library DROP COLUMN import_ocr_isbn;"), Ct);
             await fourth.DisposeAsync();
             await using var fifth = await Database.OpenAsync(new DatabaseOptions { DataPath = folder }, Ct);
-            libraries = new StripWolf.Server.Data.Repositories.LibraryRepository(fifth);
+            libraries = new StripWolf.Server.Persistence.Repositories.LibraryRepository(fifth);
             Assert.False((await libraries.GetAsync(libraryId, LibraryAccess.All, Ct))!.ImportOcrIsbn);
             await libraries.UpdateAsync(libraryId, new() { ImportOcrIsbn = true }, Ct);
             Assert.True((await libraries.GetAsync(libraryId, LibraryAccess.All, Ct))!.ImportOcrIsbn);
-            Assert.Empty(await new StripWolf.Server.Data.Repositories.OcrRepository(fifth).ListPendingAsync(libraryId, 1, Ct));
+            Assert.Empty(await new StripWolf.Server.Persistence.Repositories.OcrRepository(fifth).ListPendingAsync(libraryId, 1, Ct));
         }
         finally
         {
@@ -107,10 +109,10 @@ public sealed class DatabaseTests
         {
             var n = i;
             tasks.Add(db.AddSeriesAsync(library, $"Series {n}", 3, "1", "2"));
-            tasks.Add(db.Series.SearchAsync(StripWolf.Server.Contracts.Komga.Search.SearchRequest.Empty, "u", LibraryAccess.All, PageRequest.Of(0, 50), Ct));
+            tasks.Add(db.Series.SearchAsync(StripWolf.Server.Domain.Search.SearchRequest.Empty, "u", LibraryAccess.All, PageRequest.Of(0, 50), Ct));
         }
         await Task.WhenAll(tasks);
-        var all = await db.Series.SearchAsync(StripWolf.Server.Contracts.Komga.Search.SearchRequest.Empty, "u", LibraryAccess.All, PageRequest.Of(0, 50), Ct);
+        var all = await db.Series.SearchAsync(StripWolf.Server.Domain.Search.SearchRequest.Empty, "u", LibraryAccess.All, PageRequest.Of(0, 50), Ct);
         Assert.Equal(20, all.TotalElements);
     }
 
@@ -119,7 +121,7 @@ public sealed class DatabaseTests
     {
         await using var database = await Database.OpenAsync(new DatabaseOptions { InMemoryName = "mem-" + Guid.NewGuid().ToString("N") }, Ct);
         Assert.True(database.IsInMemory);
-        var libraries = new StripWolf.Server.Data.Repositories.LibraryRepository(database);
+        var libraries = new StripWolf.Server.Persistence.Repositories.LibraryRepository(database);
         var created = await libraries.CreateAsync(new() { Name = "M", Root = "/m" }, Ct);
         Assert.Single(await libraries.ListAsync(LibraryAccess.All, Ct));
         Assert.Equal("M", (await libraries.GetAsync(created.Id, LibraryAccess.All, Ct))!.Name);

@@ -1,8 +1,9 @@
+using StripWolf.Server.Application.Persistence;
 using System.Text;
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Contracts.Komga.Search;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Domain;
+using StripWolf.Server.Domain.Search;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 
 namespace StripWolf.Server.Tests.Data;
 
@@ -43,7 +44,7 @@ public sealed class BookSearchTests
         await db.Scan.ApplyBookMetadataAsync(ids[0], new BookMetadataInput
         {
             Isbn = "9782203001015",
-            Authors = [new AuthorDto("Hergé", "writer"), new AuthorDto("Bob de Moor", "penciller")],
+            Authors = [new Author("Hergé", "writer"), new Author("Bob de Moor", "penciller")],
         }, Ct);
 
         await db.Scan.SaveAnalysisAsync(ids[1], new MediaAnalysis("READY", "application/pdf", "",

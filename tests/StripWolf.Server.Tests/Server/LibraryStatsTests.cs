@@ -27,7 +27,7 @@ public class LibraryStatsTests
         (stats["booksNotAnalyzedCount"]!.GetValue<int>(), stats["booksErrorCount"]!.GetValue<int>(), stats["booksInTrashCount"]!.GetValue<int>());
 
     private static async Task<JsonArray> BooksAsync(HttpClient client, string libraryId) =>
-        (await TestServer.JsonAsync(await client.GetAsync($"/api/v1/books?library_id={libraryId}&unpaged=true", Ct)))["content"]!.AsArray();
+        (await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/books?library_id={libraryId}&unpaged=true", Ct)))["content"]!.AsArray();
 
     [Fact]
     public async Task Counts_series_books_pages_size_and_the_callers_reading_within_their_access()
@@ -39,11 +39,11 @@ public class LibraryStatsTests
         Directory.CreateDirectory(Path.Combine(server.LibraryPath, "Broken"));
         File.WriteAllBytes(Path.Combine(server.LibraryPath, "Broken", "Broken 1.cbz"), Encoding.ASCII.GetBytes("not a zip file at all"));
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        var comicsId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct)))["id"]!.GetValue<string>();
-        var otherId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Other", root = server.OtherLibraryPath }, Ct)))["id"]!.GetValue<string>();
+        var comicsId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct)))["id"]!.GetValue<string>();
+        var otherId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Other", root = server.OtherLibraryPath }, Ct)))["id"]!.GetValue<string>();
         // a reader of "Other" only, and a reader of everything who may not see series rated 13 or more (Alpha is "Teen")
         var otherKey = await DocumentTests.UserAsync(server, admin, "other@example.com", ["PAGE_STREAMING"], [otherId]);
-        (await admin.PostAsJsonAsync("/api/v2/users", new
+        (await admin.PostAsJsonAsync("/api/stripwolf/v1/users", new
         {
             email = "young@example.com",
             password = "user-password-1",
@@ -72,11 +72,11 @@ public class LibraryStatsTests
 
         // reading is the caller's own
         var alpha = books.Where(book => book!["name"]!.GetValue<string>().StartsWith("Alpha", StringComparison.Ordinal)).Select(book => book!["id"]!.GetValue<string>()).ToList();
-        using (var read = await admin.PatchAsync($"/api/v1/books/{alpha[0]}/read-progress", JsonContent.Create(new { completed = true }), Ct))
+        using (var read = await admin.PatchAsync($"/api/stripwolf/v1/books/{alpha[0]}/read-progress", JsonContent.Create(new { completed = true }), Ct))
         {
             Assert.Equal(HttpStatusCode.NoContent, read.StatusCode);
         }
-        using (var started = await admin.PatchAsync($"/api/v1/books/{alpha[1]}/read-progress", JsonContent.Create(new { page = 1 }), Ct))
+        using (var started = await admin.PatchAsync($"/api/stripwolf/v1/books/{alpha[1]}/read-progress", JsonContent.Create(new { page = 1 }), Ct))
         {
             Assert.Equal(HttpStatusCode.NoContent, started.StatusCode);
         }
@@ -85,7 +85,7 @@ public class LibraryStatsTests
         // a file that is gone: its book waits in the trash and leaves the totals and the size on disk
         var beta = books.Single(book => book!["name"]!.GetValue<string>() == "Beta 01")!;
         File.Delete(Path.Combine(server.LibraryPath, "Beta", "Beta 01.cbz"));
-        (await admin.PostAsync($"/api/v1/libraries/{comicsId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{comicsId}/scan", null, Ct)).EnsureSuccessStatusCode();
         await server.WaitForIdleAsync();
         stats = await StatsAsync(admin);
         var betaSize = beta["sizeBytes"]!.GetValue<long>();

@@ -1,8 +1,8 @@
-using StripWolf.Server.Contracts.Json;
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
-using StripWolf.Server.Data.Sql;
+using StripWolf.Server.Application.Persistence;
+using StripWolf.Server.Domain;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
+using StripWolf.Server.Persistence.Sql;
 
 namespace StripWolf.Server.Tests.Data;
 
@@ -15,12 +15,12 @@ public sealed class RepositoryTests
     public async Task Libraries_crud()
     {
         await using var db = await TestDatabase.CreateAsync();
-        var created = await db.Libraries.CreateAsync(new LibraryCreationDto { Name = "Comics", Root = "/c", ScanInterval = ScanInterval.Daily, SeriesCover = SeriesCover.Last }, Ct);
+        var created = await db.Libraries.CreateAsync(new LibraryCreation { Name = "Comics", Root = "/c", ScanInterval = ScanInterval.Daily, SeriesCover = SeriesCover.Last }, Ct);
         Assert.Equal(ScanInterval.Daily, created.ScanInterval);
         Assert.Equal(SeriesCover.Last, created.SeriesCover);
         Assert.False(created.Unavailable);
 
-        var updated = await db.Libraries.UpdateAsync(created.Id, new LibraryUpdateDto
+        var updated = await db.Libraries.UpdateAsync(created.Id, new LibraryUpdate
         {
             Name = "Renamed",
             ScanDirectoryExclusions = new Optional<IReadOnlyList<string>?>(["#recycle"]),
@@ -32,7 +32,7 @@ public sealed class RepositoryTests
         Assert.Equal(ScanInterval.Daily, updated.ScanInterval);
 
         // explicit null clears, absent keeps
-        updated = await db.Libraries.UpdateAsync(created.Id, new LibraryUpdateDto { OneshotsDirectory = null }, Ct);
+        updated = await db.Libraries.UpdateAsync(created.Id, new LibraryUpdate { OneshotsDirectory = null }, Ct);
         Assert.Null(updated!.OneshotsDirectory);
         Assert.Equal(["#recycle"], updated.ScanDirectoryExclusions);
 
@@ -70,12 +70,12 @@ public sealed class RepositoryTests
         Assert.Equal([library.Id], reader.SharedLibrariesIds);
         Assert.Null(reader.AgeRestriction);
 
-        var updated = await db.Users.UpdateAsync(reader.Id, new UserUpdateDto
+        var updated = await db.Users.UpdateAsync(reader.Id, new UserUpdate
         {
-            AgeRestriction = new AgeRestrictionUpdateDto(10, "ALLOW_ONLY"),
+            AgeRestriction = new AgeRestrictionUpdate(10, "ALLOW_ONLY"),
             LabelsExclude = new Optional<IReadOnlyList<string>?>(["mature"]),
         }, Ct);
-        Assert.Equal(new AgeRestrictionDto(10, "ALLOW_ONLY"), updated!.AgeRestriction);
+        Assert.Equal(new AgeRestriction(10, "ALLOW_ONLY"), updated!.AgeRestriction);
         Assert.Equal(["mature"], updated.LabelsExclude);
         Assert.Equal([library.Id], updated.SharedLibrariesIds);
         var access = (await db.Users.GetAccessAsync(reader.Id, Ct))!;
@@ -83,7 +83,7 @@ public sealed class RepositoryTests
         Assert.True(access.Restrictions.AgeAllowOnly);
         Assert.False(access.CanSeeLibrary("other"));
 
-        updated = await db.Users.UpdateAsync(reader.Id, new UserUpdateDto { AgeRestriction = new Optional<AgeRestrictionUpdateDto?>(null) }, Ct);
+        updated = await db.Users.UpdateAsync(reader.Id, new UserUpdate { AgeRestriction = new Optional<AgeRestrictionUpdate?>(null) }, Ct);
         Assert.Null(updated!.AgeRestriction);
         var stampBefore = (await db.Users.GetRecordAsync(reader.Id, Ct))!.SecurityStamp;
         Assert.Equal(32, stampBefore.Length);
@@ -126,10 +126,10 @@ public sealed class RepositoryTests
         var a = await db.AddSeriesAsync(library, "A", 2, "1", "2");
         var b = await db.AddSeriesAsync(library, "B", 2, "1");
 
-        var collection = await db.Collections.CreateAsync(new CollectionCreationDto { Name = "Best", Ordered = true, SeriesIds = [b.SeriesId, a.SeriesId] }, Ct);
+        var collection = await db.Collections.CreateAsync(new CollectionCreation { Name = "Best", Ordered = true, SeriesIds = [b.SeriesId, a.SeriesId] }, Ct);
         Assert.Equal([b.SeriesId, a.SeriesId], collection.SeriesIds);
-        await Assert.ThrowsAsync<DataConflictException>(() => db.Collections.CreateAsync(new CollectionCreationDto { Name = "best", SeriesIds = [a.SeriesId] }, Ct));
-        Assert.True(await db.Collections.UpdateAsync(collection.Id, new CollectionUpdateDto("Better", null, [a.SeriesId]), Ct));
+        await Assert.ThrowsAsync<DataConflictException>(() => db.Collections.CreateAsync(new CollectionCreation { Name = "best", SeriesIds = [a.SeriesId] }, Ct));
+        Assert.True(await db.Collections.UpdateAsync(collection.Id, new CollectionUpdate("Better", null, [a.SeriesId]), Ct));
         var loaded = await db.Collections.GetAsync(collection.Id, LibraryAccess.All, Ct);
         Assert.Equal(("Better", true), (loaded!.Name, loaded.Ordered));
         Assert.Equal([a.SeriesId], loaded.SeriesIds);
@@ -144,10 +144,10 @@ public sealed class RepositoryTests
         Assert.Null(await db.Collections.GetAsync(collection.Id, LibraryAccess.All, Ct));
 
         var books = await db.BookIdsAsync(a.SeriesId);
-        var list = await db.ReadLists.CreateAsync(new ReadListCreationDto { Name = "Arc", Summary = "s", BookIds = [books[1], books[0]] }, Ct);
+        var list = await db.ReadLists.CreateAsync(new ReadListCreation { Name = "Arc", Summary = "s", BookIds = [books[1], books[0]] }, Ct);
         Assert.Equal([books[1], books[0]], list.BookIds);
         Assert.True(list.Ordered);
-        Assert.True(await db.ReadLists.UpdateAsync(list.Id, new ReadListUpdateDto(null, null, null, false), Ct));
+        Assert.True(await db.ReadLists.UpdateAsync(list.Id, new ReadListUpdate(null, null, null, false), Ct));
         Assert.False((await db.ReadLists.GetAsync(list.Id, LibraryAccess.All, Ct))!.Ordered);
         Assert.Single(await db.ReadLists.ListForBookAsync(books[0], LibraryAccess.All, Ct));
         var arc = await db.ReadLists.AddBookByNameAsync("Arc", b.BooksAdded[0], 1, Ct);
@@ -170,26 +170,26 @@ public sealed class RepositoryTests
         var series = await db.AddSeriesAsync(library, "S", 2, "1", "2");
         await db.Scan.ApplySeriesMetadataAsync(series.SeriesId, new SeriesMetadataInput { AgeRating = 12, Genres = ["A"], Language = "de" }, Ct);
 
-        Assert.True(await db.Metadata.PatchSeriesAsync(series.SeriesId, new SeriesMetadataUpdateDto
+        Assert.True(await db.Metadata.PatchSeriesAsync(series.SeriesId, new SeriesMetadataUpdate
         {
             Title = "New title",
             TitleSort = "Title, New",
             Status = SeriesStatus.Hiatus,
             ReadingDirection = ReadingDirection.Webtoon,
             Genres = new Optional<IReadOnlyList<string>?>(["B", "C"]),
-            Links = new Optional<IReadOnlyList<WebLinkUpdateDto>?>([new WebLinkUpdateDto("Wiki", "https://example.com/s")]),
-            AlternateTitles = new Optional<IReadOnlyList<AlternateTitleUpdateDto>?>([new AlternateTitleUpdateDto("en", "Other")]),
+            Links = new Optional<IReadOnlyList<WebLinkUpdate>?>([new WebLinkUpdate("Wiki", "https://example.com/s")]),
+            AlternateTitles = new Optional<IReadOnlyList<AlternateTitleUpdate>?>([new AlternateTitleUpdate("en", "Other")]),
         }, LibraryAccess.All, Ct));
         var s = (await db.Series.GetAsync(series.SeriesId, "u", LibraryAccess.All, Ct))!.Metadata;
         Assert.Equal(("New title", "Title, New", "HIATUS", "WEBTOON"), (s.Title, s.TitleSort, s.Status, s.ReadingDirection));
         Assert.Equal(["B", "C"], s.Genres);
         Assert.Equal(12, s.AgeRating);
         Assert.Equal("de", s.Language);
-        Assert.Equal([new WebLinkDto("Wiki", "https://example.com/s")], s.Links);
-        Assert.Equal([new AlternateTitleDto("en", "Other")], s.AlternateTitles);
+        Assert.Equal([new WebLink("Wiki", "https://example.com/s")], s.Links);
+        Assert.Equal([new AlternateTitle("en", "Other")], s.AlternateTitles);
 
         // explicit null clears nullable fields and lists, absent fields stay
-        await db.Metadata.PatchSeriesAsync(series.SeriesId, new SeriesMetadataUpdateDto
+        await db.Metadata.PatchSeriesAsync(series.SeriesId, new SeriesMetadataUpdate
         {
             AgeRating = new Optional<int?>(null),
             Genres = new Optional<IReadOnlyList<string>?>(null),
@@ -201,32 +201,32 @@ public sealed class RepositoryTests
         Assert.Equal("", s.ReadingDirection);
         Assert.Equal("New title", s.Title);
 
-        await Assert.ThrowsAsync<ArgumentException>(() => db.Metadata.PatchSeriesAsync(series.SeriesId, new SeriesMetadataUpdateDto { Title = " " }, LibraryAccess.All, Ct));
-        await Assert.ThrowsAsync<ArgumentException>(() => db.Metadata.PatchSeriesAsync(series.SeriesId, new SeriesMetadataUpdateDto { AgeRating = -1 }, LibraryAccess.All, Ct));
-        Assert.False(await db.Metadata.PatchSeriesAsync("missing", new SeriesMetadataUpdateDto(), LibraryAccess.All, Ct));
+        await Assert.ThrowsAsync<ArgumentException>(() => db.Metadata.PatchSeriesAsync(series.SeriesId, new SeriesMetadataUpdate { Title = " " }, LibraryAccess.All, Ct));
+        await Assert.ThrowsAsync<ArgumentException>(() => db.Metadata.PatchSeriesAsync(series.SeriesId, new SeriesMetadataUpdate { AgeRating = -1 }, LibraryAccess.All, Ct));
+        Assert.False(await db.Metadata.PatchSeriesAsync("missing", new SeriesMetadataUpdate(), LibraryAccess.All, Ct));
 
         var book = (await db.BookIdsAsync(series.SeriesId))[0];
-        Assert.True(await db.Metadata.PatchBookAsync(book, new BookMetadataUpdateDto
+        Assert.True(await db.Metadata.PatchBookAsync(book, new BookMetadataUpdate
         {
             Title = "Book title",
             Number = "1a",
             NumberSort = 1.5f,
             ReleaseDate = (DateOnly?)new DateOnly(2020, 2, 29),
-            Authors = new Optional<IReadOnlyList<AuthorUpdateDto>?>([new AuthorUpdateDto("Ann", "Writer")]),
+            Authors = new Optional<IReadOnlyList<AuthorUpdate>?>([new AuthorUpdate("Ann", "Writer")]),
             Tags = new Optional<IReadOnlyList<string>?>(["t"]),
             Isbn = "978-3-16-148410-0",
         }, LibraryAccess.All, Ct));
         var m = (await db.Books.GetAsync(book, "u", LibraryAccess.All, Ct))!.Metadata;
         Assert.Equal(("Book title", "1a", 1.5f), (m.Title, m.Number, m.NumberSort));
         Assert.Equal(new DateOnly(2020, 2, 29), m.ReleaseDate);
-        Assert.Equal([new AuthorDto("Ann", "writer")], m.Authors);
+        Assert.Equal([new Author("Ann", "writer")], m.Authors);
         Assert.Equal("9783161484100", m.Isbn);
         // the patched number survives a renumbering
         await db.Scan.SortBooksAsync(series.SeriesId, Ct);
         Assert.Equal("1a", (await db.Books.GetAsync(book, "u", LibraryAccess.All, Ct))!.Metadata.Number);
 
-        await Assert.ThrowsAsync<ArgumentException>(() => db.Metadata.PatchBookAsync(book, new BookMetadataUpdateDto { Isbn = "123" }, LibraryAccess.All, Ct));
-        await db.Metadata.PatchBookAsync(book, new BookMetadataUpdateDto { ReleaseDate = new Optional<DateOnly?>(null) }, LibraryAccess.All, Ct);
+        await Assert.ThrowsAsync<ArgumentException>(() => db.Metadata.PatchBookAsync(book, new BookMetadataUpdate { Isbn = "123" }, LibraryAccess.All, Ct));
+        await db.Metadata.PatchBookAsync(book, new BookMetadataUpdate { ReleaseDate = new Optional<DateOnly?>(null) }, LibraryAccess.All, Ct);
         Assert.Null((await db.Books.GetAsync(book, "u", LibraryAccess.All, Ct))!.Metadata.ReleaseDate);
     }
 
@@ -294,12 +294,12 @@ public sealed class RepositoryTests
         // series cover: the first book by default, FIRST_UNREAD_OR_LAST follows the user's progress, an own thumbnail wins
         var reader = await db.AddUserAsync();
         Assert.Equal("b0-new.jpg", (await db.Thumbnails.GetSeriesCoverAsync(series.SeriesId, reader.Id, LibraryAccess.All, Ct))!.FileName);
-        await db.Libraries.UpdateAsync(library.Id, new LibraryUpdateDto { SeriesCover = SeriesCover.FirstUnreadOrLast }, Ct);
+        await db.Libraries.UpdateAsync(library.Id, new LibraryUpdate { SeriesCover = SeriesCover.FirstUnreadOrLast }, Ct);
         await db.Progress.UpdateAsync(reader.Id, books[0], new ReadProgressUpdate(null, true), LibraryAccess.All, Ct);
         Assert.Equal("b1.jpg", (await db.Thumbnails.GetSeriesCoverAsync(series.SeriesId, reader.Id, LibraryAccess.All, Ct))!.FileName);
         await db.Progress.MarkSeriesReadAsync(reader.Id, series.SeriesId, LibraryAccess.All, Ct);
         Assert.Equal("b1.jpg", (await db.Thumbnails.GetSeriesCoverAsync(series.SeriesId, reader.Id, LibraryAccess.All, Ct))!.FileName);
-        await db.Libraries.UpdateAsync(library.Id, new LibraryUpdateDto { SeriesCover = SeriesCover.FirstUnreadOrFirst }, Ct);
+        await db.Libraries.UpdateAsync(library.Id, new LibraryUpdate { SeriesCover = SeriesCover.FirstUnreadOrFirst }, Ct);
         Assert.Equal("b0-new.jpg", (await db.Thumbnails.GetSeriesCoverAsync(series.SeriesId, reader.Id, LibraryAccess.All, Ct))!.FileName);
         await db.Thumbnails.AddAsync(ThumbnailOwner.Series, series.SeriesId, new NewThumbnail(ThumbnailType.UserUploaded, "series.png", "image/png", 1, 1, 1), cancellationToken: Ct);
         Assert.Equal("series.png", (await db.Thumbnails.GetSeriesCoverAsync(series.SeriesId, reader.Id, LibraryAccess.All, Ct))!.FileName);

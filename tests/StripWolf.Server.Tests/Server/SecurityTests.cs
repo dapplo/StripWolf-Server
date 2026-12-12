@@ -12,14 +12,14 @@ public class SecurityTests(ScannedServer server) : IClassFixture<ScannedServer>
 
     public static TheoryData<string> ProtectedGets =>
     [
-        "/api/v1/libraries",
-        "/api/v1/series",
-        "/api/v1/books",
-        "/api/v1/books/ondeck",
-        "/api/v1/readlists",
-        "/api/v2/users/me",
-        "/api/v2/users",
-        "/api/v1/actuator/info",
+        "/api/stripwolf/v1/libraries",
+        "/api/stripwolf/v1/series",
+        "/api/stripwolf/v1/books",
+        "/api/stripwolf/v1/books/ondeck",
+        "/api/stripwolf/v1/readlists",
+        "/api/stripwolf/v1/users/me",
+        "/api/stripwolf/v1/users",
+        "/api/stripwolf/v1/actuator/info",
         "/api/unknown",
     ];
 
@@ -40,7 +40,7 @@ public class SecurityTests(ScannedServer server) : IClassFixture<ScannedServer>
     public async Task Ajax_requests_get_no_basic_challenge()
     {
         using var client = server.Anonymous();
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/libraries");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/stripwolf/v1/libraries");
         request.Headers.Add("X-Requested-With", "XMLHttpRequest");
         using var response = await client.SendAsync(request, Ct);
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -51,12 +51,12 @@ public class SecurityTests(ScannedServer server) : IClassFixture<ScannedServer>
     public async Task Public_endpoints_need_no_credentials()
     {
         using var client = server.Anonymous();
-        foreach (var path in new[] { "/health", "/alive", "/api/v1/claim", "/", "/series/abc" })
+        foreach (var path in new[] { "/health", "/alive", "/api/stripwolf/v1/claim", "/", "/series/abc" })
         {
             using var response = await client.GetAsync(path, Ct);
             Assert.True(response.StatusCode == HttpStatusCode.OK, $"{path}: {(int)response.StatusCode}");
         }
-        using var claim = await client.GetAsync("/api/v1/claim", Ct);
+        using var claim = await client.GetAsync("/api/stripwolf/v1/claim", Ct);
         Assert.True((await TestServer.JsonAsync(claim))["isClaimed"]!.GetValue<bool>());
     }
 
@@ -113,7 +113,7 @@ public class SecurityTests(ScannedServer server) : IClassFixture<ScannedServer>
         using var api = await client.GetAsync("/api/unknown", Ct);
         Assert.Equal(HttpStatusCode.NotFound, api.StatusCode);
         Assert.Equal("application/json", api.Content.Headers.ContentType?.MediaType);
-        using var v1 = await client.GetAsync("/api/v1/does/not/exist", Ct);
+        using var v1 = await client.GetAsync("/api/stripwolf/v1/does/not/exist", Ct);
         Assert.Equal(HttpStatusCode.NotFound, v1.StatusCode);
 
         using var route = await client.GetAsync("/libraries/123", Ct);
@@ -125,15 +125,15 @@ public class SecurityTests(ScannedServer server) : IClassFixture<ScannedServer>
     public async Task Wrong_api_key_and_wrong_password_get_401()
     {
         using var key = server.WithApiKey(new string('a', 64));
-        using var keyResponse = await key.GetAsync("/api/v1/libraries", Ct);
+        using var keyResponse = await key.GetAsync("/api/stripwolf/v1/libraries", Ct);
         Assert.Equal(HttpStatusCode.Unauthorized, keyResponse.StatusCode);
 
         using var basic = server.WithBasic(TestServer.AdminEmail, "wrong-password");
-        using var basicResponse = await basic.GetAsync("/api/v1/libraries", Ct);
+        using var basicResponse = await basic.GetAsync("/api/stripwolf/v1/libraries", Ct);
         Assert.Equal(HttpStatusCode.Unauthorized, basicResponse.StatusCode);
 
         using var unknown = server.WithBasic("nobody@example.com", "whatever-password");
-        using var unknownResponse = await unknown.GetAsync("/api/v1/libraries", Ct);
+        using var unknownResponse = await unknown.GetAsync("/api/stripwolf/v1/libraries", Ct);
         Assert.Equal(HttpStatusCode.Unauthorized, unknownResponse.StatusCode);
     }
 
@@ -141,7 +141,7 @@ public class SecurityTests(ScannedServer server) : IClassFixture<ScannedServer>
     public async Task Basic_authentication_works()
     {
         using var client = server.WithBasic(TestServer.AdminEmail, TestServer.AdminPassword);
-        var me = await TestServer.JsonAsync(await client.GetAsync("/api/v2/users/me", Ct));
+        var me = await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/users/me", Ct));
         Assert.Equal(TestServer.AdminEmail, me["email"]!.GetValue<string>());
         Assert.Contains("ADMIN", me["roles"]!.AsArray().Select(role => role!.GetValue<string>()));
     }
@@ -150,24 +150,24 @@ public class SecurityTests(ScannedServer server) : IClassFixture<ScannedServer>
     public async Task Api_keys_are_listed_without_secret_and_can_be_deleted()
     {
         using var basic = server.WithBasic(ScannedServer.ReaderEmail, ScannedServer.ReaderPassword);
-        var created = await TestServer.JsonAsync(await basic.PostAsync("/api/v2/users/me/api-keys", Json("""{"comment":"temporary"}"""), Ct));
+        var created = await TestServer.JsonAsync(await basic.PostAsync("/api/stripwolf/v1/users/me/api-keys", Json("""{"comment":"temporary"}"""), Ct));
         var key = created["key"]!.GetValue<string>();
         Assert.Matches("^[0-9a-f]{64}$", key);
 
-        var list = await TestServer.JsonAsync(await basic.GetAsync("/api/v2/users/me/api-keys", Ct));
+        var list = await TestServer.JsonAsync(await basic.GetAsync("/api/stripwolf/v1/users/me/api-keys", Ct));
         Assert.All(list.AsArray(), item => Assert.DoesNotMatch("[0-9a-f]{16}", item!["key"]?.GetValue<string>() ?? ""));
 
         using (var withKey = server.WithApiKey(key))
-        using (var ok = await withKey.GetAsync("/api/v1/libraries", Ct))
+        using (var ok = await withKey.GetAsync("/api/stripwolf/v1/libraries", Ct))
         {
             Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
         }
-        using (var delete = await basic.DeleteAsync($"/api/v2/users/me/api-keys/{created["id"]!.GetValue<string>()}", Ct))
+        using (var delete = await basic.DeleteAsync($"/api/stripwolf/v1/users/me/api-keys/{created["id"]!.GetValue<string>()}", Ct))
         {
             Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
         }
         using var revoked = server.WithApiKey(key);
-        using var denied = await revoked.GetAsync("/api/v1/libraries", Ct);
+        using var denied = await revoked.GetAsync("/api/stripwolf/v1/libraries", Ct);
         Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
     }
 
@@ -178,11 +178,11 @@ public class SecurityTests(ScannedServer server) : IClassFixture<ScannedServer>
         using (var basic = server.WithBasic(ScannedServer.ReaderEmail, ScannedServer.ReaderPassword))
         {
             // Without remember-me or the XHR header no cookie is issued
-            using (var plain = await basic.GetAsync("/api/v2/users/me", Ct))
+            using (var plain = await basic.GetAsync("/api/stripwolf/v1/users/me", Ct))
             {
                 Assert.False(plain.Headers.Contains("Set-Cookie"));
             }
-            using var response = await basic.GetAsync("/api/v2/users/me?remember-me=true", Ct);
+            using var response = await basic.GetAsync("/api/stripwolf/v1/users/me?remember-me=true", Ct);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             var setCookie = response.Headers.GetValues("Set-Cookie").Single();
             Assert.StartsWith("stripwolf_session=", setCookie);
@@ -194,29 +194,29 @@ public class SecurityTests(ScannedServer server) : IClassFixture<ScannedServer>
 
         using var client = server.Anonymous();
         client.DefaultRequestHeaders.Add("Cookie", cookie);
-        var me = await TestServer.JsonAsync(await client.GetAsync("/api/v2/users/me", Ct));
+        var me = await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/users/me", Ct));
         Assert.Equal(ScannedServer.ReaderEmail, me["email"]!.GetValue<string>());
 
         // Unsafe methods with the cookie need X-Requested-With
-        using (var forged = await client.PostAsync("/api/v2/users/me/api-keys", Json("""{"comment":"forged"}"""), Ct))
+        using (var forged = await client.PostAsync("/api/stripwolf/v1/users/me/api-keys", Json("""{"comment":"forged"}"""), Ct))
         {
             Assert.Equal(HttpStatusCode.Forbidden, forged.StatusCode);
         }
-        using (var request = new HttpRequestMessage(HttpMethod.Post, "/api/v2/users/me/api-keys") { Content = Json("""{"comment":"ajax"}""") })
+        using (var request = new HttpRequestMessage(HttpMethod.Post, "/api/stripwolf/v1/users/me/api-keys") { Content = Json("""{"comment":"ajax"}""") })
         {
             request.Headers.Add("X-Requested-With", "XMLHttpRequest");
             using var allowed = await client.SendAsync(request, Ct);
             Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
         }
 
-        using (var request = new HttpRequestMessage(HttpMethod.Post, "/api/logout"))
+        using (var request = new HttpRequestMessage(HttpMethod.Post, "/api/stripwolf/v1/logout"))
         {
             request.Headers.Add("X-Requested-With", "XMLHttpRequest");
             using var logout = await client.SendAsync(request, Ct);
             Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
             Assert.Contains(logout.Headers.GetValues("Set-Cookie"), value => value.StartsWith("stripwolf_session=;", StringComparison.Ordinal));
         }
-        using var after = await client.GetAsync("/api/v2/users/me", Ct);
+        using var after = await client.GetAsync("/api/stripwolf/v1/users/me", Ct);
         Assert.Equal(HttpStatusCode.Unauthorized, after.StatusCode);
     }
 
@@ -224,7 +224,7 @@ public class SecurityTests(ScannedServer server) : IClassFixture<ScannedServer>
     public async Task Ajax_sign_in_issues_a_session_cookie()
     {
         using var basic = server.WithBasic(ScannedServer.ReaderEmail, ScannedServer.ReaderPassword);
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v2/users/me");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/stripwolf/v1/users/me");
         request.Headers.Add("X-Requested-With", "XMLHttpRequest");
         using var response = await basic.SendAsync(request, Ct);
         var setCookie = response.Headers.GetValues("Set-Cookie").Single();
@@ -236,7 +236,7 @@ public class SecurityTests(ScannedServer server) : IClassFixture<ScannedServer>
     {
         using var client = server.Anonymous();
         client.DefaultRequestHeaders.Add("Cookie", "stripwolf_session=v1.x.1.0.99999999999.abc.def.ghi");
-        using var response = await client.GetAsync("/api/v2/users/me", Ct);
+        using var response = await client.GetAsync("/api/stripwolf/v1/users/me", Ct);
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
@@ -248,35 +248,35 @@ public class SecurityTests(ScannedServer server) : IClassFixture<ScannedServer>
         var bookId = (await server.BooksOfAsync(alphaId))[0]!["id"]!.GetValue<string>();
         using var reader = server.Reader();
 
-        var libraries = await TestServer.JsonAsync(await reader.GetAsync("/api/v1/libraries", Ct));
+        var libraries = await TestServer.JsonAsync(await reader.GetAsync("/api/stripwolf/v1/libraries", Ct));
         Assert.Equal("Other", Assert.Single(libraries.AsArray())!["name"]!.GetValue<string>());
         Assert.Equal("", libraries[0]!["root"]!.GetValue<string>());
 
-        var series = await TestServer.JsonAsync(await reader.GetAsync("/api/v1/series", Ct));
+        var series = await TestServer.JsonAsync(await reader.GetAsync("/api/stripwolf/v1/series", Ct));
         Assert.Equal("Gamma", Assert.Single(series["content"]!.AsArray())!["name"]!.GetValue<string>());
         Assert.Equal("", series["content"]![0]!["url"]!.GetValue<string>());
-        var books = await TestServer.JsonAsync(await reader.PostAsync("/api/v1/books/list", Json("{}"), Ct));
+        var books = await TestServer.JsonAsync(await reader.PostAsync("/api/stripwolf/v1/books/list", Json("{}"), Ct));
         Assert.Equal("Gamma 1.cbz", Assert.Single(books["content"]!.AsArray())!["url"]!.GetValue<string>());
-        var readLists = await TestServer.JsonAsync(await reader.GetAsync("/api/v1/readlists", Ct));
+        var readLists = await TestServer.JsonAsync(await reader.GetAsync("/api/stripwolf/v1/readlists", Ct));
         Assert.Empty(readLists["content"]!.AsArray());
 
         foreach (var path in new[]
         {
-            $"/api/v1/libraries/{server.LibraryId}",
-            $"/api/v1/series/{alphaId}",
-            $"/api/v1/series/{alphaId}/books",
-            $"/api/v1/series/{alphaId}/thumbnail",
-            $"/api/v1/books/{bookId}",
-            $"/api/v1/books/{bookId}/pages",
-            $"/api/v1/books/{bookId}/pages/1",
-            $"/api/v1/books/{bookId}/thumbnail",
-            $"/api/v1/books/{bookId}/next",
+            $"/api/stripwolf/v1/libraries/{server.LibraryId}",
+            $"/api/stripwolf/v1/series/{alphaId}",
+            $"/api/stripwolf/v1/series/{alphaId}/books",
+            $"/api/stripwolf/v1/series/{alphaId}/thumbnail",
+            $"/api/stripwolf/v1/books/{bookId}",
+            $"/api/stripwolf/v1/books/{bookId}/pages",
+            $"/api/stripwolf/v1/books/{bookId}/pages/1",
+            $"/api/stripwolf/v1/books/{bookId}/thumbnail",
+            $"/api/stripwolf/v1/books/{bookId}/next",
         })
         {
             using var response = await reader.GetAsync(path, Ct);
             Assert.True(response.StatusCode == HttpStatusCode.NotFound, $"{path}: {(int)response.StatusCode}");
         }
-        using var progress = await reader.PatchAsync($"/api/v1/books/{bookId}/read-progress", Json("""{"page":1}"""), Ct);
+        using var progress = await reader.PatchAsync($"/api/stripwolf/v1/books/{bookId}/read-progress", Json("""{"page":1}"""), Ct);
         Assert.Equal(HttpStatusCode.NotFound, progress.StatusCode);
     }
 
@@ -288,23 +288,23 @@ public class SecurityTests(ScannedServer server) : IClassFixture<ScannedServer>
         using var reader = server.Reader();
 
         // PAGE_STREAMING but no FILE_DOWNLOAD
-        using (var page = await reader.GetAsync($"/api/v1/books/{bookId}/pages/1", Ct))
+        using (var page = await reader.GetAsync($"/api/stripwolf/v1/books/{bookId}/pages/1", Ct))
         {
             Assert.Equal(HttpStatusCode.OK, page.StatusCode);
         }
-        using (var file = await reader.GetAsync($"/api/v1/books/{bookId}/file", Ct))
+        using (var file = await reader.GetAsync($"/api/stripwolf/v1/books/{bookId}/file", Ct))
         {
             Assert.Equal(HttpStatusCode.Forbidden, file.StatusCode);
         }
 
         foreach (var (method, path) in new[]
         {
-            (HttpMethod.Get, "/api/v2/users"),
-            (HttpMethod.Post, "/api/v1/libraries"),
-            (HttpMethod.Post, $"/api/v1/libraries/{server.OtherLibraryId}/scan"),
-            (HttpMethod.Delete, $"/api/v1/libraries/{server.OtherLibraryId}"),
-            (HttpMethod.Post, "/api/v1/readlists"),
-            (HttpMethod.Patch, $"/api/v1/books/{bookId}/metadata"),
+            (HttpMethod.Get, "/api/stripwolf/v1/users"),
+            (HttpMethod.Post, "/api/stripwolf/v1/libraries"),
+            (HttpMethod.Post, $"/api/stripwolf/v1/libraries/{server.OtherLibraryId}/scan"),
+            (HttpMethod.Delete, $"/api/stripwolf/v1/libraries/{server.OtherLibraryId}"),
+            (HttpMethod.Post, "/api/stripwolf/v1/readlists"),
+            (HttpMethod.Patch, $"/api/stripwolf/v1/books/{bookId}/metadata"),
         })
         {
             using var request = new HttpRequestMessage(method, path) { Content = Json("{}") };
@@ -320,7 +320,7 @@ public class SecurityTests(ScannedServer server) : IClassFixture<ScannedServer>
         var bookId = (await server.BooksOfAsync(alpha["id"]!.GetValue<string>()))[0]!["id"]!.GetValue<string>();
         using (var admin = server.Admin())
         {
-            var created = await admin.PostAsJsonAsync("/api/v2/users", new { email = "bare-admin@example.com", password = "bare-admin-password", roles = new[] { "ADMIN" } }, Ct);
+            var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/users", new { email = "bare-admin@example.com", password = "bare-admin-password", roles = new[] { "ADMIN" } }, Ct);
             var user = await TestServer.JsonAsync(created);
             Assert.Contains("ADMIN", user["roles"]!.AsArray().Select(r => r!.GetValue<string>()));
             Assert.DoesNotContain("FILE_DOWNLOAD", user["roles"]!.AsArray().Select(r => r!.GetValue<string>()));
@@ -330,9 +330,9 @@ public class SecurityTests(ScannedServer server) : IClassFixture<ScannedServer>
         // ADMIN does not imply FILE_DOWNLOAD or PAGE_STREAMING (Komga: @PreAuthorize("hasRole('FILE_DOWNLOAD')") etc., no role hierarchy)
         foreach (var (method, path) in new[]
         {
-            (HttpMethod.Get, $"/api/v1/books/{bookId}/pages/1"),
-            (HttpMethod.Get, $"/api/v1/books/{bookId}/file"),
-            (HttpMethod.Get, $"/api/v1/books/{bookId}/file/name.cbz"),
+            (HttpMethod.Get, $"/api/stripwolf/v1/books/{bookId}/pages/1"),
+            (HttpMethod.Get, $"/api/stripwolf/v1/books/{bookId}/file"),
+            (HttpMethod.Get, $"/api/stripwolf/v1/books/{bookId}/file/name.cbz"),
             (HttpMethod.Get, $"/api/stripwolf/v1/books/{bookId}/file?format=cbz"),
             (HttpMethod.Post, $"/api/stripwolf/v1/books/{bookId}/conversion"),
         })
@@ -343,7 +343,7 @@ public class SecurityTests(ScannedServer server) : IClassFixture<ScannedServer>
         }
 
         // everything else an admin may do still works: page list and thumbnails (no role in Komga), administration, uploads (implied)
-        foreach (var path in new[] { $"/api/v1/books/{bookId}/pages", $"/api/v1/books/{bookId}/pages/1/thumbnail", "/api/v2/users", "/api/stripwolf/v1/ignored/summary" })
+        foreach (var path in new[] { $"/api/stripwolf/v1/books/{bookId}/pages", $"/api/stripwolf/v1/books/{bookId}/pages/1/thumbnail", "/api/stripwolf/v1/users", "/api/stripwolf/v1/ignored/summary" })
         {
             using var response = await bareAdmin.GetAsync(path, Ct);
             Assert.True(response.StatusCode == HttpStatusCode.OK, $"{path}: {(int)response.StatusCode}");
@@ -370,7 +370,7 @@ public class SecurityTests(ScannedServer server) : IClassFixture<ScannedServer>
         };
         foreach (var root in roots)
         {
-            using var response = await admin.PostAsync("/api/v1/libraries", Json(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["name"] = "Bad", ["root"] = root })), Ct);
+            using var response = await admin.PostAsync("/api/stripwolf/v1/libraries", Json(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["name"] = "Bad", ["root"] = root })), Ct);
             Assert.True(response.StatusCode == HttpStatusCode.BadRequest, $"{root}: {(int)response.StatusCode}");
         }
     }
@@ -384,32 +384,32 @@ public class SecurityTests(ScannedServer server) : IClassFixture<ScannedServer>
 
         foreach (var body in new[] { "{", """{"condition":{"title":{"operator":"nonsense","value":"x"}}}""", """{"condition":{"unknownField":{"operator":"is","value":"x"}}}""", "[]" })
         {
-            using var response = await admin.PostAsync("/api/v1/series/list", Json(body), Ct);
+            using var response = await admin.PostAsync("/api/stripwolf/v1/series/list", Json(body), Ct);
             Assert.True(response.StatusCode == HttpStatusCode.BadRequest, $"{body}: {(int)response.StatusCode}");
             Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
         }
 
-        using (var regex = await admin.GetAsync("/api/v1/series?search_regex=" + Uri.EscapeDataString("(a+)+$,TITLE"), Ct))
+        using (var regex = await admin.GetAsync("/api/stripwolf/v1/series?search_regex=" + Uri.EscapeDataString("(a+)+$,TITLE"), Ct))
         {
             Assert.Equal(HttpStatusCode.BadRequest, regex.StatusCode);
         }
-        using (var page = await admin.GetAsync($"/api/v1/books/{bookId}/pages/4", Ct))
+        using (var page = await admin.GetAsync($"/api/stripwolf/v1/books/{bookId}/pages/4", Ct))
         {
             Assert.Equal(HttpStatusCode.BadRequest, page.StatusCode);
         }
-        using (var page = await admin.GetAsync($"/api/v1/books/{bookId}/pages/0", Ct))
+        using (var page = await admin.GetAsync($"/api/stripwolf/v1/books/{bookId}/pages/0", Ct))
         {
             Assert.Equal(HttpStatusCode.BadRequest, page.StatusCode);
         }
-        using (var page = await admin.GetAsync($"/api/v1/books/{bookId}/pages/abc", Ct))
+        using (var page = await admin.GetAsync($"/api/stripwolf/v1/books/{bookId}/pages/abc", Ct))
         {
             Assert.Equal(HttpStatusCode.BadRequest, page.StatusCode);
         }
-        using (var flag = await admin.GetAsync("/api/v1/series?unpaged=maybe", Ct))
+        using (var flag = await admin.GetAsync("/api/stripwolf/v1/series?unpaged=maybe", Ct))
         {
             Assert.Equal(HttpStatusCode.BadRequest, flag.StatusCode);
         }
-        using (var huge = await admin.PostAsync("/api/v1/series/list", Json("{\"fullTextSearch\":\"" + new string('a', 2 * 1024 * 1024) + "\"}"), Ct))
+        using (var huge = await admin.PostAsync("/api/stripwolf/v1/series/list", Json("{\"fullTextSearch\":\"" + new string('a', 2 * 1024 * 1024) + "\"}"), Ct))
         {
             Assert.Equal(HttpStatusCode.RequestEntityTooLarge, huge.StatusCode);
         }

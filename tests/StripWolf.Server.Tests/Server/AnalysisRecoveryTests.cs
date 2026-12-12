@@ -1,9 +1,10 @@
+using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Persistence;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
-using StripWolf.Server.Scanning;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Tests.Core;
 
 namespace StripWolf.Server.Tests.Server;
@@ -32,13 +33,13 @@ public class AnalysisRecoveryTests
 
     private static async Task<string> CreateLibraryAsync(TestServer server, HttpClient client)
     {
-        var created = await TestServer.JsonAsync(await client.PostAsJsonAsync("/api/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct));
+        var created = await TestServer.JsonAsync(await client.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct));
         await server.WaitForIdleAsync();
         return created["id"]!.GetValue<string>();
     }
 
     private static async Task<List<string>> StatusesAsync(HttpClient client) =>
-        (await TestServer.JsonAsync(await client.GetAsync("/api/v1/books?unpaged=true", Ct)))["content"]!.AsArray()
+        (await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/books?unpaged=true", Ct)))["content"]!.AsArray()
             .Select(book => book!["media"]!["status"]!.GetValue<string>()).ToList();
 
     /// <summary>Runs a scan and cancels it once <paramref name="after"/> books are analyzed (as a shutdown does)</summary>
@@ -80,7 +81,7 @@ public class AnalysisRecoveryTests
         Assert.Contains("UNKNOWN", statuses);
 
         // the files did not change: the next scan still analyzes the books the cancelled one left
-        (await client.PostAsync($"/api/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await client.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
         await server.WaitForIdleAsync();
         Assert.All(await StatusesAsync(client), status => Assert.Equal("READY", status));
     }
@@ -143,7 +144,7 @@ public class AnalysisRecoveryTests
         var libraryId = await CreateLibraryAsync(server, client);
         WriteBooks(Path.Combine(server.LibraryPath, "Series"), 3);
         // registered like a scan does; storing the first book's analysis then fails (a database error the processor does not expect)
-        var scans = server.Services.GetRequiredService<ScanRepository>();
+        var scans = server.Services.GetRequiredService<IScanRepository>();
         await scans.ScanSeriesAsync(libraryId, new ScannedSeries(Path.Combine(server.LibraryPath, "Series"), "Series", DateTime.UtcNow),
             Directory.GetFiles(Path.Combine(server.LibraryPath, "Series")).Order(StringComparer.Ordinal)
                 .Select(path => new ScannedBook(path, Path.GetFileNameWithoutExtension(path), new FileInfo(path).Length, File.GetLastWriteTimeUtc(path))).ToList(), Ct);
@@ -160,10 +161,10 @@ public class AnalysisRecoveryTests
             return 0;
         }, Ct);
 
-        (await client.PostAsync($"/api/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await client.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
         await server.WaitForIdleAsync();
 
-        var books = (await TestServer.JsonAsync(await client.GetAsync("/api/v1/books?unpaged=true", Ct)))["content"]!.AsArray();
+        var books = (await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/books?unpaged=true", Ct)))["content"]!.AsArray();
         var failed = books.Single(book => book!["id"]!.GetValue<string>() == first)!;
         Assert.Equal("ERROR", failed["media"]!["status"]!.GetValue<string>());
         Assert.False(string.IsNullOrEmpty(failed["media"]!["comment"]!.GetValue<string>()));

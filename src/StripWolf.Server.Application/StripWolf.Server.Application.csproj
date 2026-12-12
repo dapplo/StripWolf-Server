@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The use cases (scanning, conversions, uploads, metadata lookups, ...) and the ports they need from the adapters
+       (Ports/: persistence, comic files, imaging, OCR, ISBN catalogues). Depends on the domain only, besides the
+       Microsoft.Extensions abstractions for logging and hosting (docs/architecture.md, ArchitectureTests). -->
+
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- NativeBuffer: native memory for big pixel buffers -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.IO.Hashing" />
+    <ProjectReference Include="..\StripWolf.Server.Domain\StripWolf.Server.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="StripWolf.Server.Tests" />
+  </ItemGroup>
+
+</Project>

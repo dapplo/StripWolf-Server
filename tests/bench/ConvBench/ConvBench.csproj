@@ -10,7 +10,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../../src/StripWolf.Server.Core/StripWolf.Server.Core.csproj" />
+    <ProjectReference Include="../../../src/StripWolf.Server.Files/StripWolf.Server.Files.csproj" />
+    <ProjectReference Include="../../../src/StripWolf.Server.Imaging/StripWolf.Server.Imaging.csproj" />
   </ItemGroup>
 
 </Project>

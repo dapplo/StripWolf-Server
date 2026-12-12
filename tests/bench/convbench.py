@@ -82,12 +82,12 @@ class Run:
             if self.proc.poll() is not None:
                 sys.exit(f"server exited, see {self.data}.log")
             try:
-                if requests.get(self.base + "/api/v1/claim", timeout=2).status_code == 200:
+                if requests.get(self.base + "/api/stripwolf/v1/claim", timeout=2).status_code == 200:
                     break
             except requests.RequestException:
                 pass
             time.sleep(0.05)
-        requests.post(self.base + "/api/v1/claim", headers={"X-Komga-Email": EMAIL, "X-Komga-Password": PASSWORD}, timeout=60).raise_for_status()
+        requests.post(self.base + "/api/stripwolf/v1/claim", headers={"X-Komga-Email": EMAIL, "X-Komga-Password": PASSWORD}, timeout=60).raise_for_status()
 
     def stop(self):
         self.proc.terminate()
@@ -114,12 +114,12 @@ class Run:
 
     def library(self):
         root = os.path.join(self.args.inputs, "Conv")
-        r = self.session.post(self.base + "/api/v1/libraries", json={"name": "Conv", "root": root, "includeTextBooks": True}, timeout=60)
+        r = self.session.post(self.base + "/api/stripwolf/v1/libraries", json={"name": "Conv", "root": root, "includeTextBooks": True}, timeout=60)
         r.raise_for_status()
         self.library_id = r.json()["id"]
         deadline = time.time() + 600
         while time.time() < deadline:
-            books = self.session.get(self.base + f"/api/v1/books?library_id={self.library_id}&unpaged=true", timeout=60).json()["content"]
+            books = self.session.get(self.base + f"/api/stripwolf/v1/books?library_id={self.library_id}&unpaged=true", timeout=60).json()["content"]
             if len(books) == 6 and all(b["media"]["status"] not in ("UNKNOWN", "OUTDATED") for b in books):
                 break
             time.sleep(0.5)
@@ -155,9 +155,9 @@ class Run:
         # reading opens a conversion of the book in the background: these come after the conversions, on a book of their own
         pdf = self.books["Image PDF reader"]["id"]
         epub = self.books["Image EPUB"]["id"]
-        self.measure("pdf_pages", lambda: self.get_all([f"/api/v1/books/{pdf}/pages/{n}" for n in range(1, 21)]))
-        self.measure("page_thumbnails", lambda: self.get_all([f"/api/v1/books/{epub}/pages/{n % 60 + 1}/thumbnail" for n in range(100)]))
-        self.measure("png_pages", lambda: self.get_all([f"/api/v1/books/{epub}/pages/{n}?convert=png" for n in range(1, 11)]))
+        self.measure("pdf_pages", lambda: self.get_all([f"/api/stripwolf/v1/books/{pdf}/pages/{n}" for n in range(1, 21)]))
+        self.measure("page_thumbnails", lambda: self.get_all([f"/api/stripwolf/v1/books/{epub}/pages/{n % 60 + 1}/thumbnail" for n in range(100)]))
+        self.measure("png_pages", lambda: self.get_all([f"/api/stripwolf/v1/books/{epub}/pages/{n}?convert=png" for n in range(1, 11)]))
         self.results["vm_peak_total_mib"] = round(status(self.proc.pid)["VmPeak"] / 1024, 1)  # virtual size, not RSS
         self.stop()
         os.makedirs(os.path.join(HERE, "results"), exist_ok=True)

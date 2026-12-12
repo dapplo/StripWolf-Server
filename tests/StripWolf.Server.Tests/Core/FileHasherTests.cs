@@ -1,5 +1,5 @@
 using System.Text;
-using StripWolf.Server.Core.Hashing;
+using StripWolf.Server.Files.Hashing;
 
 namespace StripWolf.Server.Tests.Core;
 

@@ -4,7 +4,7 @@ using StripWolf.Server.Contracts.StripWolf;
 namespace StripWolf.Server.Client.Logic;
 
 /// <summary>
-/// The series page's books: compact rows (<c>GET /api/stripwolf/v1/series/{id}/books</c>) turned into the <see cref="BookDto"/>s the
+/// The series page's books: compact rows (<c>GET /api/stripwolf/v1/series/{id}/book-rows</c>) turned into the <see cref="BookDto"/>s the
 /// book cards and rows show, and how many of them are rendered at first. The cards need only id, number, title, page count, release
 /// date and the caller's progress, so the rest of the DTO keeps its defaults.
 /// </summary>

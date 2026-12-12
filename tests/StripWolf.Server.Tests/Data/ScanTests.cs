@@ -1,7 +1,8 @@
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
-using StripWolf.Server.Data.Sql;
+using StripWolf.Server.Application.Persistence;
+using StripWolf.Server.Domain;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
+using StripWolf.Server.Persistence.Sql;
 
 namespace StripWolf.Server.Tests.Data;
 
@@ -173,13 +174,13 @@ public sealed class ScanTests
         Assert.Equal("Seven", books[2].Metadata.Title);
 
         // a locked title is not overwritten by the file
-        await db.Metadata.PatchBookAsync(ids[0], new BookMetadataUpdateDto { Title = "Manual", TitleLock = true }, LibraryAccess.All, Ct);
+        await db.Metadata.PatchBookAsync(ids[0], new BookMetadataUpdate { Title = "Manual", TitleLock = true }, LibraryAccess.All, Ct);
         await db.Scan.ApplyBookMetadataAsync(ids[0], new BookMetadataInput { Title = "From file" }, Ct);
         Assert.Equal("Manual", (await db.Books.GetAsync(ids[0], "u", LibraryAccess.All, Ct))!.Metadata.Title);
 
         // series metadata: applied unless locked
         await db.Scan.ApplySeriesMetadataAsync(result.SeriesId, new SeriesMetadataInput { Publisher = "Dargaud", Genres = ["Humor"], Status = SeriesStatus.Ended }, Ct);
-        await db.Metadata.PatchSeriesAsync(result.SeriesId, new SeriesMetadataUpdateDto { Publisher = "Egmont", PublisherLock = true }, LibraryAccess.All, Ct);
+        await db.Metadata.PatchSeriesAsync(result.SeriesId, new SeriesMetadataUpdate { Publisher = "Egmont", PublisherLock = true }, LibraryAccess.All, Ct);
         await db.Scan.ApplySeriesMetadataAsync(result.SeriesId, new SeriesMetadataInput { Publisher = "Other" }, Ct);
         var series = await db.Series.GetAsync(result.SeriesId, "u", LibraryAccess.All, Ct);
         Assert.Equal("Egmont", series!.Metadata.Publisher);
@@ -197,14 +198,14 @@ public sealed class ScanTests
         await db.Scan.ApplyBookMetadataAsync(ids[0], new BookMetadataInput
         {
             ReleaseDate = new DateOnly(2001, 3, 4),
-            Authors = [new AuthorDto("Goscinny", "writer")],
+            Authors = [new Author("Goscinny", "writer")],
             Tags = ["gaul"],
             Summary = "First",
         }, Ct);
         await db.Scan.ApplyBookMetadataAsync(ids[1], new BookMetadataInput
         {
             ReleaseDate = new DateOnly(2003, 1, 1),
-            Authors = [new AuthorDto("Uderzo", "penciller"), new AuthorDto("Goscinny", "writer")],
+            Authors = [new Author("Uderzo", "penciller"), new Author("Goscinny", "writer")],
             Tags = ["roman"],
         }, Ct);
         var series = await db.Series.GetAsync(result.SeriesId, "u", LibraryAccess.All, Ct);
@@ -212,7 +213,7 @@ public sealed class ScanTests
         Assert.Equal(new DateOnly(2001, 3, 4), aggregation.ReleaseDate);
         Assert.Equal(["gaul", "roman"], aggregation.Tags);
         Assert.Equal(2, aggregation.Authors.Count);
-        Assert.Contains(new AuthorDto("Uderzo", "penciller"), aggregation.Authors);
+        Assert.Contains(new Author("Uderzo", "penciller"), aggregation.Authors);
         Assert.Equal("First", aggregation.Summary);
         Assert.Equal("1", aggregation.SummaryNumber);
     }

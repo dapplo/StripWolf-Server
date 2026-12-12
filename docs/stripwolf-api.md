@@ -1,36 +1,80 @@
-# StripWolf extension API
+# StripWolf API
 
-Endpoints under `/api/stripwolf/v1/` that exist only on StripWolf Server. They let the StripWolf app keep a local copy of the
-collection in sync with few requests and small payloads. Everything else (books, pages, metadata edits) stays on the
-Komga-compatible API.
+Every endpoint under `/api/stripwolf/v1/` (project `StripWolf.Server.StripWolfApi`). The StripWolf API is **complete on its own**:
+the StripWolf app and the browser client need nothing else. It mirrors every endpoint of the Komga API (see "Komga endpoints
+under /api/stripwolf/v1" below) with the StripWolf fields, roles and search conditions, and adds the endpoints that exist only on
+StripWolf Server: sync, compact rows, batches, uploads, conversions, pairing and administration. The Komga API (`/api/v1`,
+`/api/v2`, `/sse/v1/events`) stays for Komga clients and is strictly Komga (`docs/komga-compatibility.md`).
+
+**Note for the StripWolf app**: the app ([dapplo/StripWolf](https://github.com/dapplo/StripWolf), `KomgaApiService.cs`) still
+calls `/api/v1` and `/api/v2`. Plain Komga use keeps working there, but the extras (`thumbnailId`, `metadata.comicInfo`,
+`isbnSource`, page types, the StripWolf roles and search conditions, `StripWolfScanProgress`) are only here now; the app needs a
+follow-up change to call `/api/stripwolf/v1` for them (for example whenever `GET /api/stripwolf/v1/capabilities` answers 200).
 
 Common rules:
 
-- **Authentication** as for every API call (`docs/api-auth.md`): `X-API-Key`, Basic, or the browser cookie. Anonymous requests get 401.
+- **Authentication** as for every API call (`docs/api-auth.md`): `X-API-Key`, Basic, or the browser cookie. Anonymous requests get
+  401, except `claim`, `pairing/redeem` and `pairing/sign-in`.
 - **Access**: a user restricted to some libraries (or by age rating / sharing labels) never receives anything outside their access
   from these endpoints, not even ids. An item they cannot see behaves exactly like an item that does not exist.
-- **JSON** uses the Komga conventions: camelCase, nulls written, timestamps `yyyy-MM-ddTHH:mm:ssZ` (UTC). Requests may send
-  timestamps with a fraction or an offset (`2026-12-10T08:15:30.250+01:00`); they are converted to UTC.
+- **JSON** uses the Komga conventions: camelCase, nulls written, timestamps `yyyy-MM-ddTHH:mm:ssZ` (UTC), Spring's `Page` shape,
+  sort syntax and status codes. Requests may send timestamps with a fraction or an offset (`2026-12-10T08:15:30.250+01:00`);
+  they are converted to UTC.
 - **Errors** are Komga/Spring error bodies: `{"timestamp":"...","status":400,"error":"Bad Request","message":"...","path":"..."}`.
-- Server objects inside responses (`SeriesDto`, `BookDto`, `ReadProgressDto`, `ReadListDto`, `CollectionDto`) are exactly the
-  Komga DTOs of `/api/v1/...`; for non-admins `series.url` is `""` and `book.url` is the file name only, as in Komga.
+- **DTOs** (`StripWolf.Server.Contracts`, shared with the browser client): `SeriesDto`, `BookDto`, `LibraryDto`, `UserDto`,
+  `ReadProgressDto`, `ReadListDto`, `CollectionDto` and the rest are Komga's DTOs with the StripWolf fields added after Komga's
+  (listed below); for non-admins `series.url` is `""` and `book.url` is the file name only, as in Komga.
 
 Detect the server first: `GET /api/stripwolf/v1/capabilities` answers 200 here and 404 on Komga.
 
+## Komga endpoints under /api/stripwolf/v1
+
+Each Komga endpoint `/api/v1/X` or `/api/v2/X` is `/api/stripwolf/v1/X` here, with the same behaviour, query parameters and status
+codes (`docs/komga-compatibility.md`, "Endpoints"). Renamed: `POST /api/logout` is `POST logout`, `GET /sse/v1/events` is
+`GET events`. The deprecated v1 author lists exist only in the Komga API; `authors` here is Komga's v2 list. All paths below are
+relative to `/api/stripwolf/v1/`.
+
+| Group | Endpoints |
+|---|---|
+| Server and users | `GET`/`POST claim` (anonymous), `GET actuator/info` (admins), `GET users/me` (signs the browser in, `docs/api-auth.md`), `POST logout`, `POST users/logout`, `POST users/me/logout-everywhere`, `PATCH users/me/password`, `GET`/`POST users/me/api-keys`, `DELETE users/me/api-keys/{keyId}`, `GET`/`POST users`, `PATCH`/`DELETE users/{id}`, `PATCH users/{id}/password` |
+| Libraries | `GET`/`POST libraries`, `GET`/`PATCH`/`DELETE libraries/{id}`, `POST libraries/{id}/scan`, `/analyze`, `/metadata/refresh` (and `/refresh-metadata`), `/empty-trash` |
+| Series | `GET series`, `POST series/list`, `POST series/list/alphabetical-groups`, `GET series/latest`, `/new`, `/updated`, `GET series/{id}`, `GET series/{id}/books`, `GET series/{id}/collections`, `PATCH series/{id}/metadata`, `POST`/`DELETE series/{id}/read-progress`, `POST series/{id}/analyze`, `/metadata/refresh` |
+| Books | `GET books`, `POST books/list`, `GET books/latest`, `/ondeck`, `GET books/{id}`, `/previous`, `/next`, `/readlists`, `GET books/{id}/pages`, `/pages/{n}`, `/pages/{n}/thumbnail`, `GET books/{id}/file` (and `/file/{name}`), `PATCH`/`DELETE books/{id}/read-progress`, `PATCH books/{id}/metadata`, `POST books/{id}/analyze`, `/metadata/refresh` |
+| Read lists | `GET`/`POST readlists`, `GET`/`PATCH`/`DELETE readlists/{id}`, `GET readlists/{id}/books`, `GET readlists/{id}/books/{bookId}/previous`, `/next` |
+| Collections | `GET`/`POST collections`, `GET`/`PATCH`/`DELETE collections/{id}`, `GET collections/{id}/series` |
+| Thumbnails | for `books/{id}`, `series/{id}`, `readlists/{id}` and `collections/{id}`: `GET .../thumbnail`, `GET`/`POST .../thumbnails`, `GET`/`DELETE .../thumbnails/{thumbnailId}`, `PUT .../thumbnails/{thumbnailId}/selected` |
+| Referential values | `GET genres`, `tags`, `tags/series`, `tags/book`, `sharing-labels`, `publishers`, `languages`, `age-ratings`, `series/release-dates`, `authors`, `authors/names`, `authors/roles` |
+| Events | `GET events`: Komga's server-sent events plus `StripWolfScanProgress` (`docs/komga-compatibility.md`, "Server-sent events") |
+
+What these endpoints add to Komga's:
+
+- **Fields** (after Komga's): `thumbnailId` of `BookDto` and `SeriesDto`; `media.contentKind` and `media.solid`;
+  `metadata.comicInfo` and `metadata.isbnSource` (`docs/comicinfo.md`, "ISBN lookup" and "Uploads" below); the page fields
+  `type`, `doublePage`, `bookmark`; the library fields `writable`, `writePath`, `convertTextBooks`, `includeTextBooks`,
+  `convertSolidArchives`, `watchForChanges`, `watchSettleSeconds`, `namingLanguages`, `lookupIsbnMetadata`, `importOcrIsbn`; the
+  API key's `lastUsedDate` (recorded at most hourly, `null` when never used). Their meaning: `docs/architecture.md` and the
+  sections below.
+- **Roles** `UPLOAD` and `BOOK_REPLACE` in `UserDto.roles` (see "Uploads").
+- **Search conditions** of `POST books/list`: `character`, `team`, `location`, `pageType` and the advanced book search
+  (`docs/book-search.md`).
+- `GET books?superseded=true` (admins): the books hidden by a replacement (see "Replacing a file").
+- `GET books/{id}/file?format=cbz`: the book as CBZ (see "CBZ from PDF and EPUB"); without `format` the original file.
+- A library created here without `convertToCbz` gets `true` when the server option `StripWolf:ConvertOnScan` is on (default) and
+  the CBZs have a place (`writePath` or `writable: true`), else `false`.
+
 Covers and pages can be cached for good: every `SeriesDto` and `BookDto` (also in `sync`) carries `thumbnailId`, the id of the cover
 `GET .../thumbnail` serves now (`null` without a cover; the `coverETag` of the compact rows below). Request the cover as
-`GET /api/v1/books/{id}/thumbnail?v={thumbnailId}` (or `series`) and the answer is `Cache-Control: private, max-age=31536000,
+`GET /api/stripwolf/v1/books/{id}/thumbnail?v={thumbnailId}` (or `series`) and the answer is `Cache-Control: private, max-age=31536000,
 immutable`; a new cover has a new id. Pages and page thumbnails work the same with `?v={lastModified}-{sizeBytes}` of the `BookDto`
 (`lastModified` in Unix seconds, both in lower-case hex, e.g. `?v=6939a6c3-1f400`). A `v` that is not current is answered like no
-`v`: revalidated with the strong ETag (304), as Komga. Details: `docs/komga-compatibility.md`, "Deliberate additions for caching".
+`v`: revalidated with the strong ETag (304), as Komga. Details: `docs/architecture.md`, "Caching of covers and pages".
 
 ComicInfo data (`docs/comicinfo.md`) needs no extra endpoint: every `BookDto` (also in `sync`) carries `metadata.comicInfo`
-(`null` without ComicInfo.xml), and `GET /api/v1/books/{id}/pages` carries each page's `type`, `doublePage` and `bookmark`.
-Pages are deliberately not part of `sync` (too large); fetch them per book when a book is opened. A server without these
-additions simply does not send the fields: treat a missing `comicInfo` like `null` and a missing `type`/`doublePage`/`bookmark`
-like `null`/`false`/`null`. Books can be searched by `character`, `team`, `location` and `pageType` with
-`POST /api/v1/books/list` (see `docs/komga-compatibility.md`), and by file name, path, author, ISBN and its source, the barcode
-search, ComicInfo presence, manga, page count, page size, file size, format and flags (`docs/book-search.md`).
+(`null` without ComicInfo.xml), and `GET /api/stripwolf/v1/books/{id}/pages` carries each page's `type`, `doublePage` and `bookmark`.
+Pages are deliberately not part of `sync` (too large); fetch them per book when a book is opened. Books can be searched by
+`character`, `team`, `location` and `pageType` with `POST /api/stripwolf/v1/books/list`, and by file name, path, author, ISBN and
+its source, the barcode search, ComicInfo presence, manga, page count, page size, file size, format and flags
+(`docs/book-search.md`). The Komga API refuses these conditions (400).
 
 ## GET capabilities
 
@@ -67,7 +111,7 @@ the `UPLOAD` role or without such a library). The response is not cached (`Cache
 
 `api` changes only with incompatible changes. A client should check `features` before using an endpoint and stay within `limits`.
 
-`pdfPages`: PDFs (and comic EPUBs) are READY books whose pages `GET /api/v1/books/{id}/pages/{n}` serves as JPEG images; it is
+`pdfPages`: PDFs (and comic EPUBs) are READY books whose pages `GET /api/stripwolf/v1/books/{id}/pages/{n}` serves as JPEG images; it is
 missing when the server's PDF library could not be loaded (then PDFs stay download-only). `cbzConversion`: the endpoints of
 "CBZ from PDF and EPUB" below. `libraryStats`: `GET libraries/stats`. `duplicates`: `GET duplicates`. `barcodeIsbn`: the library
 option `importBarcodeIsbn` has an effect (ISBNs read from back-cover barcodes, `metadata.isbnSource` `BARCODE`, the barcode
@@ -172,7 +216,7 @@ loop:
 
 ## GET libraries/{libraryId}/series
 
-The whole library as compact rows, for a fast first screen (one request instead of paging through `/api/v1/series`).
+The whole library as compact rows, for a fast first screen (one request instead of paging through `GET series`).
 
 ```http
 GET /api/stripwolf/v1/libraries/0SFXV8STHA79N/series
@@ -199,7 +243,7 @@ Content-Type: application/json; charset=utf-8
 
 - Rows are the non-deleted series sorted by `titleSort`. `read` and `inProgress` are the caller's counters.
 - `coverETag` is the id of the thumbnail the series shows (null before the first cover exists). It is the ETag that
-  `GET /api/v1/series/{id}/thumbnail` sends (with quotes there) and that `POST thumbnails` compares.
+  `GET /api/stripwolf/v1/series/{id}/thumbnail` sends (with quotes there) and that `POST thumbnails` compares.
 - The **ETag is strong** and per user: it changes when a series or book of this library changes (metadata, covers, scans,
   deletions), when the caller's progress in it changes, when the library's series-cover setting changes or when the caller's
   access changes. Changes in other libraries or other users' reading do not change it.
@@ -231,7 +275,7 @@ Totals of every library the caller can see, sorted by name, for a library overvi
   names as in Komga's `SeriesDto`.
 - `booksNotAnalyzedCount`: waiting for (re)analysis (`media.status` `UNKNOWN`, `OUTDATED`). `booksErrorCount`: books the server
   cannot show (`ERROR`, `UNSUPPORTED`; listed with a reason under "Ignored files" until an admin decides).
-- `booksInTrashCount`: books whose file is gone, kept until "Empty trash" (`POST /api/v1/libraries/{id}/empty-trash`).
+- `booksInTrashCount`: books whose file is gone, kept until "Empty trash" (`POST /api/stripwolf/v1/libraries/{id}/empty-trash`).
 - `fileSizeOnDisk`: admins only (`null` for others): every file of the library the server knows, also ignored files, originals
   hidden by a replacement and series an admin's own restrictions would hide; books in the trash do not count.
 - `lastScanDate`: when the last complete scan of the library ended (`null`: never).
@@ -330,8 +374,8 @@ GET /api/stripwolf/v1/duplicates?reason=FILE&library_id=0SFXV8STHA79N&page=0&siz
   identical (a group of identical files with one ISBN is only listed as `FILE`). A book can be in one group of each reason.
 - Query: `reason` (`FILE` or `ISBN`; anything else is 400), `library_id` (groups with at least one book in that library; the group
   still lists its visible books in other libraries), `decided` (`true`: groups with a kept copy, `false`: undecided ones; anything
-  else is 400), `page`, `size`, `unpaged` as in Komga. The result is a Komga page (`Page`
-  shape of `/api/v1/...`), ordered by reason (`FILE` first), then the smallest series sort title of the group, then the key.
+  else is 400), `page`, `size`, `unpaged` as in Komga. The result is a Komga page (Spring's `Page`
+  shape), ordered by reason (`FILE` first), then the smallest series sort title of the group, then the key.
 - `books`: ordered by library name, series and number. `path`: relative to the library root. `format`: `CBZ`, `CBR`, `CB7`,
   `CBT`, `PDF`, `EPUB`. `pagesCount` `0` for books not analyzed. `readPage`/`completed`: the caller's own read progress (`null`/`false`
   when unread). `isbnSource` as in `BookMetadataDto` (`null` without an ISBN).
@@ -371,16 +415,16 @@ Each book once, ordered by library name and path. `Cache-Control: no-store`, sen
   left out (a script would read it as two paths) and counted in a comment; the CSV lists it.
 - `library_id`: only copies in that library. Any other `format` is 400.
 
-## GET series/{seriesId}/books
+## GET series/{seriesId}/book-rows
 
-Every book of a series as compact rows, for a fast series screen: the books and the order of `GET /api/v1/series/{id}/books`
+Every book of a series as compact rows, for a fast series screen: the books and the order of `GET series/{id}/books`
 (default sort `metadata.numberSort`, then id; deleted books included, superseded books and ignored files left out, as there),
 without the metadata details. For 250 books with ComicInfo the Komga list is about 550 KB of JSON, these rows about 55 KB; the
 browser client parses them about ten times faster (WebAssembly parses JSON slowly: the Komga list of a long series took most
 of the time its page needed to show).
 
 ```http
-GET /api/stripwolf/v1/series/0SFXV9A0B1C2D/books
+GET /api/stripwolf/v1/series/0SFXV9A0B1C2D/book-rows
 X-API-Key: 4f0c...
 ```
 ```json
@@ -398,7 +442,7 @@ X-API-Key: 4f0c...
 - `readPage` and `completed` are the caller's `readProgress.page` and `readProgress.completed`; `readPage` is null (and
   `completed` false) without read progress.
 - `coverETag` is the id of the book's selected thumbnail (null before the first cover exists), the ETag that
-  `GET /api/v1/books/{id}/thumbnail` sends (with quotes there) and that `POST thumbnails` compares.
+  `GET /api/stripwolf/v1/books/{id}/thumbnail` sends (with quotes there) and that `POST thumbnails` compares.
 - 404 when the series does not exist or the caller cannot see it.
 
 ## POST thumbnails
@@ -501,7 +545,7 @@ Content-Type: application/json
 ```
 
 - One of `page` (1-based), `completed: true` (the last page) or `deleted: true` (mark unread) per item, like Komga's
-  `PATCH /api/v1/books/{id}/read-progress`. Reaching the last page completes the book, as in Komga.
+  `PATCH books/{id}/read-progress`. Reaching the last page completes the book, as in Komga.
 - `timestamp` (required) is when the change was made on the device. It wins only when it is newer than (or equal to) the stored
   progress's last modification, so an old offline change never overwrites newer reading on another device. Timestamps in the future
   are treated as "now" (a fast device clock must not win every later conflict).
@@ -531,7 +575,7 @@ The changes also appear in `GET sync` (as `readProgress` and updated series coun
 
 Upload, replace and delete book files. Only **writable** libraries are ever written to (`LibraryDto.writable`, set by an admin);
 the server never creates, changes or deletes anything under a read-only library root. Everything here needs the `UPLOAD` role
-(admins have it implicitly), except `GET books/{id}/file`; an upload that replaces a book (`replacesBookId`) needs the
+(admins have it implicitly), except `GET books/{id}/file-state`; an upload that replaces a book (`replacesBookId`) needs the
 `BOOK_REPLACE` role too (admins have it implicitly, nobody else by default; see "Replacing a file"). Endpoint summary:
 
 | Request | Answer |
@@ -543,7 +587,7 @@ the server never creates, changes or deletes anything under a read-only library 
 | `POST uploads/{id}/complete` | **201** `BookDto`: always a new book, a replacement too |
 | `POST libraries/{id}/books` (`multipart/form-data`) | the same as `complete`, in one request |
 | `GET libraries/{id}/folders` | **200** `{"libraryId": "...", "folders": ["Series A", ...]}`: series folders, for autocompletion |
-| `GET books/{id}/file` | **200** `BookFileStateDto`: where the file lives and what the caller may do |
+| `GET books/{id}/file-state` | **200** `BookFileStateDto`: where the file lives and what the caller may do |
 | `DELETE books/{id}` | **204**: file, book and (now empty) series folder are deleted |
 
 A session belongs to the user who created it; other users (admins included) get 404 for it, as for a session that does not exist.
@@ -615,7 +659,7 @@ limit open sessions (**429**).
    POST /api/stripwolf/v1/uploads/0SG4XXGKMF6FR/complete
 
    HTTP/1.1 201 Created
-   Location: /api/v1/books/0SG4XXGXSPHTY
+   Location: /api/stripwolf/v1/books/0SG4XXGXSPHTY
 
    {"id": "0SG4XXGXSPHTY", "seriesId": "...", "libraryId": "0SG4XH6QNT3RJ", "name": "Moonlit Blade 007", ...}
    ```
@@ -667,7 +711,7 @@ uploaded the original does not matter: its file is not touched. Then:
   name is taken there (for instance by the original itself), the new file gets a free name: `Issue 1 (2).cbz`, `Issue 1 (3).cbz` ...
 - The original **is superseded** (`book.supersedes_book_id` of the new book): hidden from every list, search, read list,
   on-deck, previous/next, the series' book count and `sync` (as a deletion) for every user who can see the replacement, while
-  `GET /api/v1/books/{id}` still answers for it. Admins list superseded books with `GET /api/v1/books?superseded=true` (others
+  `GET books/{id}` still answers for it. Admins list superseded books with `GET /api/stripwolf/v1/books?superseded=true` (others
   **403**).
 - The replacement takes the original's place: its number and sort number (locked, so the new file's ComicInfo or a renumbering
   does not move it; in the same series the books after it keep their numbers), every metadata field a user edited on the original
@@ -683,7 +727,7 @@ uploaded the original does not matter: its file is not touched. Then:
   writable library. (Not handled: a hidden middle book whose file disappears from disk lets the first book of the chain show
   up again next to the newest one until the file is back or the chain is cleaned up.)
 
-`GET books/{id}/file` tells a client what it may offer (`canReplace`: the caller has `BOOK_REPLACE` and `UPLOAD`, and the book
+`GET books/{id}/file-state` tells a client what it may offer (`canReplace`: the caller has `BOOK_REPLACE` and `UPLOAD`, and the book
 is not already replaced; `canDelete`: the file lies in a writable place (the write folder, or a writable root), and the caller is
 an admin or the uploader):
 
@@ -695,7 +739,7 @@ an admin or the uploader):
 
 `supersedes`/`supersededBy` are only filled when the caller can see the other book. `converted` is true for a book whose
 current CBZ the library option `convertToCbz` stored in the library's write folder (see below); it is the same book, not a copy.
-With `?format=cbz` the same URL downloads the book as CBZ instead (next section).
+`GET books/{id}/file` downloads the original file, and with `?format=cbz` the book as CBZ (next section).
 
 ### Deleting a file
 
@@ -721,15 +765,15 @@ The server reads PDFs (with PDFium) and EPUBs itself. At scan time it classifies
 
 | Book | `media.status` | `contentKind` | Pages |
 |---|---|---|---|
-| PDF of page-sized images (scans, comics) | READY | `COMIC` | `GET /api/v1/books/{id}/pages/{n}`: the page's own JPEG, byte for byte, when the page is exactly one JPEG; else rendered |
+| PDF of page-sized images (scans, comics) | READY | `COMIC` | `GET books/{id}/pages/{n}`: the page's own JPEG, byte for byte, when the page is exactly one JPEG; else rendered |
 | PDF of text | READY | `TEXT` | rendered page images (readable, but a text reader is better) |
 | other PDF | READY | `UNKNOWN` | rendered |
 | fixed-layout EPUB, or one image per spine document | READY | `COMIC` | the images in spine order, as stored |
 | reflowable text EPUB | UNSUPPORTED | `TEXT` | none: download only (never converted) |
 
-`mediaProfile` stays Komga's `PDF`/`EPUB`. `GET /api/v1/books/{id}/pages` lists the pages; for a PDF the `width`/`height` are the
+`mediaProfile` stays Komga's `PDF`/`EPUB`. `GET books/{id}/pages` lists the pages; for a PDF the `width`/`height` are the
 page box scaled to the server's render size (a passed-through JPEG has the same aspect, possibly another size), `fileName` is `""`.
-`GET /api/v1/books/{id}/file` always sends the **original** file (Komga behaviour).
+`GET books/{id}/file` without `format` (and Komga's `GET /api/v1/books/{id}/file`) always sends the **original** file (Komga behaviour).
 
 **Solid archives.** In a solid RAR (CBR, RAR4 or RAR5) or 7z archive (CB7; 7-Zip makes archives solid by default) all files are
 compressed as one stream, so reading page *n* decompresses every page before it: slow and CPU-heavy on a NAS, worse the later the
@@ -743,7 +787,7 @@ files (`.xml .txt .nfo .json .acbf`, at most 1 MiB each, under their sanitized f
 conversion is bounded like the analysis (entry count, 200 MB per entry) and in total by 20 times the file size plus 64 MiB; a
 damaged archive fails with the reason (see "Conversions") and keeps being read from the original. Encrypted archives are
 `UNSUPPORTED` already at analysis and are never converted. Until the CBZ exists, pages come from the solid archive as before; once
-it is in the conversion cache, `GET /api/v1/books/{id}/pages/{n}` (and page thumbnails) read the page from the CBZ. Reading a page of
+it is in the conversion cache, `GET books/{id}/pages/{n}` (and page thumbnails, in both APIs) read the page from the CBZ. Reading a page of
 a not yet converted solid archive queues its conversion (like opening a PDF), unless the library's `convertSolidArchives` is off.
 The library field `convertSolidArchives` (StripWolf addition, default `true`) decides whether solid archives are converted after
 scans at all; explicit requests (`?format=cbz`, `POST .../conversion`, "convert now") convert them regardless.
@@ -780,9 +824,9 @@ reader starts its conversion too, so the CBZ is often ready by the time someone 
 
 The app currently converts PDFs to CBZ on the device. Against this server (feature `cbzConversion`) it can let the server do it:
 
-1. `GET /api/v1/books/{id}` and look at `media`: `READY` with `mediaProfile` `PDF` or `EPUB` can be read page by page with
-   `GET /api/v1/books/{id}/pages/{n}` like any comic, with no conversion at all. `UNSUPPORTED` with `contentKind` `TEXT` is a text
-   book: offer the original download (`GET /api/v1/books/{id}/file`) and hand it to an EPUB reader.
+1. `GET /api/stripwolf/v1/books/{id}` and look at `media`: `READY` with `mediaProfile` `PDF` or `EPUB` can be read page by page with
+   `GET /api/stripwolf/v1/books/{id}/pages/{n}` like any comic, with no conversion at all. `UNSUPPORTED` with `contentKind` `TEXT` is a text
+   book: offer the original download (`GET /api/stripwolf/v1/books/{id}/file`) and hand it to an EPUB reader.
 2. For an offline copy, request `GET /api/stripwolf/v1/books/{id}/file?format=cbz`. On **202** wait `Retry-After` seconds
    (or poll `GET .../conversion` to show `pagesDone`/`pagesTotal`) and request it again; on **200** store the CBZ like any other.
    The result is a plain CBZ with a ComicInfo.xml, so the app's existing CBZ code reads it; no PDF code is needed on the device.
@@ -802,8 +846,8 @@ priority, and stores each CBZ **for the same book**:
   as books. Creating or updating a library with `convertToCbz` and no such place is **400**, as is a `writePath` inside a library
   or that cannot be written. A `PATCH` checks this only when it sends `convertToCbz`, `writable`, `writePath` or `root`.
 - No book is created and nothing is superseded: the book keeps its id, series, metadata, read progress, collections and read
-  lists. Its pages, thumbnails and `GET books/{id}/file?format=cbz` come from the stored CBZ; Komga's `GET books/{id}/file`
-  still sends the original file. `GET books/{id}/file` (StripWolf) says `converted: true`.
+  lists. Its pages, thumbnails and `GET books/{id}/file?format=cbz` come from the stored CBZ; `GET books/{id}/file` without
+  `format` still sends the original file. `GET books/{id}/file-state` says `converted: true`.
 - The source's file state (size and modification time) is recorded: rescans never convert a book twice, and a changed source is
   converted again, replacing the earlier CBZ. A source that an upload already supersedes is not converted. A CBZ whose original
   is gone is deleted after the next scan (never while the root or the write folder is missing). A database that lost its
@@ -939,7 +983,7 @@ sign a visitor in to an account of its choosing):
 {"code": "q2Zr8x0-aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789", "deviceName": "Living-room tablet", "rememberMe": true}
 ```
 
-**200** with the user (`UserDto`, as `GET /api/v2/users/me`), `Cache-Control: no-store`, and the session cookie of a password
+**200** with the user (`UserDto`, as `GET /api/stripwolf/v1/users/me`), `Cache-Control: no-store`, and the session cookie of a password
 sign-in (`docs/api-auth.md`): persistent for `RememberMeDays` with `rememberMe`, otherwise until the browser closes. The cookie is
 bound to the user's security stamp and password hash like every session, so it ends with sign-out on that device, "Sign out
 everywhere" on the account page (`POST /api/stripwolf/v1/users/me/logout-everywhere`) or a password change. No API key is created.
@@ -1179,7 +1223,7 @@ search when no other task of the library is tracked (`BARCODES`); analyses of si
     the library's files are hashed or wait to be (`hashFiles`; it reads every file in full, so on a large library it takes the
     longest), `TASKS` for any other task ahead; `null` when no such task waits.
 
-The same `ScanProgressDto` is pushed on the event stream as **`StripWolfScanProgress`** (`GET /sse/v1/events`), to admins who can
+The same `ScanProgressDto` is pushed on the event stream as **`StripWolfScanProgress`** (`GET /api/stripwolf/v1/events`), to admins who can
 see the library: when an admin connects (running scans), about once a second while a scan runs (at most once per flush of the
 event hub), once when it ends, and again whenever the conversion counts of a finished task change. Nothing is computed while no admin listens. Komga clients ignore the event (see
 `docs/komga-compatibility.md`, "Server-sent events").
@@ -1222,7 +1266,7 @@ Komga page (`Cache-Control: no-store`) of:
 }
 ```
 
-`id` is the book id (download with `GET /api/v1/books/{id}/file`); `detail` explains a failure in words (Komga's comment codes such
+`id` is the book id (download with `GET /api/stripwolf/v1/books/{id}/file`); `detail` explains a failure in words (Komga's comment codes such
 as `ERR_1002` translated); `override` is `INCLUDE`, `IGNORE` or `null`; `lastSeen` is the end of the library's last scan.
 
 ### GET ignored/summary

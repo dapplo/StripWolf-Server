@@ -1,6 +1,4 @@
 using StripWolf.Server.Configuration;
-using StripWolf.Server.Infrastructure;
-using StripWolf.Server.Scanning;
 
 namespace StripWolf.Server.Tests.Server;
 

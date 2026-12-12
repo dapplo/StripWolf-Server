@@ -1,3 +1,4 @@
+using StripWolf.Server.Application.Persistence;
 using System.Net;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -7,37 +8,23 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.ResponseCompression;
 using StripWolf.Server.Configuration;
-using StripWolf.Server.Contracts.Json;
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Conversion;
-using StripWolf.Server.Core.Images;
-using StripWolf.Server.Core.Pdf;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
-using StripWolf.Server.Endpoints;
-using StripWolf.Server.Events;
-using StripWolf.Server.Infrastructure;
-using StripWolf.Server.Reading;
-using StripWolf.Server.Scanning;
-using StripWolf.Server.Security;
-using StripWolf.Server.Uploads;
+using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Imaging;
+using StripWolf.Server.Files.Images;
+using StripWolf.Server.Imaging;
+using StripWolf.Server.Application.Pdf;
+using StripWolf.Server.Files.Pdf;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
+using StripWolf.Server.Catalogues;
+using StripWolf.Server.Files;
+using StripWolf.Server.Ocr;
 
 namespace StripWolf.Server;
 
 /// <summary>The composition root: services, the HTTP pipeline and startup tasks</summary>
 public static class Composition
 {
-    /// <summary>Policy names (Komga's roles)</summary>
-    public static class Policies
-    {
-        public const string Admin = "admin";
-        public const string FileDownload = "file-download";
-        public const string PageStreaming = "page-streaming";
-
-        /// <summary>The UPLOAD role or ADMIN</summary>
-        public const string Upload = "upload";
-    }
-
     public static WebApplicationBuilder AddStripWolf(this WebApplicationBuilder builder)
     {
         var options = builder.Configuration.GetSection(StripWolfOptions.Section).Get<StripWolfOptions>() ?? new StripWolfOptions();
@@ -61,48 +48,55 @@ public static class Composition
             return Database.OpenAsync(new DatabaseOptions { DataPath = paths.DataPath, Clock = provider.GetRequiredService<TimeProvider>() })
                 .GetAwaiter().GetResult();
         });
-        services.AddSingleton<LibraryRepository>();
-        services.AddSingleton<ScanRepository>();
-        services.AddSingleton<SeriesRepository>();
-        services.AddSingleton<BookRepository>();
-        services.AddSingleton<ReadProgressRepository>();
-        services.AddSingleton<MetadataRepository>();
-        services.AddSingleton<ReferentialRepository>();
-        services.AddSingleton<UserRepository>();
-        services.AddSingleton<CollectionRepository>();
-        services.AddSingleton<ReadListRepository>();
-        services.AddSingleton<ThumbnailRepository>();
-        services.AddSingleton<SyncRepository>();
-        services.AddSingleton<UploadRepository>();
-        services.AddSingleton<ConversionRepository>();
-        services.AddSingleton<ConversionHistoryRepository>();
-        services.AddSingleton<PendingTaskRepository>();
-        services.AddSingleton<IgnoredFileRepository>();
-        services.AddSingleton<BarcodeRepository>();
-        services.AddSingleton<OcrRepository>();
-        services.AddSingleton<IsbnLookupRepository>();
-        services.AddSingleton<DuplicateRepository>();
-        services.AddSingleton<PairingRepository>();
-        services.AddSingleton<ChangeFeedRepository>();
+        services.AddSingleton<IDatabaseMaintenance>(provider => provider.GetRequiredService<Database>());
+        services.AddSingleton<ILibraryRepository, LibraryRepository>();
+        services.AddSingleton<IScanRepository, ScanRepository>();
+        services.AddSingleton<ISeriesRepository, SeriesRepository>();
+        services.AddSingleton<IBookRepository, BookRepository>();
+        services.AddSingleton<IReadProgressRepository, ReadProgressRepository>();
+        services.AddSingleton<IMetadataRepository, MetadataRepository>();
+        services.AddSingleton<IReferentialRepository, ReferentialRepository>();
+        services.AddSingleton<IUserRepository, UserRepository>();
+        services.AddSingleton<ICollectionRepository, CollectionRepository>();
+        services.AddSingleton<IReadListRepository, ReadListRepository>();
+        services.AddSingleton<IThumbnailRepository, ThumbnailRepository>();
+        services.AddSingleton<ISyncRepository, SyncRepository>();
+        services.AddSingleton<IUploadRepository, UploadRepository>();
+        services.AddSingleton<IConversionRepository, ConversionRepository>();
+        services.AddSingleton<IConversionHistoryRepository, ConversionHistoryRepository>();
+        services.AddSingleton<IPendingTaskRepository, PendingTaskRepository>();
+        services.AddSingleton<IIgnoredFileRepository, IgnoredFileRepository>();
+        services.AddSingleton<IBarcodeRepository, BarcodeRepository>();
+        services.AddSingleton<IOcrRepository, OcrRepository>();
+        services.AddSingleton<IIsbnLookupRepository, IsbnLookupRepository>();
+        services.AddSingleton<IDuplicateRepository, DuplicateRepository>();
+        services.AddSingleton<IPairingRepository, PairingRepository>();
+        services.AddSingleton<IChangeFeedRepository, ChangeFeedRepository>();
 
         // Core
         // What the server is doing (requests, background work) and the low-priority threads background work computes on
         services.AddSingleton<ServerActivity>();
         services.AddSingleton(_ => new BackgroundThreads(options.EffectiveScanWorkers + Math.Clamp(options.ImageWorkers, 1, 16) + 1));
-        services.AddSingleton(provider => new ImageService(new ImageServiceOptions
+        services.AddSingleton<IImageProcessor>(provider => new ImageService(new ImageServiceOptions
         {
             MaxImagePixels = Math.Max(1, options.MaxImagePixels),
             MaxConcurrency = Math.Clamp(options.ImageWorkers, 1, 16),
             BackgroundScheduler = provider.GetRequiredService<BackgroundThreads>(),
         }));
         // PDFium runs on one thread of its own (it is not thread-safe); every PDF request is queued there with a priority
-        services.AddSingleton(provider => new PdfService(new PdfOptions
+        services.AddSingleton<IPdfRenderer>(provider => new PdfService(new PdfOptions
         {
             MaxPages = Math.Clamp(options.PdfMaxPages, 1, 100_000),
             RenderLongEdge = Math.Clamp(options.PdfRenderLongEdge, 200, 8000),
             MaxImagePixels = Math.Max(1, options.MaxImagePixels),
             RenderTimeout = TimeSpan.FromSeconds(Math.Clamp(options.PdfRenderTimeoutSeconds, 1, 600)),
-        }, provider.GetRequiredService<ImageService>()));
+        }, provider.GetRequiredService<IImageProcessor>()));
+        // The adapters behind the other ports of the use cases
+        services.AddSingleton<IComicFiles, ComicFiles>();
+        services.AddSingleton<IBarcodeReader, BarcodeReader>();
+        services.AddSingleton<ITextRecognition, OcrEngine>();
+        services.AddSingleton<CatalogueTransport>();
+        services.AddSingleton<IBookCatalogues, CatalogueClient>();
 
         // Security
         services.AddSingleton<ServerSecret>();
@@ -118,10 +112,10 @@ public static class Composition
             .AddScheme<AuthenticationSchemeOptions, StripWolfAuthenticationHandler>(StripWolfAuthenticationHandler.SchemeName, null);
         services.AddAuthorizationBuilder()
             .SetFallbackPolicy(new AuthorizationPolicyBuilder(StripWolfAuthenticationHandler.SchemeName).RequireAuthenticatedUser().Build())
-            .AddPolicy(Policies.Admin, policy => policy.RequireAuthenticatedUser().RequireRole(UserRoles.Admin))
-            .AddPolicy(Policies.FileDownload, policy => policy.RequireAuthenticatedUser().RequireRole(UserRoles.FileDownload))
-            .AddPolicy(Policies.PageStreaming, policy => policy.RequireAuthenticatedUser().RequireRole(UserRoles.PageStreaming))
-            .AddPolicy(Policies.Upload, policy => policy.RequireAuthenticatedUser().RequireRole(UserRoles.Upload, UserRoles.Admin));
+            .AddPolicy(Policies.Admin, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.Admin))
+            .AddPolicy(Policies.FileDownload, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.FileDownload))
+            .AddPolicy(Policies.PageStreaming, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.PageStreaming))
+            .AddPolicy(Policies.Upload, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.Upload, Domain.UserRoles.Admin));
 
         // Libraries, scanning, reading
         services.AddSingleton<LibraryRoots>();
@@ -138,16 +132,15 @@ public static class Composition
         services.AddSingleton<PdfPages>();
         services.AddSingleton<ConversionService>();
         services.AddHostedService(provider => provider.GetRequiredService<ConversionService>());
+        services.AddSingleton<PageReader>();
         services.AddSingleton<PageService>();
-        services.AddSingleton<Barcodes.BarcodeService>();
-        services.AddSingleton<Ocr.OcrEngine>();
-        services.AddSingleton<Ocr.OcrService>();
-        services.AddSingleton<IsbnLookup.CatalogueTransport>();
-        services.AddSingleton<IsbnLookup.CatalogueClient>();
-        services.AddSingleton<IsbnLookup.IsbnLookupService>();
+        services.AddSingleton<BarcodeService>();
+        services.AddSingleton<OcrService>();
+        services.AddSingleton<IsbnLookupService>();
         services.AddHostedService<TaskWorker>();
         // Server-sent events: one hub, idle (no reads, no payloads) while no stream is open
         services.AddSingleton<EventHub>();
+        StripWolf.Server.StripWolfApi.Api.AddStripWolfApi(services);
 
         // Uploads into writable libraries
         services.AddSingleton<DiskSpace>();
@@ -196,8 +189,8 @@ public static class Composition
     }
 
     /// <summary>
-    /// The JSON settings of every API response and request body: exactly those of <see cref="KomgaJsonContext"/> (camelCase, nulls
-    /// written, strict numbers, Komga's date formats), with non-ASCII written as raw UTF-8 like Komga.
+    /// The JSON settings of every API response and request body (both APIs use Komga's conventions: camelCase, nulls written,
+    /// strict numbers, Komga's date formats), with non-ASCII written as raw UTF-8 like Komga; each API adds its own contracts.
     /// </summary>
     public static void ConfigureJson(JsonSerializerOptions json)
     {
@@ -206,10 +199,9 @@ public static class Composition
         json.PropertyNameCaseInsensitive = true;
         json.NumberHandling = JsonNumberHandling.Strict;
         json.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
-        json.Converters.Add(new KomgaDateTimeConverter());
-        json.Converters.Add(new KomgaDateOnlyConverter());
-        json.TypeInfoResolverChain.Insert(0, KomgaJsonContext.Default);
-        json.TypeInfoResolverChain.Insert(1, StripWolfJsonContext.Default);
+        StripWolf.Server.StripWolfApi.Api.AddStripWolfApiJson(json);
+        StripWolf.Server.KomgaApi.Api.AddKomgaApiJson(json);
+        json.TypeInfoResolverChain.Insert(0, WebJsonContext.Default);
     }
 
     /// <summary>Opens the database, creates the configured admin and checks the data folder before the server listens</summary>
@@ -218,14 +210,14 @@ public static class Composition
         var services = app.Services;
         _ = services.GetRequiredService<Database>();
         _ = services.GetRequiredService<ServerSecret>();
-        app.Logger.LogInformation("StripWolf Server {Version}, data folder {DataPath}", UserEndpoints.Version, services.GetRequiredService<ServerPaths>().DataPath);
+        app.Logger.LogInformation("StripWolf Server {Version}, data folder {DataPath}", ServerVersion.Current, services.GetRequiredService<ServerPaths>().DataPath);
         await services.GetRequiredService<UserAdministration>().CreateConfiguredAdminAsync(app.Lifetime.ApplicationStopping);
         if (!PdfService.IsAvailable)
         {
             app.Logger.LogWarning("PDF support is not available ({Reason}): PDFs stay download-only", PdfService.UnavailableReason);
         }
         var publicUrl = services.GetRequiredService<StripWolfOptions>().PublicUrl;
-        if (!string.IsNullOrWhiteSpace(publicUrl) && !Contracts.StripWolf.PairingAddress.TryNormalize(publicUrl, out _, out var error))
+        if (!string.IsNullOrWhiteSpace(publicUrl) && !PairingAddress.TryNormalize(publicUrl, out _, out var error))
         {
             app.Logger.LogWarning("StripWolf:PublicUrl is ignored: {Error}", error);
         }
@@ -256,7 +248,8 @@ public static class Composition
         app.UseAuthorization();
 
         app.MapDefaultEndpoints();
-        app.MapStripWolfApi();
+        StripWolf.Server.KomgaApi.Api.MapKomgaApi(app);
+        StripWolf.Server.StripWolfApi.Api.MapStripWolfApi(app);
         app.MapStaticAssets().AllowAnonymous();
         // Unknown API paths are a JSON 404, never the client's index.html
         app.MapFallback("/api/{**path}", () => Results.NotFound());

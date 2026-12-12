@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- What both API adapters (Komga, StripWolf) share on the HTTP side: authentication, the error body, middleware, the event hub
+       behind the server-sent events, page and file responses, upload bodies and the search request parser. Depends on the use
+       cases and the domain only (docs/architecture.md, ArchitectureTests). -->
+
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StripWolf.Server.Application\StripWolf.Server.Application.csproj" />
+    <ProjectReference Include="..\StripWolf.Server.Domain\StripWolf.Server.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="StripWolf.Server.Tests" />
+  </ItemGroup>
+
+</Project>

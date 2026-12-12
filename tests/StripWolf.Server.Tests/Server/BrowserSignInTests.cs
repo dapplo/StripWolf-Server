@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
-using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Tests.Server;
 
@@ -44,7 +43,7 @@ public class BrowserSignInTests
 
     private static async Task<HttpStatusCode> MeAsync(HttpClient anonymous, string cookie)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v2/users/me");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/stripwolf/v1/users/me");
         request.Headers.Add("Cookie", cookie);
         request.Headers.Add("X-Requested-With", "XMLHttpRequest");
         using var response = await anonymous.SendAsync(request, Ct);
@@ -57,7 +56,7 @@ public class BrowserSignInTests
         using var server = new TestServer();
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
         using var anonymous = server.Anonymous();
-        var keysBefore = (await TestServer.JsonAsync(await admin.GetAsync("/api/v2/users/me/api-keys", Ct))).AsArray().Count;
+        var keysBefore = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/users/me/api-keys", Ct))).AsArray().Count;
 
         var pairing = await CreateAsync(admin, new { purpose = "browser", deviceName = "Living-room tablet" });
         var code = pairing["code"]!.GetValue<string>();
@@ -83,7 +82,7 @@ public class BrowserSignInTests
         Assert.Equal("connected", status["state"]!.GetValue<string>());
         Assert.Equal("Living-room tablet", status["deviceName"]!.GetValue<string>());
         Assert.Null(status["apiKeyId"]);
-        Assert.Equal(keysBefore, (await TestServer.JsonAsync(await admin.GetAsync("/api/v2/users/me/api-keys", Ct))).AsArray().Count);
+        Assert.Equal(keysBefore, (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/users/me/api-keys", Ct))).AsArray().Count);
 
         // once only
         await AssertInvalidAsync(await SignInAsync(anonymous, code));

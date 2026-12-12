@@ -1,4 +1,4 @@
-// In-process benchmark of the conversion and image code of StripWolf.Server.Core (see tests/bench/README.md).
+// In-process benchmark of the conversion and image code of the Files and Imaging adapters (see tests/bench/README.md).
 //
 //   python3 tests/bench/genconv.py --out /var/tmp/bench-conv
 //   dotnet run -c Release --project tests/bench/ConvBench -- /var/tmp/bench-conv [scenario ...]
@@ -11,9 +11,13 @@ using System.Diagnostics;
 using System.Diagnostics.Tracing;
 using System.IO.Compression;
 using System.Text.Json;
-using StripWolf.Server.Core.Archives;
-using StripWolf.Server.Core.Images;
-using StripWolf.Server.Core.Pdf;
+using StripWolf.Server.Application.ComicFiles;
+using StripWolf.Server.Files.Archives;
+using StripWolf.Server.Application.Imaging;
+using StripWolf.Server.Files.Images;
+using StripWolf.Server.Imaging;
+using StripWolf.Server.Application.Pdf;
+using StripWolf.Server.Files.Pdf;
 
 var inputs = args.Length > 0 ? args[0] : "/var/tmp/bench-conv";
 var selected = args.Skip(1).ToHashSet(StringComparer.OrdinalIgnoreCase);

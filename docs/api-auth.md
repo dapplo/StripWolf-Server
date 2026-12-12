@@ -1,6 +1,6 @@
 # API authentication
 
-How clients sign in to StripWolf Server. Three credentials are accepted on every authenticated endpoint, checked in this order by one handler (`src/StripWolf.Server/Security/AuthenticationHandler.cs`):
+How clients sign in to StripWolf Server. Three credentials are accepted on every authenticated endpoint, checked in this order by one handler (`src/StripWolf.Server.Web/Security/AuthenticationHandler.cs`), the same for both APIs:
 
 | Credential | Header | Used by |
 |---|---|---|
@@ -8,23 +8,23 @@ How clients sign in to StripWolf Server. Three credentials are accepted on every
 | Basic | `Authorization: Basic base64(email:password)` | Komga clients, the browser sign-in request |
 | Session cookie | `Cookie: stripwolf_session=...` | the browser client after sign-in |
 
-Public without credentials: `/health`, `/alive`, the static client files (and `index.html` for client routes), `GET /api/v1/claim` and `POST /api/v1/claim` (the latter only while no user exists). Everything else answers **401** without valid credentials.
+Public without credentials: `/health`, `/alive`, the static client files (and `index.html` for client routes), `GET` and `POST /api/stripwolf/v1/claim` and Komga's `GET` and `POST /api/v1/claim` (`POST` only while no user exists). Everything else answers **401** without valid credentials.
 
-The examples use `https://comics.example` as the server.
+The examples use `https://comics.example` as the server and the StripWolf API (`/api/stripwolf/v1`, what the browser client uses). Komga clients do the same through the Komga API: `/api/v1/claim`, `GET /api/v2/users/me`, `POST /api/logout` (or `/api/v1/users/logout`), `/api/v2/users/...` for passwords, users and API keys.
 
 ## First start: claim
 
 A new server has no users. Either set `StripWolf__AdminEmail` and `StripWolf__AdminPassword` (the admin is created at startup) or let the first visitor claim it, as in Komga:
 
 ```http
-GET /api/v1/claim
+GET /api/stripwolf/v1/claim
 ```
 ```json
 {"isClaimed":false}
 ```
 
 ```http
-POST /api/v1/claim
+POST /api/stripwolf/v1/claim
 X-Komga-Email: admin@example.com
 X-Komga-Password: a-long-password
 ```
@@ -33,10 +33,10 @@ X-Komga-Password: a-long-password
 
 ## Browser sign-in
 
-The browser sends the credentials once, with Basic, to `GET /api/v2/users/me`, and asks for a cookie:
+The browser sends the credentials once, with Basic, to `GET /api/stripwolf/v1/users/me`, and asks for a cookie (Komga's `GET /api/v2/users/me` works the same):
 
 ```http
-GET /api/v2/users/me?remember-me=true
+GET /api/stripwolf/v1/users/me?remember-me=true
 Authorization: Basic YWRtaW5AZXhhbXBsZS5jb206YS1sb25nLXBhc3N3b3Jk
 X-Requested-With: XMLHttpRequest
 ```
@@ -51,7 +51,7 @@ Set-Cookie: stripwolf_session=v1....; expires=...; path=/; secure; samesite=stri
 - `remember-me=true`: persistent cookie, valid `RememberMeDays` (30). Without it: a browser-session cookie (no `expires`), valid `SessionHours` (12).
 - `Secure` is set when the request is HTTPS (behind a reverse proxy, enable `StripWolf__ForwardedHeaders__Enabled` so `X-Forwarded-Proto` counts).
 - The cookie is renewed automatically (new `Set-Cookie`) once more than half of its lifetime has passed.
-- JavaScript cannot read it (`HttpOnly`). To know whether the user is signed in, call `GET /api/v2/users/me` with `X-Requested-With: XMLHttpRequest`: 200 with the user, or 401.
+- JavaScript cannot read it (`HttpOnly`). To know whether the user is signed in, call `GET /api/stripwolf/v1/users/me` with `X-Requested-With: XMLHttpRequest`: 200 with the user, or 401.
 
 The value is a token signed with HMAC-SHA256 by the server secret (`DataPath/secret.key`). It names the user and is bound to the user's password hash and security stamp; nothing is stored on the server.
 
@@ -68,7 +68,7 @@ Without it the answer is **403**, even with a valid cookie. Cross-site forms can
 Send the header on **every** request from the browser client, GETs included: a 401 to a request with this header has no `WWW-Authenticate: Basic` header, so the browser does not pop up its own login dialog.
 
 ```http
-POST /api/v1/libraries/0SFXV8STHA79N/scan
+POST /api/stripwolf/v1/libraries/0SFXV8STHA79N/scan
 Cookie: stripwolf_session=v1....
 X-Requested-With: XMLHttpRequest
 ```
@@ -76,12 +76,12 @@ X-Requested-With: XMLHttpRequest
 ## Sign-out
 
 ```http
-POST /api/logout
+POST /api/stripwolf/v1/logout
 Cookie: stripwolf_session=v1....
 X-Requested-With: XMLHttpRequest
 ```
 
-**204** and a `Set-Cookie` that deletes the cookie. This token is revoked in memory (until it expires or the server restarts; the cookie is deleted in the browser either way). `POST /api/v1/users/logout` does the same (Komga's path).
+**204** and a `Set-Cookie` that deletes the cookie. This token is revoked in memory (until it expires or the server restarts; the cookie is deleted in the browser either way). `POST /api/stripwolf/v1/users/logout` does the same, and so do Komga's `POST /api/logout` and `POST /api/v1/users/logout`.
 
 End **every** session of the user (all browsers and devices):
 
@@ -96,7 +96,7 @@ X-Requested-With: XMLHttpRequest
 ## Password change
 
 ```http
-PATCH /api/v2/users/me/password
+PATCH /api/stripwolf/v1/users/me/password
 Cookie: stripwolf_session=v1....
 X-Requested-With: XMLHttpRequest
 Content-Type: application/json
@@ -104,21 +104,21 @@ Content-Type: application/json
 {"password":"the-new-password"}
 ```
 
-**204**. Every other session of the user ends; when the request came with the cookie, a fresh cookie for this browser is in the response, so the user stays signed in here. Basic credentials cached by the server for the old password are dropped at once. Admins set another user's password with `PATCH /api/v2/users/{id}/password` (same body).
+**204**. Every other session of the user ends; when the request came with the cookie, a fresh cookie for this browser is in the response, so the user stays signed in here. Basic credentials cached by the server for the old password are dropped at once. Admins set another user's password with `PATCH /api/stripwolf/v1/users/{id}/password` (same body).
 
 ## API keys
 
 Create (any authenticated user, for themselves):
 
 ```http
-POST /api/v2/users/me/api-keys
+POST /api/stripwolf/v1/users/me/api-keys
 Authorization: Basic YWRtaW5AZXhhbXBsZS5jb206YS1sb25nLXBhc3N3b3Jk
 Content-Type: application/json
 
 {"comment":"StripWolf on my tablet"}
 ```
 ```json
-{"id":"0SFXV7Z3W9Q1K","userId":"0SFXV7V0WNQGA","key":"4f0c...64 hex characters...","comment":"StripWolf on my tablet","createdDate":"2026-12-10T00:21:40Z","lastModifiedDate":"2026-12-10T00:21:40Z"}
+{"id":"0SFXV7Z3W9Q1K","userId":"0SFXV7V0WNQGA","key":"4f0c...64 hex characters...","comment":"StripWolf on my tablet","createdDate":"2026-12-10T00:21:40Z","lastModifiedDate":"2026-12-10T00:21:40Z","lastUsedDate":null}
 ```
 
 The StripWolf app usually gets its key by **pairing** instead: the account page shows a QR code (or a short code to type), and
@@ -142,27 +142,28 @@ X-Requested-With: XMLHttpRequest
 **200** with the `UserDto` and the same session cookie as a password sign-in (`rememberMe` as `remember-me`). Wrong, used or
 expired codes answer **400**, too many attempts **429**; details in `docs/stripwolf-api.md`, "Browser sign-in with a code".
 
-The key is shown only in this response (sent with `Cache-Control: no-store`, never compressed). The server stores only an HMAC of it. `GET /api/v2/users/me/api-keys` lists the keys with the secret redacted; `DELETE /api/v2/users/me/api-keys/{id}` revokes one (204).
+The key is shown only in this response (sent with `Cache-Control: no-store`, never compressed). The server stores only an HMAC of it. `GET /api/stripwolf/v1/users/me/api-keys` lists the keys with the secret redacted (with `lastUsedDate`, recorded at most hourly; Komga's `/api/v2/users/me/api-keys` leaves it out); `DELETE /api/stripwolf/v1/users/me/api-keys/{id}` revokes one (204).
 
 Use it:
 
 ```http
-GET /api/v1/series?page=0&size=20&sort=metadata.titleSort,asc
+GET /api/stripwolf/v1/series?page=0&size=20&sort=metadata.titleSort,asc
 X-API-Key: 4f0c...
 ```
 
 ## Roles
 
 `UserDto.roles` holds Komga's roles (`ADMIN`, `FILE_DOWNLOAD`, `PAGE_STREAMING`, `KOBO_SYNC`, `KOREADER_SYNC`; `USER` is implicit
-and always reported) plus two of StripWolf's. Admins set them with `POST /api/v2/users` and `PATCH /api/v2/users/{id}` (`roles`,
-case-insensitive; an unknown role is **400**). A user created without `roles` has none of them; the claimed first admin has all.
+and always reported) plus two of StripWolf's. Admins set them with `POST /api/stripwolf/v1/users` and `PATCH /api/stripwolf/v1/users/{id}` (`roles`,
+case-insensitive; an unknown role is **400**). The Komga API (`/api/v2/users`) shows and sets only Komga's roles: a Komga `PATCH`
+that sends `roles` keeps the StripWolf roles the user already has. A user created without `roles` has none of them; the claimed first admin has all.
 
 | Role | Allows | Admins |
 |---|---|---|
 | `USER` | implicit, always reported; every authenticated user: browse and search the libraries they may see, read progress, own API keys and pairing | - |
 | `ADMIN` | (Komga) libraries, users, scans and other tasks, metadata edits, collections and read lists, thumbnails uploads, the ignored files list and conversions view; implies `UPLOAD` and `BOOK_REPLACE` | - |
-| `FILE_DOWNLOAD` | (Komga) `GET /api/v1/books/{id}/file`, the CBZ download (`/api/stripwolf/v1/books/{id}/file?format=cbz`) and `POST .../conversion` | **not** implied, as in Komga |
-| `PAGE_STREAMING` | (Komga) `GET /api/v1/books/{id}/pages/{n}`: reading pages in any client | **not** implied, as in Komga |
+| `FILE_DOWNLOAD` | (Komga) `GET .../books/{id}/file` (both APIs), the CBZ download (`/api/stripwolf/v1/books/{id}/file?format=cbz`) and `POST .../conversion` | **not** implied, as in Komga |
+| `PAGE_STREAMING` | (Komga) `GET .../books/{id}/pages/{n}` (both APIs): reading pages in any client | **not** implied, as in Komga |
 | `KOBO_SYNC`, `KOREADER_SYNC` | (Komga) stored and reported only; this server has no Kobo or KOReader sync | - |
 | `UPLOAD` | (StripWolf) uploads of new books into writable libraries; deleting one's own uploads | always allowed |
 | `BOOK_REPLACE` | (StripWolf) only together with `UPLOAD`: an upload that names a book it replaces (`replacesBookId`, any book the user can see, in any library: the upload becomes a new book and the original is only hidden, never changed or deleted; `docs/stripwolf-api.md`, "Replacing a file") | always allowed |
@@ -185,10 +186,10 @@ role taken away counts at once (an upload session started with `BOOK_REPLACE` is
 
 ```sh
 # claim, then create an API key
-curl -X POST -H 'X-Komga-Email: admin@example.com' -H 'X-Komga-Password: a-long-password' https://comics.example/api/v1/claim
-curl -u admin@example.com:a-long-password -H 'Content-Type: application/json' -d '{"comment":"cli"}' https://comics.example/api/v2/users/me/api-keys
+curl -X POST -H 'X-Komga-Email: admin@example.com' -H 'X-Komga-Password: a-long-password' https://comics.example/api/stripwolf/v1/claim
+curl -u admin@example.com:a-long-password -H 'Content-Type: application/json' -d '{"comment":"cli"}' https://comics.example/api/stripwolf/v1/users/me/api-keys
 
 # browser-style sign-in with a cookie jar, then an unsafe request
-curl -c jar -u admin@example.com:a-long-password -H 'X-Requested-With: XMLHttpRequest' 'https://comics.example/api/v2/users/me?remember-me=true'
-curl -b jar -X POST -H 'X-Requested-With: XMLHttpRequest' https://comics.example/api/logout
+curl -c jar -u admin@example.com:a-long-password -H 'X-Requested-With: XMLHttpRequest' 'https://comics.example/api/stripwolf/v1/users/me?remember-me=true'
+curl -b jar -X POST -H 'X-Requested-With: XMLHttpRequest' https://comics.example/api/stripwolf/v1/logout
 ```

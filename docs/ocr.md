@@ -3,8 +3,9 @@
 Library option `importOcrIsbn` (browser: "ISBN from the imprint page (text recognition)", **off** by default). Books that still
 have no ISBN after the barcode search get the one printed on their **imprint page**: the page of small print near the front (or the
 back) with the publisher, the credits, the copyright and "ISBN 978-…". Many scans have no back cover, or a back cover without a
-readable barcode, but they do have that page. Code: `Core/Ocr/` (text page test, models, ISBN rules; no storage, no HTTP),
-`Server/Ocr/` (the background task, the models of this installation), `Data/Repositories/OcrRepository.cs`.
+readable barcode, but they do have that page. Code: `Application/Ocr/` (`OcrService`, the background task; the text page test, line finder and ISBN rules; the port
+`ITextRecognition`), `StripWolf.Server.Ocr` (the ONNX Runtime engine and models: `OcrEngine`, `PageTextReader`),
+`Persistence/Repositories/OcrRepository.cs`.
 
 It is off by default because it costs processor time: about a second per page of text on a desktop processor with one thread,
 several seconds on a small NAS, and about 200 MB more memory for the minutes it runs (given back afterwards). Nothing leaves the server: the text is read locally.

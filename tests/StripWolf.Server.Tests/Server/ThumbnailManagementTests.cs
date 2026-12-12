@@ -27,11 +27,11 @@ public class ThumbnailManagementTests(ScannedServer server) : IClassFixture<Scan
     {
         using var admin = server.Admin();
         var beta = (await server.SeriesAsync("Beta"))["id"]!.GetValue<string>();
-        Assert.Empty((await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/series/{beta}/thumbnails", Ct))).AsArray());
-        var before = (await admin.GetAsync($"/api/v1/series/{beta}/thumbnail", Ct)).Headers.ETag!.Tag;
+        Assert.Empty((await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/series/{beta}/thumbnails", Ct))).AsArray());
+        var before = (await admin.GetAsync($"/api/stripwolf/v1/series/{beta}/thumbnail", Ct)).Headers.ETag!.Tag;
 
         var png = CoreTestFiles.Png(210, 300);
-        var uploaded = await TestServer.JsonAsync(await admin.PostAsync($"/api/v1/series/{beta}/thumbnails", Upload(png), Ct));
+        var uploaded = await TestServer.JsonAsync(await admin.PostAsync($"/api/stripwolf/v1/series/{beta}/thumbnails", Upload(png), Ct));
         var id = uploaded["id"]!.GetValue<string>();
         Assert.Equal(beta, uploaded["seriesId"]!.GetValue<string>());
         Assert.Equal("USER_UPLOADED", uploaded["type"]!.GetValue<string>());
@@ -42,31 +42,31 @@ public class ThumbnailManagementTests(ScannedServer server) : IClassFixture<Scan
         Assert.Equal(png.Length, uploaded["fileSize"]!.GetValue<long>());
 
         // the series now shows the upload, stored unchanged
-        using (var cover = await admin.GetAsync($"/api/v1/series/{beta}/thumbnail", Ct))
+        using (var cover = await admin.GetAsync($"/api/stripwolf/v1/series/{beta}/thumbnail", Ct))
         {
             Assert.Equal($"\"{id}\"", cover.Headers.ETag!.Tag);
             Assert.NotEqual(before, cover.Headers.ETag.Tag);
             Assert.Equal("image/png", cover.Content.Headers.ContentType!.MediaType);
             Assert.Equal(png, await cover.Content.ReadAsByteArrayAsync(Ct));
         }
-        Assert.Equal(png, await (await admin.GetAsync($"/api/v1/series/{beta}/thumbnails/{id}", Ct)).Content.ReadAsByteArrayAsync(Ct));
+        Assert.Equal(png, await (await admin.GetAsync($"/api/stripwolf/v1/series/{beta}/thumbnails/{id}", Ct)).Content.ReadAsByteArrayAsync(Ct));
 
         // a second, unselected upload
-        var second = await TestServer.JsonAsync(await admin.PostAsync($"/api/v1/series/{beta}/thumbnails", Upload(CoreTestFiles.Jpeg(100, 150), "x.jpg", "false"), Ct));
+        var second = await TestServer.JsonAsync(await admin.PostAsync($"/api/stripwolf/v1/series/{beta}/thumbnails", Upload(CoreTestFiles.Jpeg(100, 150), "x.jpg", "false"), Ct));
         Assert.False(second["selected"]!.GetValue<bool>());
-        var list = (await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/series/{beta}/thumbnails", Ct))).AsArray();
+        var list = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/series/{beta}/thumbnails", Ct))).AsArray();
         Assert.Equal(2, list.Count);
 
         var secondId = second["id"]!.GetValue<string>();
-        Assert.Equal(HttpStatusCode.Accepted, (await admin.PutAsync($"/api/v1/series/{beta}/thumbnails/{secondId}/selected", null, Ct)).StatusCode);
-        Assert.Equal($"\"{secondId}\"", (await admin.GetAsync($"/api/v1/series/{beta}/thumbnail", Ct)).Headers.ETag!.Tag);
-        Assert.Equal(HttpStatusCode.NotFound, (await admin.PutAsync($"/api/v1/series/{beta}/thumbnails/0000000000000/selected", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await admin.PutAsync($"/api/stripwolf/v1/series/{beta}/thumbnails/{secondId}/selected", null, Ct)).StatusCode);
+        Assert.Equal($"\"{secondId}\"", (await admin.GetAsync($"/api/stripwolf/v1/series/{beta}/thumbnail", Ct)).Headers.ETag!.Tag);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PutAsync($"/api/stripwolf/v1/series/{beta}/thumbnails/0000000000000/selected", null, Ct)).StatusCode);
 
-        Assert.Equal(HttpStatusCode.Accepted, (await admin.DeleteAsync($"/api/v1/series/{beta}/thumbnails/{secondId}", Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.Accepted, (await admin.DeleteAsync($"/api/v1/series/{beta}/thumbnails/{id}", Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/v1/series/{beta}/thumbnails/{id}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await admin.DeleteAsync($"/api/stripwolf/v1/series/{beta}/thumbnails/{secondId}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await admin.DeleteAsync($"/api/stripwolf/v1/series/{beta}/thumbnails/{id}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/stripwolf/v1/series/{beta}/thumbnails/{id}", Ct)).StatusCode);
         // back to the first book's cover
-        Assert.Equal(before, (await admin.GetAsync($"/api/v1/series/{beta}/thumbnail", Ct)).Headers.ETag!.Tag);
+        Assert.Equal(before, (await admin.GetAsync($"/api/stripwolf/v1/series/{beta}/thumbnail", Ct)).Headers.ETag!.Tag);
         Assert.Empty(Directory.EnumerateFiles(Path.Combine(server.DataPath, "thumbnails"), $"us-{beta}-*"));
     }
 
@@ -75,7 +75,7 @@ public class ThumbnailManagementTests(ScannedServer server) : IClassFixture<Scan
     {
         using var admin = server.Admin();
         var beta = (await server.SeriesAsync("Beta"))["id"]!.GetValue<string>();
-        var url = $"/api/v1/series/{beta}/thumbnails";
+        var url = $"/api/stripwolf/v1/series/{beta}/thumbnails";
 
         Assert.Equal(HttpStatusCode.UnsupportedMediaType, (await admin.PostAsync(url, Upload("<svg xmlns='http://www.w3.org/2000/svg'/>"u8.ToArray(), "x.svg"), Ct)).StatusCode);
         // a PNG signature followed by garbage, and a decompression bomb (a header claiming 400 megapixels) are refused
@@ -107,32 +107,32 @@ public class ThumbnailManagementTests(ScannedServer server) : IClassFixture<Scan
         var alpha = (await server.SeriesAsync("Alpha Saga"))["id"]!.GetValue<string>();
         var book = (await server.BooksOfAsync(alpha))[0]!["id"]!.GetValue<string>();
 
-        var generated = (await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/books/{book}/thumbnails", Ct))).AsArray().Single()!;
+        var generated = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{book}/thumbnails", Ct))).AsArray().Single()!;
         Assert.Equal("GENERATED", generated["type"]!.GetValue<string>());
         Assert.Equal(book, generated["bookId"]!.GetValue<string>());
         var generatedId = generated["id"]!.GetValue<string>();
-        Assert.Equal("image/jpeg", (await admin.GetAsync($"/api/v1/books/{book}/thumbnails/{generatedId}", Ct)).Content.Headers.ContentType!.MediaType);
+        Assert.Equal("image/jpeg", (await admin.GetAsync($"/api/stripwolf/v1/books/{book}/thumbnails/{generatedId}", Ct)).Content.Headers.ContentType!.MediaType);
         // generated covers cannot be deleted (Komga)
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.DeleteAsync($"/api/v1/books/{book}/thumbnails/{generatedId}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.DeleteAsync($"/api/stripwolf/v1/books/{book}/thumbnails/{generatedId}", Ct)).StatusCode);
 
-        var readList = (await TestServer.JsonAsync(await admin.GetAsync("/api/v1/readlists", Ct)))["content"]![0]!["id"]!.GetValue<string>();
-        var mosaic = (await admin.GetAsync($"/api/v1/readlists/{readList}/thumbnail", Ct)).Headers.ETag!.Tag;
-        var poster = await TestServer.JsonAsync(await admin.PostAsync($"/api/v1/readlists/{readList}/thumbnails", Upload(CoreTestFiles.Jpeg(70, 100), "p.jpg"), Ct));
+        var readList = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/readlists", Ct)))["content"]![0]!["id"]!.GetValue<string>();
+        var mosaic = (await admin.GetAsync($"/api/stripwolf/v1/readlists/{readList}/thumbnail", Ct)).Headers.ETag!.Tag;
+        var poster = await TestServer.JsonAsync(await admin.PostAsync($"/api/stripwolf/v1/readlists/{readList}/thumbnails", Upload(CoreTestFiles.Jpeg(70, 100), "p.jpg"), Ct));
         Assert.Equal(readList, poster["readListId"]!.GetValue<string>());
-        Assert.Equal($"\"{poster["id"]}\"", (await admin.GetAsync($"/api/v1/readlists/{readList}/thumbnail", Ct)).Headers.ETag!.Tag);
-        Assert.Equal(HttpStatusCode.Accepted, (await admin.DeleteAsync($"/api/v1/readlists/{readList}/thumbnails/{poster["id"]}", Ct)).StatusCode);
-        Assert.Equal(mosaic, (await admin.GetAsync($"/api/v1/readlists/{readList}/thumbnail", Ct)).Headers.ETag!.Tag);
+        Assert.Equal($"\"{poster["id"]}\"", (await admin.GetAsync($"/api/stripwolf/v1/readlists/{readList}/thumbnail", Ct)).Headers.ETag!.Tag);
+        Assert.Equal(HttpStatusCode.Accepted, (await admin.DeleteAsync($"/api/stripwolf/v1/readlists/{readList}/thumbnails/{poster["id"]}", Ct)).StatusCode);
+        Assert.Equal(mosaic, (await admin.GetAsync($"/api/stripwolf/v1/readlists/{readList}/thumbnail", Ct)).Headers.ETag!.Tag);
 
-        var collection = (await TestServer.JsonAsync(await admin.GetAsync("/api/v1/collections", Ct)))["content"]![0]!["id"]!.GetValue<string>();
-        var collectionPoster = await TestServer.JsonAsync(await admin.PostAsync($"/api/v1/collections/{collection}/thumbnails", Upload(CoreTestFiles.Png(70, 100)), Ct));
+        var collection = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/collections", Ct)))["content"]![0]!["id"]!.GetValue<string>();
+        var collectionPoster = await TestServer.JsonAsync(await admin.PostAsync($"/api/stripwolf/v1/collections/{collection}/thumbnails", Upload(CoreTestFiles.Png(70, 100)), Ct));
         Assert.Equal(collection, collectionPoster["collectionId"]!.GetValue<string>());
-        Assert.Single((await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/collections/{collection}/thumbnails", Ct))).AsArray());
-        Assert.Equal("image/png", (await admin.GetAsync($"/api/v1/collections/{collection}/thumbnail", Ct)).Content.Headers.ContentType!.MediaType);
+        Assert.Single((await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/collections/{collection}/thumbnails", Ct))).AsArray());
+        Assert.Equal("image/png", (await admin.GetAsync($"/api/stripwolf/v1/collections/{collection}/thumbnail", Ct)).Content.Headers.ContentType!.MediaType);
 
         // the reader cannot list or fetch posters of another library
         using var reader = server.Reader();
-        Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"/api/v1/books/{book}/thumbnails", Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"/api/v1/books/{book}/thumbnails/{generatedId}", Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"/api/v1/collections/{collection}/thumbnails", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"/api/stripwolf/v1/books/{book}/thumbnails", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"/api/stripwolf/v1/books/{book}/thumbnails/{generatedId}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"/api/stripwolf/v1/collections/{collection}/thumbnails", Ct)).StatusCode);
     }
 }

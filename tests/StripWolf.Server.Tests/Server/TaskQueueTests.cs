@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using StripWolf.Server.Contracts.StripWolf;
-using StripWolf.Server.Scanning;
 
 namespace StripWolf.Server.Tests.Server;
 

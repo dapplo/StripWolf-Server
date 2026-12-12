@@ -1,6 +1,7 @@
 using System.Text;
-using StripWolf.Server.Contracts.Komga.Search;
-using StripWolf.Server.Core.Metadata;
+using StripWolf.Server.Domain.Search;
+using StripWolf.Server.Domain.Metadata;
+using StripWolf.Server.Files.Metadata;
 
 namespace StripWolf.Server.Tests.Core;
 

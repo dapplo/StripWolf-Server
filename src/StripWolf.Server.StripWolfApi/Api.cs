@@ -1,0 +1,50 @@
+using System.Text.Json;
+using StripWolf.Server.Contracts.Json;
+
+namespace StripWolf.Server.StripWolfApi;
+
+/// <summary>The StripWolf API adapter: its services, its JSON contracts and its endpoints (all under <c>/api/stripwolf/v1</c>)</summary>
+public static class Api
+{
+    /// <summary>The route prefix of every endpoint of this API</summary>
+    public const string Prefix = "/api/stripwolf/v1";
+
+    /// <summary>The services only this API needs</summary>
+    public static IServiceCollection AddStripWolfApi(this IServiceCollection services)
+    {
+        services.AddSingleton<IStripWolfEventFormat, StripWolfEventFormat>();
+        return services;
+    }
+
+    /// <summary>Adds the source-generated JSON of the contracts (StripWolf.Server.Contracts) to the server's JSON settings</summary>
+    public static void AddStripWolfApiJson(JsonSerializerOptions json)
+    {
+        json.Converters.Add(new KomgaDateTimeConverter());
+        json.Converters.Add(new KomgaDateOnlyConverter());
+        // ahead of any reflection-based resolver the host may have
+        json.TypeInfoResolverChain.Insert(0, StripWolfJsonContext.Default);
+        json.TypeInfoResolverChain.Insert(0, KomgaJsonContext.Default);
+    }
+
+    public static IEndpointRouteBuilder MapStripWolfApi(this IEndpointRouteBuilder app)
+    {
+        UserEndpoints.Map(app);
+        LibraryEndpoints.Map(app);
+        SeriesEndpoints.Map(app);
+        BookEndpoints.Map(app);
+        ReadListEndpoints.Map(app);
+        CollectionEndpoints.Map(app);
+        ReferentialEndpoints.Map(app);
+        ThumbnailEndpoints.Map(app);
+        StripWolfEndpoints.Map(app);
+        UploadEndpoints.Map(app);
+        ConversionEndpoints.Map(app);
+        IgnoredEndpoints.Map(app);
+        ConversionAdminEndpoints.Map(app);
+        TaskProgressEndpoints.Map(app);
+        PairingEndpoints.Map(app);
+        ServerEndpoints.Map(app);
+        SseEndpoints.Map(app);
+        return app;
+    }
+}

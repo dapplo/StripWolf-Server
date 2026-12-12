@@ -1,4 +1,4 @@
-using StripWolf.Server.Core.Sorting;
+using StripWolf.Server.Domain.Sorting;
 
 namespace StripWolf.Server.Tests.Core;
 

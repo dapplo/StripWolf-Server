@@ -1,6 +1,7 @@
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Application.Persistence;
+using StripWolf.Server.Domain;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 
 namespace StripWolf.Server.Tests.Data;
 
@@ -62,13 +63,13 @@ public sealed class TestDatabase : IAsyncDisposable
         return new TestDatabase(database, folder, clock);
     }
 
-    public async Task<LibraryDto> AddLibraryAsync(string name = "Comics", string? root = null)
+    public async Task<Library> AddLibraryAsync(string name = "Comics", string? root = null)
     {
-        return await Libraries.CreateAsync(new LibraryCreationDto { Name = name, Root = root ?? "/data/" + name }, Ct);
+        return await Libraries.CreateAsync(new LibraryCreation { Name = name, Root = root ?? "/data/" + name }, Ct);
     }
 
     /// <summary>Scans one series folder with the given book file names (all analyzed as READY with <paramref name="pages"/> pages)</summary>
-    public async Task<SeriesScanResult> AddSeriesAsync(LibraryDto library, string name, int pages = 10, params string[] bookNames)
+    public async Task<SeriesScanResult> AddSeriesAsync(Library library, string name, int pages = 10, params string[] bookNames)
     {
         var url = $"{library.Root}/{name}";
         var books = bookNames.Select(b => new ScannedBook($"{url}/{b}.cbz", b, 1000 + b.Length, new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc))).ToList();
@@ -88,14 +89,14 @@ public sealed class TestDatabase : IAsyncDisposable
         return page.Content.Select(b => b.Id).ToList();
     }
 
-    public async Task<UserDto> AddUserAsync(string email = "reader@example.com", bool admin = false, IReadOnlyList<string>? libraries = null)
+    public async Task<User> AddUserAsync(string email = "reader@example.com", bool admin = false, IReadOnlyList<string>? libraries = null)
     {
-        return await Users.CreateAsync(new UserCreationDto
+        return await Users.CreateAsync(new UserCreation
         {
             Email = email,
             Password = "x",
             Roles = admin ? [UserRoles.Admin] : [],
-            SharedLibraries = libraries is null ? null : new SharedLibrariesUpdateDto(false, libraries),
+            SharedLibraries = libraries is null ? null : new SharedLibrariesUpdate(false, libraries),
         }, "pbkdf2-sha256$1$salt$hash", Ct);
     }
 

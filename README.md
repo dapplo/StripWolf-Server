@@ -2,7 +2,7 @@
 
 A lightweight, self-hosted comic book server for [StripWolf](https://github.com/dapplo/StripWolf) and for reading comics in the browser.
 
-It speaks the [Komga](https://komga.org) REST API, so StripWolf (and other Komga clients) can use it as a drop-in replacement, and adds faster endpoints made for StripWolf.
+It speaks the [Komga](https://komga.org) REST API, so Komga clients can use it as a drop-in replacement, and has its own complete StripWolf API (`/api/stripwolf/v1`) with everything Komga offers plus faster endpoints and extra data, used by StripWolf and the browser reader.
 
 Built with .NET 11 (Native AOT), ASP.NET Core, Blazor, Aspire and SQLite. Work in progress.
 
@@ -31,9 +31,9 @@ More, with screenshots: [docs/features.md](docs/features.md).
 
 - [Features](docs/features.md): what the server does, for people running it and for readers.
 - [Install without Docker](docs/install.md): standalone downloads for Windows, macOS and Linux, data folder, listening address, pairing the app, running as a service.
-- [Architecture](docs/architecture.md): projects, configuration settings, storage, scanning, reading, conversions, security.
-- [Komga compatibility](docs/komga-compatibility.md): which Komga endpoints are implemented, and the deliberate differences.
-- [StripWolf extension API](docs/stripwolf-api.md): the `/api/stripwolf/v1` endpoints with wire formats and examples.
+- [Architecture](docs/architecture.md): projects (ports and adapters), configuration settings, storage, scanning, reading, conversions, security.
+- [Komga compatibility](docs/komga-compatibility.md): the Komga API (`/api/v1`): which Komga endpoints are implemented, and the deliberate differences.
+- [StripWolf API](docs/stripwolf-api.md): the `/api/stripwolf/v1` endpoints (Komga's mirrored plus the StripWolf extras) with wire formats and examples.
 - [API authentication](docs/api-auth.md): claim, sign-in, sessions, API keys, roles.
 - [ComicInfo.xml](docs/comicinfo.md): how each ComicInfo element is read, stored and used.
 - [ACBF](docs/acbf.md): ACBF documents inside archives and standalone `.acbf` books, and how they map to ComicInfo.

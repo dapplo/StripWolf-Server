@@ -7,7 +7,7 @@ namespace StripWolf.Server.Client.Logic;
 
 /// <summary>
 /// The state of the book search page (<c>/books/search</c>) as it is kept in the URL query, so a search can be bookmarked and shared,
-/// and its translation into a Komga search body for <c>POST /api/v1/books/list</c> (the StripWolf book conditions, docs/book-search.md).
+/// and its translation into a Komga search body for <c>POST /api/stripwolf/v1/books/list</c> (the StripWolf book conditions, docs/book-search.md).
 /// Every filter is one query parameter; all filters must match (allOf). Invalid values are dropped, never sent.
 /// </summary>
 public sealed class BookSearchQuery
@@ -108,7 +108,7 @@ public sealed class BookSearchQuery
     /// <summary>The number of filters set (the full-text search and the library count too)</summary>
     public int Count => _values.Count;
 
-    /// <summary>The Komga sort of <c>POST /api/v1/books/list</c>: the chosen property, then the book order in its series</summary>
+    /// <summary>The Komga sort of <c>POST /api/stripwolf/v1/books/list</c>: the chosen property, then the book order in its series</summary>
     public string KomgaSort
     {
         get

@@ -1,7 +1,7 @@
 # ComicInfo.xml
 
 StripWolf Server reads every element of the [ComicInfo v2.1 schema](https://github.com/anansi-project/comicinfo) from a book's
-`ComicInfo.xml` (`StripWolf.Server.Core/Metadata/ComicInfoParser.cs`: no DTD, at most 2 MiB, at most 20 000 `Page` elements,
+`ComicInfo.xml` (`StripWolf.Server.Files/Metadata/ComicInfoParser.cs`: no DTD, at most 2 MiB, at most 20 000 `Page` elements,
 `Page` attributes cut to 256 characters). What Komga maps goes where Komga puts it; everything else is kept as well, in
 `book_comicinfo` (one row per book that has a ComicInfo.xml), the side tables `book_character`, `book_team`, `book_location`, and
 the columns `page_type`, `double_page`, `bookmark` of `media_page`.
@@ -15,7 +15,7 @@ Rules:
   "import ComicInfo book metadata" flag is on. With the flag off, or without a ComicInfo.xml, `metadata.comicInfo` is `null` and the
   pages carry no ComicInfo data.
 - **Komga fields** follow Komga's rules and locks: a field locked by a manual edit is never overwritten.
-- **The `comicInfo` block is read-only**: no locks, not patchable (`PATCH /api/v1/books/{id}/metadata` ignores a `comicInfo`
+- **The `comicInfo` block is read-only**: no locks, not patchable (`PATCH /api/stripwolf/v1/books/{id}/metadata` ignores a `comicInfo`
   property); it is replaced as a whole whenever the file's ComicInfo is read, so it always says what the file says.
 - **Bounds** (untrusted input): text values are trimmed and cut (500 characters; Notes, Review, ScanInformation 10 000), lists keep
   200 distinct entries (case-insensitive), a community rating outside 0..5 is dropped, declared page dimensions outside
@@ -60,7 +60,7 @@ Rules:
 | `CommunityRating` | `book_comicinfo.community_rating` (0..5) | `metadata.comicInfo.communityRating` | book details |
 | `Review` | `book_comicinfo.review` | `metadata.comicInfo.review` | book details |
 | `GTIN` | `book_metadata.isbn` (only a valid ISBN, as ISBN-13; `isbn_source` `COMICINFO`) and `book_comicinfo.gtin` (as written) | `metadata.isbn`, `metadata.isbnSource`, `metadata.comicInfo.gtin` | full-text search (also by ISBN with hyphens or as ISBN-10); book details when it is not the ISBN. A book without `GTIN` may get its ISBN from the barcode on its last page instead (`importBarcodeIsbn`, `isbn_source` `BARCODE`; `docs/architecture.md`, "Barcodes"); a book with any `GTIN` is not searched |
-| `Pages/Page@Image` | the page number (Image + 1) | `GET /api/v1/books/{id}/pages` (`number`) | mapping of the attributes below |
+| `Pages/Page@Image` | the page number (Image + 1) | `GET /api/stripwolf/v1/books/{id}/pages` (`number`) | mapping of the attributes below |
 | `Pages/Page@Type` | `media_page.page_type` (normalized, space separated) | `PageDto.type` | cover (first `FrontCover`, else the first image); the browser reader skips `Deleted` pages and, with "skip advertisements", `Advertisement` pages; thumbnail labels; `pageType` search condition |
 | `Pages/Page@DoublePage` | `media_page.double_page` | `PageDto.doublePage` | browser reader: a declared double page is shown alone in double-page mode (else a landscape page is) |
 | `Pages/Page@Bookmark` | `media_page.bookmark` | `PageDto.bookmark` | browser reader: bookmark list (toolbar, key B) and marks on the page slider |
@@ -76,7 +76,7 @@ client (StripWolf, Komga clients, the browser), and read progress stays comparab
 
 A CBZ that the server makes from a solid RAR or 7z archive keeps the archive's own ComicInfo.xml byte for byte (its `Pages` indices
 still fit: the page images keep their order). A CBZ that the server makes from a PDF or comic EPUB, or from a solid archive without
-a ComicInfo.xml (`docs/stripwolf-api.md`, "CBZ from PDF and EPUB") gets a ComicInfo.xml written by `Core/Metadata/ComicInfoWriter.cs`, in schema order: `Title` (for a PDF whose book title is still the file name: the
+a ComicInfo.xml (`docs/stripwolf-api.md`, "CBZ from PDF and EPUB") gets a ComicInfo.xml written by `Files/Metadata/ComicInfoWriter.cs`, in schema order: `Title` (for a PDF whose book title is still the file name: the
 PDF's `/Title`), `Series`, `Number`, `Summary` (else the PDF's `/Subject`), `Notes` ("Converted by StripWolf Server from PDF",
 "EPUB", "a solid RAR archive" or "a solid 7z archive"), `Year`/`Month`/`Day`, the author roles (`Writer` defaults to the PDF's `/Author`), `Publisher`, `Genre`, `Tags` (else the
 PDF's `/Keywords`), `Web`, `PageCount`, `LanguageISO`, `GTIN`, `Manga` (`YesAndRightToLeft` for a right-to-left series) and

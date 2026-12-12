@@ -1,12 +1,11 @@
+using StripWolf.Server.Application.Persistence;
+using SseEventNames = StripWolf.Server.Web.Events.SseEventNames;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using StripWolf.Server.Configuration;
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
-using StripWolf.Server.Events;
-using StripWolf.Server.Scanning;
-using StripWolf.Server.Security;
+using StripWolf.Server.Domain;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Tests.Data;
 
 namespace StripWolf.Server.Tests.Server;
@@ -22,8 +21,8 @@ public sealed class EventHubTests
         public required EventHub Hub { get; init; }
         public required TaskQueue Tasks { get; init; }
         public required ScanProgressTracker Progress { get; init; }
-        public required LibraryDto Comics { get; init; }
-        public required LibraryDto Other { get; init; }
+        public required Library Comics { get; init; }
+        public required Library Other { get; init; }
         public required AuthenticatedUser Admin { get; init; }
         public required AuthenticatedUser Reader { get; init; }
 
@@ -45,7 +44,7 @@ public sealed class EventHubTests
         var progress = new ScanProgressTracker(TimeProvider.System);
         // the hub flushes only when a test asks (FlushAsync): the timer would wait an hour
         var hub = new EventHub(new ChangeFeedRepository(db.Database), tasks, progress, db.Database, options ?? new StripWolfOptions(), TimeProvider.System,
-            NullLogger<EventHub>.Instance) { FlushInterval = TimeSpan.FromHours(1) };
+            NullLogger<EventHub>.Instance, new StripWolf.Server.StripWolfApi.StripWolfEventFormat()) { FlushInterval = TimeSpan.FromHours(1) };
         return new Setup
         {
             Db = db, Hub = hub, Tasks = tasks, Progress = progress, Comics = comics, Other = other,
@@ -78,8 +77,8 @@ public sealed class EventHubTests
     public async Task Events_follow_the_users_library_access()
     {
         await using var s = await CreateAsync();
-        using var admin = (await s.Hub.SubscribeAsync(s.Admin, Ct))!;
-        using var reader = (await s.Hub.SubscribeAsync(s.Reader, Ct))!;
+        using var admin = (await s.Hub.SubscribeAsync(s.Admin, true, Ct))!;
+        using var reader = (await s.Hub.SubscribeAsync(s.Reader, true, Ct))!;
         Drain(admin);
 
         s.Db.Clock.Advance(TimeSpan.FromSeconds(1));
@@ -103,7 +102,7 @@ public sealed class EventHubTests
 
         // a later change is "Changed", not "Added"
         s.Db.Clock.Advance(TimeSpan.FromSeconds(1));
-        await s.Db.Metadata.PatchSeriesAsync(gamma.SeriesId, new SeriesMetadataUpdateDto { Title = "Gamma!" }, LibraryAccess.All, Ct);
+        await s.Db.Metadata.PatchSeriesAsync(gamma.SeriesId, new SeriesMetadataUpdate { Title = "Gamma!" }, LibraryAccess.All, Ct);
         await s.Hub.FlushAsync(Ct);
         Assert.Contains(Drain(reader), m => m.Name == SseEventNames.SeriesChanged && Field(m, "seriesId") == gamma.SeriesId);
 
@@ -118,8 +117,8 @@ public sealed class EventHubTests
     {
         await using var s = await CreateAsync();
         var gamma = await s.Db.AddSeriesAsync(s.Other, "Gamma", 4, "1");
-        using var admin = (await s.Hub.SubscribeAsync(s.Admin, Ct))!;
-        using var reader = (await s.Hub.SubscribeAsync(s.Reader, Ct))!;
+        using var admin = (await s.Hub.SubscribeAsync(s.Admin, true, Ct))!;
+        using var reader = (await s.Hub.SubscribeAsync(s.Reader, true, Ct))!;
 
         await s.Db.Progress.UpdateAsync(s.Reader.Id, gamma.BooksAdded[0], new ReadProgressUpdate(2, null), s.Reader.Access, Ct);
         await s.Hub.FlushAsync(Ct);
@@ -137,7 +136,7 @@ public sealed class EventHubTests
     {
         await using var s = await CreateAsync();
         s.Hub.MaxEventsPerFlush = 5;
-        using var admin = (await s.Hub.SubscribeAsync(s.Admin, Ct))!;
+        using var admin = (await s.Hub.SubscribeAsync(s.Admin, true, Ct))!;
         Drain(admin);
         s.Db.Clock.Advance(TimeSpan.FromSeconds(1));
 
@@ -166,7 +165,7 @@ public sealed class EventHubTests
     {
         await using var s = await CreateAsync();
         s.Hub.MaxEventsPerFlush = int.MaxValue;
-        using var admin = (await s.Hub.SubscribeAsync(s.Admin, Ct))!;
+        using var admin = (await s.Hub.SubscribeAsync(s.Admin, true, Ct))!;
         await s.Db.AddSeriesAsync(s.Comics, "Big", 1, [.. Enumerable.Range(1, EventHub.QueueCapacity + 50).Select(i => "b" + i)]);
         await s.Hub.FlushAsync(Ct);
         var queued = Drain(admin, withTasks: true);
@@ -180,11 +179,11 @@ public sealed class EventHubTests
     public async Task Streams_are_limited_per_user_and_cleaned_up()
     {
         await using var s = await CreateAsync(new StripWolfOptions { EventStreamsPerUser = 2, EventStreamsTotal = 3 });
-        var first = (await s.Hub.SubscribeAsync(s.Reader, Ct))!;
-        var second = (await s.Hub.SubscribeAsync(s.Reader, Ct))!;
-        Assert.Null(await s.Hub.SubscribeAsync(s.Reader, Ct));
-        using var admin = (await s.Hub.SubscribeAsync(s.Admin, Ct))!;
-        Assert.Null(await s.Hub.SubscribeAsync(s.Admin, Ct)); // the total is reached
+        var first = (await s.Hub.SubscribeAsync(s.Reader, true, Ct))!;
+        var second = (await s.Hub.SubscribeAsync(s.Reader, true, Ct))!;
+        Assert.Null(await s.Hub.SubscribeAsync(s.Reader, true, Ct));
+        using var admin = (await s.Hub.SubscribeAsync(s.Admin, true, Ct))!;
+        Assert.Null(await s.Hub.SubscribeAsync(s.Admin, true, Ct)); // the total is reached
         Assert.Equal(3, s.Hub.Count);
 
         first.Dispose();
@@ -195,7 +194,7 @@ public sealed class EventHubTests
         // while nobody listens nothing is kept; a new subscriber does not get what happened before
         await s.Db.AddSeriesAsync(s.Other, "Gamma", 1, "1");
         await s.Hub.FlushAsync(Ct);
-        using var again = (await s.Hub.SubscribeAsync(s.Reader, Ct))!;
+        using var again = (await s.Hub.SubscribeAsync(s.Reader, true, Ct))!;
         await s.Hub.FlushAsync(Ct);
         Assert.Empty(Drain(again));
         Assert.False(again.Reader.Completion.IsCompleted);
@@ -205,8 +204,8 @@ public sealed class EventHubTests
     public async Task Expiring_a_user_ends_their_streams()
     {
         await using var s = await CreateAsync();
-        using var reader = (await s.Hub.SubscribeAsync(s.Reader, Ct))!;
-        using var admin = (await s.Hub.SubscribeAsync(s.Admin, Ct))!;
+        using var reader = (await s.Hub.SubscribeAsync(s.Reader, true, Ct))!;
+        using var admin = (await s.Hub.SubscribeAsync(s.Admin, true, Ct))!;
 
         // an access change in the change log expires the user, like an explicit call
         await s.Db.Sync.MarkAccessChangedAsync(s.Reader.Id, Ct);
@@ -222,8 +221,8 @@ public sealed class EventHubTests
     public async Task Admins_get_the_task_queue_status()
     {
         await using var s = await CreateAsync();
-        using var admin = (await s.Hub.SubscribeAsync(s.Admin, Ct))!;
-        using var reader = (await s.Hub.SubscribeAsync(s.Reader, Ct))!;
+        using var admin = (await s.Hub.SubscribeAsync(s.Admin, true, Ct))!;
+        using var reader = (await s.Hub.SubscribeAsync(s.Reader, true, Ct))!;
         var initial = Assert.Single(Drain(admin, withTasks: true));
         Assert.Equal("""{"count":0,"countByType":{}}""", initial.Data);
 
@@ -246,9 +245,9 @@ public sealed class EventHubTests
     {
         await using var s = await CreateAsync();
         var restricted = await UserAsync(s.Db, (await s.Db.AddUserAsync("other-admin@example.com", admin: true, libraries: [s.Other.Id])).Id);
-        using var admin = (await s.Hub.SubscribeAsync(s.Admin, Ct))!;
-        using var otherAdmin = (await s.Hub.SubscribeAsync(restricted, Ct))!;
-        using var reader = (await s.Hub.SubscribeAsync(s.Reader, Ct))!;
+        using var admin = (await s.Hub.SubscribeAsync(s.Admin, true, Ct))!;
+        using var otherAdmin = (await s.Hub.SubscribeAsync(restricted, true, Ct))!;
+        using var reader = (await s.Hub.SubscribeAsync(s.Reader, true, Ct))!;
         Drain(admin);
         Drain(otherAdmin);
 
@@ -288,7 +287,7 @@ public sealed class EventHubTests
 
         // a new stream of an admin gets the running scans at once
         var other = s.Progress.Start(s.Other.Id, "ANALYZE", 2, "ANALYZING");
-        using var late = (await s.Hub.SubscribeAsync(restricted, Ct))!;
+        using var late = (await s.Hub.SubscribeAsync(restricted, true, Ct))!;
         var initial = Assert.Single(Drain(late));
         Assert.Equal(s.Other.Id, Field(initial, "libraryId"));
         other.End();

@@ -1,9 +1,14 @@
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
-using StripWolf.Server.Core.Analysis;
-using StripWolf.Server.Core.Formats;
-using StripWolf.Server.Core.Images;
-using StripWolf.Server.Core.Pdf;
+using StripWolf.Server.Application.ComicFiles;
+using StripWolf.Server.Files.Analysis;
+using StripWolf.Server.Domain.Formats;
+using StripWolf.Server.Files.Formats;
+using StripWolf.Server.Application.Imaging;
+using StripWolf.Server.Files.Images;
+using StripWolf.Server.Imaging;
+using StripWolf.Server.Application.Pdf;
+using StripWolf.Server.Files.Pdf;
 using StripWolf.Server.Tests.Shared;
 
 namespace StripWolf.Server.Tests.Core;
@@ -33,7 +38,7 @@ public class PdfServiceTests
     [Fact]
     public async Task The_self_check_renders_its_page()
     {
-        using var pdf = new PdfService();
+        using var pdf = new PdfService(new PdfOptions(), new ImageService());
         Assert.StartsWith("PDFium works", await pdf.SelfCheckAsync(cancellationToken: Token), StringComparison.Ordinal);
         Assert.Equal(0, await StripWolf.Server.SelfCheck.RunAsync());
     }
@@ -43,7 +48,7 @@ public class PdfServiceTests
     {
         using var temp = new TempFolder();
         var path = Write(temp, "comic.pdf", ComicPdf(3, [new TestOutline("Chapter 1", 0, [new TestOutline("Scene", 1)]), new TestOutline("Chapter 2", 2)]));
-        using var pdf = new PdfService();
+        using var pdf = new PdfService(new PdfOptions(), new ImageService());
 
         var info = await pdf.InspectAsync(path, cancellationToken: Token);
 
@@ -58,7 +63,7 @@ public class PdfServiceTests
     public async Task A_text_pdf_is_text_and_a_vector_pdf_is_unknown()
     {
         using var temp = new TempFolder();
-        using var pdf = new PdfService();
+        using var pdf = new PdfService(new PdfOptions(), new ImageService());
 
         var text = await pdf.InspectAsync(Write(temp, "text.pdf", TestPdf.Text(12)), cancellationToken: Token);
         var vector = await pdf.InspectAsync(Write(temp, "vector.pdf", TestPdf.Vector(2, 50)), cancellationToken: Token);
@@ -73,7 +78,7 @@ public class PdfServiceTests
         using var temp = new TempFolder();
         var jpeg = CoreTestFiles.Jpeg(600, 900, new Rgba32(200, 30, 30));
         var path = Write(temp, "one.pdf", TestPdf.Images([(jpeg, 600, 900)]));
-        using var pdf = new PdfService();
+        using var pdf = new PdfService(new PdfOptions(), new ImageService());
         using var output = new MemoryStream();
 
         var passed = await pdf.WritePageJpegAsync(path, 0, 2000, 88, PdfPriority.Interactive, output, Token);
@@ -87,7 +92,7 @@ public class PdfServiceTests
     {
         using var temp = new TempFolder();
         var path = Write(temp, "text.pdf", TestPdf.Text(2));
-        using var pdf = new PdfService();
+        using var pdf = new PdfService(new PdfOptions(), new ImageService());
         using var output = new MemoryStream();
 
         var passed = await pdf.WritePageJpegAsync(path, 1, 1000, 80, PdfPriority.Interactive, output, Token);
@@ -111,7 +116,7 @@ public class PdfServiceTests
     public async Task An_encrypted_pdf_is_refused()
     {
         using var temp = new TempFolder();
-        using var pdf = new PdfService();
+        using var pdf = new PdfService(new PdfOptions(), new ImageService());
         await Assert.ThrowsAsync<PdfEncryptedException>(() => pdf.InspectAsync(Write(temp, "locked.pdf", TestPdf.Encrypted()), cancellationToken: Token));
     }
 
@@ -119,7 +124,7 @@ public class PdfServiceTests
     public async Task Garbage_and_truncated_files_fail_cleanly()
     {
         using var temp = new TempFolder();
-        using var pdf = new PdfService();
+        using var pdf = new PdfService(new PdfOptions(), new ImageService());
         var full = ComicPdf(3);
 
         await Assert.ThrowsAnyAsync<PdfException>(() => pdf.InspectAsync(Write(temp, "garbage.pdf", "%PDF-1.7\nthis is not a pdf"u8.ToArray()), cancellationToken: Token));
@@ -139,7 +144,7 @@ public class PdfServiceTests
     public async Task Too_many_pages_are_refused()
     {
         using var temp = new TempFolder();
-        using var pdf = new PdfService(new PdfOptions { MaxPages = 100 });
+        using var pdf = new PdfService(new PdfOptions { MaxPages = 100 }, new ImageService());
         var path = Write(temp, "many.pdf", TestPdf.ManyPages(150));
 
         var exception = await Assert.ThrowsAsync<PdfException>(() => pdf.InspectAsync(path, cancellationToken: Token));
@@ -150,7 +155,7 @@ public class PdfServiceTests
     public async Task Thousands_of_pages_inspect_quickly()
     {
         using var temp = new TempFolder();
-        using var pdf = new PdfService();
+        using var pdf = new PdfService(new PdfOptions(), new ImageService());
         var path = Write(temp, "many.pdf", TestPdf.ManyPages(3000));
         var watch = System.Diagnostics.Stopwatch.StartNew();
 
@@ -168,7 +173,7 @@ public class PdfServiceTests
         using var temp = new TempFolder();
         var path = Write(temp, "page.pdf", text ? TestPdf.Text(1) : TestPdf.Vector(1, 60));
         using var images = new ImageService();
-        using var pdf = new PdfService(images: images);
+        using var pdf = new PdfService(new PdfOptions(), images);
         using var page = await pdf.GetPageImageAsync(path, 0, 1000, PdfPriority.Interactive, Token);
         Assert.False(page.IsJpeg);
         using var output = new MemoryStream();
@@ -214,7 +219,7 @@ public class PdfServiceTests
     public async Task A_huge_page_is_rendered_at_the_long_edge_and_a_decompression_bomb_image_is_refused()
     {
         using var temp = new TempFolder();
-        using var pdf = new PdfService();
+        using var pdf = new PdfService(new PdfOptions(), new ImageService());
         var huge = Write(temp, "huge.pdf", TestPdf.HugePage(CoreTestFiles.Jpeg(1, 1)));
         var bomb = Write(temp, "bomb.pdf", TestPdf.HugeImage());
 
@@ -228,7 +233,7 @@ public class PdfServiceTests
     public async Task Rendering_stops_at_the_time_limit()
     {
         using var temp = new TempFolder();
-        using var pdf = new PdfService(new PdfOptions { RenderTimeout = TimeSpan.FromMilliseconds(1) });
+        using var pdf = new PdfService(new PdfOptions { RenderTimeout = TimeSpan.FromMilliseconds(1) }, new ImageService());
         var path = Write(temp, "heavy.pdf", TestPdf.Vector(1, 30_000));
 
         await Assert.ThrowsAsync<PdfRenderLimitException>(() => pdf.GetPageImageAsync(path, 0, 4000, PdfPriority.Interactive, Token));
@@ -241,7 +246,7 @@ public class PdfServiceTests
     public async Task Too_many_page_objects_are_refused()
     {
         using var temp = new TempFolder();
-        using var pdf = new PdfService(new PdfOptions { MaxPageObjects = 100 });
+        using var pdf = new PdfService(new PdfOptions { MaxPageObjects = 100 }, new ImageService());
         var path = Write(temp, "shapes.pdf", TestPdf.Vector(1, 500));
 
         await Assert.ThrowsAsync<PdfRenderLimitException>(() => pdf.GetPageImageAsync(path, 0, 500, PdfPriority.Interactive, Token));
@@ -251,7 +256,7 @@ public class PdfServiceTests
     public async Task A_cancelled_request_is_cancelled()
     {
         using var temp = new TempFolder();
-        using var pdf = new PdfService();
+        using var pdf = new PdfService(new PdfOptions(), new ImageService());
         var path = Write(temp, "text.pdf", TestPdf.Text(1));
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
@@ -263,7 +268,7 @@ public class PdfServiceTests
     public async Task Many_concurrent_requests_of_mixed_priority_all_complete()
     {
         using var temp = new TempFolder();
-        using var pdf = new PdfService();
+        using var pdf = new PdfService(new PdfOptions(), new ImageService());
         var comic = Write(temp, "comic.pdf", ComicPdf(4));
         var text = Write(temp, "text.pdf", TestPdf.Text(4));
 
@@ -290,7 +295,7 @@ public class PdfServiceTests
     public void The_analyzer_reads_pdfs_through_the_service()
     {
         using var temp = new TempFolder();
-        using var pdf = new PdfService();
+        using var pdf = new PdfService(new PdfOptions(), new ImageService());
         var comic = Write(temp, "comic.pdf", ComicPdf(2));
         var locked = Write(temp, "locked.pdf", TestPdf.Encrypted());
         var broken = Write(temp, "broken.pdf", "%PDF-1.7\nbroken"u8.ToArray());

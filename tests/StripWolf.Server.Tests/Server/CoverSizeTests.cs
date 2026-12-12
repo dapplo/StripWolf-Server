@@ -24,13 +24,13 @@ public class CoverSizeTests
         TestComics.WriteLibrary(first.LibraryPath);
         using (var admin = first.WithApiKey(key = await UploadServer.ClaimAndKeyAsync(first)))
         {
-            libraryId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Comics", root = first.LibraryPath }, Ct)))["id"]!.GetValue<string>();
+            libraryId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = first.LibraryPath }, Ct)))["id"]!.GetValue<string>();
             await first.WaitForIdleAsync();
             oldBookId = await BookIdAsync(admin, libraryId, "Alpha 001");
-            oldCover = Generated(await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/books/{oldBookId}/thumbnails", Ct)));
+            oldCover = Generated(await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{oldBookId}/thumbnails", Ct)));
             // the test pages are 400 × 600
             Assert.Equal((267, 400), (oldCover["width"]!.GetValue<int>(), oldCover["height"]!.GetValue<int>()));
-            oldBytes = await admin.GetByteArrayAsync($"/api/v1/books/{oldBookId}/thumbnail", Ct);
+            oldBytes = await admin.GetByteArrayAsync($"/api/stripwolf/v1/books/{oldBookId}/thumbnail", Ct);
         }
 
         // back to the default box: nothing is remade; a new book gets a 300 × 300 cover
@@ -43,10 +43,10 @@ public class CoverSizeTests
             await second.WaitForIdleAsync();
             Directory.CreateDirectory(Path.Combine(second.LibraryPath, "Delta"));
             CoreTestFiles.WriteZip(Path.Combine(second.LibraryPath, "Delta", "Delta 1.cbz"), [("1.jpg", CoreTestFiles.Jpeg(400, 600))]);
-            (await admin.PostAsync($"/api/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+            (await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
             await second.WaitForIdleAsync();
             newBookId = await BookIdAsync(admin, libraryId, "Delta 1");
-            newBytes = await admin.GetByteArrayAsync($"/api/v1/books/{newBookId}/thumbnail", Ct);
+            newBytes = await admin.GetByteArrayAsync($"/api/stripwolf/v1/books/{newBookId}/thumbnail", Ct);
             var info = Image.Identify(newBytes);
             Assert.Equal((200, 300), (info.Width, info.Height));
         }
@@ -57,20 +57,20 @@ public class CoverSizeTests
         await third.WaitForIdleAsync();
         foreach (var (bookId, bytes, size) in new[] { (oldBookId, oldBytes, (267, 400)), (newBookId, newBytes, (200, 300)) })
         {
-            var cover = Generated(await TestServer.JsonAsync(await client.GetAsync($"/api/v1/books/{bookId}/thumbnails", Ct)));
+            var cover = Generated(await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/books/{bookId}/thumbnails", Ct)));
             Assert.Equal(size, (cover["width"]!.GetValue<int>(), cover["height"]!.GetValue<int>()));
-            using var response = await client.GetAsync($"/api/v1/books/{bookId}/thumbnail", Ct);
+            using var response = await client.GetAsync($"/api/stripwolf/v1/books/{bookId}/thumbnail", Ct);
             response.EnsureSuccessStatusCode();
             Assert.Equal("\"" + cover["id"]!.GetValue<string>() + "\"", response.Headers.ETag?.Tag);
             Assert.Equal(bytes, await response.Content.ReadAsByteArrayAsync(Ct));
         }
-        var unchanged = Generated(await TestServer.JsonAsync(await client.GetAsync($"/api/v1/books/{oldBookId}/thumbnails", Ct)));
+        var unchanged = Generated(await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/books/{oldBookId}/thumbnails", Ct)));
         Assert.Equal(oldCover["id"]!.GetValue<string>(), unchanged["id"]!.GetValue<string>());
     }
 
     private static async Task<string> BookIdAsync(HttpClient client, string libraryId, string name)
     {
-        var books = (await TestServer.JsonAsync(await client.GetAsync($"/api/v1/books?library_id={libraryId}&unpaged=true", Ct)))["content"]!.AsArray();
+        var books = (await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/books?library_id={libraryId}&unpaged=true", Ct)))["content"]!.AsArray();
         return books.First(book => book!["name"]!.GetValue<string>() == name)!["id"]!.GetValue<string>();
     }
 

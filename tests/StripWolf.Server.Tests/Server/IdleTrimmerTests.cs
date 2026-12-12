@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using StripWolf.Server.Configuration;
-using StripWolf.Server.Core.Images;
-using StripWolf.Server.Infrastructure;
-using StripWolf.Server.Reading;
+using StripWolf.Server.Application.Imaging;
+using StripWolf.Server.Files.Images;
+using StripWolf.Server.Imaging;
 using StripWolf.Server.Tests.Core;
 using StripWolf.Server.Tests.Data;
 using StripWolf.Server.Tests.Shared;
@@ -22,7 +22,7 @@ public sealed class IdleTrimmerTests : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         _db = await TestDatabase.CreateAsync();
-        _archives = new ArchiveCache(new StripWolfOptions(), NullLogger<ArchiveCache>.Instance);
+        _archives = new ArchiveCache(new StripWolf.Server.Files.ComicFiles(), new StripWolfOptions(), NullLogger<ArchiveCache>.Instance);
         _images = new ImageService();
     }
 
@@ -150,7 +150,7 @@ public sealed class IdleTrimmerTests : IAsyncLifetime
         // the second release finds only the one connection that is kept
         Assert.Equal(0, await _db.Database.ReleaseMemoryAsync(Ct));
         // the database still works
-        Assert.Empty(await _db.Libraries.ListAsync(StripWolf.Server.Data.LibraryAccess.All, Ct));
+        Assert.Empty(await _db.Libraries.ListAsync(StripWolf.Server.Domain.LibraryAccess.All, Ct));
     }
 
     [Fact]

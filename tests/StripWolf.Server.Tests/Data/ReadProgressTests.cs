@@ -1,8 +1,9 @@
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Contracts.Komga.Search;
-using StripWolf.Server.Contracts.StripWolf;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Application.Persistence;
+using StripWolf.Server.StripWolfApi;
+using StripWolf.Server.Domain;
+using StripWolf.Server.Domain.Search;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 
 namespace StripWolf.Server.Tests.Data;
 
@@ -106,27 +107,27 @@ public sealed class ReadProgressTests
         var t0 = new DateTime(2024, 6, 1, 10, 0, 0, DateTimeKind.Utc);
 
         var first = await db.Progress.ApplyBatchAsync(user.Id, [
-            new ReadProgressBatchItemDto(b1, 5, null, t0, DeviceId: "phone"),
-            new ReadProgressBatchItemDto(b2, null, true, t0),
-            new ReadProgressBatchItemDto("missing", 1, null, t0),
-            new ReadProgressBatchItemDto(b1, 99, null, t0.AddSeconds(1)),
+            new ReadProgressBatchItem(b1, 5, null, t0, DeviceId: "phone"),
+            new ReadProgressBatchItem(b2, null, true, t0),
+            new ReadProgressBatchItem("missing", 1, null, t0),
+            new ReadProgressBatchItem(b1, 99, null, t0.AddSeconds(1)),
         ], LibraryAccess.All, Ct);
         Assert.Equal([ReadProgressBatchStatus.Applied, ReadProgressBatchStatus.Applied, ReadProgressBatchStatus.NotFound, ReadProgressBatchStatus.Invalid],
             first.Results.Select(r => r.Status));
         Assert.Equal(t0, (await db.Progress.GetAsync(user.Id, b1, LibraryAccess.All, Ct))!.LastModified);
 
         // an older update from another device is stale and returns the current state
-        var stale = await db.Progress.ApplyBatchAsync(user.Id, [new ReadProgressBatchItemDto(b1, 2, null, t0.AddMinutes(-1), DeviceId: "tablet")], LibraryAccess.All, Ct);
+        var stale = await db.Progress.ApplyBatchAsync(user.Id, [new ReadProgressBatchItem(b1, 2, null, t0.AddMinutes(-1), DeviceId: "tablet")], LibraryAccess.All, Ct);
         Assert.Equal(ReadProgressBatchStatus.Stale, stale.Results[0].Status);
         Assert.Equal(5, stale.Results[0].Current!.Page);
         Assert.Equal("phone", stale.Results[0].Current!.DeviceId);
 
         // a newer one wins; an older delete is stale, a newer delete applies
-        var newer = await db.Progress.ApplyBatchAsync(user.Id, [new ReadProgressBatchItemDto(b1, 8, null, t0.AddMinutes(1))], LibraryAccess.All, Ct);
+        var newer = await db.Progress.ApplyBatchAsync(user.Id, [new ReadProgressBatchItem(b1, 8, null, t0.AddMinutes(1))], LibraryAccess.All, Ct);
         Assert.Equal(8, newer.Results[0].Current!.Page);
-        var oldDelete = await db.Progress.ApplyBatchAsync(user.Id, [new ReadProgressBatchItemDto(b1, null, null, t0, Deleted: true)], LibraryAccess.All, Ct);
+        var oldDelete = await db.Progress.ApplyBatchAsync(user.Id, [new ReadProgressBatchItem(b1, null, null, t0, Deleted: true)], LibraryAccess.All, Ct);
         Assert.Equal(ReadProgressBatchStatus.Stale, oldDelete.Results[0].Status);
-        var newDelete = await db.Progress.ApplyBatchAsync(user.Id, [new ReadProgressBatchItemDto(b1, null, null, t0.AddMinutes(2), Deleted: true)], LibraryAccess.All, Ct);
+        var newDelete = await db.Progress.ApplyBatchAsync(user.Id, [new ReadProgressBatchItem(b1, null, null, t0.AddMinutes(2), Deleted: true)], LibraryAccess.All, Ct);
         Assert.Equal(ReadProgressBatchStatus.Applied, newDelete.Results[0].Status);
         Assert.Null(await db.Progress.GetAsync(user.Id, b1, LibraryAccess.All, Ct));
     }
@@ -163,7 +164,7 @@ public sealed class ReadProgressTests
         Assert.All(deck.Content, b => Assert.Null(b.ReadProgress));
         Assert.Equal("Gap", deck.Content[0].SeriesTitle);
 
-        var paged = await db.Books.OnDeckAsync(user.Id, all, PageRequest.Of(1, 1), cancellationToken: Ct);
+        var paged = (await db.Books.OnDeckAsync(user.Id, all, PageRequest.Of(1, 1), cancellationToken: Ct)).ToDto(item => item);
         Assert.Equal([s1[1]], paged.Content.Select(b => b.Id));
         Assert.Equal(2, paged.TotalPages);
 

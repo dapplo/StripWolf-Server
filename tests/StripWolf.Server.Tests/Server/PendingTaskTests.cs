@@ -1,8 +1,9 @@
+using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Persistence;
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
-using StripWolf.Server.Scanning;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Tests.Core;
 
 namespace StripWolf.Server.Tests.Server;
@@ -97,7 +98,7 @@ public sealed class PendingTaskTests
             string libraryId;
             using (var client = server.WithApiKey(key = await UploadServer.ClaimAndKeyAsync(server)))
             {
-                var created = await TestServer.JsonAsync(await client.PostAsJsonAsync("/api/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct));
+                var created = await TestServer.JsonAsync(await client.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct));
                 libraryId = created["id"]!.GetValue<string>();
                 await server.WaitForIdleAsync();
                 WriteBooks(Path.Combine(server.LibraryPath, "Series"), 30);
@@ -112,10 +113,10 @@ public sealed class PendingTaskTests
             WriteBooks(Path.Combine(server.LibraryPath, "Later"), 1);
             using var restarted = server.WithApiKey(key);
             await server.WaitForIdleAsync();
-            var books = (await TestServer.JsonAsync(await restarted.GetAsync("/api/v1/books?unpaged=true", Ct)))["content"]!.AsArray();
+            var books = (await TestServer.JsonAsync(await restarted.GetAsync("/api/stripwolf/v1/books?unpaged=true", Ct)))["content"]!.AsArray();
             Assert.Equal(31, books.Count);
             Assert.All(books, book => Assert.Equal("READY", book!["media"]!["status"]!.GetValue<string>()));
-            Assert.Empty(await server.Services.GetRequiredService<PendingTaskRepository>().TakeAllAsync(Ct));
+            Assert.Empty(await server.Services.GetRequiredService<IPendingTaskRepository>().TakeAllAsync(Ct));
         }
         finally
         {

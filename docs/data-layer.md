@@ -1,6 +1,6 @@
 # Data layer
 
-`StripWolf.Server.Data` stores everything in one SQLite file through plain `Microsoft.Data.Sqlite`: hand-written SQL, parameters for every value, no ORM, no reflection (Native AOT). `StripWolf.Server.Contracts` holds the DTOs the repositories return, so the host serializes repository results directly.
+`StripWolf.Server.Persistence` stores everything in one SQLite file through plain `Microsoft.Data.Sqlite`: hand-written SQL, parameters for every value, no ORM, no reflection (Native AOT). It implements the repository ports declared in `StripWolf.Server.Application/Persistence` (`ILibraryRepository`, `IBookRepository`, ...) and returns the domain's read models (`StripWolf.Server.Domain`); the API adapters map them to their DTOs (`docs/architecture.md`, "Projects"). It references only Application and Domain.
 
 ## Opening the database
 
@@ -23,7 +23,7 @@ services.AddSingleton<SeriesRepository>();   // every repository takes Database 
 - **Pooled readers**: `ReadAsync(session => ...)` borrows a read-only connection; WAL lets readers run while the writer writes. Each read sees committed data only.
 - `DatabaseOptions.InMemoryName` opens a shared in-memory database for tests. Reads then also take the write lock, because in-memory databases have no WAL.
 
-Repositories own all SQL. The host should not need `ReadAsync`/`WriteAsync` directly, except for health checks.
+Repositories own all SQL. Nothing outside Persistence should need `ReadAsync`/`WriteAsync` directly, except for health checks.
 
 ## Migrations
 
@@ -62,7 +62,7 @@ Until the first release the schema is a single migration, `M0001Initial`, edited
   aggregates (`RefreshSeriesAggregates` → `RefreshSeriesFlag`). Ignored books never count in aggregates (`SupersedeSql.Counted`).
 - ISBNs: `book_metadata.isbn_source` (`COMICINFO` from ComicInfo or EPUB metadata, `BARCODE`, `USER` from a patch that changed the ISBN, `''` without an ISBN; a carried-over locked ISBN keeps its source), partial index `ix_book_metadata_isbn (isbn) WHERE isbn <> ''` (search and duplicates). `book_barcode` (one row per searched book, `WITHOUT ROWID`, cascades with the book): `file_size`/`file_last_modified` at the search, `reader_version`, `result` (`FOUND`/`NONE`/`FAILED`), `code` (also a non-ISBN EAN-13), `page`, `scanned_date`. The file hash index is `ix_book_file_hash (file_hash, deleted_date) WHERE file_hash <> ''` (upload checks and duplicates).
 - `book.file_title`, `file_number`, `file_number_sort` and `series.file_title` hold what the scanner read from the file and folder
-  names (`Core/Naming`, `docs/file-names.md`). A scan whose names (or naming rules: `library.naming_languages`) give other values
+  names (`Domain/Naming`, `docs/file-names.md`). A scan whose names (or naming rules: `library.naming_languages`) give other values
   updates them, and the metadata title follows while it is unlocked and still the scanner's (the old name or old `file_title`).
   `SortBooks` orders by number (ComicInfo's when imported, else `file_number_sort`) when every book has one.
 - `book_metadata.number_source` records whether `number`/`numberSort` came from the position in the series (renumbered on every scan, as Komga's `sortBooks`) or from ComicInfo or a manual patch (kept).
@@ -89,17 +89,17 @@ Collections and read lists list only the members the caller can see. `filtered =
 
 ## Paging and sorting
 
-`PageRequest.FromQuery(page, size, sortValues, unpaged)` parses Spring's query parameters. An invalid or negative page becomes 0, an invalid size or one below 1 becomes 20, and sizes above 2000 are capped. `sort=prop,desc` may repeat. Sort properties map to whitelisted SQL expressions (`Sql/SortSql.cs`). Unknown properties are ignored, and the page then reports `sort.unsorted = true`, as Komga. Results come back as `KomgaPage<T>` with Spring's `Page` JSON shape and math (`KomgaPage.Create`). An `unpaged=true` request returns everything in one page whose size is max(count, 20), as Komga.
+`PageRequest.FromQuery(page, size, sortValues, unpaged)` parses Spring's query parameters. An invalid or negative page becomes 0, an invalid size or one below 1 becomes 20, and sizes above 2000 are capped. `sort=prop,desc` may repeat. Sort properties map to whitelisted SQL expressions (`Sql/SortSql.cs`). Unknown properties are ignored, and the page then reports `sort.unsorted = true`, as Komga. Results come back as `ResultPage<T>` (`Domain/Common/ResultPage.cs`) with Spring's `Page` math; the API adapters write it in Spring's `Page` JSON shape. An `unpaged=true` request returns everything in one page whose size is max(count, 20), as Komga.
 
-Defaults the host should pass with `WithDefaultSort` when the client sends no sort (Komga's controllers): series by `metadata.titleSort`, books of a series and of a book search by `metadata.numberSort`, collections and read lists by `name`. The repositories add a stable tie-breaker (`id`). With a full-text query and no sort, results are ordered by relevance (bm25).
+Defaults the endpoints pass with `WithDefaultSort` when the client sends no sort (Komga's controllers): series by `metadata.titleSort`, books of a series and of a book search by `metadata.numberSort`, collections and read lists by `name`. The repositories add a stable tie-breaker (`id`). With a full-text query and no sort, results are ordered by relevance (bm25).
 
 ## Search
 
-`SearchRequestParser.Parse(body, SearchTarget.Series|Book)` (Contracts) turns the JSON of `POST /api/v1/series/list` and `/books/list` into the AST. It is strict and bounded: depth 12, 1000 nodes, strings up to 1024 characters. It throws `SearchRequestException` → 400. `SeriesRepository.SearchAsync` and `BookRepository.SearchAsync` translate the AST into SQL (`Sql/ConditionSql.cs`). Only whitelisted column names are written, and every value is a parameter. A field that exists in the AST but not for that target (for example `numberSort` on series) throws `NotSupportedException` → 400. StripWolf extensions for books: `character`, `team`, `location` (memberships of `book_character`/`book_team`/`book_location`, like `tag`) and `pageType` (books with a `media_page` whose `page_type` list contains the value; `ix_media_page_typed` covers the typed pages only).
+`SearchRequestParser.Parse(body, SearchTarget.Series|Book, komgaOnly)` (`StripWolf.Server.Web/Search`) turns the JSON of `POST .../series/list` and `.../books/list` into the AST (`komgaOnly` for the Komga API, which refuses the StripWolf conditions with 400). It is strict and bounded: depth 12, 1000 nodes, strings up to 1024 characters. It throws `SearchRequestException` → 400. `SeriesRepository.SearchAsync` and `BookRepository.SearchAsync` translate the AST into SQL (`Sql/ConditionSql.cs`). Only whitelisted column names are written, and every value is a parameter. A field that exists in the AST but not for that target (for example `numberSort` on series) throws `NotSupportedException` → 400. StripWolf extensions for books: `character`, `team`, `location` (memberships of `book_character`/`book_team`/`book_location`, like `tag`) and `pageType` (books with a `media_page` whose `page_type` list contains the value; `ix_media_page_typed` covers the typed pages only).
 
 `fullTextSearch` uses FTS5. `FullText.ToMatchQuery` keeps letters and digits only, quotes each word and adds a prefix star (`"aster"* "omni"*`, at most 12 terms), so FTS syntax (`"`, `*`, `:`, `NEAR`, `AND`, `-`, parentheses) in user input is plain text. Input with nothing searchable matches nothing.
 
-GET list endpoints with query filters (`/api/v1/series?library_id=&genre=...`) should be built by the host as an `AllOfCondition` of the same AST and passed to `SearchAsync`. Komga does this too.
+GET list endpoints with query filters (`.../series?library_id=&genre=...`) are built by the API adapters (`Web/Search/QueryConditions.cs`) as an `AllOfCondition` of the same AST and passed to `SearchAsync`. Komga does this too.
 
 ## Repositories (summary)
 
@@ -123,9 +123,9 @@ GET list endpoints with query filters (`/api/v1/series?library_id=&genre=...`) s
 | `DuplicateRepository` | `ListAsync(access, userId, page, libraryId, reason, decided)` → groups of identical files (`FILE`) or one ISBN (`ISBN`) with the books the caller sees and the kept book, `CountByLibraryAsync(access)`, `ChooseAsync` / `ClearAsync` (the `duplicate_choice` row of a group), `CleanupAsync(access, libraryId)` → the copies that are not kept, with full paths |
 | `SyncRepository` | `CurrentCursorAsync`, `MinimumCursorAsync`, `GetChangesAsync(since, userId, access, limit)`, `GetSnapshotAsync(position, userId, access, limit)`, `MarkAccessChangedAsync`, `PruneAsync(maxAge, maxRows)` |
 
-Secrets: `UserRepository` stores only what it is given. The host hashes passwords and API keys before calling it. `CreateApiKeyAsync` returns the DTO with an empty `key`; the host fills in the plain key once in the response. `FindByApiKeyHashAsync` expects the same hash. Use a deterministic keyed hash such as HMAC-SHA256 with a server secret, so the hash can be looked up.
+Secrets: `UserRepository` stores only what it is given. The use cases (`UserAdministration`, `ApiKeyService`) hash passwords and API keys before calling it. `CreateApiKeyAsync` returns the DTO with an empty `key`; the endpoint fills in the plain key once in the response. `FindByApiKeyHashAsync` expects the same hash. Use a deterministic keyed hash such as HMAC-SHA256 with a server secret, so the hash can be looked up.
 
-Thumbnails: rows store a file name relative to `DataPath/thumbnails/`. The repository never touches files. Methods that remove thumbnails return the file names, and the host deletes them after the write. A thumbnail's `id` changes whenever the image changes, so it works as the ETag.
+Thumbnails: rows store a file name relative to `DataPath/thumbnails/`. The repository never touches files. Methods that remove thumbnails return the file names, and the caller (`ThumbnailFiles`) deletes them after the write. A thumbnail's `id` changes whenever the image changes, so it works as the ETag.
 
 ## Scanner flow
 
@@ -152,11 +152,11 @@ Every write that changes what a client sees appends `(seq, kind, entity_id, user
 
 `ListLibraryRowsAsync` returns compact rows of a whole library with the current cursor, so a client can load the rows and then follow `/sync`.
 
-## Exceptions the host maps
+## Exceptions the API adapters map
 
 | Exception | Status |
 |---|---|
-| `SearchRequestException` (Contracts) | 400 |
+| `SearchRequestException` (Web) | 400 |
 | `NotSupportedException` from `SearchAsync` (field not valid for that target) | 400 |
 | `ArgumentException` from patches, user roles or restrictions | 400 |
 | `DataConflictException` (duplicate collection, read list or user email, or duplicate API key comment) | 400, as Komga's `DuplicateNameException` |

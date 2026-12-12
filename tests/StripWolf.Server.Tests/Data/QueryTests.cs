@@ -1,7 +1,9 @@
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Contracts.Komga.Search;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Application.Persistence;
+using StripWolf.Server.StripWolfApi;
+using StripWolf.Server.Domain;
+using StripWolf.Server.Domain.Search;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 
 namespace StripWolf.Server.Tests.Data;
 
@@ -10,7 +12,7 @@ public sealed class QueryTests
 {
     private static CancellationToken Ct => TestDatabase.Ct;
 
-    private sealed record Seeded(TestDatabase Db, LibraryDto Comics, LibraryDto Manga, string UserId,
+    private sealed record Seeded(TestDatabase Db, Library Comics, Library Manga, string UserId,
         string Asterix, string Lucky, string Elfen, string Oneshot, string Naruto);
 
     /// <summary>Comics: Astérix (3 books, ended, Dargaud, fr, Humor, age 6), Lucky Luke (2 books, ongoing), Elfen (1 book), a one-shot; Manga: Naruto (2 books)</summary>
@@ -73,7 +75,7 @@ public sealed class QueryTests
     {
         var s = await SeedAsync();
         await using var _ = s.Db;
-        var p0 = await s.Db.Series.SearchAsync(SearchRequest.Empty, s.UserId, LibraryAccess.All, PageRequest.Of(0, 2, SortOrder.Asc("metadata.titleSort")), Ct);
+        var p0 = (await s.Db.Series.SearchAsync(SearchRequest.Empty, s.UserId, LibraryAccess.All, PageRequest.Of(0, 2, SortOrder.Asc("metadata.titleSort")), Ct)).ToDto(item => item);
         Assert.Equal(5, p0.TotalElements);
         Assert.Equal(3, p0.TotalPages);
         Assert.Equal(2, p0.NumberOfElements);
@@ -82,7 +84,7 @@ public sealed class QueryTests
         Assert.True(p0.Sort.Sorted);
         Assert.Equal(["Astérix", "Elfen"], p0.Content.Select(x => x.Metadata.Title));
 
-        var p2 = await s.Db.Series.SearchAsync(SearchRequest.Empty, s.UserId, LibraryAccess.All, PageRequest.Of(2, 2, SortOrder.Asc("metadata.titleSort")), Ct);
+        var p2 = (await s.Db.Series.SearchAsync(SearchRequest.Empty, s.UserId, LibraryAccess.All, PageRequest.Of(2, 2, SortOrder.Asc("metadata.titleSort")), Ct)).ToDto(item => item);
         Assert.True(p2.Last);
         Assert.Equal(1, p2.NumberOfElements);
         Assert.Equal(4, p2.Pageable.Offset);
@@ -92,7 +94,7 @@ public sealed class QueryTests
         Assert.Empty(beyond.Content);
         Assert.Equal(5, beyond.TotalElements);
 
-        var unpaged = await s.Db.Series.SearchAsync(SearchRequest.Empty, s.UserId, LibraryAccess.All, PageRequest.UnpagedSorted(SortOrder.Asc("name")), Ct);
+        var unpaged = (await s.Db.Series.SearchAsync(SearchRequest.Empty, s.UserId, LibraryAccess.All, PageRequest.UnpagedSorted(SortOrder.Asc("name")), Ct)).ToDto(item => item);
         Assert.Equal(5, unpaged.Content.Count);
         Assert.Equal(1, unpaged.TotalPages);
         // Komga answers unpaged requests with a page of size max(count, 20)
@@ -111,7 +113,7 @@ public sealed class QueryTests
         // Komga orders by the latest read date of the user (nulls last for desc)
         Assert.Equal("Lucky Luke", (await SeriesTitles(s, null, null, SortOrder.Desc("readDate")))[0]);
 
-        var unknown = await s.Db.Series.SearchAsync(SearchRequest.Empty, s.UserId, LibraryAccess.All, PageRequest.Of(0, 20, SortOrder.Asc("nope")), Ct);
+        var unknown = (await s.Db.Series.SearchAsync(SearchRequest.Empty, s.UserId, LibraryAccess.All, PageRequest.Of(0, 20, SortOrder.Asc("nope")), Ct)).ToDto(item => item);
         Assert.Equal(5, unknown.Content.Count);
         Assert.False(unknown.Sort.Sorted);
         Assert.True(unknown.Sort.Unsorted);
@@ -238,7 +240,7 @@ public sealed class QueryTests
     {
         var s = await SeedAsync();
         await using var _ = s.Db;
-        var collection = await s.Db.Collections.CreateAsync(new CollectionCreationDto { Name = "Favs", Ordered = true, SeriesIds = [s.Naruto, s.Asterix] }, Ct);
+        var collection = await s.Db.Collections.CreateAsync(new CollectionCreation { Name = "Favs", Ordered = true, SeriesIds = [s.Naruto, s.Asterix] }, Ct);
         var page = await s.Db.Series.SearchAsync(new SearchRequest(new StringCondition(SearchField.CollectionId, SearchOperator.Is, collection.Id), null),
             s.UserId, LibraryAccess.All, PageRequest.Of(0, 20, SortOrder.Asc("collection.number")), Ct);
         Assert.Equal(["Naruto", "Astérix"], page.Content.Select(x => x.Metadata.Title));
@@ -246,7 +248,7 @@ public sealed class QueryTests
 
         var naruto = await s.Db.BookIdsAsync(s.Naruto);
         var asterix = await s.Db.BookIdsAsync(s.Asterix);
-        var list = await s.Db.ReadLists.CreateAsync(new ReadListCreationDto { Name = "Mix", BookIds = [naruto[1], asterix[0], naruto[0]] }, Ct);
+        var list = await s.Db.ReadLists.CreateAsync(new ReadListCreation { Name = "Mix", BookIds = [naruto[1], asterix[0], naruto[0]] }, Ct);
         var books = await s.Db.Books.SearchAsync(new SearchRequest(new StringCondition(SearchField.ReadListId, SearchOperator.Is, list.Id), null),
             s.UserId, LibraryAccess.All, PageRequest.Of(0, 20, SortOrder.Asc("readList.number")), Ct);
         Assert.Equal([naruto[1], asterix[0], naruto[0]], books.Content.Select(b => b.Id));

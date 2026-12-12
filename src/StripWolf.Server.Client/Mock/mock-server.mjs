@@ -343,8 +343,8 @@ const server = http.createServer(async (req, res) => {
     log.push(`${req.method} ${p}${url.search}`);
     try {
         // public
-        if (p === '/api/v1/claim' && req.method === 'GET') return json(res, 200, { isClaimed: users.size > 0 });
-        if (p === '/api/v1/claim' && req.method === 'POST') {
+        if (p === '/api/stripwolf/v1/claim' && req.method === 'GET') return json(res, 200, { isClaimed: users.size > 0 });
+        if (p === '/api/stripwolf/v1/claim' && req.method === 'POST') {
             if (users.size > 0) return error(res, 400, 'This server has already been claimed', p);
             const email = req.headers['x-komga-email'], password = req.headers['x-komga-password'];
             if (!email || !password) return error(res, 400, 'Email and password required', p);
@@ -365,14 +365,14 @@ const server = http.createServer(async (req, res) => {
             }
             failedLogins = 0;
             user = found;
-            if (p === '/api/v2/users/me') {
+            if (p === '/api/stripwolf/v1/users/me') {
                 const token = crypto.randomBytes(24).toString('base64url');
                 sessions.set(token, user.id);
                 res.setHeader('Set-Cookie', `SWSESSION=${token}; Path=/; HttpOnly; SameSite=Strict${q.get('remember-me') === 'true' ? '; Max-Age=2592000' : ''}`);
             }
         }
         if (!user) return error(res, 401, 'Unauthorized', p);
-        if (p === '/api/logout' && req.method === 'POST') {
+        if (p === '/api/stripwolf/v1/logout' && req.method === 'POST') {
             const m = /(?:^|;\s*)SWSESSION=([^;]+)/.exec(req.headers.cookie || '');
             if (m) sessions.delete(m[1]);
             res.setHeader('Set-Cookie', 'SWSESSION=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict');
@@ -395,25 +395,25 @@ async function route(req, res, p, q, user) {
     const adminOnly = () => { if (!isAdmin(user)) { error(res, 403, 'Forbidden', p); return false; } return true; };
 
     // users
-    if (p === '/api/v2/users/me' && M === 'GET') return json(res, 200, userDto(user));
-    if (p === '/api/v2/users/me/password' && M === 'PATCH') { user.password = (await readBody(req)).password; return json(res, 204); }
-    if (p === '/api/v2/users/me/api-keys' && M === 'GET') return json(res, 200, [...apiKeys.values()].filter(k => k.userId === user.id).map(k => ({ id: k.id, userId: k.userId, key: '******', comment: k.comment, createdDate: k.created, lastModifiedDate: k.created })));
-    if (p === '/api/v2/users/me/api-keys' && M === 'POST') {
+    if (p === '/api/stripwolf/v1/users/me' && M === 'GET') return json(res, 200, userDto(user));
+    if (p === '/api/stripwolf/v1/users/me/password' && M === 'PATCH') { user.password = (await readBody(req)).password; return json(res, 204); }
+    if (p === '/api/stripwolf/v1/users/me/api-keys' && M === 'GET') return json(res, 200, [...apiKeys.values()].filter(k => k.userId === user.id).map(k => ({ id: k.id, userId: k.userId, key: '******', comment: k.comment, createdDate: k.created, lastModifiedDate: k.created })));
+    if (p === '/api/stripwolf/v1/users/me/api-keys' && M === 'POST') {
         const body = await readBody(req);
         if (!body.comment) return error(res, 400, 'Comment required', p);
         const k = { id: newId('K'), userId: user.id, comment: body.comment, created: now() };
         apiKeys.set(k.id, k);
         return json(res, 200, { id: k.id, userId: user.id, key: crypto.randomBytes(32).toString('hex'), comment: k.comment, createdDate: k.created, lastModifiedDate: k.created });
     }
-    if ((m = /^\/api\/v2\/users\/me\/api-keys\/([^/]+)$/.exec(p)) && M === 'DELETE') { apiKeys.delete(m[1]); return json(res, 204); }
-    if (p === '/api/v2/users' && M === 'GET') { if (!adminOnly()) return; return json(res, 200, [...users.values()].map(userDto)); }
-    if (p === '/api/v2/users' && M === 'POST') {
+    if ((m = /^\/api\/stripwolf\/v1\/users\/me\/api-keys\/([^/]+)$/.exec(p)) && M === 'DELETE') { apiKeys.delete(m[1]); return json(res, 204); }
+    if (p === '/api/stripwolf/v1/users' && M === 'GET') { if (!adminOnly()) return; return json(res, 200, [...users.values()].map(userDto)); }
+    if (p === '/api/stripwolf/v1/users' && M === 'POST') {
         if (!adminOnly()) return;
         const b = await readBody(req);
         if ([...users.values()].some(u => u.email === b.email)) return error(res, 400, 'Email already exists', p);
         return json(res, 201, userDto(addUser(b.email, b.password, b.roles || [], b.sharedLibraries?.all ?? true, b.sharedLibraries?.libraryIds || [])));
     }
-    if ((m = /^\/api\/v2\/users\/([^/]+)$/.exec(p))) {
+    if ((m = /^\/api\/stripwolf\/v1\/users\/([^/]+)$/.exec(p))) {
         if (!adminOnly()) return;
         const u = users.get(m[1]);
         if (!u) return error(res, 404, 'Not found', p);
@@ -425,14 +425,14 @@ async function route(req, res, p, q, user) {
             return json(res, 204);
         }
     }
-    if ((m = /^\/api\/v2\/users\/([^/]+)\/password$/.exec(p)) && M === 'PATCH') { if (!adminOnly()) return; users.get(m[1]).password = (await readBody(req)).password; return json(res, 204); }
+    if ((m = /^\/api\/stripwolf\/v1\/users\/([^/]+)\/password$/.exec(p)) && M === 'PATCH') { if (!adminOnly()) return; users.get(m[1]).password = (await readBody(req)).password; return json(res, 204); }
 
-    if (p === '/api/v1/actuator/info') return json(res, 200, { build: { version: '0.1.0-mock' } });
+    if (p === '/api/stripwolf/v1/actuator/info') return json(res, 200, { build: { version: '0.1.0-mock' } });
     if (p === '/api/stripwolf/v1/capabilities') return json(res, 200, { server: 'StripWolf', version: '0.1.0-mock', api: 1, features: ['sync', 'librarySeries', 'thumbnailBatch', 'readProgressBatch'] });
 
     // libraries
-    if (p === '/api/v1/libraries' && M === 'GET') return json(res, 200, libraries.filter(l => visibleLib(user, l.id)).map(libraryDto));
-    if (p === '/api/v1/libraries' && M === 'POST') {
+    if (p === '/api/stripwolf/v1/libraries' && M === 'GET') return json(res, 200, libraries.filter(l => visibleLib(user, l.id)).map(libraryDto));
+    if (p === '/api/stripwolf/v1/libraries' && M === 'POST') {
         if (!adminOnly()) return;
         const b = await readBody(req);
         if (!b.name || !b.root?.startsWith('/')) return error(res, 400, 'Root must be an absolute path', p);
@@ -440,7 +440,7 @@ async function route(req, res, p, q, user) {
         libraries.push(l);
         return json(res, 200, libraryDto(l));
     }
-    if ((m = /^\/api\/v1\/libraries\/([^/]+)$/.exec(p))) {
+    if ((m = /^\/api\/stripwolf\/v1\/libraries\/([^/]+)$/.exec(p))) {
         const l = libraries.find(x => x.id === m[1]);
         if (!l) return error(res, 404, '', p);
         if (M === 'GET') return json(res, 200, libraryDto(l));
@@ -454,10 +454,10 @@ async function route(req, res, p, q, user) {
             return json(res, 204);
         }
     }
-    if ((m = /^\/api\/v1\/libraries\/([^/]+)\/(scan|analyze|refresh-metadata|empty-trash)$/.exec(p)) && M === 'POST') { if (!adminOnly()) return; return json(res, 202); }
+    if ((m = /^\/api\/stripwolf\/v1\/libraries\/([^/]+)\/(scan|analyze|refresh-metadata|empty-trash)$/.exec(p)) && M === 'POST') { if (!adminOnly()) return; return json(res, 202); }
 
     // referential
-    if ((m = /^\/api\/v1\/(genres|tags\/series|tags|publishers|languages|age-ratings)$/.exec(p))) {
+    if ((m = /^\/api\/stripwolf\/v1\/(genres|tags\/series|tags|publishers|languages|age-ratings)$/.exec(p))) {
         const lib = q.get('library_id');
         const ss = visSeries().filter(s => !lib || s.libraryId === lib);
         const set = new Set();
@@ -472,13 +472,13 @@ async function route(req, res, p, q, user) {
     }
 
     // series
-    if (p === '/api/v1/series/list' && M === 'POST') {
+    if (p === '/api/stripwolf/v1/series/list' && M === 'POST') {
         const b = await readBody(req);
         let list = visSeries().filter(s => matches(b.condition, s, 'series', user) && fullText(b.fullTextSearch, s.title)).map(s => seriesDto(s, user));
         list = sortList(list, q.getAll('sort').length ? q : new URLSearchParams('sort=metadata.titleSort,asc'), 'series');
         return json(res, 200, pageOf(list, q));
     }
-    if (p === '/api/v1/series/list/alphabetical-groups' && M === 'POST') {
+    if (p === '/api/stripwolf/v1/series/list/alphabetical-groups' && M === 'POST') {
         const b = await readBody(req);
         const counts = new Map();
         for (const s of visSeries().filter(s => matches(b.condition, s, 'series', user) && fullText(b.fullTextSearch, s.title))) {
@@ -487,25 +487,25 @@ async function route(req, res, p, q, user) {
         }
         return json(res, 200, [...counts.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([group, count]) => ({ group, count })));
     }
-    if (p === '/api/v1/series/new' || p === '/api/v1/series/updated' || p === '/api/v1/series/latest') {
+    if (p === '/api/stripwolf/v1/series/new' || p === '/api/stripwolf/v1/series/updated' || p === '/api/stripwolf/v1/series/latest') {
         const key = p.endsWith('new') ? 'created' : 'lastModified';
         const list = visSeries().map(s => seriesDto(s, user)).sort((a, b) => a[key] < b[key] ? 1 : -1);
         return json(res, 200, pageOf(list, q));
     }
-    if ((m = /^\/api\/v1\/series\/([^/]+)$/.exec(p)) && M === 'GET') { const s = findSeries(m[1]); return s ? json(res, 200, seriesDto(s, user)) : error(res, 404, '', p); }
-    if ((m = /^\/api\/v1\/series\/([^/]+)\/books$/.exec(p))) {
+    if ((m = /^\/api\/stripwolf\/v1\/series\/([^/]+)$/.exec(p)) && M === 'GET') { const s = findSeries(m[1]); return s ? json(res, 200, seriesDto(s, user)) : error(res, 404, '', p); }
+    if ((m = /^\/api\/stripwolf\/v1\/series\/([^/]+)\/books$/.exec(p))) {
         const list = visBooks().filter(b => b.seriesId === m[1]).map(b => bookDto(b, user)).sort((a, b) => a.number - b.number);
         return json(res, 200, pageOf(list, q));
     }
-    if ((m = /^\/api\/v1\/series\/([^/]+)\/collections$/.exec(p))) return json(res, 200, collections.filter(c => c.seriesIds.includes(m[1])).map(collectionDto));
-    if ((m = /^\/api\/v1\/series\/([^/]+)\/thumbnail$/.exec(p))) { const s = findSeries(m[1]); return s ? svg(res, coverSvg(s.title, s.publisher)) : error(res, 404, '', p); }
-    if ((m = /^\/api\/v1\/series\/([^/]+)\/read-progress$/.exec(p))) {
+    if ((m = /^\/api\/stripwolf\/v1\/series\/([^/]+)\/collections$/.exec(p))) return json(res, 200, collections.filter(c => c.seriesIds.includes(m[1])).map(collectionDto));
+    if ((m = /^\/api\/stripwolf\/v1\/series\/([^/]+)\/thumbnail$/.exec(p))) { const s = findSeries(m[1]); return s ? svg(res, coverSvg(s.title, s.publisher)) : error(res, 404, '', p); }
+    if ((m = /^\/api\/stripwolf\/v1\/series\/([^/]+)\/read-progress$/.exec(p))) {
         for (const b of visBooks().filter(b => b.seriesId === m[1])) {
             if (M === 'POST') setProgress(user.id, b.id, b.pagesCount, true); else progress.delete(`${user.id}:${b.id}`);
         }
         return json(res, 204);
     }
-    if ((m = /^\/api\/v1\/series\/([^/]+)\/metadata$/.exec(p)) && M === 'PATCH') {
+    if ((m = /^\/api\/stripwolf\/v1\/series\/([^/]+)\/metadata$/.exec(p)) && M === 'PATCH') {
         if (!adminOnly()) return;
         const s = findSeries(m[1]);
         const b = await readBody(req);
@@ -517,14 +517,14 @@ async function route(req, res, p, q, user) {
     }
 
     // books
-    if (p === '/api/v1/books/list' && M === 'POST') {
+    if (p === '/api/stripwolf/v1/books/list' && M === 'POST') {
         const b = await readBody(req);
         let list = visBooks().filter(x => matches(b.condition, x, 'book', user) && fullText(b.fullTextSearch, x.title + ' ' + series.find(s => s.id === x.seriesId).title)).map(x => bookDto(x, user));
         list = sortList(list, q, 'book');
         return json(res, 200, pageOf(list, q));
     }
-    if (p === '/api/v1/books/latest') return json(res, 200, pageOf(visBooks().map(b => bookDto(b, user)).sort((a, b) => a.created < b.created ? 1 : -1), q));
-    if (p === '/api/v1/books/ondeck') {
+    if (p === '/api/stripwolf/v1/books/latest') return json(res, 200, pageOf(visBooks().map(b => bookDto(b, user)).sort((a, b) => a.created < b.created ? 1 : -1), q));
+    if (p === '/api/stripwolf/v1/books/ondeck') {
         // first unread book of series where the previous book is completed and nothing is in progress
         const out = [];
         for (const s of visSeries()) {
@@ -536,20 +536,20 @@ async function route(req, res, p, q, user) {
         }
         return json(res, 200, pageOf(out, q));
     }
-    if ((m = /^\/api\/v1\/books\/([^/]+)$/.exec(p)) && M === 'GET') { const b = findBook(m[1]); return b ? json(res, 200, bookDto(b, user)) : error(res, 404, '', p); }
-    if ((m = /^\/api\/v1\/books\/([^/]+)\/(next|previous)$/.exec(p))) {
+    if ((m = /^\/api\/stripwolf\/v1\/books\/([^/]+)$/.exec(p)) && M === 'GET') { const b = findBook(m[1]); return b ? json(res, 200, bookDto(b, user)) : error(res, 404, '', p); }
+    if ((m = /^\/api\/stripwolf\/v1\/books\/([^/]+)\/(next|previous)$/.exec(p))) {
         const b = findBook(m[1]);
         if (!b) return error(res, 404, '', p);
         const sib = books.find(x => x.seriesId === b.seriesId && x.number === b.number + (m[2] === 'next' ? 1 : -1));
         return sib ? json(res, 200, bookDto(sib, user)) : error(res, 404, '', p);
     }
-    if ((m = /^\/api\/v1\/books\/([^/]+)\/pages$/.exec(p))) {
+    if ((m = /^\/api\/stripwolf\/v1\/books\/([^/]+)\/pages$/.exec(p))) {
         const b = findBook(m[1]);
         if (!b) return error(res, 404, '', p);
         if (b.status !== 'READY') return error(res, 400, 'Book is not ready', p);
         return json(res, 200, pagesOf.get(b.id).map(x => ({ number: x.number, fileName: `${String(x.number).padStart(3, '0')}.jpg`, mediaType: x.mediaType, width: x.width, height: x.height, sizeBytes: 400000, size: '390.6 KiB' })));
     }
-    if ((m = /^\/api\/v1\/books\/([^/]+)\/pages\/(\d+)(\/thumbnail)?$/.exec(p))) {
+    if ((m = /^\/api\/stripwolf\/v1\/books\/([^/]+)\/pages\/(\d+)(\/thumbnail)?$/.exec(p))) {
         const b = findBook(m[1]);
         const n = Number(m[2]);
         const pg = b && pagesOf.get(b.id)[n - 1];
@@ -560,13 +560,13 @@ async function route(req, res, p, q, user) {
         if (m[3]) return svg(res, pageSvg(b.title, n, pg.width, pg.height, 150));
         return svg(res, pageSvg(b.title, n, pg.width, pg.height), 60);
     }
-    if ((m = /^\/api\/v1\/books\/([^/]+)\/thumbnail$/.exec(p))) { const b = findBook(m[1]); return b ? svg(res, coverSvg(series.find(s => s.id === b.seriesId).title, b.title)) : error(res, 404, '', p); }
-    if ((m = /^\/api\/v1\/books\/([^/]+)\/file$/.exec(p))) {
+    if ((m = /^\/api\/stripwolf\/v1\/books\/([^/]+)\/thumbnail$/.exec(p))) { const b = findBook(m[1]); return b ? svg(res, coverSvg(series.find(s => s.id === b.seriesId).title, b.title)) : error(res, 404, '', p); }
+    if ((m = /^\/api\/stripwolf\/v1\/books\/([^/]+)\/file$/.exec(p))) {
         if (!user.roles.includes('FILE_DOWNLOAD')) return error(res, 403, '', p);
         res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="mock.cbz"' });
         return res.end('PK mock');
     }
-    if ((m = /^\/api\/v1\/books\/([^/]+)\/read-progress$/.exec(p))) {
+    if ((m = /^\/api\/stripwolf\/v1\/books\/([^/]+)\/read-progress$/.exec(p))) {
         const b = findBook(m[1]);
         if (!b) return error(res, 404, '', p);
         if (M === 'DELETE') { progress.delete(`${user.id}:${b.id}`); return json(res, 204); }
@@ -576,8 +576,8 @@ async function route(req, res, p, q, user) {
         console.log(`progress ${b.title}: page ${body.page} completed ${body.completed}`);
         return json(res, 204);
     }
-    if ((m = /^\/api\/v1\/books\/([^/]+)\/readlists$/.exec(p))) return json(res, 200, readlists.filter(r => r.bookIds.includes(m[1])).map(readListDto));
-    if ((m = /^\/api\/v1\/books\/([^/]+)\/metadata$/.exec(p)) && M === 'PATCH') {
+    if ((m = /^\/api\/stripwolf\/v1\/books\/([^/]+)\/readlists$/.exec(p))) return json(res, 200, readlists.filter(r => r.bookIds.includes(m[1])).map(readListDto));
+    if ((m = /^\/api\/stripwolf\/v1\/books\/([^/]+)\/metadata$/.exec(p)) && M === 'PATCH') {
         if (!adminOnly()) return;
         const b = findBook(m[1]);
         const body = await readBody(req);
@@ -588,18 +588,18 @@ async function route(req, res, p, q, user) {
     }
 
     // collections
-    if (p === '/api/v1/collections' && M === 'GET') {
+    if (p === '/api/stripwolf/v1/collections' && M === 'GET') {
         const s = (q.get('search') || '').toLowerCase();
         return json(res, 200, pageOf(collections.filter(c => c.name.toLowerCase().includes(s)).sort((a, b) => a.name.localeCompare(b.name)).map(collectionDto), q));
     }
-    if (p === '/api/v1/collections' && M === 'POST') {
+    if (p === '/api/stripwolf/v1/collections' && M === 'POST') {
         const b = await readBody(req);
         if (collections.some(c => c.name === b.name)) return error(res, 400, 'Collection name already exists', p);
         const c = { id: newId('C'), name: b.name, ordered: !!b.ordered, seriesIds: b.seriesIds || [], created: now(), lastModified: now() };
         collections.push(c);
         return json(res, 200, collectionDto(c));
     }
-    if ((m = /^\/api\/v1\/collections\/([^/]+)(\/series|\/thumbnail)?$/.exec(p))) {
+    if ((m = /^\/api\/stripwolf\/v1\/collections\/([^/]+)(\/series|\/thumbnail)?$/.exec(p))) {
         const c = collections.find(x => x.id === m[1]);
         if (!c) return error(res, 404, '', p);
         if (m[2] === '/thumbnail') return svg(res, coverSvg(c.name, `${c.seriesIds.length} series`));
@@ -609,23 +609,23 @@ async function route(req, res, p, q, user) {
         if (M === 'PATCH') { const b = await readBody(req); if (b.name != null) c.name = b.name; if (b.ordered != null) c.ordered = b.ordered; if (b.seriesIds != null) c.seriesIds = b.seriesIds; c.lastModified = now(); return json(res, 204); }
     }
     // read lists
-    if (p === '/api/v1/readlists' && M === 'GET') {
+    if (p === '/api/stripwolf/v1/readlists' && M === 'GET') {
         const s = (q.get('search') || '').toLowerCase();
         return json(res, 200, pageOf(readlists.filter(r => r.name.toLowerCase().includes(s)).map(readListDto), q));
     }
-    if (p === '/api/v1/readlists' && M === 'POST') {
+    if (p === '/api/stripwolf/v1/readlists' && M === 'POST') {
         const b = await readBody(req);
         const r = { id: newId('R'), name: b.name, summary: b.summary || '', ordered: b.ordered ?? true, bookIds: b.bookIds || [], created: now(), lastModified: now() };
         readlists.push(r);
         return json(res, 200, readListDto(r));
     }
-    if ((m = /^\/api\/v1\/readlists\/([^/]+)\/books\/([^/]+)\/(next|previous)$/.exec(p))) {
+    if ((m = /^\/api\/stripwolf\/v1\/readlists\/([^/]+)\/books\/([^/]+)\/(next|previous)$/.exec(p))) {
         const r = readlists.find(x => x.id === m[1]);
         const i = r ? r.bookIds.indexOf(m[2]) : -1;
         const id = i < 0 ? null : r.bookIds[i + (m[3] === 'next' ? 1 : -1)];
         return id ? json(res, 200, bookDto(findBook(id), user)) : error(res, 404, '', p);
     }
-    if ((m = /^\/api\/v1\/readlists\/([^/]+)(\/books|\/thumbnail)?$/.exec(p))) {
+    if ((m = /^\/api\/stripwolf\/v1\/readlists\/([^/]+)(\/books|\/thumbnail)?$/.exec(p))) {
         const r = readlists.find(x => x.id === m[1]);
         if (!r) return error(res, 404, '', p);
         if (m[2] === '/thumbnail') return svg(res, coverSvg(r.name, `${r.bookIds.length} books`));

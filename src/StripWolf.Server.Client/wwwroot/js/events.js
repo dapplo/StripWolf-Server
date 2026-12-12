@@ -1,4 +1,4 @@
-// Live updates: reads the server's event stream (GET sse/v1/events, Komga's server-sent events) and hands the events to .NET.
+// Live updates: reads the server's event stream (GET api/stripwolf/v1/events, the StripWolf API's server-sent events) and hands the events to .NET.
 // fetch instead of EventSource: the request carries X-Requested-With, so a 401 never opens the browser's password dialog.
 // Reconnects with backoff (1 s doubling to 60 s); closes the stream when the tab has been hidden for a minute and opens it again
 // when the tab is shown. .NET hears 'open' (after a gap: refresh, events may have been missed), 'closed' and 'unauthorized'.
@@ -55,7 +55,7 @@ export function connect(dotnet) {
         const own = new AbortController();
         controller = own;
         try {
-            const response = await fetch('sse/v1/events', {
+            const response = await fetch('api/stripwolf/v1/events', {
                 headers: { 'Accept': 'text/event-stream', 'X-Requested-With': 'XMLHttpRequest' },
                 credentials: 'same-origin',
                 cache: 'no-store',

@@ -1,12 +1,11 @@
+using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Persistence;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using StripWolf.Server.Configuration;
-using StripWolf.Server.Contracts.Komga.Search;
-using StripWolf.Server.Data.Repositories;
-using StripWolf.Server.Endpoints;
-using StripWolf.Server.Infrastructure;
-using StripWolf.Server.Scanning;
-using StripWolf.Server.Security;
+using StripWolf.Server.Domain.Search;
+using StripWolf.Server.Persistence.Repositories;
+using StripWolf.Server.StripWolfApi;
 
 namespace StripWolf.Server.Tests.Server;
 
@@ -66,7 +65,7 @@ public class ServerUnitTests
     [InlineData(@"^a\d.*,TITLE")]
     public void Other_regexes_are_rejected(string parameter)
     {
-        var exception = Assert.Throws<ApiException>(() => QueryConditions.Regex(parameter));
+        var exception = Assert.Throws<ServiceException>(() => QueryConditions.Regex(parameter));
         Assert.Equal(400, exception.Status);
     }
 
@@ -83,11 +82,11 @@ public class ServerUnitTests
     {
         using var server = new TestServer();
         using var client = server.Anonymous();
-        using var claim = new HttpRequestMessage(HttpMethod.Post, "/api/v1/claim");
+        using var claim = new HttpRequestMessage(HttpMethod.Post, "/api/stripwolf/v1/claim");
         claim.Headers.Add("X-Komga-Email", TestServer.AdminEmail);
         claim.Headers.Add("X-Komga-Password", TestServer.AdminPassword);
         var id = (await TestServer.JsonAsync(await client.SendAsync(claim, Ct)))["id"]!.GetValue<string>();
-        var users = server.Services.GetRequiredService<UserRepository>();
+        var users = server.Services.GetRequiredService<IUserRepository>();
         var user = (await users.GetRecordAsync(id, Ct))!;
 
         var clock = new ManualClock(DateTimeOffset.UtcNow);

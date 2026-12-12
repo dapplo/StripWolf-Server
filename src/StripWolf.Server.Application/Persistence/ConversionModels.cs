@@ -1,0 +1,17 @@
+
+
+namespace StripWolf.Server.Application.Persistence;
+
+/// <summary>A PDF, EPUB or solid archive of a library that has no current CBZ yet (see <see cref="ConversionRepository.ListCandidatesAsync"/>)</summary>
+/// <param name="Stamp">The source file's state (size:modification time) the conversion is recorded with</param>
+/// <param name="Solid">True for a solid RAR or 7z archive</param>
+public sealed record ConversionCandidate(string BookId, string SeriesId, string Url, string MediaType, string? ContentKind, string Stamp, bool Solid = false);
+
+
+/// <summary>A PDF, EPUB or solid archive of a library that the server converts (see <see cref="ConversionRepository.ListConvertibleAsync"/>)</summary>
+/// <param name="LibraryCbz">A live CBZ made from its current file state exists (a library conversion)</param>
+public sealed record ConvertibleBook(string BookId, long FileSize, DateTime FileLastModified, string MediaType, string? ContentKind, bool Solid, bool LibraryCbz);
+
+
+/// <summary>The CBZ a library conversion stored for a book (<c>book.converted_file</c>) and the file state it was made from</summary>
+public sealed record StoredConversion(string File, string? Stamp);

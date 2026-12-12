@@ -8,9 +8,17 @@ WORKDIR /src
 
 # Restore first so the package layer stays cached as long as no project file changes
 COPY global.json Directory.Build.props Directory.Packages.props sixlabors.lic ./
+COPY src/StripWolf.Server.Domain/StripWolf.Server.Domain.csproj src/StripWolf.Server.Domain/
+COPY src/StripWolf.Server.Application/StripWolf.Server.Application.csproj src/StripWolf.Server.Application/
 COPY src/StripWolf.Server.Contracts/StripWolf.Server.Contracts.csproj src/StripWolf.Server.Contracts/
-COPY src/StripWolf.Server.Core/StripWolf.Server.Core.csproj src/StripWolf.Server.Core/
-COPY src/StripWolf.Server.Data/StripWolf.Server.Data.csproj src/StripWolf.Server.Data/
+COPY src/StripWolf.Server.Persistence/StripWolf.Server.Persistence.csproj src/StripWolf.Server.Persistence/
+COPY src/StripWolf.Server.Files/StripWolf.Server.Files.csproj src/StripWolf.Server.Files/
+COPY src/StripWolf.Server.Imaging/StripWolf.Server.Imaging.csproj src/StripWolf.Server.Imaging/
+COPY src/StripWolf.Server.Ocr/StripWolf.Server.Ocr.csproj src/StripWolf.Server.Ocr/
+COPY src/StripWolf.Server.Catalogues/StripWolf.Server.Catalogues.csproj src/StripWolf.Server.Catalogues/
+COPY src/StripWolf.Server.Web/StripWolf.Server.Web.csproj src/StripWolf.Server.Web/
+COPY src/StripWolf.Server.KomgaApi/StripWolf.Server.KomgaApi.csproj src/StripWolf.Server.KomgaApi/
+COPY src/StripWolf.Server.StripWolfApi/StripWolf.Server.StripWolfApi.csproj src/StripWolf.Server.StripWolfApi/
 COPY src/StripWolf.Server.Client/StripWolf.Server.Client.csproj src/StripWolf.Server.Client/
 COPY src/StripWolf.Server.ServiceDefaults/StripWolf.Server.ServiceDefaults.csproj src/StripWolf.Server.ServiceDefaults/
 COPY src/StripWolf.Server/StripWolf.Server.csproj src/StripWolf.Server/

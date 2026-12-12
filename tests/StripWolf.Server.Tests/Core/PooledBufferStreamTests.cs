@@ -1,4 +1,4 @@
-using StripWolf.Server.Core.IO;
+using StripWolf.Server.Application.IO;
 
 namespace StripWolf.Server.Tests.Core;
 

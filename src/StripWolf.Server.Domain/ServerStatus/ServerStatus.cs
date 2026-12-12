@@ -1,0 +1,93 @@
+namespace StripWolf.Server.Domain;
+
+/// <summary>
+/// <c>GET /api/stripwolf/v1/server</c> (admins): what the server process uses right now. Cheap to compute (no database query, the
+/// folder sizes are measured at most once a minute) and not counted as activity, so opening the page never slows a scan down nor
+/// keeps the server from giving memory back.
+/// </summary>
+/// <param name="Version">The server version (same as <c>actuator/info</c>)</param>
+/// <param name="Runtime">The .NET runtime, e.g. <c>.NET 11.0.1</c></param>
+/// <param name="Os">The operating system</param>
+/// <param name="Architecture">The process architecture: <c>X64</c>, <c>Arm64</c></param>
+/// <param name="NativeAot">true when the server runs as a Native AOT build (the image and the downloads)</param>
+/// <param name="StartedAt">When the process started (UTC)</param>
+/// <param name="UptimeSeconds">Seconds since then</param>
+/// <param name="Processors">Processors the server may use</param>
+/// <param name="Cpu">Processor time used</param>
+/// <param name="Memory">Memory used</param>
+/// <param name="Storage">The data folder and what is in it</param>
+public sealed record ServerStatusReport(
+    string Version,
+    string Runtime,
+    string Os,
+    string Architecture,
+    bool NativeAot,
+    DateTime StartedAt,
+    double UptimeSeconds,
+    int Processors,
+    ServerCpu Cpu,
+    ServerMemory Memory,
+    ServerStorage Storage);
+
+/// <summary>Processor time of the server process</summary>
+/// <param name="TotalSeconds">Processor seconds used since the start (all threads)</param>
+/// <param name="AveragePercent">Average since the start, in percent of all processors</param>
+/// <param name="RecentPercent">Average since the previous request of this endpoint (at most an hour ago), in percent of all processors; null on the first request</param>
+/// <param name="RecentSeconds">The length of that interval in seconds; null with <paramref name="RecentPercent"/></param>
+public sealed record ServerCpu(double TotalSeconds, double AveragePercent, double? RecentPercent, double? RecentSeconds);
+
+/// <summary>Memory of the server process</summary>
+/// <param name="WorkingSetBytes">RAM the process occupies now (resident set: managed heap, native heap, code, mapped files)</param>
+/// <param name="PeakWorkingSetBytes">The largest working set since the start (0 where the platform does not report it)</param>
+/// <param name="ManagedHeapBytes">Live objects on the .NET heap</param>
+/// <param name="ManagedCommittedBytes">Memory the .NET garbage collector holds from the operating system (live objects and free space it keeps)</param>
+/// <param name="SqliteBytes">Memory SQLite holds (page caches of the database connections)</param>
+/// <param name="AvailableBytes">The memory the process may use: the container's limit, else the machine's RAM</param>
+/// <param name="Threads">Threads of the process</param>
+/// <param name="Trims">How often the server gave memory back since the start (idle trim, StripWolf:IdleTrimSeconds, and "Free memory now")</param>
+/// <param name="LastTrimAt">When it last did (UTC), null before the first time</param>
+/// <param name="WorkingSetAfterTrimBytes">The working set right after that, the server's floor; null before the first time</param>
+/// <param name="IdleTrimSeconds">The idle delay after which memory is given back (0: off)</param>
+public sealed record ServerMemory(
+    long WorkingSetBytes,
+    long PeakWorkingSetBytes,
+    long ManagedHeapBytes,
+    long ManagedCommittedBytes,
+    long SqliteBytes,
+    long AvailableBytes,
+    int Threads,
+    int Trims,
+    DateTime? LastTrimAt,
+    long? WorkingSetAfterTrimBytes,
+    int IdleTrimSeconds);
+
+/// <summary>Disk use of the data folder (StripWolf:DataPath)</summary>
+/// <param name="DataPath">The data folder as the server sees it (inside the container: <c>/data</c>)</param>
+/// <param name="DatabaseFile">The database file</param>
+/// <param name="DatabaseBytes">Size of the database file</param>
+/// <param name="DatabaseWalBytes">Size of its write-ahead log and shared-memory index (<c>-wal</c>, <c>-shm</c>), written back into the database regularly</param>
+/// <param name="ThumbnailsBytes">Generated covers (<c>thumbnails/</c>)</param>
+/// <param name="ThumbnailsFiles">Their number</param>
+/// <param name="PageCacheBytes">Rendered PDF pages (<c>cache/pages</c>)</param>
+/// <param name="PageCacheMaxBytes">Its limit (StripWolf:PageCacheMaxBytes)</param>
+/// <param name="ConvertedCacheBytes">CBZs made from PDFs, EPUBs and solid archives (<c>cache/converted</c>)</param>
+/// <param name="ConvertedCacheMaxBytes">Its limit (StripWolf:ConvertedCacheMaxBytes)</param>
+/// <param name="UploadsBytes">Uploads in progress (<c>uploads/</c>)</param>
+/// <param name="FreeBytes">Free space on the data folder's volume (0 when unknown)</param>
+/// <param name="TotalBytes">Size of that volume (0 when unknown)</param>
+/// <param name="MeasuredAt">When the folder sizes were measured (UTC; they are kept for a minute)</param>
+public sealed record ServerStorage(
+    string DataPath,
+    string DatabaseFile,
+    long DatabaseBytes,
+    long DatabaseWalBytes,
+    long ThumbnailsBytes,
+    int ThumbnailsFiles,
+    long PageCacheBytes,
+    long PageCacheMaxBytes,
+    long ConvertedCacheBytes,
+    long ConvertedCacheMaxBytes,
+    long UploadsBytes,
+    long FreeBytes,
+    long TotalBytes,
+    DateTime MeasuredAt);

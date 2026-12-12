@@ -1,6 +1,11 @@
 using System.Text;
-using StripWolf.Server.Core.Formats;
-using StripWolf.Server.Core.Library;
+using StripWolf.Server.Domain.Formats;
+using StripWolf.Server.Application.ComicFiles;
+using StripWolf.Server.Files.Formats;
+using StripWolf.Server.Domain.Naming;
+using StripWolf.Server.Domain.Artwork;
+using StripWolf.Server.Application.IO;
+using StripWolf.Server.Files.Library;
 
 namespace StripWolf.Server.Tests.Core;
 

@@ -1,5 +1,8 @@
-using StripWolf.Server.Core.Images;
-using StripWolf.Server.Core.Pdf;
+using StripWolf.Server.Application.Imaging;
+using StripWolf.Server.Files.Images;
+using StripWolf.Server.Imaging;
+using StripWolf.Server.Application.Pdf;
+using StripWolf.Server.Files.Pdf;
 
 namespace StripWolf.Server;
 
@@ -42,8 +45,8 @@ public static class SelfCheck
         var models = Path.Combine(AppContext.BaseDirectory, "ocr");
         try
         {
-            using var reader = new Core.Ocr.PageTextReader(Path.Combine(models, Ocr.OcrEngine.DetectionFile), Path.Combine(models, Ocr.OcrEngine.RecognitionFile), 1);
-            var blank = new Core.Barcodes.LuminanceImage(Enumerable.Repeat((byte)255, 256 * 256).ToArray(), 256, 256);
+            using var reader = new StripWolf.Server.Ocr.PageTextReader(Path.Combine(models, Ocr.OcrEngine.DetectionFile), Path.Combine(models, Ocr.OcrEngine.RecognitionFile), 1);
+            var blank = new Application.Imaging.LuminanceImage(Enumerable.Repeat((byte)255, 256 * 256).ToArray(), 256, 256);
             var lines = reader.Read(blank, out var times);
             Console.WriteLine($"OCR: ONNX Runtime and the models load, a blank page read in {times.Detection + times.Recognition} ms ({lines.Count} lines)");
             return 0;

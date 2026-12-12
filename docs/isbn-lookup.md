@@ -2,7 +2,8 @@
 
 Library option `lookupIsbnMetadata` (browser: "Fill in book details by ISBN (online)", **off** by default). Books with an ISBN
 (from ComicInfo.xml `GTIN`, EPUB metadata, the back-cover barcode or an edit) get their **empty** details filled from online
-catalogues. Code: `Core/Lookup/` (parsers, no network), `Server/IsbnLookup/` (HTTP, background task), `Data/Repositories/IsbnLookupRepository.cs`.
+catalogues. Code: `Domain/Lookup/` (book records, merge rules), `StripWolf.Server.Catalogues` (HTTP clients and parsers, behind the port
+`IBookCatalogues`), `Application/IsbnLookup/` (`IsbnLookupService`, the background task), `Persistence/Repositories/IsbnLookupRepository.cs`.
 
 It is off by default because it sends the library's ISBNs to third parties. Nothing else leaves the server: no file names, titles,
 user names or addresses; the User-Agent names the server (`StripWolf-Server/<version> (+https://github.com/dapplo/StripWolf-Server)`)
@@ -12,7 +13,7 @@ and, only when configured, a contact address.
 
 A national library knows its own country's books best, so which catalogues are asked, and in which order, depends on the ISBN's
 registration group (the digits after 978/979 that name a country or language area). They are asked one after the other until
-every value a book can get is known. Built in (`IsbnSourceGroups`, Core):
+every value a book can get is known. Built in (`IsbnSourceGroups`, Domain):
 
 | ISBN prefix | Area | Catalogues |
 |---|---|---|

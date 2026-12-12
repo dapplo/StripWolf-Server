@@ -1,0 +1,54 @@
+using StripWolf.Server.Domain.Formats;
+using StripWolf.Server.Domain.Metadata;
+
+namespace StripWolf.Server.Application.ComicFiles;
+
+/// <summary>
+/// Port to the comic files on disk: reading archives, PDFs and EPUBs, walking a library, hashing, detecting formats and writing
+/// CBZs. Implemented by the Files adapter; the application never touches an archive library directly.
+/// </summary>
+public interface IComicFiles
+{
+    /// <summary>Opens a book archive (CBZ, CBR, CB7, CBT, EPUB, standalone ACBF); <paramref name="format"/> skips the detection</summary>
+    IBookArchive Open(string path, ArchiveLimits? limits = null, BookFormat? format = null);
+
+    /// <summary>Reads the pages, their media types and sizes and the metadata of a book</summary>
+    BookAnalysis Analyze(string path, BookAnalysisOptions? options = null, CancellationToken cancellationToken = default);
+
+    /// <summary>Only the metadata (ComicInfo.xml or ACBF) of an opened archive</summary>
+    ComicInfo? ReadMetadata(IBookArchive archive, BookAnalysisOptions? options = null);
+
+    /// <summary>The format of a file by its first bytes, null when it is no book</summary>
+    DetectedBookFormat? DetectFormat(string path);
+
+    /// <summary>The image media type of a page by its first bytes (at most <see cref="SniffHeaderSize"/>)</summary>
+    string? SniffMediaType(ReadOnlySpan<byte> header);
+
+    /// <summary>How many leading bytes <see cref="SniffMediaType"/> needs at most</summary>
+    int SniffHeaderSize { get; }
+
+    /// <summary>The XXH128 hash of a file as 32 lowercase hex characters</summary>
+    string ComputeHash(string path, CancellationToken cancellationToken = default);
+
+    /// <inheritdoc cref="ComputeHash"/>
+    Task<string> ComputeHashAsync(string path, CancellationToken cancellationToken = default);
+
+    /// <summary>Walks a library root: the series folders and their books</summary>
+    LibraryScan Scan(string root, LibraryWalkerOptions options, CancellationToken cancellationToken = default);
+
+    /// <summary>Walks one folder of a library</summary>
+    LibraryScan ScanFolder(string root, string folder, bool recursive, LibraryWalkerOptions options, CancellationToken cancellationToken = default);
+
+    /// <summary>The artwork candidates (covers, posters) of a folder, null when the folder is gone</summary>
+    IReadOnlyList<ScannedArtwork>? ListArtwork(string directory, string root);
+
+    /// <summary>Copies the pages of a solid archive into a CBZ in one sequential pass</summary>
+    RepackResult Repack(IBookArchive archive, IReadOnlyList<RepackPage> pages, Stream output, RepackOptions options, Action<int>? progress,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>A ComicInfo.xml document</summary>
+    byte[] WriteComicInfo(ComicInfo info);
+
+    /// <summary>The ComicInfo fields an EPUB package's metadata fills</summary>
+    ComicInfo ToComicInfo(EpubMetadata metadata);
+}

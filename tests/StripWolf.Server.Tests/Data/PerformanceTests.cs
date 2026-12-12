@@ -1,8 +1,10 @@
+using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Persistence;
 using System.Diagnostics;
-using StripWolf.Server.Contracts.Komga.Search;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
-using StripWolf.Server.Data.Sql;
+using StripWolf.Server.Domain.Search;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
+using StripWolf.Server.Persistence.Sql;
 
 namespace StripWolf.Server.Tests.Data;
 

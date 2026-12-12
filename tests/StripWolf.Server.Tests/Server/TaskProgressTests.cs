@@ -29,7 +29,7 @@ public sealed class TaskProgressTests(ScannedServer server) : IClassFixture<Scan
     {
         using var admin = server.Admin();
         await server.WaitForIdleAsync();
-        (await admin.PostAsync($"/api/v1/libraries/{server.OtherLibraryId}/scan?deep=true", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{server.OtherLibraryId}/scan?deep=true", null, Ct)).EnsureSuccessStatusCode();
         await server.WaitForIdleAsync();
 
         using var response = await admin.GetAsync("/api/stripwolf/v1/tasks/progress", Ct);
@@ -46,7 +46,7 @@ public sealed class TaskProgressTests(ScannedServer server) : IClassFixture<Scan
         Assert.Equal("DONE", other["phase"]!.GetValue<string>());
         Assert.False(other["running"]!.GetValue<bool>());
 
-        var books = (await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/books?library_id={server.OtherLibraryId}&size=500", Ct)))["totalElements"]!.GetValue<int>();
+        var books = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books?library_id={server.OtherLibraryId}&size=500", Ct)))["totalElements"]!.GetValue<int>();
         Assert.True(books > 0);
         Assert.Equal(books, other["filesFound"]!.GetValue<int>());
         Assert.Equal(books, other["filesCompared"]!.GetValue<int>());
@@ -65,12 +65,12 @@ public sealed class TaskProgressTests(ScannedServer server) : IClassFixture<Scan
     {
         using var admin = server.Admin();
         await server.WaitForIdleAsync();
-        using var response = await admin.GetAsync("/sse/v1/events", HttpCompletionOption.ResponseHeadersRead, Ct);
+        using var response = await admin.GetAsync("/api/stripwolf/v1/events", HttpCompletionOption.ResponseHeadersRead, Ct);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(Ct));
 
         CoreTestFiles.WriteZip(Path.Combine(server.LibraryPath, "Alpha", "Alpha 009.cbz"), [("1.jpg", CoreTestFiles.Jpeg(300, 450))]);
-        (await admin.PostAsync($"/api/v1/libraries/{server.LibraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{server.LibraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         cts.CancelAfter(TimeSpan.FromSeconds(30));

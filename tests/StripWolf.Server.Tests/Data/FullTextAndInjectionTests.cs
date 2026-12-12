@@ -1,8 +1,10 @@
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Contracts.Komga.Search;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
-using StripWolf.Server.Data.Sql;
+using StripWolf.Server.Application.Persistence;
+using StripWolf.Server.StripWolfApi;
+using StripWolf.Server.Domain;
+using StripWolf.Server.Domain.Search;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
+using StripWolf.Server.Persistence.Sql;
 
 namespace StripWolf.Server.Tests.Data;
 
@@ -78,7 +80,7 @@ public sealed class FullTextAndInjectionTests
         Assert.Empty(await Find(db, "nothing-like-this"));
 
         // relevance is the default sort with full text
-        var relevance = await db.Series.SearchAsync(new SearchRequest(null, "asterix"), "u", LibraryAccess.All, PageRequest.Of(0, 20), Ct);
+        var relevance = (await db.Series.SearchAsync(new SearchRequest(null, "asterix"), "u", LibraryAccess.All, PageRequest.Of(0, 20), Ct)).ToDto(item => item);
         Assert.Equal(2, relevance.Content.Count);
         Assert.True(relevance.Sort.Sorted);
 
@@ -93,13 +95,13 @@ public sealed class FullTextAndInjectionTests
     {
         var (db, ids) = await SeedAsync();
         await using var __ = db;
-        await db.Metadata.PatchSeriesAsync(ids["Strip Wolf"], new SeriesMetadataUpdateDto { Title = "Lupus Comicus" }, LibraryAccess.All, Ct);
+        await db.Metadata.PatchSeriesAsync(ids["Strip Wolf"], new SeriesMetadataUpdate { Title = "Lupus Comicus" }, LibraryAccess.All, Ct);
         Assert.Equal(["Strip Wolf"], await Find(db, "lupus"));
         await db.Scan.ApplySeriesMetadataAsync(ids["Strip Wolf"], new SeriesMetadataInput { Publisher = "Rudel Verlag" }, Ct);
         Assert.Equal(["Strip Wolf"], await Find(db, "rudel"));
 
         var bookId = (await db.BookIdsAsync(ids["Strip Wolf"]))[0];
-        await db.Scan.ApplyBookMetadataAsync(bookId, new BookMetadataInput { Title = "Howling night", Authors = [new AuthorDto("Grimm", "writer")] }, Ct);
+        await db.Scan.ApplyBookMetadataAsync(bookId, new BookMetadataInput { Title = "Howling night", Authors = [new Author("Grimm", "writer")] }, Ct);
         var books = await db.Books.SearchAsync(new SearchRequest(null, "howl grimm"), "u", LibraryAccess.All, PageRequest.Of(0, 20), Ct);
         Assert.Equal([bookId], books.Content.Select(b => b.Id));
 

@@ -9,8 +9,8 @@ for guided reading. ACBF comes in two forms, and the server reads both:
 - **Standalone**: one `.acbf` file with every image embedded as base64 in its `data` section (`<binary id="…">`), pointed at as
   `#id`.
 
-Code: `Core/Metadata/AcbfParser.cs` (reading), `AcbfDocument.cs` (model and ComicInfo mapping), `AcbfPages.cs` (matching pages to
-images), `AcbfRewriter.cs` (copies with renamed images), `Core/Archives/AcbfBookArchive.cs` (a standalone document as an archive).
+Code: `Files/Metadata/AcbfParser.cs` (reading), `Domain/Metadata/AcbfDocument.cs` (model and ComicInfo mapping), `Files/Metadata/AcbfPages.cs` (matching pages to
+images), `Files/Metadata/AcbfRewriter.cs` (copies with renamed images), `Files/Archives/AcbfBookArchive.cs` (a standalone document as an archive).
 
 ## Reading
 

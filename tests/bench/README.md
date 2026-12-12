@@ -119,13 +119,13 @@ python3 bench.py --server stripwolf --bin /tmp/pub/StripWolf.Server --lib /var/t
 ```
 
 To compare with an older commit, check it out into a worktree (`git worktree add /tmp/sw-base <commit>`), publish it, and run the
-Python scripts against both binaries one after the other, never at the same time. ConvBench calls `StripWolf.Server.Core`
-directly, so for commits before "Keep pages and rendered PDF bitmaps off the large object heap" its PDF scenarios need the older
+Python scripts against both binaries one after the other, never at the same time. ConvBench calls `StripWolf.Server.Files` and
+`StripWolf.Server.Imaging` directly (`StripWolf.Server.Core` before the split into ports and adapters), so for commits before "Keep pages and rendered PDF bitmaps off the large object heap" its PDF scenarios need the older
 API (`PdfPageImage` held managed byte arrays then, and BGRA pixels were encoded with `EncodeBgraAsJpegAsync`).
 
 ## Barcode benchmark
 
-Detection rate, wrong reads and time per page of the back-cover barcode search (`StripWolf.Server.Core/Barcodes`) on generated
+Detection rate, wrong reads and time per page of the back-cover barcode search (`StripWolf.Server.Imaging/BackCoverBarcode.cs`) on generated
 back covers (`tests/Shared/TestBarcodes.cs`) at several decode sizes; the results are in `docs/benchmarks.md`, "Barcodes". Not
 part of the solution.
 
