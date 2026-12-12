@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Http.Features;
 namespace StripWolf.Server.StripWolfApi;
 
 /// <summary>
-/// <c>GET /sse/v1/events</c>: Komga's server-sent events (<c>text/event-stream</c>), authenticated like every endpoint. The events
+/// <c>GET /api/stripwolf/v1/events</c>: Komga's server-sent events (<c>text/event-stream</c>), authenticated like every endpoint. The events
 /// come from the <see cref="EventHub"/>; a comment line keeps an idle stream alive. See docs/komga-compatibility.md, "Server-sent events".
 /// </summary>
 public static class SseEndpoints

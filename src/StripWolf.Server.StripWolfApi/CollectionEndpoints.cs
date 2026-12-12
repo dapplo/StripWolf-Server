@@ -3,7 +3,7 @@ using StripWolf.Server.Contracts.Komga;
 
 namespace StripWolf.Server.StripWolfApi;
 
-/// <summary><c>/api/v1/collections</c> as Komga's SeriesCollectionController (Komga has no previous/next for collections)</summary>
+/// <summary><c>/api/stripwolf/v1/collections</c> as Komga's SeriesCollectionController (Komga has no previous/next for collections)</summary>
 public static class CollectionEndpoints
 {
     public static void Map(IEndpointRouteBuilder app)

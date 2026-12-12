@@ -22,12 +22,12 @@ const stopped = () => stopFile && require('node:fs').existsSync(stopFile);
   await page.fill('#login-email', email);
   await page.fill('#login-password', password);
   await Promise.all([
-    page.waitForResponse((r) => r.url().includes('/api/v2/users/me') && r.request().method() === 'GET'),
+    page.waitForResponse((r) => r.url().includes('/api/stripwolf/v1/users/me') && r.request().method() === 'GET'),
     page.click('button[type=submit]'),
   ]);
   await page.waitForURL((url) => !url.pathname.endsWith('/login'));
   const books = await page.evaluate(async (libraryId) => {
-    const response = await fetch(`api/v1/books?library_id=${libraryId}&media_status=READY&size=500&sort=metadata.title,asc`);
+    const response = await fetch(`api/stripwolf/v1/books?library_id=${libraryId}&media_status=READY&size=500&sort=metadata.title,asc`);
     return (await response.json()).content.filter((b) => b.media.pagesCount > 12 && b.media.mediaType === 'application/zip').map((b) => ({ id: b.id, pages: b.media.pagesCount }));
   }, libraryId);
   if (books.length === 0) throw new Error('no ready CBZ book with more than 12 pages in the library');

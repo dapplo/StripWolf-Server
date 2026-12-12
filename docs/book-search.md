@@ -1,8 +1,9 @@
 # Book search
 
 The browser's **Find books** page (`/books/search`, in the main navigation, for every user) finds books by file, metadata, ISBN,
-pages and flags, for example every book without an ISBN. It is a front end for `POST /api/v1/books/list`, Komga's book search,
-with the StripWolf book conditions below; any client (the StripWolf app, scripts) can send the same conditions.
+pages and flags, for example every book without an ISBN. It is a front end for `POST /api/stripwolf/v1/books/list`, Komga's book search
+with the StripWolf book conditions below; any client (the StripWolf app, scripts) can send the same conditions there. The Komga
+API (`POST /api/v1/books/list`) accepts only Komga's conditions and answers 400 for these.
 
 ## The page
 
@@ -24,7 +25,7 @@ with the StripWolf book conditions below; any client (the StripWolf app, scripts
 | `q` | `fullTextSearch` | words |
 | `library` | `libraryId` `is` | a library id |
 | `title`, `file`, `path`, `author` | `title`, `fileName`, `filePath`, `authorName` `contains` | text |
-| `publisher` | `publisher` `is` | from `GET /api/v1/publishers` |
+| `publisher` | `publisher` `is` | from `GET /api/stripwolf/v1/publishers` |
 | `isbn` | `isbn` `isNotNull` / `isNull` | `yes`, `no` |
 | `isbnSource`, `barcode`, `format`, `status`, `read` | `isbnSource`, `barcode`, `fileFormat`, `mediaStatus`, `readStatus` `is` | see below |
 | `comicInfo`, `manga`, `bw`, `solid`, `converted`, `uploaded`, `double`, `deleted` | the boolean condition (`bw`: `blackAndWhite`, `double`: `doublePage`) | `yes`, `no` |
@@ -59,7 +60,7 @@ Books only (400 for series, as Komga answers 400 for any of them). `greaterThan`
 Also for books (series only in Komga): `publisher` and `language` (`is`, `isNot`, case-insensitive) match the book's series.
 
 ```json
-POST /api/v1/books/list?sort=series,asc&sort=metadata.numberSort,asc
+POST /api/stripwolf/v1/books/list?sort=series,asc&sort=metadata.numberSort,asc
 {"condition":{"allOf":[
   {"deleted":{"operator":"isFalse"}},
   {"isbn":{"operator":"isNull"}},

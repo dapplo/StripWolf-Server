@@ -4,7 +4,7 @@ using StripWolf.Server.Contracts.Komga;
 namespace StripWolf.Server.StripWolfApi;
 
 /// <summary>
-/// Komga's ReferentialV1Controller (filter values) and <c>GET /api/v2/authors</c>. <c>library_id</c> may repeat; it narrows the
+/// Komga's ReferentialV1Controller (filter values) and <c>GET /api/stripwolf/v1/authors</c>. <c>library_id</c> may repeat; it narrows the
 /// caller's access and never widens it. <c>collection_id</c>, <c>series_id</c> and <c>readlist_id</c> take one id (the first one).
 /// </summary>
 public static class ReferentialEndpoints

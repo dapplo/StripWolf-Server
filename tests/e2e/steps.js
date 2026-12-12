@@ -6,9 +6,9 @@ const EXPECTED_BOOKS = 22; // 19 generated CBZ + CBR + CB7 + a PDF without pages
 const state0 = {};
 
 // The client asks GET /api/stripwolf/v1/users/me on start to learn whether it is signed in: 401 is the documented "no" answer
-allow(401, /^\/api\/v2\/users\/me$/);
+allow(401, /^\/api\/stripwolf\/v1\/users\/me$/);
 // Komga answers 404 when a book has no previous or next book in its series (first and last book); the book page asks both
-allow(404, /^\/api\/v1\/books\/[^/]+\/(previous|next)$/);
+allow(404, /^\/api\/stripwolf\/v1\/books\/[^/]+\/(previous|next)$/);
 
 step('claim', async (state) => {
   const page = state.page = await newPage(state.browser, 'admin');
@@ -29,7 +29,7 @@ step('sign-out-and-in', async (state) => {
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await page.waitForURL('**/login**');
   // a wrong password is answered 401 and shown, without a browser login prompt
-  const undo = allow(401, /^\/api\/v2\/users\/me/);
+  const undo = allow(401, /^\/api\/stripwolf\/v1\/users\/me/);
   await page.fill('#login-email', admin.email);
   await page.fill('#login-password', 'wrong-password');
   await page.click('button[type=submit]');
@@ -1190,7 +1190,7 @@ step('browser-sign-in-code', async (state) => {
 
   // "Sign out everywhere" ends every session, the tablet's and the phone's too (covers the phone's open home page still asks for
   // answer 401 until it is back on the sign-in page)
-  const undoCovers = allow(401, /^\/api\/v1\/(books|series)\/[^/]+\/thumbnail(\?v=\w+)?$/);
+  const undoCovers = allow(401, /^\/api\/stripwolf\/v1\/(books|series)\/[^/]+\/thumbnail(\?v=\w+)?$/);
   await page.getByTestId('sign-out-everywhere').getByRole('button', { name: 'Sign out everywhere' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Sign out everywhere' }).click();
   await page.waitForURL('**/login**');
@@ -1254,7 +1254,7 @@ step('restricted-user', async (state) => {
   assert.deepEqual(libs, ['Kids']);
   const kites = state.kitesBooks[0];
   const undo = allow(404, new RegExp(`^/api/stripwolf/v1/books/${kites.id}`));
-  const undo403 = allow(403, /^\/api\/v2\/users$/);
+  const undo403 = allow(403, /^\/api\/stripwolf\/v1\/users$/);
   assert.equal((await api(kidPage, 'GET', `/api/stripwolf/v1/books/${kites.id}`)).status, 404);
   assert.equal((await api(kidPage, 'GET', `/api/stripwolf/v1/books/${kites.id}/pages/1`)).status, 404);
   assert.equal((await api(kidPage, 'GET', '/api/stripwolf/v1/users')).status, 403);
@@ -2202,7 +2202,7 @@ step('sign-out', async (state) => {
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await page.waitForURL('**/login**');
   // the session is gone on the server, too
-  const undo = allow(401, /^\/api\/v1\/libraries$/);
+  const undo = allow(401, /^\/api\/stripwolf\/v1\/libraries$/);
   assert.equal((await api(page, 'GET', '/api/stripwolf/v1/libraries')).status, 401);
   undo();
 });

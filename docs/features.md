@@ -163,7 +163,7 @@ the next cover file or the generated cover. "Refresh metadata" reads the files a
 covers only.
 
 **Live updates.** What a scan finds shows up in open browser tabs without reloading: the server pushes Komga's server-sent
-events (`/sse/v1/events`), and the library grid, home shelves, series and book pages load again within seconds (at most every
+events (`/api/stripwolf/v1/events`), and the library grid, home shelves, series and book pages load again within seconds (at most every
 five seconds while a scan keeps changing things); admins see the number of running background tasks next to "Manage libraries".
 
 **Library cards.** "Manage libraries" shows each library as a card: first its totals as four tiles (**series**, **books**,
@@ -520,19 +520,21 @@ works once and for 5 minutes (`PairingMinutes`). The page warns when the address
 
 ## For API clients
 
-The **Komga-compatible API** (`/api/v1/...`, `/api/v2/users/...`) uses Komga's field names, paging and sorting, search
-conditions and status codes, so Komga clients work against it. Authentication is an `X-API-Key` header, HTTP Basic, or the
-browser's session cookie. The deliberate differences and additions (ComicInfo details, page types, solid and content-kind flags,
-writable libraries, the extra roles) are listed in [komga-compatibility.md](komga-compatibility.md); sign-in in
-[api-auth.md](api-auth.md).
+The **Komga API** (`/api/v1/...`, `/api/v2/...`) is strictly Komga: Komga's field names, paging and sorting, search conditions
+and status codes, and nothing more, so Komga clients work against it. Authentication is an `X-API-Key` header, HTTP Basic, or the
+browser's session cookie. The remaining deliberate differences are listed in [komga-compatibility.md](komga-compatibility.md);
+sign-in in [api-auth.md](api-auth.md).
 
-The **StripWolf extensions** under `/api/stripwolf/v1/` are for fewer round trips: a capabilities document, an incremental
-`sync` (all changes since a cursor), a whole library's series in one response, many covers in one request, batched read progress,
-resumable uploads, CBZ downloads and conversions, pairing, and the admin views for conversions and ignored files. Wire formats and
-examples: [stripwolf-api.md](stripwolf-api.md).
+The **StripWolf API** under `/api/stripwolf/v1/` is complete on its own and is what the browser uses (and the StripWolf app
+should use): every Komga endpoint again, with the StripWolf additions (ComicInfo details, page types, solid and content-kind
+flags, writable libraries, the extra roles and book search conditions), plus endpoints for fewer round trips: a capabilities
+document, an incremental `sync` (all changes since a cursor), a whole library's series in one response, many covers in one
+request, batched read progress, resumable uploads, CBZ downloads and conversions, pairing, and the admin views for conversions and
+ignored files. Wire formats and examples: [stripwolf-api.md](stripwolf-api.md).
 
-**Server-sent events** (`GET /sse/v1/events`) tell clients what changed, with Komga's event names and payloads, filtered by what
-each user may see: [komga-compatibility.md](komga-compatibility.md#server-sent-events).
+**Server-sent events** (`GET /api/stripwolf/v1/events`, and Komga's `GET /sse/v1/events` without the StripWolf events) tell
+clients what changed, with Komga's event names and payloads, filtered by what each user may see:
+[komga-compatibility.md](komga-compatibility.md#server-sent-events).
 
 ## Running it
 

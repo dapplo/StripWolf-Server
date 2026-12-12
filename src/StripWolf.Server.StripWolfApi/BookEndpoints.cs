@@ -5,7 +5,7 @@ using Microsoft.Net.Http.Headers;
 
 namespace StripWolf.Server.StripWolfApi;
 
-/// <summary><c>/api/v1/books</c> as Komga's BookController: lists, details, pages, file download, read progress</summary>
+/// <summary><c>/api/stripwolf/v1/books</c> as Komga's BookController: lists, details, pages, file download, read progress</summary>
 public static class BookEndpoints
 {
     public static void Map(IEndpointRouteBuilder app)

@@ -3,7 +3,7 @@ using StripWolf.Server.Contracts.Komga;
 
 namespace StripWolf.Server.StripWolfApi;
 
-/// <summary><c>/api/v1/readlists</c> as Komga's ReadListController</summary>
+/// <summary><c>/api/stripwolf/v1/readlists</c> as Komga's ReadListController</summary>
 public static class ReadListEndpoints
 {
     public static void Map(IEndpointRouteBuilder app)

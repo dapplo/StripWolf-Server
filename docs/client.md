@@ -1,7 +1,7 @@
 # Browser client
 
 `src/StripWolf.Server.Client` is the browser UI: a Blazor WebAssembly app that the host serves as static files.
-It talks to the server only through HTTP, using the DTOs from `StripWolf.Server.Contracts` and the
+It talks to the server only through HTTP and only to the StripWolf API (`/api/stripwolf/v1/...`, `docs/stripwolf-api.md`), using the DTOs from `StripWolf.Server.Contracts` and the
 source-generated `KomgaJsonContext` / `StripWolfJsonContext` (no reflection-based JSON).
 
 ## Structure
@@ -20,13 +20,13 @@ Tests live in `tests/StripWolf.Server.Tests/Client/`.
 
 ## Authentication
 
-- `GET /api/v1/claim` decides whether the first-run claim page is shown; `POST /api/v1/claim` creates the admin.
-- Sign-in is `GET /api/v2/users/me?remember-me=true` with Basic credentials once; the server answers with a
+- `GET /api/stripwolf/v1/claim` decides whether the first-run claim page is shown; `POST /api/stripwolf/v1/claim` creates the admin.
+- Sign-in is `GET /api/stripwolf/v1/users/me?remember-me=true` with Basic credentials once; the server answers with a
   session cookie. The password is never stored. Afterwards every request (and every image) authenticates with the cookie.
 - Every request carries `X-Requested-With: XMLHttpRequest`, so the server must answer 401 without a
   `WWW-Authenticate: Basic` header (no browser password prompt) and can use the header as CSRF protection.
 - A 401 on any call sends the user to `/login?returnUrl=...`; 429 shows the `Retry-After` delay.
-- Sign-out is `POST /api/logout`.
+- Sign-out is `POST /api/stripwolf/v1/logout`.
 - `localStorage` only holds the theme and reader preferences (`sw.theme`, `sw.reader.defaults`, `sw.reader.series.{id}`).
 
 ## Plain HTTP on a host name
@@ -60,22 +60,23 @@ To make that work:
   which CSP allows.
 - No `MarkupString` on server data; external links are limited to `http`/`https` and open with `rel="noopener noreferrer"`.
 
-## Routes beyond the documented Komga subset
+## Routes beyond Komga's
 
-Besides the routes in `komga-compatibility.md` the client uses:
+All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints (`docs/stripwolf-api.md`, "Komga endpoints under
+/api/stripwolf/v1") the client uses:
 
-- `GET /api/v1/books/{id}/pages/{n}/thumbnail` (reader thumbnail strip)
-- `GET /api/v1/books/{id}/pages/{n}?convert=jpeg` for pages browsers cannot show; `retry=N` is a cache-buster that must be ignored
-- `GET /api/v1/books/{id}/next|previous` and `GET /api/v1/readlists/{id}/books/{bookId}/next|previous` (404 at the ends)
-- `GET /api/v1/tags/series`, `/api/v1/genres`, `/api/v1/publishers`, `/api/v1/languages`, `/api/v1/age-ratings` (with `library_id`)
+- `GET /api/stripwolf/v1/books/{id}/pages/{n}/thumbnail` (reader thumbnail strip)
+- `GET /api/stripwolf/v1/books/{id}/pages/{n}?convert=jpeg` for pages browsers cannot show; `retry=N` is a cache-buster that must be ignored
+- `GET /api/stripwolf/v1/books/{id}/next|previous` and `GET /api/stripwolf/v1/readlists/{id}/books/{bookId}/next|previous` (404 at the ends)
+- `GET /api/stripwolf/v1/tags/series`, `genres`, `publishers`, `languages`, `age-ratings` (with `library_id`)
 - `unpaged=true` on series books, collections, read lists and their content; `search=` on collections and read lists
-- `POST /api/v1/libraries/{id}/scan?deep=true`
-- `GET /api/stripwolf/v1/capabilities` (optional, 404 is fine; `uploads` decides which libraries the upload page offers)
+- `POST /api/stripwolf/v1/libraries/{id}/scan?deep=true`
+- `GET /api/stripwolf/v1/capabilities` (`uploads` decides which libraries the upload page offers)
 - The upload routes under `/api/stripwolf/v1/` (`docs/stripwolf-api.md`, "Uploads")
 - `metadata.comicInfo`, the page fields `type`, `doublePage`, `bookmark` and the book search conditions `character`, `team`,
-  `location` (StripWolf additions; against Komga they are absent and the features stay hidden)
-- The "Find books" page (`/books/search`, `docs/book-search.md`) sends the StripWolf book conditions to `POST /api/v1/books/list`
-- `GET /sse/v1/events` (Komga's server-sent events), read by `wwwroot/js/events.js` with `fetch` (so it carries
+  `location` (StripWolf additions; when they are absent the features stay hidden)
+- The "Find books" page (`/books/search`, `docs/book-search.md`) sends the StripWolf book conditions to `POST /api/stripwolf/v1/books/list`
+- `GET /api/stripwolf/v1/events` (Komga's server-sent events plus the StripWolf events), read by `wwwroot/js/events.js` with `fetch` (so it carries
   `X-Requested-With`) and handed to `Services/LiveUpdates.cs` in batches. The script reconnects with backoff (1 s doubling to
   60 s), stops on 401/403 until the next sign-in and closes the stream after the tab has been hidden for a minute. `LiveUpdates`
   hands the changes to the pages at most once a second, and at most every five seconds while changes keep coming (a scan);
@@ -85,8 +86,8 @@ Besides the routes in `komga-compatibility.md` the client uses:
   (`TaskQueueStatus`), or the percentage of a running scan (`StripWolfScanProgress`, a StripWolf event; the "Manage libraries"
   page shows the whole progress per library with `Components/ScanProgressPanel.razor` and loads `GET
   /api/stripwolf/v1/tasks/progress` when it opens). Cover URLs get `?v=N` after an event about that book or series, so a cover generated after its card
-  appeared is fetched again; the server ignores the parameter. Against Komga (which sends every event to everyone) the same code works.
-- `PATCH /api/v1/books/{id}/read-progress` is also sent with `fetch(..., { keepalive: true })` when the tab closes
+  appeared is fetched again; the server ignores the parameter. The same code would work with Komga's stream, which sends every event to everyone.
+- `PATCH /api/stripwolf/v1/books/{id}/read-progress` is also sent with `fetch(..., { keepalive: true })` when the tab closes
 - Deep links need an SPA fallback to `index.html` for every non-API path
 - `media.contentKind` and the routes of `docs/stripwolf-api.md`, "CBZ from PDF and EPUB": the book page names the format
   ("PDF (comic)", "PDF (text)", "EPUB (comic)", "Book (text)"), opens READY PDFs and EPUBs in the reader like archives, says
@@ -94,8 +95,8 @@ Besides the routes in `komga-compatibility.md` the client uses:
   every 2 s until `ready`, then a plain link to `file?format=cbz`); the library editor sets `convertToCbz`, the write folder
   `writePath` (a text field under the root, cleared with an empty value), "Root is writable" (`writable`), a line saying where
   the CBZs will be stored (`Text.ConvertPlace`: the write folder, the root, or the server's cache only),
-`convertTextBooks` and `convertSolidArchives`. The library card shows a "Write folder" chip and the same place in its conversion line. Against Komga the fields are
-  absent: PDFs and EPUBs behave as before.
+`convertTextBooks` and `convertSolidArchives`. The library card shows a "Write folder" chip and the same place in its conversion line. When the fields are
+  absent, PDFs and EPUBs behave as before.
 - `media.solid`: the book page's format line says "Solid archive" with the conversion state from `GET .../conversion` instead of
   the media status ("Solid archive (converted)", "(waiting for conversion)", "(converting)", "(not converted)"), and offers
   "Download as CBZ" like for PDFs; the "Conversions" admin page labels each job and failure with its `source` ("PDF", "EPUB",
@@ -141,7 +142,7 @@ Besides the routes in `komga-compatibility.md` the client uses:
 
 ## ComicInfo in the client
 
-- The reader uses each page's `type`, `doublePage` and `bookmark` (`GET /api/v1/books/{id}/pages`, see `docs/comicinfo.md`):
+- The reader uses each page's `type`, `doublePage` and `bookmark` (`GET /api/stripwolf/v1/books/{id}/pages`, see `docs/comicinfo.md`):
   pages typed `Deleted` are always skipped (they stay in the page numbering, the slider and the URL), pages typed
   `Advertisement` with the setting "Skip advertisements" (off by default, saved per series); a book whose pages would all be
   skipped shows them all. In double-page mode a declared double page stands alone, otherwise a landscape page does. Bookmarks
@@ -165,7 +166,7 @@ upload is active, leaving the site asks for confirmation (`beforeunload`). Names
 empty file, `maxFileBytes`) only save a pointless upload; the server checks everything again.
 
 The book page keeps two different things apart: "Edit details" (admins: the metadata editor) and "Replace with another file…"
-(`/upload?replace={id}`, one file, confirmed first), plus "Delete file" (confirmed) when `GET /api/stripwolf/v1/books/{id}/file`
+(`/upload?replace={id}`, one file, confirmed first), plus "Delete file" (confirmed) when `GET /api/stripwolf/v1/books/{id}/file-state`
 allows them. Replacing never overwrites or deletes a file: the confirm dialog and the upload page say in one message, for every
 library, that the original is only hidden, that the new file takes its place in the series with its details and read progress,
 and that deleting the new file brings the original back. The upload page in replace mode offers the writable libraries the user

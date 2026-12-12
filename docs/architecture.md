@@ -1,18 +1,74 @@
 # Architecture
 
-StripWolf Server serves a comic collection to the StripWolf client (through a Komga-compatible REST API plus faster StripWolf-specific endpoints) and to the browser (a Blazor WebAssembly reader). Goals, in this order: **secure, fast, small**.
+StripWolf Server serves a comic collection to Komga clients (through a Komga-compatible REST API), to the StripWolf app and to
+the browser (a Blazor WebAssembly reader), both through the StripWolf API. Goals, in this order: **secure, fast, small**.
 
 ## Projects
 
-| Project | Role | Depends on |
+The server is a hexagon (ports and adapters), as in [dapplo/Lernkicker](https://github.com/dapplo/Lernkicker): the domain and
+the use cases in the middle, everything that touches a database, a file, a library or HTTP in an adapter around them.
+Dependencies point inwards only; `tests/StripWolf.Server.Tests/ArchitectureTests.cs` checks every project's references.
+
+| Project | Role | May reference (of ours) |
 |---|---|---|
-| `StripWolf.Server.Contracts` | JSON DTOs: Komga-compatible (`Komga/`) and StripWolf extensions (`StripWolf/`), with their source-generated `JsonSerializerContext` | nothing |
-| `StripWolf.Server.Core` | Comic handling without storage or HTTP: archive readers, ComicInfo.xml (read and write), media-type detection, natural page sorting, image conversion and thumbnails (ImageSharp), PDF (`Pdf/`, PDFium) and EPUB (`Epub/`) reading, file hashing | nothing |
-| `StripWolf.Server.Persistence` | SQLite: migrations, repositories, search-condition to SQL translation, ids | Contracts |
-| `StripWolf.Server` | Host and composition root: Minimal API endpoints, authentication, scanner and background tasks, serves the client | all of the above, ServiceDefaults |
-| `StripWolf.Server.Client` | Blazor WebAssembly UI: browse, read, administer | Contracts |
+| `StripWolf.Server.Domain` | Read models, enums, constants and rules of the catalogue: books, series, libraries, users, lists, search conditions, file-name rules (`Naming/`), local artwork rules (`Artwork/`) | nothing (BCL only) |
+| `StripWolf.Server.Application` | Use cases and policies: scanning and the task worker (`Scanning/`), conversion, barcodes, ISBN lookup, OCR orchestration, reading and the page and converted caches (`Reading/`), security (API keys, sessions, pairing, passwords), uploads, configuration (`StripWolfOptions`), `ServiceException` (with `ServiceError`, the HTTP status codes the adapters answer with), `ServerVersion`. Also declares the ports (below). No ASP.NET Core, no SQLite, no third-party library | Domain (plus `System.IO.Hashing`) |
+| `StripWolf.Server.Persistence` | Driven adapter: SQLite through `Microsoft.Data.Sqlite`, migrations, hand-written SQL, the repositories, search conditions to SQL, ids | Application, Domain |
+| `StripWolf.Server.Files` | Driven adapter: comic files. Archive readers (ZIP, RAR, 7z, TAR with SharpCompress; ACBF), the CBZ repacker, ComicInfo.xml and ACBF parsing and writing, EPUB, PDF (`Pdf/`, PDFium), format detection, image headers, hashing, the library walker | Application, Domain |
+| `StripWolf.Server.Imaging` | Driven adapter: image decoding, conversion and thumbnails (ImageSharp), the back-cover barcode reader (ZXing.Net) | Application, Domain |
+| `StripWolf.Server.Ocr` | Driven adapter: the ONNX Runtime text recognition (RapidOCR models), `docs/ocr.md` | Application, Domain |
+| `StripWolf.Server.Catalogues` | Driven adapter: the HTTP clients and parsers of the online ISBN catalogues, `docs/isbn-lookup.md` | Application, Domain |
+| `StripWolf.Server.Web` | HTTP plumbing both APIs share: the authentication handler and policies, the Komga/Spring error body (`Infrastructure/ApiErrors.cs`), security, cache and activity middleware, `PageService` (page and file responses), the multipart upload body, the event hub behind the server-sent events (`Events/`), the search request parser, request helpers | Application, Domain |
+| `StripWolf.Server.KomgaApi` | Driving adapter: the Komga API (`/api/v1`, `/api/v2`, `/sse/v1/events`, `/api/logout`), strictly Komga's endpoints and fields (`docs/komga-compatibility.md`). Its own Komga DTOs (`Dtos/`) and JSON context (`Json/`), mapped from the domain by `Endpoints/KomgaMapper.cs` (Riok.Mapperly, source-generated) | Web, Application, Domain (not Contracts) |
+| `StripWolf.Server.StripWolfApi` | Driving adapter: the StripWolf API, every route under `/api/stripwolf/v1` (`docs/stripwolf-api.md`): all of Komga's endpoints again plus the StripWolf extras. DTOs from Contracts, mapped by `ContractMapper.cs` (Mapperly) | Web, Contracts, Application, Domain |
+| `StripWolf.Server.Contracts` | Wire DTOs of the StripWolf API (`Komga/`: Komga's DTOs with the StripWolf fields; `StripWolf/`: the extras), with their source-generated `JsonSerializerContext`; shared by the StripWolf API and the browser client | nothing |
+| `StripWolf.Server.Client` | Blazor WebAssembly UI: browse, read, administer. Calls only `/api/stripwolf/v1` | Contracts |
+| `StripWolf.Server` | Host and composition root (`Composition.cs`): wires the ports to their adapters, maps both APIs, serves the client, `--self-check` | everything above, ServiceDefaults |
 | `StripWolf.Server.ServiceDefaults` | Aspire defaults: OpenTelemetry (only when an OTLP endpoint is set), health checks | nothing |
 | `StripWolf.Server.AppHost` | Aspire app host for local development (dashboard) | launches the server |
+
+The two API adapters never reference each other, and no driven adapter references another adapter. File paths in this document
+are relative to the folder of the project that holds them (`src/<project>/`).
+
+### Ports
+
+The use cases reach everything outside through interfaces declared in `StripWolf.Server.Application`:
+
+| Port | Purpose | Implemented in |
+|---|---|---|
+| `I*Repository` (`Persistence/`: `ILibraryRepository`, `ISeriesRepository`, `IBookRepository`, `IReadProgressRepository`, `IUserRepository`, `IThumbnailRepository`, `ISyncRepository`, `IUploadRepository`, `IConversionRepository`, `IBarcodeRepository`, `IOcrRepository`, `IIsbnLookupRepository`, `IDuplicateRepository`, `IPairingRepository`, `IChangeFeedRepository`, ...) | storage | Persistence (`Repositories/`) |
+| `IDatabaseMaintenance` | shrink memory, checkpoints, sizes | Persistence (`Database`) |
+| `IComicFiles` (with `IBookArchive`) | open, analyze, hash, repack and write comic files, walk library folders | Files (`ComicFiles`) |
+| `IPdfRenderer` | PDF page count, page sizes, rendering | Files (`Pdf/PdfService.cs`, PDFium) |
+| `IImageProcessor` | decode, convert, thumbnails, mosaics, luminance | Imaging (`ImageService`, ImageSharp) |
+| `IBarcodeReader` | EAN-13 on a back cover | Imaging (`BarcodeReader`, `BackCoverBarcode.cs`, ZXing.Net) |
+| `ITextRecognition`, `ITextReader` | text lines of a page image | Ocr (`OcrEngine`, `PageTextReader`, ONNX Runtime) |
+| `IBookCatalogues` | book records by ISBN from online catalogues | Catalogues (`CatalogueClient`) |
+| `IUploadBody` | the body of an upload request | Web (`Uploads/MultipartUpload.cs`, `HttpUploadBody`) |
+
+Web declares one port of its own, `IStripWolfEventFormat` (the StripWolf-only server-sent events), which the StripWolf API
+implements, so the event hub needs no reference to the Contracts.
+
+### Composition
+
+`StripWolf.Server/Composition.cs` is the only place that knows every project: it reads `StripWolfOptions`, opens the database and
+registers each repository and port with its adapter, registers the use cases, the authentication scheme and the policies, and adds
+both JSON contexts. The pipeline maps the health endpoints, then the Komga API (`KomgaApi.Api.MapKomgaApi`), then the StripWolf
+API (`StripWolfApi.Api.MapStripWolfApi`), the client's static files, a JSON 404 for unknown `/api/...` paths and the client's
+`index.html` for every other path.
+
+### The two APIs
+
+- The **Komga API** is for Komga clients and stays exactly Komga: no StripWolf field, role, search condition or event leaks into
+  it (`tests/StripWolf.Server.Tests/Server/KomgaApiTests.cs`). What it does differently from Komga: `docs/komga-compatibility.md`.
+- The **StripWolf API** is complete on its own: everything the StripWolf app and the browser client need, Komga's endpoints
+  included, is under `/api/stripwolf/v1` with the StripWolf fields (`docs/stripwolf-api.md`). The browser client calls nothing
+  else.
+- **Follow-up in the StripWolf app**: the app ([dapplo/StripWolf](https://github.com/dapplo/StripWolf), `KomgaApiService.cs`)
+  still calls `/api/v1` and `/api/v2`. Plain Komga use keeps working there, but the StripWolf extras it reads from the Komga API
+  (`thumbnailId`, `metadata.comicInfo`, `isbnSource`, page types, `lastUsedDate`, the StripWolf roles and search conditions,
+  `StripWolfScanProgress`) are gone from it; the app has to switch to `/api/stripwolf/v1` for them, for example whenever
+  `GET /api/stripwolf/v1/capabilities` answers 200.
 
 The server is published with Native AOT into a chiseled `runtime-deps` image (no .NET runtime, no shell, non-root). See `CLAUDE.md` for the AOT rules.
 The same native build is also packed as a standalone download per platform (win-x64, linux-x64, linux-arm64, osx-arm64, osx-x64)
@@ -60,7 +116,7 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `PublicUrl` | unset | The address apps use to reach the server (`https://comics.example.org`): the default of pairing links and `publicUrl` of `capabilities`; unset: the address the browser used. Absolute http(s), no user info, query or fragment (an invalid value is logged and ignored) |
 | `PairingMinutes` | 5 | How long a pairing code works (1 to 60) |
 | `ServerName` | `StripWolf Server` | The name an app shows after pairing |
-| `EventStreamsPerUser`, `EventStreamsTotal` | 4, 64 | Open event streams (`GET /sse/v1/events`) per user and in total (429 beyond); see "Live updates" |
+| `EventStreamsPerUser`, `EventStreamsTotal` | 4, 64 | Open event streams (`GET /api/stripwolf/v1/events` and Komga's `GET /sse/v1/events`) per user and in total (429 beyond); see "Live updates" |
 | `IdleTrimSeconds` | 60 | Seconds without requests and background work after which the server gives memory back once (see "Memory"); 0 turns it off |
 | `IsbnLookup:Sources`, `GoogleBooksApiKey`, `ContactEmail`, `RequestIntervalMilliseconds`, `TimeoutSeconds`, `NotFoundRetryDays`, `FailedRetryHours` | DNB, Open Library, Google Books; unset; unset; 1100; 15; 30; 6 | The online catalogues of the ISBN lookup (library option `lookupIsbnMetadata`) and their limits, see `docs/isbn-lookup.md` |
 | `ForwardedHeaders:Enabled`, `KnownProxies`, `KnownNetworks` | off | Honour `X-Forwarded-For`/`-Proto` from these proxies (loopback is always trusted), for HTTPS termination in a reverse proxy |
@@ -72,7 +128,7 @@ Libraries are created through the API/UI (a name and a root folder inside the co
 Every library is **read-only** unless an admin gives it a place to write. The server never creates, changes, renames or deletes
 anything under a read-only root; that is the right mode for a collection managed elsewhere. A library can write in two places:
 
-- its **write folder** (`LibraryDto.writePath`, default none): an extension of the library outside its root. Uploads into the
+- its **write folder** (`writePath` of the StripWolf API's `LibraryDto`, default none): an extension of the library outside its root. Uploads into the
   library (replacements included) and the CBZs of `convertToCbz` are stored there, so a read-only root stays untouched. The scanner
   walks it as part of the library: a folder there with the same relative path as a folder of the root is **the same series** (its
   series url is the root's path, its books keep their real paths; a series only in the write folder has a url whose folder does not
@@ -80,7 +136,7 @@ anything under a read-only root; that is the right mode for a collection managed
   (see "PDF and EPUB"); the scanner never enters dot folders, so they never become books. The file watcher watches the root only:
   a change scan of a root folder also reads its half in the write folder, and files put into the write folder by hand are found by
   the next full scan. A missing write folder (an unmounted share) counts as an unreadable folder: its books are kept, never deleted.
-- its **root**, when the library is **writable** (`LibraryDto.writable`, default `false`): without a write folder, uploads and
+- its **root**, when the library is **writable** (`writable`, StripWolf API, default `false`): without a write folder, uploads and
   converted CBZs go into the root itself, and files there may be deleted (the Duplicates page).
 
 Recommended Docker layout:
@@ -137,7 +193,7 @@ metadata, read progress, collections and read lists; its pages and `?format=cbz`
 - **Authentication schemes**, all resolved by one handler:
   1. `X-API-Key` header.
   2. `Authorization: Basic` (Komga clients). Verified credentials are cached for a few minutes, keyed by an HMAC of the header with a per-process random key, so PBKDF2 does not run on every request.
-  3. Session cookie `stripwolf_session` for the browser (`HttpOnly`, `SameSite=Strict`, `Secure` when the request is HTTPS), issued when a Basic-authenticated request to `GET /api/v2/users/me` asks for it, removed by `POST /api/logout`. The value is a token signed with HMAC-SHA256 (no server-side session store) and bound to the user's security stamp and password hash, so a password change or `POST /api/stripwolf/v1/users/me/logout-everywhere` ends every session. Details and request examples: `docs/api-auth.md`.
+  3. Session cookie `stripwolf_session` for the browser (`HttpOnly`, `SameSite=Strict`, `Secure` when the request is HTTPS), issued when a Basic-authenticated request to `GET /api/stripwolf/v1/users/me` (or Komga's `GET /api/v2/users/me`) asks for it, removed by `POST /api/stripwolf/v1/logout` (or Komga's `POST /api/logout`). The value is a token signed with HMAC-SHA256 (no server-side session store) and bound to the user's security stamp and password hash, so a password change or `POST /api/stripwolf/v1/users/me/logout-everywhere` ends every session. Details and request examples: `docs/api-auth.md`.
 - **Pairing** (connecting the StripWolf app with a QR code, `docs/stripwolf-api.md`, "Pairing"): a signed-in user creates a
   one-time pairing (5 minutes, at most 3 unused per user); its long code (256 random bits) goes into the QR code, its short code
   (8 characters, 40 bits) can be typed. Only HMACs of both are stored, keyed with a key derived from `secret.key`. Redeeming it
@@ -155,9 +211,9 @@ metadata, read progress, collections and read lists; its pages and `?format=cbz`
 - **OIDC** will be added later as a fourth scheme; nothing else should assume passwords exist.
 - **Brute force**: failed logins are rate limited per client address (IPv6 per /64) and per account, in memory and bounded: 5 free attempts, then an exponential delay (at most 15 minutes per address, 1 minute per account). A blocked client gets 429 with `Retry-After` and its credentials are not checked. Unknown emails cost the same PBKDF2 work as wrong passwords.
 - **CSRF**: cookie-authenticated unsafe methods must carry the header `X-Requested-With: XMLHttpRequest`; API-key and Basic requests are not affected.
-- **Public endpoints** (everything else needs an authenticated user): `/health`, `/alive`, the static client files, `GET /api/v1/claim`, `POST /api/v1/claim` (only while no user exists), `POST /api/stripwolf/v1/pairing/redeem` and `POST /api/stripwolf/v1/pairing/sign-in` (a one-time pairing code; rate limited, see "Pairing" above).
+- **Public endpoints** (everything else needs an authenticated user): `/health`, `/alive`, the static client files, `GET` and `POST /api/stripwolf/v1/claim` and Komga's `GET` and `POST /api/v1/claim` (`POST` only while no user exists), `POST /api/stripwolf/v1/pairing/redeem` and `POST /api/stripwolf/v1/pairing/sign-in` (a one-time pairing code; rate limited, see "Pairing" above).
 - **Headers**: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy: same-origin` (only over HTTPS or to localhost/loopback, where browsers honour it), and a Content-Security-Policy that allows only same-origin scripts (plus `wasm-unsafe-eval` for Blazor), images from `self`/`blob:`/`data:`.
-- **Untrusted input**: library roots are canonicalized; a book path must stay under its library root; archive entry names are never used as file-system paths; entry counts, entry sizes and image dimensions are bounded. Uploaded file and series names are reduced to one sanitized path component (`Core/Library/FileNameSanitizer.cs`); the stored extension comes from the detected content, never from the client.
+- **Untrusted input**: library roots are canonicalized; a book path must stay under its library root; archive entry names are never used as file-system paths; entry counts, entry sizes and image dimensions are bounded. Uploaded file and series names are reduced to one sanitized path component (`Domain/Naming/FileNameSanitizer.cs`); the stored extension comes from the detected content, never from the client.
 
 ## Storage
 
@@ -172,7 +228,7 @@ read list and collection mosaics are 212 × 300 (Komga's ratio) and are cached u
 (`GET .../pages/{n}/thumbnail`) are made on request with their longest edge at 300 pixels, as Komga's (not cached on the server; the
 reader's strip shows them at 54 × 76 CSS pixels, so 300 is enough for screens up to 3x); uploaded posters are stored and served as
 uploaded; local artwork is stored as a cover made at the cover box (see "Local artwork"). **The cover box applies to covers generated from then on** (new or changed books, a deep scan, or "Analyze" of a
-library, series or book: `POST /api/v1/{libraries,series,books}/{id}/analyze`); stored covers are never remade on their own, so covers
+library, series or book: `POST /api/stripwolf/v1/{libraries,series,books}/{id}/analyze`, or the same under `/api/v1`); stored covers are never remade on their own, so covers
 of different sizes coexist. Nothing assumes a stored cover has the configured size: covers are served as stored with their own ETag,
 mosaics scale every tile into its cell, and clients only get width and height as layout hints.
 
@@ -184,13 +240,13 @@ As in Komga: each folder under a library root that directly contains book files 
 default title, and its books' titles and numbers, are read from the names: `docs/file-names.md`); each `.cbz/.zip/.cbr/.rar/.cb7/.7z/.cbt/.tar/.pdf/.epub` file is a **book**. Files directly in the root are one-shot series.
 
 1. **Scan** (cheap): walk the tree, compare path + size + modification time with the database, add/update/soft-delete series and books. An unchanged folder costs one indexed lookup per file and writes nothing (no renumbering, no aggregates, no change log rows); no file is opened. Every file is compared, so a folder whose time did not change is still checked (Komga's `scanForceModifiedTime` only dates the series by its newest file). A path the library does not know yet whose file has the size and modification time of a book whose file is gone (soft-deleted, or not yet noticed) is that book, moved or renamed: it keeps its id, read progress, metadata, thumbnails and list memberships and is not analyzed again (`ScanRepository.ScanSeriesAsync`, one lookup on the index `(library_id, file_size)` per new path; a rename or move within one file system keeps size and time, a copy whose original still exists is a new book). Which of Komga's library options have an effect: `docs/komga-compatibility.md`, "Library options".
-2. **Analyze** (per new or changed book, `ScanWorkers` books at a time): hash the file (XXH128, as Komga; one sequential read that leaves the file in the page cache, so analysis and cover do not read it from disk again), detect the real format by magic bytes, list the image entries in natural order, record page media types, whether a RAR/7z archive is solid, and dimensions (read by `Core/Images/ImageHeaders.cs` from the first 16 KiB of each JPEG, PNG, GIF, WebP, BMP or QOI page without ImageSharp and without exceptions; a JPEG whose frame header lies behind large EXIF, ICC or Photoshop segments has those skipped in the stream, not buffered; other formats such as TIFF, and headers the parser calls malformed, go to ImageSharp with the whole entry), read `ComicInfo.xml`, generate the cover thumbnail (a JPEG is decoded with the scaled IDCT at 1/2, 1/4 or 1/8 of its size and then resized). The series aggregates are refreshed once per series after the books are done.
-3. **Metadata**: ComicInfo fields fill book metadata (title, number, summary, release date, authors by role, tags, links, ISBN/GTIN) and series metadata (series title, publisher, age rating, language, genres, reading direction from `Manga`, total book count from `Count`), unless that field is locked by a manual edit. `SeriesGroup` feeds collections, `StoryArc`/`StoryArcNumber` and `AlternateSeries` feed read lists (as Komga). Every other ComicInfo element is kept too (read-only `metadata.comicInfo`), and the `Pages` list gives each page its types, double-page flag and bookmark; the cover is the first `FrontCover` page. The mapping of every element: `docs/comicinfo.md`.
+2. **Analyze** (per new or changed book, `ScanWorkers` books at a time): hash the file (XXH128, as Komga; one sequential read that leaves the file in the page cache, so analysis and cover do not read it from disk again), detect the real format by magic bytes, list the image entries in natural order, record page media types, whether a RAR/7z archive is solid, and dimensions (read by `Files/Images/ImageHeaders.cs` from the first 16 KiB of each JPEG, PNG, GIF, WebP, BMP or QOI page without ImageSharp and without exceptions; a JPEG whose frame header lies behind large EXIF, ICC or Photoshop segments has those skipped in the stream, not buffered; other formats such as TIFF, and headers the parser calls malformed, go to ImageSharp with the whole entry), read `ComicInfo.xml`, generate the cover thumbnail (a JPEG is decoded with the scaled IDCT at 1/2, 1/4 or 1/8 of its size and then resized). The series aggregates are refreshed once per series after the books are done.
+3. **Metadata**: ComicInfo fields fill book metadata (title, number, summary, release date, authors by role, tags, links, ISBN/GTIN) and series metadata (series title, publisher, age rating, language, genres, reading direction from `Manga`, total book count from `Count`), unless that field is locked by a manual edit. `SeriesGroup` feeds collections, `StoryArc`/`StoryArcNumber` and `AlternateSeries` feed read lists (as Komga). Every other ComicInfo element is kept too (read-only `metadata.comicInfo` in the StripWolf API), and the `Pages` list gives each page its types, double-page flag and bookmark; the cover is the first `FrontCover` page. The mapping of every element: `docs/comicinfo.md`.
 
 ### Local artwork
 
 With the library option `importLocalArtwork` (default `true`, as Komga) image files next to the books become `SIDECAR` thumbnails,
-by Komga's rules (`LocalArtworkProvider`, here `Core/Library/LocalArtworkFiles.cs`): extensions `png jpeg jpg tbn webp gif`; in a
+by Komga's rules (`LocalArtworkProvider`, here `Domain/Artwork/LocalArtworkFiles.cs`): extensions `png jpeg jpg tbn webp gif`; in a
 series folder `cover`, `default`, `folder`, `poster` and `series` belong to the series (not for one-shots: root files and the
 oneshots folder); a file whose name without extension is a book's name without extension, optionally followed by `-digits`
 (ignoring case), belongs to that book. The walker lists the candidates with size and time while it enumerates the folder anyway
@@ -225,7 +281,7 @@ scan, and the next scan stopped at the same book again). Hashing and analysis of
 artwork is logged and counted as a scan error; the folder is kept as it was and the rest of the scan, analysis included, goes on.
 Cover generation failures leave the book READY without a cover (logged).
 
-One background worker processes tasks from a bounded channel (a scan analyzes up to `ScanWorkers` books in parallel within its task); image work is limited by `ImageWorkers`, database writes go through the single writer. A scan runs at startup, on demand (`POST /api/v1/libraries/{id}/scan`), on each library's interval, and for the changed folders when the file watcher saw changes (see "Watching libraries").
+One background worker processes tasks from a bounded channel (a scan analyzes up to `ScanWorkers` books in parallel within its task); image work is limited by `ImageWorkers`, database writes go through the single writer. A scan runs at startup, on demand (`POST /api/stripwolf/v1/libraries/{id}/scan`, Komga's `POST /api/v1/libraries/{id}/scan`), on each library's interval, and for the changed folders when the file watcher saw changes (see "Watching libraries").
 
 ### Stopping and starting again
 
@@ -328,7 +384,7 @@ A scan or conversion must not make reading slow, also on a NAS with one or two c
   nothing there) and `BelowNormal` on Windows, so when the processor is busy the kernel runs requests first. Their I/O is in the lowest
   best-effort class (`ioprio_set`; only the BFQ I/O scheduler honours it). PDFium's thread keeps its own priority queue (readers
   first).
-- **Image slots with priority** (`Core/Threading/PriorityGate.cs`): background image work may hold at most `ImageWorkers` slots,
+- **Image slots with priority** (`Application/Threading/PriorityGate.cs`): background image work may hold at most `ImageWorkers` slots,
   requests (page thumbnails, converted pages, rendered PDF pages, mosaics) may use one more, and a waiting request gets the next free
   slot before any waiting cover or conversion. So a page thumbnail waits for at most one running image operation, never for a queue
   of covers.
@@ -380,12 +436,12 @@ and last seen; the admin navigation shows the number of entries that need a deci
 ### Barcodes
 
 Library option `importBarcodeIsbn` (Komga's name and default: on). Books without an ISBN get the one printed as an EAN-13 barcode
-on their back cover, read from the **last page only** (`Barcodes/BarcodeService.cs`, decoder `Core/Barcodes/BackCoverBarcode.cs`).
+on their back cover, read from the **last page only** (`Barcodes/BarcodeService.cs`, decoder `Imaging/BackCoverBarcode.cs`).
 
 - **Which books**: READY, not deleted, ignored or superseded, with pages, `book_metadata.isbn = ''` and `isbn_lock = 0`, and no
   `GTIN` in their ComicInfo. A book with an ISBN from anywhere (ComicInfo, EPUB, an edit) is never searched, and an ISBN found is
   written only if the book still has none and is not locked (`BarcodeRepository.SaveAsync`, one statement checks it). It is stored
-  as Komga does (`metadata.isbn`, normalized to ISBN-13) with `isbn_source = 'BARCODE'` (`metadata.isbnSource`, a StripWolf addition).
+  as Komga does (`metadata.isbn`, normalized to ISBN-13) with `isbn_source = 'BARCODE'` (`metadata.isbnSource`, StripWolf API only).
   An EAN-13 that is not an ISBN (prefix other than 978/979, for example a magazine) is recorded in `book_barcode.code` only.
 - **State per book** (`book_barcode`: file size and time at the search, reader version, result `FOUND`/`NONE`/`FAILED`, code, page,
   date): a book is pending when it has no row, its file changed since (size or time), or the result is not `FOUND` and
@@ -419,7 +475,7 @@ on their back cover, read from the **last page only** (`Barcodes/BarcodeService.
 ### ISBNs from imprint pages (OCR)
 
 Library option `importOcrIsbn` (off by default: processor time and memory). Books still without an ISBN after the barcode search
-get the one printed on their imprint page, read by text recognition (`Ocr/OcrService.cs`, `Core/Ocr/`): a `ReadIsbnTextTask` of
+get the one printed on their imprint page, read by text recognition (`Application/Ocr/OcrService.cs`, the engine in `StripWolf.Server.Ocr`): a `ReadIsbnTextTask` of
 the lowest tier, queued after the barcode search, one book at a time with the same rules for giving way, conversions and readers.
 A cheap text page test (`TextPage`, a small greyscale copy) picks the front and back pages that hold only text; only those are read
 by ONNX Runtime with RapidOCR's PP-OCRv6 models (detection, then recognition per line; models loaded for one run), and
@@ -429,8 +485,8 @@ result, page, line), `isbn_source = 'OCR'`. Pipeline, rules, memory and platform
 ### ISBN lookup
 
 Library option `lookupIsbnMetadata` (off by default: it sends ISBNs to third parties). Books with an ISBN get their empty details
-from the Deutsche Nationalbibliothek (SRU, MARC 21), Open Library and Google Books (`IsbnLookup/IsbnLookupService.cs`, parsers in
-`Core/Lookup/`): a `LookupIsbnTask` of the lowest tier after the barcode and OCR searches, network only, one book at a time, giving way to any
+from the Deutsche Nationalbibliothek (SRU, MARC 21), Open Library and Google Books (`Application/IsbnLookup/IsbnLookupService.cs`, HTTP clients and
+parsers in `StripWolf.Server.Catalogues`): a `LookupIsbnTask` of the lowest tier after the barcode and OCR searches, network only, one book at a time, giving way to any
 other task. Answers are cached per ISBN and catalogue, books are recorded with the ISBN they were looked up with; values from
 ComicInfo.xml, EPUB metadata and edits always win, locked fields are never touched. Rules, limits and configuration:
 `docs/isbn-lookup.md`.
@@ -461,7 +517,7 @@ deep scan for a result that only matters for books sharing some pages.
 
 ## Reading
 
-`GET /api/v1/books/{id}/pages` lists the pages with ComicInfo's page type, double-page flag and bookmark; page numbers always follow the archive (a page typed `Deleted` is listed and served; the browser reader skips it). `GET /api/v1/books/{id}/pages/{n}` streams one page straight from the archive entry (1-based, `zero_based=true` supported). `convert=jpeg|png` and the `Accept` header trigger conversion only when needed (e.g. TIFF for a browser). A small LRU keeps the last few archives open so consecutive pages do not reopen the file. Page thumbnails and book files (`/file`, with `Range`, `ETag`, `If-Range`) are streamed, never buffered whole.
+`GET /api/stripwolf/v1/books/{id}/pages` lists the pages with ComicInfo's page type, double-page flag and bookmark (Komga's `GET /api/v1/books/{id}/pages` without them); page numbers always follow the archive (a page typed `Deleted` is listed and served; the browser reader skips it). `GET .../books/{id}/pages/{n}` streams one page straight from the archive entry (1-based, `zero_based=true` supported). `convert=jpeg|png` and the `Accept` header trigger conversion only when needed (e.g. TIFF for a browser). A small LRU keeps the last few archives open so consecutive pages do not reopen the file. Page thumbnails and book files (`/file`, with `Range`, `ETag`, `If-Range`) are streamed, never buffered whole.
 
 ### Solid archives
 
@@ -475,7 +531,7 @@ same: the library's write folder (`convertToCbz`), else the converted cache (ahe
 the cache, `PageService` reads pages and page thumbnails from it (the entry `0001.jpg` … of the page; same bytes, so ETags and
 media types do not change). Until then, and when the conversion fails, pages come from the solid archive as before.
 
-`Core/Archives/CbzRepacker.cs` writes the CBZ in **one sequential pass** (`IBookArchive.ReadEntries`, never random access): each page
+`Files/Archives/CbzRepacker.cs` writes the CBZ in **one sequential pass** (`IBookArchive.ReadEntries`, never random access): each page
 entry is copied byte for byte into a stored (not deflated) ZIP entry named by its page number, in page order. A page that comes
 earlier in the archive's physical order than its turn is spilled to a temporary file (in `DataPath/cache/tmp`, deleted at once and
 swept at startup) and written when its turn comes, so memory stays at one copy buffer plus the small metadata files. The
@@ -496,7 +552,7 @@ and their CBZ gets a `book.acbf` that keeps the frames for the StripWolf app. Me
 book sampled: a page whose largest image covers at least 85 % of it with at most 40 characters of text is an image page, one with
 200 or more characters a text page. 80 % image pages make the book `COMIC`, at most 20 % image pages and half of them text make it
 `TEXT`, anything else `UNKNOWN` (`media.content_kind`). Every readable PDF is READY with pages (`mediaProfile` `PDF`); encrypted
-PDFs are UNSUPPORTED, broken ones ERROR. An EPUB is read with `Core/Epub/EpubReader.cs` (ZIP + XML, no HTML engine): fixed layout
+PDFs are UNSUPPORTED, broken ones ERROR. An EPUB is read with `Files/Epub/EpubReader.cs` (ZIP + XML, no HTML engine): fixed layout
 (`rendition:layout` `pre-paginated`) with image pages, or a spine of documents that each show one image (`<img>` or SVG
 `<image>`) with almost no text, is `COMIC` and READY with the images as pages in spine order; a reflowable text EPUB is `TEXT` and
 stays UNSUPPORTED (download only, never converted). The cover of a PDF is its first page; of an EPUB its cover image. The OPF
@@ -511,24 +567,24 @@ from the ZIP entry like a CBZ page. Opening a comic or unknown PDF also queues i
 does not (its pages are rendered and cached on request, the conversion only runs when its CBZ is asked for or `convertTextBooks` is on),
 because converting a long text PDF renders every page for a reader who usually looks at a few.
 
-**PDFium** is not thread-safe: `Core/Pdf/PdfService.cs` runs every call on one dedicated thread (16 MB stack) fed by a priority
+**PDFium** is not thread-safe: `Files/Pdf/PdfService.cs` runs every call on one dedicated thread (16 MB stack) fed by a priority
 queue (reader requests before covers and analysis before conversions; at most 256 waiting, then 503), and a process-wide lock
 guards PDFium if more than one service exists (tests). Rendering is progressive and pauses every 50 ms to check the request's
 cancellation (a closed connection stops the work) and `PdfRenderTimeoutSeconds`. Before rendering, a page's objects are counted
 (at most 200 000, form objects included) and an image larger than `MaxImagePixels` is refused, so a decompression-bomb image is
 never decoded. At most two documents stay open (closed after 60 s idle, or after 48 MB of image data was read through them,
-because PDFium keeps loaded data until the document closes). The bindings (`Core/Pdf/PdfiumNative.cs`) are source-generated
+because PDFium keeps loaded data until the document closes). The bindings (`Files/Pdf/PdfiumNative.cs`) are source-generated
 `LibraryImport`s (Native AOT safe); `libpdfium.so` comes from the NuGet package `bblanchon.PDFium.Linux` (linux-x64 and
 linux-arm64, glibc, needs only libc, libm, libpthread and libgcc_s) and is published next to the binary; the standalone
 downloads for Windows and macOS (`docs/install.md`) take `pdfium.dll`/`libpdfium.dylib` from `bblanchon.PDFium.Win32`/`macOS` of
-the same version (`Core.csproj` restores only the package of the target operating system).
+the same version (`StripWolf.Server.Files.csproj` restores only the package of the target operating system).
 `StripWolf.Server --self-check` renders a built-in PDF page; the Dockerfile runs it in the final image. PDFium runs in the server
 process: a crash in it (malformed input that its own checks miss) would end the process; the container restarts it.
 
-**Image pipeline** (`Core/Images/ImageService.cs`, at most `ImageWorkers` at a time, ImageSharp with a capped pool that the idle
+**Image pipeline** (`Imaging/ImageService.cs`, at most `ImageWorkers` at a time, ImageSharp with a capped pool that the idle
 trimmer releases): no page, upload or rendered bitmap is held in one large managed array. Request and conversion buffers are
-`Core/IO/PooledBufferStream.cs` (64 KiB pooled blocks, seekable, bounded by the caller's limit), so a 3 MB page never lands on the
-large object heap; PDFium renders 24-bit BGR into native memory (`Core/IO/NativeBuffer.cs`, freed when the page is disposed), which
+`Application/IO/PooledBufferStream.cs` (64 KiB pooled blocks, seekable, bounded by the caller's limit), so a 3 MB page never lands on the
+large object heap; PDFium renders 24-bit BGR into native memory (`Application/IO/NativeBuffer.cs`, freed when the page is disposed), which
 ImageSharp encodes in place (`Image.WrapMemory`, no copy); a page whose pixels are all gray (within 2 levels) is encoded as a
 one-channel JPEG. JPEG sources are decoded as RGB (no alpha) and thumbnails use the decoder's DCT scaling; PNG and other sources
 with transparency are flattened on white for JPEG targets. Transcoding to PNG uses the fastest zlib level (about five times faster
@@ -537,7 +593,7 @@ be larger than the thumbnail) and keep the ICC profile. The converted CBZ is wri
 encoded straight into the zip entry (or copied from the page cache), other pages are copied, all stored without compression.
 
 **Conversion** (`Conversion/ConversionService.cs`, one job at a time, background): a CBZ of stored (not deflated) page images
-(`0001.jpg` …, PDF pages as above, EPUB images and solid archive pages as they are, see "Solid archives") and a `ComicInfo.xml` (`Core/Metadata/ComicInfoWriter.cs`: the book
+(`0001.jpg` …, PDF pages as above, EPUB images and solid archive pages as they are, see "Solid archives") and a `ComicInfo.xml` (`Files/Metadata/ComicInfoWriter.cs`: the book
 and series metadata, the PDF's title/author/subject/keywords as defaults, page types, the PDF outline as bookmarks). Requested
 conversions (`?format=cbz`, a reader opening the PDF) go to `DataPath/cache/converted/{bookId}-{hash}.cbz` (atomic: temp file and
 rename; a changed source gets a new name and the old file goes); library conversions (`convertToCbz`) are stored in the write folder
@@ -571,9 +627,11 @@ when evicted.
 
 ## Live updates
 
-`GET /sse/v1/events` streams Komga's server-sent events (names and payloads: `docs/komga-compatibility.md`, "Server-sent
-events"), authenticated like every endpoint (API key, Basic or the session cookie; the browser reads it with `fetch` and
-`X-Requested-With`, so a 401 never opens a password dialog). Everything goes through one in-process hub, `Events/EventHub.cs`:
+`GET /api/stripwolf/v1/events` (StripWolf API) and `GET /sse/v1/events` (Komga API) stream Komga's server-sent events (names and
+payloads: `docs/komga-compatibility.md`, "Server-sent events"); only the StripWolf stream adds the StripWolf events
+(`StripWolfScanProgress`). Both are authenticated like every endpoint (API key, Basic or the session cookie; the browser reads
+the StripWolf stream with `fetch` and `X-Requested-With`, so a 401 never opens a password dialog). Everything goes through one
+in-process hub, `Web/Events/EventHub.cs`:
 
 - **Source**: the change log (the table behind the StripWolf sync), so every write that a client could see is covered without
   hooks in the scanner or the repositories. `Database.Committed` (raised after each write transaction) and `TaskQueue.Changed` only
@@ -637,15 +695,15 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
 
 ## APIs
 
-- **Komga-compatible**: `/api/v1/...` and `/api/v2/users/...` with Komga's field names, paging object, sort syntax (`sort=metadata.titleSort,asc`) and search conditions (`POST /api/v1/series/list`, `POST /api/v1/books/list`). `docs/komga-compatibility.md` lists every endpoint and its state. `GET /api/v1/actuator/info` returns `build.version` (StripWolf reads it).
-- **StripWolf extensions** under `/api/stripwolf/v1/`: designed for few round trips and small payloads.
+- **Komga API** (`StripWolf.Server.KomgaApi`): `/api/v1/...`, `/api/v2/...`, `/sse/v1/events` and `/api/logout`, strictly Komga's field names, paging object, sort syntax (`sort=metadata.titleSort,asc`) and search conditions (`POST /api/v1/series/list`, `POST /api/v1/books/list`). `docs/komga-compatibility.md` lists every endpoint and its state. `GET /api/v1/actuator/info` returns `build.version`.
+- **StripWolf API** (`StripWolf.Server.StripWolfApi`), everything under `/api/stripwolf/v1/`: every Komga endpoint again (the former `/api/v1/X` and `/api/v2/X` are both `/api/stripwolf/v1/X`; `logout` and `events` replace `/api/logout` and `/sse/v1/events`) with the StripWolf fields, plus the extensions, designed for few round trips and small payloads:
   - `GET capabilities`: server version, feature flags and limits, so the client can detect this server.
   - `GET sync`: without a cursor a paged full pass over everything the user can see; with `since={cursor}` every series, book, read-progress change and deletion since the cursor, with the next cursor (replaces one `GET /books/{id}` per book). A too old cursor or an access change answers `resync`.
   - `GET libraries/{id}/series`: the whole library as compact rows (id, title, sort title, counts, cover ETag) in one compressed response.
-  - `GET series/{id}/books`: the books of a series as compact rows (number, title, pages, the caller's progress, cover ETag); the browser's series page uses it.
+  - `GET series/{id}/book-rows`: the books of a series as compact rows (number, title, pages, the caller's progress, cover ETag); the browser's series page uses it.
   - `POST thumbnails`: several covers by id in one streamed binary response (skipping the ones whose ETag the client already has).
   - `PUT read-progress`: a batch of progress updates, each resolved with last-writer-wins on its timestamp.
-  - `uploads` (resumable, chunked), `libraries/{id}/books` (one multipart request), `books/{id}/file`, `DELETE books/{id}`: upload, replace and delete book files of writable libraries (`UPLOAD` role; replacing also needs `BOOK_REPLACE`).
+  - `uploads` (resumable, chunked), `libraries/{id}/books` (one multipart request), `books/{id}/file-state`, `DELETE books/{id}`: upload, replace and delete book files of writable libraries (`UPLOAD` role; replacing also needs `BOOK_REPLACE`).
   - `books/{id}/file?format=cbz`, `GET`/`POST books/{id}/conversion`: PDFs, comic EPUBs and solid RAR/7z archives as CBZ, converted by the server.
   - `ignored`, `ignored/summary`, `ignored/{id}/include`, `books/{id}/ignore` (admins): the ignored files list and per-file overrides.
   - `conversions`, `conversions/{bookId}` (admins): the conversion queue, failures, "convert now" and "retry".
@@ -653,7 +711,7 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   - `tasks/progress` (admins): the progress of library scans and analyses (also pushed as the event `StripWolfScanProgress`), with the conversions and ignored books per scan and, on request, per library.
   - `pairing`, `pairing/{id}`, `pairing/redeem`, `pairing/sign-in`: connecting the StripWolf app, or signing in a browser on another device, with a QR code or short code.
   - Wire formats and examples: `docs/stripwolf-api.md`.
-- **Server-sent events**: `GET /sse/v1/events` (Komga's), see "Live updates".
+- **Server-sent events**: `GET /api/stripwolf/v1/events` and Komga's `GET /sse/v1/events`, see "Live updates".
 - **OPDS**: later.
 
 ### Caching of covers and pages
@@ -662,8 +720,8 @@ Komga's covers and pages are revalidated on every use (`Cache-Control: private, 
 browser asks again for every cover each time a page with covers is shown. The browser client versions its URLs instead, and the
 server lets a versioned URL be kept (`private, max-age=31536000, immutable`) only when the version is the current one:
 
-- Covers: `BookDto.thumbnailId` and `SeriesDto.thumbnailId` (StripWolf additions; the series' value is the cover the caller sees,
-  `Sql/ThumbnailSql.cs`, the same expression as `GET .../thumbnail`) become `?v=` of the cover URL (`LiveUpdates.Cover`). A new cover
+- Covers: `BookDto.thumbnailId` and `SeriesDto.thumbnailId` (StripWolf API only; the series' value is the cover the caller sees,
+  `Persistence/Sql/ThumbnailSql.cs`, the same expression as `GET .../thumbnail`) become `?v=` of the cover URL (`LiveUpdates.Cover`). A new cover
   has a new thumbnail id, so a new URL. After a live update of a book or series the client uses a counter as `?v=` for the rest of
   the session (the DTO it holds may be older than the change); the server does not know that version and revalidates. A book or
   series without a thumbnail id gets no image request at all (`Components/CoverImg.razor`): nothing to 404 on every visit.
@@ -671,7 +729,8 @@ server lets a versioned URL be kept (`private, max-age=31536000, immutable`) onl
   `PageService.PageVersion`). A scan that sees a changed or moved file and every analysis set the book's `lastModified`, so changed
   pages get a new URL. Rendered PDF pages keep their URL when `PdfRenderLongEdge` or `PdfJpegQuality` change: a browser keeps the old
   rendering until the book changes.
-- Requests without `v` (Komga clients, the StripWolf app) or with an older one are answered as before. Read list and collection
+- Both APIs honour `v` (Komga clients never send it, so the Komga API behaves as Komga for them). Requests without `v` or with an
+  older one are answered as before. Read list and collection
   posters (mosaics) and error answers are not versioned.
 
 Measured with the end-to-end run (`cover-caching` step: library, home, library, home, library; then a reader page, its book page,
@@ -682,20 +741,21 @@ now none.
 
 Requests that a browser makes routinely while browsing a healthy library answer their 404 without throwing: the cover of a book or
 series without one, the next or previous book at the end of a series or read list, the pages, a page or a page thumbnail of a book
-not analyzed yet, a book or series by id (`Infrastructure/ApiErrors.cs`, `ApiErrorResult`: the same status and Komga error body as
-`ApiException` through `ApiErrorMiddleware`). An exception costs a stack trace and, under a debugger, a first-chance notice each time
-it passes an `await`; the end-to-end run threw 283 of them (`ApiException 'Not Found'`) before. `ApiException` stays for rare
-cases (bad input, missing permissions, unknown ids of other endpoints). The event stream's keep-alive and end are races, not
-cancelled reads, so an open stream throws nothing either (`Endpoints/SseEndpoints.cs`). `RoutineNotFoundTests` counts the
+not analyzed yet, a book or series by id (`Web/Infrastructure/ApiErrors.cs`, `ApiErrorResult`: the same status and Komga error body as
+a `ServiceException` through `ApiErrorMiddleware`). An exception costs a stack trace and, under a debugger, a first-chance notice each time
+it passes an `await`; the end-to-end run threw 283 of them (`'Not Found'`) before. `ServiceException` (thrown by the use cases and
+endpoints, its `ServiceError` is the HTTP status) stays for rare cases (bad input, missing permissions, unknown ids of other
+endpoints). The event stream's keep-alive and end are races, not cancelled reads, so an open stream throws nothing either
+(`SseEndpoints.cs` of both APIs). `RoutineNotFoundTests` counts the
 first-chance exceptions of a browse session (none).
 
 ## Client (browser)
 
-Blazor WebAssembly, served as static files by the server, talking to the same API with the session cookie. Pages: first-run setup (claim), sign in, home (keep reading, on deck, recently added), libraries, series, book, reader (single/double page, continuous scroll, left-to-right and right-to-left, fit modes, keyboard/touch/click zones, preloading, progress sync), search, collections, read lists, metadata editing, uploads (queue with pause, resume and retry, replace and delete files), administration (libraries with their tasks: scan, deep scan, analyze, refresh metadata, empty trash, and the progress of a running scan; users; server info;
+Blazor WebAssembly, served as static files by the server, talking only to the StripWolf API (`/api/stripwolf/v1`) with the session cookie. Pages: first-run setup (claim), sign in, home (keep reading, on deck, recently added), libraries, series, book, reader (single/double page, continuous scroll, left-to-right and right-to-left, fit modes, keyboard/touch/click zones, preloading, progress sync), search, collections, read lists, metadata editing, uploads (queue with pause, resume and retry, replace and delete files), administration (libraries with their tasks: scan, deep scan, analyze, refresh metadata, empty trash, and the progress of a running scan; users; server info;
 ignored files; conversions), account (password, API keys, pairing). Pages follow the server's events (`Services/LiveUpdates.cs`, `wwwroot/js/events.js`, see
 "Live updates"). User guide with screenshots: `docs/features.md`.
 
 The client runs in the browser's WebAssembly interpreter, where parsing JSON costs about 1.7 ms per Komga `BookDto` (with its
 ComicInfo, authors and links) and rendering a card well under a millisecond: lists the client loads whole must be compact. The series
-page therefore shows its header as soon as the series is loaded, takes its books from `GET /api/stripwolf/v1/series/{id}/books`
+page therefore shows its header as soon as the series is loaded, takes its books from `GET /api/stripwolf/v1/series/{id}/book-rows`
 (compact rows) and renders 60 cards first, 120 more each time the end of the list comes into view (`Logic/SeriesBooks.cs`).

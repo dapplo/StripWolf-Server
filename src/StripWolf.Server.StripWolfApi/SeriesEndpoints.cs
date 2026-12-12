@@ -3,7 +3,7 @@ using StripWolf.Server.Contracts.Komga;
 
 namespace StripWolf.Server.StripWolfApi;
 
-/// <summary><c>/api/v1/series</c> as Komga's SeriesController (the parts StripWolf and the browser client use)</summary>
+/// <summary><c>/api/stripwolf/v1/series</c> as Komga's SeriesController (the parts StripWolf and the browser client use)</summary>
 public static class SeriesEndpoints
 {
     public static void Map(IEndpointRouteBuilder app)

@@ -4,7 +4,7 @@ using StripWolf.Server.Domain.Naming;
 
 namespace StripWolf.Server.StripWolfApi;
 
-/// <summary><c>/api/v1/libraries</c>: listing for everyone (within their access), changes and tasks for admins</summary>
+/// <summary><c>/api/stripwolf/v1/libraries</c>: listing for everyone (within their access), changes and tasks for admins</summary>
 public static class LibraryEndpoints
 {
     public static void Map(IEndpointRouteBuilder app)
