@@ -279,6 +279,7 @@ public static class Text
     public const string Go = "Go";
     public const string PageSlider = "Page";
     public const string Shortcuts = "Keyboard shortcuts";
+    public static string ResetZoom(int percent) => $"Zoomed to {percent} %: show the whole page";
     public const string EndOfBook = "You finished this book.";
     public const string StartOfBook = "This is the first page.";
     public const string NoNextBook = "This was the last book.";
@@ -294,6 +295,10 @@ public static class Text
         ("Home / End", "First / last page"),
         ("Tap or click left / right third", "Previous / next page"),
         ("Tap or click centre, M", "Show or hide the toolbar"),
+        ("Double tap or double click", "Zoom in there / back to the whole page"),
+        ("Pinch, Ctrl+wheel, + / −", "Zoom in or out (single and double page)"),
+        ("Drag, wheel, ↓ ↑ / Space while zoomed", "Move around the page (a swipe at its edge turns it)"),
+        ("0", "Whole page again"),
         ("F", "Fullscreen"),
         ("D", "Single / double page"),
         ("C", "Continuous scroll on/off"),

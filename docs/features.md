@@ -355,10 +355,15 @@ The **reader**:
   Page numbers never change, so progress stays the same on every device.
 - **Bookmarks** from ComicInfo: a list in the toolbar (key B) and marks on the page slider.
 - **Thumbnail strip** under the page slider, with labels for special pages (cover, ad, letters, back cover, …); it can be hidden.
-- **Navigation**: keyboard, tap or click zones (left and right third turn pages, the centre shows the toolbar), swipes, mouse
+- **Pan and zoom** in single and double page mode: pinch, double tap (or double click) where to zoom in, Ctrl+wheel or a
+  touchpad pinch, and + / − on the keyboard; up to 500 %. A zoomed page moves with a finger, by dragging with the mouse, with the
+  wheel and with ↓ ↑ / Space (which turn the page once its end is on screen); a swipe that starts at the page's edge turns it. A
+  badge shows the zoom and brings back the whole page (also 0 or another double tap). A new page starts unzoomed. Continuous
+  scroll keeps the browser's own zoom.
+- **Navigation**: keyboard, tap or click zones (left and right third turn pages, the centre shows the toolbar; in the paged modes a tap waits a quarter of a second for a possible double tap), swipes, mouse
   wheel, the slider and "go to page". At the end of a book it offers the next book of the series (or read list).
 - **Keyboard**: arrows (they follow the reading direction), Space / Shift+Space, Page Up / Page Down, Home / End, F (fullscreen),
-  D (double page), C (continuous), R (direction), W (fit), G (go to page), B (bookmarks), M (toolbar), ? or H (help), Esc (close).
+  D (double page), C (continuous), R (direction), W (fit), G (go to page), B (bookmarks), M (toolbar), + / − / 0 (zoom), ? or H (help), Esc (close).
 - **Progress** is saved while reading (also when the tab closes) and shared with the StripWolf app through the server. Reaching the
   last page marks the book read.
 - The next pages are preloaded. Settings are remembered per series in the browser.
