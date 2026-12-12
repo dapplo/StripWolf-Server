@@ -848,11 +848,25 @@ step('pairing', async (state) => {
   const pairing = await created.json();
   // the QR code holds exactly the pairing link, and no long-lived secret
   const decoded = await readPairingQr(page);
-  assert.equal(decoded.text, pairing.uri);
-  const link = new URL(decoded.text);
+  // a web link (camera apps do not open stripwolf: links); the code is in the fragment, never sent to the server
+  assert.equal(decoded.text, `${base}/pair.html#${pairing.code}`);
+  const link = new URL(pairing.uri);
   assert.equal(link.protocol, 'stripwolf:');
   assert.equal(link.searchParams.get('url'), base);
   assert.equal(link.searchParams.get('code'), pairing.code);
+  // that page (public, no sign-in) offers exactly the app link and removes the code from the address bar
+  const landing = await newPage(state.browser, 'pair-landing', { width: 390, height: 844 });
+  // the page also tries to open the app link at once, which a browser without the app leaves pending: wait only for the response
+  await landing.goto(decoded.text, { waitUntil: 'commit' });
+  await landing.getByTestId('pair-open').waitFor();
+  assert.equal(await landing.getByTestId('pair-open').getAttribute('href'), pairing.uri);
+  assert.equal(new URL(landing.url()).hash, '');
+  await shot(landing, 'pair-landing');
+  await landing.context().close();
+  const invalid = await newPage(state.browser, 'pair-invalid');
+  await invalid.goto(`${base}/pair.html#not-a-code`, { waitUntil: 'commit' });
+  await invalid.getByTestId('pair-invalid').waitFor();
+  await invalid.context().close();
   assert.equal((await panel.getByTestId('short-code').textContent()).trim(), pairing.shortCode);
   assert.match(await panel.getByTestId('pairing-countdown').textContent(), /Expires in [45]:\d\d/);
   await panel.getByTestId('pairing-code').scrollIntoViewIfNeeded();
@@ -863,7 +877,7 @@ step('pairing', async (state) => {
   await mobile.goto('/account');
   await mobile.getByTestId('show-qr').click();
   const mobileDecoded = await readPairingQr(mobile);
-  assert.ok(mobileDecoded.text.startsWith('stripwolf://pair?url='));
+  assert.ok(mobileDecoded.text.startsWith(`${base}/pair.html#`));
   await mobile.getByTestId('pairing-qr').scrollIntoViewIfNeeded();
   await shot(mobile, 'pairing');
   await assertNoOverflow(mobile, 'pairing');

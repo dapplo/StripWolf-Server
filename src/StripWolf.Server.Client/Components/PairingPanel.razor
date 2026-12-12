@@ -38,7 +38,7 @@
             }
             else
             {
-                <QrSvg Value="@pairing.Uri" Label="@Text.QrCodeLabel" TestId="pairing-qr" />
+                <QrSvg Value="@PairingAddress.WebLink(pairing.BaseUrl, pairing.Code)" Label="@Text.QrCodeLabel" TestId="pairing-qr" />
                 <div class="pairing-side">
                     <p class="small muted">@Text.ScanWithApp</p>
                     <p class="small muted">@Text.OrTypeCode</p>

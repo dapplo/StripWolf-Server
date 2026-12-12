@@ -13,7 +13,8 @@ public sealed record PairingRequestDto(string? DeviceName = null, string? BaseUr
 /// <param name="Code">The one-time code in the QR code (256 random bits, base64url)</param>
 /// <param name="ShortCode">The same pairing for typing: 8 characters of <see cref="PairingAddress.ShortCodeAlphabet"/>, shown as XXXX-XXXX</param>
 /// <param name="Expires">When both codes stop working</param>
-/// <param name="Uri"><c>stripwolf://pair?url=&lt;base url&gt;&amp;code=&lt;code&gt;</c> (what the QR code holds)</param>
+/// <param name="Uri"><c>stripwolf://pair?url=&lt;base url&gt;&amp;code=&lt;code&gt;</c>, the link the app handles (the QR code holds
+/// <see cref="PairingAddress.WebLink"/>, which leads to it)</param>
 /// <param name="BaseUrl">The server address the app will use</param>
 /// <param name="DeviceName">The device name given, or null</param>
 public sealed record PairingDto(string Id, string Code, string ShortCode, DateTime Expires, string Uri, string BaseUrl, string? DeviceName);
@@ -132,6 +133,16 @@ public static class PairingAddress
 
     /// <summary>The link in the QR code: <c>stripwolf://pair?url=&lt;base url, percent-encoded&gt;&amp;code=&lt;code&gt;</c></summary>
     public static string Link(string baseUrl, string code) => $"stripwolf://pair?url={Uri.EscapeDataString(baseUrl)}&code={Uri.EscapeDataString(code)}";
+
+    /// <summary>The page the QR code leads to (<c>wwwroot/pair.html</c>), relative to the base URL</summary>
+    public const string WebPage = "pair.html";
+
+    /// <summary>
+    /// What the QR code holds: <c>&lt;base url&gt;/pair.html#&lt;code&gt;</c>. Camera apps (Android's in particular) offer to open web
+    /// links but not <c>stripwolf:</c> links; that static page opens <see cref="Link"/> in the app. The code is in the fragment, so
+    /// it never reaches the server.
+    /// </summary>
+    public static string WebLink(string baseUrl, string code) => $"{baseUrl}/{WebPage}#{Uri.EscapeDataString(code)}";
 
     /// <summary>A short code as shown: XXXX-XXXX</summary>
     public static string Display(string shortCode) => shortCode.Length == ShortCodeLength ? shortCode[..4] + "-" + shortCode[4..] : shortCode;

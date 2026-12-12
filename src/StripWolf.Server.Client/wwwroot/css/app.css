@@ -720,3 +720,7 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
 .chip.warn { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
 .nav-item .nav-count.nav-scan { display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; }
 .nav-item .nav-count.nav-scan svg { width: 10px; height: 10px; }
+
+/* ---------- pair.html (target of the app pairing QR code) ---------- */
+.pair-page { max-width: 440px; margin: 0 auto; min-height: 100vh; padding: 32px 20px; display: grid; align-content: center; justify-items: center; text-align: center; }
+.pair-logo { width: 72px; height: 72px; margin-bottom: 16px; }
