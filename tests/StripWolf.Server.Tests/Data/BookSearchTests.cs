@@ -1,0 +1,201 @@
+using System.Text;
+using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Contracts.Komga.Search;
+using StripWolf.Server.Data;
+using StripWolf.Server.Data.Repositories;
+
+namespace StripWolf.Server.Tests.Data;
+
+/// <summary>The StripWolf book conditions of the advanced book search (docs/book-search.md)</summary>
+public sealed class BookSearchTests
+{
+    private static CancellationToken Ct => TestDatabase.Ct;
+
+    private static readonly DateTime FileTime = new(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+    private static SearchRequest Book(string json) => SearchRequestParser.Parse(Encoding.UTF8.GetBytes(json), SearchTarget.Book);
+
+    private static async Task<List<string>> NamesAsync(TestDatabase db, string condition)
+    {
+        var page = await db.Books.SearchAsync(Book("{\"condition\":" + condition + "}"), "u", LibraryAccess.All, PageRequest.Of(0, 100), Ct);
+        return page.Content.Select(b => b.Name).Order(StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>
+    /// Four books: "Tintin 01 Kuifje" (ComicInfo, manga, ISBN from ComicInfo, Hergé, 3 large pages, a double page, solid RAR),
+    /// "Asterix 02" (black and white, ISBN from the barcode, 2 small pages, PDF), "Ölfass 03" (no ComicInfo, no ISBN, barcode NONE)
+    /// and "Zorro 04" (no ComicInfo, no ISBN, never scanned, the default 10 pages of 300 x 450)
+    /// </summary>
+    private static async Task<(TestDatabase Db, List<string> Ids)> SeedAsync()
+    {
+        var db = await TestDatabase.CreateAsync();
+        var library = await db.AddLibraryAsync();
+        var result = await db.AddSeriesAsync(library, "Mixed", 10, "Tintin 01 Kuifje", "Asterix 02", "Ölfass 03", "Zorro 04");
+        var ids = result.BooksAdded.ToList();
+
+        await db.Scan.SaveAnalysisAsync(ids[0], new MediaAnalysis("READY", "application/x-rar-compressed; version=5", "",
+        [
+            new MediaPageInput("a.jpg", "image/jpeg", 1600, 2400, 10),
+            new MediaPageInput("b.jpg", "image/jpeg", 3200, 2400, 10, DoublePage: true),
+            new MediaPageInput("c.jpg", "image/jpeg", 1600, 2400, 10),
+        ], Solid: true), Ct);
+        await db.Scan.SaveComicInfoAsync(ids[0], new ComicInfoInput { Manga = "YesAndRightToLeft", BlackAndWhite = "No" }, Ct);
+        await db.Scan.ApplyBookMetadataAsync(ids[0], new BookMetadataInput
+        {
+            Isbn = "9782203001015",
+            Authors = [new AuthorDto("Hergé", "writer"), new AuthorDto("Bob de Moor", "penciller")],
+        }, Ct);
+
+        await db.Scan.SaveAnalysisAsync(ids[1], new MediaAnalysis("READY", "application/pdf", "",
+        [
+            new MediaPageInput("1", "image/jpeg", 600, 900, 10),
+            new MediaPageInput("2", "image/jpeg", 600, 800, 10),
+        ]), Ct);
+        await db.Scan.SaveComicInfoAsync(ids[1], new ComicInfoInput { BlackAndWhite = "Yes", Manga = "No" }, Ct);
+        var barcodes = new BarcodeRepository(db.Database);
+        Assert.True(await barcodes.SaveAsync(ids[1], 1000 + "Asterix 02".Length, FileTime, 1, "FOUND", "9783770400010", 2, "9783770400010", Ct));
+        await barcodes.SaveAsync(ids[2], 1000 + "Ölfass 03".Length, FileTime, 1, "NONE", null, 10, null, Ct);
+        return (db, ids);
+    }
+
+    [Fact]
+    public async Task Isbn_conditions_find_books_without_isbn_and_by_source()
+    {
+        var (db, _) = await SeedAsync();
+        await using (db)
+        {
+            Assert.Equal(["Zorro 04", "Ölfass 03"], await NamesAsync(db, """{"isbn":{"operator":"isNull"}}"""));
+            Assert.Equal(["Asterix 02", "Tintin 01 Kuifje"], await NamesAsync(db, """{"isbn":{"operator":"isNotNull"}}"""));
+            Assert.Equal(["Tintin 01 Kuifje"], await NamesAsync(db, """{"isbn":{"operator":"beginsWith","value":"978-2"}}"""));
+            Assert.Equal(["Asterix 02"], await NamesAsync(db, """{"isbn":{"operator":"is","value":"978-3-7704-0001-0"}}"""));
+            Assert.Equal(["Tintin 01 Kuifje"], await NamesAsync(db, """{"isbnSource":{"operator":"is","value":"comicinfo"}}"""));
+            Assert.Equal(["Asterix 02"], await NamesAsync(db, """{"isbnSource":{"operator":"is","value":"BARCODE"}}"""));
+            Assert.Equal(["Tintin 01 Kuifje", "Zorro 04", "Ölfass 03"], await NamesAsync(db, """{"isbnSource":{"operator":"isNot","value":"BARCODE"}}"""));
+            // the barcode search: found, found nothing, never ran
+            Assert.Equal(["Asterix 02"], await NamesAsync(db, """{"barcode":{"operator":"is","value":"FOUND"}}"""));
+            Assert.Equal(["Ölfass 03"], await NamesAsync(db, """{"barcode":{"operator":"is","value":"NONE"}}"""));
+            Assert.Equal(["Tintin 01 Kuifje", "Zorro 04"], await NamesAsync(db, """{"barcode":{"operator":"is","value":"NOT_SCANNED"}}"""));
+            Assert.Equal(["Asterix 02", "Ölfass 03"], await NamesAsync(db, """{"barcode":{"operator":"isNot","value":"NOT_SCANNED"}}"""));
+        }
+    }
+
+    [Fact]
+    public async Task File_name_path_and_author_name_match_without_case_and_accents()
+    {
+        var (db, _) = await SeedAsync();
+        await using (db)
+        {
+            Assert.Equal(["Tintin 01 Kuifje"], await NamesAsync(db, """{"fileName":{"operator":"contains","value":"KUIFJE"}}"""));
+            Assert.Equal(["Ölfass 03"], await NamesAsync(db, """{"fileName":{"operator":"beginsWith","value":"olfass"}}"""));
+            Assert.Equal(["Zorro 04"], await NamesAsync(db, """{"fileName":{"operator":"is","value":"zorro 04.cbz"}}"""));
+            Assert.Equal(["Asterix 02", "Tintin 01 Kuifje", "Zorro 04", "Ölfass 03"], await NamesAsync(db, """{"fileName":{"operator":"endsWith","value":".CBZ"}}"""));
+            // the folder is part of the path, not of the file name
+            Assert.Empty(await NamesAsync(db, """{"fileName":{"operator":"contains","value":"mixed"}}"""));
+            Assert.Equal(4, (await NamesAsync(db, """{"filePath":{"operator":"contains","value":"/MIXED/"}}""")).Count);
+            Assert.Equal(["Tintin 01 Kuifje"], await NamesAsync(db, """{"authorName":{"operator":"contains","value":"herge"}}"""));
+            Assert.Equal(["Tintin 01 Kuifje"], await NamesAsync(db, """{"authorName":{"operator":"is","value":"bob DE moor"}}"""));
+            // negated: books where no author matches (books without authors too)
+            Assert.Equal(["Asterix 02", "Zorro 04", "Ölfass 03"], await NamesAsync(db, """{"authorName":{"operator":"doesNotContain","value":"Herg"}}"""));
+        }
+    }
+
+    [Fact]
+    public async Task Flags_and_comicinfo_conditions()
+    {
+        var (db, _) = await SeedAsync();
+        await using (db)
+        {
+            Assert.Equal(["Asterix 02", "Tintin 01 Kuifje"], await NamesAsync(db, """{"comicInfo":{"operator":"isTrue"}}"""));
+            Assert.Equal(["Zorro 04", "Ölfass 03"], await NamesAsync(db, """{"comicInfo":{"operator":"isFalse"}}"""));
+            Assert.Equal(["Tintin 01 Kuifje"], await NamesAsync(db, """{"manga":{"operator":"isTrue"}}"""));
+            Assert.Equal(["Asterix 02", "Zorro 04", "Ölfass 03"], await NamesAsync(db, """{"manga":{"operator":"isFalse"}}"""));
+            Assert.Equal(["Asterix 02"], await NamesAsync(db, """{"blackAndWhite":{"operator":"isTrue"}}"""));
+            Assert.Equal(["Tintin 01 Kuifje"], await NamesAsync(db, """{"solid":{"operator":"isTrue"}}"""));
+            Assert.Equal(["Tintin 01 Kuifje"], await NamesAsync(db, """{"doublePage":{"operator":"isTrue"}}"""));
+            Assert.Equal(3, (await NamesAsync(db, """{"doublePage":{"operator":"isFalse"}}""")).Count);
+            Assert.Empty(await NamesAsync(db, """{"converted":{"operator":"isTrue"}}"""));
+            Assert.Empty(await NamesAsync(db, """{"uploaded":{"operator":"isTrue"}}"""));
+            Assert.Equal(4, (await NamesAsync(db, """{"uploaded":{"operator":"isFalse"}}""")).Count);
+        }
+    }
+
+    [Fact]
+    public async Task Page_count_resolution_size_and_format_conditions()
+    {
+        var (db, _) = await SeedAsync();
+        await using (db)
+        {
+            // greaterThan / lessThan include the value, as Komga's numeric conditions
+            Assert.Equal(["Tintin 01 Kuifje", "Zorro 04", "Ölfass 03"], await NamesAsync(db, """{"pageCount":{"operator":"greaterThan","value":3}}"""));
+            Assert.Equal(["Asterix 02"], await NamesAsync(db, """{"pageCount":{"operator":"lessThan","value":2}}"""));
+            Assert.Equal(["Asterix 02"], await NamesAsync(db, """{"pageCount":{"operator":"is","value":2}}"""));
+            // the largest page counts
+            Assert.Equal(["Tintin 01 Kuifje"], await NamesAsync(db, """{"pageHeight":{"operator":"greaterThan","value":2000}}"""));
+            Assert.Equal(["Tintin 01 Kuifje"], await NamesAsync(db, """{"pageWidth":{"operator":"is","value":3200}}"""));
+            Assert.Equal(["Zorro 04", "Ölfass 03"], await NamesAsync(db, """{"pageHeight":{"operator":"lessThan","value":450}}"""));
+            Assert.Equal(["Asterix 02", "Zorro 04", "Ölfass 03"], await NamesAsync(db, """{"pageWidth":{"operator":"lessThan","value":1000}}"""));
+            Assert.Equal(["Asterix 02"], await NamesAsync(db, """{"fileSize":{"operator":"is","value":1010}}"""));
+            Assert.Equal(["Tintin 01 Kuifje"], await NamesAsync(db, """{"fileSize":{"operator":"greaterThan","value":1015}}"""));
+            Assert.Equal(["Tintin 01 Kuifje"], await NamesAsync(db, """{"fileFormat":{"operator":"is","value":"cbr"}}"""));
+            Assert.Equal(["Asterix 02"], await NamesAsync(db, """{"fileFormat":{"operator":"is","value":"PDF"}}"""));
+            Assert.Equal(["Zorro 04", "Ölfass 03"], await NamesAsync(db, """{"fileFormat":{"operator":"is","value":"CBZ"}}"""));
+            Assert.Equal(["Asterix 02", "Tintin 01 Kuifje"], await NamesAsync(db, """{"fileFormat":{"operator":"isNot","value":"CBZ"}}"""));
+            // combined: comic archives without an ISBN whose barcode search found nothing
+            Assert.Equal(["Ölfass 03"], await NamesAsync(db,
+                """{"allOf":[{"isbn":{"operator":"isNull"}},{"fileFormat":{"operator":"isNot","value":"PDF"}},{"barcode":{"operator":"is","value":"NONE"}}]}"""));
+        }
+    }
+
+    [Fact]
+    public async Task Publisher_and_language_of_the_series_filter_books()
+    {
+        var (db, ids) = await SeedAsync();
+        await using (db)
+        {
+            var seriesId = (await db.Books.GetAsync(ids[0], "u", LibraryAccess.All, Ct))!.SeriesId;
+            await db.Scan.ApplySeriesMetadataAsync(seriesId, new SeriesMetadataInput { Publisher = "Casterman", Language = "fr" }, Ct);
+            Assert.Equal(4, (await NamesAsync(db, """{"publisher":{"operator":"is","value":"casterman"}}""")).Count);
+            Assert.Empty(await NamesAsync(db, """{"publisher":{"operator":"isNot","value":"Casterman"}}"""));
+            Assert.Equal(4, (await NamesAsync(db, """{"language":{"operator":"is","value":"FR"}}""")).Count);
+        }
+    }
+
+    [Fact]
+    public async Task Sorting_and_paging_work_with_the_new_conditions()
+    {
+        var (db, _) = await SeedAsync();
+        await using (db)
+        {
+            var page = await db.Books.SearchAsync(Book("""{"condition":{"isbn":{"operator":"isNull"}}}"""), "u", LibraryAccess.All,
+                PageRequest.Of(0, 1).WithSort(SortOrder.Desc("name")), Ct);
+            Assert.Equal(2, page.TotalElements);
+            Assert.Equal("Ölfass 03", Assert.Single(page.Content).Name);
+        }
+    }
+
+    [Theory]
+    [InlineData("""{"condition":{"isbnSource":{"operator":"is","value":"SCANNER"}}}""")]
+    [InlineData("""{"condition":{"barcode":{"operator":"isNull"}}}""")]
+    [InlineData("""{"condition":{"fileFormat":{"operator":"is","value":"DOCX"}}}""")]
+    [InlineData("""{"condition":{"pageCount":{"operator":"greaterThan","value":1.5}}}""")]
+    [InlineData("""{"condition":{"pageCount":{"operator":"greaterThan","value":-1}}}""")]
+    [InlineData("""{"condition":{"pageCount":{"operator":"isNull"}}}""")]
+    [InlineData("""{"condition":{"fileName":{"operator":"isNull"}}}""")]
+    [InlineData("""{"condition":{"comicInfo":{"operator":"is","value":"true"}}}""")]
+    public void Invalid_conditions_are_refused(string json)
+    {
+        Assert.Throws<SearchRequestException>(() => Book(json));
+    }
+
+    [Theory]
+    [InlineData("isbn")]
+    [InlineData("fileName")]
+    [InlineData("comicInfo")]
+    [InlineData("pageCount")]
+    public void New_conditions_are_books_only(string field)
+    {
+        var json = "{\"condition\":{\"" + field + "\":{\"operator\":\"isTrue\"}}}";
+        var e = Assert.Throws<SearchRequestException>(() => SearchRequestParser.Parse(Encoding.UTF8.GetBytes(json), SearchTarget.Series));
+        Assert.Contains("not supported for series", e.Message);
+    }
+}

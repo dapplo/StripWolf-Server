@@ -665,6 +665,64 @@ step('search', async (state) => {
   await page.getByText('No results.').waitFor();
 });
 
+step('book-search', async (state) => {
+  const page = state.page;
+  const count = async (condition) =>
+    (await api(page, 'POST', '/api/v1/books/list?size=1', { condition: { allOf: [{ deleted: { operator: 'isFalse' } }, condition] } })).json.totalElements;
+  await page.goto('/');
+  await page.locator('#nav').getByRole('link', { name: 'Find books' }).click();
+  await page.waitForURL('**/books/search');
+  await page.getByRole('heading', { name: 'Find books' }).waitFor();
+  const all = await count({ allOf: [] });
+  await page.getByTestId('book-search-count').getByText(`${all} books`).waitFor();
+  assert.ok(all > 1);
+
+  // the preset "Without ISBN" goes into the address; the server's count of books without an ISBN is shown
+  await page.getByTestId('preset-no-isbn').click();
+  await page.waitForURL('**/books/search?isbn=no');
+  const noIsbn = await count({ isbn: { operator: 'isNull' } });
+  await page.getByTestId('book-search-count').getByText(noIsbn === 1 ? '1 book' : `${noIsbn} books`).waitFor();
+  await shot(page, 'book-search');
+
+  // combined filters from the form: ComicInfo yes, at least 4 pages, sorted by pages descending
+  await page.getByTestId('bs-comicInfo').selectOption('yes');
+  await page.waitForURL('**/books/search?isbn=no&comicInfo=yes');
+  await page.getByTestId('bs-pagesMin').fill('4');
+  await page.getByTestId('book-search-submit').click();
+  await page.waitForURL('**/books/search?isbn=no&comicInfo=yes&pagesMin=4');
+  const expected = await count({ allOf: [{ isbn: { operator: 'isNull' } }, { comicInfo: { operator: 'isTrue' } }, { pageCount: { operator: 'greaterThan', value: 4 } }] });
+  await page.getByTestId('book-search-count').getByText(expected === 1 ? '1 book' : `${expected} books`).waitFor();
+  await page.getByTestId('book-search-table').getByRole('button', { name: 'Pages' }).click();
+  await page.waitForURL('**/books/search?isbn=no&comicInfo=yes&pagesMin=4&sort=pages');
+  await page.getByTestId('book-search-table').getByRole('button', { name: 'Pages' }).click();
+  await page.waitForURL('**/books/search?isbn=no&comicInfo=yes&pagesMin=4&sort=pages&dir=desc');
+  await page.locator('th[aria-sort="descending"]').waitFor();
+  const pages = (await page.locator('.book-search-table tbody td:nth-child(4)').allTextContents()).map(t => Number(t.replace(/^\D*/, '').split(' ')[0]));
+  assert.ok(pages.length > 0 && pages.every(p => p >= 4), `pages ${pages}`);
+  assert.deepEqual(pages, [...pages].sort((a, b) => b - a));
+
+  // a shared link opens the same search; the format filter finds the CBR fixture
+  await page.goto('/books/search?format=CBR');
+  await page.getByTestId('book-search-count').getByText(`${await count({ fileFormat: { operator: 'is', value: 'CBR' } })} book`).waitFor();
+  // a link shows its results first; the form, opened, holds the link's filters
+  assert.equal(await page.getByTestId('bs-format').count(), 0);
+  await page.getByTestId('book-search-filters-toggle').click();
+  assert.equal(await page.getByTestId('bs-format').inputValue(), 'CBR');
+  // a file-name search, case and accents ignored
+  await page.goto('/books/search?file=CBZ');
+  await page.getByTestId('book-search-count').getByText(`${await count({ fileName: { operator: 'endsWith', value: '.cbz' } })} books`).waitFor();
+  await page.goto('/books/search?isbn=no');
+  await page.getByTestId('book-search-table').waitFor();
+  await shot(page, 'book-search-results');
+  const mobile = await newPage(state.browser, 'mobile-book-search', { width: 390, height: 844 });
+  await signIn(mobile, admin);
+  await mobile.goto('/books/search?isbn=no&sort=pages&dir=desc');
+  await mobile.getByTestId('book-search-table').waitFor();
+  await shot(mobile, 'book-search');
+  await assertNoOverflow(mobile, 'book search on a phone');
+  await mobile.context().close();
+});
+
 step('collections-crud', async (state) => {
   const page = state.page;
   // the collection created from ComicInfo SeriesGroup

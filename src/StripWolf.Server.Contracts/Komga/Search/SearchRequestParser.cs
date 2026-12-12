@@ -50,6 +50,8 @@ public static class SearchRequestParser
         NotableEntity,
         Poster,
         PageType,
+        NullableStringOp,
+        WholeNumber,
     }
 
     private sealed record FieldSpec(SearchField Field, Family Family, bool Series, bool Book, string[]? EnumValues = null);
@@ -69,8 +71,8 @@ public static class SearchRequestParser
         new(SearchField.NumberSort, Family.Float, false, true),
         new(SearchField.Tag, Family.NullableEquality, true, true),
         new(SearchField.SharingLabel, Family.NullableEquality, true, false),
-        new(SearchField.Publisher, Family.StringEquality, true, false),
-        new(SearchField.Language, Family.StringEquality, true, false),
+        new(SearchField.Publisher, Family.StringEquality, true, true),
+        new(SearchField.Language, Family.StringEquality, true, true),
         new(SearchField.Genre, Family.NullableEquality, true, false),
         new(SearchField.AgeRating, Family.NullableInt, true, false),
         new(SearchField.ReadStatus, Family.EnumEquality, true, true, ["UNREAD", "READ", "IN_PROGRESS"]),
@@ -85,6 +87,24 @@ public static class SearchRequestParser
         new(SearchField.Team, Family.NullableEquality, false, true),
         new(SearchField.Location, Family.NullableEquality, false, true),
         new(SearchField.PageType, Family.PageType, false, true),
+        new(SearchField.FileName, Family.StringOp, false, true),
+        new(SearchField.FilePath, Family.StringOp, false, true),
+        new(SearchField.AuthorName, Family.StringOp, false, true),
+        new(SearchField.ComicInfo, Family.Boolean, false, true),
+        new(SearchField.Isbn, Family.NullableStringOp, false, true),
+        new(SearchField.IsbnSource, Family.EnumEquality, false, true, [.. BookSearchValues.IsbnSources]),
+        new(SearchField.Barcode, Family.EnumEquality, false, true, [.. BookSearchValues.BarcodeResults]),
+        new(SearchField.PageCount, Family.WholeNumber, false, true),
+        new(SearchField.PageWidth, Family.WholeNumber, false, true),
+        new(SearchField.PageHeight, Family.WholeNumber, false, true),
+        new(SearchField.FileSize, Family.WholeNumber, false, true),
+        new(SearchField.FileFormat, Family.EnumEquality, false, true, [.. BookSearchValues.FileFormats]),
+        new(SearchField.Manga, Family.Boolean, false, true),
+        new(SearchField.BlackAndWhite, Family.Boolean, false, true),
+        new(SearchField.Solid, Family.Boolean, false, true),
+        new(SearchField.Converted, Family.Boolean, false, true),
+        new(SearchField.Uploaded, Family.Boolean, false, true),
+        new(SearchField.DoublePage, Family.Boolean, false, true),
     ];
 
     private static readonly string[] PosterTypes = ["GENERATED", "SIDECAR", "USER_UPLOADED"];
@@ -254,6 +274,16 @@ public static class SearchRequestParser
                     SearchOperator.BeginsWith, SearchOperator.DoesNotBeginWith, SearchOperator.EndsWith, SearchOperator.DoesNotEndWith);
                 return new StringCondition(field, op, GetString(element, "value", path));
 
+            case Family.NullableStringOp:
+                RequireOperator(op, path, SearchOperator.Is, SearchOperator.IsNot, SearchOperator.Contains, SearchOperator.DoesNotContain,
+                    SearchOperator.BeginsWith, SearchOperator.DoesNotBeginWith, SearchOperator.EndsWith, SearchOperator.DoesNotEndWith,
+                    SearchOperator.IsNull, SearchOperator.IsNotNull);
+                return new StringCondition(field, op, op is SearchOperator.IsNull or SearchOperator.IsNotNull ? null : GetString(element, "value", path));
+
+            case Family.WholeNumber:
+                RequireOperator(op, path, SearchOperator.Is, SearchOperator.IsNot, SearchOperator.GreaterThan, SearchOperator.LessThan);
+                return new NumericCondition(field, op, GetWholeNumber(element, path));
+
             case Family.Boolean:
                 RequireOperator(op, path, SearchOperator.IsTrue, SearchOperator.IsFalse);
                 return new BooleanCondition(field, op == SearchOperator.IsTrue);
@@ -403,6 +433,16 @@ public static class SearchRequestParser
         }
         var d = value.GetDouble();
         return double.IsFinite(d) && Math.Abs(d) <= float.MaxValue ? d : throw new SearchRequestException($"{path}.value is out of range");
+    }
+
+    // a non-negative whole number up to 2^53 (exact as a double): page counts, pixel sizes, file sizes in bytes
+    private static double GetWholeNumber(JsonElement element, string path)
+    {
+        if (GetProperty(element, "value") is not { ValueKind: JsonValueKind.Number } value || !value.TryGetInt64(out var number))
+        {
+            throw new SearchRequestException($"{path}.value must be a whole number");
+        }
+        return number is >= 0 and <= 1L << 53 ? number : throw new SearchRequestException($"{path}.value is out of range");
     }
 
     private static DateTimeOffset GetDateTime(JsonElement element, string path)

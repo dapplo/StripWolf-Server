@@ -40,6 +40,26 @@ public enum SearchField
     Team,
     Location,
     PageType,
+
+    // StripWolf extensions (books only) for the advanced book search: file, ISBN, media and flags (docs/book-search.md)
+    FileName,
+    FilePath,
+    AuthorName,
+    ComicInfo,
+    Isbn,
+    IsbnSource,
+    Barcode,
+    PageCount,
+    PageWidth,
+    PageHeight,
+    FileSize,
+    FileFormat,
+    Manga,
+    BlackAndWhite,
+    Solid,
+    Converted,
+    Uploaded,
+    DoublePage,
 }
 
 /// <summary>Komga's <c>SearchOperator</c>s (JSON names in <see cref="SearchFields"/>)</summary>
@@ -84,14 +104,19 @@ public sealed record AnyOfCondition(IReadOnlyList<SearchCondition> Conditions) :
 /// String-valued leaves: ids (libraryId, seriesId, ...), title/titleSort (all string operators), tag/genre/sharingLabel
 /// (also isNull/isNotNull, then <see cref="Value"/> is null), publisher/language, and the enum-valued readStatus,
 /// mediaStatus, seriesStatus, mediaProfile (value normalized to upper case and validated). StripWolf extensions for books:
-/// character/team/location (like tag) and pageType (is/isNot, value normalized to the ComicInfo spelling, e.g. <c>FrontCover</c>).
+/// character/team/location (like tag) and pageType (is/isNot, value normalized to the ComicInfo spelling, e.g. <c>FrontCover</c>);
+/// fileName/filePath/authorName (all string operators), isbn (all string operators plus isNull/isNotNull), and the enum-valued
+/// isbnSource, barcode and fileFormat.
 /// </summary>
 public sealed record StringCondition(SearchField Field, SearchOperator Operator, string? Value) : SearchCondition;
 
-/// <summary>deleted, complete, oneShot: <c>isTrue</c>/<c>isFalse</c></summary>
+/// <summary>
+/// deleted, complete, oneShot: <c>isTrue</c>/<c>isFalse</c>; StripWolf book extensions comicInfo, manga, blackAndWhite, solid,
+/// converted, uploaded, doublePage
+/// </summary>
 public sealed record BooleanCondition(SearchField Field, bool Value) : SearchCondition;
 
-/// <summary>numberSort (float) and ageRating (int; also isNull/isNotNull)</summary>
+/// <summary>numberSort (float) and ageRating (int; also isNull/isNotNull); StripWolf book extensions pageCount, pageWidth, pageHeight, fileSize (whole numbers)</summary>
 public sealed record NumericCondition(SearchField Field, SearchOperator Operator, double? Value) : SearchCondition;
 
 /// <summary>releaseDate: before/after (<see cref="DateTime"/>), isInTheLast/isNotInTheLast (<see cref="Duration"/>), isNull/isNotNull</summary>
@@ -139,6 +164,24 @@ public static class SearchFields
         SearchField.Team => "team",
         SearchField.Location => "location",
         SearchField.PageType => "pageType",
+        SearchField.FileName => "fileName",
+        SearchField.FilePath => "filePath",
+        SearchField.AuthorName => "authorName",
+        SearchField.ComicInfo => "comicInfo",
+        SearchField.Isbn => "isbn",
+        SearchField.IsbnSource => "isbnSource",
+        SearchField.Barcode => "barcode",
+        SearchField.PageCount => "pageCount",
+        SearchField.PageWidth => "pageWidth",
+        SearchField.PageHeight => "pageHeight",
+        SearchField.FileSize => "fileSize",
+        SearchField.FileFormat => "fileFormat",
+        SearchField.Manga => "manga",
+        SearchField.BlackAndWhite => "blackAndWhite",
+        SearchField.Solid => "solid",
+        SearchField.Converted => "converted",
+        SearchField.Uploaded => "uploaded",
+        SearchField.DoublePage => "doublePage",
         _ => throw new ArgumentOutOfRangeException(nameof(field)),
     };
 
@@ -198,4 +241,30 @@ public static class PageTypeNames
         }
         return null;
     }
+}
+
+/// <summary>The values of the StripWolf book conditions <c>fileFormat</c>, <c>isbnSource</c> and <c>barcode</c></summary>
+public static class BookSearchValues
+{
+    /// <summary><c>fileFormat</c>: the format of the book file, by its detected media type</summary>
+    public static IReadOnlyList<string> FileFormats { get; } = ["CBZ", "CBR", "CB7", "CBT", "PDF", "EPUB"];
+
+    /// <summary><c>isbnSource</c>: where the ISBN came from (<c>BookMetadataDto.isbnSource</c>)</summary>
+    public static IReadOnlyList<string> IsbnSources { get; } = ["COMICINFO", "BARCODE", "USER"];
+
+    /// <summary><c>barcode</c>: the result of the barcode search on the last page; NOT_SCANNED when it has not run</summary>
+    public static IReadOnlyList<string> BarcodeResults { get; } = ["FOUND", "NONE", "FAILED", "NOT_SCANNED"];
+
+    /// <summary>The media types of a <c>fileFormat</c> value</summary>
+    public static IReadOnlyList<string> MediaTypesOf(string fileFormat) => fileFormat switch
+    {
+        "CBZ" => ["application/zip", "application/vnd.comicbook+zip", "application/x-cbz"],
+        "CBR" => ["application/x-rar-compressed", "application/x-rar-compressed; version=4", "application/x-rar-compressed; version=5",
+            "application/vnd.comicbook-rar", "application/x-cbr"],
+        "CB7" => ["application/x-7z-compressed", "application/x-cb7"],
+        "CBT" => ["application/x-tar", "application/x-cbt"],
+        "PDF" => MediaProfiles.PdfMediaTypes,
+        "EPUB" => MediaProfiles.EpubMediaTypes,
+        _ => [],
+    };
 }
