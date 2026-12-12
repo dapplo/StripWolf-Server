@@ -72,6 +72,17 @@ public sealed class LibraryWatcher(TaskQueue queue, LibraryRepository libraries,
         }
     }
 
+    /// <summary>The libraries with changes seen but not scanned yet (settling, or settled and waiting for their scan task)</summary>
+    public IReadOnlyList<string> LibrariesWithChanges()
+    {
+        lock (_lock)
+        {
+            return [.. _watches.Values
+                .Where(watch => watch.Settler.Count > 0 || watch.Settler.FullScanPending || watch.Ready.Count > 0 || watch.ReadyFull)
+                .Select(watch => watch.LibraryId)];
+        }
+    }
+
     /// <summary>Synchronizes the watchers with the libraries soon (after a library was created, changed or deleted); returns at once</summary>
     public void Refresh() => _ = Task.Run(async () =>
     {

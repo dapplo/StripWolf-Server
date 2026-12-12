@@ -507,7 +507,7 @@ native binary, runs as a non-root user (uid 1654) and listens on port **25600**.
 | `/comics` (any path you choose) | Your collection, mounted read-only |
 
 ```bash
-docker run -d --name stripwolf -p 25600:25600 \
+docker run -d --name stripwolf --stop-timeout 30 -p 25600:25600 \
   -v stripwolf-data:/data \
   -v /volume1/comics:/comics:ro \
   -v stripwolf-library:/library \
@@ -519,6 +519,7 @@ services:
   stripwolf:
     image: ghcr.io/dapplo/stripwolf-server:latest
     restart: unless-stopped
+    stop_grace_period: 30s   # time to save unfinished work when stopping (Docker's default is 10 s)
     ports:
       - "25600:25600"
     volumes:
@@ -531,6 +532,10 @@ volumes:
   stripwolf-data:
   stripwolf-library:
 ```
+
+**Stopping** (`docker stop`, or Ctrl+C in the window of the standalone server) is safe at any time: scans, analysis,
+hashing, conversions, barcode reading and ISBN lookups that were interrupted continue after the next start, and an app resumes an
+interrupted upload (architecture.md, "Stopping and starting again").
 
 Then open `http://<nas>:25600`, claim the server, and add `/comics` as a library (and `/library` with "Writable (uploads)" on, if
 you want uploads). For HTTPS put a reverse proxy in front and set `StripWolf__ForwardedHeaders__Enabled=true`.

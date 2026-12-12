@@ -76,6 +76,7 @@ public static class Composition
         services.AddSingleton<UploadRepository>();
         services.AddSingleton<ConversionRepository>();
         services.AddSingleton<ConversionHistoryRepository>();
+        services.AddSingleton<PendingTaskRepository>();
         services.AddSingleton<IgnoredFileRepository>();
         services.AddSingleton<BarcodeRepository>();
         services.AddSingleton<IsbnLookupRepository>();

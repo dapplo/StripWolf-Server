@@ -7,10 +7,39 @@ using StripWolf.Server.Reading;
 
 namespace StripWolf.Server.Scanning;
 
-/// <summary>The single background worker: runs queued tasks one at a time until shutdown (cancellation stops the running task)</summary>
+/// <summary>
+/// The single background worker: runs queued tasks one at a time until shutdown (cancellation stops the running task). When the
+/// server stops, the running and queued tasks that nothing else would queue again are saved first (<see cref="PendingTasks"/>) and
+/// the <see cref="Scheduler"/> queues them again at the next start.
+/// </summary>
 public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryWatcher watcher, SyncRepository sync, Database database, ServerActivity activity, IServiceProvider services,
-    ILogger<TaskWorker> logger) : BackgroundService
+    PendingTaskRepository pendingTasks, ILogger<TaskWorker> logger) : BackgroundService
 {
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        // saved before the running task is cancelled, so the tasks are kept even when the process is killed while it stops
+        // (a container's stop timeout); a task that still finishes in between runs once more after the start, which is harmless
+        await SavePendingAsync(cancellationToken);
+        await base.StopAsync(cancellationToken);
+    }
+
+    private async Task SavePendingAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var pending = PendingTasks.Collect(queue.Snapshot(), watcher.LibrariesWithChanges());
+            await pendingTasks.SaveAsync(pending, cancellationToken);
+            if (pending.Count > 0)
+            {
+                logger.LogInformation("Stopping: {Count} unfinished tasks continue after the next start", pending.Count);
+            }
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "The unfinished tasks could not be saved; the next start scans as configured");
+        }
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
@@ -115,6 +144,7 @@ public sealed class Scheduler(
     LibraryScanner scanner,
     ThumbnailFiles thumbnailFiles,
     LibraryWatcher watcher,
+    PendingTaskRepository pendingTasks,
     StripWolfOptions options,
     TimeProvider clock,
     ILogger<Scheduler> logger) : BackgroundService
@@ -127,16 +157,26 @@ public sealed class Scheduler(
         try
         {
             thumbnailFiles.CleanTemporaryFiles();
+            await ResumePendingAsync(stoppingToken);
             foreach (var library in await libraries.ListAsync(LibraryAccess.All, stoppingToken))
             {
                 if (options.ScanOnStartup || library.ScanOnStartup)
                 {
-                    queue.Enqueue(new ScanLibraryTask(library.Id));
+                    // not after a resumed deep scan, which does everything a scan does
+                    if (!queue.IsQueued(new ScanLibraryTask(library.Id, Deep: true).Key))
+                    {
+                        queue.Enqueue(new ScanLibraryTask(library.Id));
+                    }
                 }
                 else
                 {
                     // books a scan registered but could not analyze before the server stopped (a scan analyzes them anyway)
                     queue.Enqueue(new AnalyzePendingTask(library.Id));
+                }
+                if (library.HashFiles)
+                {
+                    // files a stop interrupted before they were hashed (low priority, after the scans; nothing when all have a hash)
+                    queue.Enqueue(new HashLibraryTask(library.Id));
                 }
                 if (options.ConvertOnScan || library.ConvertToCbz)
                 {
@@ -192,6 +232,30 @@ public sealed class Scheduler(
         catch (Exception exception)
         {
             logger.LogError(exception, "The scheduler stopped");
+        }
+    }
+
+    /// <summary>Queues the tasks that had not finished when the server stopped (saved by <see cref="TaskWorker"/>), first and in their order</summary>
+    private async Task ResumePendingAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var resumed = 0;
+            foreach (var pending in await pendingTasks.TakeAllAsync(cancellationToken))
+            {
+                if (PendingTasks.FromPending(pending) is { } task && queue.Enqueue(task))
+                {
+                    resumed++;
+                }
+            }
+            if (resumed > 0)
+            {
+                logger.LogInformation("Resuming {Count} tasks that had not finished when the server stopped", resumed);
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning(exception, "The tasks saved at the last stop could not be read");
         }
     }
 

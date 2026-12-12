@@ -81,7 +81,7 @@ See [docs/install.md](docs/install.md) (also for Gatekeeper and SmartScreen, the
 ## Docker
 
 ```bash
-docker run -d -p 25600:25600 -v stripwolf-data:/data -v /path/to/comics:/comics:ro -v stripwolf-library:/library \
+docker run -d --stop-timeout 30 -p 25600:25600 -v stripwolf-data:/data -v /path/to/comics:/comics:ro -v stripwolf-library:/library \
   ghcr.io/dapplo/stripwolf-server:latest
 ```
 

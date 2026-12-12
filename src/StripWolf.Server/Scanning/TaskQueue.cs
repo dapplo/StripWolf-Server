@@ -261,6 +261,24 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger)
         Changed?.Invoke();
     }
 
+    /// <summary>The running tasks, then the queued ones in the order they would run (saved at shutdown, see <see cref="PendingTasks"/>)</summary>
+    public IReadOnlyList<ServerTask> Snapshot()
+    {
+        lock (_lock)
+        {
+            return [.. _runningTasks, .. _normal, .. _low, .. _lowest];
+        }
+    }
+
+    /// <summary>A task with this key waits in the queue (not counting a running one)</summary>
+    public bool IsQueued(string key)
+    {
+        lock (_lock)
+        {
+            return _queuedKeys.Contains(key);
+        }
+    }
+
     /// <summary>Completes when no task is queued or running</summary>
     public Task WaitForIdleAsync(CancellationToken cancellationToken = default)
     {
