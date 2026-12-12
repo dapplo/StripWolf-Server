@@ -101,6 +101,11 @@ public static class LibraryEndpoints
                 // the books analyzed before (the scan queues it only when it analyzed books); the lowest priority, after the scan
                 queue.Enqueue(new ReadBarcodesTask(id));
             }
+            if (update.LookupIsbnMetadata == true && !current.LookupIsbnMetadata)
+            {
+                // the books that have an ISBN already; the lowest priority, after the scan and the barcodes
+                queue.Enqueue(new LookupIsbnTask(id));
+            }
             watcher.Refresh();
             return TypedResults.NoContent();
         });

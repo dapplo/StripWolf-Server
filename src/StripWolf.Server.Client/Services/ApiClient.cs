@@ -450,6 +450,14 @@ public sealed class ApiClient(HttpClient http)
     public Task ResetFileAsync(string bookId) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/ignored/{Esc(bookId)}/include");
 
     /// <summary>Puts a book on the ignored files list</summary>
+    /// <summary>Fills the book's empty details from the online catalogues by its ISBN now (admins)</summary>
+    public async Task<StripWolf.Server.Contracts.StripWolf.IsbnLookupResultDto> LookupIsbnAsync(string bookId, CancellationToken ct = default)
+    {
+        using var response = await http.PostAsync($"api/stripwolf/v1/books/{Esc(bookId)}/isbn-lookup", null, ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(Sw.IsbnLookupResultDto, ct))!;
+    }
+
     public Task IgnoreBookAsync(string bookId) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/books/{Esc(bookId)}/ignore");
 
     /// <summary>The original file of a book (admins also reach ignored files)</summary>

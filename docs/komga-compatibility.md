@@ -139,6 +139,7 @@ read them; the browser's library editor offers only the ones that do something.
 | `convertToCbz` | implemented, StripWolf meaning | see "Deliberate additions for PDF and EPUB" |
 | `namingLanguages` | StripWolf addition (after `watchSettleSeconds`) | languages of the file names (`de`, `en`, `fr`, `nl`; another code is 400), default `[]` ("fits most"). See "Names from file names" below |
 | `watchForChanges`, `watchSettleSeconds` | StripWolf additions (after Komga's fields and StripWolf's earlier additions) | Komga has no file watcher. `watchForChanges` (default `true`) watches the root and scans the changed folders once nothing changed under them for `watchSettleSeconds` (default 60, 2 to 3600, else 400); `docs/architecture.md`, "Watching libraries". Komga clients that do not send them get the defaults on creation and keep the stored values on PATCH |
+| `lookupIsbnMetadata` | StripWolf addition (after `namingLanguages`) | Komga has no online metadata. Default `false`: books with an ISBN get their empty details (title while it is the file name, summary, number, release date, authors, links, the series' publisher and language) from the Deutsche Nationalbibliothek, Open Library and Google Books, in the background; ComicInfo and edits win; `docs/isbn-lookup.md`. Komga clients that do not send it get `false` on creation and keep the stored value on PATCH |
 
 ### Names from file names
 

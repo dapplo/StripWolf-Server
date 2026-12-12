@@ -175,7 +175,7 @@ const seriesDto = (s, user) => {
 };
 const libraryDto = l => ({
     id: l.id, name: l.name, root: l.root, importComicInfoBook: true, importComicInfoSeries: true, importComicInfoCollection: true, importComicInfoReadList: true, importComicInfoSeriesAppendVolume: true,
-    importEpubBook: true, importEpubSeries: true, importMylarSeries: true, importLocalArtwork: true, importBarcodeIsbn: true, scanForceModifiedTime: false, scanInterval: l.scanInterval || 'EVERY_6H',
+    importEpubBook: true, importEpubSeries: true, importMylarSeries: true, importLocalArtwork: true, importBarcodeIsbn: true, lookupIsbnMetadata: false, scanForceModifiedTime: false, scanInterval: l.scanInterval || 'EVERY_6H',
     scanOnStartup: false, scanCbx: true, scanPdf: true, scanEpub: true, scanDirectoryExclusions: l.exclusions || ['#recycle', '@eaDir'], repairExtensions: false, convertToCbz: false, emptyTrashAfterScan: false,
     seriesCover: 'FIRST', hashFiles: true, hashPages: false, hashKoreader: false, analyzeDimensions: true, oneshotsDirectory: l.oneshotsDirectory ?? null, unavailable: false,
 });

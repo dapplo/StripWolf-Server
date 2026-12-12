@@ -268,12 +268,24 @@ book by its ISBN, with or without hyphens, as ISBN-13 or ISBN-10.
 - **Duplicates**: two files with the same ISBN are the same edition, even when the scans differ (see below).
 - **Search**: type or paste the number from a shop or a list to find out whether the book is already in the collection.
 - **Metadata from outside**: tools that fill in metadata from online catalogues (Komga's metadata plugins, ComicTagger, Calibre,
-  Open Library, Google Books, national library catalogues) look a book up most reliably by its ISBN.
+  Open Library, Google Books, national library catalogues) look a book up most reliably by its ISBN; the server itself can do
+  that too (see "Book details from online catalogues" below).
 - **Collection and wish-list apps** (CLZ Comics, LibraryThing, Goodreads, …) import and match books by ISBN, so a list exported
   from the server lines up with what they know.
 - **Editions and translations**: books with the same title but different ISBNs are different editions (hardcover, softcover,
   translation, reprint), which the ISBN tells apart where the file name does not.
 - **Clients**: the ISBN is part of Komga's book metadata, so the StripWolf app and other Komga clients show and use it.
+
+### Book details from online catalogues (by ISBN)
+
+With the library option **"Fill in book details by ISBN (online)"** (off by default, because it sends the ISBNs to these
+services) the server looks every book's ISBN up in the **Deutsche Nationalbibliothek** (which has every German comic album, Splitter,
+Carlsen and Egmont included), **Open Library** and **Google Books**, and fills in what is still empty: the title (while it is just
+the file name), summary, volume number, release date, authors with their roles, links to the catalogue pages, and the series'
+publisher and language. What the file's ComicInfo.xml says and what you typed in always wins, and locked fields are never
+touched. It runs in the background after the barcode search, asks each catalogue at most about once a second, remembers every
+answer (books with the same ISBN ask once), and tries again later when a catalogue was not reachable. On a book page, admins can
+also press **"Fill in by ISBN"** to do it at once. Details: [isbn-lookup.md](isbn-lookup.md).
 
 ### Duplicates
 

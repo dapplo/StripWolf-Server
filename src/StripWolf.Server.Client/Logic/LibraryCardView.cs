@@ -106,6 +106,10 @@ public static class LibraryCardView
         {
             parts.Add("barcode ISBN");
         }
+        if (library.LookupIsbnMetadata)
+        {
+            parts.Add("ISBN lookup");
+        }
         return parts.Count == 0 ? "None" : string.Join(", ", parts);
     }
 
@@ -122,7 +126,15 @@ public static class LibraryCardView
         var text = $"{N(stats.BooksIsbnComicInfoCount)} from ComicInfo, {N(stats.BooksIsbnBarcodeCount)} from barcode"
             + (stats.BooksIsbnUserCount > 0 ? $", {N(stats.BooksIsbnUserCount)} edited" : "")
             + $", {N(stats.BooksWithoutIsbnCount)} without";
-        return stats.BooksBarcodePendingCount > 0 ? text + (stats.BooksBarcodePendingCount == 1 ? " (1 back cover still to read)" : $" ({N(stats.BooksBarcodePendingCount)} back covers still to read)") : text;
+        if (stats.BooksBarcodePendingCount > 0)
+        {
+            text += stats.BooksBarcodePendingCount == 1 ? " (1 back cover still to read)" : $" ({N(stats.BooksBarcodePendingCount)} back covers still to read)";
+        }
+        if (stats.BooksIsbnLookupPendingCount > 0)
+        {
+            text += stats.BooksIsbnLookupPendingCount == 1 ? " (1 ISBN still to look up)" : $" ({N(stats.BooksIsbnLookupPendingCount)} ISBNs still to look up)";
+        }
+        return text;
     }
 
     /// <summary>The duplicates page filtered to one library</summary>

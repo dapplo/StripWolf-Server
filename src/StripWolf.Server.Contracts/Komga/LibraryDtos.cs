@@ -109,6 +109,14 @@ public sealed record LibraryDto
     /// ComicInfo.xml. Empty (the default): "fits most", every language's rules together.
     /// </summary>
     public IReadOnlyList<string> NamingLanguages { get; init; } = [];
+
+    /// <summary>
+    /// StripWolf addition: books with an ISBN get their empty metadata (title, summary, number, release date, authors, the series'
+    /// publisher and language) filled from online catalogues (Deutsche Nationalbibliothek, Open Library, Google Books), in the
+    /// background; values from ComicInfo.xml and edits always win (docs/isbn-lookup.md). Default false: it sends the ISBNs to
+    /// these services.
+    /// </summary>
+    public bool LookupIsbnMetadata { get; init; }
 }
 
 /// <summary>Body of <c>POST /api/v1/libraries</c>; omitted fields take Komga's defaults</summary>
@@ -171,6 +179,9 @@ public sealed record LibraryCreationDto
 
     /// <summary>StripWolf addition: see <see cref="LibraryDto.NamingLanguages"/> (default empty: "fits most")</summary>
     public IReadOnlyList<string> NamingLanguages { get; init; } = [];
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.LookupIsbnMetadata"/> (default false)</summary>
+    public bool LookupIsbnMetadata { get; init; }
 }
 
 /// <summary>
@@ -240,4 +251,7 @@ public sealed record LibraryUpdateDto
 
     /// <summary>StripWolf addition: see <see cref="LibraryDto.NamingLanguages"/>; absent or null keeps them, empty means "fits most"</summary>
     public IReadOnlyList<string>? NamingLanguages { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.LookupIsbnMetadata"/></summary>
+    public bool? LookupIsbnMetadata { get; init; }
 }

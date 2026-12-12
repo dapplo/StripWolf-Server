@@ -242,10 +242,11 @@ public class KomgaJsonShapeTests
         Assert.True(library.ContainsKey("oneshotsDirectory"));
         // StripWolf additions after Komga's fields
         Assert.Equal(["writable", "convertTargetLibraryId", "convertTextBooks", "includeTextBooks", "convertSolidArchives", "watchForChanges", "watchSettleSeconds",
-            "namingLanguages"], Keys(library)[^8..]);
+            "namingLanguages", "lookupIsbnMetadata"], Keys(library)[^9..]);
         Assert.False(library["writable"]!.GetValue<bool>());
         Assert.True(library["watchForChanges"]!.GetValue<bool>());
         Assert.Equal(60, library["watchSettleSeconds"]!.GetValue<int>());
+        Assert.False(library["lookupIsbnMetadata"]!.GetValue<bool>());
 
         var user = ToJson(new UserDto { Id = "U", Email = "a@b.c", Roles = ["ADMIN", "USER"] }, KomgaJsonContext.Default.UserDto);
         Assert.False(user.ContainsKey("ageRestriction"));

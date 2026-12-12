@@ -1,0 +1,371 @@
+using System.Globalization;
+using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Data.Sql;
+
+namespace StripWolf.Server.Data.Repositories;
+
+/// <summary>Results of a catalogue (<c>isbn_lookup.result</c>) and of a book's lookup (<c>book_isbn_lookup.result</c>)</summary>
+public static class IsbnLookupResults
+{
+    /// <summary>Catalogue: it knows the ISBN (the record is stored)</summary>
+    public const string Found = "FOUND";
+
+    /// <summary>Book: a catalogue knew the ISBN; the empty fields it could fill are filled</summary>
+    public const string Applied = "APPLIED";
+
+    /// <summary>Catalogue or book: no catalogue knows the ISBN</summary>
+    public const string None = "NONE";
+
+    /// <summary>Catalogue or book: a catalogue could not be asked (network, an error answer, a rate limit); retried later</summary>
+    public const string Failed = "FAILED";
+}
+
+/// <summary>Names of the fields a lookup filled (<c>book_isbn_lookup.fields</c>, comma separated)</summary>
+public static class IsbnLookupFields
+{
+    public const string Title = "title";
+    public const string Summary = "summary";
+    public const string Number = "number";
+    public const string ReleaseDate = "releaseDate";
+    public const string Authors = "authors";
+    public const string Links = "links";
+    public const string SeriesPublisher = "seriesPublisher";
+    public const string SeriesLanguage = "seriesLanguage";
+}
+
+/// <summary>A cached answer of one catalogue for one ISBN</summary>
+public sealed record CachedLookup(string Result, string? Record, DateTime LookedUp);
+
+/// <summary>What the catalogues say about a book's ISBN (merged), to be filled into its empty fields</summary>
+public sealed record IsbnMetadataInput
+{
+    public string? Title { get; init; }
+    public string? Series { get; init; }
+    public string? Number { get; init; }
+    public string? Publisher { get; init; }
+    public DateOnly? ReleaseDate { get; init; }
+    public string? Summary { get; init; }
+    public string? Language { get; init; }
+    public IReadOnlyList<AuthorDto> Authors { get; init; } = [];
+    public IReadOnlyList<WebLinkDto> Links { get; init; } = [];
+}
+
+/// <summary>
+/// The ISBN lookup's storage (library option <c>lookupIsbnMetadata</c>, docs/isbn-lookup.md): the cache of catalogue answers per
+/// ISBN and catalogue, which books still need a lookup, and filling a book's empty fields from the answer.
+/// </summary>
+public sealed class IsbnLookupRepository(Database database)
+{
+    /// <summary>The books that need a lookup (aliases b, bm, bl; parameters $failed and $none: the cut-off times for retries)</summary>
+    private const string Pending = $"""
+        b.deleted_date IS NULL AND b.ignored_reason IS NULL AND bm.isbn <> ''
+        AND NOT EXISTS (SELECT 1 FROM book sup WHERE sup.supersedes_book_id = b.id AND sup.deleted_date IS NULL)
+        AND (bl.book_id IS NULL OR bl.isbn <> bm.isbn
+             OR (bl.result = '{IsbnLookupResults.Failed}' AND bl.looked_up_date < $failed)
+             OR (bl.result = '{IsbnLookupResults.None}' AND bl.looked_up_date < $none))
+        """;
+
+    private const string PendingFrom = """
+        FROM book b
+        JOIN book_metadata bm ON bm.book_id = b.id
+        LEFT JOIN book_isbn_lookup bl ON bl.book_id = b.id
+        """;
+
+    /// <summary>
+    /// The ids of the books of a library that need a lookup, oldest first: never looked up, the ISBN changed since, the last lookup
+    /// failed before <paramref name="retryFailedBefore"/>, or found nothing before <paramref name="retryNoneBefore"/>
+    /// </summary>
+    public Task<List<string>> ListPendingAsync(string libraryId, DateTime retryFailedBefore, DateTime retryNoneBefore, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command($"SELECT b.id {PendingFrom} WHERE b.library_id = $l AND {Pending} ORDER BY b.id");
+            command.P("$l", libraryId).P("$failed", retryFailedBefore).P("$none", retryNoneBefore);
+            var ids = new List<string>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                ids.Add(reader.GetString(0));
+            }
+            return ids;
+        }, cancellationToken);
+    }
+
+    /// <summary>Books that need a lookup per library, of the libraries with the option on (libraries without such books are left out)</summary>
+    public Task<Dictionary<string, int>> CountPendingAsync(DateTime retryFailedBefore, DateTime retryNoneBefore, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command($"""
+                SELECT b.library_id, COUNT(*) {PendingFrom} JOIN library l ON l.id = b.library_id
+                WHERE l.lookup_isbn_metadata = 1 AND {Pending} GROUP BY b.library_id
+                """);
+            command.P("$failed", retryFailedBefore).P("$none", retryNoneBefore);
+            var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                counts[reader.GetString(0)] = reader.GetInt32(1);
+            }
+            return counts;
+        }, cancellationToken);
+    }
+
+    /// <summary>The ISBN, file name and library of a book that may be looked up (not deleted, with an ISBN), or null</summary>
+    public Task<(string Isbn, string Name, string LibraryId)?> GetIsbnAsync(string bookId, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync<(string, string, string)?>(session =>
+        {
+            var command = session.Command("""
+                SELECT bm.isbn, b.name, b.library_id FROM book b JOIN book_metadata bm ON bm.book_id = b.id
+                WHERE b.id = $b AND b.deleted_date IS NULL AND bm.isbn <> ''
+                """);
+            command.P("$b", bookId);
+            using var reader = command.ExecuteReader();
+            return reader.Read() ? (reader.GetString(0), reader.GetString(1), reader.GetString(2)) : null;
+        }, cancellationToken);
+    }
+
+    /// <summary>The cached answer of <paramref name="source"/> for <paramref name="isbn"/>, or null</summary>
+    public Task<CachedLookup?> GetCachedAsync(string isbn, string source, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command("SELECT result, record, looked_up_date FROM isbn_lookup WHERE isbn = $i AND source = $s");
+            command.P("$i", isbn).P("$s", source);
+            using var reader = command.ExecuteReader();
+            return reader.Read() ? new CachedLookup(reader.GetString(0), reader.StrOrNull(1), reader.Time(2)) : null;
+        }, cancellationToken);
+    }
+
+    /// <summary>Stores the answer of <paramref name="source"/> for <paramref name="isbn"/> (replacing an older one)</summary>
+    public Task CacheAsync(string isbn, string source, string result, string? record, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var command = session.Command("""
+                INSERT INTO isbn_lookup (isbn, source, result, record, looked_up_date) VALUES ($i, $s, $r, $rec, $now)
+                ON CONFLICT (isbn, source) DO UPDATE SET result = excluded.result, record = excluded.record, looked_up_date = excluded.looked_up_date
+                """);
+            command.P("$i", isbn).P("$s", source).P("$r", result).P("$rec", record).P("$now", session.Now());
+            command.ExecuteNonQuery();
+            return true;
+        }, cancellationToken);
+    }
+
+    /// <summary>Records a lookup that found nothing to fill (<see cref="IsbnLookupResults.None"/> or <see cref="IsbnLookupResults.Failed"/>)</summary>
+    public Task RecordAsync(string bookId, string isbn, string result, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            Record(session, bookId, isbn, result, "", session.Now());
+            return true;
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Fills the book's empty fields from <paramref name="input"/>, if the book still has the ISBN <paramref name="isbn"/> (else nothing
+    /// is written: the next run looks up the new one), and records the lookup. Never overwrites a value from ComicInfo.xml, EPUB
+    /// metadata or an edit, and never a locked field:
+    /// <list type="bullet">
+    /// <item>title: only while it is still the plain file name the scanner set (<c>book.name</c>, or <paramref name="placeholderTitle"/>:
+    /// the readable file name when the name holds no title of its own); a title read from the file name stays</item>
+    /// <item>summary: only while empty; release date: only while unset; authors: only while the book has none</item>
+    /// <item>number: only while it is the position in the series (not imported, not locked, no number in the file name) and the
+    /// catalogue's series matches the book's series title (a publisher's collection numbers its volumes differently)</item>
+    /// <item>links: the catalogue pages are added when not there yet</item>
+    /// <item>the series' publisher and language: only while empty</item>
+    /// </list>
+    /// Filled values are not locked, so a ComicInfo.xml added later still wins. Returns the names of the filled fields
+    /// (<see cref="IsbnLookupFields"/>), or null when the book is gone or its ISBN changed.
+    /// </summary>
+    public Task<List<string>?> ApplyAsync(string bookId, string isbn, IsbnMetadataInput input, string? placeholderTitle = null, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var current = session.Command("""
+                SELECT b.name, b.series_id, bm.isbn, bm.title, bm.title_lock, bm.summary, bm.summary_lock, bm.number_lock, bm.number_sort_lock,
+                       bm.number_source, bm.release_date, bm.release_date_lock, bm.authors_lock, bm.links_lock,
+                       EXISTS (SELECT 1 FROM book_author a WHERE a.book_id = b.id),
+                       sm.title, sm.publisher, sm.publisher_lock, sm.language, sm.language_lock, b.file_number
+                FROM book b JOIN book_metadata bm ON bm.book_id = b.id JOIN series_metadata sm ON sm.series_id = b.series_id
+                WHERE b.id = $b AND b.deleted_date IS NULL
+                """);
+            current.P("$b", bookId);
+            string name, seriesId, title, summary, seriesTitle, publisher, language;
+            bool titleLock, summaryLock, numberLock, numberSortLock, numberImported, releaseSet, releaseLock, authorsLock, linksLock, hasAuthors,
+                publisherLock, languageLock;
+            using (var reader = current.ExecuteReader())
+            {
+                if (!reader.Read() || reader.GetString(2) != isbn)
+                {
+                    return null;
+                }
+                name = reader.GetString(0);
+                seriesId = reader.GetString(1);
+                title = reader.GetString(3);
+                titleLock = reader.Bool(4);
+                summary = reader.GetString(5);
+                summaryLock = reader.Bool(6);
+                numberLock = reader.Bool(7);
+                numberSortLock = reader.Bool(8);
+                numberImported = reader.Bool(9);
+                releaseSet = !reader.IsDBNull(10);
+                releaseLock = reader.Bool(11);
+                authorsLock = reader.Bool(12);
+                linksLock = reader.Bool(13);
+                hasAuthors = reader.Bool(14);
+                seriesTitle = reader.GetString(15);
+                publisher = reader.GetString(16);
+                publisherLock = reader.Bool(17);
+                language = reader.GetString(18);
+                languageLock = reader.Bool(19);
+                // the file name's number orders the series (docs/file-names.md): it stays
+                numberImported |= !reader.IsDBNull(20);
+            }
+
+            var now = session.Now();
+            var filled = new List<string>();
+            var newTitle = !titleLock && (title == name || (placeholderTitle is not null && title == placeholderTitle)) && !string.IsNullOrWhiteSpace(input.Title) && input.Title.Trim() != title ? input.Title.Trim() : null;
+            if (newTitle is not null) filled.Add(IsbnLookupFields.Title);
+            var newSummary = !summaryLock && summary.Length == 0 && !string.IsNullOrWhiteSpace(input.Summary) ? input.Summary.Trim() : null;
+            if (newSummary is not null) filled.Add(IsbnLookupFields.Summary);
+            var newRelease = !releaseLock && !releaseSet ? input.ReleaseDate : null;
+            if (newRelease is not null) filled.Add(IsbnLookupFields.ReleaseDate);
+            string? newNumber = null;
+            float? newNumberSort = null;
+            if (!numberLock && !numberSortLock && !numberImported && input.Number is { } number && SameSeries(input.Series, seriesTitle)
+                && float.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out var sort) && float.IsFinite(sort))
+            {
+                newNumber = number;
+                newNumberSort = sort;
+                filled.Add(IsbnLookupFields.Number);
+            }
+
+            var update = session.Command("""
+                UPDATE book_metadata SET
+                    title = COALESCE($title, title), title_key = COALESCE($titleKey, title_key),
+                    summary = COALESCE($summary, summary),
+                    release_date = COALESCE($release, release_date),
+                    number = COALESCE($number, number), number_sort = COALESCE($numberSort, number_sort),
+                    number_source = CASE WHEN $number IS NULL THEN number_source ELSE 1 END,
+                    last_modified_date = $now
+                WHERE book_id = $b
+                """);
+            update.P("$title", newTitle).P("$titleKey", newTitle is null ? null : TextKey.Fold(newTitle)).P("$summary", newSummary).P("$release", newRelease)
+                .P("$number", newNumber).P("$numberSort", newNumberSort).P("$now", now).P("$b", bookId);
+            if (filled.Count > 0)
+            {
+                update.ExecuteNonQuery();
+            }
+
+            if (!authorsLock && !hasAuthors && input.Authors.Count > 0)
+            {
+                MetadataWrites.ReplaceBookAuthors(session, bookId, input.Authors);
+                filled.Add(IsbnLookupFields.Authors);
+            }
+            if (!linksLock && input.Links.Count > 0 && AddLinks(session, bookId, input.Links))
+            {
+                filled.Add(IsbnLookupFields.Links);
+            }
+
+            var newPublisher = !publisherLock && publisher.Length == 0 && !string.IsNullOrWhiteSpace(input.Publisher) ? input.Publisher.Trim() : null;
+            var newLanguage = !languageLock && language.Length == 0 && !string.IsNullOrWhiteSpace(input.Language) ? input.Language.Trim() : null;
+            if (newPublisher is not null || newLanguage is not null)
+            {
+                var series = session.Command("""
+                    UPDATE series_metadata SET publisher = COALESCE($publisher, publisher), language = COALESCE($language, language), last_modified_date = $now
+                    WHERE series_id = $s
+                    """);
+                series.P("$publisher", newPublisher).P("$language", newLanguage).P("$now", now).P("$s", seriesId);
+                series.ExecuteNonQuery();
+                var touchSeries = session.Command("UPDATE series SET last_modified_date = $now WHERE id = $s");
+                touchSeries.P("$now", now).P("$s", seriesId);
+                touchSeries.ExecuteNonQuery();
+                Writes.IndexSeries(session, seriesId);
+                Writes.Log(session, ChangeKind.Series, seriesId);
+                if (newPublisher is not null) filled.Add(IsbnLookupFields.SeriesPublisher);
+                if (newLanguage is not null) filled.Add(IsbnLookupFields.SeriesLanguage);
+            }
+
+            Record(session, bookId, isbn, IsbnLookupResults.Applied, string.Join(',', filled), now);
+            if (filled.Any(f => f is not IsbnLookupFields.SeriesPublisher and not IsbnLookupFields.SeriesLanguage))
+            {
+                var touch = session.Command("UPDATE book SET last_modified_date = $now WHERE id = $b");
+                touch.P("$now", now).P("$b", bookId);
+                touch.ExecuteNonQuery();
+                Writes.Log(session, ChangeKind.Book, bookId);
+                Writes.IndexBook(session, bookId);
+                if (newNumber is not null)
+                {
+                    // the numbering of the series follows (an imported number is kept)
+                    ScanRepository.SortBooks(session, seriesId);
+                }
+                MetadataWrites.RefreshSeriesAggregates(session, seriesId);
+            }
+            return filled;
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// The catalogue's series is the book's series: their folded titles are equal, or the catalogue's ends with the book's as whole
+    /// words (catalogue "Die Legende der Drachenritter", folder "Drachenritter"; not "Die große Asterix-Comic-Kollektion", a
+    /// collection that numbers its volumes on its own, and not "Thorgal" for "Die Welten von Thorgal", a spin-off); false without a
+    /// series in the catalogue
+    /// </summary>
+    internal static bool SameSeries(string? catalogue, string series)
+    {
+        if (string.IsNullOrWhiteSpace(catalogue))
+        {
+            return false;
+        }
+        var a = TextKey.Fold(catalogue).Trim();
+        var b = TextKey.Fold(series).Trim();
+        return a == b || EndsWithWords(a, b);
+    }
+
+    private static bool EndsWithWords(string text, string end) =>
+        end.Length >= 3 && text.Length > end.Length && text.EndsWith(end, StringComparison.Ordinal) && !char.IsLetterOrDigit(text[^(end.Length + 1)]);
+
+    /// <summary>Appends the links whose URL the book does not have yet; true when one was added</summary>
+    private static bool AddLinks(DbSession session, string bookId, IReadOnlyList<WebLinkDto> links)
+    {
+        var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var position = 0;
+        var select = session.Command("SELECT url, position FROM book_link WHERE book_id = $b");
+        select.P("$b", bookId);
+        using (var reader = select.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                existing.Add(reader.GetString(0));
+                position = Math.Max(position, reader.GetInt32(1) + 1);
+            }
+        }
+        var insert = session.Command("INSERT INTO book_link (book_id, position, label, url) VALUES ($b, $p, $l, $u)");
+        var added = false;
+        foreach (var link in links)
+        {
+            if (!existing.Add(link.Url))
+            {
+                continue;
+            }
+            insert.Parameters.Clear();
+            insert.P("$b", bookId).P("$p", position++).P("$l", link.Label).P("$u", link.Url);
+            insert.ExecuteNonQuery();
+            added = true;
+        }
+        return added;
+    }
+
+    private static void Record(DbSession session, string bookId, string isbn, string result, string fields, DateTime now)
+    {
+        var command = session.Command("""
+            INSERT INTO book_isbn_lookup (book_id, isbn, result, fields, looked_up_date)
+            SELECT id, $i, $r, $f, $now FROM book WHERE id = $b
+            ON CONFLICT (book_id) DO UPDATE SET isbn = excluded.isbn, result = excluded.result, fields = excluded.fields, looked_up_date = excluded.looked_up_date
+            """);
+        command.P("$b", bookId).P("$i", isbn).P("$r", result).P("$f", fields).P("$now", now);
+        command.ExecuteNonQuery();
+    }
+}

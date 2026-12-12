@@ -76,6 +76,10 @@ else
                 {
                     <button type="button" class="btn" @onclick="() => _addToReadList = true"><Icon Name="readlist" /> @Text.AddToReadList</button>
                     <button type="button" class="btn" @onclick="() => _editing = true"><Icon Name="edit" /> @Text.EditDetails</button>
+                    @if (_book.Metadata.Isbn.Length > 0)
+                    {
+                        <button type="button" class="btn" title="@Text.LookupIsbnHint" disabled="@_lookingUp" data-testid="lookup-isbn" @onclick="LookupIsbnAsync"><Icon Name="search" /> @Text.LookupIsbn</button>
+                    }
                 }
                 @if (_file is { CanReplace: true } && Session.CanUpload && Session.CanReplaceBooks)
                 {
@@ -406,6 +410,26 @@ else
     {
         var query = string.Join("&", new[] { page is { } p ? $"page={p}" : "", Context }.Where(s => s.Length > 0));
         return $"book/{Esc(_book!.Id)}/read" + (query.Length > 0 ? "?" + query : "");
+    }
+
+    private bool _lookingUp;
+
+    private async Task LookupIsbnAsync()
+    {
+        _lookingUp = true;
+        StripWolf.Server.Contracts.StripWolf.IsbnLookupResultDto? result = null;
+        try
+        {
+            if (await TryAsync(async () => result = await Api.LookupIsbnAsync(Id)) && result is not null)
+            {
+                Toaster.Info(Text.IsbnLookupResult(result.Result, result.Fields));
+                await LoadAsync();
+            }
+        }
+        finally
+        {
+            _lookingUp = false;
+        }
     }
 
     private async Task MarkAsync(bool read)

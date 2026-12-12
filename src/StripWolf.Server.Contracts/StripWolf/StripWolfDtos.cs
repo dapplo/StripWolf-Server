@@ -57,7 +57,23 @@ public static class StripWolfFeatures
     /// telling where a book's ISBN came from
     /// </summary>
     public const string BarcodeIsbn = "barcodeIsbn";
+
+    /// <summary>
+    /// Empty book metadata filled from online catalogues by ISBN (library option <c>lookupIsbnMetadata</c>), and
+    /// <c>POST books/{id}/isbn-lookup</c> to look up one book now
+    /// </summary>
+    public const string IsbnLookup = "isbnLookup";
 }
+
+/// <summary>
+/// Answer of <c>POST /api/stripwolf/v1/books/{id}/isbn-lookup</c> (docs/stripwolf-api.md, "ISBN lookup")
+/// </summary>
+/// <param name="Result"><c>APPLIED</c> (a catalogue knew the ISBN; <paramref name="Fields"/> lists what was filled, possibly nothing),
+/// <c>NONE</c> (no catalogue knew it), <c>FAILED</c> (a catalogue could not be asked; tried again later), or null when the book has no ISBN</param>
+/// <param name="Fields">The filled fields: <c>title</c>, <c>summary</c>, <c>number</c>, <c>releaseDate</c>, <c>authors</c>, <c>links</c>,
+/// <c>seriesPublisher</c>, <c>seriesLanguage</c></param>
+/// <param name="Sources">The catalogues that knew the ISBN: <c>DNB</c>, <c>OPENLIBRARY</c>, <c>GOOGLEBOOKS</c></param>
+public sealed record IsbnLookupResultDto(string? Result, IReadOnlyList<string> Fields, IReadOnlyList<string> Sources);
 
 /// <summary>
 /// <c>GET /api/stripwolf/v1/sync</c>. Without <c>since</c> (or with <c>continuation</c>) one page of a full pass over everything the
@@ -239,6 +255,8 @@ public sealed record ConversionStatusDto(string BookId, string State, int PagesD
 /// <param name="BooksWithoutIsbnCount">Of the books counted, those without an ISBN</param>
 /// <param name="BooksBarcodePendingCount">Of the books without an ISBN, those whose last page was not searched for a barcode yet (0 when the
 /// library does not import barcode ISBNs)</param>
+/// <param name="BooksIsbnLookupPendingCount">Admins only: books with an ISBN whose metadata was not looked up in the online catalogues
+/// yet, or is due for another try (0 when the library's <c>lookupIsbnMetadata</c> is off)</param>
 /// <param name="DuplicateGroupsCount">Groups of duplicates (<c>GET duplicates</c>) with a book of this library, among the books the caller sees</param>
 public sealed record LibraryStatsDto(
     string LibraryId,
@@ -259,4 +277,5 @@ public sealed record LibraryStatsDto(
     int BooksIsbnUserCount = 0,
     int BooksWithoutIsbnCount = 0,
     int BooksBarcodePendingCount = 0,
-    int DuplicateGroupsCount = 0);
+    int DuplicateGroupsCount = 0,
+    int BooksIsbnLookupPendingCount = 0);

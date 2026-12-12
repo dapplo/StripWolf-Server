@@ -48,10 +48,10 @@ public static class StripWolfEndpoints
                 Core.Pdf.PdfService.IsAvailable
                     ? [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.SeriesBooks, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
                         StripWolfFeatures.PdfPages, StripWolfFeatures.CbzConversion, StripWolfFeatures.Pairing, StripWolfFeatures.LibraryStats,
-                        StripWolfFeatures.Duplicates, StripWolfFeatures.BarcodeIsbn]
+                        StripWolfFeatures.Duplicates, StripWolfFeatures.BarcodeIsbn, StripWolfFeatures.IsbnLookup]
                     : [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.SeriesBooks, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
                         StripWolfFeatures.CbzConversion, StripWolfFeatures.Pairing, StripWolfFeatures.LibraryStats, StripWolfFeatures.Duplicates,
-                        StripWolfFeatures.BarcodeIsbn],
+                        StripWolfFeatures.BarcodeIsbn, StripWolfFeatures.IsbnLookup],
                 new CapabilitiesLimitsDto(SyncRepository.DefaultLimit, SyncMaxLimit, ThumbnailBatchMaxItems, ReadProgressBatchMaxItems, options.ThumbnailUploadMaxBytes),
                 new UploadCapabilitiesDto(targets.Select(library => library.Id).ToList(), uploads.MaxBytes, uploads.ChunkBytes, Math.Max(1, options.UploadSessionsPerUser)),
                 PairingEndpoints.PublicUrl(options)));
@@ -104,7 +104,8 @@ public static class StripWolfEndpoints
         });
 
         // totals per visible library for the library cards (docs/stripwolf-api.md, "GET libraries/stats")
-        group.MapGet("/libraries/stats", async (HttpContext context, LibraryRepository libraries, DuplicateRepository duplicates, BarcodeRepository barcodes) =>
+        group.MapGet("/libraries/stats", async (HttpContext context, LibraryRepository libraries, DuplicateRepository duplicates, BarcodeRepository barcodes,
+            IsbnLookup.IsbnLookupService isbnLookup) =>
         {
             var user = context.CurrentUser();
             context.Response.Headers.CacheControl = "no-store";
@@ -113,12 +114,23 @@ public static class StripWolfEndpoints
             // the barcode queue is the admins' business (it counts books of the whole library)
             var pending = user.IsAdmin ? await barcodes.CountPendingAsync(BackCoverBarcode.Version, context.RequestAborted) : [];
             var options = user.IsAdmin ? (await libraries.ListAsync(user.Access, context.RequestAborted)).ToDictionary(l => l.Id, l => l.ImportBarcodeIsbn, StringComparer.Ordinal) : [];
+            var lookupPending = user.IsAdmin ? await isbnLookup.CountPendingAsync(context.RequestAborted) : [];
             return TypedResults.Ok(stats.Select(s => s with
             {
                 DuplicateGroupsCount = groups.GetValueOrDefault(s.LibraryId),
                 BooksBarcodePendingCount = options.GetValueOrDefault(s.LibraryId) ? pending.GetValueOrDefault(s.LibraryId) : 0,
+                BooksIsbnLookupPendingCount = lookupPending.GetValueOrDefault(s.LibraryId),
             }).ToList());
         });
+
+        // fills a book's empty metadata from the online catalogues by its ISBN now (docs/stripwolf-api.md, "ISBN lookup")
+        group.MapPost("/books/{id}/isbn-lookup", async (string id, HttpContext context, BookRepository books, IsbnLookup.IsbnLookupService isbnLookup) =>
+        {
+            _ = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound();
+            var result = await isbnLookup.LookupBookAsync(id, context.RequestAborted);
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(new IsbnLookupResultDto(result.Result, result.Fields, result.Sources));
+        }).RequireAuthorization(Composition.Policies.Admin);
 
         // groups of books that are the same comic (docs/stripwolf-api.md, "Duplicates"); read-only, filtered by the caller's access
         group.MapGet("/duplicates", async (HttpContext context, DuplicateRepository duplicates) =>

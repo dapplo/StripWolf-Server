@@ -91,6 +91,9 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
                 // resolved here, like the conversion service (it depends on it)
                 await services.GetRequiredService<Barcodes.BarcodeService>().RunAsync(barcodes.LibraryId, cancellationToken);
                 break;
+            case LookupIsbnTask lookup:
+                await services.GetRequiredService<IsbnLookup.IsbnLookupService>().RunAsync(lookup.LibraryId, cancellationToken);
+                break;
             case MaintenanceTask:
                 await services.GetRequiredService<Conversion.ConversionService>().PruneAheadOfTimeAsync(cancellationToken);
                 var pruned = await sync.PruneAsync(TimeSpan.FromDays(30), cancellationToken: cancellationToken);
@@ -145,6 +148,11 @@ public sealed class Scheduler(
                     // books whose barcode was not read yet (the lowest priority: after the scans and conversions)
                     queue.Enqueue(new ReadBarcodesTask(library.Id));
                 }
+                if (library.LookupIsbnMetadata)
+                {
+                    // books whose ISBN was not looked up yet (after the barcodes, which may find more ISBNs)
+                    queue.Enqueue(new LookupIsbnTask(library.Id));
+                }
             }
 
             await SyncWatchersAsync(stoppingToken);
@@ -166,6 +174,14 @@ public sealed class Scheduler(
                 {
                     lastMaintenance = now;
                     queue.Enqueue(new MaintenanceTask());
+                    foreach (var library in await libraries.ListAsync(LibraryAccess.All, stoppingToken))
+                    {
+                        if (library.LookupIsbnMetadata)
+                        {
+                            // failed lookups and ISBNs no catalogue knew are retried after a while
+                            queue.Enqueue(new LookupIsbnTask(library.Id));
+                        }
+                    }
                 }
             }
         }

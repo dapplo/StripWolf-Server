@@ -77,6 +77,7 @@ public static class Composition
         services.AddSingleton<ConversionRepository>();
         services.AddSingleton<IgnoredFileRepository>();
         services.AddSingleton<BarcodeRepository>();
+        services.AddSingleton<IsbnLookupRepository>();
         services.AddSingleton<DuplicateRepository>();
         services.AddSingleton<PairingRepository>();
         services.AddSingleton<ChangeFeedRepository>();
@@ -136,6 +137,9 @@ public static class Composition
         services.AddHostedService(provider => provider.GetRequiredService<ConversionService>());
         services.AddSingleton<PageService>();
         services.AddSingleton<Barcodes.BarcodeService>();
+        services.AddSingleton<IsbnLookup.CatalogueTransport>();
+        services.AddSingleton<IsbnLookup.CatalogueClient>();
+        services.AddSingleton<IsbnLookup.IsbnLookupService>();
         services.AddHostedService<TaskWorker>();
         // Server-sent events: one hub, idle (no reads, no payloads) while no stream is open
         services.AddSingleton<EventHub>();
