@@ -71,6 +71,8 @@ internal sealed class ConditionSql(SearchTarget target, SqlParams p, DateTime no
 
     private bool IsSeries => target == SearchTarget.Series;
 
+    private static string Exists(string subquery, bool exists) => (exists ? "EXISTS (" : "NOT EXISTS (") + subquery + ")";
+
     private string Boolean(BooleanCondition condition)
     {
         return condition.Field switch
@@ -82,6 +84,14 @@ internal sealed class ConditionSql(SearchTarget target, SqlParams p, DateTime no
             SearchField.Complete when IsSeries => condition.Value
                 ? "(sm.total_book_count IS NOT NULL AND sm.total_book_count = s.book_count)"
                 : "(sm.total_book_count IS NOT NULL AND sm.total_book_count <> s.book_count)",
+            // StripWolf extensions (books only)
+            SearchField.ComicInfo when !IsSeries => Exists("SELECT 1 FROM book_comicinfo x WHERE x.book_id = b.id", condition.Value),
+            SearchField.Manga when !IsSeries => Exists("SELECT 1 FROM book_comicinfo x WHERE x.book_id = b.id AND x.manga IN ('Yes', 'YesAndRightToLeft')", condition.Value),
+            SearchField.BlackAndWhite when !IsSeries => Exists("SELECT 1 FROM book_comicinfo x WHERE x.book_id = b.id AND x.black_and_white = 'Yes'", condition.Value),
+            SearchField.Solid when !IsSeries => condition.Value ? "md.solid = 1" : "md.solid = 0",
+            SearchField.Converted when !IsSeries => condition.Value ? "b.converted_from_book_id IS NOT NULL" : "b.converted_from_book_id IS NULL",
+            SearchField.Uploaded when !IsSeries => condition.Value ? "b.uploaded_date IS NOT NULL" : "b.uploaded_date IS NULL",
+            SearchField.DoublePage when !IsSeries => Exists("SELECT 1 FROM media_page x WHERE x.book_id = b.id AND x.double_page = 1", condition.Value),
             _ => throw Unsupported(condition.Field),
         };
     }
@@ -112,9 +122,10 @@ internal sealed class ConditionSql(SearchTarget target, SqlParams p, DateTime no
                 return Text(IsSeries ? "sm.title_key" : "bm.title_key", op, value!);
             case SearchField.TitleSort when IsSeries:
                 return Text("sm.title_sort_key", op, value!);
-            case SearchField.Publisher when IsSeries:
+            // for books: the publisher and language of the book's series (StripWolf extension)
+            case SearchField.Publisher:
                 return Equality("sm.publisher", op, value!, noCase: true);
-            case SearchField.Language when IsSeries:
+            case SearchField.Language:
                 return Equality("sm.language", op, value!, noCase: true);
             case SearchField.SeriesStatus when IsSeries:
                 return Equality("sm.status", op, value!);
@@ -150,9 +161,59 @@ internal sealed class ConditionSql(SearchTarget target, SqlParams p, DateTime no
                 // page_type holds canonical names separated by single spaces
                 return Membership("b.id", op,
                     $"SELECT book_id FROM media_page WHERE page_type IS NOT NULL AND instr(' ' || page_type || ' ', ' ' || {p.Add(value)} || ' ') > 0");
+            case SearchField.FileName when !IsSeries:
+                // the last path segment of the file (either separator)
+                return Text("sw_fold(substr(b.url, length(rtrim(b.url, replace(replace(b.url, '/', ''), '\\', ''))) + 1))", op, value!);
+            case SearchField.FilePath when !IsSeries:
+                return Text("sw_fold(b.url)", op, value!);
+            case SearchField.AuthorName when !IsSeries:
+                // any author of the book (any role) matches; the negated operators match books where no author matches
+                return NegatableMembership("b.id", op, positive => $"SELECT book_id FROM book_author WHERE {Text("sw_fold(name)", positive, value!)}");
+            case SearchField.Isbn when !IsSeries:
+                return op switch
+                {
+                    SearchOperator.IsNull => "bm.isbn = ''",
+                    SearchOperator.IsNotNull => "bm.isbn <> ''",
+                    // ISBNs are stored as digits (and X); hyphens and spaces in the value are ignored
+                    _ => "(bm.isbn <> '' AND " + Text("lower(bm.isbn)", op, value!.Replace("-", "").Replace(" ", "")) + ")",
+                };
+            case SearchField.IsbnSource when !IsSeries:
+                return op == SearchOperator.Is
+                    ? $"(bm.isbn <> '' AND bm.isbn_source = {p.Add(value)})"
+                    : $"(bm.isbn = '' OR bm.isbn_source <> {p.Add(value)})";
+            case SearchField.Barcode when !IsSeries:
+            {
+                var match = value == "NOT_SCANNED"
+                    ? "NOT EXISTS (SELECT 1 FROM book_barcode x WHERE x.book_id = b.id)"
+                    : $"EXISTS (SELECT 1 FROM book_barcode x WHERE x.book_id = b.id AND x.result = {p.Add(value)})";
+                return op == SearchOperator.Is ? match : "NOT " + match;
+            }
+            case SearchField.FileFormat when !IsSeries:
+            {
+                var types = p.Add(Sql.Db.JsonArray(BookSearchValues.MediaTypesOf(value!)));
+                return op == SearchOperator.Is
+                    ? $"md.media_type IN (SELECT value FROM json_each({types}))"
+                    : $"md.media_type NOT IN (SELECT value FROM json_each({types}))";
+            }
             default:
                 throw Unsupported(condition.Field);
         }
+    }
+
+    // the operator without its negation (doesNotContain -> contains, ...)
+    private static SearchOperator Positive(SearchOperator op) => op switch
+    {
+        SearchOperator.IsNot => SearchOperator.Is,
+        SearchOperator.DoesNotContain => SearchOperator.Contains,
+        SearchOperator.DoesNotBeginWith => SearchOperator.BeginsWith,
+        SearchOperator.DoesNotEndWith => SearchOperator.EndsWith,
+        _ => op,
+    };
+
+    private static string NegatableMembership(string column, SearchOperator op, Func<SearchOperator, string> subquery)
+    {
+        var negated = Positive(op) != op;
+        return Membership(column, negated ? SearchOperator.IsNot : SearchOperator.Is, subquery(Positive(op)));
     }
 
     private string Equality(string column, SearchOperator op, string value, bool noCase = false)
@@ -232,6 +293,11 @@ internal sealed class ConditionSql(SearchTarget target, SqlParams p, DateTime no
         {
             SearchField.NumberSort when !IsSeries => ("bm.number_sort", false),
             SearchField.AgeRating when IsSeries => ("sm.age_rating", true),
+            SearchField.PageCount when !IsSeries => ("md.page_count", false),
+            SearchField.FileSize when !IsSeries => ("b.file_size", false),
+            // the book's largest page (pages without a known size do not count; a book without any is null and never matches)
+            SearchField.PageWidth when !IsSeries => ("(SELECT max(x.width) FROM media_page x WHERE x.book_id = b.id)", true),
+            SearchField.PageHeight when !IsSeries => ("(SELECT max(x.height) FROM media_page x WHERE x.book_id = b.id)", true),
             _ => throw Unsupported(condition.Field),
         };
         return condition.Operator switch

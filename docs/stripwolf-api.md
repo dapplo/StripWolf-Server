@@ -29,7 +29,8 @@ ComicInfo data (`docs/comicinfo.md`) needs no extra endpoint: every `BookDto` (a
 Pages are deliberately not part of `sync` (too large); fetch them per book when a book is opened. A server without these
 additions simply does not send the fields: treat a missing `comicInfo` like `null` and a missing `type`/`doublePage`/`bookmark`
 like `null`/`false`/`null`. Books can be searched by `character`, `team`, `location` and `pageType` with
-`POST /api/v1/books/list` (see `docs/komga-compatibility.md`).
+`POST /api/v1/books/list` (see `docs/komga-compatibility.md`), and by file name, path, author, ISBN and its source, the barcode
+search, ComicInfo presence, manga, page count, page size, file size, format and flags (`docs/book-search.md`).
 
 ## GET capabilities
 

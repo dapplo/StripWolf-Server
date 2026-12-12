@@ -131,6 +131,19 @@ public sealed class PerformanceTests(ITestOutputHelper output)
         var bookFts = await Timed("book full text", () => db.Books.SearchAsync(new SearchRequest(null, "series 4"), user.Id, all, PageRequest.Of(0, 20), Ct));
         Assert.NotEmpty(bookFts.Content);
 
+        // the advanced book search (docs/book-search.md): conditions that scan every book, a page subquery per book, a large sort
+        var noIsbn = await Timed("book search: no ISBN, file name, largest page, by size", () => db.Books.SearchAsync(new SearchRequest(new AllOfCondition([
+            new BooleanCondition(SearchField.Deleted, false),
+            new StringCondition(SearchField.Isbn, SearchOperator.IsNull, null),
+            new StringCondition(SearchField.FileName, SearchOperator.Contains, "7.CBZ"),
+            new NumericCondition(SearchField.PageHeight, SearchOperator.GreaterThan, 1200),
+            new BooleanCondition(SearchField.ComicInfo, false),
+        ]), null), user.Id, all, PageRequest.Of(3, 50, SortOrder.Desc("fileSize")), Ct));
+        Assert.Equal(SeriesCount, noIsbn.TotalElements);
+        var byAuthor = await Timed("book search: author contains", () => db.Books.SearchAsync(new SearchRequest(
+            new StringCondition(SearchField.AuthorName, SearchOperator.Contains, "thor 29"), null), user.Id, all, PageRequest.Of(0, 50, SortOrder.Asc("name")), Ct));
+        Assert.NotEmpty(byAuthor.Content);
+
         var books = await Timed("books page sorted by release", () => db.Books.SearchAsync(new SearchRequest(new AuthorCondition(SearchOperator.Is, "Author 7", null), null),
             user.Id, all, PageRequest.Of(2, 50, SortOrder.Desc("metadata.releaseDate")), Ct));
         Assert.Equal(50, books.Content.Count);

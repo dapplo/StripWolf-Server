@@ -1,0 +1,333 @@
+@page "/books/search"
+@inherits AppComponent
+@using Microsoft.AspNetCore.Components.Routing
+@using StripWolf.Server.Contracts.Komga.Search
+
+<PageTitle>@Text.FindBooks · @Text.AppName</PageTitle>
+
+<div class="page-head">
+    <h1 tabindex="-1">@Text.FindBooks</h1>
+    @if (_page is not null)
+    {
+        <span class="result-count" role="status" data-testid="book-search-count">@Text.BooksFound(_page.TotalElements)</span>
+    }
+</div>
+<p class="muted page-intro">@Text.FindBooksIntro</p>
+
+<div class="chips preset-chips" role="group" aria-label="@Text.Presets">
+    <button type="button" class="chip @(IsPreset(NoIsbn) ? "accent" : "")" data-testid="preset-no-isbn" @onclick="() => Go(_query.Cleared().With(NoIsbn))">@Text.PresetNoIsbn</button>
+    <button type="button" class="chip @(IsPreset(BarcodeNone) ? "accent" : "")" @onclick="() => Go(_query.Cleared().With(BarcodeNone))">@Text.PresetBarcodeNone</button>
+    <button type="button" class="chip @(IsPreset(NoComicInfo) ? "accent" : "")" @onclick="() => Go(_query.Cleared().With(NoComicInfo))">@Text.PresetNoComicInfo</button>
+    <button type="button" class="chip @(IsPreset(LowResolution) ? "accent" : "")" @onclick="() => Go(_query.Cleared().With(LowResolution))">@Text.PresetLowResolution</button>
+    <button type="button" class="chip @(IsPreset(Errors) ? "accent" : "")" @onclick="() => Go(_query.Cleared().With(Errors))">@Text.PresetErrors</button>
+</div>
+
+<div class="browse-bar">
+    <button type="button" class="btn @(_panelOpen ? "primary" : "")" aria-expanded="@(_panelOpen ? "true" : "false")" aria-controls="book-search-filters" data-testid="book-search-filters-toggle" @onclick="() => _panelOpen = !_panelOpen">
+        <Icon Name="filter" /> @Text.Filters@(_query.Count > 0 ? $" ({_query.Count})" : "")
+    </button>
+    @if (_query.Count > 0)
+    {
+        <button type="button" class="btn ghost" @onclick="() => Go(_query.Cleared())">@Text.ClearFilters</button>
+    }
+</div>
+@if (_panelOpen)
+{
+<div id="book-search-filters" class="panel book-search-panel">
+    <form class="book-search-form" @onsubmit="Submit" @onsubmit:preventDefault="true" data-testid="book-search-form">
+        <fieldset>
+            <legend>@Text.FilterTextGroup</legend>
+            @TextField("q", Text.FullTextField, "search")
+            @TextField("title", Text.TitleContains)
+            @TextField("file", Text.FileNameContains)
+            @TextField("path", Text.PathContains)
+            @TextField("author", Text.AuthorContains)
+            <div class="field"><label for="bs-publisher">@Text.Publisher</label>
+                <select id="bs-publisher" value="@Draft("publisher")" @onchange='e => SelectChanged("publisher", e)'>
+                    <option value="">@Text.Any</option>
+                    @foreach (var publisher in _publishers) { <option value="@publisher">@publisher</option> }
+                </select></div>
+        </fieldset>
+        <fieldset>
+            <legend>@Text.FilterMetadataGroup</legend>
+            @YesNoField("isbn", Text.HasIsbn)
+            @ChoiceField("isbnSource", Text.IsbnSourceField)
+            @ChoiceField("barcode", Text.BarcodeField)
+            @YesNoField("comicInfo", Text.HasComicInfo)
+            @YesNoField("manga", Text.Manga)
+            @YesNoField("bw", Text.BlackAndWhite)
+            @ChoiceField("read", Text.ReadStatus)
+        </fieldset>
+        <fieldset>
+            <legend>@Text.FilterFileGroup</legend>
+            <div class="field"><label for="bs-library">@Text.Library</label>
+                <select id="bs-library" value="@Draft("library")" @onchange='e => SelectChanged("library", e)'>
+                    <option value="">@Text.AllLibraries</option>
+                    @foreach (var library in Session.Libraries) { <option value="@library.Id">@library.Name</option> }
+                </select></div>
+            @ChoiceField("format", Text.FileFormatField)
+            @ChoiceField("status", Text.MediaStatusField)
+            @RangeField("size", Text.FileSizeField, "0.1")
+            @YesNoField("solid", Text.SolidField)
+            @YesNoField("converted", Text.ConvertedField)
+            @YesNoField("uploaded", Text.UploadedField)
+            @YesNoField("deleted", Text.InTrashField)
+        </fieldset>
+        <fieldset>
+            <legend>@Text.FilterPagesGroup</legend>
+            @RangeField("pages", Text.PageCountField, "1")
+            @RangeField("height", Text.PageHeightField, "1")
+            @RangeField("width", Text.PageWidthField, "1")
+            @YesNoField("double", Text.DoublePageField)
+        </fieldset>
+        <div class="btn-row book-search-actions">
+            <button type="submit" class="btn primary" data-testid="book-search-submit"><Icon Name="search" /> @Text.SearchAction</button>
+        </div>
+    </form>
+</div>
+}
+
+@if (_page is null)
+{
+    <div class="spinner"></div>
+}
+else if (_page.Content.Count == 0)
+{
+    <div class="empty">@Text.NoResults</div>
+}
+else
+{
+    <div class="table-wrap">
+        <table class="table book-search-table" data-testid="book-search-table">
+            <thead>
+                <tr>
+                    <th scope="col" class="cover-col"><span class="visually-hidden">@Text.CoverColumn</span></th>
+                    @SortHeader("series", "title")
+                    @SortHeader("file", null)
+                    @SortHeader("pages", null)
+                    <th scope="col">@Text.ResultIsbn</th>
+                    @SortHeader("size", null)
+                    @SortHeader("added", null)
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var book in _page.Content)
+                {
+                    var href = $"book/{Uri.EscapeDataString(book.Id)}";
+                    <tr @key="book.Id">
+                        <td class="cover-col"><a href="@href" tabindex="-1" aria-hidden="true"><CoverImg Src="@Live.Cover("books", book.Id, book.ThumbnailId)" alt="" width="40" height="60" loading="lazy" decoding="async" /></a></td>
+                        <td class="title-cell">
+                            <a class="book-title" href="@href">@book.Metadata.Title</a>
+                            <span class="muted small">@book.SeriesTitle@(book.Metadata.Number.Length > 0 ? $" · #{book.Metadata.Number}" : "")</span>
+                        </td>
+                        <td class="file-cell">
+                            <span class="file-name">@FileName(book.Url)</span>
+                            <span class="muted small mono file-path">@Session.LibraryName(book.LibraryId)</span>
+                        </td>
+                        <td class="small nowrap"><span class="label-sm">@Text.Pages: </span>@book.Media.PagesCount · @FormatOf(book.Media.MediaType)@(book.Media.Status != "READY" ? $" · {Text.FilterValueName(book.Media.Status)}" : "")</td>
+                        <td class="small nowrap">
+                            <span class="label-sm">@Text.ResultIsbn: </span>
+                            @if (book.Metadata.Isbn.Length > 0)
+                            {
+                                <span class="mono">@book.Metadata.Isbn</span>
+                                <span class="muted"> @Text.IsbnFromShort(book.Metadata.IsbnSource)</span>
+                            }
+                            else
+                            {
+                                <span class="muted">@Text.NoIsbn</span>
+                            }
+                        </td>
+                        <td class="small nowrap"><span class="label-sm">@Text.Size: </span>@Text.Bytes(book.SizeBytes)</td>
+                        <td class="small nowrap"><span class="label-sm">@Text.ResultAdded: </span>@Text.Date(book.Created)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (_page.TotalPages > 1)
+    {
+        <nav class="pager" aria-label="@Text.Pages">
+            <button type="button" class="btn small" disabled="@_page.First" @onclick="() => Go(_query.WithPage(_query.Page - 1))"><Icon Name="chevron-left" /> @Text.Previous</button>
+            <span class="muted small">@Text.PageOf(_query.Page + 1, _page.TotalPages)</span>
+            <button type="button" class="btn small" disabled="@_page.Last" data-testid="book-search-next" @onclick="() => Go(_query.WithPage(_query.Page + 1))">@Text.Next <Icon Name="chevron-right" /></button>
+        </nav>
+    }
+}
+
+@code {
+    private const int PageSize = 50;
+
+    private static readonly (string, string?)[] NoIsbn = [("isbn", "no")];
+    private static readonly (string, string?)[] BarcodeNone = [("isbn", "no"), ("barcode", "NONE")];
+    private static readonly (string, string?)[] NoComicInfo = [("comicInfo", "no")];
+    private static readonly (string, string?)[] LowResolution = [("heightMax", "1199")];
+    private static readonly (string, string?)[] Errors = [("status", "ERROR")];
+
+    private BookSearchQuery _query = BookSearchQuery.Empty;
+    private readonly Dictionary<string, string> _draft = new(StringComparer.Ordinal);
+    private KomgaPage<BookDto>? _page;
+    private string? _loadedKey;
+    private bool _panelOpen = true;
+    private IReadOnlyList<string> _publishers = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        Nav.LocationChanged += LocationChanged;
+        await LoadFromUrlAsync();
+        // a link with a search shows its results first; an empty search shows the form
+        _panelOpen = _query.Count == 0;
+        try
+        {
+            _publishers = await Api.ReferentialAsync("publishers", null, Token);
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException or OperationCanceledException)
+        {
+            // the publisher list is optional
+        }
+    }
+
+    public override void Dispose()
+    {
+        Nav.LocationChanged -= LocationChanged;
+        base.Dispose();
+    }
+
+    private void LocationChanged(object? sender, LocationChangedEventArgs e) => _ = InvokeAsync(async () =>
+    {
+        if (!IsDisposed && new Uri(e.Location).AbsolutePath.EndsWith("/books/search", StringComparison.Ordinal))
+        {
+            await LoadFromUrlAsync();
+            StateHasChanged();
+        }
+    });
+
+    private async Task LoadFromUrlAsync()
+    {
+        _query = BookSearchQuery.Parse(new Uri(Nav.Uri).Query);
+        var key = _query.ToQueryString();
+        if (key == _loadedKey)
+        {
+            return;
+        }
+        _loadedKey = key;
+        _draft.Clear();
+        foreach (var filter in BookSearchQuery.Filters)
+        {
+            if (_query[filter.Key] is { Length: > 0 } value)
+            {
+                _draft[filter.Key] = value;
+            }
+        }
+        var token = RestartToken();
+        await TryAsync(async () =>
+        {
+            var page = await Api.BooksListAsync(_query.ToJson(), _query.Page, PageSize, _query.KomgaSort, token);
+            if (!token.IsCancellationRequested)
+            {
+                _page = page;
+            }
+        });
+    }
+
+    private void Go(BookSearchQuery query)
+    {
+        var q = query.ToQueryString();
+        Nav.NavigateTo("books/search" + (q.Length > 0 ? "?" + q : ""));
+    }
+
+    private void Submit()
+    {
+        // the sort stays, the filters are what the form shows
+        var query = _query.Cleared();
+        foreach (var (key, value) in _draft)
+        {
+            query = query.With(key, value);
+        }
+        Go(query);
+    }
+
+    private void SelectChanged(string key, ChangeEventArgs e)
+    {
+        _draft[key] = e.Value?.ToString() ?? "";
+        Submit();
+    }
+
+    private string Draft(string key) => _draft.GetValueOrDefault(key, "");
+
+    private bool IsPreset((string Key, string? Value)[] preset) =>
+        _query.Count == preset.Length && preset.All(p => _query[p.Key] == p.Value);
+
+    private static string FileName(string url)
+    {
+        var slash = Math.Max(url.LastIndexOf('/'), url.LastIndexOf('\\'));
+        return slash < 0 ? url : url[(slash + 1)..];
+    }
+
+    private static string FormatOf(string mediaType)
+    {
+        foreach (var format in BookSearchValues.FileFormats)
+        {
+            if (BookSearchValues.MediaTypesOf(format).Contains(mediaType))
+            {
+                return format;
+            }
+        }
+        return mediaType;
+    }
+
+    private RenderFragment TextField(string key, string label, string type = "text") => __builder =>
+    {
+        <div class="field"><label for="@($"bs-{key}")">@label</label>
+            <input id="@($"bs-{key}")" type="@type" maxlength="200" value="@Draft(key)" @onchange="e => _draft[key] = e.Value?.ToString() ?? string.Empty" /></div>
+    };
+
+    private RenderFragment YesNoField(string key, string label) => __builder =>
+    {
+        <div class="field"><label for="@($"bs-{key}")">@label</label>
+            <select id="@($"bs-{key}")" value="@Draft(key)" data-testid="@($"bs-{key}")" @onchange="e => SelectChanged(key, e)">
+                <option value="">@Text.Any</option>
+                <option value="yes">@Text.Yes</option>
+                <option value="no">@Text.No</option>
+            </select></div>
+    };
+
+    private RenderFragment ChoiceField(string key, string label) => __builder =>
+    {
+        var filter = BookSearchQuery.Filters.First(f => f.Key == key);
+        <div class="field"><label for="@($"bs-{key}")">@label</label>
+            <select id="@($"bs-{key}")" value="@Draft(key)" data-testid="@($"bs-{key}")" @onchange="e => SelectChanged(key, e)">
+                <option value="">@Text.Any</option>
+                @foreach (var value in filter.Values!) { <option value="@value">@(key == "format" ? value : Text.FilterValueName(value))</option> }
+            </select></div>
+    };
+
+    private RenderFragment RangeField(string key, string label, string step) => __builder =>
+    {
+        var min = key + "Min";
+        var max = key + "Max";
+        <fieldset class="field range-field">
+            <legend class="label">@label</legend>
+            <div class="field-row">
+                <input type="number" min="0" step="@step" inputmode="decimal" aria-label="@($"{label}, {Text.AtLeast}")" placeholder="@Text.AtLeast" value="@Draft(min)" data-testid="@($"bs-{min}")" @onchange="e => _draft[min] = e.Value?.ToString() ?? string.Empty" />
+                <span class="muted">–</span>
+                <input type="number" min="0" step="@step" inputmode="decimal" aria-label="@($"{label}, {Text.AtMost}")" placeholder="@Text.AtMost" value="@Draft(max)" data-testid="@($"bs-{max}")" @onchange="e => _draft[max] = e.Value?.ToString() ?? string.Empty" />
+            </div>
+        </fieldset>
+    };
+
+    private RenderFragment SortHeader(string key, string? alternative) => __builder =>
+    {
+        var active = _query.Sort == key || (alternative is not null && _query.Sort == alternative);
+        var current = active ? _query.Sort : key;
+        <th scope="col" aria-sort="@(active ? (_query.Descending ? "descending" : "ascending") : "none")">
+            <button type="button" class="sort-btn @(active ? "active" : "")" @onclick="() => Go(_query.SortBy(current))">
+                @Text.SortColumnName(key)@if (active) { <Icon Name="@(_query.Descending ? "arrow-down" : "arrow-up")" /> }
+            </button>
+            @if (alternative is not null)
+            {
+                <span class="muted"> / </span>
+                <button type="button" class="sort-btn @(_query.Sort == alternative ? "active" : "")" @onclick="() => Go(_query.SortBy(alternative))">@Text.SortColumnName(alternative)</button>
+            }
+        </th>
+    };
+}

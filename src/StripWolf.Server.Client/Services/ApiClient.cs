@@ -466,5 +466,8 @@ public sealed class ApiClient(HttpClient http)
     public static string Esc(string value) => Uri.EscapeDataString(value);
 
     /// <summary>"metadata.titleSort,asc" (one Komga sort parameter)</summary>
-    private static string SortQuery(string? sort) => string.IsNullOrEmpty(sort) ? "" : "&sort=" + Uri.EscapeDataString(sort).Replace("%2C", ",");
+    // several sorts are separated by ';' ("series,asc;metadata.numberSort,asc")
+    private static string SortQuery(string? sort) => string.IsNullOrEmpty(sort)
+        ? ""
+        : string.Concat(sort.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(s => "&sort=" + Uri.EscapeDataString(s).Replace("%2C", ",")));
 }

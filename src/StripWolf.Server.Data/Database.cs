@@ -131,6 +131,8 @@ public sealed class Database : IAsyncDisposable, IDisposable
             {(readOnly && IsInMemory ? "PRAGMA read_uncommitted=1;" : "")}
             """;
         command.ExecuteNonQuery();
+        // accent- and case-insensitive matching of values without a stored *_key column (file names, author names: ConditionSql)
+        connection.CreateFunction("sw_fold", static (string? text) => text is null ? null : TextKey.Fold(text), isDeterministic: true);
     }
 
     /// <summary>Runs <paramref name="work"/> on a pooled read-only connection</summary>

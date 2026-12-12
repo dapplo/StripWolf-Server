@@ -74,6 +74,7 @@ Besides the routes in `komga-compatibility.md` the client uses:
 - The upload routes under `/api/stripwolf/v1/` (`docs/stripwolf-api.md`, "Uploads")
 - `metadata.comicInfo`, the page fields `type`, `doublePage`, `bookmark` and the book search conditions `character`, `team`,
   `location` (StripWolf additions; against Komga they are absent and the features stay hidden)
+- The "Find books" page (`/books/search`, `docs/book-search.md`) sends the StripWolf book conditions to `POST /api/v1/books/list`
 - `GET /sse/v1/events` (Komga's server-sent events), read by `wwwroot/js/events.js` with `fetch` (so it carries
   `X-Requested-With`) and handed to `Services/LiveUpdates.cs` in batches. The script reconnects with backoff (1 s doubling to
   60 s), stops on 401/403 until the next sign-in and closes the stream after the tab has been hidden for a minute. `LiveUpdates`
