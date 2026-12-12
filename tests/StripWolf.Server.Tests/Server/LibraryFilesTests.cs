@@ -46,7 +46,7 @@ public sealed class LibraryFilesTests : IDisposable
         Assert.Throws<LibraryWriteException>(() => LibraryFiles.MoveInto(_readOnly, source, Path.Combine(_root, "x.cbz"), overwrite: false));
         Assert.Throws<LibraryWriteException>(() => LibraryFiles.MoveInto(_readOnly, source, existing, overwrite: true));
         Assert.Throws<LibraryWriteException>(() => LibraryFiles.Delete(_readOnly, existing));
-        Assert.Throws<LibraryWriteException>(() => LibraryFiles.DeleteFolderIfEmpty(_readOnly, Path.Combine(_root, "Series")));
+        Assert.False(LibraryFiles.DeleteFolderIfEmpty(_readOnly, Path.Combine(_root, "Series")));
 
         Assert.False(Directory.Exists(Path.Combine(_root, "New")));
         Assert.Equal("original", File.ReadAllText(existing));
@@ -62,11 +62,50 @@ public sealed class LibraryFilesTests : IDisposable
     [InlineData("nul\0")]
     public void Names_must_be_one_component(string name)
     {
-        if (name.Length > 0)
+        if (name.Length > 0 && name != "a/b") // a series path may have several components (a series in a sub-folder)
         {
             Assert.Throws<LibraryWriteException>(() => LibraryFiles.EnsureSeriesFolder(_writable, name));
         }
         Assert.Throws<LibraryWriteException>(() => LibraryFiles.ResolveFile(_writable, _root, name));
+    }
+
+    [Fact]
+    public void A_read_only_library_with_a_write_folder_writes_only_there()
+    {
+        var write = _folder.File("write");
+        Directory.CreateDirectory(write);
+        var library = _readOnly with { WritePath = write };
+        Directory.CreateDirectory(Path.Combine(_root, "Series"));
+        var original = Path.Combine(_root, "Series", "book.cbz");
+        File.WriteAllText(original, "original");
+
+        Assert.Equal(write, LibraryFiles.WritableRoot(library));
+        var folder = LibraryFiles.EnsureSeriesFolder(library, "Publisher/Series");
+        Assert.Equal(Path.Combine(write, "Publisher", "Series"), folder);
+        var target = LibraryFiles.ResolveFile(library, folder, "new.cbz");
+        LibraryFiles.MoveInto(library, Source("new"), target, overwrite: false);
+        Assert.Equal("new", File.ReadAllText(target));
+        Assert.Throws<LibraryWriteException>(() => LibraryFiles.EnsureSeriesFolder(library, "a/../../outside"));
+
+        // the root is never written or deleted from
+        Assert.Throws<LibraryWriteException>(() => LibraryFiles.ResolveFile(library, Path.Combine(_root, "Series"), "x.cbz"));
+        Assert.False(LibraryFiles.CanDelete(library, original));
+        Assert.Throws<LibraryWriteException>(() => LibraryFiles.Delete(library, original));
+        Assert.Equal("original", File.ReadAllText(original));
+        Assert.True(LibraryFiles.CanDelete(library, target));
+        LibraryFiles.Delete(library, target);
+        Assert.True(LibraryFiles.DeleteFolderIfEmpty(library, folder));
+        Assert.False(LibraryFiles.DeleteFolderIfEmpty(library, write)); // never the write folder itself
+
+        // converted CBZs go to the hidden folder, laid out like the library
+        Assert.Equal(Path.Combine(write, ".stripwolf-converted", "Series"), LibraryFiles.EnsureConvertedFolder(library, "Series"));
+        Assert.Equal(Path.Combine(write, ".stripwolf-converted"), LibraryFiles.EnsureConvertedFolder(library, ""));
+        Assert.Throws<LibraryWriteException>(() => LibraryFiles.EnsureConvertedFolder(library, "../x"));
+
+        // a writable library with a write folder stores there and may delete in both
+        var both = _writable with { WritePath = write };
+        Assert.Equal(write, LibraryFiles.WritableRoot(both));
+        Assert.True(LibraryFiles.CanDelete(both, original));
     }
 
     [Fact]
@@ -77,7 +116,7 @@ public sealed class LibraryFilesTests : IDisposable
         Assert.Throws<LibraryWriteException>(() => LibraryFiles.MoveInto(_writable, Source(), escape, overwrite: true));
         Assert.Throws<LibraryWriteException>(() => LibraryFiles.Delete(_writable, escape));
         Assert.Throws<LibraryWriteException>(() => LibraryFiles.ResolveFile(_writable, _outside, "y.cbz"));
-        Assert.Throws<LibraryWriteException>(() => LibraryFiles.DeleteFolderIfEmpty(_writable, _outside));
+        Assert.False(LibraryFiles.DeleteFolderIfEmpty(_writable, _outside));
         Assert.Equal("keep", File.ReadAllText(Path.Combine(_outside, "x.cbz")));
         Assert.True(Directory.Exists(_outside));
         // The root itself is never removed

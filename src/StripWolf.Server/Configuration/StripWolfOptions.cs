@@ -131,7 +131,7 @@ public sealed class StripWolfOptions
 
     /// <summary>
     /// Convert every comic PDF and EPUB to CBZ right after a scan (one at a time, at the lowest priority): into the library's
-    /// conversion target when it has one (<c>convertToCbz</c>, the default for new libraries with a writable target), else ahead of
+    /// write folder when it has one (<c>convertToCbz</c>, the default for new libraries with a write folder or writable root), else ahead of
     /// time into the converted cache. False: only on demand, and new libraries do not convert to CBZ unless asked.
     /// </summary>
     public bool ConvertOnScan { get; set; } = true;

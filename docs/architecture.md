@@ -67,24 +67,38 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 
 Libraries are created through the API/UI (a name and a root folder inside the container, e.g. `/comics`), as in Komga.
 
-### Read-only and writable libraries
+### Read-only libraries, write folders and writable roots
 
-Every library is **read-only** unless an admin makes it **writable** (`LibraryDto.writable`, default `false`). The server never
-creates, changes, renames or deletes anything under a read-only root; that is the right mode for a collection managed elsewhere.
-A writable library is where uploaded books (replacements included) and converted books are stored. Recommended Docker layout:
+Every library is **read-only** unless an admin gives it a place to write. The server never creates, changes, renames or deletes
+anything under a read-only root; that is the right mode for a collection managed elsewhere. A library can write in two places:
+
+- its **write folder** (`LibraryDto.writePath`, default none): an extension of the library outside its root. Uploads into the
+  library (replacements included) and the CBZs of `convertToCbz` are stored there, so a read-only root stays untouched. The scanner
+  walks it as part of the library: a folder there with the same relative path as a folder of the root is **the same series** (its
+  series url is the root's path, its books keep their real paths; a series only in the write folder has a url whose folder does not
+  exist under the root), files directly in it are one-shots. Its hidden `.stripwolf-converted` folder holds the converted CBZs
+  (see "PDF and EPUB"); the scanner never enters dot folders, so they never become books. The file watcher watches the root only:
+  a change scan of a root folder also reads its half in the write folder, and files put into the write folder by hand are found by
+  the next full scan. A missing write folder (an unmounted share) counts as an unreadable folder: its books are kept, never deleted.
+- its **root**, when the library is **writable** (`LibraryDto.writable`, default `false`): without a write folder, uploads and
+  converted CBZs go into the root itself, and files there may be deleted (the Duplicates page).
+
+Recommended Docker layout:
 
 | Mount | Mode | Library |
 |---|---|---|
 | `/comics` | bind mount, `:ro` | read-only library: your existing collection |
-| `/library` | named volume (owned by uid 1654 in the image) or a bind mount writable by uid 1654 | writable library: uploads |
+| `/library` | named volume (owned by uid 1654 in the image) or a bind mount writable by uid 1654 | the write folder of `/comics` (uploads, converted CBZs) |
 | `/data` | named volume | database, thumbnails, `uploads/` (upload temp files), `cache/` (rendered PDF pages, converted CBZs), `secret.key` |
 
-A writable root may not be inside `DataPath` (nor contain it), like every root. Creating a library as writable (or switching one
-to writable) checks that the server can create and delete a file there; a missing writable root is created when its parent exists
-and is an allowed root (`LibraryRoots`). All writes go through one guard (`Uploads/LibraryFiles.cs`): it refuses read-only
-libraries, takes one sanitized path component per level, refuses symbolic links and any path whose canonical form leaves the
-library root, writes to a hidden temporary file in the target folder and renames it into place (mode 644), and never overwrites a
-book file (the only exception: the CBZ conversion re-converting a changed source overwrites its own earlier CBZ). The scanner skips dot files, so a temporary file is never seen as a book.
+A writable root or write folder may not be inside `DataPath` (nor contain it), like every root; a write folder may not overlap
+its own root or any other library's root or write folder. Setting one (or switching a library to writable) checks that the server
+can create and delete a file there; a missing folder is created when its parent exists and is an allowed root (`LibraryRoots`).
+All writes go through one guard (`Uploads/LibraryFiles.cs`): it writes only into the write folder (else a writable root) and
+deletes only there and under a writable root, takes sanitized path components, refuses symbolic links and any path whose
+canonical form leaves that folder, writes to a hidden temporary file in the target folder and renames it into place (mode 644),
+and never overwrites a book file (the only exception: the CBZ conversion re-converting a changed source overwrites its own earlier
+CBZ). The scanner skips dot files, so a temporary file is never seen as a book.
 
 ### Uploads and the scanner
 
@@ -92,13 +106,15 @@ Uploads (`docs/stripwolf-api.md`, "Uploads") are received into `DataPath/uploads
 optional XXH128, format by content, the archive is listed and must have pages, be unencrypted and not unpack to more than 20 times
 its size plus 64 MiB), then moved into the library and registered with a scan of that one folder; analysis and hashing are queued.
 Rescans treat uploaded files like any other file: a full scan finds them where they were stored, a file removed by hand
-soft-deletes its book as usual. While a scan walks a writable library, a book stored by an upload during the walk is kept (its file
-exists) instead of being soft-deleted as "not seen".
+soft-deletes its book as usual. An upload into an existing series of the library (by its folder name) is stored at that series'
+relative path in the write folder, so it joins the series even when the series lies in a sub-folder of the root. While a scan
+walks a library that takes files, a book stored by an upload during the walk is kept (its file exists) instead of being
+soft-deleted as "not seen".
 
 **Replacing a book never overwrites or deletes a file; it hides the original.** Any book, in a read-only or a writable library,
-can be **superseded** by an upload into a writable library (`replacesBookId`, only for users with the `BOOK_REPLACE` role and
+can be **superseded** by an upload into a library that takes files (`replacesBookId`, only for users with the `BOOK_REPLACE` role and
 admins; the book is picked by id, never matched by file name): the upload is stored as a new file and book (by default in the
-original's library when that is writable, in the original's series folder, under a free name when the name is taken), and
+original's library when it has a write folder or a writable root, in the original's series, under a free name when the name is taken), and
 `book.supersedes_book_id` links it to the original. The original stays on disk and in the database, but is hidden from lists,
 search, read lists, on-deck, siblings and sync for each user who can see the replacement; the series' book count excludes
 superseded books. The replacement takes the original's place: number and sort number, user-edited (locked) metadata, read progress
@@ -107,10 +123,11 @@ hidden by B, hidden by C). When a replacement disappears (deleted through the AP
 gone), the book it replaced comes back; deleting a hidden book in the middle of a chain links its replacement to the book before
 it. A rescan does not undo the supersede.
 
-The library option `convertToCbz` uses the same mechanism: the CBZ made from a PDF, comic EPUB or solid archive is stored through `LibraryFiles`
-(next to the original in a writable library, else in the library's `convertTargetLibraryId`), registered by a scan of its file,
-and recorded with `book.converted_from_book_id` and the source's file state (`converted_source_stamp`) besides
-`supersedes_book_id`. See "PDF and EPUB" below.
+The library option `convertToCbz` does **not** make new books: the CBZ made from a PDF, comic EPUB or solid archive is stored
+through `LibraryFiles` in the write folder's `.stripwolf-converted` folder, at the original's relative path, named after the
+original's whole file name (`Saga/Saga 1.pdf` → `.stripwolf-converted/Saga/Saga 1.pdf.cbz`), and recorded on the original's
+book (`book.converted_file`, with the file state it was made from in `converted_source_stamp`). The book keeps its id, series,
+metadata, read progress, collections and read lists; its pages and `?format=cbz` downloads come from the CBZ. See "PDF and EPUB".
 
 ## Identity and access
 
@@ -146,7 +163,7 @@ and recorded with `book.converted_from_book_id` and the source's file state (`co
 
 SQLite in WAL mode, `synchronous=NORMAL`, `foreign_keys=ON`, one writer connection guarded by a lock and pooled read connections. Ids are 13-character time-sortable TSIDs (Crockford base32), like Komga's.
 
-Tables (see `StripWolf.Server.Data/Migrations`): `library` (with `writable`, `convert_target_library_id`, `convert_text_books`, `include_text_books`, `convert_solid_archives`, `watch_for_changes`, `watch_settle_seconds`, `lookup_isbn_metadata`, `last_scan_date`), `series` (with `ignored`), `series_metadata` (+ `series_genre`, `series_tag`, `series_sharing_label`, `series_link`, `series_alternate_title`), `book` (with `uploaded_by`, `uploaded_date`, `supersedes_book_id`, `converted_from_book_id`, `converted_source_stamp`, `ignored_reason`), `file_override` (an admin's include/ignore decision per library and relative path), `book_metadata` (with `isbn_source`: `COMICINFO`, `BARCODE`, `USER` or empty; + `book_author`, `book_tag`, `book_link`), `book_barcode` (the back-cover barcode search per book, see "Barcodes"), `isbn_lookup` + `book_isbn_lookup` (online catalogue answers per ISBN and the lookup per book, see "ISBN lookup"), `duplicate_choice` (the copy an admin keeps per group of duplicates, see "Duplicates"), `book_comicinfo` (+ `book_character`, `book_team`, `book_location`: the ComicInfo values Komga does not keep, see `docs/comicinfo.md`), `media` (status, media type, page count, comment, content kind of PDFs and EPUBs, solid flag of RAR/7z archives), `media_page` (number, file name, media type, width, height, size, ComicInfo page type, double page, bookmark), `user`, `user_library`, `api_key`, `pairing` (one-time codes connecting an app: HMACs of the codes, address, expiry, the security stamp it is bound to, the API key it created), `read_progress` (user, book, page, completed, read date, device), `collection` + `collection_series`, `readlist` + `readlist_book`, `thumbnail` (owner type and id, kind, selected, file name, size, dimensions; for local artwork the library file's path, size and time), `search_fts` (FTS5 over series and book titles), `change_log` (monotonic sequence of changed entities, feeding the StripWolf sync endpoint), `upload` (resumable upload sessions: owner, target library, sanitized series and file name, size, optional XXH128, replaced book, bytes received), `pending_task` (background tasks saved at shutdown and queued again at the next start, see "Stopping and starting again").
+Tables (see `StripWolf.Server.Data/Migrations`): `library` (with `writable`, `write_path`, `convert_text_books`, `include_text_books`, `convert_solid_archives`, `watch_for_changes`, `watch_settle_seconds`, `lookup_isbn_metadata`, `last_scan_date`), `series` (with `ignored`), `series_metadata` (+ `series_genre`, `series_tag`, `series_sharing_label`, `series_link`, `series_alternate_title`), `book` (with `uploaded_by`, `uploaded_date`, `supersedes_book_id`, `converted_file`, `converted_source_stamp`, `ignored_reason`), `file_override` (an admin's include/ignore decision per library and relative path), `book_metadata` (with `isbn_source`: `COMICINFO`, `BARCODE`, `USER` or empty; + `book_author`, `book_tag`, `book_link`), `book_barcode` (the back-cover barcode search per book, see "Barcodes"), `isbn_lookup` + `book_isbn_lookup` (online catalogue answers per ISBN and the lookup per book, see "ISBN lookup"), `duplicate_choice` (the copy an admin keeps per group of duplicates, see "Duplicates"), `book_comicinfo` (+ `book_character`, `book_team`, `book_location`: the ComicInfo values Komga does not keep, see `docs/comicinfo.md`), `media` (status, media type, page count, comment, content kind of PDFs and EPUBs, solid flag of RAR/7z archives), `media_page` (number, file name, media type, width, height, size, ComicInfo page type, double page, bookmark), `user`, `user_library`, `api_key`, `pairing` (one-time codes connecting an app: HMACs of the codes, address, expiry, the security stamp it is bound to, the API key it created), `read_progress` (user, book, page, completed, read date, device), `collection` + `collection_series`, `readlist` + `readlist_book`, `thumbnail` (owner type and id, kind, selected, file name, size, dimensions; for local artwork the library file's path, size and time), `search_fts` (FTS5 over series and book titles), `change_log` (monotonic sequence of changed entities, feeding the StripWolf sync endpoint), `upload` (resumable upload sessions: owner, target library, sanitized series and file name, size, optional XXH128, replaced book, bytes received), `pending_task` (background tasks saved at shutdown and queued again at the next start, see "Stopping and starting again").
 
 Thumbnails are files under `DataPath/thumbnails/` (served with `ETag`/`If-None-Match`), not blobs, so SQLite stays small and responses can stream from disk.
 
@@ -419,10 +436,10 @@ The server does nothing with duplicates by itself: every copy stays in the catal
 (`duplicate_choice`, `M0001Initial.DuplicateChoiceSql`, also run on older databases like the conversion history; keyed by reason and key; a choice whose book left the group counts as
 undecided) and download the other copies of decided groups as a cleanup list (`GET duplicates/cleanup`, CSV or one path per line).
 A book kept by one group is never listed because another group kept a different book. Files are deleted only by "Delete the other
-copies" on the page, which the client offers only when every other copy is in a writable library and which uses the normal file
-delete (`DELETE /api/stripwolf/v1/books/{id}`, which refuses read-only libraries anyway). A CBZ made by a conversion supersedes
-its source, so the source is never a member (two conversions of different sources with the same pages are identical files and
-do form a group).
+copies" on the page, which the client offers only when every other copy can be deleted (it lies in its library's write folder, or
+under a writable root) and which uses the normal file delete (`DELETE /api/stripwolf/v1/books/{id}`, which refuses the others
+anyway, and deletes the book's stored CBZ with it). A CBZ made by a conversion is not a book, so it is never a member; its book is
+marked `converted`.
 
 One query per request: candidate keys come from a `GROUP BY` over the partial indexes `ix_book_file_hash (file_hash, deleted_date)
 WHERE file_hash <> ''` and `ix_book_metadata_isbn (isbn) WHERE isbn <> ''` (only keys that appear more than once), then the
@@ -444,8 +461,8 @@ The analysis therefore records whether a CBR (RAR4 and RAR5: the archive header'
 SharpCompress' `IArchive.IsSolid`; 7-Zip writes solid archives by default, so most CB7 files are solid), and solid books are
 converted to CBZ by the conversion worker below, exactly like comic PDFs and EPUBs: after a scan (`ConvertOnScan`, library option
 `convertSolidArchives`, default on), when a reader opens one (unless the option is off), or on request. Where the CBZ goes is the
-same: a superseding book in the conversion target (`convertToCbz`), else the converted cache (ahead of time, pinned); once the CBZ is
-in the cache, `PageService` reads pages and page thumbnails from it (the entry `0001.jpg` … of the page; same bytes, so ETags and
+same: the library's write folder (`convertToCbz`), else the converted cache (ahead of time, pinned); once the CBZ is stored or in
+the cache, `PageService` reads pages and page thumbnails from it (the entry `0001.jpg` … of the page; same bytes, so ETags and
 media types do not change). Until then, and when the conversion fails, pages come from the solid archive as before.
 
 `Core/Archives/CbzRepacker.cs` writes the CBZ in **one sequential pass** (`IBookArchive.ReadEntries`, never random access): each page
@@ -509,17 +526,19 @@ encoded straight into the zip entry (or copied from the page cache), other pages
 (`0001.jpg` …, PDF pages as above, EPUB images and solid archive pages as they are, see "Solid archives") and a `ComicInfo.xml` (`Core/Metadata/ComicInfoWriter.cs`: the book
 and series metadata, the PDF's title/author/subject/keywords as defaults, page types, the PDF outline as bookmarks). Requested
 conversions (`?format=cbz`, a reader opening the PDF) go to `DataPath/cache/converted/{bookId}-{hash}.cbz` (atomic: temp file and
-rename; a changed source gets a new name and the old file goes); library conversions (`convertToCbz`) are stored as books (see
-"Read-only and writable libraries").
+rename; a changed source gets a new name and the old file goes); library conversions (`convertToCbz`) are stored in the write folder
+for the same book (see "Read-only libraries, write folders and writable roots"). `PdfPages.ConvertedFile` prefers the stored CBZ
+(while it was made from the book's current file) over the cache. When a stored CBZ already exists for a book the database does not
+know it for (a reset database), the conversion takes it as it is when it is newer than the original (a CBZ gets its final name only
+once complete). Each conversion pass deletes the stored CBZs whose original file is gone, judged by the files alone.
 
 **Conversion right after the scan** (`ConvertOnScan`, default on): when a scan has analyzed a library, a low-priority task (after
 every queued analysis and its covers, alongside hashing) queues every READY comic PDF and comic EPUB (text PDFs only with
 `includeTextBooks` and `convertTextBooks`; PDFs of kind `UNKNOWN` wait for a reader) and every READY solid archive (with
 `convertSolidArchives`) that has no current CBZ. Where it goes:
 
-- the library has a conversion target (`convertToCbz` with `convertTargetLibraryId` or a writable library itself): a library
-  conversion, stored as a book as above. `convertToCbz` defaults to `true` for a new library whose creation request does not send
-  it, when such a writable place exists (the library editor preselects the only writable library as target);
+- the library stores its CBZs (`convertToCbz` with a write folder, or a writable root): a library conversion, stored for the book
+  as above. `convertToCbz` defaults to `true` for a new library whose creation request does not send it, when it has such a place;
 - otherwise the converted cache, **ahead of time**: `{bookId}-{hash}.pinned.cbz`. Pinned files may fill 80 % of
   `ConvertedCacheMaxBytes`; trimming takes unpinned files first, so conversions ahead of time never evict each other and readers'
   conversions on demand never evict them while there is room (only a lowered limit does). Before a book is queued, its source size

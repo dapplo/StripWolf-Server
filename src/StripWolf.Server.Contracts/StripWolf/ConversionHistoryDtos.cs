@@ -16,7 +16,7 @@ public static class ConversionReasons
 /// <summary>Where a CBZ went (<see cref="ConversionHistoryDto.Destination"/>)</summary>
 public static class ConversionDestinations
 {
-    /// <summary>Stored as a book of the conversion target library (next to the original in a writable library, or in the target)</summary>
+    /// <summary>Stored in the library's write folder for the book (its pages and CBZ download come from it from then on)</summary>
     public const string Library = "LIBRARY";
 
     /// <summary>The conversion cache, kept until the book changes (converted ahead of time, within the pinned share)</summary>
@@ -38,9 +38,7 @@ public static class ConversionDestinations
 /// <param name="Source">One of <see cref="ConversionSources"/></param>
 /// <param name="Reason">One of <see cref="ConversionReasons"/></param>
 /// <param name="Destination">One of <see cref="ConversionDestinations"/></param>
-/// <param name="TargetLibraryId">For <see cref="ConversionDestinations.Library"/>: the library the CBZ is a book of</param>
-/// <param name="TargetBookId">For <see cref="ConversionDestinations.Library"/>: the CBZ's book</param>
-/// <param name="TargetFile">For <see cref="ConversionDestinations.Library"/>: the CBZ's path relative to its library's folder</param>
+/// <param name="TargetFile">For <see cref="ConversionDestinations.Library"/>: the CBZ's path relative to the library's write folder</param>
 /// <param name="Pages">Pages of the book</param>
 /// <param name="Bytes">Size of the CBZ (0 when it failed)</param>
 /// <param name="Seconds">How long the conversion took</param>
@@ -54,8 +52,6 @@ public sealed record ConversionHistoryDto(
     string Source,
     string Reason,
     string Destination,
-    string? TargetLibraryId,
-    string? TargetBookId,
     string? TargetFile,
     int Pages,
     long Bytes,
@@ -64,9 +60,6 @@ public sealed record ConversionHistoryDto(
 {
     /// <summary>The source library's name now ("" when it is gone)</summary>
     public string LibraryName { get; init; } = "";
-
-    /// <summary>The target library's name now (null without a target, "" when it is gone)</summary>
-    public string? TargetLibraryName { get; init; }
 }
 
 /// <summary>A page of <see cref="ConversionHistoryDto"/>, newest first</summary>

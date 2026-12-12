@@ -77,7 +77,7 @@ public sealed class PageService(
         {
             return (null, null, ApiErrorResult.NotFound("Book analysis failed"));
         }
-        var path = LibraryRoots.ResolveBookPath(info.Url, library.Root);
+        var path = LibraryRoots.ResolveBookPath(info.Url, library);
         if (path is null || !File.Exists(path))
         {
             return (null, null, ApiErrorResult.NotFound("File not found, it may have moved"));
@@ -99,7 +99,7 @@ public sealed class PageService(
     {
         var info = await books.GetFileInfoAsync(bookId, access, cancellationToken) ?? throw ApiException.NotFound();
         var library = await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken) ?? throw ApiException.NotFound();
-        var path = LibraryRoots.ResolveBookPath(info.Url, library.Root);
+        var path = LibraryRoots.ResolveBookPath(info.Url, library);
         if (path is null || !File.Exists(path))
         {
             throw ApiException.NotFound("File not found, it may have moved");

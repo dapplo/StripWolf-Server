@@ -27,16 +27,11 @@ public static class ConversionEndpoints
     {
         var group = app.MapGroup("/api/stripwolf/v1/books");
 
-        group.MapGet("/{id}/conversion", async (string id, HttpContext context, PageService pages, ConversionService conversions,
-            ConversionRepository records, BookRepository books) =>
+        group.MapGet("/{id}/conversion", async (string id, HttpContext context, PageService pages, ConversionService conversions) =>
         {
             var user = context.CurrentUser();
             var book = await pages.ResolveAsync(id, user.Access, context.RequestAborted);
             context.Response.Headers.CacheControl = "no-store";
-            if (await LibraryConvertedAsync(book.Info, user, records, books, pages, context.RequestAborted) is { } converted)
-            {
-                return TypedResults.Ok(new ConversionStatusDto(id, ConversionService.StateReady, book.Info.PageCount, book.Info.PageCount, new FileInfo(converted.Path).Length));
-            }
             return TypedResults.Ok(conversions.GetStatus(book.Info));
         });
 
@@ -61,7 +56,7 @@ public static class ConversionEndpoints
 
     /// <summary>
     /// <c>GET books/{id}/file?format=cbz</c>: the book as CBZ. A CBZ book is sent as it is; a PDF or comic EPUB sends the CBZ the server
-    /// made (from a library conversion the caller can see, else from the conversion cache), or 202 with the state while it is being made.
+    /// made (stored in the library's write folder by a library conversion, else from the conversion cache), or 202 with the state while it is being made.
     /// </summary>
     public static async Task<IResult> CbzAsync(string id, HttpContext context)
     {
@@ -82,11 +77,9 @@ public static class ConversionEndpoints
         {
             return Send(context, book.Path, book.Info.Name);
         }
-        var converted = await LibraryConvertedAsync(book.Info, user, services.GetRequiredService<ConversionRepository>(), services.GetRequiredService<BookRepository>(),
-            pages, context.RequestAborted);
-        if (converted is not null)
+        if (PdfPages.StoredFile(book.Info) is { } stored)
         {
-            return Send(context, converted.Path, book.Info.Name);
+            return Send(context, stored, book.Info.Name);
         }
         if (!ConversionService.CanConvert(book.Info))
         {
@@ -106,27 +99,6 @@ public static class ConversionEndpoints
         context.Response.Headers.CacheControl = "no-store";
         context.Response.Headers.RetryAfter = RetryAfterSeconds.ToString(CultureInfo.InvariantCulture);
         return TypedResults.Accepted($"/api/stripwolf/v1/books/{book.Info.Id}/conversion", status);
-    }
-
-    /// <summary>The live CBZ a library conversion made from this book in its current state, when the caller can see it</summary>
-    private static async Task<ReadableBook?> LibraryConvertedAsync(BookFileInfo info, AuthenticatedUser user, ConversionRepository records, BookRepository books,
-        PageService pages, CancellationToken cancellationToken)
-    {
-        if (await records.FindConvertedAsync(info.Id, cancellationToken) is not { } converted
-            || converted.Stamp is null
-            || converted.Stamp != await records.GetStampAsync(info.Id, cancellationToken)
-            || await books.GetFileInfoAsync(converted.BookId, user.Access, cancellationToken) is null)
-        {
-            return null;
-        }
-        try
-        {
-            return await pages.ResolveAsync(converted.BookId, user.Access, cancellationToken);
-        }
-        catch (ApiException)
-        {
-            return null;
-        }
     }
 
     private static IResult Send(HttpContext context, string path, string name)

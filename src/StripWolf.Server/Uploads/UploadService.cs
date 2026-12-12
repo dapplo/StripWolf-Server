@@ -34,7 +34,7 @@ public class DiskSpace
 }
 
 /// <summary>A book file to store: the verified temp file plus where it should go</summary>
-/// <param name="Library">The target library (always writable)</param>
+/// <param name="Library">The target library (it has a write folder or a writable root)</param>
 /// <param name="Series">Sanitized series folder name, null for a one-shot</param>
 /// <param name="BaseName">Sanitized file name without extension</param>
 /// <param name="Replaces">The book the upload replaces: it is superseded (hidden), its file is never changed or deleted</param>
@@ -79,14 +79,14 @@ public sealed class UploadService(
     /// </summary>
     public static bool MayReplace(AuthenticatedUser user) => user.IsAdmin || (user.HasRole(UserRoles.Upload) && user.HasRole(UserRoles.BookReplace));
 
-    /// <summary>The writable libraries the user can see and upload to</summary>
+    /// <summary>The libraries with a write folder (<see cref="LibraryRoots.WriteFolder"/>) the user can see and upload to</summary>
     public async Task<List<LibraryDto>> UploadLibrariesAsync(AuthenticatedUser user, CancellationToken cancellationToken)
     {
         if (!MayUpload(user))
         {
             return [];
         }
-        return (await libraries.ListAsync(user.Access, cancellationToken)).Where(library => library.Writable && !library.Unavailable).ToList();
+        return (await libraries.ListAsync(user.Access, cancellationToken)).Where(library => LibraryRoots.WriteFolder(library) is not null && !library.Unavailable).ToList();
     }
 
     public string TempFile(string sessionId) => Path.Join(paths.UploadsPath, sessionId + ".part");
@@ -558,9 +558,32 @@ public sealed class UploadService(
         return FileNameSanitizer.Sanitize(baseName, "Book", FileNameSanitizer.MaxLength - suffix.Length) + suffix;
     }
 
-    /// <summary>The folder (in the root) an upload goes to: its series, else the library's one-shots folder, else the root itself</summary>
+    /// <summary>The folder (in the write folder) an upload goes to: its series, else the library's one-shots folder, else the root itself</summary>
     private static string? SeriesFolder(UploadTarget target) =>
         target.Series ?? (string.IsNullOrEmpty(target.Library.OneshotsDirectory) ? null : FileNameSanitizer.Sanitize(target.Library.OneshotsDirectory, "_oneshots"));
+
+    /// <summary>
+    /// The folder of a series relative to the library folder it lies in (root or write folder), '/' separated, every component a
+    /// sanitized name; null when it lies in neither or a component would change by sanitizing
+    /// </summary>
+    internal static string? RelativeSeriesFolder(LibraryDto library, string seriesUrl)
+    {
+        foreach (var folder in new[] { library.Root, library.WritePath })
+        {
+            if (string.IsNullOrEmpty(folder) || !PathSafety.IsUnder(seriesUrl, folder))
+            {
+                continue;
+            }
+            var relative = Path.GetRelativePath(folder, seriesUrl).Replace('\\', '/');
+            var components = relative.Split('/');
+            if (relative == "." || components.Any(component => component is "" or "." or ".." || FileNameSanitizer.Sanitize(component, "_") != component))
+            {
+                return null;
+            }
+            return relative;
+        }
+        return null;
+    }
 
     private void CheckFreeName(UploadTarget target, BookFormat format)
     {
@@ -601,13 +624,13 @@ public sealed class UploadService(
     private void CheckSpace(LibraryDto library, long size)
     {
         var needed = size + Math.Max(0, options.UploadReserveBytes);
-        if (disk.Available(paths.UploadsPath) < needed || disk.Available(library.Root) < needed)
+        if (disk.Available(paths.UploadsPath) < needed || disk.Available(LibraryRoots.WriteFolder(library) ?? library.Root) < needed)
         {
             throw new ApiException(StatusCodes.Status507InsufficientStorage, "Not enough free disk space for this file");
         }
     }
 
-    /// <summary>A writable library the caller can see and may upload to</summary>
+    /// <summary>A library with a write folder the caller can see and may upload to</summary>
     private async Task<LibraryDto> WritableLibraryAsync(AuthenticatedUser user, string? libraryId, CancellationToken cancellationToken)
     {
         if (!MayUpload(user))
@@ -618,9 +641,9 @@ public sealed class UploadService(
         {
             throw ApiException.NotFound("Unknown library");
         }
-        if (!library.Writable)
+        if (LibraryRoots.WriteFolder(library) is null)
         {
-            throw new ApiException(StatusCodes.Status409Conflict, "The library is read-only");
+            throw new ApiException(StatusCodes.Status409Conflict, "The library is read-only and has no write folder");
         }
         if (library.Unavailable)
         {
@@ -632,7 +655,7 @@ public sealed class UploadService(
     /// <summary>
     /// Where an upload goes. With <paramref name="replacesBookId"/> (only with the BOOK_REPLACE role, admins always) the upload becomes
     /// a new book that supersedes that book, in any library: the original's file is never changed or deleted, only hidden. The new
-    /// book goes into the writable library <paramref name="libraryId"/> (default: the original's library when it is writable) and the
+    /// book goes into the write folder of library <paramref name="libraryId"/> (default: the original's library when it has one) and the
     /// series folder <paramref name="series"/> (default: the original's folder name). The book is identified by its id only, never
     /// by a file name. Names are sanitized here unless already <paramref name="sanitized"/> (stored sessions).
     /// </summary>
@@ -661,7 +684,7 @@ public sealed class UploadService(
             {
                 libraryId = replaces.Writable
                     ? replaces.LibraryId
-                    : throw ApiException.BadRequest("libraryId (a writable library) is required: the book to replace is in a read-only library");
+                    : throw ApiException.BadRequest("libraryId (a library that takes uploads) is required: the book to replace is in a read-only library without a write folder");
             }
             if (string.IsNullOrWhiteSpace(series))
             {
@@ -683,6 +706,12 @@ public sealed class UploadService(
         {
             folder = string.IsNullOrWhiteSpace(series) ? null : FileNameSanitizer.Sanitize(series, "Uploads");
             baseName = FileNameSanitizer.BookBaseName(fileName, "Book");
+            if (folder is not null && await uploads.FindSeriesUrlAsync(library.Id, folder, cancellationToken) is { } seriesUrl
+                && RelativeSeriesFolder(library, seriesUrl) is { } relative)
+            {
+                // an existing series in a sub-folder: the same place in the write folder, so the book joins that series
+                folder = relative;
+            }
         }
         return new UploadTarget(library, folder, baseName, replaces);
     }

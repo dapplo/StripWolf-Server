@@ -100,7 +100,8 @@ public static class Http
 
     public static BookDto Restrict(BookDto book, AuthenticatedUser user) => user.IsAdmin ? book : book with { Url = Path.GetFileName(book.Url) };
 
-    public static LibraryDto Restrict(LibraryDto library, AuthenticatedUser user) => user.IsAdmin ? library : library with { Root = "" };
+    public static LibraryDto Restrict(LibraryDto library, AuthenticatedUser user) =>
+        user.IsAdmin ? library : library with { Root = "", WritePath = library.WritePath is null ? null : "" };
 
     public static KomgaPage<SeriesDto> Restrict(KomgaPage<SeriesDto> page, AuthenticatedUser user) =>
         user.IsAdmin ? page : page with { Content = page.Content.Select(series => Restrict(series, user)).ToList() };

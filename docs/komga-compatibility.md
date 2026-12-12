@@ -83,15 +83,18 @@ Deliberate additions for PDF and EPUB (`docs/stripwolf-api.md`, "CBZ from PDF an
   default `true`; also in `LibraryCreationDto` (absent: `true`) and `LibraryUpdateDto` (absent keeps it)): convert them at all.
   Unlike Komga's `convertToCbz` for archives, the original is never replaced or deleted.
 - `LibraryDto.convertToCbz` keeps Komga's name but means: store a CBZ of every PDF and comic EPUB (and, with
-  `convertSolidArchives`, every solid RAR/7z archive) of the library as a book that supersedes the original (Komga converts other archive formats to CBZ in place). New fields after `writable`:
-  `convertTargetLibraryId` (string or `null`: the writable library the CBZs go to; `null` = next to the originals) and
+  `convertSolidArchives`, every solid RAR/7z archive) of the library in its write folder, for the same book (Komga converts other
+  archive formats to CBZ in place). The book keeps its id, series, metadata and read progress; its pages come from the CBZ, while
+  `GET books/{id}/file` still sends the original. New fields after `writable`:
+  `writePath` (string or `null`: the library's write folder, an absolute folder outside the root and every other library where
+  converted CBZs and uploads go; `null` = none, then a `writable` root is used; for non-admins `""` when set) and
   `convertTextBooks` (bool, default `false`: text PDFs too), also in `LibraryCreationDto` and `LibraryUpdateDto` (absent keeps the
-  value, `null` clears the target). `convertToCbz: true` without a writable place is 400, and so is a `convertTargetLibraryId` that
-is not an existing writable library (the library's own id is accepted only when it is writable, and stored as `null`). A `PATCH`
-checks this only when it sends `convertToCbz`, `writable` or `convertTargetLibraryId`, so a target that was made read-only later does
-not block other changes (the library then converts into the cache, `docs/stripwolf-api.md`, "Library conversions"). **Default**: Komga's default is `false`;
+  value, `null` or `""` clears the write folder). `convertToCbz: true` without a write folder or writable root is 400, and so is a
+  `writePath` inside a library or one the server cannot write to. A `PATCH` checks this only when it sends `convertToCbz`,
+  `writable`, `writePath` or `root`, so a write folder that went missing later does not block other changes (the library then
+  converts into the cache, `docs/stripwolf-api.md`, "Library conversions"). **Default**: Komga's default is `false`;
   here a `LibraryCreationDto` without `convertToCbz` gets `true` when the server option `StripWolf:ConvertOnScan` is on (default)
-  and the CBZs have a writable place (`writable: true` or a valid `convertTargetLibraryId`), else `false`. Komga clients that send
+  and the CBZs have a place (`writePath` or `writable: true`), else `false`. Komga clients that send
   the field explicitly get exactly what they send.
 - Text books (`contentKind` `TEXT`) are not part of the catalogue unless the library has the StripWolf field
   `includeTextBooks` (bool, after `convertTextBooks` in `LibraryDto`, default `false`; also in `LibraryCreationDto` and `LibraryUpdateDto`,

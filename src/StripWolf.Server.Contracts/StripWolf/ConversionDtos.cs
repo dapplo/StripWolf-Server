@@ -9,7 +9,7 @@ public static class ConversionKinds
     /// <summary>Converted ahead of time after a scan (StripWolf:ConvertOnScan) into the converted cache, pinned within its budget</summary>
     public const string AheadOfTime = "AHEAD_OF_TIME";
 
-    /// <summary>A library conversion (<c>convertToCbz</c>): the CBZ is stored as a book of the conversion target</summary>
+    /// <summary>A library conversion (<c>convertToCbz</c>): the CBZ is stored in the library's write folder for the same book</summary>
     public const string Library = "LIBRARY";
 }
 
@@ -73,8 +73,8 @@ public sealed record ConversionOverviewDto(
     long PinnedMaxBytes)
 {
     /// <summary>
-    /// Libraries with <c>convertToCbz</c> whose CBZs have no writable place any more (the target library was made read-only, is unavailable
-    /// or was deleted; or the library itself was made read-only), so their books are converted into the cache instead
+    /// Libraries with <c>convertToCbz</c> whose CBZs have no place any more (the write folder is missing, the library is unavailable,
+    /// or it was made read-only without a write folder), so their books are converted into the cache instead
     /// </summary>
     public IReadOnlyList<ConversionTargetProblemDto> TargetProblems { get; init; } = [];
 }

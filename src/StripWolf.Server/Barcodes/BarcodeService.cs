@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using StripWolf.Server.Core.IO;
 using StripWolf.Server.Conversion;
+using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Core.Barcodes;
 using StripWolf.Server.Core.Pdf;
@@ -101,7 +102,7 @@ public sealed class BarcodeService(
                     Yield(libraryId);
                     return;
                 }
-                var isbn = await ScanAsync(library.Root, bookId, cancellationToken);
+                var isbn = await ScanAsync(library, bookId, cancellationToken);
                 done++;
                 if (isbn)
                 {
@@ -130,10 +131,10 @@ public sealed class BarcodeService(
     }
 
     /// <summary>Searches one book's last page and stores the result; true when the book got an ISBN</summary>
-    internal async Task<bool> ScanAsync(string root, string bookId, CancellationToken cancellationToken)
+    internal async Task<bool> ScanAsync(LibraryDto library, string bookId, CancellationToken cancellationToken)
     {
         if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, cancellationToken) is not { MediaStatus: "READY", PageCount: > 0 } info
-            || LibraryRoots.ResolveBookPath(info.Url, root) is not { } path || !File.Exists(path)
+            || LibraryRoots.ResolveBookPath(info.Url, library) is not { } path || !File.Exists(path)
             || await books.GetPageInfosAsync(bookId, LibraryAccess.System, cancellationToken) is not { Count: > 0 } pageList)
         {
             // gone or changed meanwhile: the next scan sees it

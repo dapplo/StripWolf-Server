@@ -12,9 +12,9 @@ library and bringing it back, deleting files, the upload page on a phone), PDFs 
 text PDF, a comic EPUB and a text EPUB: the text books kept out of the catalogue and listed on the "Ignored files" page
 (filters, download link, "Treat as comic" and undo, the page on a phone), the format labels, the PDF and the EPUB in the reader, the text EPUB's download-only
 note, "Download as CBZ" with the ComicInfo.xml and bookmarks checked, the original still sent by the Komga download, and
-the conversions ahead of time into the cache and the "Conversions" admin page, the library editor preselecting the writable
-library as conversion target, the library option `convertToCbz` storing CBZs in the writable library that supersede their sources,
-once), solid archives (a library of a solid CB7 and a solid CBR: `media.solid`, the "Convert solid CBR and CB7 archives" switch on
+the conversions ahead of time into the cache and the "Conversions" admin page, the library editor's write folder (created by
+the server, the "Write folder" chip and the conversion line on the library card), the library option `convertToCbz` storing
+CBZs in that write folder for the same books (no copies, nothing in another library), once), solid archives (a library of a solid CB7 and a solid CBR: `media.solid`, the "Convert solid CBR and CB7 archives" switch on
 by default, both converted ahead of time, "Solid archive (converted)" on the book page, first and last page in the reader), live
 updates (a book copied into a library and scanned appears on the open series page of the admin and of the restricted user
 without a reload, and goes again after "Empty trash"), watching for changes (the kids library's "Watch for changes" switch and a settle time of 2 s in the library editor, a series
@@ -44,7 +44,7 @@ It is not part of `dotnet test`: it needs a published server, a generated librar
 # 1. a library: 4 generated series (19 CBZ with ComicInfo, a manga, spreads, one book with a ComicInfo <Pages> list), the CBR/CB7 fixtures, a PDF without pages, and a kids library (with a cover.jpg);
 #    plus /tmp/e2e-lib/upload-src (files for the upload step), /tmp/e2e-lib/docs (PDFs and EPUBs, written with tests/Shared/TestDocuments.cs)
 #    /tmp/e2e-lib/solid (the solid CB7 and CBR fixtures) and /tmp/e2e-lib/barcodes (back covers with an ISBN barcode).
-#    The run creates the writable library /tmp/e2e-lib/uploads itself.
+#    The run creates the writable library /tmp/e2e-lib/uploads and the write folder /tmp/e2e-lib/docs-write itself.
 dotnet run --project tests/e2e/libgen -c Release -- /tmp/e2e-lib/comics /tmp/e2e-lib/kids tests/StripWolf.Server.Tests/Core/Fixtures
 
 # 2. a fresh server (an unclaimed data directory) that may read /tmp/e2e-lib
@@ -59,4 +59,4 @@ node tests/e2e/e2e.js http://127.0.0.1:5280 /tmp/e2e-lib/comics /tmp/e2e-lib/kid
 state from earlier ones, so keep the prefix they need). The exit code is 0 only when every step passed and no problem
 was recorded; a failing step leaves `/tmp/e2e-fail-<step>.png`.
 
-The run claims the server and creates `/tmp/e2e-lib/uploads`, so start each run with an empty data directory and without that folder.
+The run claims the server and creates `/tmp/e2e-lib/uploads` and `/tmp/e2e-lib/docs-write`, so start each run with an empty data directory and without those folders.

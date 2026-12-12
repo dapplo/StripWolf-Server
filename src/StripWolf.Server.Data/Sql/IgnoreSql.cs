@@ -24,7 +24,6 @@ internal static class IgnoreSql
         CASE
             WHEN fo.action = 'INCLUDE' THEN NULL
             WHEN fo.action = 'IGNORE' THEN '{IgnoredReasons.IgnoredByAdmin}'
-            WHEN b.converted_from_book_id IS NOT NULL THEN NULL
             WHEN md.status IN ('UNKNOWN', 'OUTDATED') THEN b.ignored_reason
             WHEN md.content_kind = 'TEXT' AND l.include_text_books = 0 THEN '{IgnoredReasons.TextBook}'
             ELSE NULL

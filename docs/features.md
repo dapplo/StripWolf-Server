@@ -67,8 +67,8 @@ from the CBZ. Until the CBZ exists, or if the conversion fails, pages are read f
 
 The library option "Convert solid CBR and CB7 archives to CBZ" is on by default. Originals are never changed.
 
-![The library editor with the options List text books, Convert PDFs and comic EPUBs to CBZ, and Convert solid CBR and CB7 archives to CBZ](images/library-editor-conversion.png)
-*The conversion options of a library.*
+![The library editor with a write folder, Root is writable off, and the options Convert PDFs and comic EPUBs to CBZ and Convert solid CBR and CB7 archives to CBZ, saying the CBZ files are stored in the write folder](images/library-editor-conversion.png)
+*The conversion options of a read-only library with a write folder.*
 
 ### Limits and safety
 
@@ -97,9 +97,12 @@ Komga:
 - files directly in the library root are **one-shots** (a series of one book each). A library can also name a one-shots folder
   whose files are each treated as one-shots.
 
-**Read-only and writable.** Every library is read-only unless an admin switches on "Writable (uploads)". The server never
-creates, changes, renames or deletes anything in a read-only library; that is the right mode for a collection you manage
-elsewhere (mount it `:ro`). A writable library is where uploads, replacement files and stored CBZ conversions go.
+**Read-only, write folder and writable.** The server never creates, changes, renames or deletes anything in a library's root
+unless an admin switches on "Root is writable"; read-only is the right mode for a collection you manage elsewhere (mount it
+`:ro`). A library can get a **write folder** instead: a folder of its own outside the root (for example `/library/comics`)
+that extends the library. Uploads, replacement files and stored CBZ conversions go there, and its series folders join the
+root's: `Saga/` in the write folder is the same series as `Saga/` in the root. Without a write folder, a writable root takes
+these files.
 
 **When a scan runs**: at server start (`ScanOnStartup`, on by default), on each library's scan interval (hourly, every 6 hours
 (default), every 12 hours, daily or weekly, or disabled), and when an admin presses "Scan" (or "Deep scan") on the libraries page, and by itself when files change (below).
@@ -317,9 +320,8 @@ If the kept file disappears (deleted, moved, its ISBN changed), the group is und
 - **Same ISBN**: books with the same ISBN (from ComicInfo, a barcode or edited by hand) whose files are not all identical: the same
   edition scanned twice, or a CBR next to its CBZ.
 
-Groups can be filtered by library and by reason. A library card shows how many groups have a book in that library. A book that
-was replaced by its converted CBZ is not listed twice: the converted CBZ in the writable library takes the place of its source and
-is labelled "converted CBZ"; the source file stays untouched in its read-only library and is not a duplicate. Komga's page hashes (finding books that share pages, such as an issue and
+Groups can be filtered by library and by reason. A library card shows how many groups have a book in that library. A converted
+CBZ is never a duplicate: it belongs to its book (stored in the write folder), and the book is labelled "converted CBZ". Komga's page hashes (finding books that share pages, such as an issue and
 the collection containing it) are not used: they would need every page of every book to be read and hashed.
 
 ### Collections and read lists
@@ -375,8 +377,9 @@ The **reader**:
 ## Uploads, replacing and deleting
 
 **Uploading** (users with the "Upload comics" right, and admins): the "Upload" page takes CBZ, CBR, CB7, CBT, PDF and EPUB files
-by drag and drop or a file picker, into a writable library and a series folder (an existing one or a new name; empty: the files
-become one-shots). Files are sent in chunks: large files work, uploads can be paused and resumed (also after a lost connection),
+by drag and drop or a file picker, into a library and a series folder (an existing one or a new name; empty: the files
+become one-shots). The file goes into the library's write folder (or its root when that is writable); a series that already
+exists in the library is joined, even when its files are in the read-only root. Files are sent in chunks: large files work, uploads can be paused and resumed (also after a lost connection),
 and they continue while you browse. The server checks each file again: size (`UploadMaxBytes`, 2 GiB), format by content, the
 archive must have pages, not be encrypted and not be a zip bomb, and enough free disk space must remain. A name that already exists
 in the folder is refused; files are never overwritten.
@@ -388,7 +391,7 @@ in the folder is refused; files are never overwritten.
 *The same page on a phone.*
 
 **Replacing a book** ("Replace with another file…" on the book page; needs the "Replace books" right on top of "Upload comics",
-or an admin): the new file is uploaded into a writable library as a **new book**, and the original is **only hidden**, never
+or an admin): the new file is uploaded into a library's write folder as a **new book**, and the original is **only hidden**, never
 overwritten or deleted. This works for books in read-only libraries too. The replacement takes the original's place: number,
 hand-edited details, every user's read progress and read list positions. Deleting the replacement brings the original back.
 Replacing a replacement builds a chain. A file name alone never makes an upload a replacement.
@@ -396,7 +399,7 @@ Replacing a replacement builds a chain. A file name alone never makes an upload 
 ![The confirmation before replacing: the original file is never changed or deleted, only hidden](images/replace-confirm.png)
 *Replacing asks for confirmation and says what will happen.*
 
-**Deleting** ("Delete file", confirmed): only in a writable library, by an admin or the user who uploaded the book. The file is
+**Deleting** ("Delete file", confirmed): only files in a write folder or a writable root, by an admin or the user who uploaded the book. The file is
 deleted from disk and the book from the catalogue. This is the only way the server ever removes a file.
 
 ## Conversions and ignored files
@@ -405,19 +408,20 @@ deleted from disk and the book from the catalogue. This is the only way the serv
 readers: comic PDFs, comic EPUBs and solid RAR/7z archives, right after each scan (`ConvertOnScan`, on by default). Where the CBZ
 goes:
 
-- if the library option "Convert PDFs and comic EPUBs to CBZ" is on and there is a writable place (the library itself, or a
-  writable library chosen as target): stored as a book of its own that takes the original's place in lists;
+- if the library option "Convert PDFs and comic EPUBs to CBZ" is on and the library has a write folder (or a writable root):
+  stored there, in `.stripwolf-converted/`, **for the same book**. The book stays where it is, in its library and series, with
+  its read progress, details, collections and read lists; from then on its pages and its CBZ download come from the stored
+  CBZ. The original file is never changed;
 - otherwise into the server's conversion cache in `/data/cache/converted` (bounded by `ConvertedCacheMaxBytes`, 5 GiB; up to
   80 % of it for conversions made ahead of time). When that share is full, the remaining books are converted the first time someone
   opens them.
 
-In the library editor, "Store the CBZ files in" offers "This library, next to the originals" only while the library is (being
-made) writable; a read-only library chooses one of the other writable libraries. Unticking "Writable" while "This library" is
-chosen switches to another writable library and says so; when there is no writable library at all, the editor says so and what to
-do (make this or another library writable, or leave the option off: the books are then converted into the cache only, and no new
-book is created). The server checks the same (400). If a chosen target library is made read-only (or becomes unavailable, or is
-deleted) later, nothing is stored as a book any more: the books are converted into the cache as for a library without the option,
-the server logs it once, and the Conversions page names the library and the reason until a writable target is chosen again.
+In the library editor, "Write folder" takes the folder, and a line under "Convert PDFs and comic EPUBs to CBZ" says where the
+CBZs will go (the write folder, the root, or the server's cache only). The server checks the folder (400 when it lies inside a
+library or cannot be written). If the write folder goes missing later (an unmounted disk), nothing is stored and nothing is
+deleted: the books are converted into the cache as for a library without the option, the server logs it once, and the
+Conversions page names the library and the reason until the folder is back. A stored CBZ whose original file was deleted is
+removed after the next scan.
 
 The page shows the running book with its progress, the waiting books ("Convert now"), failures with their reason ("Retry"), and
 the cache use. Anyone with the download right can also get any comic PDF, EPUB or solid archive as CBZ ("Download as CBZ" on the
@@ -503,7 +507,7 @@ native binary, runs as a non-root user (uid 1654) and listens on port **25600**.
 | Path | Use |
 |---|---|
 | `/data` | Database, thumbnails, caches, upload temp files and `secret.key`. Back it up; losing `secret.key` invalidates every API key and session |
-| `/library` | Optional writable library (uploads, replacements, stored conversions); must be writable by uid 1654 |
+| `/library` | Optional write folders of your libraries (uploads, replacements, stored conversions), for example `/library/comics`; must be writable by uid 1654 |
 | `/comics` (any path you choose) | Your collection, mounted read-only |
 
 ```bash
@@ -537,8 +541,8 @@ volumes:
 hashing, conversions, barcode reading and ISBN lookups that were interrupted continue after the next start, and an app resumes an
 interrupted upload (architecture.md, "Stopping and starting again").
 
-Then open `http://<nas>:25600`, claim the server, and add `/comics` as a library (and `/library` with "Writable (uploads)" on, if
-you want uploads). For HTTPS put a reverse proxy in front and set `StripWolf__ForwardedHeaders__Enabled=true`.
+Then open `http://<nas>:25600`, claim the server, and add `/comics` as a library with the write folder `/library/comics` (if you
+want uploads and stored CBZ conversions). For HTTPS put a reverse proxy in front and set `StripWolf__ForwardedHeaders__Enabled=true`.
 `docker run --rm ghcr.io/dapplo/stripwolf-server:latest --self-check` checks that PDF rendering works in the image.
 
 **Settings** are environment variables `StripWolf__<Name>`. The most useful ones (all of them: [architecture.md](architecture.md#configuration)):

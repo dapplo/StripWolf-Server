@@ -67,10 +67,14 @@ public sealed record LibraryDto
     public bool Writable { get; init; }
 
     /// <summary>
-    /// StripWolf addition used with <see cref="ConvertToCbz"/>: the writable library the CBZ made from a PDF/EPUB of this library is
-    /// stored in; null stores it next to the original (this library must then be writable)
+    /// StripWolf addition: the library's write folder, an extension of the library outside its root (absolute path, null: none).
+    /// Uploads into the library and the CBZs made by <see cref="ConvertToCbz"/> are stored there, so a read-only library can take
+    /// them without the server ever writing under its root. Books uploaded there are books of this library (a folder there with the
+    /// same path as a series folder of the root belongs to that series); converted CBZs stay hidden in its
+    /// <c>.stripwolf-converted</c> folder and serve the book they were made from. Without a write folder a <see cref="Writable"/>
+    /// library uses its root.
     /// </summary>
-    public string? ConvertTargetLibraryId { get; init; }
+    public string? WritePath { get; init; }
 
     /// <summary>
     /// StripWolf addition used with <see cref="ConvertToCbz"/>: convert text PDFs too (text EPUBs never are). Only meaningful with
@@ -144,7 +148,7 @@ public sealed record LibraryCreationDto
     public bool RepairExtensions { get; init; }
     /// <summary>
     /// Komga's flag (see <see cref="LibraryDto.ConvertToCbz"/>). Absent (null): true when the server converts on scan
-    /// (StripWolf:ConvertOnScan) and a writable place for the CBZs exists (<see cref="ConvertTargetLibraryId"/> or
+    /// (StripWolf:ConvertOnScan) and a writable place for the CBZs exists (<see cref="WritePath"/> or
     /// <see cref="Writable"/>), else false.
     /// </summary>
     public bool? ConvertToCbz { get; init; }
@@ -159,8 +163,8 @@ public sealed record LibraryCreationDto
     /// <summary>StripWolf addition: see <see cref="LibraryDto.Writable"/> (default false)</summary>
     public bool Writable { get; init; }
 
-    /// <summary>StripWolf addition: see <see cref="LibraryDto.ConvertTargetLibraryId"/></summary>
-    public string? ConvertTargetLibraryId { get; init; }
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.WritePath"/></summary>
+    public string? WritePath { get; init; }
 
     /// <summary>StripWolf addition: see <see cref="LibraryDto.ConvertTextBooks"/> (default false)</summary>
     public bool ConvertTextBooks { get; init; }
@@ -229,10 +233,10 @@ public sealed record LibraryUpdateDto
     /// <summary>StripWolf addition: see <see cref="LibraryDto.Writable"/></summary>
     public bool? Writable { get; init; }
 
-    /// <summary>StripWolf addition: see <see cref="LibraryDto.ConvertTargetLibraryId"/>; absent keeps it, null clears it</summary>
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.WritePath"/>; absent keeps it, null (or "") clears it</summary>
     [JsonConverter(typeof(OptionalConverter<string?>))]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public Optional<string?> ConvertTargetLibraryId { get; init; }
+    public Optional<string?> WritePath { get; init; }
 
     /// <summary>StripWolf addition: see <see cref="LibraryDto.ConvertTextBooks"/></summary>
     public bool? ConvertTextBooks { get; init; }

@@ -351,59 +351,67 @@ public class LibraryConversionTests
         (await TestServer.JsonAsync(await client.GetAsync($"/api/v1/books?library_id={libraryId}&size=50", Ct)))["content"]!.AsArray();
 
     [Fact]
-    public async Task Convert_to_cbz_needs_a_writable_target()
+    public async Task Convert_to_cbz_needs_a_write_folder_or_a_writable_root()
     {
         using var server = new TestServer();
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
         var readOnly = await LibraryAsync(admin, new { name = "Read only", root = server.LibraryPath });
 
-        using (var noTarget = await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "X", root = server.OtherLibraryPath, convertToCbz = true }, Ct))
+        using (var noPlace = await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "X", root = server.OtherLibraryPath, convertToCbz = true }, Ct))
         {
-            Assert.Equal(HttpStatusCode.BadRequest, noTarget.StatusCode);
-        }
-        using (var readOnlyTarget = await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "X", root = server.OtherLibraryPath, convertToCbz = true, convertTargetLibraryId = readOnly }, Ct))
-        {
-            Assert.Equal(HttpStatusCode.BadRequest, readOnlyTarget.StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, noPlace.StatusCode);
         }
         using (var patch = await admin.PatchAsJsonAsync($"/api/v1/libraries/{readOnly}", new { convertToCbz = true }, Ct))
         {
             Assert.Equal(HttpStatusCode.BadRequest, patch.StatusCode);
+            Assert.Contains("writePath", JsonNode.Parse(await patch.Content.ReadAsStringAsync(Ct))!["message"]!.GetValue<string>(), StringComparison.Ordinal);
         }
-        using (var self = await admin.PatchAsJsonAsync($"/api/v1/libraries/{readOnly}", new { convertTargetLibraryId = readOnly }, Ct))
+        // the write folder must not overlap the library's own root, another library or the data folder, and must be absolute
+        foreach (var bad in new[] { Path.Combine(server.LibraryPath, "extra"), server.OtherLibraryPath, Path.Combine(server.Root, "data", "x"), "relative/path" })
         {
-            Assert.Equal(HttpStatusCode.BadRequest, self.StatusCode); // itself only when writable
-            Assert.Contains("read-only", JsonNode.Parse(await self.Content.ReadAsStringAsync(Ct))!["message"]!.GetValue<string>(), StringComparison.Ordinal);
+            var other = await LibraryAsync(admin, new { name = "Other", root = server.OtherLibraryPath });
+            using var refused = await admin.PatchAsJsonAsync($"/api/v1/libraries/{readOnly}", new { convertToCbz = true, writePath = bad }, Ct);
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            (await admin.DeleteAsync($"/api/v1/libraries/{other}", Ct)).EnsureSuccessStatusCode();
         }
-        using (var unknown = await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "X", root = server.OtherLibraryPath, convertToCbz = true, convertTargetLibraryId = "nope" }, Ct))
+        // a root may not move into another library's write folder either
+        var extra = Path.Combine(server.Root, "extra");
+        using (var ok = await admin.PatchAsJsonAsync($"/api/v1/libraries/{readOnly}", new { convertToCbz = true, writePath = extra }, Ct))
         {
-            Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, ok.StatusCode);
         }
-        // making a library read-only while it converts next to its originals needs a target too
+        Assert.True(Directory.Exists(extra)); // created, its parent exists
+        using (var inside = await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "Inside", root = extra }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, inside.StatusCode);
+        }
+        var library = await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/libraries/{readOnly}", Ct));
+        Assert.Equal((true, extra, false), (library["convertToCbz"]!.GetValue<bool>(), library["writePath"]!.GetValue<string>(), library["convertTextBooks"]!.GetValue<bool>()));
+        // making a library read-only while it converts into its root needs a write folder
         var selfConverting = await LibraryAsync(admin, new { name = "Self", root = Path.Combine(server.Root, "self"), writable = true, convertToCbz = true });
         using (var unwritable = await admin.PatchAsJsonAsync($"/api/v1/libraries/{selfConverting}", new { writable = false }, Ct))
         {
             Assert.Equal(HttpStatusCode.BadRequest, unwritable.StatusCode);
         }
-        // a writable library may name itself: stored as "next to the originals"
-        using (var ownId = await admin.PatchAsJsonAsync($"/api/v1/libraries/{selfConverting}", new { convertTargetLibraryId = selfConverting }, Ct))
+        // "" clears the write folder (refused here: the library converts and is read-only)
+        using (var cleared = await admin.PatchAsJsonAsync($"/api/v1/libraries/{readOnly}", new { writePath = "" }, Ct))
         {
-            Assert.Equal(HttpStatusCode.NoContent, ownId.StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, cleared.StatusCode);
         }
-        Assert.Null((await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/libraries/{selfConverting}", Ct)))["convertTargetLibraryId"]);
-        var target = await LibraryAsync(admin, new { name = "Target", root = Path.Combine(server.Root, "target"), writable = true });
-        using (var ok = await admin.PatchAsJsonAsync($"/api/v1/libraries/{readOnly}", new { convertToCbz = true, convertTargetLibraryId = target }, Ct))
+        using (var cleared = await admin.PatchAsJsonAsync($"/api/v1/libraries/{readOnly}", new { writePath = "", convertToCbz = false }, Ct))
         {
-            Assert.Equal(HttpStatusCode.NoContent, ok.StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, cleared.StatusCode);
         }
-        var library = await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/libraries/{readOnly}", Ct));
-        Assert.Equal((true, target, false), (library["convertToCbz"]!.GetValue<bool>(), library["convertTargetLibraryId"]!.GetValue<string>(), library["convertTextBooks"]!.GetValue<bool>()));
-        // a writable library may convert next to its originals
-        using var writable = await admin.PostAsJsonAsync("/api/v1/libraries", new { name = "W", root = server.OtherLibraryPath, writable = true, convertToCbz = true }, Ct);
-        Assert.Equal(HttpStatusCode.OK, writable.StatusCode);
+        Assert.Null((await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/libraries/{readOnly}", Ct)))["writePath"]);
+        // non-admins see that there is a write folder, not where it is
+        (await admin.PatchAsJsonAsync($"/api/v1/libraries/{readOnly}", new { writePath = extra }, Ct)).EnsureSuccessStatusCode();
+        var readerKey = await DocumentTests.UserAsync(server, admin, "reader@example.com", ["PAGE_STREAMING"], null);
+        using var reader = server.WithApiKey(readerKey);
+        Assert.Equal("", (await TestServer.JsonAsync(await reader.GetAsync($"/api/v1/libraries/{readOnly}", Ct)))["writePath"]!.GetValue<string>());
     }
 
     [Fact]
-    public async Task A_read_only_library_converts_into_its_target_once_and_again_when_the_source_changes()
+    public async Task A_read_only_library_converts_into_its_write_folder_once_and_again_when_the_source_changes()
     {
         using var server = new TestServer();
         var key = await UploadServer.ClaimAndKeyAsync(server);
@@ -414,38 +422,37 @@ public class LibraryConversionTests
         File.WriteAllBytes(Path.Combine(server.LibraryPath, "Saga", "Saga 2.epub"), DocumentServer.ComicEpub());
         File.WriteAllBytes(Path.Combine(server.LibraryPath, "Saga", "Notes.pdf"), TestPdf.Text(2));
         File.WriteAllBytes(Path.Combine(server.LibraryPath, "Saga", "Novel.epub"), TestEpub.Novel(2));
-        var targetRoot = Path.Combine(server.Root, "target");
-        var target = await LibraryAsync(admin, new { name = "Target", root = targetRoot, writable = true });
-        var source = await LibraryAsync(admin, new { name = "Source", root = server.LibraryPath, convertToCbz = true, convertTargetLibraryId = target });
+        var writePath = Path.Combine(server.Root, "extra");
+        var source = await LibraryAsync(admin, new { name = "Source", root = server.LibraryPath, convertToCbz = true, writePath });
         await DocumentTests.SettleAsync(server);
 
-        var converted = Directory.GetFiles(targetRoot, "*.cbz", SearchOption.AllDirectories).Select(Path.GetFileName).Order().ToList();
-        Assert.Equal(["Saga 1.cbz", "Saga 2.cbz"], converted); // text books are not converted (convertTextBooks is off)
-        var targetBooks = await BooksAsync(admin, target);
-        Assert.Equal(2, targetBooks.Count);
-        Assert.All(targetBooks, book => Assert.Equal("READY", book!["media"]!["status"]!.GetValue<string>()));
-        // the sources are superseded (hidden from lists) but stay on disk; the text books are ignored files
-        Assert.Empty(await BooksAsync(admin, source));
+        var stored = Path.Combine(writePath, ".stripwolf-converted", "Saga");
+        var converted = Directory.GetFiles(writePath, "*.cbz", SearchOption.AllDirectories).Select(Path.GetFileName).Order().ToList();
+        Assert.Equal(["Saga 1.pdf.cbz", "Saga 2.epub.cbz"], converted); // text books are not converted (convertTextBooks is off)
+        // the books stay where they are: same library, same series, listed; the text books are ignored files
+        var books = await BooksAsync(admin, source);
+        Assert.Equal([("Saga 1", "application/pdf"), ("Saga 2", "application/epub+zip")],
+            books.Select(book => (book!["name"]!.GetValue<string>(), book["media"]!["mediaType"]!.GetValue<string>())).Order());
         var ignored = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/ignored?library_id={source}", Ct)))["content"]!.AsArray();
         Assert.Equal(["Saga/Notes.pdf", "Saga/Novel.epub"], ignored.Select(file => file!["path"]!.GetValue<string>()).Order());
         Assert.True(File.Exists(pdfPath));
-        var cbzId = targetBooks.Single(book => book!["name"]!.GetValue<string>() == "Saga 1")!["id"]!.GetValue<string>();
-        var state = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{cbzId}/file", Ct));
+        var bookId = books.Single(book => book!["name"]!.GetValue<string>() == "Saga 1")!["id"]!.GetValue<string>();
+        var state = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{bookId}/file", Ct));
         Assert.True(state["converted"]!.GetValue<bool>());
-        var originalId = state["supersedes"]!.GetValue<string>();
+        Assert.Null(state["supersedes"]);
 
         // a rescan converts nothing twice
-        var before = File.GetLastWriteTimeUtc(Path.Combine(targetRoot, "Saga", "Saga 1.cbz"));
+        var before = File.GetLastWriteTimeUtc(Path.Combine(stored, "Saga 1.pdf.cbz"));
         (await admin.PostAsync($"/api/v1/libraries/{source}/scan?deep=true", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
-        Assert.Equal(before, File.GetLastWriteTimeUtc(Path.Combine(targetRoot, "Saga", "Saga 1.cbz")));
-        Assert.Equal(2, (await BooksAsync(admin, target)).Count);
+        Assert.Equal(before, File.GetLastWriteTimeUtc(Path.Combine(stored, "Saga 1.pdf.cbz")));
+        Assert.Equal(2, (await BooksAsync(admin, source)).Count);
 
-        // ?format=cbz of the (hidden) original sends the library's CBZ
-        using (var cbz = await admin.GetAsync($"/api/stripwolf/v1/books/{originalId}/file?format=cbz", Ct))
+        // ?format=cbz sends the stored CBZ
+        using (var cbz = await admin.GetAsync($"/api/stripwolf/v1/books/{bookId}/file?format=cbz", Ct))
         {
             Assert.Equal(HttpStatusCode.OK, cbz.StatusCode);
-            Assert.Equal(await File.ReadAllBytesAsync(Path.Combine(targetRoot, "Saga", "Saga 1.cbz"), Ct), await cbz.Content.ReadAsByteArrayAsync(Ct));
+            Assert.Equal(await File.ReadAllBytesAsync(Path.Combine(stored, "Saga 1.pdf.cbz"), Ct), await cbz.Content.ReadAsByteArrayAsync(Ct));
         }
 
         // a changed source is converted again, replacing the old CBZ (same book, now with 4 pages)
@@ -453,15 +460,26 @@ public class LibraryConversionTests
         File.SetLastWriteTimeUtc(pdfPath, DateTime.UtcNow.AddMinutes(1));
         (await admin.PostAsync($"/api/v1/libraries/{source}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
-        var after = await BooksAsync(admin, target);
+        var after = await BooksAsync(admin, source);
         Assert.Equal(2, after.Count);
         var saga1 = after.Single(book => book!["name"]!.GetValue<string>() == "Saga 1")!;
-        Assert.Equal(cbzId, saga1["id"]!.GetValue<string>());
+        Assert.Equal(bookId, saga1["id"]!.GetValue<string>());
         Assert.Equal(4, saga1["media"]!["pagesCount"]!.GetValue<int>());
+        Assert.True(File.GetLastWriteTimeUtc(Path.Combine(stored, "Saga 1.pdf.cbz")) > before);
+        using (var zip = System.IO.Compression.ZipFile.OpenRead(Path.Combine(stored, "Saga 1.pdf.cbz")))
+        {
+            Assert.Equal(4, zip.Entries.Count(entry => entry.Name.EndsWith(".jpg", StringComparison.Ordinal)));
+        }
+
+        // an original that is gone takes its CBZ with it at the next conversion pass
+        File.Delete(Path.Combine(server.LibraryPath, "Saga", "Saga 2.epub"));
+        (await admin.PostAsync($"/api/v1/libraries/{source}/scan", null, Ct)).EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(server);
+        Assert.Equal(["Saga 1.pdf.cbz"], Directory.GetFiles(writePath, "*.cbz", SearchOption.AllDirectories).Select(Path.GetFileName));
     }
 
     [Fact]
-    public async Task A_writable_library_converts_next_to_the_original_and_text_pdfs_only_when_asked()
+    public async Task A_writable_library_without_write_folder_converts_into_its_root_and_text_pdfs_only_when_asked()
     {
         using var server = new TestServer();
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
@@ -471,19 +489,20 @@ public class LibraryConversionTests
         var library = await LibraryAsync(admin, new { name = "Self", root = server.LibraryPath, writable = true, convertToCbz = true });
         await DocumentTests.SettleAsync(server);
 
-        Assert.True(File.Exists(Path.Combine(server.LibraryPath, "Solo", "Solo.cbz")));
+        var stored = Path.Combine(server.LibraryPath, ".stripwolf-converted", "Solo");
+        Assert.True(File.Exists(Path.Combine(stored, "Solo.pdf.cbz")));
         Assert.True(File.Exists(Path.Combine(server.LibraryPath, "Solo", "Solo.pdf")));
-        Assert.False(File.Exists(Path.Combine(server.LibraryPath, "Solo", "Words.cbz")));
+        Assert.False(File.Exists(Path.Combine(stored, "Words.pdf.cbz")));
         var books = (await BooksAsync(admin, library)).Select(book => (book!["name"]!.GetValue<string>(), book["media"]!["mediaType"]!.GetValue<string>())).Order().ToList();
-        Assert.Equal([("Solo", "application/zip")], books); // the text PDF is an ignored file
+        Assert.Equal([("Solo", "application/pdf")], books); // the text PDF is an ignored file; the CBZ is not a book of its own
 
         // convertTextBooks alone does nothing: text books are not in the catalogue
         (await admin.PatchAsJsonAsync($"/api/v1/libraries/{library}", new { convertTextBooks = true }, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
-        Assert.False(File.Exists(Path.Combine(server.LibraryPath, "Solo", "Words.cbz")));
+        Assert.False(File.Exists(Path.Combine(stored, "Words.pdf.cbz")));
         (await admin.PatchAsJsonAsync($"/api/v1/libraries/{library}", new { includeTextBooks = true }, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
-        Assert.True(File.Exists(Path.Combine(server.LibraryPath, "Solo", "Words.cbz")));
+        Assert.True(File.Exists(Path.Combine(stored, "Words.pdf.cbz")));
         Assert.Equal(2, (await BooksAsync(admin, library)).Count);
     }
 }

@@ -5,7 +5,10 @@ using StripWolf.Server.Data.Sql;
 
 namespace StripWolf.Server.Data.Repositories;
 
-/// <summary>What the host needs to stream a book file or its pages</summary>
+/// <summary>
+/// What the host needs to stream a book file or its pages. <see cref="ConvertedFile"/>: the CBZ a library conversion stored for the
+/// book's current file (<c>book.converted_file</c> while its stamp matches), or null; the file itself may be gone.
+/// </summary>
 public sealed record BookFileInfo(
     string Id,
     string SeriesId,
@@ -21,7 +24,8 @@ public sealed record BookFileInfo(
     bool Deleted,
     string? ContentKind = null,
     bool Solid = false,
-    DateTime LastModified = default);
+    DateTime LastModified = default,
+    string? ConvertedFile = null);
 
 /// <summary>One stored page of a book (1-based number), with ComicInfo's page types (space separated), double page and bookmark</summary>
 public sealed record BookPageInfo(int Number, string FileName, string MediaType, int? Width, int? Height, long? FileSize,
@@ -275,7 +279,8 @@ public sealed class BookRepository(Database database)
             var p = new SqlParams();
             using var command = session.NewCommand($"""
                 SELECT b.id, b.series_id, b.library_id, b.name, b.url, b.file_size, b.file_last_modified, b.file_hash, md.status, md.media_type, md.page_count, b.deleted_date, md.content_kind, md.solid,
-                    b.last_modified_date
+                    b.last_modified_date,
+                    CASE WHEN b.converted_source_stamp = b.file_size || ':' || b.file_last_modified THEN b.converted_file END
                 FROM book b JOIN media md ON md.book_id = b.id JOIN series_metadata sm ON sm.series_id = b.series_id
                 WHERE b.id = {p.Add(bookId)} AND {AccessSql.Books(access, p)}
                 """);
@@ -284,7 +289,7 @@ public sealed class BookRepository(Database database)
             return reader.Read()
                 ? new BookFileInfo(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4), reader.Long(5),
                     reader.Time(6), reader.GetString(7), reader.GetString(8), reader.GetString(9), reader.Int(10), !reader.IsDBNull(11), reader.StrOrNull(12), reader.Bool(13),
-                    reader.Time(14))
+                    reader.Time(14), reader.StrOrNull(15))
                 : null;
         }, cancellationToken);
     }

@@ -25,11 +25,22 @@ public sealed class LibraryRoots(StripWolfOptions options, ServerPaths paths, Li
     /// A writable library: a missing folder is created when its parent exists (and is inside an allowed root), and the process must be
     /// able to create and delete a file in it
     /// </param>
-    public async Task<string> ValidateAsync(string? root, string? exceptLibraryId, CancellationToken cancellationToken, bool writable = false)
+    public Task<string> ValidateAsync(string? root, string? exceptLibraryId, CancellationToken cancellationToken, bool writable = false) =>
+        ValidateFolderAsync(root, "root", exceptLibraryId, null, cancellationToken, writable);
+
+    /// <summary>
+    /// The canonical write folder of a library (<see cref="Contracts.Komga.LibraryDto.WritePath"/>), or a 400 with the reason: the rules
+    /// of a writable root (created when its parent exists, the server must be able to write there), and it must not overlap the
+    /// library's own root, nor any other library's root or write folder
+    /// </summary>
+    public Task<string> ValidateWritePathAsync(string? path, string libraryRoot, string? exceptLibraryId, CancellationToken cancellationToken) =>
+        ValidateFolderAsync(path, "write folder", exceptLibraryId, libraryRoot, cancellationToken, writable: true);
+
+    private async Task<string> ValidateFolderAsync(string? root, string what, string? exceptLibraryId, string? ownRoot, CancellationToken cancellationToken, bool writable)
     {
         if (string.IsNullOrWhiteSpace(root) || root.Length > 4096 || root.Contains('\0') || !Path.IsPathFullyQualified(root))
         {
-            throw ApiException.BadRequest("The root must be an absolute folder path");
+            throw ApiException.BadRequest($"The {what} must be an absolute folder path");
         }
         string canonical;
         try
@@ -38,7 +49,7 @@ public sealed class LibraryRoots(StripWolfOptions options, ServerPaths paths, Li
         }
         catch (IOException)
         {
-            throw ApiException.BadRequest("The root folder could not be resolved");
+            throw ApiException.BadRequest($"The {what} could not be resolved");
         }
         var create = false;
         if (!Directory.Exists(canonical))
@@ -46,17 +57,21 @@ public sealed class LibraryRoots(StripWolfOptions options, ServerPaths paths, Li
             var parent = Path.GetDirectoryName(canonical);
             if (!writable || parent is null || !Directory.Exists(parent) || File.Exists(canonical))
             {
-                throw ApiException.BadRequest("The root folder does not exist");
+                throw ApiException.BadRequest($"The {what} does not exist");
             }
             create = true;
         }
         if (PathSafety.IsUnder(canonical, paths.DataPath) || PathSafety.IsUnder(paths.DataPath, canonical))
         {
-            throw ApiException.BadRequest("The root folder must not overlap the data folder");
+            throw ApiException.BadRequest($"The {what} must not overlap the data folder");
         }
         if (_allowed.Count > 0 && !_allowed.Any(allowed => PathSafety.IsUnder(canonical, allowed)))
         {
-            throw ApiException.BadRequest("The root folder is outside the allowed library roots");
+            throw ApiException.BadRequest($"The {what} is outside the allowed library roots");
+        }
+        if (ownRoot is not null && Overlaps(canonical, ownRoot))
+        {
+            throw ApiException.BadRequest($"The {what} must be outside the library's root (and the root outside it)");
         }
         foreach (var library in await libraries.ListAsync(LibraryAccess.All, cancellationToken))
         {
@@ -64,18 +79,9 @@ public sealed class LibraryRoots(StripWolfOptions options, ServerPaths paths, Li
             {
                 continue;
             }
-            string other;
-            try
+            if (Overlaps(canonical, library.Root) || (!string.IsNullOrEmpty(library.WritePath) && Overlaps(canonical, library.WritePath)))
             {
-                other = PathSafety.GetCanonicalPath(library.Root);
-            }
-            catch (IOException)
-            {
-                other = library.Root;
-            }
-            if (PathSafety.IsUnder(canonical, other) || PathSafety.IsUnder(other, canonical))
-            {
-                throw ApiException.BadRequest("The root folder overlaps the library '" + library.Name + "'");
+                throw ApiException.BadRequest($"The {what} overlaps the library '" + library.Name + "'");
             }
         }
         if (create)
@@ -87,18 +93,32 @@ public sealed class LibraryRoots(StripWolfOptions options, ServerPaths paths, Li
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                throw ApiException.BadRequest("The root folder could not be created");
+                throw ApiException.BadRequest($"The {what} could not be created");
             }
         }
         if (writable)
         {
-            CheckWritable(canonical);
+            CheckWritable(canonical, what);
         }
         return canonical;
     }
 
+    private static bool Overlaps(string canonical, string folder)
+    {
+        string other;
+        try
+        {
+            other = PathSafety.GetCanonicalPath(folder);
+        }
+        catch (IOException)
+        {
+            other = folder;
+        }
+        return PathSafety.IsUnder(canonical, other) || PathSafety.IsUnder(other, canonical);
+    }
+
     /// <summary>Creates and deletes a temp file in the folder: the process must really be able to write there (not just per the mode bits)</summary>
-    private static void CheckWritable(string folder)
+    private static void CheckWritable(string folder, string what)
     {
         var probe = Path.Join(folder, ".stripwolf-write-test-" + Guid.NewGuid().ToString("N"));
         try
@@ -109,7 +129,7 @@ public sealed class LibraryRoots(StripWolfOptions options, ServerPaths paths, Li
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            throw ApiException.BadRequest("The server cannot write to the root folder (a writable library needs write permission)");
+            throw ApiException.BadRequest($"The server cannot write to the {what} (it needs write permission there)");
         }
         finally
         {
@@ -124,7 +144,24 @@ public sealed class LibraryRoots(StripWolfOptions options, ServerPaths paths, Li
         }
     }
 
-    /// <summary>The canonical path of a book file if it is still inside its library's root, otherwise null</summary>
+    /// <summary>
+    /// The hidden folder in a library's write folder that holds the CBZs of library conversions (<c>convertToCbz</c>), laid out like
+    /// the library: the scanner never enters dot folders, so they never become books of their own
+    /// </summary>
+    public const string ConvertedFolderName = ".stripwolf-converted";
+
+    /// <summary>
+    /// The folder uploads and converted CBZs of a library go to (as configured, not canonical): its write folder
+    /// (<see cref="Contracts.Komga.LibraryDto.WritePath"/>), else its root when the library is writable; null when it has neither
+    /// </summary>
+    public static string? WriteFolder(Contracts.Komga.LibraryDto library) =>
+        !string.IsNullOrEmpty(library.WritePath) ? library.WritePath : library.Writable ? library.Root : null;
+
+    /// <summary>The canonical path of a book file if it is still inside its library's root or write folder, otherwise null</summary>
+    public static string? ResolveBookPath(string bookUrl, Contracts.Komga.LibraryDto library) =>
+        ResolveBookPath(bookUrl, library.Root) ?? (string.IsNullOrEmpty(library.WritePath) ? null : ResolveBookPath(bookUrl, library.WritePath));
+
+    /// <summary>The canonical path of a book file if it is still inside the folder <paramref name="libraryRoot"/>, otherwise null</summary>
     public static string? ResolveBookPath(string bookUrl, string libraryRoot)
     {
         try
