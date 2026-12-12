@@ -862,7 +862,9 @@ Admins (**403** otherwise), `Cache-Control: no-store`:
     "bytesDone": 7340032000, "startedAt": "2026-12-11T18:02:11Z", "endedAt": null, "elapsedSeconds": 95.4,
     "booksPerSecond": 3.4, "bytesPerSecond": 118489088, "etaSeconds": 126, "throttled": false, "workers": 4,
     "booksIgnored": 2, "conversionsWaiting": 0, "conversionsRunning": 0, "conversionsDone": 0, "conversionsFailed": 0,
-    "barcodesTotal": null, "barcodesDone": 0, "barcodesFound": 0
+    "barcodesTotal": null, "barcodesDone": 0, "barcodesFound": 0,
+    "conversionBook": null, "conversionPagesDone": 0, "conversionPagesTotal": 0,
+    "conversionsElapsedSeconds": null, "conversionSecondsPerBook": null, "conversionsEtaSeconds": null
   }],
   "tasksPending": 3,
   "conversionsWaiting": 12,
@@ -911,6 +913,12 @@ search when no other task of the library is tracked (`BARCODES`); analyses of si
   nothing to do (converted meanwhile, superseded, the cache share full) leaves the counts. A finished task keeps counting while
   its conversions run, so `running` `false` with `conversionsWaiting` > 0 is normal. Conversions requested by readers or "convert
   now" are not counted here (they are in the library's `conversionsWaiting` below).
+- `conversionBook`, `conversionPagesDone`, `conversionPagesTotal`: the book being converted now (counted for this task; `null`, 0, 0
+  when none is; the pages total is 0 until the conversion read them). Each page written changes the progress, so it is pushed at
+  most once a second like a running scan. `conversionsElapsedSeconds`: from the first conversion counted here until the last one
+  ended (or now while some wait or run; `null` before one started). `conversionSecondsPerBook`: the average time of a converted
+  book (failed ones do not count; `null` before the first). `conversionsEtaSeconds`: the waiting books at that average plus what
+  is left of the running one by its pages (`null` when there is no average yet or nothing is left).
 - `barcodesTotal`, `barcodesDone`, `barcodesFound`: the search for ISBN barcodes on the back covers (library option
   `importBarcodeIsbn`, `docs/architecture.md`, "Barcodes") that ran or runs after this task: books to search (`null` when none was
   searched since this task started), books searched, ISBNs found. Like conversions, a finished task keeps counting. When the

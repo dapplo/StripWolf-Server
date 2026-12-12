@@ -101,6 +101,7 @@ public sealed class ConversionService(
     private int _onDemand;
 
     private sealed class Job(string key, string bookId, string libraryId, string kind, ConversionPriority priority, long sequence, long estimate = 0)
+        : IRunningConversion
     {
         public readonly string Key = key;
         public readonly string BookId = bookId;
@@ -119,6 +120,20 @@ public sealed class ConversionService(
 
         /// <summary>The library task whose conversions this job counts for (the scan after which it was queued), or null; changed under the lock</summary>
         public ScanProgress? Scan;
+
+        /// <summary>The book's name for the progress, set when the job starts converting</summary>
+        public string BookName = "";
+
+        /// <summary>One more page was written (from the converting thread): the task's progress shows it with its next push</summary>
+        public void SetPagesDone(int done)
+        {
+            Volatile.Write(ref PagesDone, done);
+            Volatile.Read(ref Scan)?.ConversionPagesChanged();
+        }
+
+        string IRunningConversion.Name => Volatile.Read(ref BookName);
+        int IRunningConversion.PagesDone => Volatile.Read(ref PagesDone);
+        int IRunningConversion.PagesTotal => Volatile.Read(ref PagesTotal);
     }
 
     /// <summary>Counts <paramref name="job"/> for <paramref name="scan"/> (and no longer for the task it counted for); under the lock</summary>
@@ -130,7 +145,7 @@ public sealed class ConversionService(
         }
         job.Scan?.ConversionDetached(job.Running);
         job.Scan = scan;
-        scan.ConversionAttached(job.Running);
+        scan.ConversionAttached(job, job.Running);
     }
 
     /// <summary>
@@ -602,7 +617,7 @@ public sealed class ConversionService(
                     continue;
                 }
                 job.Running = true;
-                job.Scan?.ConversionStarted();
+                job.Scan?.ConversionStarted(job);
             }
             using var work = activity.Begin();
             // for the task the job counts for: converted, failed, or nothing to do (null)
@@ -895,6 +910,7 @@ public sealed class ConversionService(
     private async Task WriteCbzAsync(ReadableBook book, string destination, Job job, CancellationToken cancellationToken)
     {
         var pages = await books.GetPageInfosAsync(book.Info.Id, LibraryAccess.System, cancellationToken) ?? throw new IOException("The book is gone");
+        job.BookName = book.Info.Name;
         job.PagesTotal = pages.Count;
         if (IsSolidArchive(book.Info))
         {
@@ -936,7 +952,7 @@ public sealed class ConversionService(
                         await using var entry = await zip.CreateEntry(PageEntryName(page.Number, page.MediaType), CompressionLevel.NoCompression).OpenAsync(cancellationToken);
                         await input.CopyToAsync(entry, cancellationToken);
                     }
-                    job.PagesDone = page.Number;
+                    job.SetPagesDone(page.Number);
                 }
             }
             finally
@@ -976,7 +992,7 @@ public sealed class ConversionService(
                 logger.LogInformation("Book {BookId} is no longer a solid archive; it is converted anyway", book.Info.Id);
             }
             using var file = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None, 64 * 1024);
-            var result = CbzRepacker.Repack(archive, repackPages, file, repackOptions, done => job.PagesDone = done, cancellationToken);
+            var result = CbzRepacker.Repack(archive, repackPages, file, repackOptions, job.SetPagesDone, cancellationToken);
             file.Flush(flushToDisk: true);
             logger.LogDebug("Book {BookId}: {Pages} pages repacked ({Spilled} out of order), metadata files {Files}", book.Info.Id, result.Pages, result.SpilledPages,
                 string.Join(", ", result.MetadataFiles));

@@ -717,6 +717,12 @@ public static class Text
     public static string ScanIgnored(int n) => $"{N(n)} ignored";
     public const string ScanIgnoredHint = "Books this scan kept out of the catalogue (text books); see the ignored files list";
     public static string ScanConversions(int done, int total) => $"{N(done)} of {N(total)} converted to CBZ";
+    public static string ConversionCurrent(string? name, int pagesDone, int pagesTotal) =>
+        (string.IsNullOrEmpty(name) ? "Converting" : $"Converting {name}") + (pagesTotal > 0 ? $": page {N(pagesDone)} of {N(pagesTotal)}" : "");
+    public static string ConversionsTook(double seconds, double? perBook) =>
+        $"took {Duration(seconds)}" + (perBook is { } average ? $" · {Duration(average)} per book" : "");
+    public static string ConversionsRunningFor(double seconds, double? perBook) =>
+        $"converting for {Duration(seconds)}" + (perBook is { } average ? $" · {Duration(average)} per book" : "");
     public static string ReadingBarcodes(int done, int total) => $"Reading barcodes: {N(done)} of {N(total)}";
     public static string BarcodesRead(int done) => done == 1 ? "1 back cover read" : $"{N(done)} back covers read";
     public static string BarcodesFound(int n) => n == 1 ? "1 ISBN found" : $"{N(n)} ISBNs found";

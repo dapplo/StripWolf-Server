@@ -112,7 +112,26 @@ public sealed record ScanProgressDto(
     int ConversionsFailed = 0,
     int? BarcodesTotal = null,
     int BarcodesDone = 0,
-    int BarcodesFound = 0);
+    int BarcodesFound = 0)
+{
+    /// <summary>The book being converted now (counted for this task), null when none is</summary>
+    public string? ConversionBook { get; init; }
+
+    /// <summary>Pages of <see cref="ConversionBook"/> written so far</summary>
+    public int ConversionPagesDone { get; init; }
+
+    /// <summary>Pages of <see cref="ConversionBook"/>, 0 until known</summary>
+    public int ConversionPagesTotal { get; init; }
+
+    /// <summary>Seconds from the first conversion counted here until the last one ended (or now while some wait or run); null before one started</summary>
+    public double? ConversionsElapsedSeconds { get; init; }
+
+    /// <summary>Average seconds one converted book took; null before the first was converted</summary>
+    public double? ConversionSecondsPerBook { get; init; }
+
+    /// <summary>Seconds until the waiting and running conversions are done at that average; null when not known or nothing is left</summary>
+    public double? ConversionsEtaSeconds { get; init; }
+}
 
 /// <summary><c>GET /api/stripwolf/v1/tasks/progress</c> (admins): library tasks with their progress, and the queues behind them</summary>
 /// <param name="Scans">Running scans and analyses, and the last finished one per library (libraries the admin can see), running first</param>
