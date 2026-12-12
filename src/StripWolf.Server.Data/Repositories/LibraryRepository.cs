@@ -16,7 +16,7 @@ public sealed class LibraryRepository(Database database)
         import_barcode_isbn, scan_force_modified_time, scan_interval, scan_on_startup, scan_cbx, scan_pdf, scan_epub,
         scan_directory_exclusions, repair_extensions, convert_to_cbz, empty_trash_after_scan, series_cover, hash_files, hash_pages,
         hash_koreader, analyze_dimensions, oneshots_directory, unavailable_date, writable, convert_target_library_id, convert_text_books,
-        include_text_books, convert_solid_archives, watch_for_changes, watch_settle_seconds
+        include_text_books, convert_solid_archives, watch_for_changes, watch_settle_seconds, lookup_isbn_metadata
         """;
 
     /// <summary>The libraries the caller can see, sorted by name. Remember Komga hides <c>root</c> from non-admins.</summary>
@@ -57,9 +57,9 @@ public sealed class LibraryRepository(Database database)
                     import_comicinfo_series_append_volume, import_epub_book, import_epub_series, import_mylar_series, import_local_artwork,
                     import_barcode_isbn, scan_force_modified_time, scan_interval, scan_on_startup, scan_cbx, scan_pdf, scan_epub,
                     scan_directory_exclusions, repair_extensions, convert_to_cbz, empty_trash_after_scan, series_cover, hash_files, hash_pages,
-                    hash_koreader, analyze_dimensions, oneshots_directory, writable, convert_target_library_id, convert_text_books, include_text_books, convert_solid_archives, watch_for_changes, watch_settle_seconds, created_date, last_modified_date)
+                    hash_koreader, analyze_dimensions, oneshots_directory, writable, convert_target_library_id, convert_text_books, include_text_books, convert_solid_archives, watch_for_changes, watch_settle_seconds, lookup_isbn_metadata, created_date, last_modified_date)
                 VALUES ($id, $name, $root, $a1, $a2, $a3, $a4, $a5, $a6, $a7, $a8, $a9, $a10, $a11, $interval, $a12, $a13, $a14, $a15,
-                    $exclusions, $a16, $a17, $a18, $cover, $a19, $a20, $a21, $a22, $oneshots, $writable, $target, $text, $includeText, $solid, $watch, $settle, $now, $now)
+                    $exclusions, $a16, $a17, $a18, $cover, $a19, $a20, $a21, $a22, $oneshots, $writable, $target, $text, $includeText, $solid, $watch, $settle, $lookup, $now, $now)
                 """);
             var c = creation;
             command.P("$id", id).P("$name", c.Name).P("$root", c.Root)
@@ -71,7 +71,7 @@ public sealed class LibraryRepository(Database database)
                 .P("$a16", c.RepairExtensions).P("$a17", c.ConvertToCbz ?? false).P("$a18", c.EmptyTrashAfterScan).P("$cover", KomgaEnumNames.Of(c.SeriesCover))
                 .P("$a19", c.HashFiles).P("$a20", c.HashPages).P("$a21", c.HashKoreader).P("$a22", c.AnalyzeDimensions).P("$oneshots", c.OneshotsDirectory)
                 .P("$writable", c.Writable).P("$target", c.ConvertTargetLibraryId).P("$text", c.ConvertTextBooks).P("$includeText", c.IncludeTextBooks)
-                .P("$solid", c.ConvertSolidArchives).P("$watch", c.WatchForChanges).P("$settle", c.WatchSettleSeconds).P("$now", now);
+                .P("$solid", c.ConvertSolidArchives).P("$watch", c.WatchForChanges).P("$settle", c.WatchSettleSeconds).P("$lookup", c.LookupIsbnMetadata).P("$now", now);
             command.ExecuteNonQuery();
             return Get(session, id)!;
         }, cancellationToken);
@@ -124,6 +124,7 @@ public sealed class LibraryRepository(Database database)
                 ConvertSolidArchives = u.ConvertSolidArchives ?? l.ConvertSolidArchives,
                 WatchForChanges = u.WatchForChanges ?? l.WatchForChanges,
                 WatchSettleSeconds = u.WatchSettleSeconds ?? l.WatchSettleSeconds,
+                LookupIsbnMetadata = u.LookupIsbnMetadata ?? l.LookupIsbnMetadata,
             };
             var command = session.Command("""
                 UPDATE library SET name = $name, root = $root, import_comicinfo_book = $a1, import_comicinfo_series = $a2, import_comicinfo_collection = $a3,
@@ -134,7 +135,7 @@ public sealed class LibraryRepository(Database database)
                     series_cover = $cover, hash_files = $a19, hash_pages = $a20, hash_koreader = $a21, analyze_dimensions = $a22,
                     oneshots_directory = $oneshots, writable = $writable, convert_target_library_id = $target, convert_text_books = $text,
                     include_text_books = $includeText, convert_solid_archives = $solid, watch_for_changes = $watch,
-                    watch_settle_seconds = $settle, last_modified_date = $now
+                    watch_settle_seconds = $settle, lookup_isbn_metadata = $lookup, last_modified_date = $now
                 WHERE id = $id
                 """);
             var c = merged;
@@ -147,7 +148,8 @@ public sealed class LibraryRepository(Database database)
                 .P("$a16", c.RepairExtensions).P("$a17", c.ConvertToCbz).P("$a18", c.EmptyTrashAfterScan).P("$cover", KomgaEnumNames.Of(c.SeriesCover))
                 .P("$a19", c.HashFiles).P("$a20", c.HashPages).P("$a21", c.HashKoreader).P("$a22", c.AnalyzeDimensions).P("$oneshots", c.OneshotsDirectory)
                 .P("$writable", c.Writable).P("$target", c.ConvertTargetLibraryId).P("$text", c.ConvertTextBooks).P("$includeText", c.IncludeTextBooks)
-                .P("$solid", c.ConvertSolidArchives).P("$watch", c.WatchForChanges).P("$settle", c.WatchSettleSeconds).P("$now", session.Now());
+                .P("$solid", c.ConvertSolidArchives).P("$watch", c.WatchForChanges).P("$settle", c.WatchSettleSeconds).P("$lookup", c.LookupIsbnMetadata)
+                .P("$now", session.Now());
             command.ExecuteNonQuery();
             if (merged.IncludeTextBooks != l.IncludeTextBooks)
             {
@@ -375,5 +377,6 @@ public sealed class LibraryRepository(Database database)
         ConvertSolidArchives = r.Bool(34),
         WatchForChanges = r.Bool(35),
         WatchSettleSeconds = r.GetInt32(36),
+        LookupIsbnMetadata = r.Bool(37),
     };
 }

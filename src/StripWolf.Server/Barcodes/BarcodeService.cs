@@ -116,6 +116,11 @@ public sealed class BarcodeService(
             {
                 progress.End(cancellationToken.IsCancellationRequested ? ScanPhases.Cancelled : ScanPhases.Done);
             }
+            if (found > 0 && library.LookupIsbnMetadata)
+            {
+                // the new ISBNs can be looked up
+                queue.Enqueue(new LookupIsbnTask(libraryId));
+            }
             if (done > 0)
             {
                 logger.LogInformation("Read the barcodes of {Done} books of library {Library} in {Seconds:0.0} s: {Found} ISBNs found",

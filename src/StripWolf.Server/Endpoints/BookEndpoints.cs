@@ -174,11 +174,22 @@ public static class BookEndpoints
             return Results.Accepted();
         }).RequireAuthorization(Composition.Policies.Admin);
 
-        group.MapMethods("/{id}/metadata", [HttpMethods.Patch], async (string id, HttpContext context, MetadataRepository metadata) =>
+        group.MapMethods("/{id}/metadata", [HttpMethods.Patch], async (string id, HttpContext context, MetadataRepository metadata, BookRepository books,
+            LibraryRepository libraries, TaskQueue queue) =>
         {
             var patch = await Http.ReadJsonAsync<BookMetadataUpdateDto>(context);
             patch = patch with { Tags = Http.Lower(patch.Tags) };
-            return await metadata.PatchBookAsync(id, patch, LibraryAccess.All, context.RequestAborted) ? Results.NoContent() : throw ApiException.NotFound();
+            if (!await metadata.PatchBookAsync(id, patch, LibraryAccess.All, context.RequestAborted))
+            {
+                throw ApiException.NotFound();
+            }
+            if (patch.Isbn is { IsSet: true, Value.Length: > 0 } && await books.GetFileInfoAsync(id, LibraryAccess.System, context.RequestAborted) is { } info
+                && await libraries.GetAsync(info.LibraryId, LibraryAccess.All, context.RequestAborted) is { LookupIsbnMetadata: true })
+            {
+                // a new ISBN: its catalogue metadata can fill the fields still empty (docs/isbn-lookup.md)
+                queue.Enqueue(new LookupIsbnTask(info.LibraryId));
+            }
+            return Results.NoContent();
         }).RequireAuthorization(Composition.Policies.Admin);
     }
 

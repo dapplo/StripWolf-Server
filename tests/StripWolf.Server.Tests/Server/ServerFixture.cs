@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Tiff;
@@ -72,7 +73,14 @@ public class TestServer : WebApplicationFactory<Program>
         {
             builder.UseSetting(key, value);
         }
+        if (ExtraServices is { } extra)
+        {
+            builder.ConfigureTestServices(extra);
+        }
     }
+
+    /// <summary>Replaces services before the server starts (after the server's own registrations), e.g. the catalogues of the ISBN lookup</summary>
+    public Action<IServiceCollection>? ExtraServices { get; set; }
 
     /// <summary>Stops this server and starts a new one on the same data and library folders</summary>
     public async Task<TestServer> RestartAsync()

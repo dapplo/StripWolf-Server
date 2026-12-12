@@ -169,6 +169,37 @@ public sealed class StripWolfOptions
 
     /// <summary>Reverse proxy support (<c>X-Forwarded-For</c>, <c>X-Forwarded-Proto</c>); off by default</summary>
     public ForwardedHeadersSettings ForwardedHeaders { get; set; } = new();
+
+    /// <summary>Looking up book metadata by ISBN in online catalogues (library option <c>lookupIsbnMetadata</c>, docs/isbn-lookup.md)</summary>
+    public IsbnLookupSettings IsbnLookup { get; set; } = new();
+}
+
+/// <summary><c>StripWolf:IsbnLookup</c></summary>
+public sealed class IsbnLookupSettings
+{
+    /// <summary>
+    /// The catalogues to ask, in this order (a value from an earlier one wins): <c>DNB</c>, <c>OPENLIBRARY</c>, <c>GOOGLEBOOKS</c>.
+    /// Empty: all three in that order. Unknown names are logged and skipped.
+    /// </summary>
+    public List<string> Sources { get; set; } = [];
+
+    /// <summary>Optional Google Books API key (without one, Google's anonymous daily quota applies)</summary>
+    public string? GoogleBooksApiKey { get; set; }
+
+    /// <summary>Optional contact address sent in the User-Agent (Open Library asks for one and then allows more requests)</summary>
+    public string? ContactEmail { get; set; }
+
+    /// <summary>Least time between two requests to the same catalogue (Open Library allows one per second without a contact)</summary>
+    public int RequestIntervalMilliseconds { get; set; } = 1100;
+
+    /// <summary>Longest time one request may take</summary>
+    public int TimeoutSeconds { get; set; } = 15;
+
+    /// <summary>An ISBN no catalogue knew is asked again after this many days</summary>
+    public int NotFoundRetryDays { get; set; } = 30;
+
+    /// <summary>A lookup that failed (network, error answer, rate limit) is tried again after this many hours</summary>
+    public int FailedRetryHours { get; set; } = 6;
 }
 
 /// <summary><c>StripWolf:ForwardedHeaders</c></summary>

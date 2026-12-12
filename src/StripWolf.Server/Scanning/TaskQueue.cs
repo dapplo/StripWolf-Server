@@ -93,6 +93,17 @@ public sealed record ReadBarcodesTask(string LibraryId) : ServerTask
     public override bool Lowest => true;
 }
 
+/// <summary>
+/// Fill empty metadata of the books of a library from online catalogues by their ISBN (library option lookupIsbnMetadata), after
+/// its scan and barcode search (see <see cref="IsbnLookup.IsbnLookupService"/>)
+/// </summary>
+public sealed record LookupIsbnTask(string LibraryId) : ServerTask
+{
+    public override string Key => "isbn-lookup:" + LibraryId;
+
+    public override bool Lowest => true;
+}
+
 /// <summary>Daily database maintenance (change log pruning, SQLite optimize)</summary>
 public sealed record MaintenanceTask : ServerTask
 {

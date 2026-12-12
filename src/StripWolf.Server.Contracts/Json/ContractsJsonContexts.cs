@@ -127,5 +127,6 @@ public sealed partial class KomgaJsonContext : JsonSerializerContext;
 [JsonSerializable(typeof(PairingSignInDto))]
 [JsonSerializable(typeof(PairingResultDto))]
 [JsonSerializable(typeof(BookDto))]
+[JsonSerializable(typeof(IsbnLookupResultDto))]
 [JsonSerializable(typeof(KomgaErrorDto))]
 public sealed partial class StripWolfJsonContext : JsonSerializerContext;

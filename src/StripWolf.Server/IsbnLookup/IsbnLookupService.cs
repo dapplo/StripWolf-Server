@@ -1,0 +1,215 @@
+using System.Diagnostics;
+using System.Text.Json;
+using StripWolf.Server.Configuration;
+using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Core.Lookup;
+using StripWolf.Server.Data;
+using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Scanning;
+
+namespace StripWolf.Server.IsbnLookup;
+
+/// <summary>The outcome of looking up one book</summary>
+/// <param name="Result">One of <see cref="IsbnLookupResults"/> (<c>APPLIED</c>, <c>NONE</c>, <c>FAILED</c>), or null when the book has no ISBN</param>
+/// <param name="Fields">The fields that were filled (<see cref="IsbnLookupFields"/>)</param>
+/// <param name="Sources">The catalogues that knew the ISBN</param>
+public sealed record BookLookupResult(string? Result, IReadOnlyList<string> Fields, IReadOnlyList<string> Sources);
+
+/// <summary>
+/// Fills empty book and series metadata from online catalogues by the book's ISBN (library option <c>lookupIsbnMetadata</c>,
+/// docs/isbn-lookup.md). Runs as a task of the lowest priority (<see cref="LookupIsbnTask"/>), one book at a time, and gives way as
+/// soon as other work is queued. Every catalogue answer is cached per ISBN (<c>isbn_lookup</c>), so books sharing an ISBN and later
+/// runs do not ask again; a book is recorded with its ISBN (<c>book_isbn_lookup</c>) and looked up again only when the ISBN changes,
+/// after a failure (<see cref="IsbnLookupSettings.FailedRetryHours"/>) or, when no catalogue knew it, after
+/// <see cref="IsbnLookupSettings.NotFoundRetryDays"/>.
+/// </summary>
+public sealed class IsbnLookupService(
+    LibraryRepository libraries,
+    IsbnLookupRepository lookups,
+    CatalogueClient catalogues,
+    TaskQueue queue,
+    StripWolfOptions options,
+    TimeProvider clock,
+    ILogger<IsbnLookupService> logger)
+{
+    private static readonly IReadOnlyDictionary<string, string> LinkLabels = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        [LookupSources.Dnb] = "Deutsche Nationalbibliothek",
+        [LookupSources.OpenLibrary] = "Open Library",
+        [LookupSources.GoogleBooks] = "Google Books",
+    };
+
+    private IsbnLookupSettings Settings => options.IsbnLookup;
+
+    private DateTime RetryFailedBefore => clock.GetUtcNow().UtcDateTime - TimeSpan.FromHours(Math.Max(0, Settings.FailedRetryHours));
+
+    private DateTime RetryNoneBefore => clock.GetUtcNow().UtcDateTime - TimeSpan.FromDays(Math.Max(0, Settings.NotFoundRetryDays));
+
+    /// <summary>Books that need a lookup per library with the option on</summary>
+    public Task<Dictionary<string, int>> CountPendingAsync(CancellationToken cancellationToken) =>
+        lookups.CountPendingAsync(RetryFailedBefore, RetryNoneBefore, cancellationToken);
+
+    /// <summary>Looks up the library's books that need it; returns early (queuing the task again) when other work is queued</summary>
+    public async Task RunAsync(string libraryId, CancellationToken cancellationToken)
+    {
+        var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);
+        if (library is not { LookupIsbnMetadata: true } || catalogues.Sources.Count == 0)
+        {
+            return;
+        }
+        var pending = await lookups.ListPendingAsync(libraryId, RetryFailedBefore, RetryNoneBefore, cancellationToken);
+        if (pending.Count == 0)
+        {
+            return;
+        }
+        logger.LogInformation("Looking up the ISBNs of {Count} books of library {Library}", pending.Count, library.Name);
+        var watch = Stopwatch.StartNew();
+        int done = 0, filled = 0, failed = 0;
+        try
+        {
+            foreach (var bookId in pending)
+            {
+                if (queue.HasWaitingAbove)
+                {
+                    logger.LogInformation("ISBN lookup of library {Library} paused after {Done} books: other work is queued", library.Name, done);
+                    queue.Enqueue(new LookupIsbnTask(libraryId));
+                    return;
+                }
+                if (catalogues.Sources.All(source => catalogues.BlockedUntil(source) is not null))
+                {
+                    logger.LogInformation("ISBN lookup of library {Library} stopped after {Done} books: every catalogue asked to slow down", library.Name, done);
+                    return;
+                }
+                var result = await LookupBookAsync(bookId, cancellationToken);
+                done++;
+                if (result.Fields.Count > 0)
+                {
+                    filled++;
+                }
+                if (result.Result == IsbnLookupResults.Failed)
+                {
+                    failed++;
+                }
+            }
+        }
+        finally
+        {
+            if (done > 0)
+            {
+                logger.LogInformation("Looked up the ISBNs of {Done} books of library {Library} in {Seconds:0.0} s: {Filled} got metadata, {Failed} failed",
+                    done, library.Name, watch.Elapsed.TotalSeconds, filled, failed);
+            }
+        }
+    }
+
+    /// <summary>Looks up one book now (also for a library without the option: an admin asked for it) and fills its empty fields</summary>
+    public async Task<BookLookupResult> LookupBookAsync(string bookId, CancellationToken cancellationToken)
+    {
+        if (await lookups.GetIsbnAsync(bookId, cancellationToken) is not { } isbn)
+        {
+            return new BookLookupResult(null, [], []);
+        }
+        var records = new List<BookRecord>();
+        var failed = false;
+        foreach (var source in catalogues.Sources)
+        {
+            if (Complete(records))
+            {
+                break;
+            }
+            var (outcome, record) = await AskAsync(source, isbn, cancellationToken);
+            if (outcome == CatalogueOutcome.Found && record is not null)
+            {
+                records.Add(record);
+            }
+            else if (outcome is CatalogueOutcome.Failed or CatalogueOutcome.RateLimited)
+            {
+                failed = true;
+            }
+        }
+        var sources = records.Select(r => r.Source).ToList();
+        if (failed)
+        {
+            // asked again later, when every catalogue can answer (what was found is cached meanwhile)
+            await lookups.RecordAsync(bookId, isbn, IsbnLookupResults.Failed, cancellationToken);
+            return new BookLookupResult(IsbnLookupResults.Failed, [], sources);
+        }
+        if (BookRecordMerge.Merge(records) is not { } merged)
+        {
+            await lookups.RecordAsync(bookId, isbn, IsbnLookupResults.None, cancellationToken);
+            return new BookLookupResult(IsbnLookupResults.None, [], []);
+        }
+        var input = new IsbnMetadataInput
+        {
+            Title = merged.Title,
+            Series = merged.Series,
+            Number = merged.Number,
+            Publisher = merged.Publisher,
+            ReleaseDate = merged.ReleaseDate,
+            Summary = merged.Summary,
+            Language = merged.Language,
+            Authors = merged.Authors.Select(a => new AuthorDto(a.Name, a.Role)).ToList(),
+            Links = records.Where(r => r.Url is not null).Select(r => new WebLinkDto(LinkLabels.GetValueOrDefault(r.Source, r.Source), r.Url!)).ToList(),
+        };
+        var fields = await lookups.ApplyAsync(bookId, isbn, input, cancellationToken);
+        return fields is null ? new BookLookupResult(null, [], sources) : new BookLookupResult(IsbnLookupResults.Applied, fields, sources);
+    }
+
+    /// <summary>Every value a book can get is known: no need to ask the next catalogue</summary>
+    private static bool Complete(List<BookRecord> records) =>
+        BookRecordMerge.Merge(records) is { Title: not null, Publisher: not null, ReleaseDate: not null, Summary: not null, Language: not null } merged
+        && merged.Authors.Count > 0;
+
+    /// <summary>The catalogue's answer from the cache when it is fresh, else asked (and cached)</summary>
+    private async Task<(CatalogueOutcome Outcome, BookRecord? Record)> AskAsync(string source, string isbn, CancellationToken cancellationToken)
+    {
+        if (await lookups.GetCachedAsync(isbn, source, cancellationToken) is { } cached)
+        {
+            switch (cached.Result)
+            {
+                case IsbnLookupResults.Found when Deserialize(cached.Record) is { } record:
+                    return (CatalogueOutcome.Found, record);
+                case IsbnLookupResults.None when cached.LookedUp >= RetryNoneBefore:
+                    return (CatalogueOutcome.NotFound, null);
+                case IsbnLookupResults.Failed when cached.LookedUp >= RetryFailedBefore:
+                    return (CatalogueOutcome.Failed, null);
+            }
+        }
+        if (catalogues.BlockedUntil(source) is not null)
+        {
+            return (CatalogueOutcome.RateLimited, null);
+        }
+        var answer = await catalogues.LookupAsync(source, isbn, cancellationToken);
+        switch (answer.Outcome)
+        {
+            case CatalogueOutcome.Found:
+                await lookups.CacheAsync(isbn, source, IsbnLookupResults.Found, JsonSerializer.Serialize(answer.Record!, BookRecordJsonContext.Default.BookRecord), cancellationToken);
+                break;
+            case CatalogueOutcome.NotFound:
+                await lookups.CacheAsync(isbn, source, IsbnLookupResults.None, null, cancellationToken);
+                break;
+            case CatalogueOutcome.Failed:
+                await lookups.CacheAsync(isbn, source, IsbnLookupResults.Failed, null, cancellationToken);
+                break;
+            // a rate limit says nothing about the ISBN: not cached, the catalogue is blocked in memory
+        }
+        return (answer.Outcome, answer.Record);
+    }
+
+    private BookRecord? Deserialize(string? json)
+    {
+        if (json is null)
+        {
+            return null;
+        }
+        try
+        {
+            return JsonSerializer.Deserialize(json, BookRecordJsonContext.Default.BookRecord);
+        }
+        catch (JsonException exception)
+        {
+            logger.LogDebug("A cached ISBN lookup could not be read: {Reason}", exception.Message);
+            return null;
+        }
+    }
+}

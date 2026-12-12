@@ -138,6 +138,7 @@ read them; the browser's library editor offers only the ones that do something.
 | `repairExtensions` | not implemented | the server never renames files (most libraries are read-only) |
 | `convertToCbz` | implemented, StripWolf meaning | see "Deliberate additions for PDF and EPUB" |
 | `watchForChanges`, `watchSettleSeconds` | StripWolf additions (after Komga's fields and StripWolf's earlier additions) | Komga has no file watcher. `watchForChanges` (default `true`) watches the root and scans the changed folders once nothing changed under them for `watchSettleSeconds` (default 60, 2 to 3600, else 400); `docs/architecture.md`, "Watching libraries". Komga clients that do not send them get the defaults on creation and keep the stored values on PATCH |
+| `lookupIsbnMetadata` | StripWolf addition (after `watchSettleSeconds`) | Komga has no online metadata. Default `false`: books with an ISBN get their empty details (title while it is the file name, summary, number, release date, authors, links, the series' publisher and language) from the Deutsche Nationalbibliothek, Open Library and Google Books, in the background; ComicInfo and edits win; `docs/isbn-lookup.md`. Komga clients that do not send it get `false` on creation and keep the stored value on PATCH |
 
 ## Endpoints
 

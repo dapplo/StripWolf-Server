@@ -120,7 +120,8 @@ the same way, and without any writable library the editor says what to do instea
   pager; read-only), linked from the admin navigation, the links row of "Manage libraries" and a library card's "Needs attention"
   ("2 groups of duplicates"). The library card's ISBN row ("n from ComicInfo, m from barcode, k without", `LibraryCardView.Isbns`),
   the scan panel's "Reading barcodes: x of y" with books read and ISBNs found, the library editor's "ISBN from the barcode on the
-  back cover" switch (`importBarcodeIsbn`) and the book page's ISBN with its source, linked to a search.
+  back cover" switch (`importBarcodeIsbn`) and the book page's ISBN with its source, linked to a search; the "Fill in book details by
+  ISBN (online)" switch (`lookupIsbnMetadata`) and, for admins, the book page's "Fill in by ISBN" button (`POST books/{id}/isbn-lookup`).
 - The conversions view (`docs/stripwolf-api.md`, "Conversions"): the admin page `/admin/conversions` shows the running book with
   a progress bar, the number of waiting books and the next ten ("Convert now"), failures with their reason ("Retry"), the
   converted cache and the notice "N books not pre-converted" when its share for conversions ahead of time is full; it refreshes

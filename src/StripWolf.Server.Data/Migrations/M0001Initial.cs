@@ -26,6 +26,8 @@ internal static class M0001Initial
             import_mylar_series INTEGER NOT NULL DEFAULT 1,
             import_local_artwork INTEGER NOT NULL DEFAULT 1,
             import_barcode_isbn INTEGER NOT NULL DEFAULT 1,
+            -- 1: books with an ISBN get empty metadata filled from online catalogues (docs/isbn-lookup.md); off by default: it sends ISBNs out
+            lookup_isbn_metadata INTEGER NOT NULL DEFAULT 0,
             scan_force_modified_time INTEGER NOT NULL DEFAULT 0,
             scan_interval TEXT NOT NULL DEFAULT 'EVERY_6H',
             scan_on_startup INTEGER NOT NULL DEFAULT 0,
@@ -257,6 +259,28 @@ internal static class M0001Initial
             code TEXT NULL,
             page INTEGER NOT NULL,
             scanned_date TEXT NOT NULL
+        ) WITHOUT ROWID;
+
+        -- answers of online catalogues per ISBN (docs/isbn-lookup.md), shared by every book with that ISBN. result: FOUND (record holds
+        -- the normalized record as JSON), NONE (the catalogue does not know the ISBN), FAILED (it could not be asked: retried later)
+        CREATE TABLE isbn_lookup (
+            isbn TEXT NOT NULL,
+            source TEXT NOT NULL,
+            result TEXT NOT NULL,
+            record TEXT NULL,
+            looked_up_date TEXT NOT NULL,
+            PRIMARY KEY (isbn, source)
+        ) WITHOUT ROWID;
+
+        -- the lookup of a book's ISBN: which ISBN, the result (APPLIED: a catalogue knew it, fields lists what was filled, possibly
+        -- nothing; NONE: no catalogue knew it; FAILED: a catalogue could not be asked) and when; a book is looked up again when its
+        -- ISBN changes, after a failure or, without a result, after StripWolf:IsbnLookup:NotFoundRetryDays
+        CREATE TABLE book_isbn_lookup (
+            book_id TEXT PRIMARY KEY NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            isbn TEXT NOT NULL,
+            result TEXT NOT NULL,
+            fields TEXT NOT NULL DEFAULT '',
+            looked_up_date TEXT NOT NULL
         ) WITHOUT ROWID;
 
         CREATE TABLE book_author (

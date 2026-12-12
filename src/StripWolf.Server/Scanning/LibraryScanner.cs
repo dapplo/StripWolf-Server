@@ -714,6 +714,11 @@ public sealed class LibraryScanner(
             // the lowest priority: after everything else this scan queued (hashing, conversions), see Barcodes.BarcodeService
             queue.Enqueue(new ReadBarcodesTask(library.Id));
         }
+        if (done > 0 && library.LookupIsbnMetadata)
+        {
+            // also the lowest priority, after the barcodes (which may find more ISBNs), see IsbnLookup.IsbnLookupService
+            queue.Enqueue(new LookupIsbnTask(library.Id));
+        }
         return done;
     }
 

@@ -423,6 +423,34 @@ public static class Text
     public const string ImportLocalArtwork = "Local artwork (cover files)";
     public const string ImportBarcodeIsbn = "ISBN from the barcode on the back cover";
     public const string ImportBarcodeIsbnHint = "Books without an ISBN in their ComicInfo.xml get the one printed as a barcode on their last page. Runs in the background after scans and conversions, one book at a time.";
+    public const string LookupIsbnMetadata = "Fill in book details by ISBN (online)";
+    public const string LookupIsbnMetadataHint = "Books with an ISBN get their empty details (title, summary, number, date, authors, the series' publisher and language) from the Deutsche Nationalbibliothek, Open Library and Google Books. Sends only the ISBNs; details from ComicInfo.xml and your edits always win. Runs in the background.";
+    public const string LookupIsbn = "Fill in by ISBN";
+    public const string LookupIsbnHint = "Fill the empty details of this book from the Deutsche Nationalbibliothek, Open Library and Google Books by its ISBN. Details that are already there stay.";
+
+    /// <summary>The toast after looking up one book by its ISBN</summary>
+    public static string IsbnLookupResult(string? result, IReadOnlyList<string> fields) => result switch
+    {
+        "APPLIED" when fields.Count > 0 => "Filled in: " + string.Join(", ", fields.Select(IsbnLookupField)),
+        "APPLIED" => "Found, but every detail it knows is already filled in",
+        "NONE" => "No catalogue knows this ISBN",
+        "FAILED" => "A catalogue could not be reached; it is tried again later",
+        _ => "This book has no ISBN",
+    };
+
+    private static string IsbnLookupField(string field) => field switch
+    {
+        "title" => "title",
+        "summary" => "summary",
+        "number" => "number",
+        "releaseDate" => "release date",
+        "authors" => "authors",
+        "links" => "links",
+        "seriesPublisher" => "series publisher",
+        "seriesLanguage" => "series language",
+        _ => field,
+    };
+
     public const string ImportEpubBook = "EPUB: book metadata";
     public const string ImportEpubSeries = "EPUB: series metadata";
     public const string EmptyTrashAfterScan = "Empty trash after scan";

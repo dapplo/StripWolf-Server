@@ -42,7 +42,7 @@ X-API-Key: 4f0c...
   "server": "StripWolf",
   "version": "0.1.0",
   "api": 1,
-  "features": ["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn"],
+  "features": ["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn", "isbnLookup"],
   "limits": {
     "syncDefaultLimit": 500,
     "syncMaxLimit": 5000,
@@ -70,7 +70,9 @@ writable library). The response is not cached (`Cache-Control: no-store`): it de
 missing when the server's PDF library could not be loaded (then PDFs stay download-only). `cbzConversion`: the endpoints of
 "CBZ from PDF and EPUB" below. `libraryStats`: `GET libraries/stats`. `duplicates`: `GET duplicates`. `barcodeIsbn`: the library
 option `importBarcodeIsbn` has an effect (ISBNs read from back-cover barcodes, `metadata.isbnSource` `BARCODE`, the barcode
-fields of `GET libraries/stats` and `GET tasks/progress`).
+fields of `GET libraries/stats` and `GET tasks/progress`). `isbnLookup`: the library option `lookupIsbnMetadata` has an effect
+(empty book details filled from online catalogues by ISBN, `booksIsbnLookupPendingCount` in `GET libraries/stats`) and
+`POST books/{id}/isbn-lookup` exists (see "ISBN lookup").
 
 ## GET sync
 
@@ -214,7 +216,7 @@ Totals of every library the caller can see, sorted by name, for a library overvi
   "booksNotAnalyzedCount": 0, "booksErrorCount": 2, "booksInTrashCount": 1,
   "fileSizeOnDisk": 49001234432, "lastScanDate": "2026-12-11T06:00:12Z",
   "booksIsbnComicInfoCount": 1502, "booksIsbnBarcodeCount": 240, "booksIsbnUserCount": 3, "booksWithoutIsbnCount": 89,
-  "booksBarcodePendingCount": 12, "duplicateGroupsCount": 4
+  "booksBarcodePendingCount": 12, "duplicateGroupsCount": 4, "booksIsbnLookupPendingCount": 30
 }]
 ```
 
@@ -236,9 +238,31 @@ Totals of every library the caller can see, sorted by name, for a library overvi
 - `booksBarcodePendingCount`: admins only (`0` for others, and when the library's `importBarcodeIsbn` is off): books whose back
   cover is still to be searched for a barcode (`docs/architecture.md`, "Barcodes"), counted over the whole library.
 - `duplicateGroupsCount`: groups of `GET duplicates` with a book in this library, as the caller sees them.
+- `booksIsbnLookupPendingCount`: admins only (`0` for others, and when the library's `lookupIsbnMetadata` is off): books with an
+  ISBN still to be looked up in the online catalogues, or due for another try (`docs/isbn-lookup.md`), over the whole library.
 - Cost: two grouped queries (one pass over the caller's libraries' books with their media, metadata and the caller's progress,
   joined by key; one over the series), plus the duplicate candidates (indexed) and, for admins, the pending barcode count;
   about 0.1 s for 50 000 books.
+
+## ISBN lookup
+
+### POST books/{id}/isbn-lookup
+
+Admins only. Looks the book's ISBN up in the online catalogues now (also in a library without `lookupIsbnMetadata`) and fills its
+empty details, with the same rules as the background lookup (`docs/isbn-lookup.md`: values from ComicInfo.xml, EPUB metadata and
+edits always win). Answers from the cache when a catalogue was asked about this ISBN before. 404 for an unknown book.
+
+```json
+{ "result": "APPLIED", "fields": ["title", "summary", "releaseDate", "authors", "links", "seriesPublisher"], "sources": ["DNB", "GOOGLEBOOKS"] }
+```
+
+- `result`: `APPLIED` (a catalogue knew the ISBN; `fields` lists what was filled, empty when everything was there already), `NONE`
+  (no catalogue knows it), `FAILED` (a catalogue could not be asked or asked to slow down; the background lookup tries again later),
+  `null` (the book has no ISBN).
+- `fields`: `title`, `summary`, `number`, `releaseDate`, `authors`, `links`, `seriesPublisher`, `seriesLanguage`.
+- `sources`: the catalogues that knew the ISBN (`DNB`, `OPENLIBRARY`, `GOOGLEBOOKS`).
+
+The changed book and series come through `GET sync` and the event stream like any edit.
 
 ## GET duplicates
 
