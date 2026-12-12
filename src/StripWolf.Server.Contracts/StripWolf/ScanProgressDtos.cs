@@ -138,6 +138,8 @@ public sealed record TasksProgressDto(IReadOnlyList<ScanProgressDto> Scans, int 
 /// <param name="Ignored">Files kept out of the catalogue (text books, ignored by an admin)</param>
 /// <param name="NeedsALook">Unclassified PDFs/EPUBs nobody decided about yet</param>
 /// <param name="Failed">Unreadable, encrypted and unsupported files nobody decided about yet</param>
+/// <param name="ConversionsStartAfter">Set while the library's conversions are not queued yet because other work of the scan comes
+/// first: one of <see cref="ConversionStartsAfter"/>; null otherwise</param>
 public sealed record LibraryCountsDto(
     string LibraryId,
     int ConversionsWaiting,
@@ -148,7 +150,18 @@ public sealed record LibraryCountsDto(
     int NotPreConverted,
     int Ignored,
     int NeedsALook,
-    int Failed);
+    int Failed,
+    string? ConversionsStartAfter = null);
+
+/// <summary>Values of <see cref="LibraryCountsDto.ConversionsStartAfter"/></summary>
+public static class ConversionStartsAfter
+{
+    /// <summary>The library's files are hashed first (library option <c>hashFiles</c>; it reads every file in full)</summary>
+    public const string Hashing = "HASHING";
+
+    /// <summary>Other background tasks run first (scans or analyses of this or other libraries)</summary>
+    public const string Tasks = "TASKS";
+}
 
 /// <summary>StripWolf's own server-sent events on Komga's stream (Komga clients ignore names they do not know)</summary>
 public static class StripWolfSseEventNames

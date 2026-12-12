@@ -35,7 +35,7 @@ public static class TaskProgressEndpoints
                     var c = converting[library.Id];
                     var i = files.GetValueOrDefault(library.Id);
                     return new LibraryCountsDto(library.Id, c.Waiting, c.Running, c.Failed, c.Convertible, c.Converted, c.NotPreConverted,
-                        i?.Ignored ?? 0, i?.NeedsALook ?? 0, i?.Failed ?? 0);
+                        i?.Ignored ?? 0, i?.NeedsALook ?? 0, i?.Failed ?? 0, queue.ConversionsStartAfter(library.Id));
                 }).ToList();
             }
             context.Response.Headers.CacheControl = "no-store";

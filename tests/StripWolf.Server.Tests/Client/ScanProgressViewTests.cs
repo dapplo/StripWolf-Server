@@ -60,6 +60,9 @@ public class ScanProgressViewTests
         Assert.False(ScanProgressView.Converting(idle));
         Assert.True(ScanProgressView.Converting(idle with { ConversionsWaiting = 1 }));
         Assert.True(ScanProgressView.Converting(idle with { ConversionsRunning = 1 }));
+        Assert.True(ScanProgressView.Converting(idle with { ConversionsStartAfter = ConversionStartsAfter.Hashing }));
+        Assert.Equal("starts after file hashing", Text.ConversionsStartAfter(ConversionStartsAfter.Hashing));
+        Assert.Equal("starts after the tasks ahead", Text.ConversionsStartAfter(ConversionStartsAfter.Tasks));
         Assert.Equal("38 of 40 books converted", Text.LibraryConverted(idle.Converted, idle.Convertible));
         Assert.Equal("1 needs a look", Text.LibraryNeedsALook(1));
         Assert.Equal("1,234 kept out of the catalogue", Text.LibraryIgnored(1234));

@@ -878,7 +878,8 @@ Query: `libraries=true` adds `libraries`, one entry per library the admin can se
   "libraryId": "0SG4X9P7Q1AB2",
   "conversionsWaiting": 11, "conversionsRunning": 1, "conversionsFailed": 1,
   "convertible": 240, "converted": 227, "notPreConverted": 0,
-  "ignored": 14, "needsALook": 2, "failed": 1
+  "ignored": 14, "needsALook": 2, "failed": 1,
+  "conversionsStartAfter": null
 }]
 ```
 
@@ -930,6 +931,10 @@ search when no other task of the library is tracked (`BARCODES`); analyses of si
     indexed query over the library's convertible books and an in-memory lookup per book; no file is touched.
   - `notPreConverted`: books not converted ahead of time because the pinned share of the converted cache is full.
   - `ignored`, `needsALook`, `failed`: the library's entries on the ignored files list, as `GET ignored/summary` counts them.
+  - `conversionsStartAfter`: the conversions after a scan are queued by a low-priority task that runs only after the scan's other
+    work, so for a while `convertible` > `converted` with nothing waiting. Meanwhile this says what comes first: `HASHING` while
+    the library's files are hashed or wait to be (`hashFiles`; it reads every file in full, so on a large library it takes the
+    longest), `TASKS` for any other task ahead; `null` when no such task waits.
 
 The same `ScanProgressDto` is pushed on the event stream as **`StripWolfScanProgress`** (`GET /sse/v1/events`), to admins who can
 see the library: when an admin connects (running scans), about once a second while a scan runs (at most once per flush of the

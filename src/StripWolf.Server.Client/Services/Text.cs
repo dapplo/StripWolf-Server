@@ -730,6 +730,9 @@ public static class Text
     public const string LibraryConversions = "CBZ conversions";
     public static string LibraryConverted(int converted, int convertible) => $"{N(converted)} of {N(convertible)} books converted";
     public const string LibraryConvertedHint = "Comic PDFs and EPUBs and solid RAR/7z archives of this library that the server converts to CBZ, and how many of them have a CBZ of their current file";
+    public static string ConversionsStartAfter(string after) => after == Contracts.StripWolf.ConversionStartsAfter.Hashing
+        ? "starts after file hashing" : "starts after the tasks ahead";
+    public const string ConversionsStartAfterHint = "The conversions are queued automatically once the scan's other work is done: hashing the files (it reads every file in full) and other tasks come first";
     public static string LibraryNotPreConverted(int n) => $"{N(n)} not pre-converted (cache full)";
     public static string LibraryIgnored(int n) => $"{N(n)} kept out of the catalogue";
     public static string LibraryNeedsALook(int n) => n == 1 ? "1 needs a look" : $"{N(n)} need a look";
