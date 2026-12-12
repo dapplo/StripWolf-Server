@@ -44,11 +44,20 @@ public sealed record BookRecord
 /// <summary>An author of a <see cref="BookRecord"/>: the name as "First Last" and a Komga role</summary>
 public sealed record BookRecordAuthor(string Name, string Role);
 
-/// <summary>Names of the catalogues (stored in <c>isbn_lookup.source</c> and in the configuration's source list)</summary>
+/// <summary>Names of the catalogues (stored in <c>isbn_lookup.source</c> and in the configuration's source lists)</summary>
 public static class LookupSources
 {
     /// <summary>Deutsche Nationalbibliothek, SRU interface, MARC21-xml</summary>
     public const string Dnb = "DNB";
+
+    /// <summary>Bibliothèque nationale de France, SRU interface, UNIMARC (marcXchange)</summary>
+    public const string Bnf = "BNF";
+
+    /// <summary>Library of Congress, SRU interface, MARCXML</summary>
+    public const string Loc = "LOC";
+
+    /// <summary>KB, national library of the Netherlands: linked data (SPARQL) of the Nederlandse Bibliografie</summary>
+    public const string Kb = "KB";
 
     /// <summary>Open Library (Internet Archive), Books API</summary>
     public const string OpenLibrary = "OPENLIBRARY";
@@ -56,13 +65,19 @@ public static class LookupSources
     /// <summary>Google Books, volumes API</summary>
     public const string GoogleBooks = "GOOGLEBOOKS";
 
-    /// <summary>The sources in the default order: DNB first (German comic albums are best catalogued there)</summary>
-    public static IReadOnlyList<string> Default { get; } = [Dnb, OpenLibrary, GoogleBooks];
+    /// <summary>Every known catalogue</summary>
+    public static IReadOnlyList<string> All { get; } = [Dnb, Bnf, Kb, Loc, OpenLibrary, GoogleBooks];
+
+    /// <summary>The sources for an ISBN of a registration group without a list of its own (<see cref="IsbnSourceGroups"/>)</summary>
+    public static IReadOnlyList<string> Default { get; } = [OpenLibrary, GoogleBooks];
 
     /// <summary>The known name for a configured value (case ignored), or null</summary>
     public static string? Parse(string? value) => value?.Trim().ToUpperInvariant() switch
     {
         Dnb => Dnb,
+        Bnf => Bnf,
+        Kb or "KBNL" => Kb,
+        Loc or "LC" or "LIBRARY_OF_CONGRESS" => Loc,
         OpenLibrary or "OPEN_LIBRARY" => OpenLibrary,
         GoogleBooks or "GOOGLE_BOOKS" or "GOOGLE" => GoogleBooks,
         _ => null,
@@ -121,6 +136,20 @@ public static class BookRecords
             text = text[..^1].TrimEnd();
         }
         return text.Length == 0 ? null : text;
+    }
+
+    /// <summary>
+    /// Without the closing full stop of a catalogue field ("Saga." → "Saga"); an abbreviation of up to three letters keeps it ("Bd.",
+    /// "Jr.", "Co.")
+    /// </summary>
+    public static string? TrimPeriod(string? value)
+    {
+        if (value is not { Length: > 1 } || value[^1] != '.' || value.EndsWith("..", StringComparison.Ordinal))
+        {
+            return value;
+        }
+        var start = value.LastIndexOf(' ') + 1;
+        return value.Length - 1 - start <= 3 ? value : value[..^1].TrimEnd();
     }
 
     /// <summary>

@@ -188,4 +188,34 @@ public static class BookRecordMerge
             Authors = useful.FirstOrDefault(r => r.Authors.Count > 0)?.Authors ?? [],
         };
     }
+
+    /// <summary>
+    /// Which catalogue gave each merged value (the same choice as <see cref="Merge"/>), by the field names of the lookup
+    /// (<c>title</c>, <c>summary</c>, <c>number</c>, <c>releaseDate</c>, <c>authors</c>, <c>seriesPublisher</c>, <c>seriesLanguage</c>)
+    /// </summary>
+    public static Dictionary<string, string> Origins(IReadOnlyList<BookRecord> records)
+    {
+        var useful = records.Where(r => !r.IsEmpty).ToList();
+        var origins = new Dictionary<string, string>(StringComparer.Ordinal);
+        void Add(string field, BookRecord? record)
+        {
+            if (record is not null)
+            {
+                origins[field] = record.Source;
+            }
+        }
+        Add("title", useful.FirstOrDefault(r => r.Title is not null));
+        Add("number", useful.FirstOrDefault(r => r.Series is not null));
+        Add("seriesPublisher", useful.FirstOrDefault(r => r.Publisher is not null));
+        Add("releaseDate", useful.FirstOrDefault(r => r.ReleaseDate is not null));
+        Add("summary", useful.FirstOrDefault(r => r.Summary is not null));
+        Add("seriesLanguage", useful.FirstOrDefault(r => r.Language is not null));
+        Add("authors", useful.FirstOrDefault(r => r.Authors.Count > 0));
+        var linked = useful.Where(r => r.Url is not null).Select(r => r.Source).ToList();
+        if (linked.Count > 0)
+        {
+            origins["links"] = string.Join('+', linked);
+        }
+        return origins;
+    }
 }

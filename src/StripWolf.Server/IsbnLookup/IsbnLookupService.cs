@@ -14,7 +14,8 @@ namespace StripWolf.Server.IsbnLookup;
 /// <param name="Result">One of <see cref="IsbnLookupResults"/> (<c>APPLIED</c>, <c>NONE</c>, <c>FAILED</c>), or null when the book has no ISBN</param>
 /// <param name="Fields">The fields that were filled (<see cref="IsbnLookupFields"/>)</param>
 /// <param name="Sources">The catalogues that knew the ISBN</param>
-public sealed record BookLookupResult(string? Result, IReadOnlyList<string> Fields, IReadOnlyList<string> Sources);
+/// <param name="FieldSources">The catalogue each filled field came from</param>
+public sealed record BookLookupResult(string? Result, IReadOnlyList<string> Fields, IReadOnlyList<string> Sources, IReadOnlyDictionary<string, string>? FieldSources = null);
 
 /// <summary>
 /// Fills empty book and series metadata from online catalogues by the book's ISBN (library option <c>lookupIsbnMetadata</c>,
@@ -36,6 +37,9 @@ public sealed class IsbnLookupService(
     private static readonly IReadOnlyDictionary<string, string> LinkLabels = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         [LookupSources.Dnb] = "Deutsche Nationalbibliothek",
+        [LookupSources.Bnf] = "Bibliothèque nationale de France",
+        [LookupSources.Kb] = "KB, nationale bibliotheek",
+        [LookupSources.Loc] = "Library of Congress",
         [LookupSources.OpenLibrary] = "Open Library",
         [LookupSources.GoogleBooks] = "Google Books",
     };
@@ -54,7 +58,7 @@ public sealed class IsbnLookupService(
     public async Task RunAsync(string libraryId, CancellationToken cancellationToken)
     {
         var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);
-        if (library is not { LookupIsbnMetadata: true } || catalogues.Sources.Count == 0)
+        if (library is not { LookupIsbnMetadata: true } || catalogues.Groups.InUse.Count == 0)
         {
             return;
         }
@@ -65,7 +69,7 @@ public sealed class IsbnLookupService(
         }
         logger.LogInformation("Looking up the ISBNs of {Count} books of library {Library}", pending.Count, library.Name);
         var watch = Stopwatch.StartNew();
-        int done = 0, filled = 0, failed = 0;
+        int done = 0, filled = 0, failed = 0, partial = 0;
         try
         {
             foreach (var bookId in pending)
@@ -76,7 +80,7 @@ public sealed class IsbnLookupService(
                     queue.Enqueue(new LookupIsbnTask(libraryId));
                     return;
                 }
-                if (catalogues.Sources.All(source => catalogues.BlockedUntil(source) is not null))
+                if (catalogues.Groups.InUse.All(source => catalogues.BlockedUntil(source) is not null))
                 {
                     logger.LogInformation("ISBN lookup of library {Library} stopped after {Done} books: every catalogue asked to slow down", library.Name, done);
                     return;
@@ -91,14 +95,19 @@ public sealed class IsbnLookupService(
                 {
                     failed++;
                 }
+                else if (result.Result == IsbnLookupResults.Partial)
+                {
+                    partial++;
+                }
             }
         }
         finally
         {
             if (done > 0)
             {
-                logger.LogInformation("Looked up the ISBNs of {Done} books of library {Library} in {Seconds:0.0} s: {Filled} got metadata, {Failed} failed",
-                    done, library.Name, watch.Elapsed.TotalSeconds, filled, failed);
+                logger.LogInformation("Looked up the ISBNs of {Done} books of library {Library} in {Seconds:0.0} s: {Filled} got metadata, {Partial} partly (a catalogue could not be asked, tried again later), {Failed} failed; catalogues: {Catalogues}",
+                    done, library.Name, watch.Elapsed.TotalSeconds, filled, partial, failed,
+                    string.Join(", ", catalogues.Health().Where(h => h.Asked > 0).Select(h => $"{h.Source} {CatalogueClient.Status(h)} ({h.Found} found, {h.NotFound} unknown, {h.Failed} failed, {h.RateLimited} rate-limited)")));
             }
         }
     }
@@ -113,7 +122,7 @@ public sealed class IsbnLookupService(
         var (isbn, name, libraryId) = book;
         var records = new List<BookRecord>();
         var failed = false;
-        foreach (var source in catalogues.Sources)
+        foreach (var source in catalogues.SourcesFor(isbn))
         {
             if (Complete(records))
             {
@@ -130,7 +139,7 @@ public sealed class IsbnLookupService(
             }
         }
         var sources = records.Select(r => r.Source).ToList();
-        if (failed)
+        if (failed && records.Count == 0)
         {
             // asked again later, when every catalogue can answer (what was found is cached meanwhile)
             await lookups.RecordAsync(bookId, isbn, IsbnLookupResults.Failed, cancellationToken);
@@ -152,13 +161,18 @@ public sealed class IsbnLookupService(
             Language = merged.Language,
             Authors = merged.Authors.Select(a => new AuthorDto(a.Name, a.Role)).ToList(),
             Links = records.Where(r => r.Url is not null).Select(r => new WebLinkDto(LinkLabels.GetValueOrDefault(r.Source, r.Source), r.Url!)).ToList(),
+            FieldSources = BookRecordMerge.Origins(records),
         };
         // the title the scanner made from a file name without a title of its own ("Drachenritter 01") may be replaced; a title
         // read from the file name ("Drachenritter 01 - Jaina") stays (docs/file-names.md)
         var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);
         var parsed = BookNameParser.Parse(name, NamingRules.For(library?.NamingLanguages));
-        var fields = await lookups.ApplyAsync(bookId, isbn, input, parsed.Title is null ? parsed.CleanName : null, cancellationToken);
-        return fields is null ? new BookLookupResult(null, [], sources) : new BookLookupResult(IsbnLookupResults.Applied, fields, sources);
+        // what the catalogues that answered knew is filled now; when another could not be asked, the book is tried again later
+        // (PARTIAL), and that run fills what is still empty
+        var bookResult = failed ? IsbnLookupResults.Partial : IsbnLookupResults.Applied;
+        var fields = await lookups.ApplyAsync(bookId, isbn, input, parsed.Title is null ? parsed.CleanName : null, bookResult, cancellationToken);
+        return fields is null ? new BookLookupResult(null, [], sources)
+            : new BookLookupResult(bookResult, fields, sources, fields.Where(input.FieldSources.ContainsKey).ToDictionary(f => f, f => input.FieldSources[f], StringComparer.Ordinal));
     }
 
     /// <summary>Every value a book can get is known: no need to ask the next catalogue</summary>

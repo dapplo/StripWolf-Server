@@ -398,6 +398,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 
 /* ---------- tables (administration) ---------- */
 .table-wrap { overflow-x: auto; }
+.table tr.warn td { color: var(--danger); }
 table.table { width: 100%; border-collapse: collapse; }
 .table th, .table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
 .table th { font-size: .8rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }

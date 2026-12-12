@@ -29,6 +29,13 @@ public class IsbnLookupServerTests
 
         public HttpStatusCode? DnbStatus { get; set; }
 
+        public HttpStatusCode? GoogleStatus { get; set; }
+
+        /// <summary>The DNB record has no summary (most don't), so the next catalogues are asked for one</summary>
+        public bool DnbWithoutSummary { get; set; }
+
+        public bool OpenLibraryKnowsNothing { get; set; }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var uri = request.RequestUri!;
@@ -44,13 +51,35 @@ public class IsbnLookupServerTests
                         return Task.FromResult(new HttpResponseMessage(status));
                     }
                     body = query.Contains(Known, StringComparison.Ordinal)
-                        ? BookLookupParserTests.DnbAnswer()
+                        ? DnbWithoutSummary
+                            ? string.Join('\n', BookLookupParserTests.DnbAnswer().Split('\n').Where(line => !line.Contains("tag=\"520\"", StringComparison.Ordinal)))
+                            : BookLookupParserTests.DnbAnswer()
                         : """<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"><numberOfRecords>0</numberOfRecords></searchRetrieveResponse>""";
                     break;
+                case "catalogue.bnf.fr":
+                    body = query.Contains(NationalLibraryParserTests.FrenchIsbn, StringComparison.Ordinal)
+                        ? NationalLibraryParserTests.BnfAnswer()
+                        : """<srw:searchRetrieveResponse xmlns:srw="http://www.loc.gov/zing/srw/"><srw:numberOfRecords>0</srw:numberOfRecords></srw:searchRetrieveResponse>""";
+                    break;
+                case "lx2.loc.gov":
+                    body = query.Contains(NationalLibraryParserTests.EnglishIsbn, StringComparison.Ordinal)
+                        ? NationalLibraryParserTests.LocAnswer()
+                        : """<zs:searchRetrieveResponse xmlns:zs="http://www.loc.gov/zing/srw/"><zs:numberOfRecords>0</zs:numberOfRecords></zs:searchRetrieveResponse>""";
+                    break;
                 case "openlibrary.org":
-                    body = query.Contains(Known, StringComparison.Ordinal) ? BookLookupParserTests.OpenLibraryAnswer() : "{}";
+                    body = query.Contains(Known, StringComparison.Ordinal) && !OpenLibraryKnowsNothing ? BookLookupParserTests.OpenLibraryAnswer() : "{}";
+                    break;
+                case "data.bibliotheken.nl":
+                    Assert.Equal("application/sparql-results+json", request.Headers.Accept.ToString());
+                    body = query.Contains(NationalLibraryParserTests.DutchIsbn, StringComparison.Ordinal)
+                        ? NationalLibraryParserTests.KbAnswer()
+                        : """{"head": {"vars": []}, "results": {"bindings": []}}""";
                     break;
                 case "www.googleapis.com":
+                    if (GoogleStatus is { } googleStatus)
+                    {
+                        return Task.FromResult(new HttpResponseMessage(googleStatus));
+                    }
                     body = query.Contains(Known, StringComparison.Ordinal) ? BookLookupParserTests.GoogleBooksAnswer()
                         : query.Contains(OnlyGoogle, StringComparison.Ordinal) ? BookLookupParserTests.GoogleBooksAnswer(OnlyGoogle)
                         : """{"kind": "books#volumes", "totalItems": 0}""";
@@ -198,6 +227,98 @@ public class IsbnLookupServerTests
     }
 
     [Fact]
+    public async Task Each_isbn_asks_the_national_library_of_its_country()
+    {
+        var fake = new FakeCatalogues();
+        using var server = Server(fake);
+        // the Dutch group asks only Google Books here (configured), the others keep their built-in lists
+        server.Settings["StripWolf:IsbnLookup:SourcesByGroup:97890:0"] = "GOOGLEBOOKS";
+        const string dutch = "9789024566211";
+        WriteComic(Path.Combine(server.LibraryPath, "Dragonniers", "Dragonniers 01.cbz"), NationalLibraryParserTests.FrenchIsbn);
+        WriteComic(Path.Combine(server.LibraryPath, "Saga", "Saga 01.cbz"), NationalLibraryParserTests.EnglishIsbn);
+        WriteComic(Path.Combine(server.LibraryPath, "Suske", "Suske 01.cbz"), dutch);
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        using (var created = await admin.PostAsJsonAsync("/api/v1/libraries",
+            new { name = "Comics", root = server.LibraryPath, importBarcodeIsbn = false, lookupIsbnMetadata = true }, Ct))
+        {
+            created.EnsureSuccessStatusCode();
+        }
+        await DocumentTests.SettleAsync(server);
+
+        var books = await BooksAsync(admin);
+        var french = books["Dragonniers 01"]["metadata"]!;
+        Assert.Equal("Jaïna", french["title"]!.GetValue<string>());
+        Assert.Equal("Les dragonnières partent en chasse.", french["summary"]!.GetValue<string>());
+        Assert.Equal(["Jean-Luc Istin/writer", "Ange/penciller"],
+            french["authors"]!.AsArray().Select(a => a!["name"]!.GetValue<string>() + "/" + a["role"]!.GetValue<string>()));
+        Assert.Equal("Bibliothèque nationale de France", french["links"]![0]!["label"]!.GetValue<string>());
+        var english = books["Saga 01"]["metadata"]!;
+        Assert.Equal("Saga 1", english["title"]!.GetValue<string>());
+        Assert.Equal("Library of Congress", english["links"]![0]!["label"]!.GetValue<string>());
+        Assert.Equal("https://lccn.loc.gov/2012277012", english["links"]![0]!["url"]!.GetValue<string>());
+
+        // nobody asked the DNB; the BnF only about the French ISBN, the LoC only about the English one
+        Assert.DoesNotContain(fake.Requests, r => r.Host == "services.dnb.de");
+        Assert.Equal(1, fake.Requests.Count(r => r.Host == "catalogue.bnf.fr"));
+        Assert.Equal(1, fake.Count("catalogue.bnf.fr", NationalLibraryParserTests.FrenchIsbn));
+        Assert.Equal(1, fake.Requests.Count(r => r.Host == "lx2.loc.gov"));
+        Assert.Equal(1, fake.Count("lx2.loc.gov", NationalLibraryParserTests.EnglishIsbn));
+        // the Dutch ISBN went to Google Books alone
+        Assert.Equal(1, fake.Count("www.googleapis.com", dutch));
+        Assert.Equal(0, fake.Count("openlibrary.org", dutch));
+    }
+
+    [Fact]
+    public async Task A_rate_limited_google_keeps_what_the_dnb_found_and_the_sources_are_shown()
+    {
+        // as on a NAS without a Google Books key: Google's anonymous quota is used up
+        var fake = new FakeCatalogues { GoogleStatus = HttpStatusCode.TooManyRequests, DnbWithoutSummary = true, OpenLibraryKnowsNothing = true };
+        using var server = Server(fake);
+        WriteComic(Path.Combine(server.LibraryPath, "Drachenritter", "Drachenritter 01.cbz"), Known);
+        WriteComic(Path.Combine(server.LibraryPath, "Suske", "Suske 350.cbz"), NationalLibraryParserTests.DutchIsbn);
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        using (var created = await admin.PostAsJsonAsync("/api/v1/libraries",
+            new { name = "Comics", root = server.LibraryPath, importBarcodeIsbn = false, lookupIsbnMetadata = true }, Ct))
+        {
+            created.EnsureSuccessStatusCode();
+        }
+        await DocumentTests.SettleAsync(server);
+
+        var books = await BooksAsync(admin);
+        // the DNB's details are filled although Google Books (asked for a summary) asked us to wait
+        Assert.Equal("Jaina", books["Drachenritter 01"]["metadata"]!["title"]!.GetValue<string>());
+        var dutch = books["Suske 350"]["metadata"]!;
+        Assert.Equal("De gezanten van Ghana", dutch["title"]!.GetValue<string>());
+        Assert.Equal("KB, nationale bibliotheek", dutch["links"]![0]!["label"]!.GetValue<string>());
+
+        // where each value came from, and that the book is tried again for the rest
+        var lookup = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{books["Suske 350"]["id"]!.GetValue<string>()}/isbn-lookup", Ct));
+        Assert.Equal(NationalLibraryParserTests.DutchIsbn, lookup["isbn"]!.GetValue<string>());
+        var fields = lookup["fields"]!.AsArray().ToDictionary(f => f!["field"]!.GetValue<string>(), f => string.Join("+", f!["sources"]!.AsArray().Select(s => s!.GetValue<string>())));
+        Assert.Equal("KB", fields["title"]);
+        Assert.Equal("KB", fields["summary"]);
+        Assert.Equal("KB", fields["authors"]);
+        Assert.Equal("APPLIED", lookup["result"]!.GetValue<string>());
+        // the DNB book: Google Books could not be asked, so it is tried again later
+        var dnbLookup = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{books["Drachenritter 01"]["id"]!.GetValue<string>()}/isbn-lookup", Ct));
+        Assert.Equal("PARTIAL", dnbLookup["result"]!.GetValue<string>());
+        var dnbFields = dnbLookup["fields"]!.AsArray().ToDictionary(f => f!["field"]!.GetValue<string>(), f => f!["sources"]![0]!.GetValue<string>());
+        Assert.Equal("DNB", dnbFields["title"]);
+        Assert.False(dnbFields.ContainsKey("summary"));
+
+        // the catalogues' health
+        var catalogues = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/isbn-lookup/catalogues", Ct))).AsArray()
+            .ToDictionary(c => c!["source"]!.GetValue<string>(), c => c!);
+        Assert.Equal("OK", catalogues["DNB"]["status"]!.GetValue<string>());
+        Assert.Equal(1, catalogues["DNB"]["found"]!.GetValue<int>());
+        Assert.Equal(["978-3"], catalogues["DNB"]["prefixes"]!.AsArray().Select(p => p!.GetValue<string>()));
+        Assert.Equal("OK", catalogues["KB"]["status"]!.GetValue<string>());
+        Assert.Equal("NOT_ASKED", catalogues["BNF"]["status"]!.GetValue<string>());
+        Assert.Contains("*", catalogues["GOOGLEBOOKS"]["prefixes"]!.AsArray().Select(p => p!.GetValue<string>()));
+        Assert.Equal("RATE_LIMITED", catalogues["GOOGLEBOOKS"]["status"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task A_rate_limited_catalogue_leaves_the_books_for_later()
     {
         var fake = new FakeCatalogues { DnbStatus = HttpStatusCode.TooManyRequests };
@@ -212,10 +333,11 @@ public class IsbnLookupServerTests
         }
         await DocumentTests.SettleAsync(server);
 
-        // the DNB was asked once, then not again (Retry-After); nothing was filled, both books wait for a retry
+        // the DNB was asked once, then not again (Retry-After); what Open Library and Google Books knew is filled already, and both
+        // books are tried again later for the rest
         Assert.Equal(1, fake.Requests.Count(r => r.Host == "services.dnb.de"));
         var books = await BooksAsync(admin);
-        Assert.Equal("Reihe 1", books["Reihe 1"]["metadata"]!["title"]!.GetValue<string>());
+        Assert.Equal("Die Legende der Drachenritter", books["Reihe 1"]["metadata"]!["title"]!.GetValue<string>());
         var rows = await server.Services.GetRequiredService<StripWolf.Server.Data.Database>().ReadAsync(session =>
         {
             var command = session.Command("SELECT result FROM book_isbn_lookup ORDER BY book_id");
@@ -227,7 +349,7 @@ public class IsbnLookupServerTests
             }
             return list;
         }, Ct);
-        Assert.Equal([IsbnLookupResults.Failed, IsbnLookupResults.Failed], rows);
+        Assert.Equal([IsbnLookupResults.Partial, IsbnLookupResults.Partial], rows);
         // the answers of the others are cached meanwhile
         Assert.NotNull(await server.Services.GetRequiredService<IsbnLookupRepository>().GetCachedAsync(Known, "OPENLIBRARY", Ct));
     }

@@ -147,6 +147,10 @@ else
                 {
                     <dt>@Text.Isbn</dt><dd data-testid="book-isbn"><a href="@($"search?q={Esc(m.Isbn)}")">@m.Isbn</a>@if (Text.IsbnFrom(m.IsbnSource) is { Length: > 0 } from) { <span class="muted small" data-testid="book-isbn-source"> (@from)</span> }</dd>
                 }
+                @if (_isbnLookup is { } lookup)
+                {
+                    <dt title="@Text.FromCataloguesHint">@Text.FromCatalogues</dt><dd class="small" data-testid="book-isbn-lookup">@Text.IsbnLookupOrigin(lookup)</dd>
+                }
                 @if (m.Tags.Count > 0)
                 {
                     <dt>@Text.Tags</dt><dd><ul class="chips">@foreach (var t in m.Tags) { <li><span class="chip">@t</span></li> }</ul></dd>
@@ -229,6 +233,7 @@ else
     private bool _deletingFile;
     private bool _ignoring;
     private StripWolf.Server.Contracts.StripWolf.BookFileStateDto? _file;
+    private StripWolf.Server.Contracts.StripWolf.BookIsbnLookupDto? _isbnLookup;
     /// <summary>The titles of the book this one replaces and of the one that replaced it (for the notes)</summary>
     private string? _originalTitle, _replacementTitle;
     private string? _loadedKey;
@@ -340,6 +345,7 @@ else
             _next = await next;
             _readLists = await lists;
             _file = await file;
+            _isbnLookup = Session.IsAdmin && _book is { Metadata.Isbn.Length: > 0 } ? await Api.BookIsbnLookupAsync(Id, token) : null;
             _originalTitle = _file?.Supersedes is { } originalId ? (await Api.BookAsync(originalId, token))?.Metadata.Title : null;
             _replacementTitle = _file?.SupersededBy is { } replacementId ? (await Api.BookAsync(replacementId, token))?.Metadata.Title : null;
             // the state is readable by everyone who can see the book; a solid archive shows it in its format line

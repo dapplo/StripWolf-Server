@@ -178,10 +178,18 @@ public sealed class StripWolfOptions
 public sealed class IsbnLookupSettings
 {
     /// <summary>
-    /// The catalogues to ask, in this order (a value from an earlier one wins): <c>DNB</c>, <c>OPENLIBRARY</c>, <c>GOOGLEBOOKS</c>.
-    /// Empty: all three in that order. Unknown names are logged and skipped.
+    /// The catalogues to ask about an ISBN whose registration group has no list of its own (<see cref="SourcesByGroup"/>), in this
+    /// order (a value from an earlier one wins): <c>DNB</c>, <c>BNF</c>, <c>KB</c>, <c>LOC</c>, <c>OPENLIBRARY</c>, <c>GOOGLEBOOKS</c>.
+    /// Empty: <c>OPENLIBRARY</c>, <c>GOOGLEBOOKS</c>. Unknown names are logged and skipped.
     /// </summary>
     public List<string> Sources { get; set; } = [];
+
+    /// <summary>
+    /// The catalogues per ISBN prefix (registration group, "9783" or "978-3"), each replacing the built-in list of that prefix
+    /// (978-3 DNB; 978-2 and 979-10 BnF; 978-90 and 978-94 KB; 978-0, 978-1 and 979-8 Library of Congress; each followed by Open Library and Google Books).
+    /// The longest matching prefix wins. An empty list (or the value <c>NONE</c>) asks nobody for that group.
+    /// </summary>
+    public Dictionary<string, List<string>> SourcesByGroup { get; set; } = [];
 
     /// <summary>Optional Google Books API key (without one, Google's anonymous daily quota applies)</summary>
     public string? GoogleBooksApiKey { get; set; }

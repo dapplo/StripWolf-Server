@@ -65,7 +65,7 @@ public class BookLookupParserTests
     [Fact]
     public void Dnb_record_with_a_part_gives_series_number_and_title()
     {
-        var record = DnbMarcParser.Parse(Utf8(DnbAnswer()), Isbn)!;
+        var record = Marc21Parser.Parse(Utf8(DnbAnswer()), Isbn)!;
         Assert.Equal(LookupSources.Dnb, record.Source);
         Assert.Equal("Jaina", record.Title);
         Assert.Equal("Die Legende der Drachenritter", record.Series);
@@ -100,7 +100,7 @@ public class BookLookupParserTests
               </record></recordData></record>
             </records></searchRetrieveResponse>
             """;
-        var record = DnbMarcParser.Parse(Utf8(xml), Isbn)!;
+        var record = Marc21Parser.Parse(Utf8(xml), Isbn)!;
         Assert.Equal("Das Ende der Welt", record.Title);
         Assert.Equal("Spirou und Fantasio", record.Series);
         Assert.Equal("12", record.Number);
@@ -120,7 +120,7 @@ public class BookLookupParserTests
               </record>
             </recordData></record></records></searchRetrieveResponse>
             """;
-        var record = DnbMarcParser.Parse(Utf8(xml), Isbn)!;
+        var record = Marc21Parser.Parse(Utf8(xml), Isbn)!;
         Assert.Equal("Thorgal 3", record.Title);
         Assert.Equal("Thorgal", record.Series);
         Assert.Equal("3", record.Number);
@@ -130,8 +130,8 @@ public class BookLookupParserTests
     [Fact]
     public void Dnb_answer_without_records_or_with_a_dtd()
     {
-        Assert.Null(DnbMarcParser.Parse(Utf8("""<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"><numberOfRecords>0</numberOfRecords></searchRetrieveResponse>"""), Isbn));
-        Assert.Throws<System.Xml.XmlException>(() => DnbMarcParser.Parse(
+        Assert.Null(Marc21Parser.Parse(Utf8("""<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"><numberOfRecords>0</numberOfRecords></searchRetrieveResponse>"""), Isbn));
+        Assert.Throws<System.Xml.XmlException>(() => Marc21Parser.Parse(
             Utf8("""<?xml version="1.0"?><!DOCTYPE x [<!ENTITY e "boom">]><x>&e;</x>"""), Isbn));
     }
 
@@ -195,7 +195,7 @@ public class BookLookupParserTests
     [Fact]
     public void Merge_takes_each_value_from_the_first_catalogue_that_has_it()
     {
-        var dnb = DnbMarcParser.Parse(Utf8(DnbAnswer()), Isbn)! with { Summary = null };
+        var dnb = Marc21Parser.Parse(Utf8(DnbAnswer()), Isbn)! with { Summary = null };
         var google = GoogleBooksParser.Parse(Utf8(GoogleBooksAnswer()), Isbn)!;
         var merged = BookRecordMerge.Merge([dnb, google])!;
         Assert.Equal("Jaina", merged.Title);
@@ -228,7 +228,7 @@ public class BookLookupParserTests
     [Fact]
     public void Cached_records_round_trip()
     {
-        var record = DnbMarcParser.Parse(Utf8(DnbAnswer()), Isbn)!;
+        var record = Marc21Parser.Parse(Utf8(DnbAnswer()), Isbn)!;
         var json = JsonSerializer.Serialize(record, BookRecordJsonContext.Default.BookRecord);
         var back = JsonSerializer.Deserialize(json, BookRecordJsonContext.Default.BookRecord)!;
         Assert.Equal(record.Authors, back.Authors);

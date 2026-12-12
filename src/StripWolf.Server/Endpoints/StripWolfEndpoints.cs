@@ -129,7 +129,29 @@ public static class StripWolfEndpoints
             _ = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound();
             var result = await isbnLookup.LookupBookAsync(id, context.RequestAborted);
             context.Response.Headers.CacheControl = "no-store";
-            return TypedResults.Ok(new IsbnLookupResultDto(result.Result, result.Fields, result.Sources));
+            return TypedResults.Ok(new IsbnLookupResultDto(result.Result, result.Fields, result.Sources, result.FieldSources));
+        }).RequireAuthorization(Composition.Policies.Admin);
+
+        // the book's last ISBN lookup: what was filled from which catalogue (docs/stripwolf-api.md, "ISBN lookup"); 204 when never looked up
+        group.MapGet("/books/{id}/isbn-lookup", async Task<IResult> (string id, HttpContext context, BookRepository books, IsbnLookupRepository lookups) =>
+        {
+            _ = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound();
+            context.Response.Headers.CacheControl = "no-store";
+            if (await lookups.GetBookLookupAsync(id, context.RequestAborted) is not { } lookup)
+            {
+                return TypedResults.NoContent();
+            }
+            return TypedResults.Ok(new BookIsbnLookupDto(lookup.Isbn, lookup.Result, lookup.LookedUp,
+                lookup.Fields.Select(f => new IsbnFilledFieldDto(f.Field, f.Sources)).ToList()));
+        }).RequireAuthorization(Composition.Policies.Admin);
+
+        // how each online catalogue has answered since the start (docs/isbn-lookup.md, "Catalogue health")
+        group.MapGet("/isbn-lookup/catalogues", (HttpContext context, IsbnLookup.CatalogueClient catalogues) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(catalogues.Health().Select(h => new IsbnCatalogueDto(h.Source, catalogues.Groups.PrefixesOf(h.Source),
+                IsbnLookup.CatalogueClient.Status(h), h.Asked, h.Found, h.NotFound, h.Failed, h.Unreadable, h.RateLimited, h.ProblemsInARow,
+                h.LastAsked, h.LastFound, h.LastProblem, h.LastProblemReason, h.BlockedUntil)).ToList());
         }).RequireAuthorization(Composition.Policies.Admin);
 
         // groups of books that are the same comic (docs/stripwolf-api.md, "Duplicates"); read-only, filtered by the caller's access
