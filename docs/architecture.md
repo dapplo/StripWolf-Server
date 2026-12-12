@@ -396,7 +396,7 @@ ComicInfo.xml, EPUB metadata and edits always win, locked fields are never touch
 - `ISBN`: the same `book_metadata.isbn` among books whose files are not all identical (otherwise the group says nothing new).
 
 The server does nothing with duplicates by itself: every copy stays in the catalogue. An admin can record the copy to keep per group
-(`duplicate_choice`, migration `M0002DuplicateChoices`, keyed by reason and key; a choice whose book left the group counts as
+(`duplicate_choice`, `M0001Initial.DuplicateChoiceSql`, also run on older databases like the conversion history; keyed by reason and key; a choice whose book left the group counts as
 undecided) and download the other copies of decided groups as a cleanup list (`GET duplicates/cleanup`, CSV or one path per line).
 A book kept by one group is never listed because another group kept a different book. Files are deleted only by "Delete the other
 copies" on the page, which the client offers only when every other copy is in a writable library and which uses the normal file

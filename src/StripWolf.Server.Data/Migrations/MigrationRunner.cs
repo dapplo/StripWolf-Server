@@ -13,7 +13,6 @@ internal static class MigrationRunner
     public static IReadOnlyList<Migration> All { get; } =
     [
         M0001Initial.Migration,
-        M0002DuplicateChoices.Migration,
     ];
 
     public static int Apply(DbSession session)
@@ -43,6 +42,7 @@ internal static class MigrationRunner
         }
         // tables added to the initial migration after pre-releases had applied it (nothing is released yet, see M0001Initial)
         session.Exec(M0001Initial.ConversionHistorySql);
+        session.Exec(M0001Initial.DuplicateChoiceSql);
         return current;
     }
 }
