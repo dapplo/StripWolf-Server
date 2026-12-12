@@ -1,3 +1,5 @@
+using StripWolf.Server.Contracts.Json;
+using StripWolf.Server.Contracts.Komga;
 using System.Net;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -7,8 +9,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.ResponseCompression;
 using StripWolf.Server.Configuration;
-using StripWolf.Server.Contracts.Json;
-using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Conversion;
 using StripWolf.Server.Core.Images;
 using StripWolf.Server.Core.Pdf;
@@ -118,10 +119,10 @@ public static class Composition
             .AddScheme<AuthenticationSchemeOptions, StripWolfAuthenticationHandler>(StripWolfAuthenticationHandler.SchemeName, null);
         services.AddAuthorizationBuilder()
             .SetFallbackPolicy(new AuthorizationPolicyBuilder(StripWolfAuthenticationHandler.SchemeName).RequireAuthenticatedUser().Build())
-            .AddPolicy(Policies.Admin, policy => policy.RequireAuthenticatedUser().RequireRole(UserRoles.Admin))
-            .AddPolicy(Policies.FileDownload, policy => policy.RequireAuthenticatedUser().RequireRole(UserRoles.FileDownload))
-            .AddPolicy(Policies.PageStreaming, policy => policy.RequireAuthenticatedUser().RequireRole(UserRoles.PageStreaming))
-            .AddPolicy(Policies.Upload, policy => policy.RequireAuthenticatedUser().RequireRole(UserRoles.Upload, UserRoles.Admin));
+            .AddPolicy(Policies.Admin, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.Admin))
+            .AddPolicy(Policies.FileDownload, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.FileDownload))
+            .AddPolicy(Policies.PageStreaming, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.PageStreaming))
+            .AddPolicy(Policies.Upload, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.Upload, Domain.UserRoles.Admin));
 
         // Libraries, scanning, reading
         services.AddSingleton<LibraryRoots>();
@@ -225,7 +226,7 @@ public static class Composition
             app.Logger.LogWarning("PDF support is not available ({Reason}): PDFs stay download-only", PdfService.UnavailableReason);
         }
         var publicUrl = services.GetRequiredService<StripWolfOptions>().PublicUrl;
-        if (!string.IsNullOrWhiteSpace(publicUrl) && !Contracts.StripWolf.PairingAddress.TryNormalize(publicUrl, out _, out var error))
+        if (!string.IsNullOrWhiteSpace(publicUrl) && !PairingAddress.TryNormalize(publicUrl, out _, out var error))
         {
             app.Logger.LogWarning("StripWolf:PublicUrl is ignored: {Error}", error);
         }

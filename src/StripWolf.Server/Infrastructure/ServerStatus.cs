@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.IO.Enumeration;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Data;
 using StripWolf.Server.Endpoints;
 using StripWolf.Server.Reading;
@@ -25,7 +25,7 @@ public sealed class ServerStatus(ServerPaths paths, Database database, CacheFold
 
     private sealed record FolderSizes(DateTimeOffset MeasuredAt, long ThumbnailsBytes, int ThumbnailsFiles, long UploadsBytes);
 
-    public ServerStatusDto Get()
+    public ServerStatusReport Get()
     {
         var now = clock.GetUtcNow();
         using var process = Process.GetCurrentProcess();
@@ -52,7 +52,7 @@ public sealed class ServerStatus(ServerPaths paths, Database database, CacheFold
 
         var gc = GC.GetGCMemoryInfo();
         var trimmedAt = trimmer.LastTrimAt;
-        var memory = new ServerMemoryDto(
+        var memory = new ServerMemory(
             WorkingSetBytes: process.WorkingSet64,
             PeakWorkingSetBytes: SafePeak(process),
             ManagedHeapBytes: GC.GetTotalMemory(false),
@@ -68,7 +68,7 @@ public sealed class ServerStatus(ServerPaths paths, Database database, CacheFold
         var folders = GetFolderSizes(now);
         var databaseFile = database.FilePath ?? "";
         var (free, total) = VolumeSpace(paths.DataPath);
-        var storage = new ServerStorageDto(
+        var storage = new ServerStorage(
             DataPath: paths.DataPath,
             DatabaseFile: databaseFile,
             DatabaseBytes: FileSize(databaseFile),
@@ -84,7 +84,7 @@ public sealed class ServerStatus(ServerPaths paths, Database database, CacheFold
             TotalBytes: total,
             MeasuredAt: folders.MeasuredAt.UtcDateTime);
 
-        return new ServerStatusDto(
+        return new ServerStatusReport(
             Version: UserEndpoints.Version,
             Runtime: RuntimeInformation.FrameworkDescription,
             Os: RuntimeInformation.OSDescription,
@@ -93,7 +93,7 @@ public sealed class ServerStatus(ServerPaths paths, Database database, CacheFold
             StartedAt: startedAt.UtcDateTime,
             UptimeSeconds: Math.Round(uptime.TotalSeconds),
             Processors: processors,
-            Cpu: new ServerCpuDto(Math.Round(cpu.TotalSeconds, 1), Percent(cpu, uptime, processors), recentPercent, recentSeconds is { } s ? Math.Round(s) : null),
+            Cpu: new ServerCpu(Math.Round(cpu.TotalSeconds, 1), Percent(cpu, uptime, processors), recentPercent, recentSeconds is { } s ? Math.Round(s) : null),
             Memory: memory,
             Storage: storage);
     }

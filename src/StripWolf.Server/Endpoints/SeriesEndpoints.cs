@@ -1,5 +1,8 @@
+using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Contracts.Komga.Search;
+using StripWolf.Server.Endpoints.Search;
+using StripWolf.Server.Domain;
+using StripWolf.Server.Domain.Search;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Infrastructure;
@@ -27,7 +30,7 @@ public static class SeriesEndpoints
         {
             var user = context.CurrentUser();
             var search = SearchRequestParser.Parse(await Http.ReadBodyAsync(context), SearchTarget.Series);
-            return TypedResults.Ok(await series.AlphabeticalGroupsAsync(search, user.Id, user.Access, context.RequestAborted));
+            return TypedResults.Ok((await series.AlphabeticalGroupsAsync(search, user.Id, user.Access, context.RequestAborted)).ToDto(group => group.ToDto()));
         });
 
         group.MapGet("", async (HttpContext context, SeriesRepository series) =>
@@ -92,7 +95,7 @@ public static class SeriesEndpoints
             {
                 throw ApiException.NotFound();
             }
-            return TypedResults.Ok(await collections.ListForSeriesAsync(id, user.Access, context.RequestAborted));
+            return TypedResults.Ok((await collections.ListForSeriesAsync(id, user.Access, context.RequestAborted)).ToDto(collection => collection.ToDto()));
         });
 
         group.MapPost("/{id}/read-progress", async (string id, HttpContext context, ReadProgressRepository progress) =>
@@ -123,7 +126,7 @@ public static class SeriesEndpoints
 
         group.MapMethods("/{id}/metadata", [HttpMethods.Patch], async (string id, HttpContext context, MetadataRepository metadata) =>
         {
-            var patch = await Http.ReadJsonAsync<SeriesMetadataUpdateDto>(context);
+            var patch = (await Http.ReadJsonAsync<SeriesMetadataUpdateDto>(context)).ToDomain();
             patch = patch with { Genres = Http.Lower(patch.Genres), Tags = Http.Lower(patch.Tags), SharingLabels = Http.Lower(patch.SharingLabels) };
             return await metadata.PatchSeriesAsync(id, patch, LibraryAccess.All, context.RequestAborted) ? Results.NoContent() : throw ApiException.NotFound();
         }).RequireAuthorization(Composition.Policies.Admin);

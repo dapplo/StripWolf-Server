@@ -1,4 +1,4 @@
-using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Data.Sql;
 
 namespace StripWolf.Server.Data.Repositories;
@@ -7,10 +7,10 @@ namespace StripWolf.Server.Data.Repositories;
 public sealed class MetadataRepository(Database database)
 {
     /// <summary>
-    /// Applies a series metadata patch with Komga's semantics (see <see cref="SeriesMetadataUpdateDto"/>). Returns false when the
+    /// Applies a series metadata patch with Komga's semantics (see <see cref="SeriesMetadataUpdate"/>). Returns false when the
     /// series is not accessible. Throws <see cref="ArgumentException"/> for invalid values (blank title, negative age rating ...).
     /// </summary>
-    public Task<bool> PatchSeriesAsync(string seriesId, SeriesMetadataUpdateDto patch, LibraryAccess access, CancellationToken cancellationToken = default)
+    public Task<bool> PatchSeriesAsync(string seriesId, SeriesMetadataUpdate patch, LibraryAccess access, CancellationToken cancellationToken = default)
     {
         Validate(patch);
         return database.WriteAsync(session =>
@@ -32,12 +32,12 @@ public sealed class MetadataRepository(Database database)
                     sharing_labels_lock = $labelsLock, links_lock = $linksLock, alternate_titles_lock = $alternatesLock, last_modified_date = $now
                 WHERE series_id = $s
                 """);
-            command.P("$status", patch.Status is { } status ? KomgaEnumNames.Of(status) : m.Status).P("$statusLock", patch.StatusLock ?? m.StatusLock)
+            command.P("$status", patch.Status is { } status ? EnumNames.Of(status) : m.Status).P("$statusLock", patch.StatusLock ?? m.StatusLock)
                 .P("$title", title).P("$titleKey", TextKey.Fold(title)).P("$titleLock", patch.TitleLock ?? m.TitleLock)
                 .P("$titleSort", titleSort).P("$titleSortKey", TextKey.Fold(titleSort)).P("$titleSortLock", patch.TitleSortLock ?? m.TitleSortLock)
                 .P("$summary", patch.Summary ?? m.Summary).P("$summaryLock", patch.SummaryLock ?? m.SummaryLock)
                 .P("$direction", patch.ReadingDirection.IsSet
-                    ? (patch.ReadingDirection.Value is { } direction ? KomgaEnumNames.Of(direction) : null)
+                    ? (patch.ReadingDirection.Value is { } direction ? EnumNames.Of(direction) : null)
                     : (m.ReadingDirection.Length == 0 ? null : m.ReadingDirection))
                 .P("$directionLock", patch.ReadingDirectionLock ?? m.ReadingDirectionLock)
                 .P("$publisher", patch.Publisher ?? m.Publisher).P("$publisherLock", patch.PublisherLock ?? m.PublisherLock)
@@ -54,11 +54,11 @@ public sealed class MetadataRepository(Database database)
             if (patch.SharingLabels.IsSet) MetadataWrites.ReplaceSeriesSet(session, seriesId, MetadataWrites.SeriesSet.SharingLabels, patch.SharingLabels.Value ?? []);
             if (patch.Links.IsSet)
             {
-                MetadataWrites.ReplaceSeriesLinks(session, seriesId, (patch.Links.Value ?? []).Select(l => new WebLinkDto(l.Label!, l.Url!)));
+                MetadataWrites.ReplaceSeriesLinks(session, seriesId, (patch.Links.Value ?? []).Select(l => new WebLink(l.Label!, l.Url!)));
             }
             if (patch.AlternateTitles.IsSet)
             {
-                MetadataWrites.ReplaceAlternateTitles(session, seriesId, (patch.AlternateTitles.Value ?? []).Select(t => new AlternateTitleDto(t.Label!, t.Title!)));
+                MetadataWrites.ReplaceAlternateTitles(session, seriesId, (patch.AlternateTitles.Value ?? []).Select(t => new AlternateTitle(t.Label!, t.Title!)));
             }
             var touch = session.Command("UPDATE series SET last_modified_date = $now WHERE id = $s");
             touch.P("$now", session.Now()).P("$s", seriesId);
@@ -74,10 +74,10 @@ public sealed class MetadataRepository(Database database)
     }
 
     /// <summary>
-    /// Applies a book metadata patch with Komga's semantics (see <see cref="BookMetadataUpdateDto"/>; ISBN keeps digits only).
+    /// Applies a book metadata patch with Komga's semantics (see <see cref="BookMetadataUpdate"/>; ISBN keeps digits only).
     /// A patched number/numberSort is kept on later renumbering. Returns false when the book is not accessible.
     /// </summary>
-    public Task<bool> PatchBookAsync(string bookId, BookMetadataUpdateDto patch, LibraryAccess access, CancellationToken cancellationToken = default)
+    public Task<bool> PatchBookAsync(string bookId, BookMetadataUpdate patch, LibraryAccess access, CancellationToken cancellationToken = default)
     {
         Validate(patch);
         return database.WriteAsync(session =>
@@ -113,12 +113,12 @@ public sealed class MetadataRepository(Database database)
             command.ExecuteNonQuery();
             if (patch.Authors.IsSet)
             {
-                MetadataWrites.ReplaceBookAuthors(session, bookId, (patch.Authors.Value ?? []).Select(a => new AuthorDto(a.Name ?? "", a.Role ?? "")));
+                MetadataWrites.ReplaceBookAuthors(session, bookId, (patch.Authors.Value ?? []).Select(a => new Author(a.Name ?? "", a.Role ?? "")));
             }
             if (patch.Tags.IsSet) MetadataWrites.ReplaceBookTags(session, bookId, patch.Tags.Value ?? []);
             if (patch.Links.IsSet)
             {
-                MetadataWrites.ReplaceBookLinks(session, bookId, (patch.Links.Value ?? []).Select(l => new WebLinkDto(l.Label!, l.Url!)));
+                MetadataWrites.ReplaceBookLinks(session, bookId, (patch.Links.Value ?? []).Select(l => new WebLink(l.Label!, l.Url!)));
             }
             var touch = session.Command("UPDATE book SET last_modified_date = $now WHERE id = $b");
             touch.P("$now", session.Now()).P("$b", bookId);
@@ -130,7 +130,7 @@ public sealed class MetadataRepository(Database database)
         }, cancellationToken);
     }
 
-    private static void Validate(SeriesMetadataUpdateDto patch)
+    private static void Validate(SeriesMetadataUpdate patch)
     {
         if (patch.Title is { } title && string.IsNullOrWhiteSpace(title)) throw new ArgumentException("title must not be blank");
         if (patch.TitleSort is { } sort && string.IsNullOrWhiteSpace(sort)) throw new ArgumentException("titleSort must not be blank");
@@ -142,7 +142,7 @@ public sealed class MetadataRepository(Database database)
             throw new ArgumentException("alternateTitles need a label and a title");
     }
 
-    private static void Validate(BookMetadataUpdateDto patch)
+    private static void Validate(BookMetadataUpdate patch)
     {
         if (patch.Title is { } title && string.IsNullOrWhiteSpace(title)) throw new ArgumentException("title must not be blank");
         if (patch.Number is { } number && string.IsNullOrWhiteSpace(number)) throw new ArgumentException("number must not be blank");
@@ -223,7 +223,7 @@ public sealed class ReferentialRepository(Database database)
     }
 
     /// <summary>Authors (name and role) of the books, optionally filtered by a name fragment and a role, sorted by name</summary>
-    public Task<List<AuthorDto>> AuthorsAsync(string? search, string? role, ReferentialScope scope, LibraryAccess access, CancellationToken cancellationToken = default)
+    public Task<List<Author>> AuthorsAsync(string? search, string? role, ReferentialScope scope, LibraryAccess access, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
@@ -240,11 +240,11 @@ public sealed class ReferentialRepository(Database database)
                 WHERE {string.Join(" AND ", where)} ORDER BY x.name COLLATE NOCASE, x.role LIMIT 10000
                 """);
             p.ApplyTo(command);
-            var list = new List<AuthorDto>();
+            var list = new List<Author>();
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
-                list.Add(new AuthorDto(reader.GetString(0), reader.GetString(1)));
+                list.Add(new Author(reader.GetString(0), reader.GetString(1)));
             }
             return list;
         }, cancellationToken);

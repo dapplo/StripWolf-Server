@@ -1,9 +1,10 @@
+using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Contracts.Komga;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.Extensions.Options;
-using StripWolf.Server.Contracts.Json;
-using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Data;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Security;
@@ -96,18 +97,16 @@ public static class Http
     public static LibraryAccess ById(AuthenticatedUser user) => user.IsAdmin ? user.Access.WithIgnored() : user.Access;
 
     /// <summary>Komga hides file paths from non-admins: series url "", book url = file name, library root ""</summary>
-    public static SeriesDto Restrict(SeriesDto series, AuthenticatedUser user) => user.IsAdmin ? series : series with { Url = "" };
+    public static SeriesDto Restrict(Series series, AuthenticatedUser user) => (user.IsAdmin ? series : series with { Url = "" }).ToDto();
 
-    public static BookDto Restrict(BookDto book, AuthenticatedUser user) => user.IsAdmin ? book : book with { Url = Path.GetFileName(book.Url) };
+    public static BookDto Restrict(Book book, AuthenticatedUser user) => (user.IsAdmin ? book : book with { Url = Path.GetFileName(book.Url) }).ToDto();
 
-    public static LibraryDto Restrict(LibraryDto library, AuthenticatedUser user) =>
-        user.IsAdmin ? library : library with { Root = "", WritePath = library.WritePath is null ? null : "" };
+    public static LibraryDto Restrict(Library library, AuthenticatedUser user) =>
+        (user.IsAdmin ? library : library with { Root = "", WritePath = library.WritePath is null ? null : "" }).ToDto();
 
-    public static KomgaPage<SeriesDto> Restrict(KomgaPage<SeriesDto> page, AuthenticatedUser user) =>
-        user.IsAdmin ? page : page with { Content = page.Content.Select(series => Restrict(series, user)).ToList() };
+    public static KomgaPage<SeriesDto> Restrict(ResultPage<Series> page, AuthenticatedUser user) => page.ToDto(series => Restrict(series, user));
 
-    public static KomgaPage<BookDto> Restrict(KomgaPage<BookDto> page, AuthenticatedUser user) =>
-        user.IsAdmin ? page : page with { Content = page.Content.Select(book => Restrict(book, user)).ToList() };
+    public static KomgaPage<BookDto> Restrict(ResultPage<Book> page, AuthenticatedUser user) => page.ToDto(book => Restrict(book, user));
 
     /// <summary>Komga stores genres, tags and sharing labels lowercased (<c>lowerNotBlank</c>)</summary>
     public static Optional<IReadOnlyList<string>?> Lower(Optional<IReadOnlyList<string>?> values) =>

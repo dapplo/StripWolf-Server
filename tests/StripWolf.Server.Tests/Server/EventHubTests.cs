@@ -1,7 +1,8 @@
+using SseEventNames = StripWolf.Server.Contracts.Komga.SseEventNames;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using StripWolf.Server.Configuration;
-using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Events;
@@ -22,8 +23,8 @@ public sealed class EventHubTests
         public required EventHub Hub { get; init; }
         public required TaskQueue Tasks { get; init; }
         public required ScanProgressTracker Progress { get; init; }
-        public required LibraryDto Comics { get; init; }
-        public required LibraryDto Other { get; init; }
+        public required Library Comics { get; init; }
+        public required Library Other { get; init; }
         public required AuthenticatedUser Admin { get; init; }
         public required AuthenticatedUser Reader { get; init; }
 
@@ -103,7 +104,7 @@ public sealed class EventHubTests
 
         // a later change is "Changed", not "Added"
         s.Db.Clock.Advance(TimeSpan.FromSeconds(1));
-        await s.Db.Metadata.PatchSeriesAsync(gamma.SeriesId, new SeriesMetadataUpdateDto { Title = "Gamma!" }, LibraryAccess.All, Ct);
+        await s.Db.Metadata.PatchSeriesAsync(gamma.SeriesId, new SeriesMetadataUpdate { Title = "Gamma!" }, LibraryAccess.All, Ct);
         await s.Hub.FlushAsync(Ct);
         Assert.Contains(Drain(reader), m => m.Name == SseEventNames.SeriesChanged && Field(m, "seriesId") == gamma.SeriesId);
 

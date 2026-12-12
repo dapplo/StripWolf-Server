@@ -1,4 +1,4 @@
-using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Data.Sql;
 
 namespace StripWolf.Server.Data.Repositories;
@@ -37,13 +37,13 @@ public sealed record ThumbnailRecord(
     int Height,
     DateTime LastModified)
 {
-    public ThumbnailBookDto ToBookDto() => new(Id, OwnerId, Type, Selected, MediaType, FileSize, Width, Height);
+    public BookThumbnail ToBookDto() => new(Id, OwnerId, Type, Selected, MediaType, FileSize, Width, Height);
 
-    public ThumbnailSeriesDto ToSeriesDto() => new(Id, OwnerId, Type, Selected, MediaType, FileSize, Width, Height);
+    public SeriesThumbnail ToSeriesDto() => new(Id, OwnerId, Type, Selected, MediaType, FileSize, Width, Height);
 
-    public ThumbnailReadListDto ToReadListDto() => new(Id, OwnerId, Type, Selected, MediaType, FileSize, Width, Height);
+    public ReadListThumbnail ToReadListDto() => new(Id, OwnerId, Type, Selected, MediaType, FileSize, Width, Height);
 
-    public ThumbnailSeriesCollectionDto ToCollectionDto() => new(Id, OwnerId, Type, Selected, MediaType, FileSize, Width, Height);
+    public CollectionThumbnail ToCollectionDto() => new(Id, OwnerId, Type, Selected, MediaType, FileSize, Width, Height);
 }
 
 /// <summary>A thumbnail to store</summary>

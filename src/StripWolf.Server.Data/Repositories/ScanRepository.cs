@@ -1,4 +1,4 @@
-using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Data.Sql;
 
 namespace StripWolf.Server.Data.Repositories;
@@ -687,11 +687,11 @@ public sealed class ScanRepository(Database database)
                     last_modified_date = $now
                 WHERE series_id = $s
                 """);
-            update.P("$status", l[0] || input.Status is null ? null : KomgaEnumNames.Of(input.Status.Value))
+            update.P("$status", l[0] || input.Status is null ? null : EnumNames.Of(input.Status.Value))
                 .P("$title", title).P("$titleKey", title is null ? null : TextKey.Fold(title))
                 .P("$titleSort", titleSort).P("$titleSortKey", titleSort is null ? null : TextKey.Fold(titleSort))
                 .P("$summary", l[3] ? null : input.Summary)
-                .P("$direction", l[4] || input.ReadingDirection is null ? null : KomgaEnumNames.Of(input.ReadingDirection.Value))
+                .P("$direction", l[4] || input.ReadingDirection is null ? null : EnumNames.Of(input.ReadingDirection.Value))
                 .P("$publisher", l[5] ? null : input.Publisher)
                 .P("$age", l[6] ? null : input.AgeRating)
                 .P("$language", l[7] ? null : input.Language)

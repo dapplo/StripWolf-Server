@@ -1,7 +1,8 @@
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using StripWolf.Server.Configuration;
-using StripWolf.Server.Contracts.Komga.Search;
+using StripWolf.Server.Domain.Search;
+using StripWolf.Server.Endpoints.Search;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Endpoints;
 using StripWolf.Server.Infrastructure;

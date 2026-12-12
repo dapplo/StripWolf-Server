@@ -1,4 +1,4 @@
-using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Core.Library;
 using StripWolf.Server.Scanning;
 
@@ -13,7 +13,7 @@ public sealed class LibraryWriteException(string message, bool conflict = false)
 
 /// <summary>
 /// The only way the server writes into a library. New files go to the library's write folder (<see cref="LibraryRoots.WriteFolder"/>:
-/// its <see cref="LibraryDto.WritePath"/>, else its root when <see cref="LibraryDto.Writable"/>); deleting is allowed there and, in a
+/// its <see cref="Library.WritePath"/>, else its root when <see cref="Library.Writable"/>); deleting is allowed there and, in a
 /// writable library, under its root. Every method refuses a library without such a folder and any path whose canonical form (all
 /// links resolved) is not strictly inside it, and never follows a symbolic link at the final component. Series folders must be
 /// plain folders directly in the write folder: a linked folder is refused even when it points inside it, so the path the scanner
@@ -29,11 +29,11 @@ public static class LibraryFiles
     private const UnixFileMode StoredFileMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
 
     /// <summary>The canonical write folder of a library (<see cref="LibraryRoots.WriteFolder"/>); refuses a library without one</summary>
-    public static string WritableRoot(LibraryDto library) =>
+    public static string WritableRoot(Library library) =>
         Canonical(LibraryRoots.WriteFolder(library) ?? throw new LibraryWriteException("The library is read-only and has no write folder"));
 
     /// <summary>The canonical folders files may be deleted from: the write folder, and the root of a writable library</summary>
-    private static List<string> DeletableRoots(LibraryDto library)
+    private static List<string> DeletableRoots(Library library)
     {
         var roots = new List<string> { WritableRoot(library) };
         if (library.Writable && !string.IsNullOrEmpty(library.WritePath))
@@ -65,7 +65,7 @@ public static class LibraryFiles
     /// The folder of a converted CBZ: <paramref name="relativeFolder"/> (the original's folder relative to its library folder, "" for
     /// the top, '/' separated) inside <see cref="LibraryRoots.ConvertedFolderName"/> of the write folder, created when missing
     /// </summary>
-    public static string EnsureConvertedFolder(LibraryDto library, string relativeFolder) =>
+    public static string EnsureConvertedFolder(Library library, string relativeFolder) =>
         EnsurePlainFolders(WritableRoot(library), [LibraryRoots.ConvertedFolderName, .. Components(relativeFolder)]);
 
     /// <summary>
@@ -73,7 +73,7 @@ public static class LibraryFiles
     /// of the root in a sub-folder keeps its place, so the scanner sees it as part of that series), or null/empty for the write
     /// folder itself. Every component must be a plain folder (no link) whose canonical path is its lexical one.
     /// </summary>
-    public static string EnsureSeriesFolder(LibraryDto library, string? folderPath)
+    public static string EnsureSeriesFolder(Library library, string? folderPath)
     {
         var root = WritableRoot(library);
         return string.IsNullOrEmpty(folderPath) ? root : EnsurePlainFolders(root, Components(folderPath));
@@ -118,7 +118,7 @@ public static class LibraryFiles
     /// <summary>
     /// The full path of a file in a folder of the library, checked: a single component name, inside the root, not a link.
     /// </summary>
-    public static string ResolveFile(LibraryDto library, string folder, string fileName)
+    public static string ResolveFile(Library library, string folder, string fileName)
     {
         var root = WritableRoot(library);
         CheckSingleComponent(fileName);
@@ -137,7 +137,7 @@ public static class LibraryFiles
     /// volume), then one atomic rename. Without <paramref name="overwrite"/> an existing target is never replaced
     /// (<see cref="LibraryWriteException.Conflict"/>); with it, readers of the old file keep their open handle.
     /// </summary>
-    public static void MoveInto(LibraryDto library, string source, string target, bool overwrite)
+    public static void MoveInto(Library library, string source, string target, bool overwrite)
     {
         var root = WritableRoot(library);
         var folder = Path.GetDirectoryName(target) ?? throw new LibraryWriteException("Invalid target");
@@ -179,7 +179,7 @@ public static class LibraryFiles
     }
 
     /// <summary>Deletes a book file in the write folder, or under the root of a writable library (not a link, inside the folder)</summary>
-    public static void Delete(LibraryDto library, string path)
+    public static void Delete(Library library, string path)
     {
         CheckDeletable(library, path);
         if (new FileInfo(path).LinkTarget is not null)
@@ -190,7 +190,7 @@ public static class LibraryFiles
     }
 
     /// <summary>True when <see cref="Delete"/> would accept the path (a file in the write folder, or under a writable root)</summary>
-    public static bool CanDelete(LibraryDto library, string path)
+    public static bool CanDelete(Library library, string path)
     {
         try
         {
@@ -203,7 +203,7 @@ public static class LibraryFiles
         }
     }
 
-    private static string CheckDeletable(LibraryDto library, string path)
+    private static string CheckDeletable(Library library, string path)
     {
         LibraryWriteException? refused = null;
         foreach (var root in DeletableRoots(library))
@@ -222,7 +222,7 @@ public static class LibraryFiles
     }
 
     /// <summary>Removes a folder of the write folder (or of a writable root) when it is empty (never the folder itself); false when it stays</summary>
-    public static bool DeleteFolderIfEmpty(LibraryDto library, string folder)
+    public static bool DeleteFolderIfEmpty(Library library, string folder)
     {
         if (!Directory.Exists(folder) || new FileInfo(folder).LinkTarget is not null)
         {

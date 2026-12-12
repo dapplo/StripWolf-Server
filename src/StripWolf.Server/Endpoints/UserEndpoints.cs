@@ -1,5 +1,7 @@
-using System.Reflection;
+using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
+using System.Reflection;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Events;
 using StripWolf.Server.Infrastructure;
@@ -22,7 +24,7 @@ public static class UserEndpoints
         {
             var email = context.Request.Headers["X-Komga-Email"].ToString();
             var password = context.Request.Headers["X-Komga-Password"].ToString();
-            return TypedResults.Ok(await administration.ClaimAsync(email, password, context.RequestAborted));
+            return TypedResults.Ok((await administration.ClaimAsync(email, password, context.RequestAborted)).ToDto());
         }).AllowAnonymous();
 
         app.MapGet("/api/v1/actuator/info", () => TypedResults.Ok(new ActuatorInfoDto(new BuildInfoDto(Version))))
@@ -38,7 +40,7 @@ public static class UserEndpoints
                 var (value, token) = sessions.Issue(user.Record, rememberMe);
                 SessionCookie.Append(context, value, token);
             }
-            return TypedResults.Ok(user.User);
+            return TypedResults.Ok(user.User.ToDto());
         });
 
         app.MapPost("/api/logout", Logout);
@@ -68,11 +70,11 @@ public static class UserEndpoints
         });
 
         app.MapGet("/api/v2/users/me/api-keys", async (HttpContext context, UserRepository users) =>
-            TypedResults.Ok(await users.ListApiKeysAsync(context.CurrentUser().Id, context.RequestAborted)));
+            TypedResults.Ok((await users.ListApiKeysAsync(context.CurrentUser().Id, context.RequestAborted)).ToDto(key => key.ToDto())));
 
         app.MapPost("/api/v2/users/me/api-keys", async (HttpContext context, UserRepository users, ApiKeyService apiKeys) =>
         {
-            var request = await Http.ReadJsonAsync<ApiKeyRequestDto>(context);
+            var request = (await Http.ReadJsonAsync<ApiKeyRequestDto>(context)).ToDomain();
             var comment = request.Comment?.Trim() ?? "";
             if (comment.Length is 0 or > 255)
             {
@@ -86,7 +88,7 @@ public static class UserEndpoints
                 compression.Mode = Microsoft.AspNetCore.Http.Features.HttpsCompressionMode.DoNotCompress;
             }
             context.Response.Headers.CacheControl = "no-store";
-            return TypedResults.Ok(created with { Key = key });
+            return TypedResults.Ok((created with { Key = key }).ToDto());
         });
 
         app.MapDelete("/api/v2/users/me/api-keys/{keyId}", async (string keyId, HttpContext context, UserRepository users, EventHub events) =>
@@ -101,19 +103,19 @@ public static class UserEndpoints
         });
 
         var admin = app.MapGroup("/api/v2/users").RequireAuthorization(Composition.Policies.Admin);
-        admin.MapGet("", async (UserRepository users, CancellationToken ct) => TypedResults.Ok(await users.ListAsync(ct)));
+        admin.MapGet("", async (UserRepository users, CancellationToken ct) => TypedResults.Ok((await users.ListAsync(ct)).ToDto(user => user.ToDto())));
 
         admin.MapPost("", async (HttpContext context, UserAdministration administration) =>
         {
-            var creation = await Http.ReadJsonAsync<UserCreationDto>(context);
+            var creation = (await Http.ReadJsonAsync<UserCreationDto>(context)).ToDomain();
             var user = await administration.CreateAsync(creation, context.RequestAborted);
-            return TypedResults.Created($"/api/v2/users/{user.Id}", user);
+            return TypedResults.Created($"/api/v2/users/{user.Id}", user.ToDto());
         });
 
         admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, UserRepository users, SyncRepository sync, EventHub events) =>
         {
             NotSelf(context, id);
-            var update = await Http.ReadJsonAsync<UserUpdateDto>(context);
+            var update = (await Http.ReadJsonAsync<UserUpdateDto>(context)).ToDomain();
             if (await users.UpdateAsync(id, update, context.RequestAborted) is null)
             {
                 throw ApiException.NotFound();

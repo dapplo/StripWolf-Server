@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 using StripWolf.Server.Configuration;
-using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Infrastructure;
 
@@ -39,7 +39,7 @@ public sealed partial class UserAdministration(
     }
 
     /// <summary><c>POST /api/v1/claim</c>: creates the first admin, only while there is no user</summary>
-    public async Task<UserDto> ClaimAsync(string? email, string? password, CancellationToken cancellationToken)
+    public async Task<User> ClaimAsync(string? email, string? password, CancellationToken cancellationToken)
     {
         var validEmail = ValidateEmail(email);
         ValidatePassword(password);
@@ -50,7 +50,7 @@ public sealed partial class UserAdministration(
             {
                 throw ApiException.BadRequest("This server has already been claimed");
             }
-            var user = await users.CreateAsync(new UserCreationDto { Email = validEmail, Roles = AllRoles }, passwords.Hash(password!), cancellationToken);
+            var user = await users.CreateAsync(new UserCreation { Email = validEmail, Roles = AllRoles }, passwords.Hash(password!), cancellationToken);
             logger.LogInformation("The server was claimed by {Email}", validEmail);
             return user;
         }
@@ -85,7 +85,7 @@ public sealed partial class UserAdministration(
         }
     }
 
-    public async Task<UserDto> CreateAsync(UserCreationDto creation, CancellationToken cancellationToken)
+    public async Task<User> CreateAsync(UserCreation creation, CancellationToken cancellationToken)
     {
         var email = ValidateEmail(creation.Email);
         ValidatePassword(creation.Password);

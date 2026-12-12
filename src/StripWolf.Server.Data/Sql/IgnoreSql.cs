@@ -1,4 +1,4 @@
-using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Domain;
 
 namespace StripWolf.Server.Data.Sql;
 

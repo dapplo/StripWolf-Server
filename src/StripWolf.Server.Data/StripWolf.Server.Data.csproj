@@ -11,7 +11,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\StripWolf.Server.Contracts\StripWolf.Server.Contracts.csproj" />
+    <ProjectReference Include="..\StripWolf.Server.Domain\StripWolf.Server.Domain.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,5 +1,5 @@
 using StripWolf.Server.Configuration;
-using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Infrastructure;

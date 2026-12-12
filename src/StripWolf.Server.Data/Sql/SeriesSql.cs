@@ -1,9 +1,9 @@
 using Microsoft.Data.Sqlite;
-using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 
 namespace StripWolf.Server.Data.Sql;
 
-/// <summary>Reads <see cref="SeriesDto"/>s: one row query plus one query for all child lists of the page</summary>
+/// <summary>Reads <see cref="Series"/>s: one row query plus one query for all child lists of the page</summary>
 internal static class SeriesSql
 {
     /// <summary>Columns in the order <see cref="Map"/> reads them</summary>
@@ -31,12 +31,12 @@ internal static class SeriesSql
         LEFT JOIN read_progress_series rs ON rs.series_id = s.id AND rs.user_id = {userParam}
         """;
 
-    public static SeriesDto Map(SqliteDataReader r)
+    public static Series Map(SqliteDataReader r)
     {
         var bookCount = r.Int(7);
         var read = r.Int(40);
         var inProgress = r.Int(41);
-        return new SeriesDto
+        return new Series
         {
             Id = r.GetString(0),
             LibraryId = r.GetString(1),
@@ -52,7 +52,7 @@ internal static class SeriesSql
             Oneshot = r.Bool(8),
             ThumbnailId = r.FieldCount > 42 ? r.StrOrNull(42) : null,
             Deleted = !r.IsDBNull(9),
-            Metadata = new SeriesMetadataDto
+            Metadata = new SeriesMetadata
             {
                 Status = r.GetString(10),
                 StatusLock = r.Bool(11),
@@ -80,7 +80,7 @@ internal static class SeriesSql
                 Created = r.Time(33),
                 LastModified = r.Time(34),
             },
-            BooksMetadata = new BookMetadataAggregationDto
+            BooksMetadata = new BookMetadataAggregation
             {
                 ReleaseDate = r.DateOrNull(35),
                 Summary = r.GetString(36),
@@ -104,9 +104,9 @@ internal static class SeriesSql
         """;
 
     /// <summary>Reads the rows of <paramref name="command"/> and fills in their child lists with one more query</summary>
-    public static List<SeriesDto> ReadAll(DbSession session, SqliteCommand command)
+    public static List<Series> ReadAll(DbSession session, SqliteCommand command)
     {
-        var list = new List<SeriesDto>();
+        var list = new List<Series>();
         using (var reader = command.ExecuteReader())
         {
             while (reader.Read())
@@ -117,7 +117,7 @@ internal static class SeriesSql
         return FillChildren(session, list);
     }
 
-    public static List<SeriesDto> FillChildren(DbSession session, List<SeriesDto> list)
+    public static List<Series> FillChildren(DbSession session, List<Series> list)
     {
         if (list.Count == 0)
         {
@@ -140,9 +140,9 @@ internal static class SeriesSql
                     case 0: c.Genres.Add(reader.GetString(2)); break;
                     case 1: c.Tags.Add(reader.GetString(2)); break;
                     case 2: c.SharingLabels.Add(reader.GetString(2)); break;
-                    case 3: c.Links.Add(new WebLinkDto(reader.GetString(2), reader.GetString(3))); break;
-                    case 4: c.AlternateTitles.Add(new AlternateTitleDto(reader.GetString(2), reader.GetString(3))); break;
-                    case 5: c.Authors.Add(new AuthorDto(reader.GetString(2), reader.GetString(3))); break;
+                    case 3: c.Links.Add(new WebLink(reader.GetString(2), reader.GetString(3))); break;
+                    case 4: c.AlternateTitles.Add(new AlternateTitle(reader.GetString(2), reader.GetString(3))); break;
+                    case 5: c.Authors.Add(new Author(reader.GetString(2), reader.GetString(3))); break;
                     case 6: c.BookTags.Add(reader.GetString(2)); break;
                 }
             }
@@ -174,9 +174,9 @@ internal static class SeriesSql
         public List<string> Genres { get; } = [];
         public List<string> Tags { get; } = [];
         public List<string> SharingLabels { get; } = [];
-        public List<WebLinkDto> Links { get; } = [];
-        public List<AlternateTitleDto> AlternateTitles { get; } = [];
-        public List<AuthorDto> Authors { get; } = [];
+        public List<WebLink> Links { get; } = [];
+        public List<AlternateTitle> AlternateTitles { get; } = [];
+        public List<Author> Authors { get; } = [];
         public List<string> BookTags { get; } = [];
     }
 }

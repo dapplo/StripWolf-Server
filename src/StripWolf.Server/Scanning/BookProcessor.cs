@@ -1,5 +1,5 @@
 using StripWolf.Server.Configuration;
-using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Core.Analysis;
 using StripWolf.Server.Core.Archives;
 using StripWolf.Server.Core.Epub;
@@ -44,7 +44,7 @@ public sealed class BookProcessor(
     /// sequential read that leaves the file in the page cache for the analysis and the cover, instead of a second pass over the
     /// library later. The series aggregates are not refreshed; the caller does that once per series.
     /// </summary>
-    public async Task<BookProcessResult> ProcessAsync(BookFileInfo book, LibraryDto library, CancellationToken cancellationToken, bool hash = false)
+    public async Task<BookProcessResult> ProcessAsync(BookFileInfo book, Library library, CancellationToken cancellationToken, bool hash = false)
     {
         var path = LibraryRoots.ResolveBookPath(book.Url, library);
         BookAnalysis analysis;
@@ -170,7 +170,7 @@ public sealed class BookProcessor(
     }
 
     /// <summary>Applies a book's ComicInfo (book metadata and read lists, per the library's import flags)</summary>
-    public async Task ApplyBookMetadataAsync(string bookId, ComicInfo comicInfo, LibraryDto library, CancellationToken cancellationToken, bool refreshSeries = true)
+    public async Task ApplyBookMetadataAsync(string bookId, ComicInfo comicInfo, Library library, CancellationToken cancellationToken, bool refreshSeries = true)
     {
         if (library.ImportComicInfoBook)
         {
@@ -190,7 +190,7 @@ public sealed class BookProcessor(
     /// Metadata refresh of an analyzed book: applies ComicInfo's page information to the stored pages and regenerates the cover
     /// when the FrontCover page changed (per the library's ComicInfo book import flag)
     /// </summary>
-    public async Task RefreshPagesAsync(string bookId, string path, ComicInfo comicInfo, LibraryDto library, CancellationToken cancellationToken)
+    public async Task RefreshPagesAsync(string bookId, string path, ComicInfo comicInfo, Library library, CancellationToken cancellationToken)
     {
         if (!library.ImportComicInfoBook || await books.GetPageInfosAsync(bookId, LibraryAccess.System, cancellationToken) is not { Count: > 0 } pages)
         {
@@ -222,7 +222,7 @@ public sealed class BookProcessor(
     }
 
     /// <summary>Computes and stores the XXH128 hash of a book file</summary>
-    public async Task HashAsync(BookFileInfo book, LibraryDto library, CancellationToken cancellationToken)
+    public async Task HashAsync(BookFileInfo book, Library library, CancellationToken cancellationToken)
     {
         if (LibraryRoots.ResolveBookPath(book.Url, library) is { } path)
         {

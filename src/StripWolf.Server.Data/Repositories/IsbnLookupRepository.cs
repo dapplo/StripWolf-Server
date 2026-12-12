@@ -1,5 +1,5 @@
 using System.Globalization;
-using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Data.Sql;
 
 namespace StripWolf.Server.Data.Repositories;
@@ -61,11 +61,11 @@ public sealed record IsbnMetadataInput
     public DateOnly? ReleaseDate { get; init; }
     public string? Summary { get; init; }
     public string? Language { get; init; }
-    public IReadOnlyList<AuthorDto> Authors { get; init; } = [];
+    public IReadOnlyList<Author> Authors { get; init; } = [];
 
     /// <summary>The catalogue each value came from, by field name (<see cref="IsbnLookupFields"/>), recorded with the filled fields</summary>
     public IReadOnlyDictionary<string, string> FieldSources { get; init; } = new Dictionary<string, string>();
-    public IReadOnlyList<WebLinkDto> Links { get; init; } = [];
+    public IReadOnlyList<WebLink> Links { get; init; } = [];
 }
 
 /// <summary>
@@ -349,7 +349,7 @@ public sealed class IsbnLookupRepository(Database database)
         end.Length >= 3 && text.Length > end.Length && text.EndsWith(end, StringComparison.Ordinal) && !char.IsLetterOrDigit(text[^(end.Length + 1)]);
 
     /// <summary>Appends the links whose URL the book does not have yet; true when one was added</summary>
-    private static bool AddLinks(DbSession session, string bookId, IReadOnlyList<WebLinkDto> links)
+    private static bool AddLinks(DbSession session, string bookId, IReadOnlyList<WebLink> links)
     {
         var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var position = 0;

@@ -1,4 +1,4 @@
-using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Infrastructure;
 
 namespace StripWolf.Server.Scanning;
@@ -345,7 +345,7 @@ public sealed class ScanProgress
     }
 
     /// <summary>The progress now, with speed and ETA</summary>
-    public ScanProgressDto Snapshot()
+    public ScanProgressInfo Snapshot()
     {
         var now = _clock.GetTimestamp();
         var (conversionsElapsed, perBook, conversionsEta, conversion) = ConversionTimes(now);
@@ -378,7 +378,7 @@ public sealed class ScanProgress
         }
         var throttle = _throttle;
         var elapsed = _clock.GetElapsedTime(_startTimestamp, end != 0 ? end : now);
-        return new ScanProgressDto(
+        return new ScanProgressInfo(
             LibraryId, Kind, phase, running,
             Volatile.Read(ref _filesFound), Volatile.Read(ref _filesCompared),
             total >= 0 ? total : null, done,

@@ -1,6 +1,5 @@
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Contracts.Komga.Search;
-using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Domain;
+using StripWolf.Server.Domain.Search;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 
@@ -50,9 +49,9 @@ public sealed class AccessTests
         Assert.Equal(ReadProgressOutcome.NotFound, (await db.Progress.UpdateAsync(user.Id, hiddenBook, new ReadProgressUpdate(1, null), access, Ct)).Outcome);
         Assert.False(await db.Progress.MarkSeriesReadAsync(user.Id, hidden.SeriesId, access, Ct));
         Assert.False(await db.Progress.DeleteAsync(user.Id, hiddenBook, access, Ct));
-        Assert.False(await db.Metadata.PatchSeriesAsync(hidden.SeriesId, new SeriesMetadataUpdateDto { Title = "x" }, access, Ct));
-        Assert.False(await db.Metadata.PatchBookAsync(hiddenBook, new BookMetadataUpdateDto { Title = "x" }, access, Ct));
-        var batch = await db.Progress.ApplyBatchAsync(user.Id, [new ReadProgressBatchItemDto(hiddenBook, 1, null, DateTime.UtcNow)], access, Ct);
+        Assert.False(await db.Metadata.PatchSeriesAsync(hidden.SeriesId, new SeriesMetadataUpdate { Title = "x" }, access, Ct));
+        Assert.False(await db.Metadata.PatchBookAsync(hiddenBook, new BookMetadataUpdate { Title = "x" }, access, Ct));
+        var batch = await db.Progress.ApplyBatchAsync(user.Id, [new ReadProgressBatchItem(hiddenBook, 1, null, DateTime.UtcNow)], access, Ct);
         Assert.Equal(ReadProgressBatchStatus.NotFound, batch.Results[0].Status);
 
         // referential data does not leak
@@ -128,9 +127,9 @@ public sealed class AccessTests
         var secret = await db.AddLibraryAsync("Secret");
         var a = await db.AddSeriesAsync(open, "A", 2, "1");
         var b = await db.AddSeriesAsync(secret, "B", 2, "1");
-        var collection = await db.Collections.CreateAsync(new CollectionCreationDto { Name = "Both", SeriesIds = [a.SeriesId, b.SeriesId] }, Ct);
-        var onlySecret = await db.Collections.CreateAsync(new CollectionCreationDto { Name = "Secret only", SeriesIds = [b.SeriesId] }, Ct);
-        var readList = await db.ReadLists.CreateAsync(new ReadListCreationDto { Name = "Both", BookIds = [a.BooksAdded[0], b.BooksAdded[0]] }, Ct);
+        var collection = await db.Collections.CreateAsync(new CollectionCreation { Name = "Both", SeriesIds = [a.SeriesId, b.SeriesId] }, Ct);
+        var onlySecret = await db.Collections.CreateAsync(new CollectionCreation { Name = "Secret only", SeriesIds = [b.SeriesId] }, Ct);
+        var readList = await db.ReadLists.CreateAsync(new ReadListCreation { Name = "Both", BookIds = [a.BooksAdded[0], b.BooksAdded[0]] }, Ct);
         var access = LibraryAccess.Only([open.Id]);
 
         var seen = await db.Collections.GetAsync(collection.Id, access, Ct);

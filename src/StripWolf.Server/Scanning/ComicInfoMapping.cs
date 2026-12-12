@@ -1,5 +1,5 @@
 using System.Text.RegularExpressions;
-using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Core.Metadata;
 using StripWolf.Server.Data.Repositories;
 
@@ -25,7 +25,7 @@ public static partial class ComicInfoMapping
     /// <summary>Book metadata: title, summary, number, numberSort, release date, authors by role, tags (lower case), links from Web, ISBN from GTIN</summary>
     public static BookMetadataInput ToBookMetadata(ComicInfo info)
     {
-        var authors = new List<AuthorDto>();
+        var authors = new List<Author>();
         AddAuthors(authors, info.Writer, "writer");
         AddAuthors(authors, info.Penciller, "penciller");
         AddAuthors(authors, info.Inker, "inker");
@@ -35,7 +35,7 @@ public static partial class ComicInfoMapping
         AddAuthors(authors, info.Editor, "editor");
         AddAuthors(authors, info.Translator, "translator");
 
-        var links = new List<WebLinkDto>();
+        var links = new List<WebLink>();
         if (!string.IsNullOrWhiteSpace(info.Web))
         {
             foreach (var part in info.Web.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -43,7 +43,7 @@ public static partial class ComicInfoMapping
                 // Only http(s): a javascript: or data: link would end up as a clickable link in a client
                 if (Uri.TryCreate(part, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) && links.Count < 50)
                 {
-                    links.Add(new WebLinkDto(uri.Host, uri.ToString()));
+                    links.Add(new WebLink(uri.Host, uri.ToString()));
                 }
             }
         }
@@ -282,11 +282,11 @@ public static partial class ComicInfoMapping
     /// <summary>Validates an ISBN-10 or ISBN-13 (hyphens and spaces allowed) and returns it as ISBN-13 digits, like Apache's ISBNValidator</summary>
     public static string? ValidateIsbn(string? code) => Core.Metadata.Isbn.Normalize(code);
 
-    private static void AddAuthors(List<AuthorDto> authors, string? value, string role)
+    private static void AddAuthors(List<Author> authors, string? value, string role)
     {
         foreach (var name in ComicInfo.SplitList(value))
         {
-            authors.Add(new AuthorDto(name, role));
+            authors.Add(new Author(name, role));
         }
     }
 

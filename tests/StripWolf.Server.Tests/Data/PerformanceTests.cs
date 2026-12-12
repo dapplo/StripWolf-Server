@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using StripWolf.Server.Contracts.Komga.Search;
+using StripWolf.Server.Domain.Search;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Data.Sql;

@@ -29,7 +29,7 @@ public sealed class LibraryRoots(StripWolfOptions options, ServerPaths paths, Li
         ValidateFolderAsync(root, "root", exceptLibraryId, null, cancellationToken, writable);
 
     /// <summary>
-    /// The canonical write folder of a library (<see cref="Contracts.Komga.LibraryDto.WritePath"/>), or a 400 with the reason: the rules
+    /// The canonical write folder of a library (<see cref="Domain.Library.WritePath"/>), or a 400 with the reason: the rules
     /// of a writable root (created when its parent exists, the server must be able to write there), and it must not overlap the
     /// library's own root, nor any other library's root or write folder
     /// </summary>
@@ -152,13 +152,13 @@ public sealed class LibraryRoots(StripWolfOptions options, ServerPaths paths, Li
 
     /// <summary>
     /// The folder uploads and converted CBZs of a library go to (as configured, not canonical): its write folder
-    /// (<see cref="Contracts.Komga.LibraryDto.WritePath"/>), else its root when the library is writable; null when it has neither
+    /// (<see cref="Domain.Library.WritePath"/>), else its root when the library is writable; null when it has neither
     /// </summary>
-    public static string? WriteFolder(Contracts.Komga.LibraryDto library) =>
+    public static string? WriteFolder(Domain.Library library) =>
         !string.IsNullOrEmpty(library.WritePath) ? library.WritePath : library.Writable ? library.Root : null;
 
     /// <summary>The canonical path of a book file if it is still inside its library's root or write folder, otherwise null</summary>
-    public static string? ResolveBookPath(string bookUrl, Contracts.Komga.LibraryDto library) =>
+    public static string? ResolveBookPath(string bookUrl, Domain.Library library) =>
         ResolveBookPath(bookUrl, library.Root) ?? (string.IsNullOrEmpty(library.WritePath) ? null : ResolveBookPath(bookUrl, library.WritePath));
 
     /// <summary>The canonical path of a book file if it is still inside the folder <paramref name="libraryRoot"/>, otherwise null</summary>

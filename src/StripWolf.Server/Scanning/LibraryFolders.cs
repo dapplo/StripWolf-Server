@@ -1,10 +1,10 @@
-using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Core.Library;
 
 namespace StripWolf.Server.Scanning;
 
 /// <summary>
-/// The two folders of a library for the scanner: its root and its write folder (<see cref="LibraryDto.WritePath"/>), both canonical.
+/// The two folders of a library for the scanner: its root and its write folder (<see cref="Library.WritePath"/>), both canonical.
 /// The write folder is an extension of the root: a folder there with the same relative path as a folder of the root is the same
 /// series. Its series urls are therefore the root's paths (a series only in the write folder has a url whose folder does not exist
 /// under the root), while its books keep their real paths.
@@ -31,7 +31,7 @@ public sealed class LibraryFolders
     public bool WriteAvailable { get; }
 
     /// <summary>The folders of a library</summary>
-    public static LibraryFolders Of(LibraryDto library)
+    public static LibraryFolders Of(Library library)
     {
         var root = PathSafety.GetCanonicalPath(library.Root);
         if (string.IsNullOrEmpty(library.WritePath))

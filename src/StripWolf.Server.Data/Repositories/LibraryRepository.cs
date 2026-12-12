@@ -1,8 +1,6 @@
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
-using StripWolf.Server.Contracts.Json;
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Data.Sql;
 
 namespace StripWolf.Server.Data.Repositories;
@@ -21,12 +19,12 @@ public sealed class LibraryRepository(Database database)
         """;
 
     /// <summary>The libraries the caller can see, sorted by name. Remember Komga hides <c>root</c> from non-admins.</summary>
-    public Task<List<LibraryDto>> ListAsync(LibraryAccess access, CancellationToken cancellationToken = default)
+    public Task<List<Library>> ListAsync(LibraryAccess access, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
             var command = session.Command($"SELECT {Columns} FROM library ORDER BY name COLLATE NOCASE, id");
-            var list = new List<LibraryDto>();
+            var list = new List<Library>();
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
@@ -41,13 +39,13 @@ public sealed class LibraryRepository(Database database)
     }
 
     /// <summary>One library, null when unknown or not visible</summary>
-    public Task<LibraryDto?> GetAsync(string libraryId, LibraryAccess access, CancellationToken cancellationToken = default)
+    public Task<Library?> GetAsync(string libraryId, LibraryAccess access, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session => access.CanSeeLibrary(libraryId) ? Get(session, libraryId) : null, cancellationToken);
     }
 
     /// <summary>Creates a library (the host validates name/root and checks for overlapping roots)</summary>
-    public Task<LibraryDto> CreateAsync(LibraryCreationDto creation, CancellationToken cancellationToken = default)
+    public Task<Library> CreateAsync(LibraryCreation creation, CancellationToken cancellationToken = default)
     {
         return database.WriteAsync(session =>
         {
@@ -66,22 +64,22 @@ public sealed class LibraryRepository(Database database)
             command.P("$id", id).P("$name", c.Name).P("$root", c.Root)
                 .P("$a1", c.ImportComicInfoBook).P("$a2", c.ImportComicInfoSeries).P("$a3", c.ImportComicInfoCollection).P("$a4", c.ImportComicInfoReadList)
                 .P("$a5", c.ImportComicInfoSeriesAppendVolume).P("$a6", c.ImportEpubBook).P("$a7", c.ImportEpubSeries).P("$a8", c.ImportMylarSeries)
-                .P("$a9", c.ImportLocalArtwork).P("$a10", c.ImportBarcodeIsbn).P("$a11", c.ScanForceModifiedTime).P("$interval", KomgaEnumNames.Of(c.ScanInterval))
+                .P("$a9", c.ImportLocalArtwork).P("$a10", c.ImportBarcodeIsbn).P("$a11", c.ScanForceModifiedTime).P("$interval", EnumNames.Of(c.ScanInterval))
                 .P("$a12", c.ScanOnStartup).P("$a13", c.ScanCbx).P("$a14", c.ScanPdf).P("$a15", c.ScanEpub)
-                .P("$exclusions", JsonSerializer.Serialize(c.ScanDirectoryExclusions, KomgaJsonContext.Default.IReadOnlyListString))
-                .P("$a16", c.RepairExtensions).P("$a17", c.ConvertToCbz ?? false).P("$a18", c.EmptyTrashAfterScan).P("$cover", KomgaEnumNames.Of(c.SeriesCover))
+                .P("$exclusions", JsonSerializer.Serialize(c.ScanDirectoryExclusions, DataJsonContext.Default.IReadOnlyListString))
+                .P("$a16", c.RepairExtensions).P("$a17", c.ConvertToCbz ?? false).P("$a18", c.EmptyTrashAfterScan).P("$cover", EnumNames.Of(c.SeriesCover))
                 .P("$a19", c.HashFiles).P("$a20", c.HashPages).P("$a21", c.HashKoreader).P("$a22", c.AnalyzeDimensions).P("$oneshots", c.OneshotsDirectory)
                 .P("$writable", c.Writable).P("$target", c.WritePath).P("$text", c.ConvertTextBooks).P("$includeText", c.IncludeTextBooks)
                 .P("$solid", c.ConvertSolidArchives).P("$watch", c.WatchForChanges).P("$settle", c.WatchSettleSeconds)
                 .P("$lookup", c.LookupIsbnMetadata).P("$ocr", c.ImportOcrIsbn)
-                .P("$languages", JsonSerializer.Serialize(c.NamingLanguages, KomgaJsonContext.Default.IReadOnlyListString)).P("$now", now);
+                .P("$languages", JsonSerializer.Serialize(c.NamingLanguages, DataJsonContext.Default.IReadOnlyListString)).P("$now", now);
             command.ExecuteNonQuery();
             return Get(session, id)!;
         }, cancellationToken);
     }
 
     /// <summary>Applies a PATCH (null/absent fields kept); null when the library does not exist</summary>
-    public Task<LibraryDto?> UpdateAsync(string libraryId, LibraryUpdateDto update, CancellationToken cancellationToken = default)
+    public Task<Library?> UpdateAsync(string libraryId, LibraryUpdate update, CancellationToken cancellationToken = default)
     {
         return database.WriteAsync(session =>
         {
@@ -148,15 +146,15 @@ public sealed class LibraryRepository(Database database)
             command.P("$id", libraryId).P("$name", c.Name).P("$root", c.Root)
                 .P("$a1", c.ImportComicInfoBook).P("$a2", c.ImportComicInfoSeries).P("$a3", c.ImportComicInfoCollection).P("$a4", c.ImportComicInfoReadList)
                 .P("$a5", c.ImportComicInfoSeriesAppendVolume).P("$a6", c.ImportEpubBook).P("$a7", c.ImportEpubSeries).P("$a8", c.ImportMylarSeries)
-                .P("$a9", c.ImportLocalArtwork).P("$a10", c.ImportBarcodeIsbn).P("$a11", c.ScanForceModifiedTime).P("$interval", KomgaEnumNames.Of(c.ScanInterval))
+                .P("$a9", c.ImportLocalArtwork).P("$a10", c.ImportBarcodeIsbn).P("$a11", c.ScanForceModifiedTime).P("$interval", EnumNames.Of(c.ScanInterval))
                 .P("$a12", c.ScanOnStartup).P("$a13", c.ScanCbx).P("$a14", c.ScanPdf).P("$a15", c.ScanEpub)
-                .P("$exclusions", JsonSerializer.Serialize(c.ScanDirectoryExclusions, KomgaJsonContext.Default.IReadOnlyListString))
-                .P("$a16", c.RepairExtensions).P("$a17", c.ConvertToCbz).P("$a18", c.EmptyTrashAfterScan).P("$cover", KomgaEnumNames.Of(c.SeriesCover))
+                .P("$exclusions", JsonSerializer.Serialize(c.ScanDirectoryExclusions, DataJsonContext.Default.IReadOnlyListString))
+                .P("$a16", c.RepairExtensions).P("$a17", c.ConvertToCbz).P("$a18", c.EmptyTrashAfterScan).P("$cover", EnumNames.Of(c.SeriesCover))
                 .P("$a19", c.HashFiles).P("$a20", c.HashPages).P("$a21", c.HashKoreader).P("$a22", c.AnalyzeDimensions).P("$oneshots", c.OneshotsDirectory)
                 .P("$writable", c.Writable).P("$target", c.WritePath).P("$text", c.ConvertTextBooks).P("$includeText", c.IncludeTextBooks)
                 .P("$solid", c.ConvertSolidArchives).P("$watch", c.WatchForChanges).P("$settle", c.WatchSettleSeconds)
                 .P("$lookup", c.LookupIsbnMetadata).P("$ocr", c.ImportOcrIsbn)
-                .P("$languages", JsonSerializer.Serialize(c.NamingLanguages, KomgaJsonContext.Default.IReadOnlyListString)).P("$now", session.Now());
+                .P("$languages", JsonSerializer.Serialize(c.NamingLanguages, DataJsonContext.Default.IReadOnlyListString)).P("$now", session.Now());
             command.ExecuteNonQuery();
             if (merged.IncludeTextBooks != l.IncludeTextBooks)
             {
@@ -225,7 +223,7 @@ public sealed class LibraryRepository(Database database)
     /// queries (books with their media and the caller's progress, series); no file is touched. <paramref name="withDiskSize"/> (admins)
     /// adds the size of every known file of the library, hidden ones included.
     /// </summary>
-    public Task<List<LibraryStatsDto>> StatsAsync(string userId, LibraryAccess access, bool withDiskSize, CancellationToken cancellationToken = default)
+    public Task<List<LibraryStats>> StatsAsync(string userId, LibraryAccess access, bool withDiskSize, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
@@ -273,7 +271,7 @@ public sealed class LibraryRepository(Database database)
                     series[reader.GetString(0)] = reader.Int(1);
                 }
             }
-            var list = new List<LibraryStatsDto>();
+            var list = new List<LibraryStats>();
             var libraries = session.Command("SELECT id, last_scan_date FROM library ORDER BY name COLLATE NOCASE, id");
             using (var reader = libraries.ExecuteReader())
             {
@@ -286,7 +284,7 @@ public sealed class LibraryRepository(Database database)
                     }
                     var b = books.GetValueOrDefault(id);
                     var i = isbns.GetValueOrDefault(id);
-                    list.Add(new LibraryStatsDto(id, series.GetValueOrDefault(id), b.Books, b.Pages, b.Size, b.Read, b.InProgress,
+                    list.Add(new LibraryStats(id, series.GetValueOrDefault(id), b.Books, b.Pages, b.Size, b.Read, b.InProgress,
                         b.Books - b.Read - b.InProgress, b.NotAnalyzed, b.Errors, b.Trash, withDiskSize ? b.Disk : null, reader.TimeOrNull(1),
                         i.ComicInfo, i.Barcode, i.User, i.Without) { BooksIsbnOcrCount = i.Ocr });
                 }
@@ -339,7 +337,7 @@ public sealed class LibraryRepository(Database database)
         }, cancellationToken);
     }
 
-    internal static LibraryDto? Get(DbSession session, string libraryId)
+    internal static Library? Get(DbSession session, string libraryId)
     {
         var command = session.Command($"SELECT {Columns} FROM library WHERE id = $id");
         command.P("$id", libraryId);
@@ -347,7 +345,7 @@ public sealed class LibraryRepository(Database database)
         return reader.Read() ? Map(reader) : null;
     }
 
-    private static LibraryDto Map(SqliteDataReader r) => new()
+    private static Library Map(SqliteDataReader r) => new()
     {
         Id = r.GetString(0),
         Name = r.GetString(1),
@@ -363,16 +361,16 @@ public sealed class LibraryRepository(Database database)
         ImportLocalArtwork = r.Bool(11),
         ImportBarcodeIsbn = r.Bool(12),
         ScanForceModifiedTime = r.Bool(13),
-        ScanInterval = KomgaEnumNames.ParseScanInterval(r.GetString(14)),
+        ScanInterval = EnumNames.ParseScanInterval(r.GetString(14)),
         ScanOnStartup = r.Bool(15),
         ScanCbx = r.Bool(16),
         ScanPdf = r.Bool(17),
         ScanEpub = r.Bool(18),
-        ScanDirectoryExclusions = JsonSerializer.Deserialize(r.GetString(19), KomgaJsonContext.Default.IReadOnlyListString) ?? [],
+        ScanDirectoryExclusions = JsonSerializer.Deserialize(r.GetString(19), DataJsonContext.Default.IReadOnlyListString) ?? [],
         RepairExtensions = r.Bool(20),
         ConvertToCbz = r.Bool(21),
         EmptyTrashAfterScan = r.Bool(22),
-        SeriesCover = KomgaEnumNames.ParseSeriesCover(r.GetString(23)),
+        SeriesCover = EnumNames.ParseSeriesCover(r.GetString(23)),
         HashFiles = r.Bool(24),
         HashPages = r.Bool(25),
         HashKoreader = r.Bool(26),
@@ -386,7 +384,7 @@ public sealed class LibraryRepository(Database database)
         ConvertSolidArchives = r.Bool(34),
         WatchForChanges = r.Bool(35),
         WatchSettleSeconds = r.GetInt32(36),
-        NamingLanguages = JsonSerializer.Deserialize(r.GetString(37), KomgaJsonContext.Default.IReadOnlyListString) ?? [],
+        NamingLanguages = JsonSerializer.Deserialize(r.GetString(37), DataJsonContext.Default.IReadOnlyListString) ?? [],
         LookupIsbnMetadata = r.Bool(38),
         ImportOcrIsbn = r.Bool(39),
     };

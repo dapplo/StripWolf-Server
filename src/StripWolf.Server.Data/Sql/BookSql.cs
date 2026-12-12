@@ -1,9 +1,9 @@
 using Microsoft.Data.Sqlite;
-using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 
 namespace StripWolf.Server.Data.Sql;
 
-/// <summary>Reads <see cref="BookDto"/>s: one row query plus one query for all authors, tags and links of the page</summary>
+/// <summary>Reads <see cref="Book"/>s: one row query plus one query for all authors, tags and links of the page</summary>
 internal static class BookSql
 {
     /// <summary>Columns in the order <see cref="Map"/> reads them</summary>
@@ -31,11 +31,11 @@ internal static class BookSql
         LEFT JOIN book_comicinfo bc ON bc.book_id = b.id
         """;
 
-    public static BookDto Map(SqliteDataReader r)
+    public static Book Map(SqliteDataReader r)
     {
         var mediaType = r.GetString(15);
         var size = r.Long(10);
-        return new BookDto
+        return new Book
         {
             Id = r.GetString(0),
             SeriesId = r.GetString(1),
@@ -53,7 +53,7 @@ internal static class BookSql
             FileHash = r.GetString(12),
             Oneshot = r.Bool(13),
             ThumbnailId = r.StrOrNull(69),
-            Media = new MediaDto
+            Media = new Media
             {
                 Status = r.GetString(14),
                 MediaType = mediaType,
@@ -65,7 +65,7 @@ internal static class BookSql
                 ContentKind = r.StrOrNull(67),
                 Solid = r.Bool(68),
             },
-            Metadata = new BookMetadataDto
+            Metadata = new BookMetadata
             {
                 Title = r.GetString(20),
                 TitleLock = r.Bool(21),
@@ -84,7 +84,7 @@ internal static class BookSql
                 LinksLock = r.Bool(34),
                 Created = r.Time(35),
                 LastModified = r.Time(36),
-                ComicInfo = r.IsDBNull(44) ? null : new BookComicInfoDto
+                ComicInfo = r.IsDBNull(44) ? null : new BookComicInfo
                 {
                     Series = r.StrOrNull(45),
                     Volume = r.IntOrNull(46),
@@ -111,7 +111,7 @@ internal static class BookSql
                 },
                 IsbnSource = r.GetString(32).Length == 0 || r.GetString(70).Length == 0 ? null : r.GetString(70),
             },
-            ReadProgress = r.IsDBNull(37) ? null : new ReadProgressDto
+            ReadProgress = r.IsDBNull(37) ? null : new ReadProgress
             {
                 Page = r.GetInt32(37),
                 Completed = r.Bool(38),
@@ -135,9 +135,9 @@ internal static class BookSql
         ORDER BY 1, 2, 5, 3
         """;
 
-    public static List<BookDto> ReadAll(DbSession session, SqliteCommand command)
+    public static List<Book> ReadAll(DbSession session, SqliteCommand command)
     {
-        var list = new List<BookDto>();
+        var list = new List<Book>();
         using (var reader = command.ExecuteReader())
         {
             while (reader.Read())
@@ -148,15 +148,15 @@ internal static class BookSql
         return FillChildren(session, list);
     }
 
-    public static List<BookDto> FillChildren(DbSession session, List<BookDto> list)
+    public static List<Book> FillChildren(DbSession session, List<Book> list)
     {
         if (list.Count == 0)
         {
             return list;
         }
-        var authors = new Dictionary<string, List<AuthorDto>>(StringComparer.Ordinal);
+        var authors = new Dictionary<string, List<Author>>(StringComparer.Ordinal);
         var tags = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        var links = new Dictionary<string, List<WebLinkDto>>(StringComparer.Ordinal);
+        var links = new Dictionary<string, List<WebLink>>(StringComparer.Ordinal);
         var characters = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var teams = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         var locations = new Dictionary<string, List<string>>(StringComparer.Ordinal);
@@ -169,9 +169,9 @@ internal static class BookSql
                 var id = reader.GetString(1);
                 switch (reader.GetInt32(0))
                 {
-                    case 0: Get(authors, id).Add(new AuthorDto(reader.GetString(2), reader.GetString(3))); break;
+                    case 0: Get(authors, id).Add(new Author(reader.GetString(2), reader.GetString(3))); break;
                     case 1: Get(tags, id).Add(reader.GetString(2)); break;
-                    case 2: Get(links, id).Add(new WebLinkDto(reader.GetString(2), reader.GetString(3))); break;
+                    case 2: Get(links, id).Add(new WebLink(reader.GetString(2), reader.GetString(3))); break;
                     case 3: Get(characters, id).Add(reader.GetString(2)); break;
                     case 4: Get(teams, id).Add(reader.GetString(2)); break;
                     case 5: Get(locations, id).Add(reader.GetString(2)); break;

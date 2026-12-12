@@ -1,7 +1,10 @@
+using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Endpoints.Search;
 using System.Globalization;
 using Microsoft.Net.Http.Headers;
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Contracts.Komga.Search;
+using StripWolf.Server.Domain;
+using StripWolf.Server.Domain.Search;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Infrastructure;
@@ -73,7 +76,7 @@ public static class BookEndpoints
             {
                 return ApiErrorResult.NotFound();
             }
-            return TypedResults.Ok(await readLists.ListForBookAsync(id, user.Access, context.RequestAborted));
+            return TypedResults.Ok((await readLists.ListForBookAsync(id, user.Access, context.RequestAborted)).ToDto(list => list.ToDto()));
         });
 
         group.MapGet("/{id}/thumbnail", async (string id, HttpContext context, ThumbnailRepository thumbnails) =>
@@ -93,7 +96,7 @@ public static class BookEndpoints
                 case "UNSUPPORTED": return ApiErrorResult.NotFound("Book format is not supported");
             }
             var list = await books.GetPagesAsync(id, user.Access, context.RequestAborted);
-            return list is null ? ApiErrorResult.NotFound() : TypedResults.Ok(list);
+            return list is null ? ApiErrorResult.NotFound() : TypedResults.Ok(list.ToDto(page => page.ToDto()));
         });
 
         group.MapGet("/{id}/pages/{number}", async (string id, string number, HttpContext context, PageService pages) =>
@@ -129,7 +132,7 @@ public static class BookEndpoints
         group.MapMethods("/{id}/read-progress", [HttpMethods.Patch], async (string id, HttpContext context, ReadProgressRepository progress) =>
         {
             var user = context.CurrentUser();
-            var body = await Http.ReadJsonAsync<ReadProgressUpdateDto>(context);
+            var body = (await Http.ReadJsonAsync<ReadProgressUpdateDto>(context)).ToDomain();
             ReadProgressUpdate update;
             if (body.Completed == true)
             {
@@ -177,7 +180,7 @@ public static class BookEndpoints
         group.MapMethods("/{id}/metadata", [HttpMethods.Patch], async (string id, HttpContext context, MetadataRepository metadata, BookRepository books,
             LibraryRepository libraries, TaskQueue queue) =>
         {
-            var patch = await Http.ReadJsonAsync<BookMetadataUpdateDto>(context);
+            var patch = (await Http.ReadJsonAsync<BookMetadataUpdateDto>(context)).ToDomain();
             patch = patch with { Tags = Http.Lower(patch.Tags) };
             if (!await metadata.PatchBookAsync(id, patch, LibraryAccess.All, context.RequestAborted))
             {

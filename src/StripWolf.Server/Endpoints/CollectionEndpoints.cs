@@ -1,5 +1,7 @@
+using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Contracts.Komga.Search;
+using StripWolf.Server.Domain;
+using StripWolf.Server.Domain.Search;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Infrastructure;
@@ -20,12 +22,12 @@ public static class CollectionEndpoints
             var user = context.CurrentUser();
             var search = context.Request.Query["search"].ToString();
             var libraryIds = Http.Values(context, "library_id");
-            return TypedResults.Ok(await collections.ListAsync(user.Access, Http.Paging(context, withSort: false),
-                string.IsNullOrWhiteSpace(search) ? null : search, libraryIds.Count > 0 ? libraryIds : null, context.RequestAborted));
+            return TypedResults.Ok((await collections.ListAsync(user.Access, Http.Paging(context, withSort: false),
+                string.IsNullOrWhiteSpace(search) ? null : search, libraryIds.Count > 0 ? libraryIds : null, context.RequestAborted)).ToDto(collection => collection.ToDto()));
         });
 
         group.MapGet("/{id}", async (string id, HttpContext context, CollectionRepository collections) =>
-            TypedResults.Ok(await collections.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound()));
+            TypedResults.Ok((await collections.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound()).ToDto()));
 
         // Komga ignores the sort parameter here: ordered collections by their order, the others by title
         group.MapGet("/{id}/series", async (string id, HttpContext context, CollectionRepository collections, SeriesRepository series) =>
@@ -54,14 +56,14 @@ public static class CollectionEndpoints
 
         admin.MapPost("", async (HttpContext context, CollectionRepository collections) =>
         {
-            var creation = await Http.ReadJsonAsync<CollectionCreationDto>(context);
+            var creation = (await Http.ReadJsonAsync<CollectionCreationDto>(context)).ToDomain();
             ValidateName(creation.Name);
-            return TypedResults.Ok(await collections.CreateAsync(creation with { Name = creation.Name.Trim() }, context.RequestAborted));
+            return TypedResults.Ok((await collections.CreateAsync(creation with { Name = creation.Name.Trim() }, context.RequestAborted)).ToDto());
         });
 
         admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, CollectionRepository collections) =>
         {
-            var update = await Http.ReadJsonAsync<CollectionUpdateDto>(context);
+            var update = (await Http.ReadJsonAsync<CollectionUpdateDto>(context)).ToDomain();
             if (update.Name is { } name)
             {
                 ValidateName(name);

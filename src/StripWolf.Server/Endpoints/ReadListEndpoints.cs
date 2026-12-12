@@ -1,5 +1,7 @@
+using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Contracts.Komga.Search;
+using StripWolf.Server.Domain;
+using StripWolf.Server.Domain.Search;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Infrastructure;
@@ -20,12 +22,12 @@ public static class ReadListEndpoints
             var user = context.CurrentUser();
             var search = context.Request.Query["search"].ToString();
             var libraryIds = Http.Values(context, "library_id");
-            return TypedResults.Ok(await readLists.ListAsync(user.Access, Http.Paging(context, withSort: false),
-                string.IsNullOrWhiteSpace(search) ? null : search, libraryIds.Count > 0 ? libraryIds : null, context.RequestAborted));
+            return TypedResults.Ok((await readLists.ListAsync(user.Access, Http.Paging(context, withSort: false),
+                string.IsNullOrWhiteSpace(search) ? null : search, libraryIds.Count > 0 ? libraryIds : null, context.RequestAborted)).ToDto(list => list.ToDto()));
         });
 
         group.MapGet("/{id}", async (string id, HttpContext context, ReadListRepository readLists) =>
-            TypedResults.Ok(await readLists.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound()));
+            TypedResults.Ok((await readLists.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound()).ToDto()));
 
         group.MapGet("/{id}/books", async (string id, HttpContext context, ReadListRepository readLists, BookRepository books) =>
         {
@@ -50,17 +52,17 @@ public static class ReadListEndpoints
 
         admin.MapPost("", async (HttpContext context, ReadListRepository readLists) =>
         {
-            var creation = await Http.ReadJsonAsync<ReadListCreationDto>(context);
+            var creation = (await Http.ReadJsonAsync<ReadListCreationDto>(context)).ToDomain();
             if (string.IsNullOrWhiteSpace(creation.Name) || creation.Name.Length > 255)
             {
                 throw ApiException.BadRequest("The name must have 1 to 255 characters");
             }
-            return TypedResults.Ok(await readLists.CreateAsync(creation with { Name = creation.Name.Trim() }, context.RequestAborted));
+            return TypedResults.Ok((await readLists.CreateAsync(creation with { Name = creation.Name.Trim() }, context.RequestAborted)).ToDto());
         });
 
         admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, ReadListRepository readLists) =>
         {
-            var update = await Http.ReadJsonAsync<ReadListUpdateDto>(context);
+            var update = (await Http.ReadJsonAsync<ReadListUpdateDto>(context)).ToDomain();
             if (update.Name is { } name && (string.IsNullOrWhiteSpace(name) || name.Length > 255))
             {
                 throw ApiException.BadRequest("The name must have 1 to 255 characters");

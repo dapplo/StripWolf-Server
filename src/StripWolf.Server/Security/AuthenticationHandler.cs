@@ -5,7 +5,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
-using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 
@@ -22,7 +22,7 @@ public enum AuthKind
 /// <summary>The authenticated caller, stored in <see cref="HttpContext.Items"/> by the handler</summary>
 public sealed record AuthenticatedUser(UserRecord Record, LibraryAccess Access, AuthKind Kind, SessionToken? Session = null)
 {
-    public UserDto User => Record.User;
+    public User User => Record.User;
 
     public string Id => Record.User.Id;
 

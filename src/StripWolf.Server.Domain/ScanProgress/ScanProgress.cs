@@ -1,0 +1,208 @@
+namespace StripWolf.Server.Domain;
+
+/// <summary>Kinds of tracked library tasks (<see cref="ScanProgressInfo.Kind"/>)</summary>
+public static class ScanKinds
+{
+    /// <summary>A scan: walk the folder, compare with the database, analyze new and changed books</summary>
+    public const string Scan = "SCAN";
+
+    /// <summary>A deep scan: like a scan, then every book is analyzed again</summary>
+    public const string DeepScan = "DEEP_SCAN";
+
+    /// <summary>"Analyze" of a library: every book is analyzed again, no walk</summary>
+    public const string Analyze = "ANALYZE";
+
+    /// <summary>A scan of the folders the file watcher saw change (no full walk), then analysis of new and changed books</summary>
+    public const string Changes = "CHANGES";
+
+    /// <summary>
+    /// Reading barcodes only (<see cref="ScanProgressInfo.BarcodesTotal"/>): books left from before, when no scan of the library was
+    /// tracked since the server started; otherwise the barcodes count for the library's last scan
+    /// </summary>
+    public const string Barcodes = "BARCODES";
+
+    /// <summary>
+    /// Reading imprint pages by OCR only (<see cref="ScanProgressInfo.OcrTotal"/>), like <see cref="Barcodes"/>: books left from before,
+    /// when no task of the library was tracked since the server started
+    /// </summary>
+    public const string Ocr = "OCR";
+}
+
+/// <summary>Phases of a tracked library task (<see cref="ScanProgressInfo.Phase"/>), in this order</summary>
+public static class ScanPhases
+{
+    /// <summary>Walking the library folder; <see cref="ScanProgressInfo.FilesFound"/> grows, the work ahead is not known yet</summary>
+    public const string Discovering = "DISCOVERING";
+
+    /// <summary>Comparing the files found with the database (<see cref="ScanProgressInfo.FilesCompared"/> of <see cref="ScanProgressInfo.FilesFound"/>)</summary>
+    public const string Comparing = "COMPARING";
+
+    /// <summary>Analyzing new and changed books and generating their covers (<see cref="ScanProgressInfo.BooksDone"/> of <see cref="ScanProgressInfo.BooksTotal"/>)</summary>
+    public const string Analyzing = "ANALYZING";
+
+    /// <summary>Series metadata, collections, aggregates and the trash</summary>
+    public const string Finishing = "FINISHING";
+
+    /// <summary>Ended normally</summary>
+    public const string Done = "DONE";
+
+    /// <summary>Ended with an error (for example the library folder is missing)</summary>
+    public const string Failed = "FAILED";
+
+    /// <summary>Stopped by a server shutdown</summary>
+    public const string Cancelled = "CANCELLED";
+}
+
+/// <summary>
+/// The progress of one library scan or analysis: <c>GET /api/stripwolf/v1/tasks/progress</c> and the server-sent event
+/// <c>StripWolfScanProgress</c> (admins). Running tasks and the last finished one per library are reported.
+/// </summary>
+/// <param name="LibraryId">The library</param>
+/// <param name="Kind">One of <see cref="ScanKinds"/></param>
+/// <param name="Phase">One of <see cref="ScanPhases"/></param>
+/// <param name="Running">False once the task ended (<see cref="ScanPhases.Done"/>, <see cref="ScanPhases.Failed"/>, <see cref="ScanPhases.Cancelled"/>)</param>
+/// <param name="FilesFound">Book files the walk found so far (all of them once discovery is over)</param>
+/// <param name="FilesCompared">Book files compared with the database</param>
+/// <param name="BooksTotal">Books to analyze; null while not known yet (before discovery ends)</param>
+/// <param name="BooksDone">Books analyzed</param>
+/// <param name="BooksAdded">New books</param>
+/// <param name="BooksChanged">Books whose file changed (or came back)</param>
+/// <param name="BooksDeleted">Books whose file is gone (their series still exists)</param>
+/// <param name="SeriesDeleted">Series whose folder is gone</param>
+/// <param name="Errors">Folders or files that could not be read, and books whose analysis ended in ERROR or UNSUPPORTED</param>
+/// <param name="BytesDone">Bytes of the analyzed book files</param>
+/// <param name="StartedAt">When the task started</param>
+/// <param name="EndedAt">When it ended, null while running</param>
+/// <param name="ElapsedSeconds">Seconds since the start (until the end once ended)</param>
+/// <param name="BooksPerSecond">Analyzed books per second over the last 30 seconds; null when not measurable yet</param>
+/// <param name="BytesPerSecond">Analyzed bytes per second over the same window</param>
+/// <param name="EtaSeconds">Seconds until the analysis is done at the current speed; null when the total or the speed is not known</param>
+/// <param name="Throttled">True while the analysis runs one book at a time because someone reads (docs/architecture.md, "Readers before background work")</param>
+/// <param name="Workers">Books analyzed at the same time while nobody reads (StripWolf:ScanWorkers)</param>
+/// <param name="BooksIgnored">Books this task analyzed that are now out of the catalogue (text books, files an admin ignored; see the ignored files list)</param>
+/// <param name="ConversionsWaiting">Conversions to CBZ of this library queued after this task (and those still waiting from before) that wait</param>
+/// <param name="ConversionsRunning">Of those, running now (0 or 1: one conversion runs at a time)</param>
+/// <param name="ConversionsDone">Of those, converted</param>
+/// <param name="ConversionsFailed">Of those, failed (details and retry: <c>GET conversions</c>)</param>
+/// <param name="BarcodesTotal">Books whose last page is searched for an ISBN barcode after this task and its conversions (library option
+/// <c>importBarcodeIsbn</c>); null when none were</param>
+/// <param name="BarcodesDone">Of those, searched</param>
+/// <param name="BarcodesFound">Of those, the books that got an ISBN from their barcode</param>
+public sealed record ScanProgressInfo(
+    string LibraryId,
+    string Kind,
+    string Phase,
+    bool Running,
+    int FilesFound,
+    int FilesCompared,
+    int? BooksTotal,
+    int BooksDone,
+    int BooksAdded,
+    int BooksChanged,
+    int BooksDeleted,
+    int SeriesDeleted,
+    int Errors,
+    long BytesDone,
+    DateTime StartedAt,
+    DateTime? EndedAt,
+    double ElapsedSeconds,
+    double? BooksPerSecond,
+    double? BytesPerSecond,
+    double? EtaSeconds,
+    bool Throttled,
+    int Workers,
+    int BooksIgnored = 0,
+    int ConversionsWaiting = 0,
+    int ConversionsRunning = 0,
+    int ConversionsDone = 0,
+    int ConversionsFailed = 0,
+    int? BarcodesTotal = null,
+    int BarcodesDone = 0,
+    int BarcodesFound = 0)
+{
+    /// <summary>The book being converted now (counted for this task), null when none is</summary>
+    public string? ConversionBook { get; init; }
+
+    /// <summary>Pages of <see cref="ConversionBook"/> written so far</summary>
+    public int ConversionPagesDone { get; init; }
+
+    /// <summary>Pages of <see cref="ConversionBook"/>, 0 until known</summary>
+    public int ConversionPagesTotal { get; init; }
+
+    /// <summary>Seconds from the first conversion counted here until the last one ended (or now while some wait or run); null before one started</summary>
+    public double? ConversionsElapsedSeconds { get; init; }
+
+    /// <summary>Average seconds one converted book took; null before the first was converted</summary>
+    public double? ConversionSecondsPerBook { get; init; }
+
+    /// <summary>Seconds until the waiting and running conversions are done at that average; null when not known or nothing is left</summary>
+    public double? ConversionsEtaSeconds { get; init; }
+
+    /// <summary>
+    /// Books whose imprint page is searched for an ISBN by OCR after this task, its conversions and barcodes (library option
+    /// <c>importOcrIsbn</c>); null when none were
+    /// </summary>
+    public int? OcrTotal { get; init; }
+
+    /// <summary>Of <see cref="OcrTotal"/>, searched</summary>
+    public int OcrDone { get; init; }
+
+    /// <summary>Of <see cref="OcrTotal"/>, the books that got an ISBN from their imprint page</summary>
+    public int OcrFound { get; init; }
+}
+
+/// <summary><c>GET /api/stripwolf/v1/tasks/progress</c> (admins): library tasks with their progress, and the queues behind them</summary>
+/// <param name="Scans">Running scans and analyses, and the last finished one per library (libraries the admin can see), running first</param>
+/// <param name="TasksPending">Background tasks queued or running (all kinds, the number of <c>TaskQueueStatus</c>)</param>
+/// <param name="ConversionsWaiting">Conversions to CBZ waiting (details: <c>GET conversions</c>)</param>
+/// <param name="ConversionRunning">A conversion is running</param>
+/// <param name="Libraries">Conversion and ignored-file counts per library the admin can see (only with <c>?libraries=true</c>, else null)</param>
+public sealed record TasksProgress(IReadOnlyList<ScanProgressInfo> Scans, int TasksPending, int ConversionsWaiting, bool ConversionRunning,
+    IReadOnlyList<LibraryCounts>? Libraries = null);
+
+/// <summary>
+/// Totals of one library for the admin's library list (<c>GET tasks/progress?libraries=true</c>), whether a scan runs or not: its
+/// conversions to CBZ (the queue in memory, and how many of the books the server converts have a current CBZ) and its entries on the
+/// ignored files list
+/// </summary>
+/// <param name="ConversionsWaiting">Conversions of this library's books waiting (any kind: after a scan, ahead of time, requested)</param>
+/// <param name="ConversionsRunning">Running now (0 or 1)</param>
+/// <param name="ConversionsFailed">Recent failures (the failure list of <c>GET conversions</c>, in memory, cleared by a retry or a restart)</param>
+/// <param name="Convertible">Books the server converts to CBZ with the library's options: comic PDFs and EPUBs, solid RAR/7z archives with
+/// <c>convertSolidArchives</c>, text PDFs with <c>convertTextBooks</c> (and <c>includeTextBooks</c> for the cache); not superseded by an upload</param>
+/// <param name="Converted">Of those, the books with a CBZ of their current file (a library conversion stored as a book, or a CBZ in the converted cache)</param>
+/// <param name="NotPreConverted">Books not converted ahead of time because the pinned share of the converted cache is full</param>
+/// <param name="Ignored">Files kept out of the catalogue (text books, ignored by an admin)</param>
+/// <param name="NeedsALook">Unclassified PDFs/EPUBs nobody decided about yet</param>
+/// <param name="Failed">Unreadable, encrypted and unsupported files nobody decided about yet</param>
+/// <param name="ConversionsStartAfter">Set while the library's conversions are not queued yet because other work of the scan comes
+/// first: one of <see cref="ConversionStartsAfter"/>; null otherwise</param>
+public sealed record LibraryCounts(
+    string LibraryId,
+    int ConversionsWaiting,
+    int ConversionsRunning,
+    int ConversionsFailed,
+    int Convertible,
+    int Converted,
+    int NotPreConverted,
+    int Ignored,
+    int NeedsALook,
+    int Failed,
+    string? ConversionsStartAfter = null);
+
+/// <summary>Values of <see cref="LibraryCounts.ConversionsStartAfter"/></summary>
+public static class ConversionStartsAfter
+{
+    /// <summary>The library's files are hashed first (library option <c>hashFiles</c>; it reads every file in full)</summary>
+    public const string Hashing = "HASHING";
+
+    /// <summary>Other background tasks run first (scans or analyses of this or other libraries)</summary>
+    public const string Tasks = "TASKS";
+}
+
+/// <summary>StripWolf's own server-sent events on Komga's stream (Komga clients ignore names they do not know)</summary>
+public static class StripWolfSseEventNames
+{
+    /// <summary>Data: <see cref="ScanProgressInfo"/>; admins only, about once a second while a scan runs and once when it ends</summary>
+    public const string ScanProgress = "StripWolfScanProgress";
+}

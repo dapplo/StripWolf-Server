@@ -1,6 +1,7 @@
-using StripWolf.Server.Configuration;
-using StripWolf.Server.Contracts.Json;
+using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Configuration;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Core.Naming;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
@@ -37,7 +38,7 @@ public static class LibraryEndpoints
 
         admin.MapPost("", async (HttpContext context, LibraryRepository libraries, LibraryRoots roots, TaskQueue queue, StripWolfOptions options, EventHub events, LibraryWatcher watcher) =>
         {
-            var creation = await Http.ReadJsonAsync<LibraryCreationDto>(context);
+            var creation = (await Http.ReadJsonAsync<LibraryCreationDto>(context)).ToDomain();
             ValidateName(creation.Name);
             ValidateSettle(creation.WatchSettleSeconds);
             var root = await roots.ValidateAsync(creation.Root, null, context.RequestAborted, creation.Writable);
@@ -57,12 +58,12 @@ public static class LibraryEndpoints
             events.PublishLibrary(SseEventNames.LibraryAdded, library.Id);
             queue.Enqueue(new ScanLibraryTask(library.Id));
             watcher.Refresh();
-            return TypedResults.Ok(library);
+            return TypedResults.Ok(library.ToDto());
         });
 
         admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, LibraryRepository libraries, LibraryRoots roots, TaskQueue queue, EventHub events, LibraryWatcher watcher) =>
         {
-            var update = await Http.ReadJsonAsync<LibraryUpdateDto>(context);
+            var update = (await Http.ReadJsonAsync<LibraryUpdateDto>(context)).ToDomain();
             if (update.WatchSettleSeconds is { } settle)
             {
                 ValidateSettle(settle);

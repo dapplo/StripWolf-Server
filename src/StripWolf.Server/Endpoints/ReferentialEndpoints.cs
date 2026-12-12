@@ -1,4 +1,6 @@
+using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Security;
@@ -30,7 +32,7 @@ public static class ReferentialEndpoints
         group.MapGet("/authors", async (HttpContext context, ReferentialRepository referential) =>
         {
             var (scope, access) = Scope(context);
-            return TypedResults.Ok(await referential.AuthorsAsync(Search(context), null, scope, access, context.RequestAborted));
+            return TypedResults.Ok((await referential.AuthorsAsync(Search(context), null, scope, access, context.RequestAborted)).ToDto(author => author.ToDto()));
         });
         group.MapGet("/authors/names", async (HttpContext context, ReferentialRepository referential) =>
             TypedResults.Ok(await referential.AuthorNamesAsync(Search(context), context.CurrentUser().Access, context.RequestAborted)));
@@ -43,21 +45,21 @@ public static class ReferentialEndpoints
             var (scope, access) = Scope(context);
             var role = context.Request.Query["role"].ToString();
             var authors = await referential.AuthorsAsync(Search(context), string.IsNullOrWhiteSpace(role) ? null : role, scope, access, context.RequestAborted);
-            return TypedResults.Ok(Page(authors, Http.Paging(context, withSort: false)));
+            return TypedResults.Ok(Page(authors, Http.Paging(context, withSort: false)).ToDto(author => author.ToDto()));
         });
         v2.MapGet("/names", async (HttpContext context, ReferentialRepository referential) =>
         {
             var (scope, access) = Scope(context);
             var role = context.Request.Query["role"].ToString();
             var authors = await referential.AuthorsAsync(Search(context), string.IsNullOrWhiteSpace(role) ? null : role, scope, access, context.RequestAborted);
-            return TypedResults.Ok(Page(authors.Select(a => a.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList(), Http.Paging(context, withSort: false)));
+            return TypedResults.Ok(Page(authors.Select(a => a.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList(), Http.Paging(context, withSort: false)).ToDto(name => name));
         });
         v2.MapGet("/roles", async (HttpContext context, ReferentialRepository referential) =>
         {
             var (scope, access) = Scope(context);
             var authors = await referential.AuthorsAsync(null, null, scope, access, context.RequestAborted);
             var roles = authors.Select(a => a.Role).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
-            return TypedResults.Ok(Page(roles, Http.Paging(context, withSort: false)));
+            return TypedResults.Ok(Page(roles, Http.Paging(context, withSort: false)).ToDto(role => role));
         });
     }
 
@@ -89,13 +91,13 @@ public static class ReferentialEndpoints
     }
 
     /// <summary>Spring's paging over an in-memory list (the repository caps authors at 10 000)</summary>
-    private static KomgaPage<T> Page<T>(List<T> items, PageRequest page)
+    private static ResultPage<T> Page<T>(List<T> items, PageRequest page)
     {
         if (page.Unpaged)
         {
-            return KomgaPage.Create<T>(items, 0, Math.Max(items.Count, 20), items.Count, false);
+            return ResultPage.Create<T>(items, 0, Math.Max(items.Count, 20), items.Count, false);
         }
         var content = items.Skip(page.Page * page.Size).Take(page.Size).ToList();
-        return KomgaPage.Create<T>(content, page.Page, page.Size, items.Count, false);
+        return ResultPage.Create<T>(content, page.Page, page.Size, items.Count, false);
     }
 }

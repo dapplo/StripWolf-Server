@@ -1,4 +1,4 @@
-using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 
 namespace StripWolf.Server.Data.Repositories;
 
@@ -119,10 +119,10 @@ public sealed record BookMetadataInput
     public string? Number { get; init; }
     public float? NumberSort { get; init; }
     public DateOnly? ReleaseDate { get; init; }
-    public IReadOnlyList<AuthorDto>? Authors { get; init; }
+    public IReadOnlyList<Author>? Authors { get; init; }
     public IReadOnlyList<string>? Tags { get; init; }
     public string? Isbn { get; init; }
-    public IReadOnlyList<WebLinkDto>? Links { get; init; }
+    public IReadOnlyList<WebLink>? Links { get; init; }
 }
 
 /// <summary>
@@ -143,6 +143,6 @@ public sealed record SeriesMetadataInput
     public IReadOnlyList<string>? Tags { get; init; }
     public int? TotalBookCount { get; init; }
     public IReadOnlyList<string>? SharingLabels { get; init; }
-    public IReadOnlyList<WebLinkDto>? Links { get; init; }
-    public IReadOnlyList<AlternateTitleDto>? AlternateTitles { get; init; }
+    public IReadOnlyList<WebLink>? Links { get; init; }
+    public IReadOnlyList<AlternateTitle>? AlternateTitles { get; init; }
 }

@@ -1,5 +1,5 @@
 using System.Text;
-using StripWolf.Server.Contracts.Komga.Search;
+using StripWolf.Server.Domain.Search;
 using StripWolf.Server.Core.Metadata;
 
 namespace StripWolf.Server.Tests.Core;

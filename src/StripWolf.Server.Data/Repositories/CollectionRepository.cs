@@ -1,4 +1,4 @@
-using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Data.Sql;
 
 namespace StripWolf.Server.Data.Repositories;
@@ -10,7 +10,7 @@ namespace StripWolf.Server.Data.Repositories;
 public sealed class CollectionRepository(Database database)
 {
     /// <summary>Visible collections sorted by name, optionally only those containing series of <paramref name="libraryIds"/> or whose name contains <paramref name="search"/></summary>
-    public Task<KomgaPage<CollectionDto>> ListAsync(LibraryAccess access, PageRequest page, string? search = null, IReadOnlyCollection<string>? libraryIds = null, CancellationToken cancellationToken = default)
+    public Task<ResultPage<Collection>> ListAsync(LibraryAccess access, PageRequest page, string? search = null, IReadOnlyCollection<string>? libraryIds = null, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
@@ -45,19 +45,19 @@ public sealed class CollectionRepository(Database database)
             }
             var content = ids.Select(id => Get(session, id, access)!).ToList();
             return page.Unpaged
-                ? KomgaPage.Create<CollectionDto>(content, 0, (int)Math.Max(total, 20), total, true)
-                : KomgaPage.Create<CollectionDto>(content, page.Page, page.Size, total, true);
+                ? ResultPage.Create<Collection>(content, 0, (int)Math.Max(total, 20), total, true)
+                : ResultPage.Create<Collection>(content, page.Page, page.Size, total, true);
         }, cancellationToken);
     }
 
     /// <summary>One collection, null when unknown or not visible</summary>
-    public Task<CollectionDto?> GetAsync(string collectionId, LibraryAccess access, CancellationToken cancellationToken = default)
+    public Task<Collection?> GetAsync(string collectionId, LibraryAccess access, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session => Get(session, collectionId, access), cancellationToken);
     }
 
     /// <summary>The visible collections containing a series (<c>GET /api/v1/series/{id}/collections</c>)</summary>
-    public Task<List<CollectionDto>> ListForSeriesAsync(string seriesId, LibraryAccess access, CancellationToken cancellationToken = default)
+    public Task<List<Collection>> ListForSeriesAsync(string seriesId, LibraryAccess access, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
@@ -71,12 +71,12 @@ public sealed class CollectionRepository(Database database)
                     ids.Add(reader.GetString(0));
                 }
             }
-            return ids.Select(id => Get(session, id, access)).OfType<CollectionDto>().ToList();
+            return ids.Select(id => Get(session, id, access)).OfType<Collection>().ToList();
         }, cancellationToken);
     }
 
     /// <summary>Creates a collection; throws <see cref="DataConflictException"/> when the name exists (case-insensitive). Unknown series ids are ignored.</summary>
-    public Task<CollectionDto> CreateAsync(CollectionCreationDto creation, CancellationToken cancellationToken = default)
+    public Task<Collection> CreateAsync(CollectionCreation creation, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(creation.Name))
         {
@@ -92,7 +92,7 @@ public sealed class CollectionRepository(Database database)
     }
 
     /// <summary>Applies a PATCH (null fields kept; seriesIds replaces the members); false when unknown</summary>
-    public Task<bool> UpdateAsync(string collectionId, CollectionUpdateDto update, CancellationToken cancellationToken = default)
+    public Task<bool> UpdateAsync(string collectionId, CollectionUpdate update, CancellationToken cancellationToken = default)
     {
         if (update.Name is { } n && string.IsNullOrWhiteSpace(n))
         {
@@ -203,18 +203,18 @@ public sealed class CollectionRepository(Database database)
         Writes.Log(session, ChangeKind.Collection, collectionId);
     }
 
-    internal static CollectionDto? Get(DbSession session, string collectionId, LibraryAccess access)
+    internal static Collection? Get(DbSession session, string collectionId, LibraryAccess access)
     {
         var command = session.Command("SELECT id, name, ordered, created_date, last_modified_date FROM collection WHERE id = $id");
         command.P("$id", collectionId);
-        CollectionDto dto;
+        Collection dto;
         using (var reader = command.ExecuteReader())
         {
             if (!reader.Read())
             {
                 return null;
             }
-            dto = new CollectionDto
+            dto = new Collection
             {
                 Id = reader.GetString(0),
                 Name = reader.GetString(1),

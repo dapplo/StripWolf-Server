@@ -107,10 +107,10 @@ public sealed class DatabaseTests
         {
             var n = i;
             tasks.Add(db.AddSeriesAsync(library, $"Series {n}", 3, "1", "2"));
-            tasks.Add(db.Series.SearchAsync(StripWolf.Server.Contracts.Komga.Search.SearchRequest.Empty, "u", LibraryAccess.All, PageRequest.Of(0, 50), Ct));
+            tasks.Add(db.Series.SearchAsync(StripWolf.Server.Domain.Search.SearchRequest.Empty, "u", LibraryAccess.All, PageRequest.Of(0, 50), Ct));
         }
         await Task.WhenAll(tasks);
-        var all = await db.Series.SearchAsync(StripWolf.Server.Contracts.Komga.Search.SearchRequest.Empty, "u", LibraryAccess.All, PageRequest.Of(0, 50), Ct);
+        var all = await db.Series.SearchAsync(StripWolf.Server.Domain.Search.SearchRequest.Empty, "u", LibraryAccess.All, PageRequest.Of(0, 50), Ct);
         Assert.Equal(20, all.TotalElements);
     }
 

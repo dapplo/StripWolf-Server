@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using StripWolf.Server.Configuration;
-using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Core.Lookup;
 using StripWolf.Server.Core.Naming;
 using StripWolf.Server.Data;
@@ -159,8 +159,8 @@ public sealed class IsbnLookupService(
             ReleaseDate = merged.ReleaseDate,
             Summary = merged.Summary,
             Language = merged.Language,
-            Authors = merged.Authors.Select(a => new AuthorDto(a.Name, a.Role)).ToList(),
-            Links = records.Where(r => r.Url is not null).Select(r => new WebLinkDto(LinkLabels.GetValueOrDefault(r.Source, r.Source), r.Url!)).ToList(),
+            Authors = merged.Authors.Select(a => new Author(a.Name, a.Role)).ToList(),
+            Links = records.Where(r => r.Url is not null).Select(r => new WebLink(LinkLabels.GetValueOrDefault(r.Source, r.Source), r.Url!)).ToList(),
             FieldSources = BookRecordMerge.Origins(records),
         };
         // the title the scanner made from a file name without a title of its own ("Drachenritter 01") may be replaced; a title

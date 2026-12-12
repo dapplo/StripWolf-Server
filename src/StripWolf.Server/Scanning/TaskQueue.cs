@@ -194,8 +194,8 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger)
 
     /// <summary>
     /// What a library's conversions wait for while its <see cref="ConvertLibraryTask"/> is queued but has not run yet (it queues
-    /// them only after the scan's other work): <see cref="Contracts.StripWolf.ConversionStartsAfter.Hashing"/> while the library's
-    /// files are hashed or wait to be, <see cref="Contracts.StripWolf.ConversionStartsAfter.Tasks"/> for any other task ahead; null
+    /// them only after the scan's other work): <see cref="Domain.ConversionStartsAfter.Hashing"/> while the library's
+    /// files are hashed or wait to be, <see cref="Domain.ConversionStartsAfter.Tasks"/> for any other task ahead; null
     /// when no such task is queued
     /// </summary>
     public string? ConversionsStartAfter(string libraryId)
@@ -208,8 +208,8 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger)
             }
             var hash = new HashLibraryTask(libraryId).Key;
             return _queuedKeys.Contains(hash) || _runningTasks.Any(task => task.Key == hash)
-                ? Contracts.StripWolf.ConversionStartsAfter.Hashing
-                : Contracts.StripWolf.ConversionStartsAfter.Tasks;
+                ? Domain.ConversionStartsAfter.Hashing
+                : Domain.ConversionStartsAfter.Tasks;
         }
     }
 

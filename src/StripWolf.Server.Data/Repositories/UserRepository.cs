@@ -1,10 +1,10 @@
-using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Data.Sql;
 
 namespace StripWolf.Server.Data.Repositories;
 
 /// <summary>A user with the stored password hash (an opaque string; hashing and verification are the host's job)</summary>
-public sealed record UserRecord(UserDto User, string PasswordHash)
+public sealed record UserRecord(User User, string PasswordHash)
 {
     public bool IsAdmin => User.Roles.Contains(UserRoles.Admin);
 
@@ -28,7 +28,7 @@ public sealed class UserRepository(Database database)
     /// Creates a user (Komga's defaults: all libraries unless <c>sharedLibraries</c> says otherwise). Throws
     /// <see cref="DataConflictException"/> for an existing email and <see cref="ArgumentException"/> for an unknown role.
     /// </summary>
-    public Task<UserDto> CreateAsync(UserCreationDto creation, string passwordHash, CancellationToken cancellationToken = default)
+    public Task<User> CreateAsync(UserCreation creation, string passwordHash, CancellationToken cancellationToken = default)
     {
         var roles = ValidRoles(creation.Roles);
         return database.WriteAsync(session =>
@@ -57,7 +57,7 @@ public sealed class UserRepository(Database database)
         }, cancellationToken);
     }
 
-    public Task<UserDto?> GetAsync(string userId, CancellationToken cancellationToken = default)
+    public Task<User?> GetAsync(string userId, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session => Get(session, "id", userId)?.User, cancellationToken);
     }
@@ -75,7 +75,7 @@ public sealed class UserRepository(Database database)
     }
 
     /// <summary>All users sorted by email</summary>
-    public Task<List<UserDto>> ListAsync(CancellationToken cancellationToken = default)
+    public Task<List<User>> ListAsync(CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
@@ -92,7 +92,7 @@ public sealed class UserRepository(Database database)
     }
 
     /// <summary>Applies <c>PATCH /api/v2/users/{id}</c>; null when the user does not exist</summary>
-    public Task<UserDto?> UpdateAsync(string userId, UserUpdateDto update, CancellationToken cancellationToken = default)
+    public Task<User?> UpdateAsync(string userId, UserUpdate update, CancellationToken cancellationToken = default)
     {
         var roles = update.Roles.IsSet ? ValidRoles(update.Roles.Value ?? []) : null;
         if (update.AgeRestriction is { IsSet: true, Value: { Restriction: not "NONE" } r })
@@ -186,7 +186,7 @@ public sealed class UserRepository(Database database)
     }
 
     /// <summary>Builds the access of a user DTO (shared libraries and content restrictions)</summary>
-    public static LibraryAccess ToAccess(UserDto user)
+    public static LibraryAccess ToAccess(User user)
     {
         var restrictions = new ContentRestrictions(
             user.AgeRestriction?.Age,
@@ -201,7 +201,7 @@ public sealed class UserRepository(Database database)
     }
 
     /// <summary>Stores a new API key (only its hash). The returned DTO has an empty <c>key</c>: the host puts the secret in it once.</summary>
-    public Task<ApiKeyDto> CreateApiKeyAsync(string userId, string keyHash, string comment, CancellationToken cancellationToken = default)
+    public Task<ApiKey> CreateApiKeyAsync(string userId, string keyHash, string comment, CancellationToken cancellationToken = default)
     {
         return database.WriteAsync(session =>
         {
@@ -218,22 +218,22 @@ public sealed class UserRepository(Database database)
                 """);
             command.P("$id", id).P("$u", userId).P("$h", keyHash).P("$c", comment.Trim()).P("$now", now);
             command.ExecuteNonQuery();
-            return new ApiKeyDto { Id = id, UserId = userId, Key = "", Comment = comment.Trim(), CreatedDate = now, LastModifiedDate = now };
+            return new ApiKey { Id = id, UserId = userId, Key = "", Comment = comment.Trim(), CreatedDate = now, LastModifiedDate = now };
         }, cancellationToken);
     }
 
     /// <summary>The user's API keys with the key redacted (<c>******</c>), newest first</summary>
-    public Task<List<ApiKeyDto>> ListApiKeysAsync(string userId, CancellationToken cancellationToken = default)
+    public Task<List<ApiKey>> ListApiKeysAsync(string userId, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
             var command = session.Command("SELECT id, comment, created_date, last_modified_date, last_used_date FROM api_key WHERE user_id = $u ORDER BY created_date DESC");
             command.P("$u", userId);
-            var list = new List<ApiKeyDto>();
+            var list = new List<ApiKey>();
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
-                list.Add(new ApiKeyDto
+                list.Add(new ApiKey
                 {
                     Id = reader.GetString(0),
                     UserId = userId,
@@ -338,7 +338,7 @@ public sealed class UserRepository(Database database)
             }
         }
         roles.Add(UserRoles.User);
-        return new UserRecord(new UserDto
+        return new UserRecord(new User
         {
             Id = id,
             Email = email,
@@ -347,7 +347,7 @@ public sealed class UserRepository(Database database)
             SharedLibrariesIds = libraries,
             LabelsAllow = allow,
             LabelsExclude = exclude,
-            AgeRestriction = age is { } a && mode.Length > 0 ? new AgeRestrictionDto(a, mode) : null,
+            AgeRestriction = age is { } a && mode.Length > 0 ? new AgeRestriction(a, mode) : null,
         }, password) { SecurityStamp = stamp };
     }
 

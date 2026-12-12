@@ -201,7 +201,7 @@ public class BarcodeServerTests
         var libraryId = await LibraryAsync(admin, "Run", server.LibraryPath, barcodes: false);
         await DocumentTests.SettleAsync(server);
         // switched on without queuing the task: the test runs it
-        await server.Services.GetRequiredService<LibraryRepository>().UpdateAsync(libraryId, new LibraryUpdateDto { ImportBarcodeIsbn = true }, Ct);
+        await server.Services.GetRequiredService<LibraryRepository>().UpdateAsync(libraryId, new StripWolf.Server.Domain.LibraryUpdate { ImportBarcodeIsbn = true }, Ct);
         var repository = server.Services.GetRequiredService<BarcodeRepository>();
         Assert.Equal(3, (await repository.ListPendingAsync(libraryId, BackCoverBarcode.Version, Ct)).Count);
 

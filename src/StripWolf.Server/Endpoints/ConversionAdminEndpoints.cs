@@ -1,3 +1,5 @@
+using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Contracts.Komga;
 using System.Globalization;
 using StripWolf.Server.Conversion;
 using StripWolf.Server.Data.Repositories;
@@ -21,7 +23,7 @@ public static class ConversionAdminEndpoints
         {
             var visible = (await libraries.ListAsync(context.CurrentUser().Access, context.RequestAborted)).Select(library => library.Id).ToHashSet(StringComparer.Ordinal);
             context.Response.Headers.CacheControl = "no-store";
-            return TypedResults.Ok(await conversions.GetOverviewAsync(visible.Contains, context.RequestAborted));
+            return TypedResults.Ok((await conversions.GetOverviewAsync(visible.Contains, context.RequestAborted)).ToDto());
         });
 
         // the finished conversions, newest first: what, why, where the CBZ went, how long it took (?before= the previous page's nextBefore)
@@ -30,13 +32,13 @@ public static class ConversionAdminEndpoints
             var visible = (await libraries.ListAsync(context.CurrentUser().Access, context.RequestAborted)).ToDictionary(library => library.Id, library => library.Name, StringComparer.Ordinal);
             var page = await history.ListAsync(visible.Keys, before, Math.Clamp(size ?? 50, 1, 200), context.RequestAborted);
             context.Response.Headers.CacheControl = "no-store";
-            return TypedResults.Ok(page with
+            return TypedResults.Ok((page with
             {
                 Content = page.Content.Select(entry => entry with
                 {
                     LibraryName = visible.GetValueOrDefault(entry.LibraryId) ?? "",
                 }).ToList(),
-            });
+            }).ToDto());
         });
 
         group.MapPost("/{bookId}", async Task<IResult> (string bookId, HttpContext context, ConversionService conversions, BookRepository books) =>
@@ -54,10 +56,10 @@ public static class ConversionAdminEndpoints
             context.Response.Headers.CacheControl = "no-store";
             if (status.State == ConversionService.StateReady)
             {
-                return TypedResults.Ok(status);
+                return TypedResults.Ok(status.ToDto());
             }
             context.Response.Headers.RetryAfter = ConversionEndpoints.RetryAfterSeconds.ToString(CultureInfo.InvariantCulture);
-            return TypedResults.Accepted($"/api/stripwolf/v1/books/{bookId}/conversion", status);
+            return TypedResults.Accepted($"/api/stripwolf/v1/books/{bookId}/conversion", status.ToDto());
         });
     }
 }

@@ -1,4 +1,4 @@
-using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Tests.Core;
 using StripWolf.Server.Uploads;
 
@@ -10,8 +10,8 @@ public sealed class LibraryFilesTests : IDisposable
     private readonly TempFolder _folder = new();
     private readonly string _root;
     private readonly string _outside;
-    private readonly LibraryDto _writable;
-    private readonly LibraryDto _readOnly;
+    private readonly Library _writable;
+    private readonly Library _readOnly;
 
     public LibraryFilesTests()
     {
@@ -19,7 +19,7 @@ public sealed class LibraryFilesTests : IDisposable
         _outside = _folder.File("outside");
         Directory.CreateDirectory(_root);
         Directory.CreateDirectory(_outside);
-        _writable = new LibraryDto { Id = "W", Root = _root, Writable = true };
+        _writable = new Library { Id = "W", Root = _root, Writable = true };
         _readOnly = _writable with { Writable = false };
     }
 

@@ -1,6 +1,5 @@
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Contracts.Komga.Search;
-using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Domain;
+using StripWolf.Server.Domain.Search;
 using StripWolf.Server.Data.Sql;
 
 namespace StripWolf.Server.Data.Repositories;
@@ -52,20 +51,20 @@ public sealed class BookRepository(Database database)
     /// condition, full-text search, paging and Komga sorts (<c>readList.number</c> works when the condition has a readListId <c>is</c>).
     /// With a full-text search and no sort the result is sorted by relevance (as Komga).
     /// </summary>
-    public Task<KomgaPage<BookDto>> SearchAsync(SearchRequest search, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default,
+    public Task<ResultPage<Book>> SearchAsync(SearchRequest search, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default,
         SupersededFilter superseded = SupersededFilter.Hide)
     {
         return database.ReadAsync(session => Search(session, search, userId, access, page, superseded), cancellationToken);
     }
 
     /// <summary><c>GET /api/v1/books/latest</c>: all books sorted by lastModifiedDate desc</summary>
-    public Task<KomgaPage<BookDto>> LatestAsync(string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default)
+    public Task<ResultPage<Book>> LatestAsync(string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default)
     {
         return SearchAsync(SearchRequest.Empty, userId, access, page.WithSort(SortOrder.Desc("lastModifiedDate")), cancellationToken);
     }
 
     /// <summary>"Keep reading": books in progress, most recently read first</summary>
-    public Task<KomgaPage<BookDto>> InProgressAsync(string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default)
+    public Task<ResultPage<Book>> InProgressAsync(string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default)
     {
         var condition = new AllOfCondition([
             new StringCondition(SearchField.ReadStatus, SearchOperator.Is, "IN_PROGRESS"),
@@ -75,7 +74,7 @@ public sealed class BookRepository(Database database)
     }
 
     /// <summary>The books of a series in reading order (metadata.numberSort unless the request has its own sort)</summary>
-    public Task<KomgaPage<BookDto>> OfSeriesAsync(string seriesId, SearchCondition? filter, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default)
+    public Task<ResultPage<Book>> OfSeriesAsync(string seriesId, SearchCondition? filter, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default)
     {
         SearchCondition condition = new StringCondition(SearchField.SeriesId, SearchOperator.Is, seriesId);
         if (filter is not null)
@@ -89,7 +88,7 @@ public sealed class BookRepository(Database database)
     /// <c>GET /api/stripwolf/v1/series/{id}/books</c>: the books <see cref="OfSeriesAsync"/> lists (same visibility, same default order:
     /// numberSort, then id) as compact rows, one query without the per-book children. Null when the series is not accessible.
     /// </summary>
-    public Task<SeriesBookListDto?> SeriesRowsAsync(string seriesId, string userId, LibraryAccess access, CancellationToken cancellationToken = default)
+    public Task<SeriesBookList?> SeriesRowsAsync(string seriesId, string userId, LibraryAccess access, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
@@ -103,16 +102,16 @@ public sealed class BookRepository(Database database)
                 }
             }
             using var command = SeriesRowsCommand(session, seriesId, userId, access);
-            var rows = new List<SeriesBookRowDto>();
+            var rows = new List<SeriesBookRow>();
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
                 var hasProgress = !reader.IsDBNull(7);
-                rows.Add(new SeriesBookRowDto(reader.GetString(0), reader.GetString(1), reader.Float(2), reader.GetString(3), reader.Int(4),
+                rows.Add(new SeriesBookRow(reader.GetString(0), reader.GetString(1), reader.Float(2), reader.GetString(3), reader.Int(4),
                     reader.GetString(5), reader.DateOrNull(6), hasProgress ? reader.GetInt32(7) : null, hasProgress && reader.Bool(8),
                     !reader.IsDBNull(9), reader.StrOrNull(10)));
             }
-            return new SeriesBookListDto(seriesId, rows);
+            return new SeriesBookList(seriesId, rows);
         }, cancellationToken);
     }
 
@@ -138,7 +137,7 @@ public sealed class BookRepository(Database database)
     }
 
     /// <summary>The books of a read list: in list order when it is ordered, else by release date (as Komga)</summary>
-    public async Task<KomgaPage<BookDto>> OfReadListAsync(string readListId, SearchCondition? filter, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default)
+    public async Task<ResultPage<Book>> OfReadListAsync(string readListId, SearchCondition? filter, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default)
     {
         var ordered = await database.ReadAsync(session =>
         {
@@ -156,13 +155,13 @@ public sealed class BookRepository(Database database)
     }
 
     /// <summary>One book, null when it does not exist or is not accessible</summary>
-    public Task<BookDto?> GetAsync(string bookId, string userId, LibraryAccess access, CancellationToken cancellationToken = default)
+    public Task<Book?> GetAsync(string bookId, string userId, LibraryAccess access, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session => GetMany(session, [bookId], userId, access).FirstOrDefault(), cancellationToken);
     }
 
     /// <summary>Several books by id (inaccessible or unknown ids are left out), in no particular order</summary>
-    public Task<List<BookDto>> GetManyAsync(IReadOnlyCollection<string> bookIds, string userId, LibraryAccess access, CancellationToken cancellationToken = default)
+    public Task<List<Book>> GetManyAsync(IReadOnlyCollection<string> bookIds, string userId, LibraryAccess access, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session => GetMany(session, bookIds, userId, access), cancellationToken);
     }
@@ -172,7 +171,7 @@ public sealed class BookRepository(Database database)
     /// progress and has not finished, the first unread book by numberSort; most recently read series first.
     /// Deleted books and series are left out. <paramref name="libraryIds"/> narrows to some libraries.
     /// </summary>
-    public Task<KomgaPage<BookDto>> OnDeckAsync(string userId, LibraryAccess access, PageRequest page, IReadOnlyCollection<string>? libraryIds = null, CancellationToken cancellationToken = default)
+    public Task<ResultPage<Book>> OnDeckAsync(string userId, LibraryAccess access, PageRequest page, IReadOnlyCollection<string>? libraryIds = null, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
@@ -207,13 +206,13 @@ public sealed class BookRepository(Database database)
             p.ApplyTo(command);
             var content = BookSql.ReadAll(session, command);
             return page.Unpaged
-                ? KomgaPage.Create<BookDto>(content, 0, (int)Math.Max(total, 20), total, false)
-                : KomgaPage.Create<BookDto>(content, page.Page, page.Size, total, false);
+                ? ResultPage.Create<Book>(content, 0, (int)Math.Max(total, 20), total, false)
+                : ResultPage.Create<Book>(content, page.Page, page.Size, total, false);
         }, cancellationToken);
     }
 
     /// <summary><c>GET /api/v1/books/{id}/previous</c> and <c>/next</c>: the neighbour in the series by numberSort (deleted books skipped)</summary>
-    public Task<BookDto?> SiblingInSeriesAsync(string bookId, bool next, string userId, LibraryAccess access, CancellationToken cancellationToken = default)
+    public Task<Book?> SiblingInSeriesAsync(string bookId, bool next, string userId, LibraryAccess access, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
@@ -241,7 +240,7 @@ public sealed class BookRepository(Database database)
     /// <c>GET /api/v1/readlists/{id}/books/{bookId}/previous|next</c>: the neighbour in the read list (list order when ordered,
     /// else release date), among the books the caller can see.
     /// </summary>
-    public Task<BookDto?> SiblingInReadListAsync(string readListId, string bookId, bool next, string userId, LibraryAccess access, CancellationToken cancellationToken = default)
+    public Task<Book?> SiblingInReadListAsync(string readListId, string bookId, bool next, string userId, LibraryAccess access, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
@@ -295,10 +294,10 @@ public sealed class BookRepository(Database database)
     }
 
     /// <summary><c>GET /api/v1/books/{id}/pages</c>: null when the book is not accessible; width/height/size are 0 when unknown</summary>
-    public async Task<List<PageDto>?> GetPagesAsync(string bookId, LibraryAccess access, CancellationToken cancellationToken = default)
+    public async Task<List<PageDetails>?> GetPagesAsync(string bookId, LibraryAccess access, CancellationToken cancellationToken = default)
     {
         var pages = await GetPageInfosAsync(bookId, access, cancellationToken).ConfigureAwait(false);
-        return pages?.Select(page => new PageDto
+        return pages?.Select(page => new PageDetails
         {
             Number = page.Number,
             FileName = page.FileName,
@@ -341,7 +340,7 @@ public sealed class BookRepository(Database database)
         }, cancellationToken);
     }
 
-    internal static List<BookDto> GetMany(DbSession session, IReadOnlyCollection<string> bookIds, string userId, LibraryAccess access)
+    internal static List<Book> GetMany(DbSession session, IReadOnlyCollection<string> bookIds, string userId, LibraryAccess access)
     {
         if (bookIds.Count == 0)
         {
@@ -355,7 +354,7 @@ public sealed class BookRepository(Database database)
         return BookSql.ReadAll(session, command);
     }
 
-    private static KomgaPage<BookDto> Search(DbSession session, SearchRequest search, string userId, LibraryAccess access, PageRequest page, SupersededFilter superseded)
+    private static ResultPage<Book> Search(DbSession session, SearchRequest search, string userId, LibraryAccess access, PageRequest page, SupersededFilter superseded)
     {
         var p = new SqlParams();
         var user = p.Add(userId);
@@ -408,7 +407,7 @@ public sealed class BookRepository(Database database)
             p.ApplyTo(count);
             total = count.ScalarLong();
         }
-        List<BookDto> content;
+        List<Book> content;
         if (!page.Unpaged && (long)page.Page * page.Size >= total)
         {
             content = [];
@@ -421,7 +420,7 @@ public sealed class BookRepository(Database database)
             content = BookSql.ReadAll(session, command);
         }
         return page.Unpaged
-            ? KomgaPage.Create<BookDto>(content, 0, (int)Math.Max(total, 20), total, sorted)
-            : KomgaPage.Create<BookDto>(content, page.Page, page.Size, total, sorted);
+            ? ResultPage.Create<Book>(content, 0, (int)Math.Max(total, 20), total, sorted)
+            : ResultPage.Create<Book>(content, page.Page, page.Size, total, sorted);
     }
 }

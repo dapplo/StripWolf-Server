@@ -1,5 +1,4 @@
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Data.Sql;
 
 namespace StripWolf.Server.Data.Repositories;
@@ -51,7 +50,7 @@ public sealed class DuplicateRepository(Database database)
     /// <paramref name="reason"/> one of <see cref="DuplicateReasons"/>; <paramref name="decided"/> true keeps the groups with a kept
     /// copy, false the undecided ones. Read state is <paramref name="userId"/>'s.
     /// </summary>
-    public Task<KomgaPage<DuplicateGroupDto>> ListAsync(LibraryAccess access, string userId, PageRequest page, string? libraryId = null, string? reason = null,
+    public Task<ResultPage<DuplicateGroup>> ListAsync(LibraryAccess access, string userId, PageRequest page, string? libraryId = null, string? reason = null,
         bool? decided = null, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
@@ -101,10 +100,10 @@ public sealed class DuplicateRepository(Database database)
                 }
             }
             var books = Books(session, access, userId, keys.Select(k => (k.Reason, k.Key)).ToList());
-            var content = keys.Select(k => new DuplicateGroupDto(k.Reason, k.Key, books.GetValueOrDefault((k.Reason, k.Key)) ?? [], k.Kept)).ToList();
+            var content = keys.Select(k => new DuplicateGroup(k.Reason, k.Key, books.GetValueOrDefault((k.Reason, k.Key)) ?? [], k.Kept)).ToList();
             return page.Unpaged
-                ? KomgaPage.Create<DuplicateGroupDto>(content, 0, (int)Math.Max(total, 20), total, true)
-                : KomgaPage.Create<DuplicateGroupDto>(content, page.Page, page.Size, total, true);
+                ? ResultPage.Create<DuplicateGroup>(content, 0, (int)Math.Max(total, 20), total, true)
+                : ResultPage.Create<DuplicateGroup>(content, page.Page, page.Size, total, true);
         }, cancellationToken);
     }
 
@@ -191,9 +190,9 @@ public sealed class DuplicateRepository(Database database)
     }
 
     /// <summary>The visible books of the given groups, with library, path, format and the caller's read state</summary>
-    private static Dictionary<(string, string), List<DuplicateBookDto>> Books(DbSession session, LibraryAccess access, string userId, List<(string Reason, string Key)> keys)
+    private static Dictionary<(string, string), List<DuplicateBook>> Books(DbSession session, LibraryAccess access, string userId, List<(string Reason, string Key)> keys)
     {
-        var result = new Dictionary<(string, string), List<DuplicateBookDto>>();
+        var result = new Dictionary<(string, string), List<DuplicateBook>>();
         if (keys.Count == 0)
         {
             return result;
@@ -232,7 +231,7 @@ public sealed class DuplicateRepository(Database database)
                 result[key] = list = [];
             }
             var isbn = reader.GetString(14);
-            list.Add(new DuplicateBookDto(
+            list.Add(new DuplicateBook(
                 reader.GetString(3), reader.GetString(4), reader.GetString(5), reader.GetString(6), reader.GetString(7), reader.GetString(8),
                 reader.GetString(9), reader.GetString(2), reader.Long(10), IgnoredFileRepository.Format(reader.GetString(11), reader.GetString(12)),
                 reader.Int(13), isbn, isbn.Length == 0 ? null : reader.StrOrNull(15) is { Length: > 0 } source ? source : null,

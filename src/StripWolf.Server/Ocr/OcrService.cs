@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using StripWolf.Server.Configuration;
-using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Conversion;
 using StripWolf.Server.Core.Barcodes;
 using StripWolf.Server.Core.IO;

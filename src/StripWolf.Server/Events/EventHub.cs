@@ -1,10 +1,11 @@
+using StripWolf.Server.Endpoints;
+using StripWolf.Server.Contracts.Json;
+using StripWolf.Server.Contracts.Komga;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using System.Threading.Channels;
 using StripWolf.Server.Configuration;
-using StripWolf.Server.Contracts.Json;
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Scanning;
@@ -434,8 +435,8 @@ public sealed class EventHub : IDisposable
         return running;
     }
 
-    private static SseMessage ProgressMessage(ScanProgressDto progress) =>
-        Message(StripWolfSseEventNames.ScanProgress, progress, StripWolfJsonContext.Default.ScanProgressDto);
+    private static SseMessage ProgressMessage(ScanProgressInfo progress) =>
+        Message(Contracts.StripWolf.StripWolfSseEventNames.ScanProgress, progress.ToDto(), StripWolfJsonContext.Default.ScanProgressDto);
 
     private SseMessage TaskStatus()
     {

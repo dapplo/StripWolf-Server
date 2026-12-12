@@ -1,0 +1,89 @@
+namespace StripWolf.Server.Domain;
+
+/// <summary>Kinds of conversion jobs (<see cref="ConversionJob.Kind"/>)</summary>
+public static class ConversionKinds
+{
+    /// <summary>A reader or client asked for the CBZ (converted cache, least recently used go first)</summary>
+    public const string OnDemand = "ON_DEMAND";
+
+    /// <summary>Converted ahead of time after a scan (StripWolf:ConvertOnScan) into the converted cache, pinned within its budget</summary>
+    public const string AheadOfTime = "AHEAD_OF_TIME";
+
+    /// <summary>A library conversion (<c>convertToCbz</c>): the CBZ is stored in the library's write folder for the same book</summary>
+    public const string Library = "LIBRARY";
+}
+
+/// <summary>What a conversion converts (<see cref="ConversionJob.Source"/>)</summary>
+public static class ConversionSources
+{
+    /// <summary>A PDF (pages rendered or passed through as JPEG)</summary>
+    public const string Pdf = "PDF";
+
+    /// <summary>A comic EPUB (its page images copied)</summary>
+    public const string Epub = "EPUB";
+
+    /// <summary>A solid RAR archive (CBR; RAR4 or RAR5): its page images copied in one sequential pass</summary>
+    public const string SolidRar = "SOLID_RAR";
+
+    /// <summary>A solid 7z archive (CB7): its page images copied in one sequential pass</summary>
+    public const string Solid7z = "SOLID_7Z";
+
+    /// <summary>A standalone ACBF document: its embedded page images decoded in one sequential pass, its frames kept in <c>book.acbf</c></summary>
+    public const string Acbf = "ACBF";
+}
+
+/// <summary>A waiting or running conversion</summary>
+/// <param name="BookId">The source book (PDF, EPUB or solid archive)</param>
+/// <param name="Name">The book's name, or "" when it is gone</param>
+/// <param name="LibraryId">The book's library</param>
+/// <param name="Kind">One of <see cref="ConversionKinds"/></param>
+/// <param name="Running">True for the job the worker is on</param>
+/// <param name="PagesDone">Pages written so far</param>
+/// <param name="PagesTotal">Pages of the book (0 until the job starts)</param>
+/// <param name="Source">One of <see cref="ConversionSources"/>, "" when the book is gone</param>
+public sealed record ConversionJob(string BookId, string Name, string LibraryId, string Kind, bool Running, int PagesDone, int PagesTotal, string Source = "");
+
+/// <summary>A conversion that failed (kept in memory, the latest 200)</summary>
+/// <param name="Reason">Why, in words</param>
+/// <param name="Time">When it failed</param>
+/// <param name="Source">One of <see cref="ConversionSources"/>, "" when the book is gone</param>
+public sealed record ConversionFailure(string BookId, string Name, string LibraryId, string Kind, string Reason, DateTime Time, string Source = "");
+
+/// <summary>
+/// <c>GET /api/stripwolf/v1/conversions</c> (admins): the conversion worker at a glance.
+/// </summary>
+/// <param name="ConvertOnScan">The server option StripWolf:ConvertOnScan</param>
+/// <param name="Waiting">Jobs waiting (not counting the running one)</param>
+/// <param name="Current">The running job, or null</param>
+/// <param name="Next">The next waiting jobs in order (at most 10)</param>
+/// <param name="Failures">Recent failures, newest first</param>
+/// <param name="NotPreConverted">Comic PDFs, EPUBs and solid archives that were not converted ahead of time because the converted cache's share for
+/// them is full (they are converted when first read)</param>
+/// <param name="CacheBytes">Bytes in the converted cache</param>
+/// <param name="CacheMaxBytes">Its limit (StripWolf:ConvertedCacheMaxBytes)</param>
+/// <param name="PinnedBytes">Bytes of CBZs converted ahead of time</param>
+/// <param name="PinnedMaxBytes">The share of the cache they may use</param>
+public sealed record ConversionOverview(
+    bool ConvertOnScan,
+    int Waiting,
+    ConversionJob? Current,
+    IReadOnlyList<ConversionJob> Next,
+    IReadOnlyList<ConversionFailure> Failures,
+    int NotPreConverted,
+    long CacheBytes,
+    long CacheMaxBytes,
+    long PinnedBytes,
+    long PinnedMaxBytes)
+{
+    /// <summary>
+    /// Libraries with <c>convertToCbz</c> whose CBZs have no place any more (the write folder is missing, the library is unavailable,
+    /// or it was made read-only without a write folder), so their books are converted into the cache instead
+    /// </summary>
+    public IReadOnlyList<ConversionTargetProblem> TargetProblems { get; init; } = [];
+}
+
+/// <summary>A library that converts to CBZ but cannot store the CBZs as books (<see cref="ConversionOverview.TargetProblems"/>)</summary>
+/// <param name="LibraryId">The library with <c>convertToCbz</c></param>
+/// <param name="LibraryName">Its name</param>
+/// <param name="Reason">What is wrong and what the server does instead, in words</param>
+public sealed record ConversionTargetProblem(string LibraryId, string LibraryName, string Reason);

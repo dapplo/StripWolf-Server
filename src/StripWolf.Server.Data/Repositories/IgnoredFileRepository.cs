@@ -1,5 +1,4 @@
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Data.Sql;
 
 namespace StripWolf.Server.Data.Repositories;
@@ -48,7 +47,7 @@ public sealed class IgnoredFileRepository(Database database)
     /// <see cref="IgnoredReasons"/>, <paramref name="search"/> by a part of the file name or path (case-insensitive).
     /// Only files of libraries (and series) <paramref name="access"/> can see are listed.
     /// </summary>
-    public Task<KomgaPage<IgnoredFileDto>> ListAsync(LibraryAccess access, PageRequest page, string? libraryId = null, string? reason = null, string? search = null,
+    public Task<ResultPage<IgnoredFile>> ListAsync(LibraryAccess access, PageRequest page, string? libraryId = null, string? reason = null, string? search = null,
         CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
@@ -78,12 +77,12 @@ public sealed class IgnoredFileRepository(Database database)
             var limit = page.Unpaged ? "" : $" LIMIT {page.Size} OFFSET {(long)page.Page * page.Size}";
             using var command = session.NewCommand($"{sql} ORDER BY library_name COLLATE NOCASE, library_id, path{limit}");
             p.ApplyTo(command);
-            var content = new List<IgnoredFileDto>();
+            var content = new List<IgnoredFile>();
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())
                 {
-                    content.Add(new IgnoredFileDto(
+                    content.Add(new IgnoredFile(
                         reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4), reader.GetInt64(5),
                         Format(reader.GetString(6), reader.GetString(7)), reader.GetString(8), reader.GetString(9),
                         reader.GetString(9) == IgnoredReasons.TextBook ? null : IgnoredReasons.Describe(reader.Str(10)), reader.StrOrNull(11), reader.StrOrNull(12), reader.Time(13), reader.Time(14),
@@ -91,13 +90,13 @@ public sealed class IgnoredFileRepository(Database database)
                 }
             }
             return page.Unpaged
-                ? KomgaPage.Create<IgnoredFileDto>(content, 0, (int)Math.Max(total, 20), total, true)
-                : KomgaPage.Create<IgnoredFileDto>(content, page.Page, page.Size, total, true);
+                ? ResultPage.Create<IgnoredFile>(content, 0, (int)Math.Max(total, 20), total, true)
+                : ResultPage.Create<IgnoredFile>(content, page.Page, page.Size, total, true);
         }, cancellationToken);
     }
 
     /// <summary>Counts per reason of the files <paramref name="access"/> can see</summary>
-    public Task<IgnoredSummaryDto> SummaryAsync(LibraryAccess access, CancellationToken cancellationToken = default)
+    public Task<IgnoredSummary> SummaryAsync(LibraryAccess access, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
@@ -115,7 +114,7 @@ public sealed class IgnoredFileRepository(Database database)
     }
 
     /// <summary>Counts per library (only libraries with entries) of the files <paramref name="access"/> can see, as <see cref="SummaryAsync"/></summary>
-    public Task<Dictionary<string, IgnoredSummaryDto>> SummaryByLibraryAsync(LibraryAccess access, CancellationToken cancellationToken = default)
+    public Task<Dictionary<string, IgnoredSummary>> SummaryByLibraryAsync(LibraryAccess access, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
@@ -136,11 +135,11 @@ public sealed class IgnoredFileRepository(Database database)
         }, cancellationToken);
     }
 
-    private static IgnoredSummaryDto Summary(Dictionary<string, int> counts)
+    private static IgnoredSummary Summary(Dictionary<string, int> counts)
     {
         var ignored = counts.Where(pair => IgnoredReasons.OutOfCatalogue(pair.Key)).Sum(pair => pair.Value);
         var failed = counts[IgnoredReasons.Unreadable] + counts[IgnoredReasons.Encrypted] + counts[IgnoredReasons.Unsupported];
-        return new IgnoredSummaryDto(ignored, counts[IgnoredReasons.NeedsALook], failed, counts);
+        return new IgnoredSummary(ignored, counts[IgnoredReasons.NeedsALook], failed, counts);
     }
 
     /// <summary>

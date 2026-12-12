@@ -1,3 +1,6 @@
+using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Contracts.Json;
+using StripWolf.Server.Contracts.Komga;
 using System.IO.Hashing;
 using System.Text;
 using Microsoft.AspNetCore.Http.Features;
@@ -122,10 +125,10 @@ public static class ThumbnailEndpoints
             // the concrete DTO lists are registered in KomgaJsonContext
             return owner.Kind switch
             {
-                ThumbnailOwner.Book => Results.Ok(list.Select(t => t.ToBookDto()).ToList()),
-                ThumbnailOwner.Series => Results.Ok(list.Select(t => t.ToSeriesDto()).ToList()),
-                ThumbnailOwner.ReadList => Results.Ok(list.Select(t => t.ToReadListDto()).ToList()),
-                _ => Results.Ok(list.Select(t => t.ToCollectionDto()).ToList()),
+                ThumbnailOwner.Book => Results.Ok(list.Select(t => t.ToBookDto().ToDto()).ToList()),
+                ThumbnailOwner.Series => Results.Ok(list.Select(t => t.ToSeriesDto().ToDto()).ToList()),
+                ThumbnailOwner.ReadList => Results.Ok(list.Select(t => t.ToReadListDto().ToDto()).ToList()),
+                _ => Results.Ok(list.Select(t => t.ToCollectionDto().ToDto()).ToList()),
             };
         });
 
@@ -166,10 +169,10 @@ public static class ThumbnailEndpoints
             var record = added.Thumbnail;
             return owner.Kind switch
             {
-                ThumbnailOwner.Book => Results.Ok(record.ToBookDto()),
-                ThumbnailOwner.Series => Results.Ok(record.ToSeriesDto()),
-                ThumbnailOwner.ReadList => Results.Ok(record.ToReadListDto()),
-                _ => Results.Ok(record.ToCollectionDto()),
+                ThumbnailOwner.Book => Results.Ok(record.ToBookDto().ToDto()),
+                ThumbnailOwner.Series => Results.Ok(record.ToSeriesDto().ToDto()),
+                ThumbnailOwner.ReadList => Results.Ok(record.ToReadListDto().ToDto()),
+                _ => Results.Ok(record.ToCollectionDto().ToDto()),
             };
         }).RequireAuthorization(Composition.Policies.Admin);
 

@@ -1,4 +1,4 @@
-using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Core.Formats;
 using StripWolf.Server.Core.Library;
 using StripWolf.Server.Data;
@@ -192,7 +192,7 @@ public sealed class LibraryWatcher(TaskQueue queue, LibraryRepository libraries,
         }
     }
 
-    private static string Signature(LibraryDto library) =>
+    private static string Signature(Library library) =>
         string.Join('\n', [library.Root, library.WatchSettleSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture), .. library.ScanDirectoryExclusions]);
 
     /// <summary>The periodic health check of one library's watcher (see <see cref="SyncAsync"/>)</summary>
@@ -523,7 +523,7 @@ public sealed class LibraryWatcher(TaskQueue queue, LibraryRepository libraries,
 
     private sealed class Watch
     {
-        public Watch(LibraryDto library, string signature)
+        public Watch(Library library, string signature)
         {
             LibraryId = library.Id;
             Name = library.Name;

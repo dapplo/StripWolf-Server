@@ -1,10 +1,12 @@
+using StripWolf.Server.Endpoints.Search;
+using StripWolf.Server.Contracts.Komga;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Contracts.Komga.Search;
+using StripWolf.Server.Domain;
+using StripWolf.Server.Domain.Search;
 using StripWolf.Server.Data;
 
 namespace StripWolf.Server.Infrastructure;

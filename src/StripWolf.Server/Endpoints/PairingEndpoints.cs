@@ -1,6 +1,8 @@
+using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Contracts.Komga;
 using System.Globalization;
 using StripWolf.Server.Configuration;
-using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Security;
@@ -30,8 +32,8 @@ public static class PairingEndpoints
         {
             var user = context.CurrentUser();
             var request = context.Request.ContentLength is 0 || (context.Request.ContentLength is null && !context.Request.HasJsonContentType())
-                ? new PairingRequestDto()
-                : await Http.ReadJsonAsync<PairingRequestDto>(context);
+                ? new PairingRequest()
+                : (await Http.ReadJsonAsync<PairingRequestDto>(context)).ToDomain();
             var browser = request.Purpose switch
             {
                 null or "" or PairingPurposes.App => false,
@@ -74,7 +76,7 @@ public static class PairingEndpoints
         LoginThrottle throttle, ShortCodeGuard shortCodes, StripWolfOptions options)
     {
         var address = CheckRedeemRequest(context, throttle);
-        var body = await Http.ReadJsonAsync<PairingRedeemDto>(context);
+        var body = (await Http.ReadJsonAsync<PairingRedeemDto>(context)).ToDomain();
         var key = ApiKeyService.NewKey();
         var redeemed = await RedeemOrFailAsync(body.Code, browser: false, address, codes, throttle, shortCodes,
             (hash, isShort) => pairings.RedeemAsync(hash, isShort, apiKeys.Hash(key), body.DeviceName, context.RequestAborted));
@@ -95,7 +97,7 @@ public static class PairingEndpoints
         {
             throw new ApiException(StatusCodes.Status403Forbidden, "X-Requested-With: XMLHttpRequest is required");
         }
-        var body = await Http.ReadJsonAsync<PairingSignInDto>(context);
+        var body = (await Http.ReadJsonAsync<PairingSignInDto>(context)).ToDomain();
         var redeemed = await RedeemOrFailAsync(body.Code, browser: true, address, codes, throttle, shortCodes,
             (hash, isShort) => pairings.RedeemAsync(hash, isShort, null, body.DeviceName, context.RequestAborted));
         // the session is bound to the user's current stamp and password hash, like any other: a password change ends it
@@ -103,7 +105,7 @@ public static class PairingEndpoints
         var (value, token) = sessions.Issue(record, body.RememberMe);
         SessionCookie.Append(context, value, token);
         NoStore(context);
-        return TypedResults.Ok(record.User);
+        return TypedResults.Ok(record.User.ToDto());
     }
 
     /// <summary>The checks before a code is read: the address is not throttled, the body is JSON. Gives the throttle key of the address.</summary>

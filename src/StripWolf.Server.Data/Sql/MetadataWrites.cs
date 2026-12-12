@@ -1,4 +1,4 @@
-using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 
 namespace StripWolf.Server.Data.Sql;
 
@@ -32,7 +32,7 @@ internal static class MetadataWrites
         }
     }
 
-    public static void ReplaceSeriesLinks(DbSession session, string seriesId, IEnumerable<WebLinkDto> links)
+    public static void ReplaceSeriesLinks(DbSession session, string seriesId, IEnumerable<WebLink> links)
     {
         var delete = session.Command("DELETE FROM series_link WHERE series_id = $s");
         delete.P("$s", seriesId);
@@ -47,7 +47,7 @@ internal static class MetadataWrites
         }
     }
 
-    public static void ReplaceAlternateTitles(DbSession session, string seriesId, IEnumerable<AlternateTitleDto> titles)
+    public static void ReplaceAlternateTitles(DbSession session, string seriesId, IEnumerable<AlternateTitle> titles)
     {
         var delete = session.Command("DELETE FROM series_alternate_title WHERE series_id = $s");
         delete.P("$s", seriesId);
@@ -62,7 +62,7 @@ internal static class MetadataWrites
         }
     }
 
-    public static void ReplaceBookAuthors(DbSession session, string bookId, IEnumerable<AuthorDto> authors)
+    public static void ReplaceBookAuthors(DbSession session, string bookId, IEnumerable<Author> authors)
     {
         var delete = session.Command("DELETE FROM book_author WHERE book_id = $b");
         delete.P("$b", bookId);
@@ -98,7 +98,7 @@ internal static class MetadataWrites
         }
     }
 
-    public static void ReplaceBookLinks(DbSession session, string bookId, IEnumerable<WebLinkDto> links)
+    public static void ReplaceBookLinks(DbSession session, string bookId, IEnumerable<WebLink> links)
     {
         var delete = session.Command("DELETE FROM book_link WHERE book_id = $b");
         delete.P("$b", bookId);

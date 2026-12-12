@@ -1,6 +1,7 @@
 using System.Text;
 using StripWolf.Server.Client.Logic;
-using StripWolf.Server.Contracts.Komga.Search;
+using StripWolf.Server.Domain.Search;
+using StripWolf.Server.Endpoints.Search;
 
 namespace StripWolf.Server.Tests.Client;
 

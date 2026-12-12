@@ -1,6 +1,5 @@
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Contracts.Komga.Search;
-using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Domain;
+using StripWolf.Server.Domain.Search;
 using StripWolf.Server.Data.Sql;
 
 namespace StripWolf.Server.Data.Repositories;
@@ -12,25 +11,25 @@ public sealed class SeriesRepository(Database database)
     /// <c>GET /api/v1/series</c>, <c>POST /api/v1/series/list</c>: condition, full-text search, paging and Komga sorts.
     /// With a full-text search and no sort the result is sorted by relevance (as Komga).
     /// </summary>
-    public Task<KomgaPage<SeriesDto>> SearchAsync(SearchRequest search, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default)
+    public Task<ResultPage<Series>> SearchAsync(SearchRequest search, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session => Search(session, search, userId, access, page, null), cancellationToken);
     }
 
     /// <summary><c>GET /api/v1/series/latest</c>: sorted by lastModified desc</summary>
-    public Task<KomgaPage<SeriesDto>> LatestAsync(SearchCondition? filter, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default)
+    public Task<ResultPage<Series>> LatestAsync(SearchCondition? filter, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default)
     {
         return SearchAsync(new SearchRequest(filter, null), userId, access, page.WithSort(SortOrder.Desc("lastModified")), cancellationToken);
     }
 
     /// <summary><c>GET /api/v1/series/new</c>: sorted by created desc</summary>
-    public Task<KomgaPage<SeriesDto>> NewAsync(SearchCondition? filter, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default)
+    public Task<ResultPage<Series>> NewAsync(SearchCondition? filter, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default)
     {
         return SearchAsync(new SearchRequest(filter, null), userId, access, page.WithSort(SortOrder.Desc("created")), cancellationToken);
     }
 
     /// <summary><c>GET /api/v1/series/updated</c>: modified after creation, sorted by lastModified desc</summary>
-    public Task<KomgaPage<SeriesDto>> UpdatedAsync(SearchCondition? filter, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default)
+    public Task<ResultPage<Series>> UpdatedAsync(SearchCondition? filter, string userId, LibraryAccess access, PageRequest page, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(
             session => Search(session, new SearchRequest(filter, null), userId, access, page.WithSort(SortOrder.Desc("lastModified")), "s.created_date <> s.last_modified_date"),
@@ -38,13 +37,13 @@ public sealed class SeriesRepository(Database database)
     }
 
     /// <summary>One series, null when it does not exist or is not accessible</summary>
-    public Task<SeriesDto?> GetAsync(string seriesId, string userId, LibraryAccess access, CancellationToken cancellationToken = default)
+    public Task<Series?> GetAsync(string seriesId, string userId, LibraryAccess access, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session => GetMany(session, [seriesId], userId, access).FirstOrDefault(), cancellationToken);
     }
 
     /// <summary>Several series by id (inaccessible or unknown ids are left out), in no particular order</summary>
-    public Task<List<SeriesDto>> GetManyAsync(IReadOnlyCollection<string> seriesIds, string userId, LibraryAccess access, CancellationToken cancellationToken = default)
+    public Task<List<Series>> GetManyAsync(IReadOnlyCollection<string> seriesIds, string userId, LibraryAccess access, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session => GetMany(session, seriesIds, userId, access), cancellationToken);
     }
@@ -62,7 +61,7 @@ public sealed class SeriesRepository(Database database)
     }
 
     /// <summary><c>POST /api/v1/series/list/alphabetical-groups</c>: count of series per lower-cased first character of the sort title</summary>
-    public Task<List<GroupCountDto>> AlphabeticalGroupsAsync(SearchRequest search, string userId, LibraryAccess access, CancellationToken cancellationToken = default)
+    public Task<List<GroupCount>> AlphabeticalGroupsAsync(SearchRequest search, string userId, LibraryAccess access, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
@@ -70,11 +69,11 @@ public sealed class SeriesRepository(Database database)
             var (from, where) = BuildFromWhere(session, search, userId, access, p, null, out _);
             using var command = session.NewCommand($"SELECT lower(substr(sm.title_sort, 1, 1)) AS g, COUNT(*) {from} WHERE {where} GROUP BY g ORDER BY g");
             p.ApplyTo(command);
-            var list = new List<GroupCountDto>();
+            var list = new List<GroupCount>();
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
-                list.Add(new GroupCountDto(reader.Str(0), reader.GetInt32(1)));
+                list.Add(new GroupCount(reader.Str(0), reader.GetInt32(1)));
             }
             return list;
         }, cancellationToken);
@@ -85,7 +84,7 @@ public sealed class SeriesRepository(Database database)
     /// with the cover ETag (= id of the thumbnail the series shows, following the library's seriesCover setting) and the current sync cursor.
     /// Null when the library is not accessible.
     /// </summary>
-    public Task<LibrarySeriesListDto?> ListLibraryRowsAsync(string libraryId, string userId, LibraryAccess access, CancellationToken cancellationToken = default)
+    public Task<LibrarySeriesList?> ListLibraryRowsAsync(string libraryId, string userId, LibraryAccess access, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
@@ -132,7 +131,7 @@ public sealed class SeriesRepository(Database database)
         return command.ScalarLong();
     }
 
-    private static LibrarySeriesListDto ListLibraryRows(DbSession session, string libraryId, string userId, LibraryAccess access)
+    private static LibrarySeriesList ListLibraryRows(DbSession session, string libraryId, string userId, LibraryAccess access)
     {
         {
             var cursor = LibraryCursor(session, libraryId, userId);
@@ -151,18 +150,18 @@ public sealed class SeriesRepository(Database database)
                 """;
             using var command = session.NewCommand(sql);
             p.ApplyTo(command);
-            var rows = new List<LibrarySeriesRowDto>();
+            var rows = new List<LibrarySeriesRow>();
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
-                rows.Add(new LibrarySeriesRowDto(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetInt32(3),
+                rows.Add(new LibrarySeriesRow(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetInt32(3),
                     reader.Int(4), reader.Int(5), reader.Time(6), reader.StrOrNull(8), reader.Bool(7)));
             }
-            return new LibrarySeriesListDto(libraryId, cursor, rows);
+            return new LibrarySeriesList(libraryId, cursor, rows);
         }
     }
 
-    internal static List<SeriesDto> GetMany(DbSession session, IReadOnlyCollection<string> seriesIds, string userId, LibraryAccess access)
+    internal static List<Series> GetMany(DbSession session, IReadOnlyCollection<string> seriesIds, string userId, LibraryAccess access)
     {
         if (seriesIds.Count == 0)
         {
@@ -201,7 +200,7 @@ public sealed class SeriesRepository(Database database)
         return (from, where);
     }
 
-    private static KomgaPage<SeriesDto> Search(DbSession session, SearchRequest search, string userId, LibraryAccess access, PageRequest page, string? extra)
+    private static ResultPage<Series> Search(DbSession session, SearchRequest search, string userId, LibraryAccess access, PageRequest page, string? extra)
     {
         var p = new SqlParams();
         var (from, where) = BuildFromWhere(session, search, userId, access, p, extra, out var conditions);
@@ -233,7 +232,7 @@ public sealed class SeriesRepository(Database database)
             total = count.ScalarLong();
         }
         var limit = page.Unpaged ? "" : $" LIMIT {page.Size} OFFSET {(long)page.Page * page.Size}";
-        List<SeriesDto> content;
+        List<Series> content;
         if (!page.Unpaged && (long)page.Page * page.Size >= total)
         {
             content = [];
@@ -246,7 +245,7 @@ public sealed class SeriesRepository(Database database)
             content = SeriesSql.ReadAll(session, command);
         }
         return page.Unpaged
-            ? KomgaPage.Create<SeriesDto>(content, 0, (int)Math.Max(total, 20), total, sorted)
-            : KomgaPage.Create<SeriesDto>(content, page.Page, page.Size, total, sorted);
+            ? ResultPage.Create<Series>(content, 0, (int)Math.Max(total, 20), total, sorted)
+            : ResultPage.Create<Series>(content, page.Page, page.Size, total, sorted);
     }
 }

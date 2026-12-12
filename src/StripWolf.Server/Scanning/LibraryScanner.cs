@@ -1,8 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using StripWolf.Server.Configuration;
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Core.Formats;
 using StripWolf.Server.Core.Library;
 using StripWolf.Server.Core.Naming;
@@ -75,7 +74,7 @@ public sealed class LibraryScanner(
         }
     }
 
-    private async Task ScanAsync(LibraryDto library, bool deep, ScanProgress progress, CancellationToken cancellationToken)
+    private async Task ScanAsync(Library library, bool deep, ScanProgress progress, CancellationToken cancellationToken)
     {
         var libraryId = library.Id;
         var watch = Stopwatch.StartNew();
@@ -156,7 +155,7 @@ public sealed class LibraryScanner(
         await TrackAsync(progress, () => ScanChangesAsync(library, root, scopes, progress, cancellationToken));
     }
 
-    private async Task ScanChangesAsync(LibraryDto library, string root, IReadOnlyList<ChangeScope> scopes, ScanProgress progress, CancellationToken cancellationToken)
+    private async Task ScanChangesAsync(Library library, string root, IReadOnlyList<ChangeScope> scopes, ScanProgress progress, CancellationToken cancellationToken)
     {
         var watch = Stopwatch.StartNew();
         var walkerOptions = WalkerOptions(library, progress);
@@ -296,14 +295,14 @@ public sealed class LibraryScanner(
         return new LibraryScan { Root = walk.Root, Series = series, OneShots = walk.OneShots, RootArtwork = walk.RootArtwork, Errors = errors };
     }
 
-    private static LibraryWalkerOptions WalkerOptions(LibraryDto library, ScanProgress progress)
+    private static LibraryWalkerOptions WalkerOptions(Library library, ScanProgress progress)
     {
         var excluded = new HashSet<string>(LibraryWalkerOptions.Default.ExcludedDirectoryNames, StringComparer.OrdinalIgnoreCase);
         excluded.UnionWith(library.ScanDirectoryExclusions.Where(name => !string.IsNullOrWhiteSpace(name)));
         return new LibraryWalkerOptions { ExcludedDirectoryNames = excluded, CollectArtwork = library.ImportLocalArtwork, BooksFound = progress.FilesFound };
     }
 
-    private static int CountBooks(LibraryDto library, LibraryScan walk) =>
+    private static int CountBooks(Library library, LibraryScan walk) =>
         walk.Series.Sum(series => series.Books.Count(book => Accepts(library, book.FileName))) + walk.OneShots.Count(book => Accepts(library, book.FileName));
 
     /// <summary>
@@ -311,7 +310,7 @@ public sealed class LibraryScanner(
     /// included) and returns the urls of the series that are present: the walked ones, those below unreadable folders, and in a
     /// writable library those with a book stored by an upload during the walk.
     /// </summary>
-    private async Task<HashSet<string>> CompareAsync(LibraryDto library, LibraryFolders folders, LibraryScan walk, List<BookFileRow> storedBooks,
+    private async Task<HashSet<string>> CompareAsync(Library library, LibraryFolders folders, LibraryScan walk, List<BookFileRow> storedBooks,
         List<SeriesFileRow> storedSeries, ScanProgress progress, CancellationToken cancellationToken)
     {
         var libraryId = library.Id;
@@ -402,7 +401,7 @@ public sealed class LibraryScanner(
     /// stays in the present series): one folder must not stop the scan, or the books of every folder (and the analysis after the
     /// comparison) would wait for it at every scan.
     /// </summary>
-    private async Task CompareOneAsync(LibraryDto library, string path, ScanProgress progress, int files, Func<Task<SeriesScanResult>> compare, CancellationToken cancellationToken)
+    private async Task CompareOneAsync(Library library, string path, ScanProgress progress, int files, Func<Task<SeriesScanResult>> compare, CancellationToken cancellationToken)
     {
         try
         {
@@ -419,7 +418,7 @@ public sealed class LibraryScanner(
     /// After the comparison: local artwork, analysis of new and changed books (all with <paramref name="deep"/>), then empty trash
     /// (only with <paramref name="emptyTrash"/>), hashing and conversion as configured
     /// </summary>
-    private async Task<int> FinishAsync(LibraryDto library, LibraryScan walk, List<SeriesFileRow> storedSeries, List<BookFileRow> storedBooks, bool deep,
+    private async Task<int> FinishAsync(Library library, LibraryScan walk, List<SeriesFileRow> storedSeries, List<BookFileRow> storedBooks, bool deep,
         ScanProgress progress, CancellationToken cancellationToken, bool emptyTrash = true)
     {
         var libraryId = library.Id;
@@ -464,7 +463,7 @@ public sealed class LibraryScanner(
     /// from the lists read before the walk (listed again only when the walk found new series or books), then a diff by path, size
     /// and time. Series and books below unreadable folders are not in the walk, so their artwork is left as it is.
     /// </summary>
-    private async Task SyncArtworkAsync(LibraryDto library, LibraryScan walk, IReadOnlyList<SeriesFileRow> storedSeries, IReadOnlyList<BookFileRow> storedBooks,
+    private async Task SyncArtworkAsync(Library library, LibraryScan walk, IReadOnlyList<SeriesFileRow> storedSeries, IReadOnlyList<BookFileRow> storedBooks,
         CancellationToken cancellationToken)
     {
         var seriesIds = IdsByUrl(storedSeries.Select(row => (row.Url, row.Id, row.Deleted)));
@@ -497,7 +496,7 @@ public sealed class LibraryScanner(
     }
 
     /// <summary>The series folders and books of a walk with their artwork files; one-shots (root, oneshots folder) have no series artwork</summary>
-    private static List<LocalArtwork.Owner> ArtworkOwners(LibraryDto library, LibraryScan walk, Dictionary<string, string> seriesIds, Dictionary<string, string> bookIds, out bool missing)
+    private static List<LocalArtwork.Owner> ArtworkOwners(Library library, LibraryScan walk, Dictionary<string, string> seriesIds, Dictionary<string, string> bookIds, out bool missing)
     {
         var owners = new List<LocalArtwork.Owner>();
         var notFound = false;
@@ -548,7 +547,7 @@ public sealed class LibraryScanner(
     /// Registers one file of a library without walking it (an upload): lists the book files of its folder and synchronizes that one
     /// series (or the one-shot). Returns the book's id and series id, null when the file is not a book the library scans.
     /// </summary>
-    public async Task<(string BookId, string SeriesId)?> ScanFileAsync(LibraryDto library, string path, CancellationToken cancellationToken)
+    public async Task<(string BookId, string SeriesId)?> ScanFileAsync(Library library, string path, CancellationToken cancellationToken)
     {
         var folders = LibraryFolders.Of(library);
         var folder = Path.GetDirectoryName(path) ?? folders.Root;
@@ -677,7 +676,7 @@ public sealed class LibraryScanner(
     /// Komga's metadata refresh also refreshes local artwork: every artwork file of the books (and, unless one book was asked for,
     /// of their series folders) is imported again, whatever its size and time.
     /// </summary>
-    private async Task RefreshArtworkAsync(LibraryDto library, IReadOnlyList<BookFileRow> stored, bool withSeries, CancellationToken cancellationToken)
+    private async Task RefreshArtworkAsync(Library library, IReadOnlyList<BookFileRow> stored, bool withSeries, CancellationToken cancellationToken)
     {
         var folderBooks = (await scans.ListBookFilesAsync(library.Id, cancellationToken)).Where(book => !book.Deleted)
             .GroupBy(book => Path.GetDirectoryName(book.Url) ?? "", StringComparer.Ordinal)
@@ -746,7 +745,7 @@ public sealed class LibraryScanner(
     /// analysis when the library hashes files, so the file is read from disk once. While someone uses the server
     /// (<see cref="ServerActivity.IsInteractive"/>) only one book is analyzed at a time (<see cref="BackgroundThrottle"/>).
     /// </summary>
-    private async Task<int> AnalyzeBooksAsync(LibraryDto library, IReadOnlyList<string> bookIds, CancellationToken cancellationToken, ScanProgress? tracked = null)
+    private async Task<int> AnalyzeBooksAsync(Library library, IReadOnlyList<string> bookIds, CancellationToken cancellationToken, ScanProgress? tracked = null)
     {
         var patches = new ConcurrentDictionary<string, SeriesPatch?>(StringComparer.Ordinal);
         var series = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
@@ -825,7 +824,7 @@ public sealed class LibraryScanner(
     /// Series metadata from the ComicInfo of all their books (Komga reads every book of the series), collections from SeriesGroup.
     /// Patches of books processed in this task are reused; the others are read from their files.
     /// </summary>
-    private async Task RefreshSeriesAsync(LibraryDto library, IReadOnlySet<string> seriesIds, IReadOnlyDictionary<string, SeriesPatch?> known, CancellationToken cancellationToken)
+    private async Task RefreshSeriesAsync(Library library, IReadOnlySet<string> seriesIds, IReadOnlyDictionary<string, SeriesPatch?> known, CancellationToken cancellationToken)
     {
         if (!library.ImportComicInfoSeries && !library.ImportComicInfoCollection)
         {
@@ -869,7 +868,7 @@ public sealed class LibraryScanner(
         }
     }
 
-    private async Task<SeriesScanResult> ScanOneshotAsync(LibraryDto library, Core.Library.ScannedBook book, CancellationToken cancellationToken)
+    private async Task<SeriesScanResult> ScanOneshotAsync(Library library, Core.Library.ScannedBook book, CancellationToken cancellationToken)
     {
         var rules = NamingRules.For(library.NamingLanguages);
         var data = ToData(book, true, rules);
@@ -904,7 +903,7 @@ public sealed class LibraryScanner(
     /// (for file systems that do not update a folder's time when a file in it changes). Komga needs it to notice changed books at
     /// all; this scanner compares every file anyway, so the option only changes the series' <c>fileLastModified</c>.
     /// </summary>
-    private static DateTime SeriesTime(LibraryDto library, LibraryFolders folders, string folder, IReadOnlyList<DataScannedBook> books)
+    private static DateTime SeriesTime(Library library, LibraryFolders folders, string folder, IReadOnlyList<DataScannedBook> books)
     {
         // a series only in the write folder: that folder's time
         var time = FolderTime(Directory.Exists(folder) ? folder : folders.Twin(folder) ?? folder);
@@ -952,7 +951,7 @@ public sealed class LibraryScanner(
     }
 
     /// <summary>The library's scanCbx/scanPdf/scanEpub switches</summary>
-    private static bool Accepts(LibraryDto library, string fileName) => BookFormats.FromExtension(fileName) switch
+    private static bool Accepts(Library library, string fileName) => BookFormats.FromExtension(fileName) switch
     {
         BookFormat.Pdf => library.ScanPdf,
         BookFormat.Epub => library.ScanEpub,

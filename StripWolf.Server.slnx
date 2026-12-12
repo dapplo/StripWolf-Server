@@ -6,6 +6,7 @@
     <Project Path="src/StripWolf.Server.Contracts/StripWolf.Server.Contracts.csproj" />
     <Project Path="src/StripWolf.Server.Core/StripWolf.Server.Core.csproj" />
     <Project Path="src/StripWolf.Server.Data/StripWolf.Server.Data.csproj" />
+    <Project Path="src/StripWolf.Server.Domain/StripWolf.Server.Domain.csproj" />
     <Project Path="src/StripWolf.Server.ServiceDefaults/StripWolf.Server.ServiceDefaults.csproj" />
   </Folder>
   <Folder Name="/tests/">

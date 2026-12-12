@@ -1,4 +1,4 @@
-namespace StripWolf.Server.Contracts.Komga.Search;
+namespace StripWolf.Server.Domain.Search;
 
 /// <summary>What a search request filters: <c>POST /api/v1/series/list</c> or <c>POST /api/v1/books/list</c></summary>
 public enum SearchTarget
@@ -208,7 +208,7 @@ public static class SearchFields
         _ => throw new ArgumentOutOfRangeException(nameof(op)),
     };
 
-    internal static bool TryParseOperator(string name, out SearchOperator op)
+    public static bool TryParseOperator(string name, out SearchOperator op)
     {
         foreach (var candidate in Enum.GetValues<SearchOperator>())
         {
@@ -223,7 +223,7 @@ public static class SearchFields
     }
 }
 
-/// <summary>ComicInfo's page types (<c>ComicPageType</c>), as the <c>pageType</c> search condition and <c>PageDto.type</c> spell them</summary>
+/// <summary>ComicInfo's page types (<c>ComicPageType</c>), as the <c>pageType</c> search condition and <c>PageDetails.type</c> spell them</summary>
 public static class PageTypeNames
 {
     public static IReadOnlyList<string> All { get; } =
@@ -249,7 +249,7 @@ public static class BookSearchValues
     /// <summary><c>fileFormat</c>: the format of the book file, by its detected media type</summary>
     public static IReadOnlyList<string> FileFormats { get; } = ["CBZ", "CBR", "CB7", "CBT", "PDF", "EPUB", "ACBF"];
 
-    /// <summary><c>isbnSource</c>: where the ISBN came from (<c>BookMetadataDto.isbnSource</c>)</summary>
+    /// <summary><c>isbnSource</c>: where the ISBN came from (<c>BookMetadata.isbnSource</c>)</summary>
     public static IReadOnlyList<string> IsbnSources { get; } = ["COMICINFO", "BARCODE", "OCR", "USER"];
 
     /// <summary><c>barcode</c>: the result of the barcode search on the last page; NOT_SCANNED when it has not run</summary>

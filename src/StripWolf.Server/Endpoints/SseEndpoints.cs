@@ -1,3 +1,5 @@
+using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Contracts.Komga;
 using System.Text;
 using Microsoft.AspNetCore.Http.Features;
 using StripWolf.Server.Events;

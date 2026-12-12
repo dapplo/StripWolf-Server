@@ -1,7 +1,8 @@
+using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Contracts.Komga;
 using System.Globalization;
 using Microsoft.Net.Http.Headers;
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Infrastructure;
@@ -25,17 +26,17 @@ public static class UploadEndpoints
 
         upload.MapPost("/uploads", async (HttpContext context, UploadService uploads) =>
         {
-            var request = await Http.ReadJsonAsync<UploadCreateDto>(context);
+            var request = (await Http.ReadJsonAsync<UploadCreateDto>(context)).ToDomain();
             var row = await uploads.CreateAsync(context.CurrentUser(), request, context.RequestAborted);
             NoStore(context, row.Received);
-            return TypedResults.Created($"/api/stripwolf/v1/uploads/{row.Id}", uploads.ToDto(row));
+            return TypedResults.Created($"/api/stripwolf/v1/uploads/{row.Id}", uploads.Describe(row).ToDto());
         });
 
         upload.MapMethods("/uploads/{id}", [HttpMethods.Get, HttpMethods.Head], async (string id, HttpContext context, UploadService uploads) =>
         {
             var row = await uploads.GetOwnAsync(context.CurrentUser(), id, context.RequestAborted);
             NoStore(context, row.Received);
-            return TypedResults.Ok(uploads.ToDto(row));
+            return TypedResults.Ok(uploads.Describe(row).ToDto());
         });
 
         upload.MapPatch("/uploads/{id}", async (string id, HttpContext context, UploadService uploads) =>
@@ -51,7 +52,7 @@ public static class UploadEndpoints
             }
             var row = await uploads.AppendAsync(context.CurrentUser(), id, offset, context);
             NoStore(context, row.Received);
-            return TypedResults.Ok(uploads.ToDto(row));
+            return TypedResults.Ok(uploads.Describe(row).ToDto());
         });
 
         upload.MapDelete("/uploads/{id}", async (string id, HttpContext context, UploadService uploads) =>
@@ -159,7 +160,7 @@ public static class UploadEndpoints
     }
 
     /// <summary>A stored upload is always a new book (a replacement too: the original is hidden, never overwritten)</summary>
-    private static IResult Stored(HttpContext context, AuthenticatedUser user, BookDto book)
+    private static IResult Stored(HttpContext context, AuthenticatedUser user, Book book)
     {
         context.Response.Headers.CacheControl = "no-store";
         return TypedResults.Created($"/api/v1/books/{book.Id}", Http.Restrict(book, user));

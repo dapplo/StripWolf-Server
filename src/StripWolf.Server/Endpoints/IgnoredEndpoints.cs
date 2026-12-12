@@ -1,4 +1,6 @@
 using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Infrastructure;
@@ -34,14 +36,14 @@ public static class IgnoredEndpoints
             }
             var libraryId = query["library_id"].ToString();
             context.Response.Headers.CacheControl = "no-store";
-            return TypedResults.Ok(await ignored.ListAsync(user.Access, Http.Paging(context, withSort: false),
-                libraryId.Length > 0 ? libraryId : null, reason.Length > 0 ? reason : null, search, context.RequestAborted));
+            return TypedResults.Ok((await ignored.ListAsync(user.Access, Http.Paging(context, withSort: false),
+                libraryId.Length > 0 ? libraryId : null, reason.Length > 0 ? reason : null, search, context.RequestAborted)).ToDto(file => file.ToDto()));
         });
 
         group.MapGet("/ignored/summary", async (HttpContext context, IgnoredFileRepository ignored) =>
         {
             context.Response.Headers.CacheControl = "no-store";
-            return TypedResults.Ok(await ignored.SummaryAsync(context.CurrentUser().Access, context.RequestAborted));
+            return TypedResults.Ok((await ignored.SummaryAsync(context.CurrentUser().Access, context.RequestAborted)).ToDto());
         });
 
         group.MapPost("/ignored/{id}/include", (string id, HttpContext context, IgnoredFileRepository ignored) =>

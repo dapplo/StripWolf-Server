@@ -1,3 +1,5 @@
+using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Infrastructure;
 
 namespace StripWolf.Server.Endpoints;
@@ -16,14 +18,14 @@ public static class ServerEndpoints
         group.MapGet("", (HttpContext context, ServerStatus status) =>
         {
             context.Response.Headers.CacheControl = "no-store";
-            return TypedResults.Ok(status.Get());
+            return TypedResults.Ok(status.Get().ToDto());
         });
 
         group.MapPost("/trim", async (HttpContext context, ServerStatus status) =>
         {
             await status.TrimAsync(context.RequestAborted);
             context.Response.Headers.CacheControl = "no-store";
-            return TypedResults.Ok(status.Get());
+            return TypedResults.Ok(status.Get().ToDto());
         });
     }
 }

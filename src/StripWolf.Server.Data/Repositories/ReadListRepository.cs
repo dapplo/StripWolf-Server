@@ -1,4 +1,4 @@
-using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Data.Sql;
 
 namespace StripWolf.Server.Data.Repositories;
@@ -10,7 +10,7 @@ namespace StripWolf.Server.Data.Repositories;
 public sealed class ReadListRepository(Database database)
 {
     /// <summary>Visible read lists sorted by name, optionally only those with books of <paramref name="libraryIds"/> or whose name contains <paramref name="search"/></summary>
-    public Task<KomgaPage<ReadListDto>> ListAsync(LibraryAccess access, PageRequest page, string? search = null, IReadOnlyCollection<string>? libraryIds = null, CancellationToken cancellationToken = default)
+    public Task<ResultPage<ReadList>> ListAsync(LibraryAccess access, PageRequest page, string? search = null, IReadOnlyCollection<string>? libraryIds = null, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
@@ -45,19 +45,19 @@ public sealed class ReadListRepository(Database database)
             }
             var content = ids.Select(id => Get(session, id, access)!).ToList();
             return page.Unpaged
-                ? KomgaPage.Create<ReadListDto>(content, 0, (int)Math.Max(total, 20), total, true)
-                : KomgaPage.Create<ReadListDto>(content, page.Page, page.Size, total, true);
+                ? ResultPage.Create<ReadList>(content, 0, (int)Math.Max(total, 20), total, true)
+                : ResultPage.Create<ReadList>(content, page.Page, page.Size, total, true);
         }, cancellationToken);
     }
 
     /// <summary>One read list, null when unknown or not visible</summary>
-    public Task<ReadListDto?> GetAsync(string readListId, LibraryAccess access, CancellationToken cancellationToken = default)
+    public Task<ReadList?> GetAsync(string readListId, LibraryAccess access, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session => Get(session, readListId, access), cancellationToken);
     }
 
     /// <summary>The visible read lists containing a book (<c>GET /api/v1/books/{id}/readlists</c>)</summary>
-    public Task<List<ReadListDto>> ListForBookAsync(string bookId, LibraryAccess access, CancellationToken cancellationToken = default)
+    public Task<List<ReadList>> ListForBookAsync(string bookId, LibraryAccess access, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
@@ -71,12 +71,12 @@ public sealed class ReadListRepository(Database database)
                     ids.Add(reader.GetString(0));
                 }
             }
-            return ids.Select(id => Get(session, id, access)).OfType<ReadListDto>().ToList();
+            return ids.Select(id => Get(session, id, access)).OfType<ReadList>().ToList();
         }, cancellationToken);
     }
 
     /// <summary>Creates a read list; throws <see cref="DataConflictException"/> when the name exists (case-insensitive). Unknown book ids are ignored.</summary>
-    public Task<ReadListDto> CreateAsync(ReadListCreationDto creation, CancellationToken cancellationToken = default)
+    public Task<ReadList> CreateAsync(ReadListCreation creation, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(creation.Name))
         {
@@ -91,7 +91,7 @@ public sealed class ReadListRepository(Database database)
     }
 
     /// <summary>Applies a PATCH (null fields kept; bookIds replaces the members); false when unknown</summary>
-    public Task<bool> UpdateAsync(string readListId, ReadListUpdateDto update, CancellationToken cancellationToken = default)
+    public Task<bool> UpdateAsync(string readListId, ReadListUpdate update, CancellationToken cancellationToken = default)
     {
         if (update.Name is { } n && string.IsNullOrWhiteSpace(n))
         {
@@ -213,18 +213,18 @@ public sealed class ReadListRepository(Database database)
         Writes.Log(session, ChangeKind.ReadList, readListId);
     }
 
-    internal static ReadListDto? Get(DbSession session, string readListId, LibraryAccess access)
+    internal static ReadList? Get(DbSession session, string readListId, LibraryAccess access)
     {
         var command = session.Command("SELECT id, name, summary, ordered, created_date, last_modified_date FROM readlist WHERE id = $id");
         command.P("$id", readListId);
-        ReadListDto dto;
+        ReadList dto;
         using (var reader = command.ExecuteReader())
         {
             if (!reader.Read())
             {
                 return null;
             }
-            dto = new ReadListDto
+            dto = new ReadList
             {
                 Id = reader.GetString(0),
                 Name = reader.GetString(1),

@@ -1,4 +1,4 @@
-using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Data.Sql;
 
 namespace StripWolf.Server.Data.Repositories;
@@ -12,8 +12,8 @@ public sealed class ConversionHistoryRepository(Database database)
     /// <summary>Rows kept; older ones are deleted when a new one is added</summary>
     public const int Kept = 2000;
 
-    /// <summary>Records a finished conversion (its <see cref="ConversionHistoryDto.Id"/> and <see cref="ConversionHistoryDto.EndedAt"/> are set here)</summary>
-    public Task AddAsync(ConversionHistoryDto entry, CancellationToken cancellationToken = default)
+    /// <summary>Records a finished conversion (its <see cref="ConversionHistory.Id"/> and <see cref="ConversionHistory.EndedAt"/> are set here)</summary>
+    public Task AddAsync(ConversionHistory entry, CancellationToken cancellationToken = default)
     {
         return database.WriteAsync(session =>
         {
@@ -37,7 +37,7 @@ public sealed class ConversionHistoryRepository(Database database)
     /// The newest entries of the libraries <paramref name="libraryIds"/>, older than <paramref name="before"/> when set, at most
     /// <paramref name="size"/>
     /// </summary>
-    public Task<ConversionHistoryPageDto> ListAsync(IReadOnlyCollection<string> libraryIds, long? before, int size, CancellationToken cancellationToken = default)
+    public Task<ConversionHistoryPage> ListAsync(IReadOnlyCollection<string> libraryIds, long? before, int size, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
@@ -49,11 +49,11 @@ public sealed class ConversionHistoryRepository(Database database)
                 ORDER BY id DESC LIMIT $size
                 """);
             command.P("$before", before ?? long.MaxValue).P("$libs", Db.JsonArray(libraryIds)).P("$size", size + 1);
-            var list = new List<ConversionHistoryDto>();
+            var list = new List<ConversionHistory>();
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
-                list.Add(new ConversionHistoryDto(reader.GetInt64(0), reader.Time(1), reader.GetString(2), reader.GetString(3), reader.GetString(4),
+                list.Add(new ConversionHistory(reader.GetInt64(0), reader.Time(1), reader.GetString(2), reader.GetString(3), reader.GetString(4),
                     reader.GetString(5), reader.GetString(6), reader.GetString(7), reader.StrOrNull(10),
                     (int)reader.Long(11), reader.Long(12), reader.GetDouble(13), reader.StrOrNull(14)));
             }
@@ -62,7 +62,7 @@ public sealed class ConversionHistoryRepository(Database database)
             {
                 list.RemoveAt(size);
             }
-            return new ConversionHistoryPageDto(list, more ? list[^1].Id : null);
+            return new ConversionHistoryPage(list, more ? list[^1].Id : null);
         }, cancellationToken);
     }
 }

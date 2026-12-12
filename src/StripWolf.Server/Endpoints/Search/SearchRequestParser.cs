@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Text.Json;
 
-namespace StripWolf.Server.Contracts.Komga.Search;
+using StripWolf.Server.Domain.Search;
+
+namespace StripWolf.Server.Endpoints.Search;
 
 /// <summary>A search body that is not valid; the message says what and where (the host answers 400)</summary>
 public sealed class SearchRequestException(string message) : Exception(message);

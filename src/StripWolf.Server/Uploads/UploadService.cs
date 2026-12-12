@@ -1,8 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Http.Features;
 using StripWolf.Server.Configuration;
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Core.Analysis;
 using StripWolf.Server.Core.Formats;
 using StripWolf.Server.Core.Hashing;
@@ -38,7 +37,7 @@ public class DiskSpace
 /// <param name="Series">Sanitized series folder name, null for a one-shot</param>
 /// <param name="BaseName">Sanitized file name without extension</param>
 /// <param name="Replaces">The book the upload replaces: it is superseded (hidden), its file is never changed or deleted</param>
-public sealed record UploadTarget(LibraryDto Library, string? Series, string BaseName, BookFileState? Replaces);
+public sealed record UploadTarget(Library Library, string? Series, string BaseName, BookFileState? Replaces);
 
 /// <summary>
 /// Uploads of book files (docs/stripwolf-api.md, "Uploads"): resumable sessions whose bytes are streamed to
@@ -80,7 +79,7 @@ public sealed class UploadService(
     public static bool MayReplace(AuthenticatedUser user) => user.IsAdmin || (user.HasRole(UserRoles.Upload) && user.HasRole(UserRoles.BookReplace));
 
     /// <summary>The libraries with a write folder (<see cref="LibraryRoots.WriteFolder"/>) the user can see and upload to</summary>
-    public async Task<List<LibraryDto>> UploadLibrariesAsync(AuthenticatedUser user, CancellationToken cancellationToken)
+    public async Task<List<Library>> UploadLibrariesAsync(AuthenticatedUser user, CancellationToken cancellationToken)
     {
         if (!MayUpload(user))
         {
@@ -91,7 +90,7 @@ public sealed class UploadService(
 
     public string TempFile(string sessionId) => Path.Join(paths.UploadsPath, sessionId + ".part");
 
-    public UploadSessionDto ToDto(UploadSessionRow row) => new()
+    public UploadSession Describe(UploadSessionRow row) => new()
     {
         Id = row.Id,
         LibraryId = row.LibraryId,
@@ -105,7 +104,7 @@ public sealed class UploadService(
     };
 
     /// <summary><c>POST /uploads</c>: validates everything that can be checked before the bytes arrive and creates the session and its empty temp file</summary>
-    public async Task<UploadSessionRow> CreateAsync(AuthenticatedUser user, UploadCreateDto request, CancellationToken cancellationToken)
+    public async Task<UploadSessionRow> CreateAsync(AuthenticatedUser user, UploadCreate request, CancellationToken cancellationToken)
     {
         if (request.Size is not { } size || size <= 0)
         {
@@ -302,7 +301,7 @@ public sealed class UploadService(
     /// <c>POST /uploads/{id}/complete</c>: verifies and stores the file. The session ends either way, except when the upload is
     /// incomplete (409), busy (409) or the server failed (5xx), so the client can retry.
     /// </summary>
-    public async Task<BookDto> CompleteAsync(AuthenticatedUser user, string id, CancellationToken cancellationToken)
+    public async Task<Book> CompleteAsync(AuthenticatedUser user, string id, CancellationToken cancellationToken)
     {
         var row = await GetOwnAsync(user, id, cancellationToken);
         var gate = Lock(row.Id);
@@ -353,7 +352,7 @@ public sealed class UploadService(
     /// <c>POST /libraries/{id}/books</c> (multipart, <c>series</c> and <c>file</c>): the one-request path for small files and tools.
     /// The file part is streamed to one temp file, then goes through the same pipeline as a completed session.
     /// </summary>
-    public async Task<BookDto> UploadDirectAsync(AuthenticatedUser user, string libraryId, HttpContext context)
+    public async Task<Book> UploadDirectAsync(AuthenticatedUser user, string libraryId, HttpContext context)
     {
         var cancellationToken = context.RequestAborted;
         if (context.Request.ContentLength is not { } length)
@@ -434,7 +433,7 @@ public sealed class UploadService(
     }
 
     /// <summary>The verification and storing pipeline shared by sessions and direct uploads</summary>
-    private async Task<BookDto> StoreAsync(AuthenticatedUser user, UploadTarget target, string path, long size, string? hash, CancellationToken cancellationToken)
+    private async Task<Book> StoreAsync(AuthenticatedUser user, UploadTarget target, string path, long size, string? hash, CancellationToken cancellationToken)
     {
         await _workers.WaitAsync(cancellationToken);
         try
@@ -566,7 +565,7 @@ public sealed class UploadService(
     /// The folder of a series relative to the library folder it lies in (root or write folder), '/' separated, every component a
     /// sanitized name; null when it lies in neither or a component would change by sanitizing
     /// </summary>
-    internal static string? RelativeSeriesFolder(LibraryDto library, string seriesUrl)
+    internal static string? RelativeSeriesFolder(Library library, string seriesUrl)
     {
         foreach (var folder in new[] { library.Root, library.WritePath })
         {
@@ -607,7 +606,7 @@ public sealed class UploadService(
         }
     }
 
-    private static void CheckAccepted(LibraryDto library, BookFormat format)
+    private static void CheckAccepted(Library library, BookFormat format)
     {
         var accepted = format switch
         {
@@ -621,7 +620,7 @@ public sealed class UploadService(
         }
     }
 
-    private void CheckSpace(LibraryDto library, long size)
+    private void CheckSpace(Library library, long size)
     {
         var needed = size + Math.Max(0, options.UploadReserveBytes);
         if (disk.Available(paths.UploadsPath) < needed || disk.Available(LibraryRoots.WriteFolder(library) ?? library.Root) < needed)
@@ -631,7 +630,7 @@ public sealed class UploadService(
     }
 
     /// <summary>A library with a write folder the caller can see and may upload to</summary>
-    private async Task<LibraryDto> WritableLibraryAsync(AuthenticatedUser user, string? libraryId, CancellationToken cancellationToken)
+    private async Task<Library> WritableLibraryAsync(AuthenticatedUser user, string? libraryId, CancellationToken cancellationToken)
     {
         if (!MayUpload(user))
         {

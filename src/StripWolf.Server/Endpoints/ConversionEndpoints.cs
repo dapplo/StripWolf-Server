@@ -1,7 +1,8 @@
+using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Contracts.Komga;
 using System.Globalization;
 using Microsoft.Net.Http.Headers;
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Conversion;
 using StripWolf.Server.Core.Formats;
 using StripWolf.Server.Data;
@@ -32,7 +33,7 @@ public static class ConversionEndpoints
             var user = context.CurrentUser();
             var book = await pages.ResolveAsync(id, user.Access, context.RequestAborted);
             context.Response.Headers.CacheControl = "no-store";
-            return TypedResults.Ok(conversions.GetStatus(book.Info));
+            return TypedResults.Ok(conversions.GetStatus(book.Info).ToDto());
         });
 
         group.MapPost("/{id}/conversion", async Task<IResult> (string id, HttpContext context, PageService pages, ConversionService conversions) =>
@@ -47,10 +48,10 @@ public static class ConversionEndpoints
             context.Response.Headers.CacheControl = "no-store";
             if (status.State == ConversionService.StateReady)
             {
-                return TypedResults.Ok(status);
+                return TypedResults.Ok(status.ToDto());
             }
             context.Response.Headers.RetryAfter = RetryAfterSeconds.ToString(CultureInfo.InvariantCulture);
-            return TypedResults.Accepted($"/api/stripwolf/v1/books/{book.Info.Id}/conversion", status);
+            return TypedResults.Accepted($"/api/stripwolf/v1/books/{book.Info.Id}/conversion", status.ToDto());
         }).RequireAuthorization(Composition.Policies.FileDownload);
     }
 
@@ -98,7 +99,7 @@ public static class ConversionEndpoints
         }
         context.Response.Headers.CacheControl = "no-store";
         context.Response.Headers.RetryAfter = RetryAfterSeconds.ToString(CultureInfo.InvariantCulture);
-        return TypedResults.Accepted($"/api/stripwolf/v1/books/{book.Info.Id}/conversion", status);
+        return TypedResults.Accepted($"/api/stripwolf/v1/books/{book.Info.Id}/conversion", status.ToDto());
     }
 
     private static IResult Send(HttpContext context, string path, string name)

@@ -1,8 +1,7 @@
 using System.Diagnostics;
 using StripWolf.Server.Core.IO;
 using StripWolf.Server.Conversion;
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Core.Barcodes;
 using StripWolf.Server.Core.Pdf;
 using StripWolf.Server.Core.Threading;
@@ -136,7 +135,7 @@ public sealed class BarcodeService(
     }
 
     /// <summary>Searches one book's last page and stores the result; true when the book got an ISBN</summary>
-    internal async Task<bool> ScanAsync(LibraryDto library, string bookId, CancellationToken cancellationToken)
+    internal async Task<bool> ScanAsync(Library library, string bookId, CancellationToken cancellationToken)
     {
         if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, cancellationToken) is not { MediaStatus: "READY", PageCount: > 0 } info
             || LibraryRoots.ResolveBookPath(info.Url, library) is not { } path || !File.Exists(path)

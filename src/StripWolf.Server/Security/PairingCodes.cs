@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
-using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Domain;
 
 namespace StripWolf.Server.Security;
 

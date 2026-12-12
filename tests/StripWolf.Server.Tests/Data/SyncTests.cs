@@ -1,4 +1,4 @@
-using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 
@@ -44,8 +44,8 @@ public sealed class SyncTests
         var cursor = await db.Sync.CurrentCursorAsync(Ct);
 
         // several edits of the same series and progress
-        await db.Metadata.PatchSeriesAsync(series.SeriesId, new SeriesMetadataUpdateDto { Title = "First" }, LibraryAccess.All, Ct);
-        await db.Metadata.PatchSeriesAsync(series.SeriesId, new SeriesMetadataUpdateDto { Title = "Second" }, LibraryAccess.All, Ct);
+        await db.Metadata.PatchSeriesAsync(series.SeriesId, new SeriesMetadataUpdate { Title = "First" }, LibraryAccess.All, Ct);
+        await db.Metadata.PatchSeriesAsync(series.SeriesId, new SeriesMetadataUpdate { Title = "Second" }, LibraryAccess.All, Ct);
         await db.Progress.UpdateAsync(user.Id, series.BooksAdded[0], new ReadProgressUpdate(2, null), LibraryAccess.All, Ct);
         await db.Progress.UpdateAsync(user.Id, series.BooksAdded[0], new ReadProgressUpdate(3, null), LibraryAccess.All, Ct);
 
@@ -111,7 +111,7 @@ public sealed class SyncTests
 
         // a change in between pages is not lost: it shows up later
         var mid = await db.Sync.CurrentCursorAsync(Ct);
-        await db.Metadata.PatchSeriesAsync(created[0], new SeriesMetadataUpdateDto { Summary = "x" }, LibraryAccess.All, Ct);
+        await db.Metadata.PatchSeriesAsync(created[0], new SeriesMetadataUpdate { Summary = "x" }, LibraryAccess.All, Ct);
         var after = await db.Sync.GetChangesAsync(mid, "u", LibraryAccess.All, cancellationToken: Ct);
         Assert.Equal("x", Assert.Single(after.Series).Metadata.Summary);
     }
@@ -129,8 +129,8 @@ public sealed class SyncTests
         Assert.Empty(changes.Series);
         Assert.Empty(changes.Books);
 
-        var list = await db.ReadLists.CreateAsync(new ReadListCreationDto { Name = "L", BookIds = [a.BooksAdded[0]] }, Ct);
-        var collection = await db.Collections.CreateAsync(new CollectionCreationDto { Name = "C", SeriesIds = [a.SeriesId] }, Ct);
+        var list = await db.ReadLists.CreateAsync(new ReadListCreation { Name = "L", BookIds = [a.BooksAdded[0]] }, Ct);
+        var collection = await db.Collections.CreateAsync(new CollectionCreation { Name = "C", SeriesIds = [a.SeriesId] }, Ct);
         var c2 = await db.Sync.GetChangesAsync(cursor, "u", LibraryAccess.All, cancellationToken: Ct);
         Assert.Equal([list.Id], c2.ReadLists.Select(r => r.Id));
         Assert.Equal([collection.Id], c2.Collections.Select(r => r.Id));

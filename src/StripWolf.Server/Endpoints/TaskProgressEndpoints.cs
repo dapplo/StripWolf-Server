@@ -1,4 +1,6 @@
 using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Conversion;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Infrastructure;
@@ -25,7 +27,7 @@ public static class TaskProgressEndpoints
             var visible = list.Select(library => library.Id).ToHashSet(StringComparer.Ordinal);
             var scans = tracker.List().Where(progress => visible.Contains(progress.LibraryId)).Select(progress => progress.Snapshot()).ToList();
             var (waiting, running) = conversions.QueueCounts();
-            List<LibraryCountsDto>? counts = null;
+            List<LibraryCounts>? counts = null;
             if (bool.TryParse(context.Request.Query["libraries"], out var withLibraries) && withLibraries)
             {
                 var converting = await conversions.CountsAsync(list, context.RequestAborted);
@@ -34,12 +36,12 @@ public static class TaskProgressEndpoints
                 {
                     var c = converting[library.Id];
                     var i = files.GetValueOrDefault(library.Id);
-                    return new LibraryCountsDto(library.Id, c.Waiting, c.Running, c.Failed, c.Convertible, c.Converted, c.NotPreConverted,
+                    return new LibraryCounts(library.Id, c.Waiting, c.Running, c.Failed, c.Convertible, c.Converted, c.NotPreConverted,
                         i?.Ignored ?? 0, i?.NeedsALook ?? 0, i?.Failed ?? 0, queue.ConversionsStartAfter(library.Id));
                 }).ToList();
             }
             context.Response.Headers.CacheControl = "no-store";
-            return TypedResults.Ok(new TasksProgressDto(scans, queue.Pending, waiting, running, counts));
+            return TypedResults.Ok(new TasksProgress(scans, queue.Pending, waiting, running, counts).ToDto());
         }).RequireAuthorization(Composition.Policies.Admin);
     }
 }

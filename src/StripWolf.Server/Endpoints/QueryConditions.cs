@@ -1,5 +1,8 @@
+using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Endpoints.Search;
 using System.Globalization;
-using StripWolf.Server.Contracts.Komga.Search;
+using StripWolf.Server.Domain.Search;
 using StripWolf.Server.Infrastructure;
 
 namespace StripWolf.Server.Endpoints;

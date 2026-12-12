@@ -1,5 +1,4 @@
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Data.Sql;
 
 namespace StripWolf.Server.Data.Repositories;
@@ -18,9 +17,9 @@ public enum ReadProgressOutcome
 }
 
 /// <summary>Result of a progress update: the outcome and the progress after it (null when unread)</summary>
-public sealed record ReadProgressResult(ReadProgressOutcome Outcome, ReadProgressDto? Progress);
+public sealed record ReadProgressResult(ReadProgressOutcome Outcome, ReadProgress? Progress);
 
-/// <summary>A progress update (Komga's <c>ReadProgressUpdateDto</c> plus device and an optional client timestamp)</summary>
+/// <summary>A progress update (Komga's <c>ReadProgressRequest</c> plus device and an optional client timestamp)</summary>
 /// <param name="Page">1-based page in 1..pageCount; completed becomes page == pageCount (as Komga)</param>
 /// <param name="Completed">true marks the book read (page = pageCount, <see cref="Page"/> ignored)</param>
 /// <param name="DeviceId">Device id ("" for Komga clients)</param>
@@ -32,7 +31,7 @@ public sealed record ReadProgressUpdate(int? Page, bool? Completed, string Devic
 public sealed class ReadProgressRepository(Database database)
 {
     /// <summary>The user's progress on a book, null when unread or not accessible</summary>
-    public Task<ReadProgressDto?> GetAsync(string userId, string bookId, LibraryAccess access, CancellationToken cancellationToken = default)
+    public Task<ReadProgress?> GetAsync(string userId, string bookId, LibraryAccess access, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session => Get(session, userId, bookId, access), cancellationToken);
     }
@@ -104,11 +103,11 @@ public sealed class ReadProgressRepository(Database database)
     /// <c>PUT /api/stripwolf/v1/read-progress</c>: applies a batch in one transaction; each item wins only when its timestamp is
     /// newer than the stored progress (last writer wins). Results are in request order.
     /// </summary>
-    public Task<ReadProgressBatchResponseDto> ApplyBatchAsync(string userId, IReadOnlyList<ReadProgressBatchItemDto> items, LibraryAccess access, CancellationToken cancellationToken = default)
+    public Task<ReadProgressBatchResponse> ApplyBatchAsync(string userId, IReadOnlyList<ReadProgressBatchItem> items, LibraryAccess access, CancellationToken cancellationToken = default)
     {
         return database.WriteAsync(session =>
         {
-            var results = new List<ReadProgressBatchResultDto>(items.Count);
+            var results = new List<ReadProgressBatchResult>(items.Count);
             foreach (var item in items)
             {
                 ReadProgressResult result;
@@ -122,7 +121,7 @@ public sealed class ReadProgressRepository(Database database)
                     result = Update(session, userId, item.BookId,
                         new ReadProgressUpdate(item.Page, item.Completed, item.DeviceId ?? "", item.DeviceName ?? "", item.Timestamp), access);
                 }
-                results.Add(new ReadProgressBatchResultDto(item.BookId, result.Outcome switch
+                results.Add(new ReadProgressBatchResult(item.BookId, result.Outcome switch
                 {
                     ReadProgressOutcome.Applied => ReadProgressBatchStatus.Applied,
                     ReadProgressOutcome.Stale => ReadProgressBatchStatus.Stale,
@@ -130,7 +129,7 @@ public sealed class ReadProgressRepository(Database database)
                     _ => ReadProgressBatchStatus.Invalid,
                 }, result.Progress));
             }
-            return new ReadProgressBatchResponseDto(results);
+            return new ReadProgressBatchResponse(results);
         }, cancellationToken);
     }
 
@@ -243,7 +242,7 @@ public sealed class ReadProgressRepository(Database database)
         }
     }
 
-    internal static ReadProgressDto? Get(DbSession session, string userId, string bookId, LibraryAccess access)
+    internal static ReadProgress? Get(DbSession session, string userId, string bookId, LibraryAccess access)
     {
         var p = new SqlParams();
         using var command = session.NewCommand($"""
@@ -254,7 +253,7 @@ public sealed class ReadProgressRepository(Database database)
         p.ApplyTo(command);
         using var reader = command.ExecuteReader();
         return reader.Read()
-            ? new ReadProgressDto
+            ? new ReadProgress
             {
                 Page = reader.GetInt32(0),
                 Completed = reader.Bool(1),

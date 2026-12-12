@@ -1,5 +1,5 @@
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Contracts.Komga.Search;
+using StripWolf.Server.Domain;
+using StripWolf.Server.Domain.Search;
 
 namespace StripWolf.Server.Data.Sql;
 

@@ -1,10 +1,12 @@
+using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Contracts.Komga;
 using System.Buffers.Binary;
 using System.Globalization;
 using System.IO.Hashing;
 using System.Text;
 using Microsoft.Net.Http.Headers;
 using StripWolf.Server.Configuration;
-using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Core.Barcodes;
 using StripWolf.Server.Core.Ocr;
 using StripWolf.Server.Data.Repositories;
@@ -80,7 +82,7 @@ public static class StripWolfEndpoints
             {
                 throw ApiException.BadRequest("Use either since or continuation");
             }
-            SyncResponseDto response;
+            SyncResult response;
             if (since.Length > 0)
             {
                 var cursor = long.TryParse(since, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)
@@ -97,16 +99,13 @@ public static class StripWolfEndpoints
                 }
                 response = await sync.GetSnapshotAsync(position, user.Id, user.Access, limit, context.RequestAborted);
             }
-            if (!user.IsAdmin)
+            var dto = response.ToDto() with
             {
-                response = response with
-                {
-                    Series = response.Series.Select(series => Http.Restrict(series, user)).ToList(),
-                    Books = response.Books.Select(book => Http.Restrict(book, user)).ToList(),
-                };
-            }
+                Series = response.Series.ToDto(series => Http.Restrict(series, user)),
+                Books = response.Books.ToDto(book => Http.Restrict(book, user)),
+            };
             context.Response.Headers.CacheControl = "no-store";
-            return TypedResults.Ok(response);
+            return TypedResults.Ok(dto);
         });
 
         // totals per visible library for the library cards (docs/stripwolf-api.md, "GET libraries/stats")
@@ -122,13 +121,13 @@ public static class StripWolfEndpoints
             var options = user.IsAdmin ? (await libraries.ListAsync(user.Access, context.RequestAborted)).ToDictionary(l => l.Id, l => l.ImportBarcodeIsbn, StringComparer.Ordinal) : [];
             var lookupPending = user.IsAdmin ? await isbnLookup.CountPendingAsync(context.RequestAborted) : [];
             var ocrPending = user.IsAdmin && ocrEngine.IsAvailable ? await ocr.CountPendingAsync(ImprintPages.Version, context.RequestAborted) : [];
-            return TypedResults.Ok(stats.Select(s => s with
+            return TypedResults.Ok(stats.Select(s => (s with
             {
                 DuplicateGroupsCount = groups.GetValueOrDefault(s.LibraryId),
                 BooksBarcodePendingCount = options.GetValueOrDefault(s.LibraryId) ? pending.GetValueOrDefault(s.LibraryId) : 0,
                 BooksIsbnLookupPendingCount = lookupPending.GetValueOrDefault(s.LibraryId),
                 BooksOcrPendingCount = ocrPending.GetValueOrDefault(s.LibraryId),
-            }).ToList());
+            }).ToDto()).ToList());
         });
 
         // fills a book's empty metadata from the online catalogues by its ISBN now (docs/stripwolf-api.md, "ISBN lookup")
@@ -181,15 +180,15 @@ public static class StripWolfEndpoints
                 _ => throw ApiException.BadRequest("decided must be true or false"),
             };
             context.Response.Headers.CacheControl = "no-store";
-            return TypedResults.Ok(await duplicates.ListAsync(user.Access, user.Id, Http.Paging(context, withSort: false),
-                libraryId.Length > 0 ? libraryId : null, reason.Length > 0 ? reason : null, decided, context.RequestAborted));
+            return TypedResults.Ok((await duplicates.ListAsync(user.Access, user.Id, Http.Paging(context, withSort: false),
+                libraryId.Length > 0 ? libraryId : null, reason.Length > 0 ? reason : null, decided, context.RequestAborted)).ToDto(group => group.ToDto()));
         });
 
         // the copy an admin keeps of a group; only recorded, nothing is hidden or deleted (docs/stripwolf-api.md, "Duplicates")
         group.MapPut("/duplicates/choice", async (HttpContext context, DuplicateRepository duplicates) =>
         {
             var user = context.CurrentUser();
-            var choice = await Http.ReadJsonAsync<DuplicateChoiceDto>(context);
+            var choice = (await Http.ReadJsonAsync<DuplicateChoiceDto>(context)).ToDomain();
             if (!DuplicateReasons.All.Contains(choice.Reason ?? "") || string.IsNullOrEmpty(choice.Key) || choice.Key.Length > 64
                 || string.IsNullOrEmpty(choice.KeptBookId) || choice.KeptBookId.Length > 64)
             {
@@ -252,13 +251,13 @@ public static class StripWolfEndpoints
             }
             var rows = await series.ListLibraryRowsAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
             context.Response.Headers.ETag = LibraryETag(id, rows.Cursor, library.SeriesCover.ToString(), user);
-            return Results.Ok(rows);
+            return Results.Ok(rows.ToDto());
         });
 
         group.MapGet("/series/{id}/books", async (string id, HttpContext context, BookRepository books) =>
         {
             var user = context.CurrentUser();
-            return TypedResults.Ok(await books.SeriesRowsAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound());
+            return TypedResults.Ok((await books.SeriesRowsAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound()).ToDto());
         });
 
         group.MapPost("/thumbnails", ThumbnailBatchAsync);
@@ -266,13 +265,13 @@ public static class StripWolfEndpoints
         group.MapPut("/read-progress", async (HttpContext context, ReadProgressRepository progress, TimeProvider clock) =>
         {
             var user = context.CurrentUser();
-            var request = await Http.ReadJsonAsync<ReadProgressBatchRequestDto>(context);
+            var request = (await Http.ReadJsonAsync<ReadProgressBatchRequestDto>(context)).ToDomain();
             if (request.Items is null || request.Items.Count > ReadProgressBatchMaxItems)
             {
                 throw ApiException.BadRequest($"items must be a list of at most {ReadProgressBatchMaxItems} updates");
             }
             var now = clock.GetUtcNow().UtcDateTime;
-            var items = new List<ReadProgressBatchItemDto>(request.Items.Count);
+            var items = new List<ReadProgressBatchItem>(request.Items.Count);
             foreach (var item in request.Items)
             {
                 if (item is null || string.IsNullOrEmpty(item.BookId) || item.BookId.Length > 64 || item.Timestamp == default)
@@ -284,7 +283,7 @@ public static class StripWolfEndpoints
             }
             var result = await progress.ApplyBatchAsync(user.Id, items, user.Access, context.RequestAborted);
             context.Response.Headers.CacheControl = "no-store";
-            return TypedResults.Ok(result);
+            return TypedResults.Ok(result.ToDto());
         });
     }
 
@@ -317,7 +316,7 @@ public static class StripWolfEndpoints
     private static async Task ThumbnailBatchAsync(HttpContext context, ThumbnailRepository thumbnails, ThumbnailFiles files)
     {
         var user = context.CurrentUser();
-        var request = await Http.ReadJsonAsync<ThumbnailBatchRequestDto>(context);
+        var request = (await Http.ReadJsonAsync<ThumbnailBatchRequestDto>(context)).ToDomain();
         if (request.Items is null || request.Items.Count > ThumbnailBatchMaxItems)
         {
             throw ApiException.BadRequest($"items must be a list of at most {ThumbnailBatchMaxItems} entries");
@@ -382,7 +381,7 @@ public static class StripWolfEndpoints
     }
 
     /// <summary>One record header: status (u8), kind, id, etag, media type (each u8 length + ASCII), length (u32 big-endian)</summary>
-    private static async Task WriteRecordAsync(Stream body, ThumbnailBatchStatus status, ThumbnailBatchItemDto item, string etag, string mediaType, uint length, CancellationToken cancellationToken)
+    private static async Task WriteRecordAsync(Stream body, ThumbnailBatchStatus status, ThumbnailBatchItem item, string etag, string mediaType, uint length, CancellationToken cancellationToken)
     {
         var buffer = new byte[1 + 4 * 256 + 4];
         var position = 0;
