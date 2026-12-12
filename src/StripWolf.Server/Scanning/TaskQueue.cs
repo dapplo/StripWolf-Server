@@ -170,6 +170,27 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger)
         return counts;
     }
 
+    /// <summary>
+    /// What a library's conversions wait for while its <see cref="ConvertLibraryTask"/> is queued but has not run yet (it queues
+    /// them only after the scan's other work): <see cref="Contracts.StripWolf.ConversionStartsAfter.Hashing"/> while the library's
+    /// files are hashed or wait to be, <see cref="Contracts.StripWolf.ConversionStartsAfter.Tasks"/> for any other task ahead; null
+    /// when no such task is queued
+    /// </summary>
+    public string? ConversionsStartAfter(string libraryId)
+    {
+        lock (_lock)
+        {
+            if (!_queuedKeys.Contains(new ConvertLibraryTask(libraryId).Key))
+            {
+                return null;
+            }
+            var hash = new HashLibraryTask(libraryId).Key;
+            return _queuedKeys.Contains(hash) || _runningTasks.Any(task => task.Key == hash)
+                ? Contracts.StripWolf.ConversionStartsAfter.Hashing
+                : Contracts.StripWolf.ConversionStartsAfter.Tasks;
+        }
+    }
+
     /// <summary>Queues a task; false when the same task is already queued or the queue is full</summary>
     public bool Enqueue(ServerTask task)
     {

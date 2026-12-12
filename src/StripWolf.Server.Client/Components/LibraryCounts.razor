@@ -3,7 +3,7 @@
 
 @* A library's conversions to CBZ and ignored files, whether a scan runs or not (tasks/progress?libraries=true): rows of the
    library card's <dl>, shown only when there is something to count *@
-@if (Counts.Convertible > 0 || Counts.ConversionsWaiting + Counts.ConversionsRunning + Counts.ConversionsFailed > 0)
+@if (Counts.Convertible > 0 || Counts.ConversionsWaiting + Counts.ConversionsRunning + Counts.ConversionsFailed > 0 || Counts.ConversionsStartAfter is not null)
 {
     <div class="fact" data-testid="library-conversions">
         <dt><a href="admin/conversions">@Text.LibraryConversions</a></dt>
@@ -13,6 +13,7 @@
                 {
                     <li class="chip @(Counts.Converted == Counts.Convertible ? "tag-ok" : "")" title="@Text.LibraryConvertedHint" data-testid="library-converted">@Text.LibraryConverted(Counts.Converted, Counts.Convertible)</li>
                 }
+                @if (Counts.ConversionsStartAfter is { } after) { <li class="chip" title="@Text.ConversionsStartAfterHint" data-testid="library-conversions-start-after">@Text.ConversionsStartAfter(after)</li> }
                 @if (Counts.ConversionsRunning > 0) { <li class="chip" data-testid="library-converting">@Text.ConversionRunning</li> }
                 @if (Counts.ConversionsWaiting > 0) { <li class="chip" data-testid="library-conversions-waiting">@Text.ConversionsWaiting(Counts.ConversionsWaiting)</li> }
                 @if (Counts.ConversionsFailed > 0) { <li class="chip error-text" data-testid="library-conversions-failed"><a href="admin/conversions">@Text.ConversionsFailed(Counts.ConversionsFailed)</a></li> }

@@ -21,6 +21,16 @@ public sealed class ScanProgressTests
         public void Advance(double seconds) => Now += TimeSpan.FromSeconds(seconds);
     }
 
+    /// <summary>A running conversion as the conversion worker shows it</summary>
+    private sealed class FakeConversion : IRunningConversion
+    {
+        public string Name { get; set; } = "";
+        public int PagesDone { get; set; }
+        public int PagesTotal { get; set; }
+    }
+
+    private static readonly FakeConversion Book = new();
+
     [Fact]
     public void The_total_is_unknown_until_discovery_ends()
     {
@@ -203,39 +213,94 @@ public sealed class ScanProgressTests
         Assert.Null(tracker.Find("other"));
 
         // three conversions queued after the scan: one runs, one converts, one fails, one had nothing to do
-        first.ConversionAttached(running: false);
-        first.ConversionAttached(running: false);
-        first.ConversionAttached(running: false);
+        first.ConversionAttached(Book, running: false);
+        first.ConversionAttached(Book, running: false);
+        first.ConversionAttached(Book, running: false);
         var queued = first.Snapshot();
         Assert.Equal((1, 1), (queued.BooksIgnored, queued.Errors));
         Assert.Equal((3, 0, 0, 0), (queued.ConversionsWaiting, queued.ConversionsRunning, queued.ConversionsDone, queued.ConversionsFailed));
         var version = first.Version;
         var before = changes;
-        first.ConversionStarted();
+        first.ConversionStarted(Book);
         Assert.True(first.Version > version, "a finished task changes (and is sent again) while its conversions go on");
         Assert.True(changes > before);
         var running = first.Snapshot();
         Assert.Equal((2, 1), (running.ConversionsWaiting, running.ConversionsRunning));
         first.ConversionEnded(converted: true);
-        first.ConversionStarted();
+        first.ConversionStarted(Book);
         first.ConversionEnded(converted: false);
-        first.ConversionStarted();
+        first.ConversionStarted(Book);
         first.ConversionEnded(converted: null);
         var ended = first.Snapshot();
         Assert.Equal((0, 0, 1, 1), (ended.ConversionsWaiting, ended.ConversionsRunning, ended.ConversionsDone, ended.ConversionsFailed));
         Assert.False(ended.Running);
 
         // a waiting and a running conversion move to the next scan of the library
-        first.ConversionAttached(running: false);
-        first.ConversionAttached(running: false);
-        first.ConversionStarted();
+        first.ConversionAttached(Book, running: false);
+        first.ConversionAttached(Book, running: false);
+        first.ConversionStarted(Book);
         var second = tracker.Start("lib", "SCAN", 2);
         first.ConversionDetached(running: true);
-        second.ConversionAttached(running: true);
+        second.ConversionAttached(Book, running: true);
         first.ConversionDetached(running: false);
-        second.ConversionAttached(running: false);
+        second.ConversionAttached(Book, running: false);
         Assert.Equal((0, 0), (first.Snapshot().ConversionsWaiting, first.Snapshot().ConversionsRunning));
         var moved = second.Snapshot();
         Assert.Equal((1, 1, 0, 0, 0), (moved.ConversionsWaiting, moved.ConversionsRunning, moved.ConversionsDone, moved.ConversionsFailed, moved.BooksIgnored));
+    }
+
+    [Fact]
+    public void Conversions_show_the_book_pages_time_left_and_how_long_they_took()
+    {
+        var clock = new StepClock();
+        var scan = new ScanProgressTracker(clock).Start("lib", "SCAN", 2);
+        scan.End();
+        var none = scan.Snapshot();
+        Assert.Null(none.ConversionBook);
+        Assert.Null(none.ConversionsElapsedSeconds);
+        Assert.Null(none.ConversionsEtaSeconds);
+
+        var first = new FakeConversion { Name = "Alpha 001" };
+        var second = new FakeConversion { Name = "Alpha 002" };
+        var third = new FakeConversion { Name = "Alpha 003" };
+        scan.ConversionAttached(first, running: false);
+        scan.ConversionAttached(second, running: false);
+        scan.ConversionAttached(third, running: false);
+        scan.ConversionStarted(first);
+        first.PagesTotal = 40;
+        first.PagesDone = 10;
+        clock.Advance(10);
+        var running = scan.Snapshot();
+        Assert.Equal(("Alpha 001", 10, 40), (running.ConversionBook, running.ConversionPagesDone, running.ConversionPagesTotal));
+        Assert.Equal(10, running.ConversionsElapsedSeconds);
+        // no book converted yet: no average, no estimate
+        Assert.Null(running.ConversionSecondsPerBook);
+        Assert.Null(running.ConversionsEtaSeconds);
+
+        clock.Advance(10);
+        scan.ConversionEnded(converted: true);
+        scan.ConversionStarted(second);
+        second.PagesTotal = 10;
+        second.PagesDone = 5;
+        clock.Advance(4);
+        var later = scan.Snapshot();
+        Assert.Equal("Alpha 002", later.ConversionBook);
+        Assert.Equal(20, later.ConversionSecondsPerBook);
+        // one waiting (20 s) and half of the running one (10 s)
+        Assert.Equal(30, later.ConversionsEtaSeconds);
+        Assert.Equal(24, later.ConversionsElapsedSeconds);
+
+        clock.Advance(6);
+        scan.ConversionEnded(converted: true);
+        scan.ConversionStarted(third);
+        clock.Advance(5);
+        scan.ConversionEnded(converted: false);
+        clock.Advance(100);
+        var done = scan.Snapshot();
+        Assert.Null(done.ConversionBook);
+        Assert.Null(done.ConversionsEtaSeconds);
+        // from the first start to the last end, not until now; the failed book does not count for the average
+        Assert.Equal(35, done.ConversionsElapsedSeconds);
+        Assert.Equal(15, done.ConversionSecondsPerBook);
     }
 }

@@ -53,6 +53,13 @@ public sealed class ScanProgress
     private int _conversionsRunning;
     private int _conversionsDone;
     private int _conversionsFailed;
+    // timestamps (TimeProvider): the first conversion counted here started, the last one ended with none left (0: not yet or again
+    // running), the running one started; the time the converted books took in total
+    private long _conversionsStart;
+    private long _conversionsEnd;
+    private long _conversionStart;
+    private long _conversionTime;
+    private IRunningConversion? _conversion;
     private int _barcodesTotal = -1;
     private int _barcodesDone;
     private int _barcodesFound;
@@ -200,12 +207,14 @@ public sealed class ScanProgress
     }
 
     /// <summary>A conversion of the library is counted for this task from now on (queued after it, or moved over from the task before)</summary>
-    internal void ConversionAttached(bool running)
+    internal void ConversionAttached(IRunningConversion conversion, bool running)
     {
         Interlocked.Increment(ref _conversionsQueued);
+        Volatile.Write(ref _conversionsEnd, 0);
         if (running)
         {
             Interlocked.Increment(ref _conversionsRunning);
+            StartConversion(conversion);
         }
         Changed();
     }
@@ -217,15 +226,33 @@ public sealed class ScanProgress
         if (running)
         {
             Interlocked.Decrement(ref _conversionsRunning);
+            Volatile.Write(ref _conversion, null);
+        }
+        if (Volatile.Read(ref _conversionsQueued) <= 0 && Interlocked.Read(ref _conversionsStart) != 0)
+        {
+            Volatile.Write(ref _conversionsEnd, _clock.GetTimestamp());
         }
         Changed();
     }
 
     /// <summary>A conversion counted here started</summary>
-    internal void ConversionStarted()
+    internal void ConversionStarted(IRunningConversion conversion)
     {
         Interlocked.Increment(ref _conversionsRunning);
+        StartConversion(conversion);
         Changed();
+    }
+
+    /// <summary>The running conversion counted here wrote another page (the next push shows it)</summary>
+    internal void ConversionPagesChanged() => Changed();
+
+    private void StartConversion(IRunningConversion conversion)
+    {
+        var now = _clock.GetTimestamp();
+        Interlocked.CompareExchange(ref _conversionsStart, now, 0);
+        Volatile.Write(ref _conversionsEnd, 0);
+        Volatile.Write(ref _conversionStart, now);
+        Volatile.Write(ref _conversion, conversion);
     }
 
     /// <summary>
@@ -234,8 +261,17 @@ public sealed class ScanProgress
     /// </summary>
     internal void ConversionEnded(bool? converted)
     {
-        Interlocked.Decrement(ref _conversionsQueued);
+        var now = _clock.GetTimestamp();
+        Volatile.Write(ref _conversion, null);
+        if (converted == true && Volatile.Read(ref _conversionStart) is var started and not 0)
+        {
+            Interlocked.Add(ref _conversionTime, now - started);
+        }
         Interlocked.Decrement(ref _conversionsRunning);
+        if (Interlocked.Decrement(ref _conversionsQueued) <= 0)
+        {
+            Volatile.Write(ref _conversionsEnd, now);
+        }
         if (converted == true)
         {
             Interlocked.Increment(ref _conversionsDone);
@@ -288,6 +324,7 @@ public sealed class ScanProgress
     public ScanProgressDto Snapshot()
     {
         var now = _clock.GetTimestamp();
+        var (conversionsElapsed, perBook, conversionsEta, conversion) = ConversionTimes(now);
         var end = EndTimestamp;
         var phase = Phase;
         var running = Running;
@@ -333,7 +370,42 @@ public sealed class ScanProgress
             Volatile.Read(ref _conversionsFailed),
             Volatile.Read(ref _barcodesTotal) is >= 0 and var barcodes ? barcodes : null,
             Volatile.Read(ref _barcodesDone),
-            Volatile.Read(ref _barcodesFound));
+            Volatile.Read(ref _barcodesFound))
+        {
+            ConversionBook = conversion?.Name,
+            ConversionPagesDone = conversion?.PagesDone ?? 0,
+            ConversionPagesTotal = conversion?.PagesTotal ?? 0,
+            ConversionsElapsedSeconds = conversionsElapsed,
+            ConversionSecondsPerBook = perBook,
+            ConversionsEtaSeconds = conversionsEta,
+        };
+    }
+
+    /// <summary>
+    /// The conversions counted here: seconds from the first start until the last end (or now), the average seconds of a converted
+    /// book, and the seconds left at that average (the running book by its pages written)
+    /// </summary>
+    private (double? Elapsed, double? PerBook, double? Eta, IRunningConversion? Conversion) ConversionTimes(long now)
+    {
+        var conversion = Volatile.Read(ref _conversion);
+        var start = Interlocked.Read(ref _conversionsStart);
+        if (start == 0)
+        {
+            return (null, null, null, conversion);
+        }
+        var end = Volatile.Read(ref _conversionsEnd);
+        var elapsed = Math.Round(_clock.GetElapsedTime(start, end != 0 ? end : now).TotalSeconds, 1);
+        var done = Volatile.Read(ref _conversionsDone);
+        double? perBook = done > 0 ? Math.Round(Interlocked.Read(ref _conversionTime) / (double)_clock.TimestampFrequency / done, 1) : null;
+        double? eta = null;
+        var running = Math.Max(0, Volatile.Read(ref _conversionsRunning));
+        var waiting = Math.Max(0, Volatile.Read(ref _conversionsQueued) - running);
+        if (perBook is { } average && waiting + running > 0)
+        {
+            var current = conversion is { PagesTotal: > 0 } c ? average * Math.Max(0, 1 - (double)c.PagesDone / c.PagesTotal) : running * average;
+            eta = Math.Round(waiting * average + current);
+        }
+        return (elapsed, perBook, eta, conversion);
     }
 
     /// <summary>Books and bytes per second since the oldest sample in the window (now counts as the newest)</summary>
@@ -444,4 +516,16 @@ public sealed class ScanProgressTracker(TimeProvider clock)
     }
 
     internal void OnChanged() => Changed?.Invoke();
+}
+
+/// <summary>The running conversion a <see cref="ScanProgress"/> shows: its book and pages written (read without a lock)</summary>
+public interface IRunningConversion
+{
+    /// <summary>The book's name, "" until it is known</summary>
+    string Name { get; }
+
+    int PagesDone { get; }
+
+    /// <summary>Pages of the book, 0 until the conversion read them</summary>
+    int PagesTotal { get; }
 }

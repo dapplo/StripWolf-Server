@@ -79,8 +79,18 @@
             <li class="chip @(Scan.ConversionsWaiting + Scan.ConversionsRunning == 0 && Scan.ConversionsFailed == 0 ? "tag-ok" : "")" data-testid="scan-converted">
                 <a href="admin/conversions">@Text.ScanConversions(Scan.ConversionsDone, total)</a>
             </li>
-            @if (Scan.ConversionsRunning > 0) { <li class="chip" data-testid="scan-converting">@Text.ConversionRunning</li> }
+            @if (Scan.ConversionsRunning > 0)
+            {
+                <li class="chip" data-testid="scan-converting">@Text.ConversionCurrent(Scan.ConversionBook, Scan.ConversionPagesDone, Scan.ConversionPagesTotal)</li>
+            }
             @if (Scan.ConversionsWaiting > 0) { <li class="chip" data-testid="scan-conversions-waiting">@Text.ConversionsWaiting(Scan.ConversionsWaiting)</li> }
+            @if (Scan.ConversionsEtaSeconds is { } conversionsEta) { <li class="chip" data-testid="scan-conversions-eta">@Text.TimeLeft(conversionsEta)</li> }
+            @if (Scan.ConversionsElapsedSeconds is { } took)
+            {
+                <li class="chip" data-testid="scan-conversions-time">
+                    @(Scan.ConversionsWaiting + Scan.ConversionsRunning > 0 ? Text.ConversionsRunningFor(took, Scan.ConversionSecondsPerBook) : Text.ConversionsTook(took, Scan.ConversionSecondsPerBook))
+                </li>
+            }
             @if (Scan.ConversionsFailed > 0) { <li class="chip error-text" data-testid="scan-conversions-failed"><a href="admin/conversions">@Text.ConversionsFailed(Scan.ConversionsFailed)</a></li> }
         </ul>
     }

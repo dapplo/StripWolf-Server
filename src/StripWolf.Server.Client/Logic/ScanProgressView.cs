@@ -31,5 +31,6 @@ public static class ScanProgressView
     public static string IgnoredLink(string libraryId) => "admin/ignored?library=" + Uri.EscapeDataString(libraryId);
 
     /// <summary>True when a library's counts show conversion work that is not done yet (the list then refreshes them)</summary>
-    public static bool Converting(LibraryCountsDto counts) => counts.ConversionsWaiting + counts.ConversionsRunning > 0;
+    public static bool Converting(LibraryCountsDto counts) =>
+        counts.ConversionsWaiting + counts.ConversionsRunning > 0 || counts.ConversionsStartAfter is not null;
 }

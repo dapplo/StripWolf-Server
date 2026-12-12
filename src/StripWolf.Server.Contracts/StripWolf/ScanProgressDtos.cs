@@ -112,7 +112,26 @@ public sealed record ScanProgressDto(
     int ConversionsFailed = 0,
     int? BarcodesTotal = null,
     int BarcodesDone = 0,
-    int BarcodesFound = 0);
+    int BarcodesFound = 0)
+{
+    /// <summary>The book being converted now (counted for this task), null when none is</summary>
+    public string? ConversionBook { get; init; }
+
+    /// <summary>Pages of <see cref="ConversionBook"/> written so far</summary>
+    public int ConversionPagesDone { get; init; }
+
+    /// <summary>Pages of <see cref="ConversionBook"/>, 0 until known</summary>
+    public int ConversionPagesTotal { get; init; }
+
+    /// <summary>Seconds from the first conversion counted here until the last one ended (or now while some wait or run); null before one started</summary>
+    public double? ConversionsElapsedSeconds { get; init; }
+
+    /// <summary>Average seconds one converted book took; null before the first was converted</summary>
+    public double? ConversionSecondsPerBook { get; init; }
+
+    /// <summary>Seconds until the waiting and running conversions are done at that average; null when not known or nothing is left</summary>
+    public double? ConversionsEtaSeconds { get; init; }
+}
 
 /// <summary><c>GET /api/stripwolf/v1/tasks/progress</c> (admins): library tasks with their progress, and the queues behind them</summary>
 /// <param name="Scans">Running scans and analyses, and the last finished one per library (libraries the admin can see), running first</param>
@@ -138,6 +157,8 @@ public sealed record TasksProgressDto(IReadOnlyList<ScanProgressDto> Scans, int 
 /// <param name="Ignored">Files kept out of the catalogue (text books, ignored by an admin)</param>
 /// <param name="NeedsALook">Unclassified PDFs/EPUBs nobody decided about yet</param>
 /// <param name="Failed">Unreadable, encrypted and unsupported files nobody decided about yet</param>
+/// <param name="ConversionsStartAfter">Set while the library's conversions are not queued yet because other work of the scan comes
+/// first: one of <see cref="ConversionStartsAfter"/>; null otherwise</param>
 public sealed record LibraryCountsDto(
     string LibraryId,
     int ConversionsWaiting,
@@ -148,7 +169,18 @@ public sealed record LibraryCountsDto(
     int NotPreConverted,
     int Ignored,
     int NeedsALook,
-    int Failed);
+    int Failed,
+    string? ConversionsStartAfter = null);
+
+/// <summary>Values of <see cref="LibraryCountsDto.ConversionsStartAfter"/></summary>
+public static class ConversionStartsAfter
+{
+    /// <summary>The library's files are hashed first (library option <c>hashFiles</c>; it reads every file in full)</summary>
+    public const string Hashing = "HASHING";
+
+    /// <summary>Other background tasks run first (scans or analyses of this or other libraries)</summary>
+    public const string Tasks = "TASKS";
+}
 
 /// <summary>StripWolf's own server-sent events on Komga's stream (Komga clients ignore names they do not know)</summary>
 public static class StripWolfSseEventNames
