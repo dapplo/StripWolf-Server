@@ -601,6 +601,36 @@ public static class Text
         "PLAIN_HTTP" => "Not encrypted (http): the app's key would travel in clear text. Prefer https.",
         _ => code,
     };
+    // signing in a browser on another device with a code (account, /code)
+    public const string SignInOtherDevice = "Sign in on another device";
+    public const string SignInOtherDeviceIntro = "Sign in a tablet or another computer in its browser without typing your password: show a QR code here and scan it with the other device's camera, or type the short code there. The code works once and only for a few minutes.";
+    public const string OtherDeviceAddress = "Server address for the other device";
+    public const string OtherDeviceAddressHint = "The address the other device uses to reach this server, as it would type it in its browser.";
+    public const string OtherDevicePlaceholder = "e.g. Living-room tablet";
+    public const string SignInQrCodeLabel = "QR code to sign in on another device";
+    public const string ScanWithCamera = "Scan this code with the other device's camera and open the link.";
+    public static string OrOpenAndType(string url) => $"Or open {url}/{StripWolf.Server.Contracts.StripWolf.PairingAddress.SignInPath} there and type:";
+    public static string SignedInOn(string? device) => $"Signed in on {device ?? "the other device"}";
+    public const string SignOutOtherDeviceHint = "To sign that device out again, use \"Sign out everywhere\" below or change your password.";
+    public static string BrowserPairingWarning(string code) => code switch
+    {
+        "LOCALHOST" => "This address only works on this computer. Enter the address the other device uses.",
+        "PRIVATE_NETWORK" => "A home-network address: the other device signs in only from that network or through your VPN.",
+        "PLAIN_HTTP" => "Not encrypted (http): the sign-in and everything you read travel in clear text. Fine at home, prefer https elsewhere.",
+        _ => code,
+    };
+    public const string SignOutEverywhere = "Sign out everywhere";
+    public const string SignOutEverywhereIntro = "Ends every browser session of your account, on this and every other device, and cancels unused sign-in codes. API keys (the StripWolf app) keep working; revoke them above.";
+    public const string SignOutEverywhereConfirm = "Sign out of every browser and device, this one included?";
+    public const string SignInWithCode = "Sign in with a code";
+    public const string SignInWithCodeIntro = "On a device where you are signed in, open Account › \"Sign in on another device\" and show a code. Scan its QR code with this device's camera, or type the short code here.";
+    public const string SignInWithCodeLink = "Sign in with a code from another device";
+    public const string CodeFromQr = "Code from the QR code";
+    public const string ShortCodeLabel = "Code";
+    public const string ShortCodePlaceholder = "XXXX-XXXX";
+    public const string KeepSignedIn = "Keep me signed in on this device";
+    public const string InvalidSignInCode = "This code is wrong, was already used or has expired. Show a new one on the other device.";
+    public const string SignInWithPassword = "Sign in with email and password";
     public const string LastUsed = "Last used";
     public const string Never = "never";
 

@@ -128,11 +128,15 @@ public sealed class Session
 
     public string LibraryName(string id) => Libraries.FirstOrDefault(l => l.Id == id)?.Name ?? "";
 
-    public async Task SignOutAsync()
+    /// <summary>Signs out (<paramref name="ended"/>: the server already ended the session, e.g. "Sign out everywhere") and shows the sign-in page</summary>
+    public async Task SignOutAsync(bool ended = false)
     {
         try
         {
-            await _api.LogoutAsync();
+            if (!ended)
+            {
+                await _api.LogoutAsync();
+            }
         }
         catch (HttpRequestException)
         {
@@ -163,7 +167,8 @@ public sealed class Session
     private async Task RedirectToSignInAsync()
     {
         var relative = _nav.ToBaseRelativePath(_nav.Uri);
-        if (relative.StartsWith("login", StringComparison.Ordinal) || relative.StartsWith("claim", StringComparison.Ordinal))
+        if (relative.StartsWith("login", StringComparison.Ordinal) || relative.StartsWith("claim", StringComparison.Ordinal)
+            || relative.StartsWith(StripWolf.Server.Contracts.StripWolf.PairingAddress.SignInPath, StringComparison.Ordinal))
         {
             return;
         }
