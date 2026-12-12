@@ -1,0 +1,20 @@
+@inherits AppComponent
+
+@* Shown on the sign-in and setup pages when the page was opened over plain HTTP from another address than localhost *@
+@if (_insecure)
+{
+    <p class="notice warn" role="note" data-testid="insecure-notice">@Text.InsecureConnection</p>
+}
+
+@code {
+    private bool _insecure;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !await Interop.IsSecureContextAsync())
+        {
+            _insecure = true;
+            StateHasChanged();
+        }
+    }
+}

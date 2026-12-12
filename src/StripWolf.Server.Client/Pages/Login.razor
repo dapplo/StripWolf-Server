@@ -8,6 +8,7 @@
     <form class="auth-card" @onsubmit="SubmitAsync" @onsubmit:preventDefault novalidate>
         <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="icon.svg#logo" /></svg> @Text.AppName</div>
         <h1>@Text.SignIn</h1>
+        <InsecureNotice />
         @if (_error is not null)
         {
             <p class="form-error" role="alert">@_error</p>

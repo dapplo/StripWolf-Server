@@ -9,6 +9,7 @@
         <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="icon.svg#logo" /></svg> @Text.AppName</div>
         <h1>@Text.SetupTitle</h1>
         <p class="muted">@Text.SetupIntro</p>
+        <InsecureNotice />
         @if (_error is not null)
         {
             <p class="form-error" role="alert">@_error</p>

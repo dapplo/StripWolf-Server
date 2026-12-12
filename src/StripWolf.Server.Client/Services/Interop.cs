@@ -142,6 +142,19 @@ public sealed class Interop(IJSRuntime js) : IAsyncDisposable
         }
     }
 
+    /// <summary>False on a plain-HTTP address other than localhost (the connection is not encrypted); true when unsure</summary>
+    public async Task<bool> IsSecureContextAsync()
+    {
+        try
+        {
+            return await (await ModuleAsync()).InvokeAsync<bool>("isSecureContext");
+        }
+        catch (JSException)
+        {
+            return true;
+        }
+    }
+
     public Task FocusAsync(string selector) => CallAsync("focusSelector", selector);
 
     public Task ScrollToTopAsync() => CallAsync("scrollToTop");

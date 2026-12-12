@@ -72,6 +72,40 @@ public class SecurityTests(ScannedServer server) : IClassFixture<ScannedServer>
         Assert.Contains("frame-ancestors 'none'", csp);
     }
 
+    [Theory]
+    [InlineData("localhost", true)]
+    [InlineData("localhost:25600", true)]
+    [InlineData("comics.localhost", true)]
+    [InlineData("127.0.0.1:25600", true)]
+    [InlineData("[::1]:25600", true)]
+    [InlineData("nas:25600", false)]
+    [InlineData("192.168.1.10:25600", false)]
+    [InlineData("[fe80::1]:25600", false)]
+    public async Task Opener_policy_is_only_sent_where_the_browser_honours_it(string host, bool expected)
+    {
+        // over plain HTTP to a host name the browser ignores Cross-Origin-Opener-Policy and logs an error for it
+        using var client = server.Anonymous();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/");
+        request.Headers.Host = host;
+        using var response = await client.SendAsync(request, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(expected, response.Headers.Contains("Cross-Origin-Opener-Policy"));
+        Assert.True(response.Headers.Contains("Content-Security-Policy"));
+    }
+
+    [Fact]
+    public async Task Index_loads_the_insecure_origin_shim_before_blazor()
+    {
+        // without the shim Blazor does not start on http://nas:25600 (crypto.subtle only exists in secure contexts)
+        using var client = server.Anonymous();
+        var html = await client.GetStringAsync("/", Ct);
+        var shim = html.IndexOf("js/insecure-origin.js", StringComparison.Ordinal);
+        var blazor = html.IndexOf("_framework/blazor.webassembly.js", StringComparison.Ordinal);
+        Assert.True(shim >= 0 && shim < blazor, "insecure-origin.js must load before blazor.webassembly.js");
+        using var script = await client.GetAsync("/js/insecure-origin.js", Ct);
+        Assert.Equal(HttpStatusCode.OK, script.StatusCode);
+    }
+
     [Fact]
     public async Task Unknown_api_paths_are_json_404_and_client_routes_are_html()
     {
