@@ -23,8 +23,11 @@ checksum file for each:
 | Linux x64 | `stripwolf-server-<version>-linux-x64.tar.gz` |
 | Linux arm64 (Raspberry Pi 4/5 with a 64-bit OS, arm64 NAS) | `stripwolf-server-<version>-linux-arm64.tar.gz` |
 
-Builds of `main` and of pull requests are on the "Standalone downloads" workflow run page (Actions tab, "Artifacts"; signed in to
-GitHub), built by [`.github/workflows/release.yml`](../.github/workflows/release.yml).
+Every merge to `main` is published as a **pre-release** with the same files, versioned as the next release plus the number of
+commits (`0.2.0-ci.137`; [`build/version.sh`](../build/version.sh)); the newest 10 are kept. Stable releases come from tags
+(`v1.2.0`; a suffix such as `v1.2.0-beta.1` makes a hand-made pre-release). Builds of pull requests are only on the "Standalone
+downloads" workflow run page (Actions tab, "Artifacts"; signed in to GitHub). All of it is built by
+[`.github/workflows/release.yml`](../.github/workflows/release.yml).
 
 Each archive unpacks into one folder (the Linux x64 one: about 31 MB packed, 63 MB unpacked):
 

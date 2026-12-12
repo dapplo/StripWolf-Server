@@ -2,7 +2,9 @@ name: Standalone downloads
 
 # Native AOT builds of the server for people without a container host: one archive per platform with the executable, the
 # browser client (wwwroot), SQLite and PDFium next to it (build/package.sh, docs/install.md). Every build uploads them as workflow
-# artifacts; a tag v* also attaches them to the GitHub release (the Docker image of the same tag comes from docker.yml).
+# artifacts; a tag v* also attaches them to the GitHub release, and every push to main publishes them as a pre-release
+# (version from build/version.sh, e.g. 0.1.0-ci.137; only the newest ones are kept). The Docker image of the same version comes
+# from docker.yml.
 
 on:
   push:
@@ -46,21 +48,19 @@ jobs:
       run:
         shell: bash
     steps:
+      # The whole history and the tags: build/version.sh counts commits and looks for the newest release tag
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
       # Native AOT links with clang on Linux (Windows uses the preinstalled Visual Studio C++ tools, macOS Xcode)
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang zlib1g-dev
-      # A release shows its version ("1.2.0"), other builds the branch ("main") or the pull request's branch
+      # A release shows its version ("1.2.0"), main a pre-release version ("0.2.0-ci.137"), other builds their branch
       - id: version
-        run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-          else
-            echo "value=${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-          fi
+        run: echo "value=$(build/version.sh)" >> "$GITHUB_OUTPUT"
       - id: date
         run: echo "value=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
       - id: pack
@@ -109,3 +109,62 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes "${prerelease[@]}"
           fi
+
+  # Every push to main: a pre-release with the five downloads. GitHub creates its tag (v0.2.0-ci.137) on the pushed commit; a tag
+  # made with the workflow token starts no workflow, so this does not build twice. Never marked "latest": that stays the newest
+  # stable release.
+  prerelease:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # One at a time, so the pruning below never races a newer pre-release
+    concurrency:
+      group: prerelease
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      # How many pre-releases of main stay; older ones are deleted together with their tags
+      KEEP: "10"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: version
+        run: echo "value=$(build/version.sh)" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: stripwolf-server-*
+          merge-multiple: true
+      - name: Publish the pre-release
+        env:
+          TAG: v${{ steps.version.outputs.value }}
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/stripwolf-server"
+          {
+            echo "Automatic build of \`main\` at ${GITHUB_SHA::7}: not a stable release, for trying out what was merged."
+            echo
+            echo "Docker image: \`$image:$VERSION\` (or \`$image:main\` for the newest build of main)."
+            echo
+          } > notes.md
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # A re-run of the same commit
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "$VERSION" --notes-file notes.md --generate-notes
+          fi
+      # Keeps the newest $KEEP pre-releases of main (tags with "-ci."); hand-made pre-releases (v1.0.0-beta.1) are never touched
+      - name: Delete old pre-releases
+        run: |
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+            --jq '.[] | select(.prerelease and (.tag_name | contains("-ci."))) | [.created_at, .tag_name] | @tsv' \
+            | sort -r | tail -n +"$((KEEP + 1))" | cut -f2 \
+            | while read -r tag; do
+                echo "Deleting $tag"
+                gh release delete "$tag" --cleanup-tag --yes
+              done
