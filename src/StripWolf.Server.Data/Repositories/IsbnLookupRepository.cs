@@ -18,9 +18,18 @@ public static class IsbnLookupResults
 
     /// <summary>Catalogue or book: a catalogue could not be asked (network, an error answer, a rate limit); retried later</summary>
     public const string Failed = "FAILED";
+
+    /// <summary>
+    /// Book: some catalogues answered and what they knew was filled, but another could not be asked (a rate limit, the network); retried
+    /// like <see cref="Failed"/>, and the retry fills what is still empty
+    /// </summary>
+    public const string Partial = "PARTIAL";
 }
 
-/// <summary>Names of the fields a lookup filled (<c>book_isbn_lookup.fields</c>, comma separated)</summary>
+/// <summary>
+/// Names of the fields a lookup filled (<c>book_isbn_lookup.fields</c>, comma separated, each with the catalogue it came from:
+/// <c>title:DNB,summary:GOOGLEBOOKS,links:DNB+GOOGLEBOOKS</c>)
+/// </summary>
 public static class IsbnLookupFields
 {
     public const string Title = "title";
@@ -32,6 +41,12 @@ public static class IsbnLookupFields
     public const string SeriesPublisher = "seriesPublisher";
     public const string SeriesLanguage = "seriesLanguage";
 }
+
+/// <summary>A field a lookup filled and the catalogues it came from (empty for lookups recorded before sources were kept)</summary>
+public sealed record FilledField(string Field, IReadOnlyList<string> Sources);
+
+/// <summary>A book's last lookup (<c>book_isbn_lookup</c>)</summary>
+public sealed record BookLookupRecord(string Isbn, string Result, DateTime LookedUp, IReadOnlyList<FilledField> Fields);
 
 /// <summary>A cached answer of one catalogue for one ISBN</summary>
 public sealed record CachedLookup(string Result, string? Record, DateTime LookedUp);
@@ -47,6 +62,9 @@ public sealed record IsbnMetadataInput
     public string? Summary { get; init; }
     public string? Language { get; init; }
     public IReadOnlyList<AuthorDto> Authors { get; init; } = [];
+
+    /// <summary>The catalogue each value came from, by field name (<see cref="IsbnLookupFields"/>), recorded with the filled fields</summary>
+    public IReadOnlyDictionary<string, string> FieldSources { get; init; } = new Dictionary<string, string>();
     public IReadOnlyList<WebLinkDto> Links { get; init; } = [];
 }
 
@@ -61,7 +79,7 @@ public sealed class IsbnLookupRepository(Database database)
         b.deleted_date IS NULL AND b.ignored_reason IS NULL AND bm.isbn <> ''
         AND NOT EXISTS (SELECT 1 FROM book sup WHERE sup.supersedes_book_id = b.id AND sup.deleted_date IS NULL)
         AND (bl.book_id IS NULL OR bl.isbn <> bm.isbn
-             OR (bl.result = '{IsbnLookupResults.Failed}' AND bl.looked_up_date < $failed)
+             OR (bl.result IN ('{IsbnLookupResults.Failed}', '{IsbnLookupResults.Partial}') AND bl.looked_up_date < $failed)
              OR (bl.result = '{IsbnLookupResults.None}' AND bl.looked_up_date < $none))
         """;
 
@@ -179,7 +197,8 @@ public sealed class IsbnLookupRepository(Database database)
     /// Filled values are not locked, so a ComicInfo.xml added later still wins. Returns the names of the filled fields
     /// (<see cref="IsbnLookupFields"/>), or null when the book is gone or its ISBN changed.
     /// </summary>
-    public Task<List<string>?> ApplyAsync(string bookId, string isbn, IsbnMetadataInput input, string? placeholderTitle = null, CancellationToken cancellationToken = default)
+    public Task<List<string>?> ApplyAsync(string bookId, string isbn, IsbnMetadataInput input, string? placeholderTitle = null,
+        string result = IsbnLookupResults.Applied, CancellationToken cancellationToken = default)
     {
         return database.WriteAsync(session =>
         {
@@ -288,7 +307,9 @@ public sealed class IsbnLookupRepository(Database database)
                 if (newLanguage is not null) filled.Add(IsbnLookupFields.SeriesLanguage);
             }
 
-            Record(session, bookId, isbn, IsbnLookupResults.Applied, string.Join(',', filled), now);
+            // "title:DNB,summary:GOOGLEBOOKS,links:DNB+GOOGLEBOOKS": the field and the catalogue it came from
+            Record(session, bookId, isbn, result,
+                string.Join(',', filled.Select(f => input.FieldSources.TryGetValue(f, out var source) ? f + ":" + source : f)), now);
             if (filled.Any(f => f is not IsbnLookupFields.SeriesPublisher and not IsbnLookupFields.SeriesLanguage))
             {
                 var touch = session.Command("UPDATE book SET last_modified_date = $now WHERE id = $b");
@@ -357,6 +378,24 @@ public sealed class IsbnLookupRepository(Database database)
         }
         return added;
     }
+
+    /// <summary>The book's last lookup: its ISBN, result, when, and the filled fields with their catalogues; null when never looked up</summary>
+    public Task<BookLookupRecord?> GetBookLookupAsync(string bookId, CancellationToken cancellationToken) =>
+        database.ReadAsync<BookLookupRecord?>(session =>
+        {
+            var command = session.Command("SELECT isbn, result, fields, looked_up_date FROM book_isbn_lookup WHERE book_id = $b");
+            command.P("$b", bookId);
+            using var reader = command.ExecuteReader();
+            if (!reader.Read())
+            {
+                return null;
+            }
+            var fields = reader.GetString(2).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(f => f.IndexOf(':') is var colon and > 0 ? (f[..colon], (string?)f[(colon + 1)..]) : (f, null))
+                .Select(f => new FilledField(f.Item1, f.Item2 is null ? [] : f.Item2.Split('+', StringSplitOptions.RemoveEmptyEntries)))
+                .ToList();
+            return new BookLookupRecord(reader.GetString(0), reader.GetString(1), reader.Time(3), fields);
+        }, cancellationToken);
 
     private static void Record(DbSession session, string bookId, string isbn, string result, string fields, DateTime now)
     {

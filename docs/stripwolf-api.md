@@ -254,14 +254,42 @@ empty details, with the same rules as the background lookup (`docs/isbn-lookup.m
 edits always win). Answers from the cache when a catalogue was asked about this ISBN before. 404 for an unknown book.
 
 ```json
-{ "result": "APPLIED", "fields": ["title", "summary", "releaseDate", "authors", "links", "seriesPublisher"], "sources": ["DNB", "GOOGLEBOOKS"] }
+{ "result": "APPLIED", "fields": ["title", "summary", "releaseDate", "authors", "links", "seriesPublisher"], "sources": ["DNB", "GOOGLEBOOKS"],
+  "fieldSources": { "title": "DNB", "summary": "GOOGLEBOOKS", "releaseDate": "DNB", "authors": "DNB", "links": "DNB+GOOGLEBOOKS", "seriesPublisher": "DNB" } }
 ```
 
-- `result`: `APPLIED` (a catalogue knew the ISBN; `fields` lists what was filled, empty when everything was there already), `NONE`
-  (no catalogue knows it), `FAILED` (a catalogue could not be asked or asked to slow down; the background lookup tries again later),
-  `null` (the book has no ISBN).
+- `result`: `APPLIED` (a catalogue knew the ISBN; `fields` lists what was filled, empty when everything was there already),
+  `PARTIAL` (filled what the catalogues that answered knew, but another could not be asked or asked to slow down; the background
+  lookup tries again later and fills what is still empty), `NONE` (no catalogue knows it), `FAILED` (no catalogue answered; tried
+  again later), `null` (the book has no ISBN).
 - `fields`: `title`, `summary`, `number`, `releaseDate`, `authors`, `links`, `seriesPublisher`, `seriesLanguage`.
-- `sources`: the catalogues that knew the ISBN (`DNB`, `OPENLIBRARY`, `GOOGLEBOOKS`).
+- `sources`: the catalogues that knew the ISBN (`DNB`, `BNF`, `KB`, `LOC`, `OPENLIBRARY`, `GOOGLEBOOKS`).
+- `fieldSources`: the catalogue each filled field came from (links: every catalogue with a page, joined by `+`).
+
+### GET books/{id}/isbn-lookup
+
+Admins only. The book's last lookup, background or by hand; 204 when it was never looked up, 404 for an unknown book. The book
+page shows it as "From catalogues".
+
+```json
+{ "isbn": "9783958391017", "result": "APPLIED", "lookedUpDate": "2026-12-12T18:00:00Z",
+  "fields": [ { "field": "title", "sources": ["DNB"] }, { "field": "summary", "sources": ["GOOGLEBOOKS"] } ] }
+```
+
+### GET isbn-lookup/catalogues
+
+Admins only. How each catalogue in use has answered since the server started (memory only), for the Server page:
+
+```json
+[ { "source": "DNB", "prefixes": ["978-3"], "status": "OK", "asked": 185, "found": 160, "notFound": 25, "failed": 0, "unreadable": 0,
+    "rateLimited": 0, "problemsInARow": 0, "lastAskedDate": "…", "lastFoundDate": "…", "lastProblemDate": null, "lastProblem": null,
+    "blockedUntil": null } ]
+```
+
+`prefixes`: the ISBN prefixes whose lists ask it (`*`: every other ISBN). `status`: `OK`, `NOT_ASKED`, `RATE_LIMITED` (until
+`blockedUntil`), `FAILING` (3 or more failures in a row), `UNREADABLE` (the last answer could not be read: an SRU diagnostic, a
+changed JSON or XML shape, an HTML error page; the interface may have changed), `NOTHING_FOUND` (asked 20 times or more without
+finding anything).
 
 The changed book and series come through `GET sync` and the event stream like any edit.
 

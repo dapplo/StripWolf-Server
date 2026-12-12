@@ -116,7 +116,7 @@ public sealed record LibraryDto
 
     /// <summary>
     /// StripWolf addition: books with an ISBN get their empty metadata (title, summary, number, release date, authors, the series'
-    /// publisher and language) filled from online catalogues (Deutsche Nationalbibliothek, Open Library, Google Books), in the
+    /// publisher and language) filled from online catalogues (the national library of the ISBN's country, Open Library, Google Books), in the
     /// background; values from ComicInfo.xml and edits always win (docs/isbn-lookup.md). Default false: it sends the ISBNs to
     /// these services.
     /// </summary>

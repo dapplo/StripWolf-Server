@@ -8,24 +8,50 @@ It is off by default because it sends the library's ISBNs to third parties. Noth
 user names or addresses; the User-Agent names the server (`StripWolf-Server/<version> (+https://github.com/dapplo/StripWolf-Server)`)
 and, only when configured, a contact address.
 
-## Catalogues
+## Catalogues by ISBN group
 
-Asked in this order (configurable), one after the other until every value a book can get is known:
+A national library knows its own country's books best, so which catalogues are asked, and in which order, depends on the ISBN's
+registration group (the digits after 978/979 that name a country or language area). They are asked one after the other until
+every value a book can get is known. Built in (`IsbnSourceGroups`, Core):
+
+| ISBN prefix | Area | Catalogues |
+|---|---|---|
+| 978-3 | German (Germany, Austria, Switzerland) | `DNB`, `OPENLIBRARY`, `GOOGLEBOOKS` |
+| 978-2, 979-10 | French (France, Belgium, Switzerland, Canada) | `BNF`, `OPENLIBRARY`, `GOOGLEBOOKS` |
+| 978-90, 978-94 | Dutch (the Netherlands, Flanders) | `KB`, `OPENLIBRARY`, `GOOGLEBOOKS` |
+| 978-0, 978-1, 979-8 | English (US, UK, Canada, Australia, ...) | `LOC`, `OPENLIBRARY`, `GOOGLEBOOKS` |
+| any other (978-88 Italian, 978-84 Spanish, ...) | | `OPENLIBRARY`, `GOOGLEBOOKS` (the `Sources` setting) |
+
+The longest matching prefix wins, so `97890` can get a list of its own beside `9789`. Each list is configurable (see Configuration).
 
 | Name | Request | Good for |
 |---|---|---|
 | `DNB` (Deutsche Nationalbibliothek) | `https://services.dnb.de/sru/dnb?version=1.1&operation=searchRetrieve&query=num%3D<isbn>&recordSchema=MARC21-xml&maximumRecords=5`, free, no key | German editions (every German publisher delivers its books, Splitter, Carlsen, Egmont included): series and volume number, title, publisher, year, authors with roles, language |
+| `BNF` (Bibliothèque nationale de France) | `https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&query=bib.isbn%20all%20%22<isbn>%22&recordSchema=unimarcxchange&maximumRecords=5`, free, no key | French and Belgian editions (legal deposit: Dupuis, Dargaud, Delcourt, Soleil, Glénat included): series and volume, title, publisher, year, authors with roles, language, often a summary |
+| `KB` (KB, national library of the Netherlands) | SPARQL `https://data.bibliotheken.nl/sparql?query=…` (schema.org data of the Nederlandse Bibliografie), free, no key; asked by ISBN-13 and ISBN-10 (older records hold only that) | Dutch editions (legal deposit in the Netherlands; Flemish albums when Dutch libraries hold them): title, authors (without roles), publisher and year, language, sometimes series and summary |
+| `LOC` (Library of Congress) | `http://lx2.loc.gov:210/LCDB?version=1.1&operation=searchRetrieve&query=bath.isbn%3D<isbn>&recordSchema=marcxml&maximumRecords=5`, free, no key; **plain HTTP**, the only way the LoC offers SRU (only the ISBN is sent; the answer is read like any other untrusted answer) | US editions (Marvel, DC, Image, IDW, translated manga): series and volume, title, publisher, year, authors with roles, summary |
 | `OPENLIBRARY` | `https://openlibrary.org/api/books?bibkeys=ISBN:<isbn>&jscmd=data&format=json`, free, 1 request per second (3 with a contact address in the User-Agent) | English and international editions: title, authors, publisher, date, sometimes a summary |
 | `GOOGLEBOOKS` | `https://www.googleapis.com/books/v1/volumes?q=isbn:<isbn>` (+ `&key=` when configured) | summaries, exact release dates, language; without a key Google's anonymous daily quota applies (shared per address) |
 
 What is read from each (the parsers are documented in their classes):
 
-- **DNB, MARC 21**: 245 title (`$a`; with a part, `$n` number and `$p` name: `$p` is the title and `$a` the series), 490/830/800/773
+- **DNB and LOC, MARC 21** (`Marc21Parser`): 245 title (`$a`; with a part, `$n` number and `$p` name: `$p` is the title and `$a` the series), 490/830/800/773
   series and volume (`$v`, `$q`; "Band 3", "Bd. 12" → `3`, `12`), 264 (else 260) publisher `$b` and year `$c` (else 008), 041 (else
   008) language, 520 summary, 100/700 authors ("Istin, Jean-Luc" → "Jean-Luc Istin") with the role from the relator code `$4`
-  (`aut`, `sce` → writer, `art`, `ill` → penciller, `clr` → colorist, `trl` → translator, ...) or the German term `$e` (Verfasser,
-  Zeichner, Kolorist, Übersetzer, ...); 001 gives the link `https://d-nb.info/<id>`. A volume without a title of its own is named
+  (`aut`, `sce` → writer, `art`, `ill` → penciller, `clr` → colorist, `trl` → translator, ...) or the term `$e` (the DNB's German
+  Verfasser, Zeichner, Kolorist, Übersetzer, ...; the LoC's English author, artist, colorist, letterer, translator, ...); the DNB's
+  001 gives the link `https://d-nb.info/<id>`, the LoC's 010 (LCCN) `https://lccn.loc.gov/<lccn>`. A volume without a title of its own is named
   "Series 3". Of several records, the one that lists the ISBN in 020 wins.
+- **BNF, UNIMARC** (`UnimarcParser`): 200 title (`$a`; with a part, `$h` number and `$i` name: `$i` is the title and `$a` the
+  series), 461 `$t`/`$v` and 225 `$a`/`$v` series and volume, 214 (else 210) publisher `$c` and year `$d` (else 100), 101 language,
+  330 summary, 700/701/702 authors (`$a` surname, `$b` forename) with the role from the UNIMARC relator code `$4` (070 author, 690
+  scenarist → writer, 440 illustrator → penciller, 730 → translator, 340 → editor; others, the BnF's colorists among them, are left
+  out: UNIMARC has no code for them); the record's ARK gives the link `https://catalogue.bnf.fr/ark:/12148/<id>`. Of several
+  records, the one that lists the ISBN in 010 wins.
+- **KB, SPARQL JSON** (`KbSparqlParser`): `schema:name` title, `schema:author`/`rdfs:label` authors ("Vandersteen, Willy
+  (1913-1990)" → "Willy Vandersteen", as writers), `schema:publication`/`rdfs:label` imprint ("Antwerpen : Standaard. 2019" →
+  publisher and year), `dct:issued` year, `schema:inLanguage`, `schema:description` summary, `schema:isPartOf`/`schema:name` +
+  `schema:position` series and number, the record URI as the link. One row per author; rows of the ISBN-13 match win.
 - **Open Library**: `title`, `authors[].name` (writers: no roles), `publishers[0]`, `publish_date`, `notes`/`excerpts` as summary, `url`.
 - **Google Books**: the item whose `industryIdentifiers` hold the ISBN (the search returns near matches too): `title`, `authors`
   (writers), `publisher`, `publishedDate`, `description` (HTML removed), `language`, `canonicalVolumeLink`.
@@ -44,7 +70,7 @@ Only **empty** values, never a locked one, never one from ComicInfo.xml, EPUB me
 | Release date | unset (a year alone becomes January 1st, as ComicInfo's `Year` without `Month`) |
 | Number (and sort number) | it is the book's position in its series (not from ComicInfo, not edited, no number in the file name) **and** the catalogue's series is the book's series: their titles are equal, or the catalogue's ends with the folder's ("Die Legende der Drachenritter" for the folder "Drachenritter"); a publisher's collection ("Die große Asterix-Comic-Kollektion") or a spin-off numbers its volumes on its own and is not used |
 | Authors | the book has none |
-| Links | the catalogue pages ("Deutsche Nationalbibliothek", "Open Library", "Google Books") are added when not there |
+| Links | the catalogue pages ("Deutsche Nationalbibliothek", "Bibliothèque nationale de France", "KB, nationale bibliotheek", "Library of Congress", "Open Library", "Google Books") are added when not there |
 | Series publisher, language | empty |
 
 Filled values are not locked: a ComicInfo.xml added to the file later still replaces them, and an edit locks them as usual. The
@@ -64,14 +90,35 @@ docs/stripwolf-api.md), which works in any library.
 - **Per ISBN and catalogue** (`isbn_lookup`): the normalized record as JSON, or that the catalogue does not know the ISBN, or that it
   failed. Books with the same ISBN (duplicates, a copy in another library) never ask twice. A known record is kept; "not known" is
   asked again after `NotFoundRetryDays` (30), a failure after `FailedRetryHours` (6).
-- **Per book** (`book_isbn_lookup`): the ISBN looked up, the result (`APPLIED` with the filled fields, `NONE`, `FAILED`) and when. A
-  book is looked up again only when its ISBN changes, or after the retry times above. When any catalogue failed, nothing is filled
-  yet (so a later answer of the better catalogue is not lost); what the others answered is cached meanwhile.
+- **Per book** (`book_isbn_lookup`): the ISBN looked up, the result and when, and the filled fields each with the catalogue it came
+  from (`fields`: `title:DNB,summary:GOOGLEBOOKS,links:DNB+GOOGLEBOOKS`). Results: `APPLIED`, `NONE`, `FAILED` (no catalogue
+  answered), `PARTIAL` (what the catalogues that answered knew is filled, but another could not be asked: a rate limit, the network).
+  A book is looked up again when its ISBN changes, after `NotFoundRetryDays` for `NONE`, and after `FailedRetryHours` for `FAILED`
+  and `PARTIAL`; that retry fills only what is still empty, so a later answer of a catalogue that was down is not lost.
+  (Before, one rate-limited catalogue, Google Books without a key, held back what the DNB had found.)
 - **Rate limits**: one request at a time per catalogue, at least `RequestIntervalMilliseconds` (1100) apart. A 429 or 503 (and
   Google's 403 quota answer) blocks that catalogue until its `Retry-After` (1 minute to 6 hours); the run stops when every catalogue
-  is blocked. Each request may take `TimeoutSeconds` (15); answers over 2 MiB are refused; XML is read without DTDs.
+  is blocked (a book whose own catalogues are all blocked is tried again later). Each request may take `TimeoutSeconds` (15); answers over 2 MiB are refused; XML is read without DTDs.
 - **Progress**: `booksIsbnLookupPendingCount` in `GET /api/stripwolf/v1/libraries/stats` (admins); the library card shows
   "(12 ISBNs still to look up)".
+
+## Where the details came from
+
+The book page (admins) shows a line "From catalogues" with the catalogue of each filled value and the date, e.g. "Deutsche
+Nationalbibliothek: Title, authors, release date · Google Books: Summary (2026-12-12)" (`GET books/{id}/isbn-lookup`,
+docs/stripwolf-api.md). Each catalogue's page is also added to the book's links.
+
+## Catalogue health
+
+Catalogues change their interfaces now and then (an index renamed, a JSON field moved, an endpoint retired). So the client counts,
+per catalogue since the server started: asked, found, unknown, failed, unreadable, rate-limited, problems in a row, the last time it
+found something and the last problem. The Server page (admins) shows them as "Online catalogues" (`GET isbn-lookup/catalogues`),
+with a status: OK, not asked yet, rate-limited (until when), failing (3+ failures in a row), unreadable answers (the interface
+probably changed) or "never found anything" (20+ answers without a hit: a silently changed query looks like that).
+
+An answer counts as **unreadable**, not as "unknown ISBN", when it cannot be parsed (an HTML error page, a changed JSON shape) or
+when an SRU server answers with a diagnostic (unsupported index or schema). After 3 unreadable answers in a row the log warns
+`... its interface may have changed`. Each run of the background lookup logs a summary per catalogue at its end.
 
 ## Configuration
 
@@ -79,7 +126,8 @@ Section `StripWolf:IsbnLookup` (environment `StripWolf__IsbnLookup__Name`):
 
 | Key | Default | Meaning |
 |---|---|---|
-| `Sources` | `DNB`, `OPENLIBRARY`, `GOOGLEBOOKS` | The catalogues in order (`StripWolf__IsbnLookup__Sources__0=DNB`); unknown names are logged and skipped |
+| `Sources` | `OPENLIBRARY`, `GOOGLEBOOKS` | The catalogues, in order, for ISBNs of a group without a list (`StripWolf__IsbnLookup__Sources__0=OPENLIBRARY`); unknown names are logged and skipped |
+| `SourcesByGroup` | the table above | Lists per ISBN prefix, each replacing the built-in list of that prefix: `StripWolf__IsbnLookup__SourcesByGroup__9783__0=DNB`, `...__9783__1=GOOGLEBOOKS` (digits only in environment variables; `978-3` works in JSON). `NONE` as the only entry asks nobody for that group |
 | `GoogleBooksApiKey` | unset | Google Books API key (else the anonymous quota) |
 | `ContactEmail` | unset | Added to the User-Agent; Open Library then allows 3 requests per second |
 | `RequestIntervalMilliseconds` | 1100 | Least time between two requests to one catalogue |
@@ -91,4 +139,7 @@ Section `StripWolf:IsbnLookup` (environment `StripWolf__IsbnLookup__Name`):
 
 - Covers from the catalogues (the book's own first page is the better cover for a scan).
 - Series titles, genres and tags (catalogue subject headings rarely fit comics).
+- Flemish albums the Dutch libraries do not hold: KBR, the Belgian national library, has no open interface for its bibliography.
+- Filling gaps of a translation from its original (a German Splitter album from the French album): catalogues rarely record the
+  original's ISBN (MARC 765 / UNIMARC 454 hold a title at best), and matching by title is not reliable enough to write into a book.
 - Further catalogues (ComicVine needs a key and matches by series, not ISBN; the Bedetheque has no API).

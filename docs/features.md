@@ -283,8 +283,10 @@ book by its ISBN, with or without hyphens, as ISBN-13 or ISBN-10.
 ### Book details from online catalogues (by ISBN)
 
 With the library option **"Fill in book details by ISBN (online)"** (off by default, because it sends the ISBNs to these
-services) the server looks every book's ISBN up in the **Deutsche Nationalbibliothek** (which has every German comic album, Splitter,
-Carlsen and Egmont included), **Open Library** and **Google Books**, and fills in what is still empty: the title (while it is just
+services) the server looks every book's ISBN up in the national library of its country first (the **Deutsche Nationalbibliothek**
+for German ISBNs, 978-3, which has every German comic album, Splitter, Carlsen and Egmont included; the **Bibliothèque nationale de
+France** for French ones, 978-2 and 979-10; the Dutch **KB** for 978-90 and 978-94; the **Library of Congress** for English ones, 978-0, 978-1 and 979-8), then in
+**Open Library** and **Google Books** (configurable per ISBN group), and fills in what is still empty: the title (while it is just
 the file name), summary, volume number, release date, authors with their roles, links to the catalogue pages, and the series'
 publisher and language. What the file's ComicInfo.xml says and what you typed in always wins, and locked fields are never
 touched. It runs in the background after the barcode search, asks each catalogue at most about once a second, remembers every

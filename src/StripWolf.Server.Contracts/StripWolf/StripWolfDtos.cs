@@ -72,8 +72,46 @@ public static class StripWolfFeatures
 /// <c>NONE</c> (no catalogue knew it), <c>FAILED</c> (a catalogue could not be asked; tried again later), or null when the book has no ISBN</param>
 /// <param name="Fields">The filled fields: <c>title</c>, <c>summary</c>, <c>number</c>, <c>releaseDate</c>, <c>authors</c>, <c>links</c>,
 /// <c>seriesPublisher</c>, <c>seriesLanguage</c></param>
-/// <param name="Sources">The catalogues that knew the ISBN: <c>DNB</c>, <c>OPENLIBRARY</c>, <c>GOOGLEBOOKS</c></param>
-public sealed record IsbnLookupResultDto(string? Result, IReadOnlyList<string> Fields, IReadOnlyList<string> Sources);
+/// <param name="Sources">The catalogues that knew the ISBN: <c>DNB</c>, <c>BNF</c>, <c>KB</c>, <c>LOC</c>, <c>OPENLIBRARY</c>, <c>GOOGLEBOOKS</c></param>
+/// <param name="FieldSources">The catalogue each filled field came from (<c>{"title": "DNB", "summary": "GOOGLEBOOKS"}</c>; links: several joined by <c>+</c>)</param>
+public sealed record IsbnLookupResultDto(string? Result, IReadOnlyList<string> Fields, IReadOnlyList<string> Sources, IReadOnlyDictionary<string, string>? FieldSources = null);
+
+/// <summary><c>GET /api/stripwolf/v1/books/{id}/isbn-lookup</c>: the book's last ISBN lookup (admins), docs/stripwolf-api.md</summary>
+/// <param name="Isbn">The ISBN looked up</param>
+/// <param name="Result"><c>APPLIED</c>, <c>NONE</c> or <c>FAILED</c> (see <see cref="IsbnLookupResultDto"/>)</param>
+/// <param name="LookedUpDate">When</param>
+/// <param name="Fields">The fields it filled, each with the catalogues it came from (none for lookups from before sources were kept)</param>
+public sealed record BookIsbnLookupDto(string Isbn, string Result, DateTime LookedUpDate, IReadOnlyList<IsbnFilledFieldDto> Fields);
+
+/// <summary>A field an ISBN lookup filled (<c>title</c>, <c>summary</c>, ...) and the catalogues it came from</summary>
+public sealed record IsbnFilledFieldDto(string Field, IReadOnlyList<string> Sources);
+
+/// <summary>
+/// <c>GET /api/stripwolf/v1/isbn-lookup/catalogues</c>: how each online catalogue in use has answered since the server started
+/// (admins), docs/isbn-lookup.md "Catalogue health"
+/// </summary>
+/// <param name="Source">The catalogue (<c>DNB</c>, <c>BNF</c>, <c>KB</c>, <c>LOC</c>, <c>OPENLIBRARY</c>, <c>GOOGLEBOOKS</c>)</param>
+/// <param name="Prefixes">The ISBN prefixes whose lists ask it (<c>978-3</c>; <c>*</c>: every other ISBN)</param>
+/// <param name="Status"><c>OK</c>, <c>NOT_ASKED</c> (not asked since the start), <c>RATE_LIMITED</c> (asked us to wait, see
+/// <paramref name="BlockedUntil"/>), <c>FAILING</c> (the last answers failed), <c>UNREADABLE</c> (the last answer could not be read:
+/// its interface may have changed), <c>NOTHING_FOUND</c> (asked often, never found anything: worth a look)</param>
+/// <param name="ProblemsInARow">Failed or unreadable answers since the last good one</param>
+public sealed record IsbnCatalogueDto(
+    string Source,
+    IReadOnlyList<string> Prefixes,
+    string Status,
+    int Asked,
+    int Found,
+    int NotFound,
+    int Failed,
+    int Unreadable,
+    int RateLimited,
+    int ProblemsInARow,
+    DateTimeOffset? LastAskedDate,
+    DateTimeOffset? LastFoundDate,
+    DateTimeOffset? LastProblemDate,
+    string? LastProblem,
+    DateTimeOffset? BlockedUntil);
 
 /// <summary>
 /// <c>GET /api/stripwolf/v1/sync</c>. Without <c>since</c> (or with <c>continuation</c>) one page of a full pass over everything the
