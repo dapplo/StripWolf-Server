@@ -14,7 +14,7 @@ namespace StripWolf.Server.Endpoints;
 public static class UserEndpoints
 {
     /// <summary>The server version (assembly informational version, e.g. <c>1.2.0</c> or <c>dev</c>)</summary>
-    public static string Version { get; } = typeof(UserEndpoints).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "dev";
+
 
     public static void Map(IEndpointRouteBuilder app)
     {
@@ -28,7 +28,7 @@ public static class UserEndpoints
             return TypedResults.Ok((await administration.ClaimAsync(email, password, context.RequestAborted)).ToDto());
         }).AllowAnonymous();
 
-        app.MapGet("/api/v1/actuator/info", () => TypedResults.Ok(new ActuatorInfoDto(new BuildInfoDto(Version))))
+        app.MapGet("/api/v1/actuator/info", () => TypedResults.Ok(new ActuatorInfoDto(new BuildInfoDto(ServerVersion.Current))))
             .RequireAuthorization(Composition.Policies.Admin);
 
         app.MapGet("/api/v2/users/me", (HttpContext context, SessionTokens sessions) =>
@@ -79,7 +79,7 @@ public static class UserEndpoints
             var comment = request.Comment?.Trim() ?? "";
             if (comment.Length is 0 or > 255)
             {
-                throw ApiException.BadRequest("The comment must have 1 to 255 characters");
+                throw ServiceException.BadRequest("The comment must have 1 to 255 characters");
             }
             var key = ApiKeyService.NewKey();
             var created = await users.CreateApiKeyAsync(context.CurrentUser().Id, apiKeys.Hash(key), comment, context.RequestAborted);
@@ -96,7 +96,7 @@ public static class UserEndpoints
         {
             if (!await users.DeleteApiKeyAsync(context.CurrentUser().Id, keyId, context.RequestAborted))
             {
-                throw ApiException.NotFound();
+                throw ServiceException.NotFound();
             }
             // a stream opened with the deleted key must not go on
             events.ExpireUser(context.CurrentUser().Id);
@@ -119,7 +119,7 @@ public static class UserEndpoints
             var update = (await Http.ReadJsonAsync<UserUpdateDto>(context)).ToDomain();
             if (await users.UpdateAsync(id, update, context.RequestAborted) is null)
             {
-                throw ApiException.NotFound();
+                throw ServiceException.NotFound();
             }
             if (update.SharedLibraries.IsSet || update.AgeRestriction.IsSet || update.LabelsAllow.IsSet || update.LabelsExclude.IsSet)
             {
@@ -136,7 +136,7 @@ public static class UserEndpoints
             NotSelf(context, id);
             if (!await administration.DeleteAsync(id, context.RequestAborted))
             {
-                throw ApiException.NotFound();
+                throw ServiceException.NotFound();
             }
             events.ExpireUser(id);
             return Results.NoContent();
@@ -148,12 +148,12 @@ public static class UserEndpoints
             var user = context.CurrentUser();
             if (!user.IsAdmin && user.Id != id)
             {
-                throw ApiException.Forbidden();
+                throw ServiceException.Forbidden();
             }
             var body = await Http.ReadJsonAsync<PasswordUpdateDto>(context);
             if (!await administration.ChangePasswordAsync(id, body.Password, context.RequestAborted))
             {
-                throw ApiException.NotFound();
+                throw ServiceException.NotFound();
             }
             events.ExpireUser(id);
             return Results.NoContent();
@@ -176,7 +176,7 @@ public static class UserEndpoints
     {
         if (context.CurrentUser().Id == id)
         {
-            throw ApiException.Forbidden();
+            throw ServiceException.Forbidden();
         }
     }
 }

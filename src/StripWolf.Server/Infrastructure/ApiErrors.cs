@@ -6,29 +6,15 @@ using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
+using StripWolf.Server.Application;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Domain.Search;
 using StripWolf.Server.Persistence;
 
 namespace StripWolf.Server.Infrastructure;
 
-/// <summary>Thrown by endpoints to answer with a Komga error body (like Spring's <c>ResponseStatusException</c>)</summary>
-public sealed class ApiException(int status, string? message = null) : Exception(message ?? ReasonPhrases.GetReasonPhrase(status))
-{
-    public int Status { get; } = status;
-
-    /// <summary>Response headers sent with the error body (e.g. <c>Upload-Offset</c>)</summary>
-    public IReadOnlyDictionary<string, string>? Headers { get; init; }
-
-    public static ApiException NotFound(string? message = null) => new(StatusCodes.Status404NotFound, message);
-
-    public static ApiException BadRequest(string message) => new(StatusCodes.Status400BadRequest, message);
-
-    public static ApiException Forbidden() => new(StatusCodes.Status403Forbidden);
-}
-
 /// <summary>
-/// An error answer returned instead of thrown: the same status and body as an <see cref="ApiException"/> through
+/// An error answer returned instead of thrown: the same status and body as an <see cref="ServiceException"/> through
 /// <see cref="ApiErrorMiddleware"/>, without an exception. For the paths the browser hits routinely (covers of books without one,
 /// the next book at the end of a series, pages of a book not analyzed yet): every exception costs a stack trace and floods the
 /// debugger's output, and these are not errors of the server.
@@ -91,7 +77,7 @@ public sealed class ApiErrorMiddleware(RequestDelegate next, ILogger<ApiErrorMid
         {
             var (status, message) = exception switch
             {
-                ApiException api => (api.Status, api.Message),
+                ServiceException api => (api.Status, api.Message),
                 BadHttpRequestException bad => (bad.StatusCode, bad.StatusCode == 413 ? "Request body too large" : "Bad request"),
                 SearchRequestException or DataConflictException => (400, exception.Message),
                 JsonException => (400, "Invalid JSON body"),
@@ -112,7 +98,7 @@ public sealed class ApiErrorMiddleware(RequestDelegate next, ILogger<ApiErrorMid
                 return;
             }
             context.Response.Clear();
-            if (exception is ApiException { Headers: { } headers })
+            if (exception is ServiceException { Headers: { } headers })
             {
                 foreach (var (name, value) in headers)
                 {

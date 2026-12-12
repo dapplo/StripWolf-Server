@@ -10,7 +10,6 @@ using StripWolf.Server.Persistence;
 using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
-using StripWolf.Server.Scanning;
 using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Endpoints;
@@ -38,7 +37,7 @@ public static class BookEndpoints
             var superseded = Http.Flag(context, "superseded") switch
             {
                 true when user.IsAdmin => SupersededFilter.Only,
-                true => throw ApiException.Forbidden(),
+                true => throw ServiceException.Forbidden(),
                 _ => SupersededFilter.Hide,
             };
             var page = await books.SearchAsync(search, user.Id, user.Access, DefaultSort(Http.Paging(context), search), context.RequestAborted, superseded);
@@ -146,13 +145,13 @@ public static class BookEndpoints
             }
             else
             {
-                throw ApiException.BadRequest("page must be specified if completed is false or null");
+                throw ServiceException.BadRequest("page must be specified if completed is false or null");
             }
             var result = await progress.UpdateAsync(user.Id, id, update, user.Access, context.RequestAborted);
             return result.Outcome switch
             {
-                ReadProgressOutcome.NotFound => throw ApiException.NotFound(),
-                ReadProgressOutcome.Invalid => throw ApiException.BadRequest("Page number does not exist"),
+                ReadProgressOutcome.NotFound => throw ServiceException.NotFound(),
+                ReadProgressOutcome.Invalid => throw ServiceException.BadRequest("Page number does not exist"),
                 _ => Results.NoContent(),
             };
         });
@@ -160,20 +159,20 @@ public static class BookEndpoints
         group.MapDelete("/{id}/read-progress", async (string id, HttpContext context, IReadProgressRepository progress) =>
         {
             var user = context.CurrentUser();
-            return await progress.DeleteAsync(user.Id, id, user.Access, context.RequestAborted) ? Results.NoContent() : throw ApiException.NotFound();
+            return await progress.DeleteAsync(user.Id, id, user.Access, context.RequestAborted) ? Results.NoContent() : throw ServiceException.NotFound();
         });
 
         // Komga's per-book tasks (202); destructive file deletion is deliberately not offered
         group.MapPost("/{id}/analyze", async (string id, HttpContext context, IBookRepository books, TaskQueue queue) =>
         {
-            var info = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound();
+            var info = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             queue.Enqueue(new AnalyzeSeriesTask(info.LibraryId, info.SeriesId, info.Id));
             return Results.Accepted();
         }).RequireAuthorization(Composition.Policies.Admin);
 
         group.MapPost("/{id}/metadata/refresh", async (string id, HttpContext context, IBookRepository books, TaskQueue queue) =>
         {
-            var info = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound();
+            var info = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             queue.Enqueue(new RefreshSeriesMetadataTask(info.LibraryId, info.SeriesId, info.Id));
             return Results.Accepted();
         }).RequireAuthorization(Composition.Policies.Admin);
@@ -185,7 +184,7 @@ public static class BookEndpoints
             patch = patch with { Tags = Http.Lower(patch.Tags) };
             if (!await metadata.PatchBookAsync(id, patch, LibraryAccess.All, context.RequestAborted))
             {
-                throw ApiException.NotFound();
+                throw ServiceException.NotFound();
             }
             if (patch.Isbn is { IsSet: true, Value.Length: > 0 } && await books.GetFileInfoAsync(id, LibraryAccess.System, context.RequestAborted) is { } info
                 && await libraries.GetAsync(info.LibraryId, LibraryAccess.All, context.RequestAborted) is { LookupIsbnMetadata: true })
@@ -226,7 +225,7 @@ public static class BookEndpoints
     {
         if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number))
         {
-            throw ApiException.BadRequest("Invalid page number");
+            throw ServiceException.BadRequest("Invalid page number");
         }
         return zeroBased ? number + 1 : number;
     }

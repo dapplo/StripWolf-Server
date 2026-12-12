@@ -28,14 +28,14 @@ public static class ReadListEndpoints
         });
 
         group.MapGet("/{id}", async (string id, HttpContext context, IReadListRepository readLists) =>
-            TypedResults.Ok((await readLists.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound()).ToDto()));
+            TypedResults.Ok((await readLists.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound()).ToDto()));
 
         group.MapGet("/{id}/books", async (string id, HttpContext context, IReadListRepository readLists, IBookRepository books) =>
         {
             var user = context.CurrentUser();
             if (await readLists.GetAsync(id, user.Access, context.RequestAborted) is null)
             {
-                throw ApiException.NotFound();
+                throw ServiceException.NotFound();
             }
             var filter = QueryConditions.SeriesBooks(context);
             var libraryIds = Http.Values(context, "library_id");
@@ -56,7 +56,7 @@ public static class ReadListEndpoints
             var creation = (await Http.ReadJsonAsync<ReadListCreationDto>(context)).ToDomain();
             if (string.IsNullOrWhiteSpace(creation.Name) || creation.Name.Length > 255)
             {
-                throw ApiException.BadRequest("The name must have 1 to 255 characters");
+                throw ServiceException.BadRequest("The name must have 1 to 255 characters");
             }
             return TypedResults.Ok((await readLists.CreateAsync(creation with { Name = creation.Name.Trim() }, context.RequestAborted)).ToDto());
         });
@@ -66,14 +66,14 @@ public static class ReadListEndpoints
             var update = (await Http.ReadJsonAsync<ReadListUpdateDto>(context)).ToDomain();
             if (update.Name is { } name && (string.IsNullOrWhiteSpace(name) || name.Length > 255))
             {
-                throw ApiException.BadRequest("The name must have 1 to 255 characters");
+                throw ServiceException.BadRequest("The name must have 1 to 255 characters");
             }
-            return await readLists.UpdateAsync(id, update, context.RequestAborted) ? Results.NoContent() : throw ApiException.NotFound();
+            return await readLists.UpdateAsync(id, update, context.RequestAborted) ? Results.NoContent() : throw ServiceException.NotFound();
         });
 
         admin.MapDelete("/{id}", async (string id, HttpContext context, IReadListRepository readLists, ThumbnailFiles files) =>
         {
-            var removed = await readLists.DeleteAsync(id, context.RequestAborted) ?? throw ApiException.NotFound();
+            var removed = await readLists.DeleteAsync(id, context.RequestAborted) ?? throw ServiceException.NotFound();
             files.Delete(removed);
             return TypedResults.NoContent();
         });
@@ -83,7 +83,7 @@ public static class ReadListEndpoints
     private static async Task<IResult> Thumbnail(string id, HttpContext context, IReadListRepository readLists, IThumbnailRepository thumbnails)
     {
         var user = context.CurrentUser();
-        var readList = await readLists.GetAsync(id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
+        var readList = await readLists.GetAsync(id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
         if (await thumbnails.GetSelectedAsync(ThumbnailOwner.ReadList, id, context.RequestAborted) is { } selected)
         {
             return Thumbnails.Serve(context, selected);

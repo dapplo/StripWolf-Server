@@ -10,7 +10,6 @@ using StripWolf.Server.Application.Ocr;
 using StripWolf.Server.Ocr;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Persistence.Repositories;
-using StripWolf.Server.Scanning;
 using StripWolf.Server.Tests.Core;
 using StripWolf.Server.Tests.Shared;
 
@@ -98,7 +97,7 @@ public class OcrServerTests
         Assert.Equal(OcrResults.NoTextPage, second?.Result);
         Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, Ct));
         // the archives opened for the search were not kept in the readers' cache
-        Assert.Equal(0, server.Services.GetRequiredService<StripWolf.Server.Reading.ArchiveCache>().Count);
+        Assert.Equal(0, server.Services.GetRequiredService<ArchiveCache>().Count);
 
         var stats = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/libraries/stats", Ct))).AsArray()
             .Single(s => s!["libraryId"]!.GetValue<string>() == libraryId)!;
@@ -150,6 +149,6 @@ public class OcrServerTests
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
         var capabilities = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/capabilities", Ct));
         Assert.DoesNotContain(StripWolfFeatures.OcrIsbn, capabilities["features"]!.AsArray().Select(feature => feature!.GetValue<string>()));
-        Assert.Contains("missing", server.Services.GetRequiredService<OcrEngine>().UnavailableReason);
+        Assert.Contains("missing", server.Services.GetRequiredService<ITextRecognition>().UnavailableReason);
     }
 }

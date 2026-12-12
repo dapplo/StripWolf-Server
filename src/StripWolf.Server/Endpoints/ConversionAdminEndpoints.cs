@@ -3,7 +3,6 @@ using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
 using System.Globalization;
-using StripWolf.Server.Conversion;
 using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Security;
@@ -48,12 +47,12 @@ public static class ConversionAdminEndpoints
             var user = context.CurrentUser();
             if (await books.GetFileInfoAsync(bookId, Http.ById(user), context.RequestAborted) is null)
             {
-                throw ApiException.NotFound();
+                throw ServiceException.NotFound();
             }
-            var status = await conversions.ConvertNowAsync(bookId, context.RequestAborted) ?? throw ApiException.NotFound();
+            var status = await conversions.ConvertNowAsync(bookId, context.RequestAborted) ?? throw ServiceException.NotFound();
             if (status.State == ConversionService.StateUnsupported)
             {
-                throw new ApiException(StatusCodes.Status409Conflict, "Only READY PDFs and comic EPUBs can be converted to CBZ");
+                throw new ServiceException(ServiceError.Conflict, "Only READY PDFs and comic EPUBs can be converted to CBZ");
             }
             context.Response.Headers.CacheControl = "no-store";
             if (status.State == ConversionService.StateReady)

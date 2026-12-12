@@ -2,10 +2,8 @@ using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Domain;
-using StripWolf.Server.Conversion;
 using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
-using StripWolf.Server.Scanning;
 using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Endpoints;

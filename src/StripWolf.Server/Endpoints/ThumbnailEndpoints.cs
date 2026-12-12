@@ -53,7 +53,7 @@ public static class Thumbnails
         var thumbnails = services.GetRequiredService<IThumbnailRepository>();
         var files = services.GetRequiredService<ThumbnailFiles>();
         var paths = services.GetRequiredService<ServerPaths>();
-        var images = services.GetRequiredService<ImageService>();
+        var images = services.GetRequiredService<IImageProcessor>();
         var options = services.GetRequiredService<StripWolfOptions>();
         var user = context.CurrentUser();
 
@@ -68,7 +68,7 @@ public static class Thumbnails
         var key = string.Join('|', ids.Select(id => covers.TryGetValue(id, out var cover) ? cover.Id : "-")) + $"|{width}x{height}";
         var hash = Convert.ToHexStringLower(XxHash128.Hash(Encoding.UTF8.GetBytes(key)));
         var fileName = $"{prefix}-{ownerId}-{hash}.jpg";
-        var path = paths.ThumbnailFile(fileName) ?? throw ApiException.NotFound();
+        var path = paths.ThumbnailFile(fileName) ?? throw ServiceException.NotFound();
         if (!File.Exists(path))
         {
             var sources = new List<byte[]>();
@@ -143,7 +143,7 @@ public static class ThumbnailEndpoints
         });
 
         app.MapPost(owner.Path + "/thumbnails", async (string id, HttpContext context, IThumbnailRepository thumbnails, ThumbnailFiles files,
-            ImageService images, StripWolfOptions options) =>
+            IImageProcessor images, StripWolfOptions options) =>
         {
             await EnsureVisibleAsync(context, owner, id);
             var (data, selected) = await ReadUploadAsync(context, options.ThumbnailUploadMaxBytes);
@@ -156,11 +156,11 @@ public static class ThumbnailEndpoints
             }
             catch (Exception exception) when (exception is InvalidDataException or ImageTooLargeException)
             {
-                throw new ApiException(StatusCodes.Status415UnsupportedMediaType, "The file is not a supported image");
+                throw new ServiceException(ServiceError.UnsupportedMediaType, "The file is not a supported image");
             }
             if (!UploadTypes.TryGetValue(details.MediaType, out var extension))
             {
-                throw new ApiException(StatusCodes.Status415UnsupportedMediaType, "Posters must be JPEG, PNG, WebP or GIF images");
+                throw new ServiceException(ServiceError.UnsupportedMediaType, "Posters must be JPEG, PNG, WebP or GIF images");
             }
             var thumbnail = await files.WriteAsync(owner.FilePrefix, id, ThumbnailType.UserUploaded, async destination =>
             {
@@ -185,20 +185,20 @@ public static class ThumbnailEndpoints
             await EnsureVisibleAsync(context, owner, id);
             return await thumbnails.SelectAsync(owner.Kind, id, thumbnailId, context.RequestAborted)
                 ? Results.Accepted()
-                : throw ApiException.NotFound();
+                : throw ServiceException.NotFound();
         }).RequireAuthorization(Composition.Policies.Admin);
 
         app.MapDelete(owner.Path + "/thumbnails/{thumbnailId}", async (string id, string thumbnailId, HttpContext context, IThumbnailRepository thumbnails, ThumbnailFiles files) =>
         {
             await EnsureVisibleAsync(context, owner, id);
-            var existing = await thumbnails.GetAsync(owner.Kind, id, thumbnailId, context.RequestAborted) ?? throw ApiException.NotFound();
+            var existing = await thumbnails.GetAsync(owner.Kind, id, thumbnailId, context.RequestAborted) ?? throw ServiceException.NotFound();
             if (existing.Type != ThumbnailType.UserUploaded)
             {
                 // Komga: only uploaded posters can be deleted (400); generated covers come back with the next analysis, local artwork
                 // with the next scan while its file is there
-                throw ApiException.BadRequest("Only uploaded posters can be deleted");
+                throw ServiceException.BadRequest("Only uploaded posters can be deleted");
             }
-            var file = await thumbnails.DeleteAsync(owner.Kind, id, thumbnailId, context.RequestAborted) ?? throw ApiException.NotFound();
+            var file = await thumbnails.DeleteAsync(owner.Kind, id, thumbnailId, context.RequestAborted) ?? throw ServiceException.NotFound();
             files.Delete([file]);
             return Results.Accepted();
         }).RequireAuthorization(Composition.Policies.Admin);
@@ -208,7 +208,7 @@ public static class ThumbnailEndpoints
     {
         if (!await owner.IsVisible(context, id))
         {
-            throw ApiException.NotFound();
+            throw ServiceException.NotFound();
         }
     }
 
@@ -227,7 +227,7 @@ public static class ThumbnailEndpoints
             || !contentType.MediaType.Equals("multipart/form-data", StringComparison.OrdinalIgnoreCase)
             || HeaderUtilities.RemoveQuotes(contentType.Boundary).Value is not { Length: > 0 and <= 200 } boundary)
         {
-            throw new ApiException(StatusCodes.Status415UnsupportedMediaType, "Expected multipart/form-data");
+            throw new ServiceException(ServiceError.UnsupportedMediaType, "Expected multipart/form-data");
         }
         var reader = new MultipartReader(boundary, context.Request.Body) { HeadersCountLimit = 16, HeadersLengthLimit = 8 * 1024 };
         PooledBufferStream? data = null;
@@ -239,7 +239,7 @@ public static class ThumbnailEndpoints
             {
                 if (++sections > 8)
                 {
-                    throw ApiException.BadRequest("Too many form fields");
+                    throw ServiceException.BadRequest("Too many form fields");
                 }
                 if (!ContentDispositionHeaderValue.TryParse(section.ContentDisposition, out var disposition) || !disposition.DispositionType.Equals("form-data", StringComparison.OrdinalIgnoreCase))
                 {
@@ -249,7 +249,7 @@ public static class ThumbnailEndpoints
                 if (name == "file" && data is null)
                 {
                     data = await PooledBufferStream.CopyFromAsync(section.Body, maxBytes,
-                        () => new ApiException(StatusCodes.Status413PayloadTooLarge, $"Posters are limited to {maxBytes / 1024 / 1024} MB"), context.RequestAborted);
+                        () => new ServiceException(ServiceError.PayloadTooLarge, $"Posters are limited to {maxBytes / 1024 / 1024} MB"), context.RequestAborted);
                 }
                 else if (name == "selected")
                 {
@@ -263,7 +263,7 @@ public static class ThumbnailEndpoints
             {
                 selected = query;
             }
-            return (data is { Length: > 0 } ? data : throw ApiException.BadRequest("A file part named 'file' is required"), selected);
+            return (data is { Length: > 0 } ? data : throw ServiceException.BadRequest("A file part named 'file' is required"), selected);
         }
         catch
         {

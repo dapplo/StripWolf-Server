@@ -1,6 +1,5 @@
 using System.Text;
 using System.Text.RegularExpressions;
-using StripWolf.Server.Domain.Metadata;
 
 namespace StripWolf.Server.Application.Ocr;
 

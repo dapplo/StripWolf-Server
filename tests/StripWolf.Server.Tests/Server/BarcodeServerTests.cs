@@ -6,15 +6,12 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using StripWolf.Server.Barcodes;
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Contracts.StripWolf;
-using StripWolf.Server.Conversion;
 using StripWolf.Server.Application.Imaging;
 using StripWolf.Server.Imaging;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Persistence.Repositories;
-using StripWolf.Server.Scanning;
 using StripWolf.Server.Tests.Core;
 using StripWolf.Server.Tests.Shared;
 
@@ -123,7 +120,7 @@ public class BarcodeServerTests
         Assert.Equal((IsbnA, "BARCODE", false), Isbn(books["Saga 1 copy"]));
         Assert.Equal((IsbnA, "COMICINFO", false), Isbn(books["Saga One"]));
         // the archives opened for the search were not kept in the readers' cache
-        Assert.Equal(0, server.Services.GetRequiredService<StripWolf.Server.Reading.ArchiveCache>().Count);
+        Assert.Equal(0, server.Services.GetRequiredService<ArchiveCache>().Count);
 
         // only the books without any ISBN were read, each once, only its last page
         var repository = server.Services.GetRequiredService<IBarcodeRepository>();

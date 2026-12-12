@@ -39,7 +39,7 @@ public static class PairingEndpoints
             {
                 null or "" or PairingPurposes.App => false,
                 PairingPurposes.Browser => true,
-                _ => throw ApiException.BadRequest("purpose: must be \"app\" or \"browser\""),
+                _ => throw ServiceException.BadRequest("purpose: must be \"app\" or \"browser\""),
             };
             var baseUrl = ResolveBaseUrl(request.BaseUrl, context, options);
             var device = PairingNames.DeviceName(request.DeviceName);
@@ -48,7 +48,7 @@ public static class PairingEndpoints
             var expires = clock.GetUtcNow().UtcDateTime.AddMinutes(Math.Clamp(options.PairingMinutes, 1, 60));
             expires = expires.AddTicks(-(expires.Ticks % TimeSpan.TicksPerSecond));
             var id = await pairings.CreateAsync(user.Id, codes.Hash(code, false, browser), codes.Hash(shortCode, true, browser), device, baseUrl, expires,
-                MaxActivePerUser, context.RequestAborted) ?? throw ApiException.NotFound();
+                MaxActivePerUser, context.RequestAborted) ?? throw ServiceException.NotFound();
             NoStore(context);
             return TypedResults.Created($"/api/stripwolf/v1/pairing/{id}",
                 new PairingDto(id, code, PairingAddress.Display(shortCode), expires,
@@ -58,7 +58,7 @@ public static class PairingEndpoints
 
         group.MapGet("/{id}", async (string id, HttpContext context, IPairingRepository pairings, TimeProvider clock) =>
         {
-            var pairing = await pairings.GetAsync(id, context.CurrentUser().Id, context.RequestAborted) ?? throw ApiException.NotFound();
+            var pairing = await pairings.GetAsync(id, context.CurrentUser().Id, context.RequestAborted) ?? throw ServiceException.NotFound();
             var state = pairing.RedeemedDate is not null ? PairingStates.Connected
                 : pairing.Expires <= clock.GetUtcNow().UtcDateTime ? PairingStates.Expired
                 : PairingStates.Pending;
@@ -67,7 +67,7 @@ public static class PairingEndpoints
         });
 
         group.MapDelete("/{id}", async (string id, HttpContext context, IPairingRepository pairings) =>
-            await pairings.DeleteAsync(id, context.CurrentUser().Id, context.RequestAborted) ? Results.NoContent() : throw ApiException.NotFound());
+            await pairings.DeleteAsync(id, context.CurrentUser().Id, context.RequestAborted) ? Results.NoContent() : throw ServiceException.NotFound());
 
         group.MapPost("/redeem", RedeemAsync).AllowAnonymous();
         group.MapPost("/sign-in", SignInAsync).AllowAnonymous();
@@ -82,7 +82,7 @@ public static class PairingEndpoints
         var redeemed = await RedeemOrFailAsync(body.Code, browser: false, address, codes, throttle, shortCodes,
             (hash, isShort) => pairings.RedeemAsync(hash, isShort, apiKeys.Hash(key), body.DeviceName, context.RequestAborted));
         NoStore(context);
-        return TypedResults.Ok(new PairingResultDto(redeemed.BaseUrl, key, new PairingUserDto(redeemed.Email), options.ServerName, UserEndpoints.Version));
+        return TypedResults.Ok(new PairingResultDto(redeemed.BaseUrl, key, new PairingUserDto(redeemed.Email), options.ServerName, ServerVersion.Current));
     }
 
     /// <summary>
@@ -96,13 +96,13 @@ public static class PairingEndpoints
         var address = CheckRedeemRequest(context, throttle);
         if (!context.Request.IsXmlHttpRequest())
         {
-            throw new ApiException(StatusCodes.Status403Forbidden, "X-Requested-With: XMLHttpRequest is required");
+            throw new ServiceException(ServiceError.Forbidden, "X-Requested-With: XMLHttpRequest is required");
         }
         var body = (await Http.ReadJsonAsync<PairingSignInDto>(context)).ToDomain();
         var redeemed = await RedeemOrFailAsync(body.Code, browser: true, address, codes, throttle, shortCodes,
             (hash, isShort) => pairings.RedeemAsync(hash, isShort, null, body.DeviceName, context.RequestAborted));
         // the session is bound to the user's current stamp and password hash, like any other: a password change ends it
-        var record = await users.GetRecordAsync(redeemed.UserId, context.RequestAborted) ?? throw ApiException.BadRequest(InvalidCode);
+        var record = await users.GetRecordAsync(redeemed.UserId, context.RequestAborted) ?? throw ServiceException.BadRequest(InvalidCode);
         var (value, token) = sessions.Issue(record, body.RememberMe);
         SessionCookie.Append(context, value, token);
         NoStore(context);
@@ -119,7 +119,7 @@ public static class PairingEndpoints
         }
         if (!context.Request.HasJsonContentType())
         {
-            throw new ApiException(StatusCodes.Status415UnsupportedMediaType, "Content-Type must be application/json");
+            throw new ServiceException(ServiceError.UnsupportedMediaType, "Content-Type must be application/json");
         }
         return address;
     }
@@ -146,7 +146,7 @@ public static class PairingEndpoints
             {
                 shortCodes.Failure();
             }
-            throw ApiException.BadRequest(InvalidCode);
+            throw ServiceException.BadRequest(InvalidCode);
         }
         return redeemed;
     }
@@ -160,7 +160,7 @@ public static class PairingEndpoints
     {
         if (!string.IsNullOrWhiteSpace(requested))
         {
-            return PairingAddress.TryNormalize(requested, out var url, out var error) ? url : throw ApiException.BadRequest("baseUrl: " + error);
+            return PairingAddress.TryNormalize(requested, out var url, out var error) ? url : throw ServiceException.BadRequest("baseUrl: " + error);
         }
         if (PublicUrl(options) is { } publicUrl)
         {
@@ -169,14 +169,14 @@ public static class PairingEndpoints
         var request = context.Request;
         return PairingAddress.TryNormalize($"{request.Scheme}://{request.Host.Value}{request.PathBase.Value}", out var origin, out _)
             ? origin
-            : throw ApiException.BadRequest("The server address cannot be told from this request; send baseUrl or set StripWolf:PublicUrl");
+            : throw ServiceException.BadRequest("The server address cannot be told from this request; send baseUrl or set StripWolf:PublicUrl");
     }
 
     /// <summary>StripWolf:PublicUrl normalized, null when unset or invalid (logged at startup)</summary>
     public static string? PublicUrl(StripWolfOptions options) =>
         PairingAddress.TryNormalize(options.PublicUrl, out var url, out _) ? url : null;
 
-    private static ApiException TooManyRequests(TimeSpan wait) => new(StatusCodes.Status429TooManyRequests, "Too many attempts, try again later")
+    private static ServiceException TooManyRequests(TimeSpan wait) => new(ServiceError.TooManyRequests, "Too many attempts, try again later")
     {
         Headers = new Dictionary<string, string>(StringComparer.Ordinal)
         {

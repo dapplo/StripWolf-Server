@@ -32,7 +32,7 @@ public static class Http
         {
             return null;
         }
-        return bool.TryParse(value, out var flag) ? flag : throw ApiException.BadRequest($"Invalid value for '{name}'");
+        return bool.TryParse(value, out var flag) ? flag : throw ServiceException.BadRequest($"Invalid value for '{name}'");
     }
 
     /// <summary>A repeatable query parameter, also accepting comma-separated values like Spring</summary>
@@ -49,7 +49,7 @@ public static class Http
             {
                 if (list.Count >= MaxListValues)
                 {
-                    throw ApiException.BadRequest($"Too many values for '{name}'");
+                    throw ServiceException.BadRequest($"Too many values for '{name}'");
                 }
                 list.Add(part);
             }
@@ -69,9 +69,9 @@ public static class Http
         }
         catch (JsonException)
         {
-            throw ApiException.BadRequest("Invalid JSON body");
+            throw ServiceException.BadRequest("Invalid JSON body");
         }
-        return value ?? throw ApiException.BadRequest("A JSON body is required");
+        return value ?? throw ServiceException.BadRequest("A JSON body is required");
     }
 
     /// <summary>The raw request body (bounded by Kestrel's request size limit and <paramref name="maxBytes"/>)</summary>
@@ -84,7 +84,7 @@ public static class Http
         {
             if (buffer.Length + read > maxBytes)
             {
-                throw new ApiException(StatusCodes.Status413PayloadTooLarge, "Request body too large");
+                throw new ServiceException(ServiceError.PayloadTooLarge, "Request body too large");
             }
             buffer.Write(chunk, 0, read);
         }

@@ -1,0 +1,79 @@
+
+namespace StripWolf.Server.Application.IsbnLookup;
+
+/// <summary>
+/// Port to the online book catalogues (docs/isbn-lookup.md): asks one catalogue about one ISBN, paced and rate limited per catalogue.
+/// Implemented by the Catalogues adapter.
+/// </summary>
+public interface IBookCatalogues
+{
+    /// <summary>The configured catalogue lists by ISBN registration group</summary>
+    IsbnSourceGroups Groups { get; }
+
+    /// <summary>The catalogues to ask about <paramref name="isbn"/>, in order</summary>
+    IReadOnlyList<string> SourcesFor(string isbn);
+
+    /// <summary>When the catalogue may be asked again after a rate limit, or null when it may be asked now</summary>
+    DateTimeOffset? BlockedUntil(string source);
+
+    /// <summary>Asks <paramref name="source"/> about <paramref name="isbn"/> (ISBN-13 digits)</summary>
+    Task<CatalogueAnswer> LookupAsync(string source, string isbn, CancellationToken cancellationToken);
+
+    /// <summary>The health of every catalogue in use (also those not asked yet)</summary>
+    IReadOnlyList<CatalogueHealth> Health();
+}
+
+/// <summary>What a catalogue answered</summary>
+public enum CatalogueOutcome
+{
+    /// <summary>It knows the ISBN</summary>
+    Found,
+
+    /// <summary>It does not know the ISBN</summary>
+    NotFound,
+
+    /// <summary>It could not be asked (network, timeout, an error status, an answer that cannot be read)</summary>
+    Failed,
+
+    /// <summary>It asked us to slow down (429, 503 with Retry-After): further requests wait until <see cref="CatalogueAnswer.RetryAfter"/></summary>
+    RateLimited,
+}
+
+/// <param name="Problem">Why it failed, for the catalogue's health (a status code, a time-out, "unreadable answer: ...")</param>
+/// <param name="Unreadable">The answer came but could not be read: the catalogue's format may have changed</param>
+public sealed record CatalogueAnswer(CatalogueOutcome Outcome, BookRecord? Record = null, DateTimeOffset? RetryAfter = null, string? Problem = null, bool Unreadable = false);
+
+/// <summary>How a catalogue has answered since the server started (the Server page's "Online catalogues", docs/isbn-lookup.md)</summary>
+public sealed record CatalogueHealth(
+    string Source,
+    int Asked,
+    int Found,
+    int NotFound,
+    int Failed,
+    int Unreadable,
+    int RateLimited,
+    int ProblemsInARow,
+    DateTimeOffset? LastAsked,
+    DateTimeOffset? LastFound,
+    DateTimeOffset? LastProblem,
+    string? LastProblemReason,
+    DateTimeOffset? BlockedUntil);
+
+/// <summary>The health of a catalogue in one word</summary>
+public static class CatalogueStatus
+{
+    /// <summary>A catalogue that was asked this often since the start without finding anything is reported (<c>NOTHING_FOUND</c>)</summary>
+    public const int NothingFoundThreshold = 20;
+
+    /// <summary>The health in one word (<c>IsbnCatalogueDto.Status</c>)</summary>
+    public static string Status(CatalogueHealth health) => health switch
+    {
+        { BlockedUntil: not null } => "RATE_LIMITED",
+        { Asked: 0 } => "NOT_ASKED",
+        { ProblemsInARow: > 0, LastProblemReason: { } reason } when reason.StartsWith("unreadable", StringComparison.Ordinal) || reason == "answer too large" => "UNREADABLE",
+        { ProblemsInARow: >= 3 } => "FAILING",
+        { Found: 0 } when health.Asked >= NothingFoundThreshold => "NOTHING_FOUND",
+        _ => "OK",
+    };
+
+}

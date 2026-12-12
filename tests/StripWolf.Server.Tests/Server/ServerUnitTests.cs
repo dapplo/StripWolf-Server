@@ -8,7 +8,6 @@ using StripWolf.Server.Endpoints.Search;
 using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Endpoints;
 using StripWolf.Server.Infrastructure;
-using StripWolf.Server.Scanning;
 using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Tests.Server;
@@ -69,7 +68,7 @@ public class ServerUnitTests
     [InlineData(@"^a\d.*,TITLE")]
     public void Other_regexes_are_rejected(string parameter)
     {
-        var exception = Assert.Throws<ApiException>(() => QueryConditions.Regex(parameter));
+        var exception = Assert.Throws<ServiceException>(() => QueryConditions.Regex(parameter));
         Assert.Equal(400, exception.Status);
     }
 

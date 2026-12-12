@@ -7,7 +7,6 @@ using StripWolf.Server.Domain.Search;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
-using StripWolf.Server.Scanning;
 using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Endpoints;
@@ -75,7 +74,7 @@ public static class SeriesEndpoints
             var user = context.CurrentUser();
             if (await series.GetLibraryIdAsync(id, user.Access, context.RequestAborted) is null)
             {
-                throw ApiException.NotFound();
+                throw ServiceException.NotFound();
             }
             var page = await books.OfSeriesAsync(id, QueryConditions.SeriesBooks(context), user.Id, user.Access,
                 Http.Paging(context).WithDefaultSort(SortOrder.Asc("metadata.numberSort")), context.RequestAborted);
@@ -94,7 +93,7 @@ public static class SeriesEndpoints
             var user = context.CurrentUser();
             if (await series.GetLibraryIdAsync(id, user.Access, context.RequestAborted) is null)
             {
-                throw ApiException.NotFound();
+                throw ServiceException.NotFound();
             }
             return TypedResults.Ok((await collections.ListForSeriesAsync(id, user.Access, context.RequestAborted)).ToDto(collection => collection.ToDto()));
         });
@@ -102,25 +101,25 @@ public static class SeriesEndpoints
         group.MapPost("/{id}/read-progress", async (string id, HttpContext context, IReadProgressRepository progress) =>
         {
             var user = context.CurrentUser();
-            return await progress.MarkSeriesReadAsync(user.Id, id, user.Access, context.RequestAborted) ? Results.NoContent() : throw ApiException.NotFound();
+            return await progress.MarkSeriesReadAsync(user.Id, id, user.Access, context.RequestAborted) ? Results.NoContent() : throw ServiceException.NotFound();
         });
 
         group.MapDelete("/{id}/read-progress", async (string id, HttpContext context, IReadProgressRepository progress) =>
         {
             var user = context.CurrentUser();
-            return await progress.MarkSeriesUnreadAsync(user.Id, id, user.Access, context.RequestAborted) ? Results.NoContent() : throw ApiException.NotFound();
+            return await progress.MarkSeriesUnreadAsync(user.Id, id, user.Access, context.RequestAborted) ? Results.NoContent() : throw ServiceException.NotFound();
         });
 
         group.MapPost("/{id}/analyze", async (string id, HttpContext context, ISeriesRepository series, TaskQueue queue) =>
         {
-            var libraryId = await series.GetLibraryIdAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound();
+            var libraryId = await series.GetLibraryIdAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             queue.Enqueue(new AnalyzeSeriesTask(libraryId, id));
             return Results.Accepted();
         }).RequireAuthorization(Composition.Policies.Admin);
 
         group.MapPost("/{id}/metadata/refresh", async (string id, HttpContext context, ISeriesRepository series, TaskQueue queue) =>
         {
-            var libraryId = await series.GetLibraryIdAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound();
+            var libraryId = await series.GetLibraryIdAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             queue.Enqueue(new RefreshSeriesMetadataTask(libraryId, id));
             return Results.Accepted();
         }).RequireAuthorization(Composition.Policies.Admin);
@@ -129,7 +128,7 @@ public static class SeriesEndpoints
         {
             var patch = (await Http.ReadJsonAsync<SeriesMetadataUpdateDto>(context)).ToDomain();
             patch = patch with { Genres = Http.Lower(patch.Genres), Tags = Http.Lower(patch.Tags), SharingLabels = Http.Lower(patch.SharingLabels) };
-            return await metadata.PatchSeriesAsync(id, patch, LibraryAccess.All, context.RequestAborted) ? Results.NoContent() : throw ApiException.NotFound();
+            return await metadata.PatchSeriesAsync(id, patch, LibraryAccess.All, context.RequestAborted) ? Results.NoContent() : throw ServiceException.NotFound();
         }).RequireAuthorization(Composition.Policies.Admin);
     }
 

@@ -6,40 +6,30 @@ using System.IO.Hashing;
 using System.Text;
 using Microsoft.Net.Http.Headers;
 using StripWolf.Server.Application.ComicFiles;
-using StripWolf.Server.Files.Archives;
 using StripWolf.Server.Domain.Formats;
-using StripWolf.Server.Files.Formats;
-using StripWolf.Server.Conversion;
 using StripWolf.Server.Application.Imaging;
-using StripWolf.Server.Files.Images;
-using StripWolf.Server.Imaging;
 using StripWolf.Server.Application.IO;
 using StripWolf.Server.Application.Pdf;
-using StripWolf.Server.Files.Pdf;
-using StripWolf.Server.Persistence;
-using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
-using StripWolf.Server.Scanning;
+
+using StripWolf.Server.Application;
+using StripWolf.Server.Application.Conversion;
+using StripWolf.Server.Application.Reading;
 
 namespace StripWolf.Server.Reading;
-
-/// <summary>A book that can be read: its stored details and the verified path of its file</summary>
-public sealed record ReadableBook(BookFileInfo Info, string Path);
 
 /// <summary>
 /// Page streaming (<c>GET /api/v1/books/{id}/pages/{n}</c>) and page thumbnails. The raw path copies the archive entry straight to
 /// the response through a pooled buffer while holding the archive's lock (no full buffering); conversion (asked with
 /// <c>convert=jpeg|png</c>, by the <c>Accept</c> header, or needed because browsers cannot show the stored format, e.g. TIFF) reads
 /// the entry into a pooled buffer (<see cref="PooledBufferStream"/>, bounded by the image size limit) and converts with the bounded
-/// <see cref="ImageService"/> into another one, so no page lands on the large object heap.
+/// <see cref="IImageProcessor"/> into another one, so no page lands on the large object heap.
 /// PDF pages come from <see cref="PdfPages"/> (converted CBZ, page cache, the page's own JPEG, or rendered); reading a PDF starts
 /// its conversion to CBZ in the background. Comic EPUB pages are archive entries of the EPUB (served like CBZ pages).
 /// </summary>
 public sealed class PageService(
-    IBookRepository books,
-    ILibraryRepository libraries,
-    ArchiveCache archives,
-    ImageService images,
+    PageReader reader,
+    IImageProcessor images,
     PdfPages pdfPages,
     ConversionService conversions,
     ILogger<PageService> logger)
@@ -68,51 +58,16 @@ public sealed class PageService(
         "image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "image/bmp", "image/svg+xml",
     };
 
-    /// <summary>
-    /// The page (1-based) of an accessible, READY book, or the error answer (404 as <see cref="ResolveAsync"/> or when the book is not
-    /// READY, 400 for a page number that does not exist, as Komga) without throwing: the browser asks for pages and page
-    /// thumbnails of books that are not analyzed yet routinely
-    /// </summary>
+    /// <inheritdoc cref="PageReader.FindPageAsync"/>
     public async Task<(ReadableBook? Book, BookPageInfo? Page, IResult? Error)> FindPageAsync(string bookId, int number, LibraryAccess access, CancellationToken cancellationToken)
     {
-        var info = await books.GetFileInfoAsync(bookId, access, cancellationToken);
-        if (info is null || await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken) is not { } library)
-        {
-            return (null, null, ApiErrorResult.NotFound());
-        }
-        if (info.MediaStatus != "READY")
-        {
-            return (null, null, ApiErrorResult.NotFound("Book analysis failed"));
-        }
-        var path = LibraryRoots.ResolveBookPath(info.Url, library);
-        if (path is null || !File.Exists(path))
-        {
-            return (null, null, ApiErrorResult.NotFound("File not found, it may have moved"));
-        }
-        var pages = await books.GetPageInfosAsync(info.Id, access, cancellationToken);
-        if (pages is null)
-        {
-            return (null, null, ApiErrorResult.NotFound());
-        }
-        if (number < 1 || number > pages.Count)
-        {
-            return (null, null, new ApiErrorResult(StatusCodes.Status400BadRequest, "Page number does not exist"));
-        }
-        return (new ReadableBook(info, path), pages[number - 1], null);
+        var (book, page, error) = await reader.FindPageAsync(bookId, number, access, cancellationToken);
+        return (book, page, error is null ? null : new ApiErrorResult(error.Status, error.Message));
     }
 
-    /// <summary>The accessible book and its file path re-checked against the library root (404 otherwise)</summary>
-    public async Task<ReadableBook> ResolveAsync(string bookId, LibraryAccess access, CancellationToken cancellationToken)
-    {
-        var info = await books.GetFileInfoAsync(bookId, access, cancellationToken) ?? throw ApiException.NotFound();
-        var library = await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken) ?? throw ApiException.NotFound();
-        var path = LibraryRoots.ResolveBookPath(info.Url, library);
-        if (path is null || !File.Exists(path))
-        {
-            throw ApiException.NotFound("File not found, it may have moved");
-        }
-        return new ReadableBook(info, path);
-    }
+    /// <inheritdoc cref="PageReader.ResolveAsync"/>
+    public Task<ReadableBook> ResolveAsync(string bookId, LibraryAccess access, CancellationToken cancellationToken) =>
+        reader.ResolveAsync(bookId, access, cancellationToken);
 
     /// <summary>Writes a page (raw or converted) with ETag/Last-Modified handling</summary>
     public async Task WritePageAsync(HttpContext context, ReadableBook book, BookPageInfo page, string? convert, bool contentNegotiation)
@@ -122,7 +77,7 @@ public sealed class PageService(
             null or "" => null,
             "jpeg" or "jpg" => ImageTargetFormat.Jpeg,
             "png" => ImageTargetFormat.Png,
-            _ => throw ApiException.BadRequest("Invalid conversion format: " + convert),
+            _ => throw ServiceException.BadRequest("Invalid conversion format: " + convert),
         };
         if (PdfPages.IsPdf(book.Info))
         {
@@ -152,7 +107,7 @@ public sealed class PageService(
         var response = context.Response;
         if (target is { } format)
         {
-            await using var bytes = await ReadEntryAsync(book, page, cancellationToken);
+            await using var bytes = await reader.ReadEntryAsync(book, page, cancellationToken);
             await using var output = new PooledBufferStream();
             try
             {
@@ -167,7 +122,7 @@ public sealed class PageService(
             {
                 if (convert is { Length: > 0 })
                 {
-                    throw ApiException.NotFound("The page could not be converted");
+                    throw ServiceException.NotFound("The page could not be converted");
                 }
                 // Not decodable here (e.g. JPEG XL): serve the stored bytes
                 SetHeaders(context, book, page.Number, page.MediaType, ETag(book.Info, page.Number, "raw"));
@@ -180,7 +135,7 @@ public sealed class PageService(
 
         try
         {
-            var (lease, entry) = await OpenPageAsync(book, page, cancellationToken);
+            var (lease, entry) = await reader.OpenPageAsync(book, page, cancellationToken);
             using (lease)
             {
                 await using var source = lease.Archive.OpenEntry(entry);
@@ -201,7 +156,7 @@ public sealed class PageService(
                 context.Abort();
                 return;
             }
-            throw ApiException.NotFound("Book analysis failed");
+            throw ServiceException.NotFound("Book analysis failed");
         }
     }
 
@@ -213,7 +168,7 @@ public sealed class PageService(
             return;
         }
         var cancellationToken = context.RequestAborted;
-        using var content = await GetPdfPageAsync(book, page, cancellationToken);
+        using var content = await reader.GetPdfPageAsync(book, page, cancellationToken);
         // The reader opened the PDF: convert it in the background, later pages then come from the CBZ. Not a text PDF: its pages are
         // cheap to render (about 35 ms with the JPEG) and land in the page cache, while its CBZ would hold every page as a large
         // JPEG of text (a 0.2 MB PDF of 60 pages makes a 31 MB CBZ) for the few pages someone reads. Asking for its CBZ
@@ -224,7 +179,7 @@ public sealed class PageService(
             {
                 conversions.Request(book.Info, ConversionPriority.Reading);
             }
-            catch (ApiException)
+            catch (ServiceException)
             {
                 // the conversion queue is full: reading works without it
             }
@@ -246,24 +201,6 @@ public sealed class PageService(
         await CopyAsync(source, response.Body, cancellationToken);
     }
 
-    /// <summary>A PDF page as JPEG (the reader's priority); 404 when it cannot be rendered, 503 when the renderer is overloaded</summary>
-    private async Task<PageContent> GetPdfPageAsync(ReadableBook book, BookPageInfo page, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await pdfPages.GetAsync(book, page.Number, PdfPriority.Interactive, cancellationToken);
-        }
-        catch (PdfBusyException)
-        {
-            throw new ApiException(StatusCodes.Status503ServiceUnavailable, "The PDF renderer is busy, try again");
-        }
-        catch (Exception exception) when (exception is PdfException or InvalidDataException or ImageTooLargeException or FileNotFoundException)
-        {
-            logger.LogWarning("Page {Page} of PDF {BookId} could not be rendered: {Reason}", page.Number, book.Info.Id, exception.Message);
-            throw ApiException.NotFound("The page could not be rendered");
-        }
-    }
-
     /// <summary>A page scaled to 300 pixels on its longest side, as Komga's page thumbnails</summary>
     public async Task WritePageThumbnailAsync(HttpContext context, ReadableBook book, BookPageInfo page)
     {
@@ -278,20 +215,20 @@ public sealed class PageService(
             ImageDetails details;
             if (PdfPages.IsPdf(book.Info))
             {
-                using var content = await GetPdfPageAsync(book, page, context.RequestAborted);
+                using var content = await reader.GetPdfPageAsync(book, page, context.RequestAborted);
                 await using var source = content.OpenRead();
                 details = await images.CreateThumbnailAsync(source, output, 300, 300, context.RequestAborted);
             }
             else
             {
-                await using var source = await ReadEntryAsync(book, page, context.RequestAborted);
+                await using var source = await reader.ReadEntryAsync(book, page, context.RequestAborted);
                 details = await images.CreateThumbnailAsync(source, output, 300, 300, context.RequestAborted);
             }
             SetHeaders(context, book, page.Number, details.MediaType, etag);
         }
         catch (Exception exception) when (exception is InvalidDataException or ImageTooLargeException)
         {
-            throw ApiException.NotFound("The page could not be converted");
+            throw ServiceException.NotFound("The page could not be converted");
         }
         context.Response.ContentLength = output.Length;
         output.Position = 0;
@@ -354,69 +291,6 @@ public sealed class PageService(
         response.Headers.ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
     }
 
-    /// <summary>
-    /// The bytes of a page of an archive or comic EPUB in a pooled buffer (positioned at the start; the caller disposes it), for
-    /// background work (barcodes); a solid archive's page comes from its converted CBZ when there is one. 404 <see cref="ApiException"/>
-    /// when it cannot be read.
-    /// </summary>
-    public Task<PooledBufferStream> ReadPageAsync(ReadableBook book, BookPageInfo page, CancellationToken cancellationToken) =>
-        ReadEntryAsync(book, page, cancellationToken);
-
-    /// <summary>The page's bytes in a pooled buffer (positioned at the start; the caller disposes it)</summary>
-    private async Task<PooledBufferStream> ReadEntryAsync(ReadableBook book, BookPageInfo page, CancellationToken cancellationToken)
-    {
-        try
-        {
-            var (lease, entry) = await OpenPageAsync(book, page, cancellationToken);
-            using var _ = lease;
-            if (entry.Size > images.Options.MaxSourceBytes)
-            {
-                throw ApiException.NotFound("The page is too large to convert");
-            }
-            await using var source = lease.Archive.OpenEntry(entry);
-            return await PooledBufferStream.CopyFromAsync(source, images.Options.MaxSourceBytes,
-                () => new InvalidDataException("The entry is larger than the limit"), cancellationToken);
-        }
-        catch (Exception exception) when (exception is ArchiveException or InvalidDataException or NotSupportedException)
-        {
-            logger.LogWarning("Page {Page} of book {BookId} could not be read: {Reason}", page.Number, book.Info.Id, exception.Message);
-            throw ApiException.NotFound("Book analysis failed");
-        }
-    }
-
-    /// <summary>
-    /// The archive and entry a page is read from: for a solid archive its converted CBZ when that is in the cache (same bytes, no
-    /// decompressing of the pages before it), else the book's own file. The caller disposes the lease.
-    /// </summary>
-    private async Task<(ArchiveLease Lease, BookArchiveEntry Entry)> OpenPageAsync(ReadableBook book, BookPageInfo page, CancellationToken cancellationToken)
-    {
-        if (ConversionService.IsSequential(book.Info) && pdfPages.ConvertedFile(book.Info) is { } cbz)
-        {
-            try
-            {
-                var file = new FileInfo(cbz);
-                var converted = await archives.AcquireAsync(cbz, file.Length, file.LastWriteTimeUtc, BookFormat.Cbz, cancellationToken);
-                if (converted.Archive.FindEntry(ConversionService.PageEntryName(page.Number, page.MediaType)) is { } convertedEntry)
-                {
-                    return (converted, convertedEntry);
-                }
-                converted.Dispose();
-            }
-            catch (Exception exception) when (exception is ArchiveException or InvalidDataException or IOException)
-            {
-                logger.LogWarning("The converted CBZ of book {BookId} is unreadable, it is dropped: {Reason}", book.Info.Id, exception.Message);
-                pdfPages.DropConverted(book.Info);
-            }
-        }
-        var lease = await archives.AcquireAsync(book.Path, book.Info.FileSize, book.Info.FileLastModified, FormatOf(book.Info), cancellationToken);
-        if (lease.Archive.FindEntry(page.FileName) is { } entry)
-        {
-            return (lease, entry);
-        }
-        lease.Dispose();
-        throw ApiException.NotFound("Book analysis failed");
-    }
-
     private static async Task CopyAsync(Stream source, Stream destination, CancellationToken cancellationToken)
     {
         var buffer = ArrayPool<byte>.Shared.Rent(64 * 1024);
@@ -433,8 +307,6 @@ public sealed class PageService(
             ArrayPool<byte>.Shared.Return(buffer);
         }
     }
-
-    private static BookFormat? FormatOf(BookFileInfo info) => BookFormats.FromMediaType(info.MediaType);
 
     private static string MediaTypeOf(ImageTargetFormat format) => format switch
     {

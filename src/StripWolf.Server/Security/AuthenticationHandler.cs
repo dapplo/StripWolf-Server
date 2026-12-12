@@ -10,27 +10,9 @@ using StripWolf.Server.Domain;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Persistence.Repositories;
 
+using StripWolf.Server.Application.Security;
+
 namespace StripWolf.Server.Security;
-
-/// <summary>How a request was authenticated</summary>
-public enum AuthKind
-{
-    ApiKey,
-    Basic,
-    Cookie,
-}
-
-/// <summary>The authenticated caller, stored in <see cref="HttpContext.Items"/> by the handler</summary>
-public sealed record AuthenticatedUser(UserRecord Record, LibraryAccess Access, AuthKind Kind, SessionToken? Session = null)
-{
-    public User User => Record.User;
-
-    public string Id => Record.User.Id;
-
-    public bool IsAdmin => Record.IsAdmin;
-
-    public bool HasRole(string role) => Record.User.Roles.Contains(role);
-}
 
 /// <summary>Accessors for the authenticated caller</summary>
 public static class CurrentUserExtensions

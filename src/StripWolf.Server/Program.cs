@@ -7,7 +7,7 @@ if (args is ["--self-check"])
 }
 
 // Fewer glibc malloc arenas: less free but resident native heap (see NativeHeap)
-StripWolf.Server.Infrastructure.NativeHeap.LimitArenas();
+StripWolf.Server.Application.Infrastructure.NativeHeap.LimitArenas();
 
 // A published server finds its client files next to the binary, whatever the working directory.
 // Settings are read once at startup, so appsettings.json is not watched for changes (that would cost a watcher thread and inotify).

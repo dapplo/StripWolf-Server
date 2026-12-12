@@ -5,7 +5,6 @@ using StripWolf.Server.Domain;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
-using StripWolf.Server.Scanning;
 using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Endpoints;
@@ -28,12 +27,12 @@ public static class IgnoredEndpoints
             var reason = query["reason"].ToString();
             if (reason.Length > 0 && !IgnoredReasons.All.Contains(reason))
             {
-                throw ApiException.BadRequest("Unknown reason; use one of " + string.Join(", ", IgnoredReasons.All));
+                throw ServiceException.BadRequest("Unknown reason; use one of " + string.Join(", ", IgnoredReasons.All));
             }
             var search = query["search"].ToString();
             if (search.Length > 200)
             {
-                throw ApiException.BadRequest("search is too long");
+                throw ServiceException.BadRequest("search is too long");
             }
             var libraryId = query["library_id"].ToString();
             context.Response.Headers.CacheControl = "no-store";
@@ -62,7 +61,7 @@ public static class IgnoredEndpoints
         var user = context.CurrentUser();
         if (!await ignored.SetOverrideAsync(id, action, user.Id, user.Access, context.RequestAborted))
         {
-            throw ApiException.NotFound();
+            throw ServiceException.NotFound();
         }
         // a book that joins the catalogue is converted like the others (ConvertOnScan or convertToCbz)
         var services = context.RequestServices;

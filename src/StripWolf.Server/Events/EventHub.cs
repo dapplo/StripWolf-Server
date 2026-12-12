@@ -9,7 +9,6 @@ using StripWolf.Server.Configuration;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Persistence.Repositories;
-using StripWolf.Server.Scanning;
 using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Events;

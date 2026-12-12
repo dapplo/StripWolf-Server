@@ -28,13 +28,13 @@ public static class CollectionEndpoints
         });
 
         group.MapGet("/{id}", async (string id, HttpContext context, ICollectionRepository collections) =>
-            TypedResults.Ok((await collections.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound()).ToDto()));
+            TypedResults.Ok((await collections.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound()).ToDto()));
 
         // Komga ignores the sort parameter here: ordered collections by their order, the others by title
         group.MapGet("/{id}/series", async (string id, HttpContext context, ICollectionRepository collections, ISeriesRepository series) =>
         {
             var user = context.CurrentUser();
-            var collection = await collections.GetAsync(id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
+            var collection = await collections.GetAsync(id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             var filters = QueryConditions.Series(context);
             var condition = new AllOfCondition([new StringCondition(SearchField.CollectionId, SearchOperator.Is, collection.Id), filters.Condition!]);
             var sort = collection.Ordered ? SortOrder.Asc("collection.number") : SortOrder.Asc("metadata.titleSort");
@@ -45,7 +45,7 @@ public static class CollectionEndpoints
 
         group.MapGet("/{id}/thumbnail", async (string id, HttpContext context, ICollectionRepository collections, IThumbnailRepository thumbnails) =>
         {
-            var collection = await collections.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound();
+            var collection = await collections.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             if (await thumbnails.GetSelectedAsync(ThumbnailOwner.Collection, id, context.RequestAborted) is { } selected)
             {
                 return Thumbnails.Serve(context, selected);
@@ -72,18 +72,18 @@ public static class CollectionEndpoints
             }
             if (await collections.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) is null)
             {
-                throw ApiException.NotFound();
+                throw ServiceException.NotFound();
             }
-            return await collections.UpdateAsync(id, update, context.RequestAborted) ? Results.NoContent() : throw ApiException.NotFound();
+            return await collections.UpdateAsync(id, update, context.RequestAborted) ? Results.NoContent() : throw ServiceException.NotFound();
         });
 
         admin.MapDelete("/{id}", async (string id, HttpContext context, ICollectionRepository collections, ThumbnailFiles files) =>
         {
             if (await collections.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) is null)
             {
-                throw ApiException.NotFound();
+                throw ServiceException.NotFound();
             }
-            var removed = await collections.DeleteAsync(id, context.RequestAborted) ?? throw ApiException.NotFound();
+            var removed = await collections.DeleteAsync(id, context.RequestAborted) ?? throw ServiceException.NotFound();
             files.Delete(removed);
             return TypedResults.NoContent();
         });
@@ -93,7 +93,7 @@ public static class CollectionEndpoints
     {
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 255)
         {
-            throw ApiException.BadRequest("The name must have 1 to 255 characters");
+            throw ServiceException.BadRequest("The name must have 1 to 255 characters");
         }
     }
 }

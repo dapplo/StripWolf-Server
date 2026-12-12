@@ -4,7 +4,6 @@ using StripWolf.Server.Contracts.Komga;
 using System.Globalization;
 using Microsoft.Net.Http.Headers;
 using StripWolf.Server.Domain;
-using StripWolf.Server.Conversion;
 using StripWolf.Server.Domain.Formats;
 using StripWolf.Server.Application.ComicFiles;
 using StripWolf.Server.Files.Formats;
@@ -12,7 +11,6 @@ using StripWolf.Server.Persistence;
 using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
-using StripWolf.Server.Scanning;
 using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Endpoints;
@@ -45,7 +43,7 @@ public static class ConversionEndpoints
             var book = await pages.ResolveAsync(id, user.Access, context.RequestAborted);
             if (!ConversionService.CanConvert(book.Info))
             {
-                throw new ApiException(StatusCodes.Status409Conflict, "Only PDFs, comic EPUBs, solid RAR/7z archives and ACBF files can be converted to CBZ");
+                throw new ServiceException(ServiceError.Conflict, "Only PDFs, comic EPUBs, solid RAR/7z archives and ACBF files can be converted to CBZ");
             }
             var status = conversions.Request(book.Info, ConversionPriority.Requested);
             context.Response.Headers.CacheControl = "no-store";
@@ -70,12 +68,12 @@ public static class ConversionEndpoints
         var user = context.CurrentUser();
         if (!string.Equals(context.Request.Query["format"].ToString(), "cbz", StringComparison.OrdinalIgnoreCase))
         {
-            throw ApiException.BadRequest("Unknown format; only format=cbz is supported");
+            throw ServiceException.BadRequest("Unknown format; only format=cbz is supported");
         }
         var book = await pages.ResolveAsync(id, user.Access, context.RequestAborted);
         if (!context.User.IsInRole(UserRoles.FileDownload))
         {
-            throw ApiException.Forbidden();
+            throw ServiceException.Forbidden();
         }
         if (BookFormats.FromMediaType(book.Info.MediaType) == BookFormat.Cbz)
         {
@@ -87,7 +85,7 @@ public static class ConversionEndpoints
         }
         if (!ConversionService.CanConvert(book.Info))
         {
-            throw new ApiException(StatusCodes.Status409Conflict, book.Info.ContentKind == "TEXT"
+            throw new ServiceException(ServiceError.Conflict, book.Info.ContentKind == "TEXT"
                 ? "This is a text book; it is not converted to CBZ"
                 : "Only PDFs, comic EPUBs, solid RAR/7z archives and ACBF files can be converted to CBZ");
         }
@@ -98,7 +96,7 @@ public static class ConversionEndpoints
         var status = conversions.Request(book.Info, ConversionPriority.Requested);
         if (status.State == ConversionService.StateFailed)
         {
-            throw new ApiException(StatusCodes.Status422UnprocessableEntity, "The conversion failed: " + status.Error);
+            throw new ServiceException(ServiceError.UnprocessableEntity, "The conversion failed: " + status.Error);
         }
         context.Response.Headers.CacheControl = "no-store";
         context.Response.Headers.RetryAfter = RetryAfterSeconds.ToString(CultureInfo.InvariantCulture);

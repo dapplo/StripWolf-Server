@@ -36,7 +36,7 @@ public sealed record DatabaseOptions
 /// pool of read-only connections (WAL lets them read while the writer writes). Migrations run when it opens.
 /// Repositories take this in their constructor; register one instance as a singleton.
 /// </summary>
-public sealed class Database : IAsyncDisposable, IDisposable
+public sealed class Database : IDatabaseMaintenance, IAsyncDisposable, IDisposable
 {
     private readonly SemaphoreSlim _writeLock = new(1, 1);
     private readonly SemaphoreSlim _readSlots;
@@ -71,7 +71,9 @@ public sealed class Database : IAsyncDisposable, IDisposable
     public string? FilePath => IsInMemory ? null : Path.GetFullPath(Path.Combine(_options.DataPath, _options.FileName));
 
     /// <summary>Memory SQLite holds now, over all connections of the process (mostly page caches)</summary>
-    public static long NativeMemoryUsed => SQLitePCL.raw.sqlite3_memory_used();
+    public static long NativeMemory => SQLitePCL.raw.sqlite3_memory_used();
+
+    long IDatabaseMaintenance.NativeMemoryUsed => NativeMemory;
 
     /// <summary>The schema version after the migrations ran</summary>
     public int SchemaVersion { get; private set; }

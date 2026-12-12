@@ -68,7 +68,7 @@ public static class QueryConditions
         {
             if (!DateOnly.TryParseExact(released, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
             {
-                throw ApiException.BadRequest("Invalid value for 'released_after'");
+                throw ServiceException.BadRequest("Invalid value for 'released_after'");
             }
             all.Add(new DateCondition(SearchField.ReleaseDate, SearchOperator.After, new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), null));
         }
@@ -107,18 +107,18 @@ public static class QueryConditions
         var comma = parameter.LastIndexOf(',');
         if (comma <= 0)
         {
-            throw ApiException.BadRequest("search_regex must be 'regex,field'");
+            throw ServiceException.BadRequest("search_regex must be 'regex,field'");
         }
         var field = parameter[(comma + 1)..].Trim().ToUpperInvariant() switch
         {
             "TITLE" => SearchField.Title,
             "TITLE_SORT" => SearchField.TitleSort,
-            _ => throw ApiException.BadRequest("search_regex field must be TITLE or TITLE_SORT"),
+            _ => throw ServiceException.BadRequest("search_regex field must be TITLE or TITLE_SORT"),
         };
         var regex = parameter[..comma];
         if (regex.Length > 256 || !regex.StartsWith('^'))
         {
-            throw ApiException.BadRequest("Only prefix patterns (^text.*) are supported in search_regex");
+            throw ServiceException.BadRequest("Only prefix patterns (^text.*) are supported in search_regex");
         }
         var body = regex[1..];
         if (body.EndsWith(".*", StringComparison.Ordinal) && !body.EndsWith("\\.*", StringComparison.Ordinal))
@@ -139,13 +139,13 @@ public static class QueryConditions
             {
                 if (i + 1 >= body.Length || char.IsAsciiLetterOrDigit(body[i + 1]))
                 {
-                    throw ApiException.BadRequest("Unsupported escape in search_regex");
+                    throw ServiceException.BadRequest("Unsupported escape in search_regex");
                 }
                 literal.Append(body[++i]);
             }
             else if (c is '.' or '*' or '+' or '?' or '|' or '(' or ')' or '[' or ']' or '{' or '}' or '^' or '$')
             {
-                throw ApiException.BadRequest("Only prefix patterns (^text.*) are supported in search_regex");
+                throw ServiceException.BadRequest("Only prefix patterns (^text.*) are supported in search_regex");
             }
             else
             {
@@ -164,7 +164,7 @@ public static class QueryConditions
         var search = context.Request.Query["search"].ToString();
         if (search.Length > SearchRequestParser.MaxFullTextLength)
         {
-            throw ApiException.BadRequest("search is too long");
+            throw ServiceException.BadRequest("search is too long");
         }
         return string.IsNullOrWhiteSpace(search) ? null : search;
     }
@@ -210,6 +210,6 @@ public static class QueryConditions
     private static string Enum(string value, string[] allowed, string name)
     {
         var upper = value.ToUpperInvariant();
-        return allowed.Contains(upper) ? upper : throw ApiException.BadRequest($"Invalid value for '{name}'");
+        return allowed.Contains(upper) ? upper : throw ServiceException.BadRequest($"Invalid value for '{name}'");
     }
 }

@@ -11,7 +11,6 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.ResponseCompression;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Domain;
-using StripWolf.Server.Conversion;
 using StripWolf.Server.Application.Imaging;
 using StripWolf.Server.Files.Images;
 using StripWolf.Server.Imaging;
@@ -19,11 +18,13 @@ using StripWolf.Server.Application.Pdf;
 using StripWolf.Server.Files.Pdf;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Persistence.Repositories;
+using StripWolf.Server.Catalogues;
+using StripWolf.Server.Files;
+using StripWolf.Server.Ocr;
 using StripWolf.Server.Endpoints;
 using StripWolf.Server.Events;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
-using StripWolf.Server.Scanning;
 using StripWolf.Server.Security;
 using StripWolf.Server.Uploads;
 
@@ -66,6 +67,7 @@ public static class Composition
             return Database.OpenAsync(new DatabaseOptions { DataPath = paths.DataPath, Clock = provider.GetRequiredService<TimeProvider>() })
                 .GetAwaiter().GetResult();
         });
+        services.AddSingleton<IDatabaseMaintenance>(provider => provider.GetRequiredService<Database>());
         services.AddSingleton<ILibraryRepository, LibraryRepository>();
         services.AddSingleton<IScanRepository, ScanRepository>();
         services.AddSingleton<ISeriesRepository, SeriesRepository>();
@@ -94,20 +96,26 @@ public static class Composition
         // What the server is doing (requests, background work) and the low-priority threads background work computes on
         services.AddSingleton<ServerActivity>();
         services.AddSingleton(_ => new BackgroundThreads(options.EffectiveScanWorkers + Math.Clamp(options.ImageWorkers, 1, 16) + 1));
-        services.AddSingleton(provider => new ImageService(new ImageServiceOptions
+        services.AddSingleton<IImageProcessor>(provider => new ImageService(new ImageServiceOptions
         {
             MaxImagePixels = Math.Max(1, options.MaxImagePixels),
             MaxConcurrency = Math.Clamp(options.ImageWorkers, 1, 16),
             BackgroundScheduler = provider.GetRequiredService<BackgroundThreads>(),
         }));
         // PDFium runs on one thread of its own (it is not thread-safe); every PDF request is queued there with a priority
-        services.AddSingleton(provider => new PdfService(new PdfOptions
+        services.AddSingleton<IPdfRenderer>(provider => new PdfService(new PdfOptions
         {
             MaxPages = Math.Clamp(options.PdfMaxPages, 1, 100_000),
             RenderLongEdge = Math.Clamp(options.PdfRenderLongEdge, 200, 8000),
             MaxImagePixels = Math.Max(1, options.MaxImagePixels),
             RenderTimeout = TimeSpan.FromSeconds(Math.Clamp(options.PdfRenderTimeoutSeconds, 1, 600)),
-        }, provider.GetRequiredService<ImageService>()));
+        }, provider.GetRequiredService<IImageProcessor>()));
+        // The adapters behind the other ports of the use cases
+        services.AddSingleton<IComicFiles, ComicFiles>();
+        services.AddSingleton<IBarcodeReader, BarcodeReader>();
+        services.AddSingleton<ITextRecognition, OcrEngine>();
+        services.AddSingleton<CatalogueTransport>();
+        services.AddSingleton<IBookCatalogues, CatalogueClient>();
 
         // Security
         services.AddSingleton<ServerSecret>();
@@ -143,13 +151,11 @@ public static class Composition
         services.AddSingleton<PdfPages>();
         services.AddSingleton<ConversionService>();
         services.AddHostedService(provider => provider.GetRequiredService<ConversionService>());
+        services.AddSingleton<PageReader>();
         services.AddSingleton<PageService>();
-        services.AddSingleton<Barcodes.BarcodeService>();
-        services.AddSingleton<Ocr.OcrEngine>();
-        services.AddSingleton<Ocr.OcrService>();
-        services.AddSingleton<IsbnLookup.CatalogueTransport>();
-        services.AddSingleton<IsbnLookup.CatalogueClient>();
-        services.AddSingleton<IsbnLookup.IsbnLookupService>();
+        services.AddSingleton<BarcodeService>();
+        services.AddSingleton<OcrService>();
+        services.AddSingleton<IsbnLookupService>();
         services.AddHostedService<TaskWorker>();
         // Server-sent events: one hub, idle (no reads, no payloads) while no stream is open
         services.AddSingleton<EventHub>();
@@ -223,7 +229,7 @@ public static class Composition
         var services = app.Services;
         _ = services.GetRequiredService<Database>();
         _ = services.GetRequiredService<ServerSecret>();
-        app.Logger.LogInformation("StripWolf Server {Version}, data folder {DataPath}", UserEndpoints.Version, services.GetRequiredService<ServerPaths>().DataPath);
+        app.Logger.LogInformation("StripWolf Server {Version}, data folder {DataPath}", ServerVersion.Current, services.GetRequiredService<ServerPaths>().DataPath);
         await services.GetRequiredService<UserAdministration>().CreateConfiguredAdminAsync(app.Lifetime.ApplicationStopping);
         if (!PdfService.IsAvailable)
         {

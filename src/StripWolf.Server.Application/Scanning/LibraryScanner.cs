@@ -1,0 +1,953 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using DataScannedBook = StripWolf.Server.Application.Persistence.ScannedBook;
+using DataScannedSeries = StripWolf.Server.Application.Persistence.ScannedSeries;
+
+namespace StripWolf.Server.Application.Scanning;
+
+/// <summary>
+/// The library tasks of the background worker: scan (walk + diff), analyze, metadata refresh, empty trash, hashing.
+/// Safety rules: a missing root marks the library unavailable and deletes nothing; nothing is soft-deleted below a folder the walker
+/// could not read (<see cref="LibraryScan.Errors"/>).
+/// </summary>
+public sealed class LibraryScanner(
+    IComicFiles comicFiles,
+    ILibraryRepository libraries,
+    IScanRepository scans,
+    IBookRepository books,
+    ICollectionRepository collections,
+    BookProcessor processor,
+    LocalArtwork artwork,
+    IThumbnailRepository thumbnails,
+    ThumbnailFiles thumbnailFiles,
+    TaskQueue queue,
+    StripWolfOptions options,
+    ServerActivity activity,
+    BackgroundThreads background,
+    ScanProgressTracker progressTracker,
+    TimeProvider clock,
+    ILogger<LibraryScanner> logger)
+{
+    private static readonly TimeSpan ProgressInterval = TimeSpan.FromSeconds(30);
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _lastScan = new(StringComparer.Ordinal);
+
+    /// <summary>When a library was last scanned (in this process)</summary>
+    public DateTimeOffset? LastScan(string libraryId) => _lastScan.TryGetValue(libraryId, out var time) ? time : null;
+
+    public async Task ScanAsync(string libraryId, bool deep, CancellationToken cancellationToken)
+    {
+        var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);
+        if (library is null)
+        {
+            return;
+        }
+        _lastScan[libraryId] = clock.GetUtcNow();
+        var progress = progressTracker.Start(libraryId, deep ? ScanKinds.DeepScan : ScanKinds.Scan, options.EffectiveScanWorkers);
+        await TrackAsync(progress, () => ScanAsync(library, deep, progress, cancellationToken));
+    }
+
+    /// <summary>Runs a tracked task and ends its progress: done, failed, or cancelled by shutdown</summary>
+    private static async Task TrackAsync(ScanProgress progress, Func<Task> work)
+    {
+        try
+        {
+            await work();
+            progress.End();
+        }
+        catch (OperationCanceledException)
+        {
+            progress.End(ScanPhases.Cancelled);
+            throw;
+        }
+        catch
+        {
+            progress.End(ScanPhases.Failed);
+            throw;
+        }
+    }
+
+    private async Task ScanAsync(Library library, bool deep, ScanProgress progress, CancellationToken cancellationToken)
+    {
+        var libraryId = library.Id;
+        var watch = Stopwatch.StartNew();
+        logger.LogInformation("Scanning library {Library}{Deep}", library.Name, deep ? " (deep)" : "");
+
+        LibraryScan walk;
+        LibraryFolders folders;
+        try
+        {
+            if (!Directory.Exists(library.Root))
+            {
+                throw new DirectoryNotFoundException();
+            }
+            folders = LibraryFolders.Of(library);
+            var walkerOptions = WalkerOptions(library, progress);
+            walk = await background.Run(() => folders.Merge(comicFiles.Scan(library.Root, walkerOptions, cancellationToken),
+                WalkWriteFolder(folders, walkerOptions, cancellationToken)), cancellationToken);
+        }
+        catch (DirectoryNotFoundException)
+        {
+            logger.LogWarning("The root of library {Library} is missing; the library is marked unavailable and nothing is deleted", library.Name);
+            await libraries.SetUnavailableAsync(libraryId, true, cancellationToken);
+            progress.Errors(1);
+            progress.End(ScanPhases.Failed);
+            return;
+        }
+        if (library.Unavailable)
+        {
+            await libraries.SetUnavailableAsync(libraryId, false, cancellationToken);
+        }
+        foreach (var error in walk.Errors.Take(20))
+        {
+            logger.LogWarning("Scan of {Library}: {Message}", library.Name, error.Message);
+        }
+
+        progress.SetFilesFound(CountBooks(library, walk));
+        progress.Errors(walk.Errors.Count);
+        progress.SetPhase(ScanPhases.Comparing);
+
+        var storedBooks = await scans.ListBookFilesAsync(libraryId, cancellationToken);
+        var storedSeries = await scans.ListSeriesFilesAsync(libraryId, cancellationToken);
+        var presentSeries = await CompareAsync(library, folders, walk, storedBooks, storedSeries, progress, cancellationToken);
+        var deleted = await scans.SoftDeleteMissingSeriesAsync(libraryId, presentSeries, cancellationToken);
+        progress.SeriesDeleted(deleted.Count);
+        var analyzed = await FinishAsync(library, walk, storedSeries, storedBooks, deep, progress, cancellationToken);
+        await libraries.SetLastScanAsync(libraryId, cancellationToken);
+        logger.LogInformation("Scanned library {Library} in {Seconds:0.0} s: {Series} series folders, {Analyzed} books analyzed, {Deleted} series gone",
+            library.Name, watch.Elapsed.TotalSeconds, walk.Series.Count + walk.OneShots.Count, analyzed, deleted.Count);
+    }
+
+    /// <summary>
+    /// Scans only what the file watcher saw change (<see cref="LibraryWatcher"/>): the folders of the changed paths (their own files)
+    /// and the changed folders (walked with their sub-folders), compared with the database like a full scan; series inside those
+    /// folders that are gone are soft-deleted, nothing else is. New and changed books are analyzed as after a full scan. Falls back
+    /// to a full scan when the library was unavailable or the changes are too spread out (<see cref="ChangeScopes"/>).
+    /// </summary>
+    public async Task ScanChangesAsync(string libraryId, IReadOnlyCollection<string> paths, CancellationToken cancellationToken)
+    {
+        var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);
+        if (library is null || paths.Count == 0)
+        {
+            return;
+        }
+        if (!Directory.Exists(library.Root))
+        {
+            logger.LogWarning("The root of library {Library} is missing; the library is marked unavailable and nothing is deleted", library.Name);
+            await libraries.SetUnavailableAsync(libraryId, true, cancellationToken);
+            return;
+        }
+        var root = PathSafety.GetCanonicalPath(library.Root);
+        var scopes = library.Unavailable ? null : ChangeScopes.From(root, paths, Directory.Exists, File.Exists);
+        if (scopes is null)
+        {
+            await ScanAsync(libraryId, deep: false, cancellationToken);
+            return;
+        }
+        var progress = progressTracker.Start(libraryId, ScanKinds.Changes, options.EffectiveScanWorkers);
+        await TrackAsync(progress, () => ScanChangesAsync(library, root, scopes, progress, cancellationToken));
+    }
+
+    private async Task ScanChangesAsync(Library library, string root, IReadOnlyList<ChangeScope> scopes, ScanProgress progress, CancellationToken cancellationToken)
+    {
+        var watch = Stopwatch.StartNew();
+        var walkerOptions = WalkerOptions(library, progress);
+        var folders = LibraryFolders.Of(library);
+        var walk = await background.Run(() => WithWriteHalves(folders, WalkScopes(root, scopes, walkerOptions, cancellationToken), walkerOptions, cancellationToken),
+            cancellationToken);
+        foreach (var error in walk.Errors.Take(20))
+        {
+            logger.LogWarning("Scan of {Library}: {Message}", library.Name, error.Message);
+        }
+        progress.SetFilesFound(CountBooks(library, walk));
+        progress.Errors(walk.Errors.Count);
+        progress.SetPhase(ScanPhases.Comparing);
+
+        var storedBooks = await scans.ListBookFilesAsync(library.Id, cancellationToken);
+        var storedSeries = await scans.ListSeriesFilesAsync(library.Id, cancellationToken);
+        var presentSeries = await CompareAsync(library, folders, walk, storedBooks, storedSeries, progress, cancellationToken);
+
+        // the series inside the scanned folders that are gone (a one-shot's url is its book file, in the folder it lies in)
+        var errorPaths = walk.Errors.Select(error => error.Path).ToList();
+        var bookUrls = storedBooks.Select(book => book.Url).ToHashSet(StringComparer.Ordinal);
+        var gone = storedSeries
+            .Where(series => !series.Deleted && !presentSeries.Contains(series.Url) && !IsUnderAny(series.Url, errorPaths)
+                && scopes.Any(scope => scope.Contains(series.Url, bookUrls.Contains(series.Url))))
+            .Select(series => series.Id)
+            .ToList();
+        if (gone.Count > 0)
+        {
+            await scans.SoftDeleteSeriesAsync(gone, cancellationToken);
+            progress.SeriesDeleted(gone.Count);
+        }
+        // the trash is not emptied here: the other half of a move (its new folder still busy) may come with a later batch and should
+        // find the book in the trash; the next full scan empties it
+        var analyzed = await FinishAsync(library, walk, storedSeries, storedBooks, deep: false, progress, cancellationToken, emptyTrash: false);
+        logger.LogInformation("Scanned {Folders} changed folders of library {Library} in {Seconds:0.0} s: {Series} series folders, {Analyzed} books analyzed, {Deleted} series gone",
+            scopes.Count, library.Name, watch.Elapsed.TotalSeconds, walk.Series.Count + walk.OneShots.Count, analyzed, gone.Count);
+    }
+
+    /// <summary>The walks of the scopes as one walk (they do not overlap, see <see cref="ChangeScopes"/>); a folder that is gone adds nothing</summary>
+    private LibraryScan WalkScopes(string root, IReadOnlyList<ChangeScope> scopes, LibraryWalkerOptions walkerOptions, CancellationToken cancellationToken)
+    {
+        var series = new List<WalkedSeries>();
+        var oneShots = new List<WalkedBook>();
+        IReadOnlyList<ScannedArtwork> rootArtwork = [];
+        var errors = new List<ScanError>();
+        foreach (var scope in scopes)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            LibraryScan part;
+            try
+            {
+                part = comicFiles.ScanFolder(root, scope.Folder, scope.Recursive, walkerOptions, cancellationToken);
+            }
+            catch (DirectoryNotFoundException)
+            {
+                continue;
+            }
+            series.AddRange(part.Series);
+            oneShots.AddRange(part.OneShots);
+            if (part.OneShots.Count > 0 || scope.Folder == root)
+            {
+                rootArtwork = part.RootArtwork;
+            }
+            errors.AddRange(part.Errors);
+        }
+        return new LibraryScan { Root = root, Series = series, OneShots = oneShots, RootArtwork = rootArtwork, Errors = errors };
+    }
+
+    /// <summary>
+    /// The walk of the library's write folder (artwork is not collected there), null without one; a missing write folder is an
+    /// unreadable folder, so its books are kept as they are
+    /// </summary>
+    private LibraryScan? WalkWriteFolder(LibraryFolders folders, LibraryWalkerOptions walkerOptions, CancellationToken cancellationToken)
+    {
+        if (folders.Write is null)
+        {
+            return null;
+        }
+        if (folders.WriteAvailable)
+        {
+            try
+            {
+                return comicFiles.Scan(folders.Write, WriteOptions(walkerOptions), cancellationToken);
+            }
+            catch (DirectoryNotFoundException)
+            {
+                // gone since it was checked
+            }
+        }
+        return new LibraryScan { Root = folders.Write, Series = [], OneShots = [], Errors = [new ScanError(folders.Write, "The write folder is missing")] };
+    }
+
+    private static LibraryWalkerOptions WriteOptions(LibraryWalkerOptions options) => new()
+    {
+        ExcludedDirectoryNames = options.ExcludedDirectoryNames,
+        MaxDepth = options.MaxDepth,
+        CollectArtwork = false,
+        BooksFound = options.BooksFound,
+    };
+
+    /// <summary>
+    /// A walk of changed folders of the root completed with the books of their halves in the write folder (the file watcher watches
+    /// the root only): a series is always compared with all its books, or the ones in the write folder would look deleted
+    /// </summary>
+    private LibraryScan WithWriteHalves(LibraryFolders folders, LibraryScan walk, LibraryWalkerOptions walkerOptions, CancellationToken cancellationToken)
+    {
+        if (folders.Write is null)
+        {
+            return walk;
+        }
+        var options = WriteOptions(walkerOptions);
+        var series = new List<WalkedSeries>(walk.Series.Count);
+        var errors = new List<ScanError>(walk.Errors);
+        foreach (var part in walk.Series)
+        {
+            var twin = folders.Twin(part.Path);
+            if (twin is null || !folders.WriteAvailable)
+            {
+                if (twin is not null)
+                {
+                    errors.Add(new ScanError(twin, "The write folder is missing"));
+                }
+                series.Add(part);
+                continue;
+            }
+            try
+            {
+                var other = comicFiles.ScanFolder(folders.Write, twin, recursive: false, options, cancellationToken);
+                series.Add(part with { Books = [.. part.Books, .. other.Series.Where(found => found.Path == twin).SelectMany(found => found.Books)] });
+                errors.AddRange(other.Errors);
+            }
+            catch (DirectoryNotFoundException)
+            {
+                series.Add(part);
+            }
+        }
+        return new LibraryScan { Root = walk.Root, Series = series, OneShots = walk.OneShots, RootArtwork = walk.RootArtwork, Errors = errors };
+    }
+
+    private static LibraryWalkerOptions WalkerOptions(Library library, ScanProgress progress)
+    {
+        var excluded = new HashSet<string>(LibraryWalkerOptions.Default.ExcludedDirectoryNames, StringComparer.OrdinalIgnoreCase);
+        excluded.UnionWith(library.ScanDirectoryExclusions.Where(name => !string.IsNullOrWhiteSpace(name)));
+        return new LibraryWalkerOptions { ExcludedDirectoryNames = excluded, CollectArtwork = library.ImportLocalArtwork, BooksFound = progress.FilesFound };
+    }
+
+    private static int CountBooks(Library library, LibraryScan walk) =>
+        walk.Series.Sum(series => series.Books.Count(book => Accepts(library, book.FileName))) + walk.OneShots.Count(book => Accepts(library, book.FileName));
+
+    /// <summary>
+    /// Compares the walked series and one-shots with the database (<see cref="IScanRepository.ScanSeriesAsync"/>, moves and renames
+    /// included) and returns the urls of the series that are present: the walked ones, those below unreadable folders, and in a
+    /// writable library those with a book stored by an upload during the walk.
+    /// </summary>
+    private async Task<HashSet<string>> CompareAsync(Library library, LibraryFolders folders, LibraryScan walk, List<BookFileRow> storedBooks,
+        List<SeriesFileRow> storedSeries, ScanProgress progress, CancellationToken cancellationToken)
+    {
+        var libraryId = library.Id;
+        var errorPaths = walk.Errors.Select(error => error.Path).ToList();
+        var presentSeries = new HashSet<string>(StringComparer.Ordinal);
+        var rules = NamingRules.For(library.NamingLanguages);
+        // the server stores files in this library (uploads, conversions): one may land while the walk runs
+        var takesFiles = library.Writable || folders.Write is not null;
+        foreach (var series in walk.Series)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var bookFiles = series.Books.Where(book => Accepts(library, book.FileName)).ToList();
+            if (bookFiles.Count == 0)
+            {
+                continue;
+            }
+            if (!string.IsNullOrEmpty(library.OneshotsDirectory) && string.Equals(series.Name, library.OneshotsDirectory, StringComparison.OrdinalIgnoreCase))
+            {
+                foreach (var book in bookFiles)
+                {
+                    presentSeries.Add(book.Path);
+                    await CompareOneAsync(library, book.Path, progress, 1, () => ScanOneshotAsync(library, book, cancellationToken), cancellationToken);
+                }
+                continue;
+            }
+
+            var scanned = bookFiles.Select(book => ToData(book, false, rules)).ToList();
+            if (takesFiles)
+            {
+                // An upload may have been stored after the walk listed this folder: keep books whose file exists now
+                foreach (var stored in storedBooks)
+                {
+                    if (!stored.Deleted && SeriesUrlOf(folders, stored.Url) == series.Path && scanned.All(book => book.Url != stored.Url) && File.Exists(stored.Url))
+                    {
+                        scanned.Add(Book(stored.Url, stored.FileSize, stored.FileLastModified, false, rules));
+                    }
+                }
+            }
+            // Books below an unreadable sub-folder are kept as they are
+            foreach (var stored in storedBooks)
+            {
+                if (!stored.Deleted && IsUnderAny(stored.Url, errorPaths)
+                    && (PathSafety.IsUnder(stored.Url, series.Path) || SeriesUrlOf(folders, stored.Url) == series.Path)
+                    && scanned.All(book => book.Url != stored.Url))
+                {
+                    scanned.Add(Book(stored.Url, stored.FileSize, stored.FileLastModified, false, rules));
+                }
+            }
+            presentSeries.Add(series.Path);
+            await CompareOneAsync(library, series.Path, progress, bookFiles.Count,
+                () => scans.ScanSeriesAsync(libraryId, Series(series.Path, series.Name, SeriesTime(library, folders, series.Path, scanned), scanned, rules), scanned,
+                    cancellationToken, FileGone),
+                cancellationToken);
+        }
+        foreach (var oneshot in walk.OneShots.Where(book => Accepts(library, book.FileName)))
+        {
+            presentSeries.Add(oneshot.Path);
+            await CompareOneAsync(library, oneshot.Path, progress, 1, () => ScanOneshotAsync(library, oneshot, cancellationToken), cancellationToken);
+        }
+
+        foreach (var stored in storedSeries)
+        {
+            if (!stored.Deleted && IsUnderAny(stored.Url, errorPaths))
+            {
+                presentSeries.Add(stored.Url);
+            }
+        }
+        if (takesFiles)
+        {
+            // Series created by an upload after the walk (or only in the write folder, outside the folders a change scan walked):
+            // kept while one of their books exists, or lies in an unreadable folder (a missing write folder)
+            var live = storedBooks.Where(book => !book.Deleted).GroupBy(book => book.SeriesId, StringComparer.Ordinal)
+                .ToDictionary(group => group.Key, group => group.ToList(), StringComparer.Ordinal);
+            foreach (var stored in storedSeries)
+            {
+                if (!stored.Deleted && !presentSeries.Contains(stored.Url) && live.TryGetValue(stored.Id, out var seriesBooks)
+                    && seriesBooks.Any(book => IsUnderAny(book.Url, errorPaths) || File.Exists(book.Url)))
+                {
+                    presentSeries.Add(stored.Url);
+                }
+            }
+        }
+        return presentSeries;
+    }
+
+    /// <summary>
+    /// Compares one series folder or one-shot. A failure is logged and counted as a scan error, and the folder is kept as it is (it
+    /// stays in the present series): one folder must not stop the scan, or the books of every folder (and the analysis after the
+    /// comparison) would wait for it at every scan.
+    /// </summary>
+    private async Task CompareOneAsync(Library library, string path, ScanProgress progress, int files, Func<Task<SeriesScanResult>> compare, CancellationToken cancellationToken)
+    {
+        try
+        {
+            Compared(progress, files, await compare());
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogError(exception, "Scan of {Library}: comparing {Path} failed; it is kept as it was", library.Name, path);
+            progress.Errors(1);
+        }
+    }
+
+    /// <summary>
+    /// After the comparison: local artwork, analysis of new and changed books (all with <paramref name="deep"/>), then empty trash
+    /// (only with <paramref name="emptyTrash"/>), hashing and conversion as configured
+    /// </summary>
+    private async Task<int> FinishAsync(Library library, LibraryScan walk, List<SeriesFileRow> storedSeries, List<BookFileRow> storedBooks, bool deep,
+        ScanProgress progress, CancellationToken cancellationToken, bool emptyTrash = true)
+    {
+        var libraryId = library.Id;
+        if (library.ImportLocalArtwork)
+        {
+            try
+            {
+                await SyncArtworkAsync(library, walk, storedSeries, storedBooks, cancellationToken);
+            }
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                // artwork is optional: the analysis of new books must not depend on it
+                logger.LogError(exception, "Scan of {Library}: importing local artwork failed", library.Name);
+                progress.Errors(1);
+            }
+        }
+
+        var toAnalyze = deep
+            ? (await scans.ListBookFilesAsync(libraryId, cancellationToken)).Where(book => !book.Deleted).Select(book => book.Id).ToList()
+            : await scans.ListBooksToAnalyzeAsync(libraryId, cancellationToken: cancellationToken);
+        var analyzed = await AnalyzeBooksAsync(library, toAnalyze, cancellationToken, progress);
+        progress.SetPhase(ScanPhases.Finishing);
+
+        if (emptyTrash && library.EmptyTrashAfterScan)
+        {
+            thumbnailFiles.Delete(await scans.EmptyTrashAsync(libraryId, cancellationToken));
+        }
+        if (library.HashFiles)
+        {
+            queue.Enqueue(new HashLibraryTask(libraryId));
+        }
+        if (library.ConvertToCbz || options.ConvertOnScan)
+        {
+            // low priority: after the covers of every queued analysis, alongside hashing
+            queue.Enqueue(new ConvertLibraryTask(libraryId));
+        }
+        return analyzed;
+    }
+
+    /// <summary>
+    /// Local artwork of the walked series and books (<see cref="LocalArtwork"/>): one query for the stored SIDECAR rows, the ids
+    /// from the lists read before the walk (listed again only when the walk found new series or books), then a diff by path, size
+    /// and time. Series and books below unreadable folders are not in the walk, so their artwork is left as it is.
+    /// </summary>
+    private async Task SyncArtworkAsync(Library library, LibraryScan walk, IReadOnlyList<SeriesFileRow> storedSeries, IReadOnlyList<BookFileRow> storedBooks,
+        CancellationToken cancellationToken)
+    {
+        var seriesIds = IdsByUrl(storedSeries.Select(row => (row.Url, row.Id, row.Deleted)));
+        var bookIds = IdsByUrl(storedBooks.Select(row => (row.Url, row.Id, row.Deleted)));
+        var owners = ArtworkOwners(library, walk, seriesIds, bookIds, out var missing);
+        if (missing)
+        {
+            seriesIds = IdsByUrl((await scans.ListSeriesFilesAsync(library.Id, cancellationToken)).Select(row => (row.Url, row.Id, row.Deleted)));
+            bookIds = IdsByUrl((await scans.ListBookFilesAsync(library.Id, cancellationToken)).Select(row => (row.Url, row.Id, row.Deleted)));
+            owners = ArtworkOwners(library, walk, seriesIds, bookIds, out _);
+        }
+        var changes = await artwork.SyncAsync(walk.Root, owners, await thumbnails.ListSidecarsAsync(library.Id, cancellationToken), force: false, cancellationToken);
+        if (changes > 0)
+        {
+            logger.LogInformation("Library {Library}: {Count} local artwork thumbnails added, changed or removed", library.Name, changes);
+        }
+    }
+
+    private static Dictionary<string, string> IdsByUrl(IEnumerable<(string Url, string Id, bool Deleted)> rows)
+    {
+        var ids = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (url, id, deleted) in rows)
+        {
+            if (!deleted || !ids.ContainsKey(url))
+            {
+                ids[url] = id;
+            }
+        }
+        return ids;
+    }
+
+    /// <summary>The series folders and books of a walk with their artwork files; one-shots (root, oneshots folder) have no series artwork</summary>
+    private static List<LocalArtwork.Owner> ArtworkOwners(Library library, LibraryScan walk, Dictionary<string, string> seriesIds, Dictionary<string, string> bookIds, out bool missing)
+    {
+        var owners = new List<LocalArtwork.Owner>();
+        var notFound = false;
+        void AddBooks(IReadOnlyList<WalkedBook> books, IReadOnlyList<ScannedArtwork> candidates)
+        {
+            var index = LocalArtworkFiles.IndexForBooks(candidates);
+            var names = candidates.Count == 0 ? null : LocalArtworkFiles.BookNames(books.Select(book => book.FileName));
+            foreach (var book in books)
+            {
+                if (bookIds.TryGetValue(book.Path, out var id))
+                {
+                    owners.Add(new LocalArtwork.Owner(ThumbnailOwner.Book, id, candidates.Count == 0 ? [] : LocalArtworkFiles.ForBook(book.FileName, index, names)));
+                }
+                else
+                {
+                    notFound = true;
+                }
+            }
+        }
+        foreach (var series in walk.Series)
+        {
+            var books = series.Books.Where(book => Accepts(library, book.FileName)).ToList();
+            if (books.Count == 0)
+            {
+                continue;
+            }
+            var candidates = series.Artwork ?? [];
+            var oneshots = !string.IsNullOrEmpty(library.OneshotsDirectory) && string.Equals(series.Name, library.OneshotsDirectory, StringComparison.OrdinalIgnoreCase);
+            if (!oneshots)
+            {
+                if (seriesIds.TryGetValue(series.Path, out var id))
+                {
+                    owners.Add(new LocalArtwork.Owner(ThumbnailOwner.Series, id, LocalArtworkFiles.ForSeries(candidates)));
+                }
+                else
+                {
+                    notFound = true;
+                }
+            }
+            AddBooks(books, candidates);
+        }
+        AddBooks(walk.OneShots.Where(book => Accepts(library, book.FileName)).ToList(), walk.RootArtwork);
+        missing = notFound;
+        return owners;
+    }
+
+    /// <summary>
+    /// Registers one file of a library without walking it (an upload): lists the book files of its folder and synchronizes that one
+    /// series (or the one-shot). Returns the book's id and series id, null when the file is not a book the library scans.
+    /// </summary>
+    public async Task<(string BookId, string SeriesId)?> ScanFileAsync(Library library, string path, CancellationToken cancellationToken)
+    {
+        var folders = LibraryFolders.Of(library);
+        var folder = Path.GetDirectoryName(path) ?? folders.Root;
+        var name = Path.GetFileName(path);
+        if (!Accepts(library, name) || !File.Exists(path))
+        {
+            return null;
+        }
+        var oneshot = folders.IsTop(folder)
+            || (!string.IsNullOrEmpty(library.OneshotsDirectory) && Path.GetDirectoryName(folder) is { } parent && folders.IsTop(parent)
+                && string.Equals(Path.GetFileName(folder), library.OneshotsDirectory, StringComparison.OrdinalIgnoreCase));
+        if (oneshot)
+        {
+            var info = new FileInfo(path);
+            await ScanOneshotAsync(library, new WalkedBook(path, name, info.Length, info.LastWriteTimeUtc), cancellationToken);
+        }
+        else
+        {
+            var rules = NamingRules.For(library.NamingLanguages);
+            var books = new List<DataScannedBook>();
+            // both halves of the series: its folder under the root and the one in the write folder
+            foreach (var half in new[] { folder, folders.Twin(folder) })
+            {
+                if (half is null || !Directory.Exists(half))
+                {
+                    continue;
+                }
+                foreach (var file in new DirectoryInfo(half).EnumerateFiles())
+                {
+                    if (!file.Name.StartsWith('.') && Accepts(library, file.Name) && file.LinkTarget is null)
+                    {
+                        books.Add(Book(file.FullName, file.Length, file.LastWriteTimeUtc, false, rules));
+                    }
+                }
+            }
+            var seriesUrl = folders.SeriesUrl(folder);
+            await scans.ScanSeriesAsync(library.Id, Series(seriesUrl, Path.GetFileName(folder), SeriesTime(library, folders, seriesUrl, books), books, rules), books,
+                cancellationToken, FileGone);
+        }
+        return await scans.FindBookByUrlAsync(library.Id, path, cancellationToken) is { } row ? (row.Id, row.SeriesId) : null;
+    }
+
+    /// <summary>Re-analyzes every book of a library, or of one series, or one book</summary>
+    public async Task AnalyzeAsync(string libraryId, CancellationToken cancellationToken, string? seriesId = null, string? bookId = null)
+    {
+        var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);
+        if (library is null || library.Unavailable)
+        {
+            return;
+        }
+        var ids = (await scans.ListBookFilesAsync(libraryId, cancellationToken))
+            .Where(book => !book.Deleted && Matches(book, seriesId, bookId))
+            .Select(book => book.Id)
+            .ToList();
+        logger.LogInformation("Analyzing {Count} books of library {Library}", ids.Count, library.Name);
+        if (seriesId is null && bookId is null)
+        {
+            // a whole library: tracked like a scan (single series and books are quick)
+            var progress = progressTracker.Start(libraryId, ScanKinds.Analyze, options.EffectiveScanWorkers, ScanPhases.Analyzing);
+            await TrackAsync(progress, () => AnalyzeBooksAsync(library, ids, cancellationToken, progress));
+        }
+        else
+        {
+            await AnalyzeBooksAsync(library, ids, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Analyzes the books of a library that are still UNKNOWN or OUTDATED (no walk), tracked like an analysis; nothing when there are
+    /// none. Every scan does this after its comparison too.
+    /// </summary>
+    public async Task AnalyzePendingAsync(string libraryId, CancellationToken cancellationToken)
+    {
+        var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);
+        if (library is null || library.Unavailable)
+        {
+            return;
+        }
+        var ids = await scans.ListBooksToAnalyzeAsync(libraryId, cancellationToken: cancellationToken);
+        if (ids.Count == 0)
+        {
+            return;
+        }
+        logger.LogInformation("Analyzing {Count} books of library {Library} that were not analyzed yet", ids.Count, library.Name);
+        var progress = progressTracker.Start(libraryId, ScanKinds.Analyze, options.EffectiveScanWorkers, ScanPhases.Analyzing);
+        await TrackAsync(progress, () => AnalyzeBooksAsync(library, ids, cancellationToken, progress));
+    }
+
+    /// <summary>Re-reads ComicInfo.xml of every book (of the library, one series or one book) and refreshes the series (Komga's metadata refresh)</summary>
+    public async Task RefreshMetadataAsync(string libraryId, CancellationToken cancellationToken, string? seriesId = null, string? bookId = null)
+    {
+        var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);
+        if (library is null || library.Unavailable)
+        {
+            return;
+        }
+        var stored = (await scans.ListBookFilesAsync(libraryId, cancellationToken)).Where(book => !book.Deleted && Matches(book, seriesId, bookId)).ToList();
+        logger.LogInformation("Refreshing metadata of {Count} books of library {Library}", stored.Count, library.Name);
+        var patches = new Dictionary<string, SeriesPatch?>(StringComparer.Ordinal);
+        foreach (var book in stored)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (LibraryRoots.ResolveBookPath(book.Url, library) is not { } path)
+            {
+                continue;
+            }
+            var comicInfo = await background.Run(() => processor.ReadComicInfo(path), cancellationToken);
+            patches[book.Id] = comicInfo is null ? null : ComicInfoMapping.ToSeriesPatch(comicInfo, library.ImportComicInfoSeriesAppendVolume);
+            if (comicInfo is not null)
+            {
+                await processor.ApplyBookMetadataAsync(book.Id, comicInfo, library, cancellationToken);
+                if (book.MediaStatus == "READY")
+                {
+                    await processor.RefreshPagesAsync(book.Id, path, comicInfo, library, cancellationToken);
+                }
+            }
+        }
+        await RefreshSeriesAsync(library, stored.Select(book => book.SeriesId).ToHashSet(StringComparer.Ordinal), patches, cancellationToken);
+        if (library.ImportLocalArtwork)
+        {
+            await RefreshArtworkAsync(library, stored, bookId is null, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Komga's metadata refresh also refreshes local artwork: every artwork file of the books (and, unless one book was asked for,
+    /// of their series folders) is imported again, whatever its size and time.
+    /// </summary>
+    private async Task RefreshArtworkAsync(Library library, IReadOnlyList<BookFileRow> stored, bool withSeries, CancellationToken cancellationToken)
+    {
+        var folderBooks = (await scans.ListBookFilesAsync(library.Id, cancellationToken)).Where(book => !book.Deleted)
+            .GroupBy(book => Path.GetDirectoryName(book.Url) ?? "", StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => LocalArtworkFiles.BookNames(group.Select(book => Path.GetFileName(book.Url))), StringComparer.Ordinal);
+        var seriesUrls = (await scans.ListSeriesFilesAsync(library.Id, cancellationToken)).Where(row => !row.Deleted).ToDictionary(row => row.Id, row => row.Url, StringComparer.Ordinal);
+        var owners = new List<LocalArtwork.Owner>();
+        foreach (var folder in stored.GroupBy(book => Path.GetDirectoryName(book.Url) ?? "", StringComparer.Ordinal))
+        {
+            if (folder.Key.Length == 0 || comicFiles.ListArtwork(folder.Key, library.Root) is not { } candidates)
+            {
+                continue;
+            }
+            var index = LocalArtworkFiles.IndexForBooks(candidates);
+            foreach (var book in folder)
+            {
+                owners.Add(new LocalArtwork.Owner(ThumbnailOwner.Book, book.Id, LocalArtworkFiles.ForBook(Path.GetFileName(book.Url), index, folderBooks.GetValueOrDefault(folder.Key))));
+            }
+            if (withSeries)
+            {
+                // a series folder (a one-shot's series url is its book file, which is not a folder)
+                foreach (var seriesId in folder.Select(book => book.SeriesId).Distinct(StringComparer.Ordinal))
+                {
+                    if (seriesUrls.TryGetValue(seriesId, out var url) && url == folder.Key)
+                    {
+                        owners.Add(new LocalArtwork.Owner(ThumbnailOwner.Series, seriesId, LocalArtworkFiles.ForSeries(candidates)));
+                    }
+                }
+            }
+        }
+        await artwork.SyncAsync(PathSafety.GetCanonicalPath(library.Root), owners, await thumbnails.ListSidecarsAsync(library.Id, cancellationToken), force: true, cancellationToken);
+    }
+
+    public async Task EmptyTrashAsync(string libraryId, CancellationToken cancellationToken)
+    {
+        thumbnailFiles.Delete(await scans.EmptyTrashAsync(libraryId, cancellationToken));
+        logger.LogInformation("Emptied the trash of library {LibraryId}", libraryId);
+    }
+
+    /// <summary>Hashes the files that have no hash yet (low priority, after everything else)</summary>
+    public async Task HashAsync(string libraryId, CancellationToken cancellationToken)
+    {
+        var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);
+        if (library is null || library.Unavailable || !library.HashFiles)
+        {
+            return;
+        }
+        var pending = (await scans.ListBookFilesAsync(libraryId, cancellationToken)).Where(book => !book.Deleted && book.FileHash.Length == 0).ToList();
+        if (pending.Count == 0)
+        {
+            return;
+        }
+        logger.LogInformation("Hashing {Count} files of library {Library}", pending.Count, library.Name);
+        foreach (var row in pending)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (await books.GetFileInfoAsync(row.Id, LibraryAccess.System, cancellationToken) is { } info)
+            {
+                await processor.HashAsync(info, library, cancellationToken);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Analyzes books, <see cref="StripWolfOptions.EffectiveScanWorkers"/> at a time (file reading overlaps with image work and
+    /// database writes; covers still share the image worker slots, writes the single writer), hashing each file right before its
+    /// analysis when the library hashes files, so the file is read from disk once. While someone uses the server
+    /// (<see cref="ServerActivity.IsInteractive"/>) only one book is analyzed at a time (<see cref="BackgroundThrottle"/>).
+    /// </summary>
+    private async Task<int> AnalyzeBooksAsync(Library library, IReadOnlyList<string> bookIds, CancellationToken cancellationToken, ScanProgress? tracked = null)
+    {
+        var patches = new ConcurrentDictionary<string, SeriesPatch?>(StringComparer.Ordinal);
+        var series = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
+        var progress = Stopwatch.StartNew();
+        var done = 0;
+        var throttle = new BackgroundThrottle(activity, clock, options.EffectiveScanWorkers);
+        var parallel = new ParallelOptions { MaxDegreeOfParallelism = throttle.Workers, CancellationToken = cancellationToken };
+        tracked?.StartAnalysis(bookIds.Count, throttle);
+        try
+        {
+            await Parallel.ForEachAsync(bookIds, parallel, async (bookId, token) =>
+            {
+                using var turn = await throttle.EnterAsync(token);
+                if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, token) is not { Deleted: false } info)
+                {
+                    tracked?.BookDone(0, error: false);
+                    return;
+                }
+                series.TryAdd(info.SeriesId, 0);
+                BookProcessResult result;
+                try
+                {
+                    result = await processor.ProcessAsync(info, library, token, hash: library.HashFiles);
+                }
+                catch (Exception exception) when (!token.IsCancellationRequested)
+                {
+                    // one book's failure must neither end the scan (the books after it would stay UNKNOWN, and the next scan would
+                    // stop at the same book again) nor leave the book UNKNOWN
+                    result = await processor.RecordFailureAsync(info, exception, token);
+                }
+                patches[bookId] = result.SeriesPatch;
+                tracked?.BookDone(info.FileSize, result.Problem, result.Ignored);
+                var count = Interlocked.Increment(ref done);
+                lock (progress)
+                {
+                    if (progress.Elapsed > ProgressInterval)
+                    {
+                        logger.LogInformation("Library {Library}: analyzed {Done} of {Total} books", library.Name, count, bookIds.Count);
+                        progress.Restart();
+                    }
+                }
+            });
+        }
+        finally
+        {
+            tracked?.SetPhase(ScanPhases.Finishing);
+            // once per series instead of once per book (also when the scan was cancelled, so no series keeps stale aggregates)
+            foreach (var seriesId in series.Keys)
+            {
+                await scans.RefreshSeriesAggregatesAsync(seriesId, CancellationToken.None);
+            }
+        }
+        if (!series.IsEmpty)
+        {
+            await RefreshSeriesAsync(library, series.Keys.ToHashSet(StringComparer.Ordinal), patches, cancellationToken);
+        }
+        if (done > 0 && library.ImportBarcodeIsbn)
+        {
+            // the lowest priority: after everything else this scan queued (hashing, conversions), see Barcodes.BarcodeService
+            queue.Enqueue(new ReadBarcodesTask(library.Id));
+        }
+        if (done > 0 && library.ImportOcrIsbn)
+        {
+            // after the barcodes (cheaper, and the OCR only reads books the barcode search is done with), see Ocr.OcrService
+            queue.Enqueue(new ReadIsbnTextTask(library.Id));
+        }
+        if (done > 0 && library.LookupIsbnMetadata)
+        {
+            // also the lowest priority, after the barcodes (which may find more ISBNs), see IsbnLookup.IsbnLookupService
+            queue.Enqueue(new LookupIsbnTask(library.Id));
+        }
+        return done;
+    }
+
+    /// <summary>
+    /// Series metadata from the ComicInfo of all their books (Komga reads every book of the series), collections from SeriesGroup.
+    /// Patches of books processed in this task are reused; the others are read from their files.
+    /// </summary>
+    private async Task RefreshSeriesAsync(Library library, IReadOnlySet<string> seriesIds, IReadOnlyDictionary<string, SeriesPatch?> known, CancellationToken cancellationToken)
+    {
+        if (!library.ImportComicInfoSeries && !library.ImportComicInfoCollection)
+        {
+            return;
+        }
+        var bySeries = (await scans.ListBookFilesAsync(library.Id, cancellationToken))
+            .Where(book => !book.Deleted && seriesIds.Contains(book.SeriesId))
+            .GroupBy(book => book.SeriesId, StringComparer.Ordinal);
+        foreach (var group in bySeries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var patches = new List<SeriesPatch>();
+            foreach (var book in group)
+            {
+                if (!known.TryGetValue(book.Id, out var patch))
+                {
+                    var path = LibraryRoots.ResolveBookPath(book.Url, library);
+                    var comicInfo = path is null || book.MediaStatus != "READY" ? null : await background.Run(() => processor.ReadComicInfo(path), cancellationToken);
+                    patch = comicInfo is null ? null : ComicInfoMapping.ToSeriesPatch(comicInfo, library.ImportComicInfoSeriesAppendVolume);
+                }
+                if (patch is not null)
+                {
+                    patches.Add(patch);
+                }
+            }
+            if (patches.Count == 0)
+            {
+                continue;
+            }
+            if (library.ImportComicInfoSeries)
+            {
+                await scans.ApplySeriesMetadataAsync(group.Key, ComicInfoMapping.Aggregate(patches), cancellationToken);
+            }
+            if (library.ImportComicInfoCollection)
+            {
+                foreach (var name in patches.SelectMany(patch => patch.Collections).Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    await collections.AddSeriesByNameAsync(name, group.Key, cancellationToken);
+                }
+            }
+        }
+    }
+
+    private async Task<SeriesScanResult> ScanOneshotAsync(Library library, WalkedBook book, CancellationToken cancellationToken)
+    {
+        var rules = NamingRules.For(library.NamingLanguages);
+        var data = ToData(book, true, rules);
+        var title = BookNameParser.Parse(data.Name, rules).CleanName;
+        return await scans.ScanSeriesAsync(library.Id, new DataScannedSeries(book.Path, data.Name, book.LastWriteUtc, Oneshot: true, Title: title), [data],
+            cancellationToken, FileGone);
+    }
+
+    private static void Compared(ScanProgress progress, int files, SeriesScanResult result) =>
+        progress.Compared(files, result.BooksAdded.Count, result.BooksChanged.Count + result.BooksRestored.Count, result.BooksDeleted.Count);
+
+    private static DataScannedBook ToData(WalkedBook book, bool oneshot, NamingRules rules) =>
+        Book(book.Path, book.Size, book.LastWriteUtc, oneshot, rules);
+
+    /// <summary>A book file with what its name says (title and number, see <see cref="BookNameParser"/>)</summary>
+    private static DataScannedBook Book(string path, long size, DateTime lastWriteUtc, bool oneshot, NamingRules rules)
+    {
+        var name = Path.GetFileNameWithoutExtension(path);
+        var parsed = BookNameParser.Parse(name, rules);
+        return new DataScannedBook(path, name, size, lastWriteUtc, oneshot, parsed.DisplayTitle, parsed.Number, parsed.NumberSort);
+    }
+
+    /// <summary>A series folder with its readable title (see <see cref="SeriesNameChooser"/>)</summary>
+    private static DataScannedSeries Series(string path, string name, DateTime lastModified, IEnumerable<DataScannedBook> books, NamingRules rules) =>
+        new(path, name, lastModified, Title: SeriesNameChooser.Choose(name, books.Select(book => BookNameParser.Parse(book.Name, rules).Series), rules));
+
+    private static bool Matches(BookFileRow book, string? seriesId, string? bookId) =>
+        (seriesId is null || book.SeriesId == seriesId) && (bookId is null || book.Id == bookId);
+
+    /// <summary>
+    /// The series' modification time: its folder's, or with Komga's <c>scanForceModifiedTime</c> the latest of the folder and its books
+    /// (for file systems that do not update a folder's time when a file in it changes). Komga needs it to notice changed books at
+    /// all; this scanner compares every file anyway, so the option only changes the series' <c>fileLastModified</c>.
+    /// </summary>
+    private static DateTime SeriesTime(Library library, LibraryFolders folders, string folder, IReadOnlyList<DataScannedBook> books)
+    {
+        // a series only in the write folder: that folder's time
+        var time = FolderTime(Directory.Exists(folder) ? folder : folders.Twin(folder) ?? folder);
+        if (library.ScanForceModifiedTime)
+        {
+            foreach (var book in books)
+            {
+                if (book.FileLastModified > time)
+                {
+                    time = book.FileLastModified;
+                }
+            }
+        }
+        return time;
+    }
+
+    private static DateTime FolderTime(string path)
+    {
+        try
+        {
+            return Directory.GetLastWriteTimeUtc(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return DateTime.UnixEpoch;
+        }
+    }
+
+    /// <summary>The series url of a stored book (its folder, a folder of the write folder mapped to the root, see <see cref="LibraryFolders"/>)</summary>
+    private static string? SeriesUrlOf(LibraryFolders folders, string bookUrl) => Path.GetDirectoryName(bookUrl) is { } folder ? folders.SeriesUrl(folder) : null;
+
+    /// <summary>For move and rename detection: the file of a stored book is gone (also when its folder or the whole path cannot be read)</summary>
+    private static bool FileGone(string path) => !File.Exists(path);
+
+    private static bool IsUnderAny(string path, IReadOnlyList<string> roots)
+    {
+        foreach (var root in roots)
+        {
+            if (PathSafety.IsUnder(path, root))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>The library's scanCbx/scanPdf/scanEpub switches</summary>
+    private static bool Accepts(Library library, string fileName) => BookFormats.FromExtension(fileName) switch
+    {
+        BookFormat.Pdf => library.ScanPdf,
+        BookFormat.Epub => library.ScanEpub,
+        null => false,
+        _ => library.ScanCbx,
+    };
+}

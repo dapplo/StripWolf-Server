@@ -11,7 +11,6 @@ using Microsoft.Extensions.DependencyInjection;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Tiff;
 using SixLabors.ImageSharp.PixelFormats;
-using StripWolf.Server.Scanning;
 using StripWolf.Server.Tests.Core;
 
 namespace StripWolf.Server.Tests.Server;

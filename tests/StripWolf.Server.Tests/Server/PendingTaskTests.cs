@@ -4,7 +4,6 @@ using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Persistence.Repositories;
-using StripWolf.Server.Scanning;
 using StripWolf.Server.Tests.Core;
 
 namespace StripWolf.Server.Tests.Server;

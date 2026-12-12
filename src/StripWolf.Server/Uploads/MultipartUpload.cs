@@ -1,11 +1,11 @@
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Net.Http.Headers;
+using Microsoft.AspNetCore.Http.Features;
+using StripWolf.Server.Application;
+using StripWolf.Server.Application.Uploads;
 using StripWolf.Server.Infrastructure;
 
 namespace StripWolf.Server.Uploads;
-
-/// <summary>The fields of a direct (multipart) upload; the file itself is in the temp file</summary>
-public sealed record MultipartUploadForm(string? Series, string? FileName, string? ReplacesBookId, string? Xxh128, long Size);
 
 /// <summary>
 /// Reads <c>multipart/form-data</c> with <see cref="MultipartReader"/> section by section (no form buffering): the part named
@@ -24,7 +24,7 @@ public static class MultipartUpload
             || !contentType.MediaType.Equals("multipart/form-data", StringComparison.OrdinalIgnoreCase)
             || HeaderUtilities.RemoveQuotes(contentType.Boundary).Value is not { Length: > 0 and <= 200 } boundary)
         {
-            throw new ApiException(StatusCodes.Status415UnsupportedMediaType, "Expected multipart/form-data");
+            throw new ServiceException(ServiceError.UnsupportedMediaType, "Expected multipart/form-data");
         }
         var reader = new MultipartReader(boundary, context.Request.Body) { HeadersCountLimit = 16, HeadersLengthLimit = 8 * 1024 };
         string? series = null, fileName = null, replaces = null, hash = null;
@@ -34,7 +34,7 @@ public static class MultipartUpload
         {
             if (++sections > MaxSections)
             {
-                throw ApiException.BadRequest("Too many form fields");
+                throw ServiceException.BadRequest("Too many form fields");
             }
             if (!ContentDispositionHeaderValue.TryParse(section.ContentDisposition, out var disposition)
                 || !disposition.DispositionType.Equals("form-data", StringComparison.OrdinalIgnoreCase))
@@ -60,15 +60,15 @@ public static class MultipartUpload
         }
         if (size <= 0)
         {
-            throw ApiException.BadRequest("A non-empty file part named 'file' is required");
+            throw ServiceException.BadRequest("A non-empty file part named 'file' is required");
         }
         if (string.IsNullOrWhiteSpace(fileName))
         {
-            throw ApiException.BadRequest("The file part needs a file name");
+            throw ServiceException.BadRequest("The file part needs a file name");
         }
         if (hash is not null && (hash.Length != 32 || !hash.All(c => char.IsAsciiDigit(c) || c is >= 'a' and <= 'f')))
         {
-            throw ApiException.BadRequest("xxh128 must be 32 lowercase hex characters");
+            throw ServiceException.BadRequest("xxh128 must be 32 lowercase hex characters");
         }
         return new MultipartUploadForm(series, fileName, string.IsNullOrWhiteSpace(replaces) ? null : replaces.Trim(), hash, size);
     }
@@ -84,7 +84,7 @@ public static class MultipartUpload
             total += read;
             if (total > maxBytes)
             {
-                throw new ApiException(StatusCodes.Status413PayloadTooLarge, $"Files are limited to {maxBytes} bytes");
+                throw new ServiceException(ServiceError.PayloadTooLarge, $"Files are limited to {maxBytes} bytes");
             }
             await file.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
         }
@@ -99,8 +99,39 @@ public static class MultipartUpload
         var count = await text.ReadBlockAsync(value, cancellationToken);
         if (count > MaxFieldChars)
         {
-            throw ApiException.BadRequest("A form field is too long");
+            throw ServiceException.BadRequest("A form field is too long");
         }
         return new string(value, 0, count);
     }
+}
+
+/// <summary>The <see cref="IUploadBody"/> of an HTTP request</summary>
+public sealed class HttpUploadBody(HttpContext context) : IUploadBody
+{
+    public long? Length => context.Request.ContentLength;
+
+    public CancellationToken Aborted => context.RequestAborted;
+
+    public void Limit(long maxBytes)
+    {
+        if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+        {
+            limit.MaxRequestBodySize = maxBytes;
+        }
+    }
+
+    public async ValueTask<int> ReadAsync(Memory<byte> buffer)
+    {
+        try
+        {
+            return await context.Request.Body.ReadAsync(buffer, context.RequestAborted);
+        }
+        catch (BadHttpRequestException exception)
+        {
+            throw new UploadBodyException(exception.StatusCode == StatusCodes.Status413PayloadTooLarge, exception);
+        }
+    }
+
+    public Task<MultipartUploadForm> ReadFormAsync(string tempPath, long maxBytes, Func<string, FileStream> create) =>
+        MultipartUpload.ReadAsync(context, tempPath, maxBytes, create);
 }

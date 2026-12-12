@@ -45,13 +45,13 @@ public static class UploadEndpoints
             if (!MediaTypeHeaderValue.TryParse(context.Request.ContentType, out var type)
                 || !type.MediaType.Equals("application/octet-stream", StringComparison.OrdinalIgnoreCase))
             {
-                throw new ApiException(StatusCodes.Status415UnsupportedMediaType, "Chunks are sent as application/octet-stream");
+                throw new ServiceException(ServiceError.UnsupportedMediaType, "Chunks are sent as application/octet-stream");
             }
             if (!long.TryParse(context.Request.Query["offset"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var offset))
             {
-                throw ApiException.BadRequest("offset (the number of bytes already sent) is required");
+                throw ServiceException.BadRequest("offset (the number of bytes already sent) is required");
             }
-            var row = await uploads.AppendAsync(context.CurrentUser(), id, offset, context);
+            var row = await uploads.AppendAsync(context.CurrentUser(), id, offset, new HttpUploadBody(context));
             NoStore(context, row.Received);
             return TypedResults.Ok(uploads.Describe(row).ToDto());
         });
@@ -71,14 +71,14 @@ public static class UploadEndpoints
         upload.MapPost("/libraries/{id}/books", async (string id, HttpContext context, UploadService uploads) =>
         {
             var user = context.CurrentUser();
-            return Stored(context, user, await uploads.UploadDirectAsync(user, id, context));
+            return Stored(context, user, await uploads.UploadDirectAsync(user, id, new HttpUploadBody(context)));
         });
 
         upload.MapGet("/libraries/{id}/folders", async (string id, HttpContext context, UploadService uploads, IUploadRepository repository) =>
         {
             var user = context.CurrentUser();
             var library = (await uploads.UploadLibrariesAsync(user, context.RequestAborted)).FirstOrDefault(library => library.Id == id)
-                ?? throw ApiException.NotFound();
+                ?? throw ServiceException.NotFound();
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(new LibraryFoldersDto(library.Id, await repository.ListSeriesFoldersAsync(library.Id, context.RequestAborted)));
         });
@@ -90,7 +90,7 @@ public static class UploadEndpoints
                 return await ConversionEndpoints.CbzAsync(id, context);
             }
             var user = context.CurrentUser();
-            var state = await repository.GetFileStateAsync(id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
+            var state = await repository.GetFileStateAsync(id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             var mayUpload = UploadService.MayUpload(user);
             // a hidden book is replaced through its replacement (also one the caller cannot see)
             var mayReplace = UploadService.MayReplace(user) && await repository.FindLiveReplacementAsync(state.BookId, context.RequestAborted) is null;
@@ -119,15 +119,15 @@ public static class UploadEndpoints
             IConversionRepository conversions, ILogger<UploadService> logger) =>
         {
             var user = context.CurrentUser();
-            var state = await repository.GetFileStateAsync(id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
-            var library = await libraries.GetAsync(state.LibraryId, LibraryAccess.All, context.RequestAborted) ?? throw ApiException.NotFound();
+            var state = await repository.GetFileStateAsync(id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            var library = await libraries.GetAsync(state.LibraryId, LibraryAccess.All, context.RequestAborted) ?? throw ServiceException.NotFound();
             if (!state.Writable || !LibraryFiles.CanDelete(library, state.Url))
             {
-                throw new ApiException(StatusCodes.Status409Conflict, "Files of read-only libraries are never deleted (only files in the write folder)");
+                throw new ServiceException(ServiceError.Conflict, "Files of read-only libraries are never deleted (only files in the write folder)");
             }
             if (!user.IsAdmin && state.UploadedBy != user.Id)
             {
-                throw new ApiException(StatusCodes.Status403Forbidden, "Only admins and the uploader may delete this file");
+                throw new ServiceException(ServiceError.Forbidden, "Only admins and the uploader may delete this file");
             }
             try
             {
@@ -135,7 +135,7 @@ public static class UploadEndpoints
             }
             catch (LibraryWriteException exception)
             {
-                throw new ApiException(StatusCodes.Status409Conflict, "The file cannot be deleted: " + exception.Message);
+                throw new ServiceException(ServiceError.Conflict, "The file cannot be deleted: " + exception.Message);
             }
             // the CBZ the server stored for the book goes with it
             var stored = await conversions.GetStoredAsync(state.BookId, CancellationToken.None);

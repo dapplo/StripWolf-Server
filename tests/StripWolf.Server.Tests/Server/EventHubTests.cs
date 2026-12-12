@@ -7,7 +7,6 @@ using StripWolf.Server.Domain;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Events;
-using StripWolf.Server.Scanning;
 using StripWolf.Server.Security;
 using StripWolf.Server.Tests.Data;
 

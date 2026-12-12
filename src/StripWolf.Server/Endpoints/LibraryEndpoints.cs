@@ -9,7 +9,6 @@ using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Events;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
-using StripWolf.Server.Scanning;
 using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Endpoints;
@@ -31,7 +30,7 @@ public static class LibraryEndpoints
         group.MapGet("/{id}", async (string id, HttpContext context, ILibraryRepository libraries) =>
         {
             var user = context.CurrentUser();
-            var library = await libraries.GetAsync(id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
+            var library = await libraries.GetAsync(id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             return TypedResults.Ok(Http.Restrict(library, user));
         });
 
@@ -73,7 +72,7 @@ public static class LibraryEndpoints
             {
                 update = update with { NamingLanguages = ValidateLanguages(languages) };
             }
-            var current = await libraries.GetAsync(id, LibraryAccess.All, context.RequestAborted) ?? throw ApiException.NotFound();
+            var current = await libraries.GetAsync(id, LibraryAccess.All, context.RequestAborted) ?? throw ServiceException.NotFound();
             if (update.Name is not null)
             {
                 ValidateName(update.Name);
@@ -106,7 +105,7 @@ public static class LibraryEndpoints
             {
                 ValidateConversion(update.ConvertToCbz ?? current.ConvertToCbz, writable, writePath);
             }
-            _ = await libraries.UpdateAsync(id, update, context.RequestAborted) ?? throw ApiException.NotFound();
+            _ = await libraries.UpdateAsync(id, update, context.RequestAborted) ?? throw ServiceException.NotFound();
             events.PublishLibrary(SseEventNames.LibraryChanged, id);
             queue.Enqueue(new ScanLibraryTask(id));
             if (update.ImportBarcodeIsbn == true && !current.ImportBarcodeIsbn)
@@ -131,7 +130,7 @@ public static class LibraryEndpoints
         admin.MapDelete("/{id}", async (string id, HttpContext context, ILibraryRepository libraries, ThumbnailFiles files, EventHub events, ScanProgressTracker progress,
             LibraryWatcher watcher) =>
         {
-            var removed = await libraries.DeleteAsync(id, context.RequestAborted) ?? throw ApiException.NotFound();
+            var removed = await libraries.DeleteAsync(id, context.RequestAborted) ?? throw ServiceException.NotFound();
             watcher.Refresh();
             files.Delete(removed);
             progress.Remove(id);
@@ -155,7 +154,7 @@ public static class LibraryEndpoints
     {
         if (await libraries.GetAsync(id, LibraryAccess.All, context.RequestAborted) is null)
         {
-            throw ApiException.NotFound();
+            throw ServiceException.NotFound();
         }
         queue.Enqueue(task);
         return TypedResults.Accepted((string?)null);
@@ -169,7 +168,7 @@ public static class LibraryEndpoints
     {
         if (convertToCbz && !writable && writePath is null)
         {
-            throw ApiException.BadRequest("convertToCbz needs a place for the CBZ files: this library is read-only, so set its writePath (a write folder) "
+            throw ServiceException.BadRequest("convertToCbz needs a place for the CBZ files: this library is read-only, so set its writePath (a write folder) "
                 + "or make it writable");
         }
     }
@@ -180,7 +179,7 @@ public static class LibraryEndpoints
         var known = NamingLanguages.Normalize(languages);
         if (languages is not null && languages.Any(code => !known.Contains(code?.Trim().ToLowerInvariant() ?? "")))
         {
-            throw ApiException.BadRequest($"namingLanguages may only contain {string.Join(", ", NamingLanguages.All)}");
+            throw ServiceException.BadRequest($"namingLanguages may only contain {string.Join(", ", NamingLanguages.All)}");
         }
         return known;
     }
@@ -189,7 +188,7 @@ public static class LibraryEndpoints
     {
         if (seconds is < LibraryWatcher.MinSettleSeconds or > LibraryWatcher.MaxSettleSeconds)
         {
-            throw ApiException.BadRequest($"watchSettleSeconds must be {LibraryWatcher.MinSettleSeconds} to {LibraryWatcher.MaxSettleSeconds}");
+            throw ServiceException.BadRequest($"watchSettleSeconds must be {LibraryWatcher.MinSettleSeconds} to {LibraryWatcher.MaxSettleSeconds}");
         }
     }
 
@@ -197,7 +196,7 @@ public static class LibraryEndpoints
     {
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 255)
         {
-            throw ApiException.BadRequest("The name must have 1 to 255 characters");
+            throw ServiceException.BadRequest("The name must have 1 to 255 characters");
         }
     }
 }

@@ -1,3 +1,4 @@
+using StripWolf.Server.Application.Pdf;
 using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
@@ -43,11 +44,11 @@ public static class StripWolfEndpoints
     {
         var group = app.MapGroup("/api/stripwolf/v1");
 
-        group.MapGet("/capabilities", async (HttpContext context, StripWolfOptions options, UploadService uploads, Ocr.OcrEngine ocrEngine) =>
+        group.MapGet("/capabilities", async (HttpContext context, StripWolfOptions options, UploadService uploads, ITextRecognition ocrEngine, IPdfRenderer pdf) =>
         {
             var targets = await uploads.UploadLibrariesAsync(context.CurrentUser(), context.RequestAborted);
             context.Response.Headers.CacheControl = "no-store";
-            List<string> features = Files.Pdf.PdfService.IsAvailable
+            List<string> features = pdf.CanRender
                     ? [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.SeriesBooks, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
                         StripWolfFeatures.PdfPages, StripWolfFeatures.CbzConversion, StripWolfFeatures.Pairing, StripWolfFeatures.LibraryStats,
                         StripWolfFeatures.Duplicates, StripWolfFeatures.BarcodeIsbn, StripWolfFeatures.IsbnLookup]
@@ -60,7 +61,7 @@ public static class StripWolfEndpoints
             }
             return TypedResults.Ok(new CapabilitiesDto(
                 "StripWolf",
-                UserEndpoints.Version,
+                ServerVersion.Current,
                 1,
                 features,
                 new CapabilitiesLimitsDto(ISyncRepository.DefaultLimit, SyncMaxLimit, ThumbnailBatchMaxItems, ReadProgressBatchMaxItems, options.ThumbnailUploadMaxBytes),
@@ -77,20 +78,20 @@ public static class StripWolfEndpoints
             {
                 limit = int.TryParse(limitText, NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value >= 1
                     ? Math.Min(value, SyncMaxLimit)
-                    : throw ApiException.BadRequest("limit must be a positive number");
+                    : throw ServiceException.BadRequest("limit must be a positive number");
             }
             var since = query["since"].ToString();
             var continuation = query["continuation"].ToString();
             if (since.Length > 0 && continuation.Length > 0)
             {
-                throw ApiException.BadRequest("Use either since or continuation");
+                throw ServiceException.BadRequest("Use either since or continuation");
             }
             SyncResult response;
             if (since.Length > 0)
             {
                 var cursor = long.TryParse(since, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed)
                     ? parsed
-                    : throw ApiException.BadRequest("since must be a cursor returned by this server");
+                    : throw ServiceException.BadRequest("since must be a cursor returned by this server");
                 response = await sync.GetChangesAsync(cursor, user.Id, user.Access, limit, context.RequestAborted);
             }
             else
@@ -98,7 +99,7 @@ public static class StripWolfEndpoints
                 SyncPosition? position = null;
                 if (continuation.Length > 0)
                 {
-                    position = SyncPosition.Parse(continuation) ?? throw ApiException.BadRequest("Invalid continuation");
+                    position = SyncPosition.Parse(continuation) ?? throw ServiceException.BadRequest("Invalid continuation");
                 }
                 response = await sync.GetSnapshotAsync(position, user.Id, user.Access, limit, context.RequestAborted);
             }
@@ -113,7 +114,7 @@ public static class StripWolfEndpoints
 
         // totals per visible library for the library cards (docs/stripwolf-api.md, "GET libraries/stats")
         group.MapGet("/libraries/stats", async (HttpContext context, ILibraryRepository libraries, IDuplicateRepository duplicates, IBarcodeRepository barcodes,
-            IOcrRepository ocr, Ocr.OcrEngine ocrEngine, IsbnLookup.IsbnLookupService isbnLookup) =>
+            IOcrRepository ocr, ITextRecognition ocrEngine, IsbnLookupService isbnLookup) =>
         {
             var user = context.CurrentUser();
             context.Response.Headers.CacheControl = "no-store";
@@ -134,9 +135,9 @@ public static class StripWolfEndpoints
         });
 
         // fills a book's empty metadata from the online catalogues by its ISBN now (docs/stripwolf-api.md, "ISBN lookup")
-        group.MapPost("/books/{id}/isbn-lookup", async (string id, HttpContext context, IBookRepository books, IsbnLookup.IsbnLookupService isbnLookup) =>
+        group.MapPost("/books/{id}/isbn-lookup", async (string id, HttpContext context, IBookRepository books, IsbnLookupService isbnLookup) =>
         {
-            _ = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound();
+            _ = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             var result = await isbnLookup.LookupBookAsync(id, context.RequestAborted);
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(new IsbnLookupResultDto(result.Result, result.Fields, result.Sources, result.FieldSources));
@@ -145,7 +146,7 @@ public static class StripWolfEndpoints
         // the book's last ISBN lookup: what was filled from which catalogue (docs/stripwolf-api.md, "ISBN lookup"); 204 when never looked up
         group.MapGet("/books/{id}/isbn-lookup", async Task<IResult> (string id, HttpContext context, IBookRepository books, IIsbnLookupRepository lookups) =>
         {
-            _ = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound();
+            _ = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             context.Response.Headers.CacheControl = "no-store";
             if (await lookups.GetBookLookupAsync(id, context.RequestAborted) is not { } lookup)
             {
@@ -156,11 +157,11 @@ public static class StripWolfEndpoints
         }).RequireAuthorization(Composition.Policies.Admin);
 
         // how each online catalogue has answered since the start (docs/isbn-lookup.md, "Catalogue health")
-        group.MapGet("/isbn-lookup/catalogues", (HttpContext context, IsbnLookup.CatalogueClient catalogues) =>
+        group.MapGet("/isbn-lookup/catalogues", (HttpContext context, IBookCatalogues catalogues) =>
         {
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(catalogues.Health().Select(h => new IsbnCatalogueDto(h.Source, catalogues.Groups.PrefixesOf(h.Source),
-                IsbnLookup.CatalogueClient.Status(h), h.Asked, h.Found, h.NotFound, h.Failed, h.Unreadable, h.RateLimited, h.ProblemsInARow,
+                CatalogueStatus.Status(h), h.Asked, h.Found, h.NotFound, h.Failed, h.Unreadable, h.RateLimited, h.ProblemsInARow,
                 h.LastAsked, h.LastFound, h.LastProblem, h.LastProblemReason, h.BlockedUntil)).ToList());
         }).RequireAuthorization(Composition.Policies.Admin);
 
@@ -172,7 +173,7 @@ public static class StripWolfEndpoints
             var reason = query["reason"].ToString();
             if (reason.Length > 0 && !DuplicateReasons.All.Contains(reason))
             {
-                throw ApiException.BadRequest("Unknown reason; use one of " + string.Join(", ", DuplicateReasons.All));
+                throw ServiceException.BadRequest("Unknown reason; use one of " + string.Join(", ", DuplicateReasons.All));
             }
             var libraryId = query["library_id"].ToString();
             bool? decided = query["decided"].ToString() switch
@@ -180,7 +181,7 @@ public static class StripWolfEndpoints
                 "" => null,
                 "true" => true,
                 "false" => false,
-                _ => throw ApiException.BadRequest("decided must be true or false"),
+                _ => throw ServiceException.BadRequest("decided must be true or false"),
             };
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok((await duplicates.ListAsync(user.Access, user.Id, Http.Paging(context, withSort: false),
@@ -195,11 +196,11 @@ public static class StripWolfEndpoints
             if (!DuplicateReasons.All.Contains(choice.Reason ?? "") || string.IsNullOrEmpty(choice.Key) || choice.Key.Length > 64
                 || string.IsNullOrEmpty(choice.KeptBookId) || choice.KeptBookId.Length > 64)
             {
-                throw ApiException.BadRequest("reason (FILE or ISBN), key and keptBookId are required");
+                throw ServiceException.BadRequest("reason (FILE or ISBN), key and keptBookId are required");
             }
             if (!await duplicates.ChooseAsync(user.Access, choice.Reason!, choice.Key, choice.KeptBookId, user.Id, context.RequestAborted))
             {
-                throw ApiException.NotFound();
+                throw ServiceException.NotFound();
             }
             return Results.NoContent();
         }).RequireAuthorization(Composition.Policies.Admin);
@@ -211,7 +212,7 @@ public static class StripWolfEndpoints
             var key = query["key"].ToString();
             if (!DuplicateReasons.All.Contains(reason) || key.Length == 0)
             {
-                throw ApiException.BadRequest("reason (FILE or ISBN) and key are required");
+                throw ServiceException.BadRequest("reason (FILE or ISBN) and key are required");
             }
             await duplicates.ClearAsync(reason, key, context.RequestAborted);
             return Results.NoContent();
@@ -229,7 +230,7 @@ public static class StripWolfEndpoints
             }
             if (format is not ("csv" or "txt"))
             {
-                throw ApiException.BadRequest("format must be csv or txt");
+                throw ServiceException.BadRequest("format must be csv or txt");
             }
             var libraryId = query["library_id"].ToString();
             var rows = await duplicates.CleanupAsync(user.Access, libraryId.Length > 0 ? libraryId : null, context.RequestAborted);
@@ -243,8 +244,8 @@ public static class StripWolfEndpoints
         group.MapGet("/libraries/{id}/series", async (string id, HttpContext context, ISeriesRepository series, ILibraryRepository libraries) =>
         {
             var user = context.CurrentUser();
-            var library = await libraries.GetAsync(id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
-            var cursor = await series.LibraryCursorAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
+            var library = await libraries.GetAsync(id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            var cursor = await series.LibraryCursorAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             var etag = LibraryETag(id, cursor, library.SeriesCover.ToString(), user);
             context.Response.Headers.CacheControl = "private, no-cache";
             if (IfNoneMatch(context, etag))
@@ -252,7 +253,7 @@ public static class StripWolfEndpoints
                 context.Response.Headers.ETag = etag;
                 return Results.StatusCode(StatusCodes.Status304NotModified);
             }
-            var rows = await series.ListLibraryRowsAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
+            var rows = await series.ListLibraryRowsAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             context.Response.Headers.ETag = LibraryETag(id, rows.Cursor, library.SeriesCover.ToString(), user);
             return Results.Ok(rows.ToDto());
         });
@@ -260,7 +261,7 @@ public static class StripWolfEndpoints
         group.MapGet("/series/{id}/books", async (string id, HttpContext context, IBookRepository books) =>
         {
             var user = context.CurrentUser();
-            return TypedResults.Ok((await books.SeriesRowsAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound()).ToDto());
+            return TypedResults.Ok((await books.SeriesRowsAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound()).ToDto());
         });
 
         group.MapPost("/thumbnails", ThumbnailBatchAsync);
@@ -271,7 +272,7 @@ public static class StripWolfEndpoints
             var request = (await Http.ReadJsonAsync<ReadProgressBatchRequestDto>(context)).ToDomain();
             if (request.Items is null || request.Items.Count > ReadProgressBatchMaxItems)
             {
-                throw ApiException.BadRequest($"items must be a list of at most {ReadProgressBatchMaxItems} updates");
+                throw ServiceException.BadRequest($"items must be a list of at most {ReadProgressBatchMaxItems} updates");
             }
             var now = clock.GetUtcNow().UtcDateTime;
             var items = new List<ReadProgressBatchItem>(request.Items.Count);
@@ -279,7 +280,7 @@ public static class StripWolfEndpoints
             {
                 if (item is null || string.IsNullOrEmpty(item.BookId) || item.BookId.Length > 64 || item.Timestamp == default)
                 {
-                    throw ApiException.BadRequest("Every item needs a bookId and a timestamp");
+                    throw ServiceException.BadRequest("Every item needs a bookId and a timestamp");
                 }
                 // a client clock running ahead must not win every future conflict
                 items.Add(item.Timestamp > now ? item with { Timestamp = now } : item);
@@ -322,14 +323,14 @@ public static class StripWolfEndpoints
         var request = (await Http.ReadJsonAsync<ThumbnailBatchRequestDto>(context)).ToDomain();
         if (request.Items is null || request.Items.Count > ThumbnailBatchMaxItems)
         {
-            throw ApiException.BadRequest($"items must be a list of at most {ThumbnailBatchMaxItems} entries");
+            throw ServiceException.BadRequest($"items must be a list of at most {ThumbnailBatchMaxItems} entries");
         }
         foreach (var item in request.Items)
         {
             if (item is null || item.Kind is not ("series" or "book") || item.Id is not { Length: > 0 and <= 64 } || !item.Id.All(char.IsAsciiLetterOrDigit)
                 || (item.ETag is { } tag && (tag.Length > 200 || !tag.All(char.IsAscii))))
             {
-                throw ApiException.BadRequest("Every item needs a kind (series or book) and an id");
+                throw ServiceException.BadRequest("Every item needs a kind (series or book) and an id");
             }
         }
         var series = await thumbnails.GetCoversAsync(ThumbnailOwner.Series,

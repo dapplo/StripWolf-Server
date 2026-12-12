@@ -7,7 +7,6 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using StripWolf.Server.Persistence.Repositories;
-using StripWolf.Server.IsbnLookup;
 using StripWolf.Server.Tests.Core;
 
 namespace StripWolf.Server.Tests.Server;
@@ -119,7 +118,7 @@ public class IsbnLookupServerTests
         server.Settings["StripWolf:IsbnLookup:RequestIntervalMilliseconds"] = "0";
         server.ExtraServices = services =>
         {
-            services.AddSingleton(new CatalogueTransport(fake));
+            services.AddSingleton(new StripWolf.Server.Catalogues.CatalogueTransport(fake));
         };
         return server;
     }

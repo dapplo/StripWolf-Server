@@ -62,6 +62,9 @@ public sealed class ImageService : IImageProcessor, IDisposable
     /// <summary>The settings in use.</summary>
     public ImageServiceOptions Options => _options;
 
+    /// <summary>Encoded images larger than this are refused</summary>
+    public long MaxSourceBytes => _options.MaxSourceBytes;
+
     /// <summary>
     /// Creates a cover thumbnail exactly like the StripWolf client: EXIF auto-orient, scaled with Lanczos3 to fit into
     /// <paramref name="maxWidth"/> × <paramref name="maxHeight"/> (keeping the aspect ratio, never upscaling), flattened on

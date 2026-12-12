@@ -1,0 +1,37 @@
+namespace StripWolf.Server.Files;
+
+/// <summary>The <see cref="IComicFiles"/> port over this adapter's archive, analysis, walking and hashing code</summary>
+public sealed class ComicFiles : IComicFiles
+{
+    public IBookArchive Open(string path, ArchiveLimits? limits = null, BookFormat? format = null) => BookArchive.Open(path, limits, format);
+
+    public BookAnalysis Analyze(string path, BookAnalysisOptions? options = null, CancellationToken cancellationToken = default) =>
+        BookAnalyzer.Analyze(path, options, cancellationToken);
+
+    public ComicInfo? ReadMetadata(IBookArchive archive, BookAnalysisOptions? options = null) => BookAnalyzer.ReadMetadata(archive, options);
+
+    public DetectedBookFormat? DetectFormat(string path) => BookFormatDetector.Detect(path);
+
+    public string? SniffMediaType(ReadOnlySpan<byte> header) => PageMediaTypes.Sniff(header);
+
+    public int SniffHeaderSize => PageMediaTypes.SniffHeaderSize;
+
+    public string ComputeHash(string path, CancellationToken cancellationToken = default) => FileHasher.ComputeXxh128(path, cancellationToken);
+
+    public Task<string> ComputeHashAsync(string path, CancellationToken cancellationToken = default) => FileHasher.ComputeXxh128Async(path, cancellationToken);
+
+    public LibraryScan Scan(string root, LibraryWalkerOptions options, CancellationToken cancellationToken = default) =>
+        LibraryWalker.Scan(root, options, cancellationToken);
+
+    public LibraryScan ScanFolder(string root, string folder, bool recursive, LibraryWalkerOptions options, CancellationToken cancellationToken = default) =>
+        LibraryWalker.ScanFolder(root, folder, recursive, options, cancellationToken);
+
+    public IReadOnlyList<ScannedArtwork>? ListArtwork(string directory, string root) => LibraryWalker.ListArtwork(directory, root);
+
+    public RepackResult Repack(IBookArchive archive, IReadOnlyList<RepackPage> pages, Stream output, RepackOptions options, Action<int>? progress,
+        CancellationToken cancellationToken = default) => CbzRepacker.Repack(archive, pages, output, options, progress, cancellationToken);
+
+    public byte[] WriteComicInfo(ComicInfo info) => ComicInfoWriter.Write(info);
+
+    public ComicInfo ToComicInfo(EpubMetadata metadata) => EpubReader.ToComicInfo(metadata);
+}

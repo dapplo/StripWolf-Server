@@ -24,7 +24,7 @@ public sealed class IdleTrimmerTests : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         _db = await TestDatabase.CreateAsync();
-        _archives = new ArchiveCache(new StripWolfOptions(), NullLogger<ArchiveCache>.Instance);
+        _archives = new ArchiveCache(new StripWolf.Server.Files.ComicFiles(), new StripWolfOptions(), NullLogger<ArchiveCache>.Instance);
         _images = new ImageService();
     }
 

@@ -6,6 +6,9 @@ namespace StripWolf.Server.Application.Imaging;
 /// <summary>Port: see the adapter <c>ImageService</c></summary>
 public interface IImageProcessor
 {
+    /// <summary>Encoded images larger than this are refused (also the limit for reading a page into memory)</summary>
+    long MaxSourceBytes { get; }
+
 
     /// <summary>
     /// Creates a cover thumbnail exactly like the StripWolf client: EXIF auto-orient, scaled with Lanczos3 to fit into

@@ -1,4 +1,3 @@
-using StripWolf.Server.Application.Imaging;
 
 namespace StripWolf.Server.Application.Ocr;
 

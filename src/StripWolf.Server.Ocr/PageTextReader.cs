@@ -27,13 +27,13 @@ namespace StripWolf.Server.Ocr;
 /// per instance (the background service has one).
 /// </para>
 /// </summary>
-public sealed class PageTextReader : IDisposable
+public sealed class PageTextReader : ITextReader
 {
     /// <summary>
     /// The default longer side of the page as the detection model sees it (multiples of 32); smaller pages stay as they are. The
     /// working memory of the detection grows with its square (docs/ocr.md, "Memory")
     /// </summary>
-    public const int MaxDetectionSide = 1280;
+    public const int MaxDetectionSide = ITextRecognition.MaxDetectionSide;
 
     /// <summary>Lines whose characters are less likely than this on average are dropped</summary>
     internal const float TextScore = 0.5f;
