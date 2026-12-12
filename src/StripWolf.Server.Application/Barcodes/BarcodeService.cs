@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using StripWolf.Server.Application.IsbnLookup;
 
 namespace StripWolf.Server.Application.Barcodes;
 
@@ -72,13 +73,14 @@ public sealed class BarcodeService(
         var progress = current ?? progressTracker.Start(libraryId, ScanKinds.Barcodes, 1, ScanPhases.Analyzing);
         progress.BarcodesStarted(pending.Count);
         logger.LogInformation("Reading the barcodes of {Count} books of library {Library}", pending.Count, library.Name);
+        var lookupBatch = new IsbnLookupBatch();
         var watch = Stopwatch.StartNew();
         int done = 0, found = 0;
         try
         {
             foreach (var bookId in pending)
             {
-                if (queue.HasWaitingAbove || !await WaitForConversionsAsync(cancellationToken))
+                if (queue.HasWaitingAboveSearch || !await WaitForConversionsAsync(cancellationToken))
                 {
                     logger.LogInformation("Reading barcodes of library {Library} paused after {Done} books: other work is queued", library.Name, done);
                     Yield(libraryId);
@@ -95,6 +97,11 @@ public sealed class BarcodeService(
                 if (isbn)
                 {
                     found++;
+                    if (library.LookupIsbnMetadata && lookupBatch.Found(clock))
+                    {
+                        // the ISBNs found so far are looked up now; this search gives way to the lookup and resumes after it
+                        queue.Enqueue(new LookupIsbnTask(libraryId));
+                    }
                 }
                 progress.BarcodeDone(isbn);
             }
@@ -203,7 +210,7 @@ public sealed class BarcodeService(
     {
         while (conversions.QueueCounts() is not (0, false))
         {
-            if (queue.HasWaitingAbove)
+            if (queue.HasWaitingAboveSearch)
             {
                 return false;
             }
@@ -221,7 +228,7 @@ public sealed class BarcodeService(
         var start = clock.GetTimestamp();
         while (activity.IsInteractive && clock.GetElapsedTime(start) < MaxReaderPause)
         {
-            if (queue.HasWaitingAbove)
+            if (queue.HasWaitingAboveSearch)
             {
                 return false;
             }
@@ -229,6 +236,6 @@ public sealed class BarcodeService(
             await Task.Delay(wait < TimeSpan.FromMilliseconds(50) ? TimeSpan.FromMilliseconds(50) : wait > TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : wait,
                 clock, cancellationToken);
         }
-        return !queue.HasWaitingAbove;
+        return !queue.HasWaitingAboveSearch;
     }
 }

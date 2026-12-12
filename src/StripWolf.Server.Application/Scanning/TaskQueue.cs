@@ -10,6 +10,12 @@ public abstract record ServerTask
 
     /// <summary>Runs only when no normal or low-priority task waits (reading barcodes); such a task gives way when one is queued</summary>
     public virtual bool Lowest => false;
+
+    /// <summary>
+    /// The ISBN lookup: a lowest task that goes ahead of the other lowest ones (it is network only and cheap per book, and the barcode
+    /// and OCR searches can take hours; their ISBNs should not wait for them to end)
+    /// </summary>
+    public virtual bool AheadOfLowest => false;
 }
 
 /// <summary>Scan a library folder (deep: re-analyze every book)</summary>
@@ -113,6 +119,8 @@ public sealed record LookupIsbnTask(string LibraryId) : ServerTask
     public override string Key => "isbn-lookup:" + LibraryId;
 
     public override bool Lowest => true;
+
+    public override bool AheadOfLowest => true;
 }
 
 /// <summary>Daily database maintenance (change log pruning, SQLite optimize)</summary>
@@ -163,6 +171,21 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger)
             lock (_lock)
             {
                 return _normal.Count + _low.Count > 0;
+            }
+        }
+    }
+
+    /// <summary>
+    /// For the barcode and OCR searches: <see cref="HasWaitingAbove"/>, or an ISBN lookup waits (it goes ahead of them, so the ISBNs
+    /// they found are looked up without waiting for the whole search)
+    /// </summary>
+    public bool HasWaitingAboveSearch
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _normal.Count + _low.Count > 0 || _lowest.Any(t => t.AheadOfLowest);
             }
         }
     }
@@ -228,7 +251,27 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger)
                 return false;
             }
             _queuedKeys.Add(task.Key);
-            (task.Lowest ? _lowest : task.LowPriority ? _low : _normal).AddLast(task);
+            if (task.AheadOfLowest)
+            {
+                // after the other lookups, before the barcode and OCR searches
+                var before = _lowest.First;
+                while (before is not null && before.Value.AheadOfLowest)
+                {
+                    before = before.Next;
+                }
+                if (before is null)
+                {
+                    _lowest.AddLast(task);
+                }
+                else
+                {
+                    _lowest.AddBefore(before, task);
+                }
+            }
+            else
+            {
+                (task.Lowest ? _lowest : task.LowPriority ? _low : _normal).AddLast(task);
+            }
             if (_idle.Task.IsCompleted)
             {
                 _idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
