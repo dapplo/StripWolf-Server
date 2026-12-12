@@ -817,8 +817,8 @@ step('account', async (state) => {
 });
 
 /** Reads the pairing QR code the page shows (SVG path) and decodes it */
-async function readPairingQr(page) {
-  const svg = page.getByTestId('pairing-qr');
+async function readPairingQr(page, testId = 'pairing-qr') {
+  const svg = page.getByTestId(testId);
   await svg.waitFor();
   const size = Number(await svg.getAttribute('data-modules'));
   const d = await svg.locator('path').getAttribute('d');
@@ -898,6 +898,97 @@ step('pairing', async (state) => {
   await row.waitFor({ state: 'detached' });
   const revoked = await fetch(`${base}/api/v2/users/me`, { headers: { 'X-API-Key': result.apiKey } });
   assert.equal(revoked.status, 401);
+});
+
+step('browser-sign-in-code', async (state) => {
+  // a signed-in user signs in a tablet (no app, plain http on a host name, as a NAS at home) with a QR code, and a phone with the
+  // short code; "Sign out everywhere" ends both
+  const page = state.page;
+  const url = new URL(base);
+  url.hostname = 'stripwolf.test';
+  const insecureBase = url.toString().replace(/\/$/, '');
+  await page.goto('/account');
+  const panel = page.getByTestId('sign-in-panel');
+  await panel.getByRole('heading', { name: 'Sign in on another device' }).waitFor();
+  assert.equal(await page.inputValue('#signin-url'), base);
+  await page.fill('#signin-url', insecureBase);
+  await panel.getByTestId('warning-PLAIN_HTTP').waitFor();
+  await page.fill('#signin-device', 'E2E tablet');
+  const [created] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/stripwolf/v1/pairing') && r.request().method() === 'POST'),
+    panel.getByTestId('show-sign-in-qr').click(),
+  ]);
+  assert.equal(created.status(), 201);
+  const pairing = await created.json();
+  assert.equal(pairing.purpose, 'browser');
+  // the QR code is a web link to this server's /code page, with the one-time code in the fragment
+  const decoded = await readPairingQr(page, 'sign-in-qr');
+  assert.equal(decoded.text, `${insecureBase}/code#${pairing.code}`);
+  assert.equal((await panel.getByTestId('short-code').textContent()).trim(), pairing.shortCode);
+  await panel.getByText(`Or open ${insecureBase}/code there and type:`).waitFor();
+  await panel.getByTestId('pairing-code').scrollIntoViewIfNeeded();
+  await shot(page, 'sign-in-code');
+
+  // the tablet opens the link: the code never reaches the server (fragment) and leaves the address bar at once
+  const tablet = await newPage(state.browser, 'tablet', { width: 820, height: 1180 }, { baseURL: insecureBase });
+  const requested = [];
+  tablet.on('request', (r) => requested.push(r.url()));
+  await tablet.goto(decoded.text);
+  await tablet.getByTestId('code-from-qr').waitFor();
+  assert.equal(new URL(tablet.url()).hash, '');
+  assert.ok(requested.every((u) => !u.includes(pairing.code)), 'the code was sent in a URL');
+  assert.equal(await tablet.evaluate(() => window.isSecureContext), false);
+  await shot(tablet, 'sign-in-code-tablet');
+  const [signedIn] = await Promise.all([
+    tablet.waitForResponse((r) => r.url().endsWith('/api/stripwolf/v1/pairing/sign-in')),
+    tablet.getByRole('button', { name: 'Sign in' }).click(),
+  ]);
+  assert.equal(signedIn.status(), 200);
+  await tablet.waitForURL((u) => !u.pathname.endsWith('/code'));
+  await tablet.locator('#main h1').first().waitFor();
+  const cookie = (await tablet.context().cookies()).find((c) => c.name === 'stripwolf_session');
+  assert.ok(cookie && cookie.httpOnly && cookie.expires > Date.now() / 1000 + 86400, 'persistent HttpOnly session cookie');
+  await shot(tablet, 'sign-in-code-tablet-home');
+
+  // the account page notices
+  await panel.getByTestId('pairing-connected').getByText('Signed in on E2E tablet').waitFor({ timeout: 10000 });
+  await panel.getByTestId('pairing-connected').scrollIntoViewIfNeeded();
+  await shot(page, 'sign-in-code-done');
+
+  // a used QR link is refused and the page offers typing the code instead
+  const reused = await newPage(state.browser, 'reused', { width: 820, height: 1180 }, { baseURL: insecureBase });
+  const undo = allow(400, /^\/api\/stripwolf\/v1\/pairing\/sign-in$/);
+  await reused.goto(decoded.text);
+  await reused.getByRole('button', { name: 'Sign in' }).click();
+  await reused.getByRole('alert').getByText(/already used or has expired/).waitFor();
+  await reused.locator('#code-short').waitFor();
+  undo();
+  await reused.context().close();
+
+  // the phone types the short code on the page linked from the sign-in page
+  await panel.getByTestId('show-sign-in-qr').click();
+  const shortCode = (await panel.getByTestId('short-code').textContent()).trim();
+  const phone = await newPage(state.browser, 'phone', { width: 390, height: 844 }, { baseURL: insecureBase });
+  await phone.goto('/login');
+  await phone.getByTestId('sign-in-with-code').click();
+  await phone.waitForURL('**/code');
+  await phone.fill('#code-short', shortCode.toLowerCase().replace('-', ' '));
+  await shot(phone, 'sign-in-code-phone');
+  await assertNoOverflow(phone, 'sign-in-code-phone');
+  await phone.getByRole('button', { name: 'Sign in' }).click();
+  await phone.waitForURL((u) => !u.pathname.endsWith('/code'));
+  await phone.locator('#main h1').first().waitFor();
+
+  // "Sign out everywhere" ends every session, the tablet's and the phone's too
+  await page.getByTestId('sign-out-everywhere').getByRole('button', { name: 'Sign out everywhere' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign out everywhere' }).click();
+  await page.waitForURL('**/login**');
+  for (const device of [tablet, phone]) {
+    await device.reload();
+    await device.waitForURL('**/login**');
+    await device.context().close();
+  }
+  await signIn(page, admin);
 });
 
 step('restricted-user', async (state) => {

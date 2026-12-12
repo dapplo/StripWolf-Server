@@ -37,6 +37,8 @@
 
 <PairingPanel OnConnected="LoadKeysAsync" />
 
+<PairingPanel Browser="true" />
+
 <section class="panel" aria-labelledby="keys-head">
     <h2 id="keys-head">@Text.ApiKeys</h2>
     <p class="muted">@Text.ApiKeysIntro</p>
@@ -88,6 +90,17 @@
     }
 </section>
 
+<section class="panel" aria-labelledby="everywhere-head" data-testid="sign-out-everywhere">
+    <h2 id="everywhere-head">@Text.SignOutEverywhere</h2>
+    <p class="muted">@Text.SignOutEverywhereIntro</p>
+    <button type="button" class="btn danger" @onclick="() => _confirmEverywhere = true"><Icon Name="logout" /> @Text.SignOutEverywhere</button>
+</section>
+
+@if (_confirmEverywhere)
+{
+    <ConfirmDialog Title="@Text.SignOutEverywhere" ConfirmLabel="@Text.SignOutEverywhere" Message="@Text.SignOutEverywhereConfirm" OnCancel="() => _confirmEverywhere = false" OnConfirm="SignOutEverywhereAsync" />
+}
+
 @if (_deleting is { } deleting)
 {
     <ConfirmDialog Message="@deleting.Comment" OnCancel="() => _deleting = null" OnConfirm="DeleteKeyAsync" />
@@ -101,6 +114,16 @@
     private string _comment = "";
     private string? _newKey;
     private ApiKeyDto? _deleting;
+    private bool _confirmEverywhere;
+
+    private async Task SignOutEverywhereAsync()
+    {
+        _confirmEverywhere = false;
+        if (await TryAsync(() => Api.LogoutEverywhereAsync(Token)))
+        {
+            await Session.SignOutAsync(ended: true);
+        }
+    }
 
     protected override Task OnInitializedAsync() => LoadKeysAsync();
 

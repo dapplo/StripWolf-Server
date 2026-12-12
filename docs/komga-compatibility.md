@@ -248,7 +248,7 @@ Deliberate differences:
 | `POST libraries/{id}/books` (multipart) | `UploadService.UploadDirectAsync` | done (`UPLOAD` role; `BOOK_REPLACE` too with `replacesBookId`) |
 | `GET libraries/{id}/folders` | `LibraryFoldersDto`, `UploadRepository.ListSeriesFoldersAsync` | done (`UPLOAD` role) |
 | `GET ignored`, `GET ignored/summary`, `POST`/`DELETE ignored/{id}/include`, `POST`/`DELETE books/{id}/ignore` | `IgnoredFileDto`, `IgnoredSummaryDto`, `IgnoredFileRepository` | done (admins) |
-| `POST pairing`, `GET`/`DELETE pairing/{id}`, `POST pairing/redeem` (anonymous) | `PairingDto`, `PairingStatusDto`, `PairingResultDto`, `PairingRepository`, host `PairingCodes`, `ShortCodeGuard` | done |
+| `POST pairing`, `GET`/`DELETE pairing/{id}`, `POST pairing/redeem` and `POST pairing/sign-in` (both anonymous) | `PairingDto`, `PairingStatusDto`, `PairingResultDto`, `PairingSignInDto`, `PairingRepository`, host `PairingCodes`, `ShortCodeGuard` | done (`purpose` `app` or `browser`) |
 | `GET conversions`, `POST conversions/{bookId}` | `ConversionOverviewDto`, `ConversionService.GetOverviewAsync`, `ConvertNowAsync` | done (admins) |
 | `GET tasks/progress` | `TasksProgressDto`, `ScanProgressDto`, `LibraryCountsDto`, host `ScanProgressTracker` | done (admins; also the event `StripWolfScanProgress`; per scan the ignored books and the conversions queued after it, with `?libraries=true` each library's conversion and ignored-file counts) |
 | `GET books/{id}/file`, `DELETE books/{id}` | `BookFileStateDto`, `UploadRepository.GetFileStateAsync`, `DeleteBookAsync` | done |

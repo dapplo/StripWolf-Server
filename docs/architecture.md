@@ -128,10 +128,16 @@ and recorded with `book.converted_from_book_id` and the source's file state (`co
   address; wrong short codes are also limited server-wide (20 per 10 minutes, then only the QR code works). The QR code holds no
   long-lived secret. The address in it is the request's choice (validated), else `PublicUrl`, else the browser's origin (Host
   header and the scheme after forwarded-headers handling); Host is used for nothing else.
+  The same codes **sign in a browser on another device** (a tablet without the app): a pairing made with `purpose: "browser"`
+  holds the link `<address>/code#<code>` (the code in the fragment, which browsers never send, so it is in no server or proxy
+  log), and `POST pairing/sign-in` redeems it for an ordinary session cookie of the user instead of an API key, with the same
+  attempt limits. Browser codes are hashed under another HMAC label than app codes, so neither endpoint ever accepts the other's
+  codes (no schema change). `sign-in` also needs `X-Requested-With: XMLHttpRequest` (no login CSRF). The session ends like any
+  other: sign-out on that device, "Sign out everywhere" on the account page, or a password change.
 - **OIDC** will be added later as a fourth scheme; nothing else should assume passwords exist.
 - **Brute force**: failed logins are rate limited per client address (IPv6 per /64) and per account, in memory and bounded: 5 free attempts, then an exponential delay (at most 15 minutes per address, 1 minute per account). A blocked client gets 429 with `Retry-After` and its credentials are not checked. Unknown emails cost the same PBKDF2 work as wrong passwords.
 - **CSRF**: cookie-authenticated unsafe methods must carry the header `X-Requested-With: XMLHttpRequest`; API-key and Basic requests are not affected.
-- **Public endpoints** (everything else needs an authenticated user): `/health`, `/alive`, the static client files, `GET /api/v1/claim`, `POST /api/v1/claim` (only while no user exists), `POST /api/stripwolf/v1/pairing/redeem` (a one-time pairing code; rate limited, see "Pairing" above).
+- **Public endpoints** (everything else needs an authenticated user): `/health`, `/alive`, the static client files, `GET /api/v1/claim`, `POST /api/v1/claim` (only while no user exists), `POST /api/stripwolf/v1/pairing/redeem` and `POST /api/stripwolf/v1/pairing/sign-in` (a one-time pairing code; rate limited, see "Pairing" above).
 - **Headers**: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy: same-origin` (only over HTTPS or to localhost/loopback, where browsers honour it), and a Content-Security-Policy that allows only same-origin scripts (plus `wasm-unsafe-eval` for Blazor), images from `self`/`blob:`/`data:`.
 - **Untrusted input**: library roots are canonicalized; a book path must stay under its library root; archive entry names are never used as file-system paths; entry counts, entry sizes and image dimensions are bounded. Uploaded file and series names are reduced to one sanitized path component (`Core/Library/FileNameSanitizer.cs`); the stored extension comes from the detected content, never from the client.
 
@@ -566,7 +572,7 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   - `ignored`, `ignored/summary`, `ignored/{id}/include`, `books/{id}/ignore` (admins): the ignored files list and per-file overrides.
   - `conversions`, `conversions/{bookId}` (admins): the conversion queue, failures, "convert now" and "retry".
   - `tasks/progress` (admins): the progress of library scans and analyses (also pushed as the event `StripWolfScanProgress`), with the conversions and ignored books per scan and, on request, per library.
-  - `pairing`, `pairing/{id}`, `pairing/redeem`: connecting the StripWolf app with a QR code or short code.
+  - `pairing`, `pairing/{id}`, `pairing/redeem`, `pairing/sign-in`: connecting the StripWolf app, or signing in a browser on another device, with a QR code or short code.
   - Wire formats and examples: `docs/stripwolf-api.md`.
 - **Server-sent events**: `GET /sse/v1/events` (Komga's), see "Live updates".
 - **OPDS**: later.
