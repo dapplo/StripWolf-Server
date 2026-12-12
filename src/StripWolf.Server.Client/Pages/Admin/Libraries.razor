@@ -155,9 +155,18 @@
     private bool _reloading;
     private bool _reloadAgain;
     private DateTime _lastLoad;
+    private DateTime _lastStats;
+    /// <summary>A scan or a back-cover read ended: the next load takes the library totals too, however recent they are</summary>
+    private bool _statsDue = true;
 
     /// <summary>The counts are refreshed at most this often while conversions go on</summary>
     private static readonly TimeSpan CountsInterval = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// The library totals (one pass over every book) are loaded again at most this often while a scan or conversions run; each end
+    /// loads them at once
+    /// </summary>
+    private static readonly TimeSpan StatsInterval = TimeSpan.FromSeconds(30);
 
     protected override async Task OnInitializedAsync()
     {
@@ -173,11 +182,20 @@
         _ = RefreshWhileConvertingAsync();
     }
 
-    /// <summary>Loads the progress with the library counts, and the library statistics</summary>
+    /// <summary>
+    /// Loads the progress with the library counts, and the library statistics when they are due (a scan ended, or
+    /// <see cref="StatsInterval"/> passed): the totals are the expensive part, the progress is cheap
+    /// </summary>
     private async Task LoadAsync()
     {
         _lastLoad = DateTime.UtcNow;
-        var stats = LoadStatsAsync();
+        Task<List<LibraryStatsDto>?>? stats = null;
+        if (_statsDue || _lastLoad - _lastStats >= StatsInterval)
+        {
+            _statsDue = false;
+            _lastStats = _lastLoad;
+            stats = LoadStatsAsync();
+        }
         _loading = true;
         TasksProgressDto? loaded;
         try
@@ -201,7 +219,7 @@
             _conversions = Text.ConversionsPending(loaded.ConversionsWaiting, loaded.ConversionRunning);
             _counts = (loaded.Libraries ?? []).ToDictionary(counts => counts.LibraryId, StringComparer.Ordinal);
         }
-        if (await stats is { } loadedStats && !IsDisposed)
+        if (stats is not null && await stats is { } loadedStats && !IsDisposed)
         {
             _stats = loadedStats.ToDictionary(s => s.LibraryId, StringComparer.Ordinal);
         }
@@ -241,6 +259,13 @@
         {
             // the page closed
         }
+    }
+
+    /// <summary>Loads everything, the library totals included (a scan ended, or a library was changed)</summary>
+    private Task ReloadAllAsync()
+    {
+        _statsDue = true;
+        return ReloadAsync();
     }
 
     private async Task ReloadAsync()
@@ -307,6 +332,10 @@
                 }
             }
         }
+        if (ended)
+        {
+            _statsDue = true;
+        }
         if (!_loading && (ended || (converting && DateTime.UtcNow - _lastLoad >= CountsInterval)))
         {
             _ = InvokeAsync(ReloadAsync);
@@ -327,7 +356,7 @@
         {
             // without the live stream the progress shows what it was when the task started
             await Task.Delay(500);
-            await ReloadAsync();
+            await ReloadAllAsync();
         }
     }
 
@@ -335,7 +364,7 @@
     private async Task SavedAsync()
     {
         await Session.ReloadLibrariesAsync();
-        await ReloadAsync();
+        await ReloadAllAsync();
     }
 
     private async Task DeleteAsync()

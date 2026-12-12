@@ -213,6 +213,39 @@ public sealed class BackgroundPriorityTests
         Assert.True(activity.IsInteractive);
     }
 
+    [Theory]
+    [InlineData("/api/stripwolf/v1/tasks/progress")]
+    [InlineData("/api/stripwolf/v1/libraries/stats")]
+    [InlineData("/api/stripwolf/v1/conversions")]
+    [InlineData("/api/stripwolf/v1/books/0A/conversion")]
+    [InlineData("/api/stripwolf/v1/pairing/0P")]
+    public async Task Watching_a_scan_does_not_slow_it_down(string path)
+    {
+        var clock = new ManualClock();
+        var activity = Activity(clock);
+        bool? interactive = null;
+        var middleware = new ActivityMiddleware(_ =>
+        {
+            interactive = activity.IsInteractive;
+            return Task.CompletedTask;
+        }, activity);
+
+        // the libraries page polls these while a scan runs, without the refresh header (or from another client)
+        await middleware.InvokeAsync(new DefaultHttpContext { Request = { Method = "GET", Path = path, QueryString = new("?libraries=true") } });
+        Assert.False(interactive);
+        Assert.False(activity.IsInteractive);
+        Assert.True(activity.HasPending);
+        Assert.Equal(4, new BackgroundThrottle(activity, clock, 4).Allowed);
+    }
+
+    [Theory]
+    [InlineData("/api/stripwolf/v1/libraries")]
+    [InlineData("/api/stripwolf/v1/books/0A/pages")]
+    [InlineData("/api/stripwolf/v1/conversions/x")]
+    [InlineData("/api/v1/libraries/stats")]
+    [InlineData("/api/stripwolf/v1/pairing")]
+    public void Only_the_monitoring_reads_are_exempt(string path) => Assert.False(ActivityMiddleware.IsMonitoring(path));
+
     [Fact]
     public async Task A_scan_uses_every_worker_while_nobody_reads()
     {
