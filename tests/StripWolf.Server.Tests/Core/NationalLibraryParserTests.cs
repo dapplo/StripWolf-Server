@@ -12,6 +12,32 @@ public class NationalLibraryParserTests
 {
     public const string FrenchIsbn = "9782302075467";
     public const string EnglishIsbn = "9781607066019";
+    public const string DutchIsbn = "9789002268502";
+
+    /// <summary>
+    /// A KB SPARQL answer (application/sparql-results+json) shaped like the real one: one row per author, the record matched by its
+    /// ISBN-10, imprint as "place : publisher. year"
+    /// </summary>
+    public static string KbAnswer() => """
+        { "head": { "vars": ["book", "isbn", "title", "author", "year", "issued", "language", "publication", "description", "series", "position"] },
+          "results": { "bindings": [
+            { "book": { "type": "uri", "value": "http://data.bibliotheken.nl/id/nbt/p123456789" },
+              "isbn": { "type": "literal", "value": "9002268505" },
+              "title": { "type": "literal", "value": "De gezanten van Ghana" },
+              "author": { "type": "literal", "value": "Vandersteen, Willy (1913-1990)" },
+              "year": { "type": "literal", "value": "2019" },
+              "language": { "type": "literal", "value": "nl" },
+              "publication": { "type": "literal", "value": "Antwerpen : Standaard Uitgeverij. 2019" },
+              "description": { "type": "literal", "value": "Suske en Wiske reizen naar Ghana." },
+              "series": { "type": "literal", "value": "Suske en Wiske" },
+              "position": { "type": "literal", "value": "350" } },
+            { "book": { "type": "uri", "value": "http://data.bibliotheken.nl/id/nbt/p123456789" },
+              "isbn": { "type": "literal", "value": "9002268505" },
+              "title": { "type": "literal", "value": "De gezanten van Ghana" },
+              "author": { "type": "literal", "value": "Geerts, Paul" },
+              "publication": { "type": "literal", "value": "Antwerpen : Standaard Uitgeverij. 2019" } }
+          ] } }
+        """;
 
     /// <summary>A BnF SRU answer (UNIMARC in marcXchange) for an album catalogued with its series in 461 and 225</summary>
     public static string BnfAnswer(string isbn = FrenchIsbn) => $"""
@@ -173,13 +199,70 @@ public class NationalLibraryParserTests
         Assert.Equal("https://lccn.loc.gov/2012277012", record.Url);
     }
 
+    [Fact]
+    public void Kb_record_gives_title_series_authors_publisher_and_link()
+    {
+        var record = KbSparqlParser.Parse(Utf8(KbAnswer()), DutchIsbn)!;
+        Assert.Equal(LookupSources.Kb, record.Source);
+        Assert.Equal("De gezanten van Ghana", record.Title);
+        Assert.Equal("Suske en Wiske", record.Series);
+        Assert.Equal("350", record.Number);
+        Assert.Equal("Standaard Uitgeverij", record.Publisher);
+        Assert.Equal(new DateOnly(2019, 1, 1), record.ReleaseDate);
+        Assert.Equal("nl", record.Language);
+        Assert.Equal("Suske en Wiske reizen naar Ghana.", record.Summary);
+        Assert.Equal([new BookRecordAuthor("Willy Vandersteen", "writer"), new BookRecordAuthor("Paul Geerts", "writer")], record.Authors);
+        Assert.Equal("https://data.bibliotheken.nl/id/nbt/p123456789", record.Url);
+    }
+
+    [Fact]
+    public void Kb_query_asks_both_isbn_forms_and_a_changed_format_is_unreadable()
+    {
+        Assert.Equal("9002268505", KbSparqlParser.Isbn10(DutchIsbn));
+        Assert.Null(KbSparqlParser.Isbn10("9791032500224"));
+        var query = KbSparqlParser.Query(DutchIsbn);
+        Assert.Contains("\"9789002268502\" \"9002268505\"", query);
+        Assert.Null(KbSparqlParser.Parse(Utf8("""{"head": {"vars": []}, "results": {"bindings": []}}"""), DutchIsbn));
+        Assert.Throws<System.Text.Json.JsonException>(() => KbSparqlParser.Parse(Utf8("""{"error": "no such endpoint"}"""), DutchIsbn));
+        Assert.Equal(("Fontein", new DateOnly(1980, 1, 1)), KbSparqlParser.Imprint("Baarn : Fontein. 1980"));
+        Assert.Equal(("Standaard", new DateOnly(2019, 1, 1)), KbSparqlParser.Imprint("Antwerpen : Standaard, c2019"));
+        Assert.Equal(("Kluwer Inc", (DateOnly?)null), KbSparqlParser.Imprint("Deventer : Kluwer Inc"));
+    }
+
+    [Fact]
+    public void An_sru_diagnostic_is_an_unreadable_answer_not_an_unknown_isbn()
+    {
+        const string xml = """
+            <searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"><numberOfRecords>0</numberOfRecords>
+              <diagnostics><diagnostic xmlns="http://www.loc.gov/zing/srw/diagnostic/"><uri>info:srw/diagnostic/1/16</uri><message>Unsupported index</message><details>num</details></diagnostic></diagnostics>
+            </searchRetrieveResponse>
+            """;
+        var exception = Assert.Throws<System.Xml.XmlException>(() => Marc21Parser.Parse(Utf8(xml), "9783958391017"));
+        Assert.Contains("Unsupported index", exception.Message);
+        Assert.Throws<System.Xml.XmlException>(() => UnimarcParser.Parse(Utf8(xml), FrenchIsbn));
+    }
+
+    [Fact]
+    public void Origins_name_the_catalogue_of_each_merged_value()
+    {
+        var dnb = new BookRecord { Source = LookupSources.Dnb, Title = "Jaina", Authors = [new BookRecordAuthor("Ange", "penciller")], Url = "https://d-nb.info/1" };
+        var google = new BookRecord { Source = LookupSources.GoogleBooks, Title = "Jaina!", Summary = "Text", Url = "https://books.google.com/x" };
+        var origins = BookRecordMerge.Origins([dnb, google]);
+        Assert.Equal("DNB", origins["title"]);
+        Assert.Equal("DNB", origins["authors"]);
+        Assert.Equal("GOOGLEBOOKS", origins["summary"]);
+        Assert.Equal("DNB+GOOGLEBOOKS", origins["links"]);
+        Assert.False(origins.ContainsKey("releaseDate"));
+    }
+
     [Theory]
     [InlineData("9783958391017", "DNB,OPENLIBRARY,GOOGLEBOOKS")]
     [InlineData(FrenchIsbn, "BNF,OPENLIBRARY,GOOGLEBOOKS")]
     [InlineData("9791032500224", "BNF,OPENLIBRARY,GOOGLEBOOKS")]
     [InlineData(EnglishIsbn, "LOC,OPENLIBRARY,GOOGLEBOOKS")]
     [InlineData("9780785190219", "LOC,OPENLIBRARY,GOOGLEBOOKS")]
-    [InlineData("9789024566211", "OPENLIBRARY,GOOGLEBOOKS")]
+    [InlineData("9789024566211", "KB,OPENLIBRARY,GOOGLEBOOKS")]
+    [InlineData(DutchIsbn, "KB,OPENLIBRARY,GOOGLEBOOKS")]
     [InlineData("9788804668237", "OPENLIBRARY,GOOGLEBOOKS")]
     public void Built_in_lists_by_registration_group(string isbn, string expected)
     {
@@ -199,7 +282,7 @@ public class NationalLibraryParserTests
         });
         Assert.Equal([LookupSources.Dnb], groups.For("9783958391017"));
         Assert.Equal([LookupSources.Dnb, LookupSources.OpenLibrary], groups.For("9789024566211"));
-        Assert.Empty(groups.For("9789461234565"));
+        Assert.Empty(groups.For("9789512345678"));
         Assert.Equal([LookupSources.GoogleBooks], groups.For("9788804668237"));
         Assert.Equal([LookupSources.Bnf, LookupSources.OpenLibrary, LookupSources.GoogleBooks], groups.For(FrenchIsbn));
         Assert.Equal(["9783", "97890"], new[] { "978-3", "97890" }.Select(IsbnSourceGroups.NormalizePrefix));

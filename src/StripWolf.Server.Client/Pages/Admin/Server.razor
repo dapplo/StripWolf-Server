@@ -16,11 +16,37 @@
             <dt>@Text.Libraries</dt><dd>@Session.Libraries.Count</dd>
         </dl>
     </section>
+    @if (_catalogues is { Count: > 0 })
+    {
+        <section class="panel" data-testid="isbn-catalogues">
+            <h2>@Text.OnlineCatalogues</h2>
+            <p class="muted small">@Text.OnlineCataloguesHint</p>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>@Text.Catalogue</th><th>@Text.IsbnPrefixes</th><th>@Text.Status</th><th>@Text.Answers</th><th>@Text.LastFound</th><th>@Text.LastProblem</th></tr></thead>
+                    <tbody>
+                        @foreach (var c in _catalogues)
+                        {
+                            <tr data-testid="@($"catalogue-{c.Source}")" class="@(c.Status is "FAILING" or "UNREADABLE" or "NOTHING_FOUND" ? "warn" : "")">
+                                <td>@Text.CatalogueName(c.Source)</td>
+                                <td class="small">@Text.IsbnPrefixList(c.Prefixes)</td>
+                                <td>@Text.CatalogueStatus(c.Status, c.BlockedUntil)</td>
+                                <td class="small">@Text.CatalogueAnswers(c)</td>
+                                <td class="small">@(c.LastFoundDate is { } found ? Text.DateAndTime(found.UtcDateTime) : "")</td>
+                                <td class="small">@(c.LastProblemDate is { } at ? Text.DateAndTime(at.UtcDateTime) + ": " + c.LastProblem : "")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
 </AdminOnly>
 
 @code {
     private ActuatorInfoDto? _info;
     private StripWolf.Server.Contracts.StripWolf.CapabilitiesDto? _caps;
+    private List<StripWolf.Server.Contracts.StripWolf.IsbnCatalogueDto>? _catalogues;
 
     protected override async Task OnInitializedAsync()
     {
@@ -36,6 +62,14 @@
         catch (Exception e) when (e is ApiException or HttpRequestException)
         {
             _caps = null;
+        }
+        try
+        {
+            _catalogues = await Api.IsbnCataloguesAsync(Token);
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _catalogues = null;
         }
     }
 }

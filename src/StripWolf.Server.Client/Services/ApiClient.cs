@@ -476,6 +476,22 @@ public sealed class ApiClient(HttpClient http)
         return (await response.Content.ReadFromJsonAsync(Sw.IsbnLookupResultDto, ct))!;
     }
 
+    /// <summary>The book's last ISBN lookup with the catalogue of each filled field (admins), or null when never looked up</summary>
+    public async Task<StripWolf.Server.Contracts.StripWolf.BookIsbnLookupDto?> BookIsbnLookupAsync(string bookId, CancellationToken ct = default)
+    {
+        using var response = await http.GetAsync($"api/stripwolf/v1/books/{Esc(bookId)}/isbn-lookup", ct);
+        if (response.StatusCode is HttpStatusCode.NoContent or HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+        await EnsureSuccessAsync(response, ct);
+        return await response.Content.ReadFromJsonAsync(Sw.BookIsbnLookupDto, ct);
+    }
+
+    /// <summary>How each online catalogue of the ISBN lookup has answered since the server started (admins)</summary>
+    public Task<List<StripWolf.Server.Contracts.StripWolf.IsbnCatalogueDto>> IsbnCataloguesAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/isbn-lookup/catalogues", Sw.ListIsbnCatalogueDto, ct);
+
     public Task IgnoreBookAsync(string bookId) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/books/{Esc(bookId)}/ignore");
 
     /// <summary>The original file of a book (admins also reach ignored files)</summary>

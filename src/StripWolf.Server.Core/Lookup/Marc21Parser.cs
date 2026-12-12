@@ -30,6 +30,7 @@ public static class Marc21Parser
         var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, IgnoreComments = true, MaxCharactersInDocument = 20_000_000 };
         using var reader = XmlReader.Create(xml, settings);
         var document = XDocument.Load(reader);
+        SruDiagnostics.ThrowIfAny(document);
         var records = document.Descendants(Marc + "record").ToList();
         if (records.Count == 0)
         {

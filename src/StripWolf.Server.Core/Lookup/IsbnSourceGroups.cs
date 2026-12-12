@@ -15,6 +15,9 @@ public sealed class IsbnSourceGroups
         // French-speaking countries (France, Belgium, Switzerland, Canada) and France's second range
         ["9782"] = [LookupSources.Bnf, LookupSources.OpenLibrary, LookupSources.GoogleBooks],
         ["97910"] = [LookupSources.Bnf, LookupSources.OpenLibrary, LookupSources.GoogleBooks],
+        // Dutch-speaking (the Netherlands and Flanders)
+        ["97890"] = [LookupSources.Kb, LookupSources.OpenLibrary, LookupSources.GoogleBooks],
+        ["97894"] = [LookupSources.Kb, LookupSources.OpenLibrary, LookupSources.GoogleBooks],
         // English-speaking countries and the US' second range
         ["9780"] = [LookupSources.Loc, LookupSources.OpenLibrary, LookupSources.GoogleBooks],
         ["9781"] = [LookupSources.Loc, LookupSources.OpenLibrary, LookupSources.GoogleBooks],
@@ -57,6 +60,18 @@ public sealed class IsbnSourceGroups
             }
         }
         return _fallback;
+    }
+
+    /// <summary>The prefixes whose lists hold <paramref name="source"/> ("978-3", "979-10"), and "*" when the fallback list holds it</summary>
+    public IReadOnlyList<string> PrefixesOf(string source)
+    {
+        var prefixes = _groups.Where(g => g.Value.Contains(source)).Select(g => g.Key).Order(StringComparer.Ordinal)
+            .Select(p => p.Length > 3 ? p[..3] + "-" + p[3..] : p).ToList();
+        if (_fallback.Contains(source))
+        {
+            prefixes.Add("*");
+        }
+        return prefixes;
     }
 
     /// <summary>Every catalogue that any group or the fallback asks</summary>

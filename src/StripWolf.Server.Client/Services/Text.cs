@@ -424,9 +424,9 @@ public static class Text
     public const string ImportBarcodeIsbn = "ISBN from the barcode on the back cover";
     public const string ImportBarcodeIsbnHint = "Books without an ISBN in their ComicInfo.xml get the one printed as a barcode on their last page. Runs in the background after scans and conversions, one book at a time.";
     public const string LookupIsbnMetadata = "Fill in book details by ISBN (online)";
-    public const string LookupIsbnMetadataHint = "Books with an ISBN get their empty details (title, summary, number, date, authors, the series' publisher and language) from the national library of the ISBN's country (Germany, France, the US), Open Library and Google Books. Sends only the ISBNs; details from ComicInfo.xml and your edits always win. Runs in the background.";
+    public const string LookupIsbnMetadataHint = "Books with an ISBN get their empty details (title, summary, number, date, authors, the series' publisher and language) from the national library of the ISBN's country (Germany, France, the Netherlands, the US), Open Library and Google Books. Sends only the ISBNs; details from ComicInfo.xml and your edits always win. Runs in the background.";
     public const string LookupIsbn = "Fill in by ISBN";
-    public const string LookupIsbnHint = "Fill the empty details of this book by its ISBN from the national library of its country (Germany, France, the US), Open Library and Google Books. Details that are already there stay.";
+    public const string LookupIsbnHint = "Fill the empty details of this book by its ISBN from the national library of its country (Germany, France, the Netherlands, the US), Open Library and Google Books. Details that are already there stay.";
 
     /// <summary>The toast after looking up one book by its ISBN</summary>
     public static string IsbnLookupResult(string? result, IReadOnlyList<string> fields) => result switch
@@ -435,8 +435,72 @@ public static class Text
         "APPLIED" => "Found, but every detail it knows is already filled in",
         "NONE" => "No catalogue knows this ISBN",
         "FAILED" => "A catalogue could not be reached; it is tried again later",
+        "PARTIAL" when fields.Count > 0 => "Filled in: " + string.Join(", ", fields.Select(IsbnLookupField)) + ". A catalogue could not be reached; it is tried again later",
+        "PARTIAL" => "Found, but every detail it knows is already filled in. A catalogue could not be reached; it is tried again later",
         _ => "This book has no ISBN",
     };
+
+    public const string FromCatalogues = "From catalogues";
+    public const string FromCataloguesHint = "Which online catalogue each detail came from, by the book's ISBN";
+
+    /// <summary>"Title, summary: Google Books · Authors: Deutsche Nationalbibliothek (2026-12-12)"</summary>
+    public static string IsbnLookupOrigin(StripWolf.Server.Contracts.StripWolf.BookIsbnLookupDto lookup)
+    {
+        var groups = lookup.Fields.Where(f => f.Field != "links")
+            .GroupBy(f => f.Sources.Count == 0 ? "" : string.Join(" + ", f.Sources.Select(CatalogueName)))
+            .Select(g => (g.Key.Length == 0 ? "" : g.Key + ": ") + Capitalized(string.Join(", ", g.Select(f => IsbnLookupField(f.Field)))))
+            .ToList();
+        var text = lookup.Result switch
+        {
+            "NONE" => "No catalogue knows this ISBN",
+            "FAILED" => "A catalogue could not be reached; tried again later",
+            _ when groups.Count == 0 => "Nothing filled in (the details were already there)",
+            _ => string.Join(" · ", groups),
+        };
+        if (lookup.Result == "PARTIAL")
+        {
+            text += " · a catalogue could not be reached; tried again later";
+        }
+        return text + " (" + Date(lookup.LookedUpDate) + ")";
+    }
+
+    private static string Capitalized(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
+
+    /// <summary>The name of an online catalogue of the ISBN lookup</summary>
+    public static string CatalogueName(string source) => source switch
+    {
+        "DNB" => "Deutsche Nationalbibliothek",
+        "BNF" => "Bibliothèque nationale de France",
+        "KB" => "KB (Netherlands)",
+        "LOC" => "Library of Congress",
+        "OPENLIBRARY" => "Open Library",
+        "GOOGLEBOOKS" => "Google Books",
+        _ => source,
+    };
+
+    public const string OnlineCatalogues = "Online catalogues (ISBN lookup)";
+    public const string OnlineCataloguesHint = "How each catalogue has answered since the server started. A catalogue that keeps failing or gives unreadable answers may have changed its interface: see docs/isbn-lookup.md.";
+    public const string Catalogue = "Catalogue";
+    public const string IsbnPrefixes = "ISBNs";
+    public const string Answers = "Answers";
+    public const string LastFound = "Last found";
+    public const string LastProblem = "Last problem";
+
+    public static string CatalogueStatus(string status, DateTimeOffset? blockedUntil) => status switch
+    {
+        "OK" => "OK",
+        "NOT_ASKED" => "Not asked yet",
+        "RATE_LIMITED" => "Asked us to wait" + (blockedUntil is { } until ? " until " + DateAndTime(until.UtcDateTime) : ""),
+        "FAILING" => "Failing",
+        "UNREADABLE" => "Unreadable answers: interface changed?",
+        "NOTHING_FOUND" => "Never found anything: worth a look",
+        _ => status,
+    };
+
+    public static string CatalogueAnswers(StripWolf.Server.Contracts.StripWolf.IsbnCatalogueDto c) =>
+        $"{c.Asked} asked: {c.Found} found, {c.NotFound} unknown, {c.Failed} failed{(c.Unreadable > 0 ? $" ({c.Unreadable} unreadable)" : "")}, {c.RateLimited} rate-limited";
+
+    public static string IsbnPrefixList(IReadOnlyList<string> prefixes) => string.Join(", ", prefixes.Select(p => p == "*" ? "others" : p));
 
     private static string IsbnLookupField(string field) => field switch
     {

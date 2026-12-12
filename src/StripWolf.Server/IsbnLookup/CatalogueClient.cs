@@ -47,7 +47,25 @@ public enum CatalogueOutcome
     RateLimited,
 }
 
-public sealed record CatalogueAnswer(CatalogueOutcome Outcome, BookRecord? Record = null, DateTimeOffset? RetryAfter = null);
+/// <param name="Problem">Why it failed, for the catalogue's health (a status code, a time-out, "unreadable answer: ...")</param>
+/// <param name="Unreadable">The answer came but could not be read: the catalogue's format may have changed</param>
+public sealed record CatalogueAnswer(CatalogueOutcome Outcome, BookRecord? Record = null, DateTimeOffset? RetryAfter = null, string? Problem = null, bool Unreadable = false);
+
+/// <summary>How a catalogue has answered since the server started (the Server page's "Online catalogues", docs/isbn-lookup.md)</summary>
+public sealed record CatalogueHealth(
+    string Source,
+    int Asked,
+    int Found,
+    int NotFound,
+    int Failed,
+    int Unreadable,
+    int RateLimited,
+    int ProblemsInARow,
+    DateTimeOffset? LastAsked,
+    DateTimeOffset? LastFound,
+    DateTimeOffset? LastProblem,
+    string? LastProblemReason,
+    DateTimeOffset? BlockedUntil);
 
 /// <summary>
 /// Asks one catalogue about one ISBN (docs/isbn-lookup.md): Deutsche Nationalbibliothek (SRU, MARC21-xml), Bibliothèque nationale
@@ -73,8 +91,90 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
     {
         public readonly SemaphoreSlim Gate = new(1, 1);
         public long LastRequest;
-        public bool Asked;
+        public bool AskedBefore;
         public DateTimeOffset BlockedUntil;
+
+        // health, guarded by the client's lock
+        public int Asked, Found, NotFound, Failed, Unreadable, RateLimited, ProblemsInARow;
+        public DateTimeOffset? LastAsked, LastFound, LastProblem;
+        public string? LastProblemReason;
+    }
+
+    /// <summary>A catalogue that was asked this often since the start without finding anything is reported (<c>NOTHING_FOUND</c>)</summary>
+    public const int NothingFoundThreshold = 20;
+
+    /// <summary>The health in one word (<c>IsbnCatalogueDto.Status</c>)</summary>
+    public static string Status(CatalogueHealth health) => health switch
+    {
+        { BlockedUntil: not null } => "RATE_LIMITED",
+        { Asked: 0 } => "NOT_ASKED",
+        { ProblemsInARow: > 0, LastProblemReason: { } reason } when reason.StartsWith("unreadable", StringComparison.Ordinal) || reason == "answer too large" => "UNREADABLE",
+        { ProblemsInARow: >= 3 } => "FAILING",
+        { Found: 0 } when health.Asked >= NothingFoundThreshold => "NOTHING_FOUND",
+        _ => "OK",
+    };
+
+    /// <summary>Unreadable answers in a row after which the log warns that the catalogue's format may have changed</summary>
+    private const int UnreadableWarningThreshold = 3;
+
+    /// <summary>The health of every catalogue in use (also those not asked yet)</summary>
+    public IReadOnlyList<CatalogueHealth> Health()
+    {
+        var now = clock.GetUtcNow();
+        lock (_lock)
+        {
+            return Groups.InUse.Select(source =>
+            {
+                if (!_sources.TryGetValue(source, out var s))
+                {
+                    return new CatalogueHealth(source, 0, 0, 0, 0, 0, 0, 0, null, null, null, null, null);
+                }
+                return new CatalogueHealth(source, s.Asked, s.Found, s.NotFound, s.Failed, s.Unreadable, s.RateLimited, s.ProblemsInARow,
+                    s.LastAsked, s.LastFound, s.LastProblem, s.LastProblemReason, s.BlockedUntil > now ? s.BlockedUntil : null);
+            }).ToList();
+        }
+    }
+
+    private void Count(string source, SourceState state, CatalogueAnswer answer)
+    {
+        var now = clock.GetUtcNow();
+        var warn = false;
+        lock (_lock)
+        {
+            state.Asked++;
+            state.LastAsked = now;
+            switch (answer.Outcome)
+            {
+                case CatalogueOutcome.Found:
+                    state.Found++;
+                    state.LastFound = now;
+                    state.ProblemsInARow = 0;
+                    break;
+                case CatalogueOutcome.NotFound:
+                    state.NotFound++;
+                    state.ProblemsInARow = 0;
+                    break;
+                case CatalogueOutcome.RateLimited:
+                    state.RateLimited++;
+                    break;
+                default:
+                    state.Failed++;
+                    state.ProblemsInARow++;
+                    state.LastProblem = now;
+                    state.LastProblemReason = answer.Problem;
+                    if (answer.Unreadable)
+                    {
+                        state.Unreadable++;
+                        warn = state.ProblemsInARow == UnreadableWarningThreshold;
+                    }
+                    break;
+            }
+        }
+        if (warn)
+        {
+            logger.LogWarning("ISBN lookup: {Source} gave {Count} answers in a row that could not be read ({Reason}); its interface may have changed, see docs/isbn-lookup.md",
+                source, UnreadableWarningThreshold, answer.Problem);
+        }
     }
 
     private IsbnSourceGroups? _groups;
@@ -154,13 +254,14 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
                 return new CatalogueAnswer(CatalogueOutcome.RateLimited, RetryAfter: state.BlockedUntil);
             }
             var interval = TimeSpan.FromMilliseconds(Math.Max(0, _settings.RequestIntervalMilliseconds));
-            if (state.Asked && clock.GetElapsedTime(state.LastRequest) is var since && since < interval)
+            if (state.AskedBefore && clock.GetElapsedTime(state.LastRequest) is var since && since < interval)
             {
                 await Task.Delay(interval - since, clock, cancellationToken);
             }
-            state.Asked = true;
+            state.AskedBefore = true;
             state.LastRequest = clock.GetTimestamp();
             var answer = await RequestAsync(source, isbn, url, cancellationToken);
+            Count(source, state, answer);
             if (answer.Outcome == CatalogueOutcome.RateLimited)
             {
                 state.BlockedUntil = answer.RetryAfter ?? clock.GetUtcNow() + MinBackoff;
@@ -179,6 +280,7 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
     private string? Url(string source, string isbn) => source switch
     {
         LookupSources.Dnb => $"https://services.dnb.de/sru/dnb?version=1.1&operation=searchRetrieve&query=num%3D{isbn}&recordSchema=MARC21-xml&maximumRecords=5",
+        LookupSources.Kb => KbSparqlParser.Endpoint + "?query=" + Uri.EscapeDataString(KbSparqlParser.Query(isbn)),
         LookupSources.Bnf => $"https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&query=bib.isbn%20all%20%22{isbn}%22&recordSchema=unimarcxchange&maximumRecords=5",
         // the Library of Congress serves SRU over plain HTTP only (port 210): only the ISBN is sent, the answer is parsed as untrusted
         LookupSources.Loc => $"http://lx2.loc.gov:210/LCDB?version=1.1&operation=searchRetrieve&query=bath.isbn%3D{isbn}&recordSchema=marcxml&maximumRecords=5",
@@ -196,7 +298,12 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.TryAddWithoutValidation("User-Agent", UserAgent());
-            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(source is LookupSources.Dnb or LookupSources.Bnf or LookupSources.Loc ? "application/xml" : "application/json"));
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(source switch
+            {
+                LookupSources.Dnb or LookupSources.Bnf or LookupSources.Loc => "application/xml",
+                LookupSources.Kb => "application/sparql-results+json",
+                _ => "application/json",
+            }));
             using var response = await transport.Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
             if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable
                 || (source == LookupSources.GoogleBooks && response.StatusCode == HttpStatusCode.Forbidden))
@@ -210,11 +317,11 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
             if (!response.IsSuccessStatusCode)
             {
                 logger.LogInformation("ISBN lookup: {Source} answered {Status} for {Isbn}", source, (int)response.StatusCode, isbn);
-                return new CatalogueAnswer(CatalogueOutcome.Failed);
+                return new CatalogueAnswer(CatalogueOutcome.Failed, Problem: $"HTTP {(int)response.StatusCode}");
             }
             if (response.Content.Headers.ContentLength > MaxAnswerBytes)
             {
-                return new CatalogueAnswer(CatalogueOutcome.Failed);
+                return new CatalogueAnswer(CatalogueOutcome.Failed, Problem: "answer too large", Unreadable: true);
             }
             await using var body = new PooledBufferStream();
             await using (var stream = await response.Content.ReadAsStreamAsync(timeout.Token))
@@ -226,7 +333,7 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
                     if (body.Length + read > MaxAnswerBytes)
                     {
                         logger.LogInformation("ISBN lookup: the answer of {Source} for {Isbn} is too large", source, isbn);
-                        return new CatalogueAnswer(CatalogueOutcome.Failed);
+                        return new CatalogueAnswer(CatalogueOutcome.Failed, Problem: "answer too large", Unreadable: true);
                     }
                     body.Write(buffer, 0, read);
                 }
@@ -236,6 +343,7 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
             {
                 LookupSources.Dnb or LookupSources.Loc => Marc21Parser.Parse(body, isbn, source),
                 LookupSources.Bnf => UnimarcParser.Parse(body, isbn),
+                LookupSources.Kb => KbSparqlParser.Parse(body, isbn),
                 LookupSources.OpenLibrary => OpenLibraryParser.Parse(body, isbn),
                 _ => GoogleBooksParser.Parse(body, isbn),
             };
@@ -244,14 +352,21 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             logger.LogInformation("ISBN lookup: {Source} did not answer in time for {Isbn}", source, isbn);
-            return new CatalogueAnswer(CatalogueOutcome.Failed);
+            return new CatalogueAnswer(CatalogueOutcome.Failed, Problem: "no answer in time");
         }
-        catch (Exception exception) when (exception is HttpRequestException or IOException or XmlException or JsonException)
+        catch (Exception exception) when (exception is XmlException or JsonException)
+        {
+            logger.LogInformation("ISBN lookup: the answer of {Source} about {Isbn} could not be read: {Reason}", source, isbn, exception.Message);
+            return new CatalogueAnswer(CatalogueOutcome.Failed, Problem: "unreadable answer: " + Truncate(exception.Message), Unreadable: true);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or IOException)
         {
             logger.LogInformation("ISBN lookup: {Source} could not be asked about {Isbn}: {Reason}", source, isbn, exception.Message);
-            return new CatalogueAnswer(CatalogueOutcome.Failed);
+            return new CatalogueAnswer(CatalogueOutcome.Failed, Problem: Truncate(exception.Message));
         }
     }
+
+    private static string Truncate(string text) => text.Length <= 200 ? text : text[..200] + "…";
 
     private DateTimeOffset RetryAfter(HttpResponseMessage response)
     {

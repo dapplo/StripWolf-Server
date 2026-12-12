@@ -56,6 +56,9 @@ public static class LookupSources
     /// <summary>Library of Congress, SRU interface, MARCXML</summary>
     public const string Loc = "LOC";
 
+    /// <summary>KB, national library of the Netherlands: linked data (SPARQL) of the Nederlandse Bibliografie</summary>
+    public const string Kb = "KB";
+
     /// <summary>Open Library (Internet Archive), Books API</summary>
     public const string OpenLibrary = "OPENLIBRARY";
 
@@ -63,7 +66,7 @@ public static class LookupSources
     public const string GoogleBooks = "GOOGLEBOOKS";
 
     /// <summary>Every known catalogue</summary>
-    public static IReadOnlyList<string> All { get; } = [Dnb, Bnf, Loc, OpenLibrary, GoogleBooks];
+    public static IReadOnlyList<string> All { get; } = [Dnb, Bnf, Kb, Loc, OpenLibrary, GoogleBooks];
 
     /// <summary>The sources for an ISBN of a registration group without a list of its own (<see cref="IsbnSourceGroups"/>)</summary>
     public static IReadOnlyList<string> Default { get; } = [OpenLibrary, GoogleBooks];
@@ -73,6 +76,7 @@ public static class LookupSources
     {
         Dnb => Dnb,
         Bnf => Bnf,
+        Kb or "KBNL" => Kb,
         Loc or "LC" or "LIBRARY_OF_CONGRESS" => Loc,
         OpenLibrary or "OPEN_LIBRARY" => OpenLibrary,
         GoogleBooks or "GOOGLE_BOOKS" or "GOOGLE" => GoogleBooks,

@@ -29,6 +29,7 @@ public static class UnimarcParser
         var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, IgnoreComments = true, MaxCharactersInDocument = 20_000_000 };
         using var reader = XmlReader.Create(xml, settings);
         var document = XDocument.Load(reader);
+        SruDiagnostics.ThrowIfAny(document);
         // the SRU envelope has <record> elements too: a bibliographic record is one with datafields
         var records = document.Descendants().Where(e => e.Name.LocalName == "record" && e.Elements().Any(c => c.Name.LocalName == "datafield")).ToList();
         if (records.Count == 0)
