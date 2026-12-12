@@ -65,6 +65,12 @@ public sealed class Database : IAsyncDisposable, IDisposable
     /// <summary>true for an in-memory database</summary>
     public bool IsInMemory => _options.InMemoryName is not null;
 
+    /// <summary>The database file (its write-ahead log is this plus <c>-wal</c>, <c>-shm</c>); null for an in-memory database</summary>
+    public string? FilePath => IsInMemory ? null : Path.GetFullPath(Path.Combine(_options.DataPath, _options.FileName));
+
+    /// <summary>Memory SQLite holds now, over all connections of the process (mostly page caches)</summary>
+    public static long NativeMemoryUsed => SQLitePCL.raw.sqlite3_memory_used();
+
     /// <summary>The schema version after the migrations ran</summary>
     public int SchemaVersion { get; private set; }
 

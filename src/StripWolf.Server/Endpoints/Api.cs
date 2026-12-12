@@ -20,6 +20,7 @@ public static class Api
         ConversionAdminEndpoints.Map(app);
         TaskProgressEndpoints.Map(app);
         PairingEndpoints.Map(app);
+        ServerEndpoints.Map(app);
         SseEndpoints.Map(app);
         return app;
     }

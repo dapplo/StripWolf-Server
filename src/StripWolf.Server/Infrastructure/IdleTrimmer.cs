@@ -42,6 +42,12 @@ public sealed class IdleTrimmer : BackgroundService
     /// <summary>Number of trims so far</summary>
     public int Trims { get; private set; }
 
+    /// <summary>When the last trim ended (UTC), null before the first</summary>
+    public DateTimeOffset? LastTrimAt { get; private set; }
+
+    /// <summary>The working set right after the last trim: the server's floor (0 before the first)</summary>
+    public long WorkingSetAfterTrim { get; private set; }
+
     /// <summary>true when trimming is on, nothing runs, nothing ran for the idle delay, and something ran since the last trim</summary>
     public bool IsDue() => Delay > TimeSpan.Zero && _activity.HasPending && !_activity.IsBusy && _activity.IdleFor >= Delay;
 
@@ -69,6 +75,8 @@ public sealed class IdleTrimmer : BackgroundService
         GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
         var trimmed = NativeHeap.Trim();
+        WorkingSetAfterTrim = Environment.WorkingSet;
+        LastTrimAt = _clock.GetUtcNow();
         Trims++;
         _logger.LogDebug("Idle: gave memory back in {Milliseconds} ms (managed heap {Before} -> {After} KiB, {Archives} archives and {Connections} database connections closed, native heap trimmed: {Trimmed})",
             watch.ElapsedMilliseconds, heapBefore / 1024, GC.GetTotalMemory(false) / 1024, archives, connections, trimmed);

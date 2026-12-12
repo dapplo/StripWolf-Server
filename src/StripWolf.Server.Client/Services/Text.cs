@@ -486,6 +486,52 @@ public static class Text
     public const string Version = "Version";
     public const string ServerFeatures = "StripWolf features";
     public const string KomgaApi = "Komga-compatible API";
+    public const string ServerProcess = "Server";
+    public const string ServerMemory = "Memory (RAM)";
+    public const string ServerStorage = "Data folder";
+    public const string ServerRefresh = "Refresh";
+    public const string ServerTrim = "Free memory now";
+    public const string ServerTrimmed = "Memory given back.";
+    public const string ServerIntro = "What the server uses right now. Looking at this page does not slow a scan down.";
+    public const string Uptime = "Running for";
+    public const string Runtime = "Runtime";
+    public const string Processor = "Processor";
+    public const string WorkingSet = "In use";
+    public const string WorkingSetHint = "RAM the server process occupies now (resident set: .NET heap, native memory, code)";
+    public const string PeakWorkingSet = "Highest so far";
+    public const string ManagedHeap = ".NET heap";
+    public const string ManagedHeapHint = "Live objects, and in brackets what the garbage collector holds from the system";
+    public const string SqliteMemory = "Database cache";
+    public const string SqliteMemoryHint = "Memory SQLite holds for its page caches";
+    public const string MemoryAvailable = "Available to the server";
+    public const string MemoryAvailableHint = "The container's memory limit, else the machine's RAM";
+    public const string AfterTrim = "After giving memory back";
+    public const string AfterTrimHint = "The working set right after the server last gave memory back: what it needs when idle";
+    public const string Threads = "Threads";
+    public const string DataFolder = "Location";
+    public const string DatabaseFile = "Database";
+    public const string DatabaseWalHint = "The database file; in brackets its write-ahead log, which is written back into it regularly";
+    public const string ThumbnailsFolder = "Covers";
+    public const string PageCacheFolder = "Rendered PDF pages";
+    public const string ConvertedCacheFolder = "Converted CBZs";
+    public const string UploadsFolder = "Uploads in progress";
+    public const string DiskFree = "Free on this disk";
+    public static string WithWal(long db, long wal) => wal > 0 ? $"{Bytes(db)} (+ {Bytes(wal)} log)" : Bytes(db);
+    public static string HeapAndCommitted(long heap, long committed) => committed > heap ? $"{Bytes(heap)} ({Bytes(committed)} held)" : Bytes(heap);
+    public static string CoversSize(long bytes, int files) => $"{Bytes(bytes)} · {files.ToString("N0", CultureInfo.InvariantCulture)} files";
+    public static string FreeOf(long free, long total) => total > 0 ? $"{Bytes(free)} of {Bytes(total)}" : "unknown";
+    public static string Percent(double value) => value.ToString(value < 10 ? "0.#" : "0", CultureInfo.InvariantCulture) + " %";
+    public static string CpuUse(int processors, double average, double? recent, double? recentSeconds) =>
+        $"{processors.ToString(CultureInfo.InvariantCulture)} cores · {Percent(average)} on average"
+        + (recent is { } r && recentSeconds is { } window ? $" · {Percent(r)} over the last {Duration(window)}" : "");
+    public static string RunningSince(double seconds, DateTime startedAt) => $"{UptimeText(seconds)} (since {DateAndTime(startedAt)})";
+    public static string UptimeText(double seconds) => seconds >= 86400
+        ? $"{Math.Floor(seconds / 86400).ToString(CultureInfo.InvariantCulture)} d {Math.Floor(seconds % 86400 / 3600).ToString(CultureInfo.InvariantCulture)} h"
+        : Duration(seconds);
+    public static string TrimmedAt(long bytes, DateTime at, int trims) => $"{Bytes(bytes)} ({DateAndTime(at)}, {trims.ToString(CultureInfo.InvariantCulture)}× so far)";
+    public const string NotTrimmedYet = "not yet";
+    public static string IdleTrimEvery(int seconds) => seconds > 0 ? $"The server gives memory back after {Duration(seconds)} without work." : "Giving memory back when idle is off (StripWolf:IdleTrimSeconds).";
+    public static string SizesMeasured(DateTime at) => $"Folder sizes measured {DateAndTime(at)}; they are kept for a minute.";
     public static string Interval(string v) => v switch
     {
         "DISABLED" => "Manual only",
