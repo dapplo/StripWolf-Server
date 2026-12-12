@@ -153,6 +153,7 @@ public static class Composition
         services.AddHostedService<Scheduler>();
         services.AddSingleton<IdleTrimmer>();
         services.AddHostedService(provider => provider.GetRequiredService<IdleTrimmer>());
+        services.AddSingleton<ServerStatus>();
         services.Configure<HostOptions>(host => host.ShutdownTimeout = TimeSpan.FromSeconds(20));
 
         // HTTP

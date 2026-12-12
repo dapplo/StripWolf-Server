@@ -1,13 +1,29 @@
 @page "/admin/server"
 @inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
 
 <PageTitle>@Text.AdminServer · @Text.AppName</PageTitle>
 
 <AdminOnly>
-    <div class="page-head"><h1 tabindex="-1">@Text.AdminServer</h1></div>
+    <div class="page-head">
+        <h1 tabindex="-1">@Text.AdminServer</h1>
+        <div class="actions">
+            <button type="button" class="btn" @onclick="RefreshAsync" disabled="@_busy" data-testid="server-refresh">@Text.ServerRefresh</button>
+            <button type="button" class="btn" @onclick="TrimAsync" disabled="@_busy" data-testid="server-trim">@Text.ServerTrim</button>
+        </div>
+    </div>
+    <p class="muted page-intro">@Text.ServerIntro</p>
+
     <section class="panel">
-        <dl class="meta">
-            <dt>@Text.Version</dt><dd>@(_info?.Build.Version ?? "…")</dd>
+        <h2>@Text.ServerProcess</h2>
+        <dl class="meta" data-testid="server-process">
+            <dt>@Text.Version</dt><dd>@(_status?.Version ?? _info?.Build.Version ?? "…")</dd>
+            @if (_status is { } s)
+            {
+                <dt>@Text.Uptime</dt><dd data-testid="server-uptime">@Text.RunningSince(s.UptimeSeconds, s.StartedAt)</dd>
+                <dt>@Text.Runtime</dt><dd>@s.Runtime@(s.NativeAot ? " · Native AOT" : "") · @s.Os · @s.Architecture</dd>
+                <dt>@Text.Processor</dt><dd data-testid="server-cpu">@Text.CpuUse(s.Processors, s.Cpu.AveragePercent, s.Cpu.RecentPercent, s.Cpu.RecentSeconds)</dd>
+            }
             <dt>@Text.KomgaApi</dt><dd>/api/v1, /api/v2</dd>
             @if (_caps is not null)
             {
@@ -16,6 +32,46 @@
             <dt>@Text.Libraries</dt><dd>@Session.Libraries.Count</dd>
         </dl>
     </section>
+
+    @if (_status is { } status)
+    {
+        var m = status.Memory;
+        var d = status.Storage;
+        <section class="panel">
+            <h2>@Text.ServerMemory</h2>
+            <dl class="meta" data-testid="server-memory">
+                <dt title="@Text.WorkingSetHint">@Text.WorkingSet</dt><dd data-testid="server-working-set"><strong>@Text.Bytes(m.WorkingSetBytes)</strong></dd>
+                @if (m.PeakWorkingSetBytes > 0)
+                {
+                    <dt>@Text.PeakWorkingSet</dt><dd>@Text.Bytes(m.PeakWorkingSetBytes)</dd>
+                }
+                <dt title="@Text.AfterTrimHint">@Text.AfterTrim</dt>
+                <dd data-testid="server-after-trim">@(m.WorkingSetAfterTrimBytes is { } floor && m.LastTrimAt is { } at ? Text.TrimmedAt(floor, at, m.Trims) : Text.NotTrimmedYet)</dd>
+                <dt title="@Text.ManagedHeapHint">@Text.ManagedHeap</dt><dd>@Text.HeapAndCommitted(m.ManagedHeapBytes, m.ManagedCommittedBytes)</dd>
+                <dt title="@Text.SqliteMemoryHint">@Text.SqliteMemory</dt><dd>@Text.Bytes(m.SqliteBytes)</dd>
+                <dt>@Text.Threads</dt><dd>@m.Threads</dd>
+                <dt title="@Text.MemoryAvailableHint">@Text.MemoryAvailable</dt><dd>@Text.Bytes(m.AvailableBytes)</dd>
+            </dl>
+            <p class="muted small">@Text.IdleTrimEvery(m.IdleTrimSeconds)</p>
+        </section>
+
+        <section class="panel">
+            <h2>@Text.ServerStorage</h2>
+            <dl class="meta" data-testid="server-storage">
+                <dt>@Text.DataFolder</dt><dd><code class="file-name" data-testid="server-data-path">@d.DataPath</code></dd>
+                <dt title="@Text.DatabaseWalHint">@Text.DatabaseFile</dt><dd data-testid="server-database">@Text.WithWal(d.DatabaseBytes, d.DatabaseWalBytes)</dd>
+                <dt>@Text.ThumbnailsFolder</dt><dd>@Text.CoversSize(d.ThumbnailsBytes, d.ThumbnailsFiles)</dd>
+                <dt>@Text.PageCacheFolder</dt><dd>@Text.BytesOf(d.PageCacheBytes, d.PageCacheMaxBytes)</dd>
+                <dt>@Text.ConvertedCacheFolder</dt><dd>@Text.BytesOf(d.ConvertedCacheBytes, d.ConvertedCacheMaxBytes)</dd>
+                @if (d.UploadsBytes > 0)
+                {
+                    <dt>@Text.UploadsFolder</dt><dd>@Text.Bytes(d.UploadsBytes)</dd>
+                }
+                <dt>@Text.DiskFree</dt><dd>@Text.FreeOf(d.FreeBytes, d.TotalBytes)</dd>
+            </dl>
+            <p class="muted small">@Text.SizesMeasured(d.MeasuredAt)</p>
+        </section>
+    }
     @if (_catalogues is { Count: > 0 })
     {
         <section class="panel" data-testid="isbn-catalogues">
@@ -45,8 +101,10 @@
 
 @code {
     private ActuatorInfoDto? _info;
-    private StripWolf.Server.Contracts.StripWolf.CapabilitiesDto? _caps;
-    private List<StripWolf.Server.Contracts.StripWolf.IsbnCatalogueDto>? _catalogues;
+    private CapabilitiesDto? _caps;
+    private ServerStatusDto? _status;
+    private bool _busy;
+    private List<IsbnCatalogueDto>? _catalogues;
 
     protected override async Task OnInitializedAsync()
     {
@@ -54,7 +112,12 @@
         {
             return;
         }
-        await TryAsync(async () => _info = await Api.ServerInfoAsync(Token));
+        await RefreshAsync();
+        if (_status is null)
+        {
+            // an older server without the status endpoint: at least the version
+            await TryAsync(async () => _info = await Api.ServerInfoAsync(Token));
+        }
         try
         {
             _caps = await Api.CapabilitiesAsync(Token);
@@ -63,13 +126,41 @@
         {
             _caps = null;
         }
+    }
+
+    // only on request: no polling, so an open tab neither keeps the server awake nor away from giving memory back
+    private async Task RefreshAsync()
+    {
+        _busy = true;
         try
         {
-            _catalogues = await Api.IsbnCataloguesAsync(Token);
+            await TryAsync(async () => _status = await Api.ServerStatusAsync(Token));
+            try
+            {
+                _catalogues = await Api.IsbnCataloguesAsync(Token);
+            }
+            catch (Exception e) when (e is ApiException or HttpRequestException)
+            {
+                // an older server without the catalogue health
+                _catalogues = null;
+            }
         }
-        catch (Exception e) when (e is ApiException or HttpRequestException)
+        finally
         {
-            _catalogues = null;
+            _busy = false;
+        }
+    }
+
+    private async Task TrimAsync()
+    {
+        _busy = true;
+        try
+        {
+            await TryAsync(async () => _status = await Api.TrimServerMemoryAsync(Token), Text.ServerTrimmed);
+        }
+        finally
+        {
+            _busy = false;
         }
     }
 }

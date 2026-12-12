@@ -1014,6 +1014,59 @@ Query: `size` (1 to 200, default 50), `before` (the `nextBefore` of the previous
   kept until the book changes), `CACHE` (the cache, least recently used first out), `NONE` (failed: `error` says why).
 - `libraryName`, `targetLibraryName`: the names now (`""` when the library is gone or the admin cannot see it).
 
+## Server status
+
+What the server process uses, for the admin's Server page. Admins only (403 otherwise). Cheap: no database query; the database
+and cache sizes are read from the file system and the caches' own bookkeeping, the `thumbnails/` and `uploads/` folders are walked at
+most once a minute (`measuredAt`). `GET server` is not counted as activity (like `/health`): looking at it neither slows a scan down
+nor keeps the server from giving memory back, so the numbers it shows are not changed by looking. The browser page loads it once and
+on "Refresh"; it does not poll.
+
+### GET server
+
+```json
+{
+  "version": "0.1.0",
+  "runtime": ".NET 11.0.1",
+  "os": "Ubuntu 24.04.3 LTS",
+  "architecture": "X64",
+  "nativeAot": true,
+  "startedAt": "2026-12-12T17:02:11Z",
+  "uptimeSeconds": 2741,
+  "processors": 4,
+  "cpu": { "totalSeconds": 312.4, "averagePercent": 2.8, "recentPercent": 0.1, "recentSeconds": 95 },
+  "memory": {
+    "workingSetBytes": 82313216, "peakWorkingSetBytes": 412000256,
+    "managedHeapBytes": 6029312, "managedCommittedBytes": 11534336,
+    "sqliteBytes": 1835008, "availableBytes": 8335478784, "threads": 23,
+    "trims": 7, "lastTrimAt": "2026-12-12T17:40:02Z", "workingSetAfterTrimBytes": 74760192, "idleTrimSeconds": 60
+  },
+  "storage": {
+    "dataPath": "/data", "databaseFile": "/data/stripwolf.db",
+    "databaseBytes": 48922624, "databaseWalBytes": 4152360,
+    "thumbnailsBytes": 210763776, "thumbnailsFiles": 9312,
+    "pageCacheBytes": 0, "pageCacheMaxBytes": 2147483648,
+    "convertedCacheBytes": 734003200, "convertedCacheMaxBytes": 5368709120,
+    "uploadsBytes": 0, "freeBytes": 1203982336000, "totalBytes": 3990593110016,
+    "measuredAt": "2026-12-12T17:47:30Z"
+  }
+}
+```
+
+- `memory.workingSetBytes`: the RAM the process occupies (resident set); `workingSetAfterTrimBytes`: the same right after the server
+  last gave memory back (idle trim or `POST server/trim`), what it needs when idle; null before the first trim.
+- `memory.managedHeapBytes`: live .NET objects; `managedCommittedBytes`: what the garbage collector holds from the system.
+- `memory.sqliteBytes`: SQLite's memory (page caches of the connections). `availableBytes`: the container's memory limit, else the RAM.
+- `cpu.averagePercent`: processor time since the start in percent of all processors; `recentPercent` the same since the previous
+  `GET server` (at most an hour ago, null otherwise), over `recentSeconds`.
+- `storage.databaseWalBytes`: the `-wal` and `-shm` files next to the database. `freeBytes`, `totalBytes`: the data folder's volume
+  (0 when unknown).
+
+### POST server/trim
+
+"Free memory now": gives memory back at once, exactly like the idle trim (`docs/architecture.md`, "Memory"), and answers the status
+afterwards. Safe at any time; while a scan runs it frees less and the scan takes it back.
+
 ## Task progress
 
 How far a library scan or analysis is, for admins (who start them). The scanner counts as it goes (no cost per book beyond a few

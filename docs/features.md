@@ -567,6 +567,17 @@ a large collection is the most expensive part (every book is opened once); later
 after the last request or task (`IdleTrimSeconds`) the server gives the memory it used for the work back to the system, so an idle
 server stays at about 55 MiB (28 MiB of it its own, the rest code pages the system can reclaim) however much it did before. Measured numbers: [benchmarks.md](benchmarks.md).
 
+### Watching the server
+
+The admin page **Server** shows what the server uses right now: the RAM it occupies, the highest so far, what it needs after giving
+memory back when idle, the .NET heap, SQLite's cache, the threads and the memory available to it; the processor use since the start
+and since the last refresh; how long it has been running, its version and runtime; and the data folder: where it is, the database
+with its write-ahead log, the covers, the PDF page and converted CBZ caches against their limits, and the free disk space.
+"Free memory now" gives memory back at once instead of waiting for the idle minute. The page loads only when opened or refreshed,
+and looking at it does not count as activity, so it neither slows a scan down nor keeps the server from giving memory back.
+
+![The Server page: version, uptime, runtime and processor use; memory in use (80.5 MB), after giving memory back, .NET heap and database cache; and the data folder with the database, covers, caches and free disk space](images/server-status.png)
+
 ## Not there yet
 
 - **OPDS** is not implemented.

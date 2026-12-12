@@ -274,6 +274,7 @@ legend { padding: 0 6px; color: var(--text-muted); font-size: .875rem; }
 /* ---------- page parts ---------- */
 .page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 16px; }
 .page-head h1 { margin: 0; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.page-head .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .section { margin: 0 0 32px; }
 .panel { background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
 .empty { padding: 32px 16px; text-align: center; color: var(--text-muted); border: 1px dashed var(--border); border-radius: var(--radius); }
