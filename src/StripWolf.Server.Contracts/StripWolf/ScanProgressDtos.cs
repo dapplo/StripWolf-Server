@@ -14,6 +14,12 @@ public static class ScanKinds
 
     /// <summary>A scan of the folders the file watcher saw change (no full walk), then analysis of new and changed books</summary>
     public const string Changes = "CHANGES";
+
+    /// <summary>
+    /// Reading barcodes only (<see cref="ScanProgressDto.BarcodesTotal"/>): books left from before, when no scan of the library was
+    /// tracked since the server started; otherwise the barcodes count for the library's last scan
+    /// </summary>
+    public const string Barcodes = "BARCODES";
 }
 
 /// <summary>Phases of a tracked library task (<see cref="ScanProgressDto.Phase"/>), in this order</summary>
@@ -72,6 +78,10 @@ public static class ScanPhases
 /// <param name="ConversionsRunning">Of those, running now (0 or 1: one conversion runs at a time)</param>
 /// <param name="ConversionsDone">Of those, converted</param>
 /// <param name="ConversionsFailed">Of those, failed (details and retry: <c>GET conversions</c>)</param>
+/// <param name="BarcodesTotal">Books whose last page is searched for an ISBN barcode after this task and its conversions (library option
+/// <c>importBarcodeIsbn</c>); null when none were</param>
+/// <param name="BarcodesDone">Of those, searched</param>
+/// <param name="BarcodesFound">Of those, the books that got an ISBN from their barcode</param>
 public sealed record ScanProgressDto(
     string LibraryId,
     string Kind,
@@ -99,7 +109,10 @@ public sealed record ScanProgressDto(
     int ConversionsWaiting = 0,
     int ConversionsRunning = 0,
     int ConversionsDone = 0,
-    int ConversionsFailed = 0);
+    int ConversionsFailed = 0,
+    int? BarcodesTotal = null,
+    int BarcodesDone = 0,
+    int BarcodesFound = 0);
 
 /// <summary><c>GET /api/stripwolf/v1/tasks/progress</c> (admins): library tasks with their progress, and the queues behind them</summary>
 /// <param name="Scans">Running scans and analyses, and the last finished one per library (libraries the admin can see), running first</param>

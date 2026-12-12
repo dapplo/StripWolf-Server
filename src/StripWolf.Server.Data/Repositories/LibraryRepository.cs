@@ -222,6 +222,7 @@ public sealed class LibraryRepository(Database database)
         {
             using var command = StatsCommand(session, userId, access);
             var books = new Dictionary<string, (int Books, long Pages, long Size, int Read, int InProgress, int NotAnalyzed, int Errors, int Trash, long Disk)>(StringComparer.Ordinal);
+            var isbns = new Dictionary<string, (int ComicInfo, int Barcode, int User, int Without)>(StringComparer.Ordinal);
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())
@@ -237,6 +238,8 @@ public sealed class LibraryRepository(Database database)
                     {
                         b = (b.Books + count, b.Pages + reader.Long(4), b.Size + reader.Long(5), b.Read + reader.Int(6), b.InProgress + reader.Int(7),
                             b.NotAnalyzed + reader.Int(8), b.Errors + reader.Int(9), b.Trash, b.Disk);
+                        var i = isbns.GetValueOrDefault(reader.GetString(0));
+                        isbns[reader.GetString(0)] = (i.ComicInfo + reader.Int(10), i.Barcode + reader.Int(11), i.User + reader.Int(12), i.Without + reader.Int(13));
                     }
                     else if (listed)
                     {
@@ -272,8 +275,10 @@ public sealed class LibraryRepository(Database database)
                         continue;
                     }
                     var b = books.GetValueOrDefault(id);
+                    var i = isbns.GetValueOrDefault(id);
                     list.Add(new LibraryStatsDto(id, series.GetValueOrDefault(id), b.Books, b.Pages, b.Size, b.Read, b.InProgress,
-                        b.Books - b.Read - b.InProgress, b.NotAnalyzed, b.Errors, b.Trash, withDiskSize ? b.Disk : null, reader.TimeOrNull(1)));
+                        b.Books - b.Read - b.InProgress, b.NotAnalyzed, b.Errors, b.Trash, withDiskSize ? b.Disk : null, reader.TimeOrNull(1),
+                        i.ComicInfo, i.Barcode, i.User, i.Without));
                 }
             }
             return list;
@@ -294,14 +299,17 @@ public sealed class LibraryRepository(Database database)
         // the visibility test runs once per book in the materialized rows (inlined, SQLite would repeat it in every sum)
         var command = session.NewCommand($"""
             WITH x AS MATERIALIZED (
-                SELECT b.library_id, ({listed}) AS listed, b.deleted_date IS NULL AS live, md.page_count, b.file_size, r.completed, md.status
+                SELECT b.library_id, ({listed}) AS listed, b.deleted_date IS NULL AS live, md.page_count, b.file_size, r.completed, md.status,
+                    CASE WHEN bm.isbn = '' THEN '' ELSE bm.isbn_source END AS isbn_source
                 FROM book b
                 JOIN media md ON md.book_id = b.id
+                JOIN book_metadata bm ON bm.book_id = b.id
                 JOIN series_metadata sm ON sm.series_id = b.series_id
                 LEFT JOIN read_progress r ON r.book_id = b.id AND r.user_id = {user}
                 WHERE {libraries})
             SELECT library_id, listed, live, COUNT(*), SUM(page_count), SUM(file_size), SUM(completed = 1), SUM(completed = 0),
-                SUM(status IN ('UNKNOWN', 'OUTDATED')), SUM(status IN ('ERROR', 'UNSUPPORTED'))
+                SUM(status IN ('UNKNOWN', 'OUTDATED')), SUM(status IN ('ERROR', 'UNSUPPORTED')),
+                SUM(isbn_source = 'COMICINFO'), SUM(isbn_source = 'BARCODE'), SUM(isbn_source NOT IN ('', 'COMICINFO', 'BARCODE')), SUM(isbn_source = '')
             FROM x
             GROUP BY library_id, listed, live
             """);

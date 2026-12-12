@@ -642,6 +642,11 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
     .ignored-table .detail { max-width: none; }
 }
 
+/* ---------- duplicates (administration) ---------- */
+.dup-group { margin-bottom: 14px; }
+.dup-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 1rem; margin: 0 0 8px; }
+.dup-table .file-cell > a { display: block; overflow-wrap: anywhere; }
+
 /* ---------- conversions (administration) ---------- */
 .notice { border-left: 4px solid var(--accent); background: var(--bg-raised); border-radius: var(--radius); padding: 10px 14px; margin: 0 0 16px; max-width: 75ch; }
 .notice.warn { border-left-color: var(--danger); }

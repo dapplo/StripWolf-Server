@@ -418,6 +418,8 @@ public static class Text
     public const string ImportComicInfoReadList = "ComicInfo: read lists (StoryArc)";
     public const string ImportComicInfoSeriesAppendVolume = "ComicInfo: append volume to series title";
     public const string ImportLocalArtwork = "Local artwork (cover files)";
+    public const string ImportBarcodeIsbn = "ISBN from the barcode on the back cover";
+    public const string ImportBarcodeIsbnHint = "Books without an ISBN in their ComicInfo.xml get the one printed as a barcode on their last page. Runs in the background after scans and conversions, one book at a time.";
     public const string ImportEpubBook = "EPUB: book metadata";
     public const string ImportEpubSeries = "EPUB: series metadata";
     public const string EmptyTrashAfterScan = "Empty trash after scan";
@@ -638,6 +640,7 @@ public static class Text
         "DEEP_SCAN" => "Deep scan",
         "ANALYZE" => "Analysis",
         "CHANGES" => "Scan of changed folders",
+        "BARCODES" => "Reading barcodes",
         _ => "Scan",
     };
     public static string ScanPhase(string phase) => phase switch
@@ -711,6 +714,12 @@ public static class Text
     public static string ScanIgnored(int n) => $"{N(n)} ignored";
     public const string ScanIgnoredHint = "Books this scan kept out of the catalogue (text books); see the ignored files list";
     public static string ScanConversions(int done, int total) => $"{N(done)} of {N(total)} converted to CBZ";
+    public static string ReadingBarcodes(int done, int total) => $"Reading barcodes: {N(done)} of {N(total)}";
+    public static string BarcodesRead(int done) => done == 1 ? "1 back cover read" : $"{N(done)} back covers read";
+    public static string BarcodesFound(int n) => n == 1 ? "1 ISBN found" : $"{N(n)} ISBNs found";
+    public const string BarcodesHint = "The last pages of books without an ISBN are searched for the barcode printed on the back cover, after the scan and its conversions";
+    public const string LibraryIsbn = "ISBN";
+    public const string IsbnCountsHint = "Where the ISBNs of this library's books come from: the file's ComicInfo.xml (or EPUB metadata), the barcode on the last page, or an edit";
     public const string ScanConversionsHint = "Conversions to CBZ queued after this scan (and those still waiting from before)";
     public static string ConversionsWaiting(int n) => $"{N(n)} waiting";
     public const string ConversionRunning = "1 converting";
@@ -722,6 +731,44 @@ public static class Text
     public static string LibraryIgnored(int n) => $"{N(n)} kept out of the catalogue";
     public static string LibraryNeedsALook(int n) => n == 1 ? "1 needs a look" : $"{N(n)} need a look";
     public static string LibraryUnreadable(int n) => $"{N(n)} unreadable or unsupported";
+
+    // duplicates (administration)
+    public const string Duplicates = "Duplicates";
+    public const string DuplicatesIntro = "Books that are the same comic: identical files (the same file hash), or different files with the same ISBN (for example a CBZ and a PDF of one album, or a copy in two libraries). Nothing is changed or deleted here.";
+    public const string DuplicatesNone = "No duplicates: every book is a different file and no ISBN appears twice.";
+    public const string DuplicatesHashHint = "Identical files are found by their hash; libraries with \"Hash files\" turned off are not compared.";
+    public static string DuplicateReasonName(string reason) => reason switch
+    {
+        "FILE" => "Identical files",
+        "ISBN" => "Same ISBN",
+        _ => reason,
+    };
+    public static string DuplicateGroupTitle(string reason, string key, int books) => reason == "ISBN"
+        ? $"ISBN {key} · {N(books)} books"
+        : $"{N(books)} identical files";
+    public const string AllDuplicates = "All";
+    public static string DuplicatesCount(long n) => n == 1 ? "1 group" : $"{N(n)} groups";
+    public const string ReadState = "Read";
+    public const string StateRead = "Read";
+    public const string StateUnread = "Unread";
+    public static string StateAtPage(int page) => $"At page {N(page)}";
+    /// <summary>Where an ISBN came from, short (a column of the duplicates page)</summary>
+    public static string IsbnFromShort(string? source) => source switch
+    {
+        "COMICINFO" => "from ComicInfo",
+        "BARCODE" => "from barcode",
+        "USER" => "edited",
+        _ => "",
+    };
+
+    public static string IsbnFrom(string? source) => source switch
+    {
+        "COMICINFO" => "from ComicInfo",
+        "BARCODE" => "from the barcode on the back cover",
+        "USER" => "edited",
+        _ => "",
+    };
+    public const string Book = "Book";
 
     // ignored files (administration)
     public const string IgnoredFiles = "Ignored files";

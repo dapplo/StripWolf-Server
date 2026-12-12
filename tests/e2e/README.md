@@ -23,7 +23,12 @@ folders", a rename keeping the book, the deleted folder marked deleted), scan pr
 navigation while a 900-book scan runs and a child reads: phase, "x of 900 books", speed, time left, "Slowed down while someone
 reads", the same numbers from `GET /api/stripwolf/v1/tasks/progress`, and the result once it ended; with two comics, two solid
 archives and two text books among the books: "2 ignored", "4 of 4 converted to CBZ" as the conversions finish, the library's
-"4 of 4 books converted" and "2 kept out of the catalogue", and its link to the ignored files list filtered to that library), cover and page caching (after
+"4 of 4 books converted" and "2 kept out of the catalogue", and its link to the ignored files list filtered to that library), barcode ISBNs and duplicates (a library whose
+book has an ISBN barcode on its last page, an identical copy of it, a different file with that ISBN as ComicInfo GTIN and a book
+without: "ISBN from the barcode on the back cover" on by default, the ISBN with its source on the book page and found by a search
+with hyphens, the library card's "1 from ComicInfo, 2 from barcode, 1 without", "3 back covers read", "2 ISBNs found" and
+"2 groups of duplicates", the "Duplicates" page with its identical-files and same-ISBN groups, reason chips and links; the card
+and the page are also shot at device scale 2), cover and page caching (after
 library, home and library again, and after leaving a reader page and coming back, no cover or page that was shown before reaches the
 server again, counted with the DevTools protocol), with
 screenshots at 1280x800 and 390x844.
@@ -38,7 +43,7 @@ It is not part of `dotnet test`: it needs a published server, a generated librar
 ```sh
 # 1. a library: 4 generated series (19 CBZ with ComicInfo, a manga, spreads, one book with a ComicInfo <Pages> list), the CBR/CB7 fixtures, a PDF without pages, and a kids library (with a cover.jpg);
 #    plus /tmp/e2e-lib/upload-src (files for the upload step), /tmp/e2e-lib/docs (PDFs and EPUBs, written with tests/Shared/TestDocuments.cs)
-#    and /tmp/e2e-lib/solid (the solid CB7 and CBR fixtures).
+#    /tmp/e2e-lib/solid (the solid CB7 and CBR fixtures) and /tmp/e2e-lib/barcodes (back covers with an ISBN barcode).
 #    The run creates the writable library /tmp/e2e-lib/uploads itself.
 dotnet run --project tests/e2e/libgen -c Release -- /tmp/e2e-lib/comics /tmp/e2e-lib/kids tests/StripWolf.Server.Tests/Core/Fixtures
 

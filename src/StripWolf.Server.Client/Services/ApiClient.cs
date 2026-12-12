@@ -381,6 +381,16 @@ public sealed class ApiClient(HttpClient http)
         return GetAsync(query, Sw.KomgaPageIgnoredFileDto, ct);
     }
 
+    /// <summary>Groups of duplicates the caller can see (<c>GET duplicates</c>)</summary>
+    public Task<KomgaPage<StripWolf.Server.Contracts.StripWolf.DuplicateGroupDto>> DuplicatesAsync(string? libraryId, string? reason, int page, int size,
+        CancellationToken ct = default)
+    {
+        var query = $"api/stripwolf/v1/duplicates?page={page}&size={size}";
+        if (!string.IsNullOrEmpty(libraryId)) query += "&library_id=" + Esc(libraryId);
+        if (!string.IsNullOrEmpty(reason)) query += "&reason=" + Esc(reason);
+        return GetAsync(query, Sw.KomgaPageDuplicateGroupDto, ct);
+    }
+
     public Task<StripWolf.Server.Contracts.StripWolf.IgnoredSummaryDto> IgnoredSummaryAsync(CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/ignored/summary", Sw.IgnoredSummaryDto, ct);
 

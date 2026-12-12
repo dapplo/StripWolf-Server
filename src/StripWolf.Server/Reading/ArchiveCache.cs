@@ -138,6 +138,15 @@ public sealed class ArchiveCache : IDisposable
         }
     }
 
+    /// <summary>Whether an archive of the file is cached (any version)</summary>
+    public bool Contains(string path)
+    {
+        lock (_sync)
+        {
+            return _lru.Any(entry => entry.Path == path);
+        }
+    }
+
     /// <summary>Closes every cached archive of a file (e.g. after it changed)</summary>
     public void Invalidate(string path)
     {

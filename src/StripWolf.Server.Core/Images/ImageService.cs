@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Runtime.InteropServices;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats;
 using SixLabors.ImageSharp.Formats.Jpeg;
@@ -5,6 +7,7 @@ using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.Formats.Webp;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
+using StripWolf.Server.Core.Barcodes;
 using StripWolf.Server.Core.IO;
 using StripWolf.Server.Core.Pdf;
 using StripWolf.Server.Core.Threading;
@@ -184,6 +187,82 @@ public sealed class ImageService : IDisposable
                 image.Save(output, new WebpEncoder { Quality = _options.ConvertWebpQuality, FileFormat = WebpFileFormatType.Lossy });
                 return new ImageDetails(image.Width, image.Height, "image/webp");
         }
+    }
+
+    /// <summary>
+    /// Decodes an image as 8-bit greyscale (luminance), oriented by its EXIF orientation, reduced by halves (1/2, 1/4, 1/8) as long as
+    /// its longest edge stays at least <paramref name="minLongEdge"/>: a JPEG with the scaled IDCT while decoding (no resampling, so
+    /// thin lines such as barcode bars stay sharp), other formats with a box filter after decoding. Runs <paramref name="work"/> on the
+    /// pixels inside the image slot (for barcode reading); the pixels are in a pooled array that is returned afterwards, so
+    /// <paramref name="work"/> must not keep it. Background work runs on the background scheduler.
+    /// </summary>
+    /// <exception cref="ImageTooLargeException">The image exceeds the pixel or byte limit.</exception>
+    /// <exception cref="InvalidDataException">The source is not an image ImageSharp can decode.</exception>
+    public Task<T> ReadLuminanceAsync<T>(Stream source, int minLongEdge, Func<LuminanceImage, T> work, CancellationToken cancellationToken = default,
+        WorkPriority priority = WorkPriority.Background)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(work);
+        ArgumentOutOfRangeException.ThrowIfLessThan(minLongEdge, 16);
+        return RunAsync(source, priority, cancellationToken, (input, info) => Run(priority, () =>
+        {
+            var divisor = HalvingDivisor(Math.Max(info.Width, info.Height), minLongEdge);
+            Image<L8> image;
+            try
+            {
+                image = info.MediaType == JpegMediaType && divisor > 1
+                    ? JpegDecoder.Instance.Decode<L8>(new JpegDecoderOptions
+                    {
+                        GeneralOptions = new DecoderOptions
+                        {
+                            Configuration = _configuration,
+                            MaxFrames = 1,
+                            TargetSize = new Size(Math.Max(1, info.Width / divisor), Math.Max(1, info.Height / divisor)),
+                        },
+                        ResizeMode = JpegDecoderResizeMode.IdctOnly,
+                    }, input)
+                    : Image.Load<L8>(new DecoderOptions { Configuration = _configuration, MaxFrames = 1 }, input);
+            }
+            catch (Exception exception) when (IsImageFormatException(exception))
+            {
+                throw new InvalidDataException("The image could not be decoded: " + exception.Message, exception);
+            }
+            using (image)
+            {
+                image.Mutate(context =>
+                {
+                    context.AutoOrient();
+                    var size = context.GetCurrentSize();
+                    var left = HalvingDivisor(Math.Max(size.Width, size.Height), minLongEdge);
+                    if (left > 1)
+                    {
+                        context.Resize(new ResizeOptions { Mode = ResizeMode.Stretch, Size = new Size(size.Width / left, size.Height / left), Sampler = KnownResamplers.Box });
+                    }
+                });
+                var length = image.Width * image.Height;
+                var pixels = ArrayPool<byte>.Shared.Rent(length);
+                try
+                {
+                    image.CopyPixelDataTo(MemoryMarshal.Cast<byte, L8>(pixels.AsSpan(0, length)));
+                    return work(new LuminanceImage(pixels, image.Width, image.Height));
+                }
+                finally
+                {
+                    ArrayPool<byte>.Shared.Return(pixels);
+                }
+            }
+        }, cancellationToken));
+    }
+
+    /// <summary>The largest of 1, 2, 4, 8 that keeps <paramref name="longEdge"/> / divisor at least <paramref name="minLongEdge"/></summary>
+    internal static int HalvingDivisor(int longEdge, int minLongEdge)
+    {
+        var divisor = 1;
+        while (divisor < 8 && longEdge / (divisor * 2) >= minLongEdge)
+        {
+            divisor *= 2;
+        }
+        return divisor;
     }
 
     /// <summary>
@@ -429,8 +508,22 @@ public sealed class ImageService : IDisposable
         ReleaseRetainedResources();
     }
 
-    private async Task<ImageDetails> RunAsync(Stream source, Stream destination, WorkPriority priority, CancellationToken cancellationToken,
-        Func<Stream, ImageDetails, Stream, ImageDetails> work)
+    private Task<ImageDetails> RunAsync(Stream source, Stream destination, WorkPriority priority, CancellationToken cancellationToken,
+        Func<Stream, ImageDetails, Stream, ImageDetails> work) =>
+        RunAsync(source, priority, cancellationToken, async (input, info) =>
+        {
+            await using var output = new PooledBufferStream();
+            var result = await Run(priority, () => Decode(() => work(input, info, output)), cancellationToken).ConfigureAwait(false);
+            output.Position = 0;
+            await output.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
+            return result;
+        });
+
+    /// <summary>
+    /// Takes a slot of the gate, makes the source seekable, identifies it and checks the limits, then runs <paramref name="work"/> with
+    /// the source positioned at its start (the work runs the decoding itself, through <see cref="Run{T}"/>)
+    /// </summary>
+    private async Task<T> RunAsync<T>(Stream source, WorkPriority priority, CancellationToken cancellationToken, Func<Stream, ImageDetails, Task<T>> work)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         var slot = await _workers.EnterAsync(priority, cancellationToken).ConfigureAwait(false);
@@ -449,11 +542,7 @@ public sealed class ImageService : IDisposable
                 }
 
                 input.Position = start;
-                await using var output = new PooledBufferStream();
-                var result = await Run(priority, () => Decode(() => work(input, info, output)), cancellationToken).ConfigureAwait(false);
-                output.Position = 0;
-                await output.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
-                return result;
+                return await work(input, info).ConfigureAwait(false);
             }
             finally
             {

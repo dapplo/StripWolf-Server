@@ -94,9 +94,12 @@ public sealed class MetadataRepository(Database database)
                     number = $number, number_lock = $numberLock, number_sort = $numberSort, number_sort_lock = $numberSortLock,
                     number_source = CASE WHEN $numberPatched THEN 1 ELSE number_source END,
                     release_date = $release, release_date_lock = $releaseLock, authors_lock = $authorsLock, tags_lock = $tagsLock,
-                    isbn = $isbn, isbn_lock = $isbnLock, links_lock = $linksLock, last_modified_date = $now
+                    isbn = $isbn, isbn_lock = $isbnLock, isbn_source = $isbnSource, links_lock = $linksLock, last_modified_date = $now
                 WHERE book_id = $b
                 """);
+            var isbn = patch.Isbn.IsSet ? new string((patch.Isbn.Value ?? "").Where(char.IsAsciiDigit).ToArray()) : m.Isbn;
+            // an edited ISBN is the user's; one that stays (the lock toggled, the same value sent again) keeps its source
+            var isbnSource = isbn.Length == 0 ? "" : isbn == m.Isbn && m.IsbnSource is { } kept ? kept : IsbnSources.User;
             command.P("$title", title).P("$titleKey", TextKey.Fold(title)).P("$titleLock", patch.TitleLock ?? m.TitleLock)
                 .P("$summary", patch.Summary.IsSet ? patch.Summary.Value ?? "" : m.Summary).P("$summaryLock", patch.SummaryLock ?? m.SummaryLock)
                 .P("$number", patch.Number?.Trim() ?? m.Number).P("$numberLock", patch.NumberLock ?? m.NumberLock)
@@ -104,7 +107,7 @@ public sealed class MetadataRepository(Database database)
                 .P("$numberPatched", patch.Number is not null || patch.NumberSort is not null)
                 .P("$release", patch.ReleaseDate.Or(m.ReleaseDate)).P("$releaseLock", patch.ReleaseDateLock ?? m.ReleaseDateLock)
                 .P("$authorsLock", patch.AuthorsLock ?? m.AuthorsLock).P("$tagsLock", patch.TagsLock ?? m.TagsLock)
-                .P("$isbn", patch.Isbn.IsSet ? new string((patch.Isbn.Value ?? "").Where(char.IsAsciiDigit).ToArray()) : m.Isbn)
+                .P("$isbn", isbn).P("$isbnSource", isbnSource)
                 .P("$isbnLock", patch.IsbnLock ?? m.IsbnLock).P("$linksLock", patch.LinksLock ?? m.LinksLock)
                 .P("$now", session.Now()).P("$b", bookId);
             command.ExecuteNonQuery();

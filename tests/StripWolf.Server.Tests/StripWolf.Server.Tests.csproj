@@ -20,6 +20,7 @@
   <ItemGroup>
     <!-- Fixture generators shared with tests/e2e/libgen -->
     <Compile Include="..\Shared\TestDocuments.cs" Link="Shared\TestDocuments.cs" />
+    <Compile Include="..\Shared\TestBarcodes.cs" Link="Shared\TestBarcodes.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -12,6 +12,7 @@ public static class ScanProgressView
     public static (int Value, int Max)? Bar(ScanProgressDto scan) => scan.Phase switch
     {
         ScanPhases.Comparing when scan.FilesFound > 0 => (Math.Min(scan.FilesCompared, scan.FilesFound), scan.FilesFound),
+        ScanPhases.Analyzing when scan.Kind == ScanKinds.Barcodes && scan.BarcodesTotal is > 0 and var barcodes => (Math.Min(scan.BarcodesDone, barcodes), barcodes),
         ScanPhases.Analyzing when scan.BooksTotal is > 0 and var total => (Math.Min(scan.BooksDone, total), total),
         ScanPhases.Done or ScanPhases.Failed or ScanPhases.Cancelled => (1, 1),
         _ => null,

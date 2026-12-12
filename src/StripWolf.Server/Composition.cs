@@ -76,6 +76,8 @@ public static class Composition
         services.AddSingleton<UploadRepository>();
         services.AddSingleton<ConversionRepository>();
         services.AddSingleton<IgnoredFileRepository>();
+        services.AddSingleton<BarcodeRepository>();
+        services.AddSingleton<DuplicateRepository>();
         services.AddSingleton<PairingRepository>();
         services.AddSingleton<ChangeFeedRepository>();
 
@@ -133,6 +135,7 @@ public static class Composition
         services.AddSingleton<ConversionService>();
         services.AddHostedService(provider => provider.GetRequiredService<ConversionService>());
         services.AddSingleton<PageService>();
+        services.AddSingleton<Barcodes.BarcodeService>();
         services.AddHostedService<TaskWorker>();
         // Server-sent events: one hub, idle (no reads, no payloads) while no stream is open
         services.AddSingleton<EventHub>();

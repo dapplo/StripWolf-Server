@@ -225,4 +225,35 @@ var solid = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(root).TrimEnd(Pa
 Directory.CreateDirectory(Path.Combine(solid, "Solid Saga"));
 File.Copy(Path.Combine(fixtures, "comic_solid.cb7"), Path.Combine(solid, "Solid Saga", "Solid Saga 01.cb7"), true);
 File.Copy(Path.Combine(fixtures, "comic_solid.cbr"), Path.Combine(solid, "Solid Saga", "Solid Saga 02.cbr"), true);
+// the barcode library: a book whose last page carries an ISBN barcode (and no GTIN), an identical copy of it, a different file
+// with that ISBN in its ComicInfo (GTIN) and a book without any barcode
+var barcodes = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar))!, "barcodes", "Back Covers");
+Directory.CreateDirectory(barcodes);
+const string BarcodeIsbn = "9783551712349";
+void WriteBackCovers(string path, int book, string? gtin, string? barcode)
+{
+    using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
+    var info = zip.CreateEntry("ComicInfo.xml");
+    using (var writer = new StreamWriter(info.Open(), new UTF8Encoding(false)))
+    {
+        writer.Write(Info("Back Covers", book, $"Back Covers {book}", "A book with a barcode on its back cover.", "Bea Barcode", "Adventure",
+            "Wolf Press", 2020, extra: gtin is null ? "" : $"<GTIN>{gtin}</GTIN>"));
+    }
+    for (var p = 1; p <= 4; p++)
+    {
+        var entry = zip.CreateEntry($"page {p}.jpg", CompressionLevel.NoCompression);
+        using var s = entry.Open();
+        s.Write(Page(8, book, p, false));
+    }
+    // the back cover: 1200 x 1800 with 3-pixel bars (a 200 dpi scan)
+    var back = zip.CreateEntry("page 5.jpg", CompressionLevel.NoCompression);
+    using (var s = back.Open())
+    {
+        s.Write(TestBarcodes.BackCover(barcode, 1200, 1800, 3, seed: book));
+    }
+}
+WriteBackCovers(Path.Combine(barcodes, "Back Covers 001.cbz"), 1, null, BarcodeIsbn);
+File.Copy(Path.Combine(barcodes, "Back Covers 001.cbz"), Path.Combine(barcodes, "Back Covers 001 (copy).cbz"), true);
+WriteBackCovers(Path.Combine(barcodes, "Back Covers 002.cbz"), 2, "978-3-551-71234-9", null);
+WriteBackCovers(Path.Combine(barcodes, "Back Covers 003.cbz"), 3, null, null);
 Console.WriteLine("ok");

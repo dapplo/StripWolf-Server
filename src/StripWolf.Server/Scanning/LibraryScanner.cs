@@ -709,6 +709,11 @@ public sealed class LibraryScanner(
         {
             await RefreshSeriesAsync(library, series.Keys.ToHashSet(StringComparer.Ordinal), patches, cancellationToken);
         }
+        if (done > 0 && library.ImportBarcodeIsbn)
+        {
+            // the lowest priority: after everything else this scan queued (hashing, conversions), see Barcodes.BarcodeService
+            queue.Enqueue(new ReadBarcodesTask(library.Id));
+        }
         return done;
     }
 

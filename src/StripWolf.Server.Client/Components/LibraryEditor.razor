@@ -85,6 +85,7 @@
                     <label class="check"><input type="checkbox" @bind="_epubBook" /> @Text.ImportEpubBook</label>
                     <label class="check"><input type="checkbox" @bind="_epubSeries" /> @Text.ImportEpubSeries</label>
                     <label class="check"><input type="checkbox" @bind="_artwork" /> @Text.ImportLocalArtwork</label>
+                    <label class="check" title="@Text.ImportBarcodeIsbnHint"><input type="checkbox" @bind="_barcode" data-testid="import-barcode-isbn" /> @Text.ImportBarcodeIsbn</label>
                 </fieldset>
                 <div>
                     <div class="field"><label for="lib-excl">@Text.Exclusions</label><textarea id="lib-excl" @bind="_exclusions"></textarea><span class="hint">@Text.OnePerLine</span></div>
@@ -106,7 +107,7 @@
 
     private string _name = "", _root = "", _interval = "EVERY_6H", _cover = "FIRST", _exclusions = "", _oneshots = "";
     private bool _scanOnStartup, _forceModified, _emptyTrash, _hashFiles = true, _dimensions = true, _cbx = true, _pdf = true, _epub = true,
-        _ciBook = true, _ciSeries = true, _ciCollection = true, _ciReadList = true, _ciAppendVolume = true, _epubBook = true, _epubSeries = true, _artwork = true, _writable, _convert, _convertText, _includeText, _convertSolid = true,
+        _ciBook = true, _ciSeries = true, _ciCollection = true, _ciReadList = true, _ciAppendVolume = true, _epubBook = true, _epubSeries = true, _artwork = true, _barcode = true, _writable, _convert, _convertText, _includeText, _convertSolid = true,
         _watch = true;
     private int _settle = 60;
     private string _convertTarget = "";
@@ -177,6 +178,7 @@
         _epubBook = l.ImportEpubBook;
         _epubSeries = l.ImportEpubSeries;
         _artwork = l.ImportLocalArtwork;
+        _barcode = l.ImportBarcodeIsbn;
         _writable = l.Writable;
         _convert = l.ConvertToCbz;
         _convertTarget = l.ConvertTargetLibraryId ?? "";
@@ -232,7 +234,7 @@
                 ScanDirectoryExclusions = exclusions, OneshotsDirectory = oneshots, ScanOnStartup = _scanOnStartup, ScanForceModifiedTime = _forceModified,
                 EmptyTrashAfterScan = _emptyTrash, HashFiles = _hashFiles, AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub,
                 ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries, ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList,
-                ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook, ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, Writable = _writable,
+                ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook, ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, ImportBarcodeIsbn = _barcode, Writable = _writable,
                 ConvertToCbz = _convert, ConvertTargetLibraryId = target, ConvertTextBooks = _convertText, IncludeTextBooks = _includeText,
                 ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _settle,
             };
@@ -247,7 +249,7 @@
                 ScanOnStartup = _scanOnStartup, ScanForceModifiedTime = _forceModified, EmptyTrashAfterScan = _emptyTrash, HashFiles = _hashFiles,
                 AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub, ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries,
                 ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList, ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook,
-                ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, Writable = _writable, ConvertToCbz = _convert, ConvertTargetLibraryId = new Optional<string?>(target), ConvertTextBooks = _convertText,
+                ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, ImportBarcodeIsbn = _barcode, Writable = _writable, ConvertToCbz = _convert, ConvertTargetLibraryId = new Optional<string?>(target), ConvertTextBooks = _convertText,
                 IncludeTextBooks = _includeText, ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _watch ? _settle : null,
             };
             ok = await TryAsync(() => Api.UpdateLibraryAsync(Library.Id, body), Text.Saved);

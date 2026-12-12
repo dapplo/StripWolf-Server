@@ -13,6 +13,7 @@
     {
         <p class="muted small" data-testid="conversions-pending"><a href="admin/conversions">@_conversions</a></p>
     }
+    <p class="muted small"><a href="admin/duplicates" data-testid="duplicates-link"><Icon Name="copy" /> @Text.Duplicates</a> · <a href="admin/ignored">@Text.IgnoredFiles</a></p>
     @if (Session.Libraries.Count == 0)
     {
         <div class="empty">@Text.NoLibraries @Text.NoLibrariesAdmin</div>
@@ -81,6 +82,10 @@
                     {
                         <div class="fact"><dt>@Text.ExcludedFolders</dt><dd class="mono">@string.Join(", ", library.ScanDirectoryExclusions)</dd></div>
                     }
+                    @if (stats is not null && LibraryCardView.Isbns(stats) is { } isbns)
+                    {
+                        <div class="fact" title="@Text.IsbnCountsHint"><dt>@Text.LibraryIsbn</dt><dd data-testid="library-isbn">@isbns</dd></div>
+                    }
                     @if (stats is not null && LibraryCardView.Reading(stats) is { } reading)
                     {
                         <div class="fact"><dt>@Text.YourReading</dt><dd data-testid="library-reading">@reading</dd></div>
@@ -100,6 +105,9 @@
                                                 break;
                                             case "trash":
                                                 <li class="chip" title="@Text.TrashHint" data-testid="library-trash">@text</li>
+                                                break;
+                                            case "duplicates":
+                                                <li class="chip" data-testid="library-duplicates"><a href="@LibraryCardView.DuplicatesLink(library.Id)">@text</a></li>
                                                 break;
                                             default:
                                                 <li class="chip warn" data-testid="library-not-analyzed">@text</li>
@@ -265,6 +273,9 @@
 
     /// <summary>The scans whose end the counts already include (library and end time), so each end reloads them once</summary>
     private readonly HashSet<(string, DateTime)> _endsSeen = [];
+
+    /// <summary>The back covers read per library that the counts already include</summary>
+    private readonly Dictionary<string, int> _barcodesSeen = new(StringComparer.Ordinal);
     private bool _loading;
 
     private void OnProgress()
@@ -280,6 +291,22 @@
             }
         }
         var converting = Live.Scans.Values.Any(scan => !scan.Running && scan.ConversionsWaiting + scan.ConversionsRunning > 0);
+        // back covers read (also after the task ended): the ISBN counts changed; the last one always reloads them
+        foreach (var scan in Live.Scans.Values)
+        {
+            if (scan.BarcodesTotal is { } total && _barcodesSeen.GetValueOrDefault(scan.LibraryId, -1) != scan.BarcodesDone)
+            {
+                _barcodesSeen[scan.LibraryId] = scan.BarcodesDone;
+                if (scan.BarcodesDone >= total)
+                {
+                    ended = true;
+                }
+                else
+                {
+                    converting = true;
+                }
+            }
+        }
         if (!_loading && (ended || (converting && DateTime.UtcNow - _lastLoad >= CountsInterval)))
         {
             _ = InvokeAsync(ReloadAsync);

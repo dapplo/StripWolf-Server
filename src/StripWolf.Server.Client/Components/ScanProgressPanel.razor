@@ -32,6 +32,9 @@
                 case ScanPhases.Comparing:
                     <span data-testid="scan-count">@Text.FilesCompared(Scan.FilesCompared, Scan.FilesFound)</span>
                     break;
+                case ScanPhases.Analyzing when Scan.Kind == ScanKinds.Barcodes:
+                    <span data-testid="scan-count"><strong>@Text.ReadingBarcodes(Scan.BarcodesDone, Scan.BarcodesTotal ?? 0)</strong></span>
+                    break;
                 case ScanPhases.Analyzing:
                     <span data-testid="scan-count"><strong>@Text.BooksOf(Scan.BooksDone, Scan.BooksTotal ?? 0)</strong>@if (ScanProgressView.Percent(Scan) is { } percent) { <span class="muted"> (@percent%)</span> }</span>
                     <span data-testid="scan-speed">@Text.Speed(Scan.BooksPerSecond, Scan.BytesPerSecond)</span>
@@ -79,6 +82,15 @@
             @if (Scan.ConversionsRunning > 0) { <li class="chip" data-testid="scan-converting">@Text.ConversionRunning</li> }
             @if (Scan.ConversionsWaiting > 0) { <li class="chip" data-testid="scan-conversions-waiting">@Text.ConversionsWaiting(Scan.ConversionsWaiting)</li> }
             @if (Scan.ConversionsFailed > 0) { <li class="chip error-text" data-testid="scan-conversions-failed"><a href="admin/conversions">@Text.ConversionsFailed(Scan.ConversionsFailed)</a></li> }
+        </ul>
+    }
+    @if (Scan.BarcodesTotal is > 0 and var barcodes)
+    {
+        <ul class="chips scan-barcodes" data-testid="scan-barcodes" title="@Text.BarcodesHint">
+            <li class="chip @(Scan.BarcodesDone >= barcodes ? "tag-ok" : "")" data-testid="scan-barcodes-read">
+                @(Scan.BarcodesDone >= barcodes ? Text.BarcodesRead(Scan.BarcodesDone) : Text.ReadingBarcodes(Scan.BarcodesDone, barcodes))
+            </li>
+            @if (Scan.BarcodesFound > 0) { <li class="chip" data-testid="scan-barcodes-found">@Text.BarcodesFound(Scan.BarcodesFound)</li> }
         </ul>
     }
 </div>
