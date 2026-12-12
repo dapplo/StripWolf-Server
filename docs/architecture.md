@@ -139,7 +139,7 @@ and recorded with `book.converted_from_book_id` and the source's file state (`co
 
 SQLite in WAL mode, `synchronous=NORMAL`, `foreign_keys=ON`, one writer connection guarded by a lock and pooled read connections. Ids are 13-character time-sortable TSIDs (Crockford base32), like Komga's.
 
-Tables (see `StripWolf.Server.Data/Migrations`): `library` (with `writable`, `convert_target_library_id`, `convert_text_books`, `include_text_books`, `convert_solid_archives`, `watch_for_changes`, `watch_settle_seconds`, `last_scan_date`), `series` (with `ignored`), `series_metadata` (+ `series_genre`, `series_tag`, `series_sharing_label`, `series_link`, `series_alternate_title`), `book` (with `uploaded_by`, `uploaded_date`, `supersedes_book_id`, `converted_from_book_id`, `converted_source_stamp`, `ignored_reason`), `file_override` (an admin's include/ignore decision per library and relative path), `book_metadata` (+ `book_author`, `book_tag`, `book_link`), `book_comicinfo` (+ `book_character`, `book_team`, `book_location`: the ComicInfo values Komga does not keep, see `docs/comicinfo.md`), `media` (status, media type, page count, comment, content kind of PDFs and EPUBs, solid flag of RAR/7z archives), `media_page` (number, file name, media type, width, height, size, ComicInfo page type, double page, bookmark), `user`, `user_library`, `api_key`, `pairing` (one-time codes connecting an app: HMACs of the codes, address, expiry, the security stamp it is bound to, the API key it created), `read_progress` (user, book, page, completed, read date, device), `collection` + `collection_series`, `readlist` + `readlist_book`, `thumbnail` (owner type and id, kind, selected, file name, size, dimensions; for local artwork the library file's path, size and time), `search_fts` (FTS5 over series and book titles), `change_log` (monotonic sequence of changed entities, feeding the StripWolf sync endpoint), `upload` (resumable upload sessions: owner, target library, sanitized series and file name, size, optional XXH128, replaced book, bytes received).
+Tables (see `StripWolf.Server.Data/Migrations`): `library` (with `writable`, `convert_target_library_id`, `convert_text_books`, `include_text_books`, `convert_solid_archives`, `watch_for_changes`, `watch_settle_seconds`, `last_scan_date`), `series` (with `ignored`), `series_metadata` (+ `series_genre`, `series_tag`, `series_sharing_label`, `series_link`, `series_alternate_title`), `book` (with `uploaded_by`, `uploaded_date`, `supersedes_book_id`, `converted_from_book_id`, `converted_source_stamp`, `ignored_reason`), `file_override` (an admin's include/ignore decision per library and relative path), `book_metadata` (with `isbn_source`: `COMICINFO`, `BARCODE`, `USER` or empty; + `book_author`, `book_tag`, `book_link`), `book_barcode` (the back-cover barcode search per book, see "Barcodes"), `book_comicinfo` (+ `book_character`, `book_team`, `book_location`: the ComicInfo values Komga does not keep, see `docs/comicinfo.md`), `media` (status, media type, page count, comment, content kind of PDFs and EPUBs, solid flag of RAR/7z archives), `media_page` (number, file name, media type, width, height, size, ComicInfo page type, double page, bookmark), `user`, `user_library`, `api_key`, `pairing` (one-time codes connecting an app: HMACs of the codes, address, expiry, the security stamp it is bound to, the API key it created), `read_progress` (user, book, page, completed, read date, device), `collection` + `collection_series`, `readlist` + `readlist_book`, `thumbnail` (owner type and id, kind, selected, file name, size, dimensions; for local artwork the library file's path, size and time), `search_fts` (FTS5 over series and book titles), `change_log` (monotonic sequence of changed entities, feeding the StripWolf sync endpoint), `upload` (resumable upload sessions: owner, target library, sanitized series and file name, size, optional XXH128, replaced book, bytes received).
 
 Thumbnails are files under `DataPath/thumbnails/` (served with `ETag`/`If-None-Match`), not blobs, so SQLite stays small and responses can stream from disk.
 
@@ -329,6 +329,56 @@ Unreadable (`ERROR`), encrypted and `UNSUPPORTED` files and PDFs/EPUBs of kind `
 them too, with their media status) but are **listed** for a look, until an admin decides. The admin page "Ignored files" and
 `/api/stripwolf/v1/ignored` (`docs/stripwolf-api.md`, "Ignored files") show the list with library, path, size, format, reason, first
 and last seen; the admin navigation shows the number of entries that need a decision.
+
+### Barcodes
+
+Library option `importBarcodeIsbn` (Komga's name and default: on). Books without an ISBN get the one printed as an EAN-13 barcode
+on their back cover, read from the **last page only** (`Barcodes/BarcodeService.cs`, decoder `Core/Barcodes/BackCoverBarcode.cs`).
+
+- **Which books**: READY, not deleted, ignored or superseded, with pages, `book_metadata.isbn = ''` and `isbn_lock = 0`, and no
+  `GTIN` in their ComicInfo. A book with an ISBN from anywhere (ComicInfo, EPUB, an edit) is never searched, and an ISBN found is
+  written only if the book still has none and is not locked (`BarcodeRepository.SaveAsync`, one statement checks it). It is stored
+  as Komga does (`metadata.isbn`, normalized to ISBN-13) with `isbn_source = 'BARCODE'` (`metadata.isbnSource`, a StripWolf addition).
+  An EAN-13 that is not an ISBN (prefix other than 978/979, for example a magazine) is recorded in `book_barcode.code` only.
+- **State per book** (`book_barcode`: file size and time at the search, reader version, result `FOUND`/`NONE`/`FAILED`, code, page,
+  date): a book is pending when it has no row, its file changed since (size or time), or the result is not `FOUND` and
+  `BackCoverBarcode.Version` grew. So an unchanged book is read once, an interrupted run continues with what is left, and a better
+  decoder retries only the misses. A result is saved only if the file still has the size and time the search started with.
+- **When**: a `ReadBarcodesTask` per library, queued after each analysis that analyzed books, when the option is switched on, and at
+  startup. It is the queue's third tier (`ServerTask.Lowest`): dequeued only when no normal or low-priority task waits. Between books
+  it gives way (queues itself again and ends) as soon as another task is queued (`TaskQueue.HasWaitingAbove`), waits while
+  conversions run or wait (polling once a second, giving way if a task is queued meanwhile), and pauses while someone reads
+  (`ServerActivity.IsInteractive`, at most 10 s per book, so a client that polls without pause slows it down but never stops it).
+  One book at a time.
+- **Reading the page**: archive and EPUB pages through `PageService.ReadPageAsync` (a solid archive's converted CBZ when there is
+  one); an archive opened only for this is closed again so the readers' `ArchiveCache` is not displaced. A PDF page from its converted
+  CBZ, else rendered by PDFium at 1600 px long edge at `PdfPriority.Bulk`. `ImageService.ReadLuminanceAsync` decodes to 8-bit grey in
+  a background image slot (readers first, see "Readers before background work"), halving (a JPEG through the scaled IDCT) while the
+  long edge stays at least `BackCoverBarcode.MinLongEdge` (1800 px): a 300 dpi scan is read at full size, a 600 dpi scan at half.
+  Halving further loses codes: at about 2 px per bar module, edges that fall between pixels blur into grey (measured,
+  `docs/benchmarks.md`, "Barcodes").
+- **Decoder**: ZXing.Net's 1D readers (Apache-2.0, plain managed code without reflection, trim- and AOT-clean; its
+  bitmap bindings are not used) on our own `LuminanceSource` over the pooled grey buffer. `BackCoverBarcode` scans rows from the
+  middle outwards in the lower half, the upper half and the page turned by 90 degrees, and accepts a code only when three rows read the
+  same valid EAN-13: ZXing alone returned about one wrong code with a valid check digit per hundred noisy pages, the consensus none.
+- **Progress**: counted with the library's last tracked task (like its conversions, also after it ended), else a task of its own of
+  kind `BARCODES`: `barcodesTotal`, `barcodesDone`, `barcodesFound` in `ScanProgressDto`. The library stats count books per ISBN
+  source and, for admins, the books still pending.
+
+### Duplicates
+
+`GET /api/stripwolf/v1/duplicates` (`DuplicateRepository`) groups books that are in the collection more than once:
+
+- `FILE`: the same `book.file_hash` (XXH128 of the whole file, library option "Hash files"), across libraries.
+- `ISBN`: the same `book_metadata.isbn` among books whose files are not all identical (otherwise the group says nothing new).
+
+One query per request: candidate keys come from a `GROUP BY` over the partial indexes `ix_book_file_hash (file_hash, deleted_date)
+WHERE file_hash <> ''` and `ix_book_metadata_isbn (isbn) WHERE isbn <> ''` (only keys that appear more than once), then the
+caller's visibility (`AccessSql.Books`, `SupersedeSql.ListedFor`: not deleted, ignored or superseded, libraries and age/label
+restrictions) is applied to the members and a group must still have two of them. Groups are paged in SQL; the books of one page
+are loaded in a second query. Each user sees only groups of books they can see; the browser page is admin only. Page hashes
+(Komga's `hashPages`) are not computed: they would need every page of every book to be read and hashed, which costs as much as a
+deep scan for a result that only matters for books sharing some pages.
 
 ## Reading
 

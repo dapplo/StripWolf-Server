@@ -56,6 +56,10 @@ unknown properties would be:
   as before.
 - The book cover is generated from the first page typed `FrontCover` (else the first image, as Komga).
 - Full-text search of books also matches ComicInfo characters, teams, locations and story arcs.
+- `BookMetadataDto.isbnSource` (after `comicInfo`): where `isbn` came from, `COMICINFO` (ComicInfo `GTIN` or EPUB metadata),
+  `BARCODE` (read from the back cover, library option `importBarcodeIsbn`), `USER` (edited), or `null` when `isbn` is empty.
+  Read-only: `PATCH` sets it to `USER` when it changes `isbn`.
+- A search for an ISBN (`978-3-551-...`, with hyphens or spaces, or an ISBN-10) finds the book by its ISBN-13.
 
 Deliberate additions for caching (`docs/architecture.md`, "Caching of covers and pages"):
 
@@ -119,7 +123,7 @@ read them; the browser's library editor offers only the ones that do something.
 | `importEpubBook`, `importEpubSeries` | implemented | OPF metadata, applied like ComicInfo |
 | `importLocalArtwork` | implemented | `SIDECAR` thumbnails, see "Deliberate deviations" and `docs/architecture.md`, "Local artwork" |
 | `importMylarSeries` | not implemented | Mylar's `series.json` is not read |
-| `importBarcodeIsbn` | not implemented | no barcode scanning of pages |
+| `importBarcodeIsbn` | implemented (default `true`, as Komga) | books without an ISBN get the EAN-13 ISBN barcode of their **last page** only (Komga may look at more pages). A ComicInfo or EPUB ISBN wins, a locked or edited ISBN is untouched; runs as the lowest-priority background task after scans and conversions, once per unchanged book; `metadata.isbnSource` = `BARCODE` (see deliberate additions); `docs/architecture.md`, "Barcodes" |
 | `scanForceModifiedTime` | implemented | a series' `fileLastModified` is the latest of its folder and its books, as Komga; the scanner compares every file's size and time anyway, so changed books are found with or without it |
 | `scanInterval`, `scanOnStartup` | implemented | `scanOnStartup` adds to the server's `StripWolf:ScanOnStartup` |
 | `scanCbx`, `scanPdf`, `scanEpub` | implemented | |
@@ -128,7 +132,7 @@ read them; the browser's library editor offers only the ones that do something.
 | `emptyTrashAfterScan` | implemented | after full scans; not after the scans of changed folders that `watchForChanges` runs (a book moved in two steps must still be in the trash) |
 | `seriesCover` | implemented | |
 | `hashFiles` | implemented | XXH128, as Komga |
-| `hashPages` | not implemented | no page hashes (Komga uses them for duplicate pages) |
+| `hashPages` | not implemented | no page hashes (Komga uses them for duplicate pages); duplicates are found by file hash and ISBN instead (`GET /api/stripwolf/v1/duplicates`) |
 | `hashKoreader` | not implemented | no KOReader sync |
 | `analyzeDimensions` | implemented | |
 | `repairExtensions` | not implemented | the server never renames files (most libraries are read-only) |

@@ -122,3 +122,15 @@ To compare with an older commit, check it out into a worktree (`git worktree add
 Python scripts against both binaries one after the other, never at the same time. ConvBench calls `StripWolf.Server.Core`
 directly, so for commits before "Keep pages and rendered PDF bitmaps off the large object heap" its PDF scenarios need the older
 API (`PdfPageImage` held managed byte arrays then, and BGRA pixels were encoded with `EncodeBgraAsJpegAsync`).
+
+## Barcode benchmark
+
+Detection rate, wrong reads and time per page of the back-cover barcode search (`StripWolf.Server.Core/Barcodes`) on generated
+back covers (`tests/Shared/TestBarcodes.cs`) at several decode sizes; the results are in `docs/benchmarks.md`, "Barcodes". Not
+part of the solution.
+
+```sh
+dotnet run -c Release --project tests/bench/BarcodeBench -- 200 1000,1400,1800,2400,0   # pages, long edges (0: full size)
+SHOW_MISSES=1 dotnet run -c Release --project tests/bench/BarcodeBench -- 200 1800        # also lists the pages not found
+```
+

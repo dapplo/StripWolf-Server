@@ -56,7 +56,7 @@ Rules:
 | `AgeRating` | `series_metadata.age_rating` (minimum age, highest of the books) and `book_comicinfo.age_rating` (as written) | `series.metadata.ageRating`, `metadata.comicInfo.ageRating` | age restrictions, age filter |
 | `CommunityRating` | `book_comicinfo.community_rating` (0..5) | `metadata.comicInfo.communityRating` | book details |
 | `Review` | `book_comicinfo.review` | `metadata.comicInfo.review` | book details |
-| `GTIN` | `book_metadata.isbn` (only a valid ISBN, as ISBN-13) and `book_comicinfo.gtin` (as written) | `metadata.isbn`, `metadata.comicInfo.gtin` | full-text search; book details when it is not the ISBN |
+| `GTIN` | `book_metadata.isbn` (only a valid ISBN, as ISBN-13; `isbn_source` `COMICINFO`) and `book_comicinfo.gtin` (as written) | `metadata.isbn`, `metadata.isbnSource`, `metadata.comicInfo.gtin` | full-text search (also by ISBN with hyphens or as ISBN-10); book details when it is not the ISBN. A book without `GTIN` may get its ISBN from the barcode on its last page instead (`importBarcodeIsbn`, `isbn_source` `BARCODE`; `docs/architecture.md`, "Barcodes"); a book with any `GTIN` is not searched |
 | `Pages/Page@Image` | the page number (Image + 1) | `GET /api/v1/books/{id}/pages` (`number`) | mapping of the attributes below |
 | `Pages/Page@Type` | `media_page.page_type` (normalized, space separated) | `PageDto.type` | cover (first `FrontCover`, else the first image); the browser reader skips `Deleted` pages and, with "skip advertisements", `Advertisement` pages; thumbnail labels; `pageType` search condition |
 | `Pages/Page@DoublePage` | `media_page.double_page` | `PageDto.doublePage` | browser reader: a declared double page is shown alone in double-page mode (else a landscape page is) |

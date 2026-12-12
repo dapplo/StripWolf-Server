@@ -136,6 +136,7 @@ cover thumbnail (a JPEG of at most 300 × 300 pixels, Komga's default size; a JP
 number of processors, at most 4), while image work is limited by `ImageWorkers`. A **deep scan** analyzes every book again.
 
 **Hashing.** With the library option "Hash files" (on by default) each new or changed file gets an XXH128 hash, as in Komga.
+The hash is what finds [identical files](#duplicates).
 
 **Local artwork** (library option "Local artwork (cover files)", on by default, as in Komga). Cover images next to the books are
 used as posters: `cover`, `default`, `folder`, `poster` or `series` (`.jpg`, `.jpeg`, `.png`, `.webp`, `.gif`, `.tbn`) in a series
@@ -157,8 +158,9 @@ uploads and converted books are stored there), **Scan schedule** in words ("Ever
 **Last scan** (the scan panel below, or the date and time of the last complete scan), **Formats** (which files are scanned and
 whether text books are listed), **Conversion to CBZ** (what is converted and where the CBZs go: books of a library, or the
 server's cache only), the library's **CBZ conversions** and **ignored files** (when there are any), **Metadata import**,
-**Excluded folders**, **Your reading** ("7 read · 2 in progress · 15 unread") and **Needs attention** (books not analyzed yet,
-books that cannot be shown, linking to the ignored files list, and books in the trash). On a phone the labels stand above their
+**Excluded folders**, **ISBN** (how many books have one from ComicInfo, from a [barcode](#isbns-from-back-cover-barcodes) or none),
+**Your reading** ("7 read · 2 in progress · 15 unread") and **Needs attention** (books not analyzed yet,
+books that cannot be shown, linking to the ignored files list, books in the trash, and [groups of duplicates](#duplicates)). On a phone the labels stand above their
 values and the tiles form two columns. The totals come from `GET /api/stripwolf/v1/libraries/stats` (counted over what the
 caller sees; `docs/stripwolf-api.md`) when the page opens, when a scan ends, and every few seconds while a scan or conversions run.
 
@@ -187,7 +189,7 @@ unavailable and nothing is deleted.
 Admins also have per library: "Analyze" (re-read every book), "Refresh metadata" and "Empty trash", plus Komga's library options
 (scan interval, scan on startup, excluded folder names, one-shots folder, series cover, formats to scan, ComicInfo and EPUB import
 switches, local artwork, "series time from its newest file" (Komga's "force modified time"), hashing, image dimensions, empty trash
-after scan), and StripWolf's "Watch for changes" with its settle time. Which Komga options are supported: [komga-compatibility.md](komga-compatibility.md#library-options).
+after scan, barcode ISBNs), and StripWolf's "Watch for changes" with its settle time. Which Komga options are supported: [komga-compatibility.md](komga-compatibility.md#library-options).
 
 ## Metadata
 
@@ -212,6 +214,56 @@ generated `ComicInfo.xml`, including the PDF's outline as bookmarks.
 Admins edit series metadata ("Edit metadata" on the series page) and book metadata ("Edit details" on the book page). A field
 edited by hand is **locked**: a rescan or metadata refresh does not overwrite it. The lock can be released in the editor. The
 ComicInfo "Details" block itself is read-only: it always shows what the file says.
+
+### ISBNs from back-cover barcodes
+
+Most printed comics carry their ISBN as a barcode (EAN-13, the "978…" or "979…" code) on the back cover, and most scans include
+the back cover as the last page. With the library option **"ISBN from the barcode on the back cover"** (Komga's `importBarcodeIsbn`, on
+by default as in Komga) the server looks for that barcode and uses it as the book's ISBN when nothing better is known:
+
+- Only books **without an ISBN** are searched: a book whose `ComicInfo.xml` has a `GTIN` (or an EPUB with an ISBN) keeps that one,
+  and an ISBN typed in by hand or a locked (even empty) ISBN is never touched.
+- Only the **last page** is read (for a PDF: its last page, rendered; for an EPUB: its last page image), greyscale and, for
+  very large scans, at half size. Only a code with a valid ISBN check digit that is read the same way on several lines of the
+  image is taken; other product codes (a magazine's EAN) are noted but not used as an ISBN.
+- It is the **last thing the server does**: after the scan, the analysis and all conversions to CBZ, one book at a time. Any
+  other task jumps ahead of it, and it pauses while someone reads. A synthetic test set of scanned back covers takes about 50 ms
+  per book on one core (numbers in [benchmarks.md](benchmarks.md#barcodes)).
+- Every book is searched **once**: the server remembers per book whether it found a code, found none, or could not read the page,
+  and searches again only when the file changes (or a later server version reads barcodes better and nothing was found before).
+  An interrupted run (restart, cancel) continues where it stopped.
+
+While it runs, the library card says "Reading barcodes: 120 of 400" with the ISBNs found. The card's **ISBN** row counts the
+library's books by where their ISBN comes from: "312 from ComicInfo, 75 from barcode, 13 without (4 back covers still to read)" (an ISBN from an EPUB's metadata counts as ComicInfo, one typed in by hand as "edited").
+The book page shows the ISBN with its source ("from the barcode on the back cover") and links it to a search, and the search box finds a
+book by its ISBN, with or without hyphens, as ISBN-13 or ISBN-10.
+
+**What ISBNs are good for.** An ISBN names one edition of a book world-wide, independent of the file name:
+
+- **Duplicates**: two files with the same ISBN are the same edition, even when the scans differ (see below).
+- **Search**: type or paste the number from a shop or a list to find out whether the book is already in the collection.
+- **Metadata from outside**: tools that fill in metadata from online catalogues (Komga's metadata plugins, ComicTagger, Calibre,
+  Open Library, Google Books, national library catalogues) look a book up most reliably by its ISBN.
+- **Collection and wish-list apps** (CLZ Comics, LibraryThing, Goodreads, …) import and match books by ISBN, so a list exported
+  from the server lines up with what they know.
+- **Editions and translations**: books with the same title but different ISBNs are different editions (hardcover, softcover,
+  translation, reprint), which the ISBN tells apart where the file name does not.
+- **Clients**: the ISBN is part of Komga's book metadata, so the StripWolf app and other Komga clients show and use it.
+
+### Duplicates
+
+Admins find books that are in the collection more than once under **"Duplicates"** (in the admin navigation, from "Manage
+libraries" and on the library card when a library has some). A group lists its books side by side with library, series, path,
+size, format, pages and your read state, each linking to the book and series. The page is read-only: it never deletes anything.
+
+- **Identical files**: books whose files have the same content hash (needs "Hash files", on by default), also across libraries,
+  under any name.
+- **Same ISBN**: books with the same ISBN (from ComicInfo, a barcode or edited by hand) whose files are not all identical: the same
+  edition scanned twice, or a CBR next to its CBZ.
+
+Groups can be filtered by library and by reason. A library card shows how many groups have a book in that library. A book that
+was replaced by its converted CBZ is not listed twice. Komga's page hashes (finding books that share pages, such as an issue and
+the collection containing it) are not used: they would need every page of every book to be read and hashed.
 
 ### Collections and read lists
 
@@ -456,7 +508,7 @@ server stays at about 55 MiB (28 MiB of it its own, the rest code pages the syst
 - **Text EPUBs** cannot be read in the browser or through Komga's EPUB reader endpoints (`manifest`, `resource`, positions); they
   are download only.
 - **Kobo and KOReader sync** are not implemented (the roles exist only for Komga compatibility).
-- Komga's library options **barcode ISBN**, **Mylar series.json**, **page hashes**, **KOReader hashes** and **repair extensions** are
+- Komga's library options **Mylar series.json**, **page hashes**, **KOReader hashes** and **repair extensions** are
   accepted and stored (Komga clients send them) but have no effect; the library editor does not show them.
 - **Age restrictions and sharing labels** per user are enforced by the server but can only be set through the API, not in the
   browser's user editor.

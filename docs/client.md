@@ -99,6 +99,13 @@ the same way, and without any writable library the editor says what to do instea
   attributes only: no JavaScript, no style attribute (CSP). `QrCodeTests` compare it module by module with the QRCoder package
   (tests only); the e2e run decodes the rendered SVG with its own decoder (`tests/e2e/qrdecode.js`: format BCH, Reed-Solomon
   syndromes, byte mode).
+- Duplicates and barcode ISBNs (`docs/stripwolf-api.md`, "GET duplicates"; `docs/architecture.md`, "Barcodes"): the admin page
+  `/admin/duplicates` (`Pages/Admin/Duplicates.razor`; filters by library (`?library=`) and reason chips; each group with its
+  reason and key and its books with library, series, path, size, format, pages and read state, linking to book and series; a
+  pager; read-only), linked from the admin navigation, the links row of "Manage libraries" and a library card's "Needs attention"
+  ("2 groups of duplicates"). The library card's ISBN row ("n from ComicInfo, m from barcode, k without", `LibraryCardView.Isbns`),
+  the scan panel's "Reading barcodes: x of y" with books read and ISBNs found, the library editor's "ISBN from the barcode on the
+  back cover" switch (`importBarcodeIsbn`) and the book page's ISBN with its source, linked to a search.
 - The conversions view (`docs/stripwolf-api.md`, "Conversions"): the admin page `/admin/conversions` shows the running book with
   a progress bar, the number of waiting books and the next ten ("Convert now"), failures with their reason ("Retry"), the
   converted cache and the notice "N books not pre-converted" when its share for conversions ahead of time is full; it refreshes
