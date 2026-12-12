@@ -1,4 +1,4 @@
-// The comic reader's browser side: input (keys, tap zones, swipes, wheel), image preloading (after the first page is on screen, the
+// The comic reader's browser side: input (keys, tap zones, swipes, wheel), pan and zoom in the paged modes, image preloading (after the first page is on screen, the
 // pages after the next one at low fetch priority), image load state,
 // continuous-mode page tracking, fullscreen and read-progress saving (debounced, flushed with fetch keepalive on leave).
 // Rendering stays in Blazor; this module only reports actions to .NET (DotNetObjectReference).
@@ -10,6 +10,14 @@ const SCROLL_UP_KEYS = new Set(['PageUp', 'ArrowUp']);
 const MAX_PRELOADED = 6;
 // Preloads and the thumbnail strip wait for the first page, but not longer than this (a page that hangs must not block them)
 const FIRST_PAGE_WAIT_MS = 2000;
+// pan and zoom (paged modes): the spread is scaled with a CSS transform, the viewport stops scrolling while zoomed
+const ZOOM_MAX = 5;
+const ZOOM_STEP = 1.25;
+const DOUBLE_TAP_ZOOM = 2.5;
+// a tap waits this long for a second one (double tap = zoom); keys and swipes do not wait
+const DOUBLE_TAP_MS = 250;
+const DOUBLE_TAP_SLOP = 40;
+const SWIPE_MIN = 60;
 
 export function createReader(root, dotnet) {
     const state = {
@@ -21,17 +29,180 @@ export function createReader(root, dotnet) {
         visiblePage: 0,
         visibleTimer: 0,
         wheelAt: 0,
+        wheelZoomTimer: 0,
         touch: null,
         disposed: false,
         firstShown: false,
         firstTimer: 0,
         pendingPreload: null,
+        // zoom: scale s and translation (tx, ty) of the spread (transform-origin: its top-left corner); null when not zoomed
+        zoom: null,
+        zoomReported: 100,
+        zoomAnimTimer: 0,
+        pinch: null,
+        pan: null,
+        drag: null,
+        suppressClick: false,
+        tap: null,
+        tapTimer: 0,
     };
     const viewport = () => root.querySelector('.viewport');
     const call = (method, ...args) => { if (!state.disposed) dotnet.invokeMethodAsync(method, ...args).catch(() => { }); };
     const atBottom = el => !el || el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
     const atTop = el => !el || el.scrollTop <= 1;
-    const zoomed = () => window.visualViewport && window.visualViewport.scale > 1.05;
+    // the browser's own pinch zoom (continuous mode keeps it)
+    const browserZoomed = () => window.visualViewport && window.visualViewport.scale > 1.05;
+    const reduceMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // ---------- pan and zoom (paged modes) ----------
+    // Layout coordinates: relative to the viewport's content box, unaffected by scrolling and transforms (offsetLeft/Top: the
+    // spread and its pages have the viewport as offsetParent, each image its page). A layout point u is on screen at
+    // S + t + s * (u - S), S being the spread's own layout position; while zoomed the viewport's scroll position is 0
+    // (the scroll at the start of the zoom becomes the translation).
+    const spreadOf = vp => vp && !state.continuous ? vp.querySelector('.spread') : null;
+    const zoomActive = () => state.zoom !== null && state.zoom.el.isConnected;
+
+    /** The part of the spread that holds images (the spread itself is at least as large as the screen) */
+    const contentBounds = z => {
+        let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+        for (const page of z.el.querySelectorAll('.page')) {
+            const img = page.querySelector('.page-img');
+            const useImg = img && page.classList.contains('loaded') && img.offsetWidth > 0;
+            const x = page.offsetLeft + (useImg ? img.offsetLeft : 0);
+            const y = page.offsetTop + (useImg ? img.offsetTop : 0);
+            const w = useImg ? img.offsetWidth : page.offsetWidth;
+            const h = useImg ? img.offsetHeight : page.offsetHeight;
+            if (w <= 0 || h <= 0) continue;
+            l = Math.min(l, x); t = Math.min(t, y); r = Math.max(r, x + w); b = Math.max(b, y + h);
+        }
+        if (l === Infinity) return { l: z.sx, t: z.sy, w: z.el.offsetWidth, h: z.el.offsetHeight };
+        return { l, t, w: r - l, h: b - t };
+    };
+
+    /** How far the content can still move (px on screen) in each direction: 0 = that edge of the content is on screen */
+    const room = z => {
+        const vp = viewport();
+        const c = contentBounds(z);
+        const left = z.sx + z.tx + z.s * (c.l - z.sx);
+        const top = z.sy + z.ty + z.s * (c.t - z.sy);
+        const w = z.s * c.w, h = z.s * c.h;
+        return {
+            left: Math.max(0, -left), right: Math.max(0, left + w - vp.clientWidth),
+            top: Math.max(0, -top), bottom: Math.max(0, top + h - vp.clientHeight),
+        };
+    };
+
+    /** Keeps the content on screen: centred where it is smaller than the screen, its edges never inside the screen otherwise */
+    const clampZoom = z => {
+        const vp = viewport();
+        const c = contentBounds(z);
+        const fit = (start, size, screen) => size <= screen ? (screen - size) / 2 : Math.min(0, Math.max(screen - size, start));
+        const left = z.sx + z.tx + z.s * (c.l - z.sx);
+        const top = z.sy + z.ty + z.s * (c.t - z.sy);
+        z.tx += fit(left, z.s * c.w, vp.clientWidth) - left;
+        z.ty += fit(top, z.s * c.h, vp.clientHeight) - top;
+    };
+
+    const applyZoom = z => { z.el.style.transform = `translate(${z.tx}px, ${z.ty}px) scale(${z.s})`; };
+
+    const reportZoom = () => {
+        const percent = zoomActive() ? Math.round(state.zoom.s * 100) : 100;
+        if (percent === state.zoomReported) return;
+        state.zoomReported = percent;
+        call('OnZoom', percent);
+    };
+
+    /** Starts zooming the spread on screen: the current scroll position becomes the translation */
+    const beginZoom = () => {
+        if (zoomActive()) return state.zoom;
+        state.zoom = null;
+        const vp = viewport();
+        const el = spreadOf(vp);
+        if (!el) return null;
+        const z = { el, s: 1, tx: -vp.scrollLeft, ty: -vp.scrollTop, sx: el.offsetLeft, sy: el.offsetTop, width: vp.clientWidth };
+        root.dataset.zoom = 'on';
+        vp.scrollLeft = 0;
+        vp.scrollTop = 0;
+        applyZoom(z);
+        state.zoom = z;
+        return z;
+    };
+
+    /** Back to scale 1: the translation becomes the scroll position again (keepPlace false: the next page starts at the top) */
+    const endZoom = keepPlace => {
+        const z = state.zoom;
+        state.zoom = null;
+        clearTimeout(state.zoomAnimTimer);
+        delete root.dataset.zoomAnim;
+        delete root.dataset.zoom;
+        delete root.dataset.drag;
+        state.pinch = null;
+        state.pan = null;
+        state.drag = null;
+        if (z) {
+            z.el.style.transform = '';
+            const vp = viewport();
+            if (vp && keepPlace) { vp.scrollLeft = -z.tx; vp.scrollTop = -z.ty; }
+        }
+        reportZoom();
+    };
+
+    const animate = () => {
+        if (reduceMotion()) return;
+        clearTimeout(state.zoomAnimTimer);
+        root.dataset.zoomAnim = 'on';
+        state.zoomAnimTimer = setTimeout(() => { delete root.dataset.zoomAnim; }, 220);
+    };
+
+    /** Zooms to scale s, keeping the layout point u where it is, or putting it at the screen point (fx, fy) */
+    const zoomTo = (s, fx, fy, u, animated) => {
+        const z = beginZoom();
+        if (!z) return;
+        const vr = viewport().getBoundingClientRect();
+        const px = fx - vr.left, py = fy - vr.top;
+        const ux = u ? u.x : z.sx + (px - z.sx - z.tx) / z.s;
+        const uy = u ? u.y : z.sy + (py - z.sy - z.ty) / z.s;
+        z.s = Math.min(ZOOM_MAX, Math.max(1, s));
+        z.tx = px - z.sx - z.s * (ux - z.sx);
+        z.ty = py - z.sy - z.s * (uy - z.sy);
+        clampZoom(z);
+        if (animated) animate();
+        applyZoom(z);
+        if (z.s <= 1.001) {
+            if (animated && !reduceMotion()) setTimeout(() => { if (state.zoom === z) endZoom(true); }, 220);
+            else endZoom(true);
+        }
+    };
+
+    /** The layout point under the screen point (fx, fy) */
+    const layoutPoint = (z, fx, fy) => {
+        const vr = viewport().getBoundingClientRect();
+        return { x: z.sx + (fx - vr.left - z.sx - z.tx) / z.s, y: z.sy + (fy - vr.top - z.sy - z.ty) / z.s };
+    };
+
+    const panBy = (dx, dy) => {
+        const z = state.zoom;
+        if (!z) return;
+        z.tx += dx;
+        z.ty += dy;
+        clampZoom(z);
+        applyZoom(z);
+    };
+
+    const zoomCenter = () => {
+        const r = viewport().getBoundingClientRect();
+        return [r.left + r.width / 2, r.top + r.height / 2];
+    };
+
+    const zoomBy = factor => {
+        const vp = viewport();
+        if (!spreadOf(vp)) return;
+        const s = zoomActive() ? state.zoom.s : 1;
+        zoomTo(s * factor, ...zoomCenter(), null, true);
+        reportZoom();
+    };
+
+    const wheelPixels = (e, delta) => delta * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? viewport().clientHeight : 1);
 
     // ---------- keyboard ----------
     const onKey = e => {
@@ -39,9 +210,24 @@ export function createReader(root, dotnet) {
         const t = e.target;
         if (e.key !== 'Escape' && t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
         if (e.key !== 'Escape' && t && t.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return;
-        if (!FORWARDED_KEYS.has(e.key)) return;
         const vp = viewport();
-        if (state.continuous) {
+        if (!state.continuous && spreadOf(vp)) {
+            if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomBy(ZOOM_STEP); return; }
+            if (e.key === '-' || e.key === '_') { e.preventDefault(); if (zoomActive()) zoomBy(1 / ZOOM_STEP); return; }
+            if (e.key === '0') { e.preventDefault(); if (zoomActive()) { endZoom(false); reportZoom(); } return; }
+        }
+        if (!FORWARDED_KEYS.has(e.key)) return;
+        if (!state.continuous && zoomActive()) {
+            // zoomed: the vertical keys move through the page first, then turn it
+            const free = room(state.zoom);
+            const step = vp.clientHeight * 0.8;
+            if (SCROLL_DOWN_KEYS.has(e.key) && !e.shiftKey && free.bottom > 1) {
+                e.preventDefault(); animate(); panBy(0, -Math.min(step, free.bottom)); return;
+            }
+            if ((SCROLL_UP_KEYS.has(e.key) || (e.key === ' ' && e.shiftKey)) && free.top > 1) {
+                e.preventDefault(); animate(); panBy(0, Math.min(step, free.top)); return;
+            }
+        } else if (state.continuous) {
             // native scrolling for the vertical keys
             if (SCROLL_DOWN_KEYS.has(e.key) || SCROLL_UP_KEYS.has(e.key) || e.key === 'Home' || e.key === 'End') return;
         } else {
@@ -55,54 +241,204 @@ export function createReader(root, dotnet) {
     document.addEventListener('keydown', onKey);
     root.dataset.keys = 'on'; // keys pressed before this are lost; the end-to-end run waits for it
 
-    // ---------- tap / click zones ----------
+    // ---------- tap / click zones (a double tap zooms) ----------
+    const zoneAt = (vp, x, y) => {
+        if (state.continuous) return 'center';
+        const r = vp.getBoundingClientRect();
+        if (state.vertical) {
+            const fy = (y - r.top) / r.height;
+            return fy < 1 / 3 ? 'top' : fy > 2 / 3 ? 'bottom' : 'center';
+        }
+        const fx = (x - r.left) / r.width;
+        return fx < 1 / 3 ? 'left' : fx > 2 / 3 ? 'right' : 'center';
+    };
     const onClick = e => {
+        if (state.suppressClick) { state.suppressClick = false; return; }
         if (e.button !== 0 || e.target.closest('button, a, input, select, label, .no-zone')) return;
         const vp = viewport();
         if (!vp || !vp.contains(e.target)) return;
-        if (state.continuous) { call('OnZone', 'center'); return; }
-        const r = vp.getBoundingClientRect();
-        let zone;
-        if (state.vertical) {
-            const y = (e.clientY - r.top) / r.height;
-            zone = y < 1 / 3 ? 'top' : y > 2 / 3 ? 'bottom' : 'center';
-        } else {
-            const x = (e.clientX - r.left) / r.width;
-            zone = x < 1 / 3 ? 'left' : x > 2 / 3 ? 'right' : 'center';
+        if (state.continuous || !spreadOf(vp)) { call('OnZone', zoneAt(vp, e.clientX, e.clientY)); return; }
+        const prev = state.tap;
+        if (prev && Date.now() - prev.t < DOUBLE_TAP_MS && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < DOUBLE_TAP_SLOP) {
+            // double tap: zoom in at that point, or back to the whole page
+            clearTimeout(state.tapTimer);
+            state.tap = null;
+            if (zoomActive()) zoomTo(1, e.clientX, e.clientY, null, true);
+            else zoomTo(DOUBLE_TAP_ZOOM, e.clientX, e.clientY, null, true);
+            reportZoom();
+            return;
         }
-        call('OnZone', zone);
+        // zoomed in, a tap only shows or hides the toolbar (the page turns with keys or a swipe past its edge)
+        const zone = zoomActive() ? 'center' : zoneAt(vp, e.clientX, e.clientY);
+        clearTimeout(state.tapTimer);
+        state.tap = { x: e.clientX, y: e.clientY, t: Date.now() };
+        state.tapTimer = setTimeout(() => { state.tap = null; call('OnZone', zone); }, DOUBLE_TAP_MS);
     };
     root.addEventListener('click', onClick);
 
-    // ---------- swipes (one finger, not while pinch-zoomed) ----------
+    // ---------- touch: swipes (one finger), pinch zoom and panning while zoomed ----------
+    const distance = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    const middle = (a, b) => [(a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2];
+    const startPinch = e => {
+        const z = beginZoom();
+        if (!z) return;
+        const [a, b] = [e.touches[0], e.touches[1]];
+        const [mx, my] = middle(a, b);
+        state.pinch = { d: Math.max(1, distance(a, b)), s: z.s, u: layoutPoint(z, mx, my) };
+        state.pan = null;
+        state.touch = null;
+    };
+    const startPan = touch => {
+        const z = state.zoom;
+        state.pan = { x: touch.clientX, y: touch.clientY, x0: touch.clientX, y0: touch.clientY, t: Date.now(), room: room(z) };
+    };
     const onTouchStart = e => {
+        const paged = !state.continuous && spreadOf(viewport());
+        if (paged && e.touches.length === 2) {
+            e.preventDefault();
+            startPinch(e);
+            return;
+        }
+        if (paged && e.touches.length === 1 && zoomActive()) {
+            state.touch = null;
+            startPan(e.touches[0]);
+            return;
+        }
         state.touch = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null;
     };
-    const onTouchMove = e => { if (e.touches.length > 1) state.touch = null; };
+    const onTouchMove = e => {
+        if (e.touches.length > 1) state.touch = null;
+        if (state.pinch && e.touches.length === 2 && zoomActive()) {
+            e.preventDefault();
+            const [a, b] = [e.touches[0], e.touches[1]];
+            const [mx, my] = middle(a, b);
+            zoomTo(state.pinch.s * distance(a, b) / state.pinch.d, mx, my, state.pinch.u, false);
+            if (!zoomActive()) {
+                // pinched back to the whole page: further pinching zooms in again from there
+                startPinch(e);
+            }
+            return;
+        }
+        if (state.pan && e.touches.length === 1 && zoomActive()) {
+            e.preventDefault();
+            const t = e.touches[0];
+            panBy(t.clientX - state.pan.x, t.clientY - state.pan.y);
+            state.pan.x = t.clientX;
+            state.pan.y = t.clientY;
+        }
+    };
     const onTouchEnd = e => {
+        if (state.pinch) {
+            if (e.touches.length >= 2) return;
+            state.pinch = null;
+            if (zoomActive() && state.zoom.s < 1.05) endZoom(true);
+            reportZoom();
+            // the finger that stays pans on
+            if (e.touches.length === 1 && zoomActive()) startPan(e.touches[0]);
+            return;
+        }
+        if (state.pan) {
+            const pan = state.pan;
+            state.pan = null;
+            if (e.changedTouches.length !== 1 || Date.now() - pan.t > 800) return;
+            // a swipe that starts at the content's edge turns the page, as when not zoomed
+            const dx = e.changedTouches[0].clientX - pan.x0;
+            const dy = e.changedTouches[0].clientY - pan.y0;
+            if (Math.abs(dx) > SWIPE_MIN && Math.abs(dx) > 1.5 * Math.abs(dy)) {
+                if (dx < 0 && pan.room.right <= 1) call('OnSwipe', 'left');
+                else if (dx > 0 && pan.room.left <= 1) call('OnSwipe', 'right');
+            } else if (state.vertical && Math.abs(dy) > SWIPE_MIN && Math.abs(dy) > 1.5 * Math.abs(dx)) {
+                if (dy < 0 && pan.room.bottom <= 1) call('OnSwipe', 'up');
+                else if (dy > 0 && pan.room.top <= 1) call('OnSwipe', 'down');
+            }
+            return;
+        }
         const start = state.touch;
         state.touch = null;
-        if (!start || state.continuous || zoomed() || e.changedTouches.length !== 1) return;
+        if (!start || state.continuous || browserZoomed() || e.changedTouches.length !== 1) return;
         const dx = e.changedTouches[0].clientX - start.x;
         const dy = e.changedTouches[0].clientY - start.y;
         if (Date.now() - start.t > 800) return;
-        if (Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) {
+        if (Math.abs(dx) > SWIPE_MIN && Math.abs(dx) > 1.5 * Math.abs(dy)) {
             call('OnSwipe', dx < 0 ? 'left' : 'right');
-        } else if (state.vertical && Math.abs(dy) > 60 && Math.abs(dy) > 1.5 * Math.abs(dx)) {
+        } else if (state.vertical && Math.abs(dy) > SWIPE_MIN && Math.abs(dy) > 1.5 * Math.abs(dx)) {
             const vp = viewport();
             if (dy < 0 && atBottom(vp)) call('OnSwipe', 'up');
             else if (dy > 0 && atTop(vp)) call('OnSwipe', 'down');
         }
     };
-    root.addEventListener('touchstart', onTouchStart, { passive: true });
-    root.addEventListener('touchmove', onTouchMove, { passive: true });
+    // not passive: a pinch and panning while zoomed must stop the browser's own zoom and scrolling
+    root.addEventListener('touchstart', onTouchStart, { passive: false });
+    root.addEventListener('touchmove', onTouchMove, { passive: false });
     root.addEventListener('touchend', onTouchEnd, { passive: true });
+    root.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    // Safari's own pinch zoom (it ignores touch-action for it on older versions)
+    const onGesture = e => { if (!state.continuous) e.preventDefault(); };
+    root.addEventListener('gesturestart', onGesture);
 
-    // ---------- mouse wheel (paged mode, only when the page does not scroll itself) ----------
-    const onWheel = e => {
-        if (state.continuous || e.ctrlKey || Math.abs(e.deltaY) < 4) return;
+    // ---------- mouse: dragging the zoomed page ----------
+    const onPointerDown = e => {
+        if (e.pointerType !== 'mouse' || e.button !== 0 || !zoomActive() || e.target.closest('button, a, input, select, label, .no-zone')) return;
         const vp = viewport();
         if (!vp || !vp.contains(e.target)) return;
+        state.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+        root.dataset.drag = 'on';
+        try { vp.setPointerCapture(e.pointerId); } catch { /* not capturable: the drag ends at the viewport's edge */ }
+    };
+    const onPointerMove = e => {
+        const d = state.drag;
+        if (!d || e.pointerId !== d.id) return;
+        const dx = e.clientX - d.x, dy = e.clientY - d.y;
+        if (!d.moved && Math.hypot(dx, dy) < 4) return;
+        d.moved = true;
+        panBy(dx, dy);
+        d.x = e.clientX;
+        d.y = e.clientY;
+    };
+    const onPointerUp = e => {
+        const d = state.drag;
+        if (!d || e.pointerId !== d.id) return;
+        state.drag = null;
+        delete root.dataset.drag;
+        // the click that ends a drag is no tap
+        if (d.moved) {
+            state.suppressClick = true;
+            setTimeout(() => { state.suppressClick = false; }, 0);
+        }
+    };
+    root.addEventListener('pointerdown', onPointerDown);
+    root.addEventListener('pointermove', onPointerMove);
+    root.addEventListener('pointerup', onPointerUp);
+    root.addEventListener('pointercancel', onPointerUp);
+
+    // a narrower or wider window lays the page out anew: the zoom starts over
+    const onResize = () => {
+        if (zoomActive() && Math.abs(viewport().clientWidth - state.zoom.width) > 1) { endZoom(false); reportZoom(); }
+    };
+    window.addEventListener('resize', onResize);
+
+    // ---------- mouse wheel (paged mode): Ctrl+wheel or a touchpad pinch zooms, the wheel pans while zoomed, turns pages otherwise
+    const onWheel = e => {
+        if (state.continuous) return;
+        const vp = viewport();
+        if (!vp || !vp.contains(e.target) || !spreadOf(vp)) return;
+        if (e.ctrlKey || e.metaKey) {
+            e.preventDefault();
+            const dy = Math.max(-100, Math.min(100, wheelPixels(e, e.deltaY)));
+            const s = zoomActive() ? state.zoom.s : 1;
+            zoomTo(s * Math.pow(2, -dy / 200), e.clientX, e.clientY, null, false);
+            clearTimeout(state.wheelZoomTimer);
+            state.wheelZoomTimer = setTimeout(reportZoom, 150);
+            return;
+        }
+        if (zoomActive()) {
+            e.preventDefault();
+            let dx = wheelPixels(e, e.deltaX), dy = wheelPixels(e, e.deltaY);
+            if (e.shiftKey && dx === 0) { dx = dy; dy = 0; }
+            panBy(-dx, -dy);
+            return;
+        }
+        if (Math.abs(e.deltaY) < 4) return;
         if (e.deltaY > 0 && !atBottom(vp)) return;
         if (e.deltaY < 0 && !atTop(vp)) return;
         const now = Date.now();
@@ -110,7 +446,7 @@ export function createReader(root, dotnet) {
         state.wheelAt = now;
         call('OnWheel', e.deltaY > 0 ? 1 : -1);
     };
-    root.addEventListener('wheel', onWheel, { passive: true });
+    root.addEventListener('wheel', onWheel, { passive: false });
 
     // ---------- the first page: everything else waits for it ----------
     const firstShown = () => {
@@ -208,6 +544,7 @@ export function createReader(root, dotnet) {
 
     const reader = {
         setOptions(continuous, vertical) {
+            if (state.zoom) endZoom(false);
             state.continuous = continuous;
             state.vertical = vertical;
             state.visiblePage = 0;
@@ -257,6 +594,8 @@ export function createReader(root, dotnet) {
         },
 
         resetScroll(toBottom) {
+            // another page: it starts unzoomed
+            if (state.zoom) endZoom(false);
             const vp = viewport();
             if (vp) { vp.scrollTop = toBottom ? vp.scrollHeight : 0; vp.scrollLeft = 0; }
         },
@@ -287,6 +626,12 @@ export function createReader(root, dotnet) {
             }
         },
 
+        /** Back to the whole page (the zoom badge) */
+        resetZoom() { if (state.zoom) endZoom(true); },
+
+        /** Zoom buttons: factor > 1 zooms in at the screen's centre */
+        zoomBy(factor) { zoomBy(Number(factor) || 1); },
+
         focus() { root.focus({ preventScroll: true }); },
 
         dispose() {
@@ -294,10 +639,14 @@ export function createReader(root, dotnet) {
             state.disposed = true;
             clearTimeout(state.firstTimer);
             clearTimeout(state.visibleTimer);
+            clearTimeout(state.tapTimer);
+            clearTimeout(state.zoomAnimTimer);
+            clearTimeout(state.wheelZoomTimer);
             for (const img of state.preloaded.values()) img.src = '';
             state.preloaded.clear();
             document.removeEventListener('keydown', onKey);
             delete root.dataset.keys;
+            delete root.dataset.zoom;
             document.removeEventListener('fullscreenchange', onFullscreen);
             document.removeEventListener('visibilitychange', onVisibility);
             window.removeEventListener('pagehide', onPageHide);
@@ -305,6 +654,13 @@ export function createReader(root, dotnet) {
             root.removeEventListener('touchstart', onTouchStart);
             root.removeEventListener('touchmove', onTouchMove);
             root.removeEventListener('touchend', onTouchEnd);
+            root.removeEventListener('touchcancel', onTouchEnd);
+            root.removeEventListener('gesturestart', onGesture);
+            root.removeEventListener('pointerdown', onPointerDown);
+            root.removeEventListener('pointermove', onPointerMove);
+            root.removeEventListener('pointerup', onPointerUp);
+            root.removeEventListener('pointercancel', onPointerUp);
+            window.removeEventListener('resize', onResize);
             root.removeEventListener('wheel', onWheel);
             root.removeEventListener('load', onLoad, true);
             root.removeEventListener('error', onError, true);

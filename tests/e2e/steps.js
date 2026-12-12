@@ -70,11 +70,11 @@ step('create-library-and-scan', async (state) => {
   await page.getByRole('button', { name: 'New library' }).click();
   await page.fill('#lib-name', 'Comics');
   await page.fill('#lib-root', libraryRoot);
-  // no writable library exists yet: converting to CBZ says what to do instead of offering a place it cannot write to
+  // a read-only library without a write folder: converting to CBZ says where the CBZs would go (only the cache) and what to do
   const convert = page.getByRole('dialog').getByTestId('convert-switch');
+  assert.equal(await convert.isChecked(), false, 'no place for CBZs: not converting by default');
   await convert.check();
-  await page.getByRole('dialog').getByTestId('convert-no-target').getByText('There is no writable library').waitFor();
-  assert.equal(await page.getByRole('dialog').getByTestId('convert-target').count(), 0);
+  await page.getByRole('dialog').getByTestId('convert-place').getByText('Set a write folder above').waitFor();
   await convert.uncheck();
   // record what the scan progress shows while the scan runs (the panel under the library, the badge in the navigation)
   await page.evaluate(() => {
@@ -506,6 +506,143 @@ step('reader-single', async (state) => {
   await page.reload();
   await page.locator('.viewport .page-img').first().waitFor();
   await waitFor(async () => (await readerState(page)).label === `5 / ${count}`, 'resumed at page 5');
+});
+
+// Pan and zoom in the paged modes: Ctrl+wheel, the wheel and dragging while zoomed, double click, keys; on a phone a pinch,
+// one-finger panning and a swipe at the page's edge (touches sent with the DevTools protocol: Playwright has no multi-touch)
+async function zoomState(page) {
+  return page.evaluate(() => {
+    const spread = document.querySelector('.viewport .spread');
+    const m = /translate\(([-\d.e]+)px, ([-\d.e]+)px\) scale\(([\d.e]+)\)/.exec(spread?.style.transform || '');
+    return {
+      zoomed: document.querySelector('.reader[data-zoom]') !== null,
+      x: m ? Number(m[1]) : 0, y: m ? Number(m[2]) : 0, s: m ? Number(m[3]) : 1,
+      badge: document.querySelector('[data-testid="zoom-badge"] span')?.textContent?.trim() ?? null,
+      label: document.querySelector('.page-no')?.textContent?.trim(),
+    };
+  });
+}
+
+step('reader-zoom', async (state) => {
+  const page = state.page;
+  const book = state.longBooks[0];
+  const count = book.media.pagesCount;
+  await page.goto(`/book/${book.id}/read?page=2`);
+  await waitFor(async () => (await readerState(page)).label === `2 / ${count}`, 'reader on page 2');
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'page 2 image');
+  const box = await page.locator('.viewport').boundingBox();
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  // Ctrl+wheel zooms at the pointer
+  await page.mouse.move(cx + 100, cy - 100);
+  await page.keyboard.down('Control');
+  for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -100);
+  await page.keyboard.up('Control');
+  await waitFor(async () => (await zoomState(page)).badge === '283 %', 'Ctrl+wheel zoom badge');
+  let z = await zoomState(page);
+  assert.ok(z.zoomed && z.s > 2.8, 'zoomed by Ctrl+wheel: ' + JSON.stringify(z));
+  // the wheel pans instead of turning the page
+  await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(500);
+  let z2 = await zoomState(page);
+  assert.equal(z2.label, `2 / ${count}`, 'the wheel did not turn the zoomed page');
+  assert.ok(z2.y < z.y - 100, 'the wheel moved the page up: ' + JSON.stringify([z, z2]));
+  // dragging moves it; the click that ends the drag is no tap
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx + 120, cy + 80, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  const z3 = await zoomState(page);
+  assert.ok(Math.abs(z3.x - z2.x - 120) < 2 && Math.abs(z3.y - z2.y - 80) < 2, 'dragged: ' + JSON.stringify([z2, z3]));
+  assert.equal(z3.label, `2 / ${count}`, 'the drag did not turn the page');
+  await shot(page, 'reader-zoom');
+  // the badge brings back the whole page
+  await page.getByTestId('zoom-badge').click();
+  await waitFor(async () => !(await zoomState(page)).zoomed, 'badge resets the zoom');
+  assert.equal(await page.getByTestId('zoom-badge').count(), 0);
+  // a single click in the right third still turns the page (after the double-click wait)
+  await page.mouse.click(box.x + box.width * 0.9, cy);
+  await waitFor(async () => (await readerState(page)).label === `3 / ${count}`, 'click right after zooming');
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'page 3 image');
+  // a double click zooms in there, another one zooms out
+  await page.mouse.dblclick(box.x + box.width * 0.2, cy);
+  await waitFor(async () => (await zoomState(page)).badge === '250 %', 'double click zooms in');
+  await page.waitForTimeout(400);
+  assert.equal((await zoomState(page)).label, `3 / ${count}`, 'the double click turned no page');
+  await page.mouse.dblclick(cx, cy);
+  await waitFor(async () => !(await zoomState(page)).zoomed, 'double click zooms out');
+  await page.waitForTimeout(400);
+  assert.equal((await zoomState(page)).label, `3 / ${count}`, 'the second double click turned no page');
+  // keys: + zooms, Space moves down through the page and then turns it, the new page is not zoomed
+  await page.keyboard.press('+');
+  await page.keyboard.press('+');
+  await waitFor(async () => (await zoomState(page)).badge === '156 %', '+ twice');
+  for (let i = 0; i < 6 && (await zoomState(page)).label === `3 / ${count}`; i++) {
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(300);
+  }
+  await waitFor(async () => (await readerState(page)).label === `4 / ${count}`, 'Space turned the page at its end');
+  await waitFor(async () => !(await zoomState(page)).zoomed, 'the next page is not zoomed');
+  await page.keyboard.press('+');
+  await waitFor(async () => (await zoomState(page)).zoomed, '+ again');
+  await page.keyboard.press('0');
+  await waitFor(async () => !(await zoomState(page)).zoomed, '0 resets');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => (await readerState(page)).label === `5 / ${count}`, 'ArrowRight still turns the page');
+
+  // a phone: pinch, pan with one finger, double tap, swipe at the edge
+  const phone = await newPage(state.browser, 'mobile-zoom', { width: 390, height: 844 }, { hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  await signIn(phone, admin);
+  await phone.goto(`/book/${book.id}/read?page=2`);
+  await waitFor(async () => (await readerState(phone)).label === `2 / ${count}`, 'phone reader');
+  await waitFor(() => imagesLoaded(phone, '.viewport .page-img'), 'phone page image');
+  const cdp = await phone.context().newCDPSession(phone);
+  const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  // pinch out around the middle of the screen
+  await touch('touchStart', [[170, 420], [220, 420]]);
+  for (let i = 1; i <= 8; i++) {
+    await touch('touchMove', [[170 - i * 6, 420], [220 + i * 6, 420]]);
+  }
+  await touch('touchEnd', []);
+  await waitFor(async () => (await zoomState(phone)).zoomed, 'pinch zooms');
+  const p1 = await zoomState(phone);
+  assert.ok(p1.s > 2.5 && p1.s < 3.5, 'pinch scale: ' + JSON.stringify(p1));
+  await waitFor(async () => (await zoomState(phone)).badge !== null, 'phone zoom badge');
+  // one finger pans (no page turn: the page's left edge is off screen)
+  await touch('touchStart', [[200, 500]]);
+  for (let i = 1; i <= 5; i++) await touch('touchMove', [[200 + i * 20, 500 - i * 20]]);
+  await touch('touchEnd', []);
+  await phone.waitForTimeout(400);
+  const p2 = await zoomState(phone);
+  assert.ok(p2.x > p1.x + 50 && p2.y < p1.y - 50, 'one finger pans: ' + JSON.stringify([p1, p2]));
+  assert.equal(p2.label, `2 / ${count}`, 'panning turned no page');
+  await shot(phone, 'reader-zoom-phone');
+  // keep swiping right until the left edge is on screen: the swipe that starts there goes back a page
+  for (let i = 0; i < 6 && (await zoomState(phone)).label === `2 / ${count}`; i++) {
+    await touch('touchStart', [[60, 400]]);
+    for (let j = 1; j <= 5; j++) await touch('touchMove', [[60 + j * 50, 400]]);
+    await touch('touchEnd', []);
+    await phone.waitForTimeout(300);
+  }
+  await waitFor(async () => (await readerState(phone)).label === `1 / ${count}`, 'a swipe at the edge turned the page');
+  await waitFor(async () => !(await zoomState(phone)).zoomed, 'page 1 is not zoomed');
+  // a double tap zooms in, a pinch back in returns to the whole page
+  await phone.touchscreen.tap(195, 420);
+  await phone.waitForTimeout(80);
+  await phone.touchscreen.tap(195, 420);
+  await waitFor(async () => (await zoomState(phone)).badge === '250 %', 'double tap zooms in');
+  assert.equal((await zoomState(phone)).label, `1 / ${count}`, 'the double tap turned no page');
+  await touch('touchStart', [[60, 420], [330, 420]]);
+  for (let i = 1; i <= 8; i++) await touch('touchMove', [[60 + i * 16, 420], [330 - i * 16, 420]]);
+  await touch('touchEnd', []);
+  await waitFor(async () => !(await zoomState(phone)).zoomed, 'pinch in to the whole page');
+  // not zoomed, a swipe turns the page as before
+  await touch('touchStart', [[300, 400]]);
+  for (let j = 1; j <= 5; j++) await touch('touchMove', [[300 - j * 40, 400]]);
+  await touch('touchEnd', []);
+  await waitFor(async () => (await readerState(phone)).label === `2 / ${count}`, 'swipe left without zoom');
+  await cdp.detach();
+  await phone.context().close();
 });
 
 // Covers and pages are versioned (?v= thumbnailId, ?v= page version) and immutable: navigating away and back fetches none of
@@ -1051,7 +1188,9 @@ step('browser-sign-in-code', async (state) => {
   await phone.waitForURL((u) => !u.pathname.endsWith('/code'));
   await phone.locator('#main h1').first().waitFor();
 
-  // "Sign out everywhere" ends every session, the tablet's and the phone's too
+  // "Sign out everywhere" ends every session, the tablet's and the phone's too (covers the phone's open home page still asks for
+  // answer 401 until it is back on the sign-in page)
+  const undoCovers = allow(401, /^\/api\/v1\/(books|series)\/[^/]+\/thumbnail(\?v=\w+)?$/);
   await page.getByTestId('sign-out-everywhere').getByRole('button', { name: 'Sign out everywhere' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Sign out everywhere' }).click();
   await page.waitForURL('**/login**');
@@ -1060,6 +1199,7 @@ step('browser-sign-in-code', async (state) => {
     await device.waitForURL('**/login**');
     await device.context().close();
   }
+  undoCovers();
   await signIn(page, admin);
 });
 
@@ -1198,7 +1338,7 @@ step('uploads', async (state) => {
   await page.getByRole('button', { name: 'New library' }).click();
   await page.fill('#lib-name', 'Uploads');
   await page.fill('#lib-root', uploadRoot);
-  await page.getByLabel('Writable (uploads)').check();
+  await page.getByLabel('Root is writable').check();
   const [created] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
     page.getByRole('button', { name: 'Create' }).click(),
@@ -1368,6 +1508,7 @@ step('uploads', async (state) => {
 });
 
 const docsRoot = path.join(path.dirname(path.resolve(libraryRoot)), 'docs');
+const docsWriteRoot = path.join(path.dirname(path.resolve(libraryRoot)), 'docs-write');
 
 /** One entry of a ZIP file (from its central directory; stored or deflated) */
 function zipEntry(zip, name) {
@@ -1392,11 +1533,9 @@ step('documents', async (state) => {
   await page.getByRole('button', { name: 'New library' }).click();
   await page.fill('#lib-name', 'Documents');
   await page.fill('#lib-root', docsRoot);
-  // the only writable library (Uploads) is preselected as conversion target; this library converts ahead of time into the cache instead
+  // no write folder yet: this library converts ahead of time into the cache, not into a folder (other libraries are no place for its CBZs)
   const convertSwitch = page.getByRole('dialog').getByTestId('convert-switch');
-  await waitFor(async () => await convertSwitch.isChecked(), 'the preselected conversion');
-  assert.equal(await page.getByRole('dialog').getByTestId('convert-target').inputValue(), state.uploadsLibrary);
-  await convertSwitch.uncheck();
+  assert.equal(await convertSwitch.isChecked(), false);
   const [created] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
     page.getByRole('button', { name: 'Create' }).click(),
@@ -1595,9 +1734,8 @@ step('solid-archives', async (state) => {
   await page.fill('#lib-name', 'Solid');
   await page.fill('#lib-root', solidRoot);
   const dialog = page.getByRole('dialog');
-  const convertSwitch = dialog.getByTestId('convert-switch');
-  await waitFor(async () => await convertSwitch.isChecked(), 'the preselected conversion');
-  await convertSwitch.uncheck();
+  // no write folder: nothing is stored, the conversions go into the cache
+  assert.equal(await dialog.getByTestId('convert-switch').isChecked(), false);
   assert.ok(await dialog.getByTestId('convert-solid-switch').isChecked(), 'solid archives are converted by default');
   const [created] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
@@ -1644,55 +1782,53 @@ step('solid-archives', async (state) => {
 
 step('library-convert', async (state) => {
   const page = state.page;
-  // the Documents library converts into the writable Uploads library (created by the uploads step)
+  // the read-only Documents library gets a write folder: the CBZs are stored there for the same books, which stay where they are
   await page.goto('/admin/libraries');
   const panel = page.locator('section.panel', { has: page.getByRole('heading', { name: 'Documents' }) });
+  const before = (await api(page, 'GET', `/api/v1/books?library_id=${state.docsLibrary}&unpaged=true`)).json.content
+    .filter((b) => b.name.startsWith('Paper Planes'));
+  assert.equal(before.length, 2);
   await panel.getByRole('button', { name: 'Edit' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByTestId('convert-switch').check();
-  // a read-only library cannot store its CBZs next to the originals: only the other writable libraries are offered
-  const target = dialog.getByTestId('convert-target');
-  const labels = async () => (await target.locator('option').allTextContents()).map((t) => t.trim());
-  assert.deepEqual(await labels(), ['Uploads']);
-  assert.equal(await target.inputValue(), state.uploadsLibrary);
+  await dialog.getByTestId('convert-place').getByText('Set a write folder above').waitFor();
+  await dialog.getByTestId('write-path').fill(docsWriteRoot);
+  await dialog.getByTestId('convert-place').getByText(`The CBZ files are stored in ${docsWriteRoot}/.stripwolf-converted.`).waitFor();
+  assert.equal(await dialog.getByTestId('writable-switch').isChecked(), false, 'the root stays read-only');
   await shot(page, 'library-convert');
-  // ticking "Writable" offers this library; unticking it while chosen switches back to a writable library and says so
-  const writable = dialog.getByTestId('writable-switch');
-  await writable.check();
-  assert.deepEqual(await labels(), ['This library, next to the originals', 'Uploads']);
-  await target.selectOption({ label: 'This library, next to the originals' });
-  await writable.uncheck();
-  await dialog.getByTestId('convert-target-note').getByText('the CBZ files now go to “Uploads”').waitFor();
-  assert.equal(await target.inputValue(), state.uploadsLibrary);
-  assert.deepEqual(await labels(), ['Uploads']);
   await dialog.getByRole('button', { name: 'Save' }).click();
   await dialog.waitFor({ state: 'detached' });
   const library = (await api(page, 'GET', `/api/v1/libraries/${state.docsLibrary}`)).json;
   assert.equal(library.convertToCbz, true);
-  assert.equal(library.convertTargetLibraryId, state.uploadsLibrary);
-  await panel.getByTestId('library-conversion').getByText(/to CBZ books in “Uploads”$/).waitFor();
-  // the comic PDF and EPUB become CBZ books of Uploads that supersede them; the text books stay
-  const converted = await waitFor(async () => {
-    const list = (await api(page, 'GET', `/api/v1/books?library_id=${state.uploadsLibrary}&unpaged=true`)).json.content
-      .filter((b) => b.name.startsWith('Paper Planes'));
-    return list.length === 2 && list.every((b) => b.media.status === 'READY') && list;
-  }, 'the library conversion', 120000);
-  assert.ok(converted.every((b) => b.media.mediaType === 'application/zip'));
-  assert.ok(fs.existsSync(path.join(uploadRoot, 'Paper Planes', 'Paper Planes 01.cbz')));
+  assert.equal(library.writable, false);
+  assert.equal(library.writePath, docsWriteRoot);
+  assert.ok(fs.statSync(docsWriteRoot).isDirectory(), 'the server created the write folder');
+  await panel.getByTestId('library-write-folder').waitFor();
+  await panel.getByTestId('library-conversion').getByText(`to CBZ, stored in ${docsWriteRoot} for the same books`).waitFor();
+  await shot(page, 'library-write-folder');
+  // the comic PDF and EPUB get a CBZ in the write folder; the books keep their ids and stay in Documents
+  const stored = (name) => path.join(docsWriteRoot, '.stripwolf-converted', 'Paper Planes', name);
+  await waitFor(async () => fs.existsSync(stored('Paper Planes 01.pdf.cbz')) && fs.existsSync(stored('Paper Planes 02.epub.cbz')),
+    'the library conversion', 120000);
+  const pdf = before.find((b) => b.name === 'Paper Planes 01');
+  await waitFor(async () => (await api(page, 'GET', `/api/stripwolf/v1/books/${pdf.id}/file`)).json?.converted === true, 'the stored CBZ recorded', 30000);
   assert.ok(fs.existsSync(path.join(docsRoot, 'Paper Planes', 'Paper Planes 01.pdf')), 'the original stays');
-  const left = (await api(page, 'GET', `/api/v1/books?library_id=${state.docsLibrary}&unpaged=true`)).json.content.map((b) => b.name).sort();
-  assert.deepEqual(left, [], 'the comics are superseded by their CBZs and the text books are ignored files');
-  const cbz = converted.find((b) => b.name === 'Paper Planes 01');
-  assert.equal(cbz.media.pagesCount, 8);
-  await page.goto(`/book/${cbz.id}`);
-  await page.getByText('converted by the server from a PDF, an EPUB or a solid archive').waitFor();
-  await page.getByTestId('format').getByText('Comic archive').waitFor();
+  const after = (await api(page, 'GET', `/api/v1/books?library_id=${state.docsLibrary}&unpaged=true`)).json.content
+    .filter((b) => b.name.startsWith('Paper Planes'));
+  assert.deepEqual(after.map((b) => b.id).sort(), before.map((b) => b.id).sort(), 'the same books, no copies');
+  const uploads = (await api(page, 'GET', `/api/v1/books?library_id=${state.uploadsLibrary}&unpaged=true`)).json.content;
+  assert.ok(!uploads.some((b) => b.name.startsWith('Paper Planes')), 'nothing lands in another library');
+  await page.goto(`/book/${pdf.id}`);
+  await page.getByText("stored it in the library's write folder").waitFor();
+  await shot(page, 'book-converted-in-write-folder');
   // a rescan converts nothing twice
+  const mtime = fs.statSync(stored('Paper Planes 01.pdf.cbz')).mtimeMs;
   await api(page, 'POST', `/api/v1/libraries/${state.docsLibrary}/scan`);
   await page.waitForTimeout(3000);
-  const again = (await api(page, 'GET', `/api/v1/books?library_id=${state.uploadsLibrary}&unpaged=true`)).json.content
+  assert.equal(fs.statSync(stored('Paper Planes 01.pdf.cbz')).mtimeMs, mtime);
+  const again = (await api(page, 'GET', `/api/v1/books?library_id=${state.docsLibrary}&unpaged=true`)).json.content
     .filter((b) => b.name.startsWith('Paper Planes'));
-  assert.deepEqual(again.map((b) => b.id).sort(), converted.map((b) => b.id).sort());
+  assert.deepEqual(again.map((b) => b.id).sort(), before.map((b) => b.id).sort());
 });
 
 step('live-updates', async (state) => {

@@ -91,11 +91,10 @@ Besides the routes in `komga-compatibility.md` the client uses:
 - `media.contentKind` and the routes of `docs/stripwolf-api.md`, "CBZ from PDF and EPUB": the book page names the format
   ("PDF (comic)", "PDF (text)", "EPUB (comic)", "Book (text)"), opens READY PDFs and EPUBs in the reader like archives, says
   that a text EPUB is for download only, and offers "Download as CBZ" (`POST .../conversion`, then polling `GET .../conversion`
-  every 2 s until `ready`, then a plain link to `file?format=cbz`); the library editor sets `convertToCbz`,
-  `convertTargetLibraryId` (other writable libraries; "This library, next to the originals" only while the library is writable:
-unticking "Writable" switches to another writable library with a one-line note, a stored target that is read-only now is replaced
-the same way, and without any writable library the editor says what to do instead of showing the list; `Logic/ConvertTargets.cs`),
-`convertTextBooks` and `convertSolidArchives`. Against Komga the fields are
+  every 2 s until `ready`, then a plain link to `file?format=cbz`); the library editor sets `convertToCbz`, the write folder
+  `writePath` (a text field under the root, cleared with an empty value), "Root is writable" (`writable`), a line saying where
+  the CBZs will be stored (`Text.ConvertPlace`: the write folder, the root, or the server's cache only),
+`convertTextBooks` and `convertSolidArchives`. The library card shows a "Write folder" chip and the same place in its conversion line. Against Komga the fields are
   absent: PDFs and EPUBs behave as before.
 - `media.solid`: the book page's format line says "Solid archive" with the conversion state from `GET .../conversion` instead of
   the media status ("Solid archive (converted)", "(waiting for conversion)", "(converting)", "(not converted)"), and offers
@@ -130,8 +129,8 @@ the same way, and without any writable library the editor says what to do instea
 - The conversions view (`docs/stripwolf-api.md`, "Conversions"): the admin page `/admin/conversions` shows the running book with
   a progress bar, the number of waiting books and the next ten ("Convert now"), failures with their reason ("Retry"), the
   converted cache and the notice "N books not pre-converted" when its share for conversions ahead of time is full; it refreshes
-  every 2 s while open. The library editor preselects the only writable library as conversion target for a new library (switch
-  on when the server converts on scan) and sends no target while the switch is off.
+  every 2 s while open. For a new library the editor turns "Convert to CBZ" on when the server converts on scan and the library
+  has a write folder or a writable root.
 - Covers and thumbnails are always shown whole, never cropped: the server fits them into 300 × 300 keeping their shape (a page
   is about 2:3), and every place that shows one (cards, detail pages, list rows, member lists, search suggestions, the reader's
   thumbnail strip and end card) uses a box of a fixed 2:3 shape with `object-fit: contain` on a neutral background, so a
@@ -154,8 +153,8 @@ the same way, and without any writable library the editor says what to do instea
 
 ## Uploads
 
-`Pages/Upload.razor` (`/upload`, in the menu for users with the `UPLOAD` role when they can see a writable library) picks a
-writable library and a series folder (autocompleted from `GET /api/stripwolf/v1/libraries/{id}/folders`), and takes files from a
+`Pages/Upload.razor` (`/upload`, in the menu for users with the `UPLOAD` role when they can see a library with a write folder or a
+writable root) picks such a library (the file goes into its write folder, or its root without one) and a series folder (autocompleted from `GET /api/stripwolf/v1/libraries/{id}/folders`), and takes files from a
 file picker or drag and drop. `wwwroot/js/upload.js` keeps the browser's `File` objects (never read whole) and sends each file in
 `chunkSize` slices (`Blob.slice` + `fetch`, `PATCH uploads/{id}?offset=N`), one chunk in flight per file, so memory stays flat even
 for a 1 GB file. `Services/UploadQueue.cs` is the queue: registered scoped, which in WebAssembly means one instance for the whole

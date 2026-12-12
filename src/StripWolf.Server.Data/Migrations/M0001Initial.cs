@@ -1,3 +1,5 @@
+using StripWolf.Server.Data.Sql;
+
 namespace StripWolf.Server.Data.Migrations;
 
 /// <summary>
@@ -49,13 +51,13 @@ internal static class M0001Initial
             oneshots_directory TEXT NULL,
             -- 1: the server may store uploaded files under the root (a "write catalogue"); 0: read-only, the server never writes there
             writable INTEGER NOT NULL DEFAULT 0,
-            -- convert_to_cbz: PDFs and comic EPUBs are converted to CBZ at analysis and stored as books of this writable library
-            -- (NULL: next to the original, which needs this library to be writable); convert_text_books: text PDFs too
-            convert_target_library_id TEXT NULL REFERENCES library (id) ON DELETE SET NULL,
+            -- the library's write folder (absolute, outside every root): uploads and the CBZs of convert_to_cbz go there instead of
+            -- the root; its books belong to this library (LibraryRoots.WriteFolder); convert_text_books: text PDFs are converted too
+            write_path TEXT NULL,
             convert_text_books INTEGER NOT NULL DEFAULT 0,
             -- 0: text books (TEXT PDFs and EPUBs) are kept out of the catalogue and listed as ignored files; 1: listed like comics
             include_text_books INTEGER NOT NULL DEFAULT 0,
-            -- 1: solid RAR and 7z archives are converted to CBZ too (like PDFs and comic EPUBs: into the conversion target, else ahead of time
+            -- 1: solid RAR and 7z archives are converted to CBZ too (like PDFs and comic EPUBs: into the write folder, else ahead of time
             -- into the converted cache with StripWolf:ConvertOnScan)
             convert_solid_archives INTEGER NOT NULL DEFAULT 1,
             -- 1: the server watches the root for changes and scans the changed folders after watch_settle_seconds without a change
@@ -204,11 +206,12 @@ internal static class M0001Initial
             -- uploads: who stored the file through the API and when (null for files found by the scanner)
             uploaded_by TEXT NULL REFERENCES "user" (id) ON DELETE SET NULL,
             uploaded_date TEXT NULL,
-            -- an upload (or a CBZ conversion) that replaces a book: the original is hidden while this book is not deleted
+            -- an upload that replaces a book: the original is hidden while this book is not deleted
             supersedes_book_id TEXT NULL REFERENCES book (id) ON DELETE SET NULL,
-            -- a CBZ the server made from a PDF/EPUB (library option convertToCbz): the source book and its file state then
-            -- (size:modification time), so a rescan converts again only when the source changed
-            converted_from_book_id TEXT NULL REFERENCES book (id) ON DELETE SET NULL,
+            -- the CBZ the server made from this PDF/EPUB/solid archive (library option convertToCbz), stored in the library's
+            -- .stripwolf-converted folder and served for this book, and the file state it was made from (size:modification time),
+            -- so a rescan converts again only when the file changed
+            converted_file TEXT NULL,
             converted_source_stamp TEXT NULL,
             -- not NULL: the file is not part of the catalogue (an ignored file): TEXT_BOOK (a text PDF/EPUB) or
             -- IGNORED_BY_ADMIN; maintained by Sql/IgnoreSql.cs from the media, the library and file_override
@@ -218,7 +221,6 @@ internal static class M0001Initial
         );
         CREATE INDEX ix_book_ignored ON book (library_id, ignored_reason) WHERE ignored_reason IS NOT NULL;
         CREATE INDEX ix_book_supersedes ON book (supersedes_book_id) WHERE supersedes_book_id IS NOT NULL;
-        CREATE INDEX ix_book_converted_from ON book (converted_from_book_id) WHERE converted_from_book_id IS NOT NULL;
         CREATE INDEX ix_book_uploaded_by ON book (uploaded_by) WHERE uploaded_by IS NOT NULL;
         CREATE UNIQUE INDEX ux_book_library_url ON book (library_id, url);
         CREATE INDEX ix_book_series ON book (series_id, number);
@@ -645,6 +647,42 @@ internal static class M0001Initial
     /// The copy an admin keeps per group of duplicates (added in place before the first release; <see cref="MigrationRunner"/> also
     /// runs it on databases made before it existed, so it must stay idempotent)
     /// </summary>
+    /// <summary>
+    /// Column changes made to the initial migration after pre-releases had applied it (nothing is released yet), run on every open
+    /// like <see cref="ConversionHistorySql"/>, so they must stay idempotent. The conversion target library became the library's write
+    /// folder: <c>library.write_path</c> and <c>book.converted_file</c> are added; CBZs an older pre-release stored as books of a
+    /// target library (<c>converted_from_book_id</c>) become ordinary books there and no longer hide their originals.
+    /// </summary>
+    internal static void PatchPreRelease(DbSession session)
+    {
+        if (!HasColumn(session, "library", "write_path"))
+        {
+            session.Exec("ALTER TABLE library ADD COLUMN write_path TEXT NULL;");
+        }
+        if (!HasColumn(session, "book", "converted_file"))
+        {
+            session.Exec("ALTER TABLE book ADD COLUMN converted_file TEXT NULL;");
+        }
+        if (!HasColumn(session, "library", "import_ocr_isbn"))
+        {
+            session.Exec("ALTER TABLE library ADD COLUMN import_ocr_isbn INTEGER NOT NULL DEFAULT 0;");
+        }
+        if (HasColumn(session, "book", "converted_from_book_id"))
+        {
+            session.Exec("""
+                UPDATE book SET supersedes_book_id = NULL WHERE converted_from_book_id IS NOT NULL AND supersedes_book_id = converted_from_book_id;
+                UPDATE book SET converted_from_book_id = NULL, converted_source_stamp = NULL WHERE converted_from_book_id IS NOT NULL;
+                """);
+        }
+    }
+
+    private static bool HasColumn(DbSession session, string table, string column)
+    {
+        using var command = session.NewCommand("SELECT COUNT(*) FROM pragma_table_info($t) WHERE name = $c");
+        command.P("$t", table).P("$c", column);
+        return command.ScalarLong() > 0;
+    }
+
     internal const string DuplicateChoiceSql = """
         -- per group of GET duplicates (reason FILE: key = file hash, ISBN: key = ISBN-13) the book an admin keeps; the other books of
         -- the group are the copies to clean up. Only a hint: nothing is hidden or deleted because of it. A choice whose book is no

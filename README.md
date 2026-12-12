@@ -86,15 +86,16 @@ docker run -d --stop-timeout 30 -p 25600:25600 -v stripwolf-data:/data -v /path/
 ```
 
 `/comics` is your collection, mounted read-only: add it as a library and the server only reads it. `/library` is a volume the
-server may write to: add it as a library with "Writable (uploads)" switched on to upload comics from the browser or the API, and
+server may write to: give the library a write folder in it (for example `/library/comics`) to upload comics from the browser or
+the API into that library, to store CBZ conversions of its PDFs and solid archives for the same books, and
 to replace books with another file (replacing never overwrites or deletes a file: the original is only hidden, and deleting the
 new file brings it back). Uploading needs the "Upload comics" right and replacing a book the separate "Replace books" right
 (admins have both; new users neither). A bind mount for `/library` must be writable by uid 1654. See
-[docs/architecture.md](docs/architecture.md#read-only-and-writable-libraries) and, for a compose example and the most useful
+[docs/architecture.md](docs/architecture.md#read-only-libraries-write-folders-and-writable-roots) and, for a compose example and the most useful
 settings, [docs/features.md](docs/features.md#running-it).
 
 PDFs and comic EPUBs are read page by page in the browser and by StripWolf; the server can also hand them out as CBZ, or store
-CBZ copies in a writable library (library option "Convert PDFs and comic EPUBs to CBZ"). Text EPUBs are offered for download.
+CBZ copies in the library's write folder, read as the same books (library option "Convert PDFs and comic EPUBs to CBZ"). Text EPUBs are offered for download.
 Solid CBR and CB7 archives (solid RAR4/RAR5 and 7z, where every page needs all pages before it unpacked) are detected and
 converted to CBZ once in the background, page images copied unchanged, so reading them is fast afterwards (library option
 "Convert solid CBR and CB7 archives to CBZ", on by default); originals are never changed.

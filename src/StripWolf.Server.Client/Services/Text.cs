@@ -191,7 +191,7 @@ public static class Text
     public const string DownloadCbz = "Download as CBZ";
     public const string PrepareCbz = "Prepare CBZ download";
     public const string CbzFailed = "The conversion to CBZ failed.";
-    public const string ConvertedNote = "This CBZ was converted by the server from a PDF, an EPUB or a solid archive; the original stays in its library.";
+    public const string ConvertedNote = "The server converted this book to CBZ and stored it in the library's write folder: pages and CBZ downloads come from it. The original file is unchanged.";
 
     /// <summary>The conversion state of a solid archive, shown in its format line: "Solid archive (converted)"</summary>
     public static string SolidState(string? state) => state switch
@@ -279,6 +279,7 @@ public static class Text
     public const string Go = "Go";
     public const string PageSlider = "Page";
     public const string Shortcuts = "Keyboard shortcuts";
+    public static string ResetZoom(int percent) => $"Zoomed to {percent} %: show the whole page";
     public const string EndOfBook = "You finished this book.";
     public const string StartOfBook = "This is the first page.";
     public const string NoNextBook = "This was the last book.";
@@ -294,6 +295,10 @@ public static class Text
         ("Home / End", "First / last page"),
         ("Tap or click left / right third", "Previous / next page"),
         ("Tap or click centre, M", "Show or hide the toolbar"),
+        ("Double tap or double click", "Zoom in there / back to the whole page"),
+        ("Pinch, Ctrl+wheel, + / −", "Zoom in or out (single and double page)"),
+        ("Drag, wheel, ↓ ↑ / Space while zoomed", "Move around the page (a swipe at its edge turns it)"),
+        ("0", "Whole page again"),
         ("F", "Fullscreen"),
         ("D", "Single / double page"),
         ("C", "Continuous scroll on/off"),
@@ -616,32 +621,31 @@ public static class Text
     };
 
     // writable libraries and uploads
-    public const string Writable = "Writable (uploads)";
-    public const string WritableHint = "StripWolf may store uploaded and replaced files in this folder, and delete files uploaded there. Leave it off for folders it must never change; the server then only reads them. The folder must be writable by the server (in Docker, e.g. the /library volume).";
+    public const string Writable = "Root is writable";
+    public const string WritableHint = "StripWolf may change files in the root folder itself: without a write folder, uploads and converted CBZ files go into the root, and the Duplicates page may delete copies there. Leave it off for folders it must never change; the server then only reads them.";
+    public const string WritePath = "Write folder";
+    public const string WritePathPlaceholder = "/library-extra/comics (optional)";
+    public const string WritePathHint = "An extension of this library outside its root, for read-only libraries: uploads and the CBZ files the server converts are stored here, and the root is never touched. Uploaded books appear in this library (a folder with the same path as a series folder joins that series); converted CBZ files stay hidden in .stripwolf-converted and are used for the book they were made from. The server must be able to write there (in Docker, a writable volume).";
     public const string ReadOnly = "Read-only";
     public const string ReadOnlyHint = "StripWolf never changes files in this library";
     public const string WritableBadge = "Writable";
     public const string ConvertLegend = "PDF, EPUB and solid archives";
     public const string ConvertToCbz = "Convert PDFs and comic EPUBs to CBZ";
-    public const string ConvertToCbzHint = "After each scan the server converts them, one at a time in the background, and stores each CBZ as a book of its own that replaces the original in lists. Originals are never changed or deleted. Needs a writable place to store the CBZ files.";
-    public const string ConvertTarget = "Store the CBZ files in";
-    public const string ConvertNextToOriginals = "This library, next to the originals";
-    public const string ConvertTargetHint = "The CBZ files become books of the library chosen here.";
-    public const string ConvertTargetHintReadOnly = "This library is read-only, so the CBZ files go to a writable library. Make this library writable to store them next to the originals.";
-    public const string ConvertNoWritableLibrary = "There is no writable library to store the CBZ files in. Make this library writable, or make another library writable under Manage libraries first. Without one, turn this option off: PDFs and EPUBs are then only converted into the server's conversion cache (when they are read, or after each scan when the server converts on scan) and no new book is created.";
-    public static string ConvertTargetSwitched(string library) => $"This library is no longer writable: the CBZ files now go to “{library}”.";
-    public static string ConvertTargetNoLongerWritable(string? previous, string? now) =>
-        (previous is null ? "The library chosen before is gone" : $"“{previous}” is no longer writable")
-        + (now is null ? "; choose where to store the CBZ files." : $"; the CBZ files now go to “{now}”. Save to keep this.");
+    public const string ConvertToCbzHint = "After each scan the server converts them, one at a time in the background, and stores each CBZ in the write folder. The book stays the same book in its series (same read progress, metadata and collections); its pages and CBZ downloads then come from the CBZ. Originals are never changed or deleted.";
+    /// <summary>Where the CBZs of the library being edited go (write folder as typed, writable root)</summary>
+    public static string ConvertPlace(string writePath, bool writable) =>
+        writePath.Length > 0 ? $"The CBZ files are stored in {writePath}/.stripwolf-converted."
+        : writable ? "The CBZ files are stored in the root, in its hidden .stripwolf-converted folder."
+        : "Set a write folder above to store the CBZ files. Without one the server converts only into its conversion cache (when a book is read, or after each scan when it converts on scan).";
     public const string ConvertTextBooks = "Convert text PDFs too";
     public const string ConvertTextBooksHint = "PDFs that are mostly text become images of their pages. Text EPUBs are never converted.";
     public const string ConvertSolidArchives = "Convert solid CBR and CB7 archives to CBZ";
-    public const string ConvertSolidArchivesHint = "Solid RAR and 7z archives must be unpacked from the start for every page, which is slow; the server converts them once in the background (stored as books with the option above, otherwise in its conversion cache). Originals are never changed.";
-    public const string ConvertNeedsTarget = "Converting to CBZ needs a writable place: make this library writable or choose a writable library to store the CBZ files in.";
+    public const string ConvertSolidArchivesHint = "Solid RAR and 7z archives must be unpacked from the start for every page, which is slow; the server converts them once in the background (in the write folder with the option above, otherwise in its conversion cache). Originals are never changed.";
+    public const string ConvertNeedsTarget = "Converting to CBZ needs a place for the CBZ files: set a write folder, or make the root writable.";
     public const string Upload = "Upload";
     public const string UploadTitle = "Upload comics";
-    public const string UploadIntro = "Add CBZ, CBR, CB7, CBT, PDF or EPUB files to a writable library. Uploads keep running while you browse; do not close the tab until they are done.";
-    public const string UploadNoLibrary = "There is no writable library you can upload to. An administrator can make a library writable in Manage libraries.";
+    public const string UploadIntro = "Add CBZ, CBR, CB7, CBT, PDF or EPUB files to a library. They are stored in its write folder (or its root, when that is writable). Uploads keep running while you browse; do not close the tab until they are done.";
+    public const string UploadNoLibrary = "There is no library you can upload to. An administrator can give a library a write folder in Manage libraries.";
     public const string UploadNotAllowed = "Uploading needs the Upload role. Ask an administrator.";
     public const string UploadLibrary = "Library";
     public const string UploadSeries = "Series folder";
@@ -791,16 +795,16 @@ public static class Text
 
     // conversions (administration)
     public const string Conversions = "Conversions";
-    public const string ConversionsIntro = "PDFs, comic EPUBs and solid RAR and 7z archives are converted to CBZ in the background, one at a time, after each scan: into the library's conversion target when it has one, otherwise ahead of time into the server's conversion cache. Readers always come first.";
+    public const string ConversionsIntro = "PDFs, comic EPUBs and solid RAR and 7z archives are converted to CBZ in the background, one at a time, after each scan: into the library's write folder when it has one, otherwise ahead of time into the server's conversion cache. Readers always come first.";
     public const string ConvertOnScanOff = "Conversion after scans is off (StripWolf:ConvertOnScan); books are converted when they are first read or downloaded as CBZ.";
-    public static string NotPreConverted(int n) => (n == 1 ? "1 book" : $"{n} books") + " not pre-converted: the conversion cache is full; raise ConvertedCacheMaxBytes or set a writable target library. They are converted when first read.";
+    public static string NotPreConverted(int n) => (n == 1 ? "1 book" : $"{n} books") + " not pre-converted: the conversion cache is full; raise ConvertedCacheMaxBytes or give the library a write folder. They are converted when first read.";
     public const string ConversionNow = "Now";
     public const string ConversionIdle = "Nothing to convert right now.";
     public static string ConversionWaiting(int n) => n switch { 0 => "No book is waiting.", 1 => "1 book is waiting.", _ => $"{n} books are waiting." };
     public static string PagesOf(int done, int total) => $"{done} of {total} pages";
     public const string ConvertedCache = "Conversion cache";
     public const string ConvertedAhead = "Converted ahead of time";
-    public const string ConvertedCacheHint = "CBZs made for reading PDFs, EPUBs and solid RAR/7z archives of libraries without a conversion target (StripWolf:ConvertedCacheMaxBytes; the least recently used go first). CBZs stored as books of a target library are not in it";
+    public const string ConvertedCacheHint = "CBZs made for reading PDFs, EPUBs and solid RAR/7z archives of libraries without a write folder (StripWolf:ConvertedCacheMaxBytes; the least recently used go first). CBZs stored in a library's write folder are not in it";
     public const string ConvertedAheadHint = "The part of the cache made right after a scan (StripWolf:ConvertOnScan): kept until the book changes, at most this share of the cache";
     public static string BytesOf(long used, long max) => $"{Bytes(used)} of {Bytes(max)}";
     public const string ConversionNext = "Up next";
@@ -832,9 +836,9 @@ public static class Text
         "REQUESTED" => "Requested",
         _ => reason,
     };
-    public static string ConversionDestination(string destination, string? targetLibrary, string? targetFile) => destination switch
+    public static string ConversionDestination(string destination, string? targetFile) => destination switch
     {
-        "LIBRARY" => $"Stored as a book in {(string.IsNullOrEmpty(targetLibrary) ? "a library" : targetLibrary)}" + (targetFile is null ? "" : $": {targetFile}"),
+        "LIBRARY" => "Stored in the write folder" + (targetFile is null ? "" : $": {targetFile}"),
         "CACHE_PINNED" => "Conversion cache, kept until the book changes",
         "CACHE" => "Conversion cache, removed first when it is full",
         _ => "Not stored",
@@ -902,7 +906,9 @@ public static class Text
     // library cards (Manage libraries)
     public const string LibraryLocation = "Location";
     public const string LibraryFiles = "Files";
-    public const string WritableHintShort = "uploads and converted books are stored here";
+    public const string WritableHintShort = "StripWolf may change files in the root";
+    public const string WriteFolderBadge = "Write folder";
+    public static string WriteFolderHintShort(string path) => path.Length > 0 ? $"uploads and converted CBZ files go to {path}" : "uploads and converted CBZ files go to its write folder";
     public const string ReadOnlyHintShort = "StripWolf never changes files here";
     public const string ScanSchedule = "Scan schedule";
     public const string WatchingForChanges = "Watching for changes";
@@ -980,9 +986,9 @@ public static class Text
     public const string DuplicateChooseHint = "Choose the copy to keep";
     public const string DuplicateUndo = "Undo choice";
     public const string DuplicateChoiceSaved = "Choice saved.";
-    public const string DuplicateConverted = "converted CBZ";
-    public const string DuplicateWritable = "writable library";
-    public const string DuplicateReadOnly = "read-only library";
+    public const string DuplicateConverted = "CBZ stored in the write folder";
+    public const string DuplicateWritable = "can be deleted";
+    public const string DuplicateReadOnly = "read-only";
     public const string DuplicateDeleteOthers = "Delete the other copies";
     public const string DuplicateDeleteOthersTitle = "Delete the other copies?";
     public static string DuplicateDeleteOthersMessage(IEnumerable<string> files) =>

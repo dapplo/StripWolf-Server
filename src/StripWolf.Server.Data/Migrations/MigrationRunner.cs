@@ -45,21 +45,7 @@ internal static class MigrationRunner
         session.Exec(M0001Initial.PendingTaskSql);
         session.Exec(M0001Initial.DuplicateChoiceSql);
         session.Exec(M0001Initial.BookOcrSql);
-        AddColumn(session, "library", "import_ocr_isbn", "INTEGER NOT NULL DEFAULT 0");
+        M0001Initial.PatchPreRelease(session);
         return current;
-    }
-
-    /// <summary>
-    /// Adds a column added in place to the initial migration before the first release to a database made before it existed (the
-    /// definition must have a default, SQLite fills it into the existing rows)
-    /// </summary>
-    private static void AddColumn(DbSession session, string table, string column, string definition)
-    {
-        using var check = session.NewCommand($"SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name = $c");
-        check.P("$c", column);
-        if (check.ScalarLong() == 0)
-        {
-            session.Exec($"ALTER TABLE {table} ADD COLUMN {column} {definition}");
-        }
     }
 }

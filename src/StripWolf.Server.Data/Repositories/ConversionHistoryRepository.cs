@@ -17,13 +17,14 @@ public sealed class ConversionHistoryRepository(Database database)
     {
         return database.WriteAsync(session =>
         {
+            // target_library_id and target_book_id are left empty: a converted CBZ is no longer a book of another library
             var insert = session.Command("""
                 INSERT INTO conversion_history (ended_date, book_id, book_name, library_id, source, reason, destination, target_library_id,
                     target_book_id, target_file, pages, bytes, seconds, error)
                 VALUES ($d, $b, $n, $l, $s, $r, $dest, $tl, $tb, $tf, $p, $bytes, $sec, $e)
                 """);
             insert.P("$d", session.Now()).P("$b", entry.BookId).P("$n", entry.BookName).P("$l", entry.LibraryId).P("$s", entry.Source)
-                .P("$r", entry.Reason).P("$dest", entry.Destination).P("$tl", entry.TargetLibraryId).P("$tb", entry.TargetBookId)
+                .P("$r", entry.Reason).P("$dest", entry.Destination).P("$tl", null).P("$tb", null)
                 .P("$tf", entry.TargetFile).P("$p", entry.Pages).P("$bytes", entry.Bytes).P("$sec", Math.Round(entry.Seconds, 1)).P("$e", entry.Error);
             insert.ExecuteNonQuery();
             var prune = session.Command("DELETE FROM conversion_history WHERE id <= (SELECT MAX(id) FROM conversion_history) - $k");
@@ -53,7 +54,7 @@ public sealed class ConversionHistoryRepository(Database database)
             while (reader.Read())
             {
                 list.Add(new ConversionHistoryDto(reader.GetInt64(0), reader.Time(1), reader.GetString(2), reader.GetString(3), reader.GetString(4),
-                    reader.GetString(5), reader.GetString(6), reader.GetString(7), reader.StrOrNull(8), reader.StrOrNull(9), reader.StrOrNull(10),
+                    reader.GetString(5), reader.GetString(6), reader.GetString(7), reader.StrOrNull(10),
                     (int)reader.Long(11), reader.Long(12), reader.GetDouble(13), reader.StrOrNull(14)));
             }
             var more = list.Count > size;

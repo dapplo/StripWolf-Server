@@ -40,15 +40,17 @@ public sealed record LibraryConversionCounts(int Waiting, int Running, int Faile
 /// <item><b>Cache conversions</b> (a reader opened a PDF, or a client asked for <c>?format=cbz</c>): the CBZ goes to
 /// <c>DataPath/cache/converted/{bookId}-{stamp}.cbz</c> (bounded LRU). Once it exists, the PDF's pages are served from it and the
 /// book's rendered pages are dropped from the page cache.</item>
-/// <item><b>Library conversions</b> (library option <c>convertToCbz</c>): after a scan every PDF/comic EPUB without a current CBZ is
-/// converted and stored as a real book through <see cref="LibraryFiles"/>: next to the original in a writable library, else in the
-/// library's <c>convertTargetLibraryId</c>. The CBZ supersedes its source (hidden, never deleted). The source's file state is
-/// recorded, so rescans do not convert twice; a changed source is converted again, replacing the old CBZ.</item>
-/// <item>A library whose target is no longer writable (made read-only, unavailable or deleted after it was chosen; the library
-/// endpoints refuse to set such a target) stores nothing as a book: its books are converted into the cache like those of a library
-/// without <c>convertToCbz</c> (ahead of time with StripWolf:ConvertOnScan, else when first used). The reason is logged once and listed in
-/// <see cref="ConversionOverviewDto.TargetProblems"/>; library jobs that were already queued move to the cache.</item>
-/// <item><b>Conversions ahead of time</b> (StripWolf:ConvertOnScan, libraries without a conversion target): after a scan every comic
+/// <item><b>Library conversions</b> (library option <c>convertToCbz</c>): after a scan every PDF/comic EPUB/solid archive without a
+/// current CBZ is converted and stored through <see cref="LibraryFiles"/> in the library's write folder
+/// (<see cref="LibraryRoots.WriteFolder"/>), in its hidden <see cref="LibraryRoots.ConvertedFolderName"/> folder laid out like the
+/// library. The CBZ is not a book of its own: it belongs to the book it was made from (<c>book.converted_file</c>), whose pages,
+/// barcode search and <c>?format=cbz</c> download come from it; the book keeps its id, series, metadata and read progress. The
+/// source's file state is recorded, so rescans do not convert twice; a changed source is converted again, replacing the old CBZ.</item>
+/// <item>A library without a write folder (read-only, or its write folder is missing) stores nothing: its books are converted into
+/// the cache like those of a library without <c>convertToCbz</c> (ahead of time with StripWolf:ConvertOnScan, else when first used).
+/// The reason is logged once and listed in <see cref="ConversionOverviewDto.TargetProblems"/>; library jobs that were already queued
+/// move to the cache.</item>
+/// <item><b>Conversions ahead of time</b> (StripWolf:ConvertOnScan, libraries that store no CBZs): after a scan every comic
 /// PDF/EPUB is converted into the cache as <c>{bookId}-{stamp}.pinned.cbz</c>. Pinned CBZs use at most
 /// <see cref="CacheFolders.PinnedBudget"/> and are never evicted for other files; when that share is full the remaining books are
 /// counted (<see cref="ConversionOverviewDto.NotPreConverted"/>) and converted on first use instead, so nothing churns.</item>
@@ -67,8 +69,6 @@ public sealed class ConversionService(
     ConversionRepository conversions,
     ConversionHistoryRepository history,
     UploadRepository uploads,
-    LibraryScanner scanner,
-    TaskQueue queue,
     ServerPaths paths,
     StripWolfOptions options,
     ServerActivity activity,
@@ -96,7 +96,7 @@ public sealed class ConversionService(
     private readonly Dictionary<string, (DateTime Time, string Reason)> _failures = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ConversionFailureDto> _failureLog = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _notPreConverted = new(StringComparer.Ordinal);
-    /// <summary>Libraries converting to CBZ without a writable target, with the reason last logged (logged once per reason)</summary>
+    /// <summary>Libraries converting to CBZ without a write folder, with the reason last logged (logged once per reason)</summary>
     private readonly Dictionary<string, string> _targetProblems = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _signal = new(0);
     private long _sequence;
@@ -136,8 +136,6 @@ public sealed class ConversionService(
         public int Pages;
         public long Bytes;
         public string Destination = ConversionDestinations.None;
-        public string? TargetLibraryId;
-        public string? TargetBookId;
         public string? TargetFile;
 
         /// <summary>Notes the book being converted (for the progress and the history)</summary>
@@ -246,6 +244,10 @@ public sealed class ConversionService(
     /// <summary>The state of a book's conversion (cache or library)</summary>
     public ConversionStatusDto GetStatus(BookFileInfo info)
     {
+        if (PdfPages.StoredFile(info) is { } stored)
+        {
+            return new ConversionStatusDto(info.Id, StateReady, info.PageCount, info.PageCount, new FileInfo(stored).Length);
+        }
         if (!CanConvert(info))
         {
             return new ConversionStatusDto(info.Id, StateUnsupported, 0, info.PageCount);
@@ -355,7 +357,7 @@ public sealed class ConversionService(
 
     /// <summary>
     /// After a scan: queues the library conversions of every PDF/comic EPUB of a library that has no current CBZ (library option
-    /// convertToCbz with a writable target), or else, with StripWolf:ConvertOnScan, the conversions ahead of time into the cache
+    /// convertToCbz with a write folder), or else, with StripWolf:ConvertOnScan, the conversions ahead of time into the cache
     /// </summary>
     public async Task QueueLibraryAsync(string libraryId, CancellationToken cancellationToken)
     {
@@ -382,6 +384,7 @@ public sealed class ConversionService(
 
     private async Task QueueLibraryConversionsAsync(LibraryDto library, CancellationToken cancellationToken)
     {
+        PruneStored(library);
         var candidates = await conversions.ListCandidatesAsync(library.Id, library.ConvertTextBooks, library.ConvertSolidArchives, cancellationToken);
         var queued = 0;
         lock (_lock)
@@ -405,6 +408,49 @@ public sealed class ConversionService(
         if (queued > 0)
         {
             logger.LogInformation("Library {Library}: {Count} books queued for conversion to CBZ", library.Name, queued);
+        }
+    }
+
+    /// <summary>
+    /// Deletes the CBZs in the library's <see cref="LibraryRoots.ConvertedFolderName"/> folder whose original is gone (no file
+    /// <c>name</c> for <c>name.cbz</c> at the same place under the root or in the write folder). Decided by the files alone, so a CBZ
+    /// that the database does not know yet (a reset database) stays and is used by the next conversion pass. Never throws.
+    /// </summary>
+    private void PruneStored(LibraryDto library)
+    {
+        try
+        {
+            var folders = LibraryFolders.Of(library);
+            if (LibraryRoots.WriteFolder(library) is not { } write || !Directory.Exists(folders.Root) || (folders.Write is not null && !folders.WriteAvailable))
+            {
+                // nothing stored, or a folder is missing (an unmounted share): every original would look gone
+                return;
+            }
+            var top = Path.Join(PathSafety.GetCanonicalPath(write), LibraryRoots.ConvertedFolderName);
+            if (!Directory.Exists(top) || new FileInfo(top).LinkTarget is not null)
+            {
+                return;
+            }
+            var removed = 0;
+            foreach (var file in new DirectoryInfo(top).EnumerateFiles("*.cbz", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+            {
+                var relative = Path.GetRelativePath(top, file.FullName);
+                var original = relative[..^".cbz".Length];
+                if (File.Exists(Path.Join(folders.Root, original)) || (folders.Write is { } other && File.Exists(Path.Join(other, original))))
+                {
+                    continue;
+                }
+                LibraryFiles.Delete(library, file.FullName);
+                removed++;
+            }
+            if (removed > 0)
+            {
+                logger.LogInformation("Library {Library}: {Count} stored CBZs of books that are gone were deleted", library.Name, removed);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning("Library {Library}: the stored CBZs could not be cleaned up: {Reason}", library.Name, exception.Message);
         }
     }
 
@@ -521,7 +567,7 @@ public sealed class ConversionService(
     /// <summary>
     /// The conversion counts of each library for the admin's library list: the queue and the failures in memory (one pass over the
     /// jobs), and per library one indexed query over its convertible books with an in-memory lookup of the converted cache per book
-    /// (no file is touched). The books counted are those the server converts after a scan: into the conversion target
+    /// (no file is touched). The books counted are those the server converts after a scan: into the write folder
     /// (<c>convertToCbz</c>), else ahead of time into the cache (StripWolf:ConvertOnScan; PDFs of kind UNKNOWN wait for a reader);
     /// none when neither applies.
     /// </summary>
@@ -717,7 +763,7 @@ public sealed class ConversionService(
         try
         {
             await history.AddAsync(new ConversionHistoryDto(0, default, job.BookId, job.BookName, job.LibraryId, job.Source, job.Reason,
-                error is null ? job.Destination : ConversionDestinations.None, job.TargetLibraryId, job.TargetBookId, job.TargetFile,
+                error is null ? job.Destination : ConversionDestinations.None, error is null ? job.TargetFile : null,
                 job.Pages, error is null ? job.Bytes : 0, took.TotalSeconds, error), CancellationToken.None);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -810,10 +856,10 @@ public sealed class ConversionService(
         {
             return false;
         }
-        var target = await TargetLibraryAsync(source, cancellationToken);
-        if (target is null)
+        if (await TargetLibraryAsync(source, cancellationToken) is null)
         {
-            // the target became read-only (or went away) after the job was queued: convert into the cache instead, as after a scan
+            // the write folder went away (or the library became read-only) after the job was queued: convert into the cache instead,
+            // as after a scan
             NoteTargetProblem(source, await TargetProblemAsync(source, cancellationToken));
             if (options.ConvertOnScan)
             {
@@ -830,36 +876,34 @@ public sealed class ConversionService(
             return false;
         }
         var stamp = await conversions.GetStampAsync(book.Info.Id, cancellationToken) ?? throw new IOException("The book is gone");
-        var previous = await conversions.FindConvertedAsync(book.Info.Id, cancellationToken);
-        if (previous?.Stamp == stamp)
+        var previous = await conversions.GetStoredAsync(book.Info.Id, cancellationToken);
+        if (previous?.Stamp == stamp && File.Exists(previous.File))
         {
             return false;
         }
-        if (await uploads.FindLiveReplacementAsync(book.Info.Id, cancellationToken) is { } replacement && replacement != previous?.BookId)
+        if (await uploads.FindLiveReplacementAsync(book.Info.Id, cancellationToken) is not null)
         {
             logger.LogInformation("Book {BookId} is superseded by an upload; it is not converted", book.Info.Id);
             return false;
         }
 
-        // Where the CBZ goes: next to the original (same writable library) or in the target library's folder of the series
-        string folder;
-        var baseName = FileNameSanitizer.BookBaseName(Path.GetFileName(book.Info.Url), "Book");
-        if (target.Id == source.Id)
+        // Where the CBZ goes: the library's write folder, in .stripwolf-converted laid out like the library (the original's folder
+        // relative to the root, or to the write folder for a book uploaded there), named after the original's whole file name
+        var folders = LibraryFolders.Of(source);
+        var bookFolder = Path.GetDirectoryName(book.Path) ?? throw new IOException("Invalid book path");
+        var relative = Path.GetRelativePath(folders.InWrite(bookFolder) ? folders.Write! : folders.Root, bookFolder).Replace('\\', '/');
+        var folder = LibraryFiles.EnsureConvertedFolder(source, relative == "." ? "" : relative);
+        var destination = LibraryFiles.ResolveFile(source, folder, Path.GetFileName(book.Path) + ".cbz");
+        var writeRoot = LibraryFiles.WritableRoot(source);
+        job.TargetFile = Path.GetRelativePath(writeRoot, destination).Replace('\\', '/');
+
+        if (previous is null && File.Exists(destination) && File.GetLastWriteTimeUtc(destination) >= book.Info.FileLastModified)
         {
-            folder = Path.GetDirectoryName(book.Path) ?? throw new IOException("Invalid book path");
-        }
-        else
-        {
-            var root = PathSafety.GetCanonicalPath(source.Root);
-            var parent = Path.GetDirectoryName(book.Path);
-            var seriesFolder = parent is null || PathSafety.GetCanonicalPath(parent) == root ? null : FileNameSanitizer.Sanitize(Path.GetFileName(parent), "Converted");
-            folder = LibraryFiles.EnsureSeriesFolder(target, seriesFolder ?? (string.IsNullOrEmpty(target.OneshotsDirectory) ? null : FileNameSanitizer.Sanitize(target.OneshotsDirectory, "_oneshots")));
-        }
-        var destination = LibraryFiles.ResolveFile(target, folder, baseName + ".cbz");
-        var overwrite = previous is not null && previous.Url == destination;
-        if (!overwrite && File.Exists(destination))
-        {
-            throw new IOException($"{Path.GetFileName(destination)} already exists in the target folder; the conversion is not stored");
+            // made before the database knew it (a reset database, or a crash right after the rename): a CBZ only ever gets its final
+            // name once it is complete, so it is taken as it is
+            await conversions.RecordAsync(book.Info.Id, destination, stamp, CancellationToken.None);
+            logger.LogInformation("Book {BookId}: the CBZ already in the write folder is used ({File})", book.Info.Id, job.TargetFile);
+            return false;
         }
 
         var temp = Path.Join(paths.ConversionTempPath, Guid.NewGuid().ToString("N") + ".cbz");
@@ -873,66 +917,68 @@ public sealed class ConversionService(
             {
                 await WriteCbzAsync(book, temp, job, cancellationToken);
             }
-            LibraryFiles.MoveInto(target, temp, destination, overwrite);
+            LibraryFiles.MoveInto(source, temp, destination, overwrite: true);
         }
         finally
         {
             File.Delete(temp);
         }
 
-        var registered = await scanner.ScanFileAsync(target, destination, CancellationToken.None)
-            ?? throw new IOException("The converted file was not registered");
-        await conversions.RecordAsync(registered.BookId, book.Info.Id, stamp, book.Info.PageCount, CancellationToken.None);
+        await conversions.RecordAsync(book.Info.Id, destination, stamp, CancellationToken.None);
+        if (previous is not null && previous.File != destination && File.Exists(previous.File))
+        {
+            try
+            {
+                LibraryFiles.Delete(source, previous.File);
+            }
+            catch (IOException exception)
+            {
+                logger.LogWarning("The previous CBZ of book {BookId} could not be deleted: {Reason}", book.Info.Id, exception.Message);
+            }
+        }
+        // the pages now come from the stored CBZ: the cache's copy and rendered pages are not needed any more
+        pdfPages.DropConverted(book.Info);
+        caches.Pages.RemoveByPrefix(book.Info.Id + "-");
         job.Destination = ConversionDestinations.Library;
-        job.TargetLibraryId = target.Id;
-        job.TargetBookId = registered.BookId;
-        job.TargetFile = Path.GetRelativePath(target.Root, destination).Replace('\\', '/');
         job.Bytes = File.Exists(destination) ? new FileInfo(destination).Length : 0;
-        queue.Enqueue(new AnalyzeSeriesTask(target.Id, registered.SeriesId, registered.BookId));
-        logger.LogInformation("Book {BookId} converted to CBZ as book {Converted} in library {Library}", book.Info.Id, registered.BookId, target.Name);
+        logger.LogInformation("Book {BookId} converted to CBZ, stored in the write folder of library {Library} as {File}", book.Info.Id, source.Name, job.TargetFile);
         return true;
     }
 
-    /// <summary>The library the CBZs of <paramref name="library"/> go to: its convertTargetLibraryId when writable, else itself when writable</summary>
-    public async Task<LibraryDto?> TargetLibraryAsync(LibraryDto library, CancellationToken cancellationToken) =>
-        (await ResolveTargetAsync(library, cancellationToken)).Target;
+    /// <summary>The library itself when it can store its CBZs (it has a write folder and is available), else null</summary>
+    public Task<LibraryDto?> TargetLibraryAsync(LibraryDto library, CancellationToken cancellationToken) =>
+        Task.FromResult(TargetProblem(library) is null ? library : null);
 
-    /// <summary>The target library, or null with the reason why there is none</summary>
-    private async Task<(LibraryDto? Target, string? Problem)> ResolveTargetAsync(LibraryDto library, CancellationToken cancellationToken)
+    /// <summary>Why a library cannot store its CBZs, or null</summary>
+    private static string? TargetProblem(LibraryDto library)
     {
-        if (!string.IsNullOrEmpty(library.ConvertTargetLibraryId))
+        if (LibraryRoots.WriteFolder(library) is not { } folder)
         {
-            var target = await libraries.GetAsync(library.ConvertTargetLibraryId, LibraryAccess.All, cancellationToken);
-            return target switch
-            {
-                null => (null, "its conversion target library is gone"),
-                { Writable: false } => (null, $"its conversion target library \"{target.Name}\" is read-only"),
-                { Unavailable: true } => (null, $"its conversion target library \"{target.Name}\" is unavailable"),
-                _ => (target, null),
-            };
+            return "it is read-only and has no write folder";
         }
-        return library.Writable ? (library, null) : (null, "it is read-only and has no conversion target library");
+        if (library.Unavailable)
+        {
+            return "it is unavailable";
+        }
+        return Directory.Exists(folder) ? null : $"its write folder {folder} does not exist";
     }
 
     /// <summary>
-    /// Why a library with <c>convertToCbz</c> stores no CBZ as a book, and what happens instead; null when it has a writable target or does
-    /// not convert to CBZ
+    /// Why a library with <c>convertToCbz</c> stores no CBZ, and what happens instead; null when it has a write folder or does not
+    /// convert to CBZ
     /// </summary>
-    public async Task<string?> TargetProblemAsync(LibraryDto library, CancellationToken cancellationToken)
+    public Task<string?> TargetProblemAsync(LibraryDto library, CancellationToken cancellationToken)
     {
-        if (!library.ConvertToCbz)
+        if (!library.ConvertToCbz || TargetProblem(library) is not { } problem)
         {
-            return null;
+            return Task.FromResult<string?>(null);
         }
-        var (_, problem) = await ResolveTargetAsync(library, cancellationToken);
-        return problem is null
-            ? null
-            : $"No CBZ is stored as a book: {problem}. Its PDFs, EPUBs and solid archives are converted into the conversion cache "
-              + (options.ConvertOnScan ? "after each scan" : "when they are first read")
-              + " instead. Choose a writable target library in the library settings.";
+        return Task.FromResult<string?>($"No CBZ is stored: {problem}. Its PDFs, EPUBs and solid archives are converted into the conversion cache "
+            + (options.ConvertOnScan ? "after each scan" : "when they are first read")
+            + " instead. Set a write folder in the library settings.");
     }
 
-    /// <summary>Logs a library's missing conversion target once per reason, and forgets it when the target is fine again</summary>
+    /// <summary>Logs a library's missing write folder once per reason, and forgets it when it is fine again</summary>
     private void NoteTargetProblem(LibraryDto library, string? problem)
     {
         lock (_lock)
@@ -958,7 +1004,7 @@ public sealed class ConversionService(
     {
         var info = await books.GetFileInfoAsync(bookId, LibraryAccess.System, cancellationToken) ?? throw new IOException("The book is gone");
         var library = await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken) ?? throw new IOException("The library is gone");
-        var path = LibraryRoots.ResolveBookPath(info.Url, library.Root);
+        var path = LibraryRoots.ResolveBookPath(info.Url, library);
         if (path is null || !File.Exists(path))
         {
             throw new IOException("The book file is missing");

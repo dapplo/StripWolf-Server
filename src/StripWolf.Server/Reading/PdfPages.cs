@@ -90,8 +90,10 @@ public sealed class PdfPages(PdfService pdf, ImageService images, CacheFolders c
     /// <summary>Cache name of the CBZ converted ahead of time (pinned, see <see cref="CacheFolders.PinnedSuffix"/>)</summary>
     public string PinnedName(BookFileInfo info) => $"{info.Id}-{Stamp(info)}{CacheFolders.PinnedSuffix}";
 
-    /// <summary>True when the CBZ of the book's current state is in the cache (its use is not recorded)</summary>
-    public bool HasConverted(BookFileInfo info) => HasConverted(info.Id, info.FileSize, info.FileLastModified);
+    /// <summary>
+    /// True when the CBZ of the book's current state is in the cache or stored in its library's write folder (its use is not recorded)
+    /// </summary>
+    public bool HasConverted(BookFileInfo info) => StoredFile(info) is not null || HasConverted(info.Id, info.FileSize, info.FileLastModified);
 
     /// <summary>True when the CBZ of a book in this file state is in the cache (its use is not recorded; an in-memory lookup)</summary>
     public bool HasConverted(string bookId, long fileSize, DateTime fileLastModified)
@@ -103,8 +105,15 @@ public sealed class PdfPages(PdfService pdf, ImageService images, CacheFolders c
     /// <summary>The entry name of page <paramref name="number"/> in a CBZ made from a PDF</summary>
     public static string PdfEntryName(int number) => number.ToString("D4", CultureInfo.InvariantCulture) + ".jpg";
 
-    /// <summary>The converted CBZ of a book when it is in the cache (its use is recorded)</summary>
-    public string? ConvertedFile(BookFileInfo info) => caches.Converted.TryGet(PinnedName(info)) ?? caches.Converted.TryGet(ConvertedName(info));
+    /// <summary>
+    /// The converted CBZ of a book: the one a library conversion stored in the library's write folder for its current file, else the
+    /// one in the cache (its use is recorded)
+    /// </summary>
+    public string? ConvertedFile(BookFileInfo info) =>
+        StoredFile(info) ?? caches.Converted.TryGet(PinnedName(info)) ?? caches.Converted.TryGet(ConvertedName(info));
+
+    /// <summary>The CBZ a library conversion stored for the book's current file, when it exists</summary>
+    public static string? StoredFile(BookFileInfo info) => info.ConvertedFile is { } file && File.Exists(file) ? file : null;
 
     /// <summary>Removes the book's converted CBZs from the cache (an unreadable one)</summary>
     public void DropConverted(BookFileInfo info)
@@ -185,6 +194,12 @@ public sealed class PdfPages(PdfService pdf, ImageService images, CacheFolders c
         }
         catch (Exception exception) when (exception is ArchiveException or InvalidDataException or IOException)
         {
+            if (cbz == book.Info.ConvertedFile)
+            {
+                // a stored CBZ is never deleted here: the page is rendered from the original instead, the next conversion replaces it
+                logger.LogWarning("The stored CBZ of book {BookId} is unreadable: {Reason}", book.Info.Id, exception.Message);
+                return null;
+            }
             logger.LogWarning("The converted CBZ of book {BookId} is unreadable, it is dropped: {Reason}", book.Info.Id, exception.Message);
             caches.Converted.Remove(ConvertedName(book.Info));
             caches.Converted.Remove(PinnedName(book.Info));

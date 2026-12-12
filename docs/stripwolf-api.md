@@ -62,8 +62,8 @@ X-API-Key: 4f0c...
 ```
 
 `publicUrl` is the server option `StripWolf:PublicUrl` (normalized, `null` when unset): the address the server wants apps to use.
-`uploads.libraryIds` are the writable libraries the caller may upload to (empty without the `UPLOAD` role or without a
-writable library). The response is not cached (`Cache-Control: no-store`): it depends on the caller's roles.
+`uploads.libraryIds` are the libraries the caller may upload to: those with a write folder or a writable root (empty without
+the `UPLOAD` role or without such a library). The response is not cached (`Cache-Control: no-store`): it depends on the caller's roles.
 
 `api` changes only with incompatible changes. A client should check `features` before using an endpoint and stay within `limits`.
 
@@ -657,11 +657,12 @@ another book.
 `replacesBookId` needs the `BOOK_REPLACE` role on top of `UPLOAD` (admins always may); without it the answer is **403** with the
 message `Replacing a book needs the BOOK_REPLACE role`, before the book is even looked up (an unknown id is 403 too). It is checked
 at `POST uploads` and again at `complete` (a session whose role was taken away meanwhile ends with **403**); the multipart upload
-checks it once its fields are read, and keeps nothing. The caller must see the book (**404**) and the target library. Who
+checks it once its fields are read, and keeps nothing. The caller must see the book (**404**) and the library it goes to. Who
 uploaded the original does not matter: its file is not touched. Then:
 
-- The upload is stored as a new book in the writable library `libraryId`. Without `libraryId` that is the original's library
-  when it is writable; for a book of a read-only library `libraryId` is required (**400**). The folder is `series`, by default the
+- The upload is stored as a new book in the library `libraryId`, in its write folder (`writePath`) or, without one, in its
+  writable root. Without `libraryId` that is the original's library when it has such a place; otherwise `libraryId` is required
+  (**400**). The folder is `series`, by default the
   original's series folder name (so a replacement in the original's own library lands in the original's series). When the file
   name is taken there (for instance by the original itself), the new file gets a free name: `Issue 1 (2).cbz`, `Issue 1 (3).cbz` ...
 - The original **is superseded** (`book.supersedes_book_id` of the new book): hidden from every list, search, read list,
@@ -683,7 +684,8 @@ uploaded the original does not matter: its file is not touched. Then:
   up again next to the newest one until the file is back or the chain is cleaned up.)
 
 `GET books/{id}/file` tells a client what it may offer (`canReplace`: the caller has `BOOK_REPLACE` and `UPLOAD`, and the book
-is not already replaced; `canDelete`: a writable library, and the caller is an admin or the uploader):
+is not already replaced; `canDelete`: the file lies in a writable place (the write folder, or a writable root), and the caller is
+an admin or the uploader):
 
 ```json
 {"bookId": "0SG4XXGXSPHTY", "libraryId": "0SG4XH6QNT3RJ", "writable": true, "canReplace": true, "canDelete": true,
@@ -691,15 +693,16 @@ is not already replaced; `canDelete`: a writable library, and the caller is an a
  "converted": false}
 ```
 
-`supersedes`/`supersededBy` are only filled when the caller can see the other book. `converted` is true for a CBZ that the
-library option `convertToCbz` made from a PDF or EPUB (it supersedes its source the same way, see below). With `?format=cbz` the
-same URL downloads the book as CBZ instead (next section).
+`supersedes`/`supersededBy` are only filled when the caller can see the other book. `converted` is true for a book whose
+current CBZ the library option `convertToCbz` stored in the library's write folder (see below); it is the same book, not a copy.
+With `?format=cbz` the same URL downloads the book as CBZ instead (next section).
 
 ### Deleting a file
 
-`DELETE /api/stripwolf/v1/books/{id}`: admins, or the user who uploaded the book, in a writable library. The file is deleted from
-disk, the book with its read progress and thumbnails from the database, an empty series folder and series too. Books of read-only
-libraries answer **409** (Komga's `DELETE /api/v1/books/{id}/file` is not implemented).
+`DELETE /api/stripwolf/v1/books/{id}`: admins, or the user who uploaded the book, for a file in a writable place (the library's
+write folder, or its root when that is writable). The file is deleted from disk (with a CBZ the server stored for it), the book
+with its read progress and thumbnails from the database, an empty series folder and series too. Other files answer **409**
+(Komga's `DELETE /api/v1/books/{id}/file` is not implemented).
 
 ### Names
 
@@ -787,27 +790,28 @@ The app currently converts PDFs to CBZ on the device. Against this server (featu
 
 ### Library conversions (`convertToCbz`)
 
-Komga's library field `convertToCbz` (default here: `true` for a new library with a writable place for the CBZs when the server
-option `StripWolf:ConvertOnScan` is on and the creation request does not send the field; else `false`) means here: after each
-scan, the server converts the library's READY PDFs, comic EPUBs and solid archives (text PDFs only with the StripWolf field
+Komga's library field `convertToCbz` (default here: `true` for a new library with a place for the CBZs when the server option
+`StripWolf:ConvertOnScan` is on and the creation request does not send the field; else `false`) means here: after each scan, the
+server converts the library's READY PDFs, comic EPUBs and solid archives (text PDFs only with the StripWolf field
 `convertTextBooks`; text EPUBs never; solid archives unless `convertSolidArchives` is off) in the background, at the lowest
-priority, and stores each CBZ as a real book through the same path as uploads:
+priority, and stores each CBZ **for the same book**:
 
-- in the library `convertTargetLibraryId` (a StripWolf field: another, writable library; the CBZ goes into a series folder named
-  like the source's), or, when that is `null`, next to the original in the library itself, which must then be writable. Creating
-  or updating a library with `convertToCbz` and no writable place for the CBZs is **400**, as is a `convertTargetLibraryId` that is
-  not an existing writable library (its own id only when it is writable; stored as `null`). A `PATCH` checks this only when it
-  sends `convertToCbz`, `writable` or `convertTargetLibraryId`.
-- A target that stops being a writable place later (the target library made read-only, unavailable or deleted, or the library
-  itself made read-only by a client that does not send these fields) stores nothing: the library's books are converted into the
-  conversion cache instead, exactly as for a library without `convertToCbz` (ahead of time with `ConvertOnScan`, else on first
-  use), library jobs already queued move there too, the server logs the reason once, and `GET conversions` lists the library in
-  `targetProblems` until the target is writable again or another one is chosen.
-- The CBZ **supersedes** its source exactly like an uploaded replacement (hidden from lists for users who can see the CBZ, read
-  progress carried over; the original file is never changed or deleted). `GET books/{id}/file` of the CBZ says `converted: true`.
+- The place is the library's write folder, the StripWolf field `writePath` (an absolute folder outside the root and outside every
+  other library; the server must be able to write there), or, without one, the root itself when the library is `writable`. The
+  CBZ goes to `<place>/.stripwolf-converted/<folder of the original>/<original file name>.cbz`; the dot folder is never scanned
+  as books. Creating or updating a library with `convertToCbz` and no such place is **400**, as is a `writePath` inside a library
+  or that cannot be written. A `PATCH` checks this only when it sends `convertToCbz`, `writable`, `writePath` or `root`.
+- No book is created and nothing is superseded: the book keeps its id, series, metadata, read progress, collections and read
+  lists. Its pages, thumbnails and `GET books/{id}/file?format=cbz` come from the stored CBZ; Komga's `GET books/{id}/file`
+  still sends the original file. `GET books/{id}/file` (StripWolf) says `converted: true`.
 - The source's file state (size and modification time) is recorded: rescans never convert a book twice, and a changed source is
-  converted again, replacing the earlier CBZ (same book id). A source that an upload already supersedes is not converted; an
-  existing file of the same name in the target folder is never overwritten (the conversion fails and is retried later).
+  converted again, replacing the earlier CBZ. A source that an upload already supersedes is not converted. A CBZ whose original
+  is gone is deleted after the next scan (never while the root or the write folder is missing). A database that lost its
+  records takes an existing CBZ that is newer than its source as it is.
+- A place that stops working (the write folder missing or not writable, the root made read-only without a write folder) stores
+  nothing: the library's books are converted into the conversion cache instead, exactly as for a library without `convertToCbz`
+  (ahead of time with `ConvertOnScan`, else on first use), library jobs already queued move there too, the server logs the reason
+  once, and `GET conversions` lists the library in `targetProblems` until the place works again.
 
 ## Pairing
 
@@ -950,7 +954,7 @@ page that makes the code warns about it. The code still works only once and only
 ## Conversions
 
 With the server option `StripWolf:ConvertOnScan` (default on), every comic PDF, comic EPUB and solid archive (with the library's
-`convertSolidArchives`, default on) is converted to CBZ right after a scan: into the library's conversion target (`convertToCbz`, above), or, for a library without one, **ahead of time** into the
+`convertSolidArchives`, default on) is converted to CBZ right after a scan: into the library's write folder (`convertToCbz`, above), or, for a library without one, **ahead of time** into the
 server's conversion cache, so `GET books/{id}/file?format=cbz` usually answers 200 at once. The CBZs converted ahead of time use at
 most 80 % of `ConvertedCacheMaxBytes` and are never evicted for other cache files; when that share is full, the remaining books are
 converted on first use instead (and counted below). A client sees no difference except that `GET`/`POST books/{id}/conversion`
@@ -973,7 +977,7 @@ Admins (**403** otherwise), `Cache-Control: no-store`:
   "notPreConverted": 0,
   "cacheBytes": 363417, "cacheMaxBytes": 5368709120, "pinnedBytes": 363417, "pinnedMaxBytes": 4294967296,
   "targetProblems": [{"libraryId": "0SG4X9P7Q1AB2", "libraryName": "Documents",
-                      "reason": "No CBZ is stored as a book: its conversion target library \"Uploads\" is read-only. Its PDFs, EPUBs and solid archives are converted into the conversion cache after each scan instead. Choose a writable target library in the library settings."}]
+                      "reason": "No CBZ is stored: its write folder /volume1/comics-converted does not exist. Its PDFs, EPUBs and solid archives are converted into the conversion cache after each scan instead. Set a write folder in the library settings."}]
 }
 ```
 
@@ -983,14 +987,14 @@ Admins (**403** otherwise), `Cache-Control: no-store`:
 time), and `current` the running one. `failures` holds the latest 200 failures, newest first (in memory: a restart forgets them,
 and a failed book is tried again by the next scan after ten minutes). `notPreConverted` counts comic PDFs, EPUBs and solid archives that were not
 converted ahead of time because the pinned share (`pinnedMaxBytes`) is full: raise `ConvertedCacheMaxBytes` or give the library a
-writable conversion target. `targetProblems` lists the libraries with `convertToCbz` that have no writable place for their CBZs any
+write folder. `targetProblems` lists the libraries with `convertToCbz` that have no writable place for their CBZs any
 more (see "Library conversions"), with the reason in words. Books, failures and libraries outside the admin's own access are left out
 of `next`, `current`, `failures` and `targetProblems`.
 
 ### POST conversions/{bookId}
 
 "Convert now" and "retry" (admins): forgets an earlier failure and puts the book at the front of the queue, as a library conversion
-when its library has a conversion target, else into the cache (pinned when it fits the share, otherwise as a normal cache entry).
+when its library stores CBZs (`convertToCbz` with a write folder), else into the cache (pinned when it fits the share, otherwise as a normal cache entry).
 Answers like `POST books/{id}/conversion`: **202** with the state (`Location`, `Retry-After`), **200** when the CBZ is ready, **409**
 for a book that cannot be converted (a text EPUB, an unreadable file), **404** for an unknown book or one outside the admin's
 access. Not counted against `ConversionQueueMax`.
@@ -1007,7 +1011,7 @@ Query: `size` (1 to 200, default 50), `before` (the `nextBefore` of the previous
     "id": 412, "endedAt": "2026-12-12T16:40:03.120Z",
     "bookId": "0SG4X9P7Q1AB2", "bookName": "Saga 1", "libraryId": "0SG4X9P7Q1AB0", "libraryName": "Comics",
     "source": "SOLID_RAR", "reason": "SCAN", "destination": "LIBRARY",
-    "targetLibraryId": "0SG4X9P7Q1AB9", "targetBookId": "0SG4X9P7Q1ABZ", "targetFile": "Saga/Saga 1.cbz", "targetLibraryName": "Converted",
+    "targetFile": ".stripwolf-converted/Saga/Saga 1.cbr.cbz",
     "pages": 48, "bytes": 52428800, "seconds": 12.4, "error": null
   }],
   "nextBefore": 412
@@ -1016,9 +1020,9 @@ Query: `size` (1 to 200, default 50), `before` (the `nextBefore` of the previous
 
 - `reason`: `SCAN` (after a scan or at startup: a library conversion or ahead of time), `READER` (a PDF or solid archive was opened in
   the reader), `REQUESTED` (a CBZ download, `POST books/{id}/conversion`, "convert now" or "retry").
-- `destination`: `LIBRARY` (a book of `targetLibraryId`, `targetFile` relative to that library's folder), `CACHE_PINNED` (the cache,
+- `destination`: `LIBRARY` (stored in the library's write folder for the same book, `targetFile` relative to that folder), `CACHE_PINNED` (the cache,
   kept until the book changes), `CACHE` (the cache, least recently used first out), `NONE` (failed: `error` says why).
-- `libraryName`, `targetLibraryName`: the names now (`""` when the library is gone or the admin cannot see it).
+- `libraryName`: the name now (`""` when the library is gone or the admin cannot see it).
 
 ## Server status
 
@@ -1137,7 +1141,7 @@ search when no other task of the library is tracked (`BARCODES`); analyses of si
 - `booksIgnored`: books this task analyzed that are out of the catalogue now (text books, files an admin ignored; see "Ignored
   files"). Unreadable and unsupported files count in `errors`.
 - `conversionsWaiting`, `conversionsRunning` (0 or 1), `conversionsDone`, `conversionsFailed`: the conversions to CBZ queued for the
-  library after this task (into the conversion target or ahead of time into the cache, `docs/architecture.md`, "PDF and EPUB").
+  library after this task (into the write folder or ahead of time into the cache, `docs/architecture.md`, "PDF and EPUB").
   Conversions of the library that still wait from an earlier pass count for the newest task, and a job that turns out to have
   nothing to do (converted meanwhile, superseded, the cache share full) leaves the counts. A finished task keeps counting while
   its conversions run, so `running` `false` with `conversionsWaiting` > 0 is normal. Conversions requested by readers or "convert
@@ -1161,11 +1165,11 @@ search when no other task of the library is tracked (`BARCODES`); analyses of si
   seconds while conversions go on, and nothing else does):
   - `conversionsWaiting`, `conversionsRunning`, `conversionsFailed`: the library's jobs of every kind in the queue (in memory) and
     its recent failures (the list of `GET conversions`; a retry or a restart clears them).
-  - `convertible`: the books the server converts after a scan with the library's options: into the conversion target
-    (`convertToCbz` with a writable target) the comic and unclassified PDFs, comic EPUBs, solid archives with
+  - `convertible`: the books the server converts after a scan with the library's options: into the write folder
+    (`convertToCbz` with a working write folder or writable root) the comic and unclassified PDFs, comic EPUBs, solid archives with
     `convertSolidArchives` and text PDFs with `convertTextBooks`; otherwise, with `StripWolf:ConvertOnScan`, ahead of time the comic
     PDFs and EPUBs, solid archives and text PDFs with `convertTextBooks` and `includeTextBooks` (unclassified PDFs wait for a
-    reader); none when neither applies. Books superseded by an upload and CBZs made by a conversion are not counted.
+    reader); none when neither applies. Books superseded by an upload are not counted.
     `converted`: of those, the books with a CBZ of their current file (a library conversion, or a CBZ in the converted cache). One
     indexed query over the library's convertible books and an in-memory lookup per book; no file is touched.
   - `notPreConverted`: books not converted ahead of time because the pinned share of the converted cache is full.

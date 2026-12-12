@@ -449,6 +449,20 @@ table.table { width: 100%; border-collapse: collapse; }
 .reader.bg-white { background: #fff; color: #222; }
 .reader .viewport { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; -webkit-tap-highlight-color: transparent; scrollbar-width: thin; }
 .reader:focus { outline: none; }
+/* pan and zoom (reader.js): in the paged modes the reader zooms itself, not the browser; while zoomed the spread is moved by a
+   transform and the viewport does not scroll */
+.reader.paged .viewport { touch-action: pan-x pan-y; }
+.reader[data-zoom] .viewport { overflow: hidden; touch-action: none; cursor: grab; }
+.reader[data-zoom][data-drag] .viewport { cursor: grabbing; }
+.reader[data-zoom] .spread { transform-origin: 0 0; }
+.reader[data-zoom-anim] .spread { transition: transform .2s ease-out; }
+.zoom-badge {
+    position: absolute; z-index: 3; right: 12px; top: calc(64px + env(safe-area-inset-top)); display: inline-flex; align-items: center;
+    gap: 6px; min-height: 36px; padding: 4px 10px 4px 14px; border: 0; border-radius: 18px; color: #f2f2f2; background: rgb(14 14 18 / 80%);
+    font: inherit; font-size: .9rem; font-variant-numeric: tabular-nums; cursor: pointer; backdrop-filter: blur(8px);
+}
+.zoom-badge:hover { background: rgb(40 40 48 / 90%); }
+.zoom-badge .icon { width: 18px; height: 18px; }
 
 .spread { display: flex; justify-content: center; align-items: center; min-width: 100%; min-height: 100%; width: max-content; margin: 0 auto; }
 .spread .page { position: relative; display: flex; }

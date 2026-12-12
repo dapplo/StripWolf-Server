@@ -164,6 +164,19 @@ public sealed class UploadRepository(Database database)
         }, cancellationToken);
     }
 
+    /// <summary>The folder (url) of the library's series named <paramref name="name"/> (its folder name, case ignored), or null</summary>
+    public Task<string?> FindSeriesUrlAsync(string libraryId, string name, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command("""
+                SELECT url FROM series WHERE library_id = $l AND deleted_date IS NULL AND oneshot = 0 AND name = $n COLLATE NOCASE ORDER BY id LIMIT 1
+                """);
+            command.P("$l", libraryId).P("$n", name);
+            return command.ScalarString();
+        }, cancellationToken);
+    }
+
     /// <summary>
     /// The file state of a book the caller can see (null otherwise). <see cref="BookFileState.Supersedes"/> and
     /// <see cref="BookFileState.SupersededBy"/> are only filled when the caller can see that other book.
@@ -176,11 +189,11 @@ public sealed class UploadRepository(Database database)
             var origin = AccessSql.Predicate(access, p, "o.library_id", "o.series_id", "om");
             var replacement = AccessSql.Predicate(access, p, "r.library_id", "r.series_id", "rm");
             using var command = session.NewCommand($"""
-                SELECT b.id, b.series_id, b.library_id, l.writable, b.url, b.uploaded_by, b.uploaded_date,
+                SELECT b.id, b.series_id, b.library_id, l.writable OR l.write_path IS NOT NULL, b.url, b.uploaded_by, b.uploaded_date,
                     (SELECT o.id FROM book o JOIN series_metadata om ON om.series_id = o.series_id WHERE o.id = b.supersedes_book_id AND {origin}),
                     (SELECT r.id FROM book r JOIN series_metadata rm ON rm.series_id = r.series_id
                         WHERE r.supersedes_book_id = b.id AND r.deleted_date IS NULL AND {replacement} ORDER BY r.id LIMIT 1),
-                    md.page_count, b.converted_from_book_id IS NOT NULL
+                    md.page_count, b.converted_file IS NOT NULL AND b.converted_source_stamp = b.file_size || ':' || b.file_last_modified
                 FROM book b JOIN library l ON l.id = b.library_id JOIN series_metadata sm ON sm.series_id = b.series_id JOIN media md ON md.book_id = b.id
                 WHERE b.id = {p.Add(bookId)} AND {AccessSql.Books(access, p)}
                 """);
