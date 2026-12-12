@@ -122,7 +122,7 @@ public static class LibraryCardView
         var text = $"{N(stats.BooksIsbnComicInfoCount)} from ComicInfo, {N(stats.BooksIsbnBarcodeCount)} from barcode"
             + (stats.BooksIsbnUserCount > 0 ? $", {N(stats.BooksIsbnUserCount)} edited" : "")
             + $", {N(stats.BooksWithoutIsbnCount)} without";
-        return stats.BooksBarcodePendingCount > 0 ? text + $" ({N(stats.BooksBarcodePendingCount)} back covers still to read)" : text;
+        return stats.BooksBarcodePendingCount > 0 ? text + (stats.BooksBarcodePendingCount == 1 ? " (1 back cover still to read)" : $" ({N(stats.BooksBarcodePendingCount)} back covers still to read)") : text;
     }
 
     /// <summary>The duplicates page filtered to one library</summary>

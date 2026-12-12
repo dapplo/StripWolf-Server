@@ -65,7 +65,7 @@
                                         {
                                             <span class="muted small"> · ISBN @book.Isbn</span>
                                         }
-                                        @if (Text.IsbnFrom(book.IsbnSource) is { Length: > 0 } from && group.Reason == DuplicateReasons.Isbn)
+                                        @if (Text.IsbnFromShort(book.IsbnSource) is { Length: > 0 } from && group.Reason == DuplicateReasons.Isbn)
                                         {
                                             <span class="muted small"> · ISBN @from</span>
                                         }

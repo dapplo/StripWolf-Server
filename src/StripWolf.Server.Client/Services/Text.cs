@@ -752,6 +752,15 @@ public static class Text
     public const string StateRead = "Read";
     public const string StateUnread = "Unread";
     public static string StateAtPage(int page) => $"At page {N(page)}";
+    /// <summary>Where an ISBN came from, short (a column of the duplicates page)</summary>
+    public static string IsbnFromShort(string? source) => source switch
+    {
+        "COMICINFO" => "from ComicInfo",
+        "BARCODE" => "from barcode",
+        "USER" => "edited",
+        _ => "",
+    };
+
     public static string IsbnFrom(string? source) => source switch
     {
         "COMICINFO" => "from ComicInfo",

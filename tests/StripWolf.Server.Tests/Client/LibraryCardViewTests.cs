@@ -57,6 +57,18 @@ public class LibraryCardViewTests
     }
 
     [Fact]
+    public void Isbn_counts_by_source()
+    {
+        static LibraryStatsDto Stats(int books, int comicInfo, int barcode, int user, int without, int pending) =>
+            new("L", 1, books, 0, 0, 0, 0, books, 0, 0, 0, null, null, comicInfo, barcode, user, without, pending);
+        Assert.Null(LibraryCardView.Isbns(Stats(0, 0, 0, 0, 0, 0)));
+        Assert.Equal("312 from ComicInfo, 75 from barcode, 13 without", LibraryCardView.Isbns(Stats(400, 312, 75, 0, 13, 0)));
+        Assert.Equal("1 from ComicInfo, 2 from barcode, 1 edited, 1 without (1 back cover still to read)", LibraryCardView.Isbns(Stats(5, 1, 2, 1, 1, 1)));
+        Assert.Equal("0 from ComicInfo, 0 from barcode, 4 without (4 back covers still to read)", LibraryCardView.Isbns(Stats(4, 0, 0, 0, 4, 4)));
+        Assert.Equal("admin/duplicates?library=0SG%2F1", LibraryCardView.DuplicatesLink("0SG/1"));
+    }
+
+    [Fact]
     public void The_conversion_says_what_and_where()
     {
         Assert.Equal("PDFs, comic EPUBs and solid CBR/CB7 to CBZ in the server's cache only (no new books)", LibraryCardView.Conversion(new LibraryDto(), null));

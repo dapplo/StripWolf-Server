@@ -1,5 +1,5 @@
 'use strict';
-const { step, api, waitFor, signIn, shot, newPage, allow, timings, admin, reader, base, libraryRoot, kidsRoot, assert } = require('./e2e.js');
+const { step, api, waitFor, signIn, shot, shotElement, newPage, allow, timings, admin, reader, base, libraryRoot, kidsRoot, assert } = require('./e2e.js');
 const qr = require('./qrdecode.js');
 
 const EXPECTED_BOOKS = 22; // 19 generated CBZ + CBR + CB7 + a PDF without pages
@@ -1713,6 +1713,94 @@ step('scan-progress', async (state) => {
   await kidPage.context().close();
   assert.equal((await api(page, 'DELETE', `/api/v1/libraries/${state.bulkLibrary}`)).status, 204);
   fs.rmSync(bulkRoot, { recursive: true, force: true });
+});
+
+const barcodeRoot = path.join(path.dirname(path.resolve(libraryRoot)), 'barcodes');
+const BARCODE_ISBN = '9783551712349';
+
+step('barcodes-and-duplicates', async (state) => {
+  const page = state.page;
+  // a library whose first book has an ISBN barcode on its last page and no GTIN, plus an identical copy of it, another file with
+  // the same ISBN in its ComicInfo and a book without any barcode; "ISBN from the barcode on the back cover" is on by default
+  await page.goto('/admin/libraries');
+  await page.getByRole('button', { name: 'New library' }).click();
+  await page.fill('#lib-name', 'Back Covers');
+  await page.fill('#lib-root', barcodeRoot);
+  const dialog = page.getByRole('dialog');
+  assert.ok(await dialog.getByTestId('import-barcode-isbn').isChecked(), 'barcode ISBNs are read by default (as Komga)');
+  const convertSwitch = dialog.getByTestId('convert-switch');
+  if (await convertSwitch.isChecked()) {
+    await convertSwitch.uncheck();
+  }
+  const [created] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
+    dialog.getByRole('button', { name: 'Create' }).click(),
+  ]);
+  assert.equal(created.status(), 200);
+  const library = (await created.json()).id;
+  assert.equal((await created.json()).importBarcodeIsbn, true);
+
+  // the background search runs after the scan: the original and its copy get the ISBN from the barcode
+  const books = await waitFor(async () => {
+    const list = (await api(page, 'GET', `/api/v1/books?library_id=${library}&unpaged=true`)).json?.content ?? [];
+    const copies = list.filter((b) => b.name.startsWith('Back Covers 001'));
+    return list.length === 4 && copies.length === 2 && copies.every((b) => b.metadata.isbn === BARCODE_ISBN) && list;
+  }, 'the ISBNs read from the back covers', 60000);
+  const byName = Object.fromEntries(books.map((b) => [b.name, b]));
+  assert.equal(byName['Back Covers 001'].metadata.isbnSource, 'BARCODE');
+  assert.equal(byName['Back Covers 001 (copy)'].metadata.isbnSource, 'BARCODE');
+  assert.deepEqual([byName['Back Covers 002'].metadata.isbn, byName['Back Covers 002'].metadata.isbnSource], [BARCODE_ISBN, 'COMICINFO']);
+  assert.deepEqual([byName['Back Covers 003'].metadata.isbn, byName['Back Covers 003'].metadata.isbnSource], ['', null]);
+
+  // the book page shows the ISBN with its source, and it finds the other books with that ISBN
+  await page.goto(`/book/${byName['Back Covers 001'].id}`);
+  await page.getByTestId('book-isbn').getByText(BARCODE_ISBN).waitFor();
+  assert.match(await page.getByTestId('book-isbn-source').innerText(), /from the barcode on the back cover/);
+  await page.goto(`/search?q=${encodeURIComponent('978-3-551-71234-9')}`);
+  await page.getByRole('heading', { name: 'Books (3)' }).waitFor();
+  assert.equal(await page.locator('#main').getByText('Back Covers 2', { exact: true }).count(), 1, 'the book with the ISBN in its ComicInfo');
+  assert.equal(await page.locator('#main').getByText('Back Covers 3', { exact: true }).count(), 0, 'not the book without an ISBN');
+
+  // the library card counts the ISBNs by source and links its duplicates
+  const hd = await newPage(state.browser, 'admin-hidpi', { width: 1280, height: 800 }, { deviceScaleFactor: 2 });
+  await signIn(hd, admin);
+  await hd.goto('/admin/libraries');
+  const card = hd.locator('section.library-card', { has: hd.getByRole('link', { name: 'Back Covers' }) });
+  // the counts once every back cover was read (no "still to read" left)
+  await waitFor(async () => (await card.getByTestId('library-isbn').innerText()) === '1 from ComicInfo, 2 from barcode, 1 without',
+    'the ISBN counts on the library card', 60000);
+  await card.getByTestId('scan-barcodes-read').getByText('3 back covers read').waitFor();
+  await card.getByTestId('scan-barcodes-found').getByText('2 ISBNs found').waitFor();
+  const chip = card.getByTestId('library-duplicates');
+  await chip.getByText('2 groups of duplicates').waitFor();
+  await card.scrollIntoViewIfNeeded();
+  await shotElement(card, 'library-card-isbn@2x');
+  await chip.getByRole('link').click();
+  await hd.waitForURL(/admin\/duplicates\?library=/);
+  const groups = hd.getByTestId('dup-group');
+  await waitFor(async () => (await groups.count()) === 2, 'two groups of duplicates');
+  const file = hd.locator('[data-testid=dup-group][data-reason=FILE]');
+  const isbn = hd.locator(`[data-testid=dup-group][data-reason=ISBN][data-key="${BARCODE_ISBN}"]`);
+  assert.deepEqual((await file.getByTestId('dup-path').allInnerTexts()).sort(),
+    ['Back Covers: Back Covers/Back Covers 001 (copy).cbz', 'Back Covers: Back Covers/Back Covers 001.cbz']);
+  assert.equal(await isbn.getByTestId('dup-book').count(), 3);
+  assert.equal(await hd.locator(`[data-testid=dup-book][data-book="${byName['Back Covers 003'].id}"]`).count(), 0);
+  await hd.getByTestId('dup-reason-ISBN').click();
+  await waitFor(async () => (await groups.count()) === 1 && (await isbn.count()) === 1, 'only the ISBN group');
+  await hd.getByTestId('dup-reason-ALL').click();
+  await waitFor(async () => (await groups.count()) === 2, 'both groups again');
+  await shot(hd, 'duplicates@2x');
+  // each book links to its page
+  await file.getByRole('link', { name: 'Back Covers 1' }).first().click();
+  await hd.waitForURL(/\/book\//);
+  await hd.context().close();
+
+  // the duplicates page is linked from "Manage libraries"
+  await page.goto('/admin/libraries');
+  await page.getByTestId('duplicates-link').click();
+  await page.waitForURL(/admin\/duplicates$/);
+  await page.getByRole('heading', { name: 'Duplicates' }).waitFor();
+  assert.equal((await api(page, 'DELETE', `/api/v1/libraries/${library}`)).status, 204);
 });
 
 step('sign-out', async (state) => {

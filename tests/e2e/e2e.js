@@ -58,8 +58,8 @@ function watch(page, label) {
   });
 }
 
-async function newPage(browser, label, viewport = { width: 1280, height: 800 }) {
-  const context = await browser.newContext({ viewport, baseURL: base });
+async function newPage(browser, label, viewport = { width: 1280, height: 800 }, options = {}) {
+  const context = await browser.newContext({ viewport, baseURL: base, ...options });
   await context.addInitScript(() => {
     document.addEventListener('securitypolicyviolation', (e) => {
       console.error(`CSP violation: ${e.violatedDirective} ${e.blockedURI}`);
@@ -77,6 +77,14 @@ async function shot(page, name) {
   const size = page.viewportSize();
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${shots}/${name}-${size.width}x${size.height}.png` });
+}
+
+async function shotElement(locator, name) {
+  if (!shots) {
+    return;
+  }
+  await locator.page().waitForTimeout(400);
+  await locator.screenshot({ path: `${shots}/${name}.png` });
 }
 
 async function api(page, method, path, body) {
@@ -126,7 +134,7 @@ function step(name, fn) {
   steps.push({ name, fn });
 }
 
-module.exports = { step, steps, api, waitFor, signIn, shot, newPage, allow, problems, timings, admin, reader, base, libraryRoot, kidsRoot, assert };
+module.exports = { step, steps, api, waitFor, signIn, shot, shotElement, newPage, allow, problems, timings, admin, reader, base, libraryRoot, kidsRoot, assert };
 
 require('./steps.js');
 

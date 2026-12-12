@@ -273,6 +273,9 @@
 
     /// <summary>The scans whose end the counts already include (library and end time), so each end reloads them once</summary>
     private readonly HashSet<(string, DateTime)> _endsSeen = [];
+
+    /// <summary>The back covers read per library that the counts already include</summary>
+    private readonly Dictionary<string, int> _barcodesSeen = new(StringComparer.Ordinal);
     private bool _loading;
 
     private void OnProgress()
@@ -288,6 +291,22 @@
             }
         }
         var converting = Live.Scans.Values.Any(scan => !scan.Running && scan.ConversionsWaiting + scan.ConversionsRunning > 0);
+        // back covers read (also after the task ended): the ISBN counts changed; the last one always reloads them
+        foreach (var scan in Live.Scans.Values)
+        {
+            if (scan.BarcodesTotal is { } total && _barcodesSeen.GetValueOrDefault(scan.LibraryId, -1) != scan.BarcodesDone)
+            {
+                _barcodesSeen[scan.LibraryId] = scan.BarcodesDone;
+                if (scan.BarcodesDone >= total)
+                {
+                    ended = true;
+                }
+                else
+                {
+                    converting = true;
+                }
+            }
+        }
         if (!_loading && (ended || (converting && DateTime.UtcNow - _lastLoad >= CountsInterval)))
         {
             _ = InvokeAsync(ReloadAsync);
