@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#121216" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex" />
+    <title>Connect the StripWolf app</title>
+    <link rel="stylesheet" href="css/app.css" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg" />
+    <script src="js/theme.js"></script>
+</head>
+
+<body>
+    <!-- Target of the app pairing QR code (<base>/pair.html#<code>, docs/stripwolf-api.md "Pairing"). Camera apps open web links
+         but not stripwolf: links, so this static page hands the code to the app. The code stays in the fragment: it never
+         reaches the server, and js/pair.js removes it from the address bar. -->
+    <main class="pair-page" data-testid="pair-page">
+        <svg class="pair-logo" viewBox="0 0 64 64" aria-hidden="true"><use href="icon.svg#logo" /></svg>
+        <h1>Connect the StripWolf app</h1>
+        <div id="pair-ready" class="hidden">
+            <p class="muted">Open StripWolf to connect it to <strong id="pair-host"></strong>. The app asks you to confirm.</p>
+            <p><a id="pair-open" class="btn primary" href="#" data-testid="pair-open">Open in StripWolf</a></p>
+            <p class="small muted">Nothing happens? Install the StripWolf app from
+                <a href="https://github.com/dapplo/StripWolf/releases" rel="noopener noreferrer">its releases page</a>, then scan the
+                code again, or type the short code shown next to the QR code in the app.</p>
+        </div>
+        <div id="pair-invalid" class="hidden" data-testid="pair-invalid">
+            <p class="muted">This link holds no valid pairing code. Scan the QR code on your account page again.</p>
+        </div>
+        <noscript><p class="muted">This page needs JavaScript to open the StripWolf app. Type the short code shown next to the QR
+            code in the app instead.</p></noscript>
+    </main>
+    <script src="js/pair.js"></script>
+</body>
+
+</html>
