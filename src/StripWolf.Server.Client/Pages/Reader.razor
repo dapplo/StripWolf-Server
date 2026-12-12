@@ -6,7 +6,7 @@
 
 <PageTitle>@(_book is null ? Text.Reader : $"{_book.Metadata.Title} ({CurrentPage}/{PageCount})") · @Text.AppName</PageTitle>
 
-<div class="reader @BgClass @FitClass @(_chrome ? "" : "chrome-hidden")" @ref="_root" tabindex="-1" aria-label="@Text.Reader">
+<div class="reader @BgClass @FitClass @(_settings.Mode == ReaderMode.Continuous ? "continuous" : "paged") @(_chrome ? "" : "chrome-hidden")" @ref="_root" tabindex="-1" aria-label="@Text.Reader">
     @if (_error is not null)
     {
         <div class="reader-message" role="alert">
@@ -65,6 +65,13 @@
                 </div>
             }
         </div>
+
+        @if (_zoom > 100)
+        {
+            <button type="button" class="zoom-badge no-zone" data-testid="zoom-badge" aria-label="@Text.ResetZoom(_zoom)" title="@Text.ResetZoom(_zoom) (0)" @onclick="ResetZoom">
+                <span>@_zoom %</span> <Icon Name="close" />
+            </button>
+        }
 
         <div class="reader-bar reader-top" role="toolbar" aria-label="@Text.Reader">
             <a class="icon-btn" href="@ExitHref" aria-label="@Text.BackToSeries" title="@Text.BackToSeries"><Icon Name="back" /></a>
@@ -287,6 +294,9 @@
     /// <summary>The first page is on screen (or failed): only then the thumbnail strip and the preloads ask for images, so they cannot delay it</summary>
     private bool _firstPageShown;
     private bool _fullscreen;
+
+    /// <summary>The page's zoom in percent (100 = not zoomed), reported by reader.js: shows the badge that resets it</summary>
+    private int _zoom = 100;
     private Panel _panel;
     private Overlay _overlay;
     private BookDto? _sibling;
@@ -737,6 +747,11 @@
         {
             _scrollToCurrent = true;
         }
+        else
+        {
+            // another fit lays the page out anew: it starts unzoomed, at the top
+            _resetScroll = true;
+        }
         _ = SaveSettingsAsync();
     }
 
@@ -747,6 +762,8 @@
     }
 
     private Task SaveSettingsAsync() => _seriesId.Length == 0 ? Task.CompletedTask : Prefs.SaveReaderSettingsAsync(_seriesId, _settings);
+
+    private async Task ResetZoom() => await Interop.CallOnAsync(_reader, "resetZoom");
 
     private async Task ToggleFullscreen() => await Interop.CallOnAsync(_reader, "toggleFullscreen");
 
@@ -864,6 +881,17 @@
     public void OnImageError(int page)
     {
         // the page shows its retry button (CSS); nothing else to do
+    }
+
+    [JSInvokable]
+    public void OnZoom(int percent)
+    {
+        percent = Math.Max(100, percent);
+        if (percent != _zoom)
+        {
+            _zoom = percent;
+            StateHasChanged();
+        }
     }
 
     [JSInvokable]

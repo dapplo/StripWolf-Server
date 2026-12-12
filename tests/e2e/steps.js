@@ -508,6 +508,143 @@ step('reader-single', async (state) => {
   await waitFor(async () => (await readerState(page)).label === `5 / ${count}`, 'resumed at page 5');
 });
 
+// Pan and zoom in the paged modes: Ctrl+wheel, the wheel and dragging while zoomed, double click, keys; on a phone a pinch,
+// one-finger panning and a swipe at the page's edge (touches sent with the DevTools protocol: Playwright has no multi-touch)
+async function zoomState(page) {
+  return page.evaluate(() => {
+    const spread = document.querySelector('.viewport .spread');
+    const m = /translate\(([-\d.e]+)px, ([-\d.e]+)px\) scale\(([\d.e]+)\)/.exec(spread?.style.transform || '');
+    return {
+      zoomed: document.querySelector('.reader[data-zoom]') !== null,
+      x: m ? Number(m[1]) : 0, y: m ? Number(m[2]) : 0, s: m ? Number(m[3]) : 1,
+      badge: document.querySelector('[data-testid="zoom-badge"] span')?.textContent?.trim() ?? null,
+      label: document.querySelector('.page-no')?.textContent?.trim(),
+    };
+  });
+}
+
+step('reader-zoom', async (state) => {
+  const page = state.page;
+  const book = state.longBooks[0];
+  const count = book.media.pagesCount;
+  await page.goto(`/book/${book.id}/read?page=2`);
+  await waitFor(async () => (await readerState(page)).label === `2 / ${count}`, 'reader on page 2');
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'page 2 image');
+  const box = await page.locator('.viewport').boundingBox();
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  // Ctrl+wheel zooms at the pointer
+  await page.mouse.move(cx + 100, cy - 100);
+  await page.keyboard.down('Control');
+  for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -100);
+  await page.keyboard.up('Control');
+  await waitFor(async () => (await zoomState(page)).badge === '283 %', 'Ctrl+wheel zoom badge');
+  let z = await zoomState(page);
+  assert.ok(z.zoomed && z.s > 2.8, 'zoomed by Ctrl+wheel: ' + JSON.stringify(z));
+  // the wheel pans instead of turning the page
+  await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(500);
+  let z2 = await zoomState(page);
+  assert.equal(z2.label, `2 / ${count}`, 'the wheel did not turn the zoomed page');
+  assert.ok(z2.y < z.y - 100, 'the wheel moved the page up: ' + JSON.stringify([z, z2]));
+  // dragging moves it; the click that ends the drag is no tap
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx + 120, cy + 80, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  const z3 = await zoomState(page);
+  assert.ok(Math.abs(z3.x - z2.x - 120) < 2 && Math.abs(z3.y - z2.y - 80) < 2, 'dragged: ' + JSON.stringify([z2, z3]));
+  assert.equal(z3.label, `2 / ${count}`, 'the drag did not turn the page');
+  await shot(page, 'reader-zoom');
+  // the badge brings back the whole page
+  await page.getByTestId('zoom-badge').click();
+  await waitFor(async () => !(await zoomState(page)).zoomed, 'badge resets the zoom');
+  assert.equal(await page.getByTestId('zoom-badge').count(), 0);
+  // a single click in the right third still turns the page (after the double-click wait)
+  await page.mouse.click(box.x + box.width * 0.9, cy);
+  await waitFor(async () => (await readerState(page)).label === `3 / ${count}`, 'click right after zooming');
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'page 3 image');
+  // a double click zooms in there, another one zooms out
+  await page.mouse.dblclick(box.x + box.width * 0.2, cy);
+  await waitFor(async () => (await zoomState(page)).badge === '250 %', 'double click zooms in');
+  await page.waitForTimeout(400);
+  assert.equal((await zoomState(page)).label, `3 / ${count}`, 'the double click turned no page');
+  await page.mouse.dblclick(cx, cy);
+  await waitFor(async () => !(await zoomState(page)).zoomed, 'double click zooms out');
+  await page.waitForTimeout(400);
+  assert.equal((await zoomState(page)).label, `3 / ${count}`, 'the second double click turned no page');
+  // keys: + zooms, Space moves down through the page and then turns it, the new page is not zoomed
+  await page.keyboard.press('+');
+  await page.keyboard.press('+');
+  await waitFor(async () => (await zoomState(page)).badge === '156 %', '+ twice');
+  for (let i = 0; i < 6 && (await zoomState(page)).label === `3 / ${count}`; i++) {
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(300);
+  }
+  await waitFor(async () => (await readerState(page)).label === `4 / ${count}`, 'Space turned the page at its end');
+  await waitFor(async () => !(await zoomState(page)).zoomed, 'the next page is not zoomed');
+  await page.keyboard.press('+');
+  await waitFor(async () => (await zoomState(page)).zoomed, '+ again');
+  await page.keyboard.press('0');
+  await waitFor(async () => !(await zoomState(page)).zoomed, '0 resets');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => (await readerState(page)).label === `5 / ${count}`, 'ArrowRight still turns the page');
+
+  // a phone: pinch, pan with one finger, double tap, swipe at the edge
+  const phone = await newPage(state.browser, 'mobile-zoom', { width: 390, height: 844 }, { hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  await signIn(phone, admin);
+  await phone.goto(`/book/${book.id}/read?page=2`);
+  await waitFor(async () => (await readerState(phone)).label === `2 / ${count}`, 'phone reader');
+  await waitFor(() => imagesLoaded(phone, '.viewport .page-img'), 'phone page image');
+  const cdp = await phone.context().newCDPSession(phone);
+  const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  // pinch out around the middle of the screen
+  await touch('touchStart', [[170, 420], [220, 420]]);
+  for (let i = 1; i <= 8; i++) {
+    await touch('touchMove', [[170 - i * 6, 420], [220 + i * 6, 420]]);
+  }
+  await touch('touchEnd', []);
+  await waitFor(async () => (await zoomState(phone)).zoomed, 'pinch zooms');
+  const p1 = await zoomState(phone);
+  assert.ok(p1.s > 2.5 && p1.s < 3.5, 'pinch scale: ' + JSON.stringify(p1));
+  await waitFor(async () => (await zoomState(phone)).badge !== null, 'phone zoom badge');
+  // one finger pans (no page turn: the page's left edge is off screen)
+  await touch('touchStart', [[200, 500]]);
+  for (let i = 1; i <= 5; i++) await touch('touchMove', [[200 + i * 20, 500 - i * 20]]);
+  await touch('touchEnd', []);
+  await phone.waitForTimeout(400);
+  const p2 = await zoomState(phone);
+  assert.ok(p2.x > p1.x + 50 && p2.y < p1.y - 50, 'one finger pans: ' + JSON.stringify([p1, p2]));
+  assert.equal(p2.label, `2 / ${count}`, 'panning turned no page');
+  await shot(phone, 'reader-zoom-phone');
+  // keep swiping right until the left edge is on screen: the swipe that starts there goes back a page
+  for (let i = 0; i < 6 && (await zoomState(phone)).label === `2 / ${count}`; i++) {
+    await touch('touchStart', [[60, 400]]);
+    for (let j = 1; j <= 5; j++) await touch('touchMove', [[60 + j * 50, 400]]);
+    await touch('touchEnd', []);
+    await phone.waitForTimeout(300);
+  }
+  await waitFor(async () => (await readerState(phone)).label === `1 / ${count}`, 'a swipe at the edge turned the page');
+  await waitFor(async () => !(await zoomState(phone)).zoomed, 'page 1 is not zoomed');
+  // a double tap zooms in, a pinch back in returns to the whole page
+  await phone.touchscreen.tap(195, 420);
+  await phone.waitForTimeout(80);
+  await phone.touchscreen.tap(195, 420);
+  await waitFor(async () => (await zoomState(phone)).badge === '250 %', 'double tap zooms in');
+  assert.equal((await zoomState(phone)).label, `1 / ${count}`, 'the double tap turned no page');
+  await touch('touchStart', [[60, 420], [330, 420]]);
+  for (let i = 1; i <= 8; i++) await touch('touchMove', [[60 + i * 16, 420], [330 - i * 16, 420]]);
+  await touch('touchEnd', []);
+  await waitFor(async () => !(await zoomState(phone)).zoomed, 'pinch in to the whole page');
+  // not zoomed, a swipe turns the page as before
+  await touch('touchStart', [[300, 400]]);
+  for (let j = 1; j <= 5; j++) await touch('touchMove', [[300 - j * 40, 400]]);
+  await touch('touchEnd', []);
+  await waitFor(async () => (await readerState(phone)).label === `2 / ${count}`, 'swipe left without zoom');
+  await cdp.detach();
+  await phone.context().close();
+});
+
 // Covers and pages are versioned (?v= thumbnailId, ?v= page version) and immutable: navigating away and back fetches none of
 // them again, not even as a revalidation (304), and a book or series without a cover asks for none. Counted with the DevTools
 // protocol (Playwright's routing would disable the cache); images loaded lazily for the first time on the way back do not count.
