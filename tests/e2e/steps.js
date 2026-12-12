@@ -1,5 +1,5 @@
 'use strict';
-const { step, api, waitFor, signIn, shot, newPage, allow, timings, admin, reader, base, libraryRoot, kidsRoot, assert } = require('./e2e.js');
+const { step, api, waitFor, signIn, shot, shotElement, newPage, allow, timings, admin, reader, base, libraryRoot, kidsRoot, assert } = require('./e2e.js');
 const qr = require('./qrdecode.js');
 
 const EXPECTED_BOOKS = 22; // 19 generated CBZ + CBR + CB7 + a PDF without pages
@@ -96,8 +96,10 @@ step('create-library-and-scan', async (state) => {
   const seen = await page.evaluate(() => window.__scanSeen);
   // (this scan takes well under a second: the running view is checked in the step 'scan-progress')
   assert.equal(seen.phases[seen.phases.length - 1], 'DONE', JSON.stringify(seen));
-  await panel.getByText(/^Last scan$/).waitFor();
+  await page.getByTestId('library-last-scan').locator('dt').getByText(/^Last scan$/).waitFor();
+  await panel.getByTestId('scan-kind').getByText(/^Scan$/).waitFor();
   await panel.getByTestId('scan-phase').getByText(/^Done in /).waitFor();
+  await panel.getByTestId('scan-ended').getByText(/just now|min ago/).waitFor();
   const counts = await panel.getByTestId('scan-counts').innerText();
   assert.match(counts, new RegExp(`${EXPECTED_BOOKS} files found`));
   assert.match(counts, new RegExp(`${EXPECTED_BOOKS} new`));
@@ -109,6 +111,21 @@ step('create-library-and-scan', async (state) => {
   assert.equal(scan.phase, 'DONE');
   assert.equal(scan.booksDone, EXPECTED_BOOKS);
   assert.equal(scan.booksAdded, EXPECTED_BOOKS);
+  // the library card: labelled settings and the totals of GET /api/stripwolf/v1/libraries/stats (reloaded when the scan ended)
+  const card = page.locator('section.library-card', { has: page.getByRole('link', { name: 'Comics' }) });
+  await card.getByTestId('stat-books').getByText(String(EXPECTED_BOOKS), { exact: true }).waitFor();
+  const stats = (await api(page, 'GET', '/api/stripwolf/v1/libraries/stats')).json.find((s) => s.libraryId === state.libraryId);
+  assert.equal(stats.booksCount, EXPECTED_BOOKS);
+  assert.equal(stats.booksErrorCount, 1); // the PDF without pages
+  assert.equal(stats.fileSize, books.reduce((sum, b) => sum + b.sizeBytes, 0));
+  assert.equal(await card.getByTestId('stat-series').innerText(), String(stats.seriesCount));
+  assert.equal(await card.getByTestId('stat-pages').innerText(), stats.pagesCount.toLocaleString('en-US'));
+  assert.equal(await card.getByTestId('library-root').innerText(), libraryRoot);
+  assert.equal(await card.getByTestId('library-schedule').innerText(), 'Every 6 hours');
+  assert.equal(await card.getByTestId('library-watch').innerText(), 'On, imports changes after 1 min of quiet');
+  await card.getByTestId('library-access').getByText('Read-only').waitFor();
+  assert.equal(await card.getByTestId('library-reading').innerText(), `0 read · 0 in progress · ${EXPECTED_BOOKS} unread`);
+  await card.getByTestId('library-errors').getByRole('link', { name: '1 cannot be shown' }).waitFor();
   await shot(page, 'admin-libraries');
 });
 
@@ -243,7 +260,10 @@ step('series-page', async (state) => {
   assert.ok(meta.includes('science fiction'), meta);
   assert.ok(meta.includes('Ada Long-Name'), meta);
   assert.ok(meta.includes('Wolf Universe'), 'collection from SeriesGroup: ' + meta);
-  assert.equal(await page.locator('section[aria-labelledby=books-head] .card').count(), 5);
+  // the header shows while the books load (skeleton cards, aria-hidden); then the five books
+  const bookCards = page.locator('section[aria-labelledby=books-head] .card:not([aria-hidden])');
+  await waitFor(async () => (await bookCards.count()) === 5, 'the five books of the series');
+  assert.equal(await page.locator('section[aria-labelledby=books-head] .card[aria-hidden]').count(), 0);
   await waitFor(() => imagesLoaded(page, '.detail .cover img, section[aria-labelledby=books-head] .cover img'), 'series covers');
   await assertCoversWhole(page, '.detail .cover img, section[aria-labelledby=books-head] .cover img', 'series page', 6);
   await shot(page, 'series');
@@ -460,6 +480,77 @@ step('reader-single', async (state) => {
   await page.reload();
   await page.locator('.viewport .page-img').first().waitFor();
   await waitFor(async () => (await readerState(page)).label === `5 / ${count}`, 'resumed at page 5');
+});
+
+// Covers and pages are versioned (?v= thumbnailId, ?v= page version) and immutable: navigating away and back fetches none of
+// them again, not even as a revalidation (304), and a book or series without a cover asks for none. Counted with the DevTools
+// protocol (Playwright's routing would disable the cache); images loaded lazily for the first time on the way back do not count.
+async function networkImageCounter(page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Network.enable');
+  const urls = new Map();
+  const cached = new Set();
+  const network = [];
+  const loaded = new Set(); // images that reached the browser before: only those may not come from the network again
+  cdp.on('Network.requestWillBeSent', (e) => urls.set(e.requestId, e.request.url));
+  cdp.on('Network.requestServedFromCache', (e) => cached.add(e.requestId));
+  cdp.on('Network.responseReceived', (e) => {
+    const url = urls.get(e.requestId) || e.response.url;
+    if (!/\/thumbnail|\/pages\/\d+/.test(url) || cached.has(e.requestId) || e.response.fromDiskCache || e.response.fromMemoryCache) {
+      return;
+    }
+    const path = new URL(url).pathname + new URL(url).search;
+    if (loaded.has(path)) {
+      network.push(`${e.response.status} ${path}`);
+    }
+    loaded.add(path);
+  });
+  return { network, reset: () => network.splice(0), detach: () => cdp.detach() };
+}
+
+step('cover-caching', async (state) => {
+  const page = state.page;
+  const counter = await networkImageCounter(page);
+  try {
+    const libraryLink = page.locator(`a.nav-item[href="libraries/${state.libraryId}"]`);
+    const homeLink = page.locator('a.nav-item[href=""]');
+    await page.goto(`/libraries/${state.libraryId}`);
+    await waitFor(async () => (await page.locator('.grid .card').count()) === 6, 'library grid');
+    await waitFor(() => imagesLoaded(page, '.grid .cover img'), 'grid covers');
+    const versioned = await page.locator('.grid .cover img').evaluateAll((imgs) => imgs.map((img) => img.getAttribute('src')));
+    assert.ok(versioned.some((src) => /\/thumbnail\?v=[0-9A-Z]{13}$/.test(src)), 'versioned covers: ' + versioned.join(' '));
+    await homeLink.click();
+    await page.getByRole('heading', { name: 'Recently added series' }).waitFor();
+    await waitFor(() => imagesLoaded(page, '.shelf .cover img'), 'shelf covers');
+    // the first visit loaded what it showed; from now on nothing that was shown before may be fetched again
+    await page.waitForTimeout(300);
+    counter.reset();
+    await libraryLink.click();
+    await waitFor(async () => (await page.locator('.grid .card').count()) === 6, 'library grid again');
+    await waitFor(() => imagesLoaded(page, '.grid .cover img'), 'grid covers again');
+    await homeLink.click();
+    await page.getByRole('heading', { name: 'Recently added series' }).waitFor();
+    await waitFor(() => imagesLoaded(page, '.shelf .cover img'), 'shelf covers again');
+    await libraryLink.click();
+    await waitFor(() => imagesLoaded(page, '.grid .cover img'), 'grid covers a third time');
+    await page.waitForTimeout(300);
+    assert.deepEqual(counter.network, [], 'covers fetched again after navigating back');
+
+    // reader pages: open a book, leave, come back to the same page
+    const book = state.longBooks[1];
+    await page.goto(`/book/${book.id}/read?page=1`);
+    await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'reader page');
+    await page.waitForTimeout(500);
+    counter.reset();
+    await page.goto(`/book/${book.id}`);
+    await page.locator('h1').first().waitFor();
+    await page.goto(`/book/${book.id}/read?page=1`);
+    await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'reader page again');
+    await page.waitForTimeout(300);
+    assert.deepEqual(counter.network.filter((r) => /\/pages\/1(\?|$)/.test(r.split(' ')[1])), [], 'page 1 fetched again');
+  } finally {
+    await counter.detach();
+  }
 });
 
 step('reader-double-and-end', async (state) => {
@@ -1390,6 +1481,7 @@ step('library-convert', async (state) => {
   const library = (await api(page, 'GET', `/api/v1/libraries/${state.docsLibrary}`)).json;
   assert.equal(library.convertToCbz, true);
   assert.equal(library.convertTargetLibraryId, state.uploadsLibrary);
+  await panel.getByTestId('library-conversion').getByText(/to CBZ books in “Uploads”$/).waitFor();
   // the comic PDF and EPUB become CBZ books of Uploads that supersede them; the text books stay
   const converted = await waitFor(async () => {
     const list = (await api(page, 'GET', `/api/v1/books?library_id=${state.uploadsLibrary}&unpaged=true`)).json.content
@@ -1418,7 +1510,7 @@ step('live-updates', async (state) => {
   // a book that appears during a session shows up without a reload: for the admin and for the child who may see the library
   const page = state.page;
   const series = (await api(page, 'GET', `/api/v1/series?library_id=${state.kidsLibrary}&unpaged=true`)).json.content[0];
-  const books = 'section[aria-labelledby=books-head] .card';
+  const books = 'section[aria-labelledby=books-head] .card:not([aria-hidden])';
   const opened = [];
   const kidPage = await newPage(state.browser, 'kid-live');
   await signIn(kidPage, reader);
@@ -1456,7 +1548,7 @@ step('watch-for-changes', async (state) => {
   const page = state.page;
   await page.goto('/admin/libraries');
   const card = page.locator('section', { has: page.getByRole('link', { name: 'Kids' }) });
-  await card.getByText(/watching for changes \(settle time 60 s\)/).waitFor();
+  await card.getByTestId('library-watch').getByText('On, imports changes after 1 min of quiet').waitFor();
   await card.getByRole('button', { name: 'Edit' }).click();
   const dialog = page.getByRole('dialog');
   const watch = dialog.getByTestId('watch-switch');
@@ -1470,7 +1562,7 @@ step('watch-for-changes', async (state) => {
     dialog.getByRole('button', { name: 'Save' }).click(),
   ]);
   assert.equal(saved.status(), 204);
-  await card.getByText(/settle time 2 s/).waitFor();
+  await card.getByTestId('library-watch').getByText('On, imports changes after 2 s of quiet').waitFor();
   const library = (await api(page, 'GET', `/api/v1/libraries/${state.kidsLibrary}`)).json;
   assert.equal(library.watchForChanges, true);
   assert.equal(library.watchSettleSeconds, 2);
@@ -1530,6 +1622,17 @@ step('scan-progress', async (state) => {
     fs.mkdirSync(folder, { recursive: true });
     fs.linkSync(sources[i % sources.length], path.join(folder, `Bulk ${String(i + 1).padStart(3, '0')}.cbz`));
   }
+  // and the PDFs, EPUBs and solid archives of the earlier steps: two comics and two solid archives to convert, two text books to ignore
+  const extras = [
+    path.join(docsRoot, 'Paper Planes', 'Paper Planes 01.pdf'), path.join(docsRoot, 'Paper Planes', 'Paper Planes 02.epub'),
+    path.join(docsRoot, 'Reading', 'Field Guide.pdf'), path.join(docsRoot, 'Reading', 'Night Train.epub'),
+    path.join(solidRoot, 'Solid Saga', 'Solid Saga 01.cb7'), path.join(solidRoot, 'Solid Saga', 'Solid Saga 02.cbr'),
+  ];
+  fs.mkdirSync(path.join(bulkRoot, 'Bulk Docs'), { recursive: true });
+  for (const file of extras) {
+    fs.linkSync(file, path.join(bulkRoot, 'Bulk Docs', path.basename(file)));
+  }
+  const all = total + extras.length;
   const kidPage = await newPage(state.browser, 'kid-reading');
   await signIn(kidPage, reader);
   await page.goto('/admin/libraries');
@@ -1544,23 +1647,25 @@ step('scan-progress', async (state) => {
     }
   })();
   try {
-    const created = await api(page, 'POST', '/api/v1/libraries', { name: 'Bulk', root: bulkRoot });
+    // into the conversion cache (not the writable library of the upload steps)
+    const created = await api(page, 'POST', '/api/v1/libraries', { name: 'Bulk', root: bulkRoot, convertToCbz: false });
     assert.equal(created.status, 200);
     state.bulkLibrary = created.json.id;
     await page.locator('#main').getByRole('link', { name: 'Bulk' }).waitFor();
     const panel = page.locator('section', { has: page.getByRole('link', { name: 'Bulk' }) }).getByTestId('scan-progress');
     await panel.and(page.locator('[data-phase=ANALYZING]')).waitFor({ timeout: 30000 });
-    await panel.getByTestId('scan-count').getByText(new RegExp(`of ${total} books`)).waitFor();
+    await page.locator('section', { has: page.getByRole('link', { name: 'Bulk' }) }).getByTestId('library-last-scan').locator('dt').getByText('Scanning now').waitFor();
+    await panel.getByTestId('scan-count').getByText(new RegExp(`of ${all} books`)).waitFor();
     await panel.getByTestId('scan-throttled').getByText('Slowed down while someone reads').waitFor({ timeout: 10000 });
     // the endpoint agrees (asked while the panel shows the analysis, so the scan still runs)
     const running = (await api(page, 'GET', '/api/stripwolf/v1/tasks/progress')).json.scans.find((s) => s.libraryId === state.bulkLibrary);
     assert.equal(running.running, true, JSON.stringify(running));
-    assert.equal(running.booksTotal, total);
+    assert.equal(running.booksTotal, all);
     assert.equal(running.throttled, true, JSON.stringify(running));
     await panel.getByTestId('scan-speed').getByText(/books\/s/).waitFor({ timeout: 10000 });
     await panel.getByTestId('scan-eta').getByText(/left|almost done/).waitFor({ timeout: 10000 });
-    assert.match(await panel.getByTestId('scan-counts').innerText(), new RegExp(`${total} files found`));
-    assert.match(await panel.getByTestId('scan-counts').innerText(), new RegExp(`${total} new`));
+    assert.match(await panel.getByTestId('scan-counts').innerText(), new RegExp(`${all} files found`));
+    assert.match(await panel.getByTestId('scan-counts').innerText(), new RegExp(`${all} new`));
     // the navigation carries the percentage instead of the task count
     await page.getByTestId('scan-badge').getByText(/^\d+%$/).waitFor();
     const value = Number(await panel.locator('progress').getAttribute('value'));
@@ -1575,17 +1680,127 @@ step('scan-progress', async (state) => {
   await panel.and(page.locator('[data-phase=DONE]')).waitFor({ timeout: 120000 });
   await panel.getByTestId('scan-phase').getByText(/^Done in /).waitFor();
   const counts = await panel.getByTestId('scan-counts').innerText();
-  assert.match(counts, new RegExp(`${total} files found`));
-  assert.match(counts, new RegExp(`${total} new`));
-  assert.match(counts, new RegExp(`${total} books analyzed`));
+  assert.match(counts, new RegExp(`${all} files found`));
+  assert.match(counts, new RegExp(`${all} new`));
+  assert.match(counts, new RegExp(`${all} books analyzed`));
   assert.doesNotMatch(counts, /error/);
   assert.equal(await panel.getByTestId('scan-throttled').count(), 0);
   await waitFor(async () => (await page.getByTestId('scan-badge').count()) === 0, 'the navigation badge gone');
+  // the two text books the scan kept out of the catalogue, and the conversions it queued, live until all four are done
+  await panel.getByTestId('scan-ignored').getByText('2 ignored').waitFor();
+  await panel.getByTestId('scan-converted').getByText('4 of 4 converted to CBZ').waitFor({ timeout: 120000 });
+  // the library's totals, kept when no scan runs, link to the Conversions page and the ignored files list
+  const section = page.locator('section', { has: page.getByRole('link', { name: 'Bulk' }) });
+  await section.getByTestId('library-converted').getByText('4 of 4 books converted').waitFor({ timeout: 15000 });
+  await section.getByTestId('library-ignored-count').getByText('2 kept out of the catalogue').waitFor();
+  // the totals leave the ignored text books out
+  await section.getByTestId('stat-books').getByText((all - 2).toLocaleString('en-US'), { exact: true }).waitFor({ timeout: 15000 });
+  const done = (await api(page, 'GET', '/api/stripwolf/v1/tasks/progress?libraries=true')).json;
+  const scanned = done.scans.find((s) => s.libraryId === state.bulkLibrary);
+  assert.deepEqual([scanned.booksIgnored, scanned.conversionsWaiting, scanned.conversionsRunning, scanned.conversionsDone, scanned.conversionsFailed], [2, 0, 0, 4, 0], JSON.stringify(scanned));
+  const totals = done.libraries.find((l) => l.libraryId === state.bulkLibrary);
+  assert.deepEqual([totals.convertible, totals.converted, totals.ignored], [4, 4, 2], JSON.stringify(totals));
   await shot(page, 'scan-progress-done');
+  await section.getByTestId('library-ignored').getByRole('link', { name: 'Ignored files' }).click();
+  await page.waitForURL(/admin\/ignored\?library=/);
+  assert.equal(await page.locator('#ignored-library').inputValue(), state.bulkLibrary);
+  await page.locator('tr[data-path="Bulk Docs/Field Guide.pdf"]').waitFor();
+  // only the files of that library
+  assert.equal(await page.locator('tr[data-path="Reading/Field Guide.pdf"]').count(), 0);
+  await page.goto('/admin/libraries');
+  await page.getByRole('heading', { name: 'Manage libraries' }).waitFor();
 
   await kidPage.context().close();
   assert.equal((await api(page, 'DELETE', `/api/v1/libraries/${state.bulkLibrary}`)).status, 204);
   fs.rmSync(bulkRoot, { recursive: true, force: true });
+});
+
+const barcodeRoot = path.join(path.dirname(path.resolve(libraryRoot)), 'barcodes');
+const BARCODE_ISBN = '9783551712349';
+
+step('barcodes-and-duplicates', async (state) => {
+  const page = state.page;
+  // a library whose first book has an ISBN barcode on its last page and no GTIN, plus an identical copy of it, another file with
+  // the same ISBN in its ComicInfo and a book without any barcode; "ISBN from the barcode on the back cover" is on by default
+  await page.goto('/admin/libraries');
+  await page.getByRole('button', { name: 'New library' }).click();
+  await page.fill('#lib-name', 'Back Covers');
+  await page.fill('#lib-root', barcodeRoot);
+  const dialog = page.getByRole('dialog');
+  assert.ok(await dialog.getByTestId('import-barcode-isbn').isChecked(), 'barcode ISBNs are read by default (as Komga)');
+  const convertSwitch = dialog.getByTestId('convert-switch');
+  if (await convertSwitch.isChecked()) {
+    await convertSwitch.uncheck();
+  }
+  const [created] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/v1/libraries') && r.request().method() === 'POST'),
+    dialog.getByRole('button', { name: 'Create' }).click(),
+  ]);
+  assert.equal(created.status(), 200);
+  const library = (await created.json()).id;
+  assert.equal((await created.json()).importBarcodeIsbn, true);
+
+  // the background search runs after the scan: the original and its copy get the ISBN from the barcode
+  const books = await waitFor(async () => {
+    const list = (await api(page, 'GET', `/api/v1/books?library_id=${library}&unpaged=true`)).json?.content ?? [];
+    const copies = list.filter((b) => b.name.startsWith('Back Covers 001'));
+    return list.length === 4 && copies.length === 2 && copies.every((b) => b.metadata.isbn === BARCODE_ISBN) && list;
+  }, 'the ISBNs read from the back covers', 60000);
+  const byName = Object.fromEntries(books.map((b) => [b.name, b]));
+  assert.equal(byName['Back Covers 001'].metadata.isbnSource, 'BARCODE');
+  assert.equal(byName['Back Covers 001 (copy)'].metadata.isbnSource, 'BARCODE');
+  assert.deepEqual([byName['Back Covers 002'].metadata.isbn, byName['Back Covers 002'].metadata.isbnSource], [BARCODE_ISBN, 'COMICINFO']);
+  assert.deepEqual([byName['Back Covers 003'].metadata.isbn, byName['Back Covers 003'].metadata.isbnSource], ['', null]);
+
+  // the book page shows the ISBN with its source, and it finds the other books with that ISBN
+  await page.goto(`/book/${byName['Back Covers 001'].id}`);
+  await page.getByTestId('book-isbn').getByText(BARCODE_ISBN).waitFor();
+  assert.match(await page.getByTestId('book-isbn-source').innerText(), /from the barcode on the back cover/);
+  await page.goto(`/search?q=${encodeURIComponent('978-3-551-71234-9')}`);
+  await page.getByRole('heading', { name: 'Books (3)' }).waitFor();
+  assert.equal(await page.locator('#main').getByText('Back Covers 2', { exact: true }).count(), 1, 'the book with the ISBN in its ComicInfo');
+  assert.equal(await page.locator('#main').getByText('Back Covers 3', { exact: true }).count(), 0, 'not the book without an ISBN');
+
+  // the library card counts the ISBNs by source and links its duplicates
+  const hd = await newPage(state.browser, 'admin-hidpi', { width: 1280, height: 800 }, { deviceScaleFactor: 2 });
+  await signIn(hd, admin);
+  await hd.goto('/admin/libraries');
+  const card = hd.locator('section.library-card', { has: hd.getByRole('link', { name: 'Back Covers' }) });
+  // the counts once every back cover was read (no "still to read" left)
+  await waitFor(async () => (await card.getByTestId('library-isbn').innerText()) === '1 from ComicInfo, 2 from barcode, 1 without',
+    'the ISBN counts on the library card', 60000);
+  await card.getByTestId('scan-barcodes-read').getByText('3 back covers read').waitFor();
+  await card.getByTestId('scan-barcodes-found').getByText('2 ISBNs found').waitFor();
+  const chip = card.getByTestId('library-duplicates');
+  await chip.getByText('2 groups of duplicates').waitFor();
+  await card.scrollIntoViewIfNeeded();
+  await shotElement(card, 'library-card-isbn@2x');
+  await chip.getByRole('link').click();
+  await hd.waitForURL(/admin\/duplicates\?library=/);
+  const groups = hd.getByTestId('dup-group');
+  await waitFor(async () => (await groups.count()) === 2, 'two groups of duplicates');
+  const file = hd.locator('[data-testid=dup-group][data-reason=FILE]');
+  const isbn = hd.locator(`[data-testid=dup-group][data-reason=ISBN][data-key="${BARCODE_ISBN}"]`);
+  assert.deepEqual((await file.getByTestId('dup-path').allInnerTexts()).sort(),
+    ['Back Covers: Back Covers/Back Covers 001 (copy).cbz', 'Back Covers: Back Covers/Back Covers 001.cbz']);
+  assert.equal(await isbn.getByTestId('dup-book').count(), 3);
+  assert.equal(await hd.locator(`[data-testid=dup-book][data-book="${byName['Back Covers 003'].id}"]`).count(), 0);
+  await hd.getByTestId('dup-reason-ISBN').click();
+  await waitFor(async () => (await groups.count()) === 1 && (await isbn.count()) === 1, 'only the ISBN group');
+  await hd.getByTestId('dup-reason-ALL').click();
+  await waitFor(async () => (await groups.count()) === 2, 'both groups again');
+  await shot(hd, 'duplicates@2x');
+  // each book links to its page
+  await file.getByRole('link', { name: 'Back Covers 1' }).first().click();
+  await hd.waitForURL(/\/book\//);
+  await hd.context().close();
+
+  // the duplicates page is linked from "Manage libraries"
+  await page.goto('/admin/libraries');
+  await page.getByTestId('duplicates-link').click();
+  await page.waitForURL(/admin\/duplicates$/);
+  await page.getByRole('heading', { name: 'Duplicates' }).waitFor();
+  assert.equal((await api(page, 'DELETE', `/api/v1/libraries/${library}`)).status, 204);
 });
 
 step('sign-out', async (state) => {

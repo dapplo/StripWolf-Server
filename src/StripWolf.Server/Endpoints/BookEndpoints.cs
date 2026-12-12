@@ -56,22 +56,22 @@ public static class BookEndpoints
             return TypedResults.Ok(Http.Restrict(page, user));
         });
 
-        group.MapGet("/{id}", async (string id, HttpContext context, BookRepository books) =>
+        group.MapGet("/{id}", async Task<IResult> (string id, HttpContext context, BookRepository books) =>
         {
             var user = context.CurrentUser();
-            var book = await books.GetAsync(id, user.Id, Http.ById(user), context.RequestAborted) ?? throw ApiException.NotFound();
-            return TypedResults.Ok(Http.Restrict(book, user));
+            var book = await books.GetAsync(id, user.Id, Http.ById(user), context.RequestAborted);
+            return book is null ? ApiErrorResult.NotFound() : TypedResults.Ok(Http.Restrict(book, user));
         });
 
         group.MapGet("/{id}/previous", (string id, HttpContext context, BookRepository books) => Sibling(id, false, context, books));
         group.MapGet("/{id}/next", (string id, HttpContext context, BookRepository books) => Sibling(id, true, context, books));
 
-        group.MapGet("/{id}/readlists", async (string id, HttpContext context, BookRepository books, ReadListRepository readLists) =>
+        group.MapGet("/{id}/readlists", async Task<IResult> (string id, HttpContext context, BookRepository books, ReadListRepository readLists) =>
         {
             var user = context.CurrentUser();
             if (await books.GetFileInfoAsync(id, user.Access, context.RequestAborted) is null)
             {
-                throw ApiException.NotFound();
+                return ApiErrorResult.NotFound();
             }
             return TypedResults.Ok(await readLists.ListForBookAsync(id, user.Access, context.RequestAborted));
         });
@@ -79,35 +79,46 @@ public static class BookEndpoints
         group.MapGet("/{id}/thumbnail", async (string id, HttpContext context, ThumbnailRepository thumbnails) =>
             Thumbnails.Serve(context, await thumbnails.GetBookCoverAsync(id, Http.ById(context.CurrentUser()), context.RequestAborted)));
 
-        group.MapGet("/{id}/pages", async (string id, HttpContext context, BookRepository books) =>
+        group.MapGet("/{id}/pages", async Task<IResult> (string id, HttpContext context, BookRepository books) =>
         {
             var user = context.CurrentUser();
-            var info = await books.GetFileInfoAsync(id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
-            switch (info.MediaStatus)
+            // the reader asks for the pages of books not analyzed yet too: 404 without an exception
+            var info = await books.GetFileInfoAsync(id, user.Access, context.RequestAborted);
+            switch (info?.MediaStatus)
             {
-                case "UNKNOWN": throw ApiException.NotFound("Book has not been analyzed yet");
-                case "OUTDATED": throw ApiException.NotFound("Book is outdated and must be re-analyzed");
-                case "ERROR": throw ApiException.NotFound("Book analysis failed");
-                case "UNSUPPORTED": throw ApiException.NotFound("Book format is not supported");
+                case null: return ApiErrorResult.NotFound();
+                case "UNKNOWN": return ApiErrorResult.NotFound("Book has not been analyzed yet");
+                case "OUTDATED": return ApiErrorResult.NotFound("Book is outdated and must be re-analyzed");
+                case "ERROR": return ApiErrorResult.NotFound("Book analysis failed");
+                case "UNSUPPORTED": return ApiErrorResult.NotFound("Book format is not supported");
             }
-            return TypedResults.Ok(await books.GetPagesAsync(id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound());
+            var list = await books.GetPagesAsync(id, user.Access, context.RequestAborted);
+            return list is null ? ApiErrorResult.NotFound() : TypedResults.Ok(list);
         });
 
         group.MapGet("/{id}/pages/{number}", async (string id, string number, HttpContext context, PageService pages) =>
         {
             var user = context.CurrentUser();
             var page = PageNumber(number, Http.Flag(context, "zero_based") ?? false);
-            var book = await pages.ResolveAsync(id, user.Access, context.RequestAborted);
-            var info = await pages.GetPageAsync(book.Info, page, user.Access, context.RequestAborted);
-            await pages.WritePageAsync(context, book, info, context.Request.Query["convert"].ToString(), Http.Flag(context, "contentNegotiation") ?? true);
+            var (book, info, error) = await pages.FindPageAsync(id, page, user.Access, context.RequestAborted);
+            if (error is not null)
+            {
+                return error;
+            }
+            await pages.WritePageAsync(context, book!, info!, context.Request.Query["convert"].ToString(), Http.Flag(context, "contentNegotiation") ?? true);
+            return Results.Empty;
         }).RequireAuthorization(Composition.Policies.PageStreaming);
 
         group.MapGet("/{id}/pages/{number}/thumbnail", async (string id, string number, HttpContext context, PageService pages) =>
         {
             var user = context.CurrentUser();
-            var book = await pages.ResolveAsync(id, user.Access, context.RequestAborted);
-            var info = await pages.GetPageAsync(book.Info, PageNumber(number, false), user.Access, context.RequestAborted);
-            await pages.WritePageThumbnailAsync(context, book, info);
+            var (book, info, error) = await pages.FindPageAsync(id, PageNumber(number, false), user.Access, context.RequestAborted);
+            if (error is not null)
+            {
+                return error;
+            }
+            await pages.WritePageThumbnailAsync(context, book!, info!);
+            return Results.Empty;
         });
 
         group.MapGet("/{id}/file", (string id, HttpContext context, PageService pages) => File(id, context, pages))
@@ -187,12 +198,13 @@ public static class BookEndpoints
     private static async Task<IResult> Sibling(string id, bool next, HttpContext context, BookRepository books)
     {
         var user = context.CurrentUser();
+        // the reader asks for both neighbours of every book: the first and the last book have none, a 404 without an exception
         if (await books.GetFileInfoAsync(id, user.Access, context.RequestAborted) is null)
         {
-            throw ApiException.NotFound();
+            return ApiErrorResult.NotFound();
         }
-        var book = await books.SiblingInSeriesAsync(id, next, user.Id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
-        return TypedResults.Ok(Http.Restrict(book, user));
+        var book = await books.SiblingInSeriesAsync(id, next, user.Id, user.Access, context.RequestAborted);
+        return book is null ? ApiErrorResult.NotFound() : TypedResults.Ok(Http.Restrict(book, user));
     }
 
     private static int PageNumber(string value, bool zeroBased)

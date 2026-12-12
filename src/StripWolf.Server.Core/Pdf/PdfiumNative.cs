@@ -5,8 +5,9 @@ namespace StripWolf.Server.Core.Pdf;
 /// <summary>
 /// The PDFium functions the server uses, bound with source-generated <see cref="LibraryImportAttribute"/> (no runtime marshalling
 /// code, Native AOT safe). Every handle is an opaque pointer; every struct is blittable. C <c>unsigned long</c> is
-/// <see cref="CULong"/> (64-bit on Linux, 32-bit on Windows). The native library is <c>libpdfium.so</c> from the
-/// <c>bblanchon.PDFium.Linux</c> package, copied next to the binary by the publish.
+/// <see cref="CULong"/> (64-bit on Linux, 32-bit on Windows). The native library (<c>libpdfium.so</c>, <c>pdfium.dll</c> or
+/// <c>libpdfium.dylib</c>) comes from the <c>bblanchon.PDFium.Linux</c>/<c>Win32</c>/<c>macOS</c> package and is copied next to the
+/// binary by the publish.
 /// <para><b>PDFium is not thread-safe</b>: call these only from <see cref="PdfService"/>'s PDFium thread.</para>
 /// </summary>
 internal static unsafe partial class PdfiumNative

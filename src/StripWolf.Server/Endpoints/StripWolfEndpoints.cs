@@ -5,6 +5,7 @@ using System.Text;
 using Microsoft.Net.Http.Headers;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Core.Barcodes;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
@@ -45,10 +46,12 @@ public static class StripWolfEndpoints
                 UserEndpoints.Version,
                 1,
                 Core.Pdf.PdfService.IsAvailable
-                    ? [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
-                        StripWolfFeatures.PdfPages, StripWolfFeatures.CbzConversion, StripWolfFeatures.Pairing]
-                    : [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
-                        StripWolfFeatures.CbzConversion, StripWolfFeatures.Pairing],
+                    ? [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.SeriesBooks, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
+                        StripWolfFeatures.PdfPages, StripWolfFeatures.CbzConversion, StripWolfFeatures.Pairing, StripWolfFeatures.LibraryStats,
+                        StripWolfFeatures.Duplicates, StripWolfFeatures.BarcodeIsbn]
+                    : [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.SeriesBooks, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
+                        StripWolfFeatures.CbzConversion, StripWolfFeatures.Pairing, StripWolfFeatures.LibraryStats, StripWolfFeatures.Duplicates,
+                        StripWolfFeatures.BarcodeIsbn],
                 new CapabilitiesLimitsDto(SyncRepository.DefaultLimit, SyncMaxLimit, ThumbnailBatchMaxItems, ReadProgressBatchMaxItems, options.ThumbnailUploadMaxBytes),
                 new UploadCapabilitiesDto(targets.Select(library => library.Id).ToList(), uploads.MaxBytes, uploads.ChunkBytes, Math.Max(1, options.UploadSessionsPerUser)),
                 PairingEndpoints.PublicUrl(options)));
@@ -100,6 +103,39 @@ public static class StripWolfEndpoints
             return TypedResults.Ok(response);
         });
 
+        // totals per visible library for the library cards (docs/stripwolf-api.md, "GET libraries/stats")
+        group.MapGet("/libraries/stats", async (HttpContext context, LibraryRepository libraries, DuplicateRepository duplicates, BarcodeRepository barcodes) =>
+        {
+            var user = context.CurrentUser();
+            context.Response.Headers.CacheControl = "no-store";
+            var stats = await libraries.StatsAsync(user.Id, user.Access, user.IsAdmin, context.RequestAborted);
+            var groups = await duplicates.CountByLibraryAsync(user.Access, context.RequestAborted);
+            // the barcode queue is the admins' business (it counts books of the whole library)
+            var pending = user.IsAdmin ? await barcodes.CountPendingAsync(BackCoverBarcode.Version, context.RequestAborted) : [];
+            var options = user.IsAdmin ? (await libraries.ListAsync(user.Access, context.RequestAborted)).ToDictionary(l => l.Id, l => l.ImportBarcodeIsbn, StringComparer.Ordinal) : [];
+            return TypedResults.Ok(stats.Select(s => s with
+            {
+                DuplicateGroupsCount = groups.GetValueOrDefault(s.LibraryId),
+                BooksBarcodePendingCount = options.GetValueOrDefault(s.LibraryId) ? pending.GetValueOrDefault(s.LibraryId) : 0,
+            }).ToList());
+        });
+
+        // groups of books that are the same comic (docs/stripwolf-api.md, "Duplicates"); read-only, filtered by the caller's access
+        group.MapGet("/duplicates", async (HttpContext context, DuplicateRepository duplicates) =>
+        {
+            var user = context.CurrentUser();
+            var query = context.Request.Query;
+            var reason = query["reason"].ToString();
+            if (reason.Length > 0 && !DuplicateReasons.All.Contains(reason))
+            {
+                throw ApiException.BadRequest("Unknown reason; use one of " + string.Join(", ", DuplicateReasons.All));
+            }
+            var libraryId = query["library_id"].ToString();
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(await duplicates.ListAsync(user.Access, user.Id, Http.Paging(context, withSort: false),
+                libraryId.Length > 0 ? libraryId : null, reason.Length > 0 ? reason : null, context.RequestAborted));
+        });
+
         group.MapGet("/libraries/{id}/series", async (string id, HttpContext context, SeriesRepository series, LibraryRepository libraries) =>
         {
             var user = context.CurrentUser();
@@ -115,6 +151,12 @@ public static class StripWolfEndpoints
             var rows = await series.ListLibraryRowsAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
             context.Response.Headers.ETag = LibraryETag(id, rows.Cursor, library.SeriesCover.ToString(), user);
             return Results.Ok(rows);
+        });
+
+        group.MapGet("/series/{id}/books", async (string id, HttpContext context, BookRepository books) =>
+        {
+            var user = context.CurrentUser();
+            return TypedResults.Ok(await books.SeriesRowsAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound());
         });
 
         group.MapPost("/thumbnails", ThumbnailBatchAsync);

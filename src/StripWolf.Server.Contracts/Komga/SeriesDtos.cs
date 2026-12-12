@@ -19,6 +19,12 @@ public sealed record SeriesDto
     public BookMetadataAggregationDto BooksMetadata { get; init; } = new();
     public bool Deleted { get; init; }
     public bool Oneshot { get; init; }
+    /// <summary>
+    /// StripWolf addition (after Komga's fields): the id of the thumbnail <c>GET .../thumbnail</c> serves the caller now (the series'
+    /// own poster, else the cover of the book the library's seriesCover picks, which may depend on the caller's read progress), null
+    /// when there is none. As <c>?v=</c> of the cover URL it makes the cover cacheable for a year.
+    /// </summary>
+    public string? ThumbnailId { get; init; }
 }
 
 /// <summary>Komga's <c>SeriesMetadataDto</c></summary>

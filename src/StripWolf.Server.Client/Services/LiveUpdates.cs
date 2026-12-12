@@ -108,9 +108,10 @@ public sealed class LiveUpdates : IAsyncDisposable
 
     /// <summary>
     /// Loads the progress from <c>tasks/progress</c> (a page opening, or the stream was down); marked as a refresh, so it does not
-    /// slow a running scan. Null when it could not be loaded.
+    /// slow a running scan. Null when it could not be loaded. With <paramref name="libraries"/> the result carries each library's
+    /// conversion and ignored-file counts (the library list asks for them).
     /// </summary>
-    public async Task<TasksProgressDto?> LoadProgressAsync()
+    public async Task<TasksProgressDto?> LoadProgressAsync(bool libraries = false)
     {
         if (!_session.IsAdmin)
         {
@@ -120,7 +121,7 @@ public sealed class LiveUpdates : IAsyncDisposable
         XhrHeaderHandler.LiveRefresh.Value = true;
         try
         {
-            progress = await _api.TasksProgressAsync();
+            progress = await _api.TasksProgressAsync(libraries);
         }
         catch (Exception e) when (e is ApiException or HttpRequestException or TaskCanceledException)
         {
@@ -145,12 +146,25 @@ public sealed class LiveUpdates : IAsyncDisposable
     /// <summary>The event stream is open</summary>
     public bool Connected { get; private set; }
 
-    /// <summary>A cover URL that changes when the server reported a change of that book or series (else the plain URL)</summary>
-    public string Cover(string kind, string id)
+    /// <summary>
+    /// A cover URL. With <paramref name="thumbnailId"/> (the DTO's <c>thumbnailId</c>) it is versioned by it, and the server lets the
+    /// browser keep it a year without asking again; once the server reported a change of that book or series in this session, a
+    /// counter replaces it (the DTO in hand may be older than the change), which the server answers with revalidation as before.
+    /// Without either there is no cover (null): the browser asks for nothing (<c>CoverImg</c>).
+    /// </summary>
+    public string? Cover(string kind, string id, string? thumbnailId)
     {
-        var url = $"api/v1/{kind}/{Uri.EscapeDataString(id)}/thumbnail";
-        return _covers.TryGetValue(id, out var version) ? url + "?v=" + version.ToString(System.Globalization.CultureInfo.InvariantCulture) : url;
+        return _covers.TryGetValue(id, out var version)
+            ? $"api/v1/{kind}/{Uri.EscapeDataString(id)}/thumbnail?v=" + version.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : CoverUrl(kind, id, thumbnailId);
     }
+
+    /// <summary>
+    /// A cover URL versioned by the DTO's <c>thumbnailId</c>, for lists that do not follow live updates; null when the book or series
+    /// has no cover (nothing to ask for)
+    /// </summary>
+    public static string? CoverUrl(string kind, string id, string? thumbnailId) =>
+        thumbnailId is null ? null : $"api/v1/{kind}/{Uri.EscapeDataString(id)}/thumbnail?v=" + Uri.EscapeDataString(thumbnailId);
 
     private void OnSessionChanged()
     {

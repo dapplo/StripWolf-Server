@@ -1,0 +1,111 @@
+name: Standalone downloads
+
+# Native AOT builds of the server for people without a container host: one archive per platform with the executable, the
+# browser client (wwwroot), SQLite and PDFium next to it (build/package.sh, docs/install.md). Every build uploads them as workflow
+# artifacts; a tag v* also attaches them to the GitHub release (the Docker image of the same tag comes from docker.yml).
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  # Native AOT compiles only for the operating system and architecture it runs on, so each platform builds on its own runner
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Linux builds on the oldest Ubuntu runner: the binary needs the glibc it was linked against or newer (2.35 here)
+          - rid: linux-x64
+            runner: ubuntu-22.04
+          - rid: linux-arm64
+            runner: ubuntu-22.04-arm
+          - rid: win-x64
+            runner: windows-latest
+          - rid: osx-arm64
+            runner: macos-latest
+          # The last Intel macOS runner image
+          - rid: osx-x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      # Native AOT links with clang on Linux (Windows uses the preinstalled Visual Studio C++ tools, macOS Xcode)
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang zlib1g-dev
+      # A release shows its version ("1.2.0"), other builds the branch ("main") or the pull request's branch
+      - id: version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "value=${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+      - id: date
+        run: echo "value=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+      - id: pack
+        name: Publish and pack
+        env:
+          REVISION: ${{ github.sha }}
+          BUILD_DATE: ${{ steps.date.outputs.value }}
+        run: |
+          archive="$(build/package.sh "${{ matrix.rid }}" "${{ steps.version.outputs.value }}" artifacts)"
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+      # Starts the packed server as a user would (default address and data folder) and checks PDFium, the client and the API
+      - name: Smoke test
+        run: build/smoke-test.sh "${{ steps.pack.outputs.archive }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stripwolf-server-${{ matrix.rid }}
+          path: |
+            artifacts/*.tar.gz
+            artifacts/*.zip
+            artifacts/*.sha256
+          if-no-files-found: error
+          # The archives are compressed already
+          compression-level: 0
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: stripwolf-server-*
+          merge-multiple: true
+      # Creates the release of the tag (a tag with a suffix such as v1.0.0-beta.1 is a pre-release), or adds the files to it
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          prerelease=()
+          [[ "$GITHUB_REF_NAME" == *-* ]] && prerelease=(--prerelease)
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes "${prerelease[@]}"
+          fi

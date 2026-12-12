@@ -207,8 +207,12 @@ public sealed class ApiClient(HttpClient http)
 
     public Task<SeriesDto?> SeriesAsync(string id, CancellationToken ct = default) => GetOrNullAsync($"api/v1/series/{Esc(id)}", Json.SeriesDto, ct);
 
-    public Task<KomgaPage<BookDto>> SeriesBooksAsync(string id, CancellationToken ct = default) =>
-        GetAsync($"api/v1/series/{Esc(id)}/books?unpaged=true&sort=metadata.numberSort,asc", Json.KomgaPageBookDto, ct);
+    /// <summary>
+    /// The books of a series as compact rows (StripWolf, <c>series/{id}/books</c>): a tenth of the JSON of the Komga list, whose
+    /// parsing took most of the time a long series needed to show (about 1.7 ms per <see cref="BookDto"/> in WebAssembly)
+    /// </summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.SeriesBookListDto> SeriesBookRowsAsync(string id, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/series/{Esc(id)}/books", StripWolfJsonContext.Default.SeriesBookListDto, ct);
 
     public Task<List<CollectionDto>> SeriesCollectionsAsync(string id, CancellationToken ct = default) => GetAsync($"api/v1/series/{Esc(id)}/collections", Json.ListCollectionDto, ct);
 
@@ -377,6 +381,16 @@ public sealed class ApiClient(HttpClient http)
         return GetAsync(query, Sw.KomgaPageIgnoredFileDto, ct);
     }
 
+    /// <summary>Groups of duplicates the caller can see (<c>GET duplicates</c>)</summary>
+    public Task<KomgaPage<StripWolf.Server.Contracts.StripWolf.DuplicateGroupDto>> DuplicatesAsync(string? libraryId, string? reason, int page, int size,
+        CancellationToken ct = default)
+    {
+        var query = $"api/stripwolf/v1/duplicates?page={page}&size={size}";
+        if (!string.IsNullOrEmpty(libraryId)) query += "&library_id=" + Esc(libraryId);
+        if (!string.IsNullOrEmpty(reason)) query += "&reason=" + Esc(reason);
+        return GetAsync(query, Sw.KomgaPageDuplicateGroupDto, ct);
+    }
+
     public Task<StripWolf.Server.Contracts.StripWolf.IgnoredSummaryDto> IgnoredSummaryAsync(CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/ignored/summary", Sw.IgnoredSummaryDto, ct);
 
@@ -395,9 +409,13 @@ public sealed class ApiClient(HttpClient http)
     public Task<StripWolf.Server.Contracts.StripWolf.ConversionOverviewDto> ConversionsAsync(CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/conversions", Sw.ConversionOverviewDto, ct);
 
-    /// <summary>Progress of library scans and analyses, and the task and conversion queues (admins)</summary>
-    public Task<StripWolf.Server.Contracts.StripWolf.TasksProgressDto> TasksProgressAsync(CancellationToken ct = default) =>
-        GetAsync("api/stripwolf/v1/tasks/progress", Sw.TasksProgressDto, ct);
+    /// <summary>Totals per visible library: series, books, pages, size, the caller's reading (<c>GET libraries/stats</c>)</summary>
+    public Task<List<StripWolf.Server.Contracts.StripWolf.LibraryStatsDto>> LibraryStatsAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/libraries/stats", Sw.ListLibraryStatsDto, ct);
+
+    /// <summary>Progress of library scans and analyses, and the task and conversion queues (admins); with <paramref name="libraries"/> each library's conversion and ignored-file counts</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.TasksProgressDto> TasksProgressAsync(bool libraries = false, CancellationToken ct = default) =>
+        GetAsync(libraries ? "api/stripwolf/v1/tasks/progress?libraries=true" : "api/stripwolf/v1/tasks/progress", Sw.TasksProgressDto, ct);
 
     /// <summary>"Convert now" / "Retry" (admins): puts the book at the front of the conversion queue</summary>
     public async Task<StripWolf.Server.Contracts.StripWolf.ConversionStatusDto> ConvertNowAsync(string bookId, CancellationToken ct = default)

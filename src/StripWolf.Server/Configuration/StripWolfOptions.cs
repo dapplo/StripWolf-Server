@@ -9,7 +9,10 @@ public sealed class StripWolfOptions
     /// <summary>The configuration section name</summary>
     public const string Section = "StripWolf";
 
-    /// <summary>Folder of <c>stripwolf.db</c>, <c>thumbnails/</c> and <c>secret.key</c>; created when missing</summary>
+    /// <summary>
+    /// Folder of <c>stripwolf.db</c>, <c>thumbnails/</c> and <c>secret.key</c>; created when missing. A relative path is relative to
+    /// the content root (the executable's folder when published, see <c>Program.cs</c>)
+    /// </summary>
     public string DataPath { get; set; } = "./data";
 
     /// <summary>Creates the first admin on an empty database (together with <see cref="AdminPassword"/>)</summary>
@@ -38,6 +41,12 @@ public sealed class StripWolfOptions
     /// the <see cref="ImageWorkers"/> slots). 0: the number of processors, at most 4.
     /// </summary>
     public int ScanWorkers { get; set; }
+
+    /// <summary>
+    /// Longest time the hashing and analysis of one book may take (a hang guard for a stalled network share: the book ends as ERROR
+    /// and the scan goes on); 0 or less: no limit
+    /// </summary>
+    public int AnalysisTimeoutMinutes { get; set; } = 30;
 
     /// <summary>The effective number of <see cref="ScanWorkers"/></summary>
     public int EffectiveScanWorkers => ScanWorkersFor(Environment.ProcessorCount);

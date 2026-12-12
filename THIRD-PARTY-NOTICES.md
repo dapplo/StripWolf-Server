@@ -7,9 +7,10 @@ in the packages themselves (see `Directory.Packages.props`); ImageSharp is used 
 ## PDFium
 
 PDF pages are read and rendered with [PDFium](https://pdfium.googlesource.com/pdfium/), loaded as the native library
-`libpdfium.so` next to the server binary. The binaries come from the NuGet package
-[`bblanchon.PDFium.Linux`](https://github.com/bblanchon/pdfium-binaries) 161.0.8206 (Chromium branch 8206; the build scripts and
-package are licensed under the Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0).
+`libpdfium.so` (Linux), `pdfium.dll` (Windows) or `libpdfium.dylib` (macOS) next to the server binary. The binaries come from the
+NuGet packages `bblanchon.PDFium.Linux`, `bblanchon.PDFium.Win32` and `bblanchon.PDFium.macOS` of
+[pdfium-binaries](https://github.com/bblanchon/pdfium-binaries) 161.0.8206 (Chromium branch 8206; the build scripts and
+packages are licensed under the Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0).
 
 ```
 Copyright 2014 The PDFium Authors
@@ -55,6 +56,29 @@ licenses (which of them depends on the build options; libtiff only comes with XF
 | Anti-Grain Geometry 2.3 | AGG License (BSD-style) |
 | libtiff | libtiff License (BSD-style) |
 | Abseil | Apache License 2.0 |
+
+## ZXing.Net
+
+The back-cover barcodes (library option "ISBN from the barcode on the back cover") are decoded with the 1D barcode readers of
+[ZXing.Net](https://github.com/micjahn/ZXing.Net) 0.16.11 (NuGet package `ZXing.Net`, compiled into the server binary), a port of
+[ZXing](https://github.com/zxing/zxing) ("Zebra Crossing"). Only its managed core is used, unmodified; the server supplies the
+pixels through its own `LuminanceSource`.
+
+```
+Copyright ZXing authors (ZXing); Michael Jahn (ZXing.Net port)
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    https://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+```
 
 ## Test fixtures (not shipped)
 

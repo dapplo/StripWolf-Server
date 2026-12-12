@@ -91,7 +91,14 @@ public sealed class PdfPages(PdfService pdf, ImageService images, CacheFolders c
     public string PinnedName(BookFileInfo info) => $"{info.Id}-{Stamp(info)}{CacheFolders.PinnedSuffix}";
 
     /// <summary>True when the CBZ of the book's current state is in the cache (its use is not recorded)</summary>
-    public bool HasConverted(BookFileInfo info) => caches.Converted.Contains(ConvertedName(info)) || caches.Converted.Contains(PinnedName(info));
+    public bool HasConverted(BookFileInfo info) => HasConverted(info.Id, info.FileSize, info.FileLastModified);
+
+    /// <summary>True when the CBZ of a book in this file state is in the cache (its use is not recorded; an in-memory lookup)</summary>
+    public bool HasConverted(string bookId, long fileSize, DateTime fileLastModified)
+    {
+        var stamp = Stamp(bookId, fileSize, fileLastModified);
+        return caches.Converted.Contains($"{bookId}-{stamp}.cbz") || caches.Converted.Contains($"{bookId}-{stamp}{CacheFolders.PinnedSuffix}");
+    }
 
     /// <summary>The entry name of page <paramref name="number"/> in a CBZ made from a PDF</summary>
     public static string PdfEntryName(int number) => number.ToString("D4", CultureInfo.InvariantCulture) + ".jpg";
@@ -109,26 +116,9 @@ public sealed class PdfPages(PdfService pdf, ImageService images, CacheFolders c
     /// <summary>One PDF page (1-based) as JPEG; the caller disposes the content</summary>
     public async Task<PageContent> GetAsync(ReadableBook book, int number, PdfPriority priority, CancellationToken cancellationToken)
     {
-        if (ConvertedFile(book.Info) is { } cbz)
+        if (await ReadConvertedAsync(book, number, cancellationToken) is { } converted)
         {
-            try
-            {
-                var file = new FileInfo(cbz);
-                using var lease = await archives.AcquireAsync(cbz, file.Length, file.LastWriteTimeUtc, BookFormat.Cbz, cancellationToken);
-                if (lease.Archive.FindEntry(PdfEntryName(number)) is { } entry && entry.Size <= images.Options.MaxSourceBytes)
-                {
-                    await using var stream = lease.Archive.OpenEntry(entry);
-                    var buffer = await PooledBufferStream.CopyFromAsync(stream, images.Options.MaxSourceBytes,
-                        () => new InvalidDataException("The page is larger than the image size limit"), cancellationToken);
-                    return new PageContent(buffer, null, "converted");
-                }
-            }
-            catch (Exception exception) when (exception is ArchiveException or InvalidDataException or IOException)
-            {
-                logger.LogWarning("The converted CBZ of book {BookId} is unreadable, it is dropped: {Reason}", book.Info.Id, exception.Message);
-                caches.Converted.Remove(ConvertedName(book.Info));
-                caches.Converted.Remove(PinnedName(book.Info));
-            }
+            return new PageContent(converted, null, "converted");
         }
         var name = PageCacheName(book.Info, number);
         if (caches.Pages.TryGet(name) is { } cached)
@@ -173,6 +163,36 @@ public sealed class PdfPages(PdfService pdf, ImageService images, CacheFolders c
     }
 
     /// <summary>
+    /// A page (1-based) from the book's converted CBZ, when there is one (an unreadable CBZ is dropped); null otherwise. The caller
+    /// disposes the buffer.
+    /// </summary>
+    public async Task<PooledBufferStream?> ReadConvertedAsync(ReadableBook book, int number, CancellationToken cancellationToken)
+    {
+        if (ConvertedFile(book.Info) is not { } cbz)
+        {
+            return null;
+        }
+        try
+        {
+            var file = new FileInfo(cbz);
+            using var lease = await archives.AcquireAsync(cbz, file.Length, file.LastWriteTimeUtc, BookFormat.Cbz, cancellationToken);
+            if (lease.Archive.FindEntry(PdfEntryName(number)) is { } entry && entry.Size <= images.Options.MaxSourceBytes)
+            {
+                await using var stream = lease.Archive.OpenEntry(entry);
+                return await PooledBufferStream.CopyFromAsync(stream, images.Options.MaxSourceBytes,
+                    () => new InvalidDataException("The page is larger than the image size limit"), cancellationToken);
+            }
+        }
+        catch (Exception exception) when (exception is ArchiveException or InvalidDataException or IOException)
+        {
+            logger.LogWarning("The converted CBZ of book {BookId} is unreadable, it is dropped: {Reason}", book.Info.Id, exception.Message);
+            caches.Converted.Remove(ConvertedName(book.Info));
+            caches.Converted.Remove(PinnedName(book.Info));
+        }
+        return null;
+    }
+
+    /// <summary>
     /// Writes a page for a conversion into <paramref name="destination"/> (a CBZ entry; written from a worker thread): the page cache
     /// when it has it, else passthrough or rendered (not cached, to keep the readers' pages). Nothing is buffered on the way.
     /// </summary>
@@ -195,10 +215,12 @@ public sealed class PdfPages(PdfService pdf, ImageService images, CacheFolders c
         }
     }
 
-    private string Stamp(BookFileInfo info)
+    private string Stamp(BookFileInfo info) => Stamp(info.Id, info.FileSize, info.FileLastModified);
+
+    private string Stamp(string bookId, long fileSize, DateTime fileLastModified)
     {
-        var text = string.Join('|', info.Id, info.FileSize.ToString(CultureInfo.InvariantCulture),
-            info.FileLastModified.Ticks.ToString(CultureInfo.InvariantCulture), Variant);
+        var text = string.Join('|', bookId, fileSize.ToString(CultureInfo.InvariantCulture),
+            fileLastModified.Ticks.ToString(CultureInfo.InvariantCulture), Variant);
         return Convert.ToHexStringLower(XxHash64.Hash(Encoding.UTF8.GetBytes(text)));
     }
 }

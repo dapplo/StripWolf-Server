@@ -7,6 +7,9 @@ public abstract record ServerTask
 
     /// <summary>Runs after every normal task (file hashing)</summary>
     public virtual bool LowPriority => false;
+
+    /// <summary>Runs only when no normal or low-priority task waits (reading barcodes); such a task gives way when one is queued</summary>
+    public virtual bool Lowest => false;
 }
 
 /// <summary>Scan a library folder (deep: re-analyze every book)</summary>
@@ -28,6 +31,15 @@ public sealed record ScanChangesTask(string LibraryId) : ServerTask
 public sealed record AnalyzeLibraryTask(string LibraryId) : ServerTask
 {
     public override string Key => "analyze:" + LibraryId;
+}
+
+/// <summary>
+/// Analyze the books of a library that are still UNKNOWN or OUTDATED, without a walk (at startup for libraries that are not scanned
+/// then: a scan interrupted by a restart leaves its remaining new books unanalyzed)
+/// </summary>
+public sealed record AnalyzePendingTask(string LibraryId) : ServerTask
+{
+    public override string Key => "analyze-pending:" + LibraryId;
 }
 
 /// <summary>Re-read ComicInfo.xml of every book and series of a library</summary>
@@ -70,6 +82,17 @@ public sealed record ConvertLibraryTask(string LibraryId) : ServerTask
     public override bool LowPriority => true;
 }
 
+/// <summary>
+/// Read the barcode on the last page of the books of a library that have no ISBN (library option importBarcodeIsbn), after its scan
+/// and conversions (see <see cref="Barcodes.BarcodeService"/>)
+/// </summary>
+public sealed record ReadBarcodesTask(string LibraryId) : ServerTask
+{
+    public override string Key => "barcodes:" + LibraryId;
+
+    public override bool Lowest => true;
+}
+
 /// <summary>Daily database maintenance (change log pruning, SQLite optimize)</summary>
 public sealed record MaintenanceTask : ServerTask
 {
@@ -79,7 +102,8 @@ public sealed record MaintenanceTask : ServerTask
 }
 
 /// <summary>
-/// The bounded, de-duplicating queue of the single background worker: normal tasks first, then low-priority ones.
+/// The bounded, de-duplicating queue of the single background worker: normal tasks first, then low-priority ones, then the lowest
+/// (<see cref="ServerTask.Lowest"/>: they check <see cref="HasWaitingAbove"/> between steps and give way).
 /// <see cref="WaitForIdleAsync"/> completes when nothing is queued or running (used by tests and the shutdown log).
 /// </summary>
 public sealed class TaskQueue(ILogger<TaskQueue> logger)
@@ -90,6 +114,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger)
     private readonly object _lock = new();
     private readonly LinkedList<ServerTask> _normal = new();
     private readonly LinkedList<ServerTask> _low = new();
+    private readonly LinkedList<ServerTask> _lowest = new();
     private readonly HashSet<string> _queuedKeys = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _available = new(0);
     private readonly List<ServerTask> _runningTasks = [];
@@ -103,7 +128,19 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger)
         {
             lock (_lock)
             {
-                return _normal.Count + _low.Count + _running;
+                return _normal.Count + _low.Count + _lowest.Count + _running;
+            }
+        }
+    }
+
+    /// <summary>A normal or low-priority task waits (a task of the lowest priority then stops and queues itself again)</summary>
+    public bool HasWaitingAbove
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _normal.Count + _low.Count > 0;
             }
         }
     }
@@ -123,7 +160,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger)
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
         lock (_lock)
         {
-            foreach (var task in _normal.Concat(_low).Concat(_runningTasks))
+            foreach (var task in _normal.Concat(_low).Concat(_lowest).Concat(_runningTasks))
             {
                 var name = task.GetType().Name;
                 name = name.EndsWith("Task", StringComparison.Ordinal) ? name[..^4] : name;
@@ -142,13 +179,13 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger)
             {
                 return false;
             }
-            if (_normal.Count + _low.Count >= Capacity)
+            if (_normal.Count + _low.Count + _lowest.Count >= Capacity)
             {
                 logger.LogWarning("The task queue is full, {Task} was dropped", task.Key);
                 return false;
             }
             _queuedKeys.Add(task.Key);
-            (task.LowPriority ? _low : _normal).AddLast(task);
+            (task.Lowest ? _lowest : task.LowPriority ? _low : _normal).AddLast(task);
             if (_idle.Task.IsCompleted)
             {
                 _idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -166,7 +203,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger)
         ServerTask task;
         lock (_lock)
         {
-            var list = _normal.Count > 0 ? _normal : _low;
+            var list = _normal.Count > 0 ? _normal : _low.Count > 0 ? _low : _lowest;
             task = list.First!.Value;
             list.RemoveFirst();
             _queuedKeys.Remove(task.Key);
@@ -184,7 +221,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger)
         {
             _running--;
             _runningTasks.Remove(task);
-            if (_running == 0 && _normal.Count == 0 && _low.Count == 0)
+            if (_running == 0 && _normal.Count == 0 && _low.Count == 0 && _lowest.Count == 0)
             {
                 _idle.TrySetResult();
             }

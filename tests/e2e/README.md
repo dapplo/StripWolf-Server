@@ -1,7 +1,7 @@
 # End-to-end tests
 
 A Playwright script that drives the real browser client against a running, published server: claim, sign-in, a library
-scan, home, the library grid with filters and sorting, series and book pages, the reader (keys, click zones, double
+scan (with the library card: its totals from `GET /api/stripwolf/v1/libraries/stats` and its labelled settings), home, the library grid with filters and sorting, series and book pages, the reader (keys, click zones, double
 page, right-to-left, continuous, progress resume, next book), search, collections and read lists, the metadata editors,
 the account page (password change, API key), connecting the app by pairing (the QR code decoded from the page's SVG by `qrdecode.js`, the short code, redeeming it over HTTP, "Connected", the key's revocation), a restricted user (no download link without `FILE_DOWNLOAD`) and sign-out, local artwork (a `cover.jpg` next to the kids series becomes its selected `SIDECAR` poster), ComicInfo page data (types, a declared double
 page, bookmarks, a FrontCover that is not the first image, the book details block and the character search), uploads (a
@@ -21,7 +21,16 @@ without a reload, and goes again after "Empty trash"), watching for changes (the
 folder copied in under a temporary name and renamed, imported by itself after the settle time and shown as "Scan of changed
 folders", a rename keeping the book, the deleted folder marked deleted), scan progress (the panel on "Manage libraries" and the badge in the
 navigation while a 900-book scan runs and a child reads: phase, "x of 900 books", speed, time left, "Slowed down while someone
-reads", the same numbers from `GET /api/stripwolf/v1/tasks/progress`, and the result once it ended), with
+reads", the same numbers from `GET /api/stripwolf/v1/tasks/progress`, and the result once it ended; with two comics, two solid
+archives and two text books among the books: "2 ignored", "4 of 4 converted to CBZ" as the conversions finish, the library's
+"4 of 4 books converted" and "2 kept out of the catalogue", and its link to the ignored files list filtered to that library), barcode ISBNs and duplicates (a library whose
+book has an ISBN barcode on its last page, an identical copy of it, a different file with that ISBN as ComicInfo GTIN and a book
+without: "ISBN from the barcode on the back cover" on by default, the ISBN with its source on the book page and found by a search
+with hyphens, the library card's "1 from ComicInfo, 2 from barcode, 1 without", "3 back covers read", "2 ISBNs found" and
+"2 groups of duplicates", the "Duplicates" page with its identical-files and same-ISBN groups, reason chips and links; the card
+and the page are also shot at device scale 2), cover and page caching (after
+library, home and library again, and after leaving a reader page and coming back, no cover or page that was shown before reaches the
+server again, counted with the DevTools protocol), with
 screenshots at 1280x800 and 390x844.
 
 Every step fails on a console error, a CSP violation, a failed request or an HTTP error that the step did not provoke on
@@ -34,7 +43,7 @@ It is not part of `dotnet test`: it needs a published server, a generated librar
 ```sh
 # 1. a library: 4 generated series (19 CBZ with ComicInfo, a manga, spreads, one book with a ComicInfo <Pages> list), the CBR/CB7 fixtures, a PDF without pages, and a kids library (with a cover.jpg);
 #    plus /tmp/e2e-lib/upload-src (files for the upload step), /tmp/e2e-lib/docs (PDFs and EPUBs, written with tests/Shared/TestDocuments.cs)
-#    and /tmp/e2e-lib/solid (the solid CB7 and CBR fixtures).
+#    /tmp/e2e-lib/solid (the solid CB7 and CBR fixtures) and /tmp/e2e-lib/barcodes (back covers with an ISBN barcode).
 #    The run creates the writable library /tmp/e2e-lib/uploads itself.
 dotnet run --project tests/e2e/libgen -c Release -- /tmp/e2e-lib/comics /tmp/e2e-lib/kids tests/StripWolf.Server.Tests/Core/Fixtures
 

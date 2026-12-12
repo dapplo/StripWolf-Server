@@ -94,8 +94,9 @@ public sealed class ChangeSettler(TimeSpan settle, int maxPending = ChangeSettle
 
     /// <summary>
     /// When <see cref="Ready"/> can return something new at the earliest (the next settle or max-wait deadline of a busy path), null
-    /// when nothing is pending. Paths that settled but wait for a busy one count with their max wait (they become ready with the busy
-    /// one), so after <see cref="Take"/> this never lies in the past: no timer spins while a folder is busy.
+    /// when nothing is pending. A path that settled but waits for a busy one becomes ready with the busy one (or at its max wait), so
+    /// after <see cref="Take"/> this never lies in the past while a folder is busy: no timer spins. A settled path with nothing busy
+    /// is due now: the timer may have checked a moment before it settled (timers fire a little early against the wall clock).
     /// </summary>
     public DateTimeOffset? NextDue(DateTimeOffset now)
     {
@@ -103,16 +104,25 @@ public sealed class ChangeSettler(TimeSpan settle, int maxPending = ChangeSettle
         {
             return Min(_fullLast + Settle, _fullFirst + MaxWait);
         }
-        DateTimeOffset? due = null;
+        DateTimeOffset? busyDue = null;
+        DateTimeOffset? settledDue = null;
         foreach (var entry in _pending.Values)
         {
-            // a settled path that is still pending waits for the busy ones (or its max wait)
-            var deadline = IsSettled(entry, now) ? entry.First + MaxWait : Min(entry.Last + Settle, entry.First + MaxWait);
-            if (due is null || deadline < due)
+            if (IsSettled(entry, now))
             {
-                due = deadline;
+                settledDue = settledDue is { } s ? Min(s, entry.First + MaxWait) : entry.First + MaxWait;
+            }
+            else
+            {
+                var deadline = Min(entry.Last + Settle, entry.First + MaxWait);
+                busyDue = busyDue is { } b ? Min(b, deadline) : deadline;
             }
         }
+        if (settledDue is not null && busyDue is null)
+        {
+            return now;
+        }
+        var due = busyDue is { } busy ? settledDue is { } settled ? Min(busy, settled) : busy : settledDue;
         return due is { } value && value < now ? now : due;
     }
 

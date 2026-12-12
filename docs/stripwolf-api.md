@@ -17,6 +17,13 @@ Common rules:
 
 Detect the server first: `GET /api/stripwolf/v1/capabilities` answers 200 here and 404 on Komga.
 
+Covers and pages can be cached for good: every `SeriesDto` and `BookDto` (also in `sync`) carries `thumbnailId`, the id of the cover
+`GET .../thumbnail` serves now (`null` without a cover; the `coverETag` of the compact rows below). Request the cover as
+`GET /api/v1/books/{id}/thumbnail?v={thumbnailId}` (or `series`) and the answer is `Cache-Control: private, max-age=31536000,
+immutable`; a new cover has a new id. Pages and page thumbnails work the same with `?v={lastModified}-{sizeBytes}` of the `BookDto`
+(`lastModified` in Unix seconds, both in lower-case hex, e.g. `?v=6939a6c3-1f400`). A `v` that is not current is answered like no
+`v`: revalidated with the strong ETag (304), as Komga. Details: `docs/komga-compatibility.md`, "Deliberate additions for caching".
+
 ComicInfo data (`docs/comicinfo.md`) needs no extra endpoint: every `BookDto` (also in `sync`) carries `metadata.comicInfo`
 (`null` without ComicInfo.xml), and `GET /api/v1/books/{id}/pages` carries each page's `type`, `doublePage` and `bookmark`.
 Pages are deliberately not part of `sync` (too large); fetch them per book when a book is opened. A server without these
@@ -35,7 +42,7 @@ X-API-Key: 4f0c...
   "server": "StripWolf",
   "version": "0.1.0",
   "api": 1,
-  "features": ["sync", "librarySeries", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing"],
+  "features": ["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn"],
   "limits": {
     "syncDefaultLimit": 500,
     "syncMaxLimit": 5000,
@@ -61,7 +68,9 @@ writable library). The response is not cached (`Cache-Control: no-store`): it de
 
 `pdfPages`: PDFs (and comic EPUBs) are READY books whose pages `GET /api/v1/books/{id}/pages/{n}` serves as JPEG images; it is
 missing when the server's PDF library could not be loaded (then PDFs stay download-only). `cbzConversion`: the endpoints of
-"CBZ from PDF and EPUB" below.
+"CBZ from PDF and EPUB" below. `libraryStats`: `GET libraries/stats`. `duplicates`: `GET duplicates`. `barcodeIsbn`: the library
+option `importBarcodeIsbn` has an effect (ISBNs read from back-cover barcodes, `metadata.isbnSource` `BARCODE`, the barcode
+fields of `GET libraries/stats` and `GET tasks/progress`).
 
 ## GET sync
 
@@ -191,6 +200,112 @@ Content-Type: application/json; charset=utf-8
   access changes. Changes in other libraries or other users' reading do not change it.
 - `cursor` is a valid `since` for `GET sync`: load the rows, then follow `sync` from there.
 - 404 when the library does not exist or the caller cannot see it.
+
+## GET libraries/stats
+
+Totals of every library the caller can see, sorted by name, for a library overview (the browser's "Manage libraries" shows them).
+`Cache-Control: no-store`.
+
+```json
+[{
+  "libraryId": "0SFXV8STHA79N",
+  "seriesCount": 112, "booksCount": 1834, "pagesCount": 61210, "fileSize": 48213450752,
+  "booksReadCount": 640, "booksInProgressCount": 3, "booksUnreadCount": 1191,
+  "booksNotAnalyzedCount": 0, "booksErrorCount": 2, "booksInTrashCount": 1,
+  "fileSizeOnDisk": 49001234432, "lastScanDate": "2026-12-11T06:00:12Z",
+  "booksIsbnComicInfoCount": 1502, "booksIsbnBarcodeCount": 240, "booksIsbnUserCount": 3, "booksWithoutIsbnCount": 89,
+  "booksBarcodePendingCount": 12, "duplicateGroupsCount": 4
+}]
+```
+
+- Counted over what the caller sees, so the numbers match the Komga lists: series and books not in the trash, no ignored files,
+  no books hidden by a replacement, content restrictions (age rating, sharing labels) applied. A library without books has zeros.
+- `fileSize`: the sum of those books' file sizes as stored by the last scan (no file is read). `pagesCount`: their pages (0 for books
+  not analyzed yet).
+- `booksReadCount`, `booksInProgressCount`, `booksUnreadCount`: the caller's own reading of those books (they add up to `booksCount`);
+  names as in Komga's `SeriesDto`.
+- `booksNotAnalyzedCount`: waiting for (re)analysis (`media.status` `UNKNOWN`, `OUTDATED`). `booksErrorCount`: books the server
+  cannot show (`ERROR`, `UNSUPPORTED`; listed with a reason under "Ignored files" until an admin decides).
+- `booksInTrashCount`: books whose file is gone, kept until "Empty trash" (`POST /api/v1/libraries/{id}/empty-trash`).
+- `fileSizeOnDisk`: admins only (`null` for others): every file of the library the server knows, also ignored files, originals
+  hidden by a replacement and series an admin's own restrictions would hide; books in the trash do not count.
+- `lastScanDate`: when the last complete scan of the library ended (`null`: never).
+- `booksIsbnComicInfoCount`, `booksIsbnBarcodeCount`, `booksIsbnUserCount`, `booksWithoutIsbnCount`: the same books by where their
+  ISBN comes from (`metadata.isbnSource`: `COMICINFO`, which includes EPUB metadata; `BARCODE`; `USER`, edited; none). They add up
+  to `booksCount`.
+- `booksBarcodePendingCount`: admins only (`0` for others, and when the library's `importBarcodeIsbn` is off): books whose back
+  cover is still to be searched for a barcode (`docs/architecture.md`, "Barcodes"), counted over the whole library.
+- `duplicateGroupsCount`: groups of `GET duplicates` with a book in this library, as the caller sees them.
+- Cost: two grouped queries (one pass over the caller's libraries' books with their media, metadata and the caller's progress,
+  joined by key; one over the series), plus the duplicate candidates (indexed) and, for admins, the pending barcode count;
+  about 0.1 s for 50 000 books.
+
+## GET duplicates
+
+Groups of books the caller can see that are in the collection more than once. Read-only; any authenticated user (each sees only
+what their access allows: a group needs two visible books), `Cache-Control: no-store`. The browser's admin page "Duplicates" shows it.
+
+```http
+GET /api/stripwolf/v1/duplicates?reason=FILE&library_id=0SFXV8STHA79N&page=0&size=20
+```
+```json
+{
+  "content": [{
+    "reason": "FILE",
+    "key": "6c1e0f6d4ad6a0a2b4c0d7b6f7e81a2c",
+    "books": [{
+      "id": "0SG4XH7TQ2B1C", "seriesId": "0SG4XH7S0Q9MN", "libraryId": "0SFXV8STHA79N", "libraryName": "Comics",
+      "seriesTitle": "Saga", "title": "Saga 1", "number": "1", "path": "Saga/Saga 1.cbz", "size": 52428800, "format": "CBZ",
+      "pagesCount": 160, "isbn": "9781607066019", "isbnSource": "BARCODE", "readPage": 12, "completed": false
+    }, { "id": "0SG4XJ0A1B2C3", "libraryName": "Inbox", "path": "Saga 1 (copy).cbz", "...": "..." }]
+  }],
+  "pageable": { "...": "..." }, "totalElements": 4, "totalPages": 1, "...": "..."
+}
+```
+
+- `reason` `FILE`: identical files, the same XXH128 file hash (`key`), across libraries; books of libraries with "Hash files" off
+  (Komga's `hashFiles`) have no hash and are not compared. `ISBN`: the same ISBN-13 (`key`) among books whose files are not all
+  identical (a group of identical files with one ISBN is only listed as `FILE`). A book can be in one group of each reason.
+- Query: `reason` (`FILE` or `ISBN`; anything else is 400), `library_id` (groups with at least one book in that library; the group
+  still lists its visible books in other libraries), `page`, `size`, `unpaged` as in Komga. The result is a Komga page (`Page`
+  shape of `/api/v1/...`), ordered by reason (`FILE` first), then the smallest series sort title of the group, then the key.
+- `books`: ordered by library name, series and number. `path`: relative to the library root. `format`: `CBZ`, `CBR`, `CB7`,
+  `CBT`, `PDF`, `EPUB`. `pagesCount` `0` for books not analyzed. `readPage`/`completed`: the caller's own read progress (`null`/`false`
+  when unread). `isbnSource` as in `BookMetadataDto` (`null` without an ISBN).
+- Not in any group: books in the trash, ignored files, originals hidden by a replacement. Books that only share some pages (an issue
+  and the collection that contains it) are not found: page hashes are not computed.
+- Cost: the candidate keys come from partial indexes on `book.file_hash` and `book_metadata.isbn` (keys that occur more than once);
+  only their books are checked against the caller's access, so the query grows with the number of duplicates, not the collection.
+
+## GET series/{seriesId}/books
+
+Every book of a series as compact rows, for a fast series screen: the books and the order of `GET /api/v1/series/{id}/books`
+(default sort `metadata.numberSort`, then id; deleted books included, superseded books and ignored files left out, as there),
+without the metadata details. For 250 books with ComicInfo the Komga list is about 550 KB of JSON, these rows about 55 KB; the
+browser client parses them about ten times faster (WebAssembly parses JSON slowly: the Komga list of a long series took most
+of the time its page needed to show).
+
+```http
+GET /api/stripwolf/v1/series/0SFXV9A0B1C2D/books
+X-API-Key: 4f0c...
+```
+```json
+{
+  "seriesId": "0SFXV9A0B1C2D",
+  "books": [
+    { "id": "0SFXV9B3C4D5E", "number": "1", "numberSort": 1, "title": "The Beginning", "pages": 24, "mediaStatus": "READY", "releaseDate": "2020-03-15", "readPage": 24, "completed": true, "deleted": false, "coverETag": "0SFXV9Q7W1E2S" },
+    { "id": "0SFXV9B3C4D5F", "number": "2", "numberSort": 2, "title": "The Middle", "pages": 22, "mediaStatus": "READY", "releaseDate": null, "readPage": null, "completed": false, "deleted": false, "coverETag": "0SFXV9Q7W1E2T" }
+  ]
+}
+```
+
+- `number`, `numberSort`, `title`, `releaseDate` are the book's `metadata` fields, `pages` and `mediaStatus` its `media.pagesCount`
+  and `media.status`, `deleted` its `deleted`.
+- `readPage` and `completed` are the caller's `readProgress.page` and `readProgress.completed`; `readPage` is null (and
+  `completed` false) without read progress.
+- `coverETag` is the id of the book's selected thumbnail (null before the first cover exists), the ETag that
+  `GET /api/v1/books/{id}/thumbnail` sends (with quotes there) and that `POST thumbnails` compares.
+- 404 when the series does not exist or the caller cannot see it.
 
 ## POST thumbnails
 
@@ -745,17 +860,32 @@ Admins (**403** otherwise), `Cache-Control: no-store`:
     "filesFound": 12408, "filesCompared": 12408, "booksTotal": 640, "booksDone": 212,
     "booksAdded": 590, "booksChanged": 50, "booksDeleted": 3, "seriesDeleted": 0, "errors": 1,
     "bytesDone": 7340032000, "startedAt": "2026-12-11T18:02:11Z", "endedAt": null, "elapsedSeconds": 95.4,
-    "booksPerSecond": 3.4, "bytesPerSecond": 118489088, "etaSeconds": 126, "throttled": false, "workers": 4
+    "booksPerSecond": 3.4, "bytesPerSecond": 118489088, "etaSeconds": 126, "throttled": false, "workers": 4,
+    "booksIgnored": 2, "conversionsWaiting": 0, "conversionsRunning": 0, "conversionsDone": 0, "conversionsFailed": 0,
+    "barcodesTotal": null, "barcodesDone": 0, "barcodesFound": 0
   }],
   "tasksPending": 3,
   "conversionsWaiting": 12,
-  "conversionRunning": true
+  "conversionRunning": true,
+  "libraries": null
 }
+```
+
+Query: `libraries=true` adds `libraries`, one entry per library the admin can see (else `null`):
+
+```json
+"libraries": [{
+  "libraryId": "0SG4X9P7Q1AB2",
+  "conversionsWaiting": 11, "conversionsRunning": 1, "conversionsFailed": 1,
+  "convertible": 240, "converted": 227, "notPreConverted": 0,
+  "ignored": 14, "needsALook": 2, "failed": 1
+}]
 ```
 
 `scans` holds the running scan or analysis of each library and otherwise its last finished one (for a day, in memory: a restart
 forgets them), running first, only libraries the admin can see. Tracked are scans (`kind` `SCAN`, `DEEP_SCAN`), scans of the folders the file
-watcher saw change (`CHANGES`, `docs/architecture.md`, "Watching libraries") and "Analyze" of a whole library (`ANALYZE`); analyses of single series or books, metadata refreshes and hashing are not (they count in
+watcher saw change (`CHANGES`, `docs/architecture.md`, "Watching libraries"), "Analyze" of a whole library (`ANALYZE`) and the barcode
+search when no other task of the library is tracked (`BARCODES`); analyses of single series or books, metadata refreshes and hashing are not (they count in
 `tasksPending`, the number of `TaskQueueStatus`).
 
 - `phase`, in order: `DISCOVERING` (walking the folder: `filesFound` grows, `booksTotal` is `null` because the work ahead is not
@@ -772,11 +902,38 @@ watcher saw change (`CHANGES`, `docs/architecture.md`, "Watching libraries") and
 - `throttled`: someone reads right now, so the analysis takes one book at a time instead of `workers` (`StripWolf:ScanWorkers`;
   `docs/architecture.md`, "Readers before background work"); a client can say why it is slower.
 - `startedAt`, `endedAt` (`null` while running) and `elapsedSeconds` (until the end once ended).
-- `conversionsWaiting`, `conversionRunning`: the conversion queue a scan fills (details: `GET conversions`).
+- `booksIgnored`: books this task analyzed that are out of the catalogue now (text books, files an admin ignored; see "Ignored
+  files"). Unreadable and unsupported files count in `errors`.
+- `conversionsWaiting`, `conversionsRunning` (0 or 1), `conversionsDone`, `conversionsFailed`: the conversions to CBZ queued for the
+  library after this task (into the conversion target or ahead of time into the cache, `docs/architecture.md`, "PDF and EPUB").
+  Conversions of the library that still wait from an earlier pass count for the newest task, and a job that turns out to have
+  nothing to do (converted meanwhile, superseded, the cache share full) leaves the counts. A finished task keeps counting while
+  its conversions run, so `running` `false` with `conversionsWaiting` > 0 is normal. Conversions requested by readers or "convert
+  now" are not counted here (they are in the library's `conversionsWaiting` below).
+- `barcodesTotal`, `barcodesDone`, `barcodesFound`: the search for ISBN barcodes on the back covers (library option
+  `importBarcodeIsbn`, `docs/architecture.md`, "Barcodes") that ran or runs after this task: books to search (`null` when none was
+  searched since this task started), books searched, ISBNs found. Like conversions, a finished task keeps counting. When the
+  library has no tracked task (for example after a restart), the search is a task of its own with `kind` `BARCODES` and `phase`
+  `ANALYZING` until it is `DONE`. The search gives way to every other task, so it can stop and be continued later; `barcodesTotal`
+  then grows by what is still left.
+- Top level `conversionsWaiting`, `conversionRunning`: the whole conversion queue (details: `GET conversions`).
+- `libraries` (only with `libraries=true`; a few queries per library, so the library list asks for it when it opens and every few
+  seconds while conversions go on, and nothing else does):
+  - `conversionsWaiting`, `conversionsRunning`, `conversionsFailed`: the library's jobs of every kind in the queue (in memory) and
+    its recent failures (the list of `GET conversions`; a retry or a restart clears them).
+  - `convertible`: the books the server converts after a scan with the library's options: into the conversion target
+    (`convertToCbz` with a writable target) the comic and unclassified PDFs, comic EPUBs, solid archives with
+    `convertSolidArchives` and text PDFs with `convertTextBooks`; otherwise, with `StripWolf:ConvertOnScan`, ahead of time the comic
+    PDFs and EPUBs, solid archives and text PDFs with `convertTextBooks` and `includeTextBooks` (unclassified PDFs wait for a
+    reader); none when neither applies. Books superseded by an upload and CBZs made by a conversion are not counted.
+    `converted`: of those, the books with a CBZ of their current file (a library conversion, or a CBZ in the converted cache). One
+    indexed query over the library's convertible books and an in-memory lookup per book; no file is touched.
+  - `notPreConverted`: books not converted ahead of time because the pinned share of the converted cache is full.
+  - `ignored`, `needsALook`, `failed`: the library's entries on the ignored files list, as `GET ignored/summary` counts them.
 
 The same `ScanProgressDto` is pushed on the event stream as **`StripWolfScanProgress`** (`GET /sse/v1/events`), to admins who can
 see the library: when an admin connects (running scans), about once a second while a scan runs (at most once per flush of the
-event hub), and once when it ends. Nothing is computed while no admin listens. Komga clients ignore the event (see
+event hub), once when it ends, and again whenever the conversion counts of a finished task change. Nothing is computed while no admin listens. Komga clients ignore the event (see
 `docs/komga-compatibility.md`, "Server-sent events").
 
 ## Ignored files

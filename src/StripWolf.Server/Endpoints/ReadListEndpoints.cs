@@ -91,7 +91,8 @@ public static class ReadListEndpoints
     private static async Task<IResult> Sibling(string readListId, string bookId, bool next, HttpContext context, BookRepository books)
     {
         var user = context.CurrentUser();
-        var book = await books.SiblingInReadListAsync(readListId, bookId, next, user.Id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
-        return TypedResults.Ok(Http.Restrict(book, user));
+        // the first and the last book have no neighbour: a routine 404, answered without an exception
+        var book = await books.SiblingInReadListAsync(readListId, bookId, next, user.Id, user.Access, context.RequestAborted);
+        return book is null ? ApiErrorResult.NotFound() : TypedResults.Ok(Http.Restrict(book, user));
     }
 }

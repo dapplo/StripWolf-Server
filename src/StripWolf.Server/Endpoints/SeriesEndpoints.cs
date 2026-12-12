@@ -59,11 +59,11 @@ public static class SeriesEndpoints
             return TypedResults.Ok(Http.Restrict(page, user));
         });
 
-        group.MapGet("/{id}", async (string id, HttpContext context, SeriesRepository series) =>
+        group.MapGet("/{id}", async Task<IResult> (string id, HttpContext context, SeriesRepository series) =>
         {
             var user = context.CurrentUser();
-            var dto = await series.GetAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
-            return TypedResults.Ok(Http.Restrict(dto, user));
+            var dto = await series.GetAsync(id, user.Id, user.Access, context.RequestAborted);
+            return dto is null ? ApiErrorResult.NotFound() : TypedResults.Ok(Http.Restrict(dto, user));
         });
 
         group.MapGet("/{id}/books", async (string id, HttpContext context, SeriesRepository series, BookRepository books) =>

@@ -125,7 +125,14 @@
     private bool _busy;
     private CancellationTokenSource? _debounce;
 
-    protected override Task OnInitializedAsync() => Session.IsAdmin ? ReloadAsync() : Task.CompletedTask;
+    /// <summary>Preselects a library (the links of "Manage libraries")</summary>
+    [SupplyParameterFromQuery(Name = "library")] public string? LibraryParameter { get; set; }
+
+    protected override Task OnInitializedAsync()
+    {
+        _libraryId = LibraryParameter ?? "";
+        return Session.IsAdmin ? ReloadAsync() : Task.CompletedTask;
+    }
 
     private async Task ReloadAsync()
     {

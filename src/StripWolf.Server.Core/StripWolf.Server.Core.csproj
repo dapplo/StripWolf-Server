@@ -12,8 +12,24 @@
     <PackageReference Include="SixLabors.ImageSharp" />
     <PackageReference Include="SharpCompress" />
     <PackageReference Include="System.IO.Hashing" />
-    <!-- Native PDFium (libpdfium.so for linux x64/arm64, glibc and musl); the bindings are our own (Pdf/PdfiumNative.cs) -->
-    <PackageReference Include="bblanchon.PDFium.Linux" />
+    <PackageReference Include="ZXing.Net" />
+  </ItemGroup>
+
+  <!-- Native PDFium from bblanchon/pdfium-binaries (libpdfium.so, pdfium.dll, libpdfium.dylib); the bindings are our own
+       (Pdf/PdfiumNative.cs). Only the package of the operating system published for (-r win-x64, osx-arm64, linux-x64, ...) is
+       restored, or of this machine's when there is no runtime identifier (build, tests, dotnet run); the publish copies the one
+       native library of the runtime identifier next to the binary. -->
+  <PropertyGroup>
+    <PdfiumPlatform Condition="$(RuntimeIdentifier.StartsWith('win'))">Win32</PdfiumPlatform>
+    <PdfiumPlatform Condition="$(RuntimeIdentifier.StartsWith('osx'))">macOS</PdfiumPlatform>
+    <PdfiumPlatform Condition="$(RuntimeIdentifier.StartsWith('linux'))">Linux</PdfiumPlatform>
+    <PdfiumPlatform Condition="'$(PdfiumPlatform)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">Win32</PdfiumPlatform>
+    <PdfiumPlatform Condition="'$(PdfiumPlatform)' == '' and $([MSBuild]::IsOSPlatform('OSX'))">macOS</PdfiumPlatform>
+    <PdfiumPlatform Condition="'$(PdfiumPlatform)' == ''">Linux</PdfiumPlatform>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="bblanchon.PDFium.$(PdfiumPlatform)" />
   </ItemGroup>
 
   <ItemGroup>

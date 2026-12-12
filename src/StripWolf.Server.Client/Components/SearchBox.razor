@@ -24,7 +24,7 @@
                 }
                 <li role="option" id="@($"sugg-{index}")" aria-selected="@(index == _active ? "true" : "false")">
                     <a href="@item.Href" class="@(index == _active ? "active" : "")" @onclick="Close">
-                        <img src="@item.Thumb" alt="" width="32" height="48" loading="lazy" decoding="async" />
+                        <CoverImg Src="@item.Thumb" alt="" width="32" height="48" loading="lazy" decoding="async" />
                         <span class="ellipsis">@item.Title<br /><span class="muted small">@item.Sub</span></span>
                     </a>
                 </li>
@@ -35,7 +35,7 @@
 </form>
 
 @code {
-    private sealed record Item(string Title, string Sub, string Href, string Thumb);
+    private sealed record Item(string Title, string Sub, string Href, string? Thumb);
 
     private string _query = "";
     private List<SeriesDto> _series = [];
@@ -72,8 +72,8 @@
             }
             _items =
             [
-                .. _series.Select(s => new Item(s.Metadata.Title, Text.BooksCount(s.BooksCount), $"series/{Uri.EscapeDataString(s.Id)}", $"api/v1/series/{Uri.EscapeDataString(s.Id)}/thumbnail")),
-                .. _books.Select(b => new Item(b.Metadata.Title, b.SeriesTitle, $"book/{Uri.EscapeDataString(b.Id)}", $"api/v1/books/{Uri.EscapeDataString(b.Id)}/thumbnail")),
+                .. _series.Select(s => new Item(s.Metadata.Title, Text.BooksCount(s.BooksCount), $"series/{Uri.EscapeDataString(s.Id)}", LiveUpdates.CoverUrl("series", s.Id, s.ThumbnailId))),
+                .. _books.Select(b => new Item(b.Metadata.Title, b.SeriesTitle, $"book/{Uri.EscapeDataString(b.Id)}", LiveUpdates.CoverUrl("books", b.Id, b.ThumbnailId))),
             ];
             _active = -1;
         }

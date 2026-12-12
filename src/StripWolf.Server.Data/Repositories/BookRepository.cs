@@ -1,5 +1,6 @@
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Contracts.Komga.Search;
+using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Data.Sql;
 
 namespace StripWolf.Server.Data.Repositories;
@@ -19,7 +20,8 @@ public sealed record BookFileInfo(
     int PageCount,
     bool Deleted,
     string? ContentKind = null,
-    bool Solid = false);
+    bool Solid = false,
+    DateTime LastModified = default);
 
 /// <summary>One stored page of a book (1-based number), with ComicInfo's page types (space separated), double page and bookmark</summary>
 public sealed record BookPageInfo(int Number, string FileName, string MediaType, int? Width, int? Height, long? FileSize,
@@ -77,6 +79,58 @@ public sealed class BookRepository(Database database)
             condition = new AllOfCondition([condition, filter]);
         }
         return SearchAsync(new SearchRequest(condition, null), userId, access, page.WithDefaultSort(SortOrder.Asc("metadata.numberSort")), cancellationToken);
+    }
+
+    /// <summary>
+    /// <c>GET /api/stripwolf/v1/series/{id}/books</c>: the books <see cref="OfSeriesAsync"/> lists (same visibility, same default order:
+    /// numberSort, then id) as compact rows, one query without the per-book children. Null when the series is not accessible.
+    /// </summary>
+    public Task<SeriesBookListDto?> SeriesRowsAsync(string seriesId, string userId, LibraryAccess access, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var c = new SqlParams();
+            using (var check = session.NewCommand($"SELECT 1 FROM series s JOIN series_metadata sm ON sm.series_id = s.id WHERE s.id = {c.Add(seriesId)} AND {AccessSql.Series(access, c)}"))
+            {
+                c.ApplyTo(check);
+                if (check.ExecuteScalar() is null)
+                {
+                    return null;
+                }
+            }
+            using var command = SeriesRowsCommand(session, seriesId, userId, access);
+            var rows = new List<SeriesBookRowDto>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                var hasProgress = !reader.IsDBNull(7);
+                rows.Add(new SeriesBookRowDto(reader.GetString(0), reader.GetString(1), reader.Float(2), reader.GetString(3), reader.Int(4),
+                    reader.GetString(5), reader.DateOrNull(6), hasProgress ? reader.GetInt32(7) : null, hasProgress && reader.Bool(8),
+                    !reader.IsDBNull(9), reader.StrOrNull(10)));
+            }
+            return new SeriesBookListDto(seriesId, rows);
+        }, cancellationToken);
+    }
+
+    /// <summary>The query of <see cref="SeriesRowsAsync"/> (internal for the query plan test: it must use <c>ix_book_series</c>)</summary>
+    internal static Microsoft.Data.Sqlite.SqliteCommand SeriesRowsCommand(DbSession session, string seriesId, string userId, LibraryAccess access)
+    {
+        var p = new SqlParams();
+        var series = p.Add(seriesId);
+        var user = p.Add(userId);
+        var command = session.NewCommand($"""
+            SELECT b.id, bm.number, bm.number_sort, bm.title, md.page_count, md.status, bm.release_date, r.page, r.completed, b.deleted_date,
+                   (SELECT t.id FROM thumbnail t WHERE t.owner_kind = 'book' AND t.owner_id = b.id AND t.selected = 1 LIMIT 1)
+            FROM book b
+            JOIN book_metadata bm ON bm.book_id = b.id
+            JOIN media md ON md.book_id = b.id
+            JOIN series_metadata sm ON sm.series_id = b.series_id
+            LEFT JOIN read_progress r ON r.book_id = b.id AND r.user_id = {user}
+            WHERE b.series_id = {series} AND {AccessSql.Books(access, p)} AND {SupersedeSql.ListedFor(access, p)}
+            ORDER BY bm.number_sort, b.id
+            """);
+        p.ApplyTo(command);
+        return command;
     }
 
     /// <summary>The books of a read list: in list order when it is ordered, else by release date (as Komga)</summary>
@@ -220,7 +274,8 @@ public sealed class BookRepository(Database database)
         {
             var p = new SqlParams();
             using var command = session.NewCommand($"""
-                SELECT b.id, b.series_id, b.library_id, b.name, b.url, b.file_size, b.file_last_modified, b.file_hash, md.status, md.media_type, md.page_count, b.deleted_date, md.content_kind, md.solid
+                SELECT b.id, b.series_id, b.library_id, b.name, b.url, b.file_size, b.file_last_modified, b.file_hash, md.status, md.media_type, md.page_count, b.deleted_date, md.content_kind, md.solid,
+                    b.last_modified_date
                 FROM book b JOIN media md ON md.book_id = b.id JOIN series_metadata sm ON sm.series_id = b.series_id
                 WHERE b.id = {p.Add(bookId)} AND {AccessSql.Books(access, p)}
                 """);
@@ -228,7 +283,8 @@ public sealed class BookRepository(Database database)
             using var reader = command.ExecuteReader();
             return reader.Read()
                 ? new BookFileInfo(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4), reader.Long(5),
-                    reader.Time(6), reader.GetString(7), reader.GetString(8), reader.GetString(9), reader.Int(10), !reader.IsDBNull(11), reader.StrOrNull(12), reader.Bool(13))
+                    reader.Time(6), reader.GetString(7), reader.GetString(8), reader.GetString(9), reader.Int(10), !reader.IsDBNull(11), reader.StrOrNull(12), reader.Bool(13),
+                    reader.Time(14))
                 : null;
         }, cancellationToken);
     }

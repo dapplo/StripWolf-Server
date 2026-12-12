@@ -45,22 +45,33 @@ public static class SseEndpoints
             // headers and a first comment go out now, so the client (and every proxy) sees the stream open before the first event
             await writer.WriteAsync(OpenComment, lifetime.Token);
 
+            // The waits are races, not cancelled reads: a cancellation throws, and an open stream would throw at every keep-alive
+            // (every 30 s) and at its end (debugger noise, a stack trace each time). The read stays pending across keep-alives and is
+            // never cancelled; the end of the stream (client gone, lifetime, shutdown) completes a task of its own.
+            var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var endRegistration = lifetime.Token.Register(static state => ((TaskCompletionSource)state!).TrySetResult(), ended);
+            Task<bool>? read = null;
             while (true)
             {
-                bool more;
-                using (var keepAlive = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token))
+                read ??= subscriber.Reader.WaitToReadAsync(CancellationToken.None).AsTask();
+                if (!read.IsCompleted)
                 {
-                    keepAlive.CancelAfter(hub.KeepAlive);
-                    try
+                    using var delay = new CancellationTokenSource();
+                    var keepAlive = Task.Delay(hub.KeepAlive, delay.Token);
+                    var first = await Task.WhenAny(read, keepAlive, ended.Task);
+                    delay.Cancel();
+                    if (first == ended.Task)
                     {
-                        more = await subscriber.Reader.WaitToReadAsync(keepAlive.Token);
+                        break; // the client went away, the stream reached its lifetime or the server stops
                     }
-                    catch (OperationCanceledException) when (!lifetime.IsCancellationRequested)
+                    if (first == keepAlive)
                     {
                         await writer.WriteAsync(KeepAliveComment, lifetime.Token);
                         continue;
                     }
                 }
+                var more = read.Result;
+                read = null;
                 // everything that is queued goes out in one flush
                 while (subscriber.Reader.TryRead(out var message))
                 {

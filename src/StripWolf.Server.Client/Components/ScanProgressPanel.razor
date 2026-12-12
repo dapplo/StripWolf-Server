@@ -1,13 +1,18 @@
 @using StripWolf.Server.Contracts.StripWolf
 @using StripWolf.Server.Client.Logic
 
-@* The progress of one library scan or analysis (running, or the last one finished), from LiveUpdates.Scans *@
+@* The progress of one library scan or analysis (running, or the last one finished), from LiveUpdates.Scans; shown in the
+   "Last scan" / "Scanning now" row of a library card, which names it *@
 <div class="scan-progress @(Scan.Running ? "running" : "ended")" data-testid="scan-progress" data-phase="@Scan.Phase">
     <div class="scan-progress-head">
-        <strong>@(Scan.Running ? Text.ScanKind(Scan.Kind) : Text.LastScan + " " + Text.ScanKind(Scan.Kind).ToLowerInvariant())</strong>
+        <strong data-testid="scan-kind">@Text.ScanKind(Scan.Kind)</strong>
         <span class="@(Scan.Phase == ScanPhases.Failed ? "error-text" : "muted")" data-testid="scan-phase">
             @(Scan.Running ? Text.ScanPhase(Scan.Phase) : Text.FinishedIn(Scan.Phase, Scan.ElapsedSeconds))
         </span>
+        @if (!Scan.Running && Scan.EndedAt is { } ended)
+        {
+            <span class="muted" data-testid="scan-ended" title="@Text.DateAndTime(ended)">@LibraryCardView.Ago(ended, DateTime.UtcNow)</span>
+        }
         @if (Scan.Throttled)
         {
             <span class="chip warn" title="@Text.ScanThrottledHint" data-testid="scan-throttled"><Icon Name="pause" /> @Text.ScanThrottled</span>
@@ -26,6 +31,9 @@
                     break;
                 case ScanPhases.Comparing:
                     <span data-testid="scan-count">@Text.FilesCompared(Scan.FilesCompared, Scan.FilesFound)</span>
+                    break;
+                case ScanPhases.Analyzing when Scan.Kind == ScanKinds.Barcodes:
+                    <span data-testid="scan-count"><strong>@Text.ReadingBarcodes(Scan.BarcodesDone, Scan.BarcodesTotal ?? 0)</strong></span>
                     break;
                 case ScanPhases.Analyzing:
                     <span data-testid="scan-count"><strong>@Text.BooksOf(Scan.BooksDone, Scan.BooksTotal ?? 0)</strong>@if (ScanProgressView.Percent(Scan) is { } percent) { <span class="muted"> (@percent%)</span> }</span>
@@ -60,7 +68,31 @@
             }
         }
         @if (Scan.Errors > 0) { <li class="chip error-text" data-testid="scan-errors">@Text.ScanErrors(Scan.Errors)</li> }
+        @if (Scan.BooksIgnored > 0)
+        {
+            <li class="chip" data-testid="scan-ignored" title="@Text.ScanIgnoredHint"><a href="@ScanProgressView.IgnoredLink(Scan.LibraryId)">@Text.ScanIgnored(Scan.BooksIgnored)</a></li>
+        }
     </ul>
+    @if (ScanProgressView.ConversionsTotal(Scan) is > 0 and var total)
+    {
+        <ul class="chips scan-conversions" data-testid="scan-conversions" title="@Text.ScanConversionsHint">
+            <li class="chip @(Scan.ConversionsWaiting + Scan.ConversionsRunning == 0 && Scan.ConversionsFailed == 0 ? "tag-ok" : "")" data-testid="scan-converted">
+                <a href="admin/conversions">@Text.ScanConversions(Scan.ConversionsDone, total)</a>
+            </li>
+            @if (Scan.ConversionsRunning > 0) { <li class="chip" data-testid="scan-converting">@Text.ConversionRunning</li> }
+            @if (Scan.ConversionsWaiting > 0) { <li class="chip" data-testid="scan-conversions-waiting">@Text.ConversionsWaiting(Scan.ConversionsWaiting)</li> }
+            @if (Scan.ConversionsFailed > 0) { <li class="chip error-text" data-testid="scan-conversions-failed"><a href="admin/conversions">@Text.ConversionsFailed(Scan.ConversionsFailed)</a></li> }
+        </ul>
+    }
+    @if (Scan.BarcodesTotal is > 0 and var barcodes)
+    {
+        <ul class="chips scan-barcodes" data-testid="scan-barcodes" title="@Text.BarcodesHint">
+            <li class="chip @(Scan.BarcodesDone >= barcodes ? "tag-ok" : "")" data-testid="scan-barcodes-read">
+                @(Scan.BarcodesDone >= barcodes ? Text.BarcodesRead(Scan.BarcodesDone) : Text.ReadingBarcodes(Scan.BarcodesDone, barcodes))
+            </li>
+            @if (Scan.BarcodesFound > 0) { <li class="chip" data-testid="scan-barcodes-found">@Text.BarcodesFound(Scan.BarcodesFound)</li> }
+        </ul>
+    }
 </div>
 
 @code {

@@ -24,6 +24,11 @@ public sealed record BookDto
     public bool Deleted { get; init; }
     public string FileHash { get; init; } = "";
     public bool Oneshot { get; init; }
+    /// <summary>
+    /// StripWolf addition (after Komga's fields): the id of the thumbnail <c>GET .../thumbnail</c> serves now, null when the book has
+    /// none. A client that adds it as <c>?v=</c> to the cover URL gets the cover as cacheable for a year (it changes with the id).
+    /// </summary>
+    public string? ThumbnailId { get; init; }
 }
 
 /// <summary>Komga's <c>MediaDto</c>, including the computed <c>mediaProfile</c></summary>
@@ -83,6 +88,25 @@ public sealed record BookMetadataDto
     /// Null when the book's file has no ComicInfo.xml (or the library does not import it). See docs/comicinfo.md.
     /// </summary>
     public BookComicInfoDto? ComicInfo { get; init; }
+
+    /// <summary>
+    /// StripWolf addition: where <see cref="Isbn"/> came from, one of <see cref="IsbnSources"/> (<c>COMICINFO</c>: the file's
+    /// ComicInfo.xml or EPUB metadata, <c>BARCODE</c>: read from the barcode on the last page, <c>USER</c>: edited); null without an ISBN
+    /// </summary>
+    public string? IsbnSource { get; init; }
+}
+
+/// <summary>Values of <see cref="BookMetadataDto.IsbnSource"/> (stored in <c>book_metadata.isbn_source</c>)</summary>
+public static class IsbnSources
+{
+    /// <summary>The GTIN of the file's ComicInfo.xml, or the ISBN of an EPUB's metadata</summary>
+    public const string ComicInfo = "COMICINFO";
+
+    /// <summary>Read from the EAN-13 barcode on the book's last page (library option <c>importBarcodeIsbn</c>)</summary>
+    public const string Barcode = "BARCODE";
+
+    /// <summary>Set by a metadata edit</summary>
+    public const string User = "USER";
 }
 
 /// <summary>

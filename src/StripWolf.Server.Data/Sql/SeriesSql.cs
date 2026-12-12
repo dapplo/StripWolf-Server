@@ -17,9 +17,16 @@ internal static class SeriesSql
         rs.read_count, rs.in_progress_count
         """;
 
+    /// <summary>
+    /// The column after <see cref="Columns"/>: the id of the cover the user sees (needs <see cref="From"/>'s alias <c>l</c>);
+    /// <paramref name="userParam"/> is the parameter holding the user id
+    /// </summary>
+    public static string CoverColumn(string userParam) => ", " + ThumbnailSql.SeriesCoverIdExpression(userParam);
+
     /// <summary>FROM clause; <paramref name="userParam"/> is the parameter holding the user id</summary>
     public static string From(string userParam) => $"""
         FROM series s
+        JOIN library l ON l.id = s.library_id
         JOIN series_metadata sm ON sm.series_id = s.id
         LEFT JOIN read_progress_series rs ON rs.series_id = s.id AND rs.user_id = {userParam}
         """;
@@ -43,6 +50,7 @@ internal static class SeriesSql
             BooksInProgressCount = inProgress,
             BooksUnreadCount = Math.Max(0, bookCount - read - inProgress),
             Oneshot = r.Bool(8),
+            ThumbnailId = r.FieldCount > 42 ? r.StrOrNull(42) : null,
             Deleted = !r.IsDBNull(9),
             Metadata = new SeriesMetadataDto
             {

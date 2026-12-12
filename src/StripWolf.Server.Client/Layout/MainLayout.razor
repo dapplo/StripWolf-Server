@@ -71,6 +71,7 @@
                         <li><NavLink class="nav-item" href="admin/libraries"><Icon Name="settings" /><span>@Text.AdminLibraries</span>@if (Live.RunningScans.FirstOrDefault() is { } scan) { <span class="nav-count nav-scan" title="@ScanTitle(scan)" data-testid="scan-badge">@if (scan.Throttled) { <Icon Name="pause" /> }@ScanProgressView.Badge(scan)</span> } else if (Live.Tasks > 0) { <span class="nav-count" title="@Text.TasksRunning(Live.Tasks)" data-testid="tasks-badge">@Live.Tasks</span> }</NavLink></li>
                         <li><NavLink class="nav-item" href="admin/users"><Icon Name="users" /><span>@Text.AdminUsers</span></NavLink></li>
                         <li><NavLink class="nav-item" href="admin/ignored"><Icon Name="filter" /><span>@Text.IgnoredFiles</span>@if (Session.IgnoredAttention > 0) { <span class="nav-count" title="@Text.IgnoredAttention(Session.IgnoredAttention)" data-testid="ignored-badge">@Session.IgnoredAttention</span> }</NavLink></li>
+                        <li><NavLink class="nav-item" href="admin/duplicates"><Icon Name="copy" /><span>@Text.Duplicates</span></NavLink></li>
                         <li><NavLink class="nav-item" href="admin/conversions"><Icon Name="refresh" /><span>@Text.Conversions</span></NavLink></li>
                         <li><NavLink class="nav-item" href="admin/server"><Icon Name="server" /><span>@Text.AdminServer</span></NavLink></li>
                     </ul>

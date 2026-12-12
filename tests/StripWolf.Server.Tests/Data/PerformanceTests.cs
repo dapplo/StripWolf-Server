@@ -139,6 +139,57 @@ public sealed class PerformanceTests(ITestOutputHelper output)
         var ofSeries = await Timed("books of a series", () => db.Books.OfSeriesAsync("S000000002500", null, user.Id, all, PageRequest.Of(0, 100), Ct));
         Assert.Equal(BooksPerSeries, ofSeries.Content.Count);
 
+        var seriesRows = await Timed("series book rows (series page)", () => db.Books.SeriesRowsAsync("S000000002500", user.Id, all, Ct));
+        Assert.Equal(ofSeries.Content.Select(b => b.Id), seriesRows!.Books.Select(b => b.Id));
+        // the series page's query reads the series' books through ix_book_series and everything else by key: no table scan
+        foreach (var access in new[] { all, restricted })
+        {
+            var plan = await db.Database.ReadAsync(session =>
+            {
+                using var command = BookRepository.SeriesRowsCommand(session, "S000000002500", user.Id, access);
+                command.CommandText = "EXPLAIN QUERY PLAN " + command.CommandText;
+                var details = new List<string>();
+                using var reader = command.ExecuteReader();
+                while (reader.Read())
+                {
+                    details.Add(reader.GetString(3));
+                }
+                return details;
+            }, Ct);
+            output.WriteLine(string.Join("\n", plan));
+            Assert.Contains(plan, line => line.Contains("SEARCH b USING INDEX ix_book_series", StringComparison.Ordinal));
+            Assert.DoesNotContain(plan, line => line.StartsWith("SCAN ", StringComparison.Ordinal) && !line.Contains("json_each", StringComparison.Ordinal));
+        }
+
+        // the library totals of the library cards: one pass over the books, the rest by key
+        var stats = await Timed("library stats", () => db.Libraries.StatsAsync(user.Id, all, true, Ct));
+        Assert.Equal((SeriesCount, SeriesCount * BooksPerSeries, SeriesCount * BooksPerSeries * 10L, 2000, 200),
+            (stats[0].SeriesCount, stats[0].BooksCount, stats[0].PagesCount, stats[0].BooksReadCount, stats[0].BooksInProgressCount));
+        Assert.Equal(SeriesCount * (BooksPerSeries * 1_000_000L + 55), stats[0].FileSize);
+        var restrictedStats = await Timed("library stats, restricted", () => db.Libraries.StatsAsync(user.Id, restricted, false, Ct));
+        Assert.True(restrictedStats[0].BooksCount < stats[0].BooksCount);
+        foreach (var access in new[] { all, restricted })
+        {
+            var plan = await db.Database.ReadAsync(session =>
+            {
+                using var command = LibraryRepository.StatsCommand(session, user.Id, access);
+                command.CommandText = "EXPLAIN QUERY PLAN " + command.CommandText;
+                var details = new List<string>();
+                using var reader = command.ExecuteReader();
+                while (reader.Read())
+                {
+                    details.Add(reader.GetString(3));
+                }
+                return details;
+            }, Ct);
+            output.WriteLine(string.Join("\n", plan));
+            // one pass over the books (driven by book or by series_metadata), every other table by key
+            static bool Driving(string line) => line is "SCAN b" or "SCAN sm" || line.StartsWith("SCAN b ", StringComparison.Ordinal) || line.StartsWith("SCAN sm ", StringComparison.Ordinal);
+            Assert.Single(plan, Driving);
+            Assert.DoesNotContain(plan, line => line.StartsWith("SCAN ", StringComparison.Ordinal) && !Driving(line) && line != "SCAN x"
+                && !line.Contains("json_each", StringComparison.Ordinal));
+        }
+
         var deck = await Timed("on deck", () => db.Books.OnDeckAsync(user.Id, restricted, PageRequest.Of(0, 20), cancellationToken: Ct));
         // 1,800 series qualify (read one, none in progress); the restriction hides age ratings 12 to 17 (a third)
         Assert.Equal(1200, deck.TotalElements);

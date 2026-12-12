@@ -171,7 +171,7 @@ public sealed class SeriesRepository(Database database)
         var p = new SqlParams();
         var user = p.Add(userId);
         var ids = p.Add(Db.JsonArray(seriesIds));
-        using var command = session.NewCommand($"SELECT {SeriesSql.Columns} {SeriesSql.From(user)} WHERE s.id IN (SELECT value FROM json_each({ids})) AND {AccessSql.Series(access, p)}");
+        using var command = session.NewCommand($"SELECT {SeriesSql.Columns}{SeriesSql.CoverColumn(user)} {SeriesSql.From(user)} WHERE s.id IN (SELECT value FROM json_each({ids})) AND {AccessSql.Series(access, p)}");
         p.ApplyTo(command);
         return SeriesSql.ReadAll(session, command);
     }
@@ -240,7 +240,8 @@ public sealed class SeriesRepository(Database database)
         }
         else
         {
-            using var command = session.NewCommand($"SELECT {SeriesSql.Columns} {from} WHERE {where} ORDER BY {string.Join(", ", orderBy)}{limit}");
+            var coverUser = p.Add(userId);
+            using var command = session.NewCommand($"SELECT {SeriesSql.Columns}{SeriesSql.CoverColumn(coverUser)} {from} WHERE {where} ORDER BY {string.Join(", ", orderBy)}{limit}");
             p.ApplyTo(command);
             content = SeriesSql.ReadAll(session, command);
         }

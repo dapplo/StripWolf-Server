@@ -40,10 +40,59 @@ public sealed class PageService(
     /// <summary>Komga's cache header for book content: always revalidate (with ETag/Last-Modified)</summary>
     public const string CacheControl = "private, max-age=0, must-revalidate";
 
+    /// <summary>StripWolf: a versioned URL (<c>?v=</c> the current version) never changes its content, the browser keeps it a year</summary>
+    public const string ImmutableCacheControl = "private, max-age=31536000, immutable";
+
+    /// <summary>
+    /// The version of a book's pages for <c>?v=</c> of page and page thumbnail URLs: the book's lastModified (Unix seconds, as the
+    /// BookDto has it; a scan that sees a changed or moved file and every analysis set it) and its file size, in hex as
+    /// <c>{seconds}-{size}</c>. A client builds it from the BookDto (<c>lastModified</c>, <c>sizeBytes</c>).
+    /// </summary>
+    public static string PageVersion(BookFileInfo info) =>
+        new DateTimeOffset(DateTime.SpecifyKind(info.LastModified, DateTimeKind.Utc)).ToUnixTimeSeconds().ToString("x", CultureInfo.InvariantCulture)
+        + "-" + info.FileSize.ToString("x", CultureInfo.InvariantCulture);
+
+    /// <summary>Immutable when the request's <c>?v=</c> is the book's current <see cref="PageVersion"/>, else Komga's revalidation</summary>
+    private static string PageCacheControl(HttpContext context, BookFileInfo info) =>
+        context.Request.Query["v"] is [{ Length: > 0 } version] && version == PageVersion(info) ? ImmutableCacheControl : CacheControl;
+
     private static readonly HashSet<string> BrowserTypes = new(StringComparer.OrdinalIgnoreCase)
     {
         "image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "image/bmp", "image/svg+xml",
     };
+
+    /// <summary>
+    /// The page (1-based) of an accessible, READY book, or the error answer (404 as <see cref="ResolveAsync"/> or when the book is not
+    /// READY, 400 for a page number that does not exist, as Komga) without throwing: the browser asks for pages and page
+    /// thumbnails of books that are not analyzed yet routinely
+    /// </summary>
+    public async Task<(ReadableBook? Book, BookPageInfo? Page, IResult? Error)> FindPageAsync(string bookId, int number, LibraryAccess access, CancellationToken cancellationToken)
+    {
+        var info = await books.GetFileInfoAsync(bookId, access, cancellationToken);
+        if (info is null || await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken) is not { } library)
+        {
+            return (null, null, ApiErrorResult.NotFound());
+        }
+        if (info.MediaStatus != "READY")
+        {
+            return (null, null, ApiErrorResult.NotFound("Book analysis failed"));
+        }
+        var path = LibraryRoots.ResolveBookPath(info.Url, library.Root);
+        if (path is null || !File.Exists(path))
+        {
+            return (null, null, ApiErrorResult.NotFound("File not found, it may have moved"));
+        }
+        var pages = await books.GetPageInfosAsync(info.Id, access, cancellationToken);
+        if (pages is null)
+        {
+            return (null, null, ApiErrorResult.NotFound());
+        }
+        if (number < 1 || number > pages.Count)
+        {
+            return (null, null, new ApiErrorResult(StatusCodes.Status400BadRequest, "Page number does not exist"));
+        }
+        return (new ReadableBook(info, path), pages[number - 1], null);
+    }
 
     /// <summary>The accessible book and its file path re-checked against the library root (404 otherwise)</summary>
     public async Task<ReadableBook> ResolveAsync(string bookId, LibraryAccess access, CancellationToken cancellationToken)
@@ -56,21 +105,6 @@ public sealed class PageService(
             throw ApiException.NotFound("File not found, it may have moved");
         }
         return new ReadableBook(info, path);
-    }
-
-    /// <summary>The stored page (1-based) of a READY book; 404 when not analyzed, 400 when the number does not exist (as Komga)</summary>
-    public async Task<BookPageInfo> GetPageAsync(BookFileInfo info, int number, LibraryAccess access, CancellationToken cancellationToken)
-    {
-        if (info.MediaStatus != "READY")
-        {
-            throw ApiException.NotFound("Book analysis failed");
-        }
-        var pages = await books.GetPageInfosAsync(info.Id, access, cancellationToken) ?? throw ApiException.NotFound();
-        if (number < 1 || number > pages.Count)
-        {
-            throw ApiException.BadRequest("Page number does not exist");
-        }
-        return pages[number - 1];
     }
 
     /// <summary>Writes a page (raw or converted) with ETag/Last-Modified handling</summary>
@@ -102,7 +136,7 @@ public sealed class PageService(
         }
 
         var etag = ETag(book.Info, page.Number, target?.ToString() ?? "raw");
-        if (NotModified(context, etag, book.Info.FileLastModified))
+        if (NotModified(context, etag, book.Info))
         {
             return;
         }
@@ -167,7 +201,7 @@ public sealed class PageService(
     private async Task WritePdfPageAsync(HttpContext context, ReadableBook book, BookPageInfo page, bool png)
     {
         var etag = ETag(book.Info, page.Number, pdfPages.Variant + (png ? "png" : ""));
-        if (NotModified(context, etag, book.Info.FileLastModified))
+        if (NotModified(context, etag, book.Info))
         {
             return;
         }
@@ -227,7 +261,7 @@ public sealed class PageService(
     public async Task WritePageThumbnailAsync(HttpContext context, ReadableBook book, BookPageInfo page)
     {
         var etag = ETag(book.Info, page.Number, "thumbnail");
-        if (NotModified(context, etag, book.Info.FileLastModified))
+        if (NotModified(context, etag, book.Info))
         {
             return;
         }
@@ -266,8 +300,9 @@ public sealed class PageService(
     }
 
     /// <summary>Answers 304 when <c>If-None-Match</c> (or, without it, <c>If-Modified-Since</c>) matches</summary>
-    public static bool NotModified(HttpContext context, string etag, DateTime lastModified)
+    public static bool NotModified(HttpContext context, string etag, BookFileInfo info)
     {
+        var lastModified = info.FileLastModified;
         var request = context.Request;
         var headers = request.GetTypedHeaders();
         var notModified = false;
@@ -286,7 +321,7 @@ public sealed class PageService(
         var response = context.Response;
         response.StatusCode = StatusCodes.Status304NotModified;
         response.Headers.ETag = etag;
-        response.Headers.CacheControl = CacheControl;
+        response.Headers.CacheControl = PageCacheControl(context, info);
         response.GetTypedHeaders().LastModified = TruncateToSeconds(lastModified);
         return true;
     }
@@ -302,7 +337,7 @@ public sealed class PageService(
         var response = context.Response;
         response.ContentType = mediaType;
         response.Headers.ETag = etag;
-        response.Headers.CacheControl = CacheControl;
+        response.Headers.CacheControl = PageCacheControl(context, book.Info);
         response.GetTypedHeaders().LastModified = TruncateToSeconds(book.Info.FileLastModified);
         var extension = mediaType.StartsWith("image/", StringComparison.Ordinal) ? "." + mediaType["image/".Length..].Replace("svg+xml", "svg", StringComparison.Ordinal) : "";
         var disposition = new ContentDispositionHeaderValue("inline");
@@ -311,6 +346,14 @@ public sealed class PageService(
         // Page bytes are untrusted content: never let them run as a document (as Komga)
         response.Headers.ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
     }
+
+    /// <summary>
+    /// The bytes of a page of an archive or comic EPUB in a pooled buffer (positioned at the start; the caller disposes it), for
+    /// background work (barcodes); a solid archive's page comes from its converted CBZ when there is one. 404 <see cref="ApiException"/>
+    /// when it cannot be read.
+    /// </summary>
+    public Task<PooledBufferStream> ReadPageAsync(ReadableBook book, BookPageInfo page, CancellationToken cancellationToken) =>
+        ReadEntryAsync(book, page, cancellationToken);
 
     /// <summary>The page's bytes in a pooled buffer (positioned at the start; the caller disposes it)</summary>
     private async Task<PooledBufferStream> ReadEntryAsync(ReadableBook book, BookPageInfo page, CancellationToken cancellationToken)

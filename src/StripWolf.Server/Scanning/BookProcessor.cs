@@ -18,7 +18,8 @@ namespace StripWolf.Server.Scanning;
 
 /// <summary>Outcome of processing one book: whether it is readable and what its ComicInfo says about the series</summary>
 /// <param name="Problem">The analysis ended in ERROR or UNSUPPORTED (not a text EPUB, which is download-only by design)</param>
-public sealed record BookProcessResult(bool Ready, SeriesPatch? SeriesPatch, bool Problem = false);
+/// <param name="Ignored">The book is out of the catalogue now (a text book, or ignored by an admin; docs/architecture.md, "Text books and the ignored files list")</param>
+public sealed record BookProcessResult(bool Ready, SeriesPatch? SeriesPatch, bool Problem = false, bool Ignored = false);
 
 /// <summary>
 /// The per-book steps of a scan: analyze the file (Core's <see cref="BookAnalyzer"/>), store media and pages, apply ComicInfo
@@ -53,12 +54,30 @@ public sealed class BookProcessor(
         }
         else
         {
-            if (hash)
+            // a hang guard: a stalled share must not keep the book (and every book after it) from being analyzed
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            if (options.AnalysisTimeoutMinutes > 0)
             {
-                await HashAsync(book, path, cancellationToken);
+                limit.CancelAfter(TimeSpan.FromMinutes(options.AnalysisTimeoutMinutes));
             }
-            var analysisOptions = new BookAnalysisOptions { AnalyzeDimensions = library.AnalyzeDimensions, Pdf = pdf };
-            analysis = await background.Run(() => BookAnalyzer.Analyze(path, analysisOptions, cancellationToken), cancellationToken);
+            try
+            {
+                if (hash)
+                {
+                    await HashAsync(book, path, limit.Token);
+                }
+                var analysisOptions = new BookAnalysisOptions { AnalyzeDimensions = library.AnalyzeDimensions, Pdf = pdf };
+                analysis = await background.Run(() => BookAnalyzer.Analyze(path, analysisOptions, limit.Token), limit.Token);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                analysis = new BookAnalysis
+                {
+                    Status = MediaStatus.Error,
+                    Comment = MediaComments.UnknownError,
+                    Detail = $"The analysis took longer than {options.AnalysisTimeoutMinutes} minutes",
+                };
+            }
         }
 
         if (analysis.Status != MediaStatus.Ready)
@@ -79,7 +98,7 @@ public sealed class BookProcessor(
                 outline.TryAdd(entry.PageIndex, entry.Title);
             }
         }
-        await scans.SaveAnalysisAsync(book.Id, new MediaAnalysis(
+        var saved = await scans.SaveAnalysisAsync(book.Id, new MediaAnalysis(
             analysis.Status.ToKomgaName(),
             analysis.MediaType ?? "",
             analysis.Comment ?? "",
@@ -133,7 +152,21 @@ public sealed class BookProcessor(
         {
             queue.Enqueue(new ConvertLibraryTask(library.Id));
         }
-        return new BookProcessResult(ready, seriesPatch, analysis.Status != MediaStatus.Ready && analysis.ContentKind != BookContentKind.Text);
+        return new BookProcessResult(ready, seriesPatch, analysis.Status != MediaStatus.Ready && analysis.ContentKind != BookContentKind.Text,
+            saved?.IgnoredReason is not null);
+    }
+
+    /// <summary>
+    /// Records that processing a book failed with an unexpected exception: its media becomes ERROR (Komga's ERR_1005) with the
+    /// exception's type and message as detail, unless the analysis was stored already (then the stored result stays). A book is
+    /// never left UNKNOWN by a failure, so scans do not retry it forever or stop at it.
+    /// </summary>
+    public async Task<BookProcessResult> RecordFailureAsync(BookFileInfo book, Exception exception, CancellationToken cancellationToken)
+    {
+        logger.LogError(exception, "Analyzing book {BookId} ({Name}) failed", book.Id, book.Name);
+        var saved = await scans.SaveAnalysisAsync(book.Id, new MediaAnalysis(MediaStatus.Error.ToKomgaName(), "", MediaComments.UnknownError, []),
+            cancellationToken, onlyIfPending: true);
+        return new BookProcessResult(false, null, Problem: true, Ignored: saved?.IgnoredReason is not null);
     }
 
     /// <summary>Applies a book's ComicInfo (book metadata and read lists, per the library's import flags)</summary>

@@ -65,6 +65,9 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
             case AnalyzeLibraryTask analyze:
                 await scanner.AnalyzeAsync(analyze.LibraryId, cancellationToken);
                 break;
+            case AnalyzePendingTask pending:
+                await scanner.AnalyzePendingAsync(pending.LibraryId, cancellationToken);
+                break;
             case RefreshMetadataTask refresh:
                 await scanner.RefreshMetadataAsync(refresh.LibraryId, cancellationToken);
                 break;
@@ -83,6 +86,10 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
             case ConvertLibraryTask convert:
                 // resolved here: the conversion service depends on the scanner, which depends on the task queue
                 await services.GetRequiredService<Conversion.ConversionService>().QueueLibraryAsync(convert.LibraryId, cancellationToken);
+                break;
+            case ReadBarcodesTask barcodes:
+                // resolved here, like the conversion service (it depends on it)
+                await services.GetRequiredService<Barcodes.BarcodeService>().RunAsync(barcodes.LibraryId, cancellationToken);
                 break;
             case MaintenanceTask:
                 await services.GetRequiredService<Conversion.ConversionService>().PruneAheadOfTimeAsync(cancellationToken);
@@ -123,10 +130,20 @@ public sealed class Scheduler(
                 {
                     queue.Enqueue(new ScanLibraryTask(library.Id));
                 }
+                else
+                {
+                    // books a scan registered but could not analyze before the server stopped (a scan analyzes them anyway)
+                    queue.Enqueue(new AnalyzePendingTask(library.Id));
+                }
                 if (options.ConvertOnScan || library.ConvertToCbz)
                 {
                     // resume the conversions a restart interrupted (books converted already are skipped); low priority, after the scans
                     queue.Enqueue(new ConvertLibraryTask(library.Id));
+                }
+                if (library.ImportBarcodeIsbn)
+                {
+                    // books whose barcode was not read yet (the lowest priority: after the scans and conversions)
+                    queue.Enqueue(new ReadBarcodesTask(library.Id));
                 }
             }
 

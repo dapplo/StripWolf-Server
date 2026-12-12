@@ -1,0 +1,162 @@
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
+using SixLabors.ImageSharp.Processing;
+using StripWolf.Server.Core.Barcodes;
+using StripWolf.Server.Core.Images;
+using StripWolf.Server.Core.Metadata;
+using StripWolf.Server.Data.Sql;
+using StripWolf.Server.Tests.Shared;
+
+namespace StripWolf.Server.Tests.Core;
+
+/// <summary>The back cover barcode reader on synthetic pages (tests/Shared/TestBarcodes.cs), and the ISBN rules</summary>
+public class BarcodeTests
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private static readonly string Isbn13 = TestBarcodes.WithCheckDigit("978355171234");
+
+    private static async Task<BarcodeResult?> FindAsync(byte[] page)
+    {
+        using var images = new ImageService();
+        return await images.ReadLuminanceAsync(new MemoryStream(page), BackCoverBarcode.MinLongEdge, BackCoverBarcode.Find, Token);
+    }
+
+    [Theory]
+    [InlineData(TestBarcodes.Position.BottomRight, 0f)]
+    [InlineData(TestBarcodes.Position.BottomLeft, 2.5f)]
+    [InlineData(TestBarcodes.Position.TopLeft, -2f)]
+    [InlineData(TestBarcodes.Position.Middle, 180f)]
+    [InlineData(TestBarcodes.Position.BottomCenter, 90f)]
+    [InlineData(TestBarcodes.Position.TopLeft, -90f)]
+    public async Task Finds_an_isbn_barcode_anywhere_on_the_page(TestBarcodes.Position position, float degrees)
+    {
+        var result = await FindAsync(TestBarcodes.BackCover(Isbn13, 1600, 2400, moduleWidth: 4, position, degrees));
+
+        Assert.NotNull(result);
+        Assert.Equal(Isbn13, result.Code);
+        Assert.Equal(Isbn13, result.Isbn);
+    }
+
+    [Fact]
+    public async Task Finds_a_barcode_on_a_noisy_jpeg_at_300_and_600_dpi()
+    {
+        // 2480 × 3508 (A4 at 300 dpi) is searched at full size: halving would leave 2 px modules, too few once their edges fall
+        // between pixels; 4960 × 7016 (600 dpi) is halved and keeps 4 px
+        Assert.Equal(Isbn13, (await FindAsync(TestBarcodes.BackCover(Isbn13, 2480, 3508, moduleWidth: 4, quality: 60, noise: 20, seed: 7)))?.Isbn);
+        Assert.Equal(Isbn13, (await FindAsync(TestBarcodes.BackCover(Isbn13, 4960, 7016, moduleWidth: 8, quality: 70, noise: 10, seed: 3)))?.Isbn);
+    }
+
+    [Fact]
+    public async Task Another_gtin_is_read_but_is_not_an_isbn()
+    {
+        var ean = TestBarcodes.WithCheckDigit("400638133393");
+
+        var result = await FindAsync(TestBarcodes.BackCover(ean));
+
+        Assert.NotNull(result);
+        Assert.Equal(ean, result.Code);
+        Assert.Null(result.Isbn);
+    }
+
+    [Fact]
+    public async Task A_barcode_with_a_wrong_check_digit_is_rejected()
+    {
+        var wrong = Isbn13[..12] + (char)('0' + (Isbn13[12] - '0' + 1) % 10);
+
+        Assert.Null(await FindAsync(TestBarcodes.BackCover(wrong)));
+    }
+
+    [Fact]
+    public async Task A_page_without_a_barcode_has_none()
+    {
+        Assert.Null(await FindAsync(TestBarcodes.BackCover(null, noise: 24)));
+        Assert.Null(await FindAsync(CoreTestFiles.Png(800, 1200)));
+    }
+
+    [Fact]
+    public void Searching_a_page_does_not_copy_it()
+    {
+        // a page without a barcode takes every pass, the turned one included; the page is 6 MB, so a copy (on the large object
+        // heap, once per book) would show
+        const int width = 1988, height = 3056;
+        var page = new byte[width * height];
+        for (var i = 0; i < page.Length; i++)
+        {
+            page[i] = (byte)(i % width * 255 / width);
+        }
+        BackCoverBarcode.Find(new LuminanceImage(page, width, height));
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Assert.Null(BackCoverBarcode.Find(new LuminanceImage(page, width, height)));
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.True(allocated < page.Length / 4, $"{allocated} bytes allocated for a page of {page.Length}");
+    }
+
+    [Fact]
+    public void Rendered_bgr_pixels_are_searched_too()
+    {
+        using var page = Image.Load<Bgr24>(TestBarcodes.BackCover(Isbn13, 1000, 1500, moduleWidth: 3));
+        var pixels = new byte[page.Width * page.Height * 3];
+        page.CopyPixelDataTo(pixels);
+
+        Assert.Equal(Isbn13, BackCoverBarcode.FindInPixels(pixels, page.Width, page.Height, 3)?.Isbn);
+        Assert.Null(BackCoverBarcode.FindInPixels(pixels.AsSpan(0, 100), page.Width, page.Height, 3));
+    }
+
+    [Fact]
+    public async Task Luminance_is_reduced_by_halves_while_the_long_edge_stays_long_enough()
+    {
+        using var images = new ImageService();
+        var size = await images.ReadLuminanceAsync(new MemoryStream(CoreTestFiles.Jpeg(1600, 3200)), 1400, image => (image.Width, image.Height), Token);
+        // the JPEG with the scaled IDCT
+        Assert.Equal((800, 1600), size);
+        size = await images.ReadLuminanceAsync(new MemoryStream(CoreTestFiles.Png(1000, 2000)), 1400, image => (image.Width, image.Height), Token);
+        Assert.Equal((1000, 2000), size);
+        size = await images.ReadLuminanceAsync(new MemoryStream(CoreTestFiles.Png(3000, 6000)), 1400, image => (image.Width, image.Height), Token);
+        Assert.Equal((750, 1500), size);
+
+        Assert.Equal(1, ImageService.HalvingDivisor(3508, BackCoverBarcode.MinLongEdge));
+        Assert.Equal(2, ImageService.HalvingDivisor(7016, BackCoverBarcode.MinLongEdge));
+        Assert.Equal(8, ImageService.HalvingDivisor(100_000, BackCoverBarcode.MinLongEdge));
+    }
+
+    [Theory]
+    [InlineData("0-306-40615-2", "9780306406157")]
+    [InlineData("0306406152", "9780306406157")]
+    [InlineData("0-306-40615-3", null)]
+    [InlineData("9780306406157", "9780306406157")]
+    [InlineData("4006381333931", null)] // a GTIN, not an ISBN
+    [InlineData("", null)]
+    public void Isbns_are_normalized_to_isbn_13(string input, string? expected)
+    {
+        Assert.Equal(expected, Isbn.Normalize(input));
+    }
+
+    [Fact]
+    public void Ean_13_check_digits()
+    {
+        Assert.True(Isbn.IsValidEan13("4006381333931"));
+        Assert.False(Isbn.IsValidEan13("4006381333932"));
+        Assert.True(Isbn.IsIsbn13("9780306406157"));
+        Assert.False(Isbn.IsIsbn13("4006381333931"));
+        Assert.Equal(Isbn.Ean13CheckDigit("978030640615"), TestBarcodes.CheckDigit("978030640615"));
+    }
+
+    [Theory]
+    [InlineData("978-0-306-40615-7", "9780306406157")]
+    [InlineData("0-306-40615-2", "9780306406157")]
+    [InlineData("0 306 40615 2", "9780306406157")]
+    [InlineData("9780306406157", null)] // one term already
+    [InlineData("0-306-40615-3", null)]
+    [InlineData("spider-man 2", null)]
+    public void A_typed_isbn_becomes_one_search_term(string text, string? term)
+    {
+        Assert.Equal(term, FullText.IsbnTerm(text));
+        if (term is not null)
+        {
+            Assert.Equal($"\"{term}\"*", FullText.ToMatchQuery(text));
+        }
+    }
+}

@@ -80,7 +80,7 @@ public class StripWolfApiTests(ScannedServer server) : IClassFixture<ScannedServ
         Assert.Equal("StripWolf", capabilities["server"]!.GetValue<string>());
         Assert.Equal(1, capabilities["api"]!.GetValue<int>());
         Assert.Null(capabilities["publicUrl"]);
-        Assert.Equal(["sync", "librarySeries", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing"], capabilities["features"]!.AsArray().Select(f => f!.GetValue<string>()));
+        Assert.Equal(["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn"], capabilities["features"]!.AsArray().Select(f => f!.GetValue<string>()));
         // The reader has no UPLOAD role: no library to upload to
         Assert.Empty(capabilities["uploads"]!["libraryIds"]!.AsArray());
         Assert.Equal(8 * 1024 * 1024, capabilities["uploads"]!["chunkBytes"]!.GetValue<int>());
@@ -243,6 +243,48 @@ public class StripWolfApiTests(ScannedServer server) : IClassFixture<ScannedServ
         using var readerOther = await reader.GetAsync($"/api/stripwolf/v1/libraries/{server.OtherLibraryId}/series", Ct);
         using var adminOther = await admin.GetAsync($"/api/stripwolf/v1/libraries/{server.OtherLibraryId}/series", Ct);
         Assert.NotEqual(readerOther.Headers.ETag, adminOther.Headers.ETag);
+    }
+
+    [Fact]
+    public async Task Series_book_rows_match_the_komga_list()
+    {
+        using var admin = server.Admin();
+        var alpha = (await server.SeriesAsync("Alpha Saga"))["id"]!.GetValue<string>();
+        var komga = await server.BooksOfAsync(alpha);
+        var first = komga[0]!["id"]!.GetValue<string>();
+        using (var progress = await admin.PatchAsJsonAsync($"/api/v1/books/{first}/read-progress", new { page = 2, completed = false }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, progress.StatusCode);
+        }
+        komga = await server.BooksOfAsync(alpha);
+
+        var list = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/series/{alpha}/books", Ct));
+        Assert.Equal(alpha, list["seriesId"]!.GetValue<string>());
+        var rows = list["books"]!.AsArray();
+        // the same books in the same order as GET /api/v1/series/{id}/books, with the fields the series page shows
+        Assert.Equal(komga.Select(b => b!["id"]!.GetValue<string>()), rows.Select(r => r!["id"]!.GetValue<string>()));
+        foreach (var (row, book) in rows.Zip(komga))
+        {
+            Assert.Equal(book!["metadata"]!["number"]!.GetValue<string>(), row!["number"]!.GetValue<string>());
+            Assert.Equal(book["metadata"]!["numberSort"]!.GetValue<float>(), row["numberSort"]!.GetValue<float>());
+            Assert.Equal(book["metadata"]!["title"]!.GetValue<string>(), row["title"]!.GetValue<string>());
+            Assert.Equal(book["metadata"]!["releaseDate"]?.GetValue<string>(), row["releaseDate"]?.GetValue<string>());
+            Assert.Equal(book["media"]!["pagesCount"]!.GetValue<int>(), row["pages"]!.GetValue<int>());
+            Assert.Equal(book["media"]!["status"]!.GetValue<string>(), row["mediaStatus"]!.GetValue<string>());
+            Assert.Equal(book["deleted"]!.GetValue<bool>(), row["deleted"]!.GetValue<bool>());
+            Assert.Equal(book["readProgress"]?["page"]?.GetValue<int>(), row["readPage"]?.GetValue<int>());
+            Assert.Equal(book["readProgress"]?["completed"]?.GetValue<bool>() ?? false, row["completed"]!.GetValue<bool>());
+            var cover = (await admin.GetAsync($"/api/v1/books/{row["id"]}/thumbnail", Ct)).Headers.ETag!.Tag;
+            Assert.Equal($"\"{row["coverETag"]}\"", cover);
+        }
+        var firstRow = rows.Single(r => r!["id"]!.GetValue<string>() == first)!;
+        Assert.Equal(2, firstRow["readPage"]!.GetValue<int>());
+        Assert.False(firstRow["completed"]!.GetValue<bool>());
+
+        // a series the caller cannot see behaves like one that does not exist
+        using var reader = server.Reader();
+        Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"/api/stripwolf/v1/series/{alpha}/books", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync("/api/stripwolf/v1/series/0000000000000/books", Ct)).StatusCode);
     }
 
     [Fact]

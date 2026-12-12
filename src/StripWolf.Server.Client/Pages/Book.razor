@@ -23,7 +23,7 @@ else
     </nav>
     <div class="detail">
         <div class="cover">
-            <img src="@Live.Cover("books", _book.Id)" alt="@Text.CoverOf(m.Title)" width="200" height="300" decoding="async" />
+            <CoverImg Src="@Live.Cover("books", _book.Id, _book.ThumbnailId)" alt="@Text.CoverOf(m.Title)" width="200" height="300" decoding="async" />
             @if (_book.ReadProgress is { Completed: false } rp && pages > 0)
             {
                 <progress max="@pages" value="@rp.Page" aria-label="@Text.ProgressText(rp.Page, pages)"></progress>
@@ -141,7 +141,7 @@ else
                 }
                 @if (m.Isbn.Length > 0)
                 {
-                    <dt>@Text.Isbn</dt><dd>@m.Isbn</dd>
+                    <dt>@Text.Isbn</dt><dd data-testid="book-isbn"><a href="@($"search?q={Esc(m.Isbn)}")">@m.Isbn</a>@if (Text.IsbnFrom(m.IsbnSource) is { Length: > 0 } from) { <span class="muted small" data-testid="book-isbn-source"> (@from)</span> }</dd>
                 }
                 @if (m.Tags.Count > 0)
                 {

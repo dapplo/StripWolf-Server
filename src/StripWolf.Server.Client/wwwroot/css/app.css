@@ -642,6 +642,11 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
     .ignored-table .detail { max-width: none; }
 }
 
+/* ---------- duplicates (administration) ---------- */
+.dup-group { margin-bottom: 14px; }
+.dup-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 1rem; margin: 0 0 8px; }
+.dup-table .file-cell > a { display: block; overflow-wrap: anywhere; }
+
 /* ---------- conversions (administration) ---------- */
 .notice { border-left: 4px solid var(--accent); background: var(--bg-raised); border-radius: var(--radius); padding: 10px 14px; margin: 0 0 16px; max-width: 75ch; }
 .notice.warn { border-left-color: var(--danger); }
@@ -690,6 +695,25 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
 @media (prefers-reduced-motion: reduce) { .scan-progress progress:indeterminate { animation: none; } }
 .scan-progress-line { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .9rem; font-variant-numeric: tabular-nums; }
 .scan-counts { font-variant-numeric: tabular-nums; }
+.scan-conversions { font-variant-numeric: tabular-nums; }
+.chip a { color: inherit; }
+
+/* library cards (administration: Manage libraries): totals as tiles, then labelled settings */
+.library-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 8px; margin: 4px 0 16px; }
+.library-stats > div { background: var(--bg-sunken); border-radius: var(--radius-sm); padding: 8px 12px; min-width: 0; }
+.library-stats dt { color: var(--text-muted); font-size: .8rem; }
+.library-stats dd { margin: 0; font-size: 1.35rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.library-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; margin: 0 0 16px; align-items: baseline; }
+.library-facts .fact { display: contents; }
+.library-facts dt { color: var(--text-muted); font-size: .875rem; }
+.library-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.library-facts dd .scan-progress { margin: 0; }
+.library-facts dd .chips { display: inline-flex; }
+@media (max-width: 600px) {
+    .library-facts { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    .library-facts dd { margin-bottom: 10px; }
+    .library-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .chip.warn { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
 .nav-item .nav-count.nav-scan { display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; }
 .nav-item .nav-count.nav-scan svg { width: 10px; height: 10px; }

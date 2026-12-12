@@ -41,6 +41,22 @@ public sealed class LibraryWatchingTests
     }
 
     [Fact]
+    public void A_path_that_settles_just_after_the_timer_checked_is_due_at_once_not_after_the_max_wait()
+    {
+        // the timer fires a moment before the settle deadline by the wall clock: nothing is ready yet, but by the time the next
+        // deadline is computed the path has settled; it must be handed over now, not after an hour
+        var clock = new Clock();
+        var settler = new ChangeSettler(Settle);
+        settler.Record("/lib/S/S 01.cbz", clock.Now);
+        settler.Record("/lib/S/S 1.cbz", clock.Now);
+        var checkedAt = clock.Advance(60 - 0.001);
+        Assert.Empty(settler.Take(checkedAt).Paths);
+        var now = clock.Advance(0.002);
+        Assert.Equal(now, settler.NextDue(now));
+        Assert.Equal(["/lib/S/S 01.cbz", "/lib/S/S 1.cbz"], settler.Take(now).Paths);
+    }
+
+    [Fact]
     public void Every_change_restarts_the_settle_period_of_its_path()
     {
         var clock = new Clock();

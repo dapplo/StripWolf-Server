@@ -14,6 +14,12 @@ public static class ScanKinds
 
     /// <summary>A scan of the folders the file watcher saw change (no full walk), then analysis of new and changed books</summary>
     public const string Changes = "CHANGES";
+
+    /// <summary>
+    /// Reading barcodes only (<see cref="ScanProgressDto.BarcodesTotal"/>): books left from before, when no scan of the library was
+    /// tracked since the server started; otherwise the barcodes count for the library's last scan
+    /// </summary>
+    public const string Barcodes = "BARCODES";
 }
 
 /// <summary>Phases of a tracked library task (<see cref="ScanProgressDto.Phase"/>), in this order</summary>
@@ -67,6 +73,15 @@ public static class ScanPhases
 /// <param name="EtaSeconds">Seconds until the analysis is done at the current speed; null when the total or the speed is not known</param>
 /// <param name="Throttled">True while the analysis runs one book at a time because someone reads (docs/architecture.md, "Readers before background work")</param>
 /// <param name="Workers">Books analyzed at the same time while nobody reads (StripWolf:ScanWorkers)</param>
+/// <param name="BooksIgnored">Books this task analyzed that are now out of the catalogue (text books, files an admin ignored; see the ignored files list)</param>
+/// <param name="ConversionsWaiting">Conversions to CBZ of this library queued after this task (and those still waiting from before) that wait</param>
+/// <param name="ConversionsRunning">Of those, running now (0 or 1: one conversion runs at a time)</param>
+/// <param name="ConversionsDone">Of those, converted</param>
+/// <param name="ConversionsFailed">Of those, failed (details and retry: <c>GET conversions</c>)</param>
+/// <param name="BarcodesTotal">Books whose last page is searched for an ISBN barcode after this task and its conversions (library option
+/// <c>importBarcodeIsbn</c>); null when none were</param>
+/// <param name="BarcodesDone">Of those, searched</param>
+/// <param name="BarcodesFound">Of those, the books that got an ISBN from their barcode</param>
 public sealed record ScanProgressDto(
     string LibraryId,
     string Kind,
@@ -89,14 +104,51 @@ public sealed record ScanProgressDto(
     double? BytesPerSecond,
     double? EtaSeconds,
     bool Throttled,
-    int Workers);
+    int Workers,
+    int BooksIgnored = 0,
+    int ConversionsWaiting = 0,
+    int ConversionsRunning = 0,
+    int ConversionsDone = 0,
+    int ConversionsFailed = 0,
+    int? BarcodesTotal = null,
+    int BarcodesDone = 0,
+    int BarcodesFound = 0);
 
 /// <summary><c>GET /api/stripwolf/v1/tasks/progress</c> (admins): library tasks with their progress, and the queues behind them</summary>
 /// <param name="Scans">Running scans and analyses, and the last finished one per library (libraries the admin can see), running first</param>
 /// <param name="TasksPending">Background tasks queued or running (all kinds, the number of <c>TaskQueueStatus</c>)</param>
 /// <param name="ConversionsWaiting">Conversions to CBZ waiting (details: <c>GET conversions</c>)</param>
 /// <param name="ConversionRunning">A conversion is running</param>
-public sealed record TasksProgressDto(IReadOnlyList<ScanProgressDto> Scans, int TasksPending, int ConversionsWaiting, bool ConversionRunning);
+/// <param name="Libraries">Conversion and ignored-file counts per library the admin can see (only with <c>?libraries=true</c>, else null)</param>
+public sealed record TasksProgressDto(IReadOnlyList<ScanProgressDto> Scans, int TasksPending, int ConversionsWaiting, bool ConversionRunning,
+    IReadOnlyList<LibraryCountsDto>? Libraries = null);
+
+/// <summary>
+/// Totals of one library for the admin's library list (<c>GET tasks/progress?libraries=true</c>), whether a scan runs or not: its
+/// conversions to CBZ (the queue in memory, and how many of the books the server converts have a current CBZ) and its entries on the
+/// ignored files list
+/// </summary>
+/// <param name="ConversionsWaiting">Conversions of this library's books waiting (any kind: after a scan, ahead of time, requested)</param>
+/// <param name="ConversionsRunning">Running now (0 or 1)</param>
+/// <param name="ConversionsFailed">Recent failures (the failure list of <c>GET conversions</c>, in memory, cleared by a retry or a restart)</param>
+/// <param name="Convertible">Books the server converts to CBZ with the library's options: comic PDFs and EPUBs, solid RAR/7z archives with
+/// <c>convertSolidArchives</c>, text PDFs with <c>convertTextBooks</c> (and <c>includeTextBooks</c> for the cache); not superseded by an upload</param>
+/// <param name="Converted">Of those, the books with a CBZ of their current file (a library conversion stored as a book, or a CBZ in the converted cache)</param>
+/// <param name="NotPreConverted">Books not converted ahead of time because the pinned share of the converted cache is full</param>
+/// <param name="Ignored">Files kept out of the catalogue (text books, ignored by an admin)</param>
+/// <param name="NeedsALook">Unclassified PDFs/EPUBs nobody decided about yet</param>
+/// <param name="Failed">Unreadable, encrypted and unsupported files nobody decided about yet</param>
+public sealed record LibraryCountsDto(
+    string LibraryId,
+    int ConversionsWaiting,
+    int ConversionsRunning,
+    int ConversionsFailed,
+    int Convertible,
+    int Converted,
+    int NotPreConverted,
+    int Ignored,
+    int NeedsALook,
+    int Failed);
 
 /// <summary>StripWolf's own server-sent events on Komga's stream (Komga clients ignore names they do not know)</summary>
 public static class StripWolfSseEventNames

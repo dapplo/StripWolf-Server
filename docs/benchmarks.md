@@ -27,7 +27,9 @@ Where Komga is ahead:
 
 - **Disk use of the data directory.** Komga: 57 MiB. StripWolf Server: 78 MiB without conversion (the cover thumbnails are
   files, 60 MiB, measured with the earlier 300 × 400 covers; not measured again with 300 × 300, see "Conversion and covers"), 334 MiB with it (257 MiB of converted CBZ files in the conversion cache, which is bounded at 5 GiB).
-- **Barcode ISBN search.** Komga can read an ISBN from a barcode on the pages. StripWolf Server does not have this feature.
+- **Barcode ISBN search.** Komga's runs inside its metadata refresh and looks at more pages; StripWolf Server reads only the last
+  page of books without an ISBN, after everything else (see "Barcodes" below). The numbers in this summary were measured before the
+  barcode search existed; it adds about 80 ms per book on one core in the background, after the scan and the conversions.
 
 ## What was measured
 
@@ -292,6 +294,64 @@ there are up to 3 more threads.
 
 Not measured: a NAS with spinning disks (the background threads' lower I/O priority only works with the BFQ scheduler, which this
 VM does not use), and readers on other machines over a network.
+
+## Barcodes
+
+The library option `importBarcodeIsbn` (on by default, as in Komga) reads the ISBN barcode on the last page of books without an
+ISBN (`docs/architecture.md`, "Barcodes"). Measured on 2026-12-12 on the same 4-core VM (Intel Xeon 2.1 GHz).
+
+**Detection and size.** `tests/bench/BarcodeBench` generates 200 back covers as JPEGs (quality 55 to 91) in five sizes, from
+1200 × 1800 to 3976 × 6112 (a 600 dpi A4 scan), 153 of them with an EAN-13 (bars 80 % to 100 % of the nominal width, at any of
+six places on the page, tilted up to 3 degrees or turned by 90 degrees, with noise) and 47 without. Each page is decoded to grey
+with its long edge halved while it stays at least the given size (a JPEG through the scaled IDCT, as the server does), then
+searched; one thread, decoding included:
+
+| Long edge at least | Found | Wrong code | Pages without a code, nothing found | Median ms per page | Mean | p95 |
+|---|---|---|---|---|---|---|
+| 1000 px | 144 of 153 (94.1 %) | 0 | 47 of 47 | 37.1 | 47.0 | 116.1 |
+| 1400 px | 147 of 153 (96.1 %) | 0 | 47 of 47 | 40.6 | 48.4 | 115.9 |
+| **1800 px (the default)** | **152 of 153 (99.3 %)** | **0** | **47 of 47** | **52.3** | **67.5** | **158.3** |
+| 2400 px | 152 of 153 (99.3 %) | 0 | 47 of 47 | 53.5 | 67.2 | 162.3 |
+| full size | 151 of 153 (98.7 %) | 0 | 47 of 47 | 55.3 | 85.7 | 292.7 |
+
+A 300 dpi comic page (about 2000 × 3000) has bars of 3 to 4 pixels and stays at full size; halving it to 1.5 to 2 pixels per
+bar is what loses codes below 1800 (a bar edge between two pixels turns into grey). Halving pays off for 600 dpi scans: same
+detection, a third of the time at p95. Without the three-row consensus (ZXing.Net decoding a row on its own) one page in about
+a hundred gave a wrong code with a valid check digit; with it none did.
+
+**A library.** The 108 books of a small library made by `tests/bench/genlib.py` (1988 × 3056 pages, no barcodes, so every book
+takes the slowest path: all three passes fail), through the published server: the search ran after the scan and the eight
+PDF/EPUB conversions and took 8.6 s, **80 ms per book**, one book at a time; the server's peak memory was 182 MiB. For the 3,067
+books of the summary that is about 4 minutes of one core, in the background. Komga's barcode search took 2,791 s of its 54-minute
+scan (see "Why Komga's default run is so slow").
+
+**Memory.** Measured on 2026-12-12 with `bench.py --phases first --mem --idle-minutes 5` on a generated library of 1,022 books
+(`/var/tmp/bench-lib-mid`: 1,020 readable, none with a barcode, so every book takes all three passes), the published server,
+once with the search and once with `--library-option importBarcodeIsbn=false`. RSS / private dirty in MiB; the search ran right
+after the scan and took 51 to 65 s (about 50 ms of one core per book):
+
+| Moment | Search off | Search on, before the fix | Search on, now |
+|---|---|---|---|
+| Startup, 10 s | 58.1 / 26.9 | 57.9 / 27.2 | 59.0 / 27.3 |
+| First scan done, settled 20 s (the search runs) | 105.7 / 68.4 | 196 to 214 / 159 to 176 | 117.8 / 80.1 |
+| Highest RSS while the search ran | (no search) | 215 | 118 |
+| Idle 1 min | 100.8 / 63.4 | 152.6 to 214.8 / 115 to 178 | 116.0 / 78.3 |
+| Idle 2 min | 64.9 / 27.5 (trimmed) | 146.8 to 208.9 / 109 to 172 | 111.9 / 74.2 |
+| Idle 5 min | 65.0 / 27.6 | 64.7 / 27.1 | 65.9 / 28.2 |
+
+Before the fix the GC heap grew to 150 MiB during the search: turning the page by 90 degrees for the third pass copied it
+(6 MB, a new array on the large object heap for every book), and the grey copy of each page came from the shared array pool,
+which keeps one 8 MiB array per thread that used it (the background threads take turns). Both are gone: the turned pass reads
+the page's columns in place, and the grey buffer is one per image service, reused from book to book and dropped with
+ImageSharp's pool when idle. The search now allocates about 0.4 MB per page instead of 2.4 to 6.6 MB (`BarcodeBench`, last
+column) and adds about 12 MiB while it runs. The idle trimmer always gave the memory back, but only a minute after the search
+ended (it counts as background work), so with a search of a minute or more the idle values stayed high for 2 to 3 minutes after
+the scan; now they are only 12 MiB above the run without the search in that time, and the same once trimmed. Detection and
+speed are unchanged (`BarcodeBench`, 200 pages at 1800 px: 152 of 153 found, no wrong code, median 40.8 ms per page instead of
+44.0 ms in the same session).
+
+Run it: `dotnet run -c Release --project tests/bench/BarcodeBench -- 200 1000,1400,1800,2400,0` (`SHOW_MISSES=1` lists the pages
+not found).
 
 ## Limits of this comparison
 

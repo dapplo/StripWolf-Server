@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using StripWolf.Server.Contracts.Json;
 using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Data.Sql;
 
 namespace StripWolf.Server.Data.Repositories;
@@ -207,6 +208,113 @@ public sealed class LibraryRepository(Database database)
             files.Add(reader.GetString(0));
         }
         return files;
+    }
+
+    /// <summary>
+    /// <c>GET /api/stripwolf/v1/libraries/stats</c>: totals of every library <paramref name="access"/> can see, sorted by name, counted
+    /// over what the caller sees (the books and series of the Komga lists) with the read state of <paramref name="userId"/>. Two grouped
+    /// queries (books with their media and the caller's progress, series); no file is touched. <paramref name="withDiskSize"/> (admins)
+    /// adds the size of every known file of the library, hidden ones included.
+    /// </summary>
+    public Task<List<LibraryStatsDto>> StatsAsync(string userId, LibraryAccess access, bool withDiskSize, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            using var command = StatsCommand(session, userId, access);
+            var books = new Dictionary<string, (int Books, long Pages, long Size, int Read, int InProgress, int NotAnalyzed, int Errors, int Trash, long Disk)>(StringComparer.Ordinal);
+            var isbns = new Dictionary<string, (int ComicInfo, int Barcode, int User, int Without)>(StringComparer.Ordinal);
+            using (var reader = command.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    var b = books.GetValueOrDefault(reader.GetString(0));
+                    bool listed = reader.Bool(1), live = reader.Bool(2);
+                    var count = reader.Int(3);
+                    if (live)
+                    {
+                        b.Disk += reader.Long(5);
+                    }
+                    if (listed && live)
+                    {
+                        b = (b.Books + count, b.Pages + reader.Long(4), b.Size + reader.Long(5), b.Read + reader.Int(6), b.InProgress + reader.Int(7),
+                            b.NotAnalyzed + reader.Int(8), b.Errors + reader.Int(9), b.Trash, b.Disk);
+                        var i = isbns.GetValueOrDefault(reader.GetString(0));
+                        isbns[reader.GetString(0)] = (i.ComicInfo + reader.Int(10), i.Barcode + reader.Int(11), i.User + reader.Int(12), i.Without + reader.Int(13));
+                    }
+                    else if (listed)
+                    {
+                        b.Trash += count;
+                    }
+                    books[reader.GetString(0)] = b;
+                }
+            }
+            var p = new SqlParams();
+            using var seriesCommand = session.NewCommand($"""
+                SELECT s.library_id, COUNT(*) FROM series s JOIN series_metadata sm ON sm.series_id = s.id
+                WHERE s.deleted_date IS NULL AND {AccessSql.Series(access, p)}
+                GROUP BY s.library_id
+                """);
+            p.ApplyTo(seriesCommand);
+            var series = new Dictionary<string, int>(StringComparer.Ordinal);
+            using (var reader = seriesCommand.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    series[reader.GetString(0)] = reader.Int(1);
+                }
+            }
+            var list = new List<LibraryStatsDto>();
+            var libraries = session.Command("SELECT id, last_scan_date FROM library ORDER BY name COLLATE NOCASE, id");
+            using (var reader = libraries.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    var id = reader.GetString(0);
+                    if (!access.CanSeeLibrary(id))
+                    {
+                        continue;
+                    }
+                    var b = books.GetValueOrDefault(id);
+                    var i = isbns.GetValueOrDefault(id);
+                    list.Add(new LibraryStatsDto(id, series.GetValueOrDefault(id), b.Books, b.Pages, b.Size, b.Read, b.InProgress,
+                        b.Books - b.Read - b.InProgress, b.NotAnalyzed, b.Errors, b.Trash, withDiskSize ? b.Disk : null, reader.TimeOrNull(1),
+                        i.ComicInfo, i.Barcode, i.User, i.Without));
+                }
+            }
+            return list;
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// The book totals of <see cref="StatsAsync"/>, up to four rows per library with books (internal for the query plan test: one
+    /// pass over <c>book</c>, the rest by key). A book counts when the caller sees it (<c>listed</c>) and it is not in the trash
+    /// (<c>live</c>); the size on disk counts every live book.
+    /// </summary>
+    internal static SqliteCommand StatsCommand(DbSession session, string userId, LibraryAccess access)
+    {
+        var p = new SqlParams();
+        var user = p.Add(userId);
+        var listed = $"{AccessSql.Books(access, p)} AND {SupersedeSql.ListedFor(access, p)}";
+        var libraries = access.LibraryIds is { } ids ? AccessSql.Predicate(LibraryAccess.Only(ids), p, "b.library_id", "b.series_id", "sm") : "1";
+        // the visibility test runs once per book in the materialized rows (inlined, SQLite would repeat it in every sum)
+        var command = session.NewCommand($"""
+            WITH x AS MATERIALIZED (
+                SELECT b.library_id, ({listed}) AS listed, b.deleted_date IS NULL AS live, md.page_count, b.file_size, r.completed, md.status,
+                    CASE WHEN bm.isbn = '' THEN '' ELSE bm.isbn_source END AS isbn_source
+                FROM book b
+                JOIN media md ON md.book_id = b.id
+                JOIN book_metadata bm ON bm.book_id = b.id
+                JOIN series_metadata sm ON sm.series_id = b.series_id
+                LEFT JOIN read_progress r ON r.book_id = b.id AND r.user_id = {user}
+                WHERE {libraries})
+            SELECT library_id, listed, live, COUNT(*), SUM(page_count), SUM(file_size), SUM(completed = 1), SUM(completed = 0),
+                SUM(status IN ('UNKNOWN', 'OUTDATED')), SUM(status IN ('ERROR', 'UNSUPPORTED')),
+                SUM(isbn_source = 'COMICINFO'), SUM(isbn_source = 'BARCODE'), SUM(isbn_source NOT IN ('', 'COMICINFO', 'BARCODE')), SUM(isbn_source = '')
+            FROM x
+            GROUP BY library_id, listed, live
+            """);
+        p.ApplyTo(command);
+        return command;
     }
 
     /// <summary>Records the end of a completed scan (the "last seen" of the library's ignored files)</summary>

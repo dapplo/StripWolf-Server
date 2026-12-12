@@ -36,6 +36,9 @@ public sealed record SeriesScanResult(
     IReadOnlyList<string> BooksDeleted,
     IReadOnlyList<string>? BooksMoved = null);
 
+/// <summary>What storing an analysis left: the book's ignored reason (null: it is part of the catalogue; see IgnoreSql)</summary>
+public sealed record SavedAnalysis(string? IgnoredReason);
+
 /// <summary>Result of analyzing a book file (Core's archive reader), stored by <see cref="ScanRepository.SaveAnalysisAsync"/></summary>
 /// <param name="Status">READY, ERROR or UNSUPPORTED</param>
 /// <param name="MediaType">Detected media type, e.g. application/zip</param>

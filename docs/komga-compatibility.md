@@ -56,6 +56,20 @@ unknown properties would be:
   as before.
 - The book cover is generated from the first page typed `FrontCover` (else the first image, as Komga).
 - Full-text search of books also matches ComicInfo characters, teams, locations and story arcs.
+- `BookMetadataDto.isbnSource` (after `comicInfo`): where `isbn` came from, `COMICINFO` (ComicInfo `GTIN` or EPUB metadata),
+  `BARCODE` (read from the back cover, library option `importBarcodeIsbn`), `USER` (edited), or `null` when `isbn` is empty.
+  Read-only: `PATCH` sets it to `USER` when it changes `isbn`.
+- A search for an ISBN (`978-3-551-...`, with hyphens or spaces, or an ISBN-10) finds the book by its ISBN-13.
+
+Deliberate additions for caching (`docs/architecture.md`, "Caching of covers and pages"):
+
+- `BookDto.thumbnailId` and `SeriesDto.thumbnailId` (last fields): the id of the thumbnail `GET .../thumbnail` serves now (for a
+  series: its own poster, else the cover of the book the library's `seriesCover` picks for the caller), `null` when there is none.
+- `GET .../thumbnail?v={thumbnailId}` (books, series, and `.../thumbnails/{tid}?v={tid}`): when `v` is the thumbnail's current id the
+  answer carries `Cache-Control: private, max-age=31536000, immutable` instead of Komga's `private, max-age=0, must-revalidate`.
+- `GET /api/v1/books/{id}/pages/{n}?v={version}` and `.../pages/{n}/thumbnail?v={version}`: the same for pages, with the version
+  `{lastModified}-{sizeBytes}` of the book (`lastModified` in Unix seconds, both in lower-case hex, from the `BookDto`).
+- Any other `v` (or none, as Komga clients send) is ignored: the answer is revalidated as in Komga (strong ETag, 304).
 
 Deliberate additions for PDF and EPUB (`docs/stripwolf-api.md`, "CBZ from PDF and EPUB"):
 
@@ -109,7 +123,7 @@ read them; the browser's library editor offers only the ones that do something.
 | `importEpubBook`, `importEpubSeries` | implemented | OPF metadata, applied like ComicInfo |
 | `importLocalArtwork` | implemented | `SIDECAR` thumbnails, see "Deliberate deviations" and `docs/architecture.md`, "Local artwork" |
 | `importMylarSeries` | not implemented | Mylar's `series.json` is not read |
-| `importBarcodeIsbn` | not implemented | no barcode scanning of pages |
+| `importBarcodeIsbn` | implemented (default `true`, as Komga) | books without an ISBN get the EAN-13 ISBN barcode of their **last page** only (Komga may look at more pages). A ComicInfo or EPUB ISBN wins, a locked or edited ISBN is untouched; runs as the lowest-priority background task after scans and conversions, once per unchanged book; `metadata.isbnSource` = `BARCODE` (see deliberate additions); `docs/architecture.md`, "Barcodes" |
 | `scanForceModifiedTime` | implemented | a series' `fileLastModified` is the latest of its folder and its books, as Komga; the scanner compares every file's size and time anyway, so changed books are found with or without it |
 | `scanInterval`, `scanOnStartup` | implemented | `scanOnStartup` adds to the server's `StripWolf:ScanOnStartup` |
 | `scanCbx`, `scanPdf`, `scanEpub` | implemented | |
@@ -118,7 +132,7 @@ read them; the browser's library editor offers only the ones that do something.
 | `emptyTrashAfterScan` | implemented | after full scans; not after the scans of changed folders that `watchForChanges` runs (a book moved in two steps must still be in the trash) |
 | `seriesCover` | implemented | |
 | `hashFiles` | implemented | XXH128, as Komga |
-| `hashPages` | not implemented | no page hashes (Komga uses them for duplicate pages) |
+| `hashPages` | not implemented | no page hashes (Komga uses them for duplicate pages); duplicates are found by file hash and ISBN instead (`GET /api/stripwolf/v1/duplicates`) |
 | `hashKoreader` | not implemented | no KOReader sync |
 | `analyzeDimensions` | implemented | |
 | `repairExtensions` | not implemented | the server never renames files (most libraries are read-only) |
@@ -147,7 +161,7 @@ read them; the browser's library editor offers only the ones that do something.
 | `GET /api/v1/series/{id}/books` | `BookRepository.OfSeriesAsync` | done | |
 | `PATCH /api/v1/series/{id}/metadata` | `SeriesMetadataUpdateDto`, `MetadataRepository.PatchSeriesAsync` | done | admin |
 | `POST/DELETE /api/v1/series/{id}/read-progress` | `MarkSeriesReadAsync`, `MarkSeriesUnreadAsync` | done | |
-| `GET /api/v1/series/{id}/thumbnail`, `GET/POST .../thumbnails`, `GET/DELETE .../thumbnails/{tid}`, `PUT .../thumbnails/{tid}/selected` | `ThumbnailRepository` | done | generated covers fit 300 × 300 like Komga's default thumbnail size (`StripWolf:ThumbnailWidth`/`ThumbnailHeight`; Komga's size setting is not offered through `/api/v1/settings`); strong ETag, 304; uploads admin only (multipart `file`, `selected`), max `ThumbnailUploadMaxBytes` (5 MB), decoded to verify, JPEG/PNG/WebP/GIF only (else 415), stored unchanged; select/delete answer 202; generated covers and local artwork cannot be deleted (400, as Komga); local artwork (`SIDECAR`) is listed and served like the others, as a cover made at the cover box (see "Deliberate deviations") |
+| `GET /api/v1/series/{id}/thumbnail`, `GET/POST .../thumbnails`, `GET/DELETE .../thumbnails/{tid}`, `PUT .../thumbnails/{tid}/selected` | `ThumbnailRepository` | done | generated covers fit 300 × 300 like Komga's default thumbnail size (`StripWolf:ThumbnailWidth`/`ThumbnailHeight`; Komga's size setting is not offered through `/api/v1/settings`); strong ETag, 304, `Cache-Control: private, max-age=0, must-revalidate` (immutable with `?v=` the current thumbnail id, see deliberate additions); uploads admin only (multipart `file`, `selected`), max `ThumbnailUploadMaxBytes` (5 MB), decoded to verify, JPEG/PNG/WebP/GIF only (else 415), stored unchanged; select/delete answer 202; generated covers and local artwork cannot be deleted (400, as Komga); local artwork (`SIDECAR`) is listed and served like the others, as a cover made at the cover box (see "Deliberate deviations") |
 | `POST /api/v1/series/{id}/analyze`, `/metadata/refresh` | `AnalyzeSeriesTask`, `RefreshSeriesMetadataTask` | done | admin, 202 |
 | `GET /api/v1/series/{id}/collections` | `CollectionRepository.ListForSeriesAsync` | done | |
 | `GET /api/v1/books` (query filters), `POST /api/v1/books/list` | `BookRepository.SearchAsync` | done | |
@@ -155,7 +169,7 @@ read them; the browser's library editor offers only the ones that do something.
 | `GET /api/v1/books/{id}` | `BookRepository.GetAsync` | done | |
 | `GET /api/v1/books/{id}/previous`, `/next` | `SiblingInSeriesAsync` | done | |
 | `GET /api/v1/books/{id}/pages` | `PageDto`, `GetPagesAsync` | done | plus `type`, `doublePage`, `bookmark` (see deliberate additions) |
-| `GET /api/v1/books/{id}/pages/{n}`, `/thumbnail` | `GetPageInfosAsync`, `GetFileInfoAsync` | done | Core reads the archive; page thumbnails are JPEGs with a 300-pixel longest edge, as Komga's |
+| `GET /api/v1/books/{id}/pages/{n}`, `/thumbnail` | `GetPageInfosAsync`, `GetFileInfoAsync` | done | Core reads the archive; page thumbnails are JPEGs with a 300-pixel longest edge, as Komga's; `Cache-Control: private, max-age=0, must-revalidate` with a strong ETag (304), immutable with the current `?v=` (see deliberate additions) |
 | `GET /api/v1/books/{id}/file`, `GET /api/v1/books/{id}/file/{name}` | `GetFileInfoAsync` | done | streamed with Range; the trailing name is ignored (Komga's download URL with a file name) |
 | `GET /api/v1/books/{id}/thumbnail`, `GET/POST .../thumbnails`, `GET/DELETE .../thumbnails/{tid}`, `PUT .../thumbnails/{tid}/selected` | `ThumbnailRepository` | done | as for series |
 | `POST /api/v1/books/{id}/analyze`, `/metadata/refresh` | `AnalyzeSeriesTask`, `RefreshSeriesMetadataTask` | done | admin, 202 |
@@ -211,7 +225,8 @@ Deliberate differences:
 - **Limits**: 4 open streams per user and 64 in total (`StripWolf:EventStreamsPerUser`, `EventStreamsTotal`); more answer 429.
 - Each event is `event:<name>` and one `data:<json>` line, as Spring writes them.
 - **Added event `StripWolfScanProgress`** (admins who can see the library, like `TaskQueueStatus`): the progress of a library scan or
-  analysis, about once a second while it runs and once when it ends. Komga has no such event. It is safe for Komga clients
+  analysis, about once a second while it runs, once when it ends, and again when the conversions to CBZ queued after it advance
+  (its `booksIgnored` and `conversions*` counts). Komga has no such event. It is safe for Komga clients
   because every Komga event is a *named* event: an `EventSource` delivers a named event only to listeners registered for that
   name (`onmessage` gets only unnamed events, whose type is `message`), and Komga's web client registers one listener per Komga
   event name, so a name it does not know is dropped by the browser; a client that parses the stream itself sees an unknown
@@ -225,6 +240,8 @@ Deliberate differences:
 | `GET capabilities` | `CapabilitiesDto`, `StripWolfFeatures` | done |
 | `GET sync?since={cursor}&limit=`, `GET sync?continuation=` | `SyncResponseDto`, `SyncRepository.GetChangesAsync`, `GetSnapshotAsync` | done |
 | `GET libraries/{id}/series` | `LibrarySeriesListDto`, `SeriesRepository.ListLibraryRowsAsync`, `LibraryCursorAsync` | done (strong ETag, 304) |
+| `GET libraries/stats` | `LibraryStatsDto`, `LibraryRepository.StatsAsync` | done (totals per library over what the caller sees; Komga has no such endpoint, only Micrometer gauges under `/actuator/metrics`) |
+| `GET series/{id}/books` | `SeriesBookListDto`, `BookRepository.SeriesRowsAsync` | done (compact rows of `GET /api/v1/series/{id}/books`) |
 | `POST thumbnails` | `ThumbnailBatchRequestDto`, `ThumbnailRepository.GetCoversAsync` | done (binary `application/vnd.stripwolf.thumbnails`) |
 | `PUT read-progress` | `ReadProgressBatchRequestDto`, `ReadProgressRepository.ApplyBatchAsync` | done |
 | `POST uploads`, `GET`/`HEAD`/`PATCH`/`DELETE uploads/{id}`, `POST uploads/{id}/complete` | `UploadCreateDto`, `UploadSessionDto`, `UploadRepository`, host `UploadService` | done (`UPLOAD` role; `BOOK_REPLACE` too with `replacesBookId`) |
@@ -233,7 +250,7 @@ Deliberate differences:
 | `GET ignored`, `GET ignored/summary`, `POST`/`DELETE ignored/{id}/include`, `POST`/`DELETE books/{id}/ignore` | `IgnoredFileDto`, `IgnoredSummaryDto`, `IgnoredFileRepository` | done (admins) |
 | `POST pairing`, `GET`/`DELETE pairing/{id}`, `POST pairing/redeem` (anonymous) | `PairingDto`, `PairingStatusDto`, `PairingResultDto`, `PairingRepository`, host `PairingCodes`, `ShortCodeGuard` | done |
 | `GET conversions`, `POST conversions/{bookId}` | `ConversionOverviewDto`, `ConversionService.GetOverviewAsync`, `ConvertNowAsync` | done (admins) |
-| `GET tasks/progress` | `TasksProgressDto`, `ScanProgressDto`, host `ScanProgressTracker` | done (admins; also the event `StripWolfScanProgress`) |
+| `GET tasks/progress` | `TasksProgressDto`, `ScanProgressDto`, `LibraryCountsDto`, host `ScanProgressTracker` | done (admins; also the event `StripWolfScanProgress`; per scan the ignored books and the conversions queued after it, with `?libraries=true` each library's conversion and ignored-file counts) |
 | `GET books/{id}/file`, `DELETE books/{id}` | `BookFileStateDto`, `UploadRepository.GetFileStateAsync`, `DeleteBookAsync` | done |
 | `GET books/{id}/file?format=cbz`, `GET`/`POST books/{id}/conversion` | `ConversionStatusDto`, host `ConversionService` | done (the download and `POST` need `FILE_DOWNLOAD`) |
 | `POST users/me/logout-everywhere` | `UserRepository` (security stamp) | done (`docs/api-auth.md`) |

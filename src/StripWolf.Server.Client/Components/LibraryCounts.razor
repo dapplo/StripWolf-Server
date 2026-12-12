@@ -1,0 +1,40 @@
+@using StripWolf.Server.Contracts.StripWolf
+@using StripWolf.Server.Client.Logic
+
+@* A library's conversions to CBZ and ignored files, whether a scan runs or not (tasks/progress?libraries=true): rows of the
+   library card's <dl>, shown only when there is something to count *@
+@if (Counts.Convertible > 0 || Counts.ConversionsWaiting + Counts.ConversionsRunning + Counts.ConversionsFailed > 0)
+{
+    <div class="fact" data-testid="library-conversions">
+        <dt><a href="admin/conversions">@Text.LibraryConversions</a></dt>
+        <dd>
+            <ul class="chips">
+                @if (Counts.Convertible > 0)
+                {
+                    <li class="chip @(Counts.Converted == Counts.Convertible ? "tag-ok" : "")" title="@Text.LibraryConvertedHint" data-testid="library-converted">@Text.LibraryConverted(Counts.Converted, Counts.Convertible)</li>
+                }
+                @if (Counts.ConversionsRunning > 0) { <li class="chip" data-testid="library-converting">@Text.ConversionRunning</li> }
+                @if (Counts.ConversionsWaiting > 0) { <li class="chip" data-testid="library-conversions-waiting">@Text.ConversionsWaiting(Counts.ConversionsWaiting)</li> }
+                @if (Counts.ConversionsFailed > 0) { <li class="chip error-text" data-testid="library-conversions-failed"><a href="admin/conversions">@Text.ConversionsFailed(Counts.ConversionsFailed)</a></li> }
+                @if (Counts.NotPreConverted > 0) { <li class="chip warn" data-testid="library-not-pre-converted">@Text.LibraryNotPreConverted(Counts.NotPreConverted)</li> }
+            </ul>
+        </dd>
+    </div>
+}
+@if (Counts.Ignored + Counts.NeedsALook + Counts.Failed > 0)
+{
+    <div class="fact" data-testid="library-ignored">
+        <dt><a href="@ScanProgressView.IgnoredLink(Counts.LibraryId)">@Text.IgnoredFiles</a></dt>
+        <dd>
+            <ul class="chips">
+                @if (Counts.Ignored > 0) { <li class="chip" data-testid="library-ignored-count">@Text.LibraryIgnored(Counts.Ignored)</li> }
+                @if (Counts.NeedsALook > 0) { <li class="chip warn" data-testid="library-needs-a-look">@Text.LibraryNeedsALook(Counts.NeedsALook)</li> }
+                @if (Counts.Failed > 0) { <li class="chip error-text" data-testid="library-unreadable">@Text.LibraryUnreadable(Counts.Failed)</li> }
+            </ul>
+        </dd>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public LibraryCountsDto Counts { get; set; } = default!;
+}

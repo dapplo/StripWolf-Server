@@ -362,8 +362,8 @@ public sealed class ScanRepository(Database database)
         }, cancellationToken);
     }
 
-    /// <summary>Non-deleted books whose media is UNKNOWN or OUTDATED (need analysis), oldest first</summary>
-    public Task<List<string>> ListBooksToAnalyzeAsync(string? libraryId, int limit = 10_000, CancellationToken cancellationToken = default)
+    /// <summary>Non-deleted books whose media is UNKNOWN or OUTDATED (need analysis), oldest first; all of them unless <paramref name="limit"/> is given</summary>
+    public Task<List<string>> ListBooksToAnalyzeAsync(string? libraryId, int limit = int.MaxValue, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
@@ -383,8 +383,12 @@ public sealed class ScanRepository(Database database)
         }, cancellationToken);
     }
 
-    /// <summary>Stores the result of analyzing a book (media and pages); false when the book does not exist</summary>
-    public Task<bool> SaveAnalysisAsync(string bookId, MediaAnalysis analysis, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Stores the result of analyzing a book (media and pages); null when the book does not exist, or with
+    /// <paramref name="onlyIfPending"/> when its media is no longer UNKNOWN or OUTDATED (a failure recorded after the analysis was
+    /// stored must not replace it)
+    /// </summary>
+    public Task<SavedAnalysis?> SaveAnalysisAsync(string bookId, MediaAnalysis analysis, CancellationToken cancellationToken = default, bool onlyIfPending = false)
     {
         return database.WriteAsync(session =>
         {
@@ -392,13 +396,13 @@ public sealed class ScanRepository(Database database)
             var media = session.Command("""
                 UPDATE media SET status = $status, media_type = $type, page_count = $count, comment = $comment,
                     epub_divina_compatible = $divina, epub_is_kepub = $kepub, content_kind = $kind, solid = $solid, last_modified_date = $now
-                WHERE book_id = $b
+                WHERE book_id = $b AND (NOT $pending OR status IN ('UNKNOWN', 'OUTDATED'))
                 """);
-            media.P("$status", analysis.Status).P("$type", analysis.MediaType).P("$count", analysis.Pages.Count).P("$comment", analysis.Comment)
+            media.P("$pending", onlyIfPending).P("$status", analysis.Status).P("$type", analysis.MediaType).P("$count", analysis.Pages.Count).P("$comment", analysis.Comment)
                 .P("$divina", analysis.EpubDivinaCompatible).P("$kepub", analysis.EpubIsKepub).P("$kind", analysis.ContentKind).P("$solid", analysis.Solid).P("$now", now).P("$b", bookId);
             if (media.ExecuteNonQuery() == 0)
             {
-                return false;
+                return null;
             }
             var delete = session.Command("DELETE FROM media_page WHERE book_id = $b");
             delete.P("$b", bookId);
@@ -423,7 +427,9 @@ public sealed class ScanRepository(Database database)
                 // progress pages may now be out of range; counts stay valid. The series DTO does not embed media.
                 Writes.Log(session, ChangeKind.Series, seriesId);
             }
-            return true;
+            var reason = session.Command("SELECT ignored_reason FROM book WHERE id = $b");
+            reason.P("$b", bookId);
+            return new SavedAnalysis(reason.ScalarString());
         }, cancellationToken);
     }
 
@@ -597,6 +603,7 @@ public sealed class ScanRepository(Database database)
                     number_source = CASE WHEN $number IS NOT NULL OR $numberSort IS NOT NULL THEN 1 ELSE number_source END,
                     release_date = CASE WHEN $hasRelease THEN $release ELSE release_date END,
                     isbn = COALESCE($isbn, isbn),
+                    isbn_source = CASE WHEN $isbn IS NOT NULL THEN 'COMICINFO' ELSE isbn_source END,
                     last_modified_date = $now
                 WHERE book_id = $b
                 """);

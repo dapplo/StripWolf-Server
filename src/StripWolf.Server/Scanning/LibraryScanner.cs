@@ -253,7 +253,7 @@ public sealed class LibraryScanner(
                 foreach (var book in bookFiles)
                 {
                     presentSeries.Add(book.Path);
-                    Compared(progress, 1, await ScanOneshotAsync(libraryId, book, cancellationToken));
+                    await CompareOneAsync(library, book.Path, progress, 1, () => ScanOneshotAsync(libraryId, book, cancellationToken), cancellationToken);
                 }
                 continue;
             }
@@ -280,13 +280,14 @@ public sealed class LibraryScanner(
                 }
             }
             presentSeries.Add(series.Path);
-            Compared(progress, bookFiles.Count,
-                await scans.ScanSeriesAsync(libraryId, new DataScannedSeries(series.Path, series.Name, SeriesTime(library, series.Path, scanned)), scanned, cancellationToken, FileGone));
+            await CompareOneAsync(library, series.Path, progress, bookFiles.Count,
+                () => scans.ScanSeriesAsync(libraryId, new DataScannedSeries(series.Path, series.Name, SeriesTime(library, series.Path, scanned)), scanned, cancellationToken, FileGone),
+                cancellationToken);
         }
         foreach (var oneshot in walk.OneShots.Where(book => Accepts(library, book.FileName)))
         {
             presentSeries.Add(oneshot.Path);
-            Compared(progress, 1, await ScanOneshotAsync(libraryId, oneshot, cancellationToken));
+            await CompareOneAsync(library, oneshot.Path, progress, 1, () => ScanOneshotAsync(libraryId, oneshot, cancellationToken), cancellationToken);
         }
 
         foreach (var stored in storedSeries)
@@ -314,6 +315,24 @@ public sealed class LibraryScanner(
     }
 
     /// <summary>
+    /// Compares one series folder or one-shot. A failure is logged and counted as a scan error, and the folder is kept as it is (it
+    /// stays in the present series): one folder must not stop the scan, or the books of every folder (and the analysis after the
+    /// comparison) would wait for it at every scan.
+    /// </summary>
+    private async Task CompareOneAsync(LibraryDto library, string path, ScanProgress progress, int files, Func<Task<SeriesScanResult>> compare, CancellationToken cancellationToken)
+    {
+        try
+        {
+            Compared(progress, files, await compare());
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogError(exception, "Scan of {Library}: comparing {Path} failed; it is kept as it was", library.Name, path);
+            progress.Errors(1);
+        }
+    }
+
+    /// <summary>
     /// After the comparison: local artwork, analysis of new and changed books (all with <paramref name="deep"/>), then empty trash
     /// (only with <paramref name="emptyTrash"/>), hashing and conversion as configured
     /// </summary>
@@ -323,7 +342,16 @@ public sealed class LibraryScanner(
         var libraryId = library.Id;
         if (library.ImportLocalArtwork)
         {
-            await SyncArtworkAsync(library, walk, storedSeries, storedBooks, cancellationToken);
+            try
+            {
+                await SyncArtworkAsync(library, walk, storedSeries, storedBooks, cancellationToken);
+            }
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                // artwork is optional: the analysis of new books must not depend on it
+                logger.LogError(exception, "Scan of {Library}: importing local artwork failed", library.Name);
+                progress.Errors(1);
+            }
         }
 
         var toAnalyze = deep
@@ -494,6 +522,27 @@ public sealed class LibraryScanner(
         }
     }
 
+    /// <summary>
+    /// Analyzes the books of a library that are still UNKNOWN or OUTDATED (no walk), tracked like an analysis; nothing when there are
+    /// none. Every scan does this after its comparison too.
+    /// </summary>
+    public async Task AnalyzePendingAsync(string libraryId, CancellationToken cancellationToken)
+    {
+        var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);
+        if (library is null || library.Unavailable)
+        {
+            return;
+        }
+        var ids = await scans.ListBooksToAnalyzeAsync(libraryId, cancellationToken: cancellationToken);
+        if (ids.Count == 0)
+        {
+            return;
+        }
+        logger.LogInformation("Analyzing {Count} books of library {Library} that were not analyzed yet", ids.Count, library.Name);
+        var progress = progressTracker.Start(libraryId, ScanKinds.Analyze, options.EffectiveScanWorkers, ScanPhases.Analyzing);
+        await TrackAsync(progress, () => AnalyzeBooksAsync(library, ids, cancellationToken, progress));
+    }
+
     /// <summary>Re-reads ComicInfo.xml of every book (of the library, one series or one book) and refreshes the series (Komga's metadata refresh)</summary>
     public async Task RefreshMetadataAsync(string libraryId, CancellationToken cancellationToken, string? seriesId = null, string? bookId = null)
     {
@@ -623,9 +672,19 @@ public sealed class LibraryScanner(
                     return;
                 }
                 series.TryAdd(info.SeriesId, 0);
-                var result = await processor.ProcessAsync(info, library, token, hash: library.HashFiles);
+                BookProcessResult result;
+                try
+                {
+                    result = await processor.ProcessAsync(info, library, token, hash: library.HashFiles);
+                }
+                catch (Exception exception) when (!token.IsCancellationRequested)
+                {
+                    // one book's failure must neither end the scan (the books after it would stay UNKNOWN, and the next scan would
+                    // stop at the same book again) nor leave the book UNKNOWN
+                    result = await processor.RecordFailureAsync(info, exception, token);
+                }
                 patches[bookId] = result.SeriesPatch;
-                tracked?.BookDone(info.FileSize, result.Problem);
+                tracked?.BookDone(info.FileSize, result.Problem, result.Ignored);
                 var count = Interlocked.Increment(ref done);
                 lock (progress)
                 {
@@ -649,6 +708,11 @@ public sealed class LibraryScanner(
         if (!series.IsEmpty)
         {
             await RefreshSeriesAsync(library, series.Keys.ToHashSet(StringComparer.Ordinal), patches, cancellationToken);
+        }
+        if (done > 0 && library.ImportBarcodeIsbn)
+        {
+            // the lowest priority: after everything else this scan queued (hashing, conversions), see Barcodes.BarcodeService
+            queue.Enqueue(new ReadBarcodesTask(library.Id));
         }
         return done;
     }

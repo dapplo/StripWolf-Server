@@ -41,6 +41,9 @@ public static class Composition
     public static WebApplicationBuilder AddStripWolf(this WebApplicationBuilder builder)
     {
         var options = builder.Configuration.GetSection(StripWolfOptions.Section).Get<StripWolfOptions>() ?? new StripWolfOptions();
+        // A relative data folder is relative to the content root: the binary's folder when published (data/ next to the
+        // executable, whatever the working directory), the working directory under dotnet run
+        options.DataPath = Path.GetFullPath(options.DataPath, builder.Environment.ContentRootPath);
         var services = builder.Services;
         if (builder.Environment.IsDevelopment())
         {
@@ -73,6 +76,8 @@ public static class Composition
         services.AddSingleton<UploadRepository>();
         services.AddSingleton<ConversionRepository>();
         services.AddSingleton<IgnoredFileRepository>();
+        services.AddSingleton<BarcodeRepository>();
+        services.AddSingleton<DuplicateRepository>();
         services.AddSingleton<PairingRepository>();
         services.AddSingleton<ChangeFeedRepository>();
 
@@ -130,6 +135,7 @@ public static class Composition
         services.AddSingleton<ConversionService>();
         services.AddHostedService(provider => provider.GetRequiredService<ConversionService>());
         services.AddSingleton<PageService>();
+        services.AddSingleton<Barcodes.BarcodeService>();
         services.AddHostedService<TaskWorker>();
         // Server-sent events: one hub, idle (no reads, no payloads) while no stream is open
         services.AddSingleton<EventHub>();
@@ -202,6 +208,7 @@ public static class Composition
         var services = app.Services;
         _ = services.GetRequiredService<Database>();
         _ = services.GetRequiredService<ServerSecret>();
+        app.Logger.LogInformation("StripWolf Server {Version}, data folder {DataPath}", UserEndpoints.Version, services.GetRequiredService<ServerPaths>().DataPath);
         await services.GetRequiredService<UserAdministration>().CreateConfiguredAdminAsync(app.Lifetime.ApplicationStopping);
         if (!PdfService.IsAvailable)
         {

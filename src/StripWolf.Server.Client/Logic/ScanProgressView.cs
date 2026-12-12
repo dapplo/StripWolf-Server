@@ -12,6 +12,7 @@ public static class ScanProgressView
     public static (int Value, int Max)? Bar(ScanProgressDto scan) => scan.Phase switch
     {
         ScanPhases.Comparing when scan.FilesFound > 0 => (Math.Min(scan.FilesCompared, scan.FilesFound), scan.FilesFound),
+        ScanPhases.Analyzing when scan.Kind == ScanKinds.Barcodes && scan.BarcodesTotal is > 0 and var barcodes => (Math.Min(scan.BarcodesDone, barcodes), barcodes),
         ScanPhases.Analyzing when scan.BooksTotal is > 0 and var total => (Math.Min(scan.BooksDone, total), total),
         ScanPhases.Done or ScanPhases.Failed or ScanPhases.Cancelled => (1, 1),
         _ => null,
@@ -22,4 +23,13 @@ public static class ScanProgressView
 
     /// <summary>The navigation badge: the percentage of the analysis, else "…"</summary>
     public static string Badge(ScanProgressDto scan) => scan.Phase == ScanPhases.Analyzing && Percent(scan) is { } percent ? $"{percent}%" : "…";
+
+    /// <summary>The conversions counted for a scan: waiting, running, done and failed</summary>
+    public static int ConversionsTotal(ScanProgressDto scan) => scan.ConversionsWaiting + scan.ConversionsRunning + scan.ConversionsDone + scan.ConversionsFailed;
+
+    /// <summary>The ignored files list filtered to one library</summary>
+    public static string IgnoredLink(string libraryId) => "admin/ignored?library=" + Uri.EscapeDataString(libraryId);
+
+    /// <summary>True when a library's counts show conversion work that is not done yet (the list then refreshes them)</summary>
+    public static bool Converting(LibraryCountsDto counts) => counts.ConversionsWaiting + counts.ConversionsRunning > 0;
 }

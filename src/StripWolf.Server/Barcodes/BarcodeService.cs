@@ -1,0 +1,235 @@
+using System.Diagnostics;
+using StripWolf.Server.Core.IO;
+using StripWolf.Server.Conversion;
+using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Core.Barcodes;
+using StripWolf.Server.Core.Pdf;
+using StripWolf.Server.Core.Threading;
+using StripWolf.Server.Data;
+using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Infrastructure;
+using StripWolf.Server.Reading;
+using StripWolf.Server.Scanning;
+using ImageService = StripWolf.Server.Core.Images.ImageService;
+
+namespace StripWolf.Server.Barcodes;
+
+/// <summary>
+/// Reads the EAN-13 barcode on the last page of books without an ISBN (library option <c>importBarcodeIsbn</c>, Komga's name) and
+/// stores a valid ISBN found there as the book's ISBN with the source <c>BARCODE</c> (docs/architecture.md, "Barcodes").
+/// <para>
+/// Cheap and last: it runs as a task of the lowest priority (<see cref="ReadBarcodesTask"/>), queued when an analysis of the library
+/// ended and at startup, so after the scan, the covers, hashing and the conversion queueing; it waits while conversions run, gives
+/// way (queues itself again) as soon as another task is queued, and pauses between books while someone reads (at most
+/// <see cref="MaxReaderPause"/> per book). One book at a time; the page is decoded as greyscale, reduced by halves to about
+/// <see cref="BackCoverBarcode.MinLongEdge"/> pixels, on the background threads through the image slots (readers first).
+/// </para>
+/// <para>
+/// Resumable: each scanned book gets a row in <c>book_barcode</c> with the file state and the reader version, so a cancelled or
+/// interrupted run continues with the books not done, and an unchanged book is never read twice (unless nothing was found and
+/// <see cref="BackCoverBarcode.Version"/> grew).
+/// </para>
+/// </summary>
+public sealed class BarcodeService(
+    LibraryRepository libraries,
+    BookRepository books,
+    BarcodeRepository barcodes,
+    PageService pages,
+    ArchiveCache archives,
+    PdfPages pdfPages,
+    PdfService pdf,
+    ImageService images,
+    ConversionService conversions,
+    TaskQueue queue,
+    ScanProgressTracker progressTracker,
+    ServerActivity activity,
+    BackgroundThreads background,
+    TimeProvider clock,
+    ILogger<BarcodeService> logger)
+{
+    /// <summary>The longest pause before one book while someone reads (the reading never stops the work for good)</summary>
+    public static readonly TimeSpan MaxReaderPause = TimeSpan.FromSeconds(10);
+
+    /// <summary>How often a run waiting for conversions checks the queues</summary>
+    private static readonly TimeSpan ConversionPoll = TimeSpan.FromSeconds(1);
+
+    /// <summary>Long edge of a PDF page rendered for the search (a PDF without a converted CBZ)</summary>
+    private const int PdfRenderLongEdge = 1600;
+
+    /// <summary>
+    /// Searches the last pages of the library's books that need it, one book at a time. Returns early (and queues the task again)
+    /// when other work is queued; the books done so far keep their result.
+    /// </summary>
+    public async Task RunAsync(string libraryId, CancellationToken cancellationToken)
+    {
+        var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);
+        if (library is not { Unavailable: false, ImportBarcodeIsbn: true })
+        {
+            return;
+        }
+        if (!await WaitForConversionsAsync(cancellationToken))
+        {
+            Yield(libraryId);
+            return;
+        }
+        var pending = await barcodes.ListPendingAsync(libraryId, BackCoverBarcode.Version, cancellationToken);
+        if (pending.Count == 0)
+        {
+            return;
+        }
+        // counted with the library's last task (like its conversions, also after it ended), else as a task of its own
+        var current = progressTracker.Find(libraryId);
+        var own = current is null;
+        var progress = current ?? progressTracker.Start(libraryId, ScanKinds.Barcodes, 1, ScanPhases.Analyzing);
+        progress.BarcodesStarted(pending.Count);
+        logger.LogInformation("Reading the barcodes of {Count} books of library {Library}", pending.Count, library.Name);
+        var watch = Stopwatch.StartNew();
+        int done = 0, found = 0;
+        try
+        {
+            foreach (var bookId in pending)
+            {
+                if (queue.HasWaitingAbove || !await WaitForConversionsAsync(cancellationToken))
+                {
+                    logger.LogInformation("Reading barcodes of library {Library} paused after {Done} books: other work is queued", library.Name, done);
+                    Yield(libraryId);
+                    return;
+                }
+                if (!await WaitForReadersAsync(cancellationToken))
+                {
+                    logger.LogInformation("Reading barcodes of library {Library} paused after {Done} books: other work is queued", library.Name, done);
+                    Yield(libraryId);
+                    return;
+                }
+                var isbn = await ScanAsync(library.Root, bookId, cancellationToken);
+                done++;
+                if (isbn)
+                {
+                    found++;
+                }
+                progress.BarcodeDone(isbn);
+            }
+        }
+        finally
+        {
+            if (own)
+            {
+                progress.End(cancellationToken.IsCancellationRequested ? ScanPhases.Cancelled : ScanPhases.Done);
+            }
+            if (done > 0)
+            {
+                logger.LogInformation("Read the barcodes of {Done} books of library {Library} in {Seconds:0.0} s: {Found} ISBNs found",
+                    done, library.Name, watch.Elapsed.TotalSeconds, found);
+            }
+        }
+    }
+
+    /// <summary>Searches one book's last page and stores the result; true when the book got an ISBN</summary>
+    internal async Task<bool> ScanAsync(string root, string bookId, CancellationToken cancellationToken)
+    {
+        if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, cancellationToken) is not { MediaStatus: "READY", PageCount: > 0 } info
+            || LibraryRoots.ResolveBookPath(info.Url, root) is not { } path || !File.Exists(path)
+            || await books.GetPageInfosAsync(bookId, LibraryAccess.System, cancellationToken) is not { Count: > 0 } pageList)
+        {
+            // gone or changed meanwhile: the next scan sees it
+            return false;
+        }
+        var page = pageList[^1];
+        var book = new ReadableBook(info, path);
+        string result;
+        BarcodeResult? barcode = null;
+        try
+        {
+            barcode = await ReadAsync(book, page, cancellationToken);
+            result = barcode is null ? BarcodeResults.None : BarcodeResults.Found;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogDebug("The last page of book {BookId} could not be searched for a barcode: {Reason}", bookId, exception.Message);
+            result = BarcodeResults.Failed;
+        }
+        return await barcodes.SaveAsync(bookId, info.FileSize, info.FileLastModified, BackCoverBarcode.Version, result, barcode?.Code, page.Number, barcode?.Isbn,
+            cancellationToken);
+    }
+
+    /// <summary>The barcode of a page: a PDF page from its converted CBZ or rendered (not cached), any other page from the archive</summary>
+    private async Task<BarcodeResult?> ReadAsync(ReadableBook book, BookPageInfo page, CancellationToken cancellationToken)
+    {
+        if (PdfPages.IsPdf(book.Info))
+        {
+            await using (var converted = await pdfPages.ReadConvertedAsync(book, page.Number, cancellationToken))
+            {
+                if (converted is not null)
+                {
+                    return await images.ReadLuminanceAsync(converted, BackCoverBarcode.MinLongEdge, BackCoverBarcode.Find, cancellationToken, WorkPriority.Background);
+                }
+            }
+            using var image = await pdf.GetPageImageAsync(book.Path, page.Number - 1, PdfRenderLongEdge, PdfPriority.Bulk, cancellationToken);
+            if (image.IsJpeg)
+            {
+                // copied into pooled blocks, not into one array on the large object heap
+                await using var jpeg = new PooledBufferStream();
+                jpeg.Write(image.Jpeg.Span);
+                jpeg.Position = 0;
+                return await images.ReadLuminanceAsync(jpeg, BackCoverBarcode.MinLongEdge, BackCoverBarcode.Find, cancellationToken, WorkPriority.Background);
+            }
+            return await background.Run(() => BackCoverBarcode.FindInPixels(image.Pixels.Span, image.Width, image.Height, image.BytesPerPixel), cancellationToken);
+        }
+        // The archive cache is for readers: an archive opened only for this page is closed again right away (it would push out
+        // a reader's archive and keep the file open for nothing)
+        var cached = archives.Contains(book.Path);
+        PooledBufferStream bytes;
+        try
+        {
+            bytes = await pages.ReadPageAsync(book, page, cancellationToken);
+        }
+        finally
+        {
+            if (!cached)
+            {
+                archives.Invalidate(book.Path);
+            }
+        }
+        await using (bytes)
+        {
+            return await images.ReadLuminanceAsync(bytes, BackCoverBarcode.MinLongEdge, BackCoverBarcode.Find, cancellationToken, WorkPriority.Background);
+        }
+    }
+
+    /// <summary>Queues the task again (it runs when nothing else waits)</summary>
+    private void Yield(string libraryId) => queue.Enqueue(new ReadBarcodesTask(libraryId));
+
+    /// <summary>Waits while conversions run or wait; false when another task was queued meanwhile (the run gives way)</summary>
+    private async Task<bool> WaitForConversionsAsync(CancellationToken cancellationToken)
+    {
+        while (conversions.QueueCounts() is not (0, false))
+        {
+            if (queue.HasWaitingAbove)
+            {
+                return false;
+            }
+            await Task.Delay(ConversionPoll, clock, cancellationToken);
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Pauses while someone reads (read requests in the last <c>InteractiveQuietMilliseconds</c>), at most <see cref="MaxReaderPause"/>;
+    /// false when another task was queued meanwhile (the run gives way)
+    /// </summary>
+    private async Task<bool> WaitForReadersAsync(CancellationToken cancellationToken)
+    {
+        var start = clock.GetTimestamp();
+        while (activity.IsInteractive && clock.GetElapsedTime(start) < MaxReaderPause)
+        {
+            if (queue.HasWaitingAbove)
+            {
+                return false;
+            }
+            var wait = activity.InteractiveRemaining;
+            await Task.Delay(wait < TimeSpan.FromMilliseconds(50) ? TimeSpan.FromMilliseconds(50) : wait > TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : wait,
+                clock, cancellationToken);
+        }
+        return !queue.HasWaitingAbove;
+    }
+}

@@ -47,4 +47,16 @@
     </ItemGroup>
   </Target>
 
+  <!--
+    Native AOT forces Xcode's classic linker (-ld_classic) for Xcode 15 and 16. For osx-x64 it fails on an unaligned pointer in
+    the runtime's libSystem.Net.Security.Native.a ("ld: unaligned pointer(s) for architecture x86_64"); the current linker
+    accepts it, so the classic one is dropped for that target only.
+  -->
+  <Target Name="DropClassicLinkerOnIntelMac" AfterTargets="SetupOSSpecificProps" BeforeTargets="LinkNative"
+          Condition="'$(RuntimeIdentifier)' == 'osx-x64'">
+    <ItemGroup>
+      <CustomLinkerArg Remove="-ld_classic" />
+    </ItemGroup>
+  </Target>
+
 </Project>

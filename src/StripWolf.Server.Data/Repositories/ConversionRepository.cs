@@ -7,6 +7,10 @@ namespace StripWolf.Server.Data.Repositories;
 /// <param name="Solid">True for a solid RAR or 7z archive</param>
 public sealed record ConversionCandidate(string BookId, string SeriesId, string Url, string MediaType, string? ContentKind, string Stamp, bool Solid = false);
 
+/// <summary>A PDF, EPUB or solid archive of a library that the server converts (see <see cref="ConversionRepository.ListConvertibleAsync"/>)</summary>
+/// <param name="LibraryCbz">A live CBZ made from its current file state exists (a library conversion)</param>
+public sealed record ConvertibleBook(string BookId, long FileSize, DateTime FileLastModified, string MediaType, string? ContentKind, bool Solid, bool LibraryCbz);
+
 /// <summary>The live CBZ a library conversion made from a book</summary>
 public sealed record ConvertedBook(string BookId, string LibraryId, string Url, string? Stamp);
 
@@ -20,6 +24,24 @@ public sealed class ConversionRepository(Database database)
     private const string Stamp = "b.file_size || ':' || b.file_last_modified";
 
     /// <summary>
+    /// READY PDFs and comic EPUBs (text PDFs with <c>$text</c>, solid archives with <c>$solid</c>) of library <c>$l</c>, not deleted,
+    /// not ignored, not a CBZ made by a conversion and not superseded by an upload (aliases b, md)
+    /// </summary>
+    private const string Convertible = """
+        b.library_id = $l AND b.deleted_date IS NULL AND b.ignored_reason IS NULL AND b.converted_from_book_id IS NULL AND md.status = 'READY'
+          AND md.page_count > 0
+          AND (md.media_type = 'application/epub+zip' AND md.content_kind = 'COMIC'
+               OR md.media_type = 'application/pdf' AND (COALESCE(md.content_kind, 'UNKNOWN') <> 'TEXT' OR $text)
+               OR md.solid = 1 AND $solid)
+          AND NOT EXISTS (SELECT 1 FROM book r WHERE r.supersedes_book_id = b.id AND r.deleted_date IS NULL
+                          AND (r.converted_from_book_id IS NULL OR r.converted_from_book_id <> b.id))
+        """;
+
+    /// <summary>A live CBZ made from the current file state of book b exists</summary>
+    private const string HasLibraryCbz =
+        $"EXISTS (SELECT 1 FROM book c WHERE c.converted_from_book_id = b.id AND c.deleted_date IS NULL AND c.converted_source_stamp = {Stamp})";
+
+    /// <summary>
     /// READY PDFs and comic EPUBs (and text PDFs with <paramref name="includeText"/>; text EPUBs never; solid RAR/7z archives with
     /// <paramref name="includeSolid"/>) of a library, not deleted, without a live CBZ made from their current file state, and not
     /// superseded by an upload. Ordered by id.
@@ -31,14 +53,7 @@ public sealed class ConversionRepository(Database database)
             var command = session.Command($"""
                 SELECT b.id, b.series_id, b.url, md.media_type, md.content_kind, {Stamp}, md.solid
                 FROM book b JOIN media md ON md.book_id = b.id
-                WHERE b.library_id = $l AND b.deleted_date IS NULL AND b.ignored_reason IS NULL AND b.converted_from_book_id IS NULL AND md.status = 'READY'
-                  AND md.page_count > 0
-                  AND (md.media_type = 'application/epub+zip' AND md.content_kind = 'COMIC'
-                       OR md.media_type = 'application/pdf' AND (COALESCE(md.content_kind, 'UNKNOWN') <> 'TEXT' OR $text)
-                       OR md.solid = 1 AND $solid)
-                  AND NOT EXISTS (SELECT 1 FROM book c WHERE c.converted_from_book_id = b.id AND c.deleted_date IS NULL AND c.converted_source_stamp = {Stamp})
-                  AND NOT EXISTS (SELECT 1 FROM book r WHERE r.supersedes_book_id = b.id AND r.deleted_date IS NULL
-                                  AND (r.converted_from_book_id IS NULL OR r.converted_from_book_id <> b.id))
+                WHERE {Convertible} AND NOT {HasLibraryCbz}
                 ORDER BY b.id
                 """);
             command.P("$l", libraryId).P("$text", includeText).P("$solid", includeSolid);
@@ -47,6 +62,30 @@ public sealed class ConversionRepository(Database database)
             while (reader.Read())
             {
                 list.Add(new ConversionCandidate(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.StrOrNull(4), reader.GetString(5), reader.Bool(6)));
+            }
+            return list;
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// The books <see cref="ListCandidatesAsync"/> considers, converted or not (with whether a library conversion of their current
+    /// file exists): what the admin's library list counts. One indexed pass over the library's books, no file is touched.
+    /// </summary>
+    public Task<List<ConvertibleBook>> ListConvertibleAsync(string libraryId, bool includeText, bool includeSolid, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command($"""
+                SELECT b.id, b.file_size, b.file_last_modified, md.media_type, md.content_kind, md.solid, {HasLibraryCbz}
+                FROM book b JOIN media md ON md.book_id = b.id
+                WHERE {Convertible}
+                """);
+            command.P("$l", libraryId).P("$text", includeText).P("$solid", includeSolid);
+            var list = new List<ConvertibleBook>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add(new ConvertibleBook(reader.GetString(0), reader.Long(1), reader.Time(2), reader.GetString(3), reader.StrOrNull(4), reader.Bool(5), reader.Bool(6)));
             }
             return list;
         }, cancellationToken);
