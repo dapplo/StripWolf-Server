@@ -1,4 +1,3 @@
-using StripWolf.Server.Application.Persistence;
 using System.Globalization;
 using System.Net.Http.Headers;
 using System.Security.Claims;
@@ -6,13 +5,9 @@ using System.Text;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
-using StripWolf.Server.Domain;
-using StripWolf.Server.Persistence;
-using StripWolf.Server.Persistence.Repositories;
 
-using StripWolf.Server.Application.Security;
 
-namespace StripWolf.Server.Security;
+namespace StripWolf.Server.Web.Security;
 
 /// <summary>Accessors for the authenticated caller</summary>
 public static class CurrentUserExtensions

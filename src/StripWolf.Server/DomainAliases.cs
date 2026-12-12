@@ -24,3 +24,4 @@ global using SeriesStatus = StripWolf.Server.Domain.SeriesStatus;
 global using StripWolfFeatures = StripWolf.Server.Domain.StripWolfFeatures;
 global using StripWolfSseEventNames = StripWolf.Server.Domain.StripWolfSseEventNames;
 global using UserRoles = StripWolf.Server.Domain.UserRoles;
+global using SseEventNames = StripWolf.Server.Web.Events.SseEventNames;

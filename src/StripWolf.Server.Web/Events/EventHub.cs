@@ -1,17 +1,8 @@
-using StripWolf.Server.Application.Persistence;
-using StripWolf.Server.Endpoints;
-using StripWolf.Server.Contracts.Json;
-using StripWolf.Server.Contracts.Komga;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using System.Threading.Channels;
-using StripWolf.Server.Configuration;
-using StripWolf.Server.Domain;
-using StripWolf.Server.Persistence;
-using StripWolf.Server.Persistence.Repositories;
-using StripWolf.Server.Security;
 
-namespace StripWolf.Server.Events;
+namespace StripWolf.Server.Web.Events;
 
 /// <summary>One server-sent event: Komga's event name and its JSON data</summary>
 public readonly record struct SseMessage(string Name, string Data);
@@ -25,9 +16,10 @@ public sealed class EventSubscriber : IDisposable
     private readonly EventHub _hub;
     private readonly Channel<SseMessage> _queue;
 
-    internal EventSubscriber(EventHub hub, AuthenticatedUser user, int capacity)
+    internal EventSubscriber(EventHub hub, AuthenticatedUser user, bool stripWolfEvents, int capacity)
     {
         _hub = hub;
+        StripWolfEvents = stripWolfEvents;
         UserId = user.Id;
         IsAdmin = user.IsAdmin;
         Access = user.Access;
@@ -42,6 +34,9 @@ public sealed class EventSubscriber : IDisposable
     public string UserId { get; }
 
     public bool IsAdmin { get; }
+
+    /// <summary>The stream also carries the StripWolf-only events (the StripWolf API's stream; the Komga API's does not)</summary>
+    public bool StripWolfEvents { get; }
 
     public LibraryAccess Access { get; }
 
@@ -79,7 +74,8 @@ public sealed class EventHub : IDisposable
     private readonly IChangeFeedRepository _feed;
     private readonly TaskQueue _tasks;
     private readonly ScanProgressTracker _progress;
-    private readonly Database _database;
+    private readonly IDatabaseMaintenance _database;
+    private readonly IStripWolfEventFormat? _stripWolfFormat;
     private readonly ILogger<EventHub> _logger;
     private readonly TimeProvider _clock;
     private readonly object _lock = new();
@@ -104,9 +100,10 @@ public sealed class EventHub : IDisposable
     /// </summary>
     private readonly Dictionary<string, (ScanProgress Scan, int Version)> _progressSent = new(StringComparer.Ordinal);
 
-    public EventHub(IChangeFeedRepository feed, TaskQueue tasks, ScanProgressTracker progress, Database database, StripWolfOptions options, TimeProvider clock,
-        ILogger<EventHub> logger)
+    public EventHub(IChangeFeedRepository feed, TaskQueue tasks, ScanProgressTracker progress, IDatabaseMaintenance database, StripWolfOptions options, TimeProvider clock,
+        ILogger<EventHub> logger, IStripWolfEventFormat? stripWolfFormat = null)
     {
+        _stripWolfFormat = stripWolfFormat;
         _feed = feed;
         _tasks = tasks;
         _progress = progress;
@@ -146,12 +143,12 @@ public sealed class EventHub : IDisposable
     /// Opens a stream for <paramref name="user"/>; null when the user or the server has as many open streams as allowed. Admins get
     /// the current <c>TaskQueueStatus</c> at once.
     /// </summary>
-    public async Task<EventSubscriber?> SubscribeAsync(AuthenticatedUser user, CancellationToken cancellationToken = default)
+    public async Task<EventSubscriber?> SubscribeAsync(AuthenticatedUser user, bool stripWolfEvents, CancellationToken cancellationToken = default)
     {
         await _flushLock.WaitAsync(cancellationToken);
         try
         {
-            var subscriber = new EventSubscriber(this, user, QueueCapacity);
+            var subscriber = new EventSubscriber(this, user, stripWolfEvents, QueueCapacity);
             lock (_lock)
             {
                 if (_subscribers.Count >= StreamsTotal || _subscribers.Count(s => s.UserId == user.Id) >= StreamsPerUser)
@@ -175,9 +172,9 @@ public sealed class EventHub : IDisposable
                 subscriber.Send(TaskStatus());
                 foreach (var scan in _progress.List())
                 {
-                    if (scan.Running && subscriber.Access.CanSeeLibrary(scan.LibraryId))
+                    if (scan.Running && subscriber.StripWolfEvents && subscriber.Access.CanSeeLibrary(scan.LibraryId) && ProgressMessage(scan.Snapshot()) is { } message)
                     {
-                        subscriber.Send(ProgressMessage(scan.Snapshot()));
+                        subscriber.Send(message);
                     }
                 }
             }
@@ -213,7 +210,7 @@ public sealed class EventHub : IDisposable
         {
             return;
         }
-        var message = Message(name, new LibrarySseDto(libraryId), KomgaJsonContext.Default.LibrarySseDto);
+        var message = Message(name, new LibrarySseDto(libraryId), WebJsonContext.Default.LibrarySseDto);
         foreach (var subscriber in Snapshot())
         {
             if (subscriber.Access.CanSeeLibrary(libraryId))
@@ -233,7 +230,7 @@ public sealed class EventHub : IDisposable
         {
             return;
         }
-        var message = Message(SseEventNames.SessionExpired, new SessionExpiredSseDto(userId), KomgaJsonContext.Default.SessionExpiredSseDto);
+        var message = Message(SseEventNames.SessionExpired, new SessionExpiredSseDto(userId), WebJsonContext.Default.SessionExpiredSseDto);
         foreach (var subscriber in Snapshot())
         {
             if (subscriber.UserId == userId)
@@ -407,7 +404,7 @@ public sealed class EventHub : IDisposable
         {
             return false;
         }
-        var admins = Snapshot().Where(subscriber => subscriber.IsAdmin).ToList();
+        var admins = Snapshot().Where(subscriber => subscriber.IsAdmin && subscriber.StripWolfEvents).ToList();
         if (admins.Count == 0)
         {
             return false;
@@ -423,7 +420,10 @@ public sealed class EventHub : IDisposable
             }
             running |= isRunning;
             _progressSent[scan.LibraryId] = (scan, version);
-            var message = ProgressMessage(scan.Snapshot());
+            if (ProgressMessage(scan.Snapshot()) is not { } message)
+            {
+                continue;
+            }
             foreach (var subscriber in admins)
             {
                 if (subscriber.Access.CanSeeLibrary(scan.LibraryId))
@@ -435,13 +435,13 @@ public sealed class EventHub : IDisposable
         return running;
     }
 
-    private static SseMessage ProgressMessage(ScanProgressInfo progress) =>
-        Message(Contracts.StripWolf.StripWolfSseEventNames.ScanProgress, progress.ToDto(), StripWolfJsonContext.Default.ScanProgressDto);
+    private SseMessage? ProgressMessage(ScanProgressInfo progress) =>
+        _stripWolfFormat is null ? null : new SseMessage(StripWolfSseEventNames.ScanProgress, _stripWolfFormat.ScanProgress(progress));
 
     private SseMessage TaskStatus()
     {
         var counts = _tasks.CountByType();
-        return Message(SseEventNames.TaskQueueStatus, new TaskQueueSseDto(counts.Values.Sum(), counts), KomgaJsonContext.Default.TaskQueueSseDto);
+        return Message(SseEventNames.TaskQueueStatus, new TaskQueueSseDto(counts.Values.Sum(), counts), WebJsonContext.Default.TaskQueueSseDto);
     }
 
     private async Task DispatchAsync(IReadOnlyList<FeedChange> changes, EventSubscriber[] subscribers, CancellationToken cancellationToken)
@@ -520,7 +520,7 @@ public sealed class EventHub : IDisposable
                     if (change.Deleted ? change.LibraryId is { } lib ? access.CanSeeLibrary(lib) : access.LibraryIds is null : visibleBooks.Contains(id))
                     {
                         var name = change.Deleted ? SseEventNames.BookDeleted : change.Added ? SseEventNames.BookAdded : SseEventNames.BookChanged;
-                        events.Add(new HubEvent(Message(name, new BookSseDto(id, change.SeriesId ?? "", change.LibraryId ?? ""), KomgaJsonContext.Default.BookSseDto),
+                        events.Add(new HubEvent(Message(name, new BookSseDto(id, change.SeriesId ?? "", change.LibraryId ?? ""), WebJsonContext.Default.BookSseDto),
                             Level.Book, change.LibraryId, change.SeriesId, null));
                     }
                     break;
@@ -528,17 +528,17 @@ public sealed class EventHub : IDisposable
                     if (change.Deleted ? change.LibraryId is { } library ? access.CanSeeLibrary(library) : access.LibraryIds is null : visibleSeries.Contains(id))
                     {
                         var name = change.Deleted ? SseEventNames.SeriesDeleted : change.Added ? SseEventNames.SeriesAdded : SseEventNames.SeriesChanged;
-                        events.Add(new HubEvent(Message(name, new SeriesSseDto(id, change.LibraryId ?? ""), KomgaJsonContext.Default.SeriesSseDto),
+                        events.Add(new HubEvent(Message(name, new SeriesSseDto(id, change.LibraryId ?? ""), WebJsonContext.Default.SeriesSseDto),
                             Level.Series, change.LibraryId, id, null));
                     }
                     break;
                 case ChangeFeedKind.ReadProgress when change.UserId is { } user:
                     events.Add(new HubEvent(Message(change.Deleted ? SseEventNames.ReadProgressDeleted : SseEventNames.ReadProgressChanged,
-                        new ReadProgressSseDto(id, user), KomgaJsonContext.Default.ReadProgressSseDto), Level.Book, change.LibraryId, change.SeriesId, user));
+                        new ReadProgressSseDto(id, user), WebJsonContext.Default.ReadProgressSseDto), Level.Book, change.LibraryId, change.SeriesId, user));
                     break;
                 case ChangeFeedKind.ReadProgressSeries when change.UserId is { } user:
                     events.Add(new HubEvent(Message(change.Deleted ? SseEventNames.ReadProgressSeriesDeleted : SseEventNames.ReadProgressSeriesChanged,
-                        new ReadProgressSeriesSseDto(id, user), KomgaJsonContext.Default.ReadProgressSeriesSseDto), Level.Series, change.LibraryId, id, user));
+                        new ReadProgressSeriesSseDto(id, user), WebJsonContext.Default.ReadProgressSeriesSseDto), Level.Series, change.LibraryId, id, user));
                     break;
                 case ChangeFeedKind.Collection:
                 {
@@ -547,7 +547,7 @@ public sealed class EventHub : IDisposable
                     if (change.Deleted || members.Count > 0 || access.IsUnrestricted)
                     {
                         var name = change.Deleted ? SseEventNames.CollectionDeleted : change.Added ? SseEventNames.CollectionAdded : SseEventNames.CollectionChanged;
-                        events.Add(new HubEvent(Message(name, new CollectionSseDto(id, members), KomgaJsonContext.Default.CollectionSseDto), Level.Other, null, null, null));
+                        events.Add(new HubEvent(Message(name, new CollectionSseDto(id, members), WebJsonContext.Default.CollectionSseDto), Level.Other, null, null, null));
                     }
                     break;
                 }
@@ -557,7 +557,7 @@ public sealed class EventHub : IDisposable
                     if (change.Deleted || members.Count > 0 || access.IsUnrestricted)
                     {
                         var name = change.Deleted ? SseEventNames.ReadListDeleted : change.Added ? SseEventNames.ReadListAdded : SseEventNames.ReadListChanged;
-                        events.Add(new HubEvent(Message(name, new ReadListSseDto(id, members), KomgaJsonContext.Default.ReadListSseDto), Level.Other, null, null, null));
+                        events.Add(new HubEvent(Message(name, new ReadListSseDto(id, members), WebJsonContext.Default.ReadListSseDto), Level.Other, null, null, null));
                     }
                     break;
                 }
@@ -600,7 +600,7 @@ public sealed class EventHub : IDisposable
             {
                 if (e.LibraryId is { Length: > 0 } library && seen.Add("library:" + library))
                 {
-                    series.Add(new HubEvent(Message(SseEventNames.LibraryChanged, new LibrarySseDto(library), KomgaJsonContext.Default.LibrarySseDto), Level.Other, library, null, null));
+                    series.Add(new HubEvent(Message(SseEventNames.LibraryChanged, new LibrarySseDto(library), WebJsonContext.Default.LibrarySseDto), Level.Other, library, null, null));
                 }
                 continue;
             }
@@ -608,13 +608,13 @@ public sealed class EventHub : IDisposable
             {
                 if (seen.Add("progress:" + seriesId))
                 {
-                    series.Add(new HubEvent(Message(SseEventNames.ReadProgressSeriesChanged, new ReadProgressSeriesSseDto(seriesId, user), KomgaJsonContext.Default.ReadProgressSeriesSseDto),
+                    series.Add(new HubEvent(Message(SseEventNames.ReadProgressSeriesChanged, new ReadProgressSeriesSseDto(seriesId, user), WebJsonContext.Default.ReadProgressSeriesSseDto),
                         Level.Other, e.LibraryId, seriesId, user));
                 }
             }
             else if (seen.Add(seriesId))
             {
-                series.Add(new HubEvent(Message(SseEventNames.SeriesChanged, new SeriesSseDto(seriesId, e.LibraryId ?? ""), KomgaJsonContext.Default.SeriesSseDto),
+                series.Add(new HubEvent(Message(SseEventNames.SeriesChanged, new SeriesSseDto(seriesId, e.LibraryId ?? ""), WebJsonContext.Default.SeriesSseDto),
                     Level.Series, e.LibraryId, seriesId, null));
             }
         }
@@ -630,7 +630,7 @@ public sealed class EventHub : IDisposable
             {
                 if (libraries.Add(library))
                 {
-                    result.Add(Message(SseEventNames.LibraryChanged, new LibrarySseDto(library), KomgaJsonContext.Default.LibrarySseDto));
+                    result.Add(Message(SseEventNames.LibraryChanged, new LibrarySseDto(library), WebJsonContext.Default.LibrarySseDto));
                 }
             }
             else if (e.Message.Name != SseEventNames.LibraryChanged || e.LibraryId is not { } other || libraries.Add(other))

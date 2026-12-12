@@ -9,6 +9,7 @@
     <Project Path="src/StripWolf.Server.Files/StripWolf.Server.Files.csproj" />
     <Project Path="src/StripWolf.Server.Imaging/StripWolf.Server.Imaging.csproj" />
     <Project Path="src/StripWolf.Server.Ocr/StripWolf.Server.Ocr.csproj" />
+    <Project Path="src/StripWolf.Server.Web/StripWolf.Server.Web.csproj" />
     <Project Path="src/StripWolf.Server.Persistence/StripWolf.Server.Persistence.csproj" />
     <Project Path="src/StripWolf.Server.Domain/StripWolf.Server.Domain.csproj" />
     <Project Path="src/StripWolf.Server.ServiceDefaults/StripWolf.Server.ServiceDefaults.csproj" />

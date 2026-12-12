@@ -14,10 +14,6 @@ using StripWolf.Server.Imaging;
 using StripWolf.Server.Application.Ocr;
 using StripWolf.Server.Ocr;
 using StripWolf.Server.Persistence.Repositories;
-using StripWolf.Server.Infrastructure;
-using StripWolf.Server.Reading;
-using StripWolf.Server.Security;
-using StripWolf.Server.Uploads;
 
 namespace StripWolf.Server.Endpoints;
 
@@ -141,7 +137,7 @@ public static class StripWolfEndpoints
             var result = await isbnLookup.LookupBookAsync(id, context.RequestAborted);
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(new IsbnLookupResultDto(result.Result, result.Fields, result.Sources, result.FieldSources));
-        }).RequireAuthorization(Composition.Policies.Admin);
+        }).RequireAuthorization(Policies.Admin);
 
         // the book's last ISBN lookup: what was filled from which catalogue (docs/stripwolf-api.md, "ISBN lookup"); 204 when never looked up
         group.MapGet("/books/{id}/isbn-lookup", async Task<IResult> (string id, HttpContext context, IBookRepository books, IIsbnLookupRepository lookups) =>
@@ -154,7 +150,7 @@ public static class StripWolfEndpoints
             }
             return TypedResults.Ok(new BookIsbnLookupDto(lookup.Isbn, lookup.Result, lookup.LookedUp,
                 lookup.Fields.Select(f => new IsbnFilledFieldDto(f.Field, f.Sources)).ToList()));
-        }).RequireAuthorization(Composition.Policies.Admin);
+        }).RequireAuthorization(Policies.Admin);
 
         // how each online catalogue has answered since the start (docs/isbn-lookup.md, "Catalogue health")
         group.MapGet("/isbn-lookup/catalogues", (HttpContext context, IBookCatalogues catalogues) =>
@@ -163,7 +159,7 @@ public static class StripWolfEndpoints
             return TypedResults.Ok(catalogues.Health().Select(h => new IsbnCatalogueDto(h.Source, catalogues.Groups.PrefixesOf(h.Source),
                 CatalogueStatus.Status(h), h.Asked, h.Found, h.NotFound, h.Failed, h.Unreadable, h.RateLimited, h.ProblemsInARow,
                 h.LastAsked, h.LastFound, h.LastProblem, h.LastProblemReason, h.BlockedUntil)).ToList());
-        }).RequireAuthorization(Composition.Policies.Admin);
+        }).RequireAuthorization(Policies.Admin);
 
         // groups of books that are the same comic (docs/stripwolf-api.md, "Duplicates"); read-only, filtered by the caller's access
         group.MapGet("/duplicates", async (HttpContext context, IDuplicateRepository duplicates) =>
@@ -203,7 +199,7 @@ public static class StripWolfEndpoints
                 throw ServiceException.NotFound();
             }
             return Results.NoContent();
-        }).RequireAuthorization(Composition.Policies.Admin);
+        }).RequireAuthorization(Policies.Admin);
 
         group.MapDelete("/duplicates/choice", async (HttpContext context, IDuplicateRepository duplicates) =>
         {
@@ -216,7 +212,7 @@ public static class StripWolfEndpoints
             }
             await duplicates.ClearAsync(reason, key, context.RequestAborted);
             return Results.NoContent();
-        }).RequireAuthorization(Composition.Policies.Admin);
+        }).RequireAuthorization(Policies.Admin);
 
         // the copies that are not kept, with their full paths, as CSV or one path per line (for a cleanup by hand or a script)
         group.MapGet("/duplicates/cleanup", async (HttpContext context, IDuplicateRepository duplicates) =>
@@ -239,7 +235,7 @@ public static class StripWolfEndpoints
             return format == "csv"
                 ? Results.File(System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(DuplicateCleanup.Csv(rows))).ToArray(), "text/csv; charset=utf-8", name)
                 : Results.File(System.Text.Encoding.UTF8.GetBytes(DuplicateCleanup.Text(rows)), "text/plain; charset=utf-8", name);
-        }).RequireAuthorization(Composition.Policies.Admin);
+        }).RequireAuthorization(Policies.Admin);
 
         group.MapGet("/libraries/{id}/series", async (string id, HttpContext context, ISeriesRepository series, ILibraryRepository libraries) =>
         {

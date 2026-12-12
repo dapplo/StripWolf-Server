@@ -1,6 +1,5 @@
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Infrastructure;
 
 namespace StripWolf.Server.Endpoints;
 
@@ -13,7 +12,7 @@ public static class ServerEndpoints
 {
     public static void Map(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/stripwolf/v1/server").RequireAuthorization(Composition.Policies.Admin);
+        var group = app.MapGroup("/api/stripwolf/v1/server").RequireAuthorization(Policies.Admin);
 
         group.MapGet("", (HttpContext context, ServerStatus status) =>
         {

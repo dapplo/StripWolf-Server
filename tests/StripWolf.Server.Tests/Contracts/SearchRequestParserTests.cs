@@ -1,6 +1,5 @@
 using System.Text;
 using StripWolf.Server.Domain.Search;
-using StripWolf.Server.Endpoints.Search;
 
 namespace StripWolf.Server.Tests.Contracts;
 

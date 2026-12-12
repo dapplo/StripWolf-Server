@@ -1,6 +1,5 @@
-using StripWolf.Server.Application.Infrastructure;
 
-namespace StripWolf.Server.Infrastructure;
+namespace StripWolf.Server.Web.Infrastructure;
 
 /// <summary>
 /// Counts every request for <see cref="ServerActivity"/> (first in the pipeline). Interactive: the reads (GET, HEAD) a person or an

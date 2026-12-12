@@ -6,10 +6,6 @@ using Microsoft.Net.Http.Headers;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Persistence.Repositories;
-using StripWolf.Server.Infrastructure;
-using StripWolf.Server.Reading;
-using StripWolf.Server.Security;
-using StripWolf.Server.Uploads;
 
 namespace StripWolf.Server.Endpoints;
 
@@ -23,7 +19,7 @@ public static class UploadEndpoints
     public static void Map(IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/stripwolf/v1");
-        var upload = group.MapGroup("").RequireAuthorization(Composition.Policies.Upload);
+        var upload = group.MapGroup("").RequireAuthorization(Policies.Upload);
 
         upload.MapPost("/uploads", async (HttpContext context, UploadService uploads) =>
         {

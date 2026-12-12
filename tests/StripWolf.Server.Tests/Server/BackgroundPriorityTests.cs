@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Http;
 using StripWolf.Server.Configuration;
-using StripWolf.Server.Infrastructure;
 
 namespace StripWolf.Server.Tests.Server;
 

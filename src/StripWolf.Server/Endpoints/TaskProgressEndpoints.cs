@@ -3,8 +3,6 @@ using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Persistence.Repositories;
-using StripWolf.Server.Infrastructure;
-using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Endpoints;
 
@@ -41,6 +39,6 @@ public static class TaskProgressEndpoints
             }
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(new TasksProgress(scans, queue.Pending, waiting, running, counts).ToDto());
-        }).RequireAuthorization(Composition.Policies.Admin);
+        }).RequireAuthorization(Policies.Admin);
     }
 }

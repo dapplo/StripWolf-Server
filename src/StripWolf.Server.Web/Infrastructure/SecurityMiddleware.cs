@@ -1,9 +1,9 @@
+using Microsoft.AspNetCore.Hosting;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
-using StripWolf.Server.Security;
 
-namespace StripWolf.Server.Infrastructure;
+namespace StripWolf.Server.Web.Infrastructure;
 
 /// <summary>
 /// Security headers on every response (see docs/architecture.md, "Headers"). The Content-Security-Policy allows same-origin

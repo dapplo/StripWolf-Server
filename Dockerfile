@@ -16,6 +16,7 @@ COPY src/StripWolf.Server.Files/StripWolf.Server.Files.csproj src/StripWolf.Serv
 COPY src/StripWolf.Server.Imaging/StripWolf.Server.Imaging.csproj src/StripWolf.Server.Imaging/
 COPY src/StripWolf.Server.Ocr/StripWolf.Server.Ocr.csproj src/StripWolf.Server.Ocr/
 COPY src/StripWolf.Server.Catalogues/StripWolf.Server.Catalogues.csproj src/StripWolf.Server.Catalogues/
+COPY src/StripWolf.Server.Web/StripWolf.Server.Web.csproj src/StripWolf.Server.Web/
 COPY src/StripWolf.Server.Client/StripWolf.Server.Client.csproj src/StripWolf.Server.Client/
 COPY src/StripWolf.Server.ServiceDefaults/StripWolf.Server.ServiceDefaults.csproj src/StripWolf.Server.ServiceDefaults/
 COPY src/StripWolf.Server/StripWolf.Server.csproj src/StripWolf.Server/

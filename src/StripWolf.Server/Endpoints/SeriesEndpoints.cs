@@ -1,13 +1,10 @@
 using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Endpoints.Search;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Domain.Search;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Persistence.Repositories;
-using StripWolf.Server.Infrastructure;
-using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Endpoints;
 
@@ -115,21 +112,21 @@ public static class SeriesEndpoints
             var libraryId = await series.GetLibraryIdAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             queue.Enqueue(new AnalyzeSeriesTask(libraryId, id));
             return Results.Accepted();
-        }).RequireAuthorization(Composition.Policies.Admin);
+        }).RequireAuthorization(Policies.Admin);
 
         group.MapPost("/{id}/metadata/refresh", async (string id, HttpContext context, ISeriesRepository series, TaskQueue queue) =>
         {
             var libraryId = await series.GetLibraryIdAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             queue.Enqueue(new RefreshSeriesMetadataTask(libraryId, id));
             return Results.Accepted();
-        }).RequireAuthorization(Composition.Policies.Admin);
+        }).RequireAuthorization(Policies.Admin);
 
         group.MapMethods("/{id}/metadata", [HttpMethods.Patch], async (string id, HttpContext context, IMetadataRepository metadata) =>
         {
             var patch = (await Http.ReadJsonAsync<SeriesMetadataUpdateDto>(context)).ToDomain();
             patch = patch with { Genres = Http.Lower(patch.Genres), Tags = Http.Lower(patch.Tags), SharingLabels = Http.Lower(patch.SharingLabels) };
             return await metadata.PatchSeriesAsync(id, patch, LibraryAccess.All, context.RequestAborted) ? Results.NoContent() : throw ServiceException.NotFound();
-        }).RequireAuthorization(Composition.Policies.Admin);
+        }).RequireAuthorization(Policies.Admin);
     }
 
     /// <summary>Komga's default: by title sort, unless a full-text search ranks by relevance</summary>

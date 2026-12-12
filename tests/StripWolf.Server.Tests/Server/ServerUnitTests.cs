@@ -4,11 +4,8 @@ using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Domain.Search;
-using StripWolf.Server.Endpoints.Search;
 using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Endpoints;
-using StripWolf.Server.Infrastructure;
-using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Tests.Server;
 

@@ -9,9 +9,6 @@ using StripWolf.Server.Application.ComicFiles;
 using StripWolf.Server.Files.Formats;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Persistence.Repositories;
-using StripWolf.Server.Infrastructure;
-using StripWolf.Server.Reading;
-using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Endpoints;
 
@@ -53,7 +50,7 @@ public static class ConversionEndpoints
             }
             context.Response.Headers.RetryAfter = RetryAfterSeconds.ToString(CultureInfo.InvariantCulture);
             return TypedResults.Accepted($"/api/stripwolf/v1/books/{book.Info.Id}/conversion", status.ToDto());
-        }).RequireAuthorization(Composition.Policies.FileDownload);
+        }).RequireAuthorization(Policies.FileDownload);
     }
 
     /// <summary>

@@ -1,9 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
 
-using StripWolf.Server.Domain.Search;
 
-namespace StripWolf.Server.Endpoints.Search;
+namespace StripWolf.Server.Web.Search;
 
 /// <summary>A search body that is not valid; the message says what and where (the host answers 400)</summary>
 public sealed class SearchRequestException(string message) : Exception(message);

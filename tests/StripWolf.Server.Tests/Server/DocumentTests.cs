@@ -7,7 +7,6 @@ using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using StripWolf.Server.Domain.Metadata;
 using StripWolf.Server.Files.Metadata;
-using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Tests.Core;
 using StripWolf.Server.Tests.Shared;
 

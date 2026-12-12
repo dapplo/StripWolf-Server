@@ -22,28 +22,12 @@ using StripWolf.Server.Catalogues;
 using StripWolf.Server.Files;
 using StripWolf.Server.Ocr;
 using StripWolf.Server.Endpoints;
-using StripWolf.Server.Events;
-using StripWolf.Server.Infrastructure;
-using StripWolf.Server.Reading;
-using StripWolf.Server.Security;
-using StripWolf.Server.Uploads;
 
 namespace StripWolf.Server;
 
 /// <summary>The composition root: services, the HTTP pipeline and startup tasks</summary>
 public static class Composition
 {
-    /// <summary>Policy names (Komga's roles)</summary>
-    public static class Policies
-    {
-        public const string Admin = "admin";
-        public const string FileDownload = "file-download";
-        public const string PageStreaming = "page-streaming";
-
-        /// <summary>The UPLOAD role or ADMIN</summary>
-        public const string Upload = "upload";
-    }
-
     public static WebApplicationBuilder AddStripWolf(this WebApplicationBuilder builder)
     {
         var options = builder.Configuration.GetSection(StripWolfOptions.Section).Get<StripWolfOptions>() ?? new StripWolfOptions();
@@ -158,6 +142,7 @@ public static class Composition
         services.AddSingleton<IsbnLookupService>();
         services.AddHostedService<TaskWorker>();
         // Server-sent events: one hub, idle (no reads, no payloads) while no stream is open
+        services.AddSingleton<IStripWolfEventFormat, Endpoints.StripWolfEventFormat>();
         services.AddSingleton<EventHub>();
 
         // Uploads into writable libraries

@@ -1,17 +1,12 @@
-using StripWolf.Server.Application.Persistence;
-using StripWolf.Server.Endpoints.Search;
-using StripWolf.Server.Contracts.Komga;
+using System.Globalization;
+using System.Text.Json.Serialization;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
-using StripWolf.Server.Application;
-using StripWolf.Server.Domain;
-using StripWolf.Server.Domain.Search;
-using StripWolf.Server.Persistence;
 
-namespace StripWolf.Server.Infrastructure;
+namespace StripWolf.Server.Web.Infrastructure;
 
 /// <summary>
 /// An error answer returned instead of thrown: the same status and body as an <see cref="ServiceException"/> through
@@ -38,7 +33,32 @@ public sealed class ApiErrorResult(int status, string? message = null) : IResult
     }
 }
 
-/// <summary>Writes Spring's error body (<see cref="KomgaErrorDto"/>)</summary>
+/// <summary>Spring Boot's error body, which Komga returns for 4xx/5xx (both APIs answer with it)</summary>
+public sealed record ErrorBody(
+    [property: JsonConverter(typeof(SpringErrorTimestampConverter))] DateTimeOffset Timestamp,
+    int Status,
+    string Error,
+    string Message,
+    string Path);
+
+/// <summary>Spring's error timestamp: <c>2024-01-02T03:04:05.678+00:00</c></summary>
+public sealed class SpringErrorTimestampConverter : JsonConverter<DateTimeOffset>
+{
+    public override DateTimeOffset Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.String
+            || !DateTimeOffset.TryParse(reader.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var value))
+        {
+            throw new JsonException("Invalid timestamp");
+        }
+        return value;
+    }
+
+    public override void Write(Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(value.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'+00:00'", CultureInfo.InvariantCulture));
+}
+
+/// <summary>Writes Spring's error body (<see cref="ErrorBody"/>)</summary>
 public static class ApiErrors
 {
     public static bool IsApiPath(HttpContext context) => context.Request.Path.StartsWithSegments("/api");
@@ -50,10 +70,8 @@ public static class ApiErrors
         response.ContentType = "application/json";
         response.Headers.CacheControl = "no-store";
         var reason = ReasonPhrases.GetReasonPhrase(status);
-        var body = new KomgaErrorDto(DateTimeOffset.UtcNow, status, reason, message ?? reason, context.Request.Path.Value ?? "");
-        var options = context.RequestServices.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions;
-        var typeInfo = (JsonTypeInfo<KomgaErrorDto>)options.GetTypeInfo(typeof(KomgaErrorDto));
-        await JsonSerializer.SerializeAsync(response.Body, body, typeInfo, context.RequestAborted);
+        var body = new ErrorBody(DateTimeOffset.UtcNow, status, reason, message ?? reason, context.Request.Path.Value ?? "");
+        await JsonSerializer.SerializeAsync(response.Body, body, WebJsonContext.Default.ErrorBody, context.RequestAborted);
     }
 }
 

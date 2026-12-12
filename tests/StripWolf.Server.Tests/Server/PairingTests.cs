@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Persistence.Repositories;
-using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Tests.Server;
 

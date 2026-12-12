@@ -4,9 +4,6 @@ using StripWolf.Server.Contracts.Komga;
 using System.Reflection;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Persistence.Repositories;
-using StripWolf.Server.Events;
-using StripWolf.Server.Infrastructure;
-using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Endpoints;
 
@@ -29,7 +26,7 @@ public static class UserEndpoints
         }).AllowAnonymous();
 
         app.MapGet("/api/v1/actuator/info", () => TypedResults.Ok(new ActuatorInfoDto(new BuildInfoDto(ServerVersion.Current))))
-            .RequireAuthorization(Composition.Policies.Admin);
+            .RequireAuthorization(Policies.Admin);
 
         app.MapGet("/api/v2/users/me", (HttpContext context, SessionTokens sessions) =>
         {
@@ -103,7 +100,7 @@ public static class UserEndpoints
             return Results.NoContent();
         });
 
-        var admin = app.MapGroup("/api/v2/users").RequireAuthorization(Composition.Policies.Admin);
+        var admin = app.MapGroup("/api/v2/users").RequireAuthorization(Policies.Admin);
         admin.MapGet("", async (IUserRepository users, CancellationToken ct) => TypedResults.Ok((await users.ListAsync(ct)).ToDto(user => user.ToDto())));
 
         admin.MapPost("", async (HttpContext context, UserAdministration administration) =>

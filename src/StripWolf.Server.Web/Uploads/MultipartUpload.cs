@@ -1,11 +1,8 @@
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Net.Http.Headers;
 using Microsoft.AspNetCore.Http.Features;
-using StripWolf.Server.Application;
-using StripWolf.Server.Application.Uploads;
-using StripWolf.Server.Infrastructure;
 
-namespace StripWolf.Server.Uploads;
+namespace StripWolf.Server.Web.Uploads;
 
 /// <summary>
 /// Reads <c>multipart/form-data</c> with <see cref="MultipartReader"/> section by section (no form buffering): the part named

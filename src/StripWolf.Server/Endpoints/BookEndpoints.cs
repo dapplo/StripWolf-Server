@@ -1,16 +1,12 @@
 using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Endpoints.Search;
 using System.Globalization;
 using Microsoft.Net.Http.Headers;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Domain.Search;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Persistence.Repositories;
-using StripWolf.Server.Infrastructure;
-using StripWolf.Server.Reading;
-using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Endpoints;
 
@@ -110,7 +106,7 @@ public static class BookEndpoints
             }
             await pages.WritePageAsync(context, book!, info!, context.Request.Query["convert"].ToString(), Http.Flag(context, "contentNegotiation") ?? true);
             return Results.Empty;
-        }).RequireAuthorization(Composition.Policies.PageStreaming);
+        }).RequireAuthorization(Policies.PageStreaming);
 
         group.MapGet("/{id}/pages/{number}/thumbnail", async (string id, string number, HttpContext context, PageService pages) =>
         {
@@ -125,9 +121,9 @@ public static class BookEndpoints
         });
 
         group.MapGet("/{id}/file", (string id, HttpContext context, PageService pages) => File(id, context, pages))
-            .RequireAuthorization(Composition.Policies.FileDownload);
+            .RequireAuthorization(Policies.FileDownload);
         group.MapGet("/{id}/file/{*name}", (string id, HttpContext context, PageService pages) => File(id, context, pages))
-            .RequireAuthorization(Composition.Policies.FileDownload);
+            .RequireAuthorization(Policies.FileDownload);
 
         group.MapMethods("/{id}/read-progress", [HttpMethods.Patch], async (string id, HttpContext context, IReadProgressRepository progress) =>
         {
@@ -168,14 +164,14 @@ public static class BookEndpoints
             var info = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             queue.Enqueue(new AnalyzeSeriesTask(info.LibraryId, info.SeriesId, info.Id));
             return Results.Accepted();
-        }).RequireAuthorization(Composition.Policies.Admin);
+        }).RequireAuthorization(Policies.Admin);
 
         group.MapPost("/{id}/metadata/refresh", async (string id, HttpContext context, IBookRepository books, TaskQueue queue) =>
         {
             var info = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             queue.Enqueue(new RefreshSeriesMetadataTask(info.LibraryId, info.SeriesId, info.Id));
             return Results.Accepted();
-        }).RequireAuthorization(Composition.Policies.Admin);
+        }).RequireAuthorization(Policies.Admin);
 
         group.MapMethods("/{id}/metadata", [HttpMethods.Patch], async (string id, HttpContext context, IMetadataRepository metadata, IBookRepository books,
             ILibraryRepository libraries, TaskQueue queue) =>
@@ -193,7 +189,7 @@ public static class BookEndpoints
                 queue.Enqueue(new LookupIsbnTask(info.LibraryId));
             }
             return Results.NoContent();
-        }).RequireAuthorization(Composition.Policies.Admin);
+        }).RequireAuthorization(Policies.Admin);
     }
 
     /// <summary>Streams the book file: Range/If-Range/If-None-Match handled by the file result, strong ETag from size and modification time</summary>

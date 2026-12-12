@@ -1,11 +1,6 @@
-using StripWolf.Server.Contracts.StripWolf;
-using StripWolf.Server.Contracts.Komga;
-using StripWolf.Server.Endpoints.Search;
 using System.Globalization;
-using StripWolf.Server.Domain.Search;
-using StripWolf.Server.Infrastructure;
 
-namespace StripWolf.Server.Endpoints;
+namespace StripWolf.Server.Web.Search;
 
 /// <summary>
 /// Builds the search AST from the query parameters of Komga's deprecated GET list endpoints (each parameter is an <c>anyOf</c>,
@@ -32,7 +27,7 @@ public static class QueryConditions
         AnyOf(all, context, "age_rating", value => int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var age)
             ? new NumericCondition(SearchField.AgeRating, SearchOperator.Is, age)
             : new NumericCondition(SearchField.AgeRating, SearchOperator.IsNull, null));
-        var years = Http.Values(context, "release_year")
+        var years = Requests.Values(context, "release_year")
             .Select(value => int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var year) && year is > 1 and < 9999 ? year : (int?)null)
             .OfType<int>()
             .Select(year => (SearchCondition)new AllOfCondition([
@@ -171,7 +166,7 @@ public static class QueryConditions
 
     private static void AnyOf(List<SearchCondition> all, HttpContext context, string name, Func<string, SearchCondition> map)
     {
-        var values = Http.Values(context, name);
+        var values = Requests.Values(context, name);
         if (values.Count > 0)
         {
             all.Add(new AnyOfCondition(values.Select(map).ToList()));
@@ -180,7 +175,7 @@ public static class QueryConditions
 
     private static void Bool(List<SearchCondition> all, HttpContext context, string name, SearchField field)
     {
-        if (Http.Flag(context, name) is { } value)
+        if (Requests.Flag(context, name) is { } value)
         {
             all.Add(new BooleanCondition(field, value));
         }

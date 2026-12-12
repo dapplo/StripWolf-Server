@@ -1,6 +1,5 @@
 using StripWolf.Server.Domain;
 using StripWolf.Server.Application.Persistence;
-using StripWolf.Server.Endpoints.Search;
 using System.Text;
 using StripWolf.Server.Domain.Search;
 using StripWolf.Server.Persistence;

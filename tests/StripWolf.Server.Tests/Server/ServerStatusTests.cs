@@ -1,7 +1,6 @@
 using System.Net;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using StripWolf.Server.Infrastructure;
 
 namespace StripWolf.Server.Tests.Server;
 

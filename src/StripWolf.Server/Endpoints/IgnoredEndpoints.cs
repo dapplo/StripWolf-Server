@@ -4,8 +4,6 @@ using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Persistence.Repositories;
-using StripWolf.Server.Infrastructure;
-using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Endpoints;
 
@@ -18,7 +16,7 @@ public static class IgnoredEndpoints
 {
     public static void Map(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/stripwolf/v1").RequireAuthorization(Composition.Policies.Admin);
+        var group = app.MapGroup("/api/stripwolf/v1").RequireAuthorization(Policies.Admin);
 
         group.MapGet("/ignored", async (HttpContext context, IIgnoredFileRepository ignored) =>
         {

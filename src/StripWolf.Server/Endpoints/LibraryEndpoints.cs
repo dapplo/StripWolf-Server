@@ -6,10 +6,6 @@ using StripWolf.Server.Domain;
 using StripWolf.Server.Domain.Naming;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Persistence.Repositories;
-using StripWolf.Server.Events;
-using StripWolf.Server.Infrastructure;
-using StripWolf.Server.Reading;
-using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Endpoints;
 
@@ -34,7 +30,7 @@ public static class LibraryEndpoints
             return TypedResults.Ok(Http.Restrict(library, user));
         });
 
-        var admin = group.MapGroup("").RequireAuthorization(Composition.Policies.Admin);
+        var admin = group.MapGroup("").RequireAuthorization(Policies.Admin);
 
         admin.MapPost("", async (HttpContext context, ILibraryRepository libraries, LibraryRoots roots, TaskQueue queue, StripWolfOptions options, EventHub events, LibraryWatcher watcher) =>
         {

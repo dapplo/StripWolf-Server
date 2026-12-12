@@ -5,9 +5,6 @@ using StripWolf.Server.Domain;
 using StripWolf.Server.Domain.Search;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Persistence.Repositories;
-using StripWolf.Server.Infrastructure;
-using StripWolf.Server.Reading;
-using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Endpoints;
 
@@ -53,7 +50,7 @@ public static class CollectionEndpoints
             return await Thumbnails.MosaicAsync(context, "clm", id, ThumbnailOwner.Series, collection.SeriesIds);
         });
 
-        var admin = group.MapGroup("").RequireAuthorization(Composition.Policies.Admin);
+        var admin = group.MapGroup("").RequireAuthorization(Policies.Admin);
 
         admin.MapPost("", async (HttpContext context, ICollectionRepository collections) =>
         {

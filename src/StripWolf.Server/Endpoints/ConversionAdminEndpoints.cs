@@ -4,8 +4,6 @@ using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
 using System.Globalization;
 using StripWolf.Server.Persistence.Repositories;
-using StripWolf.Server.Infrastructure;
-using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Endpoints;
 
@@ -18,7 +16,7 @@ public static class ConversionAdminEndpoints
 {
     public static void Map(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/stripwolf/v1/conversions").RequireAuthorization(Composition.Policies.Admin);
+        var group = app.MapGroup("/api/stripwolf/v1/conversions").RequireAuthorization(Policies.Admin);
 
         group.MapGet("", async (HttpContext context, ConversionService conversions, ILibraryRepository libraries) =>
         {

@@ -1,6 +1,5 @@
 using StripWolf.Server.Domain;
 using StripWolf.Server.Tests.Core;
-using StripWolf.Server.Uploads;
 
 namespace StripWolf.Server.Tests.Server;
 

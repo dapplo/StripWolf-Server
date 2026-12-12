@@ -15,9 +15,6 @@ using StripWolf.Server.Imaging;
 using StripWolf.Server.Application.IO;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Persistence.Repositories;
-using StripWolf.Server.Infrastructure;
-using StripWolf.Server.Reading;
-using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Endpoints;
 
@@ -178,7 +175,7 @@ public static class ThumbnailEndpoints
                 ThumbnailOwner.ReadList => Results.Ok(record.ToReadListDto().ToDto()),
                 _ => Results.Ok(record.ToCollectionDto().ToDto()),
             };
-        }).RequireAuthorization(Composition.Policies.Admin);
+        }).RequireAuthorization(Policies.Admin);
 
         app.MapPut(owner.Path + "/thumbnails/{thumbnailId}/selected", async (string id, string thumbnailId, HttpContext context, IThumbnailRepository thumbnails) =>
         {
@@ -186,7 +183,7 @@ public static class ThumbnailEndpoints
             return await thumbnails.SelectAsync(owner.Kind, id, thumbnailId, context.RequestAborted)
                 ? Results.Accepted()
                 : throw ServiceException.NotFound();
-        }).RequireAuthorization(Composition.Policies.Admin);
+        }).RequireAuthorization(Policies.Admin);
 
         app.MapDelete(owner.Path + "/thumbnails/{thumbnailId}", async (string id, string thumbnailId, HttpContext context, IThumbnailRepository thumbnails, ThumbnailFiles files) =>
         {
@@ -201,7 +198,7 @@ public static class ThumbnailEndpoints
             var file = await thumbnails.DeleteAsync(owner.Kind, id, thumbnailId, context.RequestAborted) ?? throw ServiceException.NotFound();
             files.Delete([file]);
             return Results.Accepted();
-        }).RequireAuthorization(Composition.Policies.Admin);
+        }).RequireAuthorization(Policies.Admin);
     }
 
     private static async Task EnsureVisibleAsync(HttpContext context, Owner owner, string id)

@@ -1,22 +1,11 @@
-using StripWolf.Server.Domain;
-using StripWolf.Server.Application.Persistence;
 using System.Buffers;
 using System.Globalization;
 using System.IO.Hashing;
 using System.Text;
 using Microsoft.Net.Http.Headers;
-using StripWolf.Server.Application.ComicFiles;
-using StripWolf.Server.Domain.Formats;
-using StripWolf.Server.Application.Imaging;
-using StripWolf.Server.Application.IO;
-using StripWolf.Server.Application.Pdf;
-using StripWolf.Server.Infrastructure;
 
-using StripWolf.Server.Application;
-using StripWolf.Server.Application.Conversion;
-using StripWolf.Server.Application.Reading;
 
-namespace StripWolf.Server.Reading;
+namespace StripWolf.Server.Web.Reading;
 
 /// <summary>
 /// Page streaming (<c>GET /api/v1/books/{id}/pages/{n}</c>) and page thumbnails. The raw path copies the archive entry straight to

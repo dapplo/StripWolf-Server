@@ -9,6 +9,9 @@ public interface IDatabaseMaintenance
     /// <summary>The memory the database engine holds natively, in bytes</summary>
     long NativeMemoryUsed { get; }
 
+    /// <summary>Raised after every committed write (the event hub reads the change feed then)</summary>
+    event Action? Committed;
+
     /// <summary>Updates the query planner's statistics (<c>PRAGMA optimize</c>)</summary>
     Task OptimizeAsync(CancellationToken cancellationToken = default);
 

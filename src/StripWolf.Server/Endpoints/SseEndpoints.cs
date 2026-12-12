@@ -2,9 +2,6 @@ using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
 using System.Text;
 using Microsoft.AspNetCore.Http.Features;
-using StripWolf.Server.Events;
-using StripWolf.Server.Infrastructure;
-using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Endpoints;
 
@@ -25,7 +22,7 @@ public static class SseEndpoints
     private static async Task StreamAsync(HttpContext context, EventHub hub)
     {
         var aborted = context.RequestAborted;
-        using var subscriber = await hub.SubscribeAsync(context.CurrentUser(), aborted);
+        using var subscriber = await hub.SubscribeAsync(context.CurrentUser(), stripWolfEvents: true, aborted);
         if (subscriber is null)
         {
             context.Response.Headers.RetryAfter = "30";

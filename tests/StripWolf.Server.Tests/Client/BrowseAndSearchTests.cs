@@ -2,7 +2,6 @@ using System.Text.Json;
 using StripWolf.Server.Client.Logic;
 using StripWolf.Server.Client.Services;
 using StripWolf.Server.Domain.Search;
-using StripWolf.Server.Endpoints.Search;
 
 namespace StripWolf.Server.Tests.Client;
 
