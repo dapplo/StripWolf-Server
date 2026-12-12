@@ -7,6 +7,7 @@ using StripWolf.Server.Core.Archives;
 using StripWolf.Server.Core.Formats;
 using StripWolf.Server.Core.Library;
 using StripWolf.Server.Core.Metadata;
+using StripWolf.Server.Core.Naming;
 using StripWolf.Server.Core.Pdf;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
@@ -1017,7 +1018,10 @@ public sealed class ConversionService(
             var names = metadata?.Authors.Where(author => author.Role == role).Select(author => author.Name).ToList();
             return names is { Count: > 0 } ? string.Join(", ", names) : null;
         }
-        var titleIsFileName = metadata is null || metadata.Title.Length == 0 || metadata.Title == info.Name;
+        // the title the scanner took from the file name (before names were parsed: the name itself) gives way to the PDF's own
+        var library = await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken);
+        var titleIsFileName = metadata is null || metadata.Title.Length == 0 || metadata.Title == info.Name
+            || metadata.Title == BookNameParser.Parse(info.Name, NamingRules.For(library?.NamingLanguages)).DisplayTitle;
         var comicInfo = new ComicInfo
         {
             Title = titleIsFileName && pdfInfo?.Metadata.Title is { } pdfTitle ? pdfTitle : metadata?.Title,

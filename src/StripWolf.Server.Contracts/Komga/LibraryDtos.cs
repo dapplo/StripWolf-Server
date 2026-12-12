@@ -102,6 +102,13 @@ public sealed record LibraryDto
     /// its changes are imported, so files being copied, moved or renamed are not imported half-way. Default 60.
     /// </summary>
     public int WatchSettleSeconds { get; init; } = 60;
+
+    /// <summary>
+    /// StripWolf addition: the languages the library's file names are written in (ISO 639-1: de, en, fr, nl). They decide which words
+    /// announce a book's number ("Band", "Tome", "Vol.") and whether "ue" matches "ü" when names are read from files without
+    /// ComicInfo.xml. Empty (the default): "fits most", every language's rules together.
+    /// </summary>
+    public IReadOnlyList<string> NamingLanguages { get; init; } = [];
 }
 
 /// <summary>Body of <c>POST /api/v1/libraries</c>; omitted fields take Komga's defaults</summary>
@@ -161,6 +168,9 @@ public sealed record LibraryCreationDto
 
     /// <summary>StripWolf addition: see <see cref="LibraryDto.WatchSettleSeconds"/> (default 60)</summary>
     public int WatchSettleSeconds { get; init; } = 60;
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.NamingLanguages"/> (default empty: "fits most")</summary>
+    public IReadOnlyList<string> NamingLanguages { get; init; } = [];
 }
 
 /// <summary>
@@ -227,4 +237,7 @@ public sealed record LibraryUpdateDto
 
     /// <summary>StripWolf addition: see <see cref="LibraryDto.WatchSettleSeconds"/></summary>
     public int? WatchSettleSeconds { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.NamingLanguages"/>; absent or null keeps them, empty means "fits most"</summary>
+    public IReadOnlyList<string>? NamingLanguages { get; init; }
 }

@@ -439,6 +439,21 @@ public static class Text
     public const string AnalyzeDimensions = "Analyze page dimensions";
     public const string Exclusions = "Excluded folder names";
     public const string OneshotsDirectory = "One-shots folder";
+    public const string NamingLanguages = "Languages of the file names";
+    public const string NamingLanguagesFitsMost = "None ticked: fits most. Names, numbers (Band, Tome, Vol.) and spellings (ue for ü) of every language are recognized. Tick the languages this library uses to avoid mix-ups.";
+    public const string NamingLanguagesHint = "Only these languages' number words (Band, Tome, Vol.) and spellings are recognized when names are read from files without ComicInfo.xml.";
+
+    /// <summary>The language codes of <c>LibraryDto.NamingLanguages</c>, in display order (the server's NamingLanguages.All)</summary>
+    public static readonly IReadOnlyList<string> NamingLanguageCodes = ["de", "en", "fr", "nl"];
+
+    public static string NamingLanguage(string code) => code switch
+    {
+        "de" => "German",
+        "en" => "English",
+        "fr" => "French",
+        "nl" => "Dutch",
+        _ => code,
+    };
     public const string Unavailable = "Unavailable";
     public const string Version = "Version";
     public const string ServerFeatures = "StripWolf features";

@@ -55,6 +55,10 @@ Until the first release the schema is a single migration, `M0001Initial`, edited
   `ScanSeriesAsync`, an override and a change of `include_text_books`, logs changed books for sync and refreshes the series
   aggregates (`RefreshSeriesAggregates` → `RefreshSeriesFlag`). Ignored books never count in aggregates (`SupersedeSql.Counted`).
 - ISBNs: `book_metadata.isbn_source` (`COMICINFO` from ComicInfo or EPUB metadata, `BARCODE`, `USER` from a patch that changed the ISBN, `''` without an ISBN; a carried-over locked ISBN keeps its source), partial index `ix_book_metadata_isbn (isbn) WHERE isbn <> ''` (search and duplicates). `book_barcode` (one row per searched book, `WITHOUT ROWID`, cascades with the book): `file_size`/`file_last_modified` at the search, `reader_version`, `result` (`FOUND`/`NONE`/`FAILED`), `code` (also a non-ISBN EAN-13), `page`, `scanned_date`. The file hash index is `ix_book_file_hash (file_hash, deleted_date) WHERE file_hash <> ''` (upload checks and duplicates).
+- `book.file_title`, `file_number`, `file_number_sort` and `series.file_title` hold what the scanner read from the file and folder
+  names (`Core/Naming`, `docs/file-names.md`). A scan whose names (or naming rules: `library.naming_languages`) give other values
+  updates them, and the metadata title follows while it is unlocked and still the scanner's (the old name or old `file_title`).
+  `SortBooks` orders by number (ComicInfo's when imported, else `file_number_sort`) when every book has one.
 - `book_metadata.number_source` records whether `number`/`numberSort` came from the position in the series (renumbered on every scan, as Komga's `sortBooks`) or from ComicInfo or a manual patch (kept).
 
 ## Access control
