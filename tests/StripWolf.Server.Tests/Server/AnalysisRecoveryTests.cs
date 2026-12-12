@@ -1,8 +1,10 @@
+using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Persistence;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Scanning;
 using StripWolf.Server.Tests.Core;
 
@@ -143,7 +145,7 @@ public class AnalysisRecoveryTests
         var libraryId = await CreateLibraryAsync(server, client);
         WriteBooks(Path.Combine(server.LibraryPath, "Series"), 3);
         // registered like a scan does; storing the first book's analysis then fails (a database error the processor does not expect)
-        var scans = server.Services.GetRequiredService<ScanRepository>();
+        var scans = server.Services.GetRequiredService<IScanRepository>();
         await scans.ScanSeriesAsync(libraryId, new ScannedSeries(Path.Combine(server.LibraryPath, "Series"), "Series", DateTime.UtcNow),
             Directory.GetFiles(Path.Combine(server.LibraryPath, "Series")).Order(StringComparer.Ordinal)
                 .Select(path => new ScannedBook(path, Path.GetFileNameWithoutExtension(path), new FileInfo(path).Length, File.GetLastWriteTimeUtc(path))).ToList(), Ct);

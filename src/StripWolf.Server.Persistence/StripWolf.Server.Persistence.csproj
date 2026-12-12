@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- SQLite storage: schema migrations and repositories (plain Microsoft.Data.Sqlite, no ORM, so it stays AOT-safe and small) -->
+
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StripWolf.Server.Application\StripWolf.Server.Application.csproj" />
+    <ProjectReference Include="..\StripWolf.Server.Domain\StripWolf.Server.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="StripWolf.Server.Tests" />
+  </ItemGroup>
+
+</Project>

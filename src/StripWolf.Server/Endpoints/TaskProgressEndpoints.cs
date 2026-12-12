@@ -1,8 +1,9 @@
+using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Conversion;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Scanning;
 using StripWolf.Server.Security;
@@ -20,7 +21,7 @@ public static class TaskProgressEndpoints
     public static void Map(IEndpointRouteBuilder app)
     {
         app.MapGet("/api/stripwolf/v1/tasks/progress", async (HttpContext context, ScanProgressTracker tracker, TaskQueue queue, ConversionService conversions,
-            LibraryRepository libraries, IgnoredFileRepository ignored) =>
+            ILibraryRepository libraries, IIgnoredFileRepository ignored) =>
         {
             var access = context.CurrentUser().Access;
             var list = await libraries.ListAsync(access, context.RequestAborted);

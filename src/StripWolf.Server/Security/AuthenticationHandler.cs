@@ -1,3 +1,4 @@
+using StripWolf.Server.Application.Persistence;
 using System.Globalization;
 using System.Net.Http.Headers;
 using System.Security.Claims;
@@ -6,8 +7,8 @@ using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 using StripWolf.Server.Domain;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 
 namespace StripWolf.Server.Security;
 
@@ -86,7 +87,7 @@ public sealed class StripWolfAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory loggerFactory,
     UrlEncoder encoder,
-    UserRepository users,
+    IUserRepository users,
     PasswordHasher passwords,
     ApiKeyService apiKeys,
     BasicAuthCache basicCache,
@@ -232,7 +233,7 @@ public sealed class StripWolfAuthenticationHandler(
         {
             claims.Add(new Claim(ClaimTypes.Role, role));
         }
-        Context.Items[CurrentUserExtensions.ItemKey] = new AuthenticatedUser(record, UserRepository.ToAccess(record.User), kind, session);
+        Context.Items[CurrentUserExtensions.ItemKey] = new AuthenticatedUser(record, LibraryAccess.Of(record.User), kind, session);
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, SchemeName));
         return AuthenticateResult.Success(new AuthenticationTicket(principal, SchemeName));
     }

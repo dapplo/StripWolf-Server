@@ -1,10 +1,12 @@
+using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Persistence;
 using System.Buffers.Text;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using StripWolf.Server.Configuration;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence.Repositories;
 
 namespace StripWolf.Server.Security;
 
@@ -15,7 +17,7 @@ public sealed record SessionToken(string UserId, string TokenId, bool Persistent
 /// Browser session tokens, self-made instead of ASP.NET Core Data Protection (no XML key ring, nothing reflection-based, and a
 /// token can be bound to the user's state): <c>v1.{userId}.{persistent}.{issued}.{expires}.{tokenId}.{stamp}.{mac}</c> where
 /// <c>stamp</c> is an HMAC of the user's security stamp and password hash (so a password change or
-/// <see cref="UserRepository.RotateSecurityStampAsync"/> invalidates every token of the user) and <c>mac</c> an HMAC-SHA256 of
+/// <see cref="IUserRepository.RotateSecurityStampAsync"/> invalidates every token of the user) and <c>mac</c> an HMAC-SHA256 of
 /// everything before it, both keyed with <see cref="ServerSecret.SessionKey"/>. Logout additionally revokes the single token
 /// id in memory (bounded; a restart forgets it, the browser has deleted the cookie by then).
 /// </summary>

@@ -1,8 +1,9 @@
+using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
 using System.Reflection;
 using StripWolf.Server.Domain;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Events;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Security;
@@ -17,7 +18,7 @@ public static class UserEndpoints
 
     public static void Map(IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/v1/claim", async (UserRepository users, CancellationToken ct) =>
+        app.MapGet("/api/v1/claim", async (IUserRepository users, CancellationToken ct) =>
             TypedResults.Ok(new ClaimStatusDto(await users.CountAsync(ct) > 0))).AllowAnonymous();
 
         app.MapPost("/api/v1/claim", async (HttpContext context, UserAdministration administration) =>
@@ -46,7 +47,7 @@ public static class UserEndpoints
         app.MapPost("/api/logout", Logout);
         app.MapPost("/api/v1/users/logout", Logout);
 
-        app.MapPost("/api/stripwolf/v1/users/me/logout-everywhere", async (HttpContext context, UserRepository users, EventHub events) =>
+        app.MapPost("/api/stripwolf/v1/users/me/logout-everywhere", async (HttpContext context, IUserRepository users, EventHub events) =>
         {
             await users.RotateSecurityStampAsync(context.CurrentUser().Id, context.RequestAborted);
             events.ExpireUser(context.CurrentUser().Id);
@@ -54,7 +55,7 @@ public static class UserEndpoints
             return TypedResults.NoContent();
         });
 
-        app.MapMethods("/api/v2/users/me/password", [HttpMethods.Patch], async (HttpContext context, UserAdministration administration, UserRepository users, SessionTokens sessions, EventHub events) =>
+        app.MapMethods("/api/v2/users/me/password", [HttpMethods.Patch], async (HttpContext context, UserAdministration administration, IUserRepository users, SessionTokens sessions, EventHub events) =>
         {
             var user = context.CurrentUser();
             var body = await Http.ReadJsonAsync<PasswordUpdateDto>(context);
@@ -69,10 +70,10 @@ public static class UserEndpoints
             return TypedResults.NoContent();
         });
 
-        app.MapGet("/api/v2/users/me/api-keys", async (HttpContext context, UserRepository users) =>
+        app.MapGet("/api/v2/users/me/api-keys", async (HttpContext context, IUserRepository users) =>
             TypedResults.Ok((await users.ListApiKeysAsync(context.CurrentUser().Id, context.RequestAborted)).ToDto(key => key.ToDto())));
 
-        app.MapPost("/api/v2/users/me/api-keys", async (HttpContext context, UserRepository users, ApiKeyService apiKeys) =>
+        app.MapPost("/api/v2/users/me/api-keys", async (HttpContext context, IUserRepository users, ApiKeyService apiKeys) =>
         {
             var request = (await Http.ReadJsonAsync<ApiKeyRequestDto>(context)).ToDomain();
             var comment = request.Comment?.Trim() ?? "";
@@ -91,7 +92,7 @@ public static class UserEndpoints
             return TypedResults.Ok((created with { Key = key }).ToDto());
         });
 
-        app.MapDelete("/api/v2/users/me/api-keys/{keyId}", async (string keyId, HttpContext context, UserRepository users, EventHub events) =>
+        app.MapDelete("/api/v2/users/me/api-keys/{keyId}", async (string keyId, HttpContext context, IUserRepository users, EventHub events) =>
         {
             if (!await users.DeleteApiKeyAsync(context.CurrentUser().Id, keyId, context.RequestAborted))
             {
@@ -103,7 +104,7 @@ public static class UserEndpoints
         });
 
         var admin = app.MapGroup("/api/v2/users").RequireAuthorization(Composition.Policies.Admin);
-        admin.MapGet("", async (UserRepository users, CancellationToken ct) => TypedResults.Ok((await users.ListAsync(ct)).ToDto(user => user.ToDto())));
+        admin.MapGet("", async (IUserRepository users, CancellationToken ct) => TypedResults.Ok((await users.ListAsync(ct)).ToDto(user => user.ToDto())));
 
         admin.MapPost("", async (HttpContext context, UserAdministration administration) =>
         {
@@ -112,7 +113,7 @@ public static class UserEndpoints
             return TypedResults.Created($"/api/v2/users/{user.Id}", user.ToDto());
         });
 
-        admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, UserRepository users, SyncRepository sync, EventHub events) =>
+        admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, IUserRepository users, ISyncRepository sync, EventHub events) =>
         {
             NotSelf(context, id);
             var update = (await Http.ReadJsonAsync<UserUpdateDto>(context)).ToDomain();

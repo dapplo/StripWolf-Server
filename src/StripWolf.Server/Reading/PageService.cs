@@ -1,3 +1,5 @@
+using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Persistence;
 using System.Buffers;
 using System.Globalization;
 using System.IO.Hashing;
@@ -9,8 +11,8 @@ using StripWolf.Server.Conversion;
 using StripWolf.Server.Core.Images;
 using StripWolf.Server.Core.IO;
 using StripWolf.Server.Core.Pdf;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Scanning;
 
@@ -29,8 +31,8 @@ public sealed record ReadableBook(BookFileInfo Info, string Path);
 /// its conversion to CBZ in the background. Comic EPUB pages are archive entries of the EPUB (served like CBZ pages).
 /// </summary>
 public sealed class PageService(
-    BookRepository books,
-    LibraryRepository libraries,
+    IBookRepository books,
+    ILibraryRepository libraries,
     ArchiveCache archives,
     ImageService images,
     PdfPages pdfPages,

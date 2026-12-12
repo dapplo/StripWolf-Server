@@ -150,7 +150,7 @@ public sealed class IdleTrimmerTests : IAsyncLifetime
         // the second release finds only the one connection that is kept
         Assert.Equal(0, await _db.Database.ReleaseMemoryAsync(Ct));
         // the database still works
-        Assert.Empty(await _db.Libraries.ListAsync(StripWolf.Server.Data.LibraryAccess.All, Ct));
+        Assert.Empty(await _db.Libraries.ListAsync(StripWolf.Server.Domain.LibraryAccess.All, Ct));
     }
 
     [Fact]

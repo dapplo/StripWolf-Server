@@ -1,3 +1,4 @@
+using StripWolf.Server.Application.Persistence;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using StripWolf.Server.Configuration;
@@ -5,12 +6,12 @@ using StripWolf.Server.Domain;
 using StripWolf.Server.Core.Formats;
 using StripWolf.Server.Core.Library;
 using StripWolf.Server.Core.Naming;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
-using DataScannedBook = StripWolf.Server.Data.Repositories.ScannedBook;
-using DataScannedSeries = StripWolf.Server.Data.Repositories.ScannedSeries;
+using DataScannedBook = StripWolf.Server.Application.Persistence.ScannedBook;
+using DataScannedSeries = StripWolf.Server.Application.Persistence.ScannedSeries;
 
 namespace StripWolf.Server.Scanning;
 
@@ -20,13 +21,13 @@ namespace StripWolf.Server.Scanning;
 /// could not read (<see cref="LibraryScan.Errors"/>).
 /// </summary>
 public sealed class LibraryScanner(
-    LibraryRepository libraries,
-    ScanRepository scans,
-    BookRepository books,
-    CollectionRepository collections,
+    ILibraryRepository libraries,
+    IScanRepository scans,
+    IBookRepository books,
+    ICollectionRepository collections,
     BookProcessor processor,
     LocalArtwork artwork,
-    ThumbnailRepository thumbnails,
+    IThumbnailRepository thumbnails,
     ThumbnailFiles thumbnailFiles,
     TaskQueue queue,
     StripWolfOptions options,
@@ -306,7 +307,7 @@ public sealed class LibraryScanner(
         walk.Series.Sum(series => series.Books.Count(book => Accepts(library, book.FileName))) + walk.OneShots.Count(book => Accepts(library, book.FileName));
 
     /// <summary>
-    /// Compares the walked series and one-shots with the database (<see cref="ScanRepository.ScanSeriesAsync"/>, moves and renames
+    /// Compares the walked series and one-shots with the database (<see cref="IScanRepository.ScanSeriesAsync"/>, moves and renames
     /// included) and returns the urls of the series that are present: the walked ones, those below unreadable folders, and in a
     /// writable library those with a book stored by an upload during the walk.
     /// </summary>

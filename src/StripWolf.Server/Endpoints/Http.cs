@@ -1,3 +1,4 @@
+using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
 using System.Text.Json;
@@ -5,7 +6,7 @@ using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.Extensions.Options;
 using StripWolf.Server.Domain;
-using StripWolf.Server.Data;
+using StripWolf.Server.Persistence;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Security;
 

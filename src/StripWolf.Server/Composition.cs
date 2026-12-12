@@ -1,3 +1,4 @@
+using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Contracts.Json;
 using StripWolf.Server.Contracts.Komga;
 using System.Net;
@@ -13,8 +14,8 @@ using StripWolf.Server.Domain;
 using StripWolf.Server.Conversion;
 using StripWolf.Server.Core.Images;
 using StripWolf.Server.Core.Pdf;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Endpoints;
 using StripWolf.Server.Events;
 using StripWolf.Server.Infrastructure;
@@ -62,29 +63,29 @@ public static class Composition
             return Database.OpenAsync(new DatabaseOptions { DataPath = paths.DataPath, Clock = provider.GetRequiredService<TimeProvider>() })
                 .GetAwaiter().GetResult();
         });
-        services.AddSingleton<LibraryRepository>();
-        services.AddSingleton<ScanRepository>();
-        services.AddSingleton<SeriesRepository>();
-        services.AddSingleton<BookRepository>();
-        services.AddSingleton<ReadProgressRepository>();
-        services.AddSingleton<MetadataRepository>();
-        services.AddSingleton<ReferentialRepository>();
-        services.AddSingleton<UserRepository>();
-        services.AddSingleton<CollectionRepository>();
-        services.AddSingleton<ReadListRepository>();
-        services.AddSingleton<ThumbnailRepository>();
-        services.AddSingleton<SyncRepository>();
-        services.AddSingleton<UploadRepository>();
-        services.AddSingleton<ConversionRepository>();
-        services.AddSingleton<ConversionHistoryRepository>();
-        services.AddSingleton<PendingTaskRepository>();
-        services.AddSingleton<IgnoredFileRepository>();
-        services.AddSingleton<BarcodeRepository>();
-        services.AddSingleton<OcrRepository>();
-        services.AddSingleton<IsbnLookupRepository>();
-        services.AddSingleton<DuplicateRepository>();
-        services.AddSingleton<PairingRepository>();
-        services.AddSingleton<ChangeFeedRepository>();
+        services.AddSingleton<ILibraryRepository, LibraryRepository>();
+        services.AddSingleton<IScanRepository, ScanRepository>();
+        services.AddSingleton<ISeriesRepository, SeriesRepository>();
+        services.AddSingleton<IBookRepository, BookRepository>();
+        services.AddSingleton<IReadProgressRepository, ReadProgressRepository>();
+        services.AddSingleton<IMetadataRepository, MetadataRepository>();
+        services.AddSingleton<IReferentialRepository, ReferentialRepository>();
+        services.AddSingleton<IUserRepository, UserRepository>();
+        services.AddSingleton<ICollectionRepository, CollectionRepository>();
+        services.AddSingleton<IReadListRepository, ReadListRepository>();
+        services.AddSingleton<IThumbnailRepository, ThumbnailRepository>();
+        services.AddSingleton<ISyncRepository, SyncRepository>();
+        services.AddSingleton<IUploadRepository, UploadRepository>();
+        services.AddSingleton<IConversionRepository, ConversionRepository>();
+        services.AddSingleton<IConversionHistoryRepository, ConversionHistoryRepository>();
+        services.AddSingleton<IPendingTaskRepository, PendingTaskRepository>();
+        services.AddSingleton<IIgnoredFileRepository, IgnoredFileRepository>();
+        services.AddSingleton<IBarcodeRepository, BarcodeRepository>();
+        services.AddSingleton<IOcrRepository, OcrRepository>();
+        services.AddSingleton<IIsbnLookupRepository, IsbnLookupRepository>();
+        services.AddSingleton<IDuplicateRepository, DuplicateRepository>();
+        services.AddSingleton<IPairingRepository, PairingRepository>();
+        services.AddSingleton<IChangeFeedRepository, ChangeFeedRepository>();
 
         // Core
         // What the server is doing (requests, background work) and the low-priority threads background work computes on

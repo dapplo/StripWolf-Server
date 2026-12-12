@@ -1,8 +1,10 @@
+using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Persistence;
 using System.Net;
 using System.Net.Http.Json;
 using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.DependencyInjection;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Tests.Core;
 
 namespace StripWolf.Server.Tests.Server;
@@ -47,7 +49,7 @@ public class RoutineNotFoundTests
             CoreTestFiles.WriteZip(path, [("001.jpg", CoreTestFiles.Jpeg(300, 450))]);
             pendingBooks.Add(new ScannedBook(path, Path.GetFileNameWithoutExtension(path), new FileInfo(path).Length, File.GetLastWriteTimeUtc(path)));
         }
-        await server.Services.GetRequiredService<ScanRepository>().ScanSeriesAsync(libraryId, new ScannedSeries(pending, "Pending", DateTime.UtcNow), pendingBooks, Ct);
+        await server.Services.GetRequiredService<IScanRepository>().ScanSeriesAsync(libraryId, new ScannedSeries(pending, "Pending", DateTime.UtcNow), pendingBooks, Ct);
 
         var books = (await TestServer.JsonAsync(await admin.GetAsync("/api/v1/books?unpaged=true", Ct)))["content"]!.AsArray();
         Assert.Equal(5, books.Count);

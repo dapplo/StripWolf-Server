@@ -1,3 +1,5 @@
+using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Persistence;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -9,8 +11,8 @@ using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Conversion;
 using StripWolf.Server.Core.Barcodes;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Scanning;
 using StripWolf.Server.Tests.Core;
 using StripWolf.Server.Tests.Shared;
@@ -123,7 +125,7 @@ public class BarcodeServerTests
         Assert.Equal(0, server.Services.GetRequiredService<StripWolf.Server.Reading.ArchiveCache>().Count);
 
         // only the books without any ISBN were read, each once, only its last page
-        var repository = server.Services.GetRequiredService<BarcodeRepository>();
+        var repository = server.Services.GetRequiredService<IBarcodeRepository>();
         var database = server.Services.GetRequiredService<Database>();
         var rows = await database.ReadAsync(session =>
         {
@@ -201,8 +203,8 @@ public class BarcodeServerTests
         var libraryId = await LibraryAsync(admin, "Run", server.LibraryPath, barcodes: false);
         await DocumentTests.SettleAsync(server);
         // switched on without queuing the task: the test runs it
-        await server.Services.GetRequiredService<LibraryRepository>().UpdateAsync(libraryId, new StripWolf.Server.Domain.LibraryUpdate { ImportBarcodeIsbn = true }, Ct);
-        var repository = server.Services.GetRequiredService<BarcodeRepository>();
+        await server.Services.GetRequiredService<ILibraryRepository>().UpdateAsync(libraryId, new StripWolf.Server.Domain.LibraryUpdate { ImportBarcodeIsbn = true }, Ct);
+        var repository = server.Services.GetRequiredService<IBarcodeRepository>();
         Assert.Equal(3, (await repository.ListPendingAsync(libraryId, BackCoverBarcode.Version, Ct)).Count);
 
         // another task waits: the run gives way at once and queues itself again

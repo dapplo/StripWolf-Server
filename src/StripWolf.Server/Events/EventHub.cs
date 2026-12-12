@@ -1,3 +1,4 @@
+using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Endpoints;
 using StripWolf.Server.Contracts.Json;
 using StripWolf.Server.Contracts.Komga;
@@ -6,8 +7,8 @@ using System.Text.Json.Serialization.Metadata;
 using System.Threading.Channels;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Domain;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Scanning;
 using StripWolf.Server.Security;
 
@@ -76,7 +77,7 @@ public sealed class EventHub : IDisposable
     /// <summary>Queued events per subscriber; more drop the oldest</summary>
     public const int QueueCapacity = 128;
 
-    private readonly ChangeFeedRepository _feed;
+    private readonly IChangeFeedRepository _feed;
     private readonly TaskQueue _tasks;
     private readonly ScanProgressTracker _progress;
     private readonly Database _database;
@@ -104,7 +105,7 @@ public sealed class EventHub : IDisposable
     /// </summary>
     private readonly Dictionary<string, (ScanProgress Scan, int Version)> _progressSent = new(StringComparer.Ordinal);
 
-    public EventHub(ChangeFeedRepository feed, TaskQueue tasks, ScanProgressTracker progress, Database database, StripWolfOptions options, TimeProvider clock,
+    public EventHub(IChangeFeedRepository feed, TaskQueue tasks, ScanProgressTracker progress, Database database, StripWolfOptions options, TimeProvider clock,
         ILogger<EventHub> logger)
     {
         _feed = feed;

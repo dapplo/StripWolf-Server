@@ -1,3 +1,4 @@
+using StripWolf.Server.Application.Persistence;
 using System.Diagnostics;
 using System.IO.Compression;
 using StripWolf.Server.Configuration;
@@ -9,8 +10,8 @@ using StripWolf.Server.Core.Library;
 using StripWolf.Server.Core.Metadata;
 using StripWolf.Server.Core.Naming;
 using StripWolf.Server.Core.Pdf;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
 using StripWolf.Server.Scanning;
@@ -62,12 +63,12 @@ public sealed class ConversionService(
     PdfService pdf,
     PdfPages pdfPages,
     CacheFolders caches,
-    BookRepository books,
-    SeriesRepository series,
-    LibraryRepository libraries,
-    ConversionRepository conversions,
-    ConversionHistoryRepository history,
-    UploadRepository uploads,
+    IBookRepository books,
+    ISeriesRepository series,
+    ILibraryRepository libraries,
+    IConversionRepository conversions,
+    IConversionHistoryRepository history,
+    IUploadRepository uploads,
     ServerPaths paths,
     StripWolfOptions options,
     ServerActivity activity,

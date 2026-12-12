@@ -1,3 +1,5 @@
+using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Json;
 using StripWolf.Server.Contracts.Komga;
@@ -9,8 +11,8 @@ using Microsoft.Net.Http.Headers;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Core.Images;
 using StripWolf.Server.Core.IO;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
 using StripWolf.Server.Security;
@@ -46,7 +48,7 @@ public static class Thumbnails
     public static async Task<IResult> MosaicAsync(HttpContext context, string prefix, string ownerId, ThumbnailOwner memberKind, IReadOnlyList<string> memberIds)
     {
         var services = context.RequestServices;
-        var thumbnails = services.GetRequiredService<ThumbnailRepository>();
+        var thumbnails = services.GetRequiredService<IThumbnailRepository>();
         var files = services.GetRequiredService<ThumbnailFiles>();
         var paths = services.GetRequiredService<ServerPaths>();
         var images = services.GetRequiredService<ImageService>();
@@ -107,18 +109,18 @@ public static class ThumbnailEndpoints
     public static void Map(IEndpointRouteBuilder app)
     {
         Map(app, new Owner(ThumbnailOwner.Book, "/api/v1/books/{id}", "ub",
-            async (context, id) => await context.RequestServices.GetRequiredService<BookRepository>().GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) is not null));
+            async (context, id) => await context.RequestServices.GetRequiredService<IBookRepository>().GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) is not null));
         Map(app, new Owner(ThumbnailOwner.Series, "/api/v1/series/{id}", "us",
-            async (context, id) => await context.RequestServices.GetRequiredService<SeriesRepository>().GetLibraryIdAsync(id, context.CurrentUser().Access, context.RequestAborted) is not null));
+            async (context, id) => await context.RequestServices.GetRequiredService<ISeriesRepository>().GetLibraryIdAsync(id, context.CurrentUser().Access, context.RequestAborted) is not null));
         Map(app, new Owner(ThumbnailOwner.ReadList, "/api/v1/readlists/{id}", "ur",
-            async (context, id) => await context.RequestServices.GetRequiredService<ReadListRepository>().GetAsync(id, context.CurrentUser().Access, context.RequestAborted) is not null));
+            async (context, id) => await context.RequestServices.GetRequiredService<IReadListRepository>().GetAsync(id, context.CurrentUser().Access, context.RequestAborted) is not null));
         Map(app, new Owner(ThumbnailOwner.Collection, "/api/v1/collections/{id}", "uc",
-            async (context, id) => await context.RequestServices.GetRequiredService<CollectionRepository>().GetAsync(id, context.CurrentUser().Access, context.RequestAborted) is not null));
+            async (context, id) => await context.RequestServices.GetRequiredService<ICollectionRepository>().GetAsync(id, context.CurrentUser().Access, context.RequestAborted) is not null));
     }
 
     private static void Map(IEndpointRouteBuilder app, Owner owner)
     {
-        app.MapGet(owner.Path + "/thumbnails", async (string id, HttpContext context, ThumbnailRepository thumbnails) =>
+        app.MapGet(owner.Path + "/thumbnails", async (string id, HttpContext context, IThumbnailRepository thumbnails) =>
         {
             await EnsureVisibleAsync(context, owner, id);
             var list = await thumbnails.ListAsync(owner.Kind, id, context.RequestAborted);
@@ -132,13 +134,13 @@ public static class ThumbnailEndpoints
             };
         });
 
-        app.MapGet(owner.Path + "/thumbnails/{thumbnailId}", async (string id, string thumbnailId, HttpContext context, ThumbnailRepository thumbnails) =>
+        app.MapGet(owner.Path + "/thumbnails/{thumbnailId}", async (string id, string thumbnailId, HttpContext context, IThumbnailRepository thumbnails) =>
         {
             await EnsureVisibleAsync(context, owner, id);
             return Thumbnails.Serve(context, await thumbnails.GetAsync(owner.Kind, id, thumbnailId, context.RequestAborted));
         });
 
-        app.MapPost(owner.Path + "/thumbnails", async (string id, HttpContext context, ThumbnailRepository thumbnails, ThumbnailFiles files,
+        app.MapPost(owner.Path + "/thumbnails", async (string id, HttpContext context, IThumbnailRepository thumbnails, ThumbnailFiles files,
             ImageService images, StripWolfOptions options) =>
         {
             await EnsureVisibleAsync(context, owner, id);
@@ -176,7 +178,7 @@ public static class ThumbnailEndpoints
             };
         }).RequireAuthorization(Composition.Policies.Admin);
 
-        app.MapPut(owner.Path + "/thumbnails/{thumbnailId}/selected", async (string id, string thumbnailId, HttpContext context, ThumbnailRepository thumbnails) =>
+        app.MapPut(owner.Path + "/thumbnails/{thumbnailId}/selected", async (string id, string thumbnailId, HttpContext context, IThumbnailRepository thumbnails) =>
         {
             await EnsureVisibleAsync(context, owner, id);
             return await thumbnails.SelectAsync(owner.Kind, id, thumbnailId, context.RequestAborted)
@@ -184,7 +186,7 @@ public static class ThumbnailEndpoints
                 : throw ApiException.NotFound();
         }).RequireAuthorization(Composition.Policies.Admin);
 
-        app.MapDelete(owner.Path + "/thumbnails/{thumbnailId}", async (string id, string thumbnailId, HttpContext context, ThumbnailRepository thumbnails, ThumbnailFiles files) =>
+        app.MapDelete(owner.Path + "/thumbnails/{thumbnailId}", async (string id, string thumbnailId, HttpContext context, IThumbnailRepository thumbnails, ThumbnailFiles files) =>
         {
             await EnsureVisibleAsync(context, owner, id);
             var existing = await thumbnails.GetAsync(owner.Kind, id, thumbnailId, context.RequestAborted) ?? throw ApiException.NotFound();

@@ -1,10 +1,11 @@
+using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
 using System.Globalization;
 using Microsoft.Net.Http.Headers;
 using StripWolf.Server.Domain;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
 using StripWolf.Server.Security;
@@ -73,7 +74,7 @@ public static class UploadEndpoints
             return Stored(context, user, await uploads.UploadDirectAsync(user, id, context));
         });
 
-        upload.MapGet("/libraries/{id}/folders", async (string id, HttpContext context, UploadService uploads, UploadRepository repository) =>
+        upload.MapGet("/libraries/{id}/folders", async (string id, HttpContext context, UploadService uploads, IUploadRepository repository) =>
         {
             var user = context.CurrentUser();
             var library = (await uploads.UploadLibrariesAsync(user, context.RequestAborted)).FirstOrDefault(library => library.Id == id)
@@ -82,7 +83,7 @@ public static class UploadEndpoints
             return TypedResults.Ok(new LibraryFoldersDto(library.Id, await repository.ListSeriesFoldersAsync(library.Id, context.RequestAborted)));
         });
 
-        group.MapGet("/books/{id}/file", async Task<IResult> (string id, HttpContext context, UploadRepository repository, LibraryRepository libraries) =>
+        group.MapGet("/books/{id}/file", async Task<IResult> (string id, HttpContext context, IUploadRepository repository, ILibraryRepository libraries) =>
         {
             if (context.Request.Query.ContainsKey("format"))
             {
@@ -114,8 +115,8 @@ public static class UploadEndpoints
             });
         });
 
-        upload.MapDelete("/books/{id}", async (string id, HttpContext context, UploadRepository repository, LibraryRepository libraries, ThumbnailFiles thumbnails,
-            ConversionRepository conversions, ILogger<UploadService> logger) =>
+        upload.MapDelete("/books/{id}", async (string id, HttpContext context, IUploadRepository repository, ILibraryRepository libraries, ThumbnailFiles thumbnails,
+            IConversionRepository conversions, ILogger<UploadService> logger) =>
         {
             var user = context.CurrentUser();
             var state = await repository.GetFileStateAsync(id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();

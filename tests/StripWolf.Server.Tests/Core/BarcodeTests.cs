@@ -4,7 +4,7 @@ using SixLabors.ImageSharp.Processing;
 using StripWolf.Server.Core.Barcodes;
 using StripWolf.Server.Core.Images;
 using StripWolf.Server.Core.Metadata;
-using StripWolf.Server.Data.Sql;
+using StripWolf.Server.Persistence.Sql;
 using StripWolf.Server.Tests.Shared;
 
 namespace StripWolf.Server.Tests.Core;

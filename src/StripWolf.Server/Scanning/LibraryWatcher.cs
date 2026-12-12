@@ -1,8 +1,9 @@
+using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Core.Formats;
 using StripWolf.Server.Core.Library;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 
 namespace StripWolf.Server.Scanning;
 
@@ -21,7 +22,7 @@ namespace StripWolf.Server.Scanning;
 /// while it cannot be watched; any other watcher error restarts the watcher at the next minute, followed by a full scan.
 /// </para>
 /// </summary>
-public sealed class LibraryWatcher(TaskQueue queue, LibraryRepository libraries, TimeProvider clock, ILogger<LibraryWatcher> logger) : IDisposable
+public sealed class LibraryWatcher(TaskQueue queue, ILibraryRepository libraries, TimeProvider clock, ILogger<LibraryWatcher> logger) : IDisposable
 {
     /// <summary>Settle period bounds (seconds) of <c>watchSettleSeconds</c></summary>
     public const int MinSettleSeconds = 2, MaxSettleSeconds = 3600;

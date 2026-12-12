@@ -1,9 +1,11 @@
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 
 namespace StripWolf.Server.Scanning;
 
 /// <summary>
-/// Which background tasks survive a restart, and how they are stored (<see cref="PendingTaskRepository"/>). Saved are the tasks
+/// Which background tasks survive a restart, and how they are stored (<see cref="IPendingTaskRepository"/>). Saved are the tasks
 /// that nothing else would queue again: scans (a scan of watched changes becomes a scan of the library, the changed paths are kept
 /// in memory only), analyses, metadata refreshes and emptying the trash. Not saved are the tasks the server rebuilds from the
 /// database at every start: pending analysis, hashing, conversions, barcodes, ISBN lookups, maintenance.

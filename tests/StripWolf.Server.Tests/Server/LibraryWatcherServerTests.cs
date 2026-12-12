@@ -1,8 +1,10 @@
+using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Persistence;
 using System.Diagnostics;
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using StripWolf.Server.Core.Library;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Scanning;
 using StripWolf.Server.Tests.Core;
 
@@ -53,7 +55,7 @@ public sealed class LibraryWatcherServerTests
     private static async Task<BookFileRow?> BookAsync(TestServer server, string libraryId, string path)
     {
         var url = PathSafety.GetCanonicalPath(path);
-        return (await server.Services.GetRequiredService<ScanRepository>().ListBookFilesAsync(libraryId, Ct)).FirstOrDefault(book => book.Url == url);
+        return (await server.Services.GetRequiredService<IScanRepository>().ListBookFilesAsync(libraryId, Ct)).FirstOrDefault(book => book.Url == url);
     }
 
     [Fact]
@@ -95,7 +97,7 @@ public sealed class LibraryWatcherServerTests
         var added = (await BookAsync(server, libraryId, book))!;
         var page = await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/books/{added.Id}", Ct));
         Assert.Equal(4, page["media"]!["pagesCount"]!.GetValue<int>());
-        Assert.Single(await server.Services.GetRequiredService<ScanRepository>().ListBookFilesAsync(libraryId, Ct));
+        Assert.Single(await server.Services.GetRequiredService<IScanRepository>().ListBookFilesAsync(libraryId, Ct));
 
         // the temporary file becomes the real one by a rename: imported
         var second = Path.Combine(folder, "Gamma 02.cbz");

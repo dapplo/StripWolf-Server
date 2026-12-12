@@ -1,3 +1,4 @@
+using StripWolf.Server.Application.Persistence;
 using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Http.Features;
 using StripWolf.Server.Configuration;
@@ -6,8 +7,8 @@ using StripWolf.Server.Core.Analysis;
 using StripWolf.Server.Core.Formats;
 using StripWolf.Server.Core.Hashing;
 using StripWolf.Server.Core.Library;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
 using StripWolf.Server.Scanning;
@@ -48,9 +49,9 @@ public sealed class UploadService(
     StripWolfOptions options,
     ServerPaths paths,
     DiskSpace disk,
-    UploadRepository uploads,
-    LibraryRepository libraries,
-    BookRepository books,
+    IUploadRepository uploads,
+    ILibraryRepository libraries,
+    IBookRepository books,
     LibraryScanner scanner,
     TaskQueue queue,
     TimeProvider clock,
@@ -486,7 +487,7 @@ public sealed class UploadService(
             var registered = await scanner.ScanFileAsync(library, destination, CancellationToken.None)
                 ?? throw new InvalidOperationException("The stored file was not registered");
             // A replacement supersedes the original: hidden while this book lives, its place, edited metadata, read progress and
-            // read list memberships carried over (UploadRepository.RecordUploadAsync)
+            // read list memberships carried over (IUploadRepository.RecordUploadAsync)
             await uploads.RecordUploadAsync(registered.BookId, user.Id, target.Replaces?.BookId, analysis.Pages.Count, CancellationToken.None);
             queue.Enqueue(new AnalyzeSeriesTask(library.Id, registered.SeriesId, registered.BookId));
             if (library.HashFiles)

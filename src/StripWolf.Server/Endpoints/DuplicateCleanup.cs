@@ -1,8 +1,10 @@
+using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
 using System.Globalization;
 using System.Text;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence.Repositories;
 
 namespace StripWolf.Server.Endpoints;
 

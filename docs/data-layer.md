@@ -1,6 +1,6 @@
 # Data layer
 
-`StripWolf.Server.Data` stores everything in one SQLite file through plain `Microsoft.Data.Sqlite`: hand-written SQL, parameters for every value, no ORM, no reflection (Native AOT). `StripWolf.Server.Contracts` holds the DTOs the repositories return, so the host serializes repository results directly.
+`StripWolf.Server.Persistence` stores everything in one SQLite file through plain `Microsoft.Data.Sqlite`: hand-written SQL, parameters for every value, no ORM, no reflection (Native AOT). `StripWolf.Server.Contracts` holds the DTOs the repositories return, so the host serializes repository results directly.
 
 ## Opening the database
 

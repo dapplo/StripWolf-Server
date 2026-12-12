@@ -1,7 +1,9 @@
+using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Persistence;
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Scanning;
 using StripWolf.Server.Tests.Core;
 
@@ -115,7 +117,7 @@ public sealed class PendingTaskTests
             var books = (await TestServer.JsonAsync(await restarted.GetAsync("/api/v1/books?unpaged=true", Ct)))["content"]!.AsArray();
             Assert.Equal(31, books.Count);
             Assert.All(books, book => Assert.Equal("READY", book!["media"]!["status"]!.GetValue<string>()));
-            Assert.Empty(await server.Services.GetRequiredService<PendingTaskRepository>().TakeAllAsync(Ct));
+            Assert.Empty(await server.Services.GetRequiredService<IPendingTaskRepository>().TakeAllAsync(Ct));
         }
         finally
         {

@@ -1,3 +1,4 @@
+using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Endpoints.Search;
 using StripWolf.Server.Contracts.Komga;
 using System.Text.Json;
@@ -7,7 +8,7 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Domain.Search;
-using StripWolf.Server.Data;
+using StripWolf.Server.Persistence;
 
 namespace StripWolf.Server.Infrastructure;
 

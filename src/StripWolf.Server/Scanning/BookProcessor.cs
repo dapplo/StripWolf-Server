@@ -1,3 +1,4 @@
+using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Core.Analysis;
@@ -10,8 +11,8 @@ using StripWolf.Server.Core.IO;
 using StripWolf.Server.Core.Metadata;
 using StripWolf.Server.Core.Pdf;
 using StripWolf.Server.Core.Threading;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Reading;
 
 namespace StripWolf.Server.Scanning;
@@ -27,10 +28,10 @@ public sealed record BookProcessResult(bool Ready, SeriesPatch? SeriesPatch, boo
 /// Runs on the single background worker, one book at a time.
 /// </summary>
 public sealed class BookProcessor(
-    ScanRepository scans,
-    BookRepository books,
-    ThumbnailRepository thumbnails,
-    ReadListRepository readLists,
+    IScanRepository scans,
+    IBookRepository books,
+    IThumbnailRepository thumbnails,
+    IReadListRepository readLists,
     ThumbnailFiles thumbnailFiles,
     ImageService images,
     PdfService pdf,

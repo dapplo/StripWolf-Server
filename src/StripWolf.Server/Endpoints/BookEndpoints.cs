@@ -1,3 +1,4 @@
+using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Endpoints.Search;
@@ -5,8 +6,8 @@ using System.Globalization;
 using Microsoft.Net.Http.Headers;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Domain.Search;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
 using StripWolf.Server.Scanning;
@@ -21,7 +22,7 @@ public static class BookEndpoints
     {
         var group = app.MapGroup("/api/v1/books");
 
-        group.MapPost("/list", async (HttpContext context, BookRepository books) =>
+        group.MapPost("/list", async (HttpContext context, IBookRepository books) =>
         {
             var user = context.CurrentUser();
             var search = SearchRequestParser.Parse(await Http.ReadBodyAsync(context), SearchTarget.Book);
@@ -29,7 +30,7 @@ public static class BookEndpoints
             return TypedResults.Ok(Http.Restrict(page, user));
         });
 
-        group.MapGet("", async (HttpContext context, BookRepository books) =>
+        group.MapGet("", async (HttpContext context, IBookRepository books) =>
         {
             var user = context.CurrentUser();
             var search = QueryConditions.Books(context);
@@ -44,14 +45,14 @@ public static class BookEndpoints
             return TypedResults.Ok(Http.Restrict(page, user));
         });
 
-        group.MapGet("/latest", async (HttpContext context, BookRepository books) =>
+        group.MapGet("/latest", async (HttpContext context, IBookRepository books) =>
         {
             var user = context.CurrentUser();
             var page = await books.LatestAsync(user.Id, user.Access, Http.Paging(context, withSort: false), context.RequestAborted);
             return TypedResults.Ok(Http.Restrict(page, user));
         });
 
-        group.MapGet("/ondeck", async (HttpContext context, BookRepository books) =>
+        group.MapGet("/ondeck", async (HttpContext context, IBookRepository books) =>
         {
             var user = context.CurrentUser();
             var libraryIds = Http.Values(context, "library_id");
@@ -59,17 +60,17 @@ public static class BookEndpoints
             return TypedResults.Ok(Http.Restrict(page, user));
         });
 
-        group.MapGet("/{id}", async Task<IResult> (string id, HttpContext context, BookRepository books) =>
+        group.MapGet("/{id}", async Task<IResult> (string id, HttpContext context, IBookRepository books) =>
         {
             var user = context.CurrentUser();
             var book = await books.GetAsync(id, user.Id, Http.ById(user), context.RequestAborted);
             return book is null ? ApiErrorResult.NotFound() : TypedResults.Ok(Http.Restrict(book, user));
         });
 
-        group.MapGet("/{id}/previous", (string id, HttpContext context, BookRepository books) => Sibling(id, false, context, books));
-        group.MapGet("/{id}/next", (string id, HttpContext context, BookRepository books) => Sibling(id, true, context, books));
+        group.MapGet("/{id}/previous", (string id, HttpContext context, IBookRepository books) => Sibling(id, false, context, books));
+        group.MapGet("/{id}/next", (string id, HttpContext context, IBookRepository books) => Sibling(id, true, context, books));
 
-        group.MapGet("/{id}/readlists", async Task<IResult> (string id, HttpContext context, BookRepository books, ReadListRepository readLists) =>
+        group.MapGet("/{id}/readlists", async Task<IResult> (string id, HttpContext context, IBookRepository books, IReadListRepository readLists) =>
         {
             var user = context.CurrentUser();
             if (await books.GetFileInfoAsync(id, user.Access, context.RequestAborted) is null)
@@ -79,10 +80,10 @@ public static class BookEndpoints
             return TypedResults.Ok((await readLists.ListForBookAsync(id, user.Access, context.RequestAborted)).ToDto(list => list.ToDto()));
         });
 
-        group.MapGet("/{id}/thumbnail", async (string id, HttpContext context, ThumbnailRepository thumbnails) =>
+        group.MapGet("/{id}/thumbnail", async (string id, HttpContext context, IThumbnailRepository thumbnails) =>
             Thumbnails.Serve(context, await thumbnails.GetBookCoverAsync(id, Http.ById(context.CurrentUser()), context.RequestAborted)));
 
-        group.MapGet("/{id}/pages", async Task<IResult> (string id, HttpContext context, BookRepository books) =>
+        group.MapGet("/{id}/pages", async Task<IResult> (string id, HttpContext context, IBookRepository books) =>
         {
             var user = context.CurrentUser();
             // the reader asks for the pages of books not analyzed yet too: 404 without an exception
@@ -129,7 +130,7 @@ public static class BookEndpoints
         group.MapGet("/{id}/file/{*name}", (string id, HttpContext context, PageService pages) => File(id, context, pages))
             .RequireAuthorization(Composition.Policies.FileDownload);
 
-        group.MapMethods("/{id}/read-progress", [HttpMethods.Patch], async (string id, HttpContext context, ReadProgressRepository progress) =>
+        group.MapMethods("/{id}/read-progress", [HttpMethods.Patch], async (string id, HttpContext context, IReadProgressRepository progress) =>
         {
             var user = context.CurrentUser();
             var body = (await Http.ReadJsonAsync<ReadProgressUpdateDto>(context)).ToDomain();
@@ -156,29 +157,29 @@ public static class BookEndpoints
             };
         });
 
-        group.MapDelete("/{id}/read-progress", async (string id, HttpContext context, ReadProgressRepository progress) =>
+        group.MapDelete("/{id}/read-progress", async (string id, HttpContext context, IReadProgressRepository progress) =>
         {
             var user = context.CurrentUser();
             return await progress.DeleteAsync(user.Id, id, user.Access, context.RequestAborted) ? Results.NoContent() : throw ApiException.NotFound();
         });
 
         // Komga's per-book tasks (202); destructive file deletion is deliberately not offered
-        group.MapPost("/{id}/analyze", async (string id, HttpContext context, BookRepository books, TaskQueue queue) =>
+        group.MapPost("/{id}/analyze", async (string id, HttpContext context, IBookRepository books, TaskQueue queue) =>
         {
             var info = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound();
             queue.Enqueue(new AnalyzeSeriesTask(info.LibraryId, info.SeriesId, info.Id));
             return Results.Accepted();
         }).RequireAuthorization(Composition.Policies.Admin);
 
-        group.MapPost("/{id}/metadata/refresh", async (string id, HttpContext context, BookRepository books, TaskQueue queue) =>
+        group.MapPost("/{id}/metadata/refresh", async (string id, HttpContext context, IBookRepository books, TaskQueue queue) =>
         {
             var info = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound();
             queue.Enqueue(new RefreshSeriesMetadataTask(info.LibraryId, info.SeriesId, info.Id));
             return Results.Accepted();
         }).RequireAuthorization(Composition.Policies.Admin);
 
-        group.MapMethods("/{id}/metadata", [HttpMethods.Patch], async (string id, HttpContext context, MetadataRepository metadata, BookRepository books,
-            LibraryRepository libraries, TaskQueue queue) =>
+        group.MapMethods("/{id}/metadata", [HttpMethods.Patch], async (string id, HttpContext context, IMetadataRepository metadata, IBookRepository books,
+            ILibraryRepository libraries, TaskQueue queue) =>
         {
             var patch = (await Http.ReadJsonAsync<BookMetadataUpdateDto>(context)).ToDomain();
             patch = patch with { Tags = Http.Lower(patch.Tags) };
@@ -209,7 +210,7 @@ public static class BookEndpoints
             lastModified: file.LastWriteTimeUtc, entityTag: new EntityTagHeaderValue(etag), enableRangeProcessing: true);
     }
 
-    private static async Task<IResult> Sibling(string id, bool next, HttpContext context, BookRepository books)
+    private static async Task<IResult> Sibling(string id, bool next, HttpContext context, IBookRepository books)
     {
         var user = context.CurrentUser();
         // the reader asks for both neighbours of every book: the first and the last book have none, a 404 without an exception

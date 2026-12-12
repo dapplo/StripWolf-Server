@@ -1,3 +1,4 @@
+using StripWolf.Server.Application.Persistence;
 using System.Diagnostics;
 using StripWolf.Server.Core.IO;
 using StripWolf.Server.Conversion;
@@ -5,8 +6,8 @@ using StripWolf.Server.Domain;
 using StripWolf.Server.Core.Barcodes;
 using StripWolf.Server.Core.Pdf;
 using StripWolf.Server.Core.Threading;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
 using StripWolf.Server.Scanning;
@@ -31,9 +32,9 @@ namespace StripWolf.Server.Barcodes;
 /// </para>
 /// </summary>
 public sealed class BarcodeService(
-    LibraryRepository libraries,
-    BookRepository books,
-    BarcodeRepository barcodes,
+    ILibraryRepository libraries,
+    IBookRepository books,
+    IBarcodeRepository barcodes,
     PageService pages,
     ArchiveCache archives,
     PdfPages pdfPages,

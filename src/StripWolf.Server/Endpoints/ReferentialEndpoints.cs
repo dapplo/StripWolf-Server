@@ -1,8 +1,9 @@
+using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Domain;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Endpoints;
@@ -13,7 +14,7 @@ namespace StripWolf.Server.Endpoints;
 /// </summary>
 public static class ReferentialEndpoints
 {
-    private delegate Task<List<string>> Lookup(ReferentialRepository repository, ReferentialScope scope, LibraryAccess access, CancellationToken cancellationToken);
+    private delegate Task<List<string>> Lookup(IReferentialRepository repository, ReferentialScope scope, LibraryAccess access, CancellationToken cancellationToken);
 
     public static void Map(IEndpointRouteBuilder app)
     {
@@ -29,32 +30,32 @@ public static class ReferentialEndpoints
         Strings(group, "/series/release-dates", (r, s, a, c) => r.ReleaseYearsAsync(s, a, c));
 
         // deprecated v1 authors: a plain list
-        group.MapGet("/authors", async (HttpContext context, ReferentialRepository referential) =>
+        group.MapGet("/authors", async (HttpContext context, IReferentialRepository referential) =>
         {
             var (scope, access) = Scope(context);
             return TypedResults.Ok((await referential.AuthorsAsync(Search(context), null, scope, access, context.RequestAborted)).ToDto(author => author.ToDto()));
         });
-        group.MapGet("/authors/names", async (HttpContext context, ReferentialRepository referential) =>
+        group.MapGet("/authors/names", async (HttpContext context, IReferentialRepository referential) =>
             TypedResults.Ok(await referential.AuthorNamesAsync(Search(context), context.CurrentUser().Access, context.RequestAborted)));
-        group.MapGet("/authors/roles", async (HttpContext context, ReferentialRepository referential) =>
+        group.MapGet("/authors/roles", async (HttpContext context, IReferentialRepository referential) =>
             TypedResults.Ok(await referential.AuthorRolesAsync(context.CurrentUser().Access, context.RequestAborted)));
 
         var v2 = app.MapGroup("/api/v2/authors");
-        v2.MapGet("", async (HttpContext context, ReferentialRepository referential) =>
+        v2.MapGet("", async (HttpContext context, IReferentialRepository referential) =>
         {
             var (scope, access) = Scope(context);
             var role = context.Request.Query["role"].ToString();
             var authors = await referential.AuthorsAsync(Search(context), string.IsNullOrWhiteSpace(role) ? null : role, scope, access, context.RequestAborted);
             return TypedResults.Ok(Page(authors, Http.Paging(context, withSort: false)).ToDto(author => author.ToDto()));
         });
-        v2.MapGet("/names", async (HttpContext context, ReferentialRepository referential) =>
+        v2.MapGet("/names", async (HttpContext context, IReferentialRepository referential) =>
         {
             var (scope, access) = Scope(context);
             var role = context.Request.Query["role"].ToString();
             var authors = await referential.AuthorsAsync(Search(context), string.IsNullOrWhiteSpace(role) ? null : role, scope, access, context.RequestAborted);
             return TypedResults.Ok(Page(authors.Select(a => a.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList(), Http.Paging(context, withSort: false)).ToDto(name => name));
         });
-        v2.MapGet("/roles", async (HttpContext context, ReferentialRepository referential) =>
+        v2.MapGet("/roles", async (HttpContext context, IReferentialRepository referential) =>
         {
             var (scope, access) = Scope(context);
             var authors = await referential.AuthorsAsync(null, null, scope, access, context.RequestAborted);
@@ -65,7 +66,7 @@ public static class ReferentialEndpoints
 
     private static void Strings(RouteGroupBuilder group, string path, Lookup lookup)
     {
-        group.MapGet(path, async (HttpContext context, ReferentialRepository referential) =>
+        group.MapGet(path, async (HttpContext context, IReferentialRepository referential) =>
         {
             var (scope, access) = Scope(context);
             return TypedResults.Ok(await lookup(referential, scope, access, context.RequestAborted));

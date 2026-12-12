@@ -1,3 +1,5 @@
+using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Persistence;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
@@ -5,8 +7,8 @@ using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Core.Ocr;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Ocr;
 using StripWolf.Server.Scanning;
 using StripWolf.Server.Tests.Core;
@@ -88,7 +90,7 @@ public class OcrServerTests
         books = await BooksAsync(admin);
         Assert.Equal((Isbn, "OCR"), IsbnOf(books["Harbor 1"]));
         Assert.Equal(("", null), IsbnOf(books["Harbor 2"]));
-        var ocr = server.Services.GetRequiredService<OcrRepository>();
+        var ocr = server.Services.GetRequiredService<IOcrRepository>();
         var first = await ocr.GetAsync(books["Harbor 1"]["id"]!.GetValue<string>(), Ct);
         Assert.NotNull(first);
         Assert.Equal((OcrResults.Found, Isbn, 4, "ISBN: 978-3-16-148410-0", 1), (first.Result, first.Isbn, first.Page, first.Line, first.Pages));
@@ -123,7 +125,7 @@ public class OcrServerTests
             new { name = "Comics", root = server.LibraryPath, importBarcodeIsbn = true, importOcrIsbn = true }, Ct);
         var libraryId = (await TestServer.JsonAsync(created))["id"]!.GetValue<string>();
         await DocumentTests.SettleAsync(server);
-        var ocr = server.Services.GetRequiredService<OcrRepository>();
+        var ocr = server.Services.GetRequiredService<IOcrRepository>();
         Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, Ct));
 
         // a book whose barcode search is not done (stored for another file state) waits for it

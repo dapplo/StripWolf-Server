@@ -1,0 +1,92 @@
+using StripWolf.Server.Domain;
+
+namespace StripWolf.Server.Application.Persistence;
+
+/// <summary>Port: see the adapter <c>ScanRepository</c></summary>
+public interface IScanRepository
+{
+    /// <summary>All series of a library (including soft-deleted ones), for diffing with the file system</summary>
+    Task<List<SeriesFileRow>> ListSeriesFilesAsync(string libraryId, CancellationToken cancellationToken = default);
+
+    /// <summary>All books of a library (including soft-deleted ones), for diffing with the file system</summary>
+    Task<List<BookFileRow>> ListBookFilesAsync(string libraryId, CancellationToken cancellationToken = default);
+
+    /// <summary>A series by its path, null when unknown</summary>
+    Task<SeriesFileRow?> FindSeriesByUrlAsync(string libraryId, string url, CancellationToken cancellationToken = default);
+
+    /// <summary>A book by its path, null when unknown</summary>
+    Task<BookFileRow?> FindBookByUrlAsync(string libraryId, string url, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Synchronizes one series folder: creates or updates (and restores) the series, adds/updates/restores its books by path,
+    /// soft-deletes its books that are gone, renumbers the books (natural order of names) and refreshes the aggregates.
+    /// A book found under a different series' folder before is moved here (same library and path never happens twice).
+    /// A changed file (size or modification time) gets media status OUTDATED and an empty hash.
+    /// <para>
+    /// Moves and renames: with <paramref name="fileGone"/>, a path the library does not know yet is matched with a book of the library
+    /// that has the same file size and modification time and whose file is gone (<paramref name="fileGone"/> answers true for its
+    /// path; soft-deleted or not yet noticed). That book takes the new path (same id, so read progress, metadata, thumbnails and list
+    /// memberships stay; restored when it was soft-deleted) instead of a new book being added. A move keeps size and time (a rename
+    /// in the same file system always does). Several candidates: the one with the same file name, else the one whose file vanished
+    /// last.
+    /// </para>
+    /// </summary>
+    Task<SeriesScanResult> ScanSeriesAsync(string libraryId, ScannedSeries series, IReadOnlyList<ScannedBook> books, CancellationToken cancellationToken = default, Func<string, bool>? fileGone = null);
+
+    /// <summary>Soft-deletes the library's series (and their books) whose path is not in <paramref name="presentSeriesUrls"/>; returns their ids</summary>
+    Task<List<string>> SoftDeleteMissingSeriesAsync(string libraryId, IReadOnlyCollection<string> presentSeriesUrls, CancellationToken cancellationToken = default);
+
+    /// <summary>Soft-deletes series and all their books</summary>
+    Task SoftDeleteSeriesAsync(IReadOnlyCollection<string> seriesIds, CancellationToken cancellationToken = default);
+
+    /// <summary>Soft-deletes books (and refreshes their series)</summary>
+    Task SoftDeleteBooksAsync(IReadOnlyCollection<string> bookIds, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Empties the trash of a library (or of all libraries when null): hard-deletes soft-deleted books and series (progress,
+    /// thumbnails rows, list memberships go with them). Returns the thumbnail file names to delete from disk.
+    /// </summary>
+    Task<List<string>> EmptyTrashAsync(string? libraryId, CancellationToken cancellationToken = default);
+
+    /// <summary>Non-deleted books whose media is UNKNOWN or OUTDATED (need analysis), oldest first; all of them unless <paramref name="limit"/> is given</summary>
+    Task<List<string>> ListBooksToAnalyzeAsync(string? libraryId, int limit = int.MaxValue, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Stores the result of analyzing a book (media and pages); null when the book does not exist, or with
+    /// <paramref name="onlyIfPending"/> when its media is no longer UNKNOWN or OUTDATED (a failure recorded after the analysis was
+    /// stored must not replace it)
+    /// </summary>
+    Task<SavedAnalysis?> SaveAnalysisAsync(string bookId, MediaAnalysis analysis, CancellationToken cancellationToken = default, bool onlyIfPending = false);
+
+    /// <summary>
+    /// Applies ComicInfo's page information to the stored pages of a book (metadata refresh without a new analysis): every page's
+    /// type, double page and bookmark are replaced (pages not listed are cleared); declared dimensions only fill unknown ones.
+    /// Returns the cover page (first FrontCover, else 1) before and after, so the host can regenerate the cover.
+    /// </summary>
+    Task<PageMetadataResult> ApplyPageMetadataAsync(string bookId, IReadOnlyList<PageMetadataInput> pages, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Replaces the ComicInfo values of a book that Komga's metadata does not hold (<see cref="ComicInfoInput"/>); null removes them
+    /// (the file has no ComicInfo.xml, or the library does not import it). false when the book does not exist.
+    /// </summary>
+    Task<bool> SaveComicInfoAsync(string bookId, ComicInfoInput? input, CancellationToken cancellationToken = default);
+
+    /// <summary>Stores the file hash (XXH128 hex) of a book</summary>
+    Task<bool> SetFileHashAsync(string bookId, string fileHash, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Applies metadata read from the book file, field by field unless locked. An imported number/numberSort is kept on later
+    /// renumbering. Refreshes the series aggregates unless <paramref name="refreshSeries"/> is false (a scan analyzing many books of
+    /// a series refreshes them once afterwards with <see cref="RefreshSeriesAggregatesAsync"/>). false when the book does not exist.
+    /// </summary>
+    Task<bool> ApplyBookMetadataAsync(string bookId, BookMetadataInput input, CancellationToken cancellationToken = default, bool refreshSeries = true);
+
+    /// <summary>Applies series metadata read from files, field by field unless locked; false when the series does not exist</summary>
+    Task<bool> ApplySeriesMetadataAsync(string seriesId, SeriesMetadataInput input, CancellationToken cancellationToken = default);
+
+    /// <summary>Renumbers the books of a series and refreshes its aggregates (normally done by <see cref="ScanSeriesAsync"/>)</summary>
+    Task SortBooksAsync(string seriesId, CancellationToken cancellationToken = default);
+
+    /// <summary>Recomputes booksCount, the books metadata aggregation and the read counters of a series</summary>
+    Task RefreshSeriesAggregatesAsync(string seriesId, CancellationToken cancellationToken = default);
+}

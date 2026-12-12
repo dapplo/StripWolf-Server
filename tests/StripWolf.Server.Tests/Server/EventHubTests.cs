@@ -1,10 +1,11 @@
+using StripWolf.Server.Application.Persistence;
 using SseEventNames = StripWolf.Server.Contracts.Komga.SseEventNames;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Domain;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Events;
 using StripWolf.Server.Scanning;
 using StripWolf.Server.Security;

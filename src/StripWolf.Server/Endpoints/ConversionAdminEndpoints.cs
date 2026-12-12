@@ -1,8 +1,10 @@
+using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
 using System.Globalization;
 using StripWolf.Server.Conversion;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Security;
 
@@ -19,7 +21,7 @@ public static class ConversionAdminEndpoints
     {
         var group = app.MapGroup("/api/stripwolf/v1/conversions").RequireAuthorization(Composition.Policies.Admin);
 
-        group.MapGet("", async (HttpContext context, ConversionService conversions, LibraryRepository libraries) =>
+        group.MapGet("", async (HttpContext context, ConversionService conversions, ILibraryRepository libraries) =>
         {
             var visible = (await libraries.ListAsync(context.CurrentUser().Access, context.RequestAborted)).Select(library => library.Id).ToHashSet(StringComparer.Ordinal);
             context.Response.Headers.CacheControl = "no-store";
@@ -27,7 +29,7 @@ public static class ConversionAdminEndpoints
         });
 
         // the finished conversions, newest first: what, why, where the CBZ went, how long it took (?before= the previous page's nextBefore)
-        group.MapGet("/history", async (HttpContext context, LibraryRepository libraries, ConversionHistoryRepository history, long? before, int? size) =>
+        group.MapGet("/history", async (HttpContext context, ILibraryRepository libraries, IConversionHistoryRepository history, long? before, int? size) =>
         {
             var visible = (await libraries.ListAsync(context.CurrentUser().Access, context.RequestAborted)).ToDictionary(library => library.Id, library => library.Name, StringComparer.Ordinal);
             var page = await history.ListAsync(visible.Keys, before, Math.Clamp(size ?? 50, 1, 200), context.RequestAborted);
@@ -41,7 +43,7 @@ public static class ConversionAdminEndpoints
             }).ToDto());
         });
 
-        group.MapPost("/{bookId}", async Task<IResult> (string bookId, HttpContext context, ConversionService conversions, BookRepository books) =>
+        group.MapPost("/{bookId}", async Task<IResult> (string bookId, HttpContext context, ConversionService conversions, IBookRepository books) =>
         {
             var user = context.CurrentUser();
             if (await books.GetFileInfoAsync(bookId, Http.ById(user), context.RequestAborted) is null)

@@ -1,9 +1,10 @@
+using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
 using System.Globalization;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Domain;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Security;
 
@@ -28,7 +29,7 @@ public static class PairingEndpoints
     {
         var group = app.MapGroup("/api/stripwolf/v1/pairing");
 
-        group.MapPost("", async (HttpContext context, PairingRepository pairings, PairingCodes codes, StripWolfOptions options, TimeProvider clock) =>
+        group.MapPost("", async (HttpContext context, IPairingRepository pairings, PairingCodes codes, StripWolfOptions options, TimeProvider clock) =>
         {
             var user = context.CurrentUser();
             var request = context.Request.ContentLength is 0 || (context.Request.ContentLength is null && !context.Request.HasJsonContentType())
@@ -41,7 +42,7 @@ public static class PairingEndpoints
                 _ => throw ApiException.BadRequest("purpose: must be \"app\" or \"browser\""),
             };
             var baseUrl = ResolveBaseUrl(request.BaseUrl, context, options);
-            var device = PairingRepository.DeviceName(request.DeviceName);
+            var device = PairingNames.DeviceName(request.DeviceName);
             var code = PairingCodes.NewLongCode();
             var shortCode = PairingCodes.NewShortCode();
             var expires = clock.GetUtcNow().UtcDateTime.AddMinutes(Math.Clamp(options.PairingMinutes, 1, 60));
@@ -55,7 +56,7 @@ public static class PairingEndpoints
                     browser ? PairingPurposes.Browser : PairingPurposes.App));
         });
 
-        group.MapGet("/{id}", async (string id, HttpContext context, PairingRepository pairings, TimeProvider clock) =>
+        group.MapGet("/{id}", async (string id, HttpContext context, IPairingRepository pairings, TimeProvider clock) =>
         {
             var pairing = await pairings.GetAsync(id, context.CurrentUser().Id, context.RequestAborted) ?? throw ApiException.NotFound();
             var state = pairing.RedeemedDate is not null ? PairingStates.Connected
@@ -65,14 +66,14 @@ public static class PairingEndpoints
             return TypedResults.Ok(new PairingStatusDto(pairing.Id, state, pairing.Expires, pairing.RedeemedDevice, pairing.ApiKeyId, pairing.RedeemedDate));
         });
 
-        group.MapDelete("/{id}", async (string id, HttpContext context, PairingRepository pairings) =>
+        group.MapDelete("/{id}", async (string id, HttpContext context, IPairingRepository pairings) =>
             await pairings.DeleteAsync(id, context.CurrentUser().Id, context.RequestAborted) ? Results.NoContent() : throw ApiException.NotFound());
 
         group.MapPost("/redeem", RedeemAsync).AllowAnonymous();
         group.MapPost("/sign-in", SignInAsync).AllowAnonymous();
     }
 
-    private static async Task<IResult> RedeemAsync(HttpContext context, PairingRepository pairings, PairingCodes codes, ApiKeyService apiKeys,
+    private static async Task<IResult> RedeemAsync(HttpContext context, IPairingRepository pairings, PairingCodes codes, ApiKeyService apiKeys,
         LoginThrottle throttle, ShortCodeGuard shortCodes, StripWolfOptions options)
     {
         var address = CheckRedeemRequest(context, throttle);
@@ -89,7 +90,7 @@ public static class PairingEndpoints
     /// Besides JSON it needs <c>X-Requested-With: XMLHttpRequest</c>, so no other site can sign a visitor in to an account of
     /// its choosing (login CSRF): a cross-site page cannot send that header without a CORS preflight, which is never allowed.
     /// </summary>
-    private static async Task<IResult> SignInAsync(HttpContext context, PairingRepository pairings, PairingCodes codes, UserRepository users,
+    private static async Task<IResult> SignInAsync(HttpContext context, IPairingRepository pairings, PairingCodes codes, IUserRepository users,
         SessionTokens sessions, LoginThrottle throttle, ShortCodeGuard shortCodes)
     {
         var address = CheckRedeemRequest(context, throttle);

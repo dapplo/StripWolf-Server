@@ -1,3 +1,5 @@
+using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Persistence;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -5,7 +7,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using StripWolf.Server.Contracts.StripWolf;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Security;
 
 namespace StripWolf.Server.Tests.Server;
@@ -155,7 +157,7 @@ public class PairingTests
         using var anonymous = server.Anonymous();
 
         // expired
-        var repository = server.Services.GetRequiredService<PairingRepository>();
+        var repository = server.Services.GetRequiredService<IPairingRepository>();
         var codes = server.Services.GetRequiredService<PairingCodes>();
         var userId = (await TestServer.JsonAsync(await admin.GetAsync("/api/v2/users/me", Ct)))["id"]!.GetValue<string>();
         var expiredCode = PairingCodes.NewLongCode();

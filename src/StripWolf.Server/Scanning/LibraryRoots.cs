@@ -1,7 +1,9 @@
+using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Core.Library;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
 
 namespace StripWolf.Server.Scanning;
@@ -11,7 +13,7 @@ namespace StripWolf.Server.Scanning;
 /// another library, must not contain or be inside the data folder, and must be inside one of <c>StripWolf:LibraryRoots</c> when
 /// that list is set. Also re-checks that a book file is still under its library root before it is opened.
 /// </summary>
-public sealed class LibraryRoots(StripWolfOptions options, ServerPaths paths, LibraryRepository libraries)
+public sealed class LibraryRoots(StripWolfOptions options, ServerPaths paths, ILibraryRepository libraries)
 {
     private readonly IReadOnlyList<string> _allowed = options.LibraryRoots
         .Where(root => !string.IsNullOrWhiteSpace(root))

@@ -1,7 +1,8 @@
+using StripWolf.Server.Application.Persistence;
 using System.Text.RegularExpressions;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Core.Metadata;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence.Repositories;
 
 namespace StripWolf.Server.Scanning;
 

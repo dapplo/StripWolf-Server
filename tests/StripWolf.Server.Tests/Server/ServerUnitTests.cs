@@ -1,9 +1,11 @@
+using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Persistence;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Domain.Search;
 using StripWolf.Server.Endpoints.Search;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Endpoints;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Scanning;
@@ -88,7 +90,7 @@ public class ServerUnitTests
         claim.Headers.Add("X-Komga-Email", TestServer.AdminEmail);
         claim.Headers.Add("X-Komga-Password", TestServer.AdminPassword);
         var id = (await TestServer.JsonAsync(await client.SendAsync(claim, Ct)))["id"]!.GetValue<string>();
-        var users = server.Services.GetRequiredService<UserRepository>();
+        var users = server.Services.GetRequiredService<IUserRepository>();
         var user = (await users.GetRecordAsync(id, Ct))!;
 
         var clock = new ManualClock(DateTimeOffset.UtcNow);

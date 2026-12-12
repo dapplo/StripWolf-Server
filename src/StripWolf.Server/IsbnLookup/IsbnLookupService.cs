@@ -1,11 +1,12 @@
+using StripWolf.Server.Application.Persistence;
 using System.Diagnostics;
 using System.Text.Json;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Core.Lookup;
 using StripWolf.Server.Core.Naming;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Scanning;
 
 namespace StripWolf.Server.IsbnLookup;
@@ -26,8 +27,8 @@ public sealed record BookLookupResult(string? Result, IReadOnlyList<string> Fiel
 /// <see cref="IsbnLookupSettings.NotFoundRetryDays"/>.
 /// </summary>
 public sealed class IsbnLookupService(
-    LibraryRepository libraries,
-    IsbnLookupRepository lookups,
+    ILibraryRepository libraries,
+    IIsbnLookupRepository lookups,
     CatalogueClient catalogues,
     TaskQueue queue,
     StripWolfOptions options,

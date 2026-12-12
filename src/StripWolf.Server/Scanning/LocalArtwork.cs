@@ -1,9 +1,11 @@
+using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Persistence;
 using System.Collections.Concurrent;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Core.Formats;
 using StripWolf.Server.Core.Images;
 using StripWolf.Server.Core.Library;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Reading;
 
 namespace StripWolf.Server.Scanning;
@@ -24,7 +26,7 @@ namespace StripWolf.Server.Scanning;
 /// A refused file is remembered with its size and time (bounded, in memory), so an unchanged bad file is not opened again.
 /// </para>
 /// </summary>
-public sealed class LocalArtwork(ThumbnailRepository thumbnails, ThumbnailFiles files, ImageService images, StripWolfOptions options, ILogger<LocalArtwork> logger)
+public sealed class LocalArtwork(IThumbnailRepository thumbnails, ThumbnailFiles files, ImageService images, StripWolfOptions options, ILogger<LocalArtwork> logger)
 {
     /// <summary>Largest artwork file read</summary>
     public const long MaxFileBytes = 32L * 1024 * 1024;

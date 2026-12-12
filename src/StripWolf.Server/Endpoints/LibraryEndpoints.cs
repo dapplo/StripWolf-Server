@@ -1,10 +1,11 @@
+using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Core.Naming;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Events;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
@@ -20,14 +21,14 @@ public static class LibraryEndpoints
     {
         var group = app.MapGroup("/api/v1/libraries");
 
-        group.MapGet("", async (HttpContext context, LibraryRepository libraries) =>
+        group.MapGet("", async (HttpContext context, ILibraryRepository libraries) =>
         {
             var user = context.CurrentUser();
             var list = await libraries.ListAsync(user.Access, context.RequestAborted);
             return TypedResults.Ok(list.Select(library => Http.Restrict(library, user)).ToList());
         });
 
-        group.MapGet("/{id}", async (string id, HttpContext context, LibraryRepository libraries) =>
+        group.MapGet("/{id}", async (string id, HttpContext context, ILibraryRepository libraries) =>
         {
             var user = context.CurrentUser();
             var library = await libraries.GetAsync(id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
@@ -36,7 +37,7 @@ public static class LibraryEndpoints
 
         var admin = group.MapGroup("").RequireAuthorization(Composition.Policies.Admin);
 
-        admin.MapPost("", async (HttpContext context, LibraryRepository libraries, LibraryRoots roots, TaskQueue queue, StripWolfOptions options, EventHub events, LibraryWatcher watcher) =>
+        admin.MapPost("", async (HttpContext context, ILibraryRepository libraries, LibraryRoots roots, TaskQueue queue, StripWolfOptions options, EventHub events, LibraryWatcher watcher) =>
         {
             var creation = (await Http.ReadJsonAsync<LibraryCreationDto>(context)).ToDomain();
             ValidateName(creation.Name);
@@ -61,7 +62,7 @@ public static class LibraryEndpoints
             return TypedResults.Ok(library.ToDto());
         });
 
-        admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, LibraryRepository libraries, LibraryRoots roots, TaskQueue queue, EventHub events, LibraryWatcher watcher) =>
+        admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, ILibraryRepository libraries, LibraryRoots roots, TaskQueue queue, EventHub events, LibraryWatcher watcher) =>
         {
             var update = (await Http.ReadJsonAsync<LibraryUpdateDto>(context)).ToDomain();
             if (update.WatchSettleSeconds is { } settle)
@@ -127,7 +128,7 @@ public static class LibraryEndpoints
             return TypedResults.NoContent();
         });
 
-        admin.MapDelete("/{id}", async (string id, HttpContext context, LibraryRepository libraries, ThumbnailFiles files, EventHub events, ScanProgressTracker progress,
+        admin.MapDelete("/{id}", async (string id, HttpContext context, ILibraryRepository libraries, ThumbnailFiles files, EventHub events, ScanProgressTracker progress,
             LibraryWatcher watcher) =>
         {
             var removed = await libraries.DeleteAsync(id, context.RequestAborted) ?? throw ApiException.NotFound();
@@ -138,19 +139,19 @@ public static class LibraryEndpoints
             return TypedResults.NoContent();
         });
 
-        admin.MapPost("/{id}/scan", (string id, HttpContext context, LibraryRepository libraries, TaskQueue queue) =>
+        admin.MapPost("/{id}/scan", (string id, HttpContext context, ILibraryRepository libraries, TaskQueue queue) =>
             Queue(id, context, libraries, queue, new ScanLibraryTask(id, Http.Flag(context, "deep") ?? false)));
-        admin.MapPost("/{id}/analyze", (string id, HttpContext context, LibraryRepository libraries, TaskQueue queue) =>
+        admin.MapPost("/{id}/analyze", (string id, HttpContext context, ILibraryRepository libraries, TaskQueue queue) =>
             Queue(id, context, libraries, queue, new AnalyzeLibraryTask(id)));
-        admin.MapPost("/{id}/metadata/refresh", (string id, HttpContext context, LibraryRepository libraries, TaskQueue queue) =>
+        admin.MapPost("/{id}/metadata/refresh", (string id, HttpContext context, ILibraryRepository libraries, TaskQueue queue) =>
             Queue(id, context, libraries, queue, new RefreshMetadataTask(id)));
-        admin.MapPost("/{id}/refresh-metadata", (string id, HttpContext context, LibraryRepository libraries, TaskQueue queue) =>
+        admin.MapPost("/{id}/refresh-metadata", (string id, HttpContext context, ILibraryRepository libraries, TaskQueue queue) =>
             Queue(id, context, libraries, queue, new RefreshMetadataTask(id)));
-        admin.MapPost("/{id}/empty-trash", (string id, HttpContext context, LibraryRepository libraries, TaskQueue queue) =>
+        admin.MapPost("/{id}/empty-trash", (string id, HttpContext context, ILibraryRepository libraries, TaskQueue queue) =>
             Queue(id, context, libraries, queue, new EmptyTrashTask(id)));
     }
 
-    private static async Task<IResult> Queue(string id, HttpContext context, LibraryRepository libraries, TaskQueue queue, ServerTask task)
+    private static async Task<IResult> Queue(string id, HttpContext context, ILibraryRepository libraries, TaskQueue queue, ServerTask task)
     {
         if (await libraries.GetAsync(id, LibraryAccess.All, context.RequestAborted) is null)
         {

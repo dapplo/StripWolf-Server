@@ -1,3 +1,5 @@
+using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Persistence;
 using System.Globalization;
 using System.IO.Hashing;
 using System.Text;
@@ -7,7 +9,7 @@ using StripWolf.Server.Core.Formats;
 using StripWolf.Server.Core.Images;
 using StripWolf.Server.Core.IO;
 using StripWolf.Server.Core.Pdf;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
 
 namespace StripWolf.Server.Reading;

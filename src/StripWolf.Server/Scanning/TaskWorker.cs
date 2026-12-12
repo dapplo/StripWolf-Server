@@ -1,7 +1,8 @@
+using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Domain;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
 
@@ -12,8 +13,8 @@ namespace StripWolf.Server.Scanning;
 /// server stops, the running and queued tasks that nothing else would queue again are saved first (<see cref="PendingTasks"/>) and
 /// the <see cref="Scheduler"/> queues them again at the next start.
 /// </summary>
-public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryWatcher watcher, SyncRepository sync, Database database, ServerActivity activity, IServiceProvider services,
-    PendingTaskRepository pendingTasks, ILogger<TaskWorker> logger) : BackgroundService
+public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryWatcher watcher, ISyncRepository sync, Database database, ServerActivity activity, IServiceProvider services,
+    IPendingTaskRepository pendingTasks, ILogger<TaskWorker> logger) : BackgroundService
 {
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
@@ -143,11 +144,11 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
 /// </summary>
 public sealed class Scheduler(
     TaskQueue queue,
-    LibraryRepository libraries,
+    ILibraryRepository libraries,
     LibraryScanner scanner,
     ThumbnailFiles thumbnailFiles,
     LibraryWatcher watcher,
-    PendingTaskRepository pendingTasks,
+    IPendingTaskRepository pendingTasks,
     StripWolfOptions options,
     TimeProvider clock,
     ILogger<Scheduler> logger) : BackgroundService

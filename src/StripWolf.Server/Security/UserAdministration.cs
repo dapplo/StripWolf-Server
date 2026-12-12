@@ -1,14 +1,15 @@
+using StripWolf.Server.Application.Persistence;
 using System.Text.RegularExpressions;
 using StripWolf.Server.Configuration;
 using StripWolf.Server.Domain;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
 
 namespace StripWolf.Server.Security;
 
 /// <summary>User creation, claim and password rules (hashing happens here, the repository only stores hashes)</summary>
 public sealed partial class UserAdministration(
-    UserRepository users,
+    IUserRepository users,
     PasswordHasher passwords,
     BasicAuthCache basicCache,
     StripWolfOptions options,

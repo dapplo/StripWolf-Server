@@ -4,7 +4,7 @@ What StripWolf Server implements of Komga's REST API, and how far each part is d
 
 State columns:
 
-- **Contracts/Data**: the DTOs (`StripWolf.Server.Contracts`) and the repository method (`StripWolf.Server.Data`) exist and are tested.
+- **Contracts/Data**: the DTOs (`StripWolf.Server.Contracts`) and the repository method (`StripWolf.Server.Persistence`) exist and are tested.
 - **Endpoint**: the Minimal API endpoint in the host (`StripWolf.Server`): `done` (mapped and covered by `tests/StripWolf.Server.Tests/Server/`), `partial` or `todo`.
 
 ## Conventions

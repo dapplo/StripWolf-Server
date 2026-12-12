@@ -1,9 +1,10 @@
+using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Domain.Search;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
 using StripWolf.Server.Security;
@@ -17,7 +18,7 @@ public static class CollectionEndpoints
     {
         var group = app.MapGroup("/api/v1/collections");
 
-        group.MapGet("", async (HttpContext context, CollectionRepository collections) =>
+        group.MapGet("", async (HttpContext context, ICollectionRepository collections) =>
         {
             var user = context.CurrentUser();
             var search = context.Request.Query["search"].ToString();
@@ -26,11 +27,11 @@ public static class CollectionEndpoints
                 string.IsNullOrWhiteSpace(search) ? null : search, libraryIds.Count > 0 ? libraryIds : null, context.RequestAborted)).ToDto(collection => collection.ToDto()));
         });
 
-        group.MapGet("/{id}", async (string id, HttpContext context, CollectionRepository collections) =>
+        group.MapGet("/{id}", async (string id, HttpContext context, ICollectionRepository collections) =>
             TypedResults.Ok((await collections.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound()).ToDto()));
 
         // Komga ignores the sort parameter here: ordered collections by their order, the others by title
-        group.MapGet("/{id}/series", async (string id, HttpContext context, CollectionRepository collections, SeriesRepository series) =>
+        group.MapGet("/{id}/series", async (string id, HttpContext context, ICollectionRepository collections, ISeriesRepository series) =>
         {
             var user = context.CurrentUser();
             var collection = await collections.GetAsync(id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
@@ -42,7 +43,7 @@ public static class CollectionEndpoints
             return TypedResults.Ok(Http.Restrict(result, user));
         });
 
-        group.MapGet("/{id}/thumbnail", async (string id, HttpContext context, CollectionRepository collections, ThumbnailRepository thumbnails) =>
+        group.MapGet("/{id}/thumbnail", async (string id, HttpContext context, ICollectionRepository collections, IThumbnailRepository thumbnails) =>
         {
             var collection = await collections.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound();
             if (await thumbnails.GetSelectedAsync(ThumbnailOwner.Collection, id, context.RequestAborted) is { } selected)
@@ -54,14 +55,14 @@ public static class CollectionEndpoints
 
         var admin = group.MapGroup("").RequireAuthorization(Composition.Policies.Admin);
 
-        admin.MapPost("", async (HttpContext context, CollectionRepository collections) =>
+        admin.MapPost("", async (HttpContext context, ICollectionRepository collections) =>
         {
             var creation = (await Http.ReadJsonAsync<CollectionCreationDto>(context)).ToDomain();
             ValidateName(creation.Name);
             return TypedResults.Ok((await collections.CreateAsync(creation with { Name = creation.Name.Trim() }, context.RequestAborted)).ToDto());
         });
 
-        admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, CollectionRepository collections) =>
+        admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, ICollectionRepository collections) =>
         {
             var update = (await Http.ReadJsonAsync<CollectionUpdateDto>(context)).ToDomain();
             if (update.Name is { } name)
@@ -76,7 +77,7 @@ public static class CollectionEndpoints
             return await collections.UpdateAsync(id, update, context.RequestAborted) ? Results.NoContent() : throw ApiException.NotFound();
         });
 
-        admin.MapDelete("/{id}", async (string id, HttpContext context, CollectionRepository collections, ThumbnailFiles files) =>
+        admin.MapDelete("/{id}", async (string id, HttpContext context, ICollectionRepository collections, ThumbnailFiles files) =>
         {
             if (await collections.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) is null)
             {

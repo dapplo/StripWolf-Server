@@ -1,3 +1,4 @@
+using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
 using System.Buffers.Binary;
@@ -9,7 +10,7 @@ using StripWolf.Server.Configuration;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Core.Barcodes;
 using StripWolf.Server.Core.Ocr;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Reading;
 using StripWolf.Server.Security;
@@ -60,16 +61,16 @@ public static class StripWolfEndpoints
                 UserEndpoints.Version,
                 1,
                 features,
-                new CapabilitiesLimitsDto(SyncRepository.DefaultLimit, SyncMaxLimit, ThumbnailBatchMaxItems, ReadProgressBatchMaxItems, options.ThumbnailUploadMaxBytes),
+                new CapabilitiesLimitsDto(ISyncRepository.DefaultLimit, SyncMaxLimit, ThumbnailBatchMaxItems, ReadProgressBatchMaxItems, options.ThumbnailUploadMaxBytes),
                 new UploadCapabilitiesDto(targets.Select(library => library.Id).ToList(), uploads.MaxBytes, uploads.ChunkBytes, Math.Max(1, options.UploadSessionsPerUser)),
                 PairingEndpoints.PublicUrl(options)));
         });
 
-        group.MapGet("/sync", async (HttpContext context, SyncRepository sync) =>
+        group.MapGet("/sync", async (HttpContext context, ISyncRepository sync) =>
         {
             var user = context.CurrentUser();
             var query = context.Request.Query;
-            var limit = SyncRepository.DefaultLimit;
+            var limit = ISyncRepository.DefaultLimit;
             if (query["limit"].ToString() is { Length: > 0 } limitText)
             {
                 limit = int.TryParse(limitText, NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value >= 1
@@ -109,8 +110,8 @@ public static class StripWolfEndpoints
         });
 
         // totals per visible library for the library cards (docs/stripwolf-api.md, "GET libraries/stats")
-        group.MapGet("/libraries/stats", async (HttpContext context, LibraryRepository libraries, DuplicateRepository duplicates, BarcodeRepository barcodes,
-            OcrRepository ocr, Ocr.OcrEngine ocrEngine, IsbnLookup.IsbnLookupService isbnLookup) =>
+        group.MapGet("/libraries/stats", async (HttpContext context, ILibraryRepository libraries, IDuplicateRepository duplicates, IBarcodeRepository barcodes,
+            IOcrRepository ocr, Ocr.OcrEngine ocrEngine, IsbnLookup.IsbnLookupService isbnLookup) =>
         {
             var user = context.CurrentUser();
             context.Response.Headers.CacheControl = "no-store";
@@ -131,7 +132,7 @@ public static class StripWolfEndpoints
         });
 
         // fills a book's empty metadata from the online catalogues by its ISBN now (docs/stripwolf-api.md, "ISBN lookup")
-        group.MapPost("/books/{id}/isbn-lookup", async (string id, HttpContext context, BookRepository books, IsbnLookup.IsbnLookupService isbnLookup) =>
+        group.MapPost("/books/{id}/isbn-lookup", async (string id, HttpContext context, IBookRepository books, IsbnLookup.IsbnLookupService isbnLookup) =>
         {
             _ = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound();
             var result = await isbnLookup.LookupBookAsync(id, context.RequestAborted);
@@ -140,7 +141,7 @@ public static class StripWolfEndpoints
         }).RequireAuthorization(Composition.Policies.Admin);
 
         // the book's last ISBN lookup: what was filled from which catalogue (docs/stripwolf-api.md, "ISBN lookup"); 204 when never looked up
-        group.MapGet("/books/{id}/isbn-lookup", async Task<IResult> (string id, HttpContext context, BookRepository books, IsbnLookupRepository lookups) =>
+        group.MapGet("/books/{id}/isbn-lookup", async Task<IResult> (string id, HttpContext context, IBookRepository books, IIsbnLookupRepository lookups) =>
         {
             _ = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ApiException.NotFound();
             context.Response.Headers.CacheControl = "no-store";
@@ -162,7 +163,7 @@ public static class StripWolfEndpoints
         }).RequireAuthorization(Composition.Policies.Admin);
 
         // groups of books that are the same comic (docs/stripwolf-api.md, "Duplicates"); read-only, filtered by the caller's access
-        group.MapGet("/duplicates", async (HttpContext context, DuplicateRepository duplicates) =>
+        group.MapGet("/duplicates", async (HttpContext context, IDuplicateRepository duplicates) =>
         {
             var user = context.CurrentUser();
             var query = context.Request.Query;
@@ -185,7 +186,7 @@ public static class StripWolfEndpoints
         });
 
         // the copy an admin keeps of a group; only recorded, nothing is hidden or deleted (docs/stripwolf-api.md, "Duplicates")
-        group.MapPut("/duplicates/choice", async (HttpContext context, DuplicateRepository duplicates) =>
+        group.MapPut("/duplicates/choice", async (HttpContext context, IDuplicateRepository duplicates) =>
         {
             var user = context.CurrentUser();
             var choice = (await Http.ReadJsonAsync<DuplicateChoiceDto>(context)).ToDomain();
@@ -201,7 +202,7 @@ public static class StripWolfEndpoints
             return Results.NoContent();
         }).RequireAuthorization(Composition.Policies.Admin);
 
-        group.MapDelete("/duplicates/choice", async (HttpContext context, DuplicateRepository duplicates) =>
+        group.MapDelete("/duplicates/choice", async (HttpContext context, IDuplicateRepository duplicates) =>
         {
             var query = context.Request.Query;
             var reason = query["reason"].ToString();
@@ -215,7 +216,7 @@ public static class StripWolfEndpoints
         }).RequireAuthorization(Composition.Policies.Admin);
 
         // the copies that are not kept, with their full paths, as CSV or one path per line (for a cleanup by hand or a script)
-        group.MapGet("/duplicates/cleanup", async (HttpContext context, DuplicateRepository duplicates) =>
+        group.MapGet("/duplicates/cleanup", async (HttpContext context, IDuplicateRepository duplicates) =>
         {
             var user = context.CurrentUser();
             var query = context.Request.Query;
@@ -237,7 +238,7 @@ public static class StripWolfEndpoints
                 : Results.File(System.Text.Encoding.UTF8.GetBytes(DuplicateCleanup.Text(rows)), "text/plain; charset=utf-8", name);
         }).RequireAuthorization(Composition.Policies.Admin);
 
-        group.MapGet("/libraries/{id}/series", async (string id, HttpContext context, SeriesRepository series, LibraryRepository libraries) =>
+        group.MapGet("/libraries/{id}/series", async (string id, HttpContext context, ISeriesRepository series, ILibraryRepository libraries) =>
         {
             var user = context.CurrentUser();
             var library = await libraries.GetAsync(id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound();
@@ -254,7 +255,7 @@ public static class StripWolfEndpoints
             return Results.Ok(rows.ToDto());
         });
 
-        group.MapGet("/series/{id}/books", async (string id, HttpContext context, BookRepository books) =>
+        group.MapGet("/series/{id}/books", async (string id, HttpContext context, IBookRepository books) =>
         {
             var user = context.CurrentUser();
             return TypedResults.Ok((await books.SeriesRowsAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ApiException.NotFound()).ToDto());
@@ -262,7 +263,7 @@ public static class StripWolfEndpoints
 
         group.MapPost("/thumbnails", ThumbnailBatchAsync);
 
-        group.MapPut("/read-progress", async (HttpContext context, ReadProgressRepository progress, TimeProvider clock) =>
+        group.MapPut("/read-progress", async (HttpContext context, IReadProgressRepository progress, TimeProvider clock) =>
         {
             var user = context.CurrentUser();
             var request = (await Http.ReadJsonAsync<ReadProgressBatchRequestDto>(context)).ToDomain();
@@ -313,7 +314,7 @@ public static class StripWolfEndpoints
     /// looked up with the caller's access (an invisible id is "missing", exactly like an unknown one) and copied from disk one after
     /// the other, never buffered whole.
     /// </summary>
-    private static async Task ThumbnailBatchAsync(HttpContext context, ThumbnailRepository thumbnails, ThumbnailFiles files)
+    private static async Task ThumbnailBatchAsync(HttpContext context, IThumbnailRepository thumbnails, ThumbnailFiles files)
     {
         var user = context.CurrentUser();
         var request = (await Http.ReadJsonAsync<ThumbnailBatchRequestDto>(context)).ToDomain();

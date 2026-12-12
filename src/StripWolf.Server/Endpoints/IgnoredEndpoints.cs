@@ -1,8 +1,9 @@
+using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Domain;
-using StripWolf.Server.Data;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Infrastructure;
 using StripWolf.Server.Scanning;
 using StripWolf.Server.Security;
@@ -20,7 +21,7 @@ public static class IgnoredEndpoints
     {
         var group = app.MapGroup("/api/stripwolf/v1").RequireAuthorization(Composition.Policies.Admin);
 
-        group.MapGet("/ignored", async (HttpContext context, IgnoredFileRepository ignored) =>
+        group.MapGet("/ignored", async (HttpContext context, IIgnoredFileRepository ignored) =>
         {
             var user = context.CurrentUser();
             var query = context.Request.Query;
@@ -40,23 +41,23 @@ public static class IgnoredEndpoints
                 libraryId.Length > 0 ? libraryId : null, reason.Length > 0 ? reason : null, search, context.RequestAborted)).ToDto(file => file.ToDto()));
         });
 
-        group.MapGet("/ignored/summary", async (HttpContext context, IgnoredFileRepository ignored) =>
+        group.MapGet("/ignored/summary", async (HttpContext context, IIgnoredFileRepository ignored) =>
         {
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok((await ignored.SummaryAsync(context.CurrentUser().Access, context.RequestAborted)).ToDto());
         });
 
-        group.MapPost("/ignored/{id}/include", (string id, HttpContext context, IgnoredFileRepository ignored) =>
+        group.MapPost("/ignored/{id}/include", (string id, HttpContext context, IIgnoredFileRepository ignored) =>
             SetAsync(id, FileOverride.Include, context, ignored));
-        group.MapDelete("/ignored/{id}/include", (string id, HttpContext context, IgnoredFileRepository ignored) =>
+        group.MapDelete("/ignored/{id}/include", (string id, HttpContext context, IIgnoredFileRepository ignored) =>
             SetAsync(id, null, context, ignored));
-        group.MapPost("/books/{id}/ignore", (string id, HttpContext context, IgnoredFileRepository ignored) =>
+        group.MapPost("/books/{id}/ignore", (string id, HttpContext context, IIgnoredFileRepository ignored) =>
             SetAsync(id, FileOverride.Ignore, context, ignored));
-        group.MapDelete("/books/{id}/ignore", (string id, HttpContext context, IgnoredFileRepository ignored) =>
+        group.MapDelete("/books/{id}/ignore", (string id, HttpContext context, IIgnoredFileRepository ignored) =>
             SetAsync(id, null, context, ignored));
     }
 
-    private static async Task<IResult> SetAsync(string id, FileOverride? action, HttpContext context, IgnoredFileRepository ignored)
+    private static async Task<IResult> SetAsync(string id, FileOverride? action, HttpContext context, IIgnoredFileRepository ignored)
     {
         var user = context.CurrentUser();
         if (!await ignored.SetOverrideAsync(id, action, user.Id, user.Access, context.RequestAborted))
@@ -65,7 +66,7 @@ public static class IgnoredEndpoints
         }
         // a book that joins the catalogue is converted like the others (ConvertOnScan or convertToCbz)
         var services = context.RequestServices;
-        if (await services.GetRequiredService<BookRepository>().GetFileInfoAsync(id, LibraryAccess.System, context.RequestAborted) is { } info)
+        if (await services.GetRequiredService<IBookRepository>().GetFileInfoAsync(id, LibraryAccess.System, context.RequestAborted) is { } info)
         {
             services.GetRequiredService<TaskQueue>().Enqueue(new ConvertLibraryTask(info.LibraryId));
         }

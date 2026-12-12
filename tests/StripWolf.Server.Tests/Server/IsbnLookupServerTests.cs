@@ -1,10 +1,12 @@
+using StripWolf.Server.Domain;
+using StripWolf.Server.Application.Persistence;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
-using StripWolf.Server.Data.Repositories;
+using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.IsbnLookup;
 using StripWolf.Server.Tests.Core;
 
@@ -338,7 +340,7 @@ public class IsbnLookupServerTests
         Assert.Equal(1, fake.Requests.Count(r => r.Host == "services.dnb.de"));
         var books = await BooksAsync(admin);
         Assert.Equal("Die Legende der Drachenritter", books["Reihe 1"]["metadata"]!["title"]!.GetValue<string>());
-        var rows = await server.Services.GetRequiredService<StripWolf.Server.Data.Database>().ReadAsync(session =>
+        var rows = await server.Services.GetRequiredService<StripWolf.Server.Persistence.Database>().ReadAsync(session =>
         {
             var command = session.Command("SELECT result FROM book_isbn_lookup ORDER BY book_id");
             var list = new List<string>();
@@ -351,6 +353,6 @@ public class IsbnLookupServerTests
         }, Ct);
         Assert.Equal([IsbnLookupResults.Partial, IsbnLookupResults.Partial], rows);
         // the answers of the others are cached meanwhile
-        Assert.NotNull(await server.Services.GetRequiredService<IsbnLookupRepository>().GetCachedAsync(Known, "OPENLIBRARY", Ct));
+        Assert.NotNull(await server.Services.GetRequiredService<IIsbnLookupRepository>().GetCachedAsync(Known, "OPENLIBRARY", Ct));
     }
 }

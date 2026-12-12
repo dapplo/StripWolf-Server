@@ -1,0 +1,24 @@
+using StripWolf.Server.Domain;
+
+namespace StripWolf.Server.Application.Persistence;
+
+/// <summary>Port: see the adapter <c>OcrRepository</c></summary>
+public interface IOcrRepository
+{
+    /// <summary>The ids of the books of a library that need a search by reader <paramref name="readerVersion"/>, in id order (oldest first)</summary>
+    Task<List<string>> ListPendingAsync(string libraryId, int readerVersion, CancellationToken cancellationToken = default);
+
+    /// <summary>Books that need a search per library with the option on (libraries without such books are left out)</summary>
+    Task<Dictionary<string, int>> CountPendingAsync(int readerVersion, CancellationToken cancellationToken = default);
+
+    /// <summary>The stored search of a book, null when it was never searched</summary>
+    Task<OcrScanState?> GetAsync(string bookId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Stores the result of a search of the file state <paramref name="fileSize"/>/<paramref name="fileLastModified"/> (nothing is
+    /// stored when the file changed meanwhile: the book is read again). With an ISBN the book's ISBN is set with the source
+    /// <c>OCR</c>, but only while it has none and it is not locked (an ISBN from the file, a barcode or a user always wins). True
+    /// when the ISBN was set.
+    /// </summary>
+    Task<bool> SaveAsync(string bookId, long fileSize, DateTime fileLastModified, int readerVersion, OcrScan scan, CancellationToken cancellationToken = default);
+}
