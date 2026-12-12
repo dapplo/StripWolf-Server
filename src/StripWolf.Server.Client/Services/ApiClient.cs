@@ -179,6 +179,24 @@ public sealed class ApiClient(HttpClient http)
         using var _ = await http.SendAsync(request);
     }
 
+    /// <summary>Ends every session of the user (all browsers and devices) and every unused pairing code; API keys stay</summary>
+    public Task LogoutEverywhereAsync(CancellationToken ct = default) => SendAsync(HttpMethod.Post, "api/stripwolf/v1/users/me/logout-everywhere", ct);
+
+    /// <summary>
+    /// Signs this browser in with a one-time code made on another device (<c>POST pairing/sign-in</c>); the server answers with the
+    /// session cookie. A wrong code is 400, too many attempts 429.
+    /// </summary>
+    public async Task<UserDto> SignInWithCodeAsync(StripWolf.Server.Contracts.StripWolf.PairingSignInDto body, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/stripwolf/v1/pairing/sign-in")
+        {
+            Content = JsonContent.Create(body, StripWolfJsonContext.Default.PairingSignInDto),
+        };
+        using var response = await http.SendAsync(request, ct);
+        await EnsureSuccessAsync(response, ct, signIn: true);
+        return (await response.Content.ReadFromJsonAsync(Json.UserDto, ct))!;
+    }
+
     // ---------- libraries ----------
 
     public Task<List<LibraryDto>> LibrariesAsync(CancellationToken ct = default) => GetAsync("api/v1/libraries", Json.ListLibraryDto, ct);

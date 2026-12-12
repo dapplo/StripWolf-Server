@@ -429,6 +429,10 @@ table.table { width: 100%; border-collapse: collapse; }
 .auth-card .brand svg { width: 44px; height: 44px; }
 .auth-card h1 { font-size: 1.3rem; text-align: center; }
 .auth-card .btn.primary { width: 100%; margin-top: 6px; min-height: 42px; }
+.auth-alt { text-align: center; margin: 16px 0 0; font-size: .92rem; }
+.short-code-input { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.3rem; letter-spacing: .12em; text-transform: uppercase; text-align: center; }
+.code-from-qr { display: flex; gap: 8px; align-items: center; justify-content: center; color: var(--ok); font-weight: 600; }
+.code-from-qr svg { flex: none; width: 20px; height: 20px; }
 .strength { height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
 .strength > div { height: 100%; transition: width .2s; }
 .strength .s0 { width: 0; }
@@ -678,6 +682,8 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
 .short-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.6rem; font-weight: 700; letter-spacing: .12em; margin: 4px 0 8px; }
 .pairing-connected { display: flex; flex-basis: 100%; gap: 8px; align-items: center; color: var(--ok); font-weight: 600; margin: 0; }
 .pairing-connected svg { flex: none; width: 20px; height: 20px; }
+.pairing-connected-block { flex-basis: 100%; }
+.pairing-connected-block .small { margin: 6px 0 0; }
 @media (max-width: 700px) {
     .pairing-form { grid-template-columns: 1fr; }
     .pairing-form .btn { margin-top: 4px; justify-self: start; }

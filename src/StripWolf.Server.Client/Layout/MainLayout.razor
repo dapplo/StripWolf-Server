@@ -33,7 +33,7 @@
                     <div class="menu-popup" role="menu" @onkeydown="AccountKey">
                         <div class="who">@user.Email</div>
                         <a role="menuitem" href="account" @onclick="() => _accountOpen = false"><Icon Name="key" /> @Text.Account</a>
-                        <button type="button" role="menuitem" @onclick="Session.SignOutAsync"><Icon Name="logout" /> @Text.SignOut</button>
+                        <button type="button" role="menuitem" @onclick="() => Session.SignOutAsync()"><Icon Name="logout" /> @Text.SignOut</button>
                     </div>
                 }
             </div>

@@ -46,10 +46,15 @@ public sealed class PairingCodes(ServerSecret secret)
             : null;
     }
 
-    public string Hash(string code, bool shortCode)
+    /// <summary>
+    /// The stored HMAC of a code. Browser sign-in codes are hashed under another label than app codes, so a code made for one
+    /// purpose is simply not found by the other endpoint (no purpose column, no way to confuse them).
+    /// </summary>
+    public string Hash(string code, bool shortCode, bool browser = false)
     {
         Span<byte> mac = stackalloc byte[32];
-        HMACSHA256.HashData(secret.PairingKey, Encoding.UTF8.GetBytes((shortCode ? "short:" : "long:") + code), mac);
+        var label = (browser ? "browser-" : "") + (shortCode ? "short:" : "long:");
+        HMACSHA256.HashData(secret.PairingKey, Encoding.UTF8.GetBytes(label + code), mac);
         return Convert.ToHexStringLower(mac);
     }
 

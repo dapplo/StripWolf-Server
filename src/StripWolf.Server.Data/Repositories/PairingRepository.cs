@@ -5,8 +5,8 @@ namespace StripWolf.Server.Data.Repositories;
 /// <summary>A pairing as its owner sees it</summary>
 public sealed record PairingRecord(string Id, string UserId, DateTime Expires, string BaseUrl, string? RedeemedDevice, string? ApiKeyId, DateTime? RedeemedDate);
 
-/// <summary>What a redeemed pairing gives the app</summary>
-public sealed record RedeemedPairing(string PairingId, string UserId, string Email, string BaseUrl, string ApiKeyId, string Comment);
+/// <summary>What a redeemed pairing gives the app (<see cref="ApiKeyId"/> and <see cref="Comment"/> null for a browser sign-in)</summary>
+public sealed record RedeemedPairing(string PairingId, string UserId, string Email, string BaseUrl, string? ApiKeyId, string? Comment);
 
 /// <summary>
 /// One-time pairing codes (docs/stripwolf-api.md, "Pairing"). The host makes the codes and passes only their HMACs; the repository
@@ -101,8 +101,10 @@ public sealed class PairingRepository(Database database)
     /// Redeems a pairing by the hash of its long code (<paramref name="shortCode"/> false) or of its short code: when it exists, is
     /// unused, unexpired and the user's security stamp is unchanged, stores the API key (hash only) with the comment
     /// "StripWolf on &lt;device&gt;" (made unique among the user's keys) and marks the pairing used. Null otherwise, without saying why.
+    /// Without <paramref name="apiKeyHash"/> (a browser sign-in) no key is created; the pairing is only marked used, and the caller
+    /// issues a session.
     /// </summary>
-    public Task<RedeemedPairing?> RedeemAsync(string codeHash, bool shortCode, string apiKeyHash, string? deviceName, CancellationToken cancellationToken = default)
+    public Task<RedeemedPairing?> RedeemAsync(string codeHash, bool shortCode, string? apiKeyHash, string? deviceName, CancellationToken cancellationToken = default)
     {
         return database.WriteAsync(session =>
         {
@@ -132,13 +134,17 @@ public sealed class PairingRepository(Database database)
             }
 
             var device = DeviceName(deviceName) ?? DeviceName(suggested) ?? "a device";
-            var comment = UniqueComment(session, userId, "StripWolf on " + device);
-            var keyId = Tsid.New();
-            var key = session.Command("""
-                INSERT INTO api_key (id, user_id, key_hash, comment, created_date, last_modified_date) VALUES ($id, $u, $h, $c, $now, $now)
-                """);
-            key.P("$id", keyId).P("$u", userId).P("$h", apiKeyHash).P("$c", comment).P("$now", now);
-            key.ExecuteNonQuery();
+            string? comment = null, keyId = null;
+            if (apiKeyHash is not null)
+            {
+                comment = UniqueComment(session, userId, "StripWolf on " + device);
+                keyId = Tsid.New();
+                var key = session.Command("""
+                    INSERT INTO api_key (id, user_id, key_hash, comment, created_date, last_modified_date) VALUES ($id, $u, $h, $c, $now, $now)
+                    """);
+                key.P("$id", keyId).P("$u", userId).P("$h", apiKeyHash).P("$c", comment).P("$now", now);
+                key.ExecuteNonQuery();
+            }
             var mark = session.Command("""
                 UPDATE pairing SET redeemed_date = $now, redeemed_device = $device, api_key_id = $key WHERE id = $id AND redeemed_date IS NULL
                 """);
