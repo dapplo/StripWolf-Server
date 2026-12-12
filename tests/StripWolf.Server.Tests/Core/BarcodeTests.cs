@@ -28,6 +28,7 @@ public class BarcodeTests
     [InlineData(TestBarcodes.Position.TopLeft, -2f)]
     [InlineData(TestBarcodes.Position.Middle, 180f)]
     [InlineData(TestBarcodes.Position.BottomCenter, 90f)]
+    [InlineData(TestBarcodes.Position.TopLeft, -90f)]
     public async Task Finds_an_isbn_barcode_anywhere_on_the_page(TestBarcodes.Position position, float degrees)
     {
         var result = await FindAsync(TestBarcodes.BackCover(Isbn13, 1600, 2400, moduleWidth: 4, position, degrees));
@@ -71,6 +72,26 @@ public class BarcodeTests
     {
         Assert.Null(await FindAsync(TestBarcodes.BackCover(null, noise: 24)));
         Assert.Null(await FindAsync(CoreTestFiles.Png(800, 1200)));
+    }
+
+    [Fact]
+    public void Searching_a_page_does_not_copy_it()
+    {
+        // a page without a barcode takes every pass, the turned one included; the page is 6 MB, so a copy (on the large object
+        // heap, once per book) would show
+        const int width = 1988, height = 3056;
+        var page = new byte[width * height];
+        for (var i = 0; i < page.Length; i++)
+        {
+            page[i] = (byte)(i % width * 255 / width);
+        }
+        BackCoverBarcode.Find(new LuminanceImage(page, width, height));
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Assert.Null(BackCoverBarcode.Find(new LuminanceImage(page, width, height)));
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.True(allocated < page.Length / 4, $"{allocated} bytes allocated for a page of {page.Length}");
     }
 
     [Fact]

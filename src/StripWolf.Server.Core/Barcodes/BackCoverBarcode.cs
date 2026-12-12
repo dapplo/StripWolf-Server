@@ -5,7 +5,7 @@ using ZXing.OneD;
 
 namespace StripWolf.Server.Core.Barcodes;
 
-/// <summary>An 8-bit greyscale image, row by row without padding (<see cref="Pixels"/> may be longer than Width × Height: a pooled array)</summary>
+/// <summary>An 8-bit greyscale image, row by row without padding (<see cref="Pixels"/> may be longer than Width × Height: a reused buffer)</summary>
 public readonly record struct LuminanceImage(byte[] Pixels, int Width, int Height);
 
 /// <summary>An EAN-13 found on a page: <see cref="Code"/> its 13 digits, <see cref="Isbn"/> the same when it is an ISBN (978/979)</summary>
@@ -18,7 +18,8 @@ public sealed record BarcodeResult(string Code, string? Isbn);
 /// lower half of the page (where back cover barcodes almost always are) with ZXing's "try harder" row scan (rows from the middle
 /// outwards, each read both ways, so upside down works too), then the upper half, then the whole page turned by 90° (a barcode
 /// printed sideways). A result must have a valid check digit (ZXing checks it, and so
-/// does <see cref="Isbn.IsValidEan13"/>). Allocation: one copy of the region scanned per pass (ZXing's rows and binarizer). Thread-safe:
+/// does <see cref="Isbn.IsValidEan13"/>). Allocation: a few hundred KiB per page (ZXing's rows, its binarizer and reader); the page itself is
+/// never copied, also not to turn it. Thread-safe:
 /// no shared state.
 /// </summary>
 public static class BackCoverBarcode
@@ -142,8 +143,10 @@ public static class BackCoverBarcode
     private static int RowStep(int height) => Math.Max(1, height >> 8);
 
     /// <summary>
-    /// A view of a greyscale buffer for ZXing: rows are copied out, crops share the buffer, a rotation makes one copy (called by us only:
-    /// <see cref="RotateSupported"/> is false so that ZXing does not turn a region on its own)
+    /// A view of a greyscale buffer for ZXing: rows are copied out, crops and the turned view share the buffer (a row of the turned
+    /// view is a column of the region, read top down, so turning a page costs no copy of it: 6 MB on the large object heap per page
+    /// before, which let the GC heap grow by 100 MB during a library's barcode search). Called by us only: <see cref="RotateSupported"/> is
+    /// false so that ZXing does not turn a region on its own.
     /// </summary>
     private sealed class GreySource : LuminanceSource
     {
@@ -152,12 +155,16 @@ public static class BackCoverBarcode
         private readonly int _left;
         private readonly int _top;
 
-        public GreySource(byte[] pixels, int stride, int left, int top, int width, int height) : base(width, height)
+        /// <summary>true: this view is the region turned counterclockwise by 90° (Width and Height are the turned ones)</summary>
+        private readonly bool _turned;
+
+        public GreySource(byte[] pixels, int stride, int left, int top, int width, int height, bool turned = false) : base(width, height)
         {
             _pixels = pixels;
             _stride = stride;
             _left = left;
             _top = top;
+            _turned = turned;
         }
 
         public override byte[] getRow(int y, byte[] row)
@@ -166,8 +173,25 @@ public static class BackCoverBarcode
             {
                 row = new byte[Width];
             }
-            Buffer.BlockCopy(_pixels, (_top + y) * _stride + _left, row, 0, Width);
+            CopyRow(_pixels, y, row);
             return row;
+        }
+
+        /// <summary>Row <paramref name="y"/> of this view into <paramref name="row"/></summary>
+        private void CopyRow(byte[] pixels, int y, Span<byte> row)
+        {
+            if (!_turned)
+            {
+                pixels.AsSpan((_top + y) * _stride + _left, Width).CopyTo(row);
+                return;
+            }
+            // turned counterclockwise: row y is the region's column (regionWidth - 1 - y), its pixels from the region's top down;
+            // the region is Height wide and Width high
+            var from = _top * _stride + _left + Height - 1 - y;
+            for (var x = 0; x < Width; x++, from += _stride)
+            {
+                row[x] = pixels[from];
+            }
         }
 
         public override byte[] Matrix
@@ -177,32 +201,22 @@ public static class BackCoverBarcode
                 var matrix = new byte[Width * Height];
                 for (var y = 0; y < Height; y++)
                 {
-                    Buffer.BlockCopy(_pixels, (_top + y) * _stride + _left, matrix, y * Width, Width);
+                    CopyRow(_pixels, y, matrix.AsSpan(y * Width, Width));
                 }
                 return matrix;
             }
         }
 
-        public override bool CropSupported => true;
+        public override bool CropSupported => !_turned;
 
-        public override LuminanceSource crop(int left, int top, int width, int height) =>
-            new GreySource(_pixels, _stride, _left + left, _top + top, width, height);
+        public override LuminanceSource crop(int left, int top, int width, int height) => _turned
+            ? throw new NotSupportedException("A turned view cannot be cropped")
+            : new GreySource(_pixels, _stride, _left + left, _top + top, width, height);
 
         public override bool RotateSupported => false;
 
-        public override LuminanceSource rotateCounterClockwise()
-        {
-            // the new image is Height wide and Width high; its row y is the old column (Width - 1 - y)
-            var rotated = new byte[Width * Height];
-            for (var y = 0; y < Height; y++)
-            {
-                var from = (_top + y) * _stride + _left;
-                for (var x = 0; x < Width; x++)
-                {
-                    rotated[(Width - 1 - x) * Height + y] = _pixels[from + x];
-                }
-            }
-            return new GreySource(rotated, Height, 0, 0, Height, Width);
-        }
+        public override LuminanceSource rotateCounterClockwise() => _turned
+            ? throw new NotSupportedException("A turned view cannot be turned again")
+            : new GreySource(_pixels, _stride, _left, _top, Height, Width, turned: true);
     }
 }

@@ -325,6 +325,31 @@ PDF/EPUB conversions and took 8.6 s, **80 ms per book**, one book at a time; the
 books of the summary that is about 4 minutes of one core, in the background. Komga's barcode search took 2,791 s of its 54-minute
 scan (see "Why Komga's default run is so slow").
 
+**Memory.** Measured on 2026-12-12 with `bench.py --phases first --mem --idle-minutes 5` on a generated library of 1,022 books
+(`/var/tmp/bench-lib-mid`: 1,020 readable, none with a barcode, so every book takes all three passes), the published server,
+once with the search and once with `--library-option importBarcodeIsbn=false`. RSS / private dirty in MiB; the search ran right
+after the scan and took 51 to 65 s (about 50 ms of one core per book):
+
+| Moment | Search off | Search on, before the fix | Search on, now |
+|---|---|---|---|
+| Startup, 10 s | 58.1 / 26.9 | 57.9 / 27.2 | 59.0 / 27.3 |
+| First scan done, settled 20 s (the search runs) | 105.7 / 68.4 | 196 to 214 / 159 to 176 | 117.8 / 80.1 |
+| Highest RSS while the search ran | (no search) | 215 | 118 |
+| Idle 1 min | 100.8 / 63.4 | 152.6 to 214.8 / 115 to 178 | 116.0 / 78.3 |
+| Idle 2 min | 64.9 / 27.5 (trimmed) | 146.8 to 208.9 / 109 to 172 | 111.9 / 74.2 |
+| Idle 5 min | 65.0 / 27.6 | 64.7 / 27.1 | 65.9 / 28.2 |
+
+Before the fix the GC heap grew to 150 MiB during the search: turning the page by 90 degrees for the third pass copied it
+(6 MB, a new array on the large object heap for every book), and the grey copy of each page came from the shared array pool,
+which keeps one 8 MiB array per thread that used it (the background threads take turns). Both are gone: the turned pass reads
+the page's columns in place, and the grey buffer is one per image service, reused from book to book and dropped with
+ImageSharp's pool when idle. The search now allocates about 0.4 MB per page instead of 2.4 to 6.6 MB (`BarcodeBench`, last
+column) and adds about 12 MiB while it runs. The idle trimmer always gave the memory back, but only a minute after the search
+ended (it counts as background work), so with a search of a minute or more the idle values stayed high for 2 to 3 minutes after
+the scan; now they are only 12 MiB above the run without the search in that time, and the same once trimmed. Detection and
+speed are unchanged (`BarcodeBench`, 200 pages at 1800 px: 152 of 153 found, no wrong code, median 40.8 ms per page instead of
+44.0 ms in the same session).
+
 Run it: `dotnet run -c Release --project tests/bench/BarcodeBench -- 200 1000,1400,1800,2400,0` (`SHOW_MISSES=1` lists the pages
 not found).
 

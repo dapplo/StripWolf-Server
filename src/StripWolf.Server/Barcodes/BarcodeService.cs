@@ -167,7 +167,10 @@ public sealed class BarcodeService(
             using var image = await pdf.GetPageImageAsync(book.Path, page.Number - 1, PdfRenderLongEdge, PdfPriority.Bulk, cancellationToken);
             if (image.IsJpeg)
             {
-                await using var jpeg = new MemoryStream(image.Jpeg.ToArray(), writable: false);
+                // copied into pooled blocks, not into one array on the large object heap
+                await using var jpeg = new PooledBufferStream();
+                jpeg.Write(image.Jpeg.Span);
+                jpeg.Position = 0;
                 return await images.ReadLuminanceAsync(jpeg, BackCoverBarcode.MinLongEdge, BackCoverBarcode.Find, cancellationToken, WorkPriority.Background);
             }
             return await background.Run(() => BackCoverBarcode.FindInPixels(image.Pixels.Span, image.Width, image.Height, image.BytesPerPixel), cancellationToken);

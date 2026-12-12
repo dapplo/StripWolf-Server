@@ -1,7 +1,8 @@
 // Barcode benchmark: generates back cover pages (JPEG) with and without an EAN-13, then decodes each page as greyscale at several
 // longest edges and searches it with BackCoverBarcode. Reports the detection rate, wrong reads and the time per page (decode +
 // search, one thread). Usage: dotnet run -c Release --project tests/bench/BarcodeBench -- [pages=200] [edges=1000,1200,1400,1600,2000,0]
-// (0: full size, no reduction)
+// (0: full size, no reduction). Also reports the managed bytes allocated per page while decoding and searching (the pages
+// themselves are generated up front).
 using System.Diagnostics;
 using StripWolf.Server.Core.Barcodes;
 using StripWolf.Server.Core.Images;
@@ -44,13 +45,14 @@ foreach (var page in pages.Take(5))
     await images.ReadLuminanceAsync(new MemoryStream(page.Jpeg), 1400, BackCoverBarcode.Find);
 }
 
-Console.WriteLine("| Longest edge | Found | Missed | Wrong | No barcode, nothing found | ms per page (median) | ms per page (mean) | ms (p95) |");
-Console.WriteLine("|---|---|---|---|---|---|---|---|");
+Console.WriteLine("| Longest edge | Found | Missed | Wrong | No barcode, nothing found | ms per page (median) | ms per page (mean) | ms (p95) | Managed KiB allocated per page |");
+Console.WriteLine("|---|---|---|---|---|---|---|---|---|");
 foreach (var edge in edges)
 {
     int found = 0, missed = 0, wrong = 0, clean = 0;
     var times = new List<double>();
     var misses = new List<string>();
+    var allocatedBefore = GC.GetTotalAllocatedBytes(precise: true);
     foreach (var page in pages)
     {
         var watch = Stopwatch.StartNew();
@@ -77,9 +79,10 @@ foreach (var edge in edges)
             misses.Add($"wrong {result.Code} for {page.Code}: {page.Label}");
         }
     }
+    var allocated = (GC.GetTotalAllocatedBytes(precise: true) - allocatedBefore) / 1024.0 / pages.Count;
     times.Sort();
     var withCode = pages.Count(p => p.Code is not null);
-    Console.WriteLine($"| {(edge == 0 ? "full size" : edge.ToString())} | {found} of {withCode} ({100.0 * found / withCode:0.0} %) | {missed} | {wrong} | {clean} of {pages.Count - withCode} | {times[times.Count / 2]:0.0} | {times.Average():0.0} | {times[(int)(times.Count * 0.95)]:0.0} |");
+    Console.WriteLine($"| {(edge == 0 ? "full size" : edge.ToString())} | {found} of {withCode} ({100.0 * found / withCode:0.0} %) | {missed} | {wrong} | {clean} of {pages.Count - withCode} | {times[times.Count / 2]:0.0} | {times.Average():0.0} | {times[(int)(times.Count * 0.95)]:0.0} | {allocated:0} |");
     if (Environment.GetEnvironmentVariable("SHOW_MISSES") == "1")
     {
         foreach (var miss in misses)

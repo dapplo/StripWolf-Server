@@ -357,8 +357,12 @@ on their back cover, read from the **last page only** (`Barcodes/BarcodeService.
   long edge stays at least `BackCoverBarcode.MinLongEdge` (1800 px): a 300 dpi scan is read at full size, a 600 dpi scan at half.
   Halving further loses codes: at about 2 px per bar module, edges that fall between pixels blur into grey (measured,
   `docs/benchmarks.md`, "Barcodes").
+- **Memory**: one grey buffer per `ImageService`, reused from book to book (not the shared array pool, which would keep one per
+  background thread) and dropped with ImageSharp's pool when the service is idle or the idle trimmer runs; the page is never
+  copied again, also not for the pass that reads it turned by 90 degrees (a view over its columns). About 0.4 MB of small
+  allocations per page; the search adds about 12 MiB while it runs and nothing once trimmed (`docs/benchmarks.md`, "Barcodes").
 - **Decoder**: ZXing.Net's 1D readers (Apache-2.0, plain managed code without reflection, trim- and AOT-clean; its
-  bitmap bindings are not used) on our own `LuminanceSource` over the pooled grey buffer. `BackCoverBarcode` scans rows from the
+  bitmap bindings are not used) on our own `LuminanceSource` over the grey buffer. `BackCoverBarcode` scans rows from the
   middle outwards in the lower half, the upper half and the page turned by 90 degrees, and accepts a code only when three rows read the
   same valid EAN-13: ZXing alone returned about one wrong code with a valid check digit per hundred noisy pages, the consensus none.
 - **Progress**: counted with the library's last tracked task (like its conversions, also after it ended), else a task of its own of

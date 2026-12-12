@@ -193,8 +193,8 @@ public sealed class ImageService : IDisposable
     /// Decodes an image as 8-bit greyscale (luminance), oriented by its EXIF orientation, reduced by halves (1/2, 1/4, 1/8) as long as
     /// its longest edge stays at least <paramref name="minLongEdge"/>: a JPEG with the scaled IDCT while decoding (no resampling, so
     /// thin lines such as barcode bars stay sharp), other formats with a box filter after decoding. Runs <paramref name="work"/> on the
-    /// pixels inside the image slot (for barcode reading); the pixels are in a pooled array that is returned afterwards, so
-    /// <paramref name="work"/> must not keep it. Background work runs on the background scheduler.
+    /// pixels inside the image slot (for barcode reading); the pixels are in a buffer that is reused for the next page (one per service,
+    /// dropped when the service releases its pool), so <paramref name="work"/> must not keep it. Background work runs on the background scheduler.
     /// </summary>
     /// <exception cref="ImageTooLargeException">The image exceeds the pixel or byte limit.</exception>
     /// <exception cref="InvalidDataException">The source is not an image ImageSharp can decode.</exception>
@@ -240,7 +240,7 @@ public sealed class ImageService : IDisposable
                     }
                 });
                 var length = image.Width * image.Height;
-                var pixels = ArrayPool<byte>.Shared.Rent(length);
+                var pixels = RentGrey(length);
                 try
                 {
                     image.CopyPixelDataTo(MemoryMarshal.Cast<byte, L8>(pixels.AsSpan(0, length)));
@@ -248,11 +248,36 @@ public sealed class ImageService : IDisposable
                 }
                 finally
                 {
-                    ArrayPool<byte>.Shared.Return(pixels);
+                    ReturnGrey(pixels);
                 }
             }
         }, cancellationToken));
     }
+
+    /// <summary>
+    /// The buffer for <see cref="RentGrey"/>: one for the whole service, not the shared array pool, which keeps such an array per
+    /// thread that used it (with the background threads taking turns, four 8 MiB arrays for one book at a time) until a later full
+    /// collection finds it unused for a minute. Dropped with the image pool (<see cref="ReleaseRetainedResources"/>).
+    /// </summary>
+    private byte[]? _grey;
+
+    /// <summary>The kept greyscale buffer if it is large enough, else a new one (rounded up to whole MiB, so pages of about the same size share one)</summary>
+    private byte[] RentGrey(int length)
+    {
+        var buffer = Interlocked.Exchange(ref _grey, null);
+        return buffer is not null && buffer.Length >= length ? buffer : GC.AllocateUninitializedArray<byte>((length + GreyRounding - 1) / GreyRounding * GreyRounding);
+    }
+
+    /// <summary>Keeps <paramref name="buffer"/> for the next page unless a larger one is kept already (two pages at once are rare)</summary>
+    private void ReturnGrey(byte[] buffer)
+    {
+        if (Volatile.Read(ref _grey) is not { } kept || kept.Length < buffer.Length)
+        {
+            Volatile.Write(ref _grey, buffer);
+        }
+    }
+
+    private const int GreyRounding = 1 << 20;
 
     /// <summary>The largest of 1, 2, 4, 8 that keeps <paramref name="longEdge"/> / divisor at least <paramref name="minLongEdge"/></summary>
     internal static int HalvingDivisor(int longEdge, int minLongEdge)
@@ -493,7 +518,11 @@ public sealed class ImageService : IDisposable
     internal static ImageDetails? IdentifyDetection(Stream source) => IdentifyCore(source, ImageSharpConfigurations.Detection);
 
     /// <summary>Returns ImageSharp's pooled buffers to the operating system now (also done automatically when idle).</summary>
-    public void ReleaseRetainedResources() => _configuration.MemoryAllocator.ReleaseRetainedResources();
+    public void ReleaseRetainedResources()
+    {
+        _configuration.MemoryAllocator.ReleaseRetainedResources();
+        Volatile.Write(ref _grey, null);
+    }
 
     /// <inheritdoc />
     public void Dispose()
