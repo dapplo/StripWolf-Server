@@ -47,6 +47,27 @@ public class OcrTests
     public void Other_numbers_are_not_taken(string line) => Assert.Null(IsbnText.Find(["Some text", line]));
 
     [Fact]
+    public void A_carlsen_imprint_from_1999_gives_its_isbn_10_as_isbn_13()
+    {
+        // a real imprint (Carlsen 1999): a labelled ISBN-10 without a colon, and a print run line of single digits and years
+        string[] lines =
+        [
+            "CARLSEN COMICS", "© Carlsen Verlag GmbH · Hamburg 1999", "1 2 3 4 02 01 00 99", "Aus dem Französischen von Jana Villim",
+            "Copyright © 1998 by Guy Delcourt Productions, Paris", "A FEU ET A CENDRES", "Redaktion: Antje Gürtler",
+            "Herstellung: Wiebke Düsedau", "Lettering: Michael Möller", "Druck und buchbinderische Verarbeitung:", "Thieme-GO",
+            "Alle deutschen Rechte vorbehalten", "ISBN 3-551-74191-3", "Printed in the Netherlands", "http://www.carlsen.de",
+        ];
+        var found = IsbnText.Find(lines);
+        Assert.NotNull(found);
+        Assert.Equal("9783551741912", found.Isbn);
+        Assert.Equal("ISBN 3-551-74191-3", found.Line);
+        Assert.True(found.Labelled);
+        // the print run line alone is no ISBN
+        Assert.Null(IsbnText.Find(["1 2 3 4 02 01 00 99"]));
+        Assert.DoesNotContain(IsbnText.FindAll(lines), i => i.Line == "1 2 3 4 02 01 00 99");
+    }
+
+    [Fact]
     public void The_label_may_be_a_box_of_its_own() =>
         Assert.Equal(Isbn, IsbnText.Find(["Printed in Germany", "ISBN:", "3-16-148410-X"])?.Isbn);
 
