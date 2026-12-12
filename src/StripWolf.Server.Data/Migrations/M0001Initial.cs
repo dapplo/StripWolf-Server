@@ -593,6 +593,8 @@ internal static class M0001Initial
 
         """ + ConversionHistorySql + """
 
+        """ + DuplicateChoiceSql + """
+
         -- monotonic log of changes for the StripWolf sync endpoint (user_id null: visible to everyone with access);
         -- hard deletions of series and books record their library_id, so /sync lists a deleted id only to users who could see it
         CREATE TABLE change_log (
@@ -636,6 +638,25 @@ internal static class M0001Initial
     /// The conversion history (added in place before the first release; <see cref="MigrationRunner"/> also runs it on databases made
     /// before it existed, so it must stay idempotent)
     /// </summary>
+    /// <summary>
+    /// The copy an admin keeps per group of duplicates (added in place before the first release; <see cref="MigrationRunner"/> also
+    /// runs it on databases made before it existed, so it must stay idempotent)
+    /// </summary>
+    internal const string DuplicateChoiceSql = """
+        -- per group of GET duplicates (reason FILE: key = file hash, ISBN: key = ISBN-13) the book an admin keeps; the other books of
+        -- the group are the copies to clean up. Only a hint: nothing is hidden or deleted because of it. A choice whose book is no
+        -- longer in its group (deleted, moved, hash or ISBN changed) counts as undecided.
+        CREATE TABLE IF NOT EXISTS duplicate_choice (
+            reason TEXT NOT NULL CHECK (reason IN ('FILE', 'ISBN')),
+            key TEXT NOT NULL,
+            kept_book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            chosen_by TEXT NULL REFERENCES "user" (id) ON DELETE SET NULL,
+            chosen_date TEXT NOT NULL,
+            PRIMARY KEY (reason, key)
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS ix_duplicate_choice_kept ON duplicate_choice (kept_book_id);
+        """;
+
     internal const string ConversionHistorySql = """
         -- the latest finished conversions to CBZ (ConversionHistoryRepository keeps the newest 2,000): what was converted, why, where
         -- the CBZ went, how long it took, or why it failed; ids and names are copies (no foreign keys: the history outlives the book)

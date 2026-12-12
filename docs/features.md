@@ -292,7 +292,25 @@ also press **"Fill in by ISBN"** to do it at once. Details: [isbn-lookup.md](isb
 
 Admins find books that are in the collection more than once under **"Duplicates"** (in the admin navigation, from "Manage
 libraries" and on the library card when a library has some). A group lists its books side by side with library, series, path,
-size, format, pages and your read state, each linking to the book and series. The page is read-only: it never deletes anything.
+whether the library is writable, size, format, pages and your read state, each linking to the book and series, and says in one
+sentence **why** the books are duplicates.
+
+**What the server does with duplicates: nothing by itself.** Every copy stays in its series and in the apps until you remove
+the file. To clean up:
+
+1. Pick the copy to **keep** in each group (the "Keep" button of a book). The group then says how many copies are left to clean
+   up; "Undo choice" makes it undecided again. The chips "Not decided" and "Decided" filter the groups.
+2. Download the **cleanup list**: the copies you do not keep, as CSV (path, library, path in the library, size, format, reason,
+   hash or ISBN, the kept file, whether the library is writable) or as plain text with one full path per line for a script. The
+   paths are the server's: in Docker they are the paths inside the container (for example `/comics/...`), so map them to your
+   NAS folders. A book you keep in one group is never on the list because another group kept a different file.
+3. Delete or move those files yourself and scan the library. Read-only libraries are never changed by the server. Only when
+   every other copy of a group is in a **writable** library does the page offer "Delete the other copies" (after a confirmation).
+
+If the kept file disappears (deleted, moved, its ISBN changed), the group is undecided again.
+
+![The Duplicates page: a group of three identical files with one kept and two to clean up, and a same-ISBN group](images/duplicates-keep.png)
+*Duplicates with the copy to keep chosen: each group says why it is a group and which copies are left to clean up.*
 
 - **Identical files**: books whose files have the same content hash (needs "Hash files", on by default), also across libraries,
   under any name.
@@ -300,7 +318,8 @@ size, format, pages and your read state, each linking to the book and series. Th
   edition scanned twice, or a CBR next to its CBZ.
 
 Groups can be filtered by library and by reason. A library card shows how many groups have a book in that library. A book that
-was replaced by its converted CBZ is not listed twice. Komga's page hashes (finding books that share pages, such as an issue and
+was replaced by its converted CBZ is not listed twice: the converted CBZ in the writable library takes the place of its source and
+is labelled "converted CBZ"; the source file stays untouched in its read-only library and is not a duplicate. Komga's page hashes (finding books that share pages, such as an issue and
 the collection containing it) are not used: they would need every page of every book to be read and hashed.
 
 ### Collections and read lists

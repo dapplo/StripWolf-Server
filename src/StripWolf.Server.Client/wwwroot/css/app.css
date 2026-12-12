@@ -653,6 +653,18 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
 .dup-group { margin-bottom: 14px; }
 .dup-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 1rem; margin: 0 0 8px; }
 .dup-table .file-cell > a { display: block; overflow-wrap: anywhere; }
+.dup-table .file-cell > .dup-lib { display: block; }
+.dup-why { margin: 0 0 10px; max-width: 90ch; }
+.dup-keep-label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; min-height: 30px; }
+.dup-keep-label input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.dup-keep .chip { display: table; margin-top: 2px; font-size: .75rem; padding: 1px 8px; }
+.dup-table tr.dup-other td { opacity: .8; }
+.dup-table tr.dup-kept td:first-child { box-shadow: inset 3px 0 0 var(--ok); }
+.dup-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.dup-cleanup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 12px 0 4px; }
+.dup-cleanup-hint { margin: 0 0 16px; max-width: 90ch; }
+.chip-sep { width: 1px; align-self: stretch; background: var(--border); margin: 0 4px; }
+@media (max-width: 700px) { .dup-keep .chip { display: inline-flex; margin: 0 0 0 6px; } }
 
 /* ---------- conversions (administration) ---------- */
 .notice { border-left: 4px solid var(--accent); background: var(--bg-raised); border-radius: var(--radius); padding: 10px 14px; margin: 0 0 16px; max-width: 75ch; }
