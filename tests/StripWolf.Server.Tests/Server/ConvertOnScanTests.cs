@@ -98,6 +98,28 @@ public class ConvertOnScanTests
         Assert.True(overview["pinnedBytes"]!.GetValue<long>() > 0);
         Assert.Equal(overview["cacheMaxBytes"]!.GetValue<long>() / 5 * 4, overview["pinnedMaxBytes"]!.GetValue<long>());
 
+        // the history: both books, after the scan, into the kept part of the cache
+        var history = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/conversions/history", Ct)))["content"]!.AsArray();
+        Assert.Equal(["Saga 1", "Saga 2"], history.Select(entry => entry!["bookName"]!.GetValue<string>()).Order());
+        Assert.All(history, entry =>
+        {
+            Assert.Equal("SCAN", entry!["reason"]!.GetValue<string>());
+            Assert.Equal("CACHE_PINNED", entry["destination"]!.GetValue<string>());
+            Assert.Equal("Docs", entry["libraryName"]!.GetValue<string>());
+            Assert.True(entry["bytes"]!.GetValue<long>() > 0);
+            Assert.True(entry["pages"]!.GetValue<int>() > 0);
+            Assert.Null(entry["error"]);
+        });
+        Assert.Contains(history, entry => entry!["source"]!.GetValue<string>() == "PDF");
+        Assert.Contains(history, entry => entry!["source"]!.GetValue<string>() == "EPUB");
+        // paging: newest first, the cursor leads to the older one
+        var first = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/conversions/history?size=1", Ct));
+        Assert.Single(first["content"]!.AsArray());
+        var before = first["nextBefore"]!.GetValue<long>();
+        var second = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/conversions/history?size=1&before={before}", Ct));
+        Assert.True(second["content"]![0]!["id"]!.GetValue<long>() < before);
+        Assert.Null(second["nextBefore"]);
+
         // a rescan converts nothing twice
         var times = Pinned(server).ToDictionary(name => name, name => File.GetLastWriteTimeUtc(Path.Combine(ConvertedFolder(server), name)));
         (await admin.PostAsync($"/api/v1/libraries/{libraryId}/scan?deep=true", null, Ct)).EnsureSuccessStatusCode();
@@ -140,6 +162,19 @@ public class ConvertOnScanTests
         Assert.Equal(["Saga 1.cbz", "Saga 2.cbz"], Directory.GetFiles(targetRoot, "*.cbz", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
         Assert.Empty(Pinned(server)); // library conversions are books, not cache files
         Assert.Empty(await BookIdsAsync(admin, source["id"]!.GetValue<string>()));
+
+        // the history says where each CBZ landed: a book of the target library
+        var history = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/conversions/history", Ct)))["content"]!.AsArray();
+        Assert.Equal(2, history.Count);
+        var targetBooks = await BookIdsAsync(admin, target["id"]!.GetValue<string>());
+        Assert.All(history, entry =>
+        {
+            Assert.Equal("LIBRARY", entry!["destination"]!.GetValue<string>());
+            Assert.Equal("Source", entry["libraryName"]!.GetValue<string>());
+            Assert.Equal("Target", entry["targetLibraryName"]!.GetValue<string>());
+            Assert.Contains(entry["targetBookId"]!.GetValue<string>(), targetBooks.Values);
+            Assert.EndsWith(".cbz", entry["targetFile"]!.GetValue<string>());
+        });
     }
 
     [Fact]

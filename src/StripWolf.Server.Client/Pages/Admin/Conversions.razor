@@ -46,10 +46,14 @@
                 <p class="muted">@Text.ConversionIdle</p>
             }
             <p class="muted small" data-testid="conversion-waiting">@Text.ConversionWaiting(_overview.Waiting)</p>
-            <dl class="meta conv-cache">
-                <dt>@Text.ConvertedCache</dt><dd>@Text.BytesOf(_overview.CacheBytes, _overview.CacheMaxBytes)</dd>
-                <dt>@Text.ConvertedAhead</dt><dd>@Text.BytesOf(_overview.PinnedBytes, _overview.PinnedMaxBytes)</dd>
-            </dl>
+            @* only once something uses the cache: CBZs stored as books (a library's conversion target) never do *@
+            @if (_overview.CacheBytes > 0 || _overview.PinnedBytes > 0)
+            {
+                <dl class="meta conv-cache" data-testid="conversion-cache">
+                    <dt title="@Text.ConvertedCacheHint">@Text.ConvertedCache</dt><dd>@Text.BytesOf(_overview.CacheBytes, _overview.CacheMaxBytes)</dd>
+                    <dt title="@Text.ConvertedAheadHint">@Text.ConvertedAhead</dt><dd>@Text.BytesOf(_overview.PinnedBytes, _overview.PinnedMaxBytes)</dd>
+                </dl>
+            }
         </section>
 
         @if (_overview.Next.Count > 0)
@@ -91,12 +95,60 @@
                 </ul>
             }
         </section>
+
+        <section class="panel">
+            <h2 title="@Text.ConversionHistoryHint">@Text.ConversionHistory</h2>
+            @if (_history.Count == 0)
+            {
+                <p class="muted">@Text.ConversionHistoryEmpty</p>
+            }
+            else
+            {
+                <ul class="conv-list" data-testid="conversion-history">
+                    @foreach (var entry in _history)
+                    {
+                        <li @key="entry.Id" data-testid="conversion-history-entry">
+                            <span class="conv-book">
+                                <a href="@($"book/{entry.BookId}")" class="file-name">@Name(entry.BookName)</a>
+                                @if (entry.Source.Length > 0) { <span class="chip">@Text.ConversionSource(entry.Source)</span> }
+                                <span class="chip" data-testid="conversion-history-reason">@Text.ConversionReason(entry.Reason)</span>
+                                <span class="muted small">@Text.DateAndTime(entry.EndedAt)@(entry.LibraryName.Length > 0 ? " · " + entry.LibraryName : "") · @Text.ConversionTook(entry.Seconds, entry.Pages, entry.Bytes)</span>
+                                @if (entry.Error is { } error)
+                                {
+                                    <span class="small conv-reason">@error</span>
+                                }
+                                else
+                                {
+                                    <span class="small conv-target" data-testid="conversion-history-destination">
+                                        →
+                                        @if (entry.TargetBookId is { } target)
+                                        {
+                                            <a href="@($"book/{target}")">@Text.ConversionDestination(entry.Destination, entry.TargetLibraryName, entry.TargetFile)</a>
+                                        }
+                                        else
+                                        {
+                                            @Text.ConversionDestination(entry.Destination, entry.TargetLibraryName, entry.TargetFile)
+                                        }
+                                    </span>
+                                }
+                            </span>
+                        </li>
+                    }
+                </ul>
+                @if (_historyNext is { } next)
+                {
+                    <button type="button" class="btn small" disabled="@_busy" data-testid="conversion-history-more" @onclick="() => LoadHistoryAsync(next)">@Text.LoadMore</button>
+                }
+            }
+        </section>
     }
 </AdminOnly>
 
 @code {
     private ConversionOverviewDto? _overview;
     private bool _busy;
+    private readonly List<ConversionHistoryDto> _history = [];
+    private long? _historyNext;
 
     protected override async Task OnInitializedAsync()
     {
@@ -105,7 +157,35 @@
             return;
         }
         await TryAsync(async () => _overview = await Api.ConversionsAsync(Token));
+        await LoadHistoryAsync(null);
         _ = PollAsync(Token);
+    }
+
+    /// <summary>The next older page of the history (null: the newest page, replacing what is shown)</summary>
+    private async Task LoadHistoryAsync(long? before)
+    {
+        await TryAsync(async () =>
+        {
+            var page = await Api.ConversionHistoryAsync(before, Token);
+            if (before is null)
+            {
+                _history.Clear();
+            }
+            _history.AddRange(page.Content);
+            _historyNext = page.NextBefore;
+        });
+    }
+
+    /// <summary>Puts the entries newer than the first one shown on top (one small request)</summary>
+    private async Task RefreshHistoryAsync(CancellationToken token)
+    {
+        var page = await Api.ConversionHistoryAsync(null, token);
+        var newest = _history.Count > 0 ? _history[0].Id : 0;
+        if (_history.Count == 0)
+        {
+            _historyNext = page.NextBefore;
+        }
+        _history.InsertRange(0, page.Content.Where(entry => entry.Id > newest));
     }
 
     private static string Name(string name) => name.Length > 0 ? name : Text.UnknownBook;
@@ -118,7 +198,14 @@
             while (!token.IsCancellationRequested)
             {
                 await Task.Delay(TimeSpan.FromSeconds(2), token);
+                var previous = _overview;
                 _overview = await Api.ConversionsAsync(token);
+                // a conversion ended (the running book changed or the queue shrank): the history has a new entry
+                if (previous is not null && (previous.Current?.BookId != _overview.Current?.BookId || previous.Waiting != _overview.Waiting
+                    || previous.Failures.Count != _overview.Failures.Count))
+                {
+                    await RefreshHistoryAsync(token);
+                }
                 StateHasChanged();
             }
         }
