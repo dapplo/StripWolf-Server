@@ -139,7 +139,8 @@ module.exports = { step, steps, api, waitFor, signIn, shot, shotElement, newPage
 require('./steps.js');
 
 (async () => {
-  const browser = await chromium.launch();
+  // stripwolf.test resolves to this machine: the plain-http-hostname step opens the client on an insecure origin (not localhost)
+  const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP stripwolf.test 127.0.0.1'] });
   const state = { browser };
   let failed = null;
   for (const { name, fn } of steps) {

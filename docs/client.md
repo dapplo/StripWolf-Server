@@ -29,12 +29,27 @@ Tests live in `tests/StripWolf.Server.Tests/Client/`.
 - Sign-out is `POST /api/logout`.
 - `localStorage` only holds the theme and reader preferences (`sw.theme`, `sw.reader.defaults`, `sw.reader.series.{id}`).
 
+## Plain HTTP on a host name
+
+Browsers treat `http://nas:25600` or `http://192.168.1.10:25600` as an insecure origin (only HTTPS and localhost are secure
+contexts) and hide the APIs that need one. The client works there anyway:
+
+- `crypto.subtle` is missing, and the .NET WebAssembly loader refuses to start without it ("This engine doesn't support
+  crypto.subtle"), although the runtime only uses it for an optional startup cache that it skips on insecure origins.
+  `js/insecure-origin.js`, loaded before `blazor.webassembly.js`, puts a stand-in there whose methods reject. Nothing else in the
+  client uses Web Crypto (.NET's own hashing in WebAssembly is managed code).
+- `navigator.clipboard` is missing: copying (API keys, pairing codes) falls back to `document.execCommand('copy')`.
+- The sign-in and setup pages show a notice that the connection is not encrypted (`InsecureNotice`).
+- The server sends `Cross-Origin-Opener-Policy` only where the browser honours it (HTTPS, localhost), so the console stays clean.
+
+`tests/e2e` signs in over `http://stripwolf.test:<port>` (mapped to 127.0.0.1) to keep this working.
+
 ## Content Security Policy
 
 The app runs under `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:`.
 To make that work:
 
-- No inline scripts or event handlers; `index.html` loads `js/theme.js` and Blazor only.
+- No inline scripts or event handlers; `index.html` loads `js/theme.js`, `js/insecure-origin.js` and Blazor only.
 - `WasmFingerprintAssets=false`: with fingerprinting Blazor injects an inline `<script type="importmap">`, which
   `script-src 'self'` blocks. The server therefore serves `index.html`, the SPA fallback and every non-fingerprinted
   static file with `Cache-Control: no-cache` and an ETag (304 on `If-None-Match`), Brotli/gzip where the client accepts it.

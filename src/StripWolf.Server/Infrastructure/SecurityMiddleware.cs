@@ -28,8 +28,30 @@ public sealed partial class SecurityHeadersMiddleware(RequestDelegate next, IWeb
         headers["Referrer-Policy"] = "no-referrer";
         headers.XFrameOptions = "DENY";
         headers.ContentSecurityPolicy = _policy;
-        headers["Cross-Origin-Opener-Policy"] = "same-origin";
+        if (IsPotentiallyTrustworthy(context.Request))
+        {
+            // Browsers ignore this header on plain HTTP other than localhost (and log a console error about it)
+            headers["Cross-Origin-Opener-Policy"] = "same-origin";
+        }
         return next(context);
+    }
+
+    /// <summary>
+    /// True when the browser treats the request's origin as a secure context: HTTPS (also behind a reverse proxy with forwarded
+    /// headers), or plain HTTP to localhost or a loopback address. Plain HTTP to a host name or a LAN address is not.
+    /// </summary>
+    public static bool IsPotentiallyTrustworthy(HttpRequest request)
+    {
+        if (request.IsHttps)
+        {
+            return true;
+        }
+        var host = request.Host.Host;
+        if (host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        return System.Net.IPAddress.TryParse(host.Trim('[', ']'), out var address) && System.Net.IPAddress.IsLoopback(address);
     }
 
     private static string InlineScriptHashes(IWebHostEnvironment environment)

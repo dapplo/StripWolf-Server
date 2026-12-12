@@ -52,6 +52,9 @@ public static class Text
     public const string PasswordRepeat = "Repeat password";
     public const string NewPassword = "New password";
     public const string WrongCredentials = "Wrong email or password.";
+    public const string InsecureConnection =
+        "This connection is not encrypted (plain HTTP): your password and everything you read travel readable for anyone on the network. " +
+        "Fine at home; for access from outside use HTTPS.";
     public static string Throttled(TimeSpan? retry) =>
         retry is { } r && r > TimeSpan.Zero
             ? $"Too many attempts. Try again in {Math.Ceiling(r.TotalSeconds).ToString(CultureInfo.InvariantCulture)} seconds."

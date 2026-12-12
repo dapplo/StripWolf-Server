@@ -118,9 +118,10 @@ and other computers on the network. That is what the StripWolf app needs.
 Every page and API call needs a signed-in user, except the health check, the sign-in page and its files, the first-run claim and
 redeeming a pairing code (all rate limited where it matters; see [architecture.md](architecture.md#identity-and-access)). Still:
 
-- The server speaks **plain HTTP**: passwords and API keys cross the network unencrypted. Keep it inside your home network or a
-  VPN (Tailscale, WireGuard), and do **not** forward the port on your router. For access from the internet put a reverse proxy with
-  HTTPS in front (and set `StripWolf__ForwardedHeaders__Enabled=true`).
+- The server speaks **plain HTTP** by default: passwords and API keys cross the network unencrypted (the sign-in page says so when
+  it is not opened over HTTPS or localhost). Keep it inside your home network or a VPN (Tailscale, WireGuard), and do **not**
+  forward the port on your router. For access from the internet put a reverse proxy with HTTPS in front (and set
+  `StripWolf__ForwardedHeaders__Enabled=true`), or give the server a certificate of its own (see [HTTPS](#https)).
 - The operating system's **firewall** decides who reaches port 25600: Windows and macOS ask on the first start; on Linux, e.g.
   `sudo ufw allow from 192.168.1.0/24 to any port 25600 proto tcp`.
 
@@ -135,6 +136,35 @@ Change the address with any of:
 | `appsettings.json` | `"Urls": "http://localhost:25600"` (beats `ASPNETCORE_URLS`; `--urls` beats both) |
 
 Only when none of these is set does the default `http://*:25600` apply.
+
+### HTTPS
+
+The browser client works over plain HTTP on any address (`http://nas:25600`, `http://192.168.1.10:25600`), and so does the
+StripWolf app. To encrypt the connection without a reverse proxy, give the server a certificate (PEM or PFX) through Kestrel's
+endpoint settings. Name every address you want, the HTTP one included, because a configured endpoint replaces the default:
+
+```sh
+StripWolf__DataPath=... \
+Kestrel__Endpoints__Http__Url="http://*:25600" \
+Kestrel__Endpoints__Https__Url="https://*:25643" \
+Kestrel__Endpoints__Https__Certificate__Path=/certs/comics.crt \
+Kestrel__Endpoints__Https__Certificate__KeyPath=/certs/comics.key \
+./StripWolf.Server
+```
+
+or in `appsettings.json`:
+
+```json
+"Kestrel": {
+  "Endpoints": {
+    "Http":  { "Url": "http://*:25600" },
+    "Https": { "Url": "https://*:25643", "Certificate": { "Path": "comics.pfx", "Password": "..." } }
+  }
+}
+```
+
+Use a certificate that your devices trust, e.g. from Let's Encrypt for a domain of yours, or `tailscale cert` for the machine's
+`*.ts.net` name. A self-signed certificate makes browsers warn, and apps usually refuse it.
 
 ## Connecting the StripWolf app
 

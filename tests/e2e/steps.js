@@ -38,6 +38,32 @@ step('sign-out-and-in', async (state) => {
   await signIn(page, admin);
 });
 
+step('plain-http-hostname', async (state) => {
+  // http://<host name>:<port> is not a secure context (no crypto.subtle, no navigator.clipboard), unlike 127.0.0.1 and localhost:
+  // the client must still start, sign in and show that the connection is not encrypted
+  const url = new URL(base);
+  url.hostname = 'stripwolf.test';
+  const insecureBase = url.toString().replace(/\/$/, '');
+  const page = await newPage(state.browser, 'insecure', { width: 1280, height: 800 }, { baseURL: insecureBase });
+  const [response] = await Promise.all([page.waitForResponse((r) => r.url().endsWith('/login')), page.goto('/login')]);
+  assert.equal(await page.evaluate(() => window.isSecureContext), false);
+  assert.equal(response.headers()['cross-origin-opener-policy'], undefined);
+  await page.getByTestId('insecure-notice').waitFor();
+  await shot(page, 'login-insecure');
+  await signIn(page, admin);
+  await page.getByRole('heading', { name: 'Libraries' }).or(page.locator('#main h1')).first().waitFor();
+  await page.context().close();
+
+  // over 127.0.0.1 (a secure context) the sign-in page has no such notice
+  const local = await newPage(state.browser, 'loopback');
+  await local.goto('/login');
+  await local.locator('#login-email').waitFor();
+  assert.equal(await local.evaluate(() => window.isSecureContext), true);
+  await local.waitForTimeout(500);
+  assert.equal(await local.getByTestId('insecure-notice').count(), 0);
+  await local.context().close();
+});
+
 step('create-library-and-scan', async (state) => {
   const page = state.page;
   await page.goto('/admin/libraries');

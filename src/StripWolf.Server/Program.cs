@@ -23,6 +23,9 @@ if (StripWolf.Server.Configuration.ListenAddress.IsUnset(builder.Configuration))
 {
     builder.WebHost.UseUrls(StripWolf.Server.Configuration.ListenAddress.Default);
 }
+// HTTPS with a certificate of your own (Kestrel:Endpoints:Https:Url and :Certificate:Path, docs/install.md): the slim builder
+// leaves Kestrel's HTTPS configuration out
+builder.WebHost.UseKestrelHttpsConfiguration();
 builder.AddServiceDefaults();
 builder.AddStripWolf();
 

@@ -27,8 +27,33 @@ export async function copyText(text) {
         await navigator.clipboard.writeText(text);
         return true;
     } catch {
-        return false;
+        // navigator.clipboard needs a secure context (HTTPS, localhost): on http://nas:25600 fall back to the old copy command
+        return copyWithSelection(text);
     }
+}
+
+function copyWithSelection(text) {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    const active = document.activeElement;
+    try {
+        area.select();
+        return document.execCommand('copy');
+    } catch {
+        return false;
+    } finally {
+        area.remove();
+        if (active && active.focus) active.focus({ preventScroll: true });
+    }
+}
+
+/** False on plain HTTP other than localhost: what the browser sends there (passwords, session cookie) is not encrypted */
+export function isSecureContext() {
+    return window.isSecureContext === true;
 }
 
 export function focusSelector(selector) {
