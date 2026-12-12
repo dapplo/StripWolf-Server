@@ -241,8 +241,8 @@ public class KomgaJsonShapeTests
         Assert.Equal("FIRST_UNREAD_OR_LAST", library["seriesCover"]!.GetValue<string>());
         Assert.True(library.ContainsKey("oneshotsDirectory"));
         // StripWolf additions after Komga's fields
-        Assert.Equal(["writable", "convertTargetLibraryId", "convertTextBooks", "includeTextBooks", "convertSolidArchives", "watchForChanges", "watchSettleSeconds"],
-            Keys(library)[^7..]);
+        Assert.Equal(["writable", "convertTargetLibraryId", "convertTextBooks", "includeTextBooks", "convertSolidArchives", "watchForChanges", "watchSettleSeconds",
+            "namingLanguages"], Keys(library)[^8..]);
         Assert.False(library["writable"]!.GetValue<bool>());
         Assert.True(library["watchForChanges"]!.GetValue<bool>());
         Assert.Equal(60, library["watchSettleSeconds"]!.GetValue<int>());

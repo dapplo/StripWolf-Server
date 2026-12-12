@@ -7,7 +7,8 @@ namespace StripWolf.Server.Data.Repositories;
 /// <param name="Name">Folder name (default title and sort title)</param>
 /// <param name="FileLastModified">Modification time of the folder</param>
 /// <param name="Oneshot">true for a book directly in the library root (or the one-shots folder)</param>
-public sealed record ScannedSeries(string Url, string Name, DateTime FileLastModified, bool Oneshot = false);
+/// <param name="Title">The readable title from the folder and its books' file names; null: <paramref name="Name"/></param>
+public sealed record ScannedSeries(string Url, string Name, DateTime FileLastModified, bool Oneshot = false, string? Title = null);
 
 /// <summary>A book file found by the scanner</summary>
 /// <param name="Url">Canonical path (the identity of the book within its library)</param>
@@ -15,7 +16,11 @@ public sealed record ScannedSeries(string Url, string Name, DateTime FileLastMod
 /// <param name="FileSize">Size in bytes</param>
 /// <param name="FileLastModified">Modification time</param>
 /// <param name="Oneshot">true for a one-shot</param>
-public sealed record ScannedBook(string Url, string Name, long FileSize, DateTime FileLastModified, bool Oneshot = false);
+/// <param name="Title">The title from the file name; null: <paramref name="Name"/></param>
+/// <param name="Number">The number from the file name as written; null when it has none</param>
+/// <param name="NumberSort">That number as a value to sort by; null when it has none</param>
+public sealed record ScannedBook(string Url, string Name, long FileSize, DateTime FileLastModified, bool Oneshot = false,
+    string? Title = null, string? Number = null, float? NumberSort = null);
 
 /// <summary>A stored series, for diffing against the file system</summary>
 public sealed record SeriesFileRow(string Id, string Url, string Name, DateTime FileLastModified, bool Deleted);

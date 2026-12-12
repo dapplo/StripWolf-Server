@@ -106,7 +106,10 @@ public sealed class ScanRepository(Database database)
             var touchedSeries = new HashSet<string>(StringComparer.Ordinal) { seriesId };
             var seen = new HashSet<string>(StringComparer.Ordinal);
 
-            var find = session.Command("SELECT id, series_id, file_size, file_last_modified, deleted_date, name, oneshot FROM book WHERE library_id = $l AND url = $u");
+            var find = session.Command("""
+                SELECT id, series_id, file_size, file_last_modified, deleted_date, name, oneshot, file_title, file_number, file_number_sort
+                FROM book WHERE library_id = $l AND url = $u
+                """);
             foreach (var book in books)
             {
                 if (!seen.Add(book.Url))
@@ -122,6 +125,7 @@ public sealed class ScanRepository(Database database)
                 var deleted = false;
                 var name = "";
                 var oneshot = false;
+                FileNaming? naming = null;
                 using (var reader = find.ExecuteReader())
                 {
                     if (reader.Read())
@@ -133,12 +137,14 @@ public sealed class ScanRepository(Database database)
                         deleted = !reader.IsDBNull(4);
                         name = reader.GetString(5);
                         oneshot = reader.Bool(6);
+                        naming = new FileNaming(reader.StrOrNull(7), reader.StrOrNull(8), reader.IsDBNull(9) ? null : (float)reader.GetDouble(9));
                     }
                 }
                 var moved = false;
                 if (id is null && fileGone is not null && FindMoved(session, libraryId, book, books, fileGone) is { } previous)
                 {
                     (id, oldSeries, size, modified, deleted, name, oneshot) = previous;
+                    naming = FileNamingOf(session, id);
                     moved = true;
                     movedBooks.Add(id);
                 }
@@ -149,18 +155,21 @@ public sealed class ScanRepository(Database database)
                     continue;
                 }
                 var fileChanged = size != book.FileSize || modified != Db.Ts(book.FileLastModified);
-                if (!fileChanged && !moved && !deleted && oldSeries == seriesId && name == book.Name && oneshot == book.Oneshot)
+                var newNaming = new FileNaming(book.Title, book.Number, book.NumberSort);
+                if (!fileChanged && !moved && !deleted && oldSeries == seriesId && name == book.Name && oneshot == book.Oneshot && naming == newNaming)
                 {
                     continue;
                 }
                 var update = session.Command("""
                     UPDATE book SET series_id = $s, url = $u, name = $n, file_size = $size, file_last_modified = $m, oneshot = $o, deleted_date = NULL,
-                        file_hash = CASE WHEN $changed THEN '' ELSE file_hash END, last_modified_date = $now
+                        file_hash = CASE WHEN $changed THEN '' ELSE file_hash END, file_title = $ft, file_number = $fn, file_number_sort = $fs,
+                        last_modified_date = $now
                     WHERE id = $id
                     """);
                 update.P("$s", seriesId).P("$u", book.Url).P("$n", book.Name).P("$size", book.FileSize).P("$m", book.FileLastModified).P("$o", book.Oneshot)
-                    .P("$changed", fileChanged).P("$now", now).P("$id", id);
+                    .P("$changed", fileChanged).P("$ft", book.Title).P("$fn", book.Number).P("$fs", book.NumberSort).P("$now", now).P("$id", id);
                 update.ExecuteNonQuery();
+                FollowFileTitle(session, id, [name, naming?.Title], book.Title ?? book.Name, now);
                 booksChanged = true;
                 if (fileChanged)
                 {
@@ -726,16 +735,21 @@ public sealed class ScanRepository(Database database)
 
     private static (string Id, bool Created, bool Changed) UpsertSeries(DbSession session, string libraryId, ScannedSeries series, DateTime now)
     {
-        var find = session.Command("SELECT id, name, file_last_modified, deleted_date, oneshot FROM series WHERE library_id = $l AND url = $u");
+        var find = session.Command("SELECT id, name, file_last_modified, deleted_date, oneshot, file_title FROM series WHERE library_id = $l AND url = $u");
         find.P("$l", libraryId).P("$u", series.Url);
         string? id = null;
         var same = false;
+        string? oldName = null;
+        string? oldTitle = null;
         using (var reader = find.ExecuteReader())
         {
             if (reader.Read())
             {
                 id = reader.GetString(0);
-                same = reader.GetString(1) == series.Name && reader.GetString(2) == Db.Ts(series.FileLastModified) && reader.IsDBNull(3) && reader.Bool(4) == series.Oneshot;
+                oldName = reader.GetString(1);
+                oldTitle = reader.StrOrNull(5);
+                same = oldName == series.Name && reader.GetString(2) == Db.Ts(series.FileLastModified) && reader.IsDBNull(3) && reader.Bool(4) == series.Oneshot
+                    && oldTitle == series.Title;
             }
         }
         if (id is not null)
@@ -743,10 +757,11 @@ public sealed class ScanRepository(Database database)
             if (!same)
             {
                 var update = session.Command("""
-                    UPDATE series SET name = $n, file_last_modified = $m, oneshot = $o, deleted_date = NULL, last_modified_date = $now WHERE id = $id
+                    UPDATE series SET name = $n, file_last_modified = $m, oneshot = $o, file_title = $ft, deleted_date = NULL, last_modified_date = $now WHERE id = $id
                     """);
-                update.P("$n", series.Name).P("$m", series.FileLastModified).P("$o", series.Oneshot).P("$now", now).P("$id", id);
+                update.P("$n", series.Name).P("$m", series.FileLastModified).P("$o", series.Oneshot).P("$ft", series.Title).P("$now", now).P("$id", id);
                 update.ExecuteNonQuery();
+                FollowFileTitle(session, id, [oldName, oldTitle], series.Title ?? series.Name);
                 Writes.Log(session, ChangeKind.Series, id);
             }
             return (id, false, !same);
@@ -754,36 +769,88 @@ public sealed class ScanRepository(Database database)
 
         id = Tsid.New();
         var insert = session.Command("""
-            INSERT INTO series (id, library_id, name, url, file_last_modified, book_count, oneshot, created_date, last_modified_date)
-            VALUES ($id, $l, $n, $u, $m, 0, $o, $now, $now)
+            INSERT INTO series (id, library_id, name, url, file_last_modified, book_count, oneshot, file_title, created_date, last_modified_date)
+            VALUES ($id, $l, $n, $u, $m, 0, $o, $ft, $now, $now)
             """);
-        insert.P("$id", id).P("$l", libraryId).P("$n", series.Name).P("$u", series.Url).P("$m", series.FileLastModified).P("$o", series.Oneshot).P("$now", now);
+        insert.P("$id", id).P("$l", libraryId).P("$n", series.Name).P("$u", series.Url).P("$m", series.FileLastModified).P("$o", series.Oneshot)
+            .P("$ft", series.Title).P("$now", now);
         insert.ExecuteNonQuery();
         var metadata = session.Command("""
             INSERT INTO series_metadata (series_id, title, title_key, title_sort, title_sort_key, books_created_date, books_last_modified_date, created_date, last_modified_date)
             VALUES ($id, $t, $k, $t, $k, $now, $now, $now, $now)
             """);
-        metadata.P("$id", id).P("$t", series.Name).P("$k", TextKey.Fold(series.Name)).P("$now", now);
+        var title = series.Title ?? series.Name;
+        metadata.P("$id", id).P("$t", title).P("$k", TextKey.Fold(title)).P("$now", now);
         metadata.ExecuteNonQuery();
         Writes.IndexSeries(session, id);
         Writes.Log(session, ChangeKind.Series, id);
         return (id, true, true);
     }
 
+    /// <summary>What a book's file name said at the last scan (book.file_title, file_number, file_number_sort)</summary>
+    private sealed record FileNaming(string? Title, string? Number, float? NumberSort);
+
+    private static FileNaming? FileNamingOf(DbSession session, string bookId)
+    {
+        var command = session.Command("SELECT file_title, file_number, file_number_sort FROM book WHERE id = $id");
+        command.P("$id", bookId);
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? new FileNaming(reader.StrOrNull(0), reader.StrOrNull(1), reader.IsDBNull(2) ? null : (float)reader.GetDouble(2)) : null;
+    }
+
+    /// <summary>
+    /// A renamed file (or new naming rules): the book's metadata title follows the new name while it is unlocked and still one the
+    /// scanner set (the old file name or the title read from it); a title from ComicInfo or typed by a user stays.
+    /// </summary>
+    private static void FollowFileTitle(DbSession session, string bookId, string?[] scannerTitles, string title, DateTime now)
+    {
+        var command = session.Command("""
+            UPDATE book_metadata SET title = $t, title_key = $k, last_modified_date = $now
+            WHERE book_id = $id AND title_lock = 0 AND title <> $t AND (title = $a OR title = $b)
+            """);
+        command.P("$t", title).P("$k", TextKey.Fold(title)).P("$now", now).P("$id", bookId).P("$a", scannerTitles[0]).P("$b", scannerTitles[1]);
+        if (command.ExecuteNonQuery() > 0)
+        {
+            Writes.IndexBook(session, bookId);
+        }
+    }
+
+    /// <summary>The series' title and sort title follow its folder like a book's title follows its file (see the book's overload)</summary>
+    private static void FollowFileTitle(DbSession session, string seriesId, string?[] scannerTitles, string title)
+    {
+        var command = session.Command("""
+            UPDATE series_metadata SET
+                title = CASE WHEN title_lock = 0 AND (title = $a OR title = $b) THEN $t ELSE title END,
+                title_key = CASE WHEN title_lock = 0 AND (title = $a OR title = $b) THEN $k ELSE title_key END,
+                title_sort = CASE WHEN title_sort_lock = 0 AND (title_sort = $a OR title_sort = $b) THEN $t ELSE title_sort END,
+                title_sort_key = CASE WHEN title_sort_lock = 0 AND (title_sort = $a OR title_sort = $b) THEN $k ELSE title_sort_key END
+            WHERE series_id = $id AND ((title_lock = 0 AND title <> $t AND (title = $a OR title = $b))
+                OR (title_sort_lock = 0 AND title_sort <> $t AND (title_sort = $a OR title_sort = $b)))
+            """);
+        command.P("$t", title).P("$k", TextKey.Fold(title)).P("$id", seriesId).P("$a", scannerTitles[0]).P("$b", scannerTitles[1]);
+        if (command.ExecuteNonQuery() > 0)
+        {
+            Writes.IndexSeries(session, seriesId);
+            Writes.LogBooksOfSeries(session, seriesId);
+        }
+    }
+
     private static string InsertBook(DbSession session, string libraryId, string seriesId, ScannedBook book, DateTime now)
     {
         var id = Tsid.New();
         var insert = session.Command("""
-            INSERT INTO book (id, series_id, library_id, name, url, number, file_size, file_last_modified, oneshot, created_date, last_modified_date)
-            VALUES ($id, $s, $l, $n, $u, 0, $size, $m, $o, $now, $now)
+            INSERT INTO book (id, series_id, library_id, name, url, number, file_size, file_last_modified, oneshot, file_title, file_number, file_number_sort,
+                created_date, last_modified_date)
+            VALUES ($id, $s, $l, $n, $u, 0, $size, $m, $o, $ft, $fn, $fs, $now, $now)
             """);
         insert.P("$id", id).P("$s", seriesId).P("$l", libraryId).P("$n", book.Name).P("$u", book.Url).P("$size", book.FileSize)
-            .P("$m", book.FileLastModified).P("$o", book.Oneshot).P("$now", now);
+            .P("$m", book.FileLastModified).P("$o", book.Oneshot).P("$ft", book.Title).P("$fn", book.Number).P("$fs", book.NumberSort).P("$now", now);
         insert.ExecuteNonQuery();
         var metadata = session.Command("""
             INSERT INTO book_metadata (book_id, title, title_key, created_date, last_modified_date) VALUES ($id, $t, $k, $now, $now)
             """);
-        metadata.P("$id", id).P("$t", book.Name).P("$k", TextKey.Fold(book.Name)).P("$now", now);
+        var title = book.Title ?? book.Name;
+        metadata.P("$id", id).P("$t", title).P("$k", TextKey.Fold(title)).P("$now", now);
         metadata.ExecuteNonQuery();
         var media = session.Command("INSERT INTO media (book_id, created_date, last_modified_date) VALUES ($id, $now, $now)");
         media.P("$id", id).P("$now", now);
@@ -843,8 +910,10 @@ public sealed class ScanRepository(Database database)
     }
 
     /// <summary>
-    /// Komga's sortBooks: non-deleted books in natural order of their names get number = position (1-based); metadata number and
-    /// numberSort follow the position unless locked or imported from the file.
+    /// Komga's sortBooks, ordered by number: non-deleted books get number = position (1-based) in the order of their numbers (from
+    /// ComicInfo, else from the file name) when every book has one, else in natural order of their names (Komga's order, so a book
+    /// with a number does not jump ahead of the books without). Metadata number and numberSort follow the number in the file name,
+    /// else the position (kept above the numbers before it), unless locked or imported from ComicInfo.
     /// </summary>
     internal static void SortBooks(DbSession session, string seriesId)
     {
@@ -852,34 +921,48 @@ public sealed class ScanRepository(Database database)
         // the book it replaced: it takes the original's position and the books after it keep theirs. An original in another
         // series (a read-only library) keeps its place there.
         var select = session.Command("""
-            SELECT b.id, COALESCE(o.name, b.name), b.number, bm.number, bm.number_sort, bm.number_lock, bm.number_sort_lock, bm.number_source
+            SELECT b.id, COALESCE(o.name, b.name), b.number, bm.number, bm.number_sort, bm.number_lock, bm.number_sort_lock, bm.number_source,
+                CASE WHEN o.id IS NULL THEN b.file_number ELSE o.file_number END, CASE WHEN o.id IS NULL THEN b.file_number_sort ELSE o.file_number_sort END
             FROM book b JOIN book_metadata bm ON bm.book_id = b.id
                 LEFT JOIN book o ON o.id = b.supersedes_book_id AND o.series_id = b.series_id
             WHERE b.series_id = $s AND b.deleted_date IS NULL
               AND NOT EXISTS (SELECT 1 FROM book sup WHERE sup.supersedes_book_id = b.id AND sup.series_id = b.series_id AND sup.deleted_date IS NULL)
             """);
         select.P("$s", seriesId);
-        var rows = new List<(string Id, string Key, int Number, string MetaNumber, double NumberSort, bool NumberLock, bool SortLock, bool Imported)>();
+        var rows = new List<(string Id, string Key, int Number, string MetaNumber, double NumberSort, bool NumberLock, bool SortLock, bool Imported,
+            string? FileNumber, double? FileSort, double? Order)>();
         using (var reader = select.ExecuteReader())
         {
             while (reader.Read())
             {
+                var imported = reader.Bool(7);
+                double? fileSort = reader.IsDBNull(9) ? null : reader.GetDouble(9);
+                // ComicInfo's number wins over the file name's
+                var order = imported || reader.Bool(6) ? reader.GetDouble(4) : fileSort;
                 rows.Add((reader.GetString(0), NaturalComparer.Normalize(reader.GetString(1)), reader.GetInt32(2), reader.GetString(3), reader.GetDouble(4),
-                    reader.Bool(5), reader.Bool(6), reader.Bool(7)));
+                    reader.Bool(5), reader.Bool(6), imported, reader.StrOrNull(8), fileSort, order));
             }
         }
+        var byNumber = rows.All(row => row.Order is not null);
         rows.Sort((a, b) =>
         {
-            var c = NaturalComparer.Instance.Compare(a.Key, b.Key);
+            var c = byNumber ? a.Order!.Value.CompareTo(b.Order!.Value) : 0;
+            if (c == 0)
+            {
+                c = NaturalComparer.Instance.Compare(a.Key, b.Key);
+            }
             return c != 0 ? c : string.CompareOrdinal(a.Id, b.Id);
         });
         var now = session.Now();
         var updateBook = session.Command("UPDATE book SET number = $n, last_modified_date = $now WHERE id = $id");
         var updateMeta = session.Command("UPDATE book_metadata SET number = $num, number_sort = $sort, last_modified_date = $now WHERE book_id = $id");
+        var previousSort = double.NegativeInfinity;
         for (var i = 0; i < rows.Count; i++)
         {
             var row = rows[i];
             var position = i + 1;
+            // a book without a number in its file name sorts after the numbered ones before it
+            var fallback = Math.Max(position, Math.Floor(previousSort) + 1);
             var changed = false;
             if (row.Number != position)
             {
@@ -890,8 +973,9 @@ public sealed class ScanRepository(Database database)
             }
             if (!row.Imported)
             {
-                var number = row.NumberLock ? row.MetaNumber : position.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                var sort = row.SortLock ? row.NumberSort : position;
+                var number = row.NumberLock ? row.MetaNumber
+                    : row.FileNumber ?? fallback.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                var sort = row.SortLock ? row.NumberSort : row.FileSort ?? fallback;
                 if (number != row.MetaNumber || Math.Abs(sort - row.NumberSort) > 0.0001)
                 {
                     updateMeta.Parameters.Clear();
@@ -904,6 +988,7 @@ public sealed class ScanRepository(Database database)
             {
                 Writes.Log(session, ChangeKind.Book, row.Id);
             }
+            previousSort = row.Imported || row.SortLock ? row.NumberSort : row.FileSort ?? fallback;
         }
     }
 

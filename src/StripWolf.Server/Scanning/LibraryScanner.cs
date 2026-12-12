@@ -5,6 +5,7 @@ using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Core.Formats;
 using StripWolf.Server.Core.Library;
+using StripWolf.Server.Core.Naming;
 using StripWolf.Server.Data;
 using StripWolf.Server.Data.Repositories;
 using StripWolf.Server.Infrastructure;
@@ -240,6 +241,7 @@ public sealed class LibraryScanner(
         var libraryId = library.Id;
         var errorPaths = walk.Errors.Select(error => error.Path).ToList();
         var presentSeries = new HashSet<string>(StringComparer.Ordinal);
+        var rules = NamingRules.For(library.NamingLanguages);
         foreach (var series in walk.Series)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -253,12 +255,12 @@ public sealed class LibraryScanner(
                 foreach (var book in bookFiles)
                 {
                     presentSeries.Add(book.Path);
-                    await CompareOneAsync(library, book.Path, progress, 1, () => ScanOneshotAsync(libraryId, book, cancellationToken), cancellationToken);
+                    await CompareOneAsync(library, book.Path, progress, 1, () => ScanOneshotAsync(library, book, cancellationToken), cancellationToken);
                 }
                 continue;
             }
 
-            var scanned = bookFiles.Select(book => ToData(book, false)).ToList();
+            var scanned = bookFiles.Select(book => ToData(book, false, rules)).ToList();
             if (library.Writable)
             {
                 // An upload may have been stored after the walk listed this folder: keep books whose file exists now
@@ -266,7 +268,7 @@ public sealed class LibraryScanner(
                 {
                     if (!stored.Deleted && Path.GetDirectoryName(stored.Url) == series.Path && scanned.All(book => book.Url != stored.Url) && File.Exists(stored.Url))
                     {
-                        scanned.Add(new DataScannedBook(stored.Url, Path.GetFileNameWithoutExtension(stored.Url), stored.FileSize, stored.FileLastModified));
+                        scanned.Add(Book(stored.Url, stored.FileSize, stored.FileLastModified, false, rules));
                     }
                 }
             }
@@ -276,18 +278,18 @@ public sealed class LibraryScanner(
                 if (!stored.Deleted && IsUnderAny(stored.Url, errorPaths) && PathSafety.IsUnder(stored.Url, series.Path)
                     && scanned.All(book => book.Url != stored.Url))
                 {
-                    scanned.Add(new DataScannedBook(stored.Url, Path.GetFileNameWithoutExtension(stored.Url), stored.FileSize, stored.FileLastModified));
+                    scanned.Add(Book(stored.Url, stored.FileSize, stored.FileLastModified, false, rules));
                 }
             }
             presentSeries.Add(series.Path);
             await CompareOneAsync(library, series.Path, progress, bookFiles.Count,
-                () => scans.ScanSeriesAsync(libraryId, new DataScannedSeries(series.Path, series.Name, SeriesTime(library, series.Path, scanned)), scanned, cancellationToken, FileGone),
+                () => scans.ScanSeriesAsync(libraryId, Series(series.Path, series.Name, SeriesTime(library, series.Path, scanned), scanned, rules), scanned, cancellationToken, FileGone),
                 cancellationToken);
         }
         foreach (var oneshot in walk.OneShots.Where(book => Accepts(library, book.FileName)))
         {
             presentSeries.Add(oneshot.Path);
-            await CompareOneAsync(library, oneshot.Path, progress, 1, () => ScanOneshotAsync(libraryId, oneshot, cancellationToken), cancellationToken);
+            await CompareOneAsync(library, oneshot.Path, progress, 1, () => ScanOneshotAsync(library, oneshot, cancellationToken), cancellationToken);
         }
 
         foreach (var stored in storedSeries)
@@ -480,19 +482,20 @@ public sealed class LibraryScanner(
         if (oneshot)
         {
             var info = new FileInfo(path);
-            await ScanOneshotAsync(library.Id, new Core.Library.ScannedBook(path, name, info.Length, info.LastWriteTimeUtc), cancellationToken);
+            await ScanOneshotAsync(library, new Core.Library.ScannedBook(path, name, info.Length, info.LastWriteTimeUtc), cancellationToken);
         }
         else
         {
+            var rules = NamingRules.For(library.NamingLanguages);
             var books = new List<DataScannedBook>();
             foreach (var file in new DirectoryInfo(folder).EnumerateFiles())
             {
                 if (!file.Name.StartsWith('.') && Accepts(library, file.Name) && file.LinkTarget is null)
                 {
-                    books.Add(new DataScannedBook(file.FullName, Path.GetFileNameWithoutExtension(file.Name), file.Length, file.LastWriteTimeUtc));
+                    books.Add(Book(file.FullName, file.Length, file.LastWriteTimeUtc, false, rules));
                 }
             }
-            await scans.ScanSeriesAsync(library.Id, new DataScannedSeries(folder, Path.GetFileName(folder), SeriesTime(library, folder, books)), books, cancellationToken, FileGone);
+            await scans.ScanSeriesAsync(library.Id, Series(folder, Path.GetFileName(folder), SeriesTime(library, folder, books), books, rules), books, cancellationToken, FileGone);
         }
         return await scans.FindBookByUrlAsync(library.Id, path, cancellationToken) is { } row ? (row.Id, row.SeriesId) : null;
     }
@@ -765,17 +768,32 @@ public sealed class LibraryScanner(
         }
     }
 
-    private async Task<SeriesScanResult> ScanOneshotAsync(string libraryId, Core.Library.ScannedBook book, CancellationToken cancellationToken)
+    private async Task<SeriesScanResult> ScanOneshotAsync(LibraryDto library, Core.Library.ScannedBook book, CancellationToken cancellationToken)
     {
-        var data = ToData(book, true);
-        return await scans.ScanSeriesAsync(libraryId, new DataScannedSeries(book.Path, data.Name, book.LastWriteUtc, Oneshot: true), [data], cancellationToken, FileGone);
+        var rules = NamingRules.For(library.NamingLanguages);
+        var data = ToData(book, true, rules);
+        var title = BookNameParser.Parse(data.Name, rules).CleanName;
+        return await scans.ScanSeriesAsync(library.Id, new DataScannedSeries(book.Path, data.Name, book.LastWriteUtc, Oneshot: true, Title: title), [data],
+            cancellationToken, FileGone);
     }
 
     private static void Compared(ScanProgress progress, int files, SeriesScanResult result) =>
         progress.Compared(files, result.BooksAdded.Count, result.BooksChanged.Count + result.BooksRestored.Count, result.BooksDeleted.Count);
 
-    private static DataScannedBook ToData(Core.Library.ScannedBook book, bool oneshot) =>
-        new(book.Path, Path.GetFileNameWithoutExtension(book.FileName), book.Size, book.LastWriteUtc, oneshot);
+    private static DataScannedBook ToData(Core.Library.ScannedBook book, bool oneshot, NamingRules rules) =>
+        Book(book.Path, book.Size, book.LastWriteUtc, oneshot, rules);
+
+    /// <summary>A book file with what its name says (title and number, see <see cref="BookNameParser"/>)</summary>
+    private static DataScannedBook Book(string path, long size, DateTime lastWriteUtc, bool oneshot, NamingRules rules)
+    {
+        var name = Path.GetFileNameWithoutExtension(path);
+        var parsed = BookNameParser.Parse(name, rules);
+        return new DataScannedBook(path, name, size, lastWriteUtc, oneshot, parsed.DisplayTitle, parsed.Number, parsed.NumberSort);
+    }
+
+    /// <summary>A series folder with its readable title (see <see cref="SeriesNameChooser"/>)</summary>
+    private static DataScannedSeries Series(string path, string name, DateTime lastModified, IEnumerable<DataScannedBook> books, NamingRules rules) =>
+        new(path, name, lastModified, Title: SeriesNameChooser.Choose(name, books.Select(book => BookNameParser.Parse(book.Name, rules).Series), rules));
 
     private static bool Matches(BookFileRow book, string? seriesId, string? bookId) =>
         (seriesId is null || book.SeriesId == seriesId) && (bookId is null || book.Id == bookId);

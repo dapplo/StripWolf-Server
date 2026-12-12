@@ -137,7 +137,16 @@ read them; the browser's library editor offers only the ones that do something.
 | `analyzeDimensions` | implemented | |
 | `repairExtensions` | not implemented | the server never renames files (most libraries are read-only) |
 | `convertToCbz` | implemented, StripWolf meaning | see "Deliberate additions for PDF and EPUB" |
+| `namingLanguages` | StripWolf addition (after `watchSettleSeconds`) | languages of the file names (`de`, `en`, `fr`, `nl`; another code is 400), default `[]` ("fits most"). See "Names from file names" below |
 | `watchForChanges`, `watchSettleSeconds` | StripWolf additions (after Komga's fields and StripWolf's earlier additions) | Komga has no file watcher. `watchForChanges` (default `true`) watches the root and scans the changed folders once nothing changed under them for `watchSettleSeconds` (default 60, 2 to 3600, else 400); `docs/architecture.md`, "Watching libraries". Komga clients that do not send them get the defaults on creation and keep the stored values on PATCH |
+
+### Names from file names
+
+Komga names books and series after their files and folders and numbers books by their position in natural order of the file
+names. StripWolf keeps `name` (series and book) as the folder and file name, but the default `metadata.title` is read from the
+name (`docs/file-names.md`): the book's title after its number, the series' readable name. `number` stays the position, but the
+position follows the numbers in the file names (or ComicInfo) when every book has one, and `metadata.number`/`numberSort` are
+the number in the file name instead of the position. Locked fields and ComicInfo values win as in Komga.
 
 ## Endpoints
 
