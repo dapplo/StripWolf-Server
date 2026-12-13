@@ -287,8 +287,12 @@ public static class EpubReader
         using var reader = OpenXml(entry, MaxOpfBytes, StrictSettings(MaxOpfBytes * 2L));
         try
         {
-            while (reader.Read())
+            // ReadElementContentAsString leaves the reader on the node after the end tag: that node is the next one to look at,
+            // not one to skip (metadata written without whitespace between elements would otherwise lose every second element)
+            var positioned = false;
+            while (positioned || reader.Read())
             {
+                positioned = false;
                 if (reader.NodeType != XmlNodeType.Element)
                 {
                     continue;
@@ -301,6 +305,7 @@ public static class EpubReader
                     var role = reader.GetAttribute("role", OpfNamespace) ?? reader.GetAttribute("role");
                     var scheme = reader.GetAttribute("scheme", OpfNamespace) ?? reader.GetAttribute("scheme");
                     var value = Text(reader.ReadElementContentAsString());
+                    positioned = true;
                     if (value is null)
                     {
                         continue;
@@ -350,7 +355,12 @@ public static class EpubReader
                             break;
                         }
                         var id = reader.GetAttribute("id");
-                        var value = reader.IsEmptyElement ? null : Text(reader.ReadElementContentAsString());
+                        string? value = null;
+                        if (!reader.IsEmptyElement)
+                        {
+                            value = Text(reader.ReadElementContentAsString());
+                            positioned = true;
+                        }
                         if (value is null || property is null)
                         {
                             break;
