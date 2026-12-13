@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace StripWolf.Server.Domain.Naming;
+namespace StripWolf.Formats.Naming;
 
 /// <summary>
 /// A small NFC composer for names. With invariant globalization (how the server runs) <see cref="string.Normalize()"/> returns its
@@ -8,7 +8,7 @@ namespace StripWolf.Server.Domain.Naming;
 /// every base + combining mark pair of Latin, Greek and Cyrillic (repeatedly, so a letter with two marks works when the marks come
 /// in canonical order). Other scripts are left as they are.
 /// </summary>
-internal static partial class UnicodeComposition
+public static partial class UnicodeComposition
 {
     private static readonly Dictionary<int, char> Map = Build();
 

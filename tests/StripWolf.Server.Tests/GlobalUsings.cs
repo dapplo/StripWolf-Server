@@ -18,4 +18,5 @@ global using StripWolf.Server.Web.Search;
 global using StripWolf.Server.Web.Uploads;
 global using StripWolf.Formats.Images;
 global using StripWolf.Formats.Metadata;
+global using StripWolf.Formats.Naming;
 global using StripWolf.Formats.Sorting;
