@@ -104,6 +104,20 @@ public class EpubReaderTests
         Assert.Equal(("Packed Saga", "3"), (metadata.Series, metadata.SeriesIndex));
     }
 
+    [Theory]
+    [InlineData("<dc:identifier>9783751727860</dc:identifier>", "9783751727860")]
+    [InlineData("<dc:identifier>978-3-7517-2786-0</dc:identifier>", "978-3-7517-2786-0")]
+    [InlineData("<dc:identifier opf:scheme=\"ISBN\" xmlns:opf=\"http://www.idpf.org/2007/opf\">9780000000002</dc:identifier><dc:identifier>9783751727860</dc:identifier>", "9780000000002")]
+    [InlineData("<dc:identifier>9783751727861</dc:identifier>", null)] // wrong check digit
+    [InlineData("<dc:identifier>4006381333931</dc:identifier>", null)] // an EAN-13, not a book
+    [InlineData("<dc:identifier opf:scheme=\"ASIN\" xmlns:opf=\"http://www.idpf.org/2007/opf\">9783751727860</dc:identifier>", null)]
+    public void A_plain_identifier_that_is_an_isbn13_is_the_isbn_unless_one_is_marked(string identifiers, string? expected)
+    {
+        var opf = Opf(identifiers, """<item id="p" href="p.jpg" media-type="image/jpeg"/>""", """<itemref idref="p"/>""");
+
+        Assert.Equal(expected, Read(Package(opf, ("OEBPS/p.jpg", CoreTestFiles.Jpeg(10, 10)))).Metadata.Isbn);
+    }
+
     [Fact]
     public void A_broken_container_is_an_epub_error()
     {

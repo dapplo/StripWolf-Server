@@ -222,7 +222,8 @@ When a book contains a `ComicInfo.xml`, the server reads every element of the Co
   **double-page** flag and a **bookmark** title. The cover is the first page typed `FrontCover`. The reader uses these: see below.
 
 Every element and where it ends up is listed in [comicinfo.md](comicinfo.md). EPUB metadata (title, creators, publisher, language,
-date, description, ISBN, subjects, Calibre series) is read the same way. A CBZ that the server makes from a PDF or EPUB gets a
+date, description, ISBN, subjects, Calibre series) is read the same way. The ISBN is an identifier marked as one
+(`opf:scheme="ISBN"`, `urn:isbn:`) or, failing that, a plain identifier that is a valid ISBN-13, as many publishers write it. A CBZ that the server makes from a PDF or EPUB gets a
 generated `ComicInfo.xml`, including the PDF's outline as bookmarks.
 
 ### Names from file names

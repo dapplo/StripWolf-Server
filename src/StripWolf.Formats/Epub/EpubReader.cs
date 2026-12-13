@@ -279,7 +279,7 @@ public static class EpubReader
         var refinedRoles = new Dictionary<string, string>(StringComparer.Ordinal);
         var collections = new Dictionary<string, (string Name, string? Type, string? Position)>(StringComparer.Ordinal);
         var subjects = new List<string>();
-        string? title = null, publisher = null, language = null, date = null, description = null, isbn = null;
+        string? title = null, publisher = null, language = null, date = null, description = null, isbn = null, bareIsbn = null;
         string? calibreSeries = null, calibreIndex = null, coverId = null;
         var fixedLayout = false;
         var rightToLeft = false;
@@ -327,6 +327,11 @@ public static class EpubReader
                             else if (value.StartsWith("urn:isbn:", StringComparison.OrdinalIgnoreCase))
                             {
                                 isbn ??= value["urn:isbn:".Length..];
+                            }
+                            else if (scheme is null && IsBareIsbn13(value))
+                            {
+                                // Publishers often write the ISBN as a plain identifier; used only when none is marked as one
+                                bareIsbn ??= value;
                             }
                             break;
                     }
@@ -423,7 +428,7 @@ public static class EpubReader
             Language = language,
             Date = date,
             Description = description,
-            Isbn = isbn,
+            Isbn = isbn ?? bareIsbn,
             Subjects = subjects,
             Series = calibreSeries ?? (collection.Name is { Length: > 0 } ? collection.Name : null),
             SeriesIndex = calibreSeries is not null ? calibreIndex : collection.Position,
@@ -524,6 +529,35 @@ public static class EpubReader
         }
         buffer.Position = 0;
         return XmlReader.Create(buffer, settings);
+    }
+
+    /// <summary>An identifier that is nothing but an ISBN-13 (978/979, hyphens allowed, right check digit)</summary>
+    private static bool IsBareIsbn13(string value)
+    {
+        Span<char> digits = stackalloc char[13];
+        var count = 0;
+        foreach (var c in value)
+        {
+            if (c == '-')
+            {
+                continue;
+            }
+            if (!char.IsAsciiDigit(c) || count == 13)
+            {
+                return false;
+            }
+            digits[count++] = c;
+        }
+        if (count != 13 || digits[0] != '9' || digits[1] != '7' || (digits[2] != '8' && digits[2] != '9'))
+        {
+            return false;
+        }
+        var sum = 0;
+        for (var i = 0; i < 12; i++)
+        {
+            sum += (digits[i] - '0') * (i % 2 == 0 ? 1 : 3);
+        }
+        return digits[12] - '0' == (10 - sum % 10) % 10;
     }
 
     private static bool IsXhtml(string mediaType) => mediaType is "application/xhtml+xml" or "text/html" or "image/svg+xml";
