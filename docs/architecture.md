@@ -11,7 +11,7 @@ Dependencies point inwards only; `tests/StripWolf.Server.Tests/ArchitectureTests
 
 | Project | Role | May reference (of ours) |
 |---|---|---|
-| `StripWolf.Formats` | The comic file formats, shared with the StripWolf app as the NuGet package `Dapplo.StripWolf.Formats` ([packages.md](packages.md)): ComicInfo.xml (model, bounded parser, writer, page types), ACBF (parser, model and ComicInfo mapping, page matching, rewriter), natural page order (`Sorting/`), image types and sizes from file headers without ImageSharp (`Images/`). A dependency-free kernel every server layer may use | nothing (BCL only) |
+| `StripWolf.Formats` | The comic file formats, shared with the StripWolf app as the NuGet package `Dapplo.StripWolf.Formats` ([packages.md](packages.md)): ComicInfo.xml (model, bounded parser, writer, page types), ACBF (parser with panel frames, model and ComicInfo mapping, page matching, rewriter, writer), the EPUB picture-book check and metadata (`Epub/`), natural page order (`Sorting/`), image types and sizes from file headers without ImageSharp (`Images/`). A dependency-free kernel every server layer may use | nothing (BCL only) |
 | `StripWolf.Server.Domain` | Read models, enums, constants and rules of the catalogue: books, series, libraries, users, lists, search conditions, file-name rules (`Naming/`), local artwork rules (`Artwork/`) | Formats (otherwise BCL only) |
 | `StripWolf.Server.Application` | Use cases and policies: scanning and the task worker (`Scanning/`), conversion, barcodes, ISBN lookup, OCR orchestration, reading and the page and converted caches (`Reading/`), security (API keys, sessions, pairing, passwords), uploads, configuration (`StripWolfOptions`), `ServiceException` (with `ServiceError`, the HTTP status codes the adapters answer with), `ServerVersion`. Also declares the ports (below). No ASP.NET Core, no SQLite, no third-party library | Domain (plus `System.IO.Hashing`) |
 | `StripWolf.Server.Persistence` | Driven adapter: SQLite through `Microsoft.Data.Sqlite`, migrations, hand-written SQL, the repositories, search conditions to SQL, ids | Application, Domain |
@@ -555,7 +555,7 @@ and their CBZ gets a `book.acbf` that keeps the frames for the StripWolf app. Me
 book sampled: a page whose largest image covers at least 85 % of it with at most 40 characters of text is an image page, one with
 200 or more characters a text page. 80 % image pages make the book `COMIC`, at most 20 % image pages and half of them text make it
 `TEXT`, anything else `UNKNOWN` (`media.content_kind`). Every readable PDF is READY with pages (`mediaProfile` `PDF`); encrypted
-PDFs are UNSUPPORTED, broken ones ERROR. An EPUB is read with `Files/Epub/EpubReader.cs` (ZIP + XML, no HTML engine): fixed layout
+PDFs are UNSUPPORTED, broken ones ERROR. An EPUB is read with `EpubReader` (`StripWolf.Formats/Epub`) (ZIP + XML, no HTML engine): fixed layout
 (`rendition:layout` `pre-paginated`) with image pages, or a spine of documents that each show one image (`<img>` or SVG
 `<image>`) with almost no text, is `COMIC` and READY with the images as pages in spine order; a reflowable text EPUB is `TEXT` and
 stays UNSUPPORTED (download only, never converted). The cover of a PDF is its first page; of an EPUB its cover image. The OPF

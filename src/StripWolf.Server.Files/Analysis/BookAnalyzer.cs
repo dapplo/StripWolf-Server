@@ -1,6 +1,6 @@
 using System.Buffers;
 using StripWolf.Server.Files.Archives;
-using StripWolf.Server.Files.Epub;
+using StripWolf.Formats.Epub;
 using StripWolf.Server.Domain.Formats;
 using StripWolf.Server.Files.Formats;
 using StripWolf.Server.Application.Imaging;
@@ -164,13 +164,13 @@ public static class BookAnalyzer
         EpubPackage package;
         try
         {
-            package = EpubReader.Read(path, options.Limits, cancellationToken);
+            package = EpubReader.Read(path, options.Limits.MaxEntries, options.Limits.MaxEntryNameLength, cancellationToken);
         }
         catch (Exception exception) when (exception is EpubException or InvalidDataException or ArchiveException)
         {
             return Failure(format, MediaStatus.Error, MediaComments.EntriesError, exception.Message);
         }
-        if (package.ContentKind != BookContentKind.Comic)
+        if (!package.IsComic)
         {
             return new BookAnalysis
             {
@@ -179,7 +179,7 @@ public static class BookAnalyzer
                 Status = MediaStatus.Unsupported,
                 Comment = MediaComments.UnsupportedMediaType,
                 Detail = "A text EPUB: download only.",
-                ContentKind = package.ContentKind,
+                ContentKind = package.IsComic ? BookContentKind.Comic : BookContentKind.Text,
                 Epub = package,
                 CoverEntryName = package.CoverEntry,
             };
@@ -239,7 +239,7 @@ public static class BookAnalyzer
                 Status = MediaStatus.Error,
                 Comment = MediaComments.NoPages,
                 Detail = errorSummary ?? "The EPUB has no readable page images.",
-                ContentKind = package.ContentKind,
+                ContentKind = package.IsComic ? BookContentKind.Comic : BookContentKind.Text,
                 Epub = package,
             };
         }
@@ -251,7 +251,7 @@ public static class BookAnalyzer
             Comment = errorSummary,
             Detail = errorSummary,
             Pages = pages,
-            ContentKind = package.ContentKind,
+            ContentKind = package.IsComic ? BookContentKind.Comic : BookContentKind.Text,
             Epub = package,
             CoverEntryName = package.CoverEntry,
         };

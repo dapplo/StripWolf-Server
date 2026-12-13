@@ -1,7 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using StripWolf.Server.Files.Analysis;
-using StripWolf.Server.Files.Epub;
+using StripWolf.Formats.Epub;
 using StripWolf.Server.Domain.Metadata;
 using StripWolf.Formats.Metadata;
 using StripWolf.Server.Application.Pdf;
@@ -17,7 +17,7 @@ public class EpubReaderTests
     private static EpubPackage Read(byte[] epub)
     {
         using var zip = new ZipArchive(new MemoryStream(epub), ZipArchiveMode.Read);
-        return EpubReader.Read(zip, ArchiveLimits.Default, Token);
+        return EpubReader.Read(zip, cancellationToken: Token);
     }
 
     private static byte[][] Images(int count) => [.. Enumerable.Range(0, count).Select(i => CoreTestFiles.Jpeg(60, 90))];
@@ -42,7 +42,7 @@ public class EpubReaderTests
     {
         var package = Read(TestEpub.Comic(Images(4), fixedLayout, svg: svg));
 
-        Assert.Equal(BookContentKind.Comic, package.ContentKind);
+        Assert.True(package.IsComic);
         Assert.Equal(fixedLayout, package.FixedLayout);
         Assert.Equal(["OEBPS/images/p1.jpg", "OEBPS/images/p2.jpg", "OEBPS/images/p3.jpg", "OEBPS/images/p4.jpg"], package.PageEntries);
         Assert.Equal("OEBPS/images/p1.jpg", package.CoverEntry);
@@ -53,7 +53,7 @@ public class EpubReaderTests
     {
         var package = Read(TestEpub.Novel(3, CoreTestFiles.Jpeg(40, 60)));
 
-        Assert.Equal(BookContentKind.Text, package.ContentKind);
+        Assert.False(package.IsComic);
         Assert.Empty(package.PageEntries);
         Assert.Equal("OEBPS/cover.jpg", package.CoverEntry);
         Assert.Equal("A Text Novel", package.Metadata.Title);
@@ -85,7 +85,7 @@ public class EpubReaderTests
         var package = Read(Package(opf, ("OEBPS/p.jpg", CoreTestFiles.Jpeg(10, 10))));
 
         Assert.Equal(("Collected", "7"), (package.Metadata.Series, package.Metadata.SeriesIndex));
-        Assert.Equal(BookContentKind.Comic, package.ContentKind); // the spine item is an image itself
+        Assert.True(package.IsComic); // the spine item is an image itself
     }
 
     [Fact]
@@ -134,7 +134,7 @@ public class EpubReaderTests
         var package = Read(Package(opf, ("OEBPS/d.xhtml", Encoding.UTF8.GetBytes(page)), ("OEBPS/p.jpg", CoreTestFiles.Jpeg(10, 10))));
 
         // the entity is not expanded: the page is not an image page, so the book is text
-        Assert.Equal(BookContentKind.Text, package.ContentKind);
+        Assert.False(package.IsComic);
     }
 
     [Fact]
@@ -165,7 +165,16 @@ public class EpubReaderTests
     {
         var epub = TestEpub.Zip(Enumerable.Range(0, 50).Select(i => ($"f{i}.txt", new byte[1])));
         using var zip = new ZipArchive(new MemoryStream(epub), ZipArchiveMode.Read);
-        Assert.Throws<ArchiveLimitExceededException>(() => EpubReader.Read(zip, new ArchiveLimits { MaxEntries = 10 }, Token));
+        Assert.Throws<EpubException>(() => EpubReader.Read(zip, maxEntries: 10, cancellationToken: Token));
+    }
+
+    [Fact]
+    public void A_stream_is_read_and_left_open()
+    {
+        var epub = TestEpub.Zip(Enumerable.Range(0, 50).Select(i => ($"f{i}.txt", new byte[1])));
+        using var stream = new MemoryStream(epub);
+        Assert.Throws<EpubException>(() => EpubReader.Read(stream, maxEntries: 10, cancellationToken: Token));
+        Assert.True(stream.CanRead);
     }
 
     [Fact]

@@ -407,6 +407,79 @@ public class AcbfTests
         Assert.Null(AcbfRewriter.Rewrite(new MemoryStream(Encoding.UTF8.GetBytes(source)), _ => null, dropData: false, 10));
     }
 
+    [Fact]
+    public void Frames_are_read_with_their_points_in_reading_order()
+    {
+        var document = AcbfParser.Parse(Encoding.UTF8.GetBytes(Standalone([1], [2], [3])));
+
+        var frames = document!.Pages[1].Frames;
+        Assert.Equal(2, frames.Count);
+        Assert.Equal([new AcbfPoint(1, 1), new AcbfPoint(20, 1), new AcbfPoint(20, 20), new AcbfPoint(1, 20)], frames[0].Points);
+        Assert.Equal((20, 20, 40, 40), (frames[1].MinX, frames[1].MinY, frames[1].MaxX, frames[1].MaxY));
+        Assert.Single(document.Pages[0].Frames);
+        Assert.Empty(document.Pages[2].Frames);
+    }
+
+    [Fact]
+    public void Frames_without_a_usable_shape_are_counted_but_not_kept()
+    {
+        var source = """
+            <ACBF xmlns="http://www.acbf.info/xml/acbf/1.0"><body><page><image href="a.jpg"/>
+              <frame points="5,5"/><frame/><frame points="x,1 2,y 3"/><frame points=" 1.5,2.5   3,4&#10;5,6 "/>
+            </page></body></ACBF>
+            """;
+
+        var page = AcbfParser.Parse(Encoding.UTF8.GetBytes(source))!.Pages[0];
+
+        Assert.Equal(4, page.FrameCount);
+        var frame = Assert.Single(page.Frames);
+        Assert.Equal([new AcbfPoint(1.5, 2.5), new AcbfPoint(3, 4), new AcbfPoint(5, 6)], frame.Points);
+    }
+
+    [Theory]
+    [InlineData(null, 0)]
+    [InlineData("", 0)]
+    [InlineData("1,2 3,4", 2)]
+    [InlineData("1,2,3 4,5", 1)]
+    [InlineData("NaN,1 Infinity,2 1e400,3 4,5", 1)]
+    [InlineData("1;2 3,4", 1)]
+    public void Points_are_parsed_leniently(string? points, int expected)
+    {
+        Assert.Equal(expected, AcbfFrames.ParsePoints(points).Count);
+    }
+
+    [Fact]
+    public void Points_per_frame_are_bounded()
+    {
+        var points = string.Join(' ', Enumerable.Range(0, AcbfFrames.MaxPointsPerFrame + 50).Select(i => $"{i},{i}"));
+
+        Assert.Equal(AcbfFrames.MaxPointsPerFrame, AcbfFrames.ParsePoints(points).Count);
+    }
+
+    [Fact]
+    public void The_writer_writes_pages_and_frames_that_read_back()
+    {
+        AcbfPage[] pages =
+        [
+            new("cover.jpg", [AcbfFrame.Rectangle(0, 0, 100, 50)], isCover: true),
+            new("pages/2.jpg", [AcbfFrame.Rectangle(10.4, 20.6, 30, 40), new AcbfFrame([new(1, 1), new(9, 1), new(5, 9)])]),
+            new("pages/3.jpg", []),
+        ];
+        using var stream = new MemoryStream();
+
+        AcbfWriter.Write(stream, pages, "A <title> & more");
+
+        Assert.True(stream.CanWrite);
+        var document = AcbfParser.Parse(stream.ToArray())!;
+        Assert.Equal(["cover.jpg", "pages/2.jpg", "pages/3.jpg"], document.Pages.Select(page => page.ImageHref));
+        Assert.True(document.Pages[0].IsCover);
+        Assert.Equal("A <title> & more", document.ToComicInfo().Title);
+        Assert.Equal([new AcbfPoint(10, 21), new AcbfPoint(30, 21), new AcbfPoint(30, 40), new AcbfPoint(10, 40)], document.Pages[1].Frames[0].Points);
+        Assert.Equal(3, document.Pages[1].Frames[1].Points.Count);
+        Assert.Empty(document.Pages[2].Frames);
+        Assert.Throws<ArgumentException>(() => AcbfWriter.Write(new MemoryStream(), []));
+    }
+
     private static byte[] ReadZip(ZipArchive zip, string name)
     {
         using var stream = zip.GetEntry(name)!.Open();

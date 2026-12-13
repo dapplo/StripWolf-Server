@@ -23,6 +23,9 @@ public static class AcbfParser
     /// <summary>At most this many pages are kept.</summary>
     public const int MaxPages = 20_000;
 
+    /// <summary>At most this many frames are kept per page (<see cref="AcbfPage.FrameCount"/> still counts them all).</summary>
+    public const int MaxFramesPerPage = 1_000;
+
     /// <summary>The file extension of ACBF documents.</summary>
     public const string Extension = ".acbf";
 
@@ -232,12 +235,13 @@ public static class AcbfParser
         });
     }
 
-    /// <summary>A page (or the cover page): its first image, its titles and the number of its frames; null without an image.</summary>
+    /// <summary>A page (or the cover page): its first image, its titles and its frames; null without an image.</summary>
     private static AcbfPage? ReadPage(XmlReader reader, bool isCover)
     {
         string? href = null;
         var titles = new List<AcbfText>();
-        var frames = 0;
+        var frameCount = 0;
+        var frames = new List<AcbfFrame>();
         Children(reader, element =>
         {
             switch (element.LocalName)
@@ -249,13 +253,18 @@ public static class AcbfParser
                     break;
                 case "title": AddText(element, titles); break;
                 case "frame":
-                    frames++;
+                    frameCount++;
+                    if (frames.Count < MaxFramesPerPage && RawAttribute(element, "points") is { } points &&
+                        AcbfFrames.ParsePoints(points) is { Count: >= 2 } shape)
+                    {
+                        frames.Add(new AcbfFrame(shape));
+                    }
                     element.Skip();
                     break;
                 default: element.Skip(); break;
             }
         });
-        return href is null ? null : new AcbfPage(href, titles, isCover, frames);
+        return href is null ? null : new AcbfPage(href, titles, isCover, frameCount) { Frames = frames };
     }
 
     private static string? Href(XmlReader reader)
@@ -329,6 +338,18 @@ public static class AcbfParser
         {
             list.Add(value);
         }
+    }
+
+    /// <summary>An attribute's value, trimmed but not cut (frame points can be longer than a text); null when absent or empty.</summary>
+    private static string? RawAttribute(XmlReader reader, string localName)
+    {
+        if (reader.MoveToAttribute(localName))
+        {
+            var value = reader.Value.Trim();
+            reader.MoveToElement();
+            return value.Length == 0 ? null : value;
+        }
+        return null;
     }
 
     private static string? Attribute(XmlReader reader, string localName)

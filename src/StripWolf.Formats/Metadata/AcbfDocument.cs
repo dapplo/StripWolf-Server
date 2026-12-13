@@ -11,12 +11,50 @@ public sealed record AcbfAuthor(string Name, string? Activity);
 /// <summary>A <c>sequence</c> of <c>book-info</c>: the series (<c>title</c>), the number in it (the text) and <c>volume</c>.</summary>
 public sealed record AcbfSequence(string Title, string? Number, string? Volume);
 
+/// <summary>A point of a frame, in pixels of the page image (origin top left).</summary>
+public readonly record struct AcbfPoint(double X, double Y);
+
+/// <summary>
+/// A <c>frame</c> (panel) of an ACBF page: a polygon in pixels of the page image, in the document's reading order. Read from the
+/// <c>points</c> attribute (<c>"x1,y1 x2,y2 ..."</c>) by <see cref="AcbfFrames.ParsePoints"/>.
+/// </summary>
+public sealed record AcbfFrame(IReadOnlyList<AcbfPoint> Points)
+{
+    /// <summary>A rectangle from its edges, in pixels: the four corners clockwise from the top left.</summary>
+    public static AcbfFrame Rectangle(double left, double top, double right, double bottom) =>
+        new([new(left, top), new(right, top), new(right, bottom), new(left, bottom)]);
+
+    /// <summary>The smallest X of the points (0 without points).</summary>
+    public double MinX => Points.Count == 0 ? 0 : Points.Min(point => point.X);
+
+    /// <summary>The smallest Y of the points (0 without points).</summary>
+    public double MinY => Points.Count == 0 ? 0 : Points.Min(point => point.Y);
+
+    /// <summary>The largest X of the points (0 without points).</summary>
+    public double MaxX => Points.Count == 0 ? 0 : Points.Max(point => point.X);
+
+    /// <summary>The largest Y of the points (0 without points).</summary>
+    public double MaxY => Points.Count == 0 ? 0 : Points.Max(point => point.Y);
+}
+
 /// <summary>
 /// A page of an ACBF document: the cover page (<c>book-info/coverpage</c>) or a <c>body/page</c>. <see cref="ImageHref"/> is its
 /// (first) image: <c>#id</c> for an image embedded in the document's <c>data</c>, otherwise a path relative to the document
-/// (untrusted text, only matched against entry names). <see cref="FrameCount"/> counts its <c>frame</c> (panel) elements.
+/// (untrusted text, only matched against entry names). <see cref="FrameCount"/> counts its <c>frame</c> (panel) elements;
+/// <see cref="Frames"/> holds those with a usable shape (at least two points), in reading order.
 /// </summary>
-public sealed record AcbfPage(string ImageHref, IReadOnlyList<AcbfText> Titles, bool IsCover, int FrameCount);
+public sealed record AcbfPage(string ImageHref, IReadOnlyList<AcbfText> Titles, bool IsCover, int FrameCount)
+{
+    /// <summary>A page to write (<see cref="AcbfWriter"/>): its image and its frames, without titles.</summary>
+    public AcbfPage(string imageHref, IReadOnlyList<AcbfFrame> frames, bool isCover = false)
+        : this(imageHref, [], isCover, frames.Count)
+    {
+        Frames = frames;
+    }
+
+    /// <summary>The frames (panels) with a usable shape, in reading order; empty for a page without frames.</summary>
+    public IReadOnlyList<AcbfFrame> Frames { get; init; } = [];
+}
 
 /// <summary>
 /// What the server reads from an ACBF (Advanced Comic Book Format) document: the book metadata of <c>meta-data</c> and the pages,
