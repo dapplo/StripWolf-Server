@@ -1,5 +1,3 @@
-using StripWolf.Server.KomgaApi.Json;
-
 // In the Dtos namespace so the enum names mean the Komga DTO enums, not the domain enums of the same name
 namespace StripWolf.Server.KomgaApi.Dtos;
 

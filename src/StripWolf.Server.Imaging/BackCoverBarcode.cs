@@ -1,4 +1,3 @@
-using StripWolf.Server.Domain.Metadata;
 using ZXing;
 using ZXing.Common;
 using ZXing.OneD;

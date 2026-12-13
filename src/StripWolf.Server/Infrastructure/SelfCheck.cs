@@ -1,4 +1,3 @@
-using StripWolf.Server.Application.Imaging;
 using StripWolf.Server.Files.Images;
 using StripWolf.Server.Imaging;
 using StripWolf.Server.Application.Pdf;

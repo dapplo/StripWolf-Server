@@ -116,7 +116,7 @@ else
             }
             else if (!Readable)
             {
-                <p class="panel" role="status">@Text.NotReadable @Text.NotReadableReason(_book.Media.Status, _book.Media.MediaProfile)</p>
+                <p class="panel" role="status">@Text.NotReadable @Text.NotReadableReason(_book.Media.Status)</p>
             }
             else if (!Session.CanReadPages)
             {

@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
-using StripWolf.Server.Domain.Naming;
 using StripWolf.Server.Domain.Artwork;
 
 namespace StripWolf.Server.Domain.Naming;

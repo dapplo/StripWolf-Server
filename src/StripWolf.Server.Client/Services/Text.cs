@@ -182,7 +182,7 @@ public static class Text
     public static string Role(string role) => role.Length == 0 ? role : char.ToUpperInvariant(role[0]) + role[1..];
     public const string NotReadable = "This book cannot be read in the browser yet.";
     public const string NoPageStreaming = "Your account may not read pages (it lacks the page streaming role); ask an admin.";
-    public static string NotReadableReason(string status, string profile) =>
+    public static string NotReadableReason(string status) =>
         status != "READY" ? $"Media status: {MediaStatus(status)}." : "The book has no pages.";
 
     // PDF and EPUB
@@ -273,7 +273,6 @@ public static class Text
     public const string CoverAlone = "Show cover alone";
     public const string SkipAds = "Skip advertisements";
     public const string Bookmarks = "Bookmarks";
-    public static string BookmarkItem(int page, string title) => $"{title} (page {page})";
     public const string ShowThumbnails = "Show page thumbnails";
     public const string Fullscreen = "Fullscreen";
     public const string GoToPage = "Go to page";

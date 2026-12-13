@@ -1,4 +1,3 @@
-using StripWolf.Server.Domain.Formats;
 using System.Buffers.Binary;
 
 namespace StripWolf.Server.Application.ComicFiles;

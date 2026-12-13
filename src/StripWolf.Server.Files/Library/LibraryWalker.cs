@@ -1,4 +1,3 @@
-using StripWolf.Server.Domain.Formats;
 using StripWolf.Server.Application.ComicFiles;
 using StripWolf.Server.Files.Formats;
 using StripWolf.Server.Domain.Sorting;

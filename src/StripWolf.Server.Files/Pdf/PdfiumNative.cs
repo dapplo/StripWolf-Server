@@ -63,9 +63,6 @@ internal static unsafe partial class PdfiumNative
     [LibraryImport(Library, EntryPoint = "FPDF_InitLibraryWithConfig")]
     public static partial void InitLibraryWithConfig(LibraryConfig* config);
 
-    [LibraryImport(Library, EntryPoint = "FPDF_DestroyLibrary")]
-    public static partial void DestroyLibrary();
-
     [LibraryImport(Library, EntryPoint = "FPDF_LoadDocument", StringMarshalling = StringMarshalling.Utf8)]
     public static partial IntPtr LoadDocument(string path, string? password);
 
@@ -77,9 +74,6 @@ internal static unsafe partial class PdfiumNative
 
     [LibraryImport(Library, EntryPoint = "FPDF_GetPageCount")]
     public static partial int GetPageCount(IntPtr document);
-
-    [LibraryImport(Library, EntryPoint = "FPDF_GetSecurityHandlerRevision")]
-    public static partial int GetSecurityHandlerRevision(IntPtr document);
 
     [LibraryImport(Library, EntryPoint = "FPDF_GetPageSizeByIndexF")]
     public static partial int GetPageSizeByIndexF(IntPtr document, int index, SizeF* size);

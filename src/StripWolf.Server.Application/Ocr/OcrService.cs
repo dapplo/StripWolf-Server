@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using StripWolf.Server.Application.IsbnLookup;
 
 namespace StripWolf.Server.Application.Ocr;
 

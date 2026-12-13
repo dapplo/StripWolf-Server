@@ -1,5 +1,4 @@
 using StripWolf.Server.Domain;
-using StripWolf.Server.Application.Persistence;
 namespace StripWolf.Server.Persistence.Sql;
 
 /// <summary>SQL predicates that enforce a <see cref="LibraryAccess"/> (values always as parameters)</summary>

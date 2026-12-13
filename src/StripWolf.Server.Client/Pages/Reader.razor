@@ -24,7 +24,7 @@
             <h1>@_book.Metadata.Title</h1>
             @if (Session.CanReadPages)
             {
-                <p>@Text.NotReadable @Text.NotReadableReason(_book.Media.Status, _book.Media.MediaProfile)</p>
+                <p>@Text.NotReadable @Text.NotReadableReason(_book.Media.Status)</p>
             }
             else
             {

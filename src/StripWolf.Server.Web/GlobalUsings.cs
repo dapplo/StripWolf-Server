@@ -1,7 +1,5 @@
 // The use cases this adapter drives and its own namespaces
-global using Microsoft.AspNetCore.Builder;
 global using Microsoft.AspNetCore.Http;
-global using Microsoft.AspNetCore.Routing;
 global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.Extensions.Logging;
 global using StripWolf.Server.Application;
@@ -18,12 +16,9 @@ global using StripWolf.Server.Application.Scanning;
 global using StripWolf.Server.Application.Security;
 global using StripWolf.Server.Application.Uploads;
 global using StripWolf.Server.Domain;
-global using StripWolf.Server.Domain.Formats;
 global using StripWolf.Server.Domain.Search;
 global using StripWolf.Server.Web.Events;
 global using StripWolf.Server.Web.Http;
 global using StripWolf.Server.Web.Infrastructure;
-global using StripWolf.Server.Web.Reading;
 global using StripWolf.Server.Web.Search;
 global using StripWolf.Server.Web.Security;
-global using StripWolf.Server.Web.Uploads;

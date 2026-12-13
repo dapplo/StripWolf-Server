@@ -1,17 +1,13 @@
-using StripWolf.Server.Domain;
 using StripWolf.Server.Application.Persistence;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
-using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Application.Ocr;
 using StripWolf.Server.Ocr;
 using StripWolf.Server.Persistence;
-using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Tests.Core;
-using StripWolf.Server.Tests.Shared;
 
 namespace StripWolf.Server.Tests.Server;
 

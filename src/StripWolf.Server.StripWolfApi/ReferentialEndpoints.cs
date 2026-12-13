@@ -1,4 +1,3 @@
-using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
 
 namespace StripWolf.Server.StripWolfApi;

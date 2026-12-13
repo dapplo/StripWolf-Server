@@ -1,5 +1,3 @@
-using System.Reflection;
-
 namespace StripWolf.Server.KomgaApi.Endpoints;
 
 /// <summary>Claim, sign-in/out, the current user, API keys, user administration and actuator info (see docs/api-auth.md)</summary>

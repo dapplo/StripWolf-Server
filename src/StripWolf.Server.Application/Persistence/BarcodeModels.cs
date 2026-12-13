@@ -1,6 +1,3 @@
-using StripWolf.Server.Domain;
-
-
 namespace StripWolf.Server.Application.Persistence;
 
 /// <summary>Results of a barcode scan (<c>book_barcode.result</c>)</summary>

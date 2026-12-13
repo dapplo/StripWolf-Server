@@ -1,5 +1,3 @@
-using StripWolf.Server.Domain.Metadata;
-
 namespace StripWolf.Server.Application.Imaging;
 
 /// <summary>An 8-bit greyscale image, row by row without padding (<see cref="Pixels"/> may be longer than Width × Height: a reused buffer)</summary>

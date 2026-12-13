@@ -155,10 +155,6 @@ public sealed class Interop(IJSRuntime js) : IAsyncDisposable
         }
     }
 
-    public Task FocusAsync(string selector) => CallAsync("focusSelector", selector);
-
-    public Task ScrollToTopAsync() => CallAsync("scrollToTop");
-
     public Task ScrollIntoViewAsync(string selector) => CallAsync("scrollIntoView", selector);
 
     public async ValueTask DisposeAsync()

@@ -5,7 +5,6 @@ global using Microsoft.AspNetCore.Routing;
 global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.Extensions.Logging;
 global using StripWolf.Server.Application;
-global using StripWolf.Server.Application.Barcodes;
 global using StripWolf.Server.Application.ComicFiles;
 global using StripWolf.Server.Application.Configuration;
 global using StripWolf.Server.Application.Conversion;

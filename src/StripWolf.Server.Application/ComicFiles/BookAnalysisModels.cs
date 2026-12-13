@@ -1,5 +1,3 @@
-using StripWolf.Server.Application.ComicFiles;
-
 using StripWolf.Server.Domain.Formats;
 using StripWolf.Server.Domain.Metadata;
 using StripWolf.Server.Application.Pdf;
@@ -36,16 +34,6 @@ public static class MediaStatusNames
         MediaStatus.Unsupported => "UNSUPPORTED",
         MediaStatus.Outdated => "OUTDATED",
         _ => "UNKNOWN",
-    };
-
-    /// <summary>Parses a Komga status name (case-insensitive); unknown names give <see cref="MediaStatus.Unknown"/>.</summary>
-    public static MediaStatus FromKomgaName(string? name) => name?.ToUpperInvariant() switch
-    {
-        "ERROR" => MediaStatus.Error,
-        "READY" => MediaStatus.Ready,
-        "UNSUPPORTED" => MediaStatus.Unsupported,
-        "OUTDATED" => MediaStatus.Outdated,
-        _ => MediaStatus.Unknown,
     };
 }
 

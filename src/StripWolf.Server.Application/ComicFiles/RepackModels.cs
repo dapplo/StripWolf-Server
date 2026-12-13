@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.IO.Compression;
 using StripWolf.Server.Application.ComicFiles;
 using StripWolf.Server.Domain.Naming;

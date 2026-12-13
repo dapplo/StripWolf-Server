@@ -1,6 +1,3 @@
-using StripWolf.Server.Domain;
-
-
 namespace StripWolf.Server.Application.Persistence;
 
 /// <summary>Whose thumbnail it is</summary>

@@ -1,5 +1,3 @@
-using StripWolf.Server.Domain;
-
 namespace StripWolf.Server.Application.Persistence;
 
 /// <summary>A series folder (or one-shot file) found by the scanner</summary>

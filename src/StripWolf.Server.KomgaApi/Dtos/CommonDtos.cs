@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace StripWolf.Server.KomgaApi.Dtos;
 
 /// <summary>An author of a book (or aggregated over a series' books)</summary>

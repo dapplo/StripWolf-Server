@@ -1,6 +1,3 @@
-using StripWolf.Server.Domain;
-
-
 namespace StripWolf.Server.Application.Persistence;
 
 /// <summary>Results of an OCR search of a book's imprint page (<c>book_ocr.result</c>)</summary>
