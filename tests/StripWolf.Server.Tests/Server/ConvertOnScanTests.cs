@@ -328,7 +328,8 @@ public class ConvertOnScanTests
         using (var now = await admin2.PostAsync($"/api/stripwolf/v1/conversions/{books["Saga 2"]}", null, Ct))
         {
             Assert.Equal(HttpStatusCode.Accepted, now.StatusCode);
-            Assert.Equal("queued", (await TestServer.JsonAsync(now))["state"]!.GetValue<string>());
+            // the worker may pick the task up before the answer is written
+            Assert.Contains((await TestServer.JsonAsync(now))["state"]!.GetValue<string>(), new[] { "queued", "running" });
         }
         await DocumentTests.SettleAsync(server);
         var status = await TestServer.JsonAsync(await admin2.GetAsync($"/api/stripwolf/v1/books/{books["Saga 2"]}/conversion", Ct));
