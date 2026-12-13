@@ -1,4 +1,3 @@
-using StripWolf.Server.Application.Imaging;
 using StripWolf.Server.Files.Images;
 
 namespace StripWolf.Server.Files.Formats;

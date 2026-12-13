@@ -1,11 +1,9 @@
 using System.IO.Compression;
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
-using StripWolf.Server.Domain.Metadata;
 using StripWolf.Server.Files.Metadata;
 using StripWolf.Server.Tests.Core;
 using StripWolf.Server.Tests.Shared;

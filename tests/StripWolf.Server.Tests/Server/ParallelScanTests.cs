@@ -1,7 +1,5 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text;
-using StripWolf.Server.Configuration;
 using StripWolf.Server.Tests.Core;
 
 namespace StripWolf.Server.Tests.Server;

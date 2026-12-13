@@ -1,11 +1,8 @@
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
-using StripWolf.Server.Application.ComicFiles;
 using StripWolf.Server.Files.Analysis;
-using StripWolf.Server.Domain.Formats;
 using StripWolf.Server.Files.Formats;
 using StripWolf.Server.Application.Imaging;
-using StripWolf.Server.Files.Images;
 using StripWolf.Server.Imaging;
 using StripWolf.Server.Application.Pdf;
 using StripWolf.Server.Files.Pdf;

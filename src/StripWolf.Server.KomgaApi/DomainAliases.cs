@@ -1,5 +1,4 @@
 // Names the domain and the API contracts share (constants and enums): the host means the domain's
-global using BookSearchValues = StripWolf.Server.Domain.Search.BookSearchValues;
 global using ByteSize = StripWolf.Server.Domain.ByteSize;
 global using ConversionDestinations = StripWolf.Server.Domain.ConversionDestinations;
 global using ConversionKinds = StripWolf.Server.Domain.ConversionKinds;

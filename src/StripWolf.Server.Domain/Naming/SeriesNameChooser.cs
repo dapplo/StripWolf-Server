@@ -1,4 +1,3 @@
-using StripWolf.Server.Domain.Naming;
 using StripWolf.Server.Domain.Artwork;
 
 namespace StripWolf.Server.Domain.Naming;

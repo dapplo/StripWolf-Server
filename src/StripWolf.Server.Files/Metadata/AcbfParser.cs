@@ -1,4 +1,3 @@
-using StripWolf.Server.Domain.Metadata;
 using System.Text;
 using System.Xml;
 

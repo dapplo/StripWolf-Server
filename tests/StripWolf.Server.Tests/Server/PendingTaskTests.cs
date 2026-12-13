@@ -1,4 +1,3 @@
-using StripWolf.Server.Domain;
 using StripWolf.Server.Application.Persistence;
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;

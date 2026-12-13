@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Runtime.InteropServices;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats;
@@ -7,7 +6,6 @@ using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.Formats.Webp;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
-using StripWolf.Server.Application.Imaging;
 using StripWolf.Server.Imaging;
 using StripWolf.Server.Application.IO;
 using StripWolf.Server.Application.Pdf;
@@ -517,9 +515,6 @@ public sealed class ImageService : IImageProcessor, IDisposable
             return null;
         }
     }
-
-    /// <summary>Like <see cref="Identify(Stream)"/> with the shared detection configuration (no worker slot, no service needed)</summary>
-    internal static ImageDetails? IdentifyDetection(Stream source) => IdentifyCore(source, ImageSharpConfigurations.Detection);
 
     /// <summary>Returns ImageSharp's pooled buffers to the operating system now (also done automatically when idle).</summary>
     public void ReleaseRetainedResources()

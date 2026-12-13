@@ -1,4 +1,3 @@
-using StripWolf.Server.Domain.Formats;
 using StripWolf.Server.Domain.Metadata;
 
 namespace StripWolf.Server.Application.ComicFiles;

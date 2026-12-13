@@ -5,9 +5,7 @@ using SixLabors.ImageSharp.Formats.Webp;
 using SixLabors.ImageSharp.Formats.Gif;
 using SixLabors.ImageSharp.Formats.Bmp;
 using SixLabors.ImageSharp.PixelFormats;
-using StripWolf.Server.Application.ComicFiles;
 using StripWolf.Server.Files.Analysis;
-using StripWolf.Server.Application.Imaging;
 using StripWolf.Server.Files.Images;
 using StripWolf.Server.Imaging;
 

@@ -1,7 +1,6 @@
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats;
 using SixLabors.ImageSharp.Memory;
-using StripWolf.Server.Application.Imaging;
 
 namespace StripWolf.Server.Files.Images;
 

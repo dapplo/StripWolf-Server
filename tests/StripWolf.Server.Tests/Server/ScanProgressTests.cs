@@ -1,5 +1,3 @@
-using StripWolf.Server.Configuration;
-
 namespace StripWolf.Server.Tests.Server;
 
 /// <summary>The scan progress tracker: phases, unknown and known totals, speed over the window, ETA, throttling, finished tasks</summary>

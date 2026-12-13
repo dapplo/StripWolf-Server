@@ -1,5 +1,4 @@
 using System.Buffers;
-using StripWolf.Server.Application.ComicFiles;
 using StripWolf.Server.Files.Archives;
 using StripWolf.Server.Files.Epub;
 using StripWolf.Server.Domain.Formats;
@@ -207,7 +206,7 @@ public static class BookAnalyzer
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                if (AnalyzePage(entry, stream, options.AnalyzeDimensions) is { } page)
+                if (AnalyzePage(stream, options.AnalyzeDimensions) is { } page)
                 {
                     details[entry.Index] = page;
                 }
@@ -317,7 +316,7 @@ public static class BookAnalyzer
                     cancellationToken.ThrowIfCancellationRequested();
                     try
                     {
-                        if (AnalyzePage(entry, stream, options.AnalyzeDimensions) is { } page)
+                        if (AnalyzePage(stream, options.AnalyzeDimensions) is { } page)
                         {
                             details[entry.Index] = page;
                         }
@@ -562,7 +561,7 @@ public static class BookAnalyzer
 
                         try
                         {
-                            var page = AnalyzePage(entry, stream, options.AnalyzeDimensions);
+                            var page = AnalyzePage(stream, options.AnalyzeDimensions);
                             if (page is { } value)
                             {
                                 pages.Add((entry, value.MediaType, value.Width, value.Height));
@@ -656,7 +655,7 @@ public static class BookAnalyzer
     }
 
     /// <summary>Sniffs the media type and (optionally) reads the dimensions of one entry; null when it is not an image.</summary>
-    private static (string MediaType, int? Width, int? Height)? AnalyzePage(BookArchiveEntry entry, Stream stream, bool analyzeDimensions)
+    private static (string MediaType, int? Width, int? Height)? AnalyzePage(Stream stream, bool analyzeDimensions)
     {
         var buffer = ArrayPool<byte>.Shared.Rent(IdentifyPrefixBytes);
         try

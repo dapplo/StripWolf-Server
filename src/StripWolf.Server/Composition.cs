@@ -1,4 +1,3 @@
-using StripWolf.Server.Application.Persistence;
 using System.Net;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -7,10 +6,8 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.ResponseCompression;
-using StripWolf.Server.Configuration;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Application.Imaging;
-using StripWolf.Server.Files.Images;
 using StripWolf.Server.Imaging;
 using StripWolf.Server.Application.Pdf;
 using StripWolf.Server.Files.Pdf;

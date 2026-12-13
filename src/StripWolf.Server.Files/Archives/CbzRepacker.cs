@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.IO.Compression;
-using StripWolf.Server.Application.ComicFiles;
 using StripWolf.Server.Files.Analysis;
 using StripWolf.Server.Domain.Naming;
 using StripWolf.Server.Domain.Artwork;

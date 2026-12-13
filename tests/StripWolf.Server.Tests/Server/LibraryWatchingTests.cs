@@ -1,4 +1,3 @@
-using StripWolf.Server.Domain.Naming;
 using StripWolf.Server.Domain.Artwork;
 using StripWolf.Server.Application.IO;
 using StripWolf.Server.Application.ComicFiles;

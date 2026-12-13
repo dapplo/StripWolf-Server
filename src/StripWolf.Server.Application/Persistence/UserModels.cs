@@ -1,6 +1,3 @@
-using StripWolf.Server.Domain;
-
-
 namespace StripWolf.Server.Application.Persistence;
 
 /// <summary>A user with the stored password hash (an opaque string; hashing and verification are the host's job)</summary>

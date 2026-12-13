@@ -1,6 +1,5 @@
 using System.Xml;
 using System.Xml.Linq;
-using StripWolf.Server.Domain.Metadata;
 
 namespace StripWolf.Server.Catalogues;
 

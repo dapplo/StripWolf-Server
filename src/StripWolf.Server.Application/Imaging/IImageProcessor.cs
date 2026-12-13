@@ -1,4 +1,3 @@
-using StripWolf.Server.Application.Pdf;
 using StripWolf.Server.Application.Threading;
 
 namespace StripWolf.Server.Application.Imaging;

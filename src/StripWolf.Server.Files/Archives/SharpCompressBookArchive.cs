@@ -5,7 +5,6 @@ using SharpCompress.Archives.SevenZip;
 using SharpCompress.Archives.Tar;
 using SharpCompress.Common;
 using SharpCompress.Readers;
-using StripWolf.Server.Domain.Formats;
 using StripWolf.Server.Application.ComicFiles;
 using StripWolf.Server.Files.Formats;
 

@@ -1,6 +1,3 @@
-using StripWolf.Server.Domain;
-
-
 namespace StripWolf.Server.Application.Persistence;
 
 /// <summary>Outcome of a progress update</summary>

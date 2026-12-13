@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
@@ -383,8 +382,6 @@ public sealed class ApiClient(HttpClient http)
     public Task DeleteBookFileAsync(string bookId) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/books/{Esc(bookId)}");
 
     /// <summary>Admins: the books hidden because an upload superseded them</summary>
-    public Task<KomgaPage<BookDto>> SupersededBooksAsync(CancellationToken ct = default) => GetAsync("api/stripwolf/v1/books?superseded=true&unpaged=true", Json.KomgaPageBookDto, ct);
-
     // ---------- helpers ----------
 
     // ---------- ignored files (admins) ----------

@@ -1,5 +1,4 @@
 using System.Text.Json;
-using StripWolf.Server.Domain.Metadata;
 
 namespace StripWolf.Server.Catalogues;
 

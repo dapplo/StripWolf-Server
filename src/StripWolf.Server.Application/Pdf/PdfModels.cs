@@ -1,5 +1,3 @@
-using StripWolf.Server.Application.IO;
-
 namespace StripWolf.Server.Application.Pdf;
 
 /// <summary>What a PDF or EPUB holds, decided at analysis without rendering (exposed as <c>media.contentKind</c>)</summary>

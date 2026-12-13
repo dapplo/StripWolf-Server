@@ -56,15 +56,6 @@ export function isSecureContext() {
     return window.isSecureContext === true;
 }
 
-export function focusSelector(selector) {
-    const el = document.querySelector(selector);
-    if (el) el.focus({ preventScroll: false });
-}
-
-export function scrollToTop() {
-    window.scrollTo({ top: 0, behavior: 'instant' });
-}
-
 export function scrollIntoView(selector) {
     const el = document.querySelector(selector);
     if (!el) return;
