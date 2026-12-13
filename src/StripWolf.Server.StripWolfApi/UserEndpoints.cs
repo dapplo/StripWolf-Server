@@ -62,7 +62,7 @@ public static class UserEndpoints
                 SessionCookie.Append(context, value, token);
             }
             return TypedResults.NoContent();
-        });
+        }).RequirePasswordOrSession();
 
         app.MapGet("/api/stripwolf/v1/users/me/api-keys", async (HttpContext context, IUserRepository users) =>
             TypedResults.Ok((await users.ListApiKeysAsync(context.CurrentUser().Id, context.RequestAborted)).ToDto(key => key.ToDto())));
@@ -84,7 +84,7 @@ public static class UserEndpoints
             }
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok((created with { Key = key }).ToDto());
-        });
+        }).RequirePasswordOrSession();
 
         app.MapDelete("/api/stripwolf/v1/users/me/api-keys/{keyId}", async (string keyId, HttpContext context, IUserRepository users, EventHub events) =>
         {
@@ -151,7 +151,7 @@ public static class UserEndpoints
             }
             events.ExpireUser(id);
             return Results.NoContent();
-        });
+        }).RequirePasswordOrSession();
     }
 
     private static IResult Logout(HttpContext context, SessionTokens sessions, EventHub events)

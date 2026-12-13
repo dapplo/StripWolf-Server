@@ -897,7 +897,7 @@ stripwolf://pair?url=<base url>&code=<code>
 
 ### POST pairing
 
-Any signed-in user, for their own account. Body (optional, JSON): `{"deviceName": "Pixel 9", "baseUrl": "https://comics.example.org", "purpose": "app"}` (`purpose` `browser`: see "Browser sign-in with a code").
+Any signed-in user, for their own account, with the password or a browser session (an API key gets 403, `docs/api-auth.md`, "What an API key cannot do"). Body (optional, JSON): `{"deviceName": "Pixel 9", "baseUrl": "https://comics.example.org", "purpose": "app"}` (`purpose` `browser`: see "Browser sign-in with a code").
 **201**, `Location: /api/stripwolf/v1/pairing/{id}`, `Cache-Control: no-store`, never compressed:
 
 ```json

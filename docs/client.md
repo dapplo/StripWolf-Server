@@ -25,7 +25,9 @@ Tests live in `tests/StripWolf.Server.Tests/Client/`.
   session cookie. The password is never stored. Afterwards every request (and every image) authenticates with the cookie.
 - Every request carries `X-Requested-With: XMLHttpRequest`, so the server must answer 401 without a
   `WWW-Authenticate: Basic` header (no browser password prompt) and can use the header as CSRF protection.
-- A 401 on any call sends the user to `/login?returnUrl=...`; 429 shows the `Retry-After` delay.
+- A 401 on any call sends the user to `/login?returnUrl=...`; 429 shows the `Retry-After` delay. After signing in the client
+  goes to `returnUrl` only when it is a plain relative path of the app (`Logic/ReturnPath.cs`: no scheme, host, leading slash,
+  whitespace or control character), so a sign-in link cannot send the user to another site.
 - Sign-out is `POST /api/stripwolf/v1/logout`.
 - `localStorage` only holds the theme and reader preferences (`sw.theme`, `sw.reader.defaults`, `sw.reader.series.{id}`).
 

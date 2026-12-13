@@ -7,7 +7,10 @@ catalogues. Code: `Domain/Lookup/` (book records, merge rules), `StripWolf.Serve
 
 It is off by default because it sends the library's ISBNs to third parties. Nothing else leaves the server: no file names, titles,
 user names or addresses; the User-Agent names the server (`StripWolf-Server/<version> (+https://github.com/dapplo/StripWolf-Server)`)
-and, only when configured, a contact address.
+and, only when configured, a contact address. Requests go only to the catalogue hosts below: a redirect is followed (at most 3)
+only within the same host, never to another host and never from HTTPS down to HTTP, so a tampered answer (the Library of Congress
+is plain HTTP) cannot send the server to an address of the local network; such an answer counts as a failure
+(`lastProblem`: `redirected to another host`).
 
 ## Catalogues by ISBN group
 

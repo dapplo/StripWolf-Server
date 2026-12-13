@@ -95,14 +95,5 @@
         }
     }
 
-    /// <summary>Only app-relative return paths (no scheme, no protocol-relative //host)</summary>
-    private string SafeReturn()
-    {
-        var r = ReturnUrl;
-        if (string.IsNullOrEmpty(r) || r.Contains("://", StringComparison.Ordinal) || r.StartsWith('/') || r.StartsWith('\\') || r.StartsWith("login", StringComparison.Ordinal))
-        {
-            return "";
-        }
-        return r;
-    }
+    private string SafeReturn() => ReturnPath.Safe(ReturnUrl);
 }

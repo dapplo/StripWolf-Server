@@ -37,6 +37,12 @@ public class IsbnLookupServerTests
 
         public bool OpenLibraryKnowsNothing { get; set; }
 
+        /// <summary>The DNB moves its SRU service: the first request is redirected to another path of the same host</summary>
+        public bool DnbMoved { get; set; }
+
+        /// <summary>Google Books (as a tampered answer would) redirects to this address</summary>
+        public string? GoogleRedirect { get; set; }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var uri = request.RequestUri!;
@@ -47,6 +53,12 @@ public class IsbnLookupServerTests
             switch (uri.Host)
             {
                 case "services.dnb.de":
+                    if (DnbMoved && uri.AbsolutePath != "/sru/moved")
+                    {
+                        var moved = new HttpResponseMessage(HttpStatusCode.MovedPermanently);
+                        moved.Headers.Location = new Uri("/sru/moved" + uri.Query, UriKind.Relative);
+                        return Task.FromResult(moved);
+                    }
                     if (DnbStatus is { } status)
                     {
                         return Task.FromResult(new HttpResponseMessage(status));
@@ -77,6 +89,12 @@ public class IsbnLookupServerTests
                         : """{"head": {"vars": []}, "results": {"bindings": []}}""";
                     break;
                 case "www.googleapis.com":
+                    if (GoogleRedirect is { } redirect)
+                    {
+                        var found = new HttpResponseMessage(HttpStatusCode.Found);
+                        found.Headers.Location = new Uri(redirect);
+                        return Task.FromResult(found);
+                    }
                     if (GoogleStatus is { } googleStatus)
                     {
                         return Task.FromResult(new HttpResponseMessage(googleStatus));
@@ -267,6 +285,35 @@ public class IsbnLookupServerTests
         // the Dutch ISBN went to Google Books alone
         Assert.Equal(1, fake.Count("www.googleapis.com", dutch));
         Assert.Equal(0, fake.Count("openlibrary.org", dutch));
+    }
+
+    [Theory]
+    [InlineData("http://192.168.1.1/admin")]
+    [InlineData("https://evil.example/books")]
+    [InlineData("http://www.googleapis.com/books/v1/volumes")]
+    public async Task Redirects_stay_on_the_catalogue_host(string googleRedirect)
+    {
+        var fake = new FakeCatalogues { DnbMoved = true, DnbWithoutSummary = true, OpenLibraryKnowsNothing = true, GoogleRedirect = googleRedirect };
+        using var server = Server(fake);
+        WriteComic(Path.Combine(server.LibraryPath, "Drachenritter", "Drachenritter 01.cbz"), Known);
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        using (var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries",
+            new { name = "Comics", root = server.LibraryPath, importBarcodeIsbn = false, lookupIsbnMetadata = true }, Ct))
+        {
+            created.EnsureSuccessStatusCode();
+        }
+        await DocumentTests.SettleAsync(server);
+
+        // the DNB's redirect within its own host is followed
+        var books = await BooksAsync(admin);
+        Assert.Equal("Jaina", books["Drachenritter 01"]["metadata"]!["title"]!.GetValue<string>());
+        Assert.Contains(fake.Requests, r => r.Host == "services.dnb.de" && r.AbsolutePath == "/sru/moved");
+        // Google's to another host (or down to plain HTTP) is not: no request ever goes there
+        Assert.All(fake.Requests, r => Assert.Contains(r.Host, new[] { "services.dnb.de", "openlibrary.org", "www.googleapis.com" }));
+        Assert.DoesNotContain(fake.Requests, r => r.Scheme == "http");
+        var catalogues = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/isbn-lookup/catalogues", Ct))).AsArray()
+            .ToDictionary(c => c!["source"]!.GetValue<string>(), c => c!);
+        Assert.Equal("redirected to another host", catalogues["GOOGLEBOOKS"]["lastProblem"]!.GetValue<string>());
     }
 
     [Fact]

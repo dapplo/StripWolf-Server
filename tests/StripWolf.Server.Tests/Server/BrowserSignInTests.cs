@@ -54,7 +54,7 @@ public class BrowserSignInTests
     public async Task A_browser_code_signs_a_browser_in_once_without_creating_an_api_key()
     {
         using var server = new TestServer();
-        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        using var admin = await PairingTests.SignedInAdminAsync(server);
         using var anonymous = server.Anonymous();
         var keysBefore = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/users/me/api-keys", Ct))).AsArray().Count;
 
@@ -104,7 +104,7 @@ public class BrowserSignInTests
     public async Task App_and_browser_codes_never_work_for_each_other()
     {
         using var server = new TestServer();
-        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        using var admin = await PairingTests.SignedInAdminAsync(server);
         using var anonymous = server.Anonymous();
 
         var app = await CreateAsync(admin, new { });
@@ -130,7 +130,7 @@ public class BrowserSignInTests
     public async Task Signing_in_with_a_code_needs_json_and_the_xhr_header_and_is_rate_limited()
     {
         using var server = new TestServer();
-        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        using var admin = await PairingTests.SignedInAdminAsync(server);
         using var anonymous = server.Anonymous();
         var browser = await CreateAsync(admin, new { purpose = "browser" });
         var code = browser["code"]!.GetValue<string>();

@@ -48,7 +48,7 @@ public static class PairingEndpoints
                 new PairingDto(id, code, PairingAddress.Display(shortCode), expires,
                     browser ? PairingAddress.SignInLink(baseUrl, code) : PairingAddress.Link(baseUrl, code), baseUrl, device,
                     browser ? PairingPurposes.Browser : PairingPurposes.App));
-        });
+        }).RequirePasswordOrSession();
 
         group.MapGet("/{id}", async (string id, HttpContext context, IPairingRepository pairings, TimeProvider clock) =>
         {
