@@ -1,7 +1,7 @@
 using System.Text;
 using System.Xml;
 
-namespace StripWolf.Server.Files.Metadata;
+namespace StripWolf.Formats.Metadata;
 
 /// <summary>
 /// Reads ACBF (Advanced Comic Book Format) documents with a hand-written <see cref="XmlReader"/> loop (Native AOT safe, no
@@ -66,7 +66,7 @@ public static class AcbfParser
     }
 
     /// <summary>Settings for untrusted ACBF: no DTD, no resolver, no limit on the document size (the caller bounds the input).</summary>
-    internal static XmlReaderSettings CreateSettings() => new()
+    public static XmlReaderSettings CreateSettings() => new()
     {
         DtdProcessing = DtdProcessing.Prohibit,
         XmlResolver = null,
@@ -83,7 +83,7 @@ public static class AcbfParser
     /// </summary>
     /// <exception cref="InvalidDataException">The root element is not ACBF.</exception>
     /// <exception cref="XmlException">The document is not well-formed or contains a DTD.</exception>
-    internal static AcbfDocument Read(XmlReader reader, Action<XmlReader>? binary)
+    public static AcbfDocument Read(XmlReader reader, Action<XmlReader>? binary)
     {
         reader.MoveToContent();
         if (reader.NodeType != XmlNodeType.Element || !reader.LocalName.Equals("ACBF", StringComparison.OrdinalIgnoreCase))

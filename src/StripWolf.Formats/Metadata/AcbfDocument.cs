@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace StripWolf.Server.Domain.Metadata;
+namespace StripWolf.Formats.Metadata;
 
 /// <summary>A text of an ACBF document in one language (<c>lang</c> attribute; null when the element has none).</summary>
 public sealed record AcbfText(string? Language, string Text);

@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Xml;
 
-namespace StripWolf.Server.Files.Metadata;
+namespace StripWolf.Formats.Metadata;
 
 /// <summary>
 /// Reads ComicInfo.xml with a hand-written <see cref="XmlReader"/> loop (Native AOT safe, no XmlSerializer).

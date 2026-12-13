@@ -1,7 +1,7 @@
 # ComicInfo.xml
 
 StripWolf Server reads every element of the [ComicInfo v2.1 schema](https://github.com/anansi-project/comicinfo) from a book's
-`ComicInfo.xml` (`StripWolf.Server.Files/Metadata/ComicInfoParser.cs`: no DTD, at most 2 MiB, at most 20 000 `Page` elements,
+`ComicInfo.xml` (`StripWolf.Formats/Metadata/ComicInfoParser.cs`: no DTD, at most 2 MiB, at most 20 000 `Page` elements,
 `Page` attributes cut to 256 characters). What Komga maps goes where Komga puts it; everything else is kept as well, in
 `book_comicinfo` (one row per book that has a ComicInfo.xml), the side tables `book_character`, `book_team`, `book_location`, and
 the columns `page_type`, `double_page`, `bookmark` of `media_page`.
@@ -76,7 +76,7 @@ client (StripWolf, Komga clients, the browser), and read progress stays comparab
 
 A CBZ that the server makes from a solid RAR or 7z archive keeps the archive's own ComicInfo.xml byte for byte (its `Pages` indices
 still fit: the page images keep their order). A CBZ that the server makes from a PDF or comic EPUB, or from a solid archive without
-a ComicInfo.xml (`docs/stripwolf-api.md`, "CBZ from PDF and EPUB") gets a ComicInfo.xml written by `Files/Metadata/ComicInfoWriter.cs`, in schema order: `Title` (for a PDF whose book title is still the file name: the
+a ComicInfo.xml (`docs/stripwolf-api.md`, "CBZ from PDF and EPUB") gets a ComicInfo.xml written by `StripWolf.Formats/Metadata/ComicInfoWriter.cs`, in schema order: `Title` (for a PDF whose book title is still the file name: the
 PDF's `/Title`), `Series`, `Number`, `Summary` (else the PDF's `/Subject`), `Notes` ("Converted by StripWolf Server from PDF",
 "EPUB", "a solid RAR archive" or "a solid 7z archive"), `Year`/`Month`/`Day`, the author roles (`Writer` defaults to the PDF's `/Author`), `Publisher`, `Genre`, `Tags` (else the
 PDF's `/Keywords`), `Web`, `PageCount`, `LanguageISO`, `GTIN`, `Manga` (`YesAndRightToLeft` for a right-to-left series) and

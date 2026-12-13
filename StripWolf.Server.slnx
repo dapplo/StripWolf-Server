@@ -5,6 +5,7 @@
     <Project Path="src/StripWolf.Server.AppHost/StripWolf.Server.AppHost.csproj" />
     <Project Path="src/StripWolf.Server.Client/StripWolf.Server.Client.csproj" />
     <Project Path="src/StripWolf.Server.Contracts/StripWolf.Server.Contracts.csproj" />
+    <Project Path="src/StripWolf.Formats/StripWolf.Formats.csproj" />
     <Project Path="src/StripWolf.Server.Catalogues/StripWolf.Server.Catalogues.csproj" />
     <Project Path="src/StripWolf.Server.Files/StripWolf.Server.Files.csproj" />
     <Project Path="src/StripWolf.Server.Imaging/StripWolf.Server.Imaging.csproj" />

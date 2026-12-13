@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Xml;
 
-namespace StripWolf.Server.Files.Metadata;
+namespace StripWolf.Formats.Metadata;
 
 /// <summary>
 /// Writes a <see cref="ComicInfo"/> as ComicInfo.xml (schema v2.1 element order; empty values are left out). Used for the CBZ the

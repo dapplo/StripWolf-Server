@@ -1,6 +1,5 @@
-using StripWolf.Server.Files.Images;
 
-namespace StripWolf.Server.Files.Formats;
+namespace StripWolf.Formats.Images;
 
 /// <summary>Image formats of book pages: extensions, media types and content sniffing.</summary>
 public static class PageMediaTypes
@@ -33,10 +32,10 @@ public static class PageMediaTypes
     public const int SniffHeaderSize = 64;
 
     /// <summary>
-    /// Detects the image media type from the first bytes: ImageSharp's format detectors (JPEG, PNG, GIF, WebP, BMP, TIFF, ...)
-    /// plus AVIF and JPEG XL, which ImageSharp cannot decode but browsers can show.
+    /// Detects the image media type from the first bytes by signature: JPEG, PNG, GIF, WebP, TIFF, BMP, QOI, AVIF and JPEG XL.
+    /// Rarer formats (TGA, PBM, ICO, ...) are not recognized here; the server then asks ImageSharp's detectors.
     /// </summary>
-    /// <returns>The media type, or null when the bytes are not a known image format.</returns>
+    /// <returns>The media type, or null when the bytes are none of these formats.</returns>
     public static string? Sniff(ReadOnlySpan<byte> header)
     {
         if (header.IsEmpty)
@@ -56,15 +55,8 @@ public static class PageMediaTypes
             return "image/avif";
         }
 
-        // The usual page formats by their signature (what ImageSharp's detectors check), without asking ImageSharp
-        if (Common(header) is { } common)
-        {
-            return common;
-        }
-
-        // The rest (TGA, PBM, ICO, ...) and content that is no image: ImageSharp's detectors, which throw for "unknown" (only reached
-        // for exotic formats and for entries that are not images at all)
-        return ImageDetection.DetectMediaType(header);
+        // The usual page formats by their signature (what ImageSharp's detectors check)
+        return Common(header);
     }
 
     private static string? Common(ReadOnlySpan<byte> header)

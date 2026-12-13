@@ -7,10 +7,10 @@ using StripWolf.Server.Application.Imaging;
 using StripWolf.Server.Files.Images;
 using StripWolf.Server.Application.IO;
 using StripWolf.Server.Domain.Metadata;
-using StripWolf.Server.Files.Metadata;
+using StripWolf.Formats.Metadata;
 using StripWolf.Server.Application.Pdf;
 using StripWolf.Server.Files.Pdf;
-using StripWolf.Server.Domain.Sorting;
+using StripWolf.Formats.Sorting;
 
 namespace StripWolf.Server.Files.Analysis;
 
@@ -673,7 +673,7 @@ public static class BookAnalyzer
         // Only as much of the entry as its header needs: 16 KiB first (enough for almost every page), more only when the header says so
         var wanted = analyzeDimensions ? FirstIdentifyBytes : SniffBytes;
         var length = stream.ReadAtLeast(buffer.AsSpan(0, wanted), wanted, throwOnEndOfStream: false);
-        var mediaType = PageMediaTypes.Sniff(buffer.AsSpan(0, length));
+        var mediaType = PageSniffer.Sniff(buffer.AsSpan(0, length));
         if (mediaType is null)
         {
             return null;

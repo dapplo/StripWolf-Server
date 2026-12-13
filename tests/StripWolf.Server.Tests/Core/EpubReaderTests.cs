@@ -3,7 +3,7 @@ using System.Text;
 using StripWolf.Server.Files.Analysis;
 using StripWolf.Server.Files.Epub;
 using StripWolf.Server.Domain.Metadata;
-using StripWolf.Server.Files.Metadata;
+using StripWolf.Formats.Metadata;
 using StripWolf.Server.Application.Pdf;
 using StripWolf.Server.Tests.Shared;
 

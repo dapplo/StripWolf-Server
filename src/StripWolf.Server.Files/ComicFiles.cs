@@ -12,7 +12,7 @@ public sealed class ComicFiles : IComicFiles
 
     public DetectedBookFormat? DetectFormat(string path) => BookFormatDetector.Detect(path);
 
-    public string? SniffMediaType(ReadOnlySpan<byte> header) => PageMediaTypes.Sniff(header);
+    public string? SniffMediaType(ReadOnlySpan<byte> header) => PageSniffer.Sniff(header);
 
     public int SniffHeaderSize => PageMediaTypes.SniffHeaderSize;
 

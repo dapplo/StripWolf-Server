@@ -3,7 +3,7 @@ using System.Text;
 using System.Xml;
 using StripWolf.Server.Files.Archives;
 using StripWolf.Server.Domain.Metadata;
-using StripWolf.Server.Files.Metadata;
+using StripWolf.Formats.Metadata;
 using StripWolf.Server.Application.Pdf;
 using StripWolf.Server.Files.Pdf;
 

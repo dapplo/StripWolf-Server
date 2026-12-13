@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace StripWolf.Server.Domain.Metadata;
+namespace StripWolf.Formats.Metadata;
 
 /// <summary>The <c>Manga</c> values of ComicInfo.xml.</summary>
 public enum Manga

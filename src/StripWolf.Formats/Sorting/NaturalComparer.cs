@@ -1,4 +1,4 @@
-namespace StripWolf.Server.Domain.Sorting;
+namespace StripWolf.Formats.Sorting;
 
 /// <summary>
 /// Natural, case-insensitive string order: runs of digits compare by their numeric value ("page2" &lt; "page10"),

@@ -1,4 +1,4 @@
-namespace StripWolf.Server.Domain.Metadata;
+namespace StripWolf.Formats.Metadata;
 
 /// <summary>
 /// ComicInfo's <c>ComicPageType</c> enumeration. A <c>Page</c>'s <c>Type</c> attribute may list several of them separated by

@@ -1,4 +1,4 @@
-namespace StripWolf.Server.Files.Metadata;
+namespace StripWolf.Formats.Metadata;
 
 /// <summary>A page of a book with an ACBF document: the index of its image in the given page list, and the ACBF page describing it.</summary>
 /// <param name="Source">Index into the page list that was ordered.</param>
