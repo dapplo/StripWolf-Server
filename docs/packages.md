@@ -7,13 +7,11 @@ package, so anyone can clone and build either project.
 Package IDs start with `Dapplo.`, the ID prefix reserved for the dapplo account on nuget.org (verified checkmark; nobody else can
 publish under it). The assemblies and namespaces keep their names without the prefix (`StripWolf.Server.Contracts`).
 
-| Package | Project | Tag | What it holds |
+| Package | Project | Version in | What it holds |
 |---|---|---|---|
-| `Dapplo.StripWolf.Server.Contracts` | `src/StripWolf.Server.Contracts` | `contracts-v<version>` | The wire DTOs of the StripWolf API (`/api/stripwolf/v1`, [stripwolf-api.md](stripwolf-api.md)) and their source-generated `JsonSerializerContext`s |
-| `Dapplo.StripWolf.Formats` | `src/StripWolf.Formats` | `formats-v<version>` | The comic file formats: ComicInfo.xml ([comicinfo.md](comicinfo.md)) and ACBF ([acbf.md](acbf.md)) reading and writing, natural page order, image types and sizes from file headers |
+| `Dapplo.StripWolf.Server.Contracts` | `src/StripWolf.Server.Contracts` | its `.csproj` | The wire DTOs of the StripWolf API (`/api/stripwolf/v1`, [stripwolf-api.md](stripwolf-api.md)) and their source-generated `JsonSerializerContext`s |
+| `Dapplo.StripWolf.Formats` | `src/StripWolf.Formats` | its `.csproj` | The comic file formats: ComicInfo.xml ([comicinfo.md](comicinfo.md)) and ACBF ([acbf.md](acbf.md)) reading and writing (with the panel frames), natural page order, image types and sizes from file headers, the EPUB check (is an EPUB a picture book, which image is each page, its metadata) |
 
-The EPUB image check (is an EPUB a picture book, and which image is each page) is planned for a later `Dapplo.StripWolf.Formats`
-version.
 
 ## Rules for a package project
 
@@ -35,14 +33,18 @@ version.
 
 ## Releasing
 
-1. Merge the change to `main`.
-2. Tag the merge commit and push the tag, e.g. `git tag contracts-v1.0.0 && git push origin contracts-v1.0.0` (or create a release
-   with that tag on GitHub).
-3. The `NuGet packages` workflow (`.github/workflows/packages.yml`) runs the tests, packs the package with that version (plus
-   symbols, `.snupkg`) and pushes it to nuget.org. A tag that does not end in a version like `1.2.0` or `1.2.0-beta.1` fails.
+Nothing to do by hand: no tags, no button.
 
-Pull requests that touch a package project only pack it (version `0.0.0-ci.<run>`), and the packages are kept as a workflow
-artifact for trying them out locally.
+1. A pull request that changes a package's files raises that package's `<Version>` in its project file (SemVer, rules above).
+   The `NuGet packages` workflow (`.github/workflows/packages.yml`) fails the pull request when the files changed but the version
+   is already on nuget.org. It also packs both packages (version `0.0.0-ci.<run>`) and keeps them as a workflow artifact for
+   trying them out locally.
+2. After the merge, the workflow runs on `main`: for each package whose version is not on nuget.org yet it runs the tests, packs
+   the package (plus symbols, `.snupkg`) and pushes it. nuget.org then validates and indexes it, which takes up to an hour
+   before `dotnet restore` finds it.
+
+A change of the shared package settings alone (`Directory.Build.props`, the icon) needs no new version; it ships with the next
+one.
 
 ## One-time setup on nuget.org (trusted publishing)
 

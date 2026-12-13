@@ -1,13 +1,9 @@
 using System.IO.Compression;
 using System.Text;
 using System.Xml;
-using StripWolf.Server.Files.Archives;
-using StripWolf.Server.Domain.Metadata;
 using StripWolf.Formats.Metadata;
-using StripWolf.Server.Application.Pdf;
-using StripWolf.Server.Files.Pdf;
 
-namespace StripWolf.Server.Files.Epub;
+namespace StripWolf.Formats.Epub;
 
 /// <summary>The EPUB structure is missing or invalid</summary>
 public sealed class EpubException(string message, Exception? innerException = null) : IOException(message, innerException);
@@ -37,29 +33,47 @@ public static class EpubReader
     /// <summary>A spine document with more visible characters than this is text, even when it shows an image</summary>
     private const int ImagePageMaxText = 40;
 
+    /// <summary>Default for the most entries an EPUB may have.</summary>
+    public const int DefaultMaxEntries = 20_000;
+
+    /// <summary>Default for the longest entry name that is looked at (longer names are ignored).</summary>
+    public const int DefaultMaxEntryNameLength = 1_024;
+
     /// <summary>Reads an EPUB file</summary>
-    /// <exception cref="EpubException">No container, no OPF, no spine.</exception>
-    /// <exception cref="ArchiveLimitExceededException">Too many entries.</exception>
+    /// <exception cref="EpubException">No container, no OPF, no spine, or more than <paramref name="maxEntries"/> entries.</exception>
     /// <exception cref="InvalidDataException">Not a ZIP.</exception>
-    public static EpubPackage Read(string path, ArchiveLimits? limits = null, CancellationToken cancellationToken = default)
+    public static EpubPackage Read(string path, int maxEntries = DefaultMaxEntries, int maxEntryNameLength = DefaultMaxEntryNameLength,
+        CancellationToken cancellationToken = default)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.RandomAccess);
-        using var zip = new ZipArchive(stream, ZipArchiveMode.Read);
-        return Read(zip, limits ?? ArchiveLimits.Default, cancellationToken);
+        return Read(stream, maxEntries, maxEntryNameLength, cancellationToken);
+    }
+
+    /// <summary>Reads an EPUB from a seekable stream, which is left open</summary>
+    /// <exception cref="EpubException">No container, no OPF, no spine, or more than <paramref name="maxEntries"/> entries.</exception>
+    /// <exception cref="InvalidDataException">Not a ZIP.</exception>
+    public static EpubPackage Read(Stream stream, int maxEntries = DefaultMaxEntries, int maxEntryNameLength = DefaultMaxEntryNameLength,
+        CancellationToken cancellationToken = default)
+    {
+        using var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
+        return Read(zip, maxEntries, maxEntryNameLength, cancellationToken);
     }
 
     /// <summary>Reads an opened EPUB ZIP</summary>
-    public static EpubPackage Read(ZipArchive zip, ArchiveLimits limits, CancellationToken cancellationToken = default)
+    /// <exception cref="EpubException">No container, no OPF, no spine, or more than <paramref name="maxEntries"/> entries.</exception>
+    public static EpubPackage Read(ZipArchive zip, int maxEntries = DefaultMaxEntries, int maxEntryNameLength = DefaultMaxEntryNameLength,
+        CancellationToken cancellationToken = default)
     {
-        if (zip.Entries.Count > limits.MaxEntries)
+        ArgumentNullException.ThrowIfNull(zip);
+        if (zip.Entries.Count > maxEntries)
         {
-            throw new ArchiveLimitExceededException($"The EPUB has more than {limits.MaxEntries} entries");
+            throw new EpubException($"The EPUB has more than {maxEntries} entries");
         }
         var entries = new Dictionary<string, ZipArchiveEntry>(StringComparer.Ordinal);
         var folded = new Dictionary<string, ZipArchiveEntry>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in zip.Entries)
         {
-            if (entry.FullName.Length <= limits.MaxEntryNameLength && !entry.FullName.EndsWith('/'))
+            if (entry.FullName.Length <= maxEntryNameLength && !entry.FullName.EndsWith('/'))
             {
                 entries.TryAdd(entry.FullName, entry);
                 folded.TryAdd(entry.FullName, entry);
@@ -113,7 +127,7 @@ public static class EpubReader
         var cover = Find(package.CoverPath)?.FullName ?? (comic ? pages.FirstOrDefault() : null);
         return new EpubPackage
         {
-            ContentKind = comic ? BookContentKind.Comic : BookContentKind.Text,
+            IsComic = comic,
             FixedLayout = package.FixedLayout,
             PageEntries = comic ? pages : [],
             CoverEntry = cover,
@@ -504,7 +518,23 @@ public static class EpubReader
 
     private static bool IsXhtml(string mediaType) => mediaType is "application/xhtml+xml" or "text/html" or "image/svg+xml";
 
-    private static string? Text(string value) => value.Length == 0 ? null : PdfService.CleanText(value.Length > MaxText * 4 ? value[..(MaxText * 4)] : value);
+    private static string? Text(string value) => value.Length == 0 ? null : CleanText(value.Length > MaxText * 4 ? value[..(MaxText * 4)] : value);
+
+    /// <summary>Trimmed, control and format characters replaced by spaces, at most 500 characters; null when empty</summary>
+    private static string? CleanText(string value)
+    {
+        var builder = new StringBuilder(Math.Min(value.Length, 500));
+        foreach (var c in value)
+        {
+            if (builder.Length >= 500)
+            {
+                break;
+            }
+            builder.Append(char.IsControl(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format ? ' ' : c);
+        }
+        var text = builder.ToString().Trim();
+        return text.Length == 0 ? null : text;
+    }
 
     /// <summary>Descriptions are often HTML: drop the tags (the client never renders it as markup)</summary>
     private static string StripTags(string value)

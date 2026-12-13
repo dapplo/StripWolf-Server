@@ -12,7 +12,7 @@ global using StripWolf.Server.Domain.Naming;
 global using StripWolf.Formats.Sorting;
 global using StripWolf.Server.Files.Analysis;
 global using StripWolf.Server.Files.Archives;
-global using StripWolf.Server.Files.Epub;
+global using StripWolf.Formats.Epub;
 global using StripWolf.Server.Files.Formats;
 global using StripWolf.Server.Files.Hashing;
 global using StripWolf.Server.Files.Images;

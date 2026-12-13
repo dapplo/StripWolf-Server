@@ -1,9 +1,10 @@
 name: NuGet packages
 
-# The NuGet packages the StripWolf app shares with the server (docs/packages.md). Each package has its own version and its own
-# tag: pushing contracts-v1.2.0 tests, packs and publishes Dapplo.StripWolf.Server.Contracts 1.2.0 to nuget.org, formats-v1.2.0
-# does the same for Dapplo.StripWolf.Formats. Pull requests pack both, so a change that breaks packing shows up before a release. The server's own releases (v* tags, the pre-release on
-# every merge to main) do not publish packages.
+# The NuGet packages the StripWolf app shares with the server (docs/packages.md). No tags, nothing to do by hand: each package
+# project holds its own <Version>. Every push to main publishes each package whose version is not on nuget.org yet (tests first,
+# then pack and push). Pull requests pack both, and fail when they change a package's files without raising its version, so a
+# change can never be merged without being published. The server's own releases (v* tags, the pre-release on every merge to main)
+# are separate.
 #
 # Publishing uses nuget.org trusted publishing: no stored API key. GitHub's OIDC token is exchanged for a short-lived key by
 # NuGet/login, for the nuget.org account in the NUGET_USER secret, which needs a trusted publishing policy for this repository
@@ -11,11 +12,20 @@ name: NuGet packages
 
 on:
   push:
-    tags: ["contracts-v*", "formats-v*"]
+    branches: [main]
+    paths:
+      - "src/StripWolf.Server.Contracts/**"
+      - "src/StripWolf.Formats/**"
+      - "build/package-icon.png"
+      - "Directory.Build.props"
+      - "Directory.Packages.props"
+      - "LICENSE"
+      - ".github/workflows/packages.yml"
   pull_request:
     paths:
       - "src/StripWolf.Server.Contracts/**"
       - "src/StripWolf.Formats/**"
+      - "build/package-icon.png"
       - "Directory.Build.props"
       - "Directory.Packages.props"
       - "LICENSE"
@@ -28,6 +38,7 @@ permissions:
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
   DOTNET_NOLOGO: "1"
+  PACKAGE_PROJECTS: "src/StripWolf.Server.Contracts src/StripWolf.Formats"
 
 jobs:
   pack:
@@ -37,44 +48,71 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          # pull requests compare the package folders with the base branch
+          fetch-depth: 0
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
-      # The tag names the package and its version: contracts-v1.2.0 -> Dapplo.StripWolf.Server.Contracts 1.2.0, formats-v1.2.0 ->
-      # Dapplo.StripWolf.Formats 1.2.0. Without a tag every package gets a throw-away version and nothing is published.
-      - id: package
+      # For each package: its ID and version from the project, and whether nuget.org already has that version. On main the new
+      # ones are published; in a pull request a package whose files changed must have a version nuget.org does not have yet.
+      - id: plan
         shell: bash
         run: |
-          case "$GITHUB_REF" in
-            refs/tags/contracts-v*) projects="src/StripWolf.Server.Contracts"; version="${GITHUB_REF_NAME#contracts-v}"; publish=true ;;
-            refs/tags/formats-v*) projects="src/StripWolf.Formats"; version="${GITHUB_REF_NAME#formats-v}"; publish=true ;;
-            *) projects="src/StripWolf.Server.Contracts src/StripWolf.Formats"; version="0.0.0-ci.${GITHUB_RUN_NUMBER}"; publish=false ;;
-          esac
-          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not end in a version like 1.2.0 or 1.2.0-beta.1"
-            exit 1
+          set -euo pipefail
+          publish=""
+          failed=0
+          for project in $PACKAGE_PROJECTS; do
+            id=$(dotnet msbuild "$project" -getProperty:PackageId)
+            version=$(dotnet msbuild "$project" -getProperty:Version)
+            lower=$(echo "$id" | tr '[:upper:]' '[:lower:]')
+            status=$(curl -s -o /dev/null -w '%{http_code}' "https://api.nuget.org/v3-flatcontainer/$lower/$version/$lower.nuspec")
+            if [ "$status" = "200" ]; then
+              echo "$id $version is on nuget.org"
+              if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && \
+                 [ -n "$(git diff --name-only "origin/$GITHUB_BASE_REF...HEAD" -- "$project")" ]; then
+                echo "::error file=$project::$id changes but its version $version is already published: raise <Version> in $project"
+                failed=1
+              fi
+            elif [ "$status" = "404" ]; then
+              echo "$id $version is new"
+              publish="$publish $project"
+            else
+              echo "::error::nuget.org answered $status for $id $version"
+              exit 1
+            fi
+          done
+          [ "$failed" = 0 ]
+          if [ "$GITHUB_REF" = "refs/heads/main" ] && [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            echo "projects=$publish" >> "$GITHUB_OUTPUT"
+          else
+            echo "projects=" >> "$GITHUB_OUTPUT"
           fi
-          echo "projects=$projects" >> "$GITHUB_OUTPUT"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "publish=$publish" >> "$GITHUB_OUTPUT"
       # The server's tests cover the packages (formats, JSON shapes, ArchitectureTests: no references)
-      - if: steps.package.outputs.publish == 'true'
+      - if: steps.plan.outputs.projects != ''
         run: dotnet test tests/StripWolf.Server.Tests -c Release
+      # Pull requests pack every package with a throw-away version, to try it out (workflow artifact); main packs the new ones.
       # ContinuousIntegrationBuild only here (deterministic source paths for the symbols): set for the whole repository it maps
       # the tests' CallerFilePath to /_/ and they no longer find their fixtures
       - shell: bash
         run: |
-          for project in ${{ steps.package.outputs.projects }}; do
-            dotnet pack "$project" -c Release -o out -p:Version=${{ steps.package.outputs.version }} -p:ContinuousIntegrationBuild=true
-          done
+          if [ -n "${{ steps.plan.outputs.projects }}" ]; then
+            for project in ${{ steps.plan.outputs.projects }}; do
+              dotnet pack "$project" -c Release -o out -p:ContinuousIntegrationBuild=true
+            done
+          else
+            for project in $PACKAGE_PROJECTS; do
+              dotnet pack "$project" -c Release -o out -p:Version=0.0.0-ci.${{ github.run_number }} -p:ContinuousIntegrationBuild=true
+            done
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: packages
           path: out/*
-      - if: steps.package.outputs.publish == 'true'
+      - if: steps.plan.outputs.projects != ''
         id: login
         uses: NuGet/login@v1
         with:
           user: ${{ secrets.NUGET_USER }}
-      - if: steps.package.outputs.publish == 'true'
+      - if: steps.plan.outputs.projects != ''
         run: dotnet nuget push "out/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
