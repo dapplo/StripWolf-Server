@@ -35,6 +35,8 @@ State columns:
 
 Behaviour that differs from Komga although the Komga API sends no field Komga does not have:
 
+- An API key cannot change a password, create an API key or make a pairing code (403); Basic credentials and the browser
+  session can (`docs/api-auth.md`, "What an API key cannot do").
 - Notable entities are not stored: always `[]`, `notableEntity is` matches nothing, and patched values are ignored.
 - Full-text search uses SQLite FTS5 with prefix matching on every word, not Lucene. Results are similar but not identical. Books
   are also found by ComicInfo characters, teams, locations and story arcs, and an ISBN (`978-3-551-...`, with hyphens or spaces,

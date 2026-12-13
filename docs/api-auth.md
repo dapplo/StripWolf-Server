@@ -125,6 +125,20 @@ The StripWolf app usually gets its key by **pairing** instead: the account page 
 the app redeems it at `POST /api/stripwolf/v1/pairing/redeem` for a key with the comment "StripWolf on <device>"
 (`docs/stripwolf-api.md`, "Pairing").
 
+## What an API key cannot do
+
+A key is the credential most likely to leak: it sits on a phone or in a reader app. So a key cannot hand the account to someone
+else: these answer **403** (`This needs the password or a browser session; ...`) to a request authenticated by `X-API-Key`, in
+both APIs, and work with Basic credentials or the session cookie:
+
+- `PATCH users/me/password` and `PATCH users/{id}/password` (Komga: `/api/v2/...`)
+- `POST users/me/api-keys` (a new key)
+- `POST /api/stripwolf/v1/pairing` (an app pairing code or a browser sign-in code)
+
+A key still reads, tracks progress, uploads (with the role), lists the user's keys and revokes one, its own included. Komga lets a
+key do all of the above; this is a deliberate deviation (`docs/komga-compatibility.md`). The StripWolf app needs none of them: it
+gets its key by pairing. Code: `Web/Security/AccountChanges.cs`.
+
 ## Browser sign-in with a code
 
 A signed-in user can sign in a browser on another device (a tablet without the app) without typing the password there: the

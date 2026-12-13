@@ -16,6 +16,13 @@ public class PairingTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    /// <summary>Claims the server and signs the admin in with the password: an API key cannot make pairings</summary>
+    internal static async Task<HttpClient> SignedInAdminAsync(TestServer server)
+    {
+        _ = await UploadServer.ClaimAndKeyAsync(server);
+        return server.WithBasic(TestServer.AdminEmail, TestServer.AdminPassword);
+    }
+
     private static async Task<JsonNode> CreateAsync(HttpClient client, object? body = null)
     {
         using var response = await client.PostAsJsonAsync("/api/stripwolf/v1/pairing", body ?? new { }, Ct);
@@ -60,7 +67,7 @@ public class PairingTests
     public async Task A_pairing_is_redeemed_once_for_a_working_revocable_api_key()
     {
         using var server = new TestServer();
-        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        using var admin = await SignedInAdminAsync(server);
         using var anonymous = server.Anonymous();
 
         var pairing = await CreateAsync(admin, new { deviceName = "Kitchen tablet" });
@@ -128,7 +135,7 @@ public class PairingTests
     public async Task The_short_code_works_as_typed_and_device_names_are_cleaned_and_unique()
     {
         using var server = new TestServer();
-        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        using var admin = await SignedInAdminAsync(server);
         using var anonymous = server.Anonymous();
 
         var first = await CreateAsync(admin);
@@ -151,8 +158,7 @@ public class PairingTests
     public async Task Expired_replaced_and_invalidated_pairings_answer_like_unknown_ones()
     {
         using var server = new TestServer();
-        var adminKey = await UploadServer.ClaimAndKeyAsync(server);
-        using var admin = server.WithApiKey(adminKey);
+        using var admin = await SignedInAdminAsync(server);
         using var anonymous = server.Anonymous();
 
         // expired
@@ -186,10 +192,12 @@ public class PairingTests
         var afterLogout = await CreateAsync(admin);
         (await admin.PatchAsJsonAsync("/api/stripwolf/v1/users/me/password", new { password = "another-password-2" }, Ct)).EnsureSuccessStatusCode();
         await AssertInvalidAsync(await RedeemAsync(anonymous, afterLogout["code"]!.GetValue<string>()));
+        admin.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Basic",
+            Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(TestServer.AdminEmail + ":another-password-2")));
 
         // another user cannot see or cancel someone's pairing (404, as if it did not exist)
-        var readerKey = await DocumentTests.UserAsync(server, admin, "reader@example.com", ["PAGE_STREAMING"], null);
-        using var reader = server.WithApiKey(readerKey);
+        _ = await DocumentTests.UserAsync(server, admin, "reader@example.com", ["PAGE_STREAMING"], null);
+        using var reader = server.WithBasic("reader@example.com", "user-password-1");
         var own = await CreateAsync(admin);
         Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"/api/stripwolf/v1/pairing/{own["id"]}", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await reader.DeleteAsync($"/api/stripwolf/v1/pairing/{own["id"]}", Ct)).StatusCode);
@@ -205,8 +213,7 @@ public class PairingTests
     public async Task Redeeming_is_rate_limited_per_address_and_short_codes_server_wide()
     {
         using var server = new TestServer();
-        var adminKey = await UploadServer.ClaimAndKeyAsync(server);
-        using var admin = server.WithApiKey(adminKey);
+        using var admin = await SignedInAdminAsync(server);
         var attacker = IPAddress.Parse("198.51.100.7");
         var other = IPAddress.Parse("198.51.100.8");
         var valid = await CreateAsync(admin);
@@ -284,7 +291,7 @@ public class PairingTests
     public async Task Invalid_base_urls_are_refused(string baseUrl)
     {
         using var server = new TestServer();
-        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        using var admin = await SignedInAdminAsync(server);
         using var response = await admin.PostAsJsonAsync("/api/stripwolf/v1/pairing", new { baseUrl }, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/stripwolf/v1/pairing", new { baseUrl = "https://x.org/" + new string('a', 600) }, Ct)).StatusCode);
@@ -295,7 +302,7 @@ public class PairingTests
     {
         using var server = new TestServer();
         server.Settings["StripWolf:PublicUrl"] = "https://comics.example.org/sw/";
-        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        using var admin = await SignedInAdminAsync(server);
 
         var byDefault = await CreateAsync(admin);
         Assert.Equal("https://comics.example.org/sw", byDefault["baseUrl"]!.GetValue<string>());
@@ -322,9 +329,10 @@ public class PairingTests
         using var server = new TestServer();
         server.Settings["StripWolf:ForwardedHeaders:Enabled"] = forwarded ? "true" : "false";
         var key = await UploadServer.ClaimAndKeyAsync(server);
+        var basic = "Basic " + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(TestServer.AdminEmail + ":" + TestServer.AdminPassword));
         var result = await RawAsync(server, "POST", "/api/stripwolf/v1/pairing", "{}", IPAddress.Parse(remote), c =>
         {
-            c.Request.Headers["X-API-Key"] = key;
+            c.Request.Headers.Authorization = basic;
             c.Request.Headers["X-Forwarded-Proto"] = "https";
             c.Request.Headers["X-Forwarded-For"] = "192.0.2.44";
         });
