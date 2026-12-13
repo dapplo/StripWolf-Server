@@ -59,7 +59,9 @@ jobs:
       # The server's tests cover the contracts (JSON shapes, ArchitectureTests: no references)
       - if: steps.package.outputs.publish == 'true'
         run: dotnet test tests/StripWolf.Server.Tests -c Release
-      - run: dotnet pack src/StripWolf.Server.Contracts -c Release -o out -p:Version=${{ steps.package.outputs.version }}
+      # ContinuousIntegrationBuild only here (deterministic source paths for the symbols): set for the whole repository it maps
+      # the tests' CallerFilePath to /_/ and they no longer find their fixtures
+      - run: dotnet pack src/StripWolf.Server.Contracts -c Release -o out -p:Version=${{ steps.package.outputs.version }} -p:ContinuousIntegrationBuild=true
       - uses: actions/upload-artifact@v4
         with:
           name: packages
