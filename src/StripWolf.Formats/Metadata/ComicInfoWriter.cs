@@ -72,6 +72,9 @@ public static class ComicInfoWriter
             {
                 writer.WriteElementString("Manga", manga.ToString());
             }
+            // Not in the ComicInfo schema, but read by the parser (and by the StripWolf app, which also writes it): kept so a
+            // ComicInfo read and written again does not lose it
+            Element("PageProgressionDirection", info.PageProgressionDirection);
             Element("Characters", info.Characters);
             Element("Teams", info.Teams);
             Element("Locations", info.Locations);
@@ -105,6 +108,10 @@ public static class ComicInfoWriter
                     if (!string.IsNullOrWhiteSpace(page.Bookmark))
                     {
                         writer.WriteAttributeString("Bookmark", Clean(page.Bookmark));
+                    }
+                    if (!string.IsNullOrWhiteSpace(page.Key))
+                    {
+                        writer.WriteAttributeString("Key", Clean(page.Key));
                     }
                     if (page.ImageWidth is { } width)
                     {

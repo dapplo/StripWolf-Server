@@ -224,4 +224,32 @@ public class ComicInfoParserTests
         Assert.Null(info.Pages[1].ImageWidth);
         Assert.Equal(-1, info.Pages[2].Image);
     }
+
+    [Fact]
+    public void Every_value_the_parser_reads_survives_writing_and_reading_again()
+    {
+        var info = new ComicInfo
+        {
+            Count = 3, Volume = 2, AlternateCount = 4, Year = 2024, Month = 5, Day = 6, PageCount = 1,
+            BlackAndWhite = YesNo.No, Manga = Manga.YesAndRightToLeft, AgeRating = "MA15+", CommunityRating = 4.5m,
+            Pages = [new ComicInfoPage { Image = 0, Type = "FrontCover", DoublePage = true, ImageWidth = 10, ImageHeight = 20, ImageSize = 30, Bookmark = "b", Key = "k" }],
+        };
+        // every text property gets its own name as value, so a property the writer forgets fails here
+        var texts = typeof(ComicInfo).GetProperties().Where(property => property.PropertyType == typeof(string) && property.CanWrite && property.Name != nameof(ComicInfo.AgeRating)).ToList();
+        foreach (var property in texts)
+        {
+            property.SetValue(info, "v-" + property.Name);
+        }
+
+        var read = ComicInfoParser.Parse(ComicInfoWriter.Write(info))!;
+
+        foreach (var property in texts)
+        {
+            Assert.Equal("v-" + property.Name, property.GetValue(read));
+        }
+        Assert.Equal((3, 2, 4, 2024, 5, 6, 1), (read.Count, read.Volume, read.AlternateCount, read.Year, read.Month, read.Day, read.PageCount));
+        Assert.Equal((YesNo.No, Manga.YesAndRightToLeft, "MA15+", 4.5m), (read.BlackAndWhite, read.Manga, read.AgeRating, read.CommunityRating));
+        var page = Assert.Single(read.Pages);
+        Assert.Equal((0, "FrontCover", true, 10, 20, 30L, "b", "k"), (page.Image, page.Type, page.DoublePage, page.ImageWidth, page.ImageHeight, page.ImageSize, page.Bookmark, page.Key));
+    }
 }
