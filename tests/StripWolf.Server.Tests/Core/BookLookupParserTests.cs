@@ -160,6 +160,9 @@ public class BookLookupParserTests
         Assert.Equal([new BookRecordAuthor("Jean-Luc Istin", "writer")], record.Authors);
         Assert.Equal("https://openlibrary.org/books/OL1M/die-legende", record.Url);
         Assert.Null(OpenLibraryParser.Parse(Utf8("{}"), Isbn));
+        // an edition Open Library knows only by its ISBN-10 (asked for both)
+        Assert.Equal("Die Legende der Drachenritter",
+            OpenLibraryParser.Parse(Utf8(OpenLibraryAnswer().Replace("ISBN:" + Isbn, "ISBN:" + KbSparqlParser.Isbn10(Isbn))), Isbn)!.Title);
         Assert.ThrowsAny<JsonException>(() => OpenLibraryParser.Parse(Utf8("{"), Isbn));
     }
 

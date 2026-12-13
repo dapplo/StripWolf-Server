@@ -236,7 +236,9 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
         LookupSources.Bnf => $"https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&query=bib.isbn%20all%20%22{isbn}%22&recordSchema=unimarcxchange&maximumRecords=5",
         // the Library of Congress serves SRU over plain HTTP only (port 210): only the ISBN is sent, the answer is parsed as untrusted
         LookupSources.Loc => $"http://lx2.loc.gov:210/LCDB?version=1.1&operation=searchRetrieve&query=bath.isbn%3D{isbn}&recordSchema=marcxml&maximumRecords=5",
-        LookupSources.OpenLibrary => $"https://openlibrary.org/api/books?bibkeys=ISBN:{isbn}&jscmd=data&format=json",
+        // with the ISBN-10 too: editions imported from older sources often hold only that
+        LookupSources.OpenLibrary => $"https://openlibrary.org/api/books?bibkeys=ISBN:{isbn}"
+            + (KbSparqlParser.Isbn10(isbn) is { } ten ? ",ISBN:" + ten : "") + "&jscmd=data&format=json",
         LookupSources.GoogleBooks => $"https://www.googleapis.com/books/v1/volumes?q=isbn:{isbn}&maxResults=5"
             + (string.IsNullOrWhiteSpace(_settings.GoogleBooksApiKey) ? "" : "&key=" + Uri.EscapeDataString(_settings.GoogleBooksApiKey.Trim())),
         _ => null,
