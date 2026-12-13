@@ -21,8 +21,9 @@ public sealed class CatalogueTransport(HttpMessageHandler handler) : IDisposable
         PooledConnectionLifetime = TimeSpan.FromMinutes(5),
         PooledConnectionIdleTimeout = TimeSpan.FromMinutes(1),
         AutomaticDecompression = DecompressionMethods.All,
-        AllowAutoRedirect = true,
-        MaxAutomaticRedirections = 3,
+        // Redirects are followed by CatalogueClient, only within the catalogue's own host (no request ever leaves for another one,
+        // e.g. an address on the local network named by a tampered answer of the plain-HTTP Library of Congress)
+        AllowAutoRedirect = false,
         ConnectTimeout = TimeSpan.FromSeconds(10),
     })
     {
@@ -256,7 +257,12 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
                 LookupSources.Kb => "application/sparql-results+json",
                 _ => "application/json",
             }));
-            using var response = await transport.Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            using var response = await SendFollowingRedirectsAsync(request, timeout.Token);
+            if (response is null)
+            {
+                logger.LogInformation("ISBN lookup: {Source} redirected the request for {Isbn} to another host; not followed", source, isbn);
+                return new CatalogueAnswer(CatalogueOutcome.Failed, Problem: "redirected to another host");
+            }
             if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable
                 || (source == LookupSources.GoogleBooks && response.StatusCode == HttpStatusCode.Forbidden))
             {
@@ -315,6 +321,48 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
         {
             logger.LogInformation("ISBN lookup: {Source} could not be asked about {Isbn}: {Reason}", source, isbn, exception.Message);
             return new CatalogueAnswer(CatalogueOutcome.Failed, Problem: Truncate(exception.Message));
+        }
+    }
+
+    /// <summary>Redirects followed at most per request</summary>
+    public const int MaxRedirects = 3;
+
+    /// <summary>
+    /// Sends the request and follows up to <see cref="MaxRedirects"/> redirects, but only to the same host with the same scheme or
+    /// from HTTP to HTTPS (never to another host, never down to HTTP). Null when a redirect leaves those bounds; the last response
+    /// otherwise (a redirect without a usable Location is returned as it is, and then fails as a non-success status).
+    /// </summary>
+    private async Task<HttpResponseMessage?> SendFollowingRedirectsAsync(HttpRequestMessage first, CancellationToken cancellationToken)
+    {
+        var request = first;
+        var origin = first.RequestUri!;
+        for (var hop = 0; ; hop++)
+        {
+            var response = await transport.Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            if ((int)response.StatusCode is not (301 or 302 or 303 or 307 or 308) || response.Headers.Location is not { } location)
+            {
+                return response;
+            }
+            response.Dispose();
+            var target = location.IsAbsoluteUri ? location : new Uri(request.RequestUri!, location);
+            var allowed = hop < MaxRedirects
+                && string.Equals(target.Host, origin.Host, StringComparison.OrdinalIgnoreCase)
+                && (target.Scheme == Uri.UriSchemeHttps || (target.Scheme == Uri.UriSchemeHttp && origin.Scheme == Uri.UriSchemeHttp))
+                && string.IsNullOrEmpty(target.UserInfo);
+            if (!allowed)
+            {
+                return null;
+            }
+            var next = new HttpRequestMessage(HttpMethod.Get, target);
+            foreach (var header in first.Headers)
+            {
+                next.Headers.TryAddWithoutValidation(header.Key, header.Value);
+            }
+            if (!ReferenceEquals(request, first))
+            {
+                request.Dispose();
+            }
+            request = next;
         }
     }
 

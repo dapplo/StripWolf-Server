@@ -197,7 +197,7 @@ public static class StripWolfEndpoints
             var query = context.Request.Query;
             var reason = query["reason"].ToString();
             var key = query["key"].ToString();
-            if (!DuplicateReasons.All.Contains(reason) || key.Length == 0)
+            if (!DuplicateReasons.All.Contains(reason) || key.Length is 0 or > 64)
             {
                 throw ServiceException.BadRequest("reason (FILE or ISBN) and key are required");
             }

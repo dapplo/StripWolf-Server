@@ -104,10 +104,16 @@ public sealed class SessionTokens(ServerSecret secret, StripWolfOptions options,
                 }
             }
         }
-        if (_revoked.Count < MaxRevoked)
+        if (_revoked.Count >= MaxRevoked)
         {
-            _revoked[token.TokenId] = token.Expires;
+            // still full of live revocations: forget the ones that expire first (those sessions end soonest anyway), never
+            // the new one, so a logout always ends its session
+            foreach (var id in _revoked.OrderBy(pair => pair.Value).Take(MaxRevoked / 10).Select(pair => pair.Key).ToList())
+            {
+                _revoked.TryRemove(id, out _);
+            }
         }
+        _revoked[token.TokenId] = token.Expires;
     }
 
     private string Stamp(UserRecord user)

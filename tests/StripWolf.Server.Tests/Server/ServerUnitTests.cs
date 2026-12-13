@@ -112,6 +112,15 @@ public class ServerUnitTests
         var (other, otherToken) = tokens.Issue(user, persistent: true);
         tokens.Revoke(otherToken);
         Assert.Null(tokens.Read(other));
+
+        // a logout ends its session even when the revocation list is full of live sessions
+        for (var i = 0; i < 10_000; i++)
+        {
+            tokens.Revoke(otherToken with { TokenId = "filler" + i });
+        }
+        var (last, lastToken) = tokens.Issue(user, persistent: true);
+        tokens.Revoke(lastToken);
+        Assert.Null(tokens.Read(last));
     }
 
     [Fact]
