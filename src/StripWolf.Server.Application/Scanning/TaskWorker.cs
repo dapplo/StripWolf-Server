@@ -149,6 +149,9 @@ public sealed class Scheduler(
 {
     private static readonly TimeSpan Tick = TimeSpan.FromMinutes(1);
 
+    /// <summary>How often the libraries with the ISBN lookup are checked for lookups that are due again</summary>
+    private static readonly TimeSpan LookupRetryCheck = TimeSpan.FromHours(1);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var started = clock.GetUtcNow();
@@ -201,6 +204,7 @@ public sealed class Scheduler(
             await SyncWatchersAsync(stoppingToken);
 
             var lastMaintenance = started;
+            var lastLookupRetry = started;
             using var timer = new PeriodicTimer(Tick, clock);
             while (await timer.WaitForNextTickAsync(stoppingToken))
             {
@@ -217,11 +221,16 @@ public sealed class Scheduler(
                 {
                     lastMaintenance = now;
                     queue.Enqueue(new MaintenanceTask());
+                }
+                if (now - lastLookupRetry >= LookupRetryCheck)
+                {
+                    lastLookupRetry = now;
                     foreach (var library in await libraries.ListAsync(LibraryAccess.All, stoppingToken))
                     {
                         if (library.LookupIsbnMetadata)
                         {
-                            // failed lookups and ISBNs no catalogue knew are retried after a while
+                            // lookups that failed or were partial become due after FailedRetryHours, unknown ISBNs after
+                            // NotFoundRetryDays; the run ends at once when no book is due
                             queue.Enqueue(new LookupIsbnTask(library.Id));
                         }
                     }

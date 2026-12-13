@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using StripWolf.Server.Application.IsbnLookup;
 
 namespace StripWolf.Server.Application.Ocr;
 
@@ -93,13 +94,14 @@ public sealed class OcrService(
         var progress = current ?? progressTracker.Start(libraryId, ScanKinds.Ocr, 1, ScanPhases.Analyzing);
         progress.OcrStarted(pending.Count);
         logger.LogInformation("Reading the imprint pages of {Count} books of library {Library} by OCR", pending.Count, library.Name);
+        var lookupBatch = new IsbnLookupBatch();
         var watch = Stopwatch.StartNew();
         int done = 0, found = 0, textPages = 0;
         try
         {
             foreach (var bookId in pending)
             {
-                if (queue.HasWaitingAbove || !await WaitForConversionsAsync(cancellationToken) || !await WaitForReadersAsync(cancellationToken))
+                if (queue.HasWaitingAboveSearch || !await WaitForConversionsAsync(cancellationToken) || !await WaitForReadersAsync(cancellationToken))
                 {
                     logger.LogInformation("Reading imprint pages of library {Library} paused after {Done} books: other work is queued", library.Name, done);
                     Yield(libraryId);
@@ -111,6 +113,11 @@ public sealed class OcrService(
                 if (isbn)
                 {
                     found++;
+                    if (library.LookupIsbnMetadata && lookupBatch.Found(clock))
+                    {
+                        // the ISBNs found so far are looked up now; this search gives way to the lookup and resumes after it
+                        queue.Enqueue(new LookupIsbnTask(libraryId));
+                    }
                 }
                 progress.OcrBookDone(isbn);
             }
@@ -273,7 +280,7 @@ public sealed class OcrService(
     {
         while (conversions.QueueCounts() is not (0, false))
         {
-            if (queue.HasWaitingAbove)
+            if (queue.HasWaitingAboveSearch)
             {
                 return false;
             }
@@ -291,7 +298,7 @@ public sealed class OcrService(
         var start = clock.GetTimestamp();
         while (activity.IsInteractive && clock.GetElapsedTime(start) < Barcodes.BarcodeService.MaxReaderPause)
         {
-            if (queue.HasWaitingAbove)
+            if (queue.HasWaitingAboveSearch)
             {
                 return false;
             }
@@ -299,6 +306,6 @@ public sealed class OcrService(
             await Task.Delay(wait < TimeSpan.FromMilliseconds(50) ? TimeSpan.FromMilliseconds(50) : wait > TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : wait,
                 clock, cancellationToken);
         }
-        return !queue.HasWaitingAbove;
+        return !queue.HasWaitingAboveSearch;
     }
 }
