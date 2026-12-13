@@ -10,7 +10,22 @@
     <!-- ImageSharp 4 validates a Six Labors license at build time (the same one StripWolf uses) -->
     <SixLaborsLicenseFile Condition="'$(SixLaborsLicenseFile)' == '' and '$(SixLaborsLicenseKey)' == ''">$(MSBuildThisFileDirectory)sixlabors.lic</SixLaborsLicenseFile>
     <InformationalVersion Condition="'$(InformationalVersion)' == ''">dev</InformationalVersion>
+    <!-- Only the projects that are NuGet packages (docs/packages.md) set IsPackable; these are their shared package settings -->
+    <IsPackable>false</IsPackable>
+    <Authors>Dapplo</Authors>
+    <Copyright>Copyright (C) 2026 Dapplo - Robin Krom</Copyright>
+    <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <PackageProjectUrl>https://github.com/dapplo/StripWolf-Server</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/dapplo/StripWolf-Server</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
   </PropertyGroup>
+  <ItemGroup Condition="'$(IsPackable)' == 'true'">
+    <None Include="$(MSBuildThisFileDirectory)LICENSE" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
   <ItemGroup Condition="'$(BuildDate)' != ''">
     <AssemblyMetadata Include="BuildDate" Value="$(BuildDate)" />
   </ItemGroup>

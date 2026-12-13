@@ -1,0 +1,73 @@
+name: NuGet packages
+
+# The NuGet packages the StripWolf app shares with the server (docs/packages.md). Each package has its own version and its own
+# tag: pushing contracts-v1.2.0 tests, packs and publishes StripWolf.Server.Contracts 1.2.0 to nuget.org. Pull requests only
+# pack, so a change that breaks packing shows up before a release. The server's own releases (v* tags, the pre-release on
+# every merge to main) do not publish packages.
+#
+# Publishing uses nuget.org trusted publishing: no stored API key. GitHub's OIDC token is exchanged for a short-lived key by
+# NuGet/login, for the nuget.org account in the NUGET_USER secret, which needs a trusted publishing policy for this repository
+# and this workflow file (docs/packages.md).
+
+on:
+  push:
+    tags: ["contracts-v*"]
+  pull_request:
+    paths:
+      - "src/StripWolf.Server.Contracts/**"
+      - "Directory.Build.props"
+      - "Directory.Packages.props"
+      - "LICENSE"
+      - ".github/workflows/packages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      # The tag names the package and its version: contracts-v1.2.0 -> StripWolf.Server.Contracts 1.2.0. Without a tag the
+      # packages get a throw-away version and are not published.
+      - id: package
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/contracts-v* ]]; then
+            version="${GITHUB_REF_NAME#contracts-v}"
+            if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not end in a version like 1.2.0 or 1.2.0-beta.1"
+              exit 1
+            fi
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            version="0.0.0-ci.${GITHUB_RUN_NUMBER}"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      # The server's tests cover the contracts (JSON shapes, ArchitectureTests: no references)
+      - if: steps.package.outputs.publish == 'true'
+        run: dotnet test tests/StripWolf.Server.Tests -c Release
+      - run: dotnet pack src/StripWolf.Server.Contracts -c Release -o out -p:Version=${{ steps.package.outputs.version }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: out/*
+      - if: steps.package.outputs.publish == 'true'
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+      - if: steps.package.outputs.publish == 'true'
+        run: dotnet nuget push "out/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate

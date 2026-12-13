@@ -40,6 +40,7 @@ More, with screenshots: [docs/features.md](docs/features.md).
 - [Data layer](docs/data-layer.md): SQLite schema, migrations, access control and repositories.
 - [Browser client](docs/client.md): structure of the Blazor client and the routes it uses.
 - [Benchmarks](docs/benchmarks.md): measured scan and reading performance.
+- [NuGet packages](docs/packages.md): the code shared with the StripWolf app, its versioning and how to release it.
 
 ## License
 
