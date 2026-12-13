@@ -83,7 +83,12 @@ public sealed class BarcodeRepository(Database database) : IBarcodeRepository
                     scanned_date = excluded.scanned_date
                 """);
             save.P("$v", readerVersion).P("$r", result).P("$c", code).P("$p", page).P("$now", now).P("$b", bookId).P("$size", fileSize).P("$mod", fileLastModified);
-            if (save.ExecuteNonQuery() == 0 || isbn is null)
+            if (save.ExecuteNonQuery() == 0)
+            {
+                return false;
+            }
+            Writes.SetGtin(session, bookId, IsbnSources.Barcode, result == BarcodeResults.Found ? code : null);
+            if (isbn is null)
             {
                 return false;
             }

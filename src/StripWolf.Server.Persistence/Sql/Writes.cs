@@ -1,4 +1,6 @@
 using StripWolf.Server.Application.Persistence;
+using StripWolf.Server.Domain;
+using StripWolf.Server.Domain.Metadata;
 namespace StripWolf.Server.Persistence.Sql;
 
 /// <summary>Change kinds in <c>change_log</c></summary>
@@ -52,6 +54,26 @@ internal static class Writes
     }
 
     /// <summary>Re-indexes a book for full-text search (title, file name, number, ISBN, tags, authors; ComicInfo characters, teams, locations, story arc)</summary>
+    /// <summary>
+    /// Stores the duplicate key of a book's non-ISBN barcode number from <paramref name="source"/> (<c>COMICINFO</c> or <c>BARCODE</c>)
+    /// in <c>book_gtin</c>, or removes it when <paramref name="code"/> has none (<see cref="Gtin.DuplicateKey"/>)
+    /// </summary>
+    public static void SetGtin(DbSession session, string bookId, string source, string? code)
+    {
+        if (Gtin.DuplicateKey(code) is { } key)
+        {
+            var upsert = session.Command("INSERT INTO book_gtin (book_id, source, gtin) VALUES ($b, $s, $g) ON CONFLICT (book_id, source) DO UPDATE SET gtin = excluded.gtin");
+            upsert.P("$b", bookId).P("$s", source).P("$g", key);
+            upsert.ExecuteNonQuery();
+        }
+        else
+        {
+            var delete = session.Command("DELETE FROM book_gtin WHERE book_id = $b AND source = $s");
+            delete.P("$b", bookId).P("$s", source);
+            delete.ExecuteNonQuery();
+        }
+    }
+
     public static void IndexBook(DbSession session, string bookId)
     {
         var doc = EnsureDoc(session, "book", bookId);

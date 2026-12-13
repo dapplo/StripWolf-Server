@@ -1,4 +1,5 @@
 using StripWolf.Server.Application.Persistence;
+using StripWolf.Server.Domain;
 using StripWolf.Server.Persistence.Sql;
 
 namespace StripWolf.Server.Persistence.Migrations;
@@ -656,6 +657,8 @@ internal static class M0001Initial
     /// </summary>
     internal static void PatchPreRelease(DbSession session)
     {
+        WidenDuplicateChoiceReasons(session);
+        AddBookGtin(session);
         if (!HasColumn(session, "library", "write_path"))
         {
             session.Exec("ALTER TABLE library ADD COLUMN write_path TEXT NULL;");
@@ -685,11 +688,11 @@ internal static class M0001Initial
     }
 
     internal const string DuplicateChoiceSql = """
-        -- per group of GET duplicates (reason FILE: key = file hash, ISBN: key = ISBN-13) the book an admin keeps; the other books of
+        -- per group of GET duplicates (reason FILE: key = file hash, ISBN: key = ISBN-13, GTIN: key = Gtin.DuplicateKey) the book an admin keeps; the other books of
         -- the group are the copies to clean up. Only a hint: nothing is hidden or deleted because of it. A choice whose book is no
         -- longer in its group (deleted, moved, hash or ISBN changed) counts as undecided.
         CREATE TABLE IF NOT EXISTS duplicate_choice (
-            reason TEXT NOT NULL CHECK (reason IN ('FILE', 'ISBN')),
+            reason TEXT NOT NULL CHECK (reason IN ('FILE', 'ISBN', 'GTIN')),
             key TEXT NOT NULL,
             kept_book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
             chosen_by TEXT NULL REFERENCES "user" (id) ON DELETE SET NULL,
@@ -698,6 +701,85 @@ internal static class M0001Initial
         ) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS ix_duplicate_choice_kept ON duplicate_choice (kept_book_id);
         """;
+
+    internal const string BookGtinSql = """
+        -- the barcode numbers of a book that are not ISBNs, as duplicate keys (Gtin.DuplicateKey: normalized, periodical and internal
+        -- codes left out), per source: COMICINFO (the ComicInfo.xml GTIN, written with book_comicinfo) and BARCODE (book_barcode.code,
+        -- written with the barcode scan); the GTIN groups of GET duplicates are made from it
+        CREATE TABLE IF NOT EXISTS book_gtin (
+            book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            source TEXT NOT NULL,
+            gtin TEXT NOT NULL,
+            PRIMARY KEY (book_id, source)
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS ix_book_gtin_gtin ON book_gtin (gtin, book_id);
+        """;
+
+    /// <summary>
+    /// Creates <c>book_gtin</c> (added in place before the first release) and, on a database made before it existed, fills it from the
+    /// stored ComicInfo GTINs and barcode codes; runs on every open, so it must stay idempotent
+    /// </summary>
+    internal static void AddBookGtin(DbSession session)
+    {
+        using (var exists = session.NewCommand("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'book_gtin'"))
+        {
+            if (exists.ScalarLong() > 0)
+            {
+                return;
+            }
+        }
+        session.InTransaction(s =>
+        {
+            s.Exec(BookGtinSql);
+            var rows = new List<(string BookId, string Source, string Code)>();
+            using (var read = s.NewCommand($"""
+                SELECT book_id, '{IsbnSources.ComicInfo}', gtin FROM book_comicinfo WHERE gtin IS NOT NULL AND gtin <> ''
+                UNION ALL
+                SELECT book_id, '{IsbnSources.Barcode}', code FROM book_barcode WHERE code IS NOT NULL AND code <> ''
+                """))
+            {
+                using var reader = read.ExecuteReader();
+                while (reader.Read())
+                {
+                    rows.Add((reader.GetString(0), reader.GetString(1), reader.GetString(2)));
+                }
+            }
+            foreach (var (bookId, source, code) in rows)
+            {
+                Writes.SetGtin(s, bookId, source, code);
+            }
+            return true;
+        });
+    }
+
+    /// <summary>
+    /// Pre-release databases made <c>duplicate_choice</c> when its reasons were only FILE and ISBN: the table is made again with the
+    /// GTIN reason allowed, keeping the choices (idempotent: nothing happens once the check allows GTIN)
+    /// </summary>
+    private static void WidenDuplicateChoiceReasons(DbSession session)
+    {
+        using (var sql = session.NewCommand("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'duplicate_choice'"))
+        {
+            if (sql.ScalarString() is not { } create || create.Contains("'GTIN'", StringComparison.Ordinal))
+            {
+                return;
+            }
+        }
+        session.InTransaction(s =>
+        {
+            s.Exec("""
+                ALTER TABLE duplicate_choice RENAME TO duplicate_choice_old;
+                DROP INDEX IF EXISTS ix_duplicate_choice_kept;
+                """);
+            s.Exec(DuplicateChoiceSql);
+            s.Exec("""
+                INSERT INTO duplicate_choice (reason, key, kept_book_id, chosen_by, chosen_date)
+                SELECT reason, key, kept_book_id, chosen_by, chosen_date FROM duplicate_choice_old;
+                DROP TABLE duplicate_choice_old;
+                """);
+            return true;
+        });
+    }
 
     /// <summary>
     /// The OCR search of imprint pages (added in place before the first release; <see cref="MigrationRunner"/> also runs it on

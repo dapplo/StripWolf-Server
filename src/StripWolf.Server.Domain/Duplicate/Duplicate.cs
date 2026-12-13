@@ -10,7 +10,14 @@ public static class DuplicateReasons
     /// <summary>The books have the same ISBN (from ComicInfo.xml, EPUB metadata, a barcode or an edit) but are different files</summary>
     public const string Isbn = "ISBN";
 
-    public static readonly IReadOnlyList<string> All = [File, Isbn];
+    /// <summary>
+    /// The books have the same barcode number that is not an ISBN (an EAN, UPC or other GTIN, from ComicInfo.xml or a back-cover
+    /// barcode) but are different files. Codes shared by every issue of a periodical (ISSN, press codes, US comic UPCs without the
+    /// issue add-on) never group.
+    /// </summary>
+    public const string Gtin = "GTIN";
+
+    public static readonly IReadOnlyList<string> All = [File, Isbn, Gtin];
 }
 
 /// <summary>
@@ -18,7 +25,10 @@ public static class DuplicateReasons
 /// can see
 /// </summary>
 /// <param name="Reason">One of <see cref="DuplicateReasons"/></param>
-/// <param name="Key">The file hash (<c>FILE</c>) or the ISBN (<c>ISBN</c>) the books share</param>
+/// <param name="Key">
+/// The file hash (<c>FILE</c>), the ISBN (<c>ISBN</c>) or the barcode number (<c>GTIN</c>: EAN-13 or EAN-8 digits, with an add-on as
+/// <c>main+addon</c>) the books share
+/// </param>
 /// <param name="Books">The books, at least two, ordered by library, series and number</param>
 /// <param name="KeptBookId">
 /// The copy an admin chose to keep (<c>PUT duplicates/choice</c>), null while undecided or when the chosen book is no longer one of
@@ -47,6 +57,10 @@ public sealed record DuplicateChoice(string Reason, string Key, string KeptBookI
 /// <param name="Completed">The caller has read the book</param>
 /// <param name="Writable">The server may delete the file: it lies in its library's write folder, or the library is writable</param>
 /// <param name="Converted">The server stored a CBZ made from this book in its library's write folder (<c>convertToCbz</c>); deleting the book deletes that CBZ too</param>
+/// <param name="GtinSource">
+/// In a <c>GTIN</c> group: where this book's barcode number came from, <c>COMICINFO</c> (the ComicInfo.xml GTIN) or <c>BARCODE</c>
+/// (read from the back cover); null in other groups
+/// </param>
 public sealed record DuplicateBook(
     string Id,
     string SeriesId,
@@ -64,4 +78,5 @@ public sealed record DuplicateBook(
     int? ReadPage,
     bool Completed,
     bool Writable = false,
-    bool Converted = false);
+    bool Converted = false,
+    string? GtinSource = null);

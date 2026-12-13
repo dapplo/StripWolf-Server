@@ -61,6 +61,26 @@ public sealed class DatabaseTests
             await libraries.UpdateAsync(libraryId, new() { ImportOcrIsbn = true }, Ct);
             Assert.True((await libraries.GetAsync(libraryId, LibraryAccess.All, Ct))!.ImportOcrIsbn);
             Assert.Empty(await new StripWolf.Server.Persistence.Repositories.OcrRepository(fifth).ListPendingAsync(libraryId, 1, Ct));
+
+            // ... and one from before the barcode-number duplicates: book_gtin is made, duplicate_choice allows the GTIN reason
+            await fifth.WriteAsync(session => session.Exec("""
+                DROP TABLE book_gtin;
+                DROP TABLE duplicate_choice;
+                CREATE TABLE duplicate_choice (
+                    reason TEXT NOT NULL CHECK (reason IN ('FILE', 'ISBN')),
+                    key TEXT NOT NULL,
+                    kept_book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+                    chosen_by TEXT NULL REFERENCES "user" (id) ON DELETE SET NULL,
+                    chosen_date TEXT NOT NULL,
+                    PRIMARY KEY (reason, key)
+                ) WITHOUT ROWID;
+                CREATE INDEX ix_duplicate_choice_kept ON duplicate_choice (kept_book_id);
+                """), Ct);
+            await fifth.DisposeAsync();
+            await using var sixth = await Database.OpenAsync(new DatabaseOptions { DataPath = folder }, Ct);
+            Assert.Contains("'GTIN'", await sixth.ReadAsync(s => s.Command("SELECT sql FROM sqlite_master WHERE name = 'duplicate_choice'").ScalarString(), Ct));
+            Assert.Equal(1L, await sixth.ReadAsync(s => s.Command("SELECT COUNT(*) FROM sqlite_master WHERE name = 'ix_duplicate_choice_kept'").ScalarLong(), Ct));
+            Assert.Equal(0L, await sixth.ReadAsync(s => s.Command("SELECT COUNT(*) FROM book_gtin").ScalarLong(), Ct));
         }
         finally
         {
