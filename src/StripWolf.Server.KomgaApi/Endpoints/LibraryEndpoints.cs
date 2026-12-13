@@ -1,4 +1,4 @@
-using StripWolf.Server.Domain.Naming;
+using StripWolf.Formats.Naming;
 
 namespace StripWolf.Server.KomgaApi.Endpoints;
 

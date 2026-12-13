@@ -1,6 +1,5 @@
-using StripWolf.Server.Domain.Artwork;
 
-namespace StripWolf.Server.Domain.Naming;
+namespace StripWolf.Formats.Naming;
 
 /// <summary>
 /// Picks a series' title when its files carry none: the folder's name made readable, or, when the books' file names spell that

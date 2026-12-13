@@ -15,6 +15,12 @@ dependencies, Native AOT and trimming safe. Every parser treats its input as unt
   their first bytes without decoding them; `PageMediaTypes` maps extensions and file signatures to media types.
 - `StripWolf.Formats.Epub`: `EpubReader` tells a picture-book EPUB (each spine document one image) from a text book, lists its
   page images in spine order and reads the package metadata (`EpubReader.ToComicInfo`). No HTML engine, nothing rendered.
+- `StripWolf.Formats.Naming`: names of comics without (or with an incomplete) ComicInfo.xml. `BookNameParser.Parse` reads series,
+  number (with a value to sort by), title, publisher and year from a file name; `SeriesNameChooser.Choose` picks the nicest series
+  title from a folder name and its books' names; `NamingRules` holds the number words ("Band", "Tome", "Vol.", "Deel") and spellings
+  (`ue` for `ü`) of German, English, French and Dutch, all together by default. `UnicodeComposition` composes names typed on macOS
+  (NFD) also where `string.Normalize` does nothing (invariant globalization). Details:
+  [file-names.md](https://github.com/dapplo/StripWolf-Server/blob/main/docs/file-names.md).
 
 Versioning: semantic versioning of the public API; a change in what the parsers return for the same file is at least a minor
 version.

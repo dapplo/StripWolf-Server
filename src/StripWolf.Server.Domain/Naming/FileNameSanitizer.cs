@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using StripWolf.Formats.Naming;
 using StripWolf.Server.Domain.Formats;
 
 namespace StripWolf.Server.Domain.Naming;

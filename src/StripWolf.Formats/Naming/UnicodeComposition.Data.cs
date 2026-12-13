@@ -3,9 +3,9 @@
 // Python's unicodedata (Unicode 15.1.0): every pair whose NFC is a single character in U+00C0-U+024F, U+0370-U+052F, U+1E00-U+1FFF.
 // The server runs with invariant globalization, where string.Normalize does nothing, so FileNameSanitizer composes these itself.
 // </auto-generated>
-namespace StripWolf.Server.Domain.Naming;
+namespace StripWolf.Formats.Naming;
 
-internal static partial class UnicodeComposition
+public static partial class UnicodeComposition
 {
     /// <summary>Triples: base, combining mark, composed character</summary>
     private const string Pairs =

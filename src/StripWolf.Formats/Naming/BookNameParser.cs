@@ -1,10 +1,8 @@
-using StripWolf.Formats.Metadata;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
-using StripWolf.Server.Domain.Artwork;
 
-namespace StripWolf.Server.Domain.Naming;
+namespace StripWolf.Formats.Naming;
 
 /// <summary>What a book's file name says about it</summary>
 /// <param name="Series">The series name before the number, null when the name has no number or nothing before it</param>

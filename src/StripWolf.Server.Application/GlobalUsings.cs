@@ -12,6 +12,7 @@ global using StripWolf.Server.Domain.Formats;
 global using StripWolf.Server.Domain.Lookup;
 global using StripWolf.Server.Domain.Metadata;
 global using StripWolf.Server.Domain.Naming;
+global using StripWolf.Formats.Naming;
 global using StripWolf.Server.Domain.Search;
 global using Microsoft.Extensions.Hosting;
 global using Microsoft.Extensions.Logging;

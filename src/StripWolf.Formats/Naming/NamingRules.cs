@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace StripWolf.Server.Domain.Naming;
+namespace StripWolf.Formats.Naming;
 
 /// <summary>
 /// The languages a library's file names can be written in. A library lists some of them, or none for "fits most" (all rules

@@ -1,8 +1,11 @@
 # Names from file names
 
 Many comics have no `ComicInfo.xml`, and their file names were written by different people in different styles. The scanner reads
-series, number, title, publisher and year from the names (`src/StripWolf.Server.Domain/Naming`), so such a folder still shows as one
+series, number, title, publisher and year from the names (`src/StripWolf.Formats/Naming`), so such a folder still shows as one
 cleanly named series in reading order. ComicInfo values always win; so do fields typed in and locked.
+
+The parser is part of the NuGet package `Dapplo.StripWolf.Formats` ([packages.md](packages.md)), so the StripWolf app names the
+comics it imports from local files the same way. A change in what it reads from a name is at least a minor package version.
 
 ## Book names: `BookNameParser`
 
