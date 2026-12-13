@@ -17,6 +17,8 @@ version.
 
 ## Rules for a package project
 
+- The package metadata (authors, license, the StripWolf wolf icon `build/package-icon.png`, which is the app's logo, and the repository link) is shared
+  in `Directory.Build.props`; a package project only sets `IsPackable`, its `PackageId` and its description.
 - No package or project references: the package must install into the AOT desktop app, the trimmed Android and iOS apps and the
   AOT server without pulling anything in. `ArchitectureTests` check the references.
 - `IsAotCompatible` and `IsTrimmable` are on; a trim or AOT warning is a build error, like everywhere in this repository.

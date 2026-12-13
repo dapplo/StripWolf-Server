@@ -15,6 +15,7 @@
     <Authors>Dapplo</Authors>
     <Copyright>Copyright (C) 2026 Dapplo - Robin Krom</Copyright>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <PackageIcon>icon.png</PackageIcon>
     <PackageProjectUrl>https://github.com/dapplo/StripWolf-Server</PackageProjectUrl>
     <RepositoryUrl>https://github.com/dapplo/StripWolf-Server</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
@@ -24,6 +25,7 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(IsPackable)' == 'true'">
     <None Include="$(MSBuildThisFileDirectory)LICENSE" Pack="true" PackagePath="/" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)build/package-icon.png" Pack="true" PackagePath="/icon.png" Visible="false" />
   </ItemGroup>
   <ItemGroup Condition="'$(BuildDate)' != ''">
     <AssemblyMetadata Include="BuildDate" Value="$(BuildDate)" />
