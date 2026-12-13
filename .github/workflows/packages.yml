@@ -7,7 +7,8 @@ name: NuGet packages
 #
 # Publishing uses nuget.org trusted publishing: no stored API key. GitHub's OIDC token is exchanged for a short-lived key by
 # NuGet/login, for the nuget.org account in the NUGET_USER secret, which needs a trusted publishing policy for this repository
-# and this workflow file (docs/packages.md).
+# and this workflow file (docs/packages.md). A classic nuget.org API key in the NUGET_API_KEY secret is the fallback and, when
+# present, is used instead.
 
 on:
   push:
@@ -19,7 +20,13 @@ on:
       - "Directory.Packages.props"
       - "LICENSE"
       - ".github/workflows/packages.yml"
+  # Run workflow with a version publishes that version from the chosen branch (for a retry without moving the tag)
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Contracts version to publish, e.g. 1.0.0 (empty: only pack)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -34,6 +41,8 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    env:
+      NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -43,11 +52,13 @@ jobs:
       # packages get a throw-away version and are not published.
       - id: package
         shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/contracts-v* ]]; then
-            version="${GITHUB_REF_NAME#contracts-v}"
+          if [[ "$GITHUB_REF" == refs/tags/contracts-v* || -n "$INPUT_VERSION" ]]; then
+            version="${INPUT_VERSION:-${GITHUB_REF_NAME#contracts-v}}"
             if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-              echo "::error::Tag $GITHUB_REF_NAME does not end in a version like 1.2.0 or 1.2.0-beta.1"
+              echo "::error::$version is not a version like 1.2.0 or 1.2.0-beta.1"
               exit 1
             fi
             echo "publish=true" >> "$GITHUB_OUTPUT"
@@ -66,10 +77,13 @@ jobs:
         with:
           name: packages
           path: out/*
-      - if: steps.package.outputs.publish == 'true'
+      # Trusted publishing (NUGET_USER) unless the repository has a classic API key in the NUGET_API_KEY secret, which then wins
+      - if: steps.package.outputs.publish == 'true' && env.NUGET_API_KEY == ''
         id: login
         uses: NuGet/login@v1
         with:
           user: ${{ secrets.NUGET_USER }}
       - if: steps.package.outputs.publish == 'true'
-        run: dotnet nuget push "out/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+        env:
+          NUGET_LOGIN_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "out/*.nupkg" --api-key "${NUGET_API_KEY:-$NUGET_LOGIN_KEY}" --source https://api.nuget.org/v3/index.json --skip-duplicate

@@ -49,3 +49,11 @@ token is exchanged for a short-lived API key, so no API key is stored anywhere.
    not the e-mail address).
 
 The first push of a new package ID creates it on nuget.org under that account.
+
+If the login fails with "No matching trust policy owned by user ... was found", `NUGET_USER` is not the user who created the
+policy, or the policy's owner, repository or workflow file do not match. As a fallback, create a classic API key on nuget.org
+(scope "Push new packages and package versions", glob pattern `Dapplo.StripWolf.*`) and store it as the Actions secret
+`NUGET_API_KEY`: when that secret exists the workflow uses it and skips trusted publishing.
+
+To retry a failed publish without moving the tag, run the `NuGet packages` workflow by hand (Run workflow) on `main` with the
+version to publish, e.g. `1.0.0`.
