@@ -1,4 +1,4 @@
-using StripWolf.Server.Domain.Sorting;
+using StripWolf.Formats.Sorting;
 
 namespace StripWolf.Server.Domain.Artwork;
 

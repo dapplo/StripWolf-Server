@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 
-namespace StripWolf.Server.Files.Images;
+namespace StripWolf.Formats.Images;
 
 /// <summary>The outcome of <see cref="ImageHeaders.Read"/></summary>
 public enum ImageHeaderStatus
@@ -35,7 +35,7 @@ public readonly record struct ImageHeader(ImageHeaderStatus Status, string? Medi
 
     internal static ImageHeader More(string mediaType, long resume) => new(ImageHeaderStatus.NeedMoreData, mediaType, 0, 0, resume);
 
-    internal static ImageHeader Invalid(string? mediaType) => new(ImageHeaderStatus.Invalid, mediaType, 0, 0, 0);
+    public static ImageHeader Invalid(string? mediaType) => new(ImageHeaderStatus.Invalid, mediaType, 0, 0, 0);
 
     internal static readonly ImageHeader Unsupported = new(ImageHeaderStatus.Unsupported, null, 0, 0, 0);
 }

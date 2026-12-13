@@ -1,3 +1,4 @@
+using StripWolf.Formats.Metadata;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;

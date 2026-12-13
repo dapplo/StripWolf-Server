@@ -10,5 +10,6 @@ global using StripWolf.Server.Domain.Lookup;
 global using StripWolf.Server.Domain.Metadata;
 global using StripWolf.Server.Domain.Naming;
 global using StripWolf.Server.Domain.Search;
-global using StripWolf.Server.Domain.Sorting;
+global using StripWolf.Formats.Sorting;
 global using StripWolf.Server.Ocr;
+global using StripWolf.Formats.Metadata;

@@ -23,3 +23,4 @@ global using StripWolf.Server.Application.Reading;
 global using StripWolf.Server.Application.Scanning;
 global using StripWolf.Server.Application.Security;
 global using StripWolf.Server.Application.Uploads;
+global using StripWolf.Formats.Metadata;

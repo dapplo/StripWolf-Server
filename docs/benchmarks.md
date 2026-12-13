@@ -84,7 +84,7 @@ Before this work a first scan of the same library took 176 s (164 s in the repet
 - Books are analysed in parallel (`ScanWorkers`, default: the number of processors, at most 4). Each file is hashed right
   before its analysis, so it is read from disk once instead of in a second pass over the whole library.
 - Page dimensions are read from the first 16 KiB of each image (more only when the header is further back) instead of a
-  64 KiB prefix, from a pooled buffer. Since then the header bytes are parsed by the server itself (`Files/Images/ImageHeaders.cs`:
+  64 KiB prefix, from a pooled buffer. Since then the header bytes are parsed by the server itself (`StripWolf.Formats/Images/ImageHeaders.cs`:
   JPEG, PNG, GIF, WebP, BMP, QOI) without ImageSharp, allocation or exceptions; ImageSharp only sees formats the parser does not
   know and malformed headers. Before, a prefix that ended inside a large Photoshop (APP13), EXIF or ICC segment made ImageSharp
   throw once or twice per page before the analysis read more. First-chance exceptions during a scan: 0 for healthy files (the

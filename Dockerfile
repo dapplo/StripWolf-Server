@@ -8,6 +8,7 @@ WORKDIR /src
 
 # Restore first so the package layer stays cached as long as no project file changes
 COPY global.json Directory.Build.props Directory.Packages.props sixlabors.lic ./
+COPY src/StripWolf.Formats/StripWolf.Formats.csproj src/StripWolf.Formats/
 COPY src/StripWolf.Server.Domain/StripWolf.Server.Domain.csproj src/StripWolf.Server.Domain/
 COPY src/StripWolf.Server.Application/StripWolf.Server.Application.csproj src/StripWolf.Server.Application/
 COPY src/StripWolf.Server.Contracts/StripWolf.Server.Contracts.csproj src/StripWolf.Server.Contracts/

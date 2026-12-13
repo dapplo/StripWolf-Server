@@ -1,3 +1,4 @@
+using StripWolf.Formats.Metadata;
 using System.Text.Json.Serialization;
 
 namespace StripWolf.Server.Domain.Lookup;

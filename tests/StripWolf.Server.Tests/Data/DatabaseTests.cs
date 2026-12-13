@@ -156,7 +156,7 @@ public sealed class DatabaseTests
     public void Natural_order_sorts_numbers_by_value()
     {
         string[] names = ["Vol 10", "Vol 2", "vol 1", "Vol 1.5", "Annual"];
-        var sorted = names.Order(NaturalComparer.Instance).ToArray();
+        var sorted = names.Order(StripWolf.Server.Persistence.NaturalComparer.Instance).ToArray();
         Assert.Equal(["Annual", "vol 1", "Vol 1.5", "Vol 2", "Vol 10"], sorted);
     }
 

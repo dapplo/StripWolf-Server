@@ -10,9 +10,10 @@ publish under it). The assemblies and namespaces keep their names without the pr
 | Package | Project | Tag | What it holds |
 |---|---|---|---|
 | `Dapplo.StripWolf.Server.Contracts` | `src/StripWolf.Server.Contracts` | `contracts-v<version>` | The wire DTOs of the StripWolf API (`/api/stripwolf/v1`, [stripwolf-api.md](stripwolf-api.md)) and their source-generated `JsonSerializerContext`s |
+| `Dapplo.StripWolf.Formats` | `src/StripWolf.Formats` | `formats-v<version>` | The comic file formats: ComicInfo.xml ([comicinfo.md](comicinfo.md)) and ACBF ([acbf.md](acbf.md)) reading and writing, natural page order, image types and sizes from file headers |
 
-More packages (the file formats: ComicInfo.xml, ACBF, page order, image headers, the EPUB image check) will follow the same
-pattern with their own tags.
+The EPUB image check (is an EPUB a picture book, and which image is each page) is planned for a later `Dapplo.StripWolf.Formats`
+version.
 
 ## Rules for a package project
 
@@ -25,6 +26,9 @@ pattern with their own tags.
   one, or changing a field's meaning, is a major version (and a breaking change of the StripWolf API, which needs a reason). A
   fix that changes no JSON is a patch version. Readers ignore unknown JSON properties, so an app on an older package keeps
   working against a newer server.
+- For `Dapplo.StripWolf.Formats` the same rules apply to its public C# API. A change in what the parsers return for the same
+  file (another page order, another ComicInfo value) is at least a minor version and named in the release notes, because the
+  app and the server must agree on it (page numbers in read progress and thumbnails depend on the page order).
 - The app only needs a newer package when it starts to use something new; Dependabot in the app offers the update.
 
 ## Releasing

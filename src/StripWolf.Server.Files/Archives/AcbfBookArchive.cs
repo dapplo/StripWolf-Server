@@ -3,7 +3,7 @@ using System.Xml;
 using StripWolf.Server.Application.ComicFiles;
 using StripWolf.Server.Files.Formats;
 using StripWolf.Server.Domain.Metadata;
-using StripWolf.Server.Files.Metadata;
+using StripWolf.Formats.Metadata;
 
 namespace StripWolf.Server.Files.Archives;
 

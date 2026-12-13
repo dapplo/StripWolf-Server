@@ -13,6 +13,10 @@ public class ArchitectureTests
     private const string Contracts = "StripWolf.Server.Contracts";
     private const string Web = "StripWolf.Server.Web";
 
+    // The comic file formats shared with the StripWolf app (NuGet package Dapplo.StripWolf.Formats): a dependency-free kernel that
+    // every server layer may use; left out of OursIn so the rules below are about the hexagon itself
+    private const string Formats = "StripWolf.Formats";
+
     // Everything this repository builds, apart from the host (the composition root) and the dev-only Aspire projects
     private static readonly string[] Ours =
     [
@@ -22,12 +26,22 @@ public class ArchitectureTests
     ];
 
     [Fact]
-    public void Domain_depends_only_on_the_bcl() =>
-        Assert.Empty(NonBcl(Domain));
+    public void Domain_depends_only_on_the_bcl_and_the_formats() =>
+        Assert.Equal([Formats], NonBcl(Domain));
+
+    [Fact]
+    public void Formats_depend_on_nothing() =>
+        Assert.Empty(NonBcl(Formats));
+
+    [Theory]
+    [InlineData(Contracts)]
+    [InlineData("StripWolf.Server.Client")]
+    public void The_wire_contracts_and_the_browser_client_do_not_use_the_formats(string assembly) =>
+        Assert.DoesNotContain(Formats, Load(assembly).GetReferencedAssemblies().Select(a => a.Name));
 
     [Fact]
     public void Application_depends_only_on_the_domain_and_the_bcl() =>
-        Assert.Equal([Domain], NonBcl(Application).Where(name => name != "System.IO.Hashing"));
+        Assert.Equal([Domain], NonBcl(Application).Where(name => name != "System.IO.Hashing" && name != Formats));
 
     [Fact]
     public void Contracts_depend_on_nothing() =>
@@ -59,6 +73,7 @@ public class ArchitectureTests
         Assert.Equal([Contracts], OursIn("StripWolf.Server.Client"));
 
     [Theory]
+    [InlineData(Formats)]
     [InlineData(Domain)]
     [InlineData(Application)]
     public void Core_uses_no_web_or_database_framework(string assembly) =>

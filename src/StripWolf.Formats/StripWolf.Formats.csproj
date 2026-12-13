@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The comic file formats shared by the server and the StripWolf app, published as the NuGet package Dapplo.StripWolf.Formats
+    (docs/packages.md): ComicInfo.xml and ACBF read and write, page order, image types and sizes from file headers. Pure .NET
+    without package or project references, AOT and trimming safe, so it works on the AOT server, the AOT desktop app and the
+    trimmed Android and iOS apps. Everything is input-bounded: these parsers see untrusted files.
+  -->
+
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsTrimmable>true</IsTrimmable>
+    <IsPackable>true</IsPackable>
+    <PackageId>Dapplo.StripWolf.Formats</PackageId>
+    <Description>Comic file formats of StripWolf: ComicInfo.xml and ACBF reading and writing, natural page order, image type and size from file headers. No dependencies, AOT and trimming safe.</Description>
+    <PackageTags>stripwolf;comics;comicinfo;acbf;cbz</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- The XML docs go into the package for IntelliSense; not every member and parameter has its own comment (CS1591, CS1573) -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="StripWolf.Server.Tests" />
+    <None Include="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+</Project>

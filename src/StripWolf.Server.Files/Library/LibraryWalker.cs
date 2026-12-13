@@ -1,6 +1,6 @@
 using StripWolf.Server.Application.ComicFiles;
 using StripWolf.Server.Files.Formats;
-using StripWolf.Server.Domain.Sorting;
+using StripWolf.Formats.Sorting;
 
 namespace StripWolf.Server.Files.Library;
 

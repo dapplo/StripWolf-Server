@@ -1,11 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- The domain: the comic catalogue's model (books, series, libraries, users, lists, search conditions) and its rules. Depends on
-       nothing but the BCL (docs/architecture.md, ArchitectureTests). -->
+       nothing but the BCL and StripWolf.Formats, the dependency-free comic file formats shared with the StripWolf app
+       (docs/architecture.md, ArchitectureTests). -->
 
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StripWolf.Formats\StripWolf.Formats.csproj" />
+  </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="StripWolf.Server.Tests" />

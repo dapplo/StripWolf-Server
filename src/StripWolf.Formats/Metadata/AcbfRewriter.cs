@@ -1,7 +1,7 @@
 using System.Text;
 using System.Xml;
 
-namespace StripWolf.Server.Files.Metadata;
+namespace StripWolf.Formats.Metadata;
 
 /// <summary>
 /// Copies an ACBF document with its image hrefs changed: for a CBZ made from a book whose pages get new names (<c>0001.jpg</c> ...),

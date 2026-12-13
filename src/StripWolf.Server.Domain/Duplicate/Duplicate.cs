@@ -1,3 +1,4 @@
+using StripWolf.Formats.Metadata;
 namespace StripWolf.Server.Domain;
 
 /// <summary>Why books form a duplicate group (<see cref="DuplicateGroup.Reason"/>, the <c>reason</c> filter)</summary>
