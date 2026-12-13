@@ -13,7 +13,7 @@
     <IsTrimmable>true</IsTrimmable>
     <IsPackable>true</IsPackable>
     <!-- The package version: raise it in every pull request that changes the package; main publishes it (docs/packages.md). 1.1.1: ComicInfoWriter keeps PageProgressionDirection and the page Key -->
-    <Version>1.1.2</Version>
+    <Version>1.1.3</Version>
     <PackageId>Dapplo.StripWolf.Formats</PackageId>
     <Description>Comic file formats of StripWolf: ComicInfo.xml and ACBF (with panel frames) reading and writing, natural page order, image type and size from file headers, EPUB picture-book detection and metadata. No dependencies, AOT and trimming safe.</Description>
     <PackageTags>stripwolf;comics;comicinfo;acbf;cbz;epub</PackageTags>
