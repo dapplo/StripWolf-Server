@@ -9,6 +9,8 @@ public class ReturnPathTests
     [InlineData("series/0ABC123", "series/0ABC123")]
     [InlineData("books/0X1/read?page=3#top", "books/0X1/read?page=3#top")]
     [InlineData("search?q=Kuifje%20de%20Kraaien&sort=title,asc", "search?q=Kuifje%20de%20Kraaien&sort=title,asc")]
+    [InlineData("search?q=Asterix:%20deel(1)!&by=a@b", "search?q=Asterix:%20deel(1)!&by=a@b")]
+    [InlineData("series/1:2", "series/1:2")]
     [InlineData(null, "")]
     [InlineData("", "")]
     [InlineData("login", "")]
@@ -24,7 +26,7 @@ public class ReturnPathTests
     [InlineData("javascript:alert(1)", "")]
     [InlineData("JavaScript:alert(1)", "")]
     [InlineData("data:text/html,x", "")]
-    [InlineData("user@evil.example", "")]
+    [InlineData("user:pw@evil.example", "")]
     [InlineData("../../etc", "")]
     [InlineData("séries", "")]
     public void Only_relative_paths_of_the_app_are_kept(string? input, string expected) =>
