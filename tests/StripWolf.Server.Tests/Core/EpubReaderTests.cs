@@ -89,6 +89,22 @@ public class EpubReaderTests
     }
 
     [Fact]
+    public void Metadata_written_without_whitespace_keeps_every_element()
+    {
+        // Minified package documents put each element right after the previous end tag; none of them may be skipped
+        var opf = "<?xml version=\"1.0\"?><package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"id\">"
+            + "<metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:identifier id=\"id\">x</dc:identifier><dc:title>Packed</dc:title>"
+            + "<dc:language>nl</dc:language><dc:publisher>Tight Press</dc:publisher>"
+            + "<meta property=\"belongs-to-collection\" id=\"c\">Packed Saga</meta><meta refines=\"#c\" property=\"group-position\">3</meta>"
+            + "<dc:date>2020-01-02</dc:date></metadata>"
+            + "<manifest><item id=\"p\" href=\"p.jpg\" media-type=\"image/jpeg\"/></manifest><spine><itemref idref=\"p\"/></spine></package>";
+        var metadata = Read(Package(opf, ("OEBPS/p.jpg", CoreTestFiles.Jpeg(10, 10)))).Metadata;
+
+        Assert.Equal(("Packed", "nl", "Tight Press", "2020-01-02"), (metadata.Title, metadata.Language, metadata.Publisher, metadata.Date));
+        Assert.Equal(("Packed Saga", "3"), (metadata.Series, metadata.SeriesIndex));
+    }
+
+    [Fact]
     public void A_broken_container_is_an_epub_error()
     {
         Assert.Throws<EpubException>(() => Read(TestEpub.Zip([("OEBPS/content.opf", "<package/>"u8.ToArray())])));
