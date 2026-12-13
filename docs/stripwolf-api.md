@@ -371,21 +371,28 @@ GET /api/stripwolf/v1/duplicates?reason=FILE&library_id=0SFXV8STHA79N&page=0&siz
 
 - `reason` `FILE`: identical files, the same XXH128 file hash (`key`), across libraries; books of libraries with "Hash files" off
   (Komga's `hashFiles`) have no hash and are not compared. `ISBN`: the same ISBN-13 (`key`) among books whose files are not all
-  identical (a group of identical files with one ISBN is only listed as `FILE`). A book can be in one group of each reason.
-- Query: `reason` (`FILE` or `ISBN`; anything else is 400), `library_id` (groups with at least one book in that library; the group
+  identical (a group of identical files with one ISBN is only listed as `FILE`). `GTIN`: the same barcode number that is not an
+  ISBN (an EAN, UPC or EAN-8, from the ComicInfo.xml `GTIN` or read from the back cover, `importBarcodeIsbn`) among books whose
+  files are not all identical. `key` is the number as EAN-13 (UPC-A with a leading 0) or EAN-8 digits, or `main+addon` when a
+  ComicInfo GTIN carries a 2- or 5-digit add-on. Codes that name a periodical rather than one issue never group (ISSN `977`, German
+  press codes `414`/`419`/`434`/`439`, North American UPCs `0`/`1`, the series code of a US comic, unless written with the issue
+  add-on), nor do ISBNs (`978`/`979`, the `ISBN` groups), in-store codes (`2`) and coupons (`98`, `99`). A book can be in one group
+  of each reason.
+- Query: `reason` (`FILE`, `ISBN` or `GTIN`; anything else is 400), `library_id` (groups with at least one book in that library; the group
   still lists its visible books in other libraries), `decided` (`true`: groups with a kept copy, `false`: undecided ones; anything
   else is 400), `page`, `size`, `unpaged` as in Komga. The result is a Komga page (Spring's `Page`
-  shape), ordered by reason (`FILE` first), then the smallest series sort title of the group, then the key.
+  shape), ordered by reason (`FILE`, then `ISBN`, then `GTIN`), then the smallest series sort title of the group, then the key.
 - `books`: ordered by library name, series and number. `path`: relative to the library root. `format`: `CBZ`, `CBR`, `CB7`,
   `CBT`, `PDF`, `EPUB`. `pagesCount` `0` for books not analyzed. `readPage`/`completed`: the caller's own read progress (`null`/`false`
-  when unread). `isbnSource` as in `BookMetadataDto` (`null` without an ISBN).
+  when unread). `isbnSource` as in `BookMetadataDto` (`null` without an ISBN). `gtinSource` (`GTIN` groups only, else `null`):
+  where the book's number came from, `COMICINFO` or `BARCODE` (`COMICINFO` when both).
   `writable`: the book's library is writable. `converted`: a CBZ the server made by a conversion (`convertToCbz`); its source is
   superseded and never a member.
 - `keptBookId`: the copy an admin keeps (`PUT duplicates/choice`), `null` while undecided or when that book is no longer one of the
-  group's books (deleted, moved out, its hash or ISBN changed).
+  group's books (deleted, moved out, its hash, ISBN or GTIN changed).
 - Not in any group: books in the trash, ignored files, originals hidden by a replacement. Books that only share some pages (an issue
   and the collection that contains it) are not found: page hashes are not computed.
-- Cost: the candidate keys come from partial indexes on `book.file_hash` and `book_metadata.isbn` (keys that occur more than once);
+- Cost: the candidate keys come from indexes on `book.file_hash`, `book_metadata.isbn` and `book_gtin.gtin` (keys that occur more than once);
   only their books are checked against the caller's access, so the query grows with the number of duplicates, not the collection.
 
 ### PUT duplicates/choice, DELETE duplicates/choice

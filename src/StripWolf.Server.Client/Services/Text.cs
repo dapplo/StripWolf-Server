@@ -962,10 +962,18 @@ public static class Text
 
     // duplicates (administration)
     public const string Duplicates = "Duplicates";
-    public const string DuplicatesIntro = "Books that are the same comic: identical files (the same file hash), or different files with the same ISBN (for example a CBZ and a PDF of one album, or a copy in two libraries). Pick the copy you keep in each group, then download the list of the other copies to clean them up.";
+    public const string DuplicatesIntro = "Books that are the same comic: identical files (the same file hash), or different files with the same ISBN or the same other barcode number (EAN or UPC, for example a CBZ and a PDF of one album, or a copy in two libraries). Pick the copy you keep in each group, then download the list of the other copies to clean them up.";
     public const string DuplicatesWhatHappens = "What the server does with duplicates: nothing by itself. Every copy stays in its series and in the apps, and your choice of the copy to keep is only remembered for the cleanup list. A CBZ the server converted from a PDF, EPUB or solid archive replaces its source and is never listed here; the source file stays where it is.";
-    public static string DuplicateWhy(string reason, string key, IEnumerable<string?> isbnSources)
+    public static string DuplicateWhy(string reason, string key, IEnumerable<string?> isbnSources, IEnumerable<string?>? gtinSources = null)
     {
+        if (reason == "GTIN")
+        {
+            var sources = (gtinSources ?? []).ToList();
+            var from = sources.Contains("BARCODE") && sources.Contains("COMICINFO") ? "from ComicInfo.xml and back-cover barcodes"
+                : sources.Contains("BARCODE") ? "read from the back-cover barcodes" : "from ComicInfo.xml";
+            return $"Why: the books carry the same barcode number {GtinDisplay(key)} ({from}). It is not an ISBN but a shop code (EAN or UPC) of one edition, and the files differ: compare pages and quality before you choose."
+                + " Codes that every issue of a magazine or US comic series shares are never grouped; if two different albums ended up here anyway, their publisher reused the code.";
+        }
         if (reason != "ISBN")
         {
             return "Why: the files have the same content hash, so they are byte for byte the same file under another name or in another folder or library. Keeping any one of them loses nothing.";
@@ -999,17 +1007,29 @@ public static class Text
     public const string DuplicatesCleanupCsv = "Download CSV";
     public const string DuplicatesCleanupText = "Download paths (text)";
     public const string DuplicatesCleanupHint = "The copies of decided groups that you do not keep, with their full paths as the server sees them (in Docker: the paths inside the container). Read-only libraries are never changed by the server: delete or move those files yourself, then scan the library.";
-    public const string DuplicatesNone = "No duplicates: every book is a different file and no ISBN appears twice.";
+    public const string DuplicatesNone = "No duplicates: every book is a different file and no ISBN or barcode number appears twice.";
     public const string DuplicatesHashHint = "Identical files are found by their hash; libraries with \"Hash files\" turned off are not compared.";
     public static string DuplicateReasonName(string reason) => reason switch
     {
         "FILE" => "Identical files",
         "ISBN" => "Same ISBN",
+        "GTIN" => "Same barcode",
         _ => reason,
     };
-    public static string DuplicateGroupTitle(string reason, string key, int books) => reason == "ISBN"
-        ? $"ISBN {key} · {N(books)} books"
-        : $"{N(books)} identical files";
+    public static string DuplicateGroupTitle(string reason, string key, int books) => reason switch
+    {
+        "ISBN" => $"ISBN {key} · {N(books)} books",
+        "GTIN" => $"Barcode {GtinDisplay(key)} · {N(books)} books",
+        _ => $"{N(books)} identical files",
+    };
+    /// <summary>A GTIN duplicate key as printed under a barcode: <c>main+addon</c> becomes "main addon"</summary>
+    public static string GtinDisplay(string key) => key.Replace('+', ' ');
+    public static string GtinFromShort(string? source) => source switch
+    {
+        "BARCODE" => "from barcode",
+        "COMICINFO" => "from ComicInfo",
+        _ => "",
+    };
     public const string AllDuplicates = "All";
     public static string DuplicatesCount(long n) => n == 1 ? "1 group" : $"{N(n)} groups";
     public const string ReadState = "Read";

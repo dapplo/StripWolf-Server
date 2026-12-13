@@ -119,8 +119,8 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   syndromes, byte mode).
 - Duplicates and barcode ISBNs (`docs/stripwolf-api.md`, "GET duplicates"; `docs/architecture.md`, "Barcodes"): the admin page
   `/admin/duplicates` (`Pages/Admin/Duplicates.razor`; filters by library (`?library=`) and reason chips; each group with its
-  reason and key, a "Why" sentence (identical bytes, or the same ISBN with different files, warning when a barcode ISBN is
-  involved) and its books with library, series, path, writable/read-only library, "converted CBZ", size, format, pages and read
+  reason and key, a "Why" sentence (identical bytes, the same ISBN with different files, warning when a barcode ISBN is
+  involved, or the same non-ISBN barcode number, saying whether it came from ComicInfo or the back cover) and its books with library, series, path, writable/read-only library, "converted CBZ", size, format, pages and read
   state, linking to book and series; a "Keep" radio per book (`PUT duplicates/choice`), "Undo choice", "Delete the other copies"
   only when every other copy is in a writable library (a confirmation, then `DELETE books/{id}` per copy), the
   "Not decided"/"Decided" chips (`decided=`), the cleanup list download as CSV or text (`GET duplicates/cleanup`, library filter

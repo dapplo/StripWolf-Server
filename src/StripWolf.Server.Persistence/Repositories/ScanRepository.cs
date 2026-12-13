@@ -527,6 +527,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
                 InsertNames(session, "book_team", bookId, input.Teams);
                 InsertNames(session, "book_location", bookId, input.Locations);
             }
+            Writes.SetGtin(session, bookId, IsbnSources.ComicInfo, input?.Gtin);
             Touch(session, bookId, now);
             Writes.IndexBook(session, bookId);
             return true;

@@ -65,7 +65,7 @@
                         <span class="chip tag-ok" data-testid="dup-state">@Text.DuplicateGroupState(others.Count)</span>
                     }
                 </h2>
-                <p class="muted small dup-why" data-testid="dup-why">@Text.DuplicateWhy(group.Reason, group.Key, group.Books.Select(b => b.IsbnSource))</p>
+                <p class="muted small dup-why" data-testid="dup-why">@Text.DuplicateWhy(group.Reason, group.Key, group.Books.Select(b => b.IsbnSource), group.Books.Select(b => b.GtinSource))</p>
                 <div class="table-wrap">
                     <table class="table ignored-table dup-table">
                         <thead>
@@ -103,6 +103,14 @@
                                         @if (Text.IsbnFromShort(book.IsbnSource) is { Length: > 0 } from && group.Reason == DuplicateReasons.Isbn)
                                         {
                                             <span class="muted small"> · ISBN @from</span>
+                                        }
+                                        @if (group.Reason == DuplicateReasons.Gtin && Text.GtinFromShort(book.GtinSource) is { Length: > 0 } gtinFrom)
+                                        {
+                                            <span class="muted small" data-testid="dup-gtin-source"> · @gtinFrom</span>
+                                        }
+                                        @if (book.Isbn.Length > 0 && group.Reason == DuplicateReasons.Gtin)
+                                        {
+                                            <span class="muted small"> · ISBN @book.Isbn</span>
                                         }
                                     </td>
                                     <td class="file-cell">

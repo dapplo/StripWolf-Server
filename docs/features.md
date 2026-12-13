@@ -338,13 +338,13 @@ the file. To clean up:
 1. Pick the copy to **keep** in each group (the "Keep" button of a book). The group then says how many copies are left to clean
    up; "Undo choice" makes it undecided again. The chips "Not decided" and "Decided" filter the groups.
 2. Download the **cleanup list**: the copies you do not keep, as CSV (path, library, path in the library, size, format, reason,
-   hash or ISBN, the kept file, whether the library is writable) or as plain text with one full path per line for a script. The
+   hash, ISBN or barcode number, the kept file, whether the library is writable) or as plain text with one full path per line for a script. The
    paths are the server's: in Docker they are the paths inside the container (for example `/comics/...`), so map them to your
    NAS folders. A book you keep in one group is never on the list because another group kept a different file.
 3. Delete or move those files yourself and scan the library. Read-only libraries are never changed by the server. Only when
    every other copy of a group is in a **writable** library does the page offer "Delete the other copies" (after a confirmation).
 
-If the kept file disappears (deleted, moved, its ISBN changed), the group is undecided again.
+If the kept file disappears (deleted, moved, its ISBN or barcode number changed), the group is undecided again.
 
 ![The Duplicates page: a group of three identical files with one kept and two to clean up, and a same-ISBN group](images/duplicates-keep.png)
 *Duplicates with the copy to keep chosen: each group says why it is a group and which copies are left to clean up.*
@@ -353,6 +353,9 @@ If the kept file disappears (deleted, moved, its ISBN changed), the group is und
   under any name.
 - **Same ISBN**: books with the same ISBN (from ComicInfo, a barcode or edited by hand) whose files are not all identical: the same
   edition scanned twice, or a CBR next to its CBZ.
+- **Same barcode**: books with the same barcode number that is not an ISBN (an EAN or UPC from ComicInfo or read from the back
+  cover), whose files are not all identical; some albums, newspaper and supermarket editions carry only such a code. Codes that
+  every issue of a magazine or a US comic series shares (ISSN, press codes, US UPCs without the issue add-on) are never grouped.
 
 Groups can be filtered by library and by reason. A library card shows how many groups have a book in that library. A converted
 CBZ is never a duplicate: it belongs to its book (stored in the write folder), and the book is labelled "converted CBZ". Komga's page hashes (finding books that share pages, such as an issue and

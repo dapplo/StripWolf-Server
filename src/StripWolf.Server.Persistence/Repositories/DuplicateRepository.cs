@@ -6,11 +6,11 @@ namespace StripWolf.Server.Persistence.Repositories;
 
 /// <summary>
 /// Duplicates (<c>GET /api/stripwolf/v1/duplicates</c>): groups of books the caller can see that are identical files (the same file
-/// hash) or the same comic in different files (the same ISBN). The candidate keys come from the indexes
-/// (<c>ix_book_file_hash</c>, <c>ix_book_metadata_isbn</c>: a hash or ISBN that occurs more than once among the books not in the
-/// trash); only the books of those keys are then checked against the caller's access (libraries, content restrictions, ignored files,
-/// originals hidden by a replacement), so the cost grows with the number of duplicates, not with the library. An ISBN group whose
-/// books are all one identical file is left out (the file group shows them). Admins record which copy of a group they keep
+/// hash) or the same comic in different files (the same ISBN, or the same other barcode number from <c>book_gtin</c>). The candidate
+/// keys come from the indexes (<c>ix_book_file_hash</c>, <c>ix_book_metadata_isbn</c>, <c>ix_book_gtin_gtin</c>: a hash, ISBN or GTIN
+/// that occurs more than once among the books not in the trash); only the books of those keys are then checked against the caller's
+/// access (libraries, content restrictions, ignored files, originals hidden by a replacement), so the cost grows with the number of
+/// duplicates, not with the library. An ISBN or GTIN group whose books are all one identical file is left out (the file group shows them). Admins record which copy of a group they keep
 /// (<c>duplicate_choice</c>); the other copies are listed for cleanup. Nothing is hidden or deleted here.
 /// </summary>
 public sealed class DuplicateRepository(Database database) : IDuplicateRepository
@@ -30,6 +30,12 @@ public sealed class DuplicateRepository(Database database) : IDuplicateRepositor
             WHERE bm.isbn IN (SELECT m.isbn FROM book_metadata m JOIN book x ON x.id = m.book_id
                               WHERE m.isbn <> '' AND x.deleted_date IS NULL GROUP BY m.isbn HAVING COUNT(*) > 1)
               AND {visible}
+            UNION ALL
+            SELECT DISTINCT '{DuplicateReasons.Gtin}', bg.gtin, b.id, b.library_id, CASE WHEN b.file_hash = '' THEN b.id ELSE b.file_hash END
+            FROM book_gtin bg JOIN book b ON b.id = bg.book_id JOIN series_metadata sm ON sm.series_id = b.series_id
+            WHERE bg.gtin IN (SELECT g.gtin FROM book_gtin g JOIN book x ON x.id = g.book_id
+                              WHERE x.deleted_date IS NULL GROUP BY g.gtin HAVING COUNT(DISTINCT g.book_id) > 1)
+              AND {visible}
             """;
     }
 
@@ -46,7 +52,7 @@ public sealed class DuplicateRepository(Database database) : IDuplicateRepositor
         """;
 
     /// <summary>
-    /// One page of groups, ordered by reason (identical files first) and the series title of their first book. <paramref name="libraryId"/>
+    /// One page of groups, ordered by reason (identical files, then ISBNs, then other barcode numbers) and the series title of their first book. <paramref name="libraryId"/>
     /// keeps the groups with a book in that library (the group still lists its books in other visible libraries);
     /// <paramref name="reason"/> one of <see cref="DuplicateReasons"/>; <paramref name="decided"/> true keeps the groups with a kept
     /// copy, false the undecided ones. Read state is <paramref name="userId"/>'s.
@@ -91,7 +97,7 @@ public sealed class DuplicateRepository(Database database) : IDuplicateRepositor
             }
             var limit = page.Unpaged ? "" : $" LIMIT {page.Size} OFFSET {(long)page.Page * page.Size}";
             var keys = new List<(string Reason, string Key, string? Kept)>();
-            using (var command = session.NewCommand($"{groupsSql} ORDER BY x.reason, x.sort, x.key{limit}"))
+            using (var command = session.NewCommand($"{groupsSql} ORDER BY CASE x.reason WHEN '{DuplicateReasons.File}' THEN 0 WHEN '{DuplicateReasons.Isbn}' THEN 1 ELSE 2 END, x.sort, x.key{limit}"))
             {
                 p.ApplyTo(command);
                 using var reader = command.ExecuteReader();
@@ -201,6 +207,7 @@ public sealed class DuplicateRepository(Database database) : IDuplicateRepositor
         var p = new SqlParams();
         var hashes = p.Add(Db.JsonArray(keys.Where(k => k.Reason == DuplicateReasons.File).Select(k => k.Key).ToList()));
         var isbns = p.Add(Db.JsonArray(keys.Where(k => k.Reason == DuplicateReasons.Isbn).Select(k => k.Key).ToList()));
+        var gtins = p.Add(Db.JsonArray(keys.Where(k => k.Reason == DuplicateReasons.Gtin).Select(k => k.Key).ToList()));
         var user = p.Add(userId);
         var visible = $"b.deleted_date IS NULL AND {AccessSql.Books(access, p)} AND {SupersedeSql.ListedFor(access, p)}";
         const string Columns = """
@@ -215,11 +222,16 @@ public sealed class DuplicateRepository(Database database) : IDuplicateRepositor
             JOIN series_metadata sm ON sm.series_id = b.series_id LEFT JOIN read_progress r ON r.book_id = b.id AND r.user_id = {user}
             """;
         using var command = session.NewCommand($"""
-            SELECT '{DuplicateReasons.File}', b.file_hash, {rel}, {Columns} {from}
+            SELECT '{DuplicateReasons.File}', b.file_hash, {rel}, {Columns}, NULL {from}
             WHERE b.file_hash IN (SELECT value FROM json_each({hashes})) AND {visible}
             UNION ALL
-            SELECT '{DuplicateReasons.Isbn}', bm.isbn, {rel}, {Columns} {from}
+            SELECT '{DuplicateReasons.Isbn}', bm.isbn, {rel}, {Columns}, NULL {from}
             WHERE bm.isbn IN (SELECT value FROM json_each({isbns})) AND {visible}
+            UNION ALL
+            SELECT '{DuplicateReasons.Gtin}', bg.gtin, {rel}, {Columns}, bg.source {from}
+            JOIN (SELECT gtin, book_id, MAX(source) AS source FROM book_gtin WHERE gtin IN (SELECT value FROM json_each({gtins})) GROUP BY gtin, book_id) bg
+                ON bg.book_id = b.id
+            WHERE {visible}
             ORDER BY 1, 2, 19, 20, 21, 4
             """);
         p.ApplyTo(command);
@@ -236,7 +248,7 @@ public sealed class DuplicateRepository(Database database) : IDuplicateRepositor
                 reader.GetString(3), reader.GetString(4), reader.GetString(5), reader.GetString(6), reader.GetString(7), reader.GetString(8),
                 reader.GetString(9), reader.GetString(2), reader.Long(10), IgnoredFileRepository.Format(reader.GetString(11), reader.GetString(12)),
                 reader.Int(13), isbn, isbn.Length == 0 ? null : reader.StrOrNull(15) is { Length: > 0 } source ? source : null,
-                reader.IntOrNull(16), reader.Bool(17), reader.Bool(21), reader.Bool(22)));
+                reader.IntOrNull(16), reader.Bool(17), reader.Bool(21), reader.Bool(22), reader.StrOrNull(23)));
         }
         return result;
     }

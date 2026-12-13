@@ -186,6 +186,55 @@ public class BarcodeServerTests
     }
 
     [Fact]
+    public async Task Books_with_the_same_non_isbn_barcode_number_are_grouped()
+    {
+        using var server = new TestServer();
+        var ean = TestBarcodes.WithCheckDigit("871234567890"); // a Dutch EAN of one album, not an ISBN
+        var issn = TestBarcodes.WithCheckDigit("977123456700"); // a magazine's ISSN: the same on every issue
+        var album = Path.Combine(server.LibraryPath, "Album");
+        WriteComic(Path.Combine(album, "Album 1.cbz"), BackCover(null, seed: 1), gtin: ean[..4] + " " + ean[4..]);
+        WriteComic(Path.Combine(album, "Album 1 scan.cbz"), BackCover(ean, seed: 2), color: 20); // found by the barcode scan
+        WriteComic(Path.Combine(album, "Album 1 other.cbz"), BackCover(ean, seed: 3), gtin: ean, color: 30); // ComicInfo, not scanned
+        var magazine = Path.Combine(server.LibraryPath, "Magazine");
+        WriteComic(Path.Combine(magazine, "Magazine 1.cbz"), BackCover(issn, seed: 4), color: 40);
+        WriteComic(Path.Combine(magazine, "Magazine 2.cbz"), BackCover(issn, seed: 5), color: 50);
+
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        var comics = await LibraryAsync(admin, "Comics", server.LibraryPath, barcodes: true);
+        await DocumentTests.SettleAsync(server);
+
+        // no ISBN anywhere: the barcode numbers are not ISBNs
+        var books = await BooksAsync(admin);
+        Assert.All(books.Values, book => Assert.Equal("", Isbn(book).Isbn));
+
+        // one group: the album's three files; the magazine issues share their ISSN, which never groups
+        var duplicates = await DuplicatesAsync(admin);
+        var group = Assert.Single(duplicates["content"]!.AsArray())!;
+        Assert.Equal(DuplicateReasons.Gtin, group["reason"]!.GetValue<string>());
+        Assert.Equal(ean, group["key"]!.GetValue<string>());
+        var sources = group["books"]!.AsArray().ToDictionary(b => Path.GetFileNameWithoutExtension(b!["path"]!.GetValue<string>()), b => b!["gtinSource"]!.GetValue<string>());
+        Assert.Equal(new Dictionary<string, string> { ["Album 1"] = "COMICINFO", ["Album 1 scan"] = "BARCODE", ["Album 1 other"] = "COMICINFO" }, sources);
+        Assert.Equal(1, (await DuplicatesAsync(admin, "?reason=GTIN"))["totalElements"]!.GetValue<int>());
+        Assert.Equal(0, (await DuplicatesAsync(admin, "?reason=ISBN"))["totalElements"]!.GetValue<int>());
+        Assert.Equal(1, (await StatsAsync(admin, comics))["duplicateGroupsCount"]!.GetValue<int>());
+
+        // the choice and the cleanup list work as for the other reasons
+        var kept = books["Album 1"]["id"]!.GetValue<string>();
+        (await admin.PutAsJsonAsync("/api/stripwolf/v1/duplicates/choice", new { reason = "GTIN", key = ean, keptBookId = kept }, Ct)).EnsureSuccessStatusCode();
+        Assert.Equal(kept, (await DuplicatesAsync(admin))["content"]![0]!["keptBookId"]!.GetValue<string>());
+        var cleanup = await (await admin.GetAsync("/api/stripwolf/v1/duplicates/cleanup?format=txt", Ct)).Content.ReadAsStringAsync(Ct);
+        Assert.Equal(["Album 1 other.cbz", "Album 1 scan.cbz"], cleanup.Split('\n', StringSplitOptions.RemoveEmptyEntries).Where(line => !line.StartsWith('#')).Select(line => Path.GetFileName(line.Trim())).Order());
+
+        // a changed ComicInfo GTIN leaves the group
+        File.Delete(Path.Combine(album, "Album 1 other.cbz"));
+        WriteComic(Path.Combine(album, "Album 1 other.cbz"), BackCover(ean, seed: 3), gtin: TestBarcodes.WithCheckDigit("871234567891"), color: 31);
+        (await admin.PostAsync($"/api/v1/libraries/{comics}/scan", null, Ct)).EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(server);
+        group = Assert.Single((await DuplicatesAsync(admin))["content"]!.AsArray())!;
+        Assert.Equal(["Album 1", "Album 1 scan"], group["books"]!.AsArray().Select(b => Path.GetFileNameWithoutExtension(b!["path"]!.GetValue<string>())).Order());
+    }
+
+    [Fact]
     public async Task Reading_barcodes_resumes_after_a_cancel_and_gives_way_to_other_tasks()
     {
         using var server = new TestServer();
