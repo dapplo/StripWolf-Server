@@ -1,7 +1,7 @@
 name: NuGet packages
 
 # The NuGet packages the StripWolf app shares with the server (docs/packages.md). Each package has its own version and its own
-# tag: pushing contracts-v1.2.0 tests, packs and publishes StripWolf.Server.Contracts 1.2.0 to nuget.org. Pull requests only
+# tag: pushing contracts-v1.2.0 tests, packs and publishes Dapplo.StripWolf.Server.Contracts 1.2.0 to nuget.org. Pull requests only
 # pack, so a change that breaks packing shows up before a release. The server's own releases (v* tags, the pre-release on
 # every merge to main) do not publish packages.
 #
@@ -39,7 +39,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
-      # The tag names the package and its version: contracts-v1.2.0 -> StripWolf.Server.Contracts 1.2.0. Without a tag the
+      # The tag names the package and its version: contracts-v1.2.0 -> Dapplo.StripWolf.Server.Contracts 1.2.0. Without a tag the
       # packages get a throw-away version and are not published.
       - id: package
         shell: bash

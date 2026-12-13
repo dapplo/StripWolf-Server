@@ -1,4 +1,4 @@
-# StripWolf.Server.Contracts
+# Dapplo.StripWolf.Server.Contracts
 
 The JSON contracts of the [StripWolf Server](https://github.com/dapplo/StripWolf-Server) API (`/api/stripwolf/v1/...`):
 request and response types, and `StripWolfJsonContext` and `KomgaJsonContext` (namespace `StripWolf.Server.Contracts.Json`), source-generated `JsonSerializerContext`s for them, so no

@@ -2,7 +2,7 @@
 
   <!--
     The JSON contracts of the StripWolf API (/api/stripwolf/v1, docs/stripwolf-api.md): shared by the server and the Blazor
-    client, and published as the NuGet package StripWolf.Server.Contracts for the StripWolf app (docs/packages.md). It must stay
+    client, and published as the NuGet package Dapplo.StripWolf.Server.Contracts for the StripWolf app (docs/packages.md). It must stay
     free of package and project references, and AOT and trimming safe, so it works on the AOT server, the AOT desktop app and
     the trimmed Android and iOS apps.
   -->
@@ -11,7 +11,7 @@
     <IsAotCompatible>true</IsAotCompatible>
     <IsTrimmable>true</IsTrimmable>
     <IsPackable>true</IsPackable>
-    <PackageId>StripWolf.Server.Contracts</PackageId>
+    <PackageId>Dapplo.StripWolf.Server.Contracts</PackageId>
     <Description>The JSON contracts (request and response types plus a source-generated JsonSerializerContext) of the StripWolf Server API, /api/stripwolf/v1.</Description>
     <PackageTags>stripwolf;komga;comics;api;contracts</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>

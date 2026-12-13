@@ -4,9 +4,12 @@ The server and the StripWolf app ([dapplo/StripWolf](https://github.com/dapplo/S
 published from this repository to [nuget.org](https://www.nuget.org). nuget.org needs no account or token to install a
 package, so anyone can clone and build either project.
 
+Package IDs start with `Dapplo.`, the ID prefix reserved for the dapplo account on nuget.org (verified checkmark; nobody else can
+publish under it). The assemblies and namespaces keep their names without the prefix (`StripWolf.Server.Contracts`).
+
 | Package | Project | Tag | What it holds |
 |---|---|---|---|
-| `StripWolf.Server.Contracts` | `src/StripWolf.Server.Contracts` | `contracts-v<version>` | The wire DTOs of the StripWolf API (`/api/stripwolf/v1`, [stripwolf-api.md](stripwolf-api.md)) and their source-generated `JsonSerializerContext`s |
+| `Dapplo.StripWolf.Server.Contracts` | `src/StripWolf.Server.Contracts` | `contracts-v<version>` | The wire DTOs of the StripWolf API (`/api/stripwolf/v1`, [stripwolf-api.md](stripwolf-api.md)) and their source-generated `JsonSerializerContext`s |
 
 More packages (the file formats: ComicInfo.xml, ACBF, page order, image headers, the EPUB image check) will follow the same
 pattern with their own tags.
