@@ -711,7 +711,10 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   since the last trim, it closes the archives no one reads, releases ImageSharp's pooled buffers, closes the database's idle read
   connections but one and empties SQLite's page caches (`PRAGMA shrink_memory`), runs one blocking, compacting garbage collection
   (`GCCollectionMode.Aggressive`, which also returns the freed heap regions) and trims glibc's heap (`malloc_trim(0)`, glibc only).
-  That takes some tens of milliseconds once per idle period and never runs while a request or task is in flight.
+  That takes some tens of milliseconds once per idle period and never runs while a request or task is in flight. Requests that
+  come more often than the delay (an open browser tab, an app, a proxy's health check) would keep the server from ever being
+  idle, so it also trims when no background work has run for the delay and nothing is in flight, at most once every ten delays
+  (`IdleTrimmer.BusyTrimFactor`).
 - **File cache**: Linux keeps every file the server reads or writes in its page cache until it needs the memory, and charges
   that cache to the container's control group, so Docker and Synology's Container Manager count it as the container's RAM: one
   scan of a 5 GB library showed 5 GB. Background work therefore tells the kernel when it is done with a book

@@ -64,16 +64,16 @@ public sealed class IdleTrimmerTests : IAsyncLifetime
     public async Task Never_trims_while_work_is_in_flight_and_waits_the_full_delay_after_it()
     {
         var trimmer = Create();
-        var work = _activity.Begin();
-        _db.Clock.Advance(TimeSpan.FromMinutes(30));
-        Assert.False(trimmer.IsDue());
-
         var request = _activity.BeginRequest(interactive: true);
-        work.Dispose();
-        _db.Clock.Advance(TimeSpan.FromMinutes(5));
-        Assert.False(trimmer.IsDue()); // the request still runs
+        _db.Clock.Advance(TimeSpan.FromMinutes(30));
+        Assert.False(trimmer.IsDue()); // a request (a long download) runs
 
+        var work = _activity.Begin();
         request.Dispose();
+        _db.Clock.Advance(TimeSpan.FromMinutes(5));
+        Assert.False(trimmer.IsDue()); // background work runs
+
+        work.Dispose();
         _db.Clock.Advance(TimeSpan.FromSeconds(59));
         Assert.False(await trimmer.TrimIfDueAsync(Ct));
         _db.Clock.Advance(TimeSpan.FromSeconds(1));
@@ -97,6 +97,40 @@ public sealed class IdleTrimmerTests : IAsyncLifetime
         _db.Clock.Advance(TimeSpan.FromSeconds(20));
         Assert.True(await trimmer.TrimIfDueAsync(Ct));
         Assert.Equal(2, trimmer.Trims);
+    }
+
+    [Fact]
+    public async Task Requests_more_often_than_the_delay_still_get_a_trim_every_ten_delays_without_background_work()
+    {
+        var trimmer = Create(seconds: 60);
+        _db.Clock.Advance(TimeSpan.FromSeconds(61));
+        Assert.True(await trimmer.TrimIfDueAsync(Ct));
+
+        // a browser tab or an app asking every 30 s: never a quiet minute
+        var trims = 0;
+        for (var poll = 0; poll < 40; poll++)
+        {
+            _activity.BeginRequest(interactive: false).Dispose();
+            _db.Clock.Advance(TimeSpan.FromSeconds(30));
+            if (await trimmer.TrimIfDueAsync(Ct))
+            {
+                trims++;
+            }
+        }
+        // 20 minutes: one trim after ten minutes and one after twenty
+        Assert.Equal(2, trims);
+
+        // background work holds it off: it may still be using what a trim would release
+        var work = _activity.Begin();
+        _db.Clock.Advance(TimeSpan.FromMinutes(30));
+        Assert.False(trimmer.IsDue());
+        work.Dispose();
+        _activity.BeginRequest(interactive: false).Dispose();
+        _db.Clock.Advance(TimeSpan.FromSeconds(30));
+        Assert.False(trimmer.IsDue());
+        _activity.BeginRequest(interactive: false).Dispose();
+        _db.Clock.Advance(TimeSpan.FromSeconds(30));
+        Assert.True(trimmer.IsDue());
     }
 
     [Fact]

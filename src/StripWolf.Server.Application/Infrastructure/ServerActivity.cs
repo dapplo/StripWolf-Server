@@ -13,7 +13,9 @@ public sealed class ServerActivity
 {
     private readonly TimeProvider _clock;
     private int _busy;
+    private int _background;
     private int _interactive;
+    private long _lastBackgroundTicks;
     private long _lastActivityTicks;
     private long _lastInteractiveTicks;
 
@@ -25,6 +27,7 @@ public sealed class ServerActivity
         _clock = clock;
         InteractiveQuiet = TimeSpan.FromMilliseconds(Math.Clamp(options.InteractiveQuietMilliseconds, 0, 60_000));
         _lastActivityTicks = clock.GetUtcNow().UtcTicks;
+        _lastBackgroundTicks = _lastActivityTicks;
         _lastInteractiveTicks = long.MinValue / 2;
     }
 
@@ -35,7 +38,8 @@ public sealed class ServerActivity
     public Work Begin()
     {
         Interlocked.Increment(ref _busy);
-        return new Work(this, interactive: false);
+        Interlocked.Increment(ref _background);
+        return new Work(this, interactive: false, background: true);
     }
 
     /// <summary>Marks the start of a request; dispose the result when the response is done</summary>
@@ -46,20 +50,25 @@ public sealed class ServerActivity
         {
             Interlocked.Increment(ref _interactive);
         }
-        return new Work(this, interactive);
+        return new Work(this, interactive, background: false);
     }
 
     /// <summary>A running request or piece of work</summary>
-    public readonly struct Work(ServerActivity activity, bool interactive) : IDisposable
+    public readonly struct Work(ServerActivity activity, bool interactive, bool background) : IDisposable
     {
-        public void Dispose() => activity?.End(interactive);
+        public void Dispose() => activity?.End(interactive, background);
     }
 
-    private void End(bool interactive)
+    private void End(bool interactive, bool background)
     {
         var now = _clock.GetUtcNow().UtcTicks;
         Volatile.Write(ref _lastActivityTicks, now);
         Volatile.Write(ref _pending, 1);
+        if (background)
+        {
+            Volatile.Write(ref _lastBackgroundTicks, now);
+            Interlocked.Decrement(ref _background);
+        }
         if (interactive)
         {
             Volatile.Write(ref _lastInteractiveTicks, now);
@@ -94,6 +103,11 @@ public sealed class ServerActivity
 
     /// <summary>How long nothing has run (zero while something runs)</summary>
     public TimeSpan IdleFor => IsBusy ? TimeSpan.Zero : TimeSpan.FromTicks(Math.Max(0, _clock.GetUtcNow().UtcTicks - Volatile.Read(ref _lastActivityTicks)));
+
+    /// <summary>How long no background work has run (zero while some runs); requests do not count</summary>
+    public TimeSpan BackgroundIdleFor => Volatile.Read(ref _background) != 0
+        ? TimeSpan.Zero
+        : TimeSpan.FromTicks(Math.Max(0, _clock.GetUtcNow().UtcTicks - Volatile.Read(ref _lastBackgroundTicks)));
 
     /// <summary>true when something ran since the last call to <see cref="TakePending"/></summary>
     public bool HasPending => Volatile.Read(ref _pending) != 0;
