@@ -129,6 +129,7 @@ else
                 <p class="panel small" role="note">@Text.TextPdfNote</p>
             }
             <dl class="meta">
+                <dt>@Text.Series</dt><dd data-testid="book-series"><a href="@SeriesHref">@_book.SeriesTitle</a></dd>
                 @if (m.ReleaseDate is { } release)
                 {
                     <dt>@Text.ReleaseDate</dt><dd>@Text.Date(release)</dd>
