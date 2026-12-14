@@ -706,6 +706,13 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   connections but one and empties SQLite's page caches (`PRAGMA shrink_memory`), runs one blocking, compacting garbage collection
   (`GCCollectionMode.Aggressive`, which also returns the freed heap regions) and trims glibc's heap (`malloc_trim(0)`, glibc only).
   That takes some tens of milliseconds once per idle period and never runs while a request or task is in flight.
+- **File cache**: Linux keeps every file the server reads or writes in its page cache until it needs the memory, and charges
+  that cache to the container's control group, so Docker and Synology's Container Manager count it as the container's RAM: one
+  scan of a 5 GB library showed 5 GB. Background work therefore tells the kernel when it is done with a book
+  (`IComicFiles.ForgetCachedFile`, `posix_fadvise(POSIX_FADV_DONTNEED)` in `Files/Caching/FileCache.cs`): the analysis (with the
+  hash and the cover), hashing, the barcode and OCR searches (unless a reader has the book open) and conversions (the source and
+  the CBZ written, after it is flushed to disk). A reader's pages keep their cache. Measured on 1,020 test books: the container
+  went from 5,058 MB to 149 MB during the first scan, with the scan as fast as before. Windows and macOS: nothing to do.
 - **Watching it**: the admin's Server page (`GET /api/stripwolf/v1/server`) shows the working set, the working set right after the
   last trim (the idle floor), the .NET heap, SQLite's memory and the sizes under `DataPath`; "Free memory now" runs the trim at once.
   That request is not counted as activity, so looking does not keep the server from trimming.

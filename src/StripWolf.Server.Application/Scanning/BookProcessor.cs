@@ -33,6 +33,23 @@ public sealed class BookProcessor(
     public async Task<BookProcessResult> ProcessAsync(BookFileInfo book, Library library, CancellationToken cancellationToken, bool hash = false)
     {
         var path = LibraryRoots.ResolveBookPath(book.Url, library);
+        try
+        {
+            return await ProcessAsync(book, library, path, hash, cancellationToken);
+        }
+        finally
+        {
+            if (path is not null)
+            {
+                // done with the file: a scan must not leave the whole library in the operating system's cache, which Docker and
+                // Synology count as the container's memory
+                comicFiles.ForgetCachedFile(path);
+            }
+        }
+    }
+
+    private async Task<BookProcessResult> ProcessAsync(BookFileInfo book, Library library, string? path, bool hash, CancellationToken cancellationToken)
+    {
         BookAnalysis analysis;
         if (path is null)
         {
@@ -212,7 +229,14 @@ public sealed class BookProcessor(
     {
         if (LibraryRoots.ResolveBookPath(book.Url, library) is { } path)
         {
-            await HashAsync(book, path, cancellationToken);
+            try
+            {
+                await HashAsync(book, path, cancellationToken);
+            }
+            finally
+            {
+                comicFiles.ForgetCachedFile(path);
+            }
         }
     }
 

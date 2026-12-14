@@ -141,6 +141,7 @@ public sealed class BarcodeService(
         }
         var page = pageList[^1];
         var book = new ReadableBook(info, path);
+        var cached = archives.Contains(path);
         string result;
         BarcodeResult? barcode = null;
         try
@@ -152,6 +153,14 @@ public sealed class BarcodeService(
         {
             logger.LogDebug("The last page of book {BookId} could not be searched for a barcode: {Reason}", bookId, exception.Message);
             result = BarcodeResults.Failed;
+        }
+        finally
+        {
+            if (!cached)
+            {
+                // nobody reads the book: its file leaves the operating system's cache (a run over the library would fill it)
+                archives.ReleaseAfterBackgroundWork(path);
+            }
         }
         return await barcodes.SaveAsync(bookId, info.FileSize, info.FileLastModified, barcodeReader.Version, result, barcode?.Code, page.Number, barcode?.Isbn,
             cancellationToken);

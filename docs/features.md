@@ -619,7 +619,10 @@ want uploads and stored CBZ conversions). For HTTPS put a reverse proxy in front
 loaded whole, caches have size limits, image work runs on `ImageWorkers` threads and conversions one at a time. The first scan of
 a large collection is the most expensive part (every book is opened once); later scans only open new or changed files. A minute
 after the last request or task (`IdleTrimSeconds`) the server gives the memory it used for the work back to the system, so an idle
-server stays at about 55 MiB (28 MiB of it its own, the rest code pages the system can reclaim) however much it did before. Measured numbers: [benchmarks.md](benchmarks.md).
+server stays at about 55 MiB (28 MiB of it its own, the rest code pages the system can reclaim) however much it did before. Books
+that background work (scans, barcode and OCR searches, conversions) has finished with are dropped from the system's file cache, so
+Docker and Synology's Container Manager, which count that cache as the container's memory, do not show the whole library in RAM
+after a scan. Measured numbers: [benchmarks.md](benchmarks.md).
 
 ### Watching the server
 

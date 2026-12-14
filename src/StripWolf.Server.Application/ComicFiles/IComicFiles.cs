@@ -32,6 +32,13 @@ public interface IComicFiles
     /// <inheritdoc cref="ComputeHash"/>
     Task<string> ComputeHashAsync(string path, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Tells the operating system that the server is done with a file, so it drops the file's pages from its cache (Linux; elsewhere
+    /// nothing happens). Background work calls it when it has finished a book: otherwise a scan leaves the whole library in the
+    /// cache, which Docker and Synology count as the container's memory. False when nothing was done.
+    /// </summary>
+    bool ForgetCachedFile(string path);
+
     /// <summary>Walks a library root: the series folders and their books</summary>
     LibraryScan Scan(string root, LibraryWalkerOptions options, CancellationToken cancellationToken = default);
 
