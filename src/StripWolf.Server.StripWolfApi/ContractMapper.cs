@@ -49,6 +49,7 @@ public static partial class ContractMapper
     public static partial IsbnCatalogueDto ToDto(this IsbnCatalogue source);
     public static partial IsbnFilledFieldDto ToDto(this IsbnFilledField source);
     public static partial IsbnLookupResultDto ToDto(this IsbnLookupResult source);
+    public static partial IsbnUnavailableCatalogueDto ToDto(this IsbnUnavailableCatalogue source);
     public static partial LibraryDto ToDto(this Library source);
     public static partial LibraryCountsDto ToDto(this LibraryCounts source);
     public static partial LibraryCreationDto ToDto(this LibraryCreation source);
@@ -143,6 +144,7 @@ public static partial class ContractMapper
     public static partial IsbnCatalogue ToDomain(this IsbnCatalogueDto source);
     public static partial IsbnFilledField ToDomain(this IsbnFilledFieldDto source);
     public static partial IsbnLookupResult ToDomain(this IsbnLookupResultDto source);
+    public static partial IsbnUnavailableCatalogue ToDomain(this IsbnUnavailableCatalogueDto source);
     public static partial Library ToDomain(this LibraryDto source);
     public static partial LibraryCounts ToDomain(this LibraryCountsDto source);
     public static partial LibraryCreation ToDomain(this LibraryCreationDto source);

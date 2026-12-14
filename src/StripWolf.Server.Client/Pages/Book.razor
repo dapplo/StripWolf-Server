@@ -428,7 +428,7 @@ else
         {
             if (await TryAsync(async () => result = await Api.LookupIsbnAsync(Id)) && result is not null)
             {
-                Toaster.Info(Text.IsbnLookupResult(result.Result, result.Fields));
+                Toaster.Info(Text.IsbnLookupResult(result.Result, result.Fields, result.Unavailable));
                 await LoadAsync();
             }
         }

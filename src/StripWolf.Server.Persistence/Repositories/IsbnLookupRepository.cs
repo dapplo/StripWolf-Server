@@ -334,8 +334,18 @@ public sealed class IsbnLookupRepository(Database database) : IIsbnLookupReposit
             return new BookLookupRecord(reader.GetString(0), reader.GetString(1), reader.Time(3), fields);
         }, cancellationToken);
 
+    /// <summary>
+    /// Records the lookup. The fields filled by earlier lookups of the same ISBN are kept (a retry or "Fill in by ISBN" that finds
+    /// everything already there must not forget where those values came from); a new ISBN starts afresh.
+    /// </summary>
     private static void Record(DbSession session, string bookId, string isbn, string result, string fields, DateTime now)
     {
+        var previous = session.Command("SELECT fields FROM book_isbn_lookup WHERE book_id = $b AND isbn = $i");
+        previous.P("$b", bookId).P("$i", isbn);
+        if (previous.ExecuteScalar() is string earlier)
+        {
+            fields = MergeFields(earlier, fields);
+        }
         var command = session.Command("""
             INSERT INTO book_isbn_lookup (book_id, isbn, result, fields, looked_up_date)
             SELECT id, $i, $r, $f, $now FROM book WHERE id = $b
@@ -343,5 +353,14 @@ public sealed class IsbnLookupRepository(Database database) : IIsbnLookupReposit
             """);
         command.P("$b", bookId).P("$i", isbn).P("$r", result).P("$f", fields).P("$now", now);
         command.ExecuteNonQuery();
+    }
+
+    /// <summary>"title:KB,authors:KB" + "summary:OPENLIBRARY" → "title:KB,authors:KB,summary:OPENLIBRARY" (a field filled now replaces its earlier entry)</summary>
+    internal static string MergeFields(string earlier, string now)
+    {
+        static string Field(string entry) => entry.Split(':', 2)[0];
+        var current = now.Split(',', StringSplitOptions.RemoveEmptyEntries);
+        var names = current.Select(Field).ToHashSet(StringComparer.Ordinal);
+        return string.Join(',', earlier.Split(',', StringSplitOptions.RemoveEmptyEntries).Where(e => !names.Contains(Field(e))).Concat(current));
     }
 }

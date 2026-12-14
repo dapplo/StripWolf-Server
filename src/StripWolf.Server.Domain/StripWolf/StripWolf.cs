@@ -79,14 +79,25 @@ public static class StripWolfFeatures
 /// <c>seriesPublisher</c>, <c>seriesLanguage</c></param>
 /// <param name="Sources">The catalogues that knew the ISBN: <c>DNB</c>, <c>BNF</c>, <c>KB</c>, <c>LOC</c>, <c>OPENLIBRARY</c>, <c>GOOGLEBOOKS</c></param>
 /// <param name="FieldSources">The catalogue each filled field came from (<c>{"title": "DNB", "summary": "GOOGLEBOOKS"}</c>; links: several joined by <c>+</c>)</param>
-public sealed record IsbnLookupResult(string? Result, IReadOnlyList<string> Fields, IReadOnlyList<string> Sources, IReadOnlyDictionary<string, string>? FieldSources = null);
+public sealed record IsbnLookupResult(string? Result, IReadOnlyList<string> Fields, IReadOnlyList<string> Sources, IReadOnlyDictionary<string, string>? FieldSources = null)
+{
+    /// <summary>The catalogues that could not be asked (why a result is <c>PARTIAL</c> or <c>FAILED</c>)</summary>
+    public IReadOnlyList<IsbnUnavailableCatalogue> Unavailable { get; init; } = [];
+}
 
 /// <summary><c>GET /api/stripwolf/v1/books/{id}/isbn-lookup</c>: the book's last ISBN lookup (admins), docs/stripwolf-api.md</summary>
 /// <param name="Isbn">The ISBN looked up</param>
 /// <param name="Result"><c>APPLIED</c>, <c>NONE</c> or <c>FAILED</c> (see <see cref="IsbnLookupResult"/>)</param>
 /// <param name="LookedUpDate">When</param>
 /// <param name="Fields">The fields it filled, each with the catalogues it came from (none for lookups from before sources were kept)</param>
-public sealed record BookIsbnLookup(string Isbn, string Result, DateTime LookedUpDate, IReadOnlyList<IsbnFilledField> Fields);
+public sealed record BookIsbnLookup(string Isbn, string Result, DateTime LookedUpDate, IReadOnlyList<IsbnFilledField> Fields)
+{
+    /// <summary>The catalogues that cannot be asked about this ISBN now (why the result is <c>PARTIAL</c> or <c>FAILED</c>)</summary>
+    public IReadOnlyList<IsbnUnavailableCatalogue> Unavailable { get; init; } = [];
+}
+
+/// <summary>A catalogue an ISBN lookup could not ask: <c>RATE_LIMITED</c> until <paramref name="Until"/>, or <c>FAILED</c> (<paramref name="Problem"/>)</summary>
+public sealed record IsbnUnavailableCatalogue(string Source, string Reason, string? Problem, DateTimeOffset? Until);
 
 /// <summary>A field an ISBN lookup filled (<c>title</c>, <c>summary</c>, ...) and the catalogues it came from</summary>
 public sealed record IsbnFilledField(string Field, IReadOnlyList<string> Sources);

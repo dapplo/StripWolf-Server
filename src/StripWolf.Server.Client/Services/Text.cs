@@ -446,8 +446,20 @@ public static class Text
     public const string LookupIsbn = "Fill in by ISBN";
     public const string LookupIsbnHint = "Fill the empty details of this book by its ISBN from the national library of its country (Germany, France, the Netherlands, the US), Open Library and Google Books. Details that are already there stay.";
 
-    /// <summary>The toast after looking up one book by its ISBN</summary>
-    public static string IsbnLookupResult(string? result, IReadOnlyList<string> fields) => result switch
+    /// <summary>The toast after looking up one book by its ISBN; <paramref name="unavailable"/> replaces "a catalogue could not be reached" by which one and why</summary>
+    public static string IsbnLookupResult(string? result, IReadOnlyList<string> fields,
+        IReadOnlyList<StripWolf.Server.Contracts.StripWolf.IsbnUnavailableCatalogueDto>? unavailable = null)
+    {
+        var text = IsbnLookupResultText(result, fields);
+        if (result is "PARTIAL" or "FAILED" && unavailable is { Count: > 0 })
+        {
+            var cut = text.IndexOf("A catalogue could not be reached", StringComparison.Ordinal);
+            text = (cut >= 0 ? text[..cut] : text + ". ") + IsbnUnavailable(unavailable);
+        }
+        return text.Trim();
+    }
+
+    private static string IsbnLookupResultText(string? result, IReadOnlyList<string> fields) => result switch
     {
         "APPLIED" when fields.Count > 0 => "Filled in: " + string.Join(", ", fields.Select(IsbnLookupField)),
         "APPLIED" => "Found, but every detail it knows is already filled in",
@@ -475,12 +487,33 @@ public static class Text
             _ when groups.Count == 0 => "Nothing filled in (the details were already there)",
             _ => string.Join(" · ", groups),
         };
+        if (lookup.Result is "PARTIAL" or "FAILED" && lookup.Unavailable.Count > 0)
+        {
+            text = (lookup.Result == "FAILED" ? "" : text + " (" + Date(lookup.LookedUpDate) + ") · ") + IsbnUnavailable(lookup.Unavailable);
+            return text;
+        }
         if (lookup.Result == "PARTIAL")
         {
             text += " · a catalogue could not be reached; tried again later";
         }
         return text + " (" + Date(lookup.LookedUpDate) + ")";
     }
+
+    /// <summary>
+    /// "Google Books used up its daily quota (an API key raises it, see docs/isbn-lookup.md); asked again after 2026-12-15 02:10 ·
+    /// Open Library could not be reached (no answer in time); tried again later"
+    /// </summary>
+    public static string IsbnUnavailable(IReadOnlyList<StripWolf.Server.Contracts.StripWolf.IsbnUnavailableCatalogueDto> unavailable) =>
+        string.Join(" · ", unavailable.Select(u => u.Reason switch
+        {
+            "RATE_LIMITED" when u.Problem == "daily quota used up" =>
+                CatalogueName(u.Source) + " used up its daily quota (an API key raises it, see docs/isbn-lookup.md); asked again" + After(u.Until),
+            "RATE_LIMITED" => CatalogueName(u.Source) + " asked to wait; asked again" + After(u.Until),
+            _ => CatalogueName(u.Source) + " could not be reached" + (string.IsNullOrWhiteSpace(u.Problem) ? "" : " (" + u.Problem + ")") + "; tried again later",
+        }));
+
+    private static string After(DateTimeOffset? until) =>
+        until is { } at ? " after " + at.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : " later";
 
     private static string Capitalized(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
 

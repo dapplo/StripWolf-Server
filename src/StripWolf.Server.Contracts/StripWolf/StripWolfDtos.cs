@@ -80,14 +80,30 @@ public static class StripWolfFeatures
 /// <c>seriesPublisher</c>, <c>seriesLanguage</c></param>
 /// <param name="Sources">The catalogues that knew the ISBN: <c>DNB</c>, <c>BNF</c>, <c>KB</c>, <c>LOC</c>, <c>OPENLIBRARY</c>, <c>GOOGLEBOOKS</c></param>
 /// <param name="FieldSources">The catalogue each filled field came from (<c>{"title": "DNB", "summary": "GOOGLEBOOKS"}</c>; links: several joined by <c>+</c>)</param>
-public sealed record IsbnLookupResultDto(string? Result, IReadOnlyList<string> Fields, IReadOnlyList<string> Sources, IReadOnlyDictionary<string, string>? FieldSources = null);
+public sealed record IsbnLookupResultDto(string? Result, IReadOnlyList<string> Fields, IReadOnlyList<string> Sources, IReadOnlyDictionary<string, string>? FieldSources = null)
+{
+    /// <summary>The catalogues that could not be asked (why a result is <c>PARTIAL</c> or <c>FAILED</c>); empty otherwise</summary>
+    public IReadOnlyList<IsbnUnavailableCatalogueDto> Unavailable { get; init; } = [];
+}
 
 /// <summary><c>GET /api/stripwolf/v1/books/{id}/isbn-lookup</c>: the book's last ISBN lookup (admins), docs/stripwolf-api.md</summary>
 /// <param name="Isbn">The ISBN looked up</param>
 /// <param name="Result"><c>APPLIED</c>, <c>NONE</c> or <c>FAILED</c> (see <see cref="IsbnLookupResultDto"/>)</param>
 /// <param name="LookedUpDate">When</param>
 /// <param name="Fields">The fields it filled, each with the catalogues it came from (none for lookups from before sources were kept)</param>
-public sealed record BookIsbnLookupDto(string Isbn, string Result, DateTime LookedUpDate, IReadOnlyList<IsbnFilledFieldDto> Fields);
+public sealed record BookIsbnLookupDto(string Isbn, string Result, DateTime LookedUpDate, IReadOnlyList<IsbnFilledFieldDto> Fields)
+{
+    /// <summary>The catalogues that cannot be asked about this ISBN now (why the result is <c>PARTIAL</c> or <c>FAILED</c>); empty otherwise</summary>
+    public IReadOnlyList<IsbnUnavailableCatalogueDto> Unavailable { get; init; } = [];
+}
+
+/// <summary>A catalogue an ISBN lookup could not ask</summary>
+/// <param name="Source">The catalogue (<c>DNB</c>, <c>BNF</c>, <c>KB</c>, <c>LOC</c>, <c>OPENLIBRARY</c>, <c>GOOGLEBOOKS</c>)</param>
+/// <param name="Reason"><c>RATE_LIMITED</c> (it asked us to wait until <paramref name="Until"/>; Google Books without an API key runs out of
+/// its daily quota quickly) or <c>FAILED</c> (no answer, an error status or an unreadable answer: <paramref name="Problem"/>)</param>
+/// <param name="Problem">What went wrong, when known ("HTTP 500", "no answer in time", "daily quota used up")</param>
+/// <param name="Until">When it may be asked again, for <c>RATE_LIMITED</c></param>
+public sealed record IsbnUnavailableCatalogueDto(string Source, string Reason, string? Problem, DateTimeOffset? Until);
 
 /// <summary>A field an ISBN lookup filled (<c>title</c>, <c>summary</c>, ...) and the catalogues it came from</summary>
 public sealed record IsbnFilledFieldDto(string Field, IReadOnlyList<string> Sources);
