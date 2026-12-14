@@ -486,7 +486,9 @@ get the one printed on their imprint page, read by text recognition (`Applicatio
 the lowest tier, queued after the barcode search, one book at a time with the same rules for giving way, conversions and readers.
 A cheap text page test (`TextPage`, a small greyscale copy) picks the front and back pages that hold only text; only those are read
 by ONNX Runtime with RapidOCR's PP-OCRv6 models (detection, then recognition per line; models loaded for one run), and
-`IsbnText` takes a labelled or 13-digit ISBN with a valid check digit. State per book in `book_ocr` (file state, reader version,
+`IsbnText` takes a labelled or 13-digit ISBN with a valid check digit. When none of them has one, the back cover is read as a
+whole (no text page test) for the numbers under a barcode the barcode search could not read; there a bare ISBN-10 with hyphens
+counts too. State per book in `book_ocr` (file state, reader version,
 result, page, line), `isbn_source = 'OCR'`. Pipeline, rules, memory and platforms: `docs/ocr.md`.
 
 ### ISBN lookup

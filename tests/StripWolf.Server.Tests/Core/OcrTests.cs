@@ -46,6 +46,18 @@ public class OcrTests
     public void Other_numbers_are_not_taken(string line) => Assert.Null(IsbnText.Find(["Some text", line]));
 
     [Fact]
+    public void A_bare_isbn_10_with_hyphens_counts_on_a_back_cover_only()
+    {
+        // the numbers under a barcode, as OCR read them on a Dutch album (the 13 digits garbled by the bars, a hyphen lost)
+        string[] lines = ["EN VANDAAG, 21 APRIL 2069,ZIJN", "7890691693453", "90-6969-3453"];
+        Assert.Null(IsbnText.Find(lines));
+        Assert.Equal("9789069693453", IsbnText.Find(lines, backCover: true)?.Isbn);
+        // without hyphens it may be any number, also on a back cover
+        Assert.Null(IsbnText.Find(["Tel. 9069693453"], backCover: true));
+        Assert.Null(IsbnText.Find(["90-6969-3453", "3-16-148410-X"], backCover: true));
+    }
+
+    [Fact]
     public void A_carlsen_imprint_from_1999_gives_its_isbn_10_as_isbn_13()
     {
         // a real imprint (Carlsen 1999): a labelled ISBN-10 without a colon, and a print run line of single digits and years
@@ -129,6 +141,35 @@ public class OcrTests
         Assert.True(found!.Labelled);
         Assert.Equal(lines.Count, times.Lines);
         Assert.DoesNotContain(reader.Read(Panels(800, 1120), out _, Ct), line => IsbnText.Find([line.Text]) is not null);
+    }
+
+    [Fact]
+    public void The_models_read_the_numbers_under_a_barcode_on_a_back_cover()
+    {
+        // Fixtures/small-barcode.png (a real album's barcode label) on a page of the scan's size with a light background
+        using var label = Image.Load<L8>(CoreTestFiles.Fixture("small-barcode.png"));
+        var pixels = new byte[1517 * 1600];
+        for (var y = 0; y < 1600; y++)
+        {
+            for (var x = 0; x < 1517; x++)
+            {
+                pixels[y * 1517 + x] = (byte)(150 + 60 * Math.Sin(x / 180.0) * Math.Cos(y / 230.0) + 40.0 * x / 1517);
+            }
+        }
+        for (var y = 0; y < label.Height; y++)
+        {
+            for (var x = 0; x < label.Width; x++)
+            {
+                pixels[(1436 + y) * 1517 + 124 + x] = label[x, y].PackedValue;
+            }
+        }
+        var models = Path.Combine(AppContext.BaseDirectory, "ocr");
+        using var reader = new PageTextReader(Path.Combine(models, "PP-OCRv6_det_small_int8.onnx"), Path.Combine(models, "PP-OCRv6_rec_tiny.onnx"), 1);
+
+        var lines = reader.Read(new LuminanceImage(pixels, 1517, 1600), out _, Ct);
+
+        Assert.True(IsbnText.Find(lines.Select(line => line.Text), backCover: true)?.Isbn == "9789069693453",
+            string.Join(" | ", lines.Select(line => line.Text)));
     }
 
     [Fact]

@@ -17,7 +17,10 @@ it to C# (Greenshot, `Greenshot.Plugin.RapidOcr`, GPL-3.0 like this project; Rap
 
 1. **Which pages.** `ImprintPages.Candidates`: the pages after the cover (pages 2 to 13), then the last three pages before the
    back cover, nearest to it first. German and Dutch albums have the imprint on page 2 to about 6, French albums often on the last
-   inner page. The covers themselves are left out (the back cover belongs to the barcode search).
+   inner page. The front cover is left out. The **back cover** (the last page) comes last, and only when none of these pages
+   had an ISBN: it is read as a whole, without the text page test (it is a picture), for the numbers printed under a barcode that
+   the barcode search could not read (search version 2, `ImprintPages.Version`). It costs one OCR run of the whole page: about
+   0.85 s for a 1517 × 1600 scan on the 4-core VM, against about 0.05 s for the barcode search of the same page.
 2. **Text pages only.** `TextPage.Measure` decodes each page small (longer edge at least 400 px, a JPEG through the scaled IDCT)
    and looks at it in 16 × 16 px tiles: a page of text only is at least 80 % plain paper, at most 15 % ink, at most 6 % of its tiles
    are mostly ink or grey (a small logo or vignette is fine, a panel is not), and at least 4 tiles have some ink (not a blank page).
@@ -34,6 +37,8 @@ it to C# (Greenshot, `Greenshot.Plugin.RapidOcr`, GPL-3.0 like this project; Rap
    979, or a valid ISBN-10 (converted to ISBN-13). Rules against false hits:
    - A labelled ISBN ("ISBN", "ISBN-13:", "ISBN 10", also when the label is a box of its own left of the number) wins.
    - An ISBN-10 is taken only after a label: one in eleven of all ten-digit numbers (a phone number) has a fitting check digit.
+     On the back cover a bare ISBN-10 with hyphens counts too, as printed under the barcode ("90-6969-345-3"); OCR reads those
+     numbers well, while the 13 digits beside the bars come out garbled.
    - Several different labelled ISBNs (hardcover and softcover, the original edition): the first one. Several different
      unlabelled ISBN-13s: none.
 6. At most `StripWolf:Ocr:MaxTextPages` (3) text pages per book are read; the search stops at the first page with an ISBN.

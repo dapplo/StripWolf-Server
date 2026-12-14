@@ -11,7 +11,8 @@ public sealed record IsbnInText(string Isbn, string Line, bool Labelled);
 /// ISBN-10 or ISBN-13, read with the usual OCR confusions inside the run (O and o as 0, I, l and | as 1, S as 5, B as 8, Z as 2),
 /// that is a valid ISBN by its check digit. A labelled ISBN ("ISBN", "ISBN-13", "ISBN 978-...") wins over a bare number; of several
 /// different labelled ISBNs the first is taken (the imprint of the book itself comes before the ones of other editions), several
-/// different bare numbers are not taken at all, and a bare ISBN-10 is not taken (too many other numbers have a fitting check digit). Thread-safe.
+/// different bare numbers are not taken at all, and a bare ISBN-10 is not taken (too many other numbers have a fitting check digit),
+/// except on a back cover when it is printed with hyphens, as under a barcode ("90-6969-345-3"). Thread-safe.
 /// </summary>
 public static partial class IsbnText
 {
@@ -24,9 +25,11 @@ public static partial class IsbnText
     private static partial Regex LabelPattern();
 
     /// <summary>The ISBN of the lines, or null when there is none (or only different unlabelled ones)</summary>
-    public static IsbnInText? Find(IEnumerable<string> lines)
+    /// <param name="lines">the recognized lines, in reading order</param>
+    /// <param name="backCover">true: the lines are a back cover's, where a bare ISBN-10 with hyphens is taken too</param>
+    public static IsbnInText? Find(IEnumerable<string> lines, bool backCover = false)
     {
-        var all = FindAll(lines);
+        var all = FindAll(lines, backCover);
         var labelled = all.FirstOrDefault(found => found.Labelled);
         if (labelled is not null)
         {
@@ -35,8 +38,8 @@ public static partial class IsbnText
         return all.Select(found => found.Isbn).Distinct(StringComparer.Ordinal).Count() == 1 ? all[0] : null;
     }
 
-    /// <summary>Every valid ISBN in the lines, in reading order</summary>
-    public static List<IsbnInText> FindAll(IEnumerable<string> lines)
+    /// <summary>Every valid ISBN in the lines, in reading order (<paramref name="backCover"/>: as in <see cref="Find"/>)</summary>
+    public static List<IsbnInText> FindAll(IEnumerable<string> lines, bool backCover = false)
     {
         var found = new List<IsbnInText>();
         string? previous = null;
@@ -70,9 +73,10 @@ public static partial class IsbnText
                 }
                 var before = line[..(match.Index + offset)];
                 var labelled = LabelPattern().IsMatch(before) || (labelBefore && string.IsNullOrWhiteSpace(before));
-                if (tenDigits && !labelled)
+                if (tenDigits && !labelled && !(backCover && match.Value[offset..].IndexOfAny(Hyphens) > 0))
                 {
-                    // ten digits with a fitting check digit are one in eleven of all numbers (a phone number): only after "ISBN"
+                    // ten digits with a fitting check digit are one in eleven of all numbers (a phone number): only after "ISBN",
+                    // or with hyphens on a back cover, where the ISBN-10 is printed under the barcode
                     continue;
                 }
                 found.Add(new IsbnInText(isbn, line.Trim(), labelled));
@@ -80,6 +84,8 @@ public static partial class IsbnText
         }
         return found;
     }
+
+    private static readonly char[] Hyphens = ['-', '‐', '‑', '–', '—'];
 
     private static bool IsSeparator(char character) => character is ' ' or '.' or '-' or '‐' or '‑' or '–' or '—';
 
