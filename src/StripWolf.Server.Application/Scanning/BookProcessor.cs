@@ -26,16 +26,25 @@ public sealed class BookProcessor(
     ILogger<BookProcessor> logger)
 {
     /// <summary>
-    /// Analyzes a book and stores everything derived from it. With <paramref name="hash"/> the file is hashed first: one
-    /// sequential read that leaves the file in the page cache for the analysis and the cover, instead of a second pass over the
-    /// library later. The series aggregates are not refreshed; the caller does that once per series.
+    /// The largest file that <see cref="ProcessAsync"/> reads through without hashing it: above it the analysis reads only the parts
+    /// it needs (a large PDF or EPUB needs few of its bytes)
     /// </summary>
-    public async Task<BookProcessResult> ProcessAsync(BookFileInfo book, Library library, CancellationToken cancellationToken, bool hash = false)
+    public const long ReadThroughMaxBytes = 512L * 1024 * 1024;
+
+    /// <summary>
+    /// Analyzes a book and stores everything derived from it. With <paramref name="hash"/> the file is hashed first: one
+    /// sequential read in large pieces that leaves the file in the page cache for the analysis and the cover, instead of a second
+    /// pass over the library later. With <paramref name="readThrough"/> and no hash the file is read the same way without hashing
+    /// (up to <see cref="ReadThroughMaxBytes"/>): on a NAS disk one sequential read costs less than a small read for every page.
+    /// The series aggregates are not refreshed; the caller does that once per series.
+    /// </summary>
+    public async Task<BookProcessResult> ProcessAsync(BookFileInfo book, Library library, CancellationToken cancellationToken, bool hash = false,
+        bool readThrough = false)
     {
         var path = LibraryRoots.ResolveBookPath(book.Url, library);
         try
         {
-            return await ProcessAsync(book, library, path, hash, cancellationToken);
+            return await ProcessAsync(book, library, path, hash, readThrough, cancellationToken);
         }
         finally
         {
@@ -48,7 +57,8 @@ public sealed class BookProcessor(
         }
     }
 
-    private async Task<BookProcessResult> ProcessAsync(BookFileInfo book, Library library, string? path, bool hash, CancellationToken cancellationToken)
+    private async Task<BookProcessResult> ProcessAsync(BookFileInfo book, Library library, string? path, bool hash, bool readThrough,
+        CancellationToken cancellationToken)
     {
         BookAnalysis analysis;
         if (path is null)
@@ -68,6 +78,10 @@ public sealed class BookProcessor(
                 if (hash)
                 {
                     await HashAsync(book, path, limit.Token);
+                }
+                else if (readThrough && book.FileSize <= ReadThroughMaxBytes)
+                {
+                    await ReadThroughAsync(path, limit.Token);
                 }
                 var analysisOptions = new BookAnalysisOptions { AnalyzeDimensions = library.AnalyzeDimensions, Pdf = pdf };
                 analysis = await background.Run(() => comicFiles.Analyze(path, analysisOptions, limit.Token), limit.Token);
@@ -251,6 +265,19 @@ public sealed class BookProcessor(
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             logger.LogWarning("Could not hash book {BookId}: {Reason}", book.Id, exception.Message);
+        }
+    }
+
+    private async Task ReadThroughAsync(string path, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await background.Run(() => comicFiles.ReadThrough(path, cancellationToken), cancellationToken);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // only a warm-up: the analysis reports what is wrong with the file
+            logger.LogDebug("Could not read {File} ahead of its analysis: {Reason}", Path.GetFileName(path), exception.Message);
         }
     }
 

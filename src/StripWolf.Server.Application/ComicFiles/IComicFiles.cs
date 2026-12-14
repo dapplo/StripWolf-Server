@@ -33,6 +33,13 @@ public interface IComicFiles
     Task<string> ComputeHashAsync(string path, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Reads a file once from start to end in large reads (the same reads as <see cref="ComputeHash"/>, without the hash), so the
+    /// analysis and the cover that follow find it in the operating system's cache: on a NAS disk one sequential read is much cheaper
+    /// than a small read per page. Returns the bytes read.
+    /// </summary>
+    long ReadThrough(string path, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Tells the operating system that the server is done with a file, so it drops the file's pages from its cache (Linux; elsewhere
     /// nothing happens). Background work calls it when it has finished a book: otherwise a scan leaves the whole library in the
     /// cache, which Docker and Synology count as the container's memory. False when nothing was done.

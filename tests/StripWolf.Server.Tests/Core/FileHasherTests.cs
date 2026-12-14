@@ -42,4 +42,31 @@ public class FileHasherTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => FileHasher.ComputeXxh128Async(path, new CancellationToken(true)));
     }
+
+    [Fact]
+    public async Task Sync_hashing_over_several_reads_matches_one_shot_hashing()
+    {
+        using var temp = new TempFolder();
+        var path = temp.File("data.bin");
+        // more than two reads of FileHasher.ReadSize, the last one partial
+        var data = new byte[FileHasher.ReadSize * 2 + 12_345];
+        new Random(7).NextBytes(data);
+        await File.WriteAllBytesAsync(path, data, TestContext.Current.CancellationToken);
+
+        Assert.Equal(FileHasher.ComputeXxh128(data), FileHasher.ComputeXxh128(path, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Reading_through_reads_the_whole_file()
+    {
+        using var temp = new TempFolder();
+        var path = temp.File("data.bin");
+        await File.WriteAllBytesAsync(path, new byte[FileHasher.ReadSize + 17], TestContext.Current.CancellationToken);
+        var empty = temp.File("empty.bin");
+        await File.WriteAllBytesAsync(empty, [], TestContext.Current.CancellationToken);
+
+        Assert.Equal(FileHasher.ReadSize + 17, FileHasher.ReadThrough(path, TestContext.Current.CancellationToken));
+        Assert.Equal(0, FileHasher.ReadThrough(empty, TestContext.Current.CancellationToken));
+        Assert.ThrowsAny<OperationCanceledException>(() => FileHasher.ReadThrough(path, new CancellationToken(true)));
+    }
 }

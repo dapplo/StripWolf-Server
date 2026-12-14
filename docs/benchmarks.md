@@ -361,11 +361,54 @@ speed are unchanged (`BarcodeBench`, 200 pages at 1800 px: 152 of 153 found, no 
 Run it: `dotnet run -c Release --project tests/bench/BarcodeBench -- 200 1000,1400,1800,2400,0` (`SHOW_MISSES=1` lists the pages
 not found).
 
+## Scanning from a slow disk
+
+Measured on 2026-12-14 on the same machine with a library of 1,022 books (4.8 GB, `genlib.py --series 100 --books 1000`),
+conversion off, first full scan from a cold page cache. To come closer to a NAS, the benchmark ran in a block I/O control group
+that limits the disk to 300 read requests and 120 MB per second (`blkio.throttle.read_iops_device` and `read_bps_device`): every
+request then has a fixed cost, much like the seek a spinning disk makes when parallel scan workers take turns. The first scan is
+limited by the disk there, not by the processor (about 18 s of CPU time either way).
+
+| | Before | After |
+|---|---|---|
+| Slow disk, file hashing on (the default) | 75 s | **44 s** |
+| Slow disk, file hashing off | 109 s | **44 s** |
+| Local SSD, no limit, file hashing on | 9.4 s | 9.5 s |
+
+Peak memory was the same in every pair (161 to 177 MiB). Runs `nas-base-1`, `nas-new-hash`, `nas-base-nohash`, `nas-new-nohash`,
+`ssd-base`, `ssd-new`.
+
+What changed:
+
+- **Large reads.** A scan reads every file once from start to end (hashing it), and the analysis and the cover then find it in
+  the cache. That read now asks for 1 MiB at a time instead of 128 KiB (`FileHasher.ReadSize`). Measured with the read size as the
+  only change (runs `nas-buf-*`): 128 KiB 75 s, 1 MiB 44 s, 4 MiB 43 s but 40 MiB more resident memory with 4 scan workers.
+- **One sequential read also without hashing.** Without file hashing, the analysis read about 16 KiB of every page, a small
+  request each, plus the cover: only 887 MB of the 4.8 GB, but in so many requests that it took longer than reading everything.
+  Now a book of up to 512 MiB is read through first in the same large reads, without hashing it
+  (`BookProcessor.ReadThroughMaxBytes`; above that, as with a large PDF, the analysis reads only what it needs).
+- Tried and not kept: hashing after the analysis instead of before it (in the low priority hashing task, run `nas-hash-after`). Books were not readable
+  any sooner (the analysis alone took 105 s, for the reason above) and the scan with hashing took 181 s instead of 75 s.
+
+Run it (as root, cgroup v1; `254:0` is the disk's major:minor from `lsblk`):
+
+```sh
+mkdir -p /sys/fs/cgroup/blkio/nas
+echo "254:0 300" > /sys/fs/cgroup/blkio/nas/blkio.throttle.read_iops_device
+echo "254:0 125829120" > /sys/fs/cgroup/blkio/nas/blkio.throttle.read_bps_device
+bash -c 'echo $$ > /sys/fs/cgroup/blkio/nas/cgroup.procs; python3 bench.py --server stripwolf --bin ... --lib ... --label nas-1 \
+  --phases first --env StripWolf__ConvertOnScan=false'
+```
+
+`bench.py` also prints "readable after", the time until every book is analyzed and has its cover (what a reader sees, while
+hashing and the rest may still run).
+
 ## Limits of this comparison
 
 - The library is synthetic. Real comics are larger (30 to 100 MB a book is common), which adds reading time for hashing to
   both servers equally and makes the difference in wall time smaller on slow disks.
-- One machine with a local SSD, not a NAS with spinning disks and a slower CPU.
+- One machine with a local SSD, not a NAS with spinning disks and a slower CPU. "Scanning from a slow disk" only imitates a NAS
+  disk with a request limit; a real disk's seeks were not measured.
 - Komga ran from its jar with the Java 21 installed here, not from its Docker image (which could not be downloaded in the
   test environment). The JVM flags of the official image may differ.
 - The container image sizes could not be compared here for the same reason. For orientation: StripWolf Server's published
