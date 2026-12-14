@@ -182,8 +182,10 @@ Within the noise of this VM (the same binary varies by 3 s between runs).
 - This VM's 260 MiB L3 cache makes the runtime's default gen0 budget extreme; on a NAS processor with a few MiB of cache the
   "before" numbers would have been lower between collections, but the budget may still grow to 200 MiB when little survives. With the
   limit both behave the same.
-- The trimmer works when the server is idle: a client that sends a request more often than every `IdleTrimSeconds` keeps it
-  from trimming (the memory then stays at the "settled" values above).
+- The trimmer works when the server is idle. A client that sends a request more often than every `IdleTrimSeconds` (an open
+  browser tab, an app, a proxy's health check) used to keep it from ever trimming: on Robin's NAS the server sat at 416 MB for
+  10 hours and went to 112 MB with "Free memory now". Now, when no background work has run for `IdleTrimSeconds` and nothing is
+  in flight, it trims anyway, at most once every ten `IdleTrimSeconds`.
 
 ## Conversion and covers
 

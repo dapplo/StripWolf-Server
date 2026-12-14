@@ -10,6 +10,9 @@ namespace StripWolf.Server.Application.Infrastructure;
 /// buffers, closes the database's idle read connections but one and empties SQLite's page caches, runs one compacting full garbage
 /// collection (which also returns the freed heap regions) and finally trims glibc's native heap (<see cref="NativeHeap"/>). It runs
 /// once per idle period, never while work is in flight.
+/// A client that sends a request more often than the idle delay (an open browser tab, an app syncing, a proxy's health check) would
+/// keep the server from ever being idle: so it also trims when no background work has run for the delay, nothing is in flight
+/// right now and the last trim is at least <see cref="BusyTrimFactor"/> delays ago (ten minutes by default).
 /// </summary>
 public sealed class IdleTrimmer : BackgroundService
 {
@@ -32,6 +35,9 @@ public sealed class IdleTrimmer : BackgroundService
         Delay = TimeSpan.FromSeconds(Math.Clamp(options.IdleTrimSeconds, 0, 24 * 3600));
     }
 
+    /// <summary>Delays between two trims while requests keep coming but no background work runs</summary>
+    public const int BusyTrimFactor = 10;
+
     /// <summary>The idle delay; zero when trimming is off</summary>
     public TimeSpan Delay { get; }
 
@@ -45,7 +51,19 @@ public sealed class IdleTrimmer : BackgroundService
     public long WorkingSetAfterTrim { get; private set; }
 
     /// <summary>true when trimming is on, nothing runs, nothing ran for the idle delay, and something ran since the last trim</summary>
-    public bool IsDue() => Delay > TimeSpan.Zero && _activity.HasPending && !_activity.IsBusy && _activity.IdleFor >= Delay;
+    public bool IsDue()
+    {
+        if (Delay <= TimeSpan.Zero || !_activity.HasPending || _activity.IsBusy)
+        {
+            return false;
+        }
+        if (_activity.IdleFor >= Delay)
+        {
+            return true;
+        }
+        // requests keep coming, but only requests: trim now and then anyway
+        return _activity.BackgroundIdleFor >= Delay && (LastTrimAt is not { } last || _clock.GetUtcNow() - last >= Delay * BusyTrimFactor);
+    }
 
     /// <summary>Trims when <see cref="IsDue"/>; returns whether it did</summary>
     public async Task<bool> TrimIfDueAsync(CancellationToken cancellationToken)
