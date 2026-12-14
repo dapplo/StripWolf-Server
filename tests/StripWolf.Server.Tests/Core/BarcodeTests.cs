@@ -1,5 +1,6 @@
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
+using SixLabors.ImageSharp.Processing;
 using StripWolf.Server.Application.Imaging;
 using StripWolf.Server.Imaging;
 using StripWolf.Server.Domain.Metadata;
@@ -44,6 +45,39 @@ public class BarcodeTests
         // between pixels; 4960 × 7016 (600 dpi) is halved and keeps 4 px
         Assert.Equal(Isbn13, (await FindAsync(TestBarcodes.BackCover(Isbn13, 2480, 3508, moduleWidth: 4, quality: 60, noise: 20, seed: 7)))?.Isbn);
         Assert.Equal(Isbn13, (await FindAsync(TestBarcodes.BackCover(Isbn13, 4960, 7016, moduleWidth: 8, quality: 70, noise: 10, seed: 3)))?.Isbn);
+    }
+
+    [Fact]
+    public void Finds_a_small_barcode_on_a_low_resolution_scan()
+    {
+        // Fixtures/small-barcode.png: the barcode label of a real album's back cover, scanned at 1517 × 1600: 1.6 to 1.7 px per
+        // module, the thin bars come out grey. Searched alone, and on a page of that size with a light picture-like background.
+        using var label = Image.Load<L8>(CoreTestFiles.Fixture("small-barcode.png"));
+        const string code = "9789069693453";
+
+        Assert.Equal(code, BackCoverBarcode.Find(Luminance(label))?.Isbn);
+
+        using var page = new Image<L8>(1517, 1600);
+        page.ProcessPixelRows(rows =>
+        {
+            for (var y = 0; y < rows.Height; y++)
+            {
+                var row = rows.GetRowSpan(y);
+                for (var x = 0; x < row.Length; x++)
+                {
+                    row[x] = new L8((byte)(150 + 60 * Math.Sin(x / 180.0) * Math.Cos(y / 230.0) + 40.0 * x / row.Length));
+                }
+            }
+        });
+        page.Mutate(context => context.DrawImage(label, new Point(124, 1436), 1f));
+        Assert.Equal(code, BackCoverBarcode.Find(Luminance(page))?.Isbn);
+    }
+
+    private static LuminanceImage Luminance(Image<L8> image)
+    {
+        var pixels = new byte[image.Width * image.Height];
+        image.CopyPixelDataTo(pixels);
+        return new LuminanceImage(pixels, image.Width, image.Height);
     }
 
     [Fact]

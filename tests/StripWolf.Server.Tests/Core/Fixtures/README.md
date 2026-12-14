@@ -8,6 +8,7 @@ page with text for the OCR (the tests have no text renderer).
 | `comic.cbr`, `comic_solid.cbr` (RAR 5), `comic.cb7`, `comic_solid.cb7` | StripWolf `StripWolf.Core.Tests/TestData` (made by its `generate_fixtures.py`) | GPL-3.0, same owner |
 | `rar4.rar`, `rar4-encrypted.rar`, `7zip-encrypted.7z` | Komga `komga/src/test/resources/archives` | MIT, Copyright (c) 2019 Gauthier Roebroeck |
 | `imprint.jpg` (1200×1650, an imprint page of made-up text with the ISBN 978-3-16-148410-0) | made by `make_imprint.py` (Pillow, Liberation Sans) | GPL-3.0, this project |
+| `small-barcode.png` (188×100, the EAN-13 label 978-90-6969-345-3 cut from a 1517×1600 back cover scan, losslessly from its JPEG; about 1.7 px per module) | Robin's scan of "Drie Maagden 1" (2026-12-14): only the barcode and its printed numbers | barcode label, no artwork |
 | `rar4_solid.rar` (solid RAR 4) | SharpCompress `tests/TestArchives/Archives/Rar.solid.rar` (https://github.com/adamhathcock/sharpcompress, branch `master`, fetched 2026-12-10), unchanged | MIT, Copyright (c) 2014 Adam Hathcock |
 
 The StripWolf archives contain, in scrambled physical order: `page10.jpg` (300×450), `Thumbs.db`, `ComicInfo.xml`, `page2.png`

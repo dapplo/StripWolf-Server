@@ -11,7 +11,7 @@ public static class ImprintPages
     /// The version of the OCR search. Stored with every result, so a book searched without success by an older version is searched
     /// once more by a better one; raise it when the page choice, the text page test, the models or the ISBN rules improve.
     /// </summary>
-    public const int Version = 1;
+    public const int Version = 2;
 
     /// <summary>The front pages looked at, after the cover: German and Dutch albums have the imprint on page 2 to about 6</summary>
     public const int FrontPages = 12;

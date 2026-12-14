@@ -10,7 +10,8 @@ namespace StripWolf.Server.Imaging;
 /// includes UPC-A, read with a leading 0): ISBNs are printed as EAN-13 ("Bookland", 978/979). Search order, likeliest first: the
 /// lower half of the page (where back cover barcodes almost always are) with ZXing's "try harder" row scan (rows from the middle
 /// outwards, each read both ways, so upside down works too), then the upper half, then the whole page turned by 90° (a barcode
-/// printed sideways). A result must have a valid check digit (ZXing checks it, and so
+/// printed sideways); when all three fail, the same three for small barcodes on low-resolution scans (stretched rows, a local
+/// threshold: <see cref="StretchedSource"/>, <see cref="LocalHistogramBinarizer"/>). A result must have a valid check digit (ZXing checks it, and so
 /// does <see cref="Isbn.IsValidEan13"/>). Allocation: a few hundred KiB per page (ZXing's rows, its binarizer and reader); the page itself is
 /// never copied, also not to turn it. Thread-safe:
 /// no shared state.
@@ -21,7 +22,7 @@ public static class BackCoverBarcode
     /// The version of this reader. Stored with every result, so a book scanned without success by an older version is scanned once more
     /// by a better one; raise it when detection improves.
     /// </summary>
-    public const int Version = 1;
+    public const int Version = 2;
 
     /// <summary>
     /// The page is reduced by halves only while its longest edge stays at least this long (<c>ImageService.ReadLuminanceAsync</c>;
@@ -44,9 +45,16 @@ public static class BackCoverBarcode
         }
         var source = new GreySource(image.Pixels, image.Width, 0, 0, image.Width, image.Height);
         var half = image.Height / 2;
-        return Scan(source.crop(0, half, image.Width, image.Height - half))
-            ?? Scan(source.crop(0, 0, image.Width, half))
-            ?? Scan(source.rotateCounterClockwise());
+        var lower = source.crop(0, half, image.Width, image.Height - half);
+        var upper = source.crop(0, 0, image.Width, half);
+        var turned = source.rotateCounterClockwise();
+        return Scan(lower) ?? Scan(upper) ?? Scan(turned)
+            // bars of about 2 pixels or less (a small barcode on a low-resolution scan): the thin bars come out grey, and one
+            // threshold for a whole row (mostly picture) turns them white. Rows stretched to twice their width, each part of a row
+            // against the threshold of its own surroundings.
+            ?? Scan(new StretchedSource(lower), local: true)
+            ?? Scan(new StretchedSource(upper), local: true)
+            ?? Scan(new StretchedSource(turned), local: true);
     }
 
     /// <summary>
@@ -83,11 +91,11 @@ public static class BackCoverBarcode
     /// misread (a wrong digit pair that still fits the check digit, measured at about 1 % of single reads on noisy pages) comes from
     /// one row.
     /// </summary>
-    private static BarcodeResult? Scan(LuminanceSource source)
+    private static BarcodeResult? Scan(LuminanceSource source, bool local = false)
     {
         // ZXing's EAN-13 reader used alone fails with a NullReferenceException in ZXing.Net 0.16; the UPC/EAN reader limited to EAN-13 works
         var reader = new MultiFormatUPCEANReader(Hints);
-        var binarizer = new GlobalHistogramBinarizer(source);
+        Binarizer binarizer = local ? new LocalHistogramBinarizer(source) : new GlobalHistogramBinarizer(source);
         var width = source.Width;
         var height = source.Height;
         var step = RowStep(height);
@@ -134,6 +142,166 @@ public static class BackCoverBarcode
 
     /// <summary>ZXing's row step with "try harder": about 256 rows over the height, at least every row</summary>
     private static int RowStep(int height) => Math.Max(1, height >> 8);
+
+    /// <summary>
+    /// ZXing's row binarizer (<see cref="GlobalHistogramBinarizer"/>: the threshold from the valley between the two highest peaks of
+    /// a histogram of 32 buckets, a pixel compared after sharpening with its neighbours), with the histogram taken not over the whole
+    /// row but over the <see cref="Radius"/> pixels on each side, for each block of <see cref="Block"/> pixels. Rows only.
+    /// </summary>
+    private sealed class LocalHistogramBinarizer(LuminanceSource source) : Binarizer(source)
+    {
+        /// <summary>Half the window, in stretched pixels: 50 pixels of the page, measured on a scan with 1.7 pixels per bar</summary>
+        private const int Radius = 100;
+
+        private const int Block = 8;
+
+        private const int Buckets = 32;
+
+        private byte[] _row = new byte[source.Width];
+        private readonly int[] _histogram = new int[Buckets];
+
+        public override BitArray getBlackRow(int y, BitArray row)
+        {
+            var width = Width;
+            _row = LuminanceSource.getRow(y, _row);
+            if (row is null || row.Size < width)
+            {
+                row = new BitArray(width);
+            }
+            else
+            {
+                row.clear();
+            }
+            var pixels = _row;
+            Array.Clear(_histogram);
+            // the window is [from, to): moved block by block
+            int from = 0, to = 0;
+            for (var start = 0; start < width; start += Block)
+            {
+                var center = start + Block / 2;
+                var newFrom = Math.Max(0, center - Radius);
+                var newTo = Math.Min(width, center + Radius);
+                for (; to < newTo; to++)
+                {
+                    _histogram[pixels[to] >> 3]++;
+                }
+                for (; from < newFrom; from++)
+                {
+                    _histogram[pixels[from] >> 3]--;
+                }
+                var blackPoint = BlackPoint(_histogram);
+                if (blackPoint < 0)
+                {
+                    continue;
+                }
+                var end = Math.Min(width, start + Block);
+                for (var x = Math.Max(1, start); x < end && x < width - 1; x++)
+                {
+                    // ZXing's sharpening: a pixel against its two neighbours
+                    if ((pixels[x] * 4 - pixels[x - 1] - pixels[x + 1]) / 2 < blackPoint)
+                    {
+                        row[x] = true;
+                    }
+                }
+            }
+            return row;
+        }
+
+        /// <summary>ZXing's <c>estimateBlackPoint</c>: the threshold in luminance, or -1 when the window has one peak only (no bars)</summary>
+        private static int BlackPoint(int[] buckets)
+        {
+            int firstPeak = 0, firstPeakSize = 0;
+            for (var x = 0; x < Buckets; x++)
+            {
+                if (buckets[x] > firstPeakSize)
+                {
+                    firstPeak = x;
+                    firstPeakSize = buckets[x];
+                }
+            }
+            int secondPeak = 0, secondPeakScore = 0;
+            for (var x = 0; x < Buckets; x++)
+            {
+                var distance = x - firstPeak;
+                var score = buckets[x] * distance * distance;
+                if (score > secondPeakScore)
+                {
+                    secondPeak = x;
+                    secondPeakScore = score;
+                }
+            }
+            if (firstPeak > secondPeak)
+            {
+                (firstPeak, secondPeak) = (secondPeak, firstPeak);
+            }
+            if (secondPeak - firstPeak <= Buckets / 16)
+            {
+                return -1;
+            }
+            int bestValley = secondPeak - 1;
+            long bestValleyScore = -1;
+            for (var x = secondPeak - 1; x > firstPeak; x--)
+            {
+                long fromFirst = x - firstPeak;
+                var score = fromFirst * fromFirst * (secondPeak - x) * (firstPeakSize - buckets[x]);
+                if (score > bestValleyScore)
+                {
+                    bestValley = x;
+                    bestValleyScore = score;
+                }
+            }
+            return bestValley << 3;
+        }
+
+        public override BitMatrix BlackMatrix => throw new NotSupportedException("Rows only");
+
+        public override Binarizer createBinarizer(LuminanceSource source) => new LocalHistogramBinarizer(source);
+    }
+
+    /// <summary>
+    /// A view of another source with every row stretched to twice its width (linear interpolation: each pixel, then the mean of it and
+    /// its right neighbour). Rows are made one at a time from a reused buffer of the source's width, so the page is not copied.
+    /// Called by us only: neither crop nor rotate is supported.
+    /// </summary>
+    private sealed class StretchedSource(LuminanceSource source) : LuminanceSource(source.Width * 2, source.Height)
+    {
+        private byte[] _sourceRow = new byte[source.Width];
+
+        public override byte[] getRow(int y, byte[] row)
+        {
+            if (row is null || row.Length < Width)
+            {
+                row = new byte[Width];
+            }
+            StretchRow(y, row);
+            return row;
+        }
+
+        private void StretchRow(int y, Span<byte> row)
+        {
+            _sourceRow = source.getRow(y, _sourceRow);
+            var last = source.Width - 1;
+            for (var x = 0; x < last; x++)
+            {
+                row[2 * x] = _sourceRow[x];
+                row[2 * x + 1] = (byte)((_sourceRow[x] + _sourceRow[x + 1] + 1) >> 1);
+            }
+            row[2 * last] = row[2 * last + 1] = _sourceRow[last];
+        }
+
+        public override byte[] Matrix
+        {
+            get
+            {
+                var matrix = new byte[Width * Height];
+                for (var y = 0; y < Height; y++)
+                {
+                    StretchRow(y, matrix.AsSpan(y * Width, Width));
+                }
+                return matrix;
+            }
+        }
+    }
 
     /// <summary>
     /// A view of a greyscale buffer for ZXing: rows are copied out, crops and the turned view share the buffer (a row of the turned

@@ -9,6 +9,8 @@ namespace StripWolf.Server.Application.Ocr;
 /// Which pages: the front and back pages of <see cref="ImprintPages.Candidates"/>, each first decoded small and tested by
 /// <see cref="TextPage"/> (a page of text only, no panels); only such pages are read by OCR, at most
 /// <see cref="OcrSettings.MaxTextPages"/> per book, and the search stops at the first page with an ISBN (<see cref="IsbnText"/>).
+/// Then, when none had one, the back cover (the last page) as a whole, without the text page test: the numbers printed under a
+/// barcode that the barcode search could not read.
 /// </para>
 /// <para>
 /// Cheap and last, like the barcode search (<see cref="Barcodes.BarcodeService"/>): a task of the lowest priority
@@ -188,6 +190,25 @@ public sealed class OcrService(
                     break;
                 }
             }
+            if (result is null && pageList.Count >= 2)
+            {
+                // the back cover: a picture, so read as a whole, and its numbers under the barcode (an ISBN-10 with hyphens counts)
+                cancellationToken.ThrowIfCancellationRequested();
+                var page = pageList[^1];
+                try
+                {
+                    if (await ReadTextAsync(reader, book, page, cancellationToken, textOnly: false) is { } lines
+                        && IsbnText.Find(lines.Select(line => line.Text), backCover: true) is { } isbn)
+                    {
+                        result = new OcrScan(OcrResults.Found, isbn.Isbn, page.Number, isbn.Line, textPages, watch.Elapsed.TotalSeconds);
+                    }
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    logger.LogDebug("The back cover of book {BookId} could not be searched for an ISBN: {Reason}", bookId, exception.Message);
+                    failed = true;
+                }
+            }
         }
         finally
         {
@@ -203,8 +224,9 @@ public sealed class OcrService(
         return (stored, textPages);
     }
 
-    /// <summary>The lines of a page of text only, read by OCR; null when the page is not one</summary>
-    private async Task<List<TextLine>?> ReadTextAsync(ITextReader reader, ReadableBook book, BookPageInfo page, CancellationToken cancellationToken)
+    /// <summary>The lines of a page of text only, read by OCR; null when the page is not one (<paramref name="textOnly"/> false: any page)</summary>
+    private async Task<List<TextLine>?> ReadTextAsync(ITextReader reader, ReadableBook book, BookPageInfo page, CancellationToken cancellationToken,
+        bool textOnly = true)
     {
         if (PdfPages.IsPdf(book.Info))
         {
@@ -212,7 +234,7 @@ public sealed class OcrService(
             {
                 if (converted is not null)
                 {
-                    return await ReadTextAsync(reader, converted, cancellationToken);
+                    return await ReadTextAsync(reader, converted, cancellationToken, textOnly);
                 }
             }
             using var image = await pdf.GetPageImageAsync(book.Path, page.Number - 1, PdfRenderLongEdge, PdfPriority.Bulk, cancellationToken);
@@ -221,34 +243,40 @@ public sealed class OcrService(
                 await using var jpeg = new PooledBufferStream();
                 jpeg.Write(image.Jpeg.Span);
                 jpeg.Position = 0;
-                return await ReadTextAsync(reader, jpeg, cancellationToken);
+                return await ReadTextAsync(reader, jpeg, cancellationToken, textOnly);
             }
             return await background.Run(() =>
             {
                 var grey = ImprintPages.FromPixels(image.Pixels.Span, image.Width, image.Height, image.BytesPerPixel, Pixels(image.Width * image.Height));
-                return TextPage.IsText(ImprintPages.Reduce(grey, TextPage.MinLongEdge))
+                return !textOnly || TextPage.IsText(ImprintPages.Reduce(grey, TextPage.MinLongEdge))
                     ? reader.Read(ImprintPages.Reduce(grey, OcrLongEdge), out _, cancellationToken)
                     : null;
             }, cancellationToken);
         }
         await using var bytes = await pages.ReadPageAsync(book, page, cancellationToken);
-        return await ReadTextAsync(reader, bytes, cancellationToken);
+        return await ReadTextAsync(reader, bytes, cancellationToken, textOnly);
     }
 
-    /// <summary>The lines of an encoded page of text only; null when the page is not one (decoded small first, large only for the OCR)</summary>
-    private async Task<List<TextLine>?> ReadTextAsync(ITextReader reader, Stream page, CancellationToken cancellationToken)
+    /// <summary>
+    /// The lines of an encoded page of text only; null when the page is not one (decoded small first, large only for the OCR;
+    /// <paramref name="textOnly"/> false: any page, decoded once)
+    /// </summary>
+    private async Task<List<TextLine>?> ReadTextAsync(ITextReader reader, Stream page, CancellationToken cancellationToken, bool textOnly = true)
     {
-        var start = page.CanSeek ? page.Position : 0;
-        var isText = await images.ReadLuminanceAsync(page, TextPage.MinLongEdge, TextPage.IsText, cancellationToken, WorkPriority.Background);
-        if (!isText)
+        if (textOnly)
         {
-            return null;
+            var start = page.CanSeek ? page.Position : 0;
+            var isText = await images.ReadLuminanceAsync(page, TextPage.MinLongEdge, TextPage.IsText, cancellationToken, WorkPriority.Background);
+            if (!isText)
+            {
+                return null;
+            }
+            if (!page.CanSeek)
+            {
+                throw new InvalidOperationException("The page cannot be read twice.");
+            }
+            page.Position = start;
         }
-        if (!page.CanSeek)
-        {
-            throw new InvalidOperationException("The page cannot be read twice.");
-        }
-        page.Position = start;
         // the decoder's buffer is reused for the next page: the pixels are copied out for the OCR, which runs outside the image slot
         var grey = await images.ReadLuminanceAsync(page, OcrLongEdge,
             image =>
