@@ -28,6 +28,7 @@ public static class Api
         CollectionEndpoints.Map(app);
         ReferentialEndpoints.Map(app);
         ThumbnailEndpoints.Map(app);
+        FileSystemEndpoints.Map(app);
         SseEndpoints.Map(app);
         return app;
     }

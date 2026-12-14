@@ -2,7 +2,7 @@
 namespace StripWolf.Server.Application.Scanning;
 
 /// <summary>
-/// Validates library roots (untrusted admin input): canonicalized (links resolved), must be an existing folder, must not overlap
+/// Validates library roots (untrusted admin input): canonicalized (links resolved), must be an existing folder the server may read (a permission problem is reported as such, not as a missing folder), must not overlap
 /// another library, must not contain or be inside the data folder, and must be inside one of <c>StripWolf:LibraryRoots</c> when
 /// that list is set. Also re-checks that a book file is still under its library root before it is opened.
 /// </summary>
@@ -42,19 +42,31 @@ public sealed class LibraryRoots(StripWolfOptions options, ServerPaths paths, IL
         {
             canonical = PathSafety.GetCanonicalPath(root);
         }
+        catch (UnauthorizedAccessException)
+        {
+            throw ServiceException.BadRequest(Unreachable(what));
+        }
         catch (IOException)
         {
             throw ServiceException.BadRequest($"The {what} could not be resolved");
         }
         var create = false;
-        if (!Directory.Exists(canonical))
+        switch (FolderBrowser.Probe(canonical))
         {
-            var parent = Path.GetDirectoryName(canonical);
-            if (!writable || parent is null || !Directory.Exists(parent) || File.Exists(canonical))
-            {
-                throw ServiceException.BadRequest($"The {what} does not exist");
-            }
-            create = true;
+            case FolderState.NoPermission:
+                throw ServiceException.BadRequest($"The {what} exists, but the server is not allowed to read it (check its permissions for the user the server runs as)");
+            case FolderState.Unreachable:
+                throw ServiceException.BadRequest(Unreachable(what));
+            case FolderState.NotAFolder:
+                throw ServiceException.BadRequest($"The {what} is a file, not a folder");
+            case FolderState.Missing:
+                var parent = Path.GetDirectoryName(canonical);
+                if (!writable || parent is null || !Directory.Exists(parent))
+                {
+                    throw ServiceException.BadRequest($"The {what} does not exist");
+                }
+                create = true;
+                break;
         }
         if (PathSafety.IsUnder(canonical, paths.DataPath) || PathSafety.IsUnder(paths.DataPath, canonical))
         {
@@ -97,6 +109,9 @@ public sealed class LibraryRoots(StripWolfOptions options, ServerPaths paths, IL
         }
         return canonical;
     }
+
+    private static string Unreachable(string what) =>
+        $"The server cannot tell whether the {what} exists: it is not allowed to open a folder on the way (check the permissions for the user the server runs as)";
 
     private static bool Overlaps(string canonical, string folder)
     {

@@ -37,7 +37,7 @@ relative to `/api/stripwolf/v1/`.
 | Group | Endpoints |
 |---|---|
 | Server and users | `GET`/`POST claim` (anonymous), `GET actuator/info` (admins), `GET users/me` (signs the browser in, `docs/api-auth.md`), `POST logout`, `POST users/logout`, `POST users/me/logout-everywhere`, `PATCH users/me/password`, `GET`/`POST users/me/api-keys`, `DELETE users/me/api-keys/{keyId}`, `GET`/`POST users`, `PATCH`/`DELETE users/{id}`, `PATCH users/{id}/password` |
-| Libraries | `GET`/`POST libraries`, `GET`/`PATCH`/`DELETE libraries/{id}`, `POST libraries/{id}/scan`, `/analyze`, `/metadata/refresh` (and `/refresh-metadata`), `/empty-trash` |
+| Libraries | `GET`/`POST libraries`, `GET`/`PATCH`/`DELETE libraries/{id}`, `POST libraries/{id}/scan`, `/analyze`, `/metadata/refresh` (and `/refresh-metadata`), `/empty-trash`, `POST filesystem` (admins: the folder picker) |
 | Series | `GET series`, `POST series/list`, `POST series/list/alphabetical-groups`, `GET series/latest`, `/new`, `/updated`, `GET series/{id}`, `GET series/{id}/books`, `GET series/{id}/collections`, `PATCH series/{id}/metadata`, `POST`/`DELETE series/{id}/read-progress`, `POST series/{id}/analyze`, `/metadata/refresh` |
 | Books | `GET books`, `POST books/list`, `GET books/latest`, `/ondeck`, `GET books/{id}`, `/previous`, `/next`, `/readlists`, `GET books/{id}/pages`, `/pages/{n}`, `/pages/{n}/thumbnail`, `GET books/{id}/file` (and `/file/{name}`), `PATCH`/`DELETE books/{id}/read-progress`, `PATCH books/{id}/metadata`, `POST books/{id}/analyze`, `/metadata/refresh` |
 | Read lists | `GET`/`POST readlists`, `GET`/`PATCH`/`DELETE readlists/{id}`, `GET readlists/{id}/books`, `GET readlists/{id}/books/{bookId}/previous`, `/next` |
@@ -52,7 +52,10 @@ What these endpoints add to Komga's:
   `metadata.comicInfo` and `metadata.isbnSource` (`docs/comicinfo.md`, "ISBN lookup" and "Uploads" below); the page fields
   `type`, `doublePage`, `bookmark`; the library fields `writable`, `writePath`, `convertTextBooks`, `includeTextBooks`,
   `convertSolidArchives`, `watchForChanges`, `watchSettleSeconds`, `namingLanguages`, `lookupIsbnMetadata`, `importOcrIsbn`; the
-  API key's `lastUsedDate` (recorded at most hourly, `null` when never used). Their meaning: `docs/architecture.md` and the
+  API key's `lastUsedDate` (recorded at most hourly, `null` when never used); `readable` of each `POST filesystem` entry (`false`:
+  the server is not allowed to list that folder or open that file, a permission problem such as a Synology shared folder the
+  server's user may not read; such a folder cannot be opened) and `truncated` of the listing (more than 2,000 entries, the rest
+  left out). Their meaning: `docs/architecture.md` and the
   sections below.
 - **Roles** `UPLOAD` and `BOOK_REPLACE` in `UserDto.roles` (see "Uploads").
 - **Search conditions** of `POST books/list`: `character`, `team`, `location`, `pageType` and the advanced book search

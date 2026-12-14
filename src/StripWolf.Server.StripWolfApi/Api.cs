@@ -44,6 +44,7 @@ public static class Api
         TaskProgressEndpoints.Map(app);
         PairingEndpoints.Map(app);
         ServerEndpoints.Map(app);
+        FileSystemEndpoints.Map(app);
         SseEndpoints.Map(app);
         return app;
     }

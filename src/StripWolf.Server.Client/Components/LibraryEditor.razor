@@ -7,7 +7,10 @@
             @if (_error is not null) { <p class="form-error" role="alert">@_error</p> }
             <div class="grid-2">
                 <div class="field"><label for="lib-name">@Text.Name</label><input id="lib-name" @bind="_name" @bind:event="oninput" maxlength="200" required autofocus /></div>
-                <div class="field"><label for="lib-root">@Text.Root</label><input id="lib-root" @bind="_root" maxlength="1000" required placeholder="/comics" aria-describedby="lib-root-hint" /><span id="lib-root-hint" class="hint">@Text.RootHint</span></div>
+                <div class="field"><label for="lib-root">@Text.Root</label>
+                    <div class="path-input"><input id="lib-root" @bind="_root" @bind:event="oninput" maxlength="1000" required placeholder="/comics" aria-describedby="lib-root-hint" data-testid="root-path" />
+                        <button type="button" class="btn small" title="@Text.BrowseFoldersLabel" aria-expanded="@(_browse == BrowseRoot ? "true" : "false")" @onclick="() => ToggleBrowse(BrowseRoot)" data-testid="browse-root"><Icon Name="folder" /> @Text.BrowseFolders</button></div>
+                    <span id="lib-root-hint" class="hint">@Text.RootHint</span></div>
                 <div class="field"><label for="lib-interval">@Text.ScanInterval</label>
                     <select id="lib-interval" @bind="_interval">
                         @foreach (var v in new[] { "DISABLED", "HOURLY", "EVERY_6H", "EVERY_12H", "DAILY", "WEEKLY" }) { <option value="@v">@Text.Interval(v)</option> }
@@ -17,6 +20,10 @@
                         @foreach (var v in new[] { "FIRST", "FIRST_UNREAD_OR_FIRST", "FIRST_UNREAD_OR_LAST", "LAST" }) { <option value="@v">@Text.Cover(v)</option> }
                     </select></div>
             </div>
+            @if (_browse == BrowseRoot)
+            {
+                <FolderPicker What="@Text.Root.ToLowerInvariant()" Start="@_root" TestId="folder-picker-root" OnPicked="path => Pick(BrowseRoot, path)" OnClose="() => _browse = null" />
+            }
             <fieldset class="naming-languages" aria-describedby="lib-languages-hint" data-testid="naming-languages">
                 <legend>@Text.NamingLanguages</legend>
                 @foreach (var code in Text.NamingLanguageCodes)
@@ -37,7 +44,12 @@
             </div>
             <div class="field write-path">
                 <label for="lib-write-path">@Text.WritePath</label>
-                <input id="lib-write-path" @bind="_writePath" @bind:event="oninput" @bind:after="FollowPlace" maxlength="1000" placeholder="@Text.WritePathPlaceholder" aria-describedby="lib-write-path-hint" data-testid="write-path" />
+                <div class="path-input"><input id="lib-write-path" @bind="_writePath" @bind:event="oninput" @bind:after="FollowPlace" maxlength="1000" placeholder="@Text.WritePathPlaceholder" aria-describedby="lib-write-path-hint" data-testid="write-path" />
+                    <button type="button" class="btn small" title="@Text.BrowseFoldersLabel" aria-expanded="@(_browse == BrowseWritePath ? "true" : "false")" @onclick="() => ToggleBrowse(BrowseWritePath)" data-testid="browse-write-path"><Icon Name="folder" /> @Text.BrowseFolders</button></div>
+                @if (_browse == BrowseWritePath)
+                {
+                    <FolderPicker What="@Text.WritePath.ToLowerInvariant()" Start="@(string.IsNullOrWhiteSpace(_writePath) ? _root : _writePath)" TestId="folder-picker-write-path" OnPicked="path => Pick(BrowseWritePath, path)" OnClose="() => _browse = null" />
+                }
                 <span id="lib-write-path-hint" class="hint">@Text.WritePathHint</span>
             </div>
             <div class="field writable-switch">
@@ -129,6 +141,26 @@
     private IReadOnlyList<string> Languages() => Text.NamingLanguageCodes.Where(_languages.Contains).ToList();
     private string _writePath = "";
     private string? _error;
+
+    // the open folder picker: none, the root's or the write folder's
+    private const string BrowseRoot = "root", BrowseWritePath = "write-path";
+    private string? _browse;
+
+    private void ToggleBrowse(string which) => _browse = _browse == which ? null : which;
+
+    private void Pick(string which, string path)
+    {
+        if (which == BrowseRoot)
+        {
+            _root = path;
+        }
+        else
+        {
+            _writePath = path;
+            FollowPlace();
+        }
+        _browse = null;
+    }
     private bool _busy;
 
     /// <summary>The CBZs have a place: the write folder, or the root of a writable library</summary>
