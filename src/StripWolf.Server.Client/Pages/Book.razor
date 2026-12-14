@@ -1,5 +1,6 @@
 @page "/book/{Id}"
 @inherits AppComponent
+@inject NavHistory History
 
 <PageTitle>@(_book?.Metadata.Title ?? Text.Books) · @Text.AppName</PageTitle>
 
@@ -16,7 +17,8 @@ else
     var m = _book.Metadata;
     var pages = _book.Media.PagesCount;
     <nav class="btn-row section" aria-label="@Text.Books">
-        <a class="btn ghost back-link" href="@($"series/{Esc(_book.SeriesId)}")"><Icon Name="back" /> <span class="ellipsis">@_book.SeriesTitle</span></a>
+        <a class="icon-btn" href="@BackHref" aria-label="@Text.Back" title="@Text.Back"><Icon Name="back" /></a>
+        <a class="btn ghost series-link" href="@SeriesHref" title="@Text.SeriesOf(_book.SeriesTitle)"><Icon Name="library" /> <span class="ellipsis">@_book.SeriesTitle</span></a>
         <span class="spacer"></span>
         <a class="btn ghost @(_previous is null ? "hidden" : "")" href="@(_previous is null ? null : BookHref(_previous))" aria-label="@Text.PreviousBook"><Icon Name="chevron-left" /> <span class="nowrap">@Text.PreviousBook</span></a>
         <a class="btn ghost @(_next is null ? "hidden" : "")" href="@(_next is null ? null : BookHref(_next))" aria-label="@Text.NextBook"><span class="nowrap">@Text.NextBook</span> <Icon Name="chevron-right" /></a>
@@ -409,6 +411,19 @@ else
     }
 
     private string Context => ReadListId is null ? "" : "readlist=" + Esc(ReadListId);
+
+    private string SeriesHref => $"series/{Esc(_book!.SeriesId)}";
+
+    /// <summary>This book's own pages (details, reader), which the back button skips: going back means leaving the book</summary>
+    private bool IsThisBook(string path)
+    {
+        var p = VisitedPages.PathOf(path);
+        var self = $"book/{Esc(Id)}";
+        return p == self || p == self + "/read";
+    }
+
+    /// <summary>Where the back button goes: the page the user came from, or the book's series when the book was opened directly</summary>
+    private string BackHref => History.Previous(IsThisBook) ?? SeriesHref;
 
     private string BookHref(BookDto b) => $"book/{Esc(b.Id)}" + (Context.Length > 0 ? "?" + Context : "");
 

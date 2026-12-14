@@ -5,6 +5,8 @@
 @inject Interop Interop
 @inject UploadQueue Uploads
 @inject LiveUpdates Live
+@* NavHistory records every page from the first one on, for the back buttons *@
+@inject NavHistory History
 
 <div class="shell @(_drawerOpen ? "drawer-open" : "")">
     <a class="skip-link" href="#main">@Text.SkipToContent</a>

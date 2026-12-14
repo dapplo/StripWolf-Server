@@ -118,6 +118,7 @@ public static class Text
     public static string UnreadBadge(int n) => $"{n} unread";
     public static string PagesCount(int n) => n == 1 ? "1 page" : $"{n} pages";
     public static string CoverOf(string title) => "Cover of " + title;
+    public static string SeriesOf(string title) => "Series: " + title;
 
     // series and book
     public const string Status = "Status";
@@ -252,6 +253,7 @@ public static class Text
     // reader
     public const string Reader = "Reader";
     public const string BackToSeries = "Back";
+    public const string Back = "Back";
     public const string Settings = "Settings";
     public const string ReadingMode = "Reading mode";
     public const string ModeSingle = "Single page";

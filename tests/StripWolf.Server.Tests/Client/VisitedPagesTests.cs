@@ -1,0 +1,89 @@
+using StripWolf.Server.Client.Logic;
+
+namespace StripWolf.Server.Tests.Client;
+
+public class VisitedPagesTests
+{
+    private static bool IsBook12(string path) => VisitedPages.PathOf(path) is "book/12" or "book/12/read";
+
+    [Fact]
+    public void BookOpenedFromHomeGoesBackHome()
+    {
+        var pages = new VisitedPages();
+        pages.Arrive("");
+        pages.Arrive("book/12");
+
+        Assert.Equal("", pages.Previous(IsBook12));
+    }
+
+    [Fact]
+    public void ReaderAndBookItselfAreSkipped()
+    {
+        var pages = new VisitedPages();
+        pages.Arrive("search?q=wolf");
+        pages.Arrive("book/12");
+        pages.Arrive("book/12/read?page=1");
+        pages.Arrive("book/12/read?page=2"); // the reader replaces its URL per page
+        pages.Arrive("book/12"); // the reader's exit opens the book page again
+
+        Assert.Equal("search?q=wolf", pages.Previous(IsBook12));
+    }
+
+    [Fact]
+    public void BrowserBackDropsTheCurrentPage()
+    {
+        var pages = new VisitedPages();
+        pages.Arrive("");
+        pages.Arrive("series/3");
+        pages.Arrive("book/12");
+        pages.Arrive("series/3"); // back
+
+        Assert.Equal(["", "series/3"], pages.Pages);
+    }
+
+    [Fact]
+    public void BookOpenedDirectlyHasNoPreviousPage()
+    {
+        var pages = new VisitedPages();
+        pages.Arrive("book/12?readlist=4");
+
+        Assert.Null(pages.Previous(IsBook12));
+    }
+
+    [Fact]
+    public void FragmentsAndRepeatsAreNotNewPages()
+    {
+        var pages = new VisitedPages();
+        pages.Arrive("series/3");
+        pages.Arrive("series/3#top");
+        pages.Arrive("series/3");
+
+        Assert.Equal(["series/3"], pages.Pages);
+    }
+
+    [Fact]
+    public void NewQueryOnTheSamePageUpdatesIt()
+    {
+        var pages = new VisitedPages();
+        pages.Arrive("");
+        pages.Arrive("books/search?q=a");
+        pages.Arrive("books/search?q=ab");
+        pages.Arrive("book/12");
+
+        Assert.Equal("books/search?q=ab", pages.Previous(IsBook12));
+        Assert.Equal(["", "books/search?q=ab", "book/12"], pages.Pages);
+    }
+
+    [Fact]
+    public void ListIsBounded()
+    {
+        var pages = new VisitedPages();
+        for (var i = 0; i < VisitedPages.MaxEntries + 10; i++)
+        {
+            pages.Arrive($"book/{i}");
+        }
+
+        Assert.Equal(VisitedPages.MaxEntries, pages.Pages.Count);
+        Assert.Equal("book/10", pages.Pages[0]);
+    }
+}

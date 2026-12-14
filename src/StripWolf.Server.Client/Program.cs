@@ -18,5 +18,6 @@ builder.Services.AddScoped<Prefs>();
 // Scoped lives as long as the app in WebAssembly: the queue (and its uploads) survives navigation
 builder.Services.AddScoped<UploadQueue>();
 builder.Services.AddScoped<LiveUpdates>();
+builder.Services.AddScoped<NavHistory>();
 
 await builder.Build().RunAsync();

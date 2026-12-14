@@ -313,6 +313,32 @@ step('book-page', async (state) => {
   await shot(page, 'book');
 });
 
+step('book-back', async (state) => {
+  const page = state.page;
+  // a book opened from the home page: the back arrow goes home again, the series has its own link
+  await page.goto('/');
+  const shelf = page.locator('.shelf').filter({ hasText: 'Recently added books' });
+  await shelf.locator('a.card-link').first().click();
+  await page.waitForURL(/\/book\/[^/]+$/);
+  const back = page.getByRole('link', { name: 'Back', exact: true });
+  await back.waitFor();
+  const series = page.locator('a.series-link');
+  assert.match(await series.getAttribute('href'), /^series\//);
+  // the reader and its exit do not count as somewhere to go back to
+  const bookUrl = page.url();
+  await page.locator('.detail a.btn.primary').click(); // in the app: a reload would start a new page history
+  await page.waitForSelector('[data-keys="on"]');
+  await page.keyboard.press('Escape');
+  await page.waitForURL(bookUrl);
+  await back.click();
+  await page.waitForURL((url) => url.pathname === '/');
+  await page.getByRole('heading', { name: 'Recently added books' }).waitFor();
+  // a book opened directly (a shared link, a reload) has nowhere to go back to: the arrow leads to its series
+  await page.goto(bookUrl);
+  await back.waitFor();
+  assert.equal(await back.getAttribute('href'), await series.getAttribute('href'));
+});
+
 /** Average colour of an image URL (same origin), drawn into a small canvas */
 async function averageColor(page, url) {
   return page.evaluate(async (url) => {
