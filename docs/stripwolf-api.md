@@ -318,6 +318,10 @@ edits always win). Answers from the cache when a catalogue was asked about this 
 - `fields`: `title`, `summary`, `number`, `releaseDate`, `authors`, `links`, `seriesPublisher`, `seriesLanguage`.
 - `sources`: the catalogues that knew the ISBN (`DNB`, `BNF`, `KB`, `LOC`, `OPENLIBRARY`, `GOOGLEBOOKS`).
 - `fieldSources`: the catalogue each filled field came from (links: every catalogue with a page, joined by `+`).
+- `unavailable`: for `PARTIAL` and `FAILED`, the catalogues that could not be asked: `{ "source": "GOOGLEBOOKS", "reason":
+  "RATE_LIMITED", "problem": "daily quota used up", "until": "2026-12-15T00:10:00+00:00" }`. `reason` is `RATE_LIMITED` (asked
+  again after `until`) or `FAILED` (no answer, an error status or an unreadable answer; `problem` says which); `problem` and
+  `until` may be null. Empty otherwise.
 
 ### GET books/{id}/isbn-lookup
 
@@ -326,8 +330,10 @@ page shows it as "From catalogues".
 
 ```json
 { "isbn": "9783958391017", "result": "APPLIED", "lookedUpDate": "2026-12-12T18:00:00Z",
-  "fields": [ { "field": "title", "sources": ["DNB"] }, { "field": "summary", "sources": ["GOOGLEBOOKS"] } ] }
+  "fields": [ { "field": "title", "sources": ["DNB"] }, { "field": "summary", "sources": ["GOOGLEBOOKS"] } ], "unavailable": [] }
 ```
+
+`unavailable` as in the POST answer, as things are now (a rate limit that has passed is no longer listed).
 
 ### GET isbn-lookup/catalogues
 

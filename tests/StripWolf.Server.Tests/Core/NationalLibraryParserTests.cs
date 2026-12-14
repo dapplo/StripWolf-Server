@@ -40,6 +40,17 @@ public class NationalLibraryParserTests
           ] } }
         """;
 
+    /// <summary>The KB's real answer (2026-12-14) to <see cref="KbSparqlParser.Query"/> for Wunderwaffen 2 (9789088105449): the scenario writer
+    /// and the translator are contributors, the artist and the colourist authors; the roles are only in the statement of responsibility</summary>
+    public static string KbWunderwaffenAnswer() => """
+        { "head": { "vars": ["book","isbn","title","label","author","contributor","year","issued","language","publication","description","series","position"] }, "results": {"bindings": [
+        {"book":{"type":"uri","value":"http://data.bibliotheken.nl/id/nbt/p39213716X"},"isbn":{"type":"literal","value":"9789088105449"},"title":{"type":"literal","value":"Bij de poorten van de hel"},"label":{"type":"literal","value":"Bij de poorten van de hel / scenario Richard D. Nolane ; tekeningen Maza ; inkleuring Digikore Studios ; vertaling [uit het Frans]: Kris De Saeger"},"author":{"type":"literal","value":"Digikore Studios"},"issued":{"type":"literal","value":"2014"},"language":{"type":"literal","value":"nl"},"publication":{"type":"literal","value":"Genk : Uitgeverij Daedalus. 2014"},"series":{"type":"literal","value":"Wunderwaffen"}},
+        {"book":{"type":"uri","value":"http://data.bibliotheken.nl/id/nbt/p39213716X"},"isbn":{"type":"literal","value":"9789088105449"},"title":{"type":"literal","value":"Bij de poorten van de hel"},"label":{"type":"literal","value":"Bij de poorten van de hel / scenario Richard D. Nolane ; tekeningen Maza ; inkleuring Digikore Studios ; vertaling [uit het Frans]: Kris De Saeger"},"author":{"type":"literal","value":"Maza"},"issued":{"type":"literal","value":"2014"},"language":{"type":"literal","value":"nl"},"publication":{"type":"literal","value":"Genk : Uitgeverij Daedalus. 2014"},"series":{"type":"literal","value":"Wunderwaffen"}},
+        {"book":{"type":"uri","value":"http://data.bibliotheken.nl/id/nbt/p39213716X"},"isbn":{"type":"literal","value":"9789088105449"},"title":{"type":"literal","value":"Bij de poorten van de hel"},"label":{"type":"literal","value":"Bij de poorten van de hel / scenario Richard D. Nolane ; tekeningen Maza ; inkleuring Digikore Studios ; vertaling [uit het Frans]: Kris De Saeger"},"contributor":{"type":"literal","value":"Nolane, R.D. (1955-)"},"issued":{"type":"literal","value":"2014"},"language":{"type":"literal","value":"nl"},"publication":{"type":"literal","value":"Genk : Uitgeverij Daedalus. 2014"},"series":{"type":"literal","value":"Wunderwaffen"}},
+        {"book":{"type":"uri","value":"http://data.bibliotheken.nl/id/nbt/p39213716X"},"isbn":{"type":"literal","value":"9789088105449"},"title":{"type":"literal","value":"Bij de poorten van de hel"},"label":{"type":"literal","value":"Bij de poorten van de hel / scenario Richard D. Nolane ; tekeningen Maza ; inkleuring Digikore Studios ; vertaling [uit het Frans]: Kris De Saeger"},"contributor":{"type":"literal","value":"De Saeger, Kris"},"issued":{"type":"literal","value":"2014"},"language":{"type":"literal","value":"nl"},"publication":{"type":"literal","value":"Genk : Uitgeverij Daedalus. 2014"},"series":{"type":"literal","value":"Wunderwaffen"}}
+        ]}}
+        """;
+
     /// <summary>A BnF SRU answer (UNIMARC in marcXchange) for an album catalogued with its series in 461 and 225</summary>
     public static string BnfAnswer(string isbn = FrenchIsbn) => $"""
         <?xml version="1.0" encoding="UTF-8"?>
@@ -214,6 +225,31 @@ public class NationalLibraryParserTests
         Assert.Equal("Suske en Wiske reizen naar Ghana.", record.Summary);
         Assert.Equal([new BookRecordAuthor("Willy Vandersteen", "writer"), new BookRecordAuthor("Paul Geerts", "writer")], record.Authors);
         Assert.Equal("https://data.bibliotheken.nl/id/nbt/p123456789", record.Url);
+    }
+
+    [Fact]
+    public void Kb_roles_come_from_the_statement_of_responsibility()
+    {
+        var record = KbSparqlParser.Parse(Utf8(KbWunderwaffenAnswer()), "9789088105449")!;
+        Assert.Equal("Bij de poorten van de hel", record.Title);
+        Assert.Equal("Wunderwaffen", record.Series);
+        Assert.Equal("Uitgeverij Daedalus", record.Publisher);
+        Assert.Equal(new DateOnly(2014, 1, 1), record.ReleaseDate);
+        Assert.Equal("nl", record.Language);
+        Assert.Equal("https://data.bibliotheken.nl/id/nbt/p39213716X", record.Url);
+        Assert.Equal(
+            [
+                new BookRecordAuthor("R.D. Nolane", "writer"),
+                new BookRecordAuthor("Digikore Studios", "colorist"),
+                new BookRecordAuthor("Maza", "penciller"),
+                new BookRecordAuthor("Kris De Saeger", "translator"),
+            ],
+            record.Authors);
+        Assert.Equal(["writer", "penciller"], KbSparqlParser.Roles("scenario en tekeningen Willy Vandersteen", "Vandersteen, Willy"));
+        // a first name is no role word ("Arthur" is not "art"), a person the statement does not name has no role
+        Assert.Equal(["writer"], KbSparqlParser.Roles("scénario Arthur Qwak ; dessin Jean", "Qwak, Arthur"));
+        Assert.Empty(KbSparqlParser.Roles("tekeningen Maza", "Nolane, R.D."));
+        Assert.Empty(KbSparqlParser.Roles(null, "Maza"));
     }
 
     [Fact]

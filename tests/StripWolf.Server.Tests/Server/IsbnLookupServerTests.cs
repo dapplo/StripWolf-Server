@@ -29,6 +29,9 @@ public class IsbnLookupServerTests
 
         public HttpStatusCode? GoogleStatus { get; set; }
 
+        /// <summary>The body of <see cref="GoogleStatus"/>'s answer</summary>
+        public string? GoogleErrorBody { get; set; }
+
         /// <summary>The DNB record has no summary (most don't), so the next catalogues are asked for one</summary>
         public bool DnbWithoutSummary { get; set; }
 
@@ -94,7 +97,10 @@ public class IsbnLookupServerTests
                     }
                     if (GoogleStatus is { } googleStatus)
                     {
-                        return Task.FromResult(new HttpResponseMessage(googleStatus));
+                        return Task.FromResult(new HttpResponseMessage(googleStatus)
+                        {
+                            Content = new StringContent(GoogleErrorBody ?? "", Encoding.UTF8, "application/json"),
+                        });
                     }
                     body = query.Contains(Known, StringComparison.Ordinal) ? BookLookupParserTests.GoogleBooksAnswer()
                         : query.Contains(OnlyGoogle, StringComparison.Ordinal) ? BookLookupParserTests.GoogleBooksAnswer(OnlyGoogle)
@@ -316,8 +322,14 @@ public class IsbnLookupServerTests
     [Fact]
     public async Task A_rate_limited_google_keeps_what_the_dnb_found_and_the_sources_are_shown()
     {
-        // as on a NAS without a Google Books key: Google's anonymous quota is used up
-        var fake = new FakeCatalogues { GoogleStatus = HttpStatusCode.TooManyRequests, DnbWithoutSummary = true, OpenLibraryKnowsNothing = true };
+        // as on a NAS without a Google Books key: Google's anonymous daily quota is used up (its real answer, shortened)
+        var fake = new FakeCatalogues
+        {
+            GoogleStatus = HttpStatusCode.TooManyRequests,
+            GoogleErrorBody = """{"error": {"code": 429, "message": "Quota exceeded for quota metric 'Queries' and limit 'Queries per day' of service 'books.googleapis.com' for consumer 'project_number:1'.", "status": "RESOURCE_EXHAUSTED"}}""",
+            DnbWithoutSummary = true,
+            OpenLibraryKnowsNothing = true,
+        };
         using var server = Server(fake);
         WriteComic(Path.Combine(server.LibraryPath, "Drachenritter", "Drachenritter 01.cbz"), Known);
         WriteComic(Path.Combine(server.LibraryPath, "Suske", "Suske 350.cbz"), NationalLibraryParserTests.DutchIsbn);
@@ -344,12 +356,25 @@ public class IsbnLookupServerTests
         Assert.Equal("KB", fields["summary"]);
         Assert.Equal("KB", fields["authors"]);
         Assert.Equal("APPLIED", lookup["result"]!.GetValue<string>());
+        // "Fill in by ISBN" again finds everything there already, and still remembers where the values came from
+        var suskeId = books["Suske 350"]["id"]!.GetValue<string>();
+        var again = await TestServer.JsonAsync(await admin.PostAsync($"/api/stripwolf/v1/books/{suskeId}/isbn-lookup", null, Ct));
+        Assert.Empty(again["fields"]!.AsArray());
+        var kept = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{suskeId}/isbn-lookup", Ct));
+        Assert.Equal(lookup["fields"]!.ToJsonString(), kept["fields"]!.ToJsonString());
         // the DNB book: Google Books could not be asked, so it is tried again later
         var dnbLookup = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{books["Drachenritter 01"]["id"]!.GetValue<string>()}/isbn-lookup", Ct));
         Assert.Equal("PARTIAL", dnbLookup["result"]!.GetValue<string>());
         var dnbFields = dnbLookup["fields"]!.AsArray().ToDictionary(f => f!["field"]!.GetValue<string>(), f => f!["sources"]![0]!.GetValue<string>());
         Assert.Equal("DNB", dnbFields["title"]);
         Assert.False(dnbFields.ContainsKey("summary"));
+        // and which catalogue could not be asked, why and until when: a daily quota is not asked again for hours
+        var unavailable = Assert.Single(dnbLookup["unavailable"]!.AsArray())!;
+        Assert.Equal("GOOGLEBOOKS", unavailable["source"]!.GetValue<string>());
+        Assert.Equal("RATE_LIMITED", unavailable["reason"]!.GetValue<string>());
+        Assert.Equal("daily quota used up", unavailable["problem"]!.GetValue<string>());
+        Assert.True(unavailable["until"]!.GetValue<DateTimeOffset>() > DateTimeOffset.UtcNow.AddHours(5));
+        Assert.Empty(lookup["unavailable"]!.AsArray());
 
         // the catalogues' health
         var catalogues = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/isbn-lookup/catalogues", Ct))).AsArray()
@@ -395,6 +420,12 @@ public class IsbnLookupServerTests
             return list;
         }, Ct);
         Assert.Equal([IsbnLookupResults.Partial, IsbnLookupResults.Partial], rows);
+        // the book page says it was the DNB, which asked to wait (a short wait: no daily quota)
+        var lookup = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{books["Reihe 1"]["id"]!.GetValue<string>()}/isbn-lookup", Ct));
+        var unavailable = Assert.Single(lookup["unavailable"]!.AsArray())!;
+        Assert.Equal("DNB", unavailable["source"]!.GetValue<string>());
+        Assert.Equal("RATE_LIMITED", unavailable["reason"]!.GetValue<string>());
+        Assert.True(unavailable["until"]!.GetValue<DateTimeOffset>() < DateTimeOffset.UtcNow.AddHours(1));
         // the answers of the others are cached meanwhile
         Assert.NotNull(await server.Services.GetRequiredService<IIsbnLookupRepository>().GetCachedAsync(Known, "OPENLIBRARY", Ct));
     }

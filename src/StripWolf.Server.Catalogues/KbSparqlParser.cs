@@ -7,7 +7,10 @@ namespace StripWolf.Server.Catalogues;
 /// the Nederlandse Bibliografie in schema.org terms), docs/isbn-lookup.md. One SPARQL query per ISBN, matched as ISBN-13 and as
 /// ISBN-10 (older records hold only that); the answer is SPARQL JSON, one row per author:
 /// <list type="bullet">
-/// <item><c>schema:name</c> title, <c>schema:author</c>/<c>rdfs:label</c> authors ("Vandersteen, Willy (1913-1990)" → "Willy Vandersteen", as writers: the data has no roles)</item>
+/// <item><c>schema:name</c> title; <c>schema:author</c> and <c>schema:contributor</c>/<c>rdfs:label</c> people ("Nolane, R.D. (1955-)" →
+/// "R.D. Nolane"); their roles come from the statement of responsibility in the book's <c>rdfs:label</c> ("Bij de poorten van de hel /
+/// scenario Richard D. Nolane ; tekeningen Maza ; inkleuring Digikore Studios ; vertaling [uit het Frans]: Kris De Saeger"), since the
+/// data has no role of its own: an author whose role the statement does not name is a writer, such a contributor is left out</item>
 /// <item><c>schema:publication</c>/<c>rdfs:label</c> imprint ("Antwerpen : Standaard. 2019") → publisher and year; <c>dct:issued</c> year</item>
 /// <item><c>schema:inLanguage</c> language, <c>schema:description</c> summary, <c>schema:isPartOf</c>/<c>schema:name</c> + <c>schema:position</c> series and number</item>
 /// <item>the record's URI (data.bibliotheken.nl) as the link</item>
@@ -25,10 +28,11 @@ public static class KbSparqlParser
         return $$"""
             PREFIX schema: <http://schema.org/>
             PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-            SELECT ?book ?isbn ?title ?author ?year ?issued ?language ?publication ?description ?series ?position WHERE {
+            SELECT ?book ?isbn ?title ?label ?author ?contributor ?year ?issued ?language ?publication ?description ?series ?position WHERE {
               VALUES ?isbn { {{values}} }
               ?book schema:isbn ?isbn ; schema:name ?title .
-              OPTIONAL { ?book schema:author ?a . ?a rdfs:label ?author }
+              OPTIONAL { ?book rdfs:label ?label }
+              OPTIONAL { { ?book schema:author ?a . ?a rdfs:label ?author } UNION { ?book schema:contributor ?c . ?c rdfs:label ?contributor } }
               OPTIONAL { ?book <http://purl.org/dc/terms/issued> ?year }
               OPTIONAL { ?book <http://purl.org/dc/terms#issued> ?issued }
               OPTIONAL { ?book schema:inLanguage ?language }
@@ -78,15 +82,43 @@ public static class KbSparqlParser
         string? First(string name) => mine.Select(r => Value(r, name)).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
 
         var (publisher, imprintYear) = Imprint(First("publication"));
+        var statement = Statement(First("label"));
         var authors = new List<BookRecordAuthor>();
-        foreach (var label in mine.Select(r => Value(r, "author")).Where(a => a is not null).Distinct(StringComparer.Ordinal))
+        void Add(string? label, bool author)
         {
-            if (authors.Count < BookRecords.MaxAuthors && BookRecords.DisplayName(WithoutDates(label!)) is { } name
-                && !authors.Any(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase)))
+            if (label is null)
             {
-                authors.Add(new BookRecordAuthor(name, "writer"));
+                return;
+            }
+            var person = WithoutDates(label);
+            var roles = Roles(statement, person);
+            if (roles.Count == 0 && author)
+            {
+                roles = ["writer"];
+            }
+            if (BookRecords.DisplayName(person) is not { } name)
+            {
+                return;
+            }
+            foreach (var role in roles)
+            {
+                if (authors.Count < BookRecords.MaxAuthors
+                    && !authors.Any(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase) && a.Role == role))
+                {
+                    authors.Add(new BookRecordAuthor(name, role));
+                }
             }
         }
+        foreach (var label in mine.Select(r => Value(r, "author")).Distinct(StringComparer.Ordinal))
+        {
+            Add(label, author: true);
+        }
+        foreach (var label in mine.Select(r => Value(r, "contributor")).Distinct(StringComparer.Ordinal))
+        {
+            Add(label, author: false);
+        }
+        // writers first, as the other catalogues give them
+        authors = [.. authors.OrderBy(a => a.Role == "writer" ? 0 : 1)];
         var series = BookRecords.TrimPeriod(BookRecords.Clean(First("series")));
         var title = BookRecords.TrimPeriod(BookRecords.Clean(First("title")));
         var number = series is null ? null : BookRecords.VolumeNumber(First("position"));
@@ -137,6 +169,84 @@ public static class KbSparqlParser
         }
         var publisher = BookRecords.Clean(head.TrimEnd(' ', '.', ',', '[', '('));
         return (BookRecords.TrimPeriod(publisher), year);
+    }
+
+    /// <summary>The statement of responsibility of a label ("Title / scenario X ; tekeningen Y" → "scenario X ; tekeningen Y"), or null</summary>
+    private static string? Statement(string? label)
+    {
+        var slash = label?.IndexOf(" / ", StringComparison.Ordinal) ?? -1;
+        return slash < 0 ? null : label![(slash + 3)..];
+    }
+
+    /// <summary>The words that name a role in a statement of responsibility (Dutch, French, English, German), by the start of a word; the first match wins ("inkleuring" is colouring, not ink)</summary>
+    private static readonly (string Word, string Role)[] RoleWords =
+    [
+        ("scenario", "writer"), ("scénario", "writer"), ("tekst", "writer"), ("verhaal", "writer"), ("geschreven", "writer"),
+        ("script", "writer"), ("story", "writer"), ("written", "writer"), ("text", "writer"), ("texte", "writer"),
+        ("tekening", "penciller"), ("getekend", "penciller"), ("illustratie", "penciller"), ("dessin", "penciller"),
+        ("art", "penciller"), ("drawing", "penciller"), ("drawn", "penciller"), ("illustrat", "penciller"), ("zeichnung", "penciller"),
+        ("inkleuring", "colorist"), ("ingekleurd", "colorist"), ("kleur", "colorist"), ("couleur", "colorist"), ("colo", "colorist"),
+        ("inkt", "inker"), ("encrage", "inker"), ("ink", "inker"),
+        ("belettering", "letterer"), ("lettering", "letterer"), ("lettrage", "letterer"),
+        ("vertaling", "translator"), ("vertaald", "translator"), ("traduction", "translator"), ("tradu", "translator"),
+        ("translat", "translator"), ("übersetz", "translator"),
+        ("omslag", "cover"), ("couverture", "cover"), ("cover", "cover"),
+    ];
+
+    /// <summary>
+    /// The roles the statement gives <paramref name="person"/> ("Nolane, R.D." or "Maza"): the role words of the part (between
+    /// " ; ") that names the person's surname, before that name ("scenario en tekeningen Willy Vandersteen" → writer, penciller)
+    /// </summary>
+    internal static List<string> Roles(string? statement, string person)
+    {
+        var roles = new List<string>();
+        var comma = person.IndexOf(", ", StringComparison.Ordinal);
+        var surname = (comma > 0 ? person[..comma] : person).Trim();
+        if (statement is null || surname.Length < 2)
+        {
+            return roles;
+        }
+        foreach (var part in statement.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            var at = WordIndex(part, surname);
+            if (at < 0)
+            {
+                continue;
+            }
+            var words = part[..at].Split([' ', ',', ':', '[', ']', '(', ')', '/', '.'], StringSplitOptions.RemoveEmptyEntries);
+            for (var i = 0; i < words.Length; i++)
+            {
+                if (i > 0 && char.IsUpper(words[i][0]))
+                {
+                    // a first name ("Arthur"), not a role word: those are written in lower case after the part's first word
+                    continue;
+                }
+                var lower = words[i].ToLowerInvariant();
+                if (RoleWords.FirstOrDefault(r => lower.StartsWith(r.Word, StringComparison.Ordinal)).Role is { } role && !roles.Contains(role))
+                {
+                    roles.Add(role);
+                }
+            }
+            if (roles.Count > 0)
+            {
+                break;
+            }
+        }
+        return roles;
+    }
+
+    /// <summary>Where <paramref name="name"/> stands in <paramref name="text"/> as whole words (case ignored), or -1</summary>
+    private static int WordIndex(string text, string name)
+    {
+        for (var at = text.IndexOf(name, StringComparison.OrdinalIgnoreCase); at >= 0; at = text.IndexOf(name, at + 1, StringComparison.OrdinalIgnoreCase))
+        {
+            var end = at + name.Length;
+            if ((at == 0 || !char.IsLetter(text[at - 1])) && (end == text.Length || !char.IsLetter(text[end])))
+            {
+                return at;
+            }
+        }
+        return -1;
     }
 
     /// <summary>"Vandersteen, Willy (1913-1990)" → "Vandersteen, Willy"</summary>

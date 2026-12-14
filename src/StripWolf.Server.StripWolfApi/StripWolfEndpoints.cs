@@ -126,11 +126,14 @@ public static class StripWolfEndpoints
             _ = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             var result = await isbnLookup.LookupBookAsync(id, context.RequestAborted);
             context.Response.Headers.CacheControl = "no-store";
-            return TypedResults.Ok(new IsbnLookupResultDto(result.Result, result.Fields, result.Sources, result.FieldSources));
+            return TypedResults.Ok(new IsbnLookupResultDto(result.Result, result.Fields, result.Sources, result.FieldSources)
+            {
+                Unavailable = result.Unavailable.Select(UnavailableDto).ToList(),
+            });
         }).RequireAuthorization(Policies.Admin);
 
         // the book's last ISBN lookup: what was filled from which catalogue (docs/stripwolf-api.md, "ISBN lookup"); 204 when never looked up
-        group.MapGet("/books/{id}/isbn-lookup", async Task<IResult> (string id, HttpContext context, IBookRepository books, IIsbnLookupRepository lookups) =>
+        group.MapGet("/books/{id}/isbn-lookup", async Task<IResult> (string id, HttpContext context, IBookRepository books, IIsbnLookupRepository lookups, IsbnLookupService isbnLookup) =>
         {
             _ = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             context.Response.Headers.CacheControl = "no-store";
@@ -138,8 +141,13 @@ public static class StripWolfEndpoints
             {
                 return TypedResults.NoContent();
             }
+            var unavailable = lookup.Result is IsbnLookupResults.Partial or IsbnLookupResults.Failed
+                ? await isbnLookup.UnavailableAsync(lookup.Isbn, context.RequestAborted) : [];
             return TypedResults.Ok(new BookIsbnLookupDto(lookup.Isbn, lookup.Result, lookup.LookedUp,
-                lookup.Fields.Select(f => new IsbnFilledFieldDto(f.Field, f.Sources)).ToList()));
+                lookup.Fields.Select(f => new IsbnFilledFieldDto(f.Field, f.Sources)).ToList())
+            {
+                Unavailable = unavailable.Select(UnavailableDto).ToList(),
+            });
         }).RequireAuthorization(Policies.Admin);
 
         // how each online catalogue has answered since the start (docs/isbn-lookup.md, "Catalogue health")
@@ -281,6 +289,9 @@ public static class StripWolfEndpoints
     /// Strong ETag of a library's row list for one user: it covers everything the rows depend on (the library's change cursor,
     /// which includes the user's progress, the series cover setting and the user's access), so equal tags mean equal bodies.
     /// </summary>
+    private static IsbnUnavailableCatalogueDto UnavailableDto(UnavailableCatalogue catalogue) =>
+        new(catalogue.Source, catalogue.Reason, catalogue.Problem, catalogue.Until);
+
     private static string LibraryETag(string libraryId, long cursor, string seriesCover, AuthenticatedUser user)
     {
         var key = string.Create(CultureInfo.InvariantCulture, $"v1|{libraryId}|{cursor}|{seriesCover}|{user.Id}|{user.IsAdmin}|{user.Access.Fingerprint()}");

@@ -8,7 +8,21 @@ namespace StripWolf.Server.Application.IsbnLookup;
 /// <param name="Fields">The fields that were filled (<see cref="IsbnLookupFields"/>)</param>
 /// <param name="Sources">The catalogues that knew the ISBN</param>
 /// <param name="FieldSources">The catalogue each filled field came from</param>
-public sealed record BookLookupResult(string? Result, IReadOnlyList<string> Fields, IReadOnlyList<string> Sources, IReadOnlyDictionary<string, string>? FieldSources = null);
+public sealed record BookLookupResult(string? Result, IReadOnlyList<string> Fields, IReadOnlyList<string> Sources, IReadOnlyDictionary<string, string>? FieldSources = null)
+{
+    /// <summary>The catalogues that could not be asked (why the result is PARTIAL or FAILED)</summary>
+    public IReadOnlyList<UnavailableCatalogue> Unavailable { get; init; } = [];
+}
+
+/// <summary>A catalogue that cannot be asked about an ISBN now</summary>
+/// <param name="Reason"><see cref="RateLimited"/> or <see cref="Failed"/></param>
+/// <param name="Problem">What went wrong, when known</param>
+/// <param name="Until">When it may be asked again (rate limits)</param>
+public sealed record UnavailableCatalogue(string Source, string Reason, string? Problem, DateTimeOffset? Until)
+{
+    public const string RateLimited = "RATE_LIMITED";
+    public const string Failed = "FAILED";
+}
 
 /// <summary>
 /// Fills empty book and series metadata from online catalogues by the book's ISBN (library option <c>lookupIsbnMetadata</c>,
@@ -136,7 +150,7 @@ public sealed class IsbnLookupService(
         {
             // asked again later, when every catalogue can answer (what was found is cached meanwhile)
             await lookups.RecordAsync(bookId, isbn, IsbnLookupResults.Failed, cancellationToken);
-            return new BookLookupResult(IsbnLookupResults.Failed, [], sources);
+            return new BookLookupResult(IsbnLookupResults.Failed, [], sources) { Unavailable = await UnavailableAsync(isbn, cancellationToken) };
         }
         if (BookRecordMerge.Merge(records) is not { } merged)
         {
@@ -164,8 +178,41 @@ public sealed class IsbnLookupService(
         // (PARTIAL), and that run fills what is still empty
         var bookResult = failed ? IsbnLookupResults.Partial : IsbnLookupResults.Applied;
         var fields = await lookups.ApplyAsync(bookId, isbn, input, parsed.Title is null ? parsed.CleanName : null, bookResult, cancellationToken);
+        var unavailable = failed ? await UnavailableAsync(isbn, cancellationToken) : [];
         return fields is null ? new BookLookupResult(null, [], sources)
-            : new BookLookupResult(bookResult, fields, sources, fields.Where(input.FieldSources.ContainsKey).ToDictionary(f => f, f => input.FieldSources[f], StringComparer.Ordinal));
+            : new BookLookupResult(bookResult, fields, sources, fields.Where(input.FieldSources.ContainsKey).ToDictionary(f => f, f => input.FieldSources[f], StringComparer.Ordinal))
+            {
+                Unavailable = unavailable,
+            };
+    }
+
+    /// <summary>
+    /// The catalogues of <paramref name="isbn"/>'s list that cannot be asked about it now: blocked by a rate limit, or their last
+    /// answer about it failed (cached until <see cref="IsbnLookupSettings.FailedRetryHours"/> pass). Catalogues that answered, and
+    /// those not asked because the others already knew everything, are not listed.
+    /// </summary>
+    public async Task<IReadOnlyList<UnavailableCatalogue>> UnavailableAsync(string isbn, CancellationToken cancellationToken)
+    {
+        var health = catalogues.Health().ToDictionary(h => h.Source, StringComparer.Ordinal);
+        var unavailable = new List<UnavailableCatalogue>();
+        foreach (var source in catalogues.SourcesFor(isbn))
+        {
+            var cached = await lookups.GetCachedAsync(isbn, source, cancellationToken);
+            if (cached is { Result: IsbnLookupResults.Found } || (cached is { Result: IsbnLookupResults.None } && cached.LookedUp >= RetryNoneBefore))
+            {
+                continue;
+            }
+            var problem = health.GetValueOrDefault(source)?.LastProblemReason;
+            if (catalogues.BlockedUntil(source) is { } until)
+            {
+                unavailable.Add(new UnavailableCatalogue(source, UnavailableCatalogue.RateLimited, problem, until));
+            }
+            else if (cached is { Result: IsbnLookupResults.Failed } && cached.LookedUp >= RetryFailedBefore)
+            {
+                unavailable.Add(new UnavailableCatalogue(source, UnavailableCatalogue.Failed, problem, null));
+            }
+        }
+        return unavailable;
     }
 
     /// <summary>Every value a book can get is known: no need to ask the next catalogue</summary>

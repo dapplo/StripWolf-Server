@@ -32,7 +32,7 @@ The longest matching prefix wins, so `97890` can get a list of its own beside `9
 |---|---|---|
 | `DNB` (Deutsche Nationalbibliothek) | `https://services.dnb.de/sru/dnb?version=1.1&operation=searchRetrieve&query=num%3D<isbn>&recordSchema=MARC21-xml&maximumRecords=5`, free, no key | German editions (every German publisher delivers its books, Splitter, Carlsen, Egmont included): series and volume number, title, publisher, year, authors with roles, language |
 | `BNF` (Bibliothèque nationale de France) | `https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&query=bib.isbn%20all%20%22<isbn>%22&recordSchema=unimarcxchange&maximumRecords=5`, free, no key | French and Belgian editions (legal deposit: Dupuis, Dargaud, Delcourt, Soleil, Glénat included): series and volume, title, publisher, year, authors with roles, language, often a summary |
-| `KB` (KB, national library of the Netherlands) | SPARQL `https://data.bibliotheken.nl/sparql?query=…` (schema.org data of the Nederlandse Bibliografie), free, no key; asked by ISBN-13 and ISBN-10 (older records hold only that) | Dutch editions (legal deposit in the Netherlands; Flemish albums when Dutch libraries hold them): title, authors (without roles), publisher and year, language, sometimes series and summary |
+| `KB` (KB, national library of the Netherlands) | SPARQL `https://data.bibliotheken.nl/sparql?query=…` (schema.org data of the Nederlandse Bibliografie), free, no key; asked by ISBN-13 and ISBN-10 (older records hold only that) | Dutch editions (legal deposit in the Netherlands; Flemish albums when Dutch libraries hold them): title, authors and contributors (roles from the statement of responsibility), publisher and year, language, sometimes series and summary |
 | `LOC` (Library of Congress) | `http://lx2.loc.gov:210/LCDB?version=1.1&operation=searchRetrieve&query=bath.isbn%3D<isbn>&recordSchema=marcxml&maximumRecords=5`, free, no key; **plain HTTP**, the only way the LoC offers SRU (only the ISBN is sent; the answer is read like any other untrusted answer) | US editions (Marvel, DC, Image, IDW, translated manga): series and volume, title, publisher, year, authors with roles, summary |
 | `OPENLIBRARY` | `https://openlibrary.org/api/books?bibkeys=ISBN:<isbn>&jscmd=data&format=json`, free, 1 request per second (3 with a contact address in the User-Agent) | English and international editions: title, authors, publisher, date, sometimes a summary |
 | `GOOGLEBOOKS` | `https://www.googleapis.com/books/v1/volumes?q=isbn:<isbn>` (+ `&key=` when configured) | summaries, exact release dates, language; without a key Google's anonymous daily quota applies (shared per address) |
@@ -52,8 +52,14 @@ What is read from each (the parsers are documented in their classes):
   scenarist → writer, 440 illustrator → penciller, 730 → translator, 340 → editor; others, the BnF's colorists among them, are left
   out: UNIMARC has no code for them); the record's ARK gives the link `https://catalogue.bnf.fr/ark:/12148/<id>`. Of several
   records, the one that lists the ISBN in 010 wins.
-- **KB, SPARQL JSON** (`KbSparqlParser`): `schema:name` title, `schema:author`/`rdfs:label` authors ("Vandersteen, Willy
-  (1913-1990)" → "Willy Vandersteen", as writers), `schema:publication`/`rdfs:label` imprint ("Antwerpen : Standaard. 2019" →
+- **KB, SPARQL JSON** (`KbSparqlParser`): `schema:name` title, `schema:author` and `schema:contributor`/`rdfs:label` people
+  ("Nolane, R.D. (1955-)" → "R.D. Nolane"). The data has no roles, so they are read from the statement of responsibility in the
+  book's `rdfs:label` ("Bij de poorten van de hel / scenario Richard D. Nolane ; tekeningen Maza ; inkleuring Digikore Studios ;
+  vertaling [uit het Frans]: Kris De Saeger"): the lower-case role words (Dutch, French, English, German: scenario/tekst → writer,
+  tekeningen/dessin → penciller, inkleuring/kleuren/couleurs → colorist, inkt/encrage → inker, belettering → letterer,
+  vertaling/traduction → translator, omslag → cover) before the person's surname in the same `;` part. An author the statement
+  gives no role is a writer; such a contributor is left out. (Real KB data, e.g. Wunderwaffen 2: the scenario writer and the
+  translator are contributors, the artist and the colourist authors.) `schema:publication`/`rdfs:label` imprint ("Antwerpen : Standaard. 2019" →
   publisher and year), `dct:issued` year, `schema:inLanguage`, `schema:description` summary, `schema:isPartOf`/`schema:name` +
   `schema:position` series and number, the record URI as the link. One row per author; rows of the ISBN-13 match win.
 - **Open Library**: `title`, `authors[].name` (writers: no roles), `publishers[0]`, `publish_date`, `notes`/`excerpts` as summary, `url`.
@@ -95,14 +101,17 @@ docs/stripwolf-api.md), which works in any library.
   failed. Books with the same ISBN (duplicates, a copy in another library) never ask twice. A known record is kept; "not known" is
   asked again after `NotFoundRetryDays` (30), a failure after `FailedRetryHours` (6).
 - **Per book** (`book_isbn_lookup`): the ISBN looked up, the result and when, and the filled fields each with the catalogue it came
-  from (`fields`: `title:DNB,summary:GOOGLEBOOKS,links:DNB+GOOGLEBOOKS`). Results: `APPLIED`, `NONE`, `FAILED` (no catalogue
+  from (`fields`: `title:DNB,summary:GOOGLEBOOKS,links:DNB+GOOGLEBOOKS`). A later lookup of the same ISBN (a retry, "Fill in by
+  ISBN") adds to `fields` and keeps the earlier entries, so a run that finds everything filled already does not forget them. Results: `APPLIED`, `NONE`, `FAILED` (no catalogue
   answered), `PARTIAL` (what the catalogues that answered knew is filled, but another could not be asked: a rate limit, the network).
   A book is looked up again when its ISBN changes, after `NotFoundRetryDays` for `NONE`, and after `FailedRetryHours` for `FAILED`
   and `PARTIAL`; that retry fills only what is still empty, so a later answer of a catalogue that was down is not lost.
   (Before, one rate-limited catalogue, Google Books without a key, held back what the DNB had found.)
 - **Rate limits**: one request at a time per catalogue, at least `RequestIntervalMilliseconds` (1100) apart. A 429 or 503 (and
   Google's 403 quota answer) blocks that catalogue until its `Retry-After` (1 minute to 6 hours); the run stops when every catalogue
-  is blocked (a book whose own catalogues are all blocked is tried again later). Each request may take `TimeoutSeconds` (15); answers over 2 MiB are refused; XML is read without DTDs.
+  is blocked (a book whose own catalogues are all blocked is tried again later). Google Books answers its daily quota with a 429
+  that names "Queries per day" and no `Retry-After`: that blocks it for 6 hours too (without an API key the shared anonymous quota
+  is often used up or 0, so Dutch, French and German books end up `PARTIAL` until a `GoogleBooksApiKey` is set). Each request may take `TimeoutSeconds` (15); answers over 2 MiB are refused; XML is read without DTDs.
 - **Progress**: `booksIsbnLookupPendingCount` in `GET /api/stripwolf/v1/libraries/stats` (admins); the library card shows
   "(12 ISBNs still to look up)".
 
@@ -110,7 +119,10 @@ docs/stripwolf-api.md), which works in any library.
 
 The book page (admins) shows a line "From catalogues" with the catalogue of each filled value and the date, e.g. "Deutsche
 Nationalbibliothek: Title, authors, release date · Google Books: Summary (2026-12-12)" (`GET books/{id}/isbn-lookup`,
-docs/stripwolf-api.md). Each catalogue's page is also added to the book's links.
+docs/stripwolf-api.md). Each catalogue's page is also added to the book's links. For `PARTIAL` and `FAILED` it names the
+catalogue that could not be asked and why, e.g. "Google Books used up its daily quota (an API key raises it, see
+docs/isbn-lookup.md); asked again after 2026-12-15 00:10" or "Open Library could not be reached (no answer in time); tried again
+later" (`unavailable`: the catalogues of the ISBN's list that are blocked by a rate limit now, or whose last answer about it failed).
 
 ## Catalogue health
 

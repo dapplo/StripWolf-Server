@@ -108,6 +108,11 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
                     break;
                 case CatalogueOutcome.RateLimited:
                     state.RateLimited++;
+                    if (answer.Problem is not null)
+                    {
+                        state.LastProblem = now;
+                        state.LastProblemReason = answer.Problem;
+                    }
                     break;
                 default:
                     state.Failed++;
@@ -267,7 +272,12 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
             if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable
                 || (source == LookupSources.GoogleBooks && response.StatusCode == HttpStatusCode.Forbidden))
             {
-                return new CatalogueAnswer(CatalogueOutcome.RateLimited, RetryAfter: RetryAfter(response));
+                // Google Books answers its daily quota with 429 "Quota exceeded ... 'Queries per day'" and no Retry-After: asking
+                // again in minutes only spends requests (without an API key the shared quota is often 0)
+                var daily = source == LookupSources.GoogleBooks
+                    && (response.StatusCode == HttpStatusCode.Forbidden || await SaysPerDayAsync(response, timeout.Token));
+                return new CatalogueAnswer(CatalogueOutcome.RateLimited, RetryAfter: RetryAfter(response, daily),
+                    Problem: daily ? "daily quota used up" : null);
             }
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
@@ -369,7 +379,29 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
 
     private static string Truncate(string text) => text.Length <= 200 ? text : text[..200] + "…";
 
-    private DateTimeOffset RetryAfter(HttpResponseMessage response)
+    /// <summary>Whether a rate-limit answer names a daily quota (the first 4 KB of its body)</summary>
+    private static async Task<bool> SaysPerDayAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            var buffer = new byte[4096];
+            var length = 0;
+            int read;
+            while (length < buffer.Length && (read = await stream.ReadAsync(buffer.AsMemory(length), cancellationToken)) > 0)
+            {
+                length += read;
+            }
+            var text = System.Text.Encoding.UTF8.GetString(buffer, 0, length);
+            return text.Contains("per day", StringComparison.OrdinalIgnoreCase) || text.Contains("PerDay", StringComparison.Ordinal);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or IOException)
+        {
+            return false;
+        }
+    }
+
+    private DateTimeOffset RetryAfter(HttpResponseMessage response, bool daily = false)
     {
         var now = clock.GetUtcNow();
         var wait = response.Headers.RetryAfter switch
@@ -377,7 +409,7 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
             { Delta: { } delta } => delta,
             { Date: { } date } => date - now,
             // Google Books' daily quota: try again much later
-            _ => response.StatusCode == HttpStatusCode.Forbidden ? MaxBackoff : MinBackoff * 10,
+            _ => daily ? MaxBackoff : MinBackoff * 10,
         };
         return now + (wait < MinBackoff ? MinBackoff : wait > MaxBackoff ? MaxBackoff : wait);
     }
