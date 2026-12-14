@@ -305,6 +305,10 @@ step('book-page', async (state) => {
   const text = await page.locator('main, #main').first().textContent();
   assert.ok(text.includes('Summary of'), 'summary shown');
   assert.ok(text.includes('The Grand Crossover'), 'read list from StoryArc shown');
+  // the series is named in the details, as a link
+  const seriesRow = page.getByTestId('book-series').locator('a');
+  assert.equal((await seriesRow.textContent()).trim(), state.longSeries.metadata.title);
+  assert.equal(await seriesRow.getAttribute('href'), `series/${state.longSeries.id}`);
   // previous and next in the series
   assert.ok(await page.getByRole('link', { name: 'Previous book' }).isVisible());
   assert.ok(await page.getByRole('link', { name: 'Next book' }).isVisible());
