@@ -20,6 +20,8 @@ public sealed class ComicFiles : IComicFiles
 
     public Task<string> ComputeHashAsync(string path, CancellationToken cancellationToken = default) => FileHasher.ComputeXxh128Async(path, cancellationToken);
 
+    public bool ForgetCachedFile(string path) => Caching.FileCache.Forget(path);
+
     public LibraryScan Scan(string root, LibraryWalkerOptions options, CancellationToken cancellationToken = default) =>
         LibraryWalker.Scan(root, options, cancellationToken);
 

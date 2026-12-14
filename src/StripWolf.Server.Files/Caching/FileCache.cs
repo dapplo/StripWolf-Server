@@ -1,0 +1,59 @@
+using System.Runtime.InteropServices;
+
+namespace StripWolf.Server.Files.Caching;
+
+/// <summary>
+/// The operating system's file cache (Linux page cache). Every file the server reads stays in it until the kernel needs the memory
+/// back, and the kernel charges it to the process's control group: a scan that reads a whole library makes a container look as if it
+/// held that library in RAM (Docker's and Synology's memory figures count the cache). <see cref="Forget"/> tells the kernel that the
+/// server is done with a file (<c>posix_fadvise(POSIX_FADV_DONTNEED)</c>): its clean cached pages are dropped at once, dirty ones are
+/// written first and stay until written. Background work calls it when it has finished a book; a reader's pages keep their cache.
+/// Does nothing on other systems (Windows and macOS do not count the cache against the server).
+/// </summary>
+internal static partial class FileCache
+{
+    /// <summary><c>POSIX_FADV_DONTNEED</c> (Linux, every architecture)</summary>
+    private const int DontNeed = 4;
+
+    private static volatile bool _available = OperatingSystem.IsLinux();
+
+    /// <summary>Drops the cached pages of a file; false when nothing could be done (not Linux, the file is gone or unreadable)</summary>
+    public static bool Forget(string path)
+    {
+        if (!_available)
+        {
+            return false;
+        }
+        try
+        {
+            using var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var added = false;
+            try
+            {
+                handle.DangerousAddRef(ref added);
+                // offset 0 and length 0: the whole file
+                return PosixFadvise((int)handle.DangerousGetHandle(), 0, 0, DontNeed) == 0;
+            }
+            finally
+            {
+                if (added)
+                {
+                    handle.DangerousRelease();
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+        catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException)
+        {
+            // not glibc: never ask again
+            _available = false;
+            return false;
+        }
+    }
+
+    [LibraryImport("libc.so.6", EntryPoint = "posix_fadvise")]
+    private static partial int PosixFadvise(int fileDescriptor, long offset, long length, int advice);
+}

@@ -164,6 +164,16 @@ public sealed class ArchiveCache : IDisposable
         }
     }
 
+    /// <summary>
+    /// Background work (barcodes, OCR) that opened a book only for itself is done with it: closes its archive and lets the
+    /// operating system drop the file from its cache (<see cref="IComicFiles.ForgetCachedFile"/>). Not for a book a reader has open.
+    /// </summary>
+    public void ReleaseAfterBackgroundWork(string path)
+    {
+        Invalidate(path);
+        _comicFiles.ForgetCachedFile(path);
+    }
+
     private void RemoveLocked(Entry entry)
     {
         if (_entries.Remove(entry.Key, out var node))

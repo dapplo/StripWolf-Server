@@ -214,8 +214,9 @@ public sealed class OcrService(
         {
             if (!cached)
             {
-                // the archive cache is for readers: an archive opened only for this search is closed again right away
-                archives.Invalidate(book.Path);
+                // the archive cache is for readers: an archive opened only for this search is closed again right away, and the
+                // file leaves the operating system's cache
+                archives.ReleaseAfterBackgroundWork(book.Path);
             }
         }
         result ??= new OcrScan(textPages > 0 ? OcrResults.None : failed ? OcrResults.Failed : OcrResults.NoTextPage, null, null, null, textPages,

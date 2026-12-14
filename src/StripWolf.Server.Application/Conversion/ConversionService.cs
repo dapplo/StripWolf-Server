@@ -1007,8 +1007,26 @@ public sealed class ConversionService(
         return new ReadableBook(info, path);
     }
 
-    /// <summary>Writes the CBZ of a book: pages in order (stored, not deflated), then ComicInfo.xml</summary>
+    /// <summary>
+    /// Writes the CBZ of a book (<see cref="WriteCbzFileAsync"/>), then lets the operating system drop the source and the new file from
+    /// its cache: a conversion run over a library must not leave every file it read and wrote in it (Docker and Synology count the
+    /// cache as the container's memory)
+    /// </summary>
     private async Task WriteCbzAsync(ReadableBook book, string destination, Job job, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await WriteCbzFileAsync(book, destination, job, cancellationToken);
+        }
+        finally
+        {
+            comicFiles.ForgetCachedFile(book.Path);
+            comicFiles.ForgetCachedFile(destination);
+        }
+    }
+
+    /// <summary>Writes the CBZ of a book: pages in order (stored, not deflated), then ComicInfo.xml</summary>
+    private async Task WriteCbzFileAsync(ReadableBook book, string destination, Job job, CancellationToken cancellationToken)
     {
         var pages = await books.GetPageInfosAsync(book.Info.Id, LibraryAccess.System, cancellationToken) ?? throw new IOException("The book is gone");
         job.PagesTotal = pages.Count;
