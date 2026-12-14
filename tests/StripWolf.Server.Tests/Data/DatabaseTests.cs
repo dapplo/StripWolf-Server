@@ -60,7 +60,7 @@ public sealed class DatabaseTests
             Assert.False((await libraries.GetAsync(libraryId, LibraryAccess.All, Ct))!.ImportOcrIsbn);
             await libraries.UpdateAsync(libraryId, new() { ImportOcrIsbn = true }, Ct);
             Assert.True((await libraries.GetAsync(libraryId, LibraryAccess.All, Ct))!.ImportOcrIsbn);
-            Assert.Empty(await new StripWolf.Server.Persistence.Repositories.OcrRepository(fifth).ListPendingAsync(libraryId, 1, Ct));
+            Assert.Empty(await new StripWolf.Server.Persistence.Repositories.OcrRepository(fifth).ListPendingAsync(libraryId, 1, 1, Ct));
 
             // ... and one from before the barcode-number duplicates: book_gtin is made, duplicate_choice allows the GTIN reason
             await fifth.WriteAsync(session => session.Exec("""

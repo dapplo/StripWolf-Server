@@ -3,11 +3,14 @@ namespace StripWolf.Server.Application.Persistence;
 /// <summary>Port: see the adapter <c>OcrRepository</c></summary>
 public interface IOcrRepository
 {
-    /// <summary>The ids of the books of a library that need a search by reader <paramref name="readerVersion"/>, in id order (oldest first)</summary>
-    Task<List<string>> ListPendingAsync(string libraryId, int readerVersion, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// The ids of the books of a library that need a search by reader <paramref name="readerVersion"/>, in id order (oldest first);
+    /// with barcodes on, only books whose barcode search by reader <paramref name="barcodeVersion"/> is done
+    /// </summary>
+    Task<List<string>> ListPendingAsync(string libraryId, int readerVersion, int barcodeVersion, CancellationToken cancellationToken = default);
 
-    /// <summary>Books that need a search per library with the option on (libraries without such books are left out)</summary>
-    Task<Dictionary<string, int>> CountPendingAsync(int readerVersion, CancellationToken cancellationToken = default);
+    /// <summary>Books that need a search per library with the option on (libraries without such books are left out), as <see cref="ListPendingAsync"/></summary>
+    Task<Dictionary<string, int>> CountPendingAsync(int readerVersion, int barcodeVersion, CancellationToken cancellationToken = default);
 
     /// <summary>The stored search of a book, null when it was never searched</summary>
     Task<OcrScanState?> GetAsync(string bookId, CancellationToken cancellationToken = default);

@@ -52,8 +52,10 @@ took.
 ## When it runs
 
 - **Which books**: like the barcode search (READY, in the catalogue, no ISBN, none locked, no ComicInfo `GTIN`), and only after the
-  barcode search is done with the book when the library reads barcodes (the barcode is cheaper and more reliable). A book is read
-  again only when its file changes, or when nothing was found and `ImprintPages.Version` grew.
+  barcode search is done with the book when the library reads barcodes (the barcode is cheaper and more reliable): done by the
+  current barcode reader, so when `BackCoverBarcode.Version` grows the books it retries wait for that retry first. Books whose
+  barcode is not an ISBN (a magazine or a shop's EAN) are the OCR's too, so the OCR can count more books than the barcode retry. A
+  book is read again only when its file changes, or when nothing was found and `ImprintPages.Version` grew.
 - **When**: a `ReadIsbnTextTask` per library, queued after each analysis that analyzed books, after the barcode search, when the
   option is switched on, and at startup. It is the queue's lowest tier, like the barcode search and the ISBN lookup: it waits while
   conversions run, gives way as soon as another task is queued (and continues later), and pauses while someone reads. A found ISBN
