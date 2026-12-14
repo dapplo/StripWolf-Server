@@ -471,6 +471,10 @@ on their back cover, read from the **last page only** (`Barcodes/BarcodeService.
   bitmap bindings are not used) on our own `LuminanceSource` over the grey buffer. `BackCoverBarcode` scans rows from the
   middle outwards in the lower half, the upper half and the page turned by 90 degrees, and accepts a code only when three rows read the
   same valid EAN-13: ZXing alone returned about one wrong code with a valid check digit per hundred noisy pages, the consensus none.
+  When all three passes fail, they run once more for small barcodes on low-resolution scans (reader version 2): rows stretched to
+  twice their width (linear interpolation, a row at a time) and ZXing's histogram threshold taken from the 100 stretched pixels on
+  each side instead of the whole row. At 1.6 to 1.7 px per module the thin bars come out grey, and a row across the page is mostly
+  picture, whose histogram puts the threshold above them (a real album, `Fixtures/small-barcode.png`).
 - **Progress**: counted with the library's last tracked task (like its conversions, also after it ended), else a task of its own of
   kind `BARCODES`: `barcodesTotal`, `barcodesDone`, `barcodesFound` in `ScanProgressDto`. The library stats count books per ISBN
   source and, for admins, the books still pending.

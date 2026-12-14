@@ -319,6 +319,12 @@ bar is what loses codes below 1800 (a bar edge between two pixels turns into gre
 detection, a third of the time at p95. Without the three-row consensus (ZXing.Net decoding a row on its own) one page in about
 a hundred gave a wrong code with a valid check digit; with it none did.
 
+**Small barcodes (reader version 2, 2026-12-14).** A 1517 × 1600 scan of a Dutch album's back cover has its barcode at about
+1.7 px per module; version 1 missed it. The second round of passes for such pages (stretched rows, a local threshold;
+`docs/architecture.md`, "Barcodes") finds it. On the 200 generated pages at 1800 px, same VM: still 152 of 153 and no wrong code,
+median 41.5 → 50.3 ms, mean 52.4 → 60.2 ms, p95 129.3 → 140.9 ms; the 47 pages without a code now take about 35 ms more each
+(six passes instead of three), the pages with one almost nothing more. Managed allocation per page 389 → 559 KiB.
+
 **A library.** The 108 books of a small library made by `tests/bench/genlib.py` (1988 × 3056 pages, no barcodes, so every book
 takes the slowest path: all three passes fail), through the published server: the search ran after the scan and the eight
 PDF/EPUB conversions and took 8.6 s, **80 ms per book**, one book at a time; the server's peak memory was 182 MiB. For the 3,067
