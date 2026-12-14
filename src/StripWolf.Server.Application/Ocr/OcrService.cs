@@ -28,6 +28,7 @@ public sealed class OcrService(
     ILibraryRepository libraries,
     IBookRepository books,
     IOcrRepository ocr,
+    IBarcodeReader barcodeReader,
     ITextRecognition engine,
     PageReader pages,
     ArchiveCache archives,
@@ -74,7 +75,7 @@ public sealed class OcrService(
             Yield(libraryId);
             return;
         }
-        var pending = await ocr.ListPendingAsync(libraryId, ImprintPages.Version, cancellationToken);
+        var pending = await ocr.ListPendingAsync(libraryId, ImprintPages.Version, barcodeReader.Version, cancellationToken);
         if (pending.Count == 0)
         {
             return;

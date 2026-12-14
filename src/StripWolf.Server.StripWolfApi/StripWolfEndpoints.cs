@@ -110,7 +110,7 @@ public static class StripWolfEndpoints
             var pending = user.IsAdmin ? await barcodes.CountPendingAsync(barcodeReader.Version, context.RequestAborted) : [];
             var options = user.IsAdmin ? (await libraries.ListAsync(user.Access, context.RequestAborted)).ToDictionary(l => l.Id, l => l.ImportBarcodeIsbn, StringComparer.Ordinal) : [];
             var lookupPending = user.IsAdmin ? await isbnLookup.CountPendingAsync(context.RequestAborted) : [];
-            var ocrPending = user.IsAdmin && ocrEngine.IsAvailable ? await ocr.CountPendingAsync(ImprintPages.Version, context.RequestAborted) : [];
+            var ocrPending = user.IsAdmin && ocrEngine.IsAvailable ? await ocr.CountPendingAsync(ImprintPages.Version, barcodeReader.Version, context.RequestAborted) : [];
             return TypedResults.Ok(stats.Select(s => (s with
             {
                 DuplicateGroupsCount = groups.GetValueOrDefault(s.LibraryId),

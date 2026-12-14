@@ -8,18 +8,20 @@ namespace StripWolf.Server.Persistence.Repositories;
 /// State of the OCR search of imprint pages (library option <c>importOcrIsbn</c>, docs/ocr.md): which books still need it, and the
 /// result of each search with the file state and the reader version it was made with. A book needs a search when it needs an ISBN
 /// like for the barcode search (READY with pages, in the catalogue, no ISBN, none locked, no GTIN in ComicInfo.xml), its last page was
-/// searched for a barcode already when the library reads barcodes (the barcode is cheaper and comes first), and it was never read by
+/// searched for a barcode already when the library reads barcodes (the barcode is cheaper and comes first: by the current barcode
+/// reader, so a book waits for the retry when a better barcode reader came, like reader version 2), and it was never read by
 /// OCR, its file changed since, or nothing was found by an older reader.
 /// </summary>
 public sealed class OcrRepository(Database database) : IOcrRepository
 {
-    /// <summary>The books that need a search (aliases b, md, bm, ci, l, bc, bo; the reader version is <paramref name="version"/>)</summary>
-    internal static string Pending(string version) => $"""
+    /// <summary>The books that need a search (aliases b, md, bm, ci, l, bc, bo; the reader versions are <paramref name="version"/> and <paramref name="barcodeVersion"/>)</summary>
+    internal static string Pending(string version, string barcodeVersion) => $"""
         b.deleted_date IS NULL AND b.ignored_reason IS NULL AND md.status = 'READY' AND md.page_count > 0
         AND bm.isbn = '' AND bm.isbn_lock = 0 AND COALESCE(ci.gtin, '') = ''
         AND NOT EXISTS (SELECT 1 FROM book sup WHERE sup.supersedes_book_id = b.id AND sup.deleted_date IS NULL)
         AND (l.import_barcode_isbn = 0
-             OR (bc.book_id IS NOT NULL AND bc.file_size = b.file_size AND bc.file_last_modified = b.file_last_modified))
+             OR (bc.book_id IS NOT NULL AND bc.file_size = b.file_size AND bc.file_last_modified = b.file_last_modified
+                 AND (bc.result = '{BarcodeResults.Found}' OR bc.reader_version >= {barcodeVersion})))
         AND (bo.book_id IS NULL OR bo.file_size <> b.file_size OR bo.file_last_modified <> b.file_last_modified
              OR (bo.result <> '{OcrResults.Found}' AND bo.reader_version < {version}))
         """;
@@ -35,12 +37,12 @@ public sealed class OcrRepository(Database database) : IOcrRepository
         """;
 
     /// <summary>The ids of the books of a library that need a search by reader <paramref name="readerVersion"/>, in id order (oldest first)</summary>
-    public Task<List<string>> ListPendingAsync(string libraryId, int readerVersion, CancellationToken cancellationToken = default)
+    public Task<List<string>> ListPendingAsync(string libraryId, int readerVersion, int barcodeVersion, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
-            var command = session.Command($"SELECT b.id {PendingFrom} WHERE b.library_id = $l AND {Pending("$v")} ORDER BY b.id");
-            command.P("$l", libraryId).P("$v", readerVersion);
+            var command = session.Command($"SELECT b.id {PendingFrom} WHERE b.library_id = $l AND {Pending("$v", "$bv")} ORDER BY b.id");
+            command.P("$l", libraryId).P("$v", readerVersion).P("$bv", barcodeVersion);
             var ids = new List<string>();
             using var reader = command.ExecuteReader();
             while (reader.Read())
@@ -52,12 +54,12 @@ public sealed class OcrRepository(Database database) : IOcrRepository
     }
 
     /// <summary>Books that need a search per library with the option on (libraries without such books are left out)</summary>
-    public Task<Dictionary<string, int>> CountPendingAsync(int readerVersion, CancellationToken cancellationToken = default)
+    public Task<Dictionary<string, int>> CountPendingAsync(int readerVersion, int barcodeVersion, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
-            var command = session.Command($"SELECT b.library_id, COUNT(*) {PendingFrom} WHERE l.import_ocr_isbn = 1 AND {Pending("$v")} GROUP BY b.library_id");
-            command.P("$v", readerVersion);
+            var command = session.Command($"SELECT b.library_id, COUNT(*) {PendingFrom} WHERE l.import_ocr_isbn = 1 AND {Pending("$v", "$bv")} GROUP BY b.library_id");
+            command.P("$v", readerVersion).P("$bv", barcodeVersion);
             var counts = new Dictionary<string, int>(StringComparer.Ordinal);
             using var reader = command.ExecuteReader();
             while (reader.Read())

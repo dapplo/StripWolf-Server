@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using StripWolf.Server.Application.Ocr;
+using StripWolf.Server.Imaging;
 using StripWolf.Server.Ocr;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Tests.Core;
@@ -91,7 +92,7 @@ public class OcrServerTests
         Assert.Equal((OcrResults.Found, Isbn, 4, "ISBN: 978-3-16-148410-0", 1), (first.Result, first.Isbn, first.Page, first.Line, first.Pages));
         var second = await ocr.GetAsync(books["Harbor 2"]["id"]!.GetValue<string>(), Ct);
         Assert.Equal(OcrResults.NoTextPage, second?.Result);
-        Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, Ct));
+        Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, BackCoverBarcode.Version, Ct));
         // the archives opened for the search were not kept in the readers' cache
         Assert.Equal(0, server.Services.GetRequiredService<ArchiveCache>().Count);
 
@@ -121,7 +122,7 @@ public class OcrServerTests
         var libraryId = (await TestServer.JsonAsync(created))["id"]!.GetValue<string>();
         await DocumentTests.SettleAsync(server);
         var ocr = server.Services.GetRequiredService<IOcrRepository>();
-        Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, Ct));
+        Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, BackCoverBarcode.Version, Ct));
 
         // a book whose barcode search is not done (stored for another file state) waits for it
         var database = server.Services.GetRequiredService<Database>();
@@ -132,9 +133,13 @@ public class OcrServerTests
             session.Command("UPDATE book_metadata SET isbn = '', isbn_source = ''").ExecuteNonQuery();
             return session.Command("UPDATE book_barcode SET file_size = file_size + 1").ExecuteNonQuery();
         }, Ct);
-        Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, Ct));
-        await database.WriteAsync(session => session.Command("UPDATE book_barcode SET file_size = file_size - 1").ExecuteNonQuery(), Ct);
-        Assert.Equal([bookId], await ocr.ListPendingAsync(libraryId, ImprintPages.Version, Ct));
+        Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, BackCoverBarcode.Version, Ct));
+        // nor one searched without success by an older barcode reader: the barcode retry comes first
+        await database.WriteAsync(session => session.Command(
+            "UPDATE book_barcode SET file_size = file_size - 1, result = 'NONE', reader_version = reader_version - 1").ExecuteNonQuery(), Ct);
+        Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, BackCoverBarcode.Version, Ct));
+        await database.WriteAsync(session => session.Command("UPDATE book_barcode SET reader_version = reader_version + 1").ExecuteNonQuery(), Ct);
+        Assert.Equal([bookId], await ocr.ListPendingAsync(libraryId, ImprintPages.Version, BackCoverBarcode.Version, Ct));
     }
 
     [Fact]
