@@ -1,0 +1,117 @@
+@inherits AppComponent
+@* Browses the server's folders (POST filesystem, admins) to pick a library root or write folder; shown below the path field *@
+
+<div class="folder-picker" role="group" aria-label="@Text.FolderPickerTitle(What)" data-testid="@TestId">
+    <div class="folder-picker-head">
+        <button type="button" class="icon-btn" aria-label="@Text.FolderPickerUp" title="@Text.FolderPickerUp" disabled="@(_listing?.Parent is null || _busy)"
+                @onclick="() => OpenAsync(_listing?.Parent ?? string.Empty)" data-testid="folder-up"><Icon Name="arrow-up" /></button>
+        <code class="folder-picker-path" data-testid="folder-current">@(_path.Length == 0 ? Text.FolderPickerTop : _path)</code>
+        <button type="button" class="btn small primary" disabled="@(_path.Length == 0 || _busy)" @onclick="UseAsync" data-testid="folder-use">@Text.FolderPickerUse</button>
+        <button type="button" class="icon-btn" aria-label="@Text.Close" title="@Text.Close" @onclick="OnClose"><Icon Name="close" /></button>
+    </div>
+    @if (_error is not null)
+    {
+        <p class="hint warn" role="alert" data-testid="folder-error">@_error</p>
+    }
+    @if (_listing is null)
+    {
+        @if (_error is null) { <p class="hint">@Text.FolderPickerLoading</p> }
+    }
+    else if (_listing.Directories.Count == 0)
+    {
+        <p class="hint">@Text.FolderPickerEmpty</p>
+    }
+    else
+    {
+        <ul class="folder-picker-list" aria-busy="@(_busy ? "true" : "false")">
+            @foreach (var folder in _listing.Directories)
+            {
+                <li>
+                    @if (folder.Readable)
+                    {
+                        <button type="button" class="folder-picker-item" disabled="@_busy" @onclick="() => OpenAsync(folder.Path)" data-testid="folder-item">
+                            <Icon Name="folder" /> <span>@folder.Name</span>
+                        </button>
+                    }
+                    else
+                    {
+                        <span class="folder-picker-item unreadable" title="@Text.FolderPickerNoPermissionHint" data-testid="folder-item-unreadable">
+                            <Icon Name="lock" /> <span>@folder.Name</span> <em>@Text.FolderPickerNoPermission</em>
+                        </span>
+                    }
+                </li>
+            }
+        </ul>
+        @if (_listing.Directories.Any(folder => !folder.Readable))
+        {
+            <p class="hint">@Text.FolderPickerNoPermissionHint</p>
+        }
+        @if (_listing.Truncated)
+        {
+            <p class="hint">@Text.FolderPickerTruncated</p>
+        }
+    }
+</div>
+
+@code {
+    /// <summary>What is picked, for the label ("root folder", "write folder")</summary>
+    [Parameter, EditorRequired] public string What { get; set; } = "";
+
+    /// <summary>The folder to start in (the field's value); the top level when empty or not listable</summary>
+    [Parameter] public string? Start { get; set; }
+
+    [Parameter] public string TestId { get; set; } = "folder-picker";
+    [Parameter] public EventCallback<string> OnPicked { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private DirectoryListingDto? _listing;
+    private string _path = "";
+    private string? _error;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var start = Start?.Trim() ?? "";
+        if (start.Length > 0 && await TryOpenAsync(start))
+        {
+            return;
+        }
+        // a path that is not there (yet), or not readable: its error stays visible over the top level
+        var error = _error;
+        await TryOpenAsync("");
+        _error ??= error;
+    }
+
+    private async Task OpenAsync(string path)
+    {
+        await TryOpenAsync(path);
+    }
+
+    private async Task<bool> TryOpenAsync(string path)
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            _listing = await Api.FoldersAsync(path, Token);
+            _path = _listing.Parent is null ? "" : path;
+            return true;
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+            return false;
+        }
+        catch (HttpRequestException e)
+        {
+            _error = e.Message;
+            return false;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private Task UseAsync() => OnPicked.InvokeAsync(_path);
+}

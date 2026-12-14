@@ -153,6 +153,16 @@ Recommended Docker layout:
 A writable root or write folder may not be inside `DataPath` (nor contain it), like every root; a write folder may not overlap
 its own root or any other library's root or write folder. Setting one (or switching a library to writable) checks that the server
 can create and delete a file there; a missing folder is created when its parent exists and is an allowed root (`LibraryRoots`).
+A folder that exists but that the server may not read (or behind a folder it may not open) is refused with a message naming the
+permission problem, not as missing (`FolderBrowser.Probe`: `File.GetAttributes` fails with "access denied" rather than "not
+found", and opening the folder shows a missing read permission).
+
+**Folder picker.** The library editor's "Browse" buttons use `POST /api/stripwolf/v1/filesystem` (Komga's `POST /api/v1/filesystem`,
+admins only; `Application/Scanning/FolderBrowser.cs`). It lists only folders a root could be: inside `LibraryRoots` when set
+(they are then the top level, and every path, links resolved, must stay inside them), never the data folder or anything in it (a
+link to it is left out), no dot folders or `@eaDir`, at most 2,000 entries. Folders the server may not read are listed with
+`readable: false` instead of being hidden, so a permission problem is visible where the folder is picked. Picking only fills the
+field: the library is validated as before when it is saved.
 All writes go through one guard (`Uploads/LibraryFiles.cs`): it writes only into the write folder (else a writable root) and
 deletes only there and under a writable root, takes sanitized path components, refuses symbolic links and any path whose
 canonical form leaves that folder, writes to a hidden temporary file in the target folder and renames it into place (mode 644),

@@ -174,6 +174,7 @@ the number in the file name instead of the position. Locked fields and ComicInfo
 | `GET /api/v1/genres`, `/tags`, `/tags/series`, `/tags/book`, `/sharing-labels`, `/publishers`, `/languages`, `/age-ratings`, `/series/release-dates` | `ReferentialRepository` | done | `library_id` (repeatable, narrows the access), `collection_id`, `series_id` and `readlist_id` (`tags/book`); one id each for the latter three |
 | `GET /api/v1/authors`, `/api/v1/authors/names`, `/api/v1/authors/roles` | `AuthorsAsync`, `AuthorNamesAsync`, `AuthorRolesAsync` | done | deprecated v1 lists; not mirrored in the StripWolf API |
 | `GET /api/v2/authors`, `/api/v2/authors/names`, `/api/v2/authors/roles` | `AuthorsAsync` | done | paged in the endpoint (at most 10 000 authors), `search` (contains), `role`, `library_id`, `collection_id`, `series_id`, `readlist_id`; the other v2 referential lists (`/api/v2/genres` ...) are todo |
+| `POST /api/v1/filesystem` | `DirectoryRequestDto`, `DirectoryListingDto`, `FolderBrowser` | done | admin; folder picker of the library editor. No body or `path: ""`: the file-system root (`/`), or the folders of `StripWolf:LibraryRoots` when set; nothing outside them can be listed then (links resolved first, a link leading outside is left out); the data folder is never listed nor shown; hidden entries (dot names, Synology's `@eaDir`) left out; at most 2,000 entries; a folder the server may not read answers 400 with a message that says so instead of "Path does not exist" |
 | OPDS | - | later | |
 
 ## Server-sent events

@@ -162,6 +162,13 @@ original stays where it is and is not copied). A changed file is picked up by th
 the next cover file or the generated cover. "Refresh metadata" reads the files again. One-shots in the library root get book
 covers only.
 
+**Picking folders.** The library editor's root folder and write folder have a **Browse** button: it opens the server's folders
+right under the field (as Komga's file browser does), starting at the folder already typed in. Click a folder to open it, the
+arrow to go up, and "Use this folder" to fill the field. Only folders a library could use are shown: with `StripWolf:LibraryRoots`
+set, just those folders and what is inside them; never the server's data folder. A folder the server is not allowed to read is
+shown greyed out with a lock and "no permission" (on a Synology this usually means the shared folder gives the user the container
+runs as no read access), and saving a library with such a folder says so instead of "does not exist".
+
 **Live updates.** What a scan finds shows up in open browser tabs without reloading: the server pushes Komga's server-sent
 events (`/api/stripwolf/v1/events`), and the library grid, home shelves, series and book pages load again within seconds (at most every
 five seconds while a scan keeps changing things); admins see the number of running background tasks next to "Manage libraries".

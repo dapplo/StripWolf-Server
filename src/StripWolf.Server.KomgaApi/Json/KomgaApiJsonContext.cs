@@ -38,6 +38,8 @@ namespace StripWolf.Server.KomgaApi.Json;
 [JsonSerializable(typeof(List<CollectionDto>))]
 [JsonSerializable(typeof(KomgaPage<CollectionDto>))]
 [JsonSerializable(typeof(CollectionCreationDto))]
+[JsonSerializable(typeof(DirectoryRequestDto))]
+[JsonSerializable(typeof(DirectoryListingDto))]
 [JsonSerializable(typeof(CollectionUpdateDto))]
 [JsonSerializable(typeof(UserDto))]
 [JsonSerializable(typeof(List<UserDto>))]

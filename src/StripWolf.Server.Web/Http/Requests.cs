@@ -67,6 +67,17 @@ public static class Requests
         return value ?? throw ServiceException.BadRequest("A JSON body is required");
     }
 
+    /// <summary>The JSON body, or <paramref name="empty"/> when the request has no body (Spring's <c>@RequestBody(required = false)</c>)</summary>
+    public static async Task<T> ReadOptionalJsonAsync<T>(HttpContext context, T empty)
+    {
+        var request = context.Request;
+        if (request.ContentLength == 0 || (request.ContentLength is null && !request.Headers.ContainsKey(Microsoft.Net.Http.Headers.HeaderNames.TransferEncoding)))
+        {
+            return empty;
+        }
+        return await ReadJsonAsync<T>(context);
+    }
+
     /// <summary>The raw body, at most <paramref name="maxBytes"/> (413 otherwise)</summary>
     public static async Task<byte[]> ReadBodyAsync(HttpContext context, int maxBytes = 1024 * 1024)
     {

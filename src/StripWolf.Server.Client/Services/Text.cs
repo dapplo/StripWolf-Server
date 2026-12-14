@@ -410,6 +410,17 @@ public static class Text
     public const string NewLibrary = "New library";
     public const string Root = "Root folder";
     public const string RootHint = "A folder inside the server container, e.g. /comics";
+    public const string BrowseFolders = "Browse";
+    public const string BrowseFoldersLabel = "Pick the folder on the server";
+    public const string FolderPickerTop = "Top level";
+    public const string FolderPickerUp = "Up one folder";
+    public const string FolderPickerUse = "Use this folder";
+    public const string FolderPickerEmpty = "No folders here.";
+    public const string FolderPickerLoading = "Loading folders…";
+    public const string FolderPickerNoPermission = "no permission";
+    public const string FolderPickerNoPermissionHint = "The server is not allowed to read this folder: give the user the server runs as read access (on a Synology: in the shared folder's permissions).";
+    public const string FolderPickerTruncated = "Only the first 2,000 entries are shown.";
+    public static string FolderPickerTitle(string what) => "Pick the " + what;
     public const string Scan = "Scan";
     public const string ScanDeep = "Deep scan";
     public const string Analyze = "Analyze";

@@ -788,3 +788,20 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
     .book-search-table td.cover-col { grid-column: 1; grid-row: 1 / span 6; }
     .book-search-table .label-sm { display: inline; color: var(--text-muted); }
 }
+
+/* Folder picker of the library editor (root and write folder) */
+.path-input { display: flex; gap: 6px; align-items: center; }
+.path-input input { flex: 1; min-width: 0; }
+.path-input .btn { flex: none; }
+.folder-picker { grid-column: 1 / -1; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-sunken); padding: 6px 8px; margin: -6px 0 14px; }
+.folder-picker-head { display: flex; gap: 6px; align-items: center; }
+.folder-picker-head .icon-btn { width: 34px; height: 34px; }
+.folder-picker-path { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: .85rem; }
+.folder-picker-list { list-style: none; margin: 4px 0; padding: 0; max-height: 260px; overflow-y: auto; }
+.folder-picker-item { display: flex; width: 100%; gap: 8px; align-items: center; padding: 6px 8px; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: 36px; }
+.folder-picker-item:hover:not(.unreadable):not(:disabled) { background: var(--bg-hover); }
+.folder-picker-item span { overflow-wrap: anywhere; }
+.folder-picker-item.unreadable { color: var(--text-muted); cursor: not-allowed; }
+.folder-picker-item.unreadable em { margin-left: auto; font-size: .8rem; font-style: normal; color: var(--accent-strong); }
+.folder-picker .hint { display: block; font-size: .8rem; color: var(--text-muted); margin: 4px 0; }
+.folder-picker .hint.warn { color: var(--accent-strong); font-weight: 500; }
