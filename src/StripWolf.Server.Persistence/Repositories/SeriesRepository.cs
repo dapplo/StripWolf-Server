@@ -176,6 +176,28 @@ public sealed class SeriesRepository(Database database) : ISeriesRepository
         return SeriesSql.ReadAll(session, command);
     }
 
+    /// <summary>The series of <paramref name="ids"/> (already filtered for access) in that order</summary>
+    private static List<Series> ReadInOrder(DbSession session, List<string> ids, string userId)
+    {
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+        var p = new SqlParams();
+        var user = p.Add(userId);
+        var json = p.Add(Db.JsonArray(ids));
+        using var command = session.NewCommand($"SELECT {SeriesSql.Columns}{SeriesSql.CoverColumn(user)} {SeriesSql.From(user)} WHERE s.id IN (SELECT value FROM json_each({json}))");
+        p.ApplyTo(command);
+        var position = new Dictionary<string, int>(ids.Count, StringComparer.Ordinal);
+        for (var i = 0; i < ids.Count; i++)
+        {
+            position[ids[i]] = i;
+        }
+        var rows = SeriesSql.ReadAll(session, command);
+        rows.Sort((a, b) => position[a.Id].CompareTo(position[b.Id]));
+        return rows;
+    }
+
     private static (string From, string Where) BuildFromWhere(DbSession session, SearchRequest search, string userId, LibraryAccess access, SqlParams p, string? extra, out ConditionSql conditions)
     {
         var user = p.Add(userId);
@@ -238,12 +260,28 @@ public sealed class SeriesRepository(Database database) : ISeriesRepository
         {
             content = [];
         }
-        else
+        else if (page.Unpaged)
         {
             var coverUser = p.Add(userId);
-            using var command = session.NewCommand($"SELECT {SeriesSql.Columns}{SeriesSql.CoverColumn(coverUser)} {from} WHERE {where} ORDER BY {string.Join(", ", orderBy)}{limit}");
+            using var command = session.NewCommand($"SELECT {SeriesSql.Columns}{SeriesSql.CoverColumn(coverUser)} {from} WHERE {where} ORDER BY {string.Join(", ", orderBy)}");
             p.ApplyTo(command);
             content = SeriesSql.ReadAll(session, command);
+        }
+        else
+        {
+            // the page's ids first, then their rows: SQLite works out the selected columns (the cover subquery among them) for every
+            // row it skips with OFFSET too, so a single query got slower the further a client paged
+            var ids = new List<string>(page.Size);
+            using (var command = session.NewCommand($"SELECT s.id {from} WHERE {where} ORDER BY {string.Join(", ", orderBy)}{limit}"))
+            {
+                p.ApplyTo(command);
+                using var reader = command.ExecuteReader();
+                while (reader.Read())
+                {
+                    ids.Add(reader.GetString(0));
+                }
+            }
+            content = ReadInOrder(session, ids, userId);
         }
         return page.Unpaged
             ? ResultPage.Create<Series>(content, 0, (int)Math.Max(total, 20), total, sorted)

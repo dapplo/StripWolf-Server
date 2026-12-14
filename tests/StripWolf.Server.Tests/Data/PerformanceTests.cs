@@ -234,4 +234,83 @@ public sealed class PerformanceTests(ITestOutputHelper output)
         await Timed("sibling", () => db.Books.SiblingInSeriesAsync("B00000000300005", true, user.Id, all, Ct));
         await Timed("pages", () => db.Books.GetPagesAsync("B00000000300005", all, Ct));
     }
+
+    /// <summary>
+    /// The browser's series grid pages through a library 60 series at a time. On a database without planner statistics (never
+    /// analyzed, as after a first scan) the series cover subquery used to start from every book thumbnail, so each series cost a
+    /// pass over all thumbnails, and with OFFSET every skipped series did too: page 50 of 3,000 series took 8 seconds.
+    /// </summary>
+    [Fact]
+    public async Task Deep_series_pages_are_fast_without_planner_statistics()
+    {
+        const int count = 3_000;
+        await using var db = await TestDatabase.CreateAsync();
+        var library = await db.AddLibraryAsync();
+        var user = await db.AddUserAsync();
+        await db.Database.WriteAsync(s =>
+        {
+            s.Command("""
+                WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < $count)
+                INSERT INTO series (id, library_id, name, url, file_last_modified, book_count, created_date, last_modified_date)
+                SELECT printf('S%012d', i), $lib, 'Series ' || i, '/data/Series ' || i, '2024-01-01T00:00:00.000Z', 3,
+                       '2024-01-01T00:00:00.000Z', '2024-01-01T00:00:00.000Z'
+                FROM n
+                """).P("$count", count).P("$lib", library.Id).ExecuteNonQuery();
+            s.Exec("""
+                INSERT INTO series_metadata (series_id, title, title_key, title_sort, title_sort_key, books_created_date, books_last_modified_date, created_date, last_modified_date)
+                SELECT id, name, lower(name), name, lower(name), created_date, created_date, created_date, created_date FROM series
+                """);
+            s.Exec("""
+                WITH RECURSIVE k(j) AS (SELECT 1 UNION ALL SELECT j + 1 FROM k WHERE j < 3)
+                INSERT INTO book (id, series_id, library_id, name, url, number, file_last_modified, created_date, last_modified_date)
+                SELECT 'B' || substr(s.id, 2) || j, s.id, s.library_id, s.name || ' #' || j, s.url || '/' || j || '.cbz', j,
+                    '2024-01-01T00:00:00.000Z', s.created_date, s.created_date
+                FROM series s, k
+                """);
+            s.Exec("""
+                INSERT INTO book_metadata (book_id, title, title_key, number, number_sort, created_date, last_modified_date)
+                SELECT id, name, lower(name), CAST(number AS TEXT), number, created_date, created_date FROM book
+                """);
+            s.Exec("""
+                INSERT INTO thumbnail (id, owner_kind, owner_id, type, selected, file_name, media_type, file_size, width, height, created_date, last_modified_date)
+                SELECT 'T' || id, 'book', id, 'GENERATED', 1, id || '.jpg', 'image/jpeg', 1000, 200, 300, created_date, created_date FROM book
+                """);
+            // as after a first scan: no statistics for the planner
+            s.Exec("DELETE FROM sqlite_stat1");
+        }, Ct);
+
+        // the cover subquery reads the series' books by ix_book_series, never all book thumbnails
+        var plan = await db.Database.ReadAsync(session =>
+        {
+            using var command = session.NewCommand($"""
+                EXPLAIN QUERY PLAN SELECT s.id, {ThumbnailSql.SeriesCoverIdExpression("$u")}
+                FROM series s JOIN library l ON l.id = s.library_id
+                """);
+            command.Parameters.AddWithValue("$u", user.Id);
+            var details = new List<string>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                details.Add(reader.GetString(3));
+            }
+            return details;
+        }, Ct);
+        output.WriteLine(string.Join("\n", plan));
+        Assert.Contains(plan, line => line.Contains("SEARCH cb USING INDEX ix_book_series", StringComparison.Ordinal));
+        Assert.DoesNotContain(plan, line => line.Contains("(owner_kind=?)", StringComparison.Ordinal));
+
+        var sort = SortOrder.Asc("metadata.titleSort");
+        var first = await db.Series.SearchAsync(SearchRequest.Empty, user.Id, LibraryAccess.All, PageRequest.Of(0, 60, sort), Ct);
+        var watch = Stopwatch.StartNew();
+        var deep = await db.Series.SearchAsync(SearchRequest.Empty, user.Id, LibraryAccess.All, PageRequest.Of(45, 60, sort), Ct);
+        watch.Stop();
+        output.WriteLine($"series page 45 of 50: {watch.Elapsed.TotalMilliseconds:F1} ms");
+        Assert.True(watch.Elapsed < TimeSpan.FromMilliseconds(500), $"page 45 took {watch.Elapsed.TotalMilliseconds} ms");
+
+        // the page keeps the sort order and every series its cover (the first book's thumbnail)
+        Assert.Equal(60, deep.Content.Count);
+        Assert.Equal(deep.Content.Select(x => x.Metadata.TitleSort).Order(StringComparer.OrdinalIgnoreCase), deep.Content.Select(x => x.Metadata.TitleSort));
+        Assert.True(string.Compare(first.Content[^1].Metadata.TitleSort, deep.Content[0].Metadata.TitleSort, StringComparison.OrdinalIgnoreCase) < 0);
+        Assert.All(deep.Content, x => Assert.Equal("TB" + x.Id[1..] + "1", x.ThumbnailId));
+    }
 }
