@@ -872,7 +872,7 @@ step('book-search', async (state) => {
   await page.getByTestId('book-search-table').getByRole('button', { name: 'Pages' }).click();
   await page.waitForURL('**/books/search?isbn=no&comicInfo=yes&pagesMin=4&sort=pages&dir=desc');
   await page.locator('th[aria-sort="descending"]').waitFor();
-  const pages = (await page.locator('.book-search-table tbody td:nth-child(4)').allTextContents()).map(t => Number(t.replace(/^\D*/, '').split(' ')[0]));
+  const pages = (await page.locator('.book-search-table tbody td:nth-child(5)').allTextContents()).map(t => Number(t.replace(/^\D*/, '').split(' ')[0]));
   assert.ok(pages.length > 0 && pages.every(p => p >= 4), `pages ${pages}`);
   assert.deepEqual(pages, [...pages].sort((a, b) => b - a));
 
@@ -1322,7 +1322,7 @@ step('restricted-user', async (state) => {
   assert.deepEqual(libs, ['Kids']);
   const kites = state.kitesBooks[0];
   const undo = allow(404, new RegExp(`^/api/stripwolf/v1/books/${kites.id}`));
-  const undo403 = allow(403, /^\/api\/stripwolf\/v1\/users$/);
+  const undo403 = allow(403, /^\/api\/stripwolf\/v1\/admin\/users$/);
   assert.equal((await api(kidPage, 'GET', `/api/stripwolf/v1/books/${kites.id}`)).status, 404);
   assert.equal((await api(kidPage, 'GET', `/api/stripwolf/v1/books/${kites.id}/pages/1`)).status, 404);
   assert.equal((await api(kidPage, 'GET', '/api/stripwolf/v1/admin/users')).status, 403);
@@ -1369,7 +1369,7 @@ step('shelves', async (state) => {
   await page.getByRole('link', { name: 'Show all 1' }).click();
   await page.getByRole('heading', { name: 'Bedtime', level: 1 }).waitFor();
   await page.locator('.grid .card-title', { hasText: 'Paper Kites' }).waitFor();
-  const gone = (await api(page, 'GET', `/api/stripwolf/v1/shelves/${page.url().split('/').pop()}/gone`)).json;
+  const gone = (await api(page, 'GET', `/api/stripwolf/v1/admin/shelves/${page.url().split('/').pop()}/gone`)).json;
   assert.deepEqual(gone, []);
   assert.equal(await page.getByTestId('gone-list').count(), 0);
 
@@ -1835,7 +1835,7 @@ step('conversions', async (state) => {
   }
   // a text book that cannot be converted is refused by "convert now"
   const ignored = (await api(page, 'GET', `/api/stripwolf/v1/admin/ignored?library_id=${state.docsLibrary}&search=Night`)).json.content[0];
-  const undo409 = allow(409, /^\/api\/stripwolf\/v1\/conversions\/[^/]+$/);
+  const undo409 = allow(409, /^\/api\/stripwolf\/v1\/admin\/conversions\/[^/]+$/);
   assert.equal((await api(page, 'POST', `/api/stripwolf/v1/admin/conversions/${ignored.id}`)).status, 409);
   undo409();
 
@@ -1927,7 +1927,7 @@ step('library-convert', async (state) => {
   await shot(page, 'library-convert');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await dialog.waitFor({ state: 'detached' });
-  const library = (await api(page, 'GET', `/api/stripwolf/v1/libraries/${state.docsLibrary}`)).json;
+  const library = (await api(page, 'GET', `/api/stripwolf/v1/admin/libraries/${state.docsLibrary}`)).json;
   assert.equal(library.convertToCbz, true);
   assert.equal(library.writable, false);
   assert.equal(library.writePath, docsWriteRoot);
@@ -2017,7 +2017,7 @@ step('watch-for-changes', async (state) => {
   ]);
   assert.equal(saved.status(), 204);
   await card.getByTestId('library-watch').getByText('On, imports changes after 2 s of quiet').waitFor();
-  const library = (await api(page, 'GET', `/api/stripwolf/v1/libraries/${state.kidsLibrary}`)).json;
+  const library = (await api(page, 'GET', `/api/stripwolf/v1/admin/libraries/${state.kidsLibrary}`)).json;
   assert.equal(library.watchForChanges, true);
   assert.equal(library.watchSettleSeconds, 2);
   // saving queued a scan; let it end (and the watcher restart with the new settle time)

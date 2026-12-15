@@ -195,6 +195,7 @@
             return;
         }
         Live.ProgressChanged += OnProgress;
+        Live.Changed += OnLiveChange;
         // the live stream sends running scans; the endpoint also has the last finished one per library, and the library counts
         var progress = LoadAsync();
         await ReloadLibrariesAsync();
@@ -387,6 +388,7 @@
     public override void Dispose()
     {
         Live.ProgressChanged -= OnProgress;
+        Live.Changed -= OnLiveChange;
         _closed.Cancel();
         base.Dispose();
     }
@@ -401,7 +403,14 @@
         }
     }
 
+    /// <summary>The libraries with their settings, and the navigation's list</summary>
     private async Task ReloadLibrariesAsync()
+    {
+        await LoadAdminLibrariesAsync();
+        await Session.ReloadLibrariesAsync();
+    }
+
+    private async Task LoadAdminLibrariesAsync()
     {
         try
         {
@@ -411,7 +420,22 @@
         {
             // keeps the cards it has
         }
-        await Session.ReloadLibrariesAsync();
+    }
+
+    /// <summary>A library was added, changed or deleted elsewhere (another tab, the API): the cards follow (the layout reloads the navigation)</summary>
+    private void OnLiveChange(LiveChange change)
+    {
+        if (change.LibraryList || change.All)
+        {
+            _ = InvokeAsync(async () =>
+            {
+                await LoadAdminLibrariesAsync();
+                if (!IsDisposed)
+                {
+                    StateHasChanged();
+                }
+            });
+        }
     }
 
     /// <summary>A library was created or changed: the list, and the counts (a new library shows its zeros at once)</summary>
