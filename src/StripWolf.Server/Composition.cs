@@ -272,6 +272,7 @@ public static class Composition
         });
         app.UseRouting();
         app.UseAuthentication();
+        app.UseMiddleware<ReaderActivityMiddleware>();
         app.UseMiddleware<CsrfMiddleware>();
         app.UseAuthorization();
 

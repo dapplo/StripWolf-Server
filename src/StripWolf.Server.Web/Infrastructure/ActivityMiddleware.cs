@@ -10,8 +10,9 @@ namespace StripWolf.Server.Web.Infrastructure;
 /// the images they show) and the monitoring reads (<see cref="IsMonitoring"/>: every admin API read under
 /// <c>/api/stripwolf/v1/admin</c>, which only the admin pages make, and the states that clients poll while a conversion, a pairing
 /// or another server's sync runs), so watching a scan or working in the admin pages never slows it down.
-/// For each interactive request it notes who made it (<see cref="ServerActivity.NoteInteractive"/>): the scan progress names it, so
-/// an admin sees what slows a scan down.
+/// Only a signed-in user's read is interactive (<see cref="ReaderActivityMiddleware"/>, right after the authentication): health
+/// checkers, internet scanners and the login page are not readers. For each interactive request it notes who made it
+/// (<see cref="ServerActivity.NoteInteractive"/>): the scan progress names it, so an admin sees what slows a scan down.
 /// Not counted at all: the health probes (<c>/health</c>, <c>/alive</c>), so a container health check neither keeps the server from
 /// trimming its memory nor slows a scan, the event streams (<c>/sse/v1/events</c>), which stay open for hours, and the server status
 /// (<c>GET /api/stripwolf/v1/admin/server</c>), which must not change the activity it reports.
@@ -32,20 +33,21 @@ public sealed class ActivityMiddleware(RequestDelegate next, ServerActivity acti
         // the browser reloading a page after a live update, and the admin pages (X-StripWolf-Refresh), are reads nobody waits for
         var interactive = (HttpMethods.IsGet(method) || HttpMethods.IsHead(method)) && !IsMarkedRefresh(context.Request)
             && !IsMonitoring(path);
-        using var work = activity.BeginRequest(interactive);
-        try
+        // a read counts as someone waiting only once the authentication named a user (ReaderActivityMiddleware): a reader always
+        // signs in, while uptime checkers, scanners from the internet and the login page do not
+        using var work = activity.BeginRequest(interactive: false);
+        if (interactive)
         {
-            await next(context);
+            context.Items[CandidateKey] = true;
         }
-        finally
-        {
-            if (interactive)
-            {
-                // after the pipeline: the authentication has named the caller by now
-                activity.NoteInteractive(SourceOf(context));
-            }
-        }
+        await next(context);
     }
+
+    private const string CandidateKey = "stripwolf.reader-candidate";
+
+    /// <summary>A read someone waits for (not monitoring, not marked as a refresh) by a signed-in user</summary>
+    public static bool IsReader(HttpContext context) =>
+        context.Items.ContainsKey(CandidateKey) && context.User.Identity?.IsAuthenticated == true;
 
     /// <summary>The longest path kept in <see cref="InteractiveSource.Request"/></summary>
     private const int MaxRequestLength = 160;
@@ -81,7 +83,8 @@ public sealed class ActivityMiddleware(RequestDelegate next, ServerActivity acti
             agent = Shorten(space > 0 ? userAgent[..space] : userAgent, MaxAgentLength);
         }
         var request = Shorten(context.Request.Method + " " + context.Request.Path.Value, MaxRequestLength);
-        return new InteractiveSource(client, user?.User.Email, agent, request);
+        return new InteractiveSource(client, user?.User.Email ?? context.User.Identity?.Name, agent, request,
+            context.Connection.RemoteIpAddress is { } address ? (address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address).ToString() : null);
     }
 
     private static string Shorten(string value, int max) => value.Length <= max ? value : value[..(max - 1)] + "…";
@@ -113,5 +116,32 @@ public sealed class ActivityMiddleware(RequestDelegate next, ServerActivity acti
             ["sync-source", ..] => true,
             _ => false,
         };
+    }
+}
+
+/// <summary>
+/// The second half of <see cref="ActivityMiddleware"/>, right after the authentication: a read someone waits for by a signed-in user
+/// is interactive while it runs (and for the quiet period after), and its caller is noted at once, so a long request (a book
+/// download) is named all the time it slows a scan down
+/// </summary>
+public sealed class ReaderActivityMiddleware(RequestDelegate next, ServerActivity activity)
+{
+    public async Task InvokeAsync(HttpContext context)
+    {
+        if (!ActivityMiddleware.IsReader(context))
+        {
+            await next(context);
+            return;
+        }
+        activity.NoteInteractive(ActivityMiddleware.SourceOf(context));
+        using var work = activity.BeginRequest(interactive: true);
+        try
+        {
+            await next(context);
+        }
+        finally
+        {
+            activity.NoteInteractive(ActivityMiddleware.SourceOf(context));
+        }
     }
 }

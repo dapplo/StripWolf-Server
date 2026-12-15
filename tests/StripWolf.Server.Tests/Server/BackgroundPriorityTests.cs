@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 
 namespace StripWolf.Server.Tests.Server;
@@ -101,6 +102,23 @@ public sealed class BackgroundPriorityTests
         }
     }
 
+    /// <summary>
+    /// <see cref="ActivityMiddleware"/> with <see cref="ReaderActivityMiddleware"/> behind it, as in the host; the request is signed in
+    /// (a test identity) unless <paramref name="signedIn"/> is false
+    /// </summary>
+    private sealed class Pipeline(RequestDelegate inner, ServerActivity activity, bool signedIn = true)
+    {
+        public Task InvokeAsync(HttpContext context)
+        {
+            if (signedIn && context.User.Identity?.IsAuthenticated != true)
+            {
+                context.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "reader@example.org")], "test"));
+            }
+            var reader = new ReaderActivityMiddleware(inner, activity);
+            return new ActivityMiddleware(reader.InvokeAsync, activity).InvokeAsync(context);
+        }
+    }
+
     private static ServerActivity Activity(ManualClock clock, int quietMilliseconds = 2000) =>
         new(new StripWolfOptions { InteractiveQuietMilliseconds = quietMilliseconds }, clock);
 
@@ -158,7 +176,7 @@ public sealed class BackgroundPriorityTests
         var activity = Activity(new ManualClock());
         activity.TakePending();
         bool? busy = null, interactive = null;
-        var middleware = new ActivityMiddleware(_ =>
+        var middleware = new Pipeline(_ =>
         {
             busy = activity.IsBusy;
             interactive = activity.IsInteractive;
@@ -184,7 +202,7 @@ public sealed class BackgroundPriorityTests
         var activity = Activity(clock);
         activity.TakePending();
         bool? busy = null, interactive = null;
-        var middleware = new ActivityMiddleware(_ =>
+        var middleware = new Pipeline(_ =>
         {
             busy = activity.IsBusy;
             interactive = activity.IsInteractive;
@@ -224,7 +242,7 @@ public sealed class BackgroundPriorityTests
         var clock = new ManualClock();
         var activity = Activity(clock);
         bool? interactive = null;
-        var middleware = new ActivityMiddleware(_ =>
+        var middleware = new Pipeline(_ =>
         {
             interactive = activity.IsInteractive;
             return Task.CompletedTask;
@@ -239,11 +257,33 @@ public sealed class BackgroundPriorityTests
     }
 
     [Fact]
+    public async Task Requests_of_nobody_signed_in_do_not_slow_a_scan_down()
+    {
+        var clock = new ManualClock();
+        var activity = Activity(clock);
+        bool? interactive = null;
+        var middleware = new Pipeline(_ =>
+        {
+            interactive = activity.IsInteractive;
+            return Task.CompletedTask;
+        }, activity, signedIn: false);
+
+        // an uptime checker or a scanner from the internet fetching the login page is not a reader
+        var probe = new DefaultHttpContext { Request = { Method = "GET", Path = "/index.html" } };
+        probe.Request.Headers.UserAgent = "Go-http-client/1.1";
+        await middleware.InvokeAsync(probe);
+        Assert.False(interactive);
+        Assert.False(activity.IsInteractive);
+        Assert.True(activity.HasPending);
+        Assert.Null(activity.LastInteractive);
+    }
+
+    [Fact]
     public async Task The_admin_pages_do_not_slow_a_scan_down()
     {
         var clock = new ManualClock();
         var activity = Activity(clock);
-        var middleware = new ActivityMiddleware(_ => Task.CompletedTask, activity);
+        var middleware = new Pipeline(_ => Task.CompletedTask, activity);
 
         // everything the browser asks for on an admin page carries the header, its images the query parameter
         var page = new DefaultHttpContext { Request = { Method = "GET", Path = "/api/stripwolf/v1/admin/duplicates" } };
@@ -271,19 +311,29 @@ public sealed class BackgroundPriorityTests
         var clock = new ManualClock();
         var activity = Activity(clock);
         var throttle = new BackgroundThrottle(activity, clock, 4);
-        var middleware = new ActivityMiddleware(_ => Task.CompletedTask, activity);
+        var middleware = new Pipeline(_ => Task.CompletedTask, activity);
         Assert.Null(throttle.Reader);
 
         var app = new DefaultHttpContext { Request = { Method = "GET", Path = "/api/v1/books/0A/pages/3", QueryString = new("?zero_based=true") } };
         app.Request.Headers.UserAgent = "Mihon/0.17 (Android 15)";
         await middleware.InvokeAsync(app);
-        Assert.Equal(new InteractiveSource("anonymous", null, "Mihon/0.17", "GET /api/v1/books/0A/pages/3"), throttle.Reader);
+        Assert.Equal(new InteractiveSource("anonymous", "reader@example.org", "Mihon/0.17", "GET /api/v1/books/0A/pages/3"), throttle.Reader);
 
         // browsers all claim to be Mozilla: no agent
         var browser = new DefaultHttpContext { Request = { Method = "GET", Path = "/api/stripwolf/v1/series/0S" } };
         browser.Request.Headers.UserAgent = "Mozilla/5.0 (X11; Linux x86_64)";
         await middleware.InvokeAsync(browser);
-        Assert.Equal(new InteractiveSource("anonymous", null, null, "GET /api/stripwolf/v1/series/0S"), activity.LastInteractive);
+        Assert.Equal(new InteractiveSource("anonymous", "reader@example.org", null, "GET /api/stripwolf/v1/series/0S"), activity.LastInteractive);
+
+        // a long request (a book download) is named while it still runs
+        InteractiveSource? during = null;
+        var download = new Pipeline(_ =>
+        {
+            during = throttle.Reader;
+            return Task.CompletedTask;
+        }, activity);
+        await download.InvokeAsync(new DefaultHttpContext { Request = { Method = "GET", Path = "/api/v1/books/0B/file" } });
+        Assert.Equal("GET /api/v1/books/0B/file", during?.Request);
 
         // a long path is shortened
         await middleware.InvokeAsync(new DefaultHttpContext { Request = { Method = "GET", Path = "/" + new string('a', 400) } });

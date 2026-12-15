@@ -1,5 +1,6 @@
 @using StripWolf.Server.Contracts.StripWolf
 @using StripWolf.Server.Client.Logic
+@inject LiveUpdates Live
 
 @* The progress of one library scan or analysis (running, or the last one finished), from LiveUpdates.Scans; shown in the
    "Last scan" / "Scanning now" row of a library card, which names it *@
@@ -18,10 +19,11 @@
             <span class="chip warn" title="@Text.ScanThrottledHint" data-testid="scan-throttled"><Icon Name="pause" /> @Text.ScanThrottled</span>
         }
     </div>
-    @if (Scan.Throttled && Scan.ThrottledByRequest is { } request)
+    @if (Scan.Running && Live.LastReader(Scan.LibraryId) is { } reader)
     {
-        @* what keeps the scan slow: the latest request someone waited for, so an admin can tell an app or another tab *@
-        <div class="muted scan-throttled-by" data-testid="scan-throttled-by">@Text.ScanThrottledBy(Scan.ThrottledByUser, Scan.ThrottledByClient, Scan.ThrottledByAgent, request)</div>
+        @* what slows the scan down: the latest request someone waited for, kept after the slowdown ends (it often lasts two seconds),
+           so an admin can tell an app or another tab *@
+        <div class="muted scan-throttled-by" data-testid="scan-throttled-by">@Text.ScanThrottledBy(reader.User, reader.Client, reader.Agent, reader.Request, reader.Address) · @LibraryCardView.Ago(reader.SeenAt, DateTime.UtcNow)</div>
     }
     @if (Scan.Running)
     {

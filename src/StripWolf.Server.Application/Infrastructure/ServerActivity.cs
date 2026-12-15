@@ -135,6 +135,7 @@ public sealed class ServerActivity
 /// cookie, <c>apiKey</c>: an API key, as the StripWolf app uses, <c>basic</c>: a user name and password, as Komga apps use,
 /// <c>anonymous</c>: not signed in), <paramref name="User"/> the user's e-mail (null when anonymous), <paramref name="Agent"/> the
 /// first product of the <c>User-Agent</c> (null for browsers, whose agents all start with Mozilla), <paramref name="Request"/> the
-/// method and path without the query.
+/// method and path without the query, <paramref name="Address"/> the caller's IP address (behind a proxy the proxy's, unless forwarded
+/// headers are on).
 /// </summary>
-public sealed record InteractiveSource(string Client, string? User, string? Agent, string Request);
+public sealed record InteractiveSource(string Client, string? User, string? Agent, string Request, string? Address = null);

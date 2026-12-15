@@ -169,6 +169,9 @@ public sealed record ScanProgressInfo(
 
     /// <summary>While <c>Throttled</c>: the latest reader's request, method and path without the query (shortened to 160 characters)</summary>
     public string? ThrottledByRequest { get; init; }
+
+    /// <summary>While <c>Throttled</c>: the latest reader's IP address (behind a reverse proxy the proxy's, unless forwarded headers are on)</summary>
+    public string? ThrottledByAddress { get; init; }
 }
 
 /// <summary><c>GET /api/stripwolf/v1/tasks/progress</c> (admins): library tasks with their progress, and the queues behind them</summary>

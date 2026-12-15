@@ -134,7 +134,9 @@
             ? Text.BooksOf(scan.BooksDone, total) + (scan.EtaSeconds is { } eta ? ", " + Text.TimeLeft(eta) : "")
             : Text.ScanPhase(scan.Phase);
         var tasks = Live.Tasks > 1 ? " · " + Text.BackgroundWorkRunning : "";
-        return $"{Text.ScanKind(scan.Kind)} {library}: {detail}{(scan.Throttled ? " · " + Text.ScanThrottled : "")}{tasks}";
+        var throttled = !scan.Throttled ? "" : " · " + Text.ScanThrottled
+            + (scan.ThrottledByRequest is { } request ? " · " + Text.ScanThrottledBy(scan.ThrottledByUser, scan.ThrottledByClient, scan.ThrottledByAgent, request, scan.ThrottledByAddress) : "");
+        return $"{Text.ScanKind(scan.Kind)} {library}: {detail}{throttled}{tasks}";
     }
 
     private int _tasks;

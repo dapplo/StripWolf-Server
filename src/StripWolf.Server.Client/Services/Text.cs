@@ -1047,7 +1047,7 @@ public static class Text
     public static string ScanThrottled => L("ScanThrottled");
     public static string ScanThrottledHint => L("ScanThrottledHint");
     /// <summary>Who slows a scan down: the latest reader's e-mail (null: not signed in), how they signed in, their app and request</summary>
-    public static string ScanThrottledBy(string? user, string? client, string? agent, string request)
+    public static string ScanThrottledBy(string? user, string? client, string? agent, string request, string? address = null)
     {
         var how = client switch
         {
@@ -1060,7 +1060,12 @@ public static class Text
         {
             how = F("ThrottledByAgent_2", how, agent);
         }
-        return F("ScanThrottledBy_3", user ?? L("ThrottledBySomeone"), how ?? agent ?? "?", request);
+        var who = user ?? L("ThrottledBySomeone");
+        if (!string.IsNullOrEmpty(address))
+        {
+            who = F("ThrottledByAgent_2", who, address);
+        }
+        return F("ScanThrottledBy_3", who, how ?? agent ?? "?", request);
     }
     public static string ScanAdded(int n) => F("ScanAdded_1", N(n));
     public static string ScanChanged(int n) => F("ScanChanged_1", N(n));

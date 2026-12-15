@@ -1475,10 +1475,10 @@ search when no other task of the library is tracked (`BARCODES`); analyses of si
   other task, so it can stop and be continued later.
 - `ocrTotal`, `ocrDone`, `ocrFound` (after `conversionsEtaSeconds`): the same for the OCR search of imprint pages (library option
   `importOcrIsbn`, `docs/ocr.md`), which runs after the barcode search; a task of its own has `kind` `OCR`.
-- `throttledByClient`, `throttledByUser`, `throttledByAgent`, `throttledByRequest` (after `ocrFound`; Contracts 1.13.0): while
+- `throttledByClient`, `throttledByUser`, `throttledByAgent`, `throttledByRequest`, `throttledByAddress` (after `ocrFound`): while
   `throttled`, the latest request that slows the analysis down: how it signed in (`browser`, `apiKey`, `basic` or `anonymous`), the
   user's e-mail (`null` when not signed in), the first product of its `User-Agent` (`null` for browsers) and its method and path
-  without the query (at most 160 characters); all `null` when not throttled. The libraries page shows them under the "slowed down"
+  without the query (at most 160 characters) and its IP address; all `null` when not throttled. The libraries page shows them under the "slowed down"
   chip.
 - Top level `conversionsWaiting`, `conversionRunning`: the whole conversion queue (details: `GET admin/conversions`).
 - `libraries` (only with `libraries=true`; a few queries per library, so the library list asks for it when it opens and every few
