@@ -33,6 +33,22 @@ public static class IgnoredReasons
     /// <summary>True for the reasons that keep a file out of the catalogue</summary>
     public static bool OutOfCatalogue(string reason) => reason is TextBook or IgnoredByAdmin;
 
+    /// <summary>
+    /// <see cref="Describe(string?)"/> followed by what exactly went wrong (<c>media.comment_detail</c>: the exception, the pages
+    /// that failed and why), so an admin sees more than "unknown error"
+    /// </summary>
+    public static string? Describe(string? comment, string? detail)
+    {
+        var text = Describe(comment);
+        if (string.IsNullOrWhiteSpace(detail))
+        {
+            return text;
+        }
+        // older details start with the comment code itself ("ERR_1007 [a.jpg, b.jpg]")
+        var specific = detail.Length > 9 && detail.StartsWith("ERR_", StringComparison.Ordinal) && detail[8] == ' ' ? detail[9..] : detail;
+        return text is null ? specific : $"{text}: {specific}";
+    }
+
     /// <summary>A readable text for Komga's media comment codes (<c>ERR_1002</c> ...); null for an empty comment</summary>
     public static string? Describe(string? comment)
     {

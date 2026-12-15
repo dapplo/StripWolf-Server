@@ -544,11 +544,12 @@ public sealed class ScanRepository(Database database) : IScanRepository
         {
             var now = session.Now();
             var media = session.Command("""
-                UPDATE media SET status = $status, media_type = $type, page_count = $count, comment = $comment,
+                UPDATE media SET status = $status, media_type = $type, page_count = $count, comment = $comment, comment_detail = $detail,
                     epub_divina_compatible = $divina, epub_is_kepub = $kepub, content_kind = $kind, solid = $solid, page_crcs = 1, last_modified_date = $now
                 WHERE book_id = $b AND (NOT $pending OR status IN ('UNKNOWN', 'OUTDATED'))
                 """);
             media.P("$pending", onlyIfPending).P("$status", analysis.Status).P("$type", analysis.MediaType).P("$count", analysis.Pages.Count).P("$comment", analysis.Comment)
+                .P("$detail", Truncate(analysis.Detail, MaxDetailLength))
                 .P("$divina", analysis.EpubDivinaCompatible).P("$kepub", analysis.EpubIsKepub).P("$kind", analysis.ContentKind).P("$solid", analysis.Solid).P("$now", now).P("$b", bookId);
             if (media.ExecuteNonQuery() == 0)
             {
@@ -687,6 +688,12 @@ public sealed class ScanRepository(Database database) : IScanRepository
             return true;
         }, cancellationToken);
     }
+
+    /// <summary>A media detail is a few lines for an admin; a book with hundreds of broken pages must not store a novel</summary>
+    private const int MaxDetailLength = 4000;
+
+    private static string? Truncate(string? text, int length) =>
+        string.IsNullOrWhiteSpace(text) ? null : text.Length <= length ? text : text[..(length - 1)] + "…";
 
     private static readonly string[] ComicInfoListTables = ["book_character", "book_team", "book_location"];
 

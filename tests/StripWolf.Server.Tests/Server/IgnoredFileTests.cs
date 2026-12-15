@@ -158,7 +158,8 @@ public class IgnoredFileTests(IgnoredServer server) : IClassFixture<IgnoredServe
         Assert.Equal(("NEEDS_A_LOOK", true, "UNKNOWN"), (all["Shapes/Shapes.pdf"]["reason"]!.GetValue<string>(), all["Shapes/Shapes.pdf"]["inCatalogue"]!.GetValue<bool>(), all["Shapes/Shapes.pdf"]["contentKind"]!.GetValue<string>()));
         Assert.Contains(all["Broken.cbz"]["reason"]!.GetValue<string>(), new[] { "UNREADABLE", "UNSUPPORTED" });
         Assert.True(all["Broken.cbz"]["inCatalogue"]!.GetValue<bool>());
-        Assert.False(string.IsNullOrEmpty(all["Broken.cbz"]["detail"]!.GetValue<string>()));
+        // the stored detail says what exactly was wrong, not only the media comment's code
+        Assert.EndsWith(": The content is not a supported book format.", all["Broken.cbz"]["detail"]!.GetValue<string>());
         Assert.True(all["Comics/Notes.pdf"]["size"]!.GetValue<long>() > 0);
         Assert.True(all["Comics/Notes.pdf"]["lastSeen"]!.GetValue<DateTime>() >= all["Comics/Notes.pdf"]["firstSeen"]!.GetValue<DateTime>());
 

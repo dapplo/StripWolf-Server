@@ -1591,7 +1591,8 @@ Komga page (`Cache-Control: no-store`) of:
 ```
 
 `id` is the book id (download with `GET /api/stripwolf/v1/books/{id}/file`); `detail` explains a failure in words (Komga's comment codes such
-as `ERR_1002` translated); `override` is `INCLUDE`, `IGNORE` or `null`; `lastSeen` is the end of the library's last scan.
+as `ERR_1002` translated), followed by what exactly went wrong where the analysis knows it: the exception and the archive entry the
+reader was at, or the pages that could not be read and why (stored in `media.comment_detail`, never part of the Komga API); `override` is `INCLUDE`, `IGNORE` or `null`; `lastSeen` is the end of the library's last scan.
 
 ### GET admin/ignored/summary
 
