@@ -173,6 +173,10 @@ public static partial class ContractMapper
     public static partial ReadProgress ToDomain(this ReadProgressDto source);
     public static partial ReadProgressBatchItem ToDomain(this ReadProgressBatchItemDto source);
     public static partial ReadProgressBatchRequest ToDomain(this ReadProgressBatchRequestDto source);
+    public static partial SeriesBulkEdit ToDomain(this SeriesBulkEditDto source);
+    public static partial BookBulkEdit ToDomain(this BookBulkEditDto source);
+    public static partial SeriesReadProgressBulk ToDomain(this SeriesReadProgressBulkDto source);
+    public static partial BulkEditResultDto ToDto(this BulkEditResult source);
     public static partial ReadProgressBatchResponse ToDomain(this ReadProgressBatchResponseDto source);
     public static partial ReadProgressBatchResult ToDomain(this ReadProgressBatchResultDto source);
     public static partial ReadProgressRequest ToDomain(this ReadProgressUpdateDto source);

@@ -208,5 +208,5 @@ public static class RemoteSyncEndpoints
         run.StartedDate, run.EndedDate, run.BooksSeen, run.BooksPresent, run.BooksExcluded, run.BooksMissing, run.BooksCopied, run.BooksFailed,
         run.BytesCopied, run.BytesMissing, run.Error, run.Seconds,
         run.Current is { } current ? new SyncCurrentBookDto(current.Series, current.Name, current.Bytes, current.Size) : null,
-        run.BooksWaiting, run.SeriesWaiting, run.NewLibraries);
+        run.BooksWaiting, run.SeriesWaiting, run.NewLibraries, run.WaitingFor);
 }

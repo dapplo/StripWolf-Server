@@ -275,6 +275,16 @@ public class ComicInfoReaderTests
     }
 
     [Fact]
+    public void Pages_the_server_says_to_skip_are_skipped_but_never_all()
+    {
+        (int, int, bool, string?, bool)[] input = [(1, 1, false, null, true), (1, 1, false, "Story", false), (1, 1, false, null, false), (1, 1, false, null, true)];
+        Assert.Equal([2, 3], Spreads.Build(ReaderPages.Layout(input, skipAds: false), false, true).Select(s => s[0]));
+
+        (int, int, bool, string?, bool)[] all = [(1, 1, false, null, true), (1, 1, false, "Deleted", true)];
+        Assert.Equal([1, 2], Spreads.Build(ReaderPages.Layout(all, skipAds: false), false, true).Select(s => s[0]));
+    }
+
+    [Fact]
     public void A_book_of_only_skipped_pages_stays_readable()
     {
         var pages = ReaderPages.Layout([(1, 1, false, "Deleted"), (1, 1, false, "Deleted")], skipAds: true);

@@ -1,6 +1,6 @@
 @inject LiveUpdates Live
-<div class="card">
-    <a class="card-link" href="@($"series/{Uri.EscapeDataString(Series.Id)}")">
+<div class="card @(Selected ? "selected" : "")" data-select-id="@(Selection is null ? null : Series.Id)">
+    <a class="card-link" href="@($"series/{Uri.EscapeDataString(Series.Id)}")" @onclick="Click" @onclick:preventDefault="@(Selection?.Active == true)">
         <span class="cover">
             <CoverImg Src="@Live.Cover("series", Series.Id, Series.ThumbnailId)" alt="@Text.CoverOf(Series.Metadata.Title)" width="200" height="300" loading="lazy" decoding="async" />
             @if (Unread > 0)
@@ -15,10 +15,20 @@
         <span class="card-title">@Series.Metadata.Title</span>
     </a>
     <div class="card-sub">@Text.BooksCount(Series.BooksCount)</div>
+    @if (Selection is not null)
+    {
+        <SelectTick Selection="Selection" Id="@Series.Id" Title="@Series.Metadata.Title" />
+    }
 </div>
 
 @code {
     [Parameter, EditorRequired] public SeriesDto Series { get; set; } = default!;
+    /// <summary>The page's selection: the card gets a tick, and a tap selects it while selection mode is on</summary>
+    [Parameter] public Selection? Selection { get; set; }
 
     private int Unread => Series.BooksUnreadCount + Series.BooksInProgressCount;
+
+    private bool Selected => Selection?.IsSelected(Series.Id) == true;
+
+    private void Click(MouseEventArgs e) => SelectTick.Click(Selection, Series.Id, e);
 }

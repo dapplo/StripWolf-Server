@@ -50,9 +50,9 @@ What these endpoints add to Komga's:
 
 - **Fields** (after Komga's): `thumbnailId` of `BookDto` and `SeriesDto`; `media.contentKind` and `media.solid`;
   `metadata.comicInfo` and `metadata.isbnSource` (`docs/comicinfo.md`, "ISBN lookup" and "Uploads" below); the page fields
-  `type`, `doublePage`, `bookmark`; the library fields `writable`, `writePath`, `convertTextBooks`, `includeTextBooks`,
-  `convertSolidArchives`, `watchForChanges`, `watchSettleSeconds`, `namingLanguages`, `lookupIsbnMetadata`, `importOcrIsbn`; the
-  API key's `lastUsedDate` (recorded at most hourly, `null` when never used); `readable` of each `POST filesystem` entry (`false`:
+  `type`, `doublePage`, `bookmark`, `skip` (see "Repeated pages"); the library fields `writable`, `writePath`, `convertTextBooks`, `includeTextBooks`,
+  `convertSolidArchives`, `watchForChanges`, `watchSettleSeconds`, `namingLanguages`, `lookupIsbnMetadata`, `importOcrIsbn`,
+  `scanDiskReads` (books a scan reads from disk at the same time, 0 to 16; 0: the server setting `ScanDiskReads`); the API key's `lastUsedDate` (recorded at most hourly, `null` when never used); `readable` of each `POST filesystem` entry (`false`:
   the server is not allowed to list that folder or open that file, a permission problem such as a Synology shared folder the
   server's user may not read; such a folder cannot be opened) and `truncated` of the listing (more than 2,000 entries, the rest
   left out). Their meaning: `docs/architecture.md` and the
@@ -90,7 +90,7 @@ X-API-Key: 4f0c...
   "server": "StripWolf",
   "version": "0.1.0",
   "api": 1,
-  "features": ["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn", "isbnLookup"],
+  "features": ["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn", "isbnLookup", "repeatedPages"],
   "limits": {
     "syncDefaultLimit": 500,
     "syncMaxLimit": 5000,
@@ -122,7 +122,8 @@ fields of `GET libraries/stats` and `GET tasks/progress`). `isbnLookup`: the lib
 (empty book details filled from online catalogues by ISBN, `booksIsbnLookupPendingCount` in `GET libraries/stats`) and
 `POST books/{id}/isbn-lookup` exists (see "ISBN lookup"). `ocrIsbn`: the library option `importOcrIsbn` has an effect (ISBNs read
 from imprint pages by text recognition, `metadata.isbnSource` `OCR`, the OCR fields of `GET libraries/stats` and `GET tasks/progress`);
-only listed when this server can run OCR (`docs/ocr.md`, "Models and platforms"). `shelves`: the endpoints of "Shelves" below.
+only listed when this server can run OCR (`docs/ocr.md`, "Models and platforms"). `shelves`: the endpoints of "Shelves" below. `serverSync`: "Sync source" below. `imports`: "Import folders" below.
+`repeatedPages`: pages carry `skip` and `page-hashes` exists (see "Repeated pages").
 
 ## GET sync
 
@@ -402,7 +403,7 @@ GET /api/stripwolf/v1/duplicates?reason=FILE&library_id=0SFXV8STHA79N&page=0&siz
 - `keptBookId`: the copy an admin keeps (`PUT duplicates/choice`), `null` while undecided or when that book is no longer one of the
   group's books (deleted, moved out, its hash, ISBN or GTIN changed).
 - Not in any group: books in the trash, ignored files, originals hidden by a replacement. Books that only share some pages (an issue
-  and the collection that contains it) are not found: page hashes are not computed.
+  and the collection that contains it) are not found here; repeated single pages are "Repeated pages" below.
 - Cost: the candidate keys come from indexes on `book.file_hash`, `book_metadata.isbn` and `book_gtin.gtin` (keys that occur more than once);
   only their books are checked against the caller's access, so the query grows with the number of duplicates, not the collection.
 
@@ -432,6 +433,38 @@ Each book once, ordered by library name and path. `Cache-Control: no-store`, sen
 - `format=txt`: `text/plain`, one full path per line (LF) after `#` comment lines, for a script. A path containing a line break is
   left out (a script would read it as two paths) and counted in a comment; the CSV lists it.
 - `library_id`: only copies in that library. Any other `format` is 400.
+
+## Repeated pages
+
+Pages whose image recurs in many books (a scanner's credit page, a publisher's advert), for libraries with the Komga option
+`hashPages` (off by default). The server finds them cheaply: ZIP, RAR and 7-Zip archives (and EPUBs) declare a CRC-32 and size
+per entry, which the analysis stores with each page; a CRC and size pair in at least three different books (identical files count
+once; server option `StripWolf:RepeatedPageMinBooks`) of such libraries is read and hashed (XXH3-128 of the page's bytes, as
+Komga's page hashes) in the background. PDF pages are not compared. Details: `docs/architecture.md`, "Repeated pages".
+
+An admin decides per image, with Komga's actions: `DELETE_AUTO` or `DELETE_MANUAL` skips the page, `IGNORE` keeps it and takes it
+off the list. **Files are never changed.** A skipped page has `"skip": true` in `GET books/{id}/pages` (in every book of a library
+with `hashPages` that has the image, also books added later); readers leave it out like a ComicInfo `Deleted` page, it keeps its
+number and is still served. A book whose every page would be skipped is read whole (`skip` false everywhere). The Komga API lists
+pages without `skip`.
+
+The endpoints are Komga's (`docs/komga-compatibility.md`, "Deliberate deviations"), admins only, with StripWolf fields after
+Komga's:
+
+- `GET page-hashes?action=DELETE_AUTO&action=IGNORE&page=&size=&sort=`: the decided images, `PageHashKnownDto` plus a page that
+  shows it: `bookId` and `pageNumber` (for `books/{bookId}/pages/{pageNumber}/thumbnail`; `null` and 0 when no book has it any
+  more), `mediaType`, `width`, `height`. `matchCount` counts the pages with the image, `deleteCount` is always 0.
+- `GET page-hashes/unknown`: the repeated images no one decided on, most pages first: `PageHashUnknownDto` (`hash`, `size`,
+  `matchCount`) plus `bookCount`, `seriesCount`, `bookId`, `pageNumber`, `mediaType`, `width`, `height`.
+- `GET page-hashes/{hash}`: the pages with the image, by book path: `PageHashMatchDto` (`bookId`, `url`, `pageNumber`,
+  `fileName`, `fileSize`, `mediaType`) plus `seriesId`, `seriesTitle`, `bookTitle`, `libraryId` and `skipped`.
+- `GET page-hashes/{hash}/thumbnail`, `GET page-hashes/unknown/{hash}/thumbnail[?resize=]`: the image from the first book that has
+  it (a page thumbnail; the unknown one without `resize` is the page itself, as Komga).
+- `PUT page-hashes` with `{"hash": "...", "size": 12345, "action": "DELETE_AUTO"}`: records or changes the decision (202). The hash
+  is lowercased; an unknown action or a hash that is not hexadecimal is 400.
+- `DELETE page-hashes/{hash}`: forgets the decision (204; 404 when there was none): the image is listed as unknown again.
+- `POST page-hashes/{hash}/delete-all`: as the Komga API, marks the image `DELETE_MANUAL` (202); `POST page-hashes/{hash}/delete-match`
+  answers 202 and changes nothing.
 
 ## GET series/{seriesId}/book-rows
 
@@ -589,6 +622,52 @@ Response **200**, one result per item in request order:
 
 The changes also appear in `GET sync` (as `readProgress` and updated series counters) for the user's other devices.
 
+## Bulk actions
+
+What the browser's selection mode (`docs/client.md`, "Selecting many") sends: one request for many series or books instead of one
+request each. Every request takes 1 to 1000 ids (400 otherwise); larger selections are sent in parts. Ids the caller cannot see
+are skipped, never an error. Books are marked read or unread with `PUT read-progress` above (`completed: true` or `deleted: true`
+per book); collections, read lists and shelves already take lists (`PATCH collections/{id}`, `PATCH readlists/{id}`,
+`POST shelves/{id}/series`).
+
+### PUT series/read-progress
+
+```http
+PUT /api/stripwolf/v1/series/read-progress
+{"seriesIds":["0SFXZ4M8W2K7T","0SFXZ9Q8R7S6T"],"completed":true}
+```
+
+Marks every book of each series read (`completed: true`) or unread (`false`) for the caller, in one transaction; as Komga's
+`POST`/`DELETE series/{id}/read-progress` per series. Response **204**.
+
+### POST series/metadata/bulk (admin)
+
+```http
+POST /api/stripwolf/v1/series/metadata/bulk
+{"seriesIds":["0SFXZ4M8W2K7T","0SFXZ9Q8R7S6T"],"addTags":["franco-belgian"],"removeTags":["todo"],"addSharingLabels":["kids"],"status":"ENDED"}
+```
+
+- `addTags`/`removeTags`, `addGenres`/`removeGenres`, `addSharingLabels`/`removeSharingLabels`: add or take away single values;
+  every other value of the series stays. Values are trimmed and lower case, as Komga stores them.
+- `status`, `publisher`, `language`, `ageRating` (0 or more), `readingDirection`: set on every series. Null or absent: unchanged.
+- Every field that changes on a series is locked, as an edit in the metadata editor locks it, so a rescan keeps it.
+
+Response **200** `{"changed":2,"unchanged":0,"notFound":0}`: series changed, series that already had every value, ids not found.
+
+### POST books/metadata/bulk (admin)
+
+```http
+POST /api/stripwolf/v1/books/metadata/bulk
+{"bookIds":["0SFY0A1B2C3D4"],"addTags":["signed"],"addAuthors":[{"name":"Hergé","role":"writer"}],"removeAuthors":[{"name":"Unknown","role":"writer"}],"numberShift":1}
+```
+
+- `addTags`/`removeTags` and `addAuthors`/`removeAuthors` (name and role, compared without case) add or take away single values.
+- `numberShift` moves each book's `number` and `numberSort` by the same amount (between -100000 and 100000): `"3"` becomes `"4"`,
+  `"1.5"` becomes `"2.5"`; a number that is not a plain number (`"3a"`) keeps its text and only its sort number moves.
+- Changed fields are locked. The series' aggregated book metadata (authors, tags) is refreshed once per series.
+
+Response **200**, as for series.
+
 ## Uploads
 
 Upload, replace and delete book files. Only **writable** libraries are ever written to (`LibraryDto.writable`, set by an admin);
@@ -633,8 +712,9 @@ limit open sessions (**429**).
    ```
 
    `series` and `fileName` come back sanitized (see "Names" below); `fileName` loses its extension, which the server takes from
-   the detected content. `series` empty or `null`: the book becomes a one-shot (in the library's one-shots folder when it has one,
-   else directly in the root). The checks that need no bytes run here already: **413** too large, **404** unknown or invisible
+   the detected content. `series` empty or `null`: the book goes into the library's one-shots folder when it has one, else into a series
+   folder chosen when the file is stored (the series of its ComicInfo.xml, else the series its file name starts with, else the
+   book's own name; an existing series of that name is joined), never directly into the root. The checks that need no bytes run here already: **413** too large, **404** unknown or invisible
    library, **409** read-only or unavailable library, **507** not enough free disk space (`UploadReserveBytes`, 1 GiB, always stays
    free), **429** too many sessions.
 
@@ -1153,6 +1233,51 @@ on "Refresh"; it does not poll.
 "Free memory now": gives memory back at once, exactly like the idle trim (`docs/architecture.md`, "Memory"), and answers the status
 afterwards. Safe at any time; while a scan runs it frees less and the scan takes it back.
 
+## Server settings
+
+Server-wide settings admins change in the browser, on top of the container's configuration (`docs/architecture.md`, "Settings in the
+browser"). Admins only (**403** otherwise), `Cache-Control: no-store`.
+
+### GET settings
+
+```json
+{
+  "settings": [{
+    "key": "ScanWorkers", "group": "scanning", "kind": "integer", "apply": "restart", "min": 0, "max": 16,
+    "value": "3", "source": "override", "containerValue": "0", "containerSet": false,
+    "runningValue": "0", "valueSet": true, "restartNeeded": true
+  }, {
+    "key": "IsbnLookup:GoogleBooksApiKey", "group": "isbnLookup", "kind": "secret", "apply": "live", "min": 0, "max": 200,
+    "value": "", "source": "container", "containerValue": "", "containerSet": true,
+    "runningValue": "", "valueSet": true, "restartNeeded": false
+  }],
+  "restartNeeded": true
+}
+```
+
+- `key`: the configuration key below `StripWolf:` (environment variable `StripWolf__` + the key with `:` as `__`).
+- `group`: `scanning`, `conversions`, `reading`, `uploads`, `accounts`, `apps`, `memory`, `isbnLookup`, `ocr`.
+- `kind`: `integer` and `bytes` (whole numbers from `min` to `max`), `boolean` (`true`/`false`), `text`, `url` (absolute http(s),
+  no user, query or fragment), `secret` (never sent back), `sourceList` (comma separated catalogues: `DNB`, `BNF`, `KB`, `LOC`,
+  `OPENLIBRARY`, `GOOGLEBOOKS`), `sourceMap` (lines `978-90: KB, OPENLIBRARY`; `NONE` asks nobody). `max` is the longest text for
+  texts.
+- `apply`: `live` (in effect at once) or `restart` (at the next start).
+- `value`: the value now, as text; `source`: `default` (built in), `container` (the container's configuration) or `override`
+  (saved here); `containerValue`: the value without an override.
+- `runningValue`: what the running server uses; `restartNeeded`: it differs from `value` until a restart.
+- For a secret, `value`, `containerValue` and `runningValue` are always empty; `valueSet` and `containerSet` tell whether there is one.
+
+### PUT settings
+
+```json
+{ "values": { "ScanWorkers": "3", "UploadMaxBytes": "4294967296", "IsbnLookup:GoogleBooksApiKey": "AIza..." }, "reset": ["SessionHours"] }
+```
+
+Saves `values` (they win over the container's) and removes the saved values of `reset` (the container's apply again); keys are
+matched ignoring case. All or nothing: an unknown key, an invalid value or a key in both lists changes nothing and answers **400**
+with the reason. An empty text clears a `text`, `url` or `secret` setting (a saved empty value, so a key the container sets is not
+used either; reset to use it again). A value equal to the container's is saved too. Answers like `GET settings`.
+
 ## Task progress
 
 How far a library scan or analysis is, for admins (who start them). The scanner counts as it goes (no cost per book beyond a few
@@ -1436,8 +1561,9 @@ The reports. `GET remotes/runs?remoteId=&before=&size=` (size default 50, at mos
 "nextBefore": 123}`, newest first. A run carries `trigger` (`MANUAL`, `SCHEDULED`), `state` (`QUEUED`, `RUNNING`, `DONE`, `PARTIAL`
 (some books failed), `FAILED`, `CANCELLED`), the dates, `seconds`, `booksSeen`, `booksPresent`, `booksExcluded`, `booksMissing`,
 `booksWaiting` (missing books of series that wait for a decision), `seriesWaiting`, `newLibraries` (names of remote libraries not
-synced because nobody mapped them yet), `booksCopied`, `booksFailed`, `bytesCopied`, `bytesMissing`, `error` and, while running, `current` (`{"series", "name", "bytes",
-"size"}` of the download). `GET remotes/runs/{id}` adds `books`: every copied or failed book (with `localBookId` or `error`) and,
+synced because nobody mapped them yet), `booksCopied`, `booksFailed`, `bytesCopied`, `bytesMissing`, `error`, while running `current` (`{"series", "name", "bytes",
+"size"}` of the download) and, while queued, `waitingFor`: `LOCAL_WORK` (this server still scans, analyses, hashes, converts or searches pages for ISBNs) or
+`PAUSED` (background work is paused); null while it only waits for another run. `GET remotes/runs/{id}` adds `books`: every copied or failed book (with `localBookId` or `error`) and,
 for a dry run, every missing one (`result` `COPIED`, `FAILED`, `MISSING`; at most 10,000 per run). The newest 500 runs are kept.
 
 ### GET / PUT remotes/settings
@@ -1474,6 +1600,78 @@ Query: `libraryId` (repeatable, optional), `after`, `size` (default and at most 
 
 The file (`application/octet-stream`, `Content-Disposition: attachment`), sent at most at the upload speed limit. `Range:
 bytes=N-` resumes (**206** with `Content-Range`; **416** past the end). Other range forms are ignored (whole file).
+
+## Import folders
+
+A per-library inbox for new books (`docs/imports.md`): files dropped in a library's import folder are read, identified and, when
+the server is sure (or the admin decides), placed into the library's write folder under the series' naming. Every endpoint below
+needs the `ADMIN` role (**403** otherwise). `GET capabilities` lists the feature `imports`.
+
+### GET imports/folders
+
+`[ImportFolderDto]`: `{"libraryId", "libraryName", "path", "mode", "counts": {"WAITING": 1, …}, "originals", "originalBytes",
+"keepOriginalsDays", "problem"}`. `originals` and `originalBytes` are the kept originals of placed files (in the folder's
+`.imported`); `problem` says why the folder cannot be used right now (missing folder, no write folder, …), `null` when fine.
+
+### PUT / DELETE imports/folders/{libraryId}
+
+`PUT` with `{"path": "/import/comics", "mode": "WHEN_SURE"}` sets the library's import folder (`mode` `WHEN_SURE`, the default:
+place automatically when sure; `ASK`: every file waits for the admin). The path must be an existing, writable folder outside every
+library root, the data folder and other import folders (**400** otherwise); **404** for an unknown library. `DELETE` removes the
+import folder setting (**204**); the files in it and the import history stay untouched.
+
+### GET imports, GET imports/{id}
+
+`GET imports?libraryId=&state=NEEDS_DECISION,READY&size=` (`state` comma separated, size default 200, at most 1000) answers
+`[ImportItemDto]`, most recently changed first. An item carries the file (`path` relative to the import folder, `fileSize`, `fileLastModified`,
+`fileHash`, `format`, `pages`), `state` (`WAITING`, `NEEDS_DECISION`, `READY`, `DUPLICATE`, `FAILED`, `PLACED`, `DISCARDED`),
+`reason` (`NO_SERIES`, `SEVERAL_SERIES`, `ONE_SOURCE`, `NO_NUMBER`, `NUMBER_TAKEN`, `NAME_TAKEN`, `SAME_FILE`, `SAME_ISBN`,
+`NO_FOLDER`, `NO_WRITE_FOLDER`, `ASK_MODE`, `HELD`, `NOT_A_BOOK`, `UNREADABLE`, `PLACE_FAILED`), `detail`, the `clues` found
+(`{"source", "series", "number", "title", "isbn", "detail"}` with source `COMICINFO`, `EPUB`, `FILE_NAME`, `FOLDER`, `BARCODE`,
+`CATALOGUE`, `ADMIN`), the proposed or used `target` (`{"seriesId", "series", "folder", "fileName", "number", "title"}`),
+`duplicateBookId`, `held` (set aside), and after placing `bookId`, `placedPath` (the placed file on the server), `originalKept`,
+`placedDate`. `GET imports/{id}` answers one item, **404** for an unknown id.
+
+### GET imports/{id}/operations
+
+The journal of the item's file operations (`[{"kind": "COPY"|"MOVE"|"DELETE", "source", "destination", "date",
+"undoneDate"}]`), oldest first. Undo replays it backwards.
+
+### GET imports/{id}/cover
+
+A JPEG thumbnail of the file's first page while it waits (at most 300×450). **404** when there is none (PDF, ACBF, solid
+archives, placed or gone files).
+
+### POST imports/check-now
+
+Starts a pass over all import folders now instead of at the next tick. **202**.
+
+### POST imports/{id}/place
+
+Places a waiting item. Without a body it uses the proposed `target` (**400** when there is none). With a body
+`{"seriesId": "…", "newSeries": null, "number": "3", "title": "…"}` the admin decides: `seriesId` joins an existing series of the
+library, `newSeries` creates a series folder by that name (a name that matches an existing series joins it). `number` and `title`
+are optional and override the clues. Answers the placed item. **409** when the item does not wait for a decision, the library has no write folder or the file
+could not be placed (a file of that name exists already, the disk is full, …: the message says why, and the item keeps waiting
+with that reason); **400** for invalid fields, a series of another library or no proposal and no choice.
+
+### POST imports/{id}/discard, POST imports/{id}/check-again
+
+Both work only on files still in the import folder (`WAITING`, `NEEDS_DECISION`, `READY`, `DUPLICATE`, `FAILED`; **409**
+otherwise). `discard` moves the file to the import folder's `.rejected` (state `DISCARDED`; the server never deletes it).
+`check-again` forgets what was found and reads the file again from the start (state `WAITING`), for example after ComicInfo.xml
+was added or a catalogue answers again. Both answer the item.
+
+### POST imports/{id}/undo
+
+Undoes a placed item: the placed file and its book are removed and the original goes back into the import folder (copied back
+from the placed file when the original was already deleted). The item is then set aside (`held`), so it is not placed again by
+itself. **409** when the item is not placed or the placed file changed since (different hash). Answers the item.
+
+### POST imports/originals/delete
+
+`?libraryId=` (optional, all import folders without it) deletes the kept originals of placed files now instead of after
+`StripWolf:ImportKeepOriginalsDays` (10 days). Answers `{"deleted": 3}`. Undo still works afterwards, from the placed file.
 
 ## Shelves
 

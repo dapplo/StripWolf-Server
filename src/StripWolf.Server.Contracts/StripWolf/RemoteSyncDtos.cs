@@ -36,6 +36,16 @@ public static class SyncBookResults
     public const string Failed = "FAILED";
 }
 
+/// <summary>What a queued run waits for before it starts (<see cref="SyncRunDto.WaitingFor"/>)</summary>
+public static class SyncWaitReasons
+{
+    /// <summary>A scan, analysis, file hashing, conversion, metadata refresh or barcode or OCR search is queued or running here</summary>
+    public const string LocalWork = "LOCAL_WORK";
+
+    /// <summary>An admin paused the background work</summary>
+    public const string Paused = "PAUSED";
+}
+
 /// <summary>Why a remote series waits for a decision (<see cref="SyncReviewDto.Reason"/>)</summary>
 public static class SyncReviewReasons
 {
@@ -220,7 +230,8 @@ public sealed record SyncRunDto(
     SyncCurrentBookDto? Current,
     int BooksWaiting = 0,
     int SeriesWaiting = 0,
-    IReadOnlyList<string>? NewLibraries = null);
+    IReadOnlyList<string>? NewLibraries = null,
+    string? WaitingFor = null);
 
 /// <summary>The book a running sync downloads</summary>
 /// <param name="Series">Its series title</param>

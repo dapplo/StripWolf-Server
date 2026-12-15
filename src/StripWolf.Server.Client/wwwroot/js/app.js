@@ -135,3 +135,62 @@ export function installSearchShortcut(selector) {
         if (el) { e.preventDefault(); el.focus(); }
     });
 }
+
+/**
+ * Selection mode of a grid page: a long press (touch or pen) on a card with data-select-id calls dotnet.LongPress(id) instead of
+ * opening the card or its context menu; Escape calls dotnet.Escape() unless a dialog is open.
+ */
+export function installSelection(dotnet) {
+    let timer = 0, startX = 0, startY = 0, swallowUntil = 0;
+    const cancel = () => { if (timer) { clearTimeout(timer); timer = 0; } };
+    const onDown = e => {
+        // a new touch: the click of an earlier long press can no longer come
+        swallowUntil = 0;
+        if (e.pointerType === 'mouse' || !e.isPrimary) return;
+        const card = e.target.closest && e.target.closest('[data-select-id]');
+        if (!card) return;
+        cancel();
+        startX = e.clientX; startY = e.clientY;
+        const id = card.getAttribute('data-select-id');
+        timer = setTimeout(() => {
+            timer = 0;
+            swallowUntil = Date.now() + 1500;
+            if (navigator.vibrate) { try { navigator.vibrate(12); } catch { } }
+            dotnet.invokeMethodAsync('LongPress', id).catch(() => { });
+        }, 450);
+    };
+    const onMove = e => { if (timer && Math.hypot(e.clientX - startX, e.clientY - startY) > 10) cancel(); };
+    const swallow = e => {
+        if (Date.now() < swallowUntil) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (e.type === 'click') swallowUntil = 0;
+        }
+    };
+    const onContext = e => { if (timer || Date.now() < swallowUntil) { e.preventDefault(); } };
+    const onKey = e => {
+        if (e.key !== 'Escape' || document.querySelector('.modal')) return;
+        dotnet.invokeMethodAsync('Escape').catch(() => { });
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('pointermove', onMove, true);
+    window.addEventListener('pointerup', cancel, true);
+    window.addEventListener('pointercancel', cancel, true);
+    window.addEventListener('scroll', cancel, true);
+    window.addEventListener('click', swallow, true);
+    window.addEventListener('contextmenu', onContext, true);
+    document.addEventListener('keydown', onKey);
+    return {
+        dispose() {
+            cancel();
+            window.removeEventListener('pointerdown', onDown, true);
+            window.removeEventListener('pointermove', onMove, true);
+            window.removeEventListener('pointerup', cancel, true);
+            window.removeEventListener('pointercancel', cancel, true);
+            window.removeEventListener('scroll', cancel, true);
+            window.removeEventListener('click', swallow, true);
+            window.removeEventListener('contextmenu', onContext, true);
+            document.removeEventListener('keydown', onKey);
+        }
+    };
+}

@@ -104,6 +104,19 @@ public sealed record ReadBarcodesTask(string LibraryId) : ServerTask
 }
 
 /// <summary>
+/// Find the repeated pages of a library (library option hashPages): read the page checksums its archives declare where they are
+/// missing and hash the pages whose checksum repeats in other books (see <see cref="PageHashes.PageHashService"/>)
+/// </summary>
+public sealed record HashPagesTask(string LibraryId) : ServerTask
+{
+    public override string Key => "page-hashes:" + LibraryId;
+
+    public override bool Lowest => true;
+
+    public override int LowestOrder => 1;
+}
+
+/// <summary>
 /// Read the ISBN on the imprint page of the books of a library that still have none after the barcode search, by OCR (library
 /// option importOcrIsbn), after its scan, conversions and barcodes (see <see cref="Ocr.OcrService"/>)
 /// </summary>
@@ -186,6 +199,25 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
             }
         }
     }
+
+    /// <summary>
+    /// A task that changes what the catalogue knows about the files is queued or running: a scan, analysis, file hashing, conversion,
+    /// metadata refresh, or a barcode or OCR search for ISBNs. A remote sync waits for these, so it compares with a catalogue that has
+    /// every file, its hash and its ISBN. The ISBN catalogue lookup is not counted: it finds no ISBNs, only data for known ones, and
+    /// waits for a catalogue's quota to come back
+    /// </summary>
+    public bool HasFileWork
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _normal.Count + _low.Count > 0 || _lowest.Any(FindsFileFacts) || _runningTasks.Any(FindsFileFacts);
+            }
+        }
+    }
+
+    private static bool FindsFileFacts(ServerTask task) => task is not LookupIsbnTask;
 
     /// <summary>
     /// For the barcode and OCR searches: <see cref="HasWaitingAbove"/>, or a lowest task of a smaller

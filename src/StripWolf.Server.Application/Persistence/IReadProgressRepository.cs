@@ -23,4 +23,10 @@ public interface IReadProgressRepository
     /// newer than the stored progress (last writer wins). Results are in request order.
     /// </summary>
     Task<ReadProgressBatchResponse> ApplyBatchAsync(string userId, IReadOnlyList<ReadProgressBatchItem> items, LibraryAccess access, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// <c>PUT /api/stripwolf/v1/series/read-progress</c>: marks many series read or unread in one transaction; returns how many of
+    /// them were accessible (the others are skipped)
+    /// </summary>
+    Task<int> MarkSeriesManyAsync(string userId, IReadOnlyList<string> seriesIds, bool completed, LibraryAccess access, CancellationToken cancellationToken = default);
 }

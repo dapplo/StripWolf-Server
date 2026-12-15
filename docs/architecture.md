@@ -38,7 +38,7 @@ The use cases reach everything outside through interfaces declared in `StripWolf
 
 | Port | Purpose | Implemented in |
 |---|---|---|
-| `I*Repository` (`Persistence/`: `ILibraryRepository`, `ISeriesRepository`, `IBookRepository`, `IReadProgressRepository`, `IUserRepository`, `IThumbnailRepository`, `ISyncRepository`, `IUploadRepository`, `IConversionRepository`, `IBarcodeRepository`, `IOcrRepository`, `IIsbnLookupRepository`, `IDuplicateRepository`, `IPairingRepository`, `IChangeFeedRepository`, `IRemoteSyncRepository`, `ISyncSourceRepository`, ...) | storage | Persistence (`Repositories/`) |
+| `I*Repository` (`Persistence/`: `ILibraryRepository`, `ISeriesRepository`, `IBookRepository`, `IReadProgressRepository`, `IUserRepository`, `IThumbnailRepository`, `ISyncRepository`, `IUploadRepository`, `IConversionRepository`, `IBarcodeRepository`, `IOcrRepository`, `IIsbnLookupRepository`, `IDuplicateRepository`, `IPairingRepository`, `IChangeFeedRepository`, `IRemoteSyncRepository`, `ISyncSourceRepository`, `IImportRepository`, ...) | storage | Persistence (`Repositories/`) |
 | `IDatabaseMaintenance` | shrink memory, checkpoints, compaction (giving free pages back to the disk), sizes | Persistence (`Database`) |
 | `IComicFiles` (with `IBookArchive`) | open, analyze, hash, repack and write comic files, walk library folders | Files (`ComicFiles`) |
 | `IPdfRenderer` | PDF page count, page sizes, rendering | Files (`Pdf/PdfService.cs`, PDFium) |
@@ -94,7 +94,7 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `MaxImagePixels` | 100 000 000 | Larger pages are refused for decoding (decompression-bomb guard) |
 | `ImageWorkers` | 2 | Concurrent image decode/encode operations of background work (covers of a scan, conversions); requests may use one slot more and go first (see "Readers before background work") |
 | `ScanWorkers` | 0 | Books a scan analyzes at the same time (0: the number of processors, at most 4); their covers still share the `ImageWorkers` slots; one book at a time while someone uses the server |
-| `ScanDiskReads` | 0 | Of those, books read from disk at the same time (the whole-file read that hashes a book or reads it through); 0: no limit. For spinning disks to try: 1 per disk of a mirror (a limit made the scan much slower on a disk that answers requests in parallel, see benchmarks.md) |
+| `ScanDiskReads` | 0 | Of those, books read from disk at the same time (the whole-file read that hashes a book or reads it through); 0: no limit; a library's own `scanDiskReads` (library editor: "Books read from disk at once") wins over it. For spinning disks to try: 1 per disk of a mirror (a limit made the scan much slower on a disk that answers requests in parallel, see benchmarks.md) |
 | `InteractiveQuietMilliseconds` | 2000 | How long after the last read request (GET, HEAD) background work stays slowed down (see "Readers before background work"); 0 turns that off |
 | `LibraryRoots` | empty | When set (`StripWolf__LibraryRoots__0=/comics`), library roots must be inside one of these folders |
 | `OpenArchives`, `ArchiveIdleSeconds` | 4, 120 | Archives kept open for page streaming, and when an unused one is closed |
@@ -127,6 +127,26 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `ForwardedHeaders:Enabled`, `KnownProxies`, `KnownNetworks` | off | Honour `X-Forwarded-For`/`-Proto` from these proxies (loopback is always trusted), for HTTPS termination in a reverse proxy. Behind a reverse proxy without it, every client has the proxy's address, so failed sign-ins of one client delay the sign-ins (not the API keys) of all |
 | `IsbnLookup:SourcesByGroup:<prefix>` | per registration group (978-3 DNB, 978-2 BnF, 978-90/94 KB, 978-0/1 LoC, ...) | The catalogues asked for the ISBNs of one group, in order, see `docs/isbn-lookup.md` |
 | `Ocr:ModelPath`, `Threads`, `MaxTextPages`, `DetectionSide` | `ocr` next to the binary; 1; 3; 1280 | The text recognition of imprint pages (library option `importOcrIsbn`), see `docs/ocr.md` |
+
+### Settings in the browser
+
+Admins can change many of these settings on the page **Settings** (`/admin/settings`, API `GET`/`PUT settings` of
+`docs/stripwolf-api.md`). The container's configuration stays the base; a value saved there is stored in the database (table `meta`,
+key `setting:option:<key>`) and wins over the container's until an admin resets it ("Use the container's value"). The list is
+`ServerSettingDefinitions` (Application): scanning workers and limits, conversions, reading and PDF limits, uploads, session lifetimes
+and the shortest password, `PublicUrl`, `ServerName`, `PairingMinutes`, `IdleTrimSeconds`, the ISBN lookup (catalogue lists, Google
+Books API key, contact address, intervals) and OCR. Deliberately **container-only**: `DataPath`, `AdminEmail`/`AdminPassword`,
+`LibraryRoots` (which folders a library may use is a decision of whoever runs the container), `PasswordIterations`,
+`MaxRequestBodyBytes`, `ThumbnailUploadMaxBytes`, `UploadChunkBytes`, `MaxImagePixels`, `ThumbnailWidth`/`Height`,
+`EventStreams*`, `ForwardedHeaders`, `Ocr:ModelPath`, and the listening address, ports and HTTPS (Kestrel): security guards and what
+the server needs before it can read its database.
+
+`ServerSettings.LoadAsync` writes the saved values into the one `StripWolfOptions` instance first thing in `InitializeStripWolfAsync`,
+before any other service is made, so the rest of the server sees them as if the container had set them. A change of a **live** setting
+is written into the options at once: the services read those values every time (the catalogue client notices a replaced catalogue list
+by its reference). A change of a **restart** setting (one that sizes something made once: worker pools, caches, the idle timer, the
+OCR engine, the PDF renderer) is only saved, and the page says it waits for a restart; it is never half applied. A saved value that a
+newer server no longer accepts is logged and left out. The Google Books API key is never sent back, only whether one is set.
 
 Libraries are created through the API/UI (a name and a root folder inside the container, e.g. `/comics`), as in Komga.
 
@@ -236,7 +256,7 @@ metadata, read progress, collections and read lists; its pages and `?format=cbz`
 
 SQLite in WAL mode, `synchronous=NORMAL`, `foreign_keys=ON`, one writer connection guarded by a lock and pooled read connections. Ids are 13-character time-sortable TSIDs (Crockford base32), like Komga's.
 
-Tables (see `StripWolf.Server.Persistence/Migrations`): `library` (with `writable`, `write_path`, `convert_text_books`, `include_text_books`, `convert_solid_archives`, `watch_for_changes`, `watch_settle_seconds`, `lookup_isbn_metadata`, `last_scan_date`), `series` (with `ignored`), `series_metadata` (+ `series_genre`, `series_tag`, `series_sharing_label`, `series_link`, `series_alternate_title`), `book` (with `uploaded_by`, `uploaded_date`, `supersedes_book_id`, `converted_file`, `converted_source_stamp`, `ignored_reason`), `file_override` (an admin's include/ignore decision per library and relative path), `book_metadata` (with `isbn_source`: `COMICINFO`, `BARCODE`, `USER` or empty; + `book_author`, `book_tag`, `book_link`), `book_barcode` (the back-cover barcode search per book, see "Barcodes"), `isbn_lookup` + `book_isbn_lookup` (online catalogue answers per ISBN and the lookup per book, see "ISBN lookup"), `book_pdf_metadata` (the book fields a PDF's document information filled, see "PDF and EPUB"), `duplicate_choice` (the copy an admin keeps per group of duplicates, see "Duplicates"), `book_gtin` (non-ISBN barcode numbers as duplicate keys, see "Duplicates"), `book_comicinfo` (+ `book_character`, `book_team`, `book_location`: the ComicInfo values Komga does not keep, see `docs/comicinfo.md`), `media` (status, media type, page count, comment, content kind of PDFs and EPUBs, solid flag of RAR/7z archives), `media_page` (number, file name, media type, width, height, size, ComicInfo page type, double page, bookmark), `user`, `user_library`, `api_key`, `pairing` (one-time codes connecting an app: HMACs of the codes, address, expiry, the security stamp it is bound to, the API key it created), `read_progress` (user, book, page, completed, read date, device), `collection` + `collection_series`, `readlist` + `readlist_book`, `thumbnail` (owner type and id, kind, selected, file name, size, dimensions; for local artwork the library file's path, size and time), `search_fts` (FTS5 over series and book titles), `change_log` (monotonic sequence of changed entities, feeding the StripWolf sync endpoint), `upload` (resumable upload sessions: owner, target library, sanitized series and file name, size, optional XXH128, replaced book, bytes received), `pending_task` (background tasks saved at shutdown and queued again at the next start, see "Stopping and starting again").
+Tables (see `StripWolf.Server.Persistence/Migrations`): `library` (with `writable`, `write_path`, `convert_text_books`, `include_text_books`, `convert_solid_archives`, `watch_for_changes`, `watch_settle_seconds`, `lookup_isbn_metadata`, `last_scan_date`), `series` (with `ignored`), `series_metadata` (+ `series_genre`, `series_tag`, `series_sharing_label`, `series_link`, `series_alternate_title`), `book` (with `uploaded_by`, `uploaded_date`, `supersedes_book_id`, `converted_file`, `converted_source_stamp`, `ignored_reason`), `file_override` (an admin's include/ignore decision per library and relative path), `book_metadata` (with `isbn_source`: `COMICINFO`, `BARCODE`, `USER` or empty; + `book_author`, `book_tag`, `book_link`), `book_barcode` (the back-cover barcode search per book, see "Barcodes"), `isbn_lookup` + `book_isbn_lookup` (online catalogue answers per ISBN and the lookup per book, see "ISBN lookup"), `book_pdf_metadata` (the book fields a PDF's document information filled, see "PDF and EPUB"), `duplicate_choice` (the copy an admin keeps per group of duplicates, see "Duplicates"), `book_gtin` (non-ISBN barcode numbers as duplicate keys, see "Duplicates"), `book_comicinfo` (+ `book_character`, `book_team`, `book_location`: the ComicInfo values Komga does not keep, see `docs/comicinfo.md`), `media` (status, media type, page count, comment, content kind of PDFs and EPUBs, solid flag of RAR/7z archives), `media_page` (number, file name, media type, width, height, size, ComicInfo page type, double page, bookmark), `user`, `user_library`, `api_key`, `pairing` (one-time codes connecting an app: HMACs of the codes, address, expiry, the security stamp it is bound to, the API key it created), `read_progress` (user, book, page, completed, read date, device), `collection` + `collection_series`, `readlist` + `readlist_book`, `thumbnail` (owner type and id, kind, selected, file name, size, dimensions; for local artwork the library file's path, size and time), `search_fts` (FTS5 over series and book titles), `change_log` (monotonic sequence of changed entities, feeding the StripWolf sync endpoint), `upload` (resumable upload sessions: owner, target library, sanitized series and file name, size, optional XXH128, replaced book, bytes received), `pending_task` (background tasks saved at shutdown and queued again at the next start, see "Stopping and starting again"), `import_folder` + `import_item` + `import_operation` (the import folders, the files found in them and the journal of every file operation, so a placement can be undone; `ImportService`, `docs/imports.md`).
 
 Thumbnails are files under `DataPath/thumbnails/` (served with `ETag`/`If-None-Match`), not blobs, so SQLite stays small and responses can stream from disk.
 
@@ -553,13 +573,38 @@ One query per request: candidate keys come from a `GROUP BY` over the partial in
 WHERE file_hash <> ''` and `ix_book_metadata_isbn (isbn) WHERE isbn <> ''` (only keys that appear more than once), then the
 caller's visibility (`AccessSql.Books`, `SupersedeSql.ListedFor`: not deleted, ignored or superseded, libraries and age/label
 restrictions) is applied to the members and a group must still have two of them. Groups are paged in SQL; the books of one page
-are loaded in a second query. Each user sees only groups of books they can see; the browser page is admin only. Page hashes
-(Komga's `hashPages`) are not computed: they would need every page of every book to be read and hashed, which costs as much as a
-deep scan for a result that only matters for books sharing some pages.
+are loaded in a second query. Each user sees only groups of books they can see; the browser page is admin only. Books that share
+only some pages are not grouped; single repeated pages are the next section.
+
+### Repeated pages
+
+Scanner credit pages, publisher adverts and other images that recur in many books, for libraries with Komga's option `hashPages`
+(off by default; `Application/PageHashes/PageHashService.cs`, `PageHashRepository`). Komga hashes the first and last three pages of
+every CBZ, which reads those pages of every book. This server reads nothing extra to find candidates:
+
+- ZIP (`ZipArchiveEntry.Crc32`), RAR and 7-Zip (SharpCompress' `Crc`) declare a CRC-32 per entry in the entry list the analysis
+  reads anyway; `BookArchiveEntry.Crc32` carries it and the analysis stores it in `media_page.crc32` (NULL when the format has none:
+  TAR, ACBF, PDF, RAR5 entries with another checksum). `media.page_crcs` says the CRCs were read; books analyzed before (older
+  pre-release databases) get them from their archive's entry list (no page decompressed) the first time the option runs.
+- A CRC and size pair in at least `StripWolf:RepeatedPageMinBooks` (default 3) different books of libraries with `hash_pages`
+  (identical files count once: `book.file_hash`, else the book) makes a candidate (`ix_media_page_crc`). Only candidate pages are
+  read (`PageReader`, a solid archive's page from its converted CBZ) and hashed: XXH3-128 of the bytes into `media_page.file_hash`,
+  Komga's page hash, which confirms the candidates. A new analysis keeps the hash of a page with the same CRC and size.
+- `HashPagesTask` (lowest priority, after scans of a library with the option and at startup) does both, gives way to any other
+  task and pauses while someone reads, like the barcode search; archives it opened only for itself are closed and dropped from
+  the file cache.
+
+An admin decides per hash (`page_hash`, Komga's actions): DELETE_AUTO or DELETE_MANUAL **skip** the page, IGNORE keeps it and takes
+it off the list of unknown hashes (hashes of at least the minimum number of different books without a decision). Files are never
+changed: `GetPageInfosAsync` marks a page `Skip` when its hash has a skipping decision and its book's library has `hash_pages`
+(`PageHashSql.Skipped`, the primary key and `ix_media_page_hash`), unless every page of the book would be skipped. The StripWolf API
+sends it as the page field `skip`; the browser reader skips it like a ComicInfo `Deleted` page; the page keeps its number, is
+still served, and read progress counts it as before. Turning the option off stops the skipping and the hashing; the stored hashes
+stay. Endpoints: `docs/stripwolf-api.md`, "Repeated pages", and Komga's `/api/v1/page-hashes`.
 
 ## Reading
 
-`GET /api/stripwolf/v1/books/{id}/pages` lists the pages with ComicInfo's page type, double-page flag and bookmark (Komga's `GET /api/v1/books/{id}/pages` without them); page numbers always follow the archive (a page typed `Deleted` is listed and served; the browser reader skips it). `GET .../books/{id}/pages/{n}` streams one page straight from the archive entry (1-based, `zero_based=true` supported). `convert=jpeg|png` and the `Accept` header trigger conversion only when needed (e.g. TIFF for a browser). A small LRU keeps the last few archives open so consecutive pages do not reopen the file. Page thumbnails and book files (`/file`, with `Range`, `ETag`, `If-Range`) are streamed, never buffered whole.
+`GET /api/stripwolf/v1/books/{id}/pages` lists the pages with ComicInfo's page type, double-page flag and bookmark and the repeated-page `skip` flag (Komga's `GET /api/v1/books/{id}/pages` without them); page numbers always follow the archive (a page typed `Deleted` or marked `skip` is listed and served; the browser reader skips it). `GET .../books/{id}/pages/{n}` streams one page straight from the archive entry (1-based, `zero_based=true` supported). `convert=jpeg|png` and the `Accept` header trigger conversion only when needed (e.g. TIFF for a browser). A small LRU keeps the last few archives open so consecutive pages do not reopen the file. Page thumbnails and book files (`/file`, with `Range`, `ETag`, `If-Range`) are streamed, never buffered whole.
 
 ### Solid archives
 

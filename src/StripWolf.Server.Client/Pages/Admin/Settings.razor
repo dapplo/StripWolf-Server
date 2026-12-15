@@ -1,0 +1,199 @@
+@page "/admin/settings"
+@inherits AppComponent
+@using System.Globalization
+@using StripWolf.Server.Contracts.StripWolf
+
+<PageTitle>@Text.AdminSettings · @Text.AppName</PageTitle>
+
+<AdminOnly>
+    <div class="page-head">
+        <h1 tabindex="-1">@Text.AdminSettings</h1>
+    </div>
+    <p class="muted page-intro">@Text.SettingsIntro</p>
+
+    @if (_settings is null)
+    {
+        <div class="spinner"></div>
+    }
+    else
+    {
+        @if (_settings.RestartNeeded)
+        {
+            <p class="notice warn" role="status" data-testid="settings-restart">@Text.SettingsRestartNeeded</p>
+        }
+        <form @onsubmit="SaveAsync" @onsubmit:preventDefault data-testid="settings-form">
+            @foreach (var group in _settings.Settings.GroupBy(setting => setting.Group))
+            {
+                <section class="panel" data-testid="@($"settings-{group.Key}")">
+                    <h2>@Text.SettingsGroup(group.Key)</h2>
+                    @foreach (var setting in group)
+                    {
+                        var id = "setting-" + setting.Key.Replace(':', '-');
+                        var hint = Text.SettingHint(setting.Key);
+                        <div class="field setting" data-testid="setting" data-key="@setting.Key">
+                            @if (setting.Kind == "boolean")
+                            {
+                                <label class="check" for="@id">
+                                    <input id="@id" type="checkbox" checked="@(_edits[setting.Key] == "true")"
+                                           @onchange="e => SetFlag(setting.Key, e.Value)" />
+                                    @Text.SettingLabel(setting.Key)
+                                </label>
+                            }
+                            else
+                            {
+                                <label for="@id">@Text.SettingLabel(setting.Key)@(setting.Kind == "bytes" ? $" ({Text.SettingsMiB})" : "")</label>
+                                @switch (setting.Kind)
+                                {
+                                    case "integer":
+                                        <input id="@id" type="number" step="1" min="@setting.Min" max="@setting.Max" @bind="_edits[setting.Key]" />
+                                        break;
+                                    case "bytes":
+                                        <input id="@id" type="number" step="any" min="0" @bind="_edits[setting.Key]" />
+                                        break;
+                                    case "secret":
+                                        <div class="field-row">
+                                            <input id="@id" type="password" autocomplete="off" maxlength="@setting.Max" @bind="_edits[setting.Key]"
+                                                   placeholder="@(setting.ValueSet ? "••••••••" : "")" />
+                                            @if (setting.ValueSet)
+                                            {
+                                                <button type="button" class="btn small" disabled="@_busy" @onclick="() => ClearSecretAsync(setting)">@Text.SettingsSecretClear</button>
+                                            }
+                                        </div>
+                                        <span class="hint">@(setting.ValueSet ? Text.SettingsSecretSet : Text.SettingsSecretUnset)</span>
+                                        break;
+                                    case "sourceMap":
+                                        <textarea id="@id" rows="4" @bind="_edits[setting.Key]" spellcheck="false"></textarea>
+                                        break;
+                                    default:
+                                        <input id="@id" type="@(setting.Kind == "url" ? "url" : "text")" maxlength="@setting.Max" @bind="_edits[setting.Key]" spellcheck="false" />
+                                        break;
+                                }
+                            }
+                            @if (hint.Length > 0)
+                            {
+                                <span class="hint">@hint</span>
+                            }
+                            <span class="hint setting-origin">
+                                <span class="chip @(setting.Source == "override" ? "ok" : "")" data-testid="setting-source">@SourceName(setting.Source)</span>
+                                @if (setting.Apply == "restart")
+                                {
+                                    <span class="chip" title="@Text.SettingsAfterRestartHint">@Text.SettingsAfterRestart</span>
+                                }
+                                <code title="@Text.SettingsEnvironment(setting.Key)">@Text.SettingsEnvironment(setting.Key)</code>
+                                @if (setting.Source == "override")
+                                {
+                                    @if (setting.Kind != "secret")
+                                    {
+                                        <span>@Text.SettingsContainerValue(Display(setting, setting.ContainerValue))</span>
+                                    }
+                                    <button type="button" class="btn small" disabled="@_busy" data-testid="setting-reset" @onclick="() => ResetAsync(setting)"><Icon Name="undo" /> @Text.SettingsReset</button>
+                                }
+                            </span>
+                            @if (setting.RestartNeeded && setting.Kind != "secret")
+                            {
+                                <span class="hint warn" data-testid="setting-restart">@Text.SettingsRunning(Display(setting, setting.RunningValue), Display(setting, setting.Value))</span>
+                            }
+                        </div>
+                    }
+                </section>
+            }
+            <div class="settings-actions">
+                <button type="submit" class="btn primary" disabled="@_busy" data-testid="settings-save">@Text.SettingsSave</button>
+            </div>
+        </form>
+    }
+</AdminOnly>
+
+@code {
+    private const decimal MiB = 1024m * 1024m;
+    private ServerSettingsDto? _settings;
+    private readonly Dictionary<string, string> _edits = new(StringComparer.Ordinal);
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Session.IsAdmin)
+        {
+            await TryAsync(async () => Show(await Api.ServerSettingsAsync(Token)));
+        }
+    }
+
+    /// <summary>Shows the server's settings; the unsaved edits of other settings than <paramref name="saved"/> stay when asked to</summary>
+    private void Show(ServerSettingsDto settings, IReadOnlyCollection<string>? saved = null)
+    {
+        var unsaved = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (saved is not null && _settings is not null)
+        {
+            foreach (var setting in _settings.Settings.Where(setting => !saved.Contains(setting.Key)))
+            {
+                if (_edits.TryGetValue(setting.Key, out var edit) && edit != (setting.Kind == "secret" ? "" : Display(setting, setting.Value)))
+                {
+                    unsaved[setting.Key] = edit;
+                }
+            }
+        }
+        _settings = settings;
+        _edits.Clear();
+        foreach (var setting in settings.Settings)
+        {
+            _edits[setting.Key] = unsaved.TryGetValue(setting.Key, out var edit) ? edit : setting.Kind == "secret" ? "" : Display(setting, setting.Value);
+        }
+    }
+
+    private void SetFlag(string key, object? value) => _edits[key] = value is true ? "true" : "false";
+
+    private static string SourceName(string source) => source switch
+    {
+        "override" => Text.SettingsSourceOverride,
+        "container" => Text.SettingsSourceContainer,
+        _ => Text.SettingsSourceDefault,
+    };
+
+    /// <summary>A value as the form shows it: sizes in MiB</summary>
+    private static string Display(ServerSettingDto setting, string value) =>
+        setting.Kind == "bytes" && long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var bytes)
+            ? (bytes / MiB).ToString("0.##", CultureInfo.InvariantCulture)
+            : value;
+
+    /// <summary>A value from the form as the server takes it: sizes in bytes</summary>
+    private static string Wire(ServerSettingDto setting, string value) =>
+        setting.Kind == "bytes" && decimal.TryParse(value.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var mib)
+            ? ((long)Math.Round(mib * MiB)).ToString(CultureInfo.InvariantCulture)
+            : value;
+
+    private async Task SaveAsync()
+    {
+        if (_settings is null)
+        {
+            return;
+        }
+        var changed = new Dictionary<string, string?>(StringComparer.Ordinal);
+        foreach (var setting in _settings.Settings)
+        {
+            var edit = _edits[setting.Key] ?? "";
+            // an empty secret box keeps the saved key
+            if (setting.Kind == "secret" ? edit.Length > 0 : edit != Display(setting, setting.Value))
+            {
+                changed[setting.Key] = Wire(setting, edit);
+            }
+        }
+        if (changed.Count == 0)
+        {
+            Toaster.Info(Text.SettingsNoChanges);
+            return;
+        }
+        await SendAsync(new ServerSettingsUpdateDto(changed, null), Text.SettingsSaved);
+    }
+
+    // a reset or a removed key leaves the other unsaved edits in the form
+    private Task ResetAsync(ServerSettingDto setting) => SendAsync(new ServerSettingsUpdateDto(null, [setting.Key]), Text.SettingsWasReset, [setting.Key]);
+
+    private Task ClearSecretAsync(ServerSettingDto setting) => SendAsync(new ServerSettingsUpdateDto(new() { [setting.Key] = "" }, null), Text.SettingsSaved, [setting.Key]);
+
+    private async Task SendAsync(ServerSettingsUpdateDto update, string success, IReadOnlyCollection<string>? only = null)
+    {
+        _busy = true;
+        await TryAsync(async () => Show(await Api.SaveServerSettingsAsync(update, Token), only), success);
+        _busy = false;
+    }
+}

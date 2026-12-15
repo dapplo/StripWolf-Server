@@ -18,9 +18,10 @@
         <ul class="member-list">
             @foreach (var c in _collections)
             {
-                var already = c.SeriesIds.Contains(SeriesId);
+                var present = SeriesIds.Count(c.SeriesIds.Contains);
+                var already = present == SeriesIds.Count;
                 <li>
-                    <span class="grow">@c.Name <span class="muted small">· @Text.SeriesCount(c.SeriesIds.Count)@(already ? " · " + Text.AlreadyContains : "")</span></span>
+                    <span class="grow">@c.Name <span class="muted small">· @Text.SeriesCount(c.SeriesIds.Count)@(already ? " · " + Text.AlreadyContains : present > 0 ? " · " + Text.SomeAlreadyIn(present, SeriesIds.Count) : "")</span></span>
                     <button type="button" class="btn small" disabled="@(already || _busy)" @onclick="() => AddAsync(c)"><Icon Name="plus" /> @Text.AddToCollection</button>
                 </li>
             }
@@ -29,13 +30,15 @@
 </Modal>
 
 @code {
-    [Parameter, EditorRequired] public string SeriesId { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<string> SeriesIds { get; set; } = [];
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback OnAdded { get; set; }
 
     private IReadOnlyList<CollectionDto>? _collections;
     private string _name = "";
     private bool _busy;
+
+    private string Message(string name) => SeriesIds.Count == 1 ? Text.Added : Text.AddedSeriesTo(SeriesIds.Count, name);
 
     protected override async Task OnInitializedAsync()
     {
@@ -46,7 +49,7 @@
     private async Task AddAsync(CollectionDto c)
     {
         _busy = true;
-        if (await TryAsync(() => Api.UpdateCollectionAsync(c.Id, new CollectionUpdateDto(null, null, [.. c.SeriesIds, SeriesId])), Text.Added))
+        if (await TryAsync(() => Api.UpdateCollectionAsync(c.Id, new CollectionUpdateDto(null, null, [.. c.SeriesIds, .. SeriesIds.Where(id => !c.SeriesIds.Contains(id))])), Message(c.Name)))
         {
             await OnAdded.InvokeAsync();
             await OnClose.InvokeAsync();
@@ -61,7 +64,7 @@
             return;
         }
         _busy = true;
-        if (await TryAsync(() => Api.CreateCollectionAsync(new CollectionCreationDto { Name = _name.Trim(), Ordered = false, SeriesIds = [SeriesId] }), Text.Added))
+        if (await TryAsync(() => Api.CreateCollectionAsync(new CollectionCreationDto { Name = _name.Trim(), Ordered = false, SeriesIds = [.. SeriesIds] }), Message(_name.Trim())))
         {
             await OnAdded.InvokeAsync();
             await OnClose.InvokeAsync();

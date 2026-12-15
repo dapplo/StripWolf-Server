@@ -70,6 +70,38 @@ public class ParallelScanTests
     }
 
     [Fact]
+    public async Task A_library_keeps_its_own_disk_read_limit_and_scans_with_it()
+    {
+        using var server = new TestServer();
+        server.Settings["StripWolf:ScanWorkers"] = "3";
+        Directory.CreateDirectory(Path.Combine(server.LibraryPath, "Alpha"));
+        for (var number = 1; number <= 6; number++)
+        {
+            CoreTestFiles.WriteZip(Path.Combine(server.LibraryPath, "Alpha", $"Alpha {number}.cbz"),
+                [("001.jpg", CoreTestFiles.Jpeg(600, 900)), ("002.jpg", CoreTestFiles.Jpeg(600, 900))]);
+        }
+        using var client = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        using var tooMany = await client.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath, scanDiskReads = 17 }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, tooMany.StatusCode);
+        using var created = await client.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath, scanDiskReads = 1 }, Ct);
+        created.EnsureSuccessStatusCode();
+        var library = await TestServer.JsonAsync(created);
+        Assert.Equal(1, library["scanDiskReads"]!.GetValue<int>());
+        await server.WaitForIdleAsync();
+
+        var books = (await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/books?unpaged=true", Ct)))["content"]!.AsArray();
+        Assert.Equal(6, books.Count);
+        Assert.All(books, book => Assert.Matches("^[0-9a-f]{32}$", book!["fileHash"]!.GetValue<string>()));
+
+        var libraryId = library["id"]!.GetValue<string>();
+        (await client.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{libraryId}", new { scanDiskReads = 0 }, Ct)).EnsureSuccessStatusCode();
+        using var invalid = await client.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{libraryId}", new { scanDiskReads = -1 }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        var updated = await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/libraries/{libraryId}", Ct));
+        Assert.Equal(0, updated["scanDiskReads"]!.GetValue<int>());
+    }
+
+    [Fact]
     public void Disk_reads_are_not_limited_by_default() => Assert.Equal(0, new StripWolfOptions().ScanDiskReads);
 
     [Theory]

@@ -42,6 +42,9 @@
                         <span id="lib-settle-hint" class="hint">@Text.WatchSettleSecondsHint</span></div>
                 }
             </div>
+            <div class="field"><label for="lib-disk-reads">@Text.ScanDiskReads</label>
+                <input id="lib-disk-reads" type="number" min="0" max="16" step="1" @bind="_diskReads" aria-describedby="lib-disk-reads-hint" data-testid="scan-disk-reads" />
+                <span id="lib-disk-reads-hint" class="hint">@Text.ScanDiskReadsHint</span></div>
             <div class="field write-path">
                 <label for="lib-write-path">@Text.WritePath</label>
                 <div class="path-input"><input id="lib-write-path" @bind="_writePath" @bind:event="oninput" @bind:after="FollowPlace" maxlength="1000" placeholder="@Text.WritePathPlaceholder" aria-describedby="lib-write-path-hint" data-testid="write-path" />
@@ -78,6 +81,8 @@
                     <label class="check"><input type="checkbox" @bind="_forceModified" /> @Text.ScanForceModifiedTime</label>
                     <label class="check"><input type="checkbox" @bind="_emptyTrash" /> @Text.EmptyTrashAfterScan</label>
                     <label class="check"><input type="checkbox" @bind="_hashFiles" /> @Text.HashFiles</label>
+                    <label class="check"><input type="checkbox" @bind="_hashPages" aria-describedby="lib-hash-pages-hint" data-testid="hash-pages-switch" /> @Text.HashPages</label>
+                    <span id="lib-hash-pages-hint" class="hint">@Text.HashPagesHint</span>
                     <label class="check"><input type="checkbox" @bind="_dimensions" /> @Text.AnalyzeDimensions</label>
                 </fieldset>
                 <fieldset>
@@ -119,10 +124,11 @@
     [Parameter] public EventCallback OnSaved { get; set; }
 
     private string _name = "", _root = "", _interval = "EVERY_6H", _cover = "FIRST", _exclusions = "", _oneshots = "";
-    private bool _scanOnStartup, _forceModified, _emptyTrash, _hashFiles = true, _dimensions = true, _cbx = true, _pdf = true, _epub = true,
+    private bool _scanOnStartup, _forceModified, _emptyTrash, _hashFiles = true, _hashPages, _dimensions = true, _cbx = true, _pdf = true, _epub = true,
         _ciBook = true, _ciSeries = true, _ciCollection = true, _ciReadList, _ciAppendVolume = true, _epubBook = true, _epubSeries = true, _artwork = true, _barcode = true, _ocr, _isbnLookup, _writable, _convert, _convertText, _includeText, _convertSolid = true,
         _watch = true;
     private int _settle = 60;
+    private int _diskReads;
     private readonly HashSet<string> _languages = new(StringComparer.Ordinal);
 
     private void ToggleLanguage(string code, bool on)
@@ -212,6 +218,7 @@
         _forceModified = l.ScanForceModifiedTime;
         _emptyTrash = l.EmptyTrashAfterScan;
         _hashFiles = l.HashFiles;
+        _hashPages = l.HashPages;
         _dimensions = l.AnalyzeDimensions;
         _cbx = l.ScanCbx;
         _pdf = l.ScanPdf;
@@ -235,6 +242,7 @@
         _convertSolid = l.ConvertSolidArchives;
         _watch = l.WatchForChanges;
         _settle = l.WatchSettleSeconds;
+        _diskReads = l.ScanDiskReads;
         _languages.Clear();
         _languages.UnionWith(l.NamingLanguages);
     }
@@ -245,6 +253,11 @@
         if (string.IsNullOrWhiteSpace(_name) || string.IsNullOrWhiteSpace(_root))
         {
             _error = Text.Name + " / " + Text.Root + ": required";
+            return;
+        }
+        if (_diskReads is < 0 or > 16)
+        {
+            _error = Text.ScanDiskReadsRange;
             return;
         }
         if (_watch && _settle is < 2 or > 3600)
@@ -268,11 +281,11 @@
             {
                 Name = _name.Trim(), Root = _root.Trim(), ScanInterval = KomgaEnumNames.ParseScanInterval(_interval), SeriesCover = KomgaEnumNames.ParseSeriesCover(_cover),
                 ScanDirectoryExclusions = exclusions, OneshotsDirectory = oneshots, ScanOnStartup = _scanOnStartup, ScanForceModifiedTime = _forceModified,
-                EmptyTrashAfterScan = _emptyTrash, HashFiles = _hashFiles, AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub,
+                EmptyTrashAfterScan = _emptyTrash, HashFiles = _hashFiles, HashPages = _hashPages, AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub,
                 ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries, ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList,
                 ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook, ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, ImportBarcodeIsbn = _barcode, ImportOcrIsbn = _ocr, LookupIsbnMetadata = _isbnLookup, Writable = _writable,
                 ConvertToCbz = _convert, WritePath = writePath, ConvertTextBooks = _convertText, IncludeTextBooks = _includeText,
-                ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _settle, NamingLanguages = Languages(),
+                ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _settle, ScanDiskReads = _diskReads, NamingLanguages = Languages(),
             };
             ok = await TryAsync(() => Api.CreateLibraryAsync(body), Text.Saved);
         }
@@ -282,11 +295,11 @@
             {
                 Name = _name.Trim(), Root = _root.Trim(), ScanInterval = KomgaEnumNames.ParseScanInterval(_interval), SeriesCover = KomgaEnumNames.ParseSeriesCover(_cover),
                 ScanDirectoryExclusions = new Optional<IReadOnlyList<string>?>(exclusions), OneshotsDirectory = new Optional<string?>(oneshots),
-                ScanOnStartup = _scanOnStartup, ScanForceModifiedTime = _forceModified, EmptyTrashAfterScan = _emptyTrash, HashFiles = _hashFiles,
+                ScanOnStartup = _scanOnStartup, ScanForceModifiedTime = _forceModified, EmptyTrashAfterScan = _emptyTrash, HashFiles = _hashFiles, HashPages = _hashPages,
                 AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub, ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries,
                 ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList, ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook,
                 ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, ImportBarcodeIsbn = _barcode, ImportOcrIsbn = _ocr, LookupIsbnMetadata = _isbnLookup, Writable = _writable, ConvertToCbz = _convert, WritePath = new Optional<string?>(writePath), ConvertTextBooks = _convertText,
-                IncludeTextBooks = _includeText, ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _watch ? _settle : null,
+                IncludeTextBooks = _includeText, ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _watch ? _settle : null, ScanDiskReads = _diskReads,
                 NamingLanguages = Languages(),
             };
             ok = await TryAsync(() => Api.UpdateLibraryAsync(Library.Id, body), Text.Saved);

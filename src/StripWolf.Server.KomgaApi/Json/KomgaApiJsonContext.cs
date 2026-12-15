@@ -14,6 +14,11 @@ namespace StripWolf.Server.KomgaApi.Json;
     NumberHandling = JsonNumberHandling.Strict,
     Converters = [typeof(KomgaDateTimeConverter), typeof(KomgaDateOnlyConverter)])]
 [JsonSerializable(typeof(LibraryDto))]
+[JsonSerializable(typeof(KomgaPage<PageHashKnownDto>))]
+[JsonSerializable(typeof(KomgaPage<PageHashUnknownDto>))]
+[JsonSerializable(typeof(KomgaPage<PageHashMatchDto>))]
+[JsonSerializable(typeof(PageHashMatchDto))]
+[JsonSerializable(typeof(PageHashCreationDto))]
 [JsonSerializable(typeof(List<LibraryDto>))]
 [JsonSerializable(typeof(LibraryCreationDto))]
 [JsonSerializable(typeof(LibraryUpdateDto))]

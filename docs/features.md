@@ -225,7 +225,8 @@ unavailable and nothing is deleted.
 Admins also have per library: "Analyze" (re-read every book), "Refresh metadata" and "Empty trash", plus Komga's library options
 (scan interval, scan on startup, excluded folder names, one-shots folder, series cover, formats to scan, ComicInfo and EPUB import
 switches, local artwork, "series time from its newest file" (Komga's "force modified time"), hashing, image dimensions, empty trash
-after scan, barcode ISBNs), and StripWolf's "Watch for changes" with its settle time. Which Komga options are supported: [komga-compatibility.md](komga-compatibility.md#library-options).
+after scan, barcode ISBNs), and StripWolf's "Watch for changes" with its settle time and "Books read from disk at once" (how many
+books a scan reads from the disk at the same time; 0 uses the server setting, and spinning disks can be faster with 2 or 1). Which Komga options are supported: [komga-compatibility.md](komga-compatibility.md#library-options).
 
 ## Metadata
 
@@ -379,8 +380,21 @@ If the kept file disappears (deleted, moved, its ISBN or barcode number changed)
   every issue of a magazine or a US comic series shares (ISSN, press codes, US UPCs without the issue add-on) are never grouped.
 
 Groups can be filtered by library and by reason. A library card shows how many groups have a book in that library. A converted
-CBZ is never a duplicate: it belongs to its book (stored in the write folder), and the book is labelled "converted CBZ". Komga's page hashes (finding books that share pages, such as an issue and
-the collection containing it) are not used: they would need every page of every book to be read and hashed.
+CBZ is never a duplicate: it belongs to its book (stored in the write folder), and the book is labelled "converted CBZ". Books
+that share only some pages (an issue and the collection containing it) are not grouped.
+
+### Repeated pages (scanner credits, adverts)
+
+Many scanned comics carry the same extra page: a scan group's credit page, a "scanned by" banner, a publisher's advert. Turn on
+**Find repeated pages** in a library's settings (Edit, Scan; Komga's option "hash pages", off by default) and the server lists
+such pages under **Administration, Repeated pages**: each image with how many books and series have it and a thumbnail. **Skip
+everywhere** makes the browser reader (and the StripWolf app, once it reads the server's skip flag) leave that page out of every
+book that has it, also of books added later; **Keep** takes it off the list; **Undo** on the Skipped or Kept tab reverses a
+decision. Files are never changed: the page keeps its number and the book its page count.
+
+Finding them costs almost nothing: CBZ, CBR, CB7 and EPUB files store a checksum for every page, which the scan reads anyway. Only
+pages whose checksum and size turn up in at least three different books are read once more, in the background, to confirm that
+they are the same image. PDF pages are not compared.
 
 ### Collections and read lists
 
@@ -475,8 +489,9 @@ The **reader**:
 ## Uploads, replacing and deleting
 
 **Uploading** (users with the "Upload comics" right, and admins): the "Upload" page takes CBZ, CBR, CB7, CBT, PDF, EPUB and ACBF files
-by drag and drop or a file picker, into a library and a series folder (an existing one or a new name; empty: the files
-become one-shots). The file goes into the library's write folder (or its root when that is writable); a series that already
+by drag and drop or a file picker, into a library and a series folder (an existing one or a new name). Left empty, each file still gets a series folder, never the write folder's root: the
+library's one-shots folder when it names one, else the series its ComicInfo.xml or its file name gives ("Asterix 05.cbz" joins
+Asterix), else a folder named after the book. The file name is kept. The file goes into the library's write folder (or its root when that is writable); a series that already
 exists in the library is joined, even when its files are in the read-only root. Files are sent in chunks: large files work, uploads can be paused and resumed (also after a lost connection),
 and they continue while you browse. The server checks each file again: size (`UploadMaxBytes`, 2 GiB), format by content, the
 archive must have pages, not be encrypted and not be a zip bomb, and enough free disk space must remain. A name that already exists
@@ -595,6 +610,19 @@ leaves a report (duration, books and bytes copied, failures). Speed limits for d
 servers keep a sync in the background. A StripWolf Server is only synced through its own sync API, never through its Komga API, so
 its sharing rules always apply. Details: [remote-sync.md](remote-sync.md).
 
+## Import folders
+
+Admin page **Import**: give a library an import folder (for example where a Humble Bundle download lands) and drop new books
+there. The server reads each file once it has stopped changing, gathers what it says about itself (ComicInfo.xml, EPUB metadata,
+file and folder name, the back-cover barcode and the online catalogues when the library has those turned on) and, when it is sure
+(two sources agree on a series, or the series exists already, and the album number is free and the book is not there yet), copies
+it into the library's write folder: into the existing series' folder or a new one, renamed to "Series 05 - Title". Everything else
+waits on the Import page with the reason and the clues: accept the proposal, choose a series (or name a new one), number and
+title, check again, or set the file aside. Duplicates (same file or same ISBN) are never placed by themselves. "Ask first" mode
+makes every file wait. Every file operation is journaled, so a placement can be undone; originals are kept for 10 days (or
+deleted at once with "Delete originals now"). Your existing books and folders are never touched. Details:
+[imports.md](imports.md).
+
 ## For API clients
 
 The **Komga API** (`/api/v1/...`, `/api/v2/...`) is strictly Komga: Komga's field names, paging and sorting, search conditions
@@ -607,7 +635,7 @@ should use): every Komga endpoint again, with the StripWolf additions (ComicInfo
 flags, writable libraries, the extra roles and book search conditions), plus endpoints for fewer round trips: a capabilities
 document, an incremental `sync` (all changes since a cursor), a whole library's series in one response, many covers in one
 request, batched read progress, resumable uploads, CBZ downloads and conversions, pairing, and the admin views for conversions and
-ignored files, and the remote sync. Wire formats and examples: [stripwolf-api.md](stripwolf-api.md).
+ignored files, the remote sync and the import folders. Wire formats and examples: [stripwolf-api.md](stripwolf-api.md).
 
 **Server-sent events** (`GET /api/stripwolf/v1/events`, and Komga's `GET /sse/v1/events` without the StripWolf events) tell
 clients what changed, with Komga's event names and payloads, filtered by what each user may see:
@@ -671,7 +699,7 @@ want uploads and stored CBZ conversions). For HTTPS put a reverse proxy in front
 | `PublicUrl` | unset | Address apps use to reach the server (pairing codes) |
 | `ScanOnStartup` | `true` | Scan every library when the server starts |
 | `ScanWorkers` | 0 (processors, at most 4) | Books analyzed at the same time during a scan |
-| `ScanDiskReads` | 0 (no limit) | Books read from disk at the same time during a scan; for spinning disks try 1 per disk of a mirror |
+| `ScanDiskReads` | 0 (no limit) | Books read from disk at the same time during a scan; for spinning disks try 1 per disk of a mirror. Each library can set its own in the library editor ("Books read from disk at once") |
 | `ImageWorkers` | 2 | Concurrent image decode/encode operations |
 | `MaxImagePixels` | 100 000 000 | Larger images are not decoded |
 | `LibraryRoots` | empty | When set (`StripWolf__LibraryRoots__0=/comics`), library folders must be inside these |
@@ -703,6 +731,16 @@ and looking at it does not count as activity, so it neither slows a scan down no
 
 ![The Server page: version, uptime, runtime and processor use; memory in use (80.5 MB), after giving memory back, .NET heap and database cache; and the data folder with the database, covers, caches and free disk space](images/server-status.png)
 
+### Settings in the browser
+
+The admin page **Settings** changes server-wide settings without touching the container: how many books a scan analyzes and reads
+at once, converting PDFs and EPUBs after a scan, free space to keep, cache sizes, upload limits, how long a sign-in lasts, the public
+address and name apps see, when memory is given back, the ISBN catalogues (with the Google Books API key) and OCR. Every setting shows
+where its value comes from (built-in default, the container, or saved here), the container's value next to a saved one, and a button
+to go back to the container's value. Most changes work at once; those that size something made at start-up (worker pools, caches)
+say "after a restart" and the page reminds you while one waits. The API key is never shown again once saved. Security and start-up
+settings stay in the container's configuration.
+
 ## Not there yet
 
 - **OPDS** is not implemented.
@@ -710,7 +748,7 @@ and looking at it does not count as activity, so it neither slows a scan down no
 - **Text EPUBs** cannot be read in the browser or through Komga's EPUB reader endpoints (`manifest`, `resource`, positions); they
   are download only.
 - **Kobo and KOReader sync** are not implemented (the roles exist only for Komga compatibility).
-- Komga's library options **Mylar series.json**, **page hashes**, **KOReader hashes** and **repair extensions** are
+- Komga's library options **Mylar series.json**, **KOReader hashes** and **repair extensions** are
   accepted and stored (Komga clients send them) but have no effect; the library editor does not show them.
 - **Age restrictions** per user are enforced by the server but can only be set through the API, not in the browser's user
   editor (shelves are the browser's way to limit what a user sees).

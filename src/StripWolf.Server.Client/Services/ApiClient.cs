@@ -239,6 +239,26 @@ public sealed class ApiClient(HttpClient http)
 
     public Task MarkSeriesAsync(string id, bool read) => SendAsync(read ? HttpMethod.Post : HttpMethod.Delete, $"api/stripwolf/v1/series/{Esc(id)}/read-progress");
 
+    /// <summary>Marks many series read or unread (at most 1000 ids per call)</summary>
+    public Task MarkSeriesManyAsync(IReadOnlyList<string> ids, bool read) =>
+        SendAsync(HttpMethod.Put, "api/stripwolf/v1/series/read-progress", new StripWolf.Server.Contracts.StripWolf.SeriesReadProgressBulkDto(ids, read),
+            StripWolfJsonContext.Default.SeriesReadProgressBulkDto);
+
+    /// <summary>Marks many books read or unread through the progress batch (at most 1000 ids per call)</summary>
+    public Task MarkBooksManyAsync(IReadOnlyList<string> ids, bool read)
+    {
+        var now = DateTime.UtcNow;
+        var items = ids.Select(id => new StripWolf.Server.Contracts.StripWolf.ReadProgressBatchItemDto(id, null, read ? true : null, now, Deleted: !read)).ToList();
+        return SendAsync(HttpMethod.Put, "api/stripwolf/v1/read-progress", new StripWolf.Server.Contracts.StripWolf.ReadProgressBatchRequestDto(items),
+            StripWolfJsonContext.Default.ReadProgressBatchRequestDto, StripWolfJsonContext.Default.ReadProgressBatchResponseDto);
+    }
+
+    public Task<StripWolf.Server.Contracts.StripWolf.BulkEditResultDto> BulkEditSeriesAsync(StripWolf.Server.Contracts.StripWolf.SeriesBulkEditDto body) =>
+        SendAsync(HttpMethod.Post, "api/stripwolf/v1/series/metadata/bulk", body, StripWolfJsonContext.Default.SeriesBulkEditDto, StripWolfJsonContext.Default.BulkEditResultDto);
+
+    public Task<StripWolf.Server.Contracts.StripWolf.BulkEditResultDto> BulkEditBooksAsync(StripWolf.Server.Contracts.StripWolf.BookBulkEditDto body) =>
+        SendAsync(HttpMethod.Post, "api/stripwolf/v1/books/metadata/bulk", body, StripWolfJsonContext.Default.BookBulkEditDto, StripWolfJsonContext.Default.BulkEditResultDto);
+
     public Task PatchSeriesMetadataAsync(string id, SeriesMetadataUpdateDto body) => SendAsync(HttpMethod.Patch, $"api/stripwolf/v1/series/{Esc(id)}/metadata", body, Json.SeriesMetadataUpdateDto);
 
     // ---------- books ----------
@@ -464,6 +484,25 @@ public sealed class ApiClient(HttpClient http)
     public Task ClearDuplicateChoiceAsync(string reason, string key) =>
         SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/duplicates/choice?reason={Esc(reason)}&key={Esc(key)}");
 
+    /// <summary>Repeated page images no admin decided on (<c>GET page-hashes/unknown</c>, admins), most pages first</summary>
+    public Task<KomgaPage<StripWolf.Server.Contracts.StripWolf.PageHashUnknownDto>> UnknownPageHashesAsync(int page, int size, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/page-hashes/unknown?page={page}&size={size}", Sw.KomgaPagePageHashUnknownDto, ct);
+
+    /// <summary>Page images an admin decided on with one of <paramref name="actions"/> (<c>GET page-hashes</c>, admins)</summary>
+    public Task<KomgaPage<StripWolf.Server.Contracts.StripWolf.PageHashKnownDto>> KnownPageHashesAsync(IEnumerable<string> actions, int page, int size, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/page-hashes?page={page}&size={size}" + string.Concat(actions.Select(a => "&action=" + Esc(a))), Sw.KomgaPagePageHashKnownDto, ct);
+
+    /// <summary>The pages with an image (<c>GET page-hashes/{hash}</c>, admins)</summary>
+    public Task<KomgaPage<StripWolf.Server.Contracts.StripWolf.PageHashMatchDto>> PageHashMatchesAsync(string hash, int size, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/page-hashes/{Esc(hash)}?size={size}", Sw.KomgaPagePageHashMatchDto, ct);
+
+    /// <summary>Records the decision on an image (<c>PUT page-hashes</c>, admins): DELETE_AUTO skips it, IGNORE keeps it</summary>
+    public Task SetPageHashAsync(string hash, long? size, string action) =>
+        SendAsync(HttpMethod.Put, "api/stripwolf/v1/page-hashes", new StripWolf.Server.Contracts.StripWolf.PageHashCreationDto(hash, size, action), Sw.PageHashCreationDto);
+
+    /// <summary>Forgets the decision on an image (<c>DELETE page-hashes/{hash}</c>, admins)</summary>
+    public Task ForgetPageHashAsync(string hash) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/page-hashes/{Esc(hash)}");
+
     /// <summary>The download link of the cleanup list (<c>GET duplicates/cleanup</c>): <paramref name="format"/> csv or txt</summary>
     public static string DuplicateCleanupUrl(string format, string? libraryId) =>
         $"api/stripwolf/v1/duplicates/cleanup?format={format}" + (string.IsNullOrEmpty(libraryId) ? "" : "&library_id=" + Esc(libraryId));
@@ -493,6 +532,14 @@ public sealed class ApiClient(HttpClient http)
         await EnsureSuccessAsync(response, ct);
         return (await response.Content.ReadFromJsonAsync(Sw.ServerStatusDto, ct))!;
     }
+
+    /// <summary>The server-wide settings with their values and origin (admins)</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.ServerSettingsDto> ServerSettingsAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/settings", Sw.ServerSettingsDto, ct);
+
+    /// <summary>Saves setting values and resets others to the container's (admins); all or nothing</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.ServerSettingsDto> SaveServerSettingsAsync(StripWolf.Server.Contracts.StripWolf.ServerSettingsUpdateDto body, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Put, "api/stripwolf/v1/settings", body, Sw.ServerSettingsUpdateDto, Sw.ServerSettingsDto, ct);
 
     /// <summary>The conversion worker at a glance (admins)</summary>
     public Task<StripWolf.Server.Contracts.StripWolf.ConversionOverviewDto> ConversionsAsync(CancellationToken ct = default) =>
@@ -601,6 +648,36 @@ public sealed class ApiClient(HttpClient http)
 
     public Task<StripWolf.Server.Contracts.StripWolf.SyncSettingsDto> SaveSyncSettingsAsync(StripWolf.Server.Contracts.StripWolf.SyncSettingsDto body) =>
         SendAsync(HttpMethod.Put, "api/stripwolf/v1/remotes/settings", body, Sw.SyncSettingsDto, Sw.SyncSettingsDto);
+
+    // ----- import folders (docs/imports.md) -----
+
+    public Task<List<StripWolf.Server.Contracts.StripWolf.ImportFolderDto>> ImportFoldersAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/imports/folders", Sw.ListImportFolderDto, ct);
+
+    public Task<StripWolf.Server.Contracts.StripWolf.ImportFolderDto> SaveImportFolderAsync(string libraryId, StripWolf.Server.Contracts.StripWolf.ImportFolderRequestDto body) =>
+        SendAsync(HttpMethod.Put, $"api/stripwolf/v1/imports/folders/{Esc(libraryId)}", body, Sw.ImportFolderRequestDto, Sw.ImportFolderDto);
+
+    public Task DeleteImportFolderAsync(string libraryId) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/imports/folders/{Esc(libraryId)}");
+
+    /// <summary>The files of the import folders (<paramref name="states"/> comma separated, all when null)</summary>
+    public Task<List<StripWolf.Server.Contracts.StripWolf.ImportItemDto>> ImportItemsAsync(string? libraryId, string? states, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/imports?size=500&libraryId={Esc(libraryId ?? "")}&state={Esc(states ?? "")}", Sw.ListImportItemDto, ct);
+
+    public Task<StripWolf.Server.Contracts.StripWolf.ImportItemDto> PlaceImportAsync(long id, StripWolf.Server.Contracts.StripWolf.ImportPlaceDto body) =>
+        SendAsync(HttpMethod.Post, $"api/stripwolf/v1/imports/{id.ToString(System.Globalization.CultureInfo.InvariantCulture)}/place", body, Sw.ImportPlaceDto, Sw.ImportItemDto);
+
+    /// <summary>discard, check-again or undo</summary>
+    public Task ImportActionAsync(long id, string action) =>
+        SendAsync(HttpMethod.Post, $"api/stripwolf/v1/imports/{id.ToString(System.Globalization.CultureInfo.InvariantCulture)}/{action}");
+
+    public Task CheckImportsNowAsync() => SendAsync(HttpMethod.Post, "api/stripwolf/v1/imports/check-now");
+
+    public Task<StripWolf.Server.Contracts.StripWolf.ImportOriginalsDeletedDto> DeleteImportOriginalsAsync(string? libraryId) =>
+        PostJsonTextAsync($"api/stripwolf/v1/imports/originals/delete?libraryId={Esc(libraryId ?? "")}", "{}", Sw.ImportOriginalsDeletedDto);
+
+    /// <summary>The URL of the first page of an imported file (a small JPEG)</summary>
+    public static string ImportCoverUrl(long id, DateTime changed) =>
+        $"api/stripwolf/v1/imports/{id.ToString(System.Globalization.CultureInfo.InvariantCulture)}/cover?v={changed.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
 
     /// <summary>"Treat as a comic anyway"</summary>
     public Task IncludeFileAsync(string bookId) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/ignored/{Esc(bookId)}/include");

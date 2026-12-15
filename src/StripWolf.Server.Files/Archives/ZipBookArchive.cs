@@ -51,7 +51,7 @@ internal sealed class ZipBookArchive : IBookArchive
                     continue;
                 }
 
-                var entry = new BookArchiveEntry(_entries.Count, name, zipEntry.Length);
+                var entry = new BookArchiveEntry(_entries.Count, name, zipEntry.Length, zipEntry.Length > 0 ? zipEntry.Crc32 : null);
                 _entries.Add(entry);
                 _zipEntries.Add(zipEntry);
                 _byName.TryAdd(name, entry);

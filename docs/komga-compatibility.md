@@ -81,11 +81,19 @@ Behaviour that differs from Komga although the Komga API sends no field Komga do
 - The StripWolf roles `UPLOAD`, `BOOK_REPLACE` and `SERVER_SYNC` are not shown in `UserDto.roles` and cannot be set through the Komga API; a
   `PATCH /api/v2/users/{id}` that sends `roles` keeps the StripWolf roles the user already has.
 - Komga's `DELETE /api/v1/books/{id}/file` stays unimplemented; deleting a file is `DELETE /api/stripwolf/v1/books/{id}`.
+- Page hashes (`/api/v1/page-hashes`): the server never changes a file. Komga deletes pages with the actions DELETE_AUTO (during
+  scans) and DELETE_MANUAL (on `delete-all`); here both make readers of the StripWolf API and the browser skip the page (`skip` in
+  `GET /api/stripwolf/v1/books/{id}/pages`), the page keeps its number and `GET /api/v1/books/{id}/pages` lists it as before.
+  `delete-all` marks the image DELETE_MANUAL (an existing DELETE action stays), `delete-match` answers 202 and does nothing,
+  `deleteCount` is always 0. Only CBZ, CBR, CB7 and comic EPUB pages are compared (not PDF pages), every page and not only the first
+  and last three, and only pages in at least three different books (`StripWolf:RepeatedPageMinBooks`; identical files count once)
+  are hashed and listed as unknown (Komga: two pages anywhere). `GET .../{hash}/thumbnail` is the page thumbnail of the first book
+  with the image (Komga stores one when the hash is marked); 404 when no book has it any more.
 
 What the Komga API leaves out and the StripWolf API has (fields after Komga's, see `docs/stripwolf-api.md`): `thumbnailId` of books
 and series, `media.contentKind` and `media.solid`, `metadata.comicInfo` and `metadata.isbnSource`, the page fields `type`,
 `doublePage` and `bookmark`, the library fields `writable`, `writePath`, `convertTextBooks`, `includeTextBooks`,
-`convertSolidArchives`, `watchForChanges`, `watchSettleSeconds`, `namingLanguages`, `lookupIsbnMetadata` and `importOcrIsbn`, the
+`convertSolidArchives`, `watchForChanges`, `watchSettleSeconds`, `namingLanguages`, `lookupIsbnMetadata`, `importOcrIsbn` and `scanDiskReads`, the
 API key's `lastUsedDate`, the StripWolf roles and search conditions, `logout-everywhere`, and the event `StripWolfScanProgress`.
 
 ## Library options
@@ -108,13 +116,13 @@ read them; the browser's library editor offers only the ones that do something.
 | `emptyTrashAfterScan` | implemented | after full scans; not after the scans of changed folders that `watchForChanges` runs (a book moved in two steps must still be in the trash) |
 | `seriesCover` | implemented | |
 | `hashFiles` | implemented | XXH128, as Komga |
-| `hashPages` | not implemented | no page hashes (Komga uses them for duplicate pages); duplicates are found by file hash and ISBN instead (`GET /api/stripwolf/v1/duplicates`) |
+| `hashPages` | implemented, StripWolf meaning | repeated pages (scanner credit pages, adverts) are found from the CRC-32 the archives declare and only those pages are hashed (XXH3-128, as Komga); Komga hashes the first and last three pages of every CBZ. A page an admin marks DELETE_AUTO or DELETE_MANUAL is **skipped by readers**, never deleted from the file (see "Deliberate deviations" and `docs/architecture.md`, "Repeated pages") |
 | `hashKoreader` | not implemented | no KOReader sync |
 | `analyzeDimensions` | implemented | |
 | `repairExtensions` | not implemented | the server never renames files (most libraries are read-only) |
 | `convertToCbz` | implemented, StripWolf meaning | see "Deliberate deviations"; default `false` as in Komga (the StripWolf API defaults it to on when the library has a write folder) |
 The StripWolf library options (`writable`, `writePath`, `convertTextBooks`, `includeTextBooks`, `convertSolidArchives`,
-`watchForChanges`, `watchSettleSeconds`, `namingLanguages`, `lookupIsbnMetadata`, `importOcrIsbn`) are not part of the Komga
+`watchForChanges`, `watchSettleSeconds`, `namingLanguages`, `lookupIsbnMetadata`, `importOcrIsbn`, `scanDiskReads`) are not part of the Komga
 `LibraryDto`; they are set and read through `/api/stripwolf/v1/libraries` (`docs/stripwolf-api.md`). A library created through
 the Komga API gets their defaults (`watchForChanges` on with 60 s, `convertSolidArchives` on, the others off or empty), and a
 Komga `PATCH` keeps their stored values.
@@ -175,6 +183,7 @@ the number in the file name instead of the position. Locked fields and ComicInfo
 | `GET /api/v1/authors`, `/api/v1/authors/names`, `/api/v1/authors/roles` | `AuthorsAsync`, `AuthorNamesAsync`, `AuthorRolesAsync` | done | deprecated v1 lists; not mirrored in the StripWolf API |
 | `GET /api/v2/authors`, `/api/v2/authors/names`, `/api/v2/authors/roles` | `AuthorsAsync` | done | paged in the endpoint (at most 10 000 authors), `search` (contains), `role`, `library_id`, `collection_id`, `series_id`, `readlist_id`; the other v2 referential lists (`/api/v2/genres` ...) are todo |
 | `POST /api/v1/filesystem` | `DirectoryRequestDto`, `DirectoryListingDto`, `FolderBrowser` | done | admin; folder picker of the library editor. No body or `path: ""`: the file-system root (`/`), or the folders of `StripWolf:LibraryRoots` when set; nothing outside them can be listed then (links resolved first, a link leading outside is left out); the data folder is never listed nor shown; hidden entries (dot names, Synology's `@eaDir`) left out; at most 2,000 entries; a folder the server may not read answers 400 with a message that says so instead of "Path does not exist" |
+| `GET /api/v1/page-hashes`, `/unknown`, `/{hash}`, `/{hash}/thumbnail`, `/unknown/{hash}/thumbnail`, `PUT /api/v1/page-hashes`, `POST .../{hash}/delete-all`, `/delete-match` | `PageHashRepository`, `PageHashService` | done | admin; files are never changed (see "Deliberate deviations"); sorts as Komga's (`matchCount`, `hash`, `fileSize`, `totalSize`, `deleteCount`, ...), default most matches first |
 | OPDS | - | later | |
 
 ## Server-sent events

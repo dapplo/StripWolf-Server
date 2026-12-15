@@ -147,6 +147,13 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   "Needs a decision" (per series a target select: the candidates, disabled when their library cannot take books, and "New series
   in" every library that can; Approve, Ignore, "Approve all suggestions"), "Remembered places" (Forget), the excluded series with
   the remote series search; `/admin/sync/runs/{id}` is one report with its books, the waiting count and new libraries. The user editor has "Sync to other servers" (`SERVER_SYNC`).
+- The import folders (`docs/imports.md`, `docs/stripwolf-api.md` "Import folders"): the admin page `/admin/import`
+  (`Pages/Admin/Import.razor`) sets an import folder per library (folder picker, "Place automatically when sure" or "Ask first"),
+  shows each folder's counts and problem, and has "Check now" and "Delete originals now" (with a confirmation). Tabs list the
+  files that need a decision, are waiting, were placed or set aside; a card shows the cover, the clues with their source, the
+  reason and the proposed place. "Place" accepts the proposal, "Choose…" searches the library's series or names a new one with
+  number and title, "Check again" reads the file once more, "Set aside" moves it to `.rejected`, and "Undo" (placed files,
+  with a confirmation) puts the original back. It refreshes every 5 s.
 - Covers and thumbnails are always shown whole, never cropped: the server fits them into 300 × 300 keeping their shape (a page
   is about 2:3), and every place that shows one (cards, detail pages, list rows, member lists, search suggestions, the reader's
   thumbnail strip and end card) uses a box of a fixed 2:3 shape with `object-fit: contain` on a neutral background, so a
@@ -166,6 +173,24 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
 - The book page shows `metadata.comicInfo` in a collapsed "Details" block; characters, teams and locations link to
   `/search?character=…`, `?team=…`, `?location=…`, which lists the books found with the StripWolf search conditions.
 - Pure logic: `ReaderPages` and `Spreads` in `Logic/ReaderLogic.cs` (tested in `tests/StripWolf.Server.Tests/Client/`).
+
+## Selecting many
+
+The library and "All libraries" grids, a series' books (grid and list), "Find books", collections, read lists and shelves can
+select many series or books at once and act on all of them (`SelectionBar`, `SelectTick`, `Logic/Selection.cs`):
+
+- **Start**: the page's "Select" button, the tick that appears on a cover under the mouse, or a long press on a cover on a
+  phone or tablet (`installSelection` in `app.js`: 450 ms without moving; the following click and the browser's link menu are
+  swallowed). While selection mode is on, a tap on a cover selects it instead of opening it; Escape or the bar's close button
+  ends it. Leaving the page's query (another library, filter or sort, another search) ends it too.
+- **Ranges**: Shift with a click selects everything from the last ticked item to the clicked one, in the page's order.
+  "Select all" takes every item of the page; where the page loads while scrolling (library grids, "Find books") it says
+  "Select all N" and loads the ids of all N first. On "Find books" ticks stay while paging through the results.
+- **Actions** (the bar at the bottom; icons only on a phone): mark read or unread (unread asks first: it removes the progress),
+  and for admins add to a collection (series) or read list (books, appended in selection order), put on or take off a shelf
+  (series), and "Edit metadata": add or remove single tags, genres, labels or authors, set status, reading direction,
+  publisher, language or age rating, or shift book numbers. Empty fields change nothing; changed fields get locked, as in the
+  single editors. Requests go in parts of 500 ids to the bulk endpoints in `docs/stripwolf-api.md` ("Bulk actions").
 
 ## Uploads
 

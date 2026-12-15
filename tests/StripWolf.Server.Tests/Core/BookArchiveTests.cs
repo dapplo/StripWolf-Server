@@ -98,6 +98,31 @@ public class BookArchiveTests
         Assert.Equal(30, ok.Entries.Count);
     }
 
+    [Theory]
+    [InlineData("comic.cbr")]
+    [InlineData("comic_solid.cbr")]
+    [InlineData("comic.cb7")]
+    [InlineData("comic_solid.cb7")]
+    [InlineData("comic.cbz")]
+    public void Entries_carry_the_crc32_the_archive_declares(string fixture)
+    {
+        using var temp = new TempFolder();
+        var path = fixture.EndsWith(".cbz", StringComparison.Ordinal) ? temp.File(fixture) : CoreTestFiles.Fixture(fixture);
+        if (fixture.EndsWith(".cbz", StringComparison.Ordinal))
+        {
+            CoreTestFiles.WriteZip(path, [("page1.jpg", CoreTestFiles.Jpeg(20, 30)), ("page2.png", CoreTestFiles.Png(20, 30))]);
+        }
+        using var archive = BookArchive.Open(path);
+
+        // the repeated-pages search relies on it: the declared CRC is the CRC-32 of the entry's bytes (nothing read to get it)
+        foreach (var entry in archive.Entries.Where(e => e.Size > 0))
+        {
+            Assert.NotNull(entry.Crc32);
+            using var stream = archive.OpenEntry(entry);
+            Assert.Equal(System.IO.Hashing.Crc32.HashToUInt32(ReadAll(stream)), entry.Crc32);
+        }
+    }
+
     [Fact]
     public void Oversized_entries_are_refused_up_front()
     {

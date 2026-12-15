@@ -25,6 +25,7 @@ public static class Text
     public static string AdminLibraries => L("AdminLibraries");
     public static string AdminUsers => L("AdminUsers");
     public static string AdminServer => L("AdminServer");
+    public static string AdminSettings => L("AdminSettings");
     public static string SignOut => L("SignOut");
     public static string Menu => L("Menu");
     public static string CloseMenu => L("CloseMenu");
@@ -632,9 +633,14 @@ public static class Text
     public static string WatchSettleSeconds => L("WatchSettleSeconds");
     public static string WatchSettleSecondsHint => L("WatchSettleSecondsHint");
     public static string WatchSettleSecondsRange => L("WatchSettleSecondsRange");
+    public static string ScanDiskReads => L("ScanDiskReads");
+    public static string ScanDiskReadsHint => L("ScanDiskReadsHint");
+    public static string ScanDiskReadsRange => L("ScanDiskReadsRange");
     public static string ScanForceModifiedTime => L("ScanForceModifiedTime");
     public static string SeriesCover => L("SeriesCover");
     public static string HashFiles => L("HashFiles");
+    public static string HashPages => L("HashPages");
+    public static string HashPagesHint => L("HashPagesHint");
     public static string AnalyzeDimensions => L("AnalyzeDimensions");
     public static string Exclusions => L("Exclusions");
     public static string OneshotsDirectory => L("OneshotsDirectory");
@@ -1072,6 +1078,28 @@ public static class Text
 
     // duplicates (administration)
     public static string Duplicates => L("Duplicates");
+    public static string RepeatedPages => L("RepeatedPages");
+    public static string RepeatedPagesIntro => L("RepeatedPagesIntro");
+    public static string RepeatedPagesNoLibrary => L("RepeatedPagesNoLibrary");
+    public static string RepeatedPagesHowFound => L("RepeatedPagesHowFound");
+    public static string RepeatedPagesToDecide => L("RepeatedPagesToDecide");
+    public static string RepeatedPagesSkipped => L("RepeatedPagesSkipped");
+    public static string RepeatedPagesKept => L("RepeatedPagesKept");
+    public static string RepeatedPagesNone => L("RepeatedPagesNone");
+    public static string RepeatedPagesNoneDecided => L("RepeatedPagesNoneDecided");
+    public static string RepeatedPageSkip => L("RepeatedPageSkip");
+    public static string RepeatedPageKeep => L("RepeatedPageKeep");
+    public static string RepeatedPageUndo => L("RepeatedPageUndo");
+    public static string RepeatedPageBooks => L("RepeatedPageBooks");
+    public static string RepeatedPageHideBooks => L("RepeatedPageHideBooks");
+    public static string RepeatedPageSkippedToast => L("RepeatedPageSkippedToast");
+    public static string RepeatedPageKeptToast => L("RepeatedPageKeptToast");
+    public static string RepeatedPageUndoneToast => L("RepeatedPageUndoneToast");
+    public static string RepeatedPageCounts(int books, int series) =>
+        F("RepeatedPageCounts", BooksCount(books), SeriesCount(series));
+    public static string RepeatedPageMatches(int pages) => pages == 1 ? L("RepeatedPageMatches_1") : F("RepeatedPageMatches_2", N(pages));
+    public static string RepeatedPageAt(int page) => F("RepeatedPageAt_1", page);
+    public static string RepeatedPagesMoreBooks(long more) => more == 1 ? L("RepeatedPagesMoreBooks_1") : F("RepeatedPagesMoreBooks_2", N(more));
     public static string DuplicatesIntro => L("DuplicatesIntro");
     public static string DuplicatesWhatHappens => L("DuplicatesWhatHappens");
     public static string DuplicateWhy(string reason, string key, IEnumerable<string?> isbnSources, IEnumerable<string?>? gtinSources = null)
@@ -1414,7 +1442,12 @@ public static class Text
           + (run.BooksExcluded > 0 ? F("SyncRunSummary_Excluded", BookCount(run.BooksExcluded)) : ""))
         + (run.BooksWaiting > 0 ? F("SyncRunSummary_Waiting", BookCount(run.BooksWaiting)) : "");
     public static string SyncRunProgress(SyncRunDto run) => run.State == SyncRunStates.Queued
-        ? L("SyncRunProgress_1")
+        ? run.WaitingFor switch
+        {
+            SyncWaitReasons.LocalWork => L("SyncRunProgress_LocalWork"),
+            SyncWaitReasons.Paused => L("SyncRunProgress_Paused"),
+            _ => L("SyncRunProgress_1"),
+        }
         : run.BooksMissing == 0 && run.Current is null
             ? F("SyncRunProgress_Comparing", BookCount(run.BooksSeen))
             : F("SyncRunProgress_Copying", run.BooksCopied.ToString(CultureInfo.InvariantCulture), BookCount(run.BooksMissing), Bytes(run.BytesCopied), Bytes(run.BytesMissing));
@@ -1468,4 +1501,254 @@ public static class Text
     public static string SyncDeleteRemote => L("SyncDeleteRemote");
     public static string SyncDownloading(string name, long bytes, long size) => F("SyncDownloading_1", name, Bytes(bytes), Bytes(size));
     public static string SyncExclusionCount(int n) => n == 0 ? L("SyncExclusionCount_1") : n == 1 ? L("SyncExclusionCount_2") : F("SyncExclusionCount_3", n.ToString(CultureInfo.InvariantCulture));
+
+    // server settings (admin page /admin/settings)
+    public static string SettingsIntro => L("SettingsIntro");
+    public static string SettingsRestartNeeded => L("SettingsRestartNeeded");
+    public static string SettingsSave => L("SettingsSave");
+    public static string SettingsSaved => L("SettingsSaved");
+    public static string SettingsNoChanges => L("SettingsNoChanges");
+    public static string SettingsReset => L("SettingsReset");
+    public static string SettingsWasReset => L("SettingsWasReset");
+    public static string SettingsAfterRestart => L("SettingsAfterRestart");
+    public static string SettingsAfterRestartHint => L("SettingsAfterRestartHint");
+    public static string SettingsSourceDefault => L("SettingsSourceDefault");
+    public static string SettingsSourceContainer => L("SettingsSourceContainer");
+    public static string SettingsSourceOverride => L("SettingsSourceOverride");
+    public static string SettingsSecretSet => L("SettingsSecretSet");
+    public static string SettingsSecretUnset => L("SettingsSecretUnset");
+    public static string SettingsSecretClear => L("SettingsSecretClear");
+    public static string SettingsMiB => L("SettingsMiB");
+    public static string SettingsContainerValue(string value) => F("SettingsContainerValue", OrNone(value));
+    public static string SettingsRunning(string running, string saved) => F("SettingsRunning", OrNone(running), OrNone(saved));
+    private static string OrNone(string value) => value.Length == 0 ? L("SettingsNone") : value;
+    public static string SettingsEnvironment(string key) => "StripWolf__" + key.Replace(":", "__", StringComparison.Ordinal);
+
+    public static string SettingsGroup(string group) => group switch
+    {
+        "scanning" => L("SettingsGroup_scanning"),
+        "conversions" => L("SettingsGroup_conversions"),
+        "reading" => L("SettingsGroup_reading"),
+        "uploads" => L("SettingsGroup_uploads"),
+        "accounts" => L("SettingsGroup_accounts"),
+        "apps" => L("SettingsGroup_apps"),
+        "memory" => L("SettingsGroup_memory"),
+        "isbnLookup" => L("SettingsGroup_isbnLookup"),
+        "ocr" => L("SettingsGroup_ocr"),
+        _ => group,
+    };
+
+    public static string SettingLabel(string key) => key switch
+    {
+        "ScanOnStartup" => L("SettingLabel_ScanOnStartup"),
+        "ScanWorkers" => L("SettingLabel_ScanWorkers"),
+        "ScanDiskReads" => L("SettingLabel_ScanDiskReads"),
+        "ImageWorkers" => L("SettingLabel_ImageWorkers"),
+        "AnalysisTimeoutMinutes" => L("SettingLabel_AnalysisTimeoutMinutes"),
+        "InteractiveQuietMilliseconds" => L("SettingLabel_InteractiveQuietMilliseconds"),
+        "ConvertOnScan" => L("SettingLabel_ConvertOnScan"),
+        "ConversionReserveBytes" => L("SettingLabel_ConversionReserveBytes"),
+        "ConversionQueueMax" => L("SettingLabel_ConversionQueueMax"),
+        "ConvertedCacheMaxBytes" => L("SettingLabel_ConvertedCacheMaxBytes"),
+        "OpenArchives" => L("SettingLabel_OpenArchives"),
+        "ArchiveIdleSeconds" => L("SettingLabel_ArchiveIdleSeconds"),
+        "PdfRenderLongEdge" => L("SettingLabel_PdfRenderLongEdge"),
+        "PdfJpegQuality" => L("SettingLabel_PdfJpegQuality"),
+        "PdfMaxPages" => L("SettingLabel_PdfMaxPages"),
+        "PdfRenderTimeoutSeconds" => L("SettingLabel_PdfRenderTimeoutSeconds"),
+        "PageCacheMaxBytes" => L("SettingLabel_PageCacheMaxBytes"),
+        "UploadMaxBytes" => L("SettingLabel_UploadMaxBytes"),
+        "UploadReserveBytes" => L("SettingLabel_UploadReserveBytes"),
+        "UploadSessionsPerUser" => L("SettingLabel_UploadSessionsPerUser"),
+        "UploadSessionsTotal" => L("SettingLabel_UploadSessionsTotal"),
+        "UploadWorkers" => L("SettingLabel_UploadWorkers"),
+        "SessionHours" => L("SettingLabel_SessionHours"),
+        "RememberMeDays" => L("SettingLabel_RememberMeDays"),
+        "MinPasswordLength" => L("SettingLabel_MinPasswordLength"),
+        "PublicUrl" => L("SettingLabel_PublicUrl"),
+        "ServerName" => L("SettingLabel_ServerName"),
+        "PairingMinutes" => L("SettingLabel_PairingMinutes"),
+        "IdleTrimSeconds" => L("SettingLabel_IdleTrimSeconds"),
+        "IsbnLookup:Sources" => L("SettingLabel_IsbnLookup_Sources"),
+        "IsbnLookup:SourcesByGroup" => L("SettingLabel_IsbnLookup_SourcesByGroup"),
+        "IsbnLookup:GoogleBooksApiKey" => L("SettingLabel_IsbnLookup_GoogleBooksApiKey"),
+        "IsbnLookup:ContactEmail" => L("SettingLabel_IsbnLookup_ContactEmail"),
+        "IsbnLookup:RequestIntervalMilliseconds" => L("SettingLabel_IsbnLookup_RequestIntervalMilliseconds"),
+        "IsbnLookup:TimeoutSeconds" => L("SettingLabel_IsbnLookup_TimeoutSeconds"),
+        "IsbnLookup:NotFoundRetryDays" => L("SettingLabel_IsbnLookup_NotFoundRetryDays"),
+        "IsbnLookup:FailedRetryHours" => L("SettingLabel_IsbnLookup_FailedRetryHours"),
+        "Ocr:MaxTextPages" => L("SettingLabel_Ocr_MaxTextPages"),
+        "Ocr:Threads" => L("SettingLabel_Ocr_Threads"),
+        "Ocr:DetectionSide" => L("SettingLabel_Ocr_DetectionSide"),
+        _ => key,
+    };
+
+    public static string SettingHint(string key) => key switch
+    {
+        "ScanWorkers" => L("SettingHint_ScanWorkers"),
+        "ScanDiskReads" => L("SettingHint_ScanDiskReads"),
+        "ImageWorkers" => L("SettingHint_ImageWorkers"),
+        "AnalysisTimeoutMinutes" => L("SettingHint_AnalysisTimeoutMinutes"),
+        "InteractiveQuietMilliseconds" => L("SettingHint_InteractiveQuietMilliseconds"),
+        "ConvertOnScan" => L("SettingHint_ConvertOnScan"),
+        "ConversionReserveBytes" => L("SettingHint_ConversionReserveBytes"),
+        "ConversionQueueMax" => L("SettingHint_ConversionQueueMax"),
+        "OpenArchives" => L("SettingHint_OpenArchives"),
+        "PdfJpegQuality" => L("SettingHint_PdfJpegQuality"),
+        "UploadReserveBytes" => L("SettingHint_UploadReserveBytes"),
+        "SessionHours" => L("SettingHint_SessionHours"),
+        "MinPasswordLength" => L("SettingHint_MinPasswordLength"),
+        "PublicUrl" => L("SettingHint_PublicUrl"),
+        "IdleTrimSeconds" => L("SettingHint_IdleTrimSeconds"),
+        "IsbnLookup:Sources" => L("SettingHint_IsbnLookup_Sources"),
+        "IsbnLookup:SourcesByGroup" => L("SettingHint_IsbnLookup_SourcesByGroup"),
+        "IsbnLookup:GoogleBooksApiKey" => L("SettingHint_IsbnLookup_GoogleBooksApiKey"),
+        "IsbnLookup:ContactEmail" => L("SettingHint_IsbnLookup_ContactEmail"),
+        "Ocr:Threads" => L("SettingHint_Ocr_Threads"),
+        "Ocr:DetectionSide" => L("SettingHint_Ocr_DetectionSide"),
+        _ => "",
+    };
+
+    // import folders (docs/imports.md)
+    public static string Import => L("Import");
+    public static string ImportTitle => L("ImportTitle");
+    public static string ImportIntro => L("ImportIntro");
+    public static string ImportCheckNow => L("ImportCheckNow");
+    public static string ImportLooking => L("ImportLooking");
+    public static string ImportFolders => L("ImportFolders");
+    public static string ImportAddFolder => L("ImportAddFolder");
+    public static string ImportNoFolders => L("ImportNoFolders");
+    public static string ImportFolder => L("ImportFolder");
+    public static string ImportFolderPlaceholder => L("ImportFolderPlaceholder");
+    public static string ImportFolderHint => L("ImportFolderHint");
+    public static string ImportMode => L("ImportMode");
+    public static string ImportModeWhenSure => L("ImportModeWhenSure");
+    public static string ImportModeAsk => L("ImportModeAsk");
+    public static string ImportModeName(string mode) => mode == ImportModes.Ask ? ImportModeAsk : ImportModeWhenSure;
+    public static string ImportFolderSaved => L("ImportFolderSaved");
+    public static string ImportFolderRemoved => L("ImportFolderRemoved");
+    public static string ImportRemoveFolder => L("ImportRemoveFolder");
+    public static string ImportOriginals(int count, long bytes, int days) => count == 0
+        ? F("ImportOriginals_1", days.ToString(CultureInfo.InvariantCulture))
+        : F("ImportOriginals_2", count.ToString(CultureInfo.InvariantCulture), Bytes(bytes), days.ToString(CultureInfo.InvariantCulture));
+    public static string ImportDeleteOriginals => L("ImportDeleteOriginals");
+    public static string ImportDeleteOriginalsConfirm => L("ImportDeleteOriginalsConfirm");
+    public static string ImportOriginalsDeleted(int count) => count == 1 ? L("ImportOriginalsDeleted_1") : F("ImportOriginalsDeleted_2", count.ToString(CultureInfo.InvariantCulture));
+    public static string ImportTabDecide => L("ImportTabDecide");
+    public static string ImportTabWaiting => L("ImportTabWaiting");
+    public static string ImportTabPlaced => L("ImportTabPlaced");
+    public static string ImportTabDiscarded => L("ImportTabDiscarded");
+    public static string ImportNothing => L("ImportNothing");
+    public static string ImportStateName(string state) => state switch
+    {
+        ImportStates.Waiting => L("ImportStateName_Waiting"),
+        ImportStates.NeedsDecision => L("ImportStateName_NeedsDecision"),
+        ImportStates.Ready => L("ImportStateName_Ready"),
+        ImportStates.Duplicate => L("ImportStateName_Duplicate"),
+        ImportStates.Failed => L("ImportStateName_Failed"),
+        ImportStates.Placed => L("ImportStateName_Placed"),
+        ImportStates.Discarded => L("ImportStateName_Discarded"),
+        _ => state,
+    };
+    public static string ImportReasonText(string? reason) => reason switch
+    {
+        "NO_SERIES" => L("ImportReasonText_NO_SERIES"),
+        "SEVERAL_SERIES" => L("ImportReasonText_SEVERAL_SERIES"),
+        "ONE_SOURCE" => L("ImportReasonText_ONE_SOURCE"),
+        "NO_NUMBER" => L("ImportReasonText_NO_NUMBER"),
+        "NUMBER_TAKEN" => L("ImportReasonText_NUMBER_TAKEN"),
+        "NAME_TAKEN" => L("ImportReasonText_NAME_TAKEN"),
+        "SAME_FILE" => L("ImportReasonText_SAME_FILE"),
+        "SAME_ISBN" => L("ImportReasonText_SAME_ISBN"),
+        "NO_FOLDER" => L("ImportReasonText_NO_FOLDER"),
+        "NO_WRITE_FOLDER" => L("ImportReasonText_NO_WRITE_FOLDER"),
+        "ASK_MODE" => L("ImportReasonText_ASK_MODE"),
+        "HELD" => L("ImportReasonText_HELD"),
+        "NOT_A_BOOK" => L("ImportReasonText_NOT_A_BOOK"),
+        "UNREADABLE" => L("ImportReasonText_UNREADABLE"),
+        "PLACE_FAILED" => L("ImportReasonText_PLACE_FAILED"),
+        null => "",
+        _ => reason,
+    };
+    public static string ImportSourceName(string source) => source switch
+    {
+        "COMICINFO" => L("ImportSourceName_COMICINFO"),
+        "EPUB" => L("ImportSourceName_EPUB"),
+        "FILE_NAME" => L("ImportSourceName_FILE_NAME"),
+        "FOLDER" => L("ImportSourceName_FOLDER"),
+        "BARCODE" => L("ImportSourceName_BARCODE"),
+        "CATALOGUE" => L("ImportSourceName_CATALOGUE"),
+        _ => source,
+    };
+    public static string ImportGoesTo => L("ImportGoesTo");
+    public static string ImportNewSeries => L("ImportNewSeries");
+    public static string ImportAccept => L("ImportAccept");
+    public static string ImportChoose => L("ImportChoose");
+    public static string ImportDiscard => L("ImportDiscard");
+    public static string ImportCheckAgain => L("ImportCheckAgain");
+    public static string ImportUndo => L("ImportUndo");
+    public static string ImportUndoConfirm => L("ImportUndoConfirm");
+    public static string ImportPlaced => L("ImportPlaced");
+    public static string ImportDiscarded => L("ImportDiscarded");
+    public static string ImportUndone => L("ImportUndone");
+    public static string ImportSeriesSearch => L("ImportSeriesSearch");
+    public static string ImportSeriesSearchPlaceholder => L("ImportSeriesSearchPlaceholder");
+    public static string ImportOrNewSeries => L("ImportOrNewSeries");
+    public static string ImportNumber => L("ImportNumber");
+    public static string ImportBookTitle => L("ImportBookTitle");
+    public static string ImportShowBook => L("ImportShowBook");
+    public static string ImportDuplicateOf => L("ImportDuplicateOf");
+    public static string ImportPlacedAt(string path) => F("ImportPlacedAt_1", path);
+
+    // selecting many series or books (bulk actions)
+    public static string Select => L("Select");
+    public static string SelectHint => L("SelectHint");
+    public static string SelectItem(string title) => F("SelectItem", title);
+    public static string SelectionBar => L("SelectionBar");
+    public static string ExitSelection => L("ExitSelection");
+    public static string SelectedCount(int n) => n == 0 ? L("SelectedCount_1") : F("SelectedCount_2", N(n));
+    public static string SelectAllShown => L("SelectAllShown");
+    public static string SelectAllCount(long n) => F("SelectAllCount_1", N(n));
+    public static string SelectNone => L("SelectNone");
+    public static string SelectLoading => L("SelectLoading");
+    public static string MoreActions => L("MoreActions");
+    public static string MarkedSeries(int n, bool read) => read ? F("MarkedRead", SeriesCount(n)) : F("MarkedUnread", SeriesCount(n));
+    public static string MarkedBooks(int n, bool read) => read ? F("MarkedRead", BooksCount(n)) : F("MarkedUnread", BooksCount(n));
+    public static string ConfirmUnreadTitle => L("ConfirmUnreadTitle");
+    public static string ConfirmUnreadSeries(int n) => F("ConfirmUnreadSeries_1", SeriesCount(n));
+    public static string ConfirmUnreadBooks(int n) => F("ConfirmUnreadBooks_1", BooksCount(n));
+    public static string AddedSeriesTo(int n, string name) => F("AddedSeriesTo_1", SeriesCount(n), name);
+    public static string AddedBooksTo(int n, string name) => F("AddedBooksTo_1", BooksCount(n), name);
+    public static string AllAlreadyIn(string name) => F("AllAlreadyIn_1", name);
+    public static string SomeAlreadyIn(int n, int of) => F("SomeAlreadyIn_1", N(n), N(of));
+    public static string BulkEditSeriesTitle => L("BulkEditSeriesTitle");
+    public static string BulkEditBooksTitle => L("BulkEditBooksTitle");
+    public static string BulkEditFor(string what) => F("BulkEditFor_1", what);
+    public static string AddTags => L("AddTags");
+    public static string RemoveTags => L("RemoveTags");
+    public static string AddGenres => L("AddGenres");
+    public static string RemoveGenres => L("RemoveGenres");
+    public static string AddLabels => L("AddLabels");
+    public static string RemoveLabels => L("RemoveLabels");
+    public static string CommaSeparated => L("CommaSeparated");
+    public static string KeepValue => L("KeepValue");
+    public static string AddAuthor => L("AddAuthor");
+    public static string RemoveAuthor => L("RemoveAuthor");
+    public static string AuthorName => L("AuthorName");
+    public static string AuthorRole => L("AuthorRole");
+    public static string ShiftNumbers => L("ShiftNumbers");
+    public static string ShiftNumbersHint => L("ShiftNumbersHint");
+    public static string Apply => L("Apply");
+    public static string BulkEdited(int changed, int unchanged, bool books) =>
+        changed == 0 ? (books ? L("BulkEdited_NothingBooks") : L("BulkEdited_NothingSeries")) :
+        unchanged == 0 ? F("BulkEdited_Changed", books ? BooksCount(changed) : SeriesCount(changed))
+        : F("BulkEdited_Partly", books ? BooksCount(changed) : SeriesCount(changed), N(unchanged));
+    public static string BulkEditNothing => L("BulkEditNothing");
+    public static string BulkShelvesTitle => L("BulkShelvesTitle");
+    public static string BulkShelvesHint => L("BulkShelvesHint");
+    public static string PutOnShelf => L("PutOnShelf");
+    public static string TakeOffShelves => L("TakeOffShelves");
+    public static string PutOn(int n, string shelf) => F("PutOn_1", SeriesCount(n), shelf);
+    public static string TakenOff(int n, string shelf) => F("TakenOff_1", SeriesCount(n), shelf);
+    public static string NoShelvesYet => L("NoShelvesYet");
 }

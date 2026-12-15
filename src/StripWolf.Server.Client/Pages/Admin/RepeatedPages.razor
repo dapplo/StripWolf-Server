@@ -1,0 +1,183 @@
+@page "/admin/repeated-pages"
+@inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
+
+<PageTitle>@Text.RepeatedPages · @Text.AppName</PageTitle>
+
+<AdminOnly>
+    <div class="page-head"><h1 tabindex="-1">@Text.RepeatedPages</h1></div>
+    <p class="muted page-intro">@Text.RepeatedPagesIntro</p>
+    @if (!Session.Libraries.Any(l => l.HashPages))
+    {
+        <p class="notice small" data-testid="rp-no-library">@Text.RepeatedPagesNoLibrary</p>
+    }
+
+    <div class="chips reason-chips" role="group" aria-label="@Text.RepeatedPages">
+        @foreach (var (tab, label) in Tabs)
+        {
+            <button type="button" class="chip @(_tab == tab ? "accent" : "")" aria-pressed="@(_tab == tab ? "true" : "false")" data-testid="@($"rp-tab-{tab}")" @onclick="() => SetTabAsync(tab)">@label</button>
+        }
+        @if (_total is { } total)
+        {
+            <span class="muted small" data-testid="rp-count">@Text.RepeatedPageMatches((int)total)</span>
+        }
+    </div>
+
+    @if (_items is null)
+    {
+        <div class="spinner"></div>
+    }
+    else if (_items.Count == 0)
+    {
+        <div class="empty" data-testid="rp-empty">@(_tab == ToDecide ? Text.RepeatedPagesNone : Text.RepeatedPagesNoneDecided)</div>
+    }
+    else
+    {
+        <div class="rp-grid">
+            @foreach (var item in _items)
+            {
+                <section class="panel rp-card" @key="item.Hash" data-testid="rp-card" data-hash="@item.Hash">
+                    @if (item.BookId is { } bookId)
+                    {
+                        <img class="rp-thumb" loading="lazy" alt="@Text.RepeatedPageAt(item.PageNumber)"
+                             src="@($"api/stripwolf/v1/books/{Uri.EscapeDataString(bookId)}/pages/{item.PageNumber}/thumbnail")" />
+                    }
+                    <div class="rp-info">
+                        <span class="small">@(item.BookCount is { } books ? Text.RepeatedPageCounts(books, item.SeriesCount) : Text.RepeatedPageMatches(item.MatchCount))</span>
+                        <span class="muted small">@Text.Bytes(item.Size ?? 0)@(item.Width is { } w && item.Height is { } h ? $" · {w}×{h}" : "")</span>
+                    </div>
+                    <div class="rp-actions">
+                        @if (_tab == ToDecide)
+                        {
+                            <button type="button" class="btn small primary" data-testid="rp-skip" @onclick="() => DecideAsync(item, PageHashActionNames.DeleteAuto)">@Text.RepeatedPageSkip</button>
+                            <button type="button" class="btn small" data-testid="rp-keep" @onclick="() => DecideAsync(item, PageHashActionNames.Ignore)">@Text.RepeatedPageKeep</button>
+                        }
+                        else
+                        {
+                            <button type="button" class="btn small" data-testid="rp-undo" @onclick="() => UndoAsync(item)"><Icon Name="undo" /> @Text.RepeatedPageUndo</button>
+                        }
+                        <button type="button" class="btn small ghost" aria-expanded="@(_open.ContainsKey(item.Hash) ? "true" : "false")" data-testid="rp-books" @onclick="() => ToggleAsync(item)">
+                            @(_open.ContainsKey(item.Hash) ? Text.RepeatedPageHideBooks : Text.RepeatedPageBooks)
+                        </button>
+                    </div>
+                    @if (_open.TryGetValue(item.Hash, out var matches))
+                    {
+                        @if (matches is null)
+                        {
+                            <div class="spinner small"></div>
+                        }
+                        else
+                        {
+                            <ul class="rp-matches" data-testid="rp-matches">
+                                @foreach (var match in matches.Content)
+                                {
+                                    <li><a href="@($"book/{Uri.EscapeDataString(match.BookId)}")">@match.BookTitle</a>
+                                        <span class="muted small">@match.SeriesTitle · @Text.RepeatedPageAt(match.PageNumber)</span></li>
+                                }
+                                @if (matches.TotalElements > matches.Content.Count)
+                                {
+                                    <li class="muted small">@Text.RepeatedPagesMoreBooks(matches.TotalElements - matches.Content.Count)</li>
+                                }
+                            </ul>
+                        }
+                    }
+                </section>
+            }
+        </div>
+        @if (_pages > 1)
+        {
+            <nav class="pager" aria-label="@Text.Pages">
+                <button type="button" class="btn small" disabled="@(_pageNumber == 0)" @onclick="() => GoAsync(_pageNumber - 1)"><Icon Name="chevron-left" /> @Text.Previous</button>
+                <span class="muted small">@Text.PageOf(_pageNumber + 1, _pages)</span>
+                <button type="button" class="btn small" disabled="@(_pageNumber + 1 >= _pages)" @onclick="() => GoAsync(_pageNumber + 1)">@Text.Next <Icon Name="chevron-right" /></button>
+            </nav>
+        }
+    }
+    <p class="muted small">@Text.RepeatedPagesHowFound</p>
+</AdminOnly>
+
+@code {
+    private const int PageSize = 24;
+    private const string ToDecide = "decide", Skipped = "skipped", Kept = "kept";
+    private static readonly (string Tab, string Label)[] Tabs = [(ToDecide, Text.RepeatedPagesToDecide), (Skipped, Text.RepeatedPagesSkipped), (Kept, Text.RepeatedPagesKept)];
+
+    /// <summary>One card: an unknown image (book counts) or a decided one (page count only)</summary>
+    private sealed record Item(string Hash, long? Size, int MatchCount, int? BookCount, int SeriesCount, string? BookId, int PageNumber, int? Width, int? Height);
+
+    private string _tab = ToDecide;
+    private List<Item>? _items;
+    private long? _total;
+    private int _pageNumber, _pages;
+    private readonly Dictionary<string, KomgaPage<PageHashMatchDto>?> _open = new(StringComparer.Ordinal);
+
+    protected override Task OnInitializedAsync() => Session.IsAdmin ? LoadAsync() : Task.CompletedTask;
+
+    private Task SetTabAsync(string tab)
+    {
+        _tab = tab;
+        _pageNumber = 0;
+        return LoadAsync();
+    }
+
+    private Task GoAsync(int page)
+    {
+        _pageNumber = Math.Max(0, page);
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var token = RestartToken();
+        _open.Clear();
+        await TryAsync(async () =>
+        {
+            if (_tab == ToDecide)
+            {
+                var page = await Api.UnknownPageHashesAsync(_pageNumber, PageSize, token);
+                _items = page.Content.Select(u => new Item(u.Hash, u.Size, u.MatchCount, u.BookCount, u.SeriesCount, u.BookId, u.PageNumber, u.Width, u.Height)).ToList();
+                (_total, _pages) = (page.TotalElements, page.TotalPages);
+            }
+            else
+            {
+                string[] actions = _tab == Skipped ? [PageHashActionNames.DeleteAuto, PageHashActionNames.DeleteManual] : [PageHashActionNames.Ignore];
+                var page = await Api.KnownPageHashesAsync(actions, _pageNumber, PageSize, token);
+                _items = page.Content.Select(k => new Item(k.Hash, k.Size, k.MatchCount, null, 0, k.BookId, k.PageNumber, k.Width, k.Height)).ToList();
+                (_total, _pages) = (page.TotalElements, page.TotalPages);
+            }
+        });
+    }
+
+    private async Task DecideAsync(Item item, string action)
+    {
+        if (await TryAsync(() => Api.SetPageHashAsync(item.Hash, item.Size, action),
+                action == PageHashActionNames.Ignore ? Text.RepeatedPageKeptToast : Text.RepeatedPageSkippedToast))
+        {
+            Remove(item);
+        }
+    }
+
+    private async Task UndoAsync(Item item)
+    {
+        if (await TryAsync(() => Api.ForgetPageHashAsync(item.Hash), Text.RepeatedPageUndoneToast))
+        {
+            Remove(item);
+        }
+    }
+
+    private void Remove(Item item)
+    {
+        _items?.Remove(item);
+        _open.Remove(item.Hash);
+        _total = _total is > 0 ? _total - 1 : _total;
+    }
+
+    private async Task ToggleAsync(Item item)
+    {
+        if (_open.Remove(item.Hash))
+        {
+            return;
+        }
+        _open[item.Hash] = null;
+        await TryAsync(async () => _open[item.Hash] = await Api.PageHashMatchesAsync(item.Hash, 20));
+    }
+}

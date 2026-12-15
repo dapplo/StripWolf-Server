@@ -1,4 +1,5 @@
 using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Contracts.StripWolf;
 
 namespace StripWolf.Server.StripWolfApi;
 
@@ -100,6 +101,29 @@ public static class SeriesEndpoints
             var user = context.CurrentUser();
             return await progress.MarkSeriesUnreadAsync(user.Id, id, user.Access, context.RequestAborted) ? Results.NoContent() : throw ServiceException.NotFound();
         });
+
+        // StripWolf extra: many series at once (the browser's selection)
+        group.MapPut("/read-progress", async (HttpContext context, IReadProgressRepository progress) =>
+        {
+            var user = context.CurrentUser();
+            var request = (await Http.ReadJsonAsync<SeriesReadProgressBulkDto>(context)).ToDomain();
+            var ids = StripWolfEndpoints.BulkIds(request.SeriesIds, "seriesIds");
+            await progress.MarkSeriesManyAsync(user.Id, ids, request.Completed, user.Access, context.RequestAborted);
+            return Results.NoContent();
+        });
+
+        // StripWolf extra: add or remove single values, or set a field, on many series at once
+        group.MapPost("/metadata/bulk", async (HttpContext context, IMetadataRepository metadata) =>
+        {
+            var edit = (await Http.ReadJsonAsync<SeriesBulkEditDto>(context)).ToDomain();
+            var ids = StripWolfEndpoints.BulkIds(edit.SeriesIds, "seriesIds");
+            if (edit.AgeRating is < 0)
+            {
+                throw ServiceException.BadRequest("ageRating must be positive or zero");
+            }
+            var result = edit.IsEmpty ? new BulkEditResult(0, ids.Count, 0) : await metadata.PatchSeriesManyAsync(ids, edit.PatchFor, LibraryAccess.All, context.RequestAborted);
+            return TypedResults.Ok(result.ToDto());
+        }).RequireAuthorization(Policies.Admin);
 
         group.MapPost("/{id}/analyze", async (string id, HttpContext context, ISeriesRepository series, TaskQueue queue) =>
         {

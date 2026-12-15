@@ -200,6 +200,11 @@ public sealed record PageDetails
     public bool DoublePage { get; init; }
     /// <summary>ComicInfo bookmark text, null when none</summary>
     public string? Bookmark { get; init; }
+    /// <summary>
+    /// Readers skip the page like a ComicInfo <c>Deleted</c> page: an admin marked its image as a repeated page (a scanner's credit
+    /// page) in a library with <c>hashPages</c>. The file is unchanged and the page keeps its number. Never set on every page of a book.
+    /// </summary>
+    public bool Skip { get; init; }
 }
 
 /// <summary>Komga's media profiles, derived from a media type</summary>

@@ -1,0 +1,168 @@
+@inherits AppComponent
+@implements IAsyncDisposable
+@* The bar of a page's selection mode: how many are selected, select all, and what can be done with them all at once *@
+
+@if (Selection.Active)
+{
+    var n = Selection.Count;
+    <div class="selection-bar" role="toolbar" aria-label="@Text.SelectionBar">
+        <div class="selection-head">
+            <button type="button" class="icon-btn" aria-label="@Text.ExitSelection" title="@Text.ExitSelection" @onclick="Selection.Exit"><Icon Name="close" /></button>
+            <span class="selection-count" role="status">@Text.SelectedCount(n)</span>
+            <button type="button" class="btn ghost small" disabled="@_busy" @onclick="SelectAllAsync">@(_busy && _selectingAll ? Text.SelectLoading : SelectAllLabel)</button>
+            @if (n > 0)
+            {
+                <button type="button" class="btn ghost small" @onclick="Selection.Clear">@Text.SelectNone</button>
+            }
+        </div>
+        <div class="selection-actions">
+            <button type="button" class="btn small" disabled="@(n == 0 || _busy)" @onclick="() => MarkAsync(true)" title="@Text.MarkRead" aria-label="@Text.MarkRead"><Icon Name="check" /> <span class="action-label">@Text.MarkRead</span></button>
+            <button type="button" class="btn small" disabled="@(n == 0 || _busy)" @onclick="() => _confirmUnread = true" title="@Text.MarkUnread" aria-label="@Text.MarkUnread"><Icon Name="undo" /> <span class="action-label">@Text.MarkUnread</span></button>
+            @if (Session.IsAdmin)
+            {
+                @if (Books)
+                {
+                    <button type="button" class="btn small" disabled="@(n == 0 || _busy)" @onclick="() => _dialog = Dialog.List" title="@Text.AddToReadList" aria-label="@Text.AddToReadList"><Icon Name="readlist" /> <span class="action-label">@Text.AddToReadList</span></button>
+                }
+                else
+                {
+                    <button type="button" class="btn small" disabled="@(n == 0 || _busy)" @onclick="() => _dialog = Dialog.List" title="@Text.AddToCollection" aria-label="@Text.AddToCollection"><Icon Name="collections" /> <span class="action-label">@Text.AddToCollection</span></button>
+                    <button type="button" class="btn small" disabled="@(n == 0 || _busy)" @onclick="() => _dialog = Dialog.Shelves" title="@Text.ShelvesButton" aria-label="@Text.ShelvesButton"><Icon Name="shelf" /> <span class="action-label">@Text.ShelvesButton</span></button>
+                }
+                <button type="button" class="btn small" disabled="@(n == 0 || _busy)" @onclick="() => _dialog = Dialog.Edit" title="@Text.EditMetadata" aria-label="@Text.EditMetadata"><Icon Name="edit" /> <span class="action-label">@Text.EditMetadata</span></button>
+            }
+        </div>
+    </div>
+    <div class="selection-spacer" aria-hidden="true"></div>
+}
+
+@if (_confirmUnread)
+{
+    <ConfirmDialog Title="@Text.ConfirmUnreadTitle" Message="@(Books ? Text.ConfirmUnreadBooks(Selection.Count) : Text.ConfirmUnreadSeries(Selection.Count))"
+                   ConfirmLabel="@Text.MarkUnread" OnCancel="() => _confirmUnread = false" OnConfirm="ConfirmUnreadAsync" />
+}
+@switch (_dialog)
+{
+    case Dialog.List when Books:
+        <AddToReadListDialog BookIds="@Selection.Ids.ToList()" OnClose="CloseDialog" OnAdded="DoneAsync" />
+        break;
+    case Dialog.List:
+        <AddToCollectionDialog SeriesIds="@Selection.Ids.ToList()" OnClose="CloseDialog" OnAdded="DoneAsync" />
+        break;
+    case Dialog.Shelves:
+        <BulkShelfDialog SeriesIds="@Selection.Ids.ToList()" OnClose="CloseDialog" OnChanged="DoneAsync" />
+        break;
+    case Dialog.Edit:
+        <BulkEditDialog Books="Books" Ids="@Selection.Ids.ToList()" OnClose="CloseDialog" OnSaved="DoneAsync" />
+        break;
+}
+
+@code {
+    private enum Dialog { None, List, Shelves, Edit }
+
+    [Parameter, EditorRequired] public Selection Selection { get; set; } = default!;
+    /// <summary>True when the page lists books, false for series</summary>
+    [Parameter] public bool Books { get; set; }
+    /// <summary>How many items the page's query has in all (more than are loaded while it scrolls), null when all are loaded</summary>
+    [Parameter] public long? Total { get; set; }
+    /// <summary>Loads the ids of every item of the page's query, for "Select all" beyond the loaded ones</summary>
+    [Parameter] public Func<CancellationToken, Task<IReadOnlyList<string>>>? AllIds { get; set; }
+    /// <summary>After an action changed the selected items</summary>
+    [Parameter] public EventCallback OnDone { get; set; }
+
+    private Dialog _dialog;
+    private bool _busy;
+    private bool _selectingAll;
+    private bool _confirmUnread;
+    private IJSObjectReference? _handlers;
+    private DotNetObjectReference<SelectionBar>? _self;
+    private bool _gone;
+
+    private bool LoadsMore => AllIds is not null && Total is { } total && total > Selection.Order().Count;
+
+    private string SelectAllLabel => LoadsMore ? Text.SelectAllCount(Total!.Value) : Text.SelectAllShown;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _self = DotNetObjectReference.Create(this);
+            _handlers = await Interop.CallForObjectAsync("installSelection", _self);
+            if (_gone)
+            {
+                await Interop.DisposeObjectAsync(_handlers);
+            }
+        }
+    }
+
+    /// <summary>A long press on a card (phones and tablets): starts selection mode with that card selected</summary>
+    [JSInvokable]
+    public Task LongPress(string id) => InvokeAsync(() =>
+    {
+        if (!Selection.IsSelected(id))
+        {
+            Selection.Toggle(id);
+        }
+        else
+        {
+            Selection.Start();
+        }
+    });
+
+    [JSInvokable]
+    public Task Escape() => InvokeAsync(Selection.Exit);
+
+    private async Task SelectAllAsync()
+    {
+        if (!LoadsMore)
+        {
+            Selection.SelectAll(Selection.Order());
+            return;
+        }
+        _busy = true;
+        _selectingAll = true;
+        await TryAsync(async () => Selection.SelectAll(await AllIds!(Token)));
+        _busy = false;
+        _selectingAll = false;
+    }
+
+    private async Task MarkAsync(bool read)
+    {
+        _busy = true;
+        var count = Selection.Count;
+        if (await TryAsync(async () =>
+        {
+            foreach (var chunk in Selection.Chunks())
+            {
+                await (Books ? Api.MarkBooksManyAsync(chunk, read) : Api.MarkSeriesManyAsync(chunk, read));
+            }
+        }, Books ? Text.MarkedBooks(count, read) : Text.MarkedSeries(count, read)))
+        {
+            await DoneAsync();
+        }
+        _busy = false;
+    }
+
+    private async Task ConfirmUnreadAsync()
+    {
+        _confirmUnread = false;
+        await MarkAsync(false);
+    }
+
+    private void CloseDialog() => _dialog = Dialog.None;
+
+    private async Task DoneAsync()
+    {
+        _dialog = Dialog.None;
+        Selection.Exit();
+        await OnDone.InvokeAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _gone = true;
+        await Interop.DisposeObjectAsync(_handlers);
+        _self?.Dispose();
+        Dispose();
+    }
+}

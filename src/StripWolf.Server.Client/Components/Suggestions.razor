@@ -1,0 +1,12 @@
+@* A datalist of known values for an input's autocomplete *@
+<datalist id="@Id">
+    @foreach (var value in Values)
+    {
+        <option value="@value"></option>
+    }
+</datalist>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter] public IReadOnlyList<string> Values { get; set; } = [];
+}

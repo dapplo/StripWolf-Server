@@ -128,6 +128,13 @@ public sealed record LibraryDto
     /// (docs/ocr.md). Default false: it costs processor time (seconds per text page) and about 150 MB of memory while it runs.
     /// </summary>
     public bool ImportOcrIsbn { get; init; }
+
+    /// <summary>
+    /// StripWolf addition: books of this library that a scan reads from disk at the same time (the one whole-file read per book that
+    /// hashes it or reads it through; the analysis still runs on every scan worker). For spinning disks: a two-disk mirror may read
+    /// fastest with 2 or 1. 0 (the default): the server setting <c>ScanDiskReads</c> (itself 0: no limit). At most 16.
+    /// </summary>
+    public int ScanDiskReads { get; init; }
 }
 
 /// <summary>Body of <c>POST /api/v1/libraries</c>; omitted fields take Komga's defaults</summary>
@@ -196,6 +203,9 @@ public sealed record LibraryCreationDto
 
     /// <summary>StripWolf addition: see <see cref="LibraryDto.ImportOcrIsbn"/> (default false)</summary>
     public bool ImportOcrIsbn { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.ScanDiskReads"/> (default 0: the server setting)</summary>
+    public int ScanDiskReads { get; init; }
 }
 
 /// <summary>
@@ -271,4 +281,7 @@ public sealed record LibraryUpdateDto
 
     /// <summary>StripWolf addition: see <see cref="LibraryDto.ImportOcrIsbn"/></summary>
     public bool? ImportOcrIsbn { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.ScanDiskReads"/></summary>
+    public int? ScanDiskReads { get; init; }
 }

@@ -1,0 +1,60 @@
+@inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
+@* Puts many series on a shelf (adds the shelf's first label) or takes them off (removes its labels) *@
+
+<Modal Title="@Text.BulkShelvesTitle" OnClose="OnClose">
+    @if (_shelves is null)
+    {
+        <div class="spinner"></div>
+    }
+    else if (_shelves.Count == 0)
+    {
+        <p class="muted">@Text.NoShelvesYet</p>
+    }
+    else
+    {
+        <ul class="member-list">
+            @foreach (var shelf in _shelves)
+            {
+                <li @key="shelf.Id">
+                    <span class="grow">@shelf.Name <span class="muted small">· @string.Join(", ", shelf.LabelsAny)</span></span>
+                    <button type="button" class="btn small" disabled="@_busy" @onclick="() => ChangeAsync(shelf, true)"><Icon Name="plus" /> @Text.PutOnShelf</button>
+                    <button type="button" class="btn small" disabled="@_busy" @onclick="() => ChangeAsync(shelf, false)"><Icon Name="close" /> @Text.TakeOffShelves</button>
+                </li>
+            }
+        </ul>
+        <p class="hint">@Text.BulkShelvesHint</p>
+    }
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<string> SeriesIds { get; set; } = [];
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private List<ShelfDto>? _shelves;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await TryAsync(async () => _shelves = await Api.ShelvesAsync(Token));
+        _shelves ??= [];
+    }
+
+    private async Task ChangeAsync(ShelfDto shelf, bool put)
+    {
+        _busy = true;
+        if (await TryAsync(async () =>
+        {
+            foreach (var chunk in SeriesIds.Chunk(500))
+            {
+                await (put ? Api.AddToShelfAsync(shelf.Id, chunk) : Api.RemoveFromShelfAsync(shelf.Id, chunk));
+            }
+        }, put ? Text.PutOn(SeriesIds.Count, shelf.Name) : Text.TakenOff(SeriesIds.Count, shelf.Name)))
+        {
+            await OnChanged.InvokeAsync();
+            await OnClose.InvokeAsync();
+        }
+        _busy = false;
+    }
+}

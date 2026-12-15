@@ -1,0 +1,29 @@
+@* The tick in the corner of a selectable card: a click selects the card, a shift-click everything since the last ticked card *@
+<button type="button" class="select-tick" role="checkbox" aria-checked="@(Selection.IsSelected(Id) ? "true" : "false")" aria-label="@Text.SelectItem(Title)"
+        title="@Text.SelectHint" @onclick="e => Click(Selection, Id, e, tick: true)"><Icon Name="check" /></button>
+
+@code {
+    [Parameter, EditorRequired] public Selection Selection { get; set; } = default!;
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter] public string Title { get; set; } = "";
+
+    /// <summary>
+    /// A click on a card or its tick. On a card it only selects while selection mode is on (else the link opens); the tick always
+    /// selects. Shift selects the range from the last ticked card.
+    /// </summary>
+    public static void Click(Selection? selection, string id, MouseEventArgs e, bool tick = false)
+    {
+        if (selection is null || (!tick && !selection.Active))
+        {
+            return;
+        }
+        if (e.ShiftKey)
+        {
+            selection.SelectRange(id);
+        }
+        else
+        {
+            selection.Toggle(id);
+        }
+    }
+}

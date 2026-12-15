@@ -256,7 +256,8 @@ public sealed class RemoteSyncTests
             Assert.Equal(1, run["run"]!["booksMissing"]!.GetValue<int>());
             Assert.Equal(1, run["run"]!["booksCopied"]!.GetValue<int>());
             Assert.True(run["run"]!["bytesCopied"]!.GetValue<long>() > 0);
-            Assert.True(File.Exists(Path.Combine(writePath, "Lonely.cbz")));
+            // a remote one-shot gets a series folder of its own, never the write folder's root
+            Assert.True(File.Exists(Path.Combine(writePath, "Lonely", "Lonely.cbz")));
             Assert.False(Directory.Exists(Path.Combine(writePath, "Alpha")));
             var copied = Assert.Single(run["books"]!.AsArray())!;
             Assert.Equal("COPIED", copied["result"]!.GetValue<string>());
@@ -284,6 +285,50 @@ public sealed class RemoteSyncTests
             Assert.Equal(4, runs["content"]!.AsArray().Count);
             var overview = Assert.Single((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/remotes", Ct))).AsArray())!;
             Assert.Equal(third["run"]!["id"]!.GetValue<long>(), overview["lastRun"]!["id"]!.GetValue<long>());
+        }
+    }
+
+    [Fact]
+    public async Task A_run_waits_while_background_work_is_paused()
+    {
+        await using var remote = new Remote();
+        await remote.StartAsync();
+        await remote.ShareAsync(remote.Server.LibraryId);
+        var (local, admin, libraryId, _) = await LocalAsync(remote);
+        using (local)
+        using (admin)
+        {
+            await local.WaitForIdleAsync();
+            var created = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/remotes", new
+            {
+                name = "Friend", kind = "STRIPWOLF", url = RemoteUrl, apiKey = remote.SyncKey, libraryId, scheduleHours = 0,
+            }, Ct));
+            var remoteId = created["id"]!.GetValue<string>();
+            (await admin.PostAsync("/api/stripwolf/v1/tasks/pause", null, Ct)).EnsureSuccessStatusCode();
+            var started = await TestServer.JsonAsync(await admin.PostAsJsonAsync($"/api/stripwolf/v1/remotes/{remoteId}/run", new { dryRun = true }, Ct));
+            var runId = started["id"]!.GetValue<long>();
+            var deadline = DateTime.UtcNow.AddSeconds(30);
+            JsonNode run;
+            while ((run = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/remotes/runs/{runId}", Ct)))["run"]!)["waitingFor"] is null)
+            {
+                Assert.True(DateTime.UtcNow < deadline, "the run did not wait");
+                await Task.Delay(50, Ct);
+            }
+            Assert.Equal("QUEUED", run["state"]!.GetValue<string>());
+            Assert.Equal("PAUSED", run["waitingFor"]!.GetValue<string>());
+            Assert.Null(run["startedDate"]);
+            Assert.Equal(0, run["booksSeen"]!.GetValue<int>());
+
+            (await admin.PostAsync("/api/stripwolf/v1/tasks/resume", null, Ct)).EnsureSuccessStatusCode();
+            deadline = DateTime.UtcNow.AddSeconds(60);
+            while ((run = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/remotes/runs/{runId}", Ct)))["run"]!)["state"]!.GetValue<string>() is "QUEUED" or "RUNNING")
+            {
+                Assert.True(DateTime.UtcNow < deadline, "the run did not end");
+                await Task.Delay(100, Ct);
+            }
+            Assert.Equal("DONE", run["state"]!.GetValue<string>());
+            Assert.Null(run["waitingFor"]);
+            Assert.True(run["booksSeen"]!.GetValue<int>() > 0);
         }
     }
 

@@ -68,7 +68,7 @@ public class KomgaApiTests(ScannedServer server) : IClassFixture<ScannedServer>
         Assert.Equal(2, libraries.Count);
         foreach (var library in libraries)
             HasNone(library, "writable", "writePath", "convertTextBooks", "includeTextBooks", "convertSolidArchives",
-                "watchForChanges", "watchSettleSeconds", "namingLanguages", "lookupIsbnMetadata", "importOcrIsbn");
+                "watchForChanges", "watchSettleSeconds", "namingLanguages", "lookupIsbnMetadata", "importOcrIsbn", "scanDiskReads");
     }
 
     [Fact]

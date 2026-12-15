@@ -103,7 +103,9 @@ the administration pages; see [features.md](features.md).
 
 Everything the server stores is in **one data folder**: the SQLite database `stripwolf.db`, `thumbnails/`, `cache/` (rendered PDF
 pages, CBZ conversions), `uploads/` (uploads in progress) and `secret.key` (signs sessions and API keys). Your comic folders are
-only read, unless you make a library writable.
+only read, unless you make a library writable. An import folder (`docs/imports.md`) is a folder of your own, outside your
+libraries and the data folder; in Docker mount it read-write, for example `-v /volume1/comics-import:/import`, and pick
+`/import` (or a subfolder per library) on the Import page.
 
 | | |
 |---|---|
@@ -192,6 +194,11 @@ All settings of the Docker image work the same way, as command-line arguments, e
 that order of precedence): `--StripWolf:ScanWorkers=2`, `StripWolf__ScanWorkers=2` or `"StripWolf": { "ScanWorkers": 2 }`. The
 full list: [architecture.md](architecture.md#configuration). In `appsettings.json` Windows paths need doubled backslashes
 (`"D:\\Comics"`) or forward slashes (`"D:/Comics"`).
+
+Many of them can also be changed later by an admin in the browser (**Settings** in the menu): a value saved there wins over the
+container's until it is reset, and the page shows where each value comes from and which changes wait for a restart. Security and
+start-up settings (data folder, library roots, listening address, reverse proxies) stay container-only
+([architecture.md](architecture.md#settings-in-the-browser)).
 
 ## Running as a service
 

@@ -66,6 +66,9 @@ public static class StripWolfFeatures
     /// <summary>The sync source API (<c>sync-source</c>): another server copies the books of shared libraries (docs/remote-sync.md)</summary>
     public const string ServerSync = "serverSync";
 
+    /// <summary>Import folders (<c>imports</c>, admins only): new files put into a library's import folder are identified and placed into its write folder (docs/imports.md)</summary>
+    public const string Imports = "imports";
+
     /// <summary>
     /// ISBNs read by text recognition (OCR) on a book's imprint page (library option <c>importOcrIsbn</c>), with
     /// <c>metadata.isbnSource</c> <c>OCR</c>; only listed when this server can run OCR (models and ONNX Runtime for its platform)
@@ -74,6 +77,12 @@ public static class StripWolfFeatures
 
     /// <summary>Shelves (<c>GET shelves</c>, <c>users/{id}/shelves</c>): named rules over series labels that users can be limited to</summary>
     public const string Shelves = "shelves";
+
+    /// <summary>
+    /// Repeated pages (library option <c>hashPages</c>): a page an admin marked carries <c>skip: true</c> in <c>books/{id}/pages</c>
+    /// and readers leave it out; <c>page-hashes</c> lists and decides them (admins)
+    /// </summary>
+    public const string RepeatedPages = "repeatedPages";
 }
 
 /// <summary>

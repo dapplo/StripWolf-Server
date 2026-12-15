@@ -1,0 +1,142 @@
+@inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
+@* Changes many series or books at once: add or remove single tags, genres, labels or authors, set a field, shift book numbers *@
+
+<Modal Title="@(Books ? Text.BulkEditBooksTitle : Text.BulkEditSeriesTitle)" OnClose="OnClose" Wide="true">
+    <ChildContent>
+        <form id="bulk-edit" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+            <p class="hint">@Text.BulkEditFor(Books ? Text.BooksCount(Ids.Count) : Text.SeriesCount(Ids.Count))</p>
+            @if (_error is not null) { <p class="form-error" role="alert">@_error</p> }
+            <div class="grid-2">
+                <div class="field"><label for="be-addtags">@Text.AddTags</label><input id="be-addtags" @bind="_form.AddTags" @bind:event="oninput" list="be-tag-list" aria-describedby="be-comma" autocomplete="off" /></div>
+                <div class="field"><label for="be-removetags">@Text.RemoveTags</label><input id="be-removetags" @bind="_form.RemoveTags" @bind:event="oninput" list="be-tag-list" aria-describedby="be-comma" autocomplete="off" /></div>
+                @if (Books)
+                {
+                    <div class="field"><label for="be-addauthor">@Text.AddAuthor</label><div class="field-row">
+                        <input id="be-addauthor" @bind="_form.AddAuthorName" @bind:event="oninput" placeholder="@Text.AuthorName" maxlength="300" autocomplete="off" />
+                        <select aria-label="@Text.AuthorRole" @bind="_form.AddAuthorRole">
+                            @foreach (var role in BulkEditForm.Roles) { <option value="@role">@Text.Role(role)</option> }
+                        </select></div></div>
+                    <div class="field"><label for="be-removeauthor">@Text.RemoveAuthor</label><div class="field-row">
+                        <input id="be-removeauthor" @bind="_form.RemoveAuthorName" @bind:event="oninput" placeholder="@Text.AuthorName" maxlength="300" autocomplete="off" />
+                        <select aria-label="@Text.AuthorRole" @bind="_form.RemoveAuthorRole">
+                            @foreach (var role in BulkEditForm.Roles) { <option value="@role">@Text.Role(role)</option> }
+                        </select></div></div>
+                    <div class="field"><label for="be-shift">@Text.ShiftNumbers</label>
+                        <input id="be-shift" type="number" step="any" min="-100000" max="100000" @bind="_form.NumberShift" @bind:event="oninput" placeholder="0" aria-describedby="be-shift-hint" />
+                        <span id="be-shift-hint" class="hint">@Text.ShiftNumbersHint</span></div>
+                }
+                else
+                {
+                    <div class="field"><label for="be-addgenres">@Text.AddGenres</label><input id="be-addgenres" @bind="_form.AddGenres" @bind:event="oninput" list="be-genre-list" aria-describedby="be-comma" autocomplete="off" /></div>
+                    <div class="field"><label for="be-removegenres">@Text.RemoveGenres</label><input id="be-removegenres" @bind="_form.RemoveGenres" @bind:event="oninput" list="be-genre-list" aria-describedby="be-comma" autocomplete="off" /></div>
+                    <div class="field"><label for="be-addlabels">@Text.AddLabels</label><input id="be-addlabels" @bind="_form.AddLabels" @bind:event="oninput" list="be-label-list" aria-describedby="be-comma" autocomplete="off" /></div>
+                    <div class="field"><label for="be-removelabels">@Text.RemoveLabels</label><input id="be-removelabels" @bind="_form.RemoveLabels" @bind:event="oninput" list="be-label-list" aria-describedby="be-comma" autocomplete="off" /></div>
+                    <div class="field"><label for="be-status">@Text.Status</label>
+                        <select id="be-status" @bind="_form.Status">
+                            <option value="">@Text.KeepValue</option>
+                            @foreach (var s in new[] { "ONGOING", "ENDED", "HIATUS", "ABANDONED" }) { <option value="@s">@Text.SeriesStatus(s)</option> }
+                        </select></div>
+                    <div class="field"><label for="be-dir">@Text.ReadingDirection</label>
+                        <select id="be-dir" @bind="_form.Direction">
+                            <option value="">@Text.KeepValue</option>
+                            @foreach (var d in new[] { "LEFT_TO_RIGHT", "RIGHT_TO_LEFT", "VERTICAL", "WEBTOON" }) { <option value="@d">@Text.Direction(d)</option> }
+                        </select></div>
+                    <div class="field"><label for="be-publisher">@Text.Publisher</label><input id="be-publisher" @bind="_form.Publisher" @bind:event="oninput" maxlength="300" placeholder="@Text.KeepValue" list="be-publisher-list" autocomplete="off" /></div>
+                    <div class="field"><label for="be-language">@Text.Language</label><input id="be-language" @bind="_form.Language" @bind:event="oninput" maxlength="20" placeholder="@Text.KeepValue" list="be-language-list" autocomplete="off" /></div>
+                    <div class="field"><label for="be-age">@Text.AgeRating</label><input id="be-age" type="number" min="0" max="99" @bind="_form.AgeRating" @bind:event="oninput" placeholder="@Text.KeepValue" /></div>
+                }
+            </div>
+            <p id="be-comma" class="hint">@Text.CommaSeparated</p>
+            <Suggestions Id="be-tag-list" Values="_tags" />
+            <Suggestions Id="be-genre-list" Values="_genres" />
+            <Suggestions Id="be-label-list" Values="_labels" />
+            <Suggestions Id="be-publisher-list" Values="_publishers" />
+            <Suggestions Id="be-language-list" Values="_languages" />
+        </form>
+    </ChildContent>
+    <Footer>
+        <button type="button" class="btn" @onclick="OnClose">@Text.Cancel</button>
+        <button type="submit" form="bulk-edit" class="btn primary" disabled="@_busy">@Text.Apply</button>
+    </Footer>
+</Modal>
+
+@code {
+    [Parameter] public bool Books { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<string> Ids { get; set; } = [];
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private readonly BulkEditForm _form = new();
+    private string? _error;
+    private bool _busy;
+    private IReadOnlyList<string> _tags = [], _genres = [], _labels = [], _publishers = [], _languages = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        // suggestions only: the dialog works without them
+        try
+        {
+            if (Books)
+            {
+                _tags = await Api.ReferentialAsync("tags/book", null, Token);
+                return;
+            }
+            var tags = Api.ReferentialAsync("tags/series", null, Token);
+            var genres = Api.ReferentialAsync("genres", null, Token);
+            var labels = Api.ReferentialAsync("sharing-labels", null, Token);
+            var publishers = Api.ReferentialAsync("publishers", null, Token);
+            var languages = Api.ReferentialAsync("languages", null, Token);
+            (_tags, _genres, _labels, _publishers, _languages) = (await tags, await genres, await labels, await publishers, await languages);
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException or OperationCanceledException)
+        {
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        string? invalid = null;
+        SeriesBulkEditDto? seriesEdit = null;
+        BookBulkEditDto? booksEdit = null;
+        if (Books)
+        {
+            booksEdit = _form.ForBooks([], out invalid);
+        }
+        else
+        {
+            seriesEdit = _form.ForSeries([], out invalid);
+        }
+        if (invalid is not null)
+        {
+            _error = invalid == "ageRating" ? Text.AgeRating + ": 0–99" : Text.ShiftNumbers + ": " + Text.ShiftNumbersHint;
+            return;
+        }
+        if (seriesEdit is null && booksEdit is null)
+        {
+            _error = Text.BulkEditNothing;
+            return;
+        }
+        _busy = true;
+        int changed = 0, unchanged = 0;
+        var done = await TryAsync(async () =>
+        {
+            foreach (var chunk in Ids.Chunk(500))
+            {
+                var result = Books
+                    ? await Api.BulkEditBooksAsync(booksEdit! with { BookIds = chunk })
+                    : await Api.BulkEditSeriesAsync(seriesEdit! with { SeriesIds = chunk });
+                changed += result.Changed;
+                unchanged += result.Unchanged;
+            }
+        });
+        _busy = false;
+        if (done)
+        {
+            Toaster.Info(Text.BulkEdited(changed, unchanged, Books));
+            await OnSaved.InvokeAsync();
+            await OnClose.InvokeAsync();
+        }
+    }
+}

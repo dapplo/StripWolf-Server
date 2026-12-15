@@ -218,7 +218,7 @@ else
     }
     @if (_addToReadList)
     {
-        <AddToReadListDialog BookId="@_book.Id" OnClose="() => _addToReadList = false" OnAdded="LoadAsync" />
+        <AddToReadListDialog BookIds="@([_book.Id])" OnClose="() => _addToReadList = false" OnAdded="LoadAsync" />
     }
 }
 
