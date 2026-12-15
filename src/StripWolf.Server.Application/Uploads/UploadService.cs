@@ -450,10 +450,12 @@ public sealed class UploadService(
     /// <summary>
     /// Stores a book file a sync downloaded from another server (docs/remote-sync.md) into <paramref name="library"/>'s write folder,
     /// with the same checks as an upload (size, hash, format, readable archive, no decompression bomb). <paramref name="series"/> is
-    /// the remote series folder name (joining a local series of that name), null for a one-shot. A taken name gets a free one
-    /// ("Name (2)"). The book is not recorded as anyone's upload. Returns the new book's id.
+    /// the remote series folder name (joining a local series of that name), null for a one-shot; <paramref name="seriesUrl"/> instead
+    /// names a local series of the library to join (its folder, relative to the root or write folder, is used in the write folder). A
+    /// taken name gets a free one ("Name (2)"). The book is not recorded as anyone's upload. Returns the new book's and its series' ids.
     /// </summary>
-    public async Task<string> StoreSyncedAsync(Library library, string? series, string fileName, string path, long size, string? hash, CancellationToken cancellationToken)
+    public async Task<(string BookId, string SeriesId)> StoreSyncedAsync(Library library, string? series, string? seriesUrl, string fileName, string path, long size, string? hash,
+        CancellationToken cancellationToken)
     {
         await _workers.WaitAsync(cancellationToken);
         try
@@ -464,10 +466,14 @@ public sealed class UploadService(
             }
             var (format, analysis) = await CheckFileAsync(library, path, size, hash, cancellationToken);
             string? folder = null;
-            if (!string.IsNullOrWhiteSpace(series))
+            if (seriesUrl is not null && RelativeSeriesFolder(library, seriesUrl) is { } joined)
+            {
+                folder = joined;
+            }
+            else if (!string.IsNullOrWhiteSpace(series))
             {
                 folder = FileNameSanitizer.Sanitize(series, "Synced");
-                if (await uploads.FindSeriesUrlAsync(library.Id, folder, cancellationToken) is { } seriesUrl && RelativeSeriesFolder(library, seriesUrl) is { } relative)
+                if (await uploads.FindSeriesUrlAsync(library.Id, folder, cancellationToken) is { } namedUrl && RelativeSeriesFolder(library, namedUrl) is { } relative)
                 {
                     folder = relative;
                 }
@@ -481,7 +487,7 @@ public sealed class UploadService(
                 ?? throw new InvalidOperationException("The stored file was not registered");
             QueueFollowUps(library, registered);
             logger.LogInformation("Synced file stored as book {Book} in library {Library} ({Format}, {Pages} pages)", registered.BookId, library.Name, format, analysis.Pages.Count);
-            return registered.BookId;
+            return registered;
         }
         finally
         {

@@ -33,7 +33,7 @@ public static class SyncSourceEndpoints
             var list = await source.SeriesAsync(context.CurrentUser().Access, Http.Values(context, "libraryId"), search is { Length: > 200 } ? search[..200] : search, after, limit, context.RequestAborted);
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(new SyncSourcePageDto<SyncSourceSeriesDto>(
-                list.Select(series => new SyncSourceSeriesDto(series.Id, series.LibraryId, series.Title, series.Books)).ToList(),
+                list.Select(series => new SyncSourceSeriesDto(series.Id, series.LibraryId, series.Title, series.Books, series.Labels)).ToList(),
                 list.Count == limit ? list[^1].Id : null));
         });
 

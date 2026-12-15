@@ -574,11 +574,14 @@ works once and for 5 minutes (`PairingMinutes`). The page warns when the address
 
 ## Syncing from other servers
 
-Admin page **Sync**: copy the comics you do not have yet from a friend's Komga or StripWolf Server into one of your libraries (its
-write folder). Add the remote with its kind, address and an API key of an account there (Komga: with "Download files"; StripWolf
-Server: with "Sync to other servers" and the libraries shared), pick the library the books go to and a schedule (daily by default).
-Everything is synced by default: untick remote libraries you do not want, and exclude single series on the remote's page; the choices
-are remembered. A book counts as present when the file hash, the ISBN or the file name and size match a book here, or when it was
+Admin page **Sync**: copy the comics you do not have yet from a friend's Komga or StripWolf Server into your libraries (their write
+folders). Add the remote with its kind, address and an API key of an account there (Komga: with "Download files"; StripWolf
+Server: with "Sync to other servers" and the libraries shared), map each of its libraries to one of yours (suggested by name or
+language: his Dutch into your Dutch, his English into your English) or "Don't sync", and pick a schedule (daily by default).
+Everything in a mapped library is synced: exclude single series on the remote's page, or skip series by their labels on the remote;
+the choices are remembered. A series you already have in the mapped library gets the new books; a series you have only in another
+library, or several of that name, waits on "Needs a decision" (approve the suggestion, pick another place, or ignore it), unless
+"Keep everything in the mapped library" is on (for a separate "From Tom" library). New series can get a label of yours for shelves. A book counts as present when the file hash, the ISBN or the file name and size match a book here, or when it was
 copied before (deleting a copy does not bring it back). "Check only" lists what would be copied, "Sync now" copies, and every run
 leaves a report (duration, books and bytes copied, failures). Speed limits for downloads and for what this server sends to other
 servers keep a sync in the background. A StripWolf Server is only synced through its own sync API, never through its Komga API, so

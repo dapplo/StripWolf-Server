@@ -569,6 +569,20 @@ public sealed class ApiClient(HttpClient http)
         SendAsync(HttpMethod.Post, $"api/stripwolf/v1/remotes/{Esc(id)}/exclusions/delete", new StripWolf.Server.Contracts.StripWolf.SyncExclusionsRequestDto(series),
             Sw.SyncExclusionsRequestDto, Sw.ListSyncExclusionDto);
 
+    public Task<List<StripWolf.Server.Contracts.StripWolf.SyncReviewDto>> SyncReviewAsync(string id, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/remotes/{Esc(id)}/review", Sw.ListSyncReviewDto, ct);
+
+    public Task<List<StripWolf.Server.Contracts.StripWolf.SyncReviewDto>> DecideSyncReviewAsync(string id, IReadOnlyList<StripWolf.Server.Contracts.StripWolf.SyncReviewDecisionDto> decisions) =>
+        SendAsync(HttpMethod.Post, $"api/stripwolf/v1/remotes/{Esc(id)}/review", new StripWolf.Server.Contracts.StripWolf.SyncReviewRequestDto(decisions),
+            Sw.SyncReviewRequestDto, Sw.ListSyncReviewDto);
+
+    public Task<List<StripWolf.Server.Contracts.StripWolf.SyncPlacementDto>> SyncPlacementsAsync(string id, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/remotes/{Esc(id)}/placements", Sw.ListSyncPlacementDto, ct);
+
+    public Task<List<StripWolf.Server.Contracts.StripWolf.SyncPlacementDto>> ForgetSyncPlacementsAsync(string id, IReadOnlyList<string> seriesIds) =>
+        SendAsync(HttpMethod.Post, $"api/stripwolf/v1/remotes/{Esc(id)}/placements/delete", new StripWolf.Server.Contracts.StripWolf.SyncSeriesIdsDto(seriesIds),
+            Sw.SyncSeriesIdsDto, Sw.ListSyncPlacementDto);
+
     public Task<StripWolf.Server.Contracts.StripWolf.SyncRunDto> StartSyncAsync(string id, bool dryRun) =>
         SendAsync(HttpMethod.Post, $"api/stripwolf/v1/remotes/{Esc(id)}/run", new StripWolf.Server.Contracts.StripWolf.SyncRunRequestDto(dryRun),
             Sw.SyncRunRequestDto, Sw.SyncRunDto);

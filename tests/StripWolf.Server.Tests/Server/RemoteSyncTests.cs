@@ -3,6 +3,8 @@ using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using StripWolf.Server.Application.RemoteSync;
+using StripWolf.Server.Domain;
+using StripWolf.Server.Tests.Core;
 using StripWolf.Server.Remotes;
 
 namespace StripWolf.Server.Tests.Server;
@@ -313,6 +315,179 @@ public sealed class RemoteSyncTests
             Assert.Equal("DONE", empty["run"]!["state"]!.GetValue<string>());
             Assert.Equal(0, empty["run"]!["booksSeen"]!.GetValue<int>());
         }
+    }
+
+    [Fact]
+    public async Task Libraries_are_mapped_labels_skip_and_tag_and_unclear_series_wait_for_a_decision()
+    {
+        await using var remote = new Remote();
+        await remote.StartAsync();
+        await remote.ShareAsync(remote.Server.LibraryId, remote.Server.OtherLibraryId);
+        using (var remoteAdmin = remote.Server.Admin())
+        {
+            // the remote's Beta carries a label the local admin skips
+            var beta = (await TestServer.JsonAsync(await remoteAdmin.GetAsync($"/api/stripwolf/v1/series?library_id={remote.Server.LibraryId}&search=beta", Ct)))["content"]![0]!["id"]!.GetValue<string>();
+            (await remoteAdmin.PatchAsJsonAsync($"/api/stripwolf/v1/series/{beta}/metadata", new { sharingLabels = new[] { "Kids" } }, Ct)).EnsureSuccessStatusCode();
+        }
+        var (local, admin, libraryId, writePath) = await LocalAsync(remote);
+        using (local)
+        using (admin)
+        {
+            // "Local" already has a Gamma series (another file); a second local library "Andere" takes the remote's "Other"
+            Directory.CreateDirectory(Path.Combine(local.LibraryPath, "Gamma"));
+            CoreTestFiles.WriteZip(Path.Combine(local.LibraryPath, "Gamma", "Gamma 2.cbz"), [("1.jpg", CoreTestFiles.Jpeg(310, 450))]);
+            (await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+            await local.WaitForIdleAsync();
+            var otherRoot = Path.Combine(local.Root, "andere");
+            var otherWrite = Path.Combine(local.Root, "andere-write");
+            Directory.CreateDirectory(otherRoot);
+            Directory.CreateDirectory(otherWrite);
+            var otherId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Andere", root = otherRoot, writePath = otherWrite }, Ct)))["id"]!.GetValue<string>();
+
+            var created = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/remotes", new
+            {
+                name = "Friend",
+                kind = "STRIPWOLF",
+                url = RemoteUrl,
+                apiKey = remote.SyncKey,
+                libraryId = (string?)null,
+                scheduleHours = 0,
+                libraries = new[]
+                {
+                    new { remoteLibraryId = remote.Server.LibraryId, name = "Comics", localLibraryId = (string?)libraryId },
+                    new { remoteLibraryId = remote.Server.OtherLibraryId, name = "Other", localLibraryId = (string?)otherId },
+                },
+                skipLabels = new[] { " KIDS " },
+                tagLabel = "From Friend",
+            }, Ct));
+            var remoteId = created["id"]!.GetValue<string>();
+            Assert.Null(created["libraryId"]);
+            Assert.Equal(["kids"], created["skipLabels"]!.AsArray().Select(label => label!.GetValue<string>()));
+            Assert.Equal("from friend", created["tagLabel"]!.GetValue<string>());
+            Assert.Equal(2, created["libraries"]!.AsArray().Count);
+
+            var run = await RunAsync(admin, remoteId);
+            Assert.Equal("DONE", run["run"]!["state"]!.GetValue<string>());
+            Assert.Equal(5, run["run"]!["booksSeen"]!.GetValue<int>());
+            Assert.Equal(1, run["run"]!["booksExcluded"]!.GetValue<int>());
+            Assert.Equal(3, run["run"]!["booksCopied"]!.GetValue<int>());
+            Assert.Equal(1, run["run"]!["booksWaiting"]!.GetValue<int>());
+            Assert.Equal(1, run["run"]!["seriesWaiting"]!.GetValue<int>());
+            Assert.True(File.Exists(Path.Combine(writePath, "Alpha", "Alpha 001.cbz")));
+            Assert.False(Directory.Exists(Path.Combine(writePath, "Beta")));
+            Assert.False(Directory.EnumerateFiles(otherWrite, "*", SearchOption.AllDirectories).Any());
+
+            // the new Alpha series got the label; the remote's Gamma waits: "Local" has a Gamma, the mapped "Andere" has none
+            var alphaId = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/series?library_id={libraryId}&search=alpha", Ct)))["content"]![0]!["id"]!.GetValue<string>();
+            var alpha = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/series/{alphaId}", Ct));
+            Assert.Contains("from friend", alpha["metadata"]!["sharingLabels"]!.AsArray().Select(label => label!.GetValue<string>()));
+            var review = Assert.Single((await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/remotes/{remoteId}/review", Ct))).AsArray())!;
+            Assert.Equal("OTHER_LIBRARY", review["reason"]!.GetValue<string>());
+            Assert.Equal(otherId, review["targetLibraryId"]!.GetValue<string>());
+            var candidate = Assert.Single(review["candidates"]!.AsArray())!;
+            Assert.Equal(libraryId, candidate["libraryId"]!.GetValue<string>());
+            Assert.True(candidate["writable"]!.GetValue<bool>());
+            Assert.Equal(candidate["id"]!.GetValue<string>(), review["suggestedSeriesId"]!.GetValue<string>());
+            var overview = Assert.Single((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/remotes", Ct))).AsArray())!;
+            Assert.Equal(1, overview["waiting"]!.GetValue<int>());
+
+            // the admin keeps it apart: a new series in "Andere"; the next run copies it there and remembers the choice
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync($"/api/stripwolf/v1/remotes/{remoteId}/review", new
+            {
+                decisions = new[] { new { seriesId = "unknown", action = "APPROVE", localSeriesId = (string?)null, localLibraryId = (string?)null } },
+            }, Ct)).StatusCode);
+            var left = await TestServer.JsonAsync(await admin.PostAsJsonAsync($"/api/stripwolf/v1/remotes/{remoteId}/review", new
+            {
+                decisions = new[] { new { seriesId = review["seriesId"]!.GetValue<string>(), action = "LIBRARY", localSeriesId = (string?)null, localLibraryId = (string?)otherId } },
+            }, Ct));
+            Assert.Empty(left.AsArray());
+            var second = await RunAsync(admin, remoteId);
+            Assert.Equal(1, second["run"]!["booksCopied"]!.GetValue<int>());
+            Assert.Equal(0, second["run"]!["booksWaiting"]!.GetValue<int>());
+            Assert.True(File.Exists(Path.Combine(otherWrite, "Gamma", "Gamma 1.cbz")));
+            var placements = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/remotes/{remoteId}/placements", Ct))).AsArray();
+            Assert.Contains(placements, placement => placement!["localLibraryName"]!.GetValue<string>() == "Andere" && !placement["automatic"]!.GetValue<bool>());
+            Assert.Contains(placements, placement => placement!["localSeriesId"]?.GetValue<string>() == alphaId && placement["automatic"]!.GetValue<bool>());
+
+            // a library the remote adds later is not synced until it is mapped, and the report says so
+            var newRoot = Path.Combine(remote.Server.Root, "neu");
+            Directory.CreateDirectory(Path.Combine(newRoot, "Delta"));
+            CoreTestFiles.WriteZip(Path.Combine(newRoot, "Delta", "Delta 1.cbz"), [("1.jpg", CoreTestFiles.Jpeg(320, 450))]);
+            using (var remoteAdmin = remote.Server.Admin())
+            {
+                var neu = (await TestServer.JsonAsync(await remoteAdmin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Neu", root = newRoot }, Ct)))["id"]!.GetValue<string>();
+                await remote.Server.WaitForIdleAsync();
+                await remote.ShareAsync(remote.Server.LibraryId, remote.Server.OtherLibraryId, neu);
+            }
+            var third = await RunAsync(admin, remoteId);
+            Assert.Equal(["Neu"], third["run"]!["newLibraries"]!.AsArray().Select(name => name!.GetValue<string>()));
+            Assert.Equal(0, third["run"]!["booksCopied"]!.GetValue<int>());
+            var libraries = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/remotes/{remoteId}/libraries", Ct))).AsArray();
+            Assert.True(libraries.Single(library => library!["name"]!.GetValue<string>() == "Neu")!["isNew"]!.GetValue<bool>());
+            Assert.False(libraries.Single(library => library!["name"]!.GetValue<string>() == "Comics")!["isNew"]!.GetValue<bool>());
+        }
+    }
+
+    [Fact]
+    public void Libraries_are_suggested_by_name_or_language()
+    {
+        IReadOnlyList<(string Id, string Name)> targets = [("nl", "Nederlands"), ("en", "English comics"), ("de", "Deutsch"), ("mix", "Comics")];
+        Assert.Equal("nl", RemoteSyncMatching.SuggestLibrary("Dutch", targets));
+        Assert.Equal("nl", RemoteSyncMatching.SuggestLibrary("nederlands", targets));
+        Assert.Equal("en", RemoteSyncMatching.SuggestLibrary("Engels", targets));
+        Assert.Equal("de", RemoteSyncMatching.SuggestLibrary("Comics (Deutsch)", targets));
+        Assert.Equal("mix", RemoteSyncMatching.SuggestLibrary("comics", targets));
+        Assert.Null(RemoteSyncMatching.SuggestLibrary("Manga", targets));
+        // a name of two languages fits none
+        Assert.Null(RemoteSyncMatching.SuggestLibrary("Deutsch English", targets));
+        Assert.Equal(RemoteSyncMatching.Key("Asterix"), RemoteSyncMatching.Key("ASTÉRIX (ic) 1-12"));
+    }
+
+    [Fact]
+    public void Series_are_placed_by_name_and_unclear_ones_wait()
+    {
+        var mapped = new Library { Id = "L1", Name = "Dutch", Root = "/l1", WritePath = "/w1" };
+        var other = new Library { Id = "L2", Name = "English", Root = "/l2", WritePath = "/w2" };
+        var readOnly = new Library { Id = "L3", Name = "Old", Root = "/l3" };
+        var libraries = new[] { mapped, other, readOnly }.ToDictionary(library => library.Id);
+        LocalSeriesEntry[] series =
+        [
+            new("s1", "L1", "Suske en Wiske", "Suske en Wiske", "/l1/Suske en Wiske"),
+            new("s2", "L2", "Asterix", "Asterix", "/l2/Asterix"),
+            new("s3", "L1", "Lucky Luke", "Lucky Luke", "/l1/Lucky Luke"),
+            new("s4", "L2", "Lucky Luke", "Lucky Luke", "/l2/Lucky Luke"),
+            new("s5", "L3", "Tintin", "Tintin", "/l3/Tintin"),
+            new("s6", "L2", "Tintin", "Tintin", "/l2/Tintin"),
+        ];
+        static RemoteBook Book(string series, string title) => new($"b-{series}", series, "R1", title, title, "x.cbz", 10, "", "", false);
+
+        var placer = new RemoteSyncService.Placer(new SyncRemote(), libraries, series, []);
+        // the same name in the mapped library: join it; no such name anywhere: a new series in the mapped library
+        Assert.Equal("/l1/Suske en Wiske", placer.Place(Book("r1", "SUSKE EN WISKE"), mapped)!.SeriesUrl);
+        var fresh = placer.Place(Book("r2", "Nieuw"), mapped)!;
+        Assert.Equal(("L1", null, "Nieuw"), (fresh.Library.Id, fresh.SeriesUrl, fresh.Folder));
+        // the mapped library wins over another library
+        Assert.Equal("/l1/Lucky Luke", placer.Place(Book("r3", "Lucky Luke"), mapped)!.SeriesUrl);
+        // only in another library: waits, with that series suggested; two other libraries (one read-only): waits, nothing suggested
+        Assert.Null(placer.Place(Book("r4", "Asterix"), mapped));
+        Assert.Null(placer.Place(Book("r4", "Asterix"), mapped));
+        Assert.Null(placer.Place(Book("r5", "Tintin"), mapped));
+        var reviews = placer.Reviews.ToDictionary(review => review.SeriesId);
+        Assert.Equal((SyncReviewReasons.OtherLibrary, "s2", 2), (reviews["r4"].Reason, reviews["r4"].SuggestedSeriesId, reviews["r4"].Books));
+        Assert.Equal((SyncReviewReasons.Several, (string?)null), (reviews["r5"].Reason, reviews["r5"].SuggestedSeriesId));
+
+        // keep in target: other libraries are never looked at
+        var keep = new RemoteSyncService.Placer(new SyncRemote { KeepInTarget = true }, libraries, series, []);
+        Assert.Equal(("L1", null), (keep.Place(Book("r4", "Asterix"), mapped)!.Library.Id, keep.Place(Book("r4", "Asterix"), mapped)!.SeriesUrl));
+        Assert.Empty(keep.Reviews);
+        // ask about everything: even a clear one waits; a remembered placement does not
+        var placements = new Dictionary<string, SyncPlacement> { ["r1"] = new("r1", "Suske", null, "L2", false, null, "English", default) };
+        var ask = new RemoteSyncService.Placer(new SyncRemote { ReviewAll = true }, libraries, series, placements);
+        Assert.Null(ask.Place(Book("r2", "Nieuw"), mapped));
+        Assert.Equal(SyncReviewReasons.AskAll, Assert.Single(ask.Reviews).Reason);
+        Assert.Equal("L2", ask.Place(Book("r1", "SUSKE EN WISKE"), mapped)!.Library.Id);
+        // one-shots never wait
+        Assert.NotNull(ask.Place(Book("r9", "Oneshot") with { Oneshot = true }, mapped));
     }
 
     [Fact]

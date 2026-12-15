@@ -35,7 +35,17 @@
                                 <div class="muted small">@Text.SyncKindName(remote.Kind) · @remote.Url</div>
                                 <div class="muted small">@Text.SyncScheduleName(remote.ScheduleHours)@(remote.NextRun is { } next && !active ? $" · {Text.SyncNextRun}: {Text.DateAndTime(next)}" : "") · @Text.SyncExclusionCount(remote.Exclusions)</div>
                             </td>
-                            <td class="small">@Session.LibraryName(remote.LibraryId)</td>
+                            <td class="small">
+                                @Text.SyncMappedTo(remote, Session.LibraryName)
+                                @if (remote.Waiting > 0)
+                                {
+                                    <div><a href="@($"admin/sync/{remote.Id}#review")" class="chip warn" data-testid="sync-waiting">@Text.SyncWaiting(remote.Waiting)</a></div>
+                                }
+                                @if (run is { NewLibraries.Count: > 0 } && !active)
+                                {
+                                    <div class="muted">@Text.SyncNewOnRemote(run.NewLibraries!)</div>
+                                }
+                            </td>
                             <td class="small" data-testid="sync-last-run">
                                 @if (run is null)
                                 {
