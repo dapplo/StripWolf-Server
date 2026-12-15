@@ -1334,3 +1334,105 @@ these two).
 applies again. The decision is stored by library and path relative to the library root, so it survives rescans, re-analysis and a
 changed or re-added file; it goes with the library. **204**, or **404** for an unknown id.
 
+
+## Remote sync
+
+Copies the books this server lacks from another server (a friend's Komga or StripWolf Server) into a local library. Design,
+matching rules and defaults: `docs/remote-sync.md`. Every endpoint below needs the `ADMIN` role (**403** otherwise). A remote that
+cannot be read while answering (`libraries`, `series`) is **502** with the remote error code in the message: `UNREACHABLE`,
+`UNAUTHORIZED` (the remote refused the key), `FORBIDDEN` (the key's user lacks `FILE_DOWNLOAD` on Komga or `SERVER_SYNC` on
+StripWolf), `NOT_STRIPWOLF` (kind `STRIPWOLF`, but the remote is not a StripWolf Server), `IS_STRIPWOLF` (kind `KOMGA`, but the
+remote is a StripWolf Server: add it as `STRIPWOLF` so its own permissions apply), `BAD_ANSWER`, `NOT_FOUND`, `HTTP_ERROR`.
+
+### GET remotes, POST remotes
+
+`GET` lists the remotes (`SyncRemoteDto`, the newest run in `lastRun`, live while it runs). `POST` adds one:
+
+```json
+{ "name": "Jan's Komga", "kind": "KOMGA", "url": "https://komga.example.net", "apiKey": "…", "libraryId": "0SG4X9P7Q1AB2",
+  "scheduleHours": 24, "excludedLibraryIds": [] }
+```
+
+`kind` is `KOMGA` or `STRIPWOLF`; `url` absolute http(s) without user info, query or fragment; `scheduleHours` 0 (by hand only),
+1, 6, 12, 24 or 168; `excludedLibraryIds` remote libraries not to sync (empty: all, libraries the remote adds later included). The
+target `libraryId` needs a write folder or a writable root (**409** otherwise). The API key is stored sealed (AES-GCM with a key
+derived from the server secret) and never shown again: answers carry only `keyHint` (its last four characters). Answers the saved
+remote, **400** for invalid fields.
+
+### POST remotes/test
+
+`{"kind", "url", "apiKey", "remoteId"}`: checks a remote before or after saving (an empty `apiKey` with `remoteId` uses the stored
+key). Always **200** with `{"ok": true, "error": null, "message": null, "libraries": [{"id", "name"}]}` or `ok: false` with the
+remote error code and a message.
+
+### GET / PATCH / DELETE remotes/{id}
+
+`GET` one remote, `PATCH` with the body of `POST` (all fields; an empty `apiKey` keeps the stored key), `DELETE` removes the remote,
+its exclusions and its memory of copied books (**204**; the copied books stay, run reports stay until they age out). **404** for an
+unknown id.
+
+### GET remotes/{id}/libraries
+
+The libraries the remote offers to the stored key: `[{"id", "name"}]`.
+
+### GET remotes/{id}/series
+
+Query: `libraryId` (optional), `search` (optional, part of the title, at most 200 characters), `cursor` (the previous page's
+`next`). Answers `{"content": [{"id", "libraryId", "title", "books", "excluded"}], "next": "…"}` from the remote (Komga: `POST
+/api/v1/series/list`, StripWolf: `GET sync-source/series`), with whether each series is excluded here. Pages of up to 100.
+
+### GET / POST remotes/{id}/exclusions, POST remotes/{id}/exclusions/delete
+
+Excluded remote series are never synced. `GET` lists them (`[{"seriesId", "title", "libraryId", "createdDate"}]`), `POST` adds the
+series of the body `{"series": [{"seriesId", "title", "libraryId"}]}` (at most 1000), `exclusions/delete` includes the listed
+`seriesId`s again. Both answer the new list. Exclusions are stored by the remote's series id, so they survive renames on the remote.
+
+### POST remotes/{id}/run, POST remotes/{id}/cancel
+
+`run` with optional body `{"dryRun": false}` queues a run and answers **202** with the run (`Location: /api/stripwolf/v1/remotes/runs/{id}`).
+A remote that already has a queued or running run answers that run instead of starting a second. Runs go one at a time across the
+server. `dryRun: true` ("Check only") compares and lists the missing books without copying. `cancel` stops the queued or running
+run (**204**; **409** when there is none); books copied so far stay.
+
+### GET remotes/runs, GET remotes/runs/{id}
+
+The reports. `GET remotes/runs?remoteId=&before=&size=` (size default 50, at most 200) answers `{"content": [SyncRunDto],
+"nextBefore": 123}`, newest first. A run carries `trigger` (`MANUAL`, `SCHEDULED`), `state` (`QUEUED`, `RUNNING`, `DONE`, `PARTIAL`
+(some books failed), `FAILED`, `CANCELLED`), the dates, `seconds`, `booksSeen`, `booksPresent`, `booksExcluded`, `booksMissing`,
+`booksCopied`, `booksFailed`, `bytesCopied`, `bytesMissing`, `error` and, while running, `current` (`{"series", "name", "bytes",
+"size"}` of the download). `GET remotes/runs/{id}` adds `books`: every copied or failed book (with `localBookId` or `error`) and,
+for a dry run, every missing one (`result` `COPIED`, `FAILED`, `MISSING`; at most 10,000 per run). The newest 500 runs are kept.
+
+### GET / PUT remotes/settings
+
+`{"downloadBytesPerSecond": 0, "uploadBytesPerSecond": 0, "sharedLibraryIds": []}`. The speed limits (bytes per second, 0: none)
+hold server-wide: downloads for all syncs of this server together, uploads for every book file this server sends through
+`sync-source` to other servers. `sharedLibraryIds` are the local libraries other StripWolf Servers may copy from (none by default).
+
+## Sync source
+
+What another StripWolf Server reads when it syncs from this one (kind `STRIPWOLF`). The caller's API key must belong to a user with
+the `SERVER_SYNC` role (admins always have it; **403** otherwise), and only libraries that are shared in `remotes/settings` **and**
+visible to that user (library access, age rating and label restrictions) are offered: a book outside them is **404**. Hidden
+(superseded, ignored) books are left out. Folders are names (the series folder's last component), never server paths.
+`GET capabilities` lists the feature `serverSync`.
+
+### GET sync-source
+
+`{"server": "StripWolf", "version": "…", "libraries": [{"id", "name", "books", "bytes"}]}`.
+
+### GET sync-source/series
+
+Query: `libraryId` (repeatable, optional), `search` (optional, at most 200 characters), `after` (the previous page's `next`),
+`size` (default 100, at most 500). Answers `{"content": [{"id", "libraryId", "title", "books"}], "next": "…"}` by id.
+
+### GET sync-source/books
+
+Query: `libraryId` (repeatable, optional), `after`, `size` (default and at most 1000). Answers `{"content": [{"id", "seriesId",
+"libraryId", "seriesTitle", "folder", "fileName", "size", "hash", "isbn", "oneshot"}], "next": "…"}` by id; `hash` is XXH3-128
+(lowercase hex, "" until hashed), `isbn` ISBN-13 or "".
+
+### GET sync-source/books/{id}/file
+
+The file (`application/octet-stream`, `Content-Disposition: attachment`), sent at most at the upload speed limit. `Range:
+bytes=N-` resumes (**206** with `Content-Range`; **416** past the end). Other range forms are ignored (whole file).

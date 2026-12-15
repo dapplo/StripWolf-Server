@@ -16,6 +16,7 @@ using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Catalogues;
 using StripWolf.Server.Files;
 using StripWolf.Server.Ocr;
+using StripWolf.Server.Remotes;
 
 namespace StripWolf.Server;
 
@@ -70,6 +71,8 @@ public static class Composition
         services.AddSingleton<IDuplicateRepository, DuplicateRepository>();
         services.AddSingleton<IPairingRepository, PairingRepository>();
         services.AddSingleton<IChangeFeedRepository, ChangeFeedRepository>();
+        services.AddSingleton<IRemoteSyncRepository, RemoteSyncRepository>();
+        services.AddSingleton<ISyncSourceRepository, SyncSourceRepository>();
 
         // Core
         // What the server is doing (requests, background work) and the low-priority threads background work computes on
@@ -96,6 +99,8 @@ public static class Composition
         services.AddSingleton<ITextRecognition, OcrEngine>();
         services.AddSingleton<CatalogueTransport>();
         services.AddSingleton<IBookCatalogues, CatalogueClient>();
+        services.AddSingleton<RemoteTransport>();
+        services.AddSingleton<IRemoteServers, RemoteServerClient>();
 
         // Security
         services.AddSingleton<ServerSecret>();
@@ -114,7 +119,8 @@ public static class Composition
             .AddPolicy(Policies.Admin, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.Admin))
             .AddPolicy(Policies.FileDownload, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.FileDownload))
             .AddPolicy(Policies.PageStreaming, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.PageStreaming))
-            .AddPolicy(Policies.Upload, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.Upload, Domain.UserRoles.Admin));
+            .AddPolicy(Policies.Upload, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.Upload, Domain.UserRoles.Admin))
+            .AddPolicy(Policies.ServerSync, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.ServerSync, Domain.UserRoles.Admin));
 
         // Libraries, scanning, reading
         services.AddSingleton<LibraryRoots>();
@@ -146,6 +152,11 @@ public static class Composition
         services.AddSingleton<DiskSpace>();
         services.AddSingleton<UploadService>();
         services.AddHostedService<UploadSweeper>();
+        // Syncs from other servers (docs/remote-sync.md): one run at a time, schedules checked every minute
+        services.AddSingleton<SyncBandwidth>();
+        services.AddSingleton<RemoteKeySealer>();
+        services.AddSingleton<RemoteSyncService>();
+        services.AddHostedService(provider => provider.GetRequiredService<RemoteSyncService>());
         services.AddHostedService<Scheduler>();
         services.AddSingleton<IdleTrimmer>();
         services.AddHostedService(provider => provider.GetRequiredService<IdleTrimmer>());

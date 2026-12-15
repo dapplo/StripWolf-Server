@@ -1,0 +1,154 @@
+@inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
+
+<Modal Title="@(Remote is null ? Text.SyncAddServer : Remote.Name)" OnClose="OnClose">
+    <ChildContent>
+        <form id="sync-remote-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+            @if (_error is not null) { <p class="form-error" role="alert">@_error</p> }
+            <fieldset>
+                <legend>@Text.SyncKind</legend>
+                <label class="check"><input type="radio" name="sync-kind" checked="@(_kind == RemoteKinds.StripWolf)" @onchange="() => SetKind(RemoteKinds.StripWolf)" data-testid="sync-kind-stripwolf" /> @Text.SyncKindStripWolf</label>
+                <label class="check"><input type="radio" name="sync-kind" checked="@(_kind == RemoteKinds.Komga)" @onchange="() => SetKind(RemoteKinds.Komga)" data-testid="sync-kind-komga" /> @Text.SyncKindKomga</label>
+                <span class="hint">@(_kind == RemoteKinds.Komga ? Text.SyncKindKomgaHint : Text.SyncKindStripWolfHint)</span>
+            </fieldset>
+            <div class="field"><label for="sync-name">@Text.SyncRemoteName</label><input id="sync-name" maxlength="100" @bind="_name" required autofocus data-testid="sync-name" /><span class="hint">@Text.SyncRemoteNameHint</span></div>
+            <div class="field"><label for="sync-url">@Text.SyncUrl</label><input id="sync-url" type="url" @bind="_url" required placeholder="https://" data-testid="sync-url" /><span class="hint">@Text.SyncUrlHint</span></div>
+            <div class="field">
+                <label for="sync-key">@Text.SyncApiKey</label>
+                <input id="sync-key" type="password" autocomplete="off" @bind="_key" required="@(Remote is null)" data-testid="sync-key" />
+                <span class="hint">@(Remote is null ? Text.SyncApiKeyHint : Text.SyncApiKeyKeep(Remote.KeyHint))</span>
+            </div>
+            <div>
+                <button type="button" class="btn small" disabled="@_testing" data-testid="sync-test" @onclick="TestAsync"><Icon Name="refresh" /> @Text.SyncTest</button>
+                @if (_test is { } test)
+                {
+                    <p class="sync-test @(test.Ok ? "muted" : "form-error")" role="status" data-testid="sync-test-result">
+                        @(test.Ok ? (test.Libraries.Count == 0 ? Text.SyncTestOkNone : Text.SyncTestOk(test.Libraries.Count)) : Text.SyncError(test.Error, test.Message))
+                    </p>
+                }
+            </div>
+            @if (_libraries.Count > 0)
+            {
+                <fieldset>
+                    <legend>@Text.SyncWhat</legend>
+                    <span class="hint">@Text.SyncLibrariesHint</span>
+                    @foreach (var library in _libraries)
+                    {
+                        var id = library.Id;
+                        <label class="check"><input type="checkbox" checked="@(!_excluded.Contains(id))" @onchange="() => Toggle(id)" /> @library.Name</label>
+                    }
+                </fieldset>
+            }
+            <div class="field">
+                <label for="sync-library">@Text.SyncTargetLibrary</label>
+                @if (Targets.Count == 0)
+                {
+                    <p class="form-error">@Text.SyncNoTargetLibrary</p>
+                }
+                else
+                {
+                    <select id="sync-library" @bind="_libraryId" data-testid="sync-library">
+                        @foreach (var library in Targets) { <option value="@library.Id">@library.Name</option> }
+                    </select>
+                }
+                <span class="hint">@Text.SyncTargetLibraryHint</span>
+            </div>
+            <div class="field">
+                <label for="sync-schedule">@Text.SyncSchedule</label>
+                <select id="sync-schedule" @bind="_schedule" data-testid="sync-schedule">
+                    @foreach (var hours in new[] { 0, 1, 6, 12, 24, 168 }) { <option value="@hours">@Text.SyncScheduleName(hours)</option> }
+                </select>
+            </div>
+        </form>
+    </ChildContent>
+    <Footer>
+        <button type="button" class="btn" @onclick="OnClose">@Text.Cancel</button>
+        <button type="submit" form="sync-remote-form" class="btn primary" disabled="@(_busy || Targets.Count == 0)" data-testid="sync-save">@(Remote is null ? Text.Create : Text.Save)</button>
+    </Footer>
+</Modal>
+
+@code {
+    [Parameter] public SyncRemoteDto? Remote { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private string _kind = RemoteKinds.StripWolf, _name = "", _url = "", _key = "", _libraryId = "";
+    private int _schedule = 24;
+    private HashSet<string> _excluded = [];
+    private List<RemoteLibraryDto> _libraries = [];
+    private SyncRemoteTestResultDto? _test;
+    private bool _busy, _testing;
+    private string? _error;
+
+    /// <summary>Libraries that can take copies: a write folder, or a writable root</summary>
+    private List<LibraryDto> Targets => Session.Libraries.Where(l => l.WritePath is not null || l.Writable).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _libraryId = Targets.FirstOrDefault()?.Id ?? "";
+        if (Remote is not { } remote)
+        {
+            return;
+        }
+        _kind = remote.Kind;
+        _name = remote.Name;
+        _url = remote.Url;
+        _libraryId = remote.LibraryId;
+        _schedule = remote.ScheduleHours;
+        _excluded = [.. remote.ExcludedLibraryIds];
+        try
+        {
+            _libraries = await Api.SyncRemoteLibrariesAsync(remote.Id, Token);
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _error = Text.SyncRemoteLoadFailed;
+        }
+    }
+
+    private void SetKind(string kind)
+    {
+        _kind = kind;
+        _test = null;
+    }
+
+    private void Toggle(string id)
+    {
+        if (!_excluded.Remove(id))
+        {
+            _excluded.Add(id);
+        }
+    }
+
+    private async Task TestAsync()
+    {
+        _testing = true;
+        _test = null;
+        await TryAsync(async () =>
+        {
+            _test = await Api.TestSyncRemoteAsync(new SyncRemoteTestDto(_kind, _url.Trim(), string.IsNullOrWhiteSpace(_key) ? null : _key.Trim(), Remote?.Id), Token);
+            if (_test.Ok)
+            {
+                _libraries = [.. _test.Libraries];
+            }
+        });
+        _testing = false;
+    }
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        _busy = true;
+        var body = new SyncRemoteRequestDto(_name.Trim(), _kind, _url.Trim(), string.IsNullOrWhiteSpace(_key) ? null : _key.Trim(), _libraryId, _schedule,
+            _excluded.Where(id => _libraries.Count == 0 || _libraries.Any(l => l.Id == id)).ToList());
+        var ok = Remote is null
+            ? await TryAsync(() => Api.CreateSyncRemoteAsync(body), Text.SyncSaved)
+            : await TryAsync(() => Api.UpdateSyncRemoteAsync(Remote.Id, body), Text.SyncSaved);
+        _busy = false;
+        if (ok)
+        {
+            await OnSaved.InvokeAsync();
+            await OnClose.InvokeAsync();
+        }
+    }
+}

@@ -488,6 +488,61 @@ public sealed class ApiClient(HttpClient http)
         return (await response.Content.ReadFromJsonAsync(Sw.ConversionStatusDto, ct))!;
     }
 
+    // ----- syncing from other servers (admins) -----
+
+    public Task<List<StripWolf.Server.Contracts.StripWolf.SyncRemoteDto>> SyncRemotesAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/remotes", Sw.ListSyncRemoteDto, ct);
+
+    public Task<StripWolf.Server.Contracts.StripWolf.SyncRemoteDto?> SyncRemoteAsync(string id, CancellationToken ct = default) =>
+        GetOrNullAsync($"api/stripwolf/v1/remotes/{Esc(id)}", Sw.SyncRemoteDto, ct);
+
+    public Task<StripWolf.Server.Contracts.StripWolf.SyncRemoteDto> CreateSyncRemoteAsync(StripWolf.Server.Contracts.StripWolf.SyncRemoteRequestDto body) =>
+        SendAsync(HttpMethod.Post, "api/stripwolf/v1/remotes", body, Sw.SyncRemoteRequestDto, Sw.SyncRemoteDto);
+
+    public Task<StripWolf.Server.Contracts.StripWolf.SyncRemoteDto> UpdateSyncRemoteAsync(string id, StripWolf.Server.Contracts.StripWolf.SyncRemoteRequestDto body) =>
+        SendAsync(HttpMethod.Patch, $"api/stripwolf/v1/remotes/{Esc(id)}", body, Sw.SyncRemoteRequestDto, Sw.SyncRemoteDto);
+
+    public Task DeleteSyncRemoteAsync(string id) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/remotes/{Esc(id)}");
+
+    public Task<StripWolf.Server.Contracts.StripWolf.SyncRemoteTestResultDto> TestSyncRemoteAsync(StripWolf.Server.Contracts.StripWolf.SyncRemoteTestDto body, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, "api/stripwolf/v1/remotes/test", body, Sw.SyncRemoteTestDto, Sw.SyncRemoteTestResultDto, ct);
+
+    public Task<List<StripWolf.Server.Contracts.StripWolf.RemoteLibraryDto>> SyncRemoteLibrariesAsync(string id, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/remotes/{Esc(id)}/libraries", Sw.ListRemoteLibraryDto, ct);
+
+    public Task<StripWolf.Server.Contracts.StripWolf.RemoteSeriesPageDto> SyncRemoteSeriesAsync(string id, string? search, string? cursor, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/remotes/{Esc(id)}/series?search={Esc(search ?? "")}" + (cursor is null ? "" : "&cursor=" + Esc(cursor)), Sw.RemoteSeriesPageDto, ct);
+
+    public Task<List<StripWolf.Server.Contracts.StripWolf.SyncExclusionDto>> SyncExclusionsAsync(string id, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/remotes/{Esc(id)}/exclusions", Sw.ListSyncExclusionDto, ct);
+
+    public Task<List<StripWolf.Server.Contracts.StripWolf.SyncExclusionDto>> ExcludeSyncSeriesAsync(string id, IReadOnlyList<StripWolf.Server.Contracts.StripWolf.SyncExclusionDto> series) =>
+        SendAsync(HttpMethod.Post, $"api/stripwolf/v1/remotes/{Esc(id)}/exclusions", new StripWolf.Server.Contracts.StripWolf.SyncExclusionsRequestDto(series),
+            Sw.SyncExclusionsRequestDto, Sw.ListSyncExclusionDto);
+
+    public Task<List<StripWolf.Server.Contracts.StripWolf.SyncExclusionDto>> IncludeSyncSeriesAsync(string id, IReadOnlyList<StripWolf.Server.Contracts.StripWolf.SyncExclusionDto> series) =>
+        SendAsync(HttpMethod.Post, $"api/stripwolf/v1/remotes/{Esc(id)}/exclusions/delete", new StripWolf.Server.Contracts.StripWolf.SyncExclusionsRequestDto(series),
+            Sw.SyncExclusionsRequestDto, Sw.ListSyncExclusionDto);
+
+    public Task<StripWolf.Server.Contracts.StripWolf.SyncRunDto> StartSyncAsync(string id, bool dryRun) =>
+        SendAsync(HttpMethod.Post, $"api/stripwolf/v1/remotes/{Esc(id)}/run", new StripWolf.Server.Contracts.StripWolf.SyncRunRequestDto(dryRun),
+            Sw.SyncRunRequestDto, Sw.SyncRunDto);
+
+    public Task CancelSyncAsync(string id) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/remotes/{Esc(id)}/cancel");
+
+    public Task<StripWolf.Server.Contracts.StripWolf.SyncRunPageDto> SyncRunsAsync(string? remoteId, long? before, CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/remotes/runs?size=20" + (remoteId is null ? "" : "&remoteId=" + Esc(remoteId))
+            + (before is { } b ? "&before=" + b.ToString(System.Globalization.CultureInfo.InvariantCulture) : ""), Sw.SyncRunPageDto, ct);
+
+    public Task<StripWolf.Server.Contracts.StripWolf.SyncRunDetailDto?> SyncRunAsync(long id, CancellationToken ct = default) =>
+        GetOrNullAsync($"api/stripwolf/v1/remotes/runs/{id.ToString(System.Globalization.CultureInfo.InvariantCulture)}", Sw.SyncRunDetailDto, ct);
+
+    public Task<StripWolf.Server.Contracts.StripWolf.SyncSettingsDto> SyncSettingsAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/remotes/settings", Sw.SyncSettingsDto, ct);
+
+    public Task<StripWolf.Server.Contracts.StripWolf.SyncSettingsDto> SaveSyncSettingsAsync(StripWolf.Server.Contracts.StripWolf.SyncSettingsDto body) =>
+        SendAsync(HttpMethod.Put, "api/stripwolf/v1/remotes/settings", body, Sw.SyncSettingsDto, Sw.SyncSettingsDto);
+
     /// <summary>"Treat as a comic anyway"</summary>
     public Task IncludeFileAsync(string bookId) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/ignored/{Esc(bookId)}/include");
 

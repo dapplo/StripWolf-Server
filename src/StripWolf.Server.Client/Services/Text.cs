@@ -1,5 +1,6 @@
 using System.Globalization;
 using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Contracts.StripWolf;
 
 namespace StripWolf.Server.Client.Services;
 
@@ -391,6 +392,8 @@ public static class Text
     public const string RoleUpload = "Upload comics";
     public const string RoleBookReplace = "Replace books";
     public const string RoleBookReplaceHint = "Upload a file that takes the place of an existing book. The original is never changed or deleted, only hidden. Needs Upload comics.";
+    public const string RoleServerSync = "Sync to other servers";
+    public const string RoleServerSyncHint = "Another StripWolf Server may copy book files from the libraries this user can see, with this user's API key, but only from libraries shared on the Sync page.";
 
     /// <summary>The display name of a Komga role; unknown roles are shown as sent.</summary>
     public static string RoleName(string role) => role switch
@@ -402,6 +405,7 @@ public static class Text
         UserRoles.KoreaderSync => RoleKoreaderSync,
         UserRoles.Upload => RoleUpload,
         UserRoles.BookReplace => RoleBookReplace,
+        UserRoles.ServerSync => RoleServerSync,
         _ => role,
     };
     public const string LibraryAccess = "Library access";
@@ -1237,4 +1241,131 @@ public static class Text
         "release" => SortReleaseDate,
         _ => key,
     };
+
+    // syncing from other servers (Pages/Admin/Sync*.razor)
+    public const string Sync = "Sync";
+    public const string SyncTitle = "Sync from other servers";
+    public const string SyncIntro = "Copy the comics another Komga or StripWolf Server has and this one lacks. Everything is synced by default, new series too; exclude only what you don't want. Books this server already has (the same file, the same ISBN, or copied before) are never copied again.";
+    public const string SyncAddServer = "Add server";
+    public const string SyncNoRemotes = "No server added yet.";
+    public const string SyncRemoteName = "Name";
+    public const string SyncRemoteNameHint = "For you, e.g. \"Tom's comics\".";
+    public const string SyncKind = "Server type";
+    public const string SyncKindKomga = "Komga";
+    public const string SyncKindStripWolf = "StripWolf Server";
+    public const string SyncKindKomgaHint = "The API key's user needs the \"File download\" role on the Komga server.";
+    public const string SyncKindStripWolfHint = "The API key's user needs the \"Sync to other servers\" role there, and its admin shares the libraries on their Sync page.";
+    public static string SyncKindName(string kind) => kind == RemoteKinds.Komga ? SyncKindKomga : SyncKindStripWolf;
+    public const string SyncUrl = "Address";
+    public const string SyncUrlHint = "The address you open the server with, e.g. https://comics.example.org";
+    public const string SyncApiKey = "API key";
+    public const string SyncApiKeyHint = "An API key of a user on that server (created on its Account page).";
+    public static string SyncApiKeyKeep(string hint) => hint.Length > 0 ? $"Leave empty to keep the stored key (…{hint})." : "Leave empty to keep the stored key.";
+    public const string SyncTargetLibrary = "Copy into library";
+    public const string SyncTargetLibraryHint = "Copied comics go into this library's write folder; a series with the same folder name joins the existing series.";
+    public const string SyncNoTargetLibrary = "No library can take copies yet: give a library a write folder on Manage libraries first.";
+    public const string SyncSchedule = "Sync automatically";
+    public static string SyncScheduleName(int hours) => hours switch
+    {
+        0 => "Never (only by hand)",
+        1 => "Every hour",
+        6 => "Every 6 hours",
+        12 => "Every 12 hours",
+        24 => "Every day",
+        168 => "Every week",
+        _ => $"Every {hours.ToString(CultureInfo.InvariantCulture)} hours",
+    };
+    public const string SyncTest = "Test connection";
+    public static string SyncTestOk(int libraries) => libraries == 1 ? "Connected: 1 library is offered." : $"Connected: {libraries.ToString(CultureInfo.InvariantCulture)} libraries are offered.";
+    public const string SyncTestOkNone = "Connected, but no library is offered: on a StripWolf Server its admin has to share libraries on the Sync page.";
+    public static string SyncError(string? code, string? message) => code switch
+    {
+        "UNREACHABLE" => "The server cannot be reached: check the address. " + message,
+        "UNAUTHORIZED" => "The server refused the API key.",
+        "FORBIDDEN" => "The API key's user lacks the permission (Komga: File download; StripWolf: Sync to other servers).",
+        "NOT_STRIPWOLF" => "This is not a StripWolf Server (or an older one without sync). Choose Komga if it is a Komga server.",
+        "IS_STRIPWOLF" => "This is a StripWolf Server: choose \"StripWolf Server\", so its sharing settings and permissions apply.",
+        _ => message ?? "The server answered something unexpected.",
+    };
+    public const string SyncNow = "Sync now";
+    public const string SyncCheckOnly = "Check only";
+    public const string SyncCheckOnlyHint = "Compare without copying: the report lists what a sync would copy.";
+    public const string SyncCancel = "Stop";
+    public static string SyncStarted(string name) => $"Sync of {name} started.";
+    public static string SyncCheckStarted(string name) => $"Checking {name}…";
+    public const string SyncStopped = "The sync stops after the current request.";
+    public const string SyncLastRun = "Last run";
+    public const string SyncNextRun = "Next run";
+    public const string SyncNever = "Not run yet";
+    public static string SyncRunState(string state) => state switch
+    {
+        SyncRunStates.Queued => "Waiting",
+        SyncRunStates.Running => "Running",
+        SyncRunStates.Done => "Done",
+        SyncRunStates.Partial => "Done with failures",
+        SyncRunStates.Failed => "Failed",
+        SyncRunStates.Cancelled => "Stopped",
+        _ => state,
+    };
+    public static string SyncRunSummary(SyncRunDto run) => run.DryRun
+        ? $"{Count(run.BooksMissing, "book")} ({Bytes(run.BytesMissing)}) to copy, {Count(run.BooksPresent, "book")} already here, {Count(run.BooksExcluded, "book")} excluded"
+        : $"{Count(run.BooksCopied, "book")} copied ({Bytes(run.BytesCopied)})" + (run.BooksFailed > 0 ? $", {run.BooksFailed.ToString(CultureInfo.InvariantCulture)} failed" : "")
+          + $", {Count(run.BooksPresent, "book")} already here" + (run.BooksExcluded > 0 ? $", {Count(run.BooksExcluded, "book")} excluded" : "");
+    public static string SyncRunProgress(SyncRunDto run) => run.State == SyncRunStates.Queued
+        ? "Waiting for another sync to end"
+        : run.BooksMissing == 0 && run.Current is null
+            ? $"Comparing: {Count(run.BooksSeen, "book")} seen"
+            : $"{run.BooksCopied.ToString(CultureInfo.InvariantCulture)} of {Count(run.BooksMissing, "book")} copied ({Bytes(run.BytesCopied)} of {Bytes(run.BytesMissing)})";
+    private static string Count(int n, string noun) => n == 1 ? $"1 {noun}" : $"{n.ToString(CultureInfo.InvariantCulture)} {noun}s";
+    public const string SyncCheckRun = "Check";
+    public const string SyncTriggerScheduled = "scheduled";
+    public const string SyncTriggerManual = "by hand";
+    public const string SyncReports = "Reports";
+    public const string SyncReportsHint = "Every sync and check: how long it took and what it copied (the latest 500).";
+    public const string SyncNoReports = "No sync has run yet.";
+    public const string SyncStartedAt = "Started";
+    public const string SyncServer = "Server";
+    public const string SyncResult = "Result";
+    public const string SyncTook = "Took";
+    public const string SyncSettings = "Settings";
+    public const string SyncDownloadLimit = "Download speed limit (KB/s)";
+    public const string SyncDownloadLimitHint = "How fast syncs of this server may download, all together. 0: no limit. Keeps a sync from filling your internet connection.";
+    public const string SyncUploadLimit = "Upload speed limit (KB/s)";
+    public const string SyncUploadLimitHint = "How fast other servers may copy from this one, all together. 0: no limit.";
+    public const string SyncShared = "Libraries other servers may copy from";
+    public const string SyncSharedHint = "Another StripWolf Server copies with the API key of a user who has the role \"Sync to other servers\", and only from these libraries, as far as that user can see them. None by default.";
+    public const string SyncSettingsSaved = "Sync settings saved.";
+    public const string SyncWhat = "What to sync";
+    public const string SyncLibrariesHint = "Unchecked libraries are skipped. Libraries the server adds later are synced too.";
+    public const string SyncSeriesExclusions = "Excluded series";
+    public const string SyncSeriesExclusionsHint = "Find series you don't want and exclude them; the choice is remembered for every future sync.";
+    public const string SyncNoExclusions = "Nothing is excluded: every series is synced.";
+    public const string SyncFindSeries = "Find a series on the server";
+    public const string SyncExclude = "Exclude";
+    public const string SyncInclude = "Include again";
+    public const string SyncExcluded = "excluded";
+    public const string SyncRemoteLoadFailed = "The server's libraries could not be read.";
+    public const string SyncBack = "Back to Sync";
+    public const string SyncRunTitle = "Sync report";
+    public const string SyncRunBooks = "Books";
+    public const string SyncRunBooksHint = "Copied and failed books (for a check: the books a sync would copy).";
+    public const string SyncRunNoBooks = "No book was copied.";
+    public static string SyncBookResult(string result) => result switch
+    {
+        SyncBookResults.Copied => "Copied",
+        SyncBookResults.Missing => "To copy",
+        SyncBookResults.Failed => "Failed",
+        _ => result,
+    };
+    public const string SyncSeen = "Offered";
+    public const string SyncPresent = "Already here";
+    public const string SyncExcludedCount = "Excluded";
+    public const string SyncMissing = "Missing";
+    public const string SyncCopied = "Copied";
+    public const string SyncFailed = "Failed";
+    public const string SyncRemoteDeleted = "Server removed.";
+    public const string SyncSaved = "Server saved.";
+    public const string SyncDeleteRemote = "Remove this server? Copied comics stay, the reports too.";
+    public static string SyncDownloading(string name, long bytes, long size) => $"{name}: {Bytes(bytes)} of {Bytes(size)}";
+    public static string SyncExclusionCount(int n) => n == 0 ? "everything" : n == 1 ? "all but 1 series" : $"all but {n.ToString(CultureInfo.InvariantCulture)} series";
 }

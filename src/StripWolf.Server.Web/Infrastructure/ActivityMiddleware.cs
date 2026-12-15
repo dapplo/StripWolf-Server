@@ -39,7 +39,8 @@ public sealed class ActivityMiddleware(RequestDelegate next, ServerActivity acti
     /// <summary>
     /// The reads that only watch background work and are polled while it runs, by any client and with or without
     /// <c>X-StripWolf-Refresh</c>: scan and task progress (<c>tasks/progress</c>), the library card totals (<c>libraries/stats</c>), the
-    /// conversion overview and a book's conversion state, and a pairing's state
+    /// conversion overview and a book's conversion state, a pairing's state, the sync pages (<c>remotes</c>) and other servers' syncs
+    /// (<c>sync-source</c>)
     /// </summary>
     public static bool IsMonitoring(PathString path)
     {
@@ -55,6 +56,10 @@ public sealed class ActivityMiddleware(RequestDelegate next, ServerActivity acti
             ["conversions"] => true,
             ["books", _, "conversion"] => true,
             ["pairing", _] => true,
+            // syncs: the admin pages poll a running sync; another server copying books (the sync source API) is a machine, not a
+            // reader, and its hours of downloads must not keep scans slowed down
+            ["remotes", ..] => true,
+            ["sync-source", ..] => true,
             _ => false,
         };
     }

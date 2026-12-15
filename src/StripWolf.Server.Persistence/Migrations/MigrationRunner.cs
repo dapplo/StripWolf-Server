@@ -46,6 +46,7 @@ internal static class MigrationRunner
         session.Exec(M0001Initial.PendingTaskSql);
         session.Exec(M0001Initial.DuplicateChoiceSql);
         session.Exec(M0001Initial.BookOcrSql);
+        session.Exec(M0001Initial.RemoteSyncSql);
         // book_gtin is made (and filled from older data) by PatchPreRelease
         M0001Initial.PatchPreRelease(session);
         return current;

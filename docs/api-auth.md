@@ -168,7 +168,7 @@ X-API-Key: 4f0c...
 ## Roles
 
 `UserDto.roles` holds Komga's roles (`ADMIN`, `FILE_DOWNLOAD`, `PAGE_STREAMING`, `KOBO_SYNC`, `KOREADER_SYNC`; `USER` is implicit
-and always reported) plus two of StripWolf's. Admins set them with `POST /api/stripwolf/v1/users` and `PATCH /api/stripwolf/v1/users/{id}` (`roles`,
+and always reported) plus three of StripWolf's. Admins set them with `POST /api/stripwolf/v1/users` and `PATCH /api/stripwolf/v1/users/{id}` (`roles`,
 case-insensitive; an unknown role is **400**). The Komga API (`/api/v2/users`) shows and sets only Komga's roles: a Komga `PATCH`
 that sends `roles` keeps the StripWolf roles the user already has. A user created without `roles` has none of them; the claimed first admin has all.
 
@@ -181,8 +181,9 @@ that sends `roles` keeps the StripWolf roles the user already has. A user create
 | `KOBO_SYNC`, `KOREADER_SYNC` | (Komga) stored and reported only; this server has no Kobo or KOReader sync | - |
 | `UPLOAD` | (StripWolf) uploads of new books into writable libraries; deleting one's own uploads | always allowed |
 | `BOOK_REPLACE` | (StripWolf) only together with `UPLOAD`: an upload that names a book it replaces (`replacesBookId`, any book the user can see, in any library: the upload becomes a new book and the original is only hidden, never changed or deleted; `docs/stripwolf-api.md`, "Replacing a file") | always allowed |
+| `SERVER_SYNC` | (StripWolf) another StripWolf Server may copy books from this one with the user's API key: `/api/stripwolf/v1/sync-source/...`, only the libraries an admin shared for syncing that the user may see (`docs/remote-sync.md`) | always allowed |
 
-Neither StripWolf role is granted by default, and `UPLOAD` does not imply `BOOK_REPLACE`. Roles are read with the user on every request, so a
+No StripWolf role is granted by default, and `UPLOAD` does not imply `BOOK_REPLACE`. Roles are read with the user on every request, so a
 role taken away counts at once (an upload session started with `BOOK_REPLACE` is refused at `complete` once the role is gone).
 
 ## Failures
@@ -191,7 +192,7 @@ role taken away counts at once (an upload session started with `BOOK_REPLACE` is
 |---|---|
 | No or wrong credentials | **401**, Komga error body `{"timestamp","status":401,"error":"Unauthorized","message","path"}`, `WWW-Authenticate: Basic realm="Realm"` unless the request has `X-Requested-With: XMLHttpRequest` |
 | Too many failed sign-ins from one address or for one account | **429** with `Retry-After: <seconds>`; while blocked, credentials are not even checked. 5 attempts are free, then the delay doubles (at most 15 minutes per address, 1 minute per account) |
-| Authenticated, but the role is missing (`ADMIN`, `FILE_DOWNLOAD` for `/file`, `PAGE_STREAMING` for pages, `UPLOAD` for uploads and file deletion, `UPLOAD` and `BOOK_REPLACE` for an upload that replaces a book) | **403** |
+| Authenticated, but the role is missing (`ADMIN`, `FILE_DOWNLOAD` for `/file`, `PAGE_STREAMING` for pages, `UPLOAD` for uploads and file deletion, `UPLOAD` and `BOOK_REPLACE` for an upload that replaces a book, `SERVER_SYNC` for `sync-source`) | **403** |
 | Cookie request with an unsafe method and no `X-Requested-With` | **403** |
 | An item in a library the user may not see | **404**, exactly like a missing one |
 | Any unknown `/api/...` path | **401** when anonymous, **404** JSON when authenticated |

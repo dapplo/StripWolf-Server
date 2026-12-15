@@ -19,6 +19,7 @@ Dependencies point inwards only; `tests/StripWolf.Server.Tests/ArchitectureTests
 | `StripWolf.Server.Imaging` | Driven adapter: image decoding, conversion and thumbnails (ImageSharp), the back-cover barcode reader (ZXing.Net) | Application, Domain |
 | `StripWolf.Server.Ocr` | Driven adapter: the ONNX Runtime text recognition (RapidOCR models), `docs/ocr.md` | Application, Domain |
 | `StripWolf.Server.Catalogues` | Driven adapter: the HTTP clients and parsers of the online ISBN catalogues, `docs/isbn-lookup.md` | Application, Domain |
+| `StripWolf.Server.Remotes` | Driven adapter: the HTTP client of remote Komga and StripWolf Servers for the remote sync (`RemoteServerClient`, no redirects, bounded answers), `docs/remote-sync.md` | Application, Domain |
 | `StripWolf.Server.Web` | HTTP plumbing both APIs share: the authentication handler and policies, the Komga/Spring error body (`Infrastructure/ApiErrors.cs`), security, cache and activity middleware, `PageService` (page and file responses), the multipart upload body, the event hub behind the server-sent events (`Events/`), the search request parser, request helpers | Application, Domain |
 | `StripWolf.Server.KomgaApi` | Driving adapter: the Komga API (`/api/v1`, `/api/v2`, `/sse/v1/events`, `/api/logout`), strictly Komga's endpoints and fields (`docs/komga-compatibility.md`). Its own Komga DTOs (`Dtos/`) and JSON context (`Json/`), mapped from the domain by `Endpoints/KomgaMapper.cs` (Riok.Mapperly, source-generated) | Web, Application, Domain (not Contracts) |
 | `StripWolf.Server.StripWolfApi` | Driving adapter: the StripWolf API, every route under `/api/stripwolf/v1` (`docs/stripwolf-api.md`): all of Komga's endpoints again plus the StripWolf extras. DTOs from Contracts, mapped by `ContractMapper.cs` (Mapperly) | Web, Contracts, Application, Domain |
@@ -37,7 +38,7 @@ The use cases reach everything outside through interfaces declared in `StripWolf
 
 | Port | Purpose | Implemented in |
 |---|---|---|
-| `I*Repository` (`Persistence/`: `ILibraryRepository`, `ISeriesRepository`, `IBookRepository`, `IReadProgressRepository`, `IUserRepository`, `IThumbnailRepository`, `ISyncRepository`, `IUploadRepository`, `IConversionRepository`, `IBarcodeRepository`, `IOcrRepository`, `IIsbnLookupRepository`, `IDuplicateRepository`, `IPairingRepository`, `IChangeFeedRepository`, ...) | storage | Persistence (`Repositories/`) |
+| `I*Repository` (`Persistence/`: `ILibraryRepository`, `ISeriesRepository`, `IBookRepository`, `IReadProgressRepository`, `IUserRepository`, `IThumbnailRepository`, `ISyncRepository`, `IUploadRepository`, `IConversionRepository`, `IBarcodeRepository`, `IOcrRepository`, `IIsbnLookupRepository`, `IDuplicateRepository`, `IPairingRepository`, `IChangeFeedRepository`, `IRemoteSyncRepository`, `ISyncSourceRepository`, ...) | storage | Persistence (`Repositories/`) |
 | `IDatabaseMaintenance` | shrink memory, checkpoints, compaction (giving free pages back to the disk), sizes | Persistence (`Database`) |
 | `IComicFiles` (with `IBookArchive`) | open, analyze, hash, repack and write comic files, walk library folders | Files (`ComicFiles`) |
 | `IPdfRenderer` | PDF page count, page sizes, rendering | Files (`Pdf/PdfService.cs`, PDFium) |
@@ -45,6 +46,7 @@ The use cases reach everything outside through interfaces declared in `StripWolf
 | `IBarcodeReader` | EAN-13 on a back cover | Imaging (`BarcodeReader`, `BackCoverBarcode.cs`, ZXing.Net) |
 | `ITextRecognition`, `ITextReader` | text lines of a page image | Ocr (`OcrEngine`, `PageTextReader`, ONNX Runtime) |
 | `IBookCatalogues` | book records by ISBN from online catalogues | Catalogues (`CatalogueClient`) |
+| `IRemoteServers` | libraries, series, books and files of a remote Komga or StripWolf Server | Remotes (`RemoteServerClient`) |
 | `IUploadBody` | the body of an upload request | Web (`Uploads/MultipartUpload.cs`, `HttpUploadBody`) |
 
 Web declares one port of its own, `IStripWolfEventFormat` (the StripWolf-only server-sent events), which the StripWolf API
@@ -408,7 +410,7 @@ A scan or conversion must not make reading slow, also on a NAS with one or two c
   takes a turn per book). Writes (read progress, starting a scan, creating a library) are activity but not interactive: nobody
   waits for something to show, and a scan started by a request does not begin slowed down. Neither are the monitoring reads that
   pages poll while background work runs (`ActivityMiddleware.IsMonitoring`: `tasks/progress`, `libraries/stats`, `conversions`, a
-  book's `conversion`, a pairing's state), so watching a scan never slows it down. One worker always continues, so a client
+  book's `conversion`, a pairing's state, the remote sync pages under `remotes/` and the other servers' reads of `sync-source/`), so watching a scan never slows it down. One worker always continues, so a client
   that polls without pause keeps a scan at one worker (a reader reading without pause made a scan with conversions on four cores
   take 2.6 times as long, see `docs/benchmarks.md`) but never stops it; `InteractiveQuietMilliseconds: 0` turns this part off.
   The same counter feeds the idle trimmer (see "Memory").

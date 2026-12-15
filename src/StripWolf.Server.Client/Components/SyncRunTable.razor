@@ -1,0 +1,48 @@
+@using StripWolf.Server.Contracts.StripWolf
+
+@if (Runs.Count == 0)
+{
+    <p class="muted">@Text.SyncNoReports</p>
+}
+else
+{
+    <div class="table-wrap">
+        <table class="table" data-testid="sync-runs">
+            <thead>
+                <tr>
+                    <th scope="col">@Text.SyncStartedAt</th>
+                    @if (ShowRemote) { <th scope="col">@Text.SyncServer</th> }
+                    <th scope="col">@Text.SyncResult</th>
+                    <th scope="col">@Text.SyncTook</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var run in Runs)
+                {
+                    <tr @key="run.Id" data-testid="sync-run">
+                        <td class="small"><a href="@($"admin/sync/runs/{run.Id}")">@Text.DateAndTime(run.StartedDate ?? run.QueuedDate)</a><div class="muted">@(run.Trigger == SyncTriggers.Scheduled ? Text.SyncTriggerScheduled : Text.SyncTriggerManual)</div></td>
+                        @if (ShowRemote) { <td class="small">@run.RemoteName</td> }
+                        <td class="small">
+                            <span class="chip @StateClass(run.State)">@(run.DryRun ? Text.SyncCheckRun + ": " : "")@Text.SyncRunState(run.State)</span>
+                            <div>@Text.SyncRunSummary(run)</div>
+                            @if (run.Error is { } error) { <div class="form-error">@error</div> }
+                        </td>
+                        <td class="small">@Text.Duration(run.Seconds)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<SyncRunDto> Runs { get; set; } = [];
+    [Parameter] public bool ShowRemote { get; set; }
+
+    private static string StateClass(string state) => state switch
+    {
+        SyncRunStates.Done => "ok",
+        SyncRunStates.Failed or SyncRunStates.Partial => "warn",
+        _ => "",
+    };
+}

@@ -507,6 +507,7 @@ set `StripWolf__AdminEmail` and `StripWolf__AdminPassword` to create it at start
 | Page streaming (`PAGE_STREAMING`) | Read pages (browser reader, StripWolf, Komga clients) |
 | Upload comics (`UPLOAD`) | Upload books into writable libraries; delete one's own uploads |
 | Replace books (`BOOK_REPLACE`) | With "Upload comics": replace a book with another file (the original is hidden, not changed) |
+| Sync to other servers (`SERVER_SYNC`) | Another StripWolf Server may copy books from the libraries shared for syncing with this user's API key |
 
 The first admin gets every right. A new user gets none of them by default. As in Komga, "Administrator" does not include
 "Download files" or "Page streaming": an admin who should read or download needs those too. Komga's `KOBO_SYNC` and `KOREADER_SYNC` roles can be
@@ -533,6 +534,18 @@ works once and for 5 minutes (`PairingMinutes`). The page warns when the address
 ![The Connect the StripWolf app panel with the server address, a device name, a QR code and the short code](images/pairing.png)
 *Pairing the app. The warnings appear because this example uses http://127.0.0.1.*
 
+## Syncing from other servers
+
+Admin page **Sync**: copy the comics you do not have yet from a friend's Komga or StripWolf Server into one of your libraries (its
+write folder). Add the remote with its kind, address and an API key of an account there (Komga: with "Download files"; StripWolf
+Server: with "Sync to other servers" and the libraries shared), pick the library the books go to and a schedule (daily by default).
+Everything is synced by default: untick remote libraries you do not want, and exclude single series on the remote's page; the choices
+are remembered. A book counts as present when the file hash, the ISBN or the file name and size match a book here, or when it was
+copied before (deleting a copy does not bring it back). "Check only" lists what would be copied, "Sync now" copies, and every run
+leaves a report (duration, books and bytes copied, failures). Speed limits for downloads and for what this server sends to other
+servers keep a sync in the background. A StripWolf Server is only synced through its own sync API, never through its Komga API, so
+its sharing rules always apply. Details: [remote-sync.md](remote-sync.md).
+
 ## For API clients
 
 The **Komga API** (`/api/v1/...`, `/api/v2/...`) is strictly Komga: Komga's field names, paging and sorting, search conditions
@@ -545,7 +558,7 @@ should use): every Komga endpoint again, with the StripWolf additions (ComicInfo
 flags, writable libraries, the extra roles and book search conditions), plus endpoints for fewer round trips: a capabilities
 document, an incremental `sync` (all changes since a cursor), a whole library's series in one response, many covers in one
 request, batched read progress, resumable uploads, CBZ downloads and conversions, pairing, and the admin views for conversions and
-ignored files. Wire formats and examples: [stripwolf-api.md](stripwolf-api.md).
+ignored files, and the remote sync. Wire formats and examples: [stripwolf-api.md](stripwolf-api.md).
 
 **Server-sent events** (`GET /api/stripwolf/v1/events`, and Komga's `GET /sse/v1/events` without the StripWolf events) tell
 clients what changed, with Komga's event names and payloads, filtered by what each user may see:

@@ -78,7 +78,7 @@ Behaviour that differs from Komga although the Komga API sends no field Komga do
 - Books superseded by an uploaded replacement (`docs/stripwolf-api.md`, "Replacing a file") are always hidden from book lists,
   search, on-deck, siblings and the series' `booksCount`; `GET /api/v1/books/{id}` still answers for them. Listing them
   (`superseded=true`) is a StripWolf API feature.
-- The StripWolf roles `UPLOAD` and `BOOK_REPLACE` are not shown in `UserDto.roles` and cannot be set through the Komga API; a
+- The StripWolf roles `UPLOAD`, `BOOK_REPLACE` and `SERVER_SYNC` are not shown in `UserDto.roles` and cannot be set through the Komga API; a
   `PATCH /api/v2/users/{id}` that sends `roles` keeps the StripWolf roles the user already has.
 - Komga's `DELETE /api/v1/books/{id}/file` stays unimplemented; deleting a file is `DELETE /api/stripwolf/v1/books/{id}`.
 

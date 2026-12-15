@@ -1,0 +1,164 @@
+@page "/admin/sync/{Id}"
+@inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
+
+<PageTitle>@(_remote?.Name ?? Text.Sync) · @Text.AppName</PageTitle>
+
+<AdminOnly>
+    <p><a href="admin/sync"><Icon Name="back" /> @Text.SyncBack</a></p>
+    @if (_remote is null)
+    {
+        <div class="spinner"></div>
+    }
+    else
+    {
+        <div class="page-head">
+            <h1 tabindex="-1">@_remote.Name</h1>
+            <button type="button" class="btn primary" @onclick="() => StartAsync(false)"><Icon Name="refresh" /> @Text.SyncNow</button>
+            <button type="button" class="btn" title="@Text.SyncCheckOnlyHint" @onclick="() => StartAsync(true)"><Icon Name="search" /> @Text.SyncCheckOnly</button>
+        </div>
+        <p class="muted">@Text.SyncKindName(_remote.Kind) · @_remote.Url · @Text.SyncTargetLibrary: @Session.LibraryName(_remote.LibraryId) · @Text.SyncScheduleName(_remote.ScheduleHours)</p>
+
+        <section class="panel" data-testid="sync-exclusions">
+            <h2>@Text.SyncSeriesExclusions</h2>
+            <p class="muted small">@Text.SyncSeriesExclusionsHint</p>
+            @if (_exclusions.Count == 0)
+            {
+                <p class="muted">@Text.SyncNoExclusions</p>
+            }
+            else
+            {
+                <ul class="sync-series">
+                    @foreach (var exclusion in _exclusions)
+                    {
+                        <li @key="exclusion.SeriesId" class="excluded">
+                            <span class="grow">@exclusion.Title</span>
+                            <button type="button" class="btn small" @onclick="() => IncludeAsync(exclusion.SeriesId)">@Text.SyncInclude</button>
+                        </li>
+                    }
+                </ul>
+            }
+
+            <form class="field" @onsubmit="() => SearchAsync(null)" @onsubmit:preventDefault>
+                <label for="sync-search">@Text.SyncFindSeries</label>
+                <input id="sync-search" type="search" @bind="_search" @bind:event="oninput" @bind:after="DebouncedSearchAsync" data-testid="sync-series-search" />
+            </form>
+            @if (_seriesError is { } error)
+            {
+                <p class="form-error">@error</p>
+            }
+            <ul class="sync-series" data-testid="sync-series">
+                @foreach (var series in _series)
+                {
+                    <li @key="series.Id" class="@(IsExcluded(series.Id) ? "excluded" : "")">
+                        <span class="grow">@series.Title <span class="muted small">· @Text.BooksCount(series.Books)@(LibraryName(series.LibraryId) is { Length: > 0 } library ? " · " + library : "")</span></span>
+                        @if (IsExcluded(series.Id))
+                        {
+                            <button type="button" class="btn small" @onclick="() => IncludeAsync(series.Id)">@Text.SyncInclude</button>
+                        }
+                        else
+                        {
+                            <button type="button" class="btn small" data-testid="sync-exclude" @onclick="() => ExcludeAsync(series)">@Text.SyncExclude</button>
+                        }
+                    </li>
+                }
+            </ul>
+            @if (_next is { } next)
+            {
+                <button type="button" class="btn small" @onclick="() => SearchAsync(next)">@Text.LoadMore</button>
+            }
+        </section>
+
+        <section class="panel">
+            <h2 title="@Text.SyncReportsHint">@Text.SyncReports</h2>
+            <SyncRunTable Runs="_runs" />
+        </section>
+    }
+</AdminOnly>
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+
+    private SyncRemoteDto? _remote;
+    private List<SyncExclusionDto> _exclusions = [];
+    private readonly List<RemoteSeriesDto> _series = [];
+    private List<RemoteLibraryDto> _libraries = [];
+    private List<SyncRunDto> _runs = [];
+    private string _search = "";
+    private string? _next, _seriesError;
+    private CancellationTokenSource? _typing;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Session.IsAdmin)
+        {
+            return;
+        }
+        await TryAsync(async () =>
+        {
+            _remote = await Api.SyncRemoteAsync(Id, Token);
+            _exclusions = await Api.SyncExclusionsAsync(Id, Token);
+            _runs = [.. (await Api.SyncRunsAsync(Id, null, Token)).Content];
+        });
+        try
+        {
+            _libraries = await Api.SyncRemoteLibrariesAsync(Id, Token);
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _seriesError = e.Message;
+        }
+        await SearchAsync(null);
+    }
+
+    private string LibraryName(string id) => _libraries.Count > 1 ? _libraries.FirstOrDefault(l => l.Id == id)?.Name ?? "" : "";
+
+    private bool IsExcluded(string seriesId) => _exclusions.Any(e => e.SeriesId == seriesId);
+
+    private async Task DebouncedSearchAsync()
+    {
+        _typing?.Cancel();
+        _typing = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(300, _typing.Token);
+            await SearchAsync(null);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private async Task SearchAsync(string? cursor)
+    {
+        try
+        {
+            var page = await Api.SyncRemoteSeriesAsync(Id, _search.Trim(), cursor, Token);
+            if (cursor is null)
+            {
+                _series.Clear();
+            }
+            _series.AddRange(page.Content);
+            _next = page.Next;
+            _seriesError = null;
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _seriesError = e.Message;
+        }
+    }
+
+    private async Task ExcludeAsync(RemoteSeriesDto series) =>
+        await TryAsync(async () => _exclusions = await Api.ExcludeSyncSeriesAsync(Id, [new SyncExclusionDto(series.Id, series.Title, series.LibraryId, default)]));
+
+    private async Task IncludeAsync(string seriesId) =>
+        await TryAsync(async () => _exclusions = await Api.IncludeSyncSeriesAsync(Id, [new SyncExclusionDto(seriesId, "", "", default)]));
+
+    private async Task StartAsync(bool dryRun)
+    {
+        if (_remote is { } remote && await TryAsync(() => Api.StartSyncAsync(remote.Id, dryRun), dryRun ? Text.SyncCheckStarted(remote.Name) : Text.SyncStarted(remote.Name)))
+        {
+            Nav.NavigateTo("admin/sync");
+        }
+    }
+}

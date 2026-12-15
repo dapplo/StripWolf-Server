@@ -304,7 +304,10 @@ public sealed class LibraryRepository(Database database) : ILibraryRepository
         var p = new SqlParams();
         var user = p.Add(userId);
         var listed = $"{AccessSql.Books(access, p)} AND {SupersedeSql.ListedFor(access, p)}";
-        var libraries = access.LibraryIds is { } ids ? AccessSql.Predicate(LibraryAccess.Only(ids), p, "b.library_id", "b.series_id", "sm") : "1";
+        // "+b.library_id": no index for the library filter. The sums read every book of the visible libraries anyway, and one pass over
+        // the books is faster than ix_book_library_size per library; without it the planner's choice flipped with unrelated schema
+        // changes (an extra table was enough)
+        var libraries = access.LibraryIds is { } ids ? AccessSql.Predicate(LibraryAccess.Only(ids), p, "+b.library_id", "b.series_id", "sm") : "1";
         // the visibility test runs once per book in the materialized rows (inlined, SQLite would repeat it in every sum)
         var command = session.NewCommand($"""
             WITH x AS MATERIALIZED (
