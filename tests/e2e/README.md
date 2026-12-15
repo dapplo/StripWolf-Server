@@ -30,8 +30,8 @@ with hyphens, the library card's "1 from ComicInfo, 2 from barcode, 1 without", 
 and the page are also shot at device scale 2), cover and page caching (after
 library, home and library again, and after leaving a reader page and coming back, no cover or page that was shown before reaches the
 server again, counted with the DevTools protocol), "Check again" on the ignored files list (a damaged CBZ in the library
-`/tmp/e2e-lib/repair`, repaired in place with the same size and modification time: a scan leaves it unreadable, "Check again"
-reads it and the row goes), with
+`/tmp/e2e-lib/repair`, repaired in place with the same size and modification time: a scan leaves it unreadable; "Check again" while the background work is paused shows "Queued" with the pause as the reason and keeps the button disabled, after resuming "Checked again …: still failing"; after the repair "Check again"
+reads it, the row goes and a note says it can be read now), with
 screenshots at 1280x800 and 390x844.
 
 Every step fails on a console error, a CSP violation, a failed request or an HTTP error that the step did not provoke on

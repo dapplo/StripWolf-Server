@@ -948,8 +948,16 @@
   <data name="UndoDecisionHint" xml:space="preserve"><value>Die Entscheidung für diese Datei vergessen: Der Server ordnet sie neu ein</value></data>
   <data name="CheckAgain" xml:space="preserve"><value>Erneut prüfen</value></data>
   <data name="CheckAgainHint" xml:space="preserve"><value>Diese Datei erneut lesen, z. B. nachdem du sie repariert oder ersetzt hast (ein Scan tut das nur, wenn sich Größe oder Datum geändert haben)</value></data>
-  <data name="Checking" xml:space="preserve"><value>Wird erkannt und eingeordnet…</value></data>
   <data name="CheckAgainToast_1" xml:space="preserve"><value>{0} wird erneut gelesen; die Liste aktualisiert sich, wenn es fertig ist.</value></data>
+  <data name="CheckState_QUEUED" xml:space="preserve"><value>In der Warteschlange</value></data>
+  <data name="CheckState_RUNNING" xml:space="preserve"><value>Wird jetzt geprüft…</value></data>
+  <data name="CheckState_PAUSED" xml:space="preserve"><value>In der Warteschlange</value></data>
+  <data name="CheckQueuedHint" xml:space="preserve"><value>wartet hinter anderer Hintergrundarbeit; diese Zeile aktualisiert sich, wenn es gelaufen ist</value></data>
+  <data name="CheckPausedHint" xml:space="preserve"><value>die Hintergrundarbeit ist pausiert; es läuft, sobald du sie fortsetzt</value></data>
+  <data name="CheckAlreadyQueued" xml:space="preserve"><value>Diese Datei wartet bereits darauf, erneut gelesen zu werden</value></data>
+  <data name="CheckedStillFailing_1" xml:space="preserve"><value>Erneut geprüft {0}: weiterhin fehlerhaft</value></data>
+  <data name="LastRead_1" xml:space="preserve"><value>Zuletzt gelesen {0}</value></data>
+  <data name="CheckFixedToast_1" xml:space="preserve"><value>{0} ist jetzt lesbar und wieder im Katalog.</value></data>
   <data name="Previous" xml:space="preserve"><value>Zurück</value></data>
   <data name="Next" xml:space="preserve"><value>Weiter</value></data>
   <data name="PageOf_1" xml:space="preserve"><value>Seite {0} von {1}</value></data>

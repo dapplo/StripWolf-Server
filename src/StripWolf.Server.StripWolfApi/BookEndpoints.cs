@@ -162,7 +162,12 @@ public static class BookEndpoints
         admin.MapPost("/{id}/analyze", async (string id, HttpContext context, IBookRepository books, TaskQueue queue) =>
         {
             var info = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
-            queue.Enqueue(new AnalyzeSeriesTask(info.LibraryId, info.SeriesId, info.Id));
+            // a second press while the book's analysis waits or runs (or is held by a pause) queues nothing: the one under way reads
+            // the file as it is now
+            if (!queue.IsRunning(AnalyzeSeriesTask.BookKey(info.Id)))
+            {
+                queue.Enqueue(new AnalyzeSeriesTask(info.LibraryId, info.SeriesId, info.Id));
+            }
             return Results.Accepted();
         }).RequireAuthorization(Policies.Admin);
 

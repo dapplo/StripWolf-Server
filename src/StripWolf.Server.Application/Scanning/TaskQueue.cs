@@ -59,7 +59,10 @@ public sealed record RefreshMetadataTask(string LibraryId) : ServerTask
 /// <summary>Re-analyze the books of one series, or one book (<see cref="BookId"/> set)</summary>
 public sealed record AnalyzeSeriesTask(string LibraryId, string SeriesId, string? BookId = null) : ServerTask
 {
-    public override string Key => BookId is null ? "analyze-series:" + SeriesId : "analyze-book:" + BookId;
+    public override string Key => BookId is null ? "analyze-series:" + SeriesId : BookKey(BookId);
+
+    /// <summary>The key of the task that analyzes one book</summary>
+    public static string BookKey(string bookId) => "analyze-book:" + bookId;
 }
 
 /// <summary>Re-read ComicInfo.xml of the books of one series, or of one book (<see cref="BookId"/> set)</summary>
@@ -377,6 +380,15 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
         lock (_lock)
         {
             return _queuedKeys.Contains(key);
+        }
+    }
+
+    /// <summary>A task with this key runs now</summary>
+    public bool IsRunning(string key)
+    {
+        lock (_lock)
+        {
+            return _runningTasks.Exists(task => task.Key == key);
         }
     }
 

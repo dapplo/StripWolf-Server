@@ -948,8 +948,16 @@
   <data name="UndoDecisionHint" xml:space="preserve"><value>De beslissing voor dit bestand vergeten: de server deelt het opnieuw in</value></data>
   <data name="CheckAgain" xml:space="preserve"><value>Opnieuw controleren</value></data>
   <data name="CheckAgainHint" xml:space="preserve"><value>Dit bestand opnieuw lezen, bijv. nadat je het gerepareerd of vervangen hebt (een scan doet dat alleen als grootte of datum veranderd is)</value></data>
-  <data name="Checking" xml:space="preserve"><value>Wordt herkend en ingedeeld…</value></data>
   <data name="CheckAgainToast_1" xml:space="preserve"><value>{0} wordt opnieuw gelezen; de lijst wordt bijgewerkt als het klaar is.</value></data>
+  <data name="CheckState_QUEUED" xml:space="preserve"><value>In de wachtrij</value></data>
+  <data name="CheckState_RUNNING" xml:space="preserve"><value>Wordt nu gecontroleerd…</value></data>
+  <data name="CheckState_PAUSED" xml:space="preserve"><value>In de wachtrij</value></data>
+  <data name="CheckQueuedHint" xml:space="preserve"><value>wacht achter ander achtergrondwerk; deze rij wordt bijgewerkt als het gedaan is</value></data>
+  <data name="CheckPausedHint" xml:space="preserve"><value>het achtergrondwerk is gepauzeerd; het loopt zodra je het hervat</value></data>
+  <data name="CheckAlreadyQueued" xml:space="preserve"><value>Dit bestand staat al in de wachtrij om opnieuw gelezen te worden</value></data>
+  <data name="CheckedStillFailing_1" xml:space="preserve"><value>Opnieuw gecontroleerd {0}: nog steeds mislukt</value></data>
+  <data name="LastRead_1" xml:space="preserve"><value>Laatst gelezen {0}</value></data>
+  <data name="CheckFixedToast_1" xml:space="preserve"><value>{0} is nu leesbaar en weer in de catalogus.</value></data>
   <data name="Previous" xml:space="preserve"><value>Vorige</value></data>
   <data name="Next" xml:space="preserve"><value>Volgende</value></data>
   <data name="PageOf_1" xml:space="preserve"><value>Pagina {0} van {1}</value></data>

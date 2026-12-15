@@ -2413,6 +2413,28 @@ step('check-again', async (state) => {
   const listed = async () => (await api(page, 'GET', `/api/stripwolf/v1/admin/ignored?library_id=${library}`)).json?.content ?? [];
   await waitFor(async () => (await listed()).some((f) => f.reason === 'UNREADABLE'), 'the damaged file on the ignored files list', 30000);
 
+  // "Check again" on the still damaged file while the background work is paused: the row says it is queued and why, and the
+  // button stays disabled; once resumed the check runs and the row says so with its time
+  await page.goto(`/admin/ignored?library=${library}`);
+  const row = page.getByTestId('ignored-table').locator('tr[data-path="Repair Me/Repair Me 01.cbz"]');
+  await row.getByText('Unreadable').waitFor();
+  await row.getByTestId('last-read').waitFor();
+  assert.equal((await api(page, 'POST', '/api/stripwolf/v1/admin/tasks/pause')).status, 204);
+  try {
+    await row.getByTestId('check-again').click();
+    await row.locator('[data-testid="check-state"][data-state="PAUSED"]').waitFor({ timeout: 10000 });
+    assert.ok(await row.getByTestId('check-again').isDisabled(), 'a queued check cannot be queued again');
+    await shot(page, 'ignored-check-queued');
+    const waiting = (await listed()).find((f) => f.path === 'Repair Me/Repair Me 01.cbz');
+    assert.equal(waiting.check, 'PAUSED');
+  } finally {
+    assert.equal((await api(page, 'POST', '/api/stripwolf/v1/admin/tasks/resume')).status, 204);
+  }
+  await row.locator('[data-testid="check-state"][data-state="STILL_FAILING"]').waitFor({ timeout: 20000 });
+  assert.match(await row.getByTestId('check-state').innerText(), /^Checked again \d{4}-\d\d-\d\d \d\d:\d\d: still failing$/);
+  assert.ok(!(await row.getByTestId('check-again').isDisabled()), 'the button is back once the check ran');
+  await shot(page, 'ignored-check-still-failing');
+
   // the repair keeps size and time: a scan leaves the file as it is
   fs.writeFileSync(file, good);
   fs.utimesSync(file, time, time);
@@ -2420,13 +2442,13 @@ step('check-again', async (state) => {
   await waitFor(async () => (await api(page, 'GET', '/api/stripwolf/v1/admin/tasks/progress')).json.tasksPending === 0, 'the scan of the repaired file', 30000);
   assert.equal((await listed())[0]?.reason, 'UNREADABLE', 'a scan does not read a file with the same size and time again');
 
-  // "Check again" reads it again: the row goes, and the book is readable
+  // "Check again" reads it again: the row goes with a note, and the book is readable
   await page.goto(`/admin/ignored?library=${library}`);
-  const row = page.getByTestId('ignored-table').locator('tr[data-path="Repair Me/Repair Me 01.cbz"]');
   await row.getByText('Unreadable').waitFor();
   await shot(page, 'ignored-check-again');
   await row.getByTestId('check-again').click();
   await row.waitFor({ state: 'detached', timeout: 20000 });
+  await page.getByText('Repair Me 01 can be read now and is back in the catalogue.').waitFor({ timeout: 10000 });
   await page.getByText('No ignored files').or(page.getByText('Nothing matches these filters.')).first().waitFor();
   const books = (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${library}&unpaged=true`)).json.content;
   assert.equal(books.length, 1);
