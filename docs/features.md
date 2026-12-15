@@ -739,6 +739,14 @@ and looking at it does not count as activity, so it neither slows a scan down no
 
 ![The Server page: version, uptime, runtime and processor use; memory in use (80.5 MB), after giving memory back, .NET heap and database cache; and the data folder with the database, covers, caches and free disk space](images/server-status.png)
 
+### Access attempts
+
+The admin page **Access attempts** shows who used the server without being signed in: one line per address with where it is (home
+network, Docker, Tailscale, internet), how often and in what rhythm it came, its User-Agent, failed sign-ins with the account name tried,
+whether sign-ins from it are blocked right now, and the paths it asked for (`/wp-login.php`, `/.env`, ...). Addresses that also signed in
+are marked and can be hidden. One row per address and day keeps the database small; rows go after 30 days. It can be turned off on the
+Settings page (docs/access-log.md).
+
 ### Settings in the browser
 
 The admin page **Settings** changes server-wide settings without touching the container: how many books a scan analyzes and reads

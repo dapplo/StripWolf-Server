@@ -1583,6 +1583,57 @@ public static class Text
     public static string SettingsContainerValue(string value) => F("SettingsContainerValue", OrNone(value));
     public static string SettingsRunning(string running, string saved) => F("SettingsRunning", OrNone(running), OrNone(saved));
     private static string OrNone(string value) => value.Length == 0 ? L("SettingsNone") : value;
+    // access attempts (administration)
+    public static string AccessAttempts => L("AccessAttempts");
+    public static string AccessIntro => L("AccessIntro");
+    public static string AccessOff => L("AccessOff");
+    public static string AccessDays => L("AccessDays");
+    public static string AccessLastDays(int days) => days == 1 ? L("AccessLastDays_1") : F("AccessLastDays_2", days);
+    public static string AccessFilter => L("AccessFilter");
+    public static string AccessAllAddresses => L("AccessAllAddresses");
+    public static string AccessStrangers => L("AccessStrangers");
+    public static string AccessNone => L("AccessNone");
+    public static string AccessAddress => L("AccessAddress");
+    public static string AccessRequests => L("AccessRequests");
+    public static string AccessTried => L("AccessTried");
+    public static string AccessNetwork(string network) => network switch
+    {
+        "LOOPBACK" => L("AccessNetwork_LOOPBACK"),
+        "DOCKER" => L("AccessNetwork_DOCKER"),
+        "LOCAL" => L("AccessNetwork_LOCAL"),
+        "SHARED" => L("AccessNetwork_SHARED"),
+        "INTERNET" => L("AccessNetwork_INTERNET"),
+        _ => network,
+    };
+    public static string AccessNetworkHint(string network) => network switch
+    {
+        "LOOPBACK" => L("AccessNetworkHint_LOOPBACK"),
+        "DOCKER" => L("AccessNetworkHint_DOCKER"),
+        "LOCAL" => L("AccessNetworkHint_LOCAL"),
+        "SHARED" => L("AccessNetworkHint_SHARED"),
+        "INTERNET" => L("AccessNetworkHint_INTERNET"),
+        _ => "",
+    };
+    public static string AccessSignedIn => L("AccessSignedIn");
+    public static string AccessSignedInHint => L("AccessSignedInHint");
+    public static string AccessBlocked(int seconds) => F("AccessBlocked_1", Duration(seconds));
+    public static string AccessRequestCount(long requests, long visits) =>
+        (requests == 1 ? F("AccessRequestCount_1", N(requests)) : F("AccessRequestCount_2", N(requests)))
+        + " · " + (visits == 1 ? F("AccessVisits_1", N(visits)) : F("AccessVisits_2", N(visits)));
+    public static string AccessEvery(double seconds) => F("AccessEvery_1", Duration(seconds));
+    public static string AccessFailedSignIns(long n, string? account) =>
+        (n == 1 ? F("AccessFailedSignIns_1", N(n)) : F("AccessFailedSignIns_2", N(n))) + (account is null ? "" : " · " + F("AccessAccount_1", account));
+    public static string AccessDeniedAndMissing(long denied, long notFound) => F("AccessDeniedAndMissing_1", N(denied), N(notFound));
+    public static string AccessSeen(System.DateTime first, System.DateTime last, int days) =>
+        days == 1 ? F("AccessSeen_1", DateAndTime(first), DateAndTime(last), days) : F("AccessSeen_2", DateAndTime(first), DateAndTime(last), days);
+    public static string AccessMorePaths(int n) => F("AccessMorePaths_1", n);
+    public static string AccessUnlisted(long n) => F("AccessUnlisted_1", N(n));
+    public static string AccessForget => L("AccessForget");
+    public static string AccessKept(int days) => F("AccessKept_1", days);
+    public static string AccessClear => L("AccessClear");
+    public static string AccessClearConfirm => L("AccessClearConfirm");
+    public static string AccessCleared => L("AccessCleared");
+
     public static string SettingsEnvironment(string key) => "StripWolf__" + key.Replace(":", "__", StringComparison.Ordinal);
 
     public static string SettingsGroup(string group) => group switch
@@ -1627,6 +1678,8 @@ public static class Text
         "SessionHours" => L("SettingLabel_SessionHours"),
         "RememberMeDays" => L("SettingLabel_RememberMeDays"),
         "MinPasswordLength" => L("SettingLabel_MinPasswordLength"),
+        "AccessLog:Enabled" => L("SettingLabel_AccessLog_Enabled"),
+        "AccessLog:RetentionDays" => L("SettingLabel_AccessLog_RetentionDays"),
         "PublicUrl" => L("SettingLabel_PublicUrl"),
         "ServerName" => L("SettingLabel_ServerName"),
         "PairingMinutes" => L("SettingLabel_PairingMinutes"),
@@ -1661,6 +1714,8 @@ public static class Text
         "UploadReserveBytes" => L("SettingHint_UploadReserveBytes"),
         "SessionHours" => L("SettingHint_SessionHours"),
         "MinPasswordLength" => L("SettingHint_MinPasswordLength"),
+        "AccessLog:Enabled" => L("SettingHint_AccessLog_Enabled"),
+        "AccessLog:RetentionDays" => L("SettingHint_AccessLog_RetentionDays"),
         "PublicUrl" => L("SettingHint_PublicUrl"),
         "IdleTrimSeconds" => L("SettingHint_IdleTrimSeconds"),
         "IsbnLookup:Sources" => L("SettingHint_IsbnLookup_Sources"),

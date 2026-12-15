@@ -45,6 +45,8 @@ Until the first release the schema is a single migration, `M0001Initial`, edited
   name, library, source format, reason, destination (and for library conversions the CBZ's path relative to the write folder; `target_library_id` and `target_book_id` stay `NULL`), pages, bytes
   and seconds; no foreign keys, the newest 2,000 rows are kept. Added to `M0001Initial` before the first release as
   `CREATE TABLE IF NOT EXISTS`, which `MigrationRunner` also runs on every start so pre-release databases get it.
+- Access log: `access_attempt` (`AccessAttemptRepository`, `docs/access-log.md`), one row per client address and UTC day of the requests
+  without a signed-in user, written once a minute, deleted after `AccessLog:RetentionDays`, at most 20,000 rows.
 - Scan history: `scan_history` (`ScanHistoryRepository`, `docs/scan-speed.md`), one row per finished scan, analysis or scan test
   run of a library with its duration, books, bytes, processor time and the settings it ran with (`workers`, `disk_reads`,
   `read_kilobytes`); deleted with its library, the newest 100 per library are kept. Like `conversion_history` added to

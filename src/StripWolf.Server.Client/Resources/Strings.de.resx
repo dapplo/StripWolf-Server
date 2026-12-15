@@ -1554,4 +1554,52 @@
   <data name="ScanReadKilobytesRange" xml:space="preserve"><value>Die Lesegröße muss 0 oder 64 bis 16384 KiB sein.</value></data>
   <data name="SettingLabel_ScanReadKilobytes" xml:space="preserve"><value>Scan-Lesegröße (KiB)</value></data>
   <data name="SettingHint_ScanReadKilobytes" xml:space="preserve"><value>Wie viel ein Scan mit einer Anfrage aus einem Buch liest. Größere Lesevorgänge bedeuten weniger Anfragen an die Platte. Eine Bibliothek kann ihren eigenen Wert haben; ein Testlauf misst ihn.</value></data>
+  <data name="AccessAttempts" xml:space="preserve"><value>Zugriffsversuche</value></data>
+  <data name="AccessIntro" xml:space="preserve"><value>Wer den Server ohne Anmeldung benutzt hat: die Anmeldeseite, falsche Passwörter oder API-Schlüssel und Scanner, die Pfade wie /wp-login.php ausprobieren. Eine Zeile pro Adresse und Tag, mit einem Zähler statt jeder einzelnen Anfrage. Angemeldete Leser werden nie aufgeführt.</value></data>
+  <data name="AccessOff" xml:space="preserve"><value>Das Zugriffsprotokoll ist aus, es wird nichts Neues notiert. Einschalten unter</value></data>
+  <data name="AccessDays" xml:space="preserve"><value>Zeitraum</value></data>
+  <data name="AccessLastDays_1" xml:space="preserve"><value>Heute</value></data>
+  <data name="AccessLastDays_2" xml:space="preserve"><value>Letzte {0} Tage</value></data>
+  <data name="AccessFilter" xml:space="preserve"><value>Welche Adressen</value></data>
+  <data name="AccessAllAddresses" xml:space="preserve"><value>Alle</value></data>
+  <data name="AccessStrangers" xml:space="preserve"><value>Nie angemeldet</value></data>
+  <data name="AccessNone" xml:space="preserve"><value>Keine Anfragen ohne Anmeldung in diesem Zeitraum.</value></data>
+  <data name="AccessAddress" xml:space="preserve"><value>Adresse</value></data>
+  <data name="AccessRequests" xml:space="preserve"><value>Anfragen</value></data>
+  <data name="AccessTried" xml:space="preserve"><value>Angefragt</value></data>
+  <data name="AccessNetwork_LOOPBACK" xml:space="preserve"><value>Dieser Rechner</value></data>
+  <data name="AccessNetwork_DOCKER" xml:space="preserve"><value>Docker</value></data>
+  <data name="AccessNetwork_LOCAL" xml:space="preserve"><value>Heimnetz</value></data>
+  <data name="AccessNetwork_SHARED" xml:space="preserve"><value>Tailscale / Anbieter</value></data>
+  <data name="AccessNetwork_INTERNET" xml:space="preserve"><value>Internet</value></data>
+  <data name="AccessNetworkHint_LOOPBACK" xml:space="preserve"><value>127.0.0.1 oder ::1: ein Programm auf dem Rechner oder im Container des Servers.</value></data>
+  <data name="AccessNetworkHint_DOCKER" xml:space="preserve"><value>172.16.0.0/12: die Netze von Docker. Meist das NAS selbst oder ein anderer Container; mit Dockers Portweiterleitung auch jeder Client, den das NAS weiterleitet.</value></data>
+  <data name="AccessNetworkHint_LOCAL" xml:space="preserve"><value>10.x, 192.168.x oder eine lokale IPv6-Adresse: ein Gerät in deinem Heimnetz.</value></data>
+  <data name="AccessNetworkHint_SHARED" xml:space="preserve"><value>100.64.0.0/10: ein Tailscale-Gerät oder gemeinsam genutzte Adressen eines Internetanbieters.</value></data>
+  <data name="AccessNetworkHint_INTERNET" xml:space="preserve"><value>Eine öffentliche Adresse im Internet.</value></data>
+  <data name="AccessSignedIn" xml:space="preserve"><value>Auch angemeldet</value></data>
+  <data name="AccessSignedInHint" xml:space="preserve"><value>Diese Adresse hat sich auch erfolgreich angemeldet, das bist also wahrscheinlich du oder jemand, den du kennst.</value></data>
+  <data name="AccessBlocked_1" xml:space="preserve"><value>Anmeldung gesperrt für {0}</value></data>
+  <data name="AccessRequestCount_1" xml:space="preserve"><value>{0} Anfrage</value></data>
+  <data name="AccessRequestCount_2" xml:space="preserve"><value>{0} Anfragen</value></data>
+  <data name="AccessVisits_1" xml:space="preserve"><value>{0} Besuch</value></data>
+  <data name="AccessVisits_2" xml:space="preserve"><value>{0} Besuche</value></data>
+  <data name="AccessEvery_1" xml:space="preserve"><value>etwa alle {0}</value></data>
+  <data name="AccessFailedSignIns_1" xml:space="preserve"><value>{0} fehlgeschlagene Anmeldung</value></data>
+  <data name="AccessFailedSignIns_2" xml:space="preserve"><value>{0} fehlgeschlagene Anmeldungen</value></data>
+  <data name="AccessAccount_1" xml:space="preserve"><value>versucht: {0}</value></data>
+  <data name="AccessDeniedAndMissing_1" xml:space="preserve"><value>{0} abgewiesen, {1} nicht gefunden</value></data>
+  <data name="AccessSeen_1" xml:space="preserve"><value>{0} bis {1}</value></data>
+  <data name="AccessSeen_2" xml:space="preserve"><value>{0} bis {1}, an {2} Tagen</value></data>
+  <data name="AccessMorePaths_1" xml:space="preserve"><value>{0} weitere</value></data>
+  <data name="AccessUnlisted_1" xml:space="preserve"><value>und {0} Anfragen an andere Pfade</value></data>
+  <data name="AccessForget" xml:space="preserve"><value>Vergessen</value></data>
+  <data name="AccessKept_1" xml:space="preserve"><value>Wird {0} Tage aufbewahrt.</value></data>
+  <data name="AccessClear" xml:space="preserve"><value>Liste leeren</value></data>
+  <data name="AccessClearConfirm" xml:space="preserve"><value>Alle notierten Adressen und Anfragen löschen? Solange das Zugriffsprotokoll an ist, werden neue wieder notiert.</value></data>
+  <data name="AccessCleared" xml:space="preserve"><value>Das Zugriffsprotokoll ist leer.</value></data>
+  <data name="SettingLabel_AccessLog_Enabled" xml:space="preserve"><value>Zugriffsversuche notieren</value></data>
+  <data name="SettingLabel_AccessLog_RetentionDays" xml:space="preserve"><value>Zugriffsversuche aufbewahren (Tage)</value></data>
+  <data name="SettingHint_AccessLog_Enabled" xml:space="preserve"><value>Anfragen ohne Anmeldung, eine Zeile pro Adresse und Tag (Seite Zugriffsversuche).</value></data>
+  <data name="SettingHint_AccessLog_RetentionDays" xml:space="preserve"><value>Ältere Tage werden gelöscht.</value></data>
 </root>

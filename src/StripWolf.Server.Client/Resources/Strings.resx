@@ -1554,4 +1554,52 @@
   <data name="ScanReadKilobytesRange" xml:space="preserve"><value>The read size must be 0 or 64 to 16384 KiB.</value></data>
   <data name="SettingLabel_ScanReadKilobytes" xml:space="preserve"><value>Scan read size (KiB)</value></data>
   <data name="SettingHint_ScanReadKilobytes" xml:space="preserve"><value>How much a scan reads from a book in one request. Larger reads mean fewer requests to the disk. A library can set its own; a test run measures it.</value></data>
+  <data name="AccessAttempts" xml:space="preserve"><value>Access attempts</value></data>
+  <data name="AccessIntro" xml:space="preserve"><value>Who used the server without being signed in: the sign-in page, wrong passwords or API keys, and scanners trying paths like /wp-login.php. One line per address and day, with a counter instead of every request. Signed-in readers are never listed.</value></data>
+  <data name="AccessOff" xml:space="preserve"><value>The access log is off, nothing new is noted. Turn it on in</value></data>
+  <data name="AccessDays" xml:space="preserve"><value>Period</value></data>
+  <data name="AccessLastDays_1" xml:space="preserve"><value>Today</value></data>
+  <data name="AccessLastDays_2" xml:space="preserve"><value>Last {0} days</value></data>
+  <data name="AccessFilter" xml:space="preserve"><value>Which addresses</value></data>
+  <data name="AccessAllAddresses" xml:space="preserve"><value>All</value></data>
+  <data name="AccessStrangers" xml:space="preserve"><value>Never signed in</value></data>
+  <data name="AccessNone" xml:space="preserve"><value>No requests without sign-in in this period.</value></data>
+  <data name="AccessAddress" xml:space="preserve"><value>Address</value></data>
+  <data name="AccessRequests" xml:space="preserve"><value>Requests</value></data>
+  <data name="AccessTried" xml:space="preserve"><value>Asked for</value></data>
+  <data name="AccessNetwork_LOOPBACK" xml:space="preserve"><value>This machine</value></data>
+  <data name="AccessNetwork_DOCKER" xml:space="preserve"><value>Docker</value></data>
+  <data name="AccessNetwork_LOCAL" xml:space="preserve"><value>Home network</value></data>
+  <data name="AccessNetwork_SHARED" xml:space="preserve"><value>Tailscale / provider</value></data>
+  <data name="AccessNetwork_INTERNET" xml:space="preserve"><value>Internet</value></data>
+  <data name="AccessNetworkHint_LOOPBACK" xml:space="preserve"><value>127.0.0.1 or ::1: a program on the server's own machine or container.</value></data>
+  <data name="AccessNetworkHint_DOCKER" xml:space="preserve"><value>172.16.0.0/12: Docker's networks. Usually the NAS itself or another container; with Docker's port forwarding also any client the NAS forwards.</value></data>
+  <data name="AccessNetworkHint_LOCAL" xml:space="preserve"><value>10.x, 192.168.x or a local IPv6 address: a device in your home network.</value></data>
+  <data name="AccessNetworkHint_SHARED" xml:space="preserve"><value>100.64.0.0/10: a Tailscale device, or the shared addresses of an internet provider.</value></data>
+  <data name="AccessNetworkHint_INTERNET" xml:space="preserve"><value>A public address on the internet.</value></data>
+  <data name="AccessSignedIn" xml:space="preserve"><value>Also signed in</value></data>
+  <data name="AccessSignedInHint" xml:space="preserve"><value>This address also signed in successfully, so it is probably you or someone you know.</value></data>
+  <data name="AccessBlocked_1" xml:space="preserve"><value>Sign-ins blocked for {0}</value></data>
+  <data name="AccessRequestCount_1" xml:space="preserve"><value>{0} request</value></data>
+  <data name="AccessRequestCount_2" xml:space="preserve"><value>{0} requests</value></data>
+  <data name="AccessVisits_1" xml:space="preserve"><value>{0} visit</value></data>
+  <data name="AccessVisits_2" xml:space="preserve"><value>{0} visits</value></data>
+  <data name="AccessEvery_1" xml:space="preserve"><value>about every {0}</value></data>
+  <data name="AccessFailedSignIns_1" xml:space="preserve"><value>{0} failed sign-in</value></data>
+  <data name="AccessFailedSignIns_2" xml:space="preserve"><value>{0} failed sign-ins</value></data>
+  <data name="AccessAccount_1" xml:space="preserve"><value>tried {0}</value></data>
+  <data name="AccessDeniedAndMissing_1" xml:space="preserve"><value>{0} refused, {1} not found</value></data>
+  <data name="AccessSeen_1" xml:space="preserve"><value>{0} to {1}</value></data>
+  <data name="AccessSeen_2" xml:space="preserve"><value>{0} to {1}, on {2} days</value></data>
+  <data name="AccessMorePaths_1" xml:space="preserve"><value>{0} more</value></data>
+  <data name="AccessUnlisted_1" xml:space="preserve"><value>and {0} requests to other paths</value></data>
+  <data name="AccessForget" xml:space="preserve"><value>Forget</value></data>
+  <data name="AccessKept_1" xml:space="preserve"><value>Kept for {0} days.</value></data>
+  <data name="AccessClear" xml:space="preserve"><value>Clear the list</value></data>
+  <data name="AccessClearConfirm" xml:space="preserve"><value>Delete every noted address and request? New ones are noted again while the access log is on.</value></data>
+  <data name="AccessCleared" xml:space="preserve"><value>The access log is empty.</value></data>
+  <data name="SettingLabel_AccessLog_Enabled" xml:space="preserve"><value>Note access attempts</value></data>
+  <data name="SettingLabel_AccessLog_RetentionDays" xml:space="preserve"><value>Keep access attempts (days)</value></data>
+  <data name="SettingHint_AccessLog_Enabled" xml:space="preserve"><value>Requests without sign-in, one line per address and day (Access attempts page).</value></data>
+  <data name="SettingHint_AccessLog_RetentionDays" xml:space="preserve"><value>Older days are deleted.</value></data>
 </root>

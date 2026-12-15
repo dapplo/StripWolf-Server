@@ -52,6 +52,7 @@ public static class Api
         TaskProgressEndpoints.Map(app);
         PairingEndpoints.Map(app);
         ServerEndpoints.Map(app);
+        AccessLogEndpoints.Map(app);
         SettingsEndpoints.Map(app);
         FileSystemEndpoints.Map(app);
         PageHashEndpoints.Map(app);

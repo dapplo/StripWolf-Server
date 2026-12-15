@@ -207,6 +207,9 @@ public sealed class StripWolfOptions
     /// <summary>Reverse proxy support (<c>X-Forwarded-For</c>, <c>X-Forwarded-Proto</c>); off by default</summary>
     public ForwardedHeadersSettings ForwardedHeaders { get; set; } = new();
 
+    /// <summary>The access log of requests without a signed-in user (docs/access-log.md)</summary>
+    public AccessLogSettings AccessLog { get; set; } = new();
+
     /// <summary>Looking up book metadata by ISBN in online catalogues (library option <c>lookupIsbnMetadata</c>, docs/isbn-lookup.md)</summary>
     public IsbnLookupSettings IsbnLookup { get; set; } = new();
 
@@ -273,6 +276,16 @@ public sealed class IsbnLookupSettings
 
     /// <summary>A lookup that failed (network, error answer, rate limit) is tried again after this many hours</summary>
     public int FailedRetryHours { get; set; } = 6;
+}
+
+/// <summary><c>StripWolf:AccessLog</c>: who uses the server without being signed in (docs/access-log.md)</summary>
+public sealed class AccessLogSettings
+{
+    /// <summary>Note requests without a signed-in user (one row per address and day); false: note nothing</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>Days the rows are kept (1 to 365)</summary>
+    public int RetentionDays { get; set; } = 30;
 }
 
 /// <summary><c>StripWolf:ForwardedHeaders</c></summary>

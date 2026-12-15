@@ -1343,6 +1343,49 @@ on "Refresh"; it does not poll.
 "Free memory now": gives memory back at once, exactly like the idle trim (`docs/architecture.md`, "Memory"), and answers the status
 afterwards. Safe at any time; while a scan runs it frees less and the scan takes it back.
 
+## Access attempts
+
+The access log (docs/access-log.md): what each address did without being signed in, one row per address and day. Admins only (403
+otherwise).
+
+### GET admin/access-attempts
+
+`days` (1 to 365, default 7): the days covered, today (UTC) included. Writes what was counted in memory first, so the list is current.
+
+```json
+{
+  "enabled": true,
+  "retentionDays": 30,
+  "days": 7,
+  "addresses": [
+    {
+      "address": "203.0.113.7", "network": "INTERNET",
+      "firstSeen": "2026-12-14T03:12:09Z", "lastSeen": "2026-12-15T16:39:58Z", "days": 2,
+      "requests": 2882, "visits": 2880, "failedSignIns": 0, "denied": 0, "notFound": 2,
+      "signedIn": false, "userAgent": "Go-http-client/1.1", "account": null,
+      "paths": [
+        { "method": "GET", "path": "/index.html", "status": 200, "count": 2880 },
+        { "method": "GET", "path": "/.env", "status": 404, "count": 2 }
+      ],
+      "unlistedRequests": 0, "intervalSeconds": 60.1, "blockedSeconds": null
+    }
+  ]
+}
+```
+
+- `address`: IPv4, or an IPv6 /64 network (`2001:db8:1:2::/64`). `network`: `LOOPBACK`, `DOCKER` (172.16.0.0/12), `LOCAL` (10/8,
+  192.168/16, link-local, IPv6 unique local), `SHARED` (100.64.0.0/10: Tailscale or the provider), `INTERNET`.
+- `visits`: groups of requests less than 30 s apart; `intervalSeconds`: the typical time between visits (null with one visit a day).
+- `failedSignIns`: wrong passwords, unknown API keys or pairing codes, sign-ins refused after earlier failures; `account`: the latest
+  account name tried. `denied`: answers 401, 403 and 429; `notFound`: 404.
+- `signedIn`: the address also signed in successfully on one of these days. `blockedSeconds`: sign-ins from it are refused for this long
+  now (the login throttle of docs/api-auth.md), else null.
+- `paths`: the most frequent first, at most 24 over all days; `unlistedRequests`: requests to further paths.
+
+### DELETE admin/access-attempts
+
+Without parameters: deletes every row. `?address=203.0.113.7`: only that address. 204.
+
 ## Server settings
 
 Server-wide settings admins change in the browser, on top of the container's configuration (`docs/architecture.md`, "Settings in the
