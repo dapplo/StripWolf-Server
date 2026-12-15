@@ -110,7 +110,8 @@ public sealed class LibraryWatcherServerTests
         await WaitUntilAsync(async () => await BookAsync(server, libraryId, renamed) is not null, "the rename is seen");
         Assert.Equal(added.Id, (await BookAsync(server, libraryId, renamed))!.Id);
 
-        // so does moving the series folder
+        // so does moving the series folder, and the series follows its books (same id; its title came from the files, so it stays)
+        var seriesBefore = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/series/{added.SeriesId}", Ct));
         var moved = Path.Combine(server.LibraryPath, "Delta");
         Directory.Move(folder, moved);
         var movedBook = Path.Combine(moved, "Gamma 1.cbz");
@@ -119,7 +120,10 @@ public sealed class LibraryWatcherServerTests
         Assert.Equal(added.Id, row.Id);
         var progress = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{added.Id}", Ct));
         Assert.Equal(2, progress["readProgress"]!["page"]!.GetValue<int>());
-        Assert.Equal("Delta", progress["seriesTitle"]!.GetValue<string>());
+        Assert.Equal(added.SeriesId, row.SeriesId);
+        Assert.Equal(seriesBefore["metadata"]!["title"]!.GetValue<string>(), progress["seriesTitle"]!.GetValue<string>());
+        var seriesAfter = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/series/{row.SeriesId}", Ct));
+        Assert.Equal(("Delta", moved), (seriesAfter["name"]!.GetValue<string>(), seriesAfter["url"]!.GetValue<string>()));
 
         // deleting the files removes the books and the series
         Directory.Delete(moved, recursive: true);

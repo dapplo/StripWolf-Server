@@ -260,7 +260,13 @@ public sealed class BookProcessor(
         {
             // a sequential read on a background thread, not async reads that each hold a pool thread while the disk answers
             var hash = await background.Run(() => comicFiles.ComputeHash(path, cancellationToken), cancellationToken);
-            await scans.SetFileHashAsync(book.Id, hash, cancellationToken);
+            if (await scans.SetFileHashAsync(book.Id, hash, cancellationToken)
+                && await scans.TakeOverTrashedTwinAsync(book.Id, cancellationToken) is { } takeOver)
+            {
+                // a copy whose original was deleted: the original's book (progress, metadata, lists) now has this file
+                thumbnailFiles.Delete(takeOver.RemovedThumbnailFiles);
+                logger.LogInformation("Book {BookId} is the moved file of book {KeptId} (same hash); the older book keeps its history", book.Id, takeOver.KeptBookId);
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

@@ -129,8 +129,17 @@ few files one after the other ends up as one import of the finished result, and 
 while another folder is still being copied. Temporary files of copy tools and browsers (`.part`, `.crdownload`, `.tmp`,
 `~$...`, names starting with a dot) and excluded folders (`@eaDir`, `#recycle` and the library's own exclusions) are ignored.
 A renamed or moved book stays the same book (same read progress, edits and lists), as long as its size and time did not change
-(this holds for every scan, not only for watching). "Empty trash after scan" waits for the next full scan, so a book moved in two
-steps is still recognised.
+(this holds for every scan, not only for watching), also when it moves to another library (only from a library whose root is
+there, so an unmounted share never hands its books to copies elsewhere). A copy that got a new file time is recognised by its
+hash once hashing ran ("Hash files"): when the original's book is in the trash and the new book has no history of its own yet, the
+original's book takes the new file. "Empty trash after scan" waits for the next full scan, so a book moved in two steps is still
+recognised; keep it off where moves should always be recognised.
+
+**Series follow their books.** A renamed or moved series folder (also into another library) stays the same series: same id,
+labels, collections, edited metadata and covers, as long as all of its books moved with it. Its name and path follow the folder; a
+title from the files or typed by a user stays. Labels follow books in other cases too: a series that is split (some books moved
+into a new folder) gives its labels to the new series, and a series whose last books moved into another one (a merge) hands its
+labels to that series. Labels are never removed by a scan.
 The scan progress panel shows such a scan as "Scan of changed folders".
 
 Watching has limits; keep a scan interval (daily, say) as a safety net:

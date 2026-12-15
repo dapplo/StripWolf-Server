@@ -92,11 +92,13 @@ public sealed class ScanRepository(Database database) : IScanRepository
     /// </para>
     /// </summary>
     public Task<SeriesScanResult> ScanSeriesAsync(string libraryId, ScannedSeries series, IReadOnlyList<ScannedBook> books, CancellationToken cancellationToken = default,
-        Func<string, bool>? fileGone = null)
+        Func<string, bool>? fileGone = null, Func<string, bool>? folderExists = null)
     {
         return database.WriteAsync(session =>
         {
             var now = session.Now();
+            // a folder whose books all moved here from one series that has no other books left is that series, renamed or moved
+            var adopted = fileGone is null ? null : AdoptMovedSeries(session, libraryId, series, books, fileGone, folderExists);
             var (seriesId, created, seriesChanged) = UpsertSeries(session, libraryId, series, now);
             // nothing changed in the folder (the usual rescan): no renumbering, no aggregates, no writes
             var booksChanged = false;
@@ -104,6 +106,8 @@ public sealed class ScanRepository(Database database) : IScanRepository
             var changed = new List<string>();
             var restored = new List<string>();
             var movedBooks = new List<string>();
+            // the series each book came from when it was another one (moved here, or found under another series' folder before)
+            var cameFrom = new Dictionary<string, string>(StringComparer.Ordinal);
             var touchedSeries = new HashSet<string>(StringComparer.Ordinal) { seriesId };
             var seen = new HashSet<string>(StringComparer.Ordinal);
 
@@ -142,7 +146,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
                     }
                 }
                 var moved = false;
-                if (id is null && fileGone is not null && FindMoved(session, libraryId, book, books, fileGone) is { } previous)
+                if (id is null && fileGone is not null && FindMoved(session, libraryId, book, books, fileGone, folderExists) is { } previous)
                 {
                     (id, oldSeries, size, modified, deleted, name, oneshot) = previous;
                     naming = FileNamingOf(session, id);
@@ -162,12 +166,12 @@ public sealed class ScanRepository(Database database) : IScanRepository
                     continue;
                 }
                 var update = session.Command("""
-                    UPDATE book SET series_id = $s, url = $u, name = $n, file_size = $size, file_last_modified = $m, oneshot = $o, deleted_date = NULL,
+                    UPDATE book SET library_id = $l, series_id = $s, url = $u, name = $n, file_size = $size, file_last_modified = $m, oneshot = $o, deleted_date = NULL,
                         file_hash = CASE WHEN $changed THEN '' ELSE file_hash END, file_title = $ft, file_number = $fn, file_number_sort = $fs,
                         last_modified_date = $now
                     WHERE id = $id
                     """);
-                update.P("$s", seriesId).P("$u", book.Url).P("$n", book.Name).P("$size", book.FileSize).P("$m", book.FileLastModified).P("$o", book.Oneshot)
+                update.P("$l", libraryId).P("$s", seriesId).P("$u", book.Url).P("$n", book.Name).P("$size", book.FileSize).P("$m", book.FileLastModified).P("$o", book.Oneshot)
                     .P("$changed", fileChanged).P("$ft", book.Title).P("$fn", book.Number).P("$fs", book.NumberSort).P("$now", now).P("$id", id);
                 update.ExecuteNonQuery();
                 FollowFileTitle(session, id, [name, naming?.Title], book.Title ?? book.Name, now);
@@ -186,6 +190,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
                 if (oldSeries != seriesId)
                 {
                     touchedSeries.Add(oldSeries!);
+                    cameFrom[id] = oldSeries!;
                 }
                 Writes.IndexBook(session, id);
                 Writes.Log(session, ChangeKind.Book, id);
@@ -212,7 +217,15 @@ public sealed class ScanRepository(Database database) : IScanRepository
                 IgnoreSql.Refresh(session, "b.id IN (SELECT value FROM json_each($ids))", command => command.P("$ids", Db.JsonArray(added)), refreshSeries: false);
             }
 
-            if (created || seriesChanged || booksChanged || deletedBooks.Count > 0)
+            if (cameFrom.Count > 0)
+            {
+                // labels follow the books: an emptied series hands its labels on, and a new series made only of moved books (a
+                // split) gets the labels of the series they came from
+                var onlyMoved = created && added.Count == 0 && cameFrom.Count == seen.Count;
+                InheritLabels(session, seriesId, cameFrom.Values, onlyMoved, now);
+            }
+
+            if (created || seriesChanged || booksChanged || deletedBooks.Count > 0 || adopted is not null)
             {
                 foreach (var touched in touchedSeries)
                 {
@@ -234,20 +247,27 @@ public sealed class ScanRepository(Database database) : IScanRepository
     /// and modification time, another path whose file is gone and that is not one of the folder's files now. Null when none.
     /// </summary>
     private static (string Id, string SeriesId, long Size, string Modified, bool Deleted, string Name, bool Oneshot)? FindMoved(DbSession session, string libraryId,
-        ScannedBook book, IReadOnlyList<ScannedBook> present, Func<string, bool> fileGone)
+        ScannedBook book, IReadOnlyList<ScannedBook> present, Func<string, bool> fileGone, Func<string, bool>? folderExists)
     {
+        // books of other libraries only with folderExists, and only from a library whose root is there: an unmounted share must
+        // not hand its books to identical copies elsewhere
         var command = session.Command("""
-            SELECT id, series_id, file_size, file_last_modified, deleted_date, name, oneshot, url FROM book
-            WHERE library_id = $l AND file_size = $size AND file_last_modified = $m AND url <> $u
-            ORDER BY deleted_date IS NOT NULL, deleted_date DESC
+            SELECT b.id, b.series_id, b.file_size, b.file_last_modified, b.deleted_date, b.name, b.oneshot, b.url, b.library_id, l.root, l.unavailable_date
+            FROM book b JOIN library l ON l.id = b.library_id
+            WHERE b.file_size = $size AND b.file_last_modified = $m AND b.url <> $u AND ($any OR b.library_id = $l)
+            ORDER BY b.library_id <> $l, b.deleted_date IS NOT NULL, b.deleted_date DESC
             LIMIT 20
             """);
-        command.P("$l", libraryId).P("$size", book.FileSize).P("$m", book.FileLastModified).P("$u", book.Url);
+        command.P("$l", libraryId).P("$size", book.FileSize).P("$m", book.FileLastModified).P("$u", book.Url).P("$any", folderExists is not null);
         var candidates = new List<(string Id, string SeriesId, long Size, string Modified, bool Deleted, string Name, bool Oneshot, string Url)>();
         using (var reader = command.ExecuteReader())
         {
             while (reader.Read())
             {
+                if (reader.GetString(8) != libraryId && (!reader.IsDBNull(10) || !folderExists!(reader.GetString(9))))
+                {
+                    continue;
+                }
                 candidates.Add((reader.GetString(0), reader.GetString(1), reader.GetInt64(2), reader.GetString(3), !reader.IsDBNull(4), reader.GetString(5),
                     reader.Bool(6), reader.GetString(7)));
             }
@@ -272,6 +292,124 @@ public sealed class ScanRepository(Database database) : IScanRepository
             best ??= match;
         }
         return best;
+    }
+
+    /// <summary>
+    /// A series folder the library does not know yet whose books are all known books found under new paths (moved, see
+    /// <see cref="FindMoved"/>, or found in another series' folder before): when the series that holds the most of them has no other
+    /// live book, that series takes the new folder (path and library), so it keeps its id, labels, collections, edited metadata and
+    /// covers instead of a new series being made. Returns its id, or null when nothing was adopted.
+    /// </summary>
+    private static string? AdoptMovedSeries(DbSession session, string libraryId, ScannedSeries series, IReadOnlyList<ScannedBook> books,
+        Func<string, bool> fileGone, Func<string, bool>? folderExists)
+    {
+        if (books.Count == 0)
+        {
+            return null;
+        }
+        var known = session.Command("SELECT 1 FROM series WHERE library_id = $l AND url = $u");
+        known.P("$l", libraryId).P("$u", series.Url);
+        if (known.ExecuteScalar() is not null)
+        {
+            return null;
+        }
+        var matched = new HashSet<string>(StringComparer.Ordinal);
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var find = session.Command("SELECT id, series_id FROM book WHERE library_id = $l AND url = $u");
+        foreach (var book in books)
+        {
+            if (!seen.Add(book.Url))
+            {
+                continue;
+            }
+            find.Parameters.Clear();
+            find.P("$l", libraryId).P("$u", book.Url);
+            string? id = null;
+            string? from = null;
+            using (var reader = find.ExecuteReader())
+            {
+                if (reader.Read())
+                {
+                    (id, from) = (reader.GetString(0), reader.GetString(1));
+                }
+            }
+            if (id is null && FindMoved(session, libraryId, book, books, fileGone, folderExists) is { } previous)
+            {
+                (id, from) = (previous.Id, previous.SeriesId);
+            }
+            // a new file, or two paths that would take the same book: a new series, as before
+            if (id is null || !matched.Add(id))
+            {
+                return null;
+            }
+            counts[from!] = counts.GetValueOrDefault(from!) + 1;
+        }
+        var oneshot = session.Command("SELECT oneshot FROM series WHERE id = $s");
+        var live = session.Command("SELECT id FROM book WHERE series_id = $s AND deleted_date IS NULL");
+        foreach (var (candidate, _) in counts.OrderByDescending(pair => pair.Value).ThenBy(pair => pair.Key, StringComparer.Ordinal))
+        {
+            oneshot.Parameters.Clear();
+            oneshot.P("$s", candidate);
+            if (oneshot.ExecuteScalar() is not long flag || flag != 0 != series.Oneshot)
+            {
+                continue;
+            }
+            live.Parameters.Clear();
+            live.P("$s", candidate);
+            var others = false;
+            using (var reader = live.ExecuteReader())
+            {
+                while (reader.Read() && !others)
+                {
+                    others = !matched.Contains(reader.GetString(0));
+                }
+            }
+            if (others)
+            {
+                continue;
+            }
+            var adopt = session.Command("UPDATE series SET library_id = $l, url = $u WHERE id = $s");
+            adopt.P("$l", libraryId).P("$u", series.Url).P("$s", candidate);
+            adopt.ExecuteNonQuery();
+            Writes.Log(session, ChangeKind.Series, candidate);
+            return candidate;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Labels follow books that came into <paramref name="seriesId"/> from other series: every one of those series that has no live
+    /// book left hands its labels on (a series merged into another), and with <paramref name="onlyMoved"/> (a new series made only of
+    /// such books, a split) all of them do. Labels are never removed here.
+    /// </summary>
+    private static void InheritLabels(DbSession session, string seriesId, IEnumerable<string> sources, bool onlyMoved, DateTime now)
+    {
+        var copied = 0;
+        foreach (var source in sources.Where(source => source != seriesId).Distinct(StringComparer.Ordinal))
+        {
+            if (!onlyMoved)
+            {
+                var live = session.Command("SELECT 1 FROM book WHERE series_id = $s AND deleted_date IS NULL LIMIT 1");
+                live.P("$s", source);
+                if (live.ExecuteScalar() is not null)
+                {
+                    continue;
+                }
+            }
+            var copy = session.Command("""
+                INSERT OR IGNORE INTO series_sharing_label (series_id, label) SELECT $to, label FROM series_sharing_label WHERE series_id = $from
+                """);
+            copy.P("$to", seriesId).P("$from", source);
+            copied += copy.ExecuteNonQuery();
+        }
+        if (copied > 0)
+        {
+            var touch = session.Command("UPDATE series_metadata SET last_modified_date = $now WHERE series_id = $s");
+            touch.P("$now", now).P("$s", seriesId);
+            touch.ExecuteNonQuery();
+            Writes.Log(session, ChangeKind.Series, seriesId);
+        }
     }
 
     /// <summary>Soft-deletes the library's series (and their books) whose path is not in <paramref name="presentSeriesUrls"/>; returns their ids</summary>
@@ -577,6 +715,102 @@ public sealed class ScanRepository(Database database) : IScanRepository
                 Writes.Log(session, ChangeKind.Book, bookId);
             }
             return changed;
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// A new book whose file hash equals the hash of a book in the trash (a copy to another place that changed the file time, then the
+    /// original deleted): when no other live book has that hash and the new book has no state of its own yet (no read progress, read
+    /// list, edited metadata, upload or replacement), the trashed book takes over the new file (path, library, series, name) and is
+    /// restored, keeping its id, read progress, metadata, covers and lists; the new book row is removed. Labels follow as in a scan
+    /// (an emptied series hands its labels on). Null when nothing was taken over, else the kept book and the thumbnail files of the
+    /// removed row to delete.
+    /// </summary>
+    public Task<HashTakeOver?> TakeOverTrashedTwinAsync(string bookId, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync<HashTakeOver?>(session =>
+        {
+            var select = session.Command("""
+                SELECT b.library_id, b.series_id, b.url, b.name, b.file_size, b.file_last_modified, b.oneshot, b.file_hash, b.file_title, b.file_number,
+                       b.file_number_sort
+                FROM book b
+                WHERE b.id = $b AND b.deleted_date IS NULL AND b.file_hash <> '' AND b.uploaded_by IS NULL AND b.supersedes_book_id IS NULL
+                  AND NOT EXISTS (SELECT 1 FROM book r WHERE r.supersedes_book_id = b.id)
+                  AND NOT EXISTS (SELECT 1 FROM read_progress rp WHERE rp.book_id = b.id)
+                  AND NOT EXISTS (SELECT 1 FROM readlist_book rb WHERE rb.book_id = b.id)
+                  AND NOT EXISTS (SELECT 1 FROM book_metadata m WHERE m.book_id = b.id AND (m.title_lock OR m.summary_lock OR m.number_lock OR m.number_sort_lock
+                      OR m.release_date_lock OR m.authors_lock OR m.tags_lock OR m.isbn_lock OR m.links_lock))
+                """);
+            select.P("$b", bookId);
+            string libraryId, seriesId, url, name, hash;
+            long size;
+            string modified;
+            bool oneshot;
+            string? fileTitle, fileNumber;
+            double? fileNumberSort;
+            using (var reader = select.ExecuteReader())
+            {
+                if (!reader.Read())
+                {
+                    return null;
+                }
+                (libraryId, seriesId, url, name, size, modified, oneshot, hash) = (reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3),
+                    reader.GetInt64(4), reader.GetString(5), reader.Bool(6), reader.GetString(7));
+                (fileTitle, fileNumber, fileNumberSort) = (reader.StrOrNull(8), reader.StrOrNull(9), reader.IsDBNull(10) ? null : reader.GetDouble(10));
+            }
+            var others = session.Command("SELECT COUNT(*) FROM book WHERE file_hash = $h AND deleted_date IS NULL AND id <> $b");
+            others.P("$h", hash).P("$b", bookId);
+            if ((long)others.ExecuteScalar()! > 0)
+            {
+                return null;
+            }
+            var twin = session.Command("""
+                SELECT id, series_id, name, file_title FROM book WHERE file_hash = $h AND deleted_date IS NOT NULL AND id <> $b ORDER BY deleted_date DESC LIMIT 1
+                """);
+            twin.P("$h", hash).P("$b", bookId);
+            string twinId, twinSeries, twinName;
+            string? twinTitle;
+            using (var reader = twin.ExecuteReader())
+            {
+                if (!reader.Read())
+                {
+                    return null;
+                }
+                (twinId, twinSeries, twinName, twinTitle) = (reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.StrOrNull(3));
+            }
+            var now = session.Now();
+            var files = new List<string>();
+            var thumbnails = session.Command("SELECT file_name FROM thumbnail WHERE owner_kind = 'book' AND owner_id = $b");
+            thumbnails.P("$b", bookId);
+            using (var reader = thumbnails.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    files.Add(reader.GetString(0));
+                }
+            }
+            var delete = session.Command("DELETE FROM book WHERE id = $b");
+            delete.P("$b", bookId);
+            delete.ExecuteNonQuery();
+            var update = session.Command("""
+                UPDATE book SET library_id = $l, series_id = $s, url = $u, name = $n, file_size = $size, file_last_modified = $m, oneshot = $o, deleted_date = NULL,
+                    file_title = $ft, file_number = $fn, file_number_sort = $fs, last_modified_date = $now
+                WHERE id = $id
+                """);
+            update.P("$l", libraryId).P("$s", seriesId).P("$u", url).P("$n", name).P("$size", size).P("$m", modified).P("$o", oneshot).P("$ft", fileTitle)
+                .P("$fn", fileNumber).P("$fs", fileNumberSort).P("$now", now).P("$id", twinId);
+            update.ExecuteNonQuery();
+            FollowFileTitle(session, twinId, [twinName, twinTitle], fileTitle ?? name, now);
+            Writes.IndexBook(session, twinId);
+            Writes.Log(session, ChangeKind.Book, twinId);
+            InheritLabels(session, seriesId, [twinSeries], onlyMoved: false, now);
+            foreach (var touched in new[] { seriesId, twinSeries }.Distinct(StringComparer.Ordinal))
+            {
+                SortBooks(session, touched);
+                MetadataWrites.RefreshSeriesAggregates(session, touched);
+            }
+            SupersedeSql.RefreshOriginalsOf(session, [twinId]);
+            return new HashTakeOver(twinId, files);
         }, cancellationToken);
     }
 

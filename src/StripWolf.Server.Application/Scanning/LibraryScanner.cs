@@ -169,7 +169,8 @@ public sealed class LibraryScanner(
         // the series inside the scanned folders that are gone (a one-shot's url is its book file, in the folder it lies in)
         var errorPaths = walk.Errors.Select(error => error.Path).ToList();
         var bookUrls = storedBooks.Select(book => book.Url).ToHashSet(StringComparer.Ordinal);
-        var gone = storedSeries
+        // read again: a series that followed its books to a new folder during the comparison has a new path now
+        var gone = (await scans.ListSeriesFilesAsync(library.Id, cancellationToken))
             .Where(series => !series.Deleted && !presentSeries.Contains(series.Url) && !IsUnderAny(series.Url, errorPaths)
                 && scopes.Any(scope => scope.Contains(series.Url, bookUrls.Contains(series.Url))))
             .Select(series => series.Id)
@@ -354,7 +355,7 @@ public sealed class LibraryScanner(
             presentSeries.Add(series.Path);
             await CompareOneAsync(library, series.Path, progress, bookFiles.Count,
                 () => scans.ScanSeriesAsync(libraryId, Series(series.Path, series.Name, SeriesTime(library, folders, series.Path, scanned), scanned, rules), scanned,
-                    cancellationToken, FileGone),
+                    cancellationToken, FileGone, Directory.Exists),
                 cancellationToken);
         }
         foreach (var oneshot in walk.OneShots.Where(book => Accepts(library, book.FileName)))
@@ -577,7 +578,7 @@ public sealed class LibraryScanner(
             }
             var seriesUrl = folders.SeriesUrl(folder);
             await scans.ScanSeriesAsync(library.Id, Series(seriesUrl, Path.GetFileName(folder), SeriesTime(library, folders, seriesUrl, books), books, rules), books,
-                cancellationToken, FileGone);
+                cancellationToken, FileGone, Directory.Exists);
         }
         return await scans.FindBookByUrlAsync(library.Id, path, cancellationToken) is { } row ? (row.Id, row.SeriesId) : null;
     }
@@ -867,7 +868,7 @@ public sealed class LibraryScanner(
         var data = ToData(book, true, rules);
         var title = BookNameParser.Parse(data.Name, rules).CleanName;
         return await scans.ScanSeriesAsync(library.Id, new DataScannedSeries(book.Path, data.Name, book.LastWriteUtc, Oneshot: true, Title: title), [data],
-            cancellationToken, FileGone);
+            cancellationToken, FileGone, Directory.Exists);
     }
 
     private static void Compared(ScanProgress progress, int files, SeriesScanResult result) =>

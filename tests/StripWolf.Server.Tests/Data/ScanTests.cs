@@ -129,6 +129,158 @@ public sealed class ScanTests
         Assert.Equal([ids[0]], plain.BooksDeleted);
     }
 
+    private static readonly DateTime T0 = new(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+    private static List<ScannedBook> Books(string url, params string[] names) =>
+        names.Select(name => new ScannedBook($"{url}/{name}.cbz", name, 1000 + name.Length, T0)).ToList();
+
+    private static async Task<IReadOnlyList<string>> LabelsAsync(TestDatabase db, string seriesId) =>
+        (await db.Series.GetAsync(seriesId, "u", LibraryAccess.All, Ct))!.Metadata.SharingLabels;
+
+    [Fact]
+    public async Task A_renamed_series_folder_keeps_its_series_labels_and_collections()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var library = await db.AddLibraryAsync();
+        var first = await db.AddSeriesAsync(library, "Asterix (ic) 1-3", 5, "1", "22", "333");
+        await db.Scan.ApplySeriesMetadataAsync(first.SeriesId, new SeriesMetadataInput { SharingLabels = ["kids"] }, Ct);
+        var collection = await db.Collections.CreateAsync(new CollectionCreation { Name = "Favourites", SeriesIds = [first.SeriesId] }, Ct);
+        var oldUrl = library.Root + "/Asterix (ic) 1-3";
+        var newUrl = library.Root + "/Asterix (c) 1-4";
+        var gone = new HashSet<string>(Books(oldUrl, "1", "22", "333").Select(book => book.Url), StringComparer.Ordinal);
+
+        // the new folder is scanned before the old one is noticed (the series still has live books with missing files)
+        var renamed = await db.Scan.ScanSeriesAsync(library.Id, new ScannedSeries(newUrl, "Asterix (c) 1-4", T0), Books(newUrl, "1", "22", "333"), Ct,
+            gone.Contains);
+        Assert.Equal(first.SeriesId, renamed.SeriesId);
+        Assert.False(renamed.SeriesCreated);
+        Assert.Empty(renamed.BooksAdded);
+        Assert.Equal(3, renamed.BooksMoved!.Count);
+        var series = await db.Series.GetAsync(first.SeriesId, "u", LibraryAccess.All, Ct);
+        Assert.Equal((newUrl, "Asterix (c) 1-4", false, 3), (series!.Url, series.Name, series.Deleted, series.BooksCount));
+        Assert.Equal(["kids"], series.Metadata.SharingLabels);
+        Assert.Equal([first.SeriesId], (await db.Collections.GetAsync(collection.Id, LibraryAccess.All, Ct))!.SeriesIds);
+        // the old path is gone from the library: a full scan's diff does not delete the series
+        Assert.Empty(await db.Scan.SoftDeleteMissingSeriesAsync(library.Id, [newUrl], Ct));
+    }
+
+    [Fact]
+    public async Task A_series_moved_to_another_library_follows_its_books_when_that_library_is_mounted()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var from = await db.AddLibraryAsync("Neu");
+        var to = await db.AddLibraryAsync("Deutsch");
+        var first = await db.AddSeriesAsync(from, "Yakari", 5, "1", "22");
+        await db.Scan.ApplySeriesMetadataAsync(first.SeriesId, new SeriesMetadataInput { SharingLabels = ["kids"] }, Ct);
+        var ids = await db.BookIdsAsync(first.SeriesId);
+        var user = await db.AddUserAsync();
+        await db.Progress.UpdateAsync(user.Id, ids[0], new ReadProgressUpdate(3, null), LibraryAccess.All, Ct);
+        await db.Scan.SoftDeleteMissingSeriesAsync(from.Id, [], Ct);
+        var url = to.Root + "/Yakari";
+        bool Gone(string path) => path.StartsWith(from.Root + "/", StringComparison.Ordinal);
+
+        // the old library's root is not there (unmounted): its books are not taken
+        var unmounted = await db.Scan.ScanSeriesAsync(to.Id, new ScannedSeries(url, "Yakari", T0), Books(url, "1", "22"), Ct, Gone, _ => false);
+        Assert.True(unmounted.SeriesCreated);
+        Assert.Equal(2, unmounted.BooksAdded.Count);
+        await db.Scan.SoftDeleteSeriesAsync([unmounted.SeriesId], Ct);
+        await db.Scan.EmptyTrashAsync(to.Id, Ct);
+
+        var moved = await db.Scan.ScanSeriesAsync(to.Id, new ScannedSeries(url, "Yakari", T0), Books(url, "1", "22"), Ct, Gone, _ => true);
+        Assert.Equal(first.SeriesId, moved.SeriesId);
+        Assert.Empty(moved.BooksAdded);
+        Assert.Equal(ids.Order(StringComparer.Ordinal), moved.BooksRestored.Order(StringComparer.Ordinal));
+        var series = await db.Series.GetAsync(first.SeriesId, "u", LibraryAccess.All, Ct);
+        Assert.Equal((to.Id, url, false, 2), (series!.LibraryId, series.Url, series.Deleted, series.BooksCount));
+        Assert.Equal(["kids"], series.Metadata.SharingLabels);
+        var book = await db.Books.GetAsync(ids[0], user.Id, LibraryAccess.All, Ct);
+        Assert.Equal((to.Id, 3), (book!.LibraryId, book.ReadProgress!.Page));
+        // emptying the old library's trash leaves the moved series alone
+        await db.Scan.EmptyTrashAsync(from.Id, Ct);
+        Assert.NotNull(await db.Series.GetAsync(first.SeriesId, "u", LibraryAccess.All, Ct));
+    }
+
+    [Fact]
+    public async Task Labels_follow_books_into_splits_and_merges()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var library = await db.AddLibraryAsync();
+        var whole = await db.AddSeriesAsync(library, "Spirou", 5, "1", "22", "333", "4444");
+        await db.Scan.ApplySeriesMetadataAsync(whole.SeriesId, new SeriesMetadataInput { SharingLabels = ["kids"] }, Ct);
+        var other = await db.AddSeriesAsync(library, "Fantasio", 5, "55555");
+        await db.Scan.ApplySeriesMetadataAsync(other.SeriesId, new SeriesMetadataInput { SharingLabels = ["family"] }, Ct);
+        var url = library.Root + "/Spirou";
+        var gone = new HashSet<string>(StringComparer.Ordinal);
+
+        // split: 333 and 4444 go to a new folder, the old series keeps 1 and 22 and its id
+        gone.UnionWith([$"{url}/333.cbz", $"{url}/4444.cbz"]);
+        var split = library.Root + "/Spirou Spezial";
+        var half = await db.Scan.ScanSeriesAsync(library.Id, new ScannedSeries(split, "Spirou Spezial", T0), Books(split, "333", "4444"), Ct, gone.Contains);
+        Assert.True(half.SeriesCreated);
+        Assert.Equal(["kids"], await LabelsAsync(db, half.SeriesId));
+        await db.Scan.ScanSeriesAsync(library.Id, new ScannedSeries(url, "Spirou", T0), Books(url, "1", "22"), Ct, gone.Contains);
+        Assert.Equal(["kids"], await LabelsAsync(db, whole.SeriesId));
+
+        // merge: Fantasio's only book goes into the split folder, Fantasio is left empty and hands its label over
+        var fantasio = library.Root + "/Fantasio";
+        gone.Add($"{fantasio}/55555.cbz");
+        await db.Scan.ScanSeriesAsync(library.Id, new ScannedSeries(split, "Spirou Spezial", T0), Books(split, "333", "4444", "55555"), Ct, gone.Contains);
+        Assert.Equal(["family", "kids"], (await LabelsAsync(db, half.SeriesId)).Order(StringComparer.Ordinal));
+
+        // a new book among moved ones: a new series without labels, as before
+        gone.Add($"{url}/1.cbz");
+        var mixed = library.Root + "/Mixed";
+        var fresh = await db.Scan.ScanSeriesAsync(library.Id, new ScannedSeries(mixed, "Mixed", T0),
+            [.. Books(mixed, "1"), new ScannedBook($"{mixed}/new.cbz", "new", 7777, T0)], Ct, gone.Contains);
+        Assert.True(fresh.SeriesCreated);
+        Assert.Empty(await LabelsAsync(db, fresh.SeriesId));
+    }
+
+    [Fact]
+    public async Task A_trashed_book_takes_over_a_new_copy_with_the_same_hash()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var library = await db.AddLibraryAsync();
+        var old = await db.AddSeriesAsync(library, "Old", 5, "1");
+        await db.Scan.ApplySeriesMetadataAsync(old.SeriesId, new SeriesMetadataInput { SharingLabels = ["kids"] }, Ct);
+        var oldBook = old.BooksAdded[0];
+        await db.Scan.SetFileHashAsync(oldBook, "abc", Ct);
+        var user = await db.AddUserAsync();
+        await db.Progress.UpdateAsync(user.Id, oldBook, new ReadProgressUpdate(4, null), LibraryAccess.All, Ct);
+
+        // copied elsewhere with a new file time, then the original deleted
+        var url = library.Root + "/New";
+        var copy = await db.Scan.ScanSeriesAsync(library.Id, new ScannedSeries(url, "New", T0), [new ScannedBook($"{url}/1.cbz", "1", 1001, T0.AddDays(3))], Ct);
+        var newBook = copy.BooksAdded[0];
+        await db.Scan.SetFileHashAsync(newBook, "abc", Ct);
+        // the original still exists: nothing is taken over
+        Assert.Null(await db.Scan.TakeOverTrashedTwinAsync(newBook, Ct));
+
+        await db.Scan.SoftDeleteMissingSeriesAsync(library.Id, [url], Ct);
+        var takeOver = await db.Scan.TakeOverTrashedTwinAsync(newBook, Ct);
+        Assert.Equal(oldBook, takeOver!.KeptBookId);
+        Assert.Null(await db.Books.GetAsync(newBook, user.Id, LibraryAccess.All, Ct));
+        var book = await db.Books.GetAsync(oldBook, user.Id, LibraryAccess.All, Ct);
+        Assert.Equal((copy.SeriesId, $"{url}/1.cbz", false, 4), (book!.SeriesId, book.Url, book.Deleted, book.ReadProgress!.Page));
+        Assert.Equal(["kids"], await LabelsAsync(db, copy.SeriesId));
+        Assert.Equal(1, (await db.Series.GetAsync(copy.SeriesId, "u", LibraryAccess.All, Ct))!.BooksCount);
+    }
+
+    [Fact]
+    public async Task A_new_copy_with_state_of_its_own_is_not_taken_over()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var library = await db.AddLibraryAsync();
+        var old = await db.AddSeriesAsync(library, "Old", 5, "1");
+        await db.Scan.SetFileHashAsync(old.BooksAdded[0], "abc", Ct);
+        var copy = await db.AddSeriesAsync(library, "New", 5, "2");
+        await db.Scan.SetFileHashAsync(copy.BooksAdded[0], "abc", Ct);
+        var user = await db.AddUserAsync();
+        await db.Progress.UpdateAsync(user.Id, copy.BooksAdded[0], new ReadProgressUpdate(1, null), LibraryAccess.All, Ct);
+        await db.Scan.SoftDeleteSeriesAsync([old.SeriesId], Ct);
+        Assert.Null(await db.Scan.TakeOverTrashedTwinAsync(copy.BooksAdded[0], Ct));
+    }
+
     [Fact]
     public async Task Missing_series_are_soft_deleted_and_trash_is_emptied()
     {
