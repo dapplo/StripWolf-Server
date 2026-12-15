@@ -244,6 +244,14 @@ public sealed class ScanProgress
         Changed();
     }
 
+    /// <summary>The running conversion counted here stopped without an end and waits again (the disk is full: it is tried again later)</summary>
+    internal void ConversionStopped()
+    {
+        Interlocked.Decrement(ref _conversionsRunning);
+        Volatile.Write(ref _conversion, null);
+        Changed();
+    }
+
     /// <summary>The running conversion counted here wrote another page (the next push shows it)</summary>
     internal void ConversionPagesChanged() => Changed();
 

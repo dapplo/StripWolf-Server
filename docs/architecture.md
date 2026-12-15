@@ -113,6 +113,7 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `PageCacheMaxBytes` | 2 GiB | On-disk cache of rendered PDF pages (`DataPath/cache/pages`, least recently used go first) |
 | `ConvertedCacheMaxBytes` | 5 GiB | On-disk cache of CBZs made from PDFs, EPUBs and solid archives (`DataPath/cache/converted`); at most 80 % of it holds CBZs converted ahead of time |
 | `ConversionQueueMax` | 100 | Conversions requested by readers and clients waiting at most (503 beyond); background conversions do not count |
+| `ConversionReserveBytes` | 1 GiB | Free disk space a conversion must leave, after its expected CBZ, on the volumes it writes to (conversion temp folder, converted cache, the library's write folder); below it the conversions pause instead of failing and go on by themselves once there is room |
 | `ConvertOnScan` | `true` | Convert every comic PDF and EPUB, and every solid RAR/7z archive of a library with `convertSolidArchives`, to CBZ right after a scan (see "PDF and EPUB", "Solid archives"); `false`: only on demand, and new libraries do not default to `convertToCbz` |
 | `PublicUrl` | unset | The address apps use to reach the server (`https://comics.example.org`): the default of pairing links and `publicUrl` of `capabilities`; unset: the address the browser used. Absolute http(s), no user info, query or fragment (an invalid value is logged and ignored) |
 | `PairingMinutes` | 5 | How long a pairing code works (1 to 60) |

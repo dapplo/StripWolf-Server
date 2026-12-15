@@ -42,6 +42,14 @@ public sealed record LibraryConversionCounts(int Waiting, int Running, int Faile
 /// A CBZ stores the page images uncompressed (they are compressed already) plus a ComicInfo.xml from the book's metadata (for PDFs:
 /// the outline as page bookmarks, the PDF title and author when the book has none). Jobs and failures are in memory: a restart
 /// forgets them; the scheduler queues every library again at startup, and books that are already converted are skipped.
+/// <para>
+/// <b>Free space</b>: before each conversion the volumes it writes to (the conversion temp folder or the converted cache, and a
+/// library conversion's write folder) must have room for the expected CBZ (<see cref="EstimateBytes"/>) plus
+/// StripWolf:ConversionReserveBytes. When one has not, or a conversion runs out of space anyway, the conversions pause
+/// (<see cref="ConversionOverview.Paused"/>): the book stays queued and nothing is counted as failed; every minute the space is
+/// checked again and the conversions go on by themselves. A book that ran out of space is expected to need twice as much the next
+/// time; after <see cref="DiskFullTriesMax"/> such tries it fails like any other conversion.
+/// </para>
 /// </summary>
 public sealed class ConversionService(
     IComicFiles comicFiles,
@@ -59,6 +67,7 @@ public sealed class ConversionService(
     ServerActivity activity,
     BackgroundThreads background,
     ScanProgressTracker scanProgress,
+    DiskSpace disk,
     ILogger<ConversionService> logger) : BackgroundService
 {
     public const string StateNone = "none";
@@ -75,6 +84,18 @@ public sealed class ConversionService(
 
     /// <summary>Failures kept for the admin view</summary>
     private const int FailureLogMax = 200;
+
+    /// <summary>A rendered PDF page is expected to take at most this much in the CBZ (<see cref="EstimateBytes"/>)</summary>
+    private const long PdfPageEstimateBytes = 1024 * 1024;
+
+    /// <summary>How often a book may run out of disk space before it counts as failed (each time it is expected to need twice as much)</summary>
+    internal const int DiskFullTriesMax = 3;
+
+    /// <summary>While the conversions are paused for disk space, the space is checked again this often (tests shorten it)</summary>
+    internal TimeSpan SpaceRetryInterval { get; set; } = TimeSpan.FromMinutes(1);
+
+    /// <summary>Why the conversions wait for disk space, or null; changed under the lock</summary>
+    private ConversionPause? _paused;
 
     private readonly object _lock = new();
     private readonly Dictionary<string, Job> _jobs = new(StringComparer.Ordinal);
@@ -105,6 +126,9 @@ public sealed class ConversionService(
         public bool Running;
         public int PagesDone;
         public int PagesTotal;
+
+        /// <summary>How often this book ran out of disk space; its expected size doubles each time</summary>
+        public int DiskFullTries;
 
         /// <summary>The library task whose conversions this job counts for (the scan after which it was queued), or null; changed under the lock</summary>
         public ScanProgress? Scan;
@@ -518,6 +542,7 @@ public sealed class ConversionService(
         List<(Job Job, bool Running, int Done, int Total)> shown;
         int waiting, notPreConverted;
         List<ConversionFailure> failures;
+        ConversionPause? paused;
         lock (_lock)
         {
             var running = _jobs.Values.FirstOrDefault(job => job.Running);
@@ -526,6 +551,7 @@ public sealed class ConversionService(
             waiting = _jobs.Count - (running is null ? 0 : 1);
             failures = _failureLog.Values.Where(failure => libraryVisible(failure.LibraryId)).OrderByDescending(failure => failure.Time).ToList();
             notPreConverted = _notPreConverted.Count;
+            paused = _paused;
         }
         var jobs = new List<ConversionJob>(shown.Count);
         foreach (var (job, running, done, total) in shown)
@@ -546,7 +572,23 @@ public sealed class ConversionService(
             caches.Converted.TotalBytes, caches.Converted.MaxBytes, caches.Converted.PinnedBytes, caches.PinnedBudget)
         {
             TargetProblems = targetProblems,
+            Paused = paused,
         };
+    }
+
+    /// <summary>
+    /// True while conversions run or wait to run, so barcode and OCR reading wait for them (they would fight over the disk); false
+    /// while the conversions are paused for disk space, which may last long and must not hold that work up
+    /// </summary>
+    public bool Busy
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _jobs.Count > 0 && (_paused is null || _jobs.Values.Any(job => job.Running));
+            }
+        }
     }
 
     /// <summary>Conversions waiting and whether one runs (server-wide, for the task progress)</summary>
@@ -682,6 +724,20 @@ public sealed class ConversionService(
                     continue;
                 }
                 job.Running = true;
+            }
+            var pause = await CheckSpaceAsync(job, stoppingToken);
+            if (pause is { Short: true })
+            {
+                Hold(job, pause.Value.Pause, ranOutOfSpace: false);
+                if (!await WaitForSpaceAsync(stoppingToken))
+                {
+                    break;
+                }
+                continue;
+            }
+            Resume();
+            lock (_lock)
+            {
                 job.Scan?.ConversionStarted(job);
             }
             using var work = activity.Begin();
@@ -689,6 +745,7 @@ public sealed class ConversionService(
             // for the task the job counts for: converted, failed, or nothing to do (null)
             bool? outcome = null;
             string? failed = null;
+            var heldBack = false;
             try
             {
                 outcome = job.Kind == ConversionKinds.Library
@@ -706,6 +763,13 @@ public sealed class ConversionService(
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
                 break;
+            }
+            catch (Exception exception) when (IsDiskFull(exception) && job.DiskFullTries + 1 < DiskFullTriesMax)
+            {
+                // not the book's fault: it waits for room, expected to need twice as much
+                job.DiskFullTries++;
+                logger.LogWarning("Converting book {BookId} to CBZ ran out of disk space: {Reason}", job.BookId, exception.Message);
+                heldBack = true;
             }
             catch (Exception exception)
             {
@@ -739,16 +803,156 @@ public sealed class ConversionService(
             }
             finally
             {
-                lock (_lock)
+                if (!heldBack)
                 {
-                    Remove(job);
-                    job.Scan?.ConversionEnded(outcome);
-                }
-                if (outcome is not null)
-                {
-                    await RecordHistoryAsync(job, failed, Stopwatch.GetElapsedTime(started));
+                    lock (_lock)
+                    {
+                        Remove(job);
+                        job.Scan?.ConversionEnded(outcome);
+                    }
+                    if (outcome is not null)
+                    {
+                        await RecordHistoryAsync(job, failed, Stopwatch.GetElapsedTime(started));
+                    }
                 }
             }
+            if (heldBack)
+            {
+                // the half-written CBZ is deleted by now, so the space looks free again: pause for the folder with the least room anyway
+                var after = await CheckSpaceAsync(job, CancellationToken.None);
+                Hold(job, after?.Pause ?? new ConversionPause(paths.ConversionTempPath, disk.Available(paths.ConversionTempPath), 0, DateTime.UtcNow), ranOutOfSpace: true);
+                if (!await WaitForSpaceAsync(stoppingToken))
+                {
+                    break;
+                }
+            }
+        }
+    }
+
+    /// <summary>True when <paramref name="exception"/> (or one it wraps) says the disk or the user's quota is full</summary>
+    internal static bool IsDiskFull(Exception exception)
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            // ENOSPC and EDQUOT on Linux (their errno is the HResult), ERROR_DISK_FULL and ERROR_HANDLE_DISK_FULL on Windows
+            if (current is IOException { HResult: 28 or 122 or unchecked((int)0x80070070) or unchecked((int)0x80070027) })
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// The space a book's CBZ is expected to take: about the source file's size (archives and EPUBs keep their page images, ACBF
+    /// loses its base64), for a PDF at least <see cref="PdfPageEstimateBytes"/> per rendered page; doubled for each time the book ran
+    /// out of space before
+    /// </summary>
+    internal static long EstimateBytes(BookFileInfo info, int diskFullTries = 0)
+    {
+        var bytes = Math.Max(0, info.FileSize);
+        if (PdfPages.IsPdf(info))
+        {
+            bytes = Math.Max(bytes, info.PageCount * PdfPageEstimateBytes);
+        }
+        return bytes << Math.Min(diskFullTries, 8);
+    }
+
+    /// <summary>
+    /// The folder with the least room for the job's CBZ among the ones it writes to (the converted cache for cache conversions, the
+    /// conversion temp folder and the write folder for library conversions), and whether it has less than the CBZ plus
+    /// StripWolf:ConversionReserveBytes. Null when the book is gone (the run reports that). Never throws but for cancellation.
+    /// </summary>
+    private async Task<(ConversionPause Pause, bool Short)?> CheckSpaceAsync(Job job, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var info = await books.GetFileInfoAsync(job.BookId, LibraryAccess.System, cancellationToken);
+            if (info is null)
+            {
+                return null;
+            }
+            var needed = EstimateBytes(info, job.DiskFullTries) + Math.Max(0, options.ConversionReserveBytes);
+            var folders = new List<string>(2);
+            if (job.Kind == ConversionKinds.Library)
+            {
+                folders.Add(paths.ConversionTempPath);
+                var library = await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken);
+                if (library is not null && LibraryRoots.WriteFolder(library) is { } write && Directory.Exists(write))
+                {
+                    folders.Add(write);
+                }
+            }
+            else
+            {
+                folders.Add(paths.ConvertedPath);
+            }
+            (ConversionPause Pause, bool Short)? tightest = null;
+            foreach (var folder in folders)
+            {
+                var free = disk.Available(folder);
+                if (tightest is null || free < tightest.Value.Pause.FreeBytes)
+                {
+                    tightest = (new ConversionPause(folder, free, needed, DateTime.UtcNow), free < needed);
+                }
+            }
+            return tightest;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogDebug("The free space for converting book {BookId} could not be checked: {Reason}", job.BookId, exception.Message);
+            return null;
+        }
+    }
+
+    /// <summary>Puts a job back in the queue (it runs first again once there is room) and pauses the conversions</summary>
+    private void Hold(Job job, ConversionPause pause, bool ranOutOfSpace)
+    {
+        bool log;
+        lock (_lock)
+        {
+            if (job.Running && ranOutOfSpace)
+            {
+                job.Scan?.ConversionStopped();
+            }
+            job.Running = false;
+            job.PagesDone = 0;
+            log = _paused is null || _paused.Folder != pause.Folder;
+            _paused = pause with { Since = _paused?.Since ?? pause.Since };
+        }
+        _signal.Release();
+        if (log)
+        {
+            logger.LogWarning("Conversions paused: {Folder} has {Free} bytes free, the next CBZ needs {Needed} (with StripWolf:ConversionReserveBytes); they go on once there is room",
+                pause.Folder, pause.FreeBytes, pause.NeededBytes);
+        }
+    }
+
+    /// <summary>The conversions run again (there is room): logged once</summary>
+    private void Resume()
+    {
+        lock (_lock)
+        {
+            if (_paused is null)
+            {
+                return;
+            }
+            _paused = null;
+        }
+        logger.LogInformation("Conversions go on: there is enough free disk space again");
+    }
+
+    /// <summary>Waits before the space is checked again; false when the server stops</summary>
+    private async Task<bool> WaitForSpaceAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            await Task.Delay(SpaceRetryInterval, stoppingToken);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
         }
     }
 

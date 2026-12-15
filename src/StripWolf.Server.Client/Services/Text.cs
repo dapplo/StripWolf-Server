@@ -844,6 +844,8 @@ public static class Text
     public const string ConversionsIntro = "PDFs, comic EPUBs and solid RAR and 7z archives are converted to CBZ in the background, one at a time, after each scan: into the library's write folder when it has one, otherwise ahead of time into the server's conversion cache. Readers always come first.";
     public const string ConvertOnScanOff = "Conversion after scans is off (StripWolf:ConvertOnScan); books are converted when they are first read or downloaded as CBZ.";
     public static string NotPreConverted(int n) => (n == 1 ? "1 book" : $"{n} books") + " not pre-converted: the conversion cache is full; raise ConvertedCacheMaxBytes or give the library a write folder. They are converted when first read.";
+    public static string ConversionsPaused(string folder, long free, long needed) =>
+        $"Conversions are paused: not enough free disk space in {folder} ({Bytes(free)} free, the next book needs {Bytes(needed)} including the reserve, StripWolf:ConversionReserveBytes). Nothing fails meanwhile; they go on by themselves once there is room again.";
     public const string ConversionNow = "Now";
     public const string ConversionIdle = "Nothing to convert right now.";
     public static string ConversionWaiting(int n) => n switch { 0 => "No book is waiting.", 1 => "1 book is waiting.", _ => $"{n} books are waiting." };

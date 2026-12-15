@@ -131,6 +131,12 @@ public sealed class StripWolfOptions
     public int ConversionQueueMax { get; set; } = 100;
 
     /// <summary>
+    /// Free space (bytes) that must stay on the volumes a conversion writes to (the conversion temp folder, the converted cache, the
+    /// library's write folder) after its CBZ; below it the conversions pause instead of failing and go on once there is room again
+    /// </summary>
+    public long ConversionReserveBytes { get; set; } = 1024L * 1024 * 1024;
+
+    /// <summary>
     /// Convert every comic PDF and EPUB to CBZ right after a scan (one at a time, at the lowest priority): into the library's
     /// write folder when it has one (<c>convertToCbz</c>, the default for new libraries with a write folder or writable root), else ahead of
     /// time into the converted cache. False: only on demand, and new libraries do not convert to CBZ unless asked.

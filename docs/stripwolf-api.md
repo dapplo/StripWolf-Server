@@ -1037,7 +1037,8 @@ Admins (**403** otherwise), `Cache-Control: no-store`:
   "notPreConverted": 0,
   "cacheBytes": 363417, "cacheMaxBytes": 5368709120, "pinnedBytes": 363417, "pinnedMaxBytes": 4294967296,
   "targetProblems": [{"libraryId": "0SG4X9P7Q1AB2", "libraryName": "Documents",
-                      "reason": "No CBZ is stored: its write folder /volume1/comics-converted does not exist. Its PDFs, EPUBs and solid archives are converted into the conversion cache after each scan instead. Set a write folder in the library settings."}]
+                      "reason": "No CBZ is stored: its write folder /volume1/comics-converted does not exist. Its PDFs, EPUBs and solid archives are converted into the conversion cache after each scan instead. Set a write folder in the library settings."}],
+  "paused": {"folder": "/volume1/comics/Extra", "freeBytes": 524288000, "neededBytes": 1180000000, "since": "2026-12-15T06:00:00Z"}
 }
 ```
 
@@ -1050,6 +1051,15 @@ converted ahead of time because the pinned share (`pinnedMaxBytes`) is full: rai
 write folder. `targetProblems` lists the libraries with `convertToCbz` that have no writable place for their CBZs any
 more (see "Library conversions"), with the reason in words. Books, failures and libraries outside the admin's own access are left out
 of `next`, `current`, `failures` and `targetProblems`.
+
+`paused` is set (else `null`) while the conversions wait for free disk space. Before each conversion the server checks the volumes it
+writes to: the converted cache (`DataPath/cache/converted`) for cache conversions, the conversion temp folder (`DataPath/cache/tmp`)
+and the library's write folder for library conversions. Each must have room for the expected CBZ (about the source file's size; for
+a PDF at least 1 MiB per page) plus `ConversionReserveBytes` (1 GiB). If one has not, or a conversion runs out of space anyway
+(ENOSPC, a full quota), the book stays queued, nothing is counted as failed, and `paused` names the fullest `folder`, its
+`freeBytes`, the `neededBytes` and `since` when. The space is checked again every minute and the conversions go on by themselves.
+A book that ran out of space is expected to need twice as much the next time; the third time it fails like any other conversion.
+Barcode and OCR reading, which otherwise wait for the conversions, do not wait for paused ones.
 
 ### POST conversions/{bookId}
 

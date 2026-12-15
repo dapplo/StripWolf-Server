@@ -131,7 +131,8 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   ISBN (online)" switch (`lookupIsbnMetadata`) and, for admins, the book page's "Fill in by ISBN" button (`POST books/{id}/isbn-lookup`).
 - The conversions view (`docs/stripwolf-api.md`, "Conversions"): the admin page `/admin/conversions` shows the running book with
   a progress bar, the number of waiting books and the next ten ("Convert now"), failures with their reason ("Retry"), the
-  converted cache and the notice "N books not pre-converted" when its share for conversions ahead of time is full; it refreshes
+  converted cache, the notice "N books not pre-converted" when its share for conversions ahead of time is full, and the
+  notice "Conversions are paused" with the full folder, its free space and what the next book needs (`paused`); it refreshes
   every 2 s while open. For a new library the editor turns "Convert to CBZ" on when the server converts on scan and the library
   has a write folder or a writable root.
 - Covers and thumbnails are always shown whole, never cropped: the server fits them into 300 × 300 keeping their shape (a page
