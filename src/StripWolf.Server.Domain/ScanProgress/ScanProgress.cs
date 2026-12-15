@@ -158,7 +158,14 @@ public sealed record ScanProgressInfo(
 /// <param name="ConversionRunning">A conversion is running</param>
 /// <param name="Libraries">Conversion and ignored-file counts per library the admin can see (only with <c>?libraries=true</c>, else null)</param>
 public sealed record TasksProgress(IReadOnlyList<ScanProgressInfo> Scans, int TasksPending, int ConversionsWaiting, bool ConversionRunning,
-    IReadOnlyList<LibraryCounts>? Libraries = null);
+    IReadOnlyList<LibraryCounts>? Libraries = null)
+{
+    /// <summary>
+    /// Set while an admin paused the scans, imports and conversions (<c>POST tasks/pause</c>): when they paused. Queued work waits and
+    /// running work stops before its next book until <c>POST tasks/resume</c>; reading is not paused. Null while they run.
+    /// </summary>
+    public DateTime? BackgroundPausedSince { get; init; }
+}
 
 /// <summary>
 /// Totals of one library for the admin's library list (<c>GET tasks/progress?libraries=true</c>), whether a scan runs or not: its

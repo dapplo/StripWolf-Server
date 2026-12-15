@@ -8,7 +8,7 @@ namespace StripWolf.Server.Application.Scanning;
 /// the <see cref="Scheduler"/> queues them again at the next start.
 /// </summary>
 public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryWatcher watcher, ISyncRepository sync, IDatabaseMaintenance database, ServerActivity activity, IServiceProvider services,
-    IPendingTaskRepository pendingTasks, ILogger<TaskWorker> logger) : BackgroundService
+    IPendingTaskRepository pendingTasks, BackgroundPause pause, ILogger<TaskWorker> logger) : BackgroundService
 {
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
@@ -46,6 +46,17 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
             }
             catch (OperationCanceledException)
             {
+                break;
+            }
+            try
+            {
+                // an admin's pause: the task waits (counted as running, so a stop saves it like a running one; a running task stops
+                // at its next book, see BackgroundPause)
+                await pause.WaitAsync(stoppingToken);
+            }
+            catch (OperationCanceledException)
+            {
+                queue.Done(task);
                 break;
             }
             using var work = activity.Begin();

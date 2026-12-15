@@ -1,0 +1,48 @@
+@inherits AppComponent
+
+@* An admin's pause of the scans, imports and conversions (POST tasks/pause, tasks/resume): a notice with "Resume" while paused,
+   else a "Pause" button. The page passes when they paused (from tasks/progress or conversions) and reloads after a change. *@
+@if (PausedSince is { } since)
+{
+    <div class="notice warn pause-notice" role="status" data-testid="background-paused">
+        <span>@Text.BackgroundPaused(since)</span>
+        <button type="button" class="btn primary" disabled="@_busy" data-testid="resume-background" @onclick="ResumeAsync"><Icon Name="play" /> @Text.ResumeBackground</button>
+    </div>
+}
+else if (ShowPauseButton)
+{
+    <button type="button" class="btn" disabled="@_busy" title="@Text.PauseBackgroundHint" data-testid="pause-background" @onclick="PauseAsync"><Icon Name="pause" /> @Text.PauseBackground</button>
+}
+
+@code {
+    /// <summary>When an admin paused the background work, or null while it runs</summary>
+    [Parameter] public DateTime? PausedSince { get; set; }
+
+    /// <summary>Show the "Pause" button while the work runs (else only the notice while paused)</summary>
+    [Parameter] public bool ShowPauseButton { get; set; } = true;
+
+    /// <summary>After a pause or a resume (the page loads its state again)</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private bool _busy;
+
+    private Task PauseAsync() => ChangeAsync(() => Api.PauseBackgroundAsync(Token), Text.BackgroundPausedToast);
+
+    private Task ResumeAsync() => ChangeAsync(() => Api.ResumeBackgroundAsync(Token), Text.BackgroundResumedToast);
+
+    private async Task ChangeAsync(Func<Task> change, string done)
+    {
+        _busy = true;
+        try
+        {
+            if (await TryAsync(change, done))
+            {
+                await Changed.InvokeAsync();
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

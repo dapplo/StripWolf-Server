@@ -7,8 +7,18 @@
 <AdminOnly>
     <div class="page-head">
         <h1 tabindex="-1">@Text.AdminLibraries</h1>
-        <button type="button" class="btn primary" @onclick="() => { _editing = null; _editorOpen = true; }"><Icon Name="plus" /> @Text.NewLibrary</button>
+        <div class="actions">
+            @if (_pausedSince is null && _progressLoaded)
+            {
+                <BackgroundPauseBar PausedSince="null" Changed="LoadAsync" />
+            }
+            <button type="button" class="btn primary" @onclick="() => { _editing = null; _editorOpen = true; }"><Icon Name="plus" /> @Text.NewLibrary</button>
+        </div>
     </div>
+    @if (_pausedSince is not null)
+    {
+        <BackgroundPauseBar PausedSince="_pausedSince" Changed="LoadAsync" />
+    }
     @if (_conversions.Length > 0)
     {
         <p class="muted small" data-testid="conversions-pending"><a href="admin/conversions">@_conversions</a></p>
@@ -153,6 +163,9 @@
     private LibraryDto? _deleting;
 
     private string _conversions = "";
+    /// <summary>When an admin paused the scans, imports and conversions (null: they run)</summary>
+    private DateTime? _pausedSince;
+    private bool _progressLoaded;
     private Dictionary<string, LibraryCountsDto> _counts = new(StringComparer.Ordinal);
     private Dictionary<string, LibraryStatsDto> _stats = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _closed = new();
@@ -221,6 +234,8 @@
                 }
             }
             _conversions = Text.ConversionsPending(loaded.ConversionsWaiting, loaded.ConversionRunning);
+            _pausedSince = loaded.BackgroundPausedSince;
+            _progressLoaded = true;
             _counts = (loaded.Libraries ?? []).ToDictionary(counts => counts.LibraryId, StringComparer.Ordinal);
         }
         if (stats is not null && await stats is { } loadedStats && !IsDisposed)

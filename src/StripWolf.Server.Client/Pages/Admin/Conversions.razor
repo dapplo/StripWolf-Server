@@ -5,7 +5,13 @@
 <PageTitle>@Text.Conversions · @Text.AppName</PageTitle>
 
 <AdminOnly>
-    <div class="page-head"><h1 tabindex="-1">@Text.Conversions</h1></div>
+    <div class="page-head">
+        <h1 tabindex="-1">@Text.Conversions</h1>
+        @if (_overview is { BackgroundPausedSince: null })
+        {
+            <div class="actions"><BackgroundPauseBar PausedSince="null" Changed="ReloadOverviewAsync" /></div>
+        }
+    </div>
     <p class="muted page-intro">@Text.ConversionsIntro</p>
 
     @if (_overview is null)
@@ -18,6 +24,7 @@
         {
             <p class="notice" role="status" data-testid="convert-on-scan-off">@Text.ConvertOnScanOff</p>
         }
+        <BackgroundPauseBar PausedSince="_overview.BackgroundPausedSince" ShowPauseButton="false" Changed="ReloadOverviewAsync" />
         @if (_overview.Paused is { } paused)
         {
             <p class="notice warn" role="status" data-testid="conversions-paused">@Text.ConversionsPaused(paused.Folder, paused.FreeBytes, paused.NeededBytes)</p>
@@ -159,6 +166,12 @@
     }
 
     /// <summary>The next older page of the history (null: the newest page, replacing what is shown)</summary>
+    /// <summary>After a pause or a resume</summary>
+    private async Task ReloadOverviewAsync()
+    {
+        await TryAsync(async () => _overview = await Api.ConversionsAsync(Token));
+    }
+
     private async Task LoadHistoryAsync(long? before)
     {
         await TryAsync(async () =>
