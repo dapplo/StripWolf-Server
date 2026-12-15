@@ -405,6 +405,17 @@ public static class SafeLinks
     }
 }
 
+/// <summary>Addresses of sync remotes</summary>
+public static class SyncAddress
+{
+    /// <summary>
+    /// True for a plain <c>http://</c> address: the remote's API key travels in a header of every request, readable by anyone on
+    /// the way. Addresses of this machine (localhost, loopback) are not warned about.
+    /// </summary>
+    public static bool IsUnencrypted(string? url) =>
+        Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttp && !uri.IsLoopback;
+}
+
 /// <summary>Alphabet jump bar helpers</summary>
 public static class Alphabet
 {

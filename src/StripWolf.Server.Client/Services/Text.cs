@@ -464,6 +464,12 @@ public static class Text
     public static string UiLanguageBrowser => L("UiLanguageBrowser");
     public static string ChangePassword => L("ChangePassword");
     public static string PasswordChanged => L("PasswordChanged");
+    public static string CurrentPassword => L("CurrentPassword");
+    public static string CurrentPasswordWrong => L("CurrentPasswordWrong");
+    public static string YourPassword => L("YourPassword");
+    public static string YourPasswordHint => L("YourPasswordHint");
+    public static string SyncUrlInsecure => L("SyncUrlInsecure");
+    public static string SyncUnencrypted => L("SyncUnencrypted");
     public static string ApiKeys => L("ApiKeys");
     public static string ApiKeysIntro => L("ApiKeysIntro");
     public static string ApiKeyComment => L("ApiKeyComment");

@@ -362,6 +362,12 @@
   <data name="SeeAllResults" xml:space="preserve"><value>Alle Ergebnisse anzeigen</value></data>
   <data name="ChangePassword" xml:space="preserve"><value>Passwort ändern</value></data>
   <data name="PasswordChanged" xml:space="preserve"><value>Passwort geändert.</value></data>
+  <data name="CurrentPassword" xml:space="preserve"><value>Aktuelles Passwort</value></data>
+  <data name="CurrentPasswordWrong" xml:space="preserve"><value>Das aktuelle Passwort ist falsch.</value></data>
+  <data name="YourPassword" xml:space="preserve"><value>Dein eigenes Passwort</value></data>
+  <data name="YourPasswordHint" xml:space="preserve"><value>Zur Bestätigung, dass du dieses Passwort änderst.</value></data>
+  <data name="SyncUrlInsecure" xml:space="preserve"><value>Diese Adresse ist nicht verschlüsselt (http://): Der API-Schlüssel und die Comics können unterwegs mitgelesen werden. Nutze außerhalb deines eigenen Netzes eine https://-Adresse.</value></data>
+  <data name="SyncUnencrypted" xml:space="preserve"><value>nicht verschlüsselt</value></data>
   <data name="ApiKeys" xml:space="preserve"><value>API-Schlüssel</value></data>
   <data name="ApiKeysIntro" xml:space="preserve"><value>Mit API-Schlüsseln melden sich Apps wie der StripWolf-Client ohne dein Passwort an. Füge den Schlüssel in die Servereinstellungen von StripWolf ein.</value></data>
   <data name="ApiKeyComment" xml:space="preserve"><value>Name (z. B. das Gerät)</value></data>

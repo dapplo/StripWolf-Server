@@ -362,6 +362,12 @@
   <data name="SeeAllResults" xml:space="preserve"><value>Alle resultaten tonen</value></data>
   <data name="ChangePassword" xml:space="preserve"><value>Wachtwoord wijzigen</value></data>
   <data name="PasswordChanged" xml:space="preserve"><value>Wachtwoord gewijzigd.</value></data>
+  <data name="CurrentPassword" xml:space="preserve"><value>Huidig wachtwoord</value></data>
+  <data name="CurrentPasswordWrong" xml:space="preserve"><value>Het huidige wachtwoord is onjuist.</value></data>
+  <data name="YourPassword" xml:space="preserve"><value>Je eigen wachtwoord</value></data>
+  <data name="YourPasswordHint" xml:space="preserve"><value>Ter bevestiging dat jij dit wachtwoord wijzigt.</value></data>
+  <data name="SyncUrlInsecure" xml:space="preserve"><value>Dit adres is niet versleuteld (http://): de API-sleutel en de strips kunnen onderweg worden meegelezen. Gebruik buiten je eigen netwerk een https://-adres.</value></data>
+  <data name="SyncUnencrypted" xml:space="preserve"><value>niet versleuteld</value></data>
   <data name="ApiKeys" xml:space="preserve"><value>API-sleutels</value></data>
   <data name="ApiKeysIntro" xml:space="preserve"><value>Met API-sleutels loggen apps zoals de StripWolf-client in zonder je wachtwoord. Plak de sleutel in de serverinstellingen van StripWolf.</value></data>
   <data name="ApiKeyComment" xml:space="preserve"><value>Naam (bijv. het apparaat)</value></data>

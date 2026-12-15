@@ -99,10 +99,18 @@ X-Requested-With: XMLHttpRequest
 PATCH /api/stripwolf/v1/users/me/password
 Cookie: stripwolf_session=v1....
 X-Requested-With: XMLHttpRequest
+X-Current-Password: dGhlLW9sZC1wYXNzd29yZA==
 Content-Type: application/json
 
 {"password":"the-new-password"}
 ```
+
+A browser session must prove the password again: `X-Current-Password` holds the caller's own current password, UTF-8 as base64 (as
+in Basic). So a session left open on a shared device, or a stolen cookie, cannot lock the owner out, and an admin's session cannot
+take other accounts: the admin endpoint asks for the **admin's own** password too. Without the header or with a wrong password the
+answer is **403** (`The current password is missing or wrong`), and the attempt counts like a failed sign-in (429 with
+`Retry-After` after a few). A request with Basic credentials has just proven the password and needs no header; an API key is refused
+(below). The Komga paths (`/api/v2/users/.../password`) follow the same rule, a deviation from Komga only for cookie sessions.
 
 **204**. Every other session of the user ends; when the request came with the cookie, a fresh cookie for this browser is in the response, so the user stays signed in here. Basic credentials cached by the server for the old password are dropped at once. Admins set another user's password with `PATCH /api/stripwolf/v1/admin/users/{id}/password` (same body).
 

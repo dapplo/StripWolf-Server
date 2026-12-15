@@ -12,7 +12,9 @@
                 <span class="hint">@(_kind == RemoteKinds.Komga ? Text.SyncKindKomgaHint : Text.SyncKindStripWolfHint)</span>
             </fieldset>
             <div class="field"><label for="sync-name">@Text.SyncRemoteName</label><input id="sync-name" maxlength="100" @bind="_name" required autofocus data-testid="sync-name" /><span class="hint">@Text.SyncRemoteNameHint</span></div>
-            <div class="field"><label for="sync-url">@Text.SyncUrl</label><input id="sync-url" type="url" @bind="_url" required placeholder="https://" data-testid="sync-url" /><span class="hint">@Text.SyncUrlHint</span></div>
+            <div class="field"><label for="sync-url">@Text.SyncUrl</label><input id="sync-url" type="url" @bind="_url" @bind:event="oninput" required placeholder="https://" data-testid="sync-url" /><span class="hint">@Text.SyncUrlHint</span>
+                @if (SyncAddress.IsUnencrypted(_url)) { <p class="form-error" role="note" data-testid="sync-url-insecure">@Text.SyncUrlInsecure</p> }
+            </div>
             <div class="field">
                 <label for="sync-key">@Text.SyncApiKey</label>
                 <input id="sync-key" type="password" autocomplete="off" @bind="_key" required="@(Remote is null)" data-testid="sync-key" />

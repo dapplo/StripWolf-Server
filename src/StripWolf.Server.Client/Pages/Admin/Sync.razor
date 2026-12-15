@@ -32,7 +32,7 @@
                         <tr @key="remote.Id" data-testid="sync-remote">
                             <td>
                                 <a href="@($"admin/sync/{remote.Id}")"><strong>@remote.Name</strong></a>
-                                <div class="muted small">@Text.SyncKindName(remote.Kind) · @remote.Url</div>
+                                <div class="muted small">@Text.SyncKindName(remote.Kind) · @remote.Url @if (SyncAddress.IsUnencrypted(remote.Url)) { <span class="chip warn" title="@Text.SyncUrlInsecure" data-testid="sync-insecure">@Text.SyncUnencrypted</span> }</div>
                                 <div class="muted small">@Text.SyncScheduleName(remote.ScheduleHours)@(remote.NextRun is { } next && !active ? $" · {Text.SyncNextRun}: {Text.DateAndTime(next)}" : "") · @Text.SyncExclusionCount(remote.Exclusions)</div>
                             </td>
                             <td class="small">
