@@ -30,6 +30,15 @@ ythaq`), the nicest of those spellings (and the folder's, when it is the same na
 capitals, then the most frequent. Spellings are compared folded: lower case, accents removed, `ß` → `ss`, and with German rules `ä`,
 `ö`, `ü` → `ae`, `oe`, `ue`. So `Die Schiffbrüchigen von Ythaq` from book 12 names the folder above.
 
+Collection status tags are dropped from the folder name first (`SeriesNameChooser.WithoutStatusTags`): `(ic)` (incomplete), `(c)`
+(complete), `(i.c.)` and the spelled-out forms (`complete`, `incomplete`, `complet`, `incomplet`, `compleet`, `incompleet`,
+`komplett`, `vollständig`, `unvollständig`), in round or square brackets, together with the issue range inside or next to them,
+and a bracketed issue range alone: `Thorgal (ic) 1-12`, `Thorgal (ic 1-12, 15)`, `Thorgal 1-38 [c]` and `Thorgal (1-12)` are all
+`Thorgal`. A range has numbers of at most three digits, so a year range such as `Batman (2016-2020)` stays, as do other bracket
+groups (`(2016)`, `(Carlsen)`), which can tell two series apart. The series stays the folder: its id, its `name` (the folder name
+as is, as in Komga) and its books do not change; only the title does, at the next scan, while it is unlocked and still the
+scanner's own (see "When names change"). Two folders that differ only by their tag stay two series with the same title.
+
 ## Languages: `NamingRules`
 
 A library lists the languages of its file names (`namingLanguages`, ISO 639-1). None is "fits most": all rules together.
