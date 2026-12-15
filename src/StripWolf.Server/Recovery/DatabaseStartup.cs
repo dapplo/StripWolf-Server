@@ -1,0 +1,207 @@
+using StripWolf.Server.Application.Backups;
+using StripWolf.Server.Persistence;
+
+namespace StripWolf.Server.Recovery;
+
+/// <summary>What the start found about the database</summary>
+public enum DatabaseState
+{
+    /// <summary>A readable database, or none on a new installation</summary>
+    Ready,
+
+    /// <summary>The database file is gone, but the data folder was used before (secret, thumbnails or backups exist)</summary>
+    Missing,
+
+    /// <summary>The database file failed its check</summary>
+    Damaged,
+}
+
+/// <summary>
+/// Everything that happens to the database file before the server opens it (docs/backup.md): a restore an admin asked for (the
+/// Backups page, or a <c>restore.zip</c> dropped into the data folder), the check of the file, the restore without asking
+/// (<c>StripWolf:Backup:RestoreFrom</c>) or the recovery page when it is missing or damaged, and the backup before an upgrade.
+/// </summary>
+public sealed class DatabaseStartup(StripWolfOptions options, ServerPaths paths, TimeProvider clock, ILogger logger)
+{
+    private static readonly TimeSpan BusyTimeout = TimeSpan.FromSeconds(10);
+
+    private readonly DatabaseRestore _restore = new(paths.DataPath, BackupService.ResolveFolder(options.Backup, paths.DataPath), clock, logger);
+
+    public string BackupFolder => BackupService.ResolveFolder(options.Backup, paths.DataPath);
+
+    public DatabaseRestore Restore => _restore;
+
+    /// <summary>A backup was restored during this start</summary>
+    public bool Restored { get; private set; }
+
+    /// <summary>The result of the check before the database was opened (for the Server and Backups pages), null when it was skipped</summary>
+    public (DateTimeOffset Time, string? Problem)? Check { get; private set; }
+
+    /// <summary>Runs the steps; false when the server should not start (it was stopped while it waited on the recovery page)</summary>
+    public async Task<bool> PrepareAsync(Func<DatabaseState, string?, CancellationToken, Task<bool>> recover, CancellationToken cancellationToken)
+    {
+        _restore.CleanTemporaryFiles();
+        await RestoreRequestedAsync(cancellationToken);
+        var (state, problem) = Inspect();
+        if (state != DatabaseState.Ready)
+        {
+            logger.LogError(state == DatabaseState.Missing
+                ? "The database file is missing, but this data folder was used before"
+                : "The database file is damaged: {Problem}", problem);
+            if (!await RestoreAutomaticallyAsync(cancellationToken))
+            {
+                logger.LogWarning("The server waits on its recovery page: open it in a browser to restore a backup (docs/backup.md)");
+                if (!await recover(state, problem, cancellationToken))
+                {
+                    return false;
+                }
+            }
+            Check = (clock.GetUtcNow(), null);
+            return true;
+        }
+        await BackupBeforeUpgradeAsync(cancellationToken);
+        return true;
+    }
+
+    /// <summary>Whether the database is ready, missing or damaged</summary>
+    public (DatabaseState State, string? Problem) Inspect()
+    {
+        var file = _restore.DatabaseFile;
+        if (!File.Exists(file))
+        {
+            var usedBefore = File.Exists(paths.SecretFile)
+                || (Directory.Exists(paths.ThumbnailsPath) && Directory.EnumerateFiles(paths.ThumbnailsPath).Any())
+                || ListBackups().Count > 0;
+            return usedBefore ? (DatabaseState.Missing, "the database file is missing") : (DatabaseState.Ready, null);
+        }
+        if (!options.Backup.CheckOnStart)
+        {
+            return (DatabaseState.Ready, null);
+        }
+        var inspection = DatabaseFiles.Inspect(file, full: false);
+        Check = (clock.GetUtcNow(), inspection.Problem);
+        return inspection.Ok ? (DatabaseState.Ready, null) : (DatabaseState.Damaged, inspection.Problem);
+    }
+
+    /// <summary>The backups in the backup folder with a readable manifest, newest first</summary>
+    public IReadOnlyList<(string Name, string Path, BackupManifest Manifest)> ListBackups()
+    {
+        if (!Directory.Exists(BackupFolder))
+        {
+            return [];
+        }
+        var backups = new List<(string, string, BackupManifest)>();
+        foreach (var file in Directory.EnumerateFiles(BackupFolder, "stripwolf-backup-*.zip"))
+        {
+            var name = Path.GetFileName(file);
+            if (BackupArchive.TryParseName(name, out _, out _) && BackupArchive.ReadManifest(file) is { } manifest)
+            {
+                backups.Add((name, file, manifest));
+            }
+        }
+        return [.. backups.OrderByDescending(b => b.Item3.Created).ThenBy(b => b.Item1, StringComparer.Ordinal)];
+    }
+
+    /// <summary>Restores a backup of the backup folder by name; false (and logged) when it is not usable</summary>
+    public async Task<bool> RestoreAsync(string name, CancellationToken cancellationToken)
+    {
+        if (!BackupArchive.TryParseName(name, out _, out _) || !File.Exists(Path.Combine(BackupFolder, name)))
+        {
+            logger.LogError("Restore: there is no backup {Name} in {Folder}", name, BackupFolder);
+            return false;
+        }
+        try
+        {
+            await _restore.RestoreAsync(Path.Combine(BackupFolder, name), name, cancellationToken);
+            Restored = true;
+            return true;
+        }
+        catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            logger.LogError("Restore of {Name} failed, the database was not changed: {Reason}", name, exception.Message);
+            return false;
+        }
+    }
+
+    /// <summary>The restore the Backups page asked for, or a backup dropped into the data folder as restore.zip</summary>
+    private async Task RestoreRequestedAsync(CancellationToken cancellationToken)
+    {
+        var request = Path.Combine(paths.DataPath, BackupService.RestoreRequestFileName);
+        if (File.Exists(request))
+        {
+            var name = (await File.ReadAllTextAsync(request, cancellationToken)).Trim();
+            File.Delete(request);
+            await RestoreAsync(name, cancellationToken);
+        }
+        var dropped = Path.Combine(paths.DataPath, BackupService.DropInFileName);
+        if (File.Exists(dropped))
+        {
+            var stamp = DatabaseRestore.Stamp(clock.GetUtcNow());
+            try
+            {
+                await _restore.RestoreAsync(dropped, BackupService.DropInFileName, cancellationToken);
+                Restored = true;
+                File.Move(dropped, Path.Combine(paths.DataPath, "restore.done-" + stamp + ".zip"));
+            }
+            catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                logger.LogError("restore.zip could not be restored, the database was not changed: {Reason}", exception.Message);
+                File.Move(dropped, Path.Combine(paths.DataPath, "restore.failed-" + stamp + ".zip"));
+            }
+        }
+    }
+
+    /// <summary>StripWolf:Backup:RestoreFrom: <c>latest</c> tries the newest backups in turn, a file name only that one</summary>
+    private async Task<bool> RestoreAutomaticallyAsync(CancellationToken cancellationToken)
+    {
+        var from = options.Backup.RestoreFrom?.Trim();
+        if (string.IsNullOrEmpty(from))
+        {
+            return false;
+        }
+        if (!string.Equals(from, "latest", StringComparison.OrdinalIgnoreCase))
+        {
+            return await RestoreAsync(from, cancellationToken);
+        }
+        foreach (var (name, _, manifest) in ListBackups())
+        {
+            if (manifest.Reason == BackupReasons.BeforeRestore)
+            {
+                // the database a restore replaced: often the damaged one's last good state, but not chosen without asking
+                continue;
+            }
+            if (await RestoreAsync(name, cancellationToken))
+            {
+                return true;
+            }
+        }
+        logger.LogError("StripWolf:Backup:RestoreFrom=latest: no usable backup in {Folder}", BackupFolder);
+        return false;
+    }
+
+    /// <summary>A backup before a new server version opens the database (and may migrate it)</summary>
+    private async Task BackupBeforeUpgradeAsync(CancellationToken cancellationToken)
+    {
+        var file = _restore.DatabaseFile;
+        if (!File.Exists(file))
+        {
+            return;
+        }
+        var inspection = DatabaseFiles.Inspect(file, full: false, check: false);
+        if (inspection.ServerVersion is not { } previous || previous == ServerVersion.Current)
+        {
+            return;
+        }
+        try
+        {
+            Directory.CreateDirectory(BackupFolder);
+            var name = await BackupWriter.WriteAsync(BackupFolder, (copy, _) => Task.FromResult(DatabaseFiles.Snapshot(file, copy, BusyTimeout)),
+                paths.SecretFile, BackupReasons.Upgrade, previous, clock.GetUtcNow(), cancellationToken);
+            logger.LogInformation("Backup {Name} written before the upgrade from {Previous} to {Current}", name, previous, ServerVersion.Current);
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or Microsoft.Data.Sqlite.SqliteException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(exception, "The backup before the upgrade from {Previous} failed; the server starts anyway", previous);
+        }
+    }
+}

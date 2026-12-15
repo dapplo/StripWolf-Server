@@ -1386,6 +1386,71 @@ otherwise).
 
 Without parameters: deletes every row. `?address=203.0.113.7`: only that address. 204.
 
+## Backups
+
+Backups of the database (docs/backup.md). Admins only (403 otherwise), `Cache-Control: no-store` on the overview. A backup name is
+always a file name of the form `stripwolf-backup-20261215-030000-scheduled.zip` (UTC time, then the reason); any other name answers 404,
+so a name can never point outside the backup folder.
+
+### GET admin/backups
+
+```json
+{
+  "enabled": true, "intervalHours": 6, "folder": "/backups", "dataFolder": "/data", "sameDiskAsData": false,
+  "availableBytes": 412316860416, "totalBytes": 1288490188,
+  "running": null,
+  "lastResult": { "time": "2026-12-15T15:00:04Z", "reason": "scheduled", "name": "stripwolf-backup-20261215-150000-scheduled.zip", "error": null },
+  "lastCheck": { "time": "2026-12-15T09:05:00Z", "problem": null },
+  "damage": null,
+  "lastRestore": null,
+  "backups": [{
+    "name": "stripwolf-backup-20261215-150000-scheduled.zip", "created": "2026-12-15T15:00:00Z", "reason": "scheduled",
+    "bytes": 64424509, "serverVersion": "0.42.0", "previousVersion": null,
+    "counts": { "libraries": 4, "series": 1890, "books": 10701, "users": 3, "readProgress": 2210, "collections": 12, "readLists": 4 },
+    "restorable": true, "suspicious": false, "protected": false
+  }]
+}
+```
+
+- `reason`: `scheduled`, `manual`, `upgrade` (a new server version started; `previousVersion` is the one before), `before-delete` (a
+  library was deleted), `before-restore` (the database a restore replaced), `uploaded`.
+- `sameDiskAsData`: the backup folder is on the same disk or volume as the data folder (null when the server cannot tell).
+  `availableBytes`: free space in the backup folder, -1 when unknown.
+- `running`: `{ "reason", "started" }` while a backup runs. `lastResult`: the last backup since the server started (`error` set when it
+  failed). `lastCheck`: the last check of the database file (`problem` null when it passed). `damage`: `{ "since", "message" }` once
+  SQLite reported the database damaged while running. `lastRestore`: `{ "backupName", "backupCreated", "restored" }` when this database
+  came from a restore.
+- `counts`: null for a file that is not a readable backup. `restorable`: readable and made by this server version or an older one.
+  `suspicious`: it holds less than half the books of the backup before it. `protected`: kept because newer backups look emptied.
+
+### POST admin/backups
+
+Starts a backup now (reason `manual`) in the background: **202**, or **409** while one runs. Poll `GET admin/backups` (`running`).
+
+### POST admin/backups/check
+
+Checks the database file now (`PRAGMA quick_check`) and answers `{ "time", "problem" }`.
+
+### POST admin/backups/upload
+
+The body is a backup zip (`application/octet-stream`, up to 64 GiB). It is checked completely (unpacked, the SHA-256 of the database,
+its integrity, the schema version) and stored as an `uploaded` backup, which the answer describes (one entry of `backups` above).
+**400** with the reason for a file that is not a usable backup.
+
+### GET admin/backups/{name}/download
+
+The backup file (`application/zip`, byte ranges allowed). It holds the server secret and the password hashes: keep it safe.
+
+### DELETE admin/backups/{name}
+
+Deletes a backup. 204.
+
+### POST admin/backups/{name}/restore
+
+Checks the backup, then restarts the server on it: **202**, and the server goes away for a moment. At the start it backs up the current
+database (`before-restore`), puts the backup in its place, prepares it (apps get `resync: true` from `GET sync`, unfinished uploads are
+dropped) and scans the libraries for files added since. **400** for a backup that is not usable.
+
 ## Server settings
 
 Server-wide settings admins change in the browser, on top of the container's configuration (`docs/architecture.md`, "Settings in the

@@ -18,6 +18,8 @@ using StripWolf.Server.Catalogues;
 using StripWolf.Server.Files;
 using StripWolf.Server.Ocr;
 using StripWolf.Server.Remotes;
+using StripWolf.Server.Application.Backups;
+using StripWolf.Server.Recovery;
 
 namespace StripWolf.Server;
 
@@ -48,6 +50,7 @@ public static class Composition
                 .GetAwaiter().GetResult();
         });
         services.AddSingleton<IDatabaseMaintenance>(provider => provider.GetRequiredService<Database>());
+        services.AddSingleton<IDatabaseBackups>(provider => provider.GetRequiredService<Database>());
         services.AddSingleton<ILibraryRepository, LibraryRepository>();
         services.AddSingleton<IScanRepository, ScanRepository>();
         services.AddSingleton<ISeriesRepository, SeriesRepository>();
@@ -180,6 +183,12 @@ public static class Composition
         services.AddSingleton<IdleTrimmer>();
         services.AddHostedService(provider => provider.GetRequiredService<IdleTrimmer>());
         services.AddSingleton<ServerStatus>();
+        // Backups of the database (docs/backup.md); the restart a restore needs is done by Program's loop
+        services.AddSingleton<ServerRestart>();
+        services.AddSingleton<BackupService>();
+        services.AddHostedService<BackupScheduler>();
+        services.AddSingleton<DatabaseStartup>(provider => new DatabaseStartup(options, provider.GetRequiredService<ServerPaths>(),
+            provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<ILoggerFactory>().CreateLogger("StripWolf.Server.Recovery")));
         services.Configure<HostOptions>(host => host.ShutdownTimeout = TimeSpan.FromSeconds(20));
 
         // HTTP
@@ -234,11 +243,27 @@ public static class Composition
         json.TypeInfoResolverChain.Insert(0, WebJsonContext.Default);
     }
 
-    /// <summary>Opens the database, creates the configured admin and checks the data folder before the server listens</summary>
-    public static async Task InitializeStripWolfAsync(this WebApplication app)
+    /// <summary>
+    /// Checks (and if needed restores) the database file, opens it, creates the configured admin and checks the data folder before the
+    /// server listens. False when the server should not start: it was stopped while the recovery page waited (docs/backup.md).
+    /// </summary>
+    public static async Task<bool> InitializeStripWolfAsync(this WebApplication app)
     {
         var services = app.Services;
+        var startup = services.GetRequiredService<DatabaseStartup>();
+        var options = services.GetRequiredService<StripWolfOptions>();
+        var paths = services.GetRequiredService<ServerPaths>();
+        var ready = await startup.PrepareAsync((state, problem, _) =>
+            Recovery.RecoveryHost.RunAsync(startup, state, problem, options, paths, app.Logger), app.Lifetime.ApplicationStopping);
+        if (!ready)
+        {
+            return false;
+        }
         _ = services.GetRequiredService<Database>();
+        if (startup.Check is { } check)
+        {
+            services.GetRequiredService<BackupService>().NoteStartupCheck(check.Time, check.Problem);
+        }
         // before any other service is made: the stored settings change the options every service reads
         await services.GetRequiredService<ServerSettings>().LoadAsync(app.Lifetime.ApplicationStopping);
         _ = services.GetRequiredService<ServerSecret>();
@@ -253,6 +278,16 @@ public static class Composition
         {
             app.Logger.LogWarning("StripWolf:PublicUrl is ignored: {Error}", error);
         }
+        if (startup.Restored && !options.ScanOnStartup)
+        {
+            // files added, moved or converted after the backup are found again (with ScanOnStartup every library is scanned anyway)
+            var queue = services.GetRequiredService<TaskQueue>();
+            foreach (var library in await services.GetRequiredService<ILibraryRepository>().ListAsync(LibraryAccess.All, app.Lifetime.ApplicationStopping))
+            {
+                queue.Enqueue(new ScanLibraryTask(library.Id));
+            }
+        }
+        return true;
     }
 
     public static WebApplication UseStripWolf(this WebApplication app)

@@ -1613,4 +1613,71 @@
   <data name="PillPlaceholder" xml:space="preserve"><value>Auswählen oder eintippen…</value></data>
   <data name="PillRemove_1" xml:space="preserve"><value>{0} entfernen</value></data>
   <data name="PillCreate_1" xml:space="preserve"><value>„{0}“ neu anlegen</value></data>
+  <data name="Backups" xml:space="preserve"><value>Sicherungen</value></data>
+  <data name="BackupNeedsAttention" xml:space="preserve"><value>Die Sicherungen brauchen Aufmerksamkeit</value></data>
+  <data name="DatabaseDamagedBanner" xml:space="preserve"><value>Die Datenbank meldet einen Schaden. Stelle eine Sicherung wieder her:</value></data>
+  <data name="BackupRestarting" xml:space="preserve"><value>Die Sicherung vom {0} wird wiederhergestellt. Der Server startet damit neu; diese Seite lädt neu, sobald er wieder da ist.</value></data>
+  <data name="BackupNow" xml:space="preserve"><value>Jetzt sichern</value></data>
+  <data name="BackupCheck" xml:space="preserve"><value>Datenbank prüfen</value></data>
+  <data name="BackupIntro" xml:space="preserve"><value>Kopien der Datenbank mit allem, was Leute getan haben: Benutzer, Lesestände, Bearbeitungen, Sammlungen, Leselisten und Einstellungen. Die Comic-Dateien selbst sind nicht enthalten. Jede Kopie wird geprüft, bevor sie behalten wird.</value></data>
+  <data name="BackupDamaged" xml:space="preserve"><value>Die Datenbank hat am {0} einen Schaden gemeldet.</value></data>
+  <data name="BackupDamagedHelp" xml:space="preserve"><value>Stelle die neueste Sicherung von vor diesem Zeitpunkt wieder her. Geplante Sicherungen und das Aufräumen alter Sicherungen ruhen, damit die guten Sicherungen bleiben.</value></data>
+  <data name="BackupCheckFailed" xml:space="preserve"><value>Die Prüfung der Datenbank am {0} hat einen Schaden gefunden.</value></data>
+  <data name="BackupCheckOk" xml:space="preserve"><value>Datenbank am {0} geprüft: kein Schaden gefunden.</value></data>
+  <data name="BackupFailed" xml:space="preserve"><value>Die Sicherung vom {0} ist fehlgeschlagen: {1}</value></data>
+  <data name="BackupSameDisk" xml:space="preserve"><value>Der Sicherungsordner liegt auf derselben Platte wie die Datenbank. Eine Sicherung dort übersteht keinen Ausfall dieser Platte: binde einen Ordner auf einer anderen Freigabe oder Platte als Sicherungsordner ein (docs/backup.md).</value></data>
+  <data name="BackupOff" xml:space="preserve"><value>Geplante Sicherungen sind aus. Sicherungen vor Updates und Löschungen werden trotzdem gemacht.</value></data>
+  <data name="BackupRestoredFrom" xml:space="preserve"><value>Diese Datenbank wurde am {1} aus der Sicherung vom {0} wiederhergestellt. Änderungen zwischen diesen Zeitpunkten sind nicht enthalten.</value></data>
+  <data name="BackupLastGood" xml:space="preserve"><value>Letzte gute Sicherung</value></data>
+  <data name="BackupNone" xml:space="preserve"><value>Noch keine</value></data>
+  <data name="BackupSchedule" xml:space="preserve"><value>Zeitplan</value></data>
+  <data name="BackupEvery_1" xml:space="preserve"><value>Stündlich, wenn sich etwas geändert hat</value></data>
+  <data name="BackupEvery_2" xml:space="preserve"><value>Alle {0} Stunden, wenn sich etwas geändert hat</value></data>
+  <data name="BackupScheduleOff" xml:space="preserve"><value>Aus</value></data>
+  <data name="BackupKept" xml:space="preserve"><value>Aufbewahrt</value></data>
+  <data name="BackupKeptCount_1" xml:space="preserve"><value>1 Sicherung, {0}</value></data>
+  <data name="BackupKeptCount_2" xml:space="preserve"><value>{0} Sicherungen, {1}</value></data>
+  <data name="BackupFree" xml:space="preserve"><value>Frei im Sicherungsordner</value></data>
+  <data name="BackupFolder" xml:space="preserve"><value>Sicherungsordner</value></data>
+  <data name="BackupRunning" xml:space="preserve"><value>Eine Sicherung läuft ({0})…</value></data>
+  <data name="BackupNoneYet" xml:space="preserve"><value>Noch keine Sicherungen. Die erste geplante entsteht ein paar Minuten nach dem Start des Servers.</value></data>
+  <data name="BackupTaken" xml:space="preserve"><value>Erstellt</value></data>
+  <data name="BackupContents" xml:space="preserve"><value>Inhalt</value></data>
+  <data name="BackupSize" xml:space="preserve"><value>Größe</value></data>
+  <data name="BackupReason_scheduled" xml:space="preserve"><value>geplant</value></data>
+  <data name="BackupReason_manual" xml:space="preserve"><value>von Hand</value></data>
+  <data name="BackupReason_upgrade" xml:space="preserve"><value>vor einem Update</value></data>
+  <data name="BackupReason_before_delete" xml:space="preserve"><value>vor einer Löschung</value></data>
+  <data name="BackupReason_before_restore" xml:space="preserve"><value>vor einer Wiederherstellung</value></data>
+  <data name="BackupReason_uploaded" xml:space="preserve"><value>hochgeladen</value></data>
+  <data name="BackupSuspicious" xml:space="preserve"><value>viel weniger Bücher</value></data>
+  <data name="BackupSuspiciousHint" xml:space="preserve"><value>Weniger als halb so viele Bücher wie die Sicherung davor: wurde eine Bibliothek gelöscht oder die Datenbank geleert?</value></data>
+  <data name="BackupProtected" xml:space="preserve"><value>als letzte normale behalten</value></data>
+  <data name="BackupProtectedHint" xml:space="preserve"><value>Neuere Sicherungen enthalten viel weniger Bücher, deshalb wird diese nicht aufgeräumt.</value></data>
+  <data name="BackupCounts" xml:space="preserve"><value>{0} Bücher in {1} Serien, {2} Benutzer, {3} Lesestände</value></data>
+  <data name="BackupUnreadable" xml:space="preserve"><value>nicht lesbar</value></data>
+  <data name="BackupNotRestorable" xml:space="preserve"><value>Nicht lesbar oder von einer neueren Serverversion</value></data>
+  <data name="BackupRestore" xml:space="preserve"><value>Wiederherstellen</value></data>
+  <data name="BackupRestoreTitle" xml:space="preserve"><value>Diese Sicherung wiederherstellen?</value></data>
+  <data name="BackupRestoreConfirm" xml:space="preserve"><value>Der Server startet mit der Sicherung vom {0} neu. Änderungen nach diesem Zeitpunkt gehen verloren; die aktuelle Datenbank wird vorher als Sicherung behalten. Apps laden alles neu, und die Bibliotheken werden nach seitdem hinzugekommenen Dateien durchsucht.</value></data>
+  <data name="BackupDeleteConfirm" xml:space="preserve"><value>Die Sicherung vom {0} löschen?</value></data>
+  <data name="BackupUpload" xml:space="preserve"><value>Sicherungsdatei hinzufügen</value></data>
+  <data name="BackupUploadHint" xml:space="preserve"><value>Eine Sicherungs-ZIP aus einem Download oder von einem anderen Server. Sie wird vollständig geprüft, dann im Sicherungsordner abgelegt und oben aufgeführt, bereit zum Wiederherstellen.</value></data>
+  <data name="BackupUploadButton" xml:space="preserve"><value>Hochladen</value></data>
+  <data name="BackupUploaded" xml:space="preserve"><value>Die Sicherung wurde geprüft und hinzugefügt.</value></data>
+  <data name="BackupUploadFailed" xml:space="preserve"><value>Die Datei wurde nicht hinzugefügt: {0}</value></data>
+  <data name="BackupStarted" xml:space="preserve"><value>Sicherung gestartet</value></data>
+  <data name="BackupDocs" xml:space="preserve"><value>Jede Sicherung enthält das Server-Geheimnis und die Passwort-Hashes: bewahre Downloads sicher auf. Kann der Server nicht starten, weil die Datenbank fehlt oder beschädigt ist, zeigt er stattdessen eine Wiederherstellungsseite (docs/backup.md).</value></data>
+  <data name="SettingsGroup_backups" xml:space="preserve"><value>Sicherungen</value></data>
+  <data name="SettingLabel_Backup_Enabled" xml:space="preserve"><value>Nach Zeitplan sichern</value></data>
+  <data name="SettingLabel_Backup_IntervalHours" xml:space="preserve"><value>Stunden zwischen Sicherungen</value></data>
+  <data name="SettingLabel_Backup_KeepHours" xml:space="preserve"><value>Jede Sicherung der letzten Stunden behalten</value></data>
+  <data name="SettingLabel_Backup_KeepDays" xml:space="preserve"><value>Dann eine pro Tag, für Tage</value></data>
+  <data name="SettingLabel_Backup_KeepWeeks" xml:space="preserve"><value>Dann eine pro Woche, für Wochen</value></data>
+  <data name="SettingLabel_Backup_KeepMonths" xml:space="preserve"><value>Dann eine pro Monat, für Monate</value></data>
+  <data name="SettingLabel_Backup_KeepUpgrades" xml:space="preserve"><value>Zu behaltende Sicherungen vor Updates</value></data>
+  <data name="SettingHint_Backup_Enabled" xml:space="preserve"><value>Sicherungen vor Updates, Löschungen und Wiederherstellungen entstehen in jedem Fall.</value></data>
+  <data name="SettingHint_Backup_IntervalHours" xml:space="preserve"><value>Wird übersprungen, solange sich nichts ändert, aber mindestens eine Sicherung am Tag.</value></data>
+  <data name="SettingHint_Backup_KeepHours" xml:space="preserve"><value>Ordner und Wiederherstellung ohne Nachfrage werden im Container eingestellt (StripWolf__Backup__Path, StripWolf__Backup__RestoreFrom).</value></data>
+  <data name="SettingHint_Backup_KeepUpgrades" xml:space="preserve"><value>Bei jedem Start einer neuen Serverversion entsteht eine.</value></data>
 </root>

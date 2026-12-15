@@ -173,3 +173,10 @@ Every write that changes what a client sees appends `(seq, kind, entity_id, user
 ## Performance
 
 The repositories avoid N+1 queries. Lists load their rows with one query plus one query for all child collections (genres, tags, links, authors) through `json_each`. The test `PerformanceTests.Large_library_queries_are_fast` seeds 5,000 series and 50,000 books. Typical timings on a development machine: series page about 5 ms, complex filter about 2 ms, on-deck about 15 ms, book full text about 60 ms, whole-library rows about 25 ms, sync page of 500 about 30 ms. The test fails above 2 s per query.
+
+Backups (docs/backup.md): `DatabaseFiles` works on database files without an open `Database`: `Snapshot` (`VACUUM INTO` on a read-only
+connection, then `journal_mode=DELETE` and a full check of the copy), `Inspect` (quick or integrity check, schema version, counts) and
+`PrepareRestored` (inserts an `access` change log row 10⁹ past the newest and raises `change_log_min_cursor` to it, so every older
+cursor resyncs; deletes `upload` rows; writes `meta` `backup:restored_from`, `backup:restored_backup_date`, `backup:restored_date`).
+`Database.OpenAsync` writes `meta.server_version` after the migrations: a different value at the next start means an upgrade, and the
+host backs up before it opens the file. `Database` notes SQLite's corrupt/not-a-database errors of any read or write (`Damage`).

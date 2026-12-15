@@ -1,0 +1,292 @@
+@page "/admin/backups"
+@inherits AppComponent
+@using StripWolf.Server.Contracts.Admin
+
+<PageTitle>@Text.Backups · @Text.AppName</PageTitle>
+
+<AdminOnly>
+    @if (_restarting is not null)
+    {
+        <div class="page-head"><h1 tabindex="-1">@Text.Backups</h1></div>
+        <div class="notice" role="status" data-testid="backup-restarting">
+            <p>@Text.BackupRestarting(_restarting.Value)</p>
+            <div class="spinner"></div>
+        </div>
+    }
+    else
+    {
+        <div class="page-head">
+            <h1 tabindex="-1">@Text.Backups</h1>
+            <div class="actions">
+                <button type="button" class="btn primary" @onclick="BackUpAsync" disabled="@(_busy || _overview?.Running is not null)" data-testid="backup-now"><Icon Name="backup" /> @Text.BackupNow</button>
+                <button type="button" class="btn" @onclick="CheckAsync" disabled="@_busy" data-testid="backup-check"><Icon Name="check" /> @Text.BackupCheck</button>
+                <button type="button" class="btn" @onclick="LoadAsync" disabled="@_busy" data-testid="backup-refresh"><Icon Name="refresh" /> @Text.ServerRefresh</button>
+            </div>
+        </div>
+        <p class="muted page-intro">@Text.BackupIntro</p>
+
+        @if (_overview is null)
+        {
+            <div class="spinner"></div>
+        }
+        else
+        {
+            @if (_overview.Damage is { } damage)
+            {
+                <div class="notice warn" role="alert" data-testid="backup-damage">
+                    <p><strong>@Text.BackupDamaged(damage.Since)</strong></p>
+                    <p class="mono small">@damage.Message</p>
+                    <p>@Text.BackupDamagedHelp</p>
+                </div>
+            }
+            else if (_overview.LastCheck is { Problem: { } problem } check)
+            {
+                <div class="notice warn" role="alert" data-testid="backup-check-failed">
+                    <p><strong>@Text.BackupCheckFailed(check.Time)</strong></p>
+                    <p class="mono small">@problem</p>
+                    <p>@Text.BackupDamagedHelp</p>
+                </div>
+            }
+            @if (_overview.LastResult is { Error: { } error } failed)
+            {
+                <p class="notice warn" role="status" data-testid="backup-failed">@Text.BackupFailed(failed.Time, error)</p>
+            }
+            @if (_overview.SameDiskAsData == true)
+            {
+                <p class="notice warn" role="status" data-testid="backup-same-disk">@Text.BackupSameDisk</p>
+            }
+            @if (!_overview.Enabled)
+            {
+                <p class="notice warn" role="status" data-testid="backup-off">@Text.BackupOff <a href="admin/settings">@Text.AdminSettings</a></p>
+            }
+            @if (_overview.LastRestore is { } restore)
+            {
+                <p class="notice" role="status" data-testid="backup-restored">@Text.BackupRestoredFrom(restore.BackupCreated, restore.Restored)</p>
+            }
+
+            <section class="panel">
+                <dl class="meta" data-testid="backup-summary">
+                    <dt>@Text.BackupLastGood</dt><dd data-testid="backup-last-good">@(LastGood is { } good ? Text.DateAndTime(good.Created) : Text.BackupNone)</dd>
+                    <dt>@Text.BackupSchedule</dt><dd>@(_overview.Enabled ? Text.BackupEvery(_overview.IntervalHours) : Text.BackupScheduleOff)</dd>
+                    <dt>@Text.BackupKept</dt><dd>@Text.BackupKeptCount(_overview.Backups.Count, Text.Bytes(_overview.TotalBytes))</dd>
+                    @if (_overview.AvailableBytes >= 0)
+                    {
+                        <dt>@Text.BackupFree</dt><dd>@Text.Bytes(_overview.AvailableBytes)</dd>
+                    }
+                    <dt>@Text.BackupFolder</dt><dd class="mono small">@_overview.Folder</dd>
+                </dl>
+            </section>
+            @if (_overview.LastCheck is { Problem: null } okCheck)
+            {
+                <p class="muted small" data-testid="backup-check-ok">@Text.BackupCheckOk(okCheck.Time)</p>
+            }
+            @if (_overview.Running is { } running)
+            {
+                <p class="notice" role="status" data-testid="backup-running">@Text.BackupRunning(Text.BackupReason(running.Reason))</p>
+            }
+
+            @if (_overview.Backups.Count == 0)
+            {
+                <div class="empty" data-testid="backup-empty">@Text.BackupNoneYet</div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="table backup-table" data-testid="backup-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">@Text.BackupTaken</th>
+                                <th scope="col">@Text.BackupContents</th>
+                                <th scope="col">@Text.BackupSize</th>
+                                <th scope="col"><span class="visually-hidden">@Text.Actions</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var backup in _overview.Backups)
+                            {
+                                <tr @key="backup.Name" data-name="@backup.Name" data-testid="backup-row">
+                                    <td>
+                                        <span class="nowrap">@Text.DateAndTime(backup.Created)</span>
+                                        <span class="chips">
+                                            <span class="chip" data-testid="backup-reason">@Text.BackupReason(backup.Reason)</span>
+                                            @if (backup.Suspicious) { <span class="chip tag-warn" title="@Text.BackupSuspiciousHint" data-testid="backup-suspicious">@Text.BackupSuspicious</span> }
+                                            @if (backup.Protected) { <span class="chip tag-ok" title="@Text.BackupProtectedHint" data-testid="backup-protected">@Text.BackupProtected</span> }
+                                        </span>
+                                    </td>
+                                    <td class="small">
+                                        @if (backup.Counts is { } counts)
+                                        {
+                                            <span data-testid="backup-counts">@Text.BackupCounts(counts.Books, counts.Series, counts.Users, counts.ReadProgress)</span>
+                                            <span class="muted detail">@backup.ServerVersion@(backup.PreviousVersion is { } previous ? " ← " + previous : "")</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="chip tag-warn">@Text.BackupUnreadable</span>
+                                        }
+                                    </td>
+                                    <td class="small nowrap">@Text.Bytes(backup.Bytes)</td>
+                                    <td class="actions">
+                                        <a class="btn small" href="@ApiClient.BackupDownloadUrl(backup.Name)" download="@backup.Name" data-testid="backup-download"><Icon Name="download" /> @Text.Download</a>
+                                        <button type="button" class="btn small" disabled="@(_busy || !backup.Restorable)" title="@(backup.Restorable ? "" : Text.BackupNotRestorable)"
+                                                data-testid="backup-restore" @onclick="() => _restore = backup"><Icon Name="undo" /> @Text.BackupRestore</button>
+                                        <button type="button" class="btn small" disabled="@_busy" data-testid="backup-delete" @onclick="() => _delete = backup"><Icon Name="delete" /> @Text.Delete</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+            <h2>@Text.BackupUpload</h2>
+            <p class="muted small">@Text.BackupUploadHint</p>
+            <div class="field-row">
+                <input type="file" accept=".zip,application/zip" @ref="_file" data-testid="backup-file" aria-label="@Text.BackupUpload" />
+                <button type="button" class="btn" disabled="@_busy" @onclick="UploadAsync" data-testid="backup-upload"><Icon Name="upload" /> @Text.BackupUploadButton</button>
+            </div>
+            <p class="muted small">@Text.BackupDocs</p>
+        }
+
+        @if (_restore is { } chosen)
+        {
+            <ConfirmDialog Title="@Text.BackupRestoreTitle" Message="@Text.BackupRestoreConfirm(chosen.Created)" ConfirmLabel="@Text.BackupRestore"
+                           OnCancel="() => _restore = null" OnConfirm="() => RestoreAsync(chosen)" />
+        }
+        @if (_delete is { } doomed)
+        {
+            <ConfirmDialog Message="@Text.BackupDeleteConfirm(doomed.Created)" OnCancel="() => _delete = null" OnConfirm="() => DeleteAsync(doomed)" />
+        }
+    }
+</AdminOnly>
+
+@code {
+    private BackupOverviewDto? _overview;
+    private bool _busy;
+    private BackupDto? _restore;
+    private BackupDto? _delete;
+    private DateTime? _restarting;
+    private ElementReference _file;
+    private CancellationTokenSource? _poll;
+
+    private BackupDto? LastGood => _overview?.Backups.FirstOrDefault(b => b.Counts is not null && !b.Suspicious);
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var token = RestartToken();
+        if (await TryAsync(async () => _overview = await Api.BackupsAsync(token)) && _overview is not null)
+        {
+            Session.NoteBackups(_overview);
+            if (_overview.Running is not null)
+            {
+                PollWhileRunning();
+            }
+        }
+    }
+
+    /// <summary>Reloads every two seconds while a backup runs</summary>
+    private void PollWhileRunning()
+    {
+        _poll?.Cancel();
+        var poll = _poll = new CancellationTokenSource();
+        _ = InvokeAsync(async () =>
+        {
+            while (!poll.IsCancellationRequested && _overview?.Running is not null)
+            {
+                await Task.Delay(2000);
+                if (poll.IsCancellationRequested)
+                {
+                    return;
+                }
+                try
+                {
+                    _overview = await Api.BackupsAsync();
+                    Session.NoteBackups(_overview);
+                }
+                catch (Exception e) when (e is ApiException or HttpRequestException)
+                {
+                    return;
+                }
+                StateHasChanged();
+            }
+        });
+    }
+
+    private async Task BackUpAsync()
+    {
+        _busy = true;
+        if (await TryAsync(() => Api.StartBackupAsync(), Text.BackupStarted))
+        {
+            await LoadAsync();
+        }
+        _busy = false;
+    }
+
+    private async Task CheckAsync()
+    {
+        _busy = true;
+        DatabaseCheckDto? check = null;
+        if (await TryAsync(async () => check = await Api.CheckDatabaseAsync()) && check is not null)
+        {
+            if (check.Problem is null)
+            {
+                Toaster.Info(Text.BackupCheckOk(check.Time));
+            }
+            await LoadAsync();
+        }
+        _busy = false;
+    }
+
+    private async Task UploadAsync()
+    {
+        _busy = true;
+        var error = await Interop.UploadFileAsync(_file, ApiClient.BackupUploadUrl);
+        if (error is null)
+        {
+            Toaster.Info(Text.BackupUploaded);
+            await LoadAsync();
+        }
+        else
+        {
+            Toaster.Error(Text.BackupUploadFailed(error));
+        }
+        _busy = false;
+    }
+
+    private async Task DeleteAsync(BackupDto backup)
+    {
+        _delete = null;
+        _busy = true;
+        if (await TryAsync(() => Api.DeleteBackupAsync(backup.Name)))
+        {
+            await LoadAsync();
+        }
+        _busy = false;
+    }
+
+    private async Task RestoreAsync(BackupDto backup)
+    {
+        _restore = null;
+        _busy = true;
+        if (await TryAsync(() => Api.RestoreBackupAsync(backup.Name)))
+        {
+            _restarting = backup.Created;
+            StateHasChanged();
+            // the server stops, puts the backup in place and starts again: wait until it answers, then load the app afresh
+            await Task.Delay(3000);
+            for (var i = 0; i < 400 && !await Interop.ServerIsUpAsync(); i++)
+            {
+                await Task.Delay(1500);
+            }
+            Nav.NavigateTo("admin/backups", forceLoad: true);
+        }
+        _busy = false;
+    }
+
+    public override void Dispose()
+    {
+        _poll?.Cancel();
+        base.Dispose();
+    }
+}

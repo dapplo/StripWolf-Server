@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using StripWolf.Server.Client.Logic;
 using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Contracts.Admin;
 
 namespace StripWolf.Server.Client.Services;
 
@@ -74,6 +75,43 @@ public sealed class Session
         }
     }
 
+    /// <summary>Admins: the backups need a look (damage, a failed check or backup, no recent backup), for the navigation badge</summary>
+    public bool BackupAlert { get; private set; }
+
+    /// <summary>Admins: the database reported damage while the server ran (a banner on every page)</summary>
+    public bool DatabaseDamaged { get; private set; }
+
+    /// <summary>Reloads <see cref="BackupAlert"/> and <see cref="DatabaseDamaged"/> (admins only)</summary>
+    public async Task RefreshBackupsAsync()
+    {
+        if (!IsAdmin)
+        {
+            return;
+        }
+        try
+        {
+            NoteBackups(await _api.BackupsAsync());
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            // an older server without backups, or a network hiccup: no badge
+        }
+    }
+
+    /// <summary>Takes the alert state from a backup overview the Backups page loaded</summary>
+    public void NoteBackups(BackupOverviewDto overview)
+    {
+        var damaged = overview.Damage is not null || overview.LastCheck is { Problem: not null };
+        var alert = damaged || overview.LastResult is { Error: not null }
+            || (overview.Enabled && (overview.Backups.Count == 0 || DateTime.UtcNow - overview.Backups.Max(b => b.Created) > TimeSpan.FromDays(2)));
+        if (alert != BackupAlert || damaged != DatabaseDamaged)
+        {
+            BackupAlert = alert;
+            DatabaseDamaged = damaged;
+            Changed?.Invoke();
+        }
+    }
+
     /// <summary>Raised when the user or the libraries change</summary>
     public event Action? Changed;
 
@@ -111,6 +149,7 @@ public sealed class Session
         User = user;
         await ReloadLibrariesAsync();
         await RefreshIgnoredAsync();
+        await RefreshBackupsAsync();
     }
 
     public async Task ReloadLibrariesAsync()

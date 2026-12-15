@@ -1661,6 +1661,65 @@ public static class Text
     public static string AccessClearConfirm => L("AccessClearConfirm");
     public static string AccessCleared => L("AccessCleared");
 
+    // backups (administration, docs/backup.md)
+    public static string Backups => L("Backups");
+    public static string BackupNeedsAttention => L("BackupNeedsAttention");
+    public static string DatabaseDamagedBanner => L("DatabaseDamagedBanner");
+    public static string BackupRestarting(System.DateTime created) => F("BackupRestarting", DateAndTime(created));
+    public static string BackupNow => L("BackupNow");
+    public static string BackupCheck => L("BackupCheck");
+    public static string BackupIntro => L("BackupIntro");
+    public static string BackupDamaged(System.DateTime since) => F("BackupDamaged", DateAndTime(since));
+    public static string BackupDamagedHelp => L("BackupDamagedHelp");
+    public static string BackupCheckFailed(System.DateTime time) => F("BackupCheckFailed", DateAndTime(time));
+    public static string BackupCheckOk(System.DateTime time) => F("BackupCheckOk", DateAndTime(time));
+    public static string BackupFailed(System.DateTime time, string error) => F("BackupFailed", DateAndTime(time), error);
+    public static string BackupSameDisk => L("BackupSameDisk");
+    public static string BackupOff => L("BackupOff");
+    public static string BackupRestoredFrom(System.DateTime created, System.DateTime restored) => F("BackupRestoredFrom", DateAndTime(created), DateAndTime(restored));
+    public static string BackupLastGood => L("BackupLastGood");
+    public static string BackupNone => L("BackupNone");
+    public static string BackupSchedule => L("BackupSchedule");
+    public static string BackupEvery(int hours) => hours == 1 ? L("BackupEvery_1") : F("BackupEvery_2", hours);
+    public static string BackupScheduleOff => L("BackupScheduleOff");
+    public static string BackupKept => L("BackupKept");
+    public static string BackupKeptCount(int count, string size) => count == 1 ? F("BackupKeptCount_1", size) : F("BackupKeptCount_2", N(count), size);
+    public static string BackupFree => L("BackupFree");
+    public static string BackupFolder => L("BackupFolder");
+    public static string BackupRunning(string reason) => F("BackupRunning", reason);
+    public static string BackupNoneYet => L("BackupNoneYet");
+    public static string BackupTaken => L("BackupTaken");
+    public static string BackupContents => L("BackupContents");
+    public static string BackupSize => L("BackupSize");
+    public static string BackupReason(string reason) => reason switch
+    {
+        "scheduled" => L("BackupReason_scheduled"),
+        "manual" => L("BackupReason_manual"),
+        "upgrade" => L("BackupReason_upgrade"),
+        "before-delete" => L("BackupReason_before_delete"),
+        "before-restore" => L("BackupReason_before_restore"),
+        "uploaded" => L("BackupReason_uploaded"),
+        _ => reason,
+    };
+    public static string BackupSuspicious => L("BackupSuspicious");
+    public static string BackupSuspiciousHint => L("BackupSuspiciousHint");
+    public static string BackupProtected => L("BackupProtected");
+    public static string BackupProtectedHint => L("BackupProtectedHint");
+    public static string BackupCounts(long books, long series, long users, long progress) => F("BackupCounts", N(books), N(series), N(users), N(progress));
+    public static string BackupUnreadable => L("BackupUnreadable");
+    public static string BackupNotRestorable => L("BackupNotRestorable");
+    public static string BackupRestore => L("BackupRestore");
+    public static string BackupRestoreTitle => L("BackupRestoreTitle");
+    public static string BackupRestoreConfirm(System.DateTime created) => F("BackupRestoreConfirm", DateAndTime(created));
+    public static string BackupDeleteConfirm(System.DateTime created) => F("BackupDeleteConfirm", DateAndTime(created));
+    public static string BackupUpload => L("BackupUpload");
+    public static string BackupUploadHint => L("BackupUploadHint");
+    public static string BackupUploadButton => L("BackupUploadButton");
+    public static string BackupUploaded => L("BackupUploaded");
+    public static string BackupUploadFailed(string error) => F("BackupUploadFailed", error);
+    public static string BackupStarted => L("BackupStarted");
+    public static string BackupDocs => L("BackupDocs");
+
     public static string SettingsEnvironment(string key) => "StripWolf__" + key.Replace(":", "__", StringComparison.Ordinal);
 
     public static string SettingsGroup(string group) => group switch
@@ -1674,6 +1733,7 @@ public static class Text
         "memory" => L("SettingsGroup_memory"),
         "isbnLookup" => L("SettingsGroup_isbnLookup"),
         "ocr" => L("SettingsGroup_ocr"),
+        "backups" => L("SettingsGroup_backups"),
         _ => group,
     };
 
@@ -1722,6 +1782,13 @@ public static class Text
         "Ocr:MaxTextPages" => L("SettingLabel_Ocr_MaxTextPages"),
         "Ocr:Threads" => L("SettingLabel_Ocr_Threads"),
         "Ocr:DetectionSide" => L("SettingLabel_Ocr_DetectionSide"),
+        "Backup:Enabled" => L("SettingLabel_Backup_Enabled"),
+        "Backup:IntervalHours" => L("SettingLabel_Backup_IntervalHours"),
+        "Backup:KeepHours" => L("SettingLabel_Backup_KeepHours"),
+        "Backup:KeepDays" => L("SettingLabel_Backup_KeepDays"),
+        "Backup:KeepWeeks" => L("SettingLabel_Backup_KeepWeeks"),
+        "Backup:KeepMonths" => L("SettingLabel_Backup_KeepMonths"),
+        "Backup:KeepUpgrades" => L("SettingLabel_Backup_KeepUpgrades"),
         _ => key,
     };
 
@@ -1751,6 +1818,10 @@ public static class Text
         "IsbnLookup:ContactEmail" => L("SettingHint_IsbnLookup_ContactEmail"),
         "Ocr:Threads" => L("SettingHint_Ocr_Threads"),
         "Ocr:DetectionSide" => L("SettingHint_Ocr_DetectionSide"),
+        "Backup:Enabled" => L("SettingHint_Backup_Enabled"),
+        "Backup:IntervalHours" => L("SettingHint_Backup_IntervalHours"),
+        "Backup:KeepHours" => L("SettingHint_Backup_KeepHours"),
+        "Backup:KeepUpgrades" => L("SettingHint_Backup_KeepUpgrades"),
         _ => "",
     };
 

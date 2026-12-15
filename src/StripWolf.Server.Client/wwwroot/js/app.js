@@ -218,3 +218,36 @@ export function installPillInput(input) {
     input.addEventListener('keydown', onKey);
     return { dispose() { input.removeEventListener('keydown', onKey); } };
 }
+
+// Sends the file chosen in a file input as the raw body of a POST (the Backups page's upload); null when it worked, else the
+// server's message. The browser streams the file, so a large backup is never held in the page's memory.
+export async function uploadFile(input, url) {
+    const file = input && input.files && input.files[0];
+    if (!file) return 'no file';
+    try {
+        const response = await fetch(url, {
+            method: 'POST',
+            body: file,
+            headers: { 'Content-Type': 'application/octet-stream', 'X-Requested-With': 'XMLHttpRequest' },
+            credentials: 'same-origin',
+            cache: 'no-store',
+        });
+        if (response.ok) return null;
+        const data = await response.json().catch(() => null);
+        return (data && (data.message || data.error)) || ('HTTP ' + response.status);
+    } catch (error) {
+        return String(error);
+    } finally {
+        input.value = '';
+    }
+}
+
+// Whether the server answers again after a restart (any answer without the recovery page's header); false while it is away
+export async function serverIsUp() {
+    try {
+        const response = await fetch('api/stripwolf/v1/recovery/status', { cache: 'no-store', credentials: 'same-origin' });
+        return !response.headers.get('X-StripWolf-Recovery');
+    } catch {
+        return false;
+    }
+}
