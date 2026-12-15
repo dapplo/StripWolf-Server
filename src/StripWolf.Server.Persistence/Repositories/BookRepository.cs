@@ -316,11 +316,35 @@ public sealed class BookRepository(Database database) : IBookRepository
         return BookSql.ReadAll(session, command);
     }
 
+    /// <summary>The books by id in the order of <paramref name="ids"/> (the caller already checked access)</summary>
+    private static List<Book> ReadInOrder(DbSession session, List<string> ids, string userId)
+    {
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+        var p = new SqlParams();
+        var user = p.Add(userId);
+        var json = p.Add(Db.JsonArray(ids));
+        using var command = session.NewCommand($"SELECT {BookSql.Columns} {BookSql.From(user)} WHERE b.id IN (SELECT value FROM json_each({json}))");
+        p.ApplyTo(command);
+        var position = new Dictionary<string, int>(ids.Count, StringComparer.Ordinal);
+        for (var i = 0; i < ids.Count; i++)
+        {
+            position[ids[i]] = i;
+        }
+        var rows = BookSql.ReadAll(session, command);
+        rows.Sort((a, b) => position[a.Id].CompareTo(position[b.Id]));
+        return rows;
+    }
+
     private static ResultPage<Book> Search(DbSession session, SearchRequest search, string userId, LibraryAccess access, PageRequest page, SupersededFilter superseded)
     {
         var p = new SqlParams();
         var user = p.Add(userId);
-        var from = BookSql.From(user);
+        var match = search.FullTextSearch is null ? null : FullText.ToMatchQuery(search.FullTextSearch);
+        var hasFullText = match is not null;
+        var from = BookSql.From(user, hasFullText ? FullText.Source("book", p.Add(match!)) : null);
         var conditions = new ConditionSql(SearchTarget.Book, p, session.Now());
         var where = $"({conditions.Translate(search.Condition)}) AND {AccessSql.Books(access, p)}";
         where += superseded switch
@@ -329,19 +353,9 @@ public sealed class BookRepository(Database database) : IBookRepository
             SupersededFilter.Only => " AND " + SupersedeSql.HiddenFor(access, p),
             _ => "",
         };
-        var hasFullText = false;
-        if (search.FullTextSearch is not null)
+        if (search.FullTextSearch is not null && !hasFullText)
         {
-            var match = FullText.ToMatchQuery(search.FullTextSearch);
-            if (match is null)
-            {
-                where += " AND 0";
-            }
-            else
-            {
-                hasFullText = true;
-                from += $"\nJOIN (SELECT d.entity_id AS id, bm25(search_fts) AS rank FROM search_fts JOIN search_doc d ON d.rowid = search_fts.rowid WHERE search_fts MATCH {p.Add(match)} AND d.kind = 'book') fts ON fts.id = b.id";
-            }
+            where += " AND 0"; // nothing searchable in the text
         }
 
         var sort = page.Sort.Count == 0 && hasFullText ? [SortOrder.Asc("relevance")] : page.Sort;
@@ -374,12 +388,27 @@ public sealed class BookRepository(Database database) : IBookRepository
         {
             content = [];
         }
-        else
+        else if (page.Unpaged)
         {
-            var limit = page.Unpaged ? "" : $" LIMIT {page.Size} OFFSET {(long)page.Page * page.Size}";
-            using var command = session.NewCommand($"SELECT {BookSql.Columns} {from} WHERE {where} ORDER BY {string.Join(", ", orderBy)}{limit}");
+            using var command = session.NewCommand($"SELECT {BookSql.Columns} {from} WHERE {where} ORDER BY {string.Join(", ", orderBy)}");
             p.ApplyTo(command);
             content = BookSql.ReadAll(session, command);
+        }
+        else
+        {
+            // the page's ids first, then their rows: with a sort SQLite works out the selected columns (the cover subquery among
+            // them) for every matching book before it sorts, and with OFFSET for every skipped one too
+            var ids = new List<string>(page.Size);
+            using (var command = session.NewCommand($"SELECT b.id {from} WHERE {where} ORDER BY {string.Join(", ", orderBy)} LIMIT {page.Size} OFFSET {(long)page.Page * page.Size}"))
+            {
+                p.ApplyTo(command);
+                using var reader = command.ExecuteReader();
+                while (reader.Read())
+                {
+                    ids.Add(reader.GetString(0));
+                }
+            }
+            content = ReadInOrder(session, ids, userId);
         }
         return page.Unpaged
             ? ResultPage.Create<Book>(content, 0, (int)Math.Max(total, 20), total, sorted)

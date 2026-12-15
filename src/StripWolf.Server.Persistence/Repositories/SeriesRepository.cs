@@ -201,24 +201,17 @@ public sealed class SeriesRepository(Database database) : ISeriesRepository
     private static (string From, string Where) BuildFromWhere(DbSession session, SearchRequest search, string userId, LibraryAccess access, SqlParams p, string? extra, out ConditionSql conditions)
     {
         var user = p.Add(userId);
-        var from = SeriesSql.From(user);
+        var match = search.FullTextSearch is null ? null : FullText.ToMatchQuery(search.FullTextSearch);
+        var from = SeriesSql.From(user, match is null ? null : FullText.Source("series", p.Add(match)));
         conditions = new ConditionSql(SearchTarget.Series, p, session.Now());
         var where = $"({conditions.Translate(search.Condition)}) AND {AccessSql.Series(access, p)}";
         if (extra is not null)
         {
             where += " AND " + extra;
         }
-        if (search.FullTextSearch is not null)
+        if (search.FullTextSearch is not null && match is null)
         {
-            var match = FullText.ToMatchQuery(search.FullTextSearch);
-            if (match is null)
-            {
-                where += " AND 0";
-            }
-            else
-            {
-                from += $"\nJOIN (SELECT d.entity_id AS id, bm25(search_fts) AS rank FROM search_fts JOIN search_doc d ON d.rowid = search_fts.rowid WHERE search_fts MATCH {p.Add(match)} AND d.kind = 'series') fts ON fts.id = s.id";
-            }
+            where += " AND 0"; // nothing searchable in the text
         }
         return (from, where);
     }
@@ -227,7 +220,7 @@ public sealed class SeriesRepository(Database database) : ISeriesRepository
     {
         var p = new SqlParams();
         var (from, where) = BuildFromWhere(session, search, userId, access, p, extra, out var conditions);
-        var hasFullText = search.FullTextSearch is not null && from.Contains("fts.id", StringComparison.Ordinal);
+        var hasFullText = from.Contains("fts.id", StringComparison.Ordinal);
         var sort = page.Sort.Count == 0 && hasFullText ? [SortOrder.Asc("relevance")] : page.Sort;
 
         var orderBy = new List<string>();

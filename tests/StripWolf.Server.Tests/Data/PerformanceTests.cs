@@ -315,4 +315,76 @@ public sealed class PerformanceTests(ITestOutputHelper output)
         Assert.True(string.Compare(first.Content[^1].Metadata.TitleSort, deep.Content[0].Metadata.TitleSort, StringComparison.OrdinalIgnoreCase) < 0);
         Assert.All(deep.Content, x => Assert.Equal("TB" + x.Id[1..] + "1", x.ThumbnailId));
     }
+
+    /// <summary>
+    /// The browser's search box and search page run a full-text search for series and for books. On a database without planner
+    /// statistics (never analyzed, as after a first scan) the book search put the FTS lookup inside the loop over the books and ran
+    /// it once per book: a word in every title took 9 seconds on 10,700 books. The matches now drive the query.
+    /// </summary>
+    [Fact]
+    public async Task Full_text_search_is_fast_without_planner_statistics()
+    {
+        const int count = 1_070;
+        await using var db = await TestDatabase.CreateAsync();
+        var library = await db.AddLibraryAsync();
+        var user = await db.AddUserAsync();
+        await db.Database.WriteAsync(s =>
+        {
+            s.Command("""
+                WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < $count)
+                INSERT INTO series (id, library_id, name, url, file_last_modified, book_count, created_date, last_modified_date)
+                SELECT printf('S%012d', i), $lib, (CASE i % 7 WHEN 0 THEN 'De avonturen van ' WHEN 1 THEN 'Les aventures de ' WHEN 2 THEN 'Asterix ' WHEN 3 THEN 'Die Abenteuer ' WHEN 4 THEN 'Spirou ' WHEN 5 THEN 'Lucky ' ELSE 'Suske en Wiske ' END) || 'Held ' || i,
+                    '/data/S' || i, '2024-01-01T00:00:00.000Z', 10, '2024-01-01T00:00:00.000Z', '2024-01-01T00:00:00.000Z'
+                FROM n
+                """).P("$count", count).P("$lib", library.Id).ExecuteNonQuery();
+            s.Exec("""
+                INSERT INTO series_metadata (series_id, title, title_key, title_sort, title_sort_key, publisher, books_created_date, books_last_modified_date, created_date, last_modified_date)
+                SELECT id, name, lower(name), name, lower(name), 'Dupuis', created_date, created_date, created_date, created_date FROM series
+                """);
+            s.Exec("""
+                WITH RECURSIVE k(j) AS (SELECT 1 UNION ALL SELECT j + 1 FROM k WHERE j < 10)
+                INSERT INTO book (id, series_id, library_id, name, url, number, file_size, file_last_modified, created_date, last_modified_date)
+                SELECT 'B' || substr(s.id, 2) || printf('%02d', j), s.id, s.library_id, s.name || ' ' || j, s.url || '/' || j || '.cbz', j, 1000000,
+                    '2024-01-01T00:00:00.000Z', s.created_date, s.created_date
+                FROM series s, k
+                """);
+            s.Exec("""
+                INSERT INTO book_metadata (book_id, title, title_key, number, number_sort, created_date, last_modified_date)
+                SELECT id, name, lower(name), CAST(number AS TEXT), number, created_date, created_date FROM book
+                """);
+            s.Exec("INSERT INTO book_author (book_id, position, name, role) SELECT id, 0, 'Author ' || (rowid % 300), 'writer' FROM book");
+            s.Exec("INSERT INTO media (book_id, status, media_type, page_count, created_date, last_modified_date) SELECT id, 'READY', 'application/zip', 48, created_date, created_date FROM book");
+            s.Exec("""
+                INSERT INTO thumbnail (id, owner_kind, owner_id, type, selected, file_name, media_type, file_size, width, height, created_date, last_modified_date)
+                SELECT 'T' || id, 'book', id, 'GENERATED', 1, id || '.jpg', 'image/jpeg', 1000, 200, 300, created_date, created_date FROM book
+                """);
+            s.Exec("INSERT INTO search_doc (kind, entity_id) SELECT 'series', id FROM series");
+            s.Exec("INSERT INTO search_doc (kind, entity_id) SELECT 'book', id FROM book");
+            s.Exec("INSERT INTO search_fts (rowid, title, extra) SELECT d.rowid, sm.title, sm.publisher FROM search_doc d JOIN series_metadata sm ON sm.series_id = d.entity_id WHERE d.kind = 'series'");
+            s.Exec("INSERT INTO search_fts (rowid, title, extra) SELECT d.rowid, bm.title, 'Author x' FROM search_doc d JOIN book_metadata bm ON bm.book_id = d.entity_id WHERE d.kind = 'book'");
+            s.Exec("DELETE FROM sqlite_stat1");
+        }, Ct);
+
+        var restricted = LibraryAccess.Only([library.Id], new ContentRestrictions(12, false, [], ["mature"]));
+        foreach (var access in new[] { LibraryAccess.All, restricted })
+        {
+            foreach (var (text, series, books) in new[] { ("held", count, count * 10), ("de", 305, 3050), ("spirou held 5", 16, 297) })
+            {
+                var watch = Stopwatch.StartNew();
+                var seriesPage = await db.Series.SearchAsync(new SearchRequest(null, text), user.Id, access, PageRequest.Of(0, 60), Ct);
+                var bookPage = await db.Books.SearchAsync(new SearchRequest(null, text), user.Id, access, PageRequest.Of(0, 60), Ct);
+                watch.Stop();
+                output.WriteLine($"'{text}': {watch.Elapsed.TotalMilliseconds:F1} ms");
+                Assert.Equal((series, books), (seriesPage.TotalElements, bookPage.TotalElements));
+                Assert.Equal(Math.Min(60, books), bookPage.Content.Count);
+                Assert.True(watch.Elapsed < TimeSpan.FromMilliseconds(500), $"'{text}' took {watch.Elapsed.TotalMilliseconds} ms");
+            }
+        }
+        // the best matches first: the series whose title is just the searched words
+        var best = await db.Books.SearchAsync(new SearchRequest(null, "spirou held 4 1"), user.Id, LibraryAccess.All, PageRequest.Of(0, 5), Ct);
+        Assert.Equal("Spirou Held 4 1", best.Content[0].Metadata.Title);
+        var deep = await db.Books.SearchAsync(new SearchRequest(null, "held"), user.Id, LibraryAccess.All, PageRequest.Of(100, 60), Ct);
+        Assert.Equal(60, deep.Content.Count);
+        Assert.All(deep.Content, b => Assert.NotNull(b.ThumbnailId));
+    }
 }

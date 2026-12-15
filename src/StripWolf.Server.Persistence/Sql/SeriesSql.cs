@@ -24,8 +24,12 @@ internal static class SeriesSql
     public static string CoverColumn(string userParam) => ", " + ThumbnailSql.SeriesCoverIdExpression(userParam);
 
     /// <summary>FROM clause; <paramref name="userParam"/> is the parameter holding the user id</summary>
-    public static string From(string userParam) => $"""
-        FROM series s
+    /// <summary>
+    /// FROM clause; with <paramref name="first"/> (a source aliased <c>fts</c> with an <c>id</c> column, see
+    /// <see cref="FullText.Source"/>) only its series, read in its order.
+    /// </summary>
+    public static string From(string userParam, string? first = null) => $"""
+        {(first is null ? "FROM series s" : $"FROM {first}\nCROSS JOIN series s ON s.id = fts.id")}
         JOIN library l ON l.id = s.library_id
         JOIN series_metadata sm ON sm.series_id = s.id
         LEFT JOIN read_progress_series rs ON rs.series_id = s.id AND rs.user_id = {userParam}
