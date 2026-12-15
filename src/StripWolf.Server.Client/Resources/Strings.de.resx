@@ -1631,4 +1631,8 @@
   <data name="PillPlaceholder" xml:space="preserve"><value>Auswählen oder eintippen…</value></data>
   <data name="PillRemove_1" xml:space="preserve"><value>{0} entfernen</value></data>
   <data name="PillCreate_1" xml:space="preserve"><value>„{0}“ neu anlegen</value></data>
+  <data name="FileLocations" xml:space="preserve"><value>Speicherorte</value></data>
+  <data name="ShowFileLocations" xml:space="preserve"><value>Zeigen, wo Serien und Bücher gespeichert sind</value></data>
+  <data name="ShowFileLocationsHint" xml:space="preserve"><value>Zeigt den Ordner einer Serie und die Datei eines Buchs auf dem Server. Wird in diesem Browser für dein Konto gespeichert.</value></data>
+  <data name="Folder" xml:space="preserve"><value>Ordner</value></data>
 </root>

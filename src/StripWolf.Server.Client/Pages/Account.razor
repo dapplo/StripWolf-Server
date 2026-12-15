@@ -30,6 +30,12 @@
     </div>
 </section>
 
+<section class="panel" aria-labelledby="locations-head" data-testid="file-locations">
+    <h2 id="locations-head">@Text.FileLocations</h2>
+    <label class="check"><input type="checkbox" checked="@_showLocations" @onchange="ToggleLocationsAsync" data-testid="show-file-locations" /> @Text.ShowFileLocations</label>
+    <p class="small muted">@Text.ShowFileLocationsHint</p>
+</section>
+
 <section class="panel" aria-labelledby="pw-head">
     <h2 id="pw-head">@Text.ChangePassword</h2>
     <form @onsubmit="ChangePasswordAsync" @onsubmit:preventDefault>
@@ -123,6 +129,7 @@
 
 @code {
     [Inject] private LanguageChoice Languages { get; set; } = default!;
+    [Inject] private Prefs Prefs { get; set; } = default!;
 
     private string _language = "";
     private string _pw = "";
@@ -133,6 +140,16 @@
     private string? _newKey;
     private ApiKeyDto? _deleting;
     private bool _confirmEverywhere;
+    private bool _showLocations;
+
+    private async Task ToggleLocationsAsync(ChangeEventArgs e)
+    {
+        _showLocations = e.Value is true;
+        if (Session.User is { } user)
+        {
+            await Prefs.SetShowFileLocationsAsync(user, _showLocations);
+        }
+    }
 
     private async Task SignOutEverywhereAsync()
     {
@@ -146,6 +163,7 @@
     protected override async Task OnInitializedAsync()
     {
         _language = await Languages.ChosenAsync();
+        _showLocations = await Prefs.ShowFileLocationsAsync(Session.User);
         await LoadKeysAsync();
     }
 
