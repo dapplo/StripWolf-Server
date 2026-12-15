@@ -4,14 +4,14 @@ using System.Text.Json.Nodes;
 
 namespace StripWolf.Server.Tests.Server;
 
-/// <summary><c>GET /api/stripwolf/v1/libraries/stats</c>: totals per library over what the caller sees (docs/stripwolf-api.md)</summary>
+/// <summary><c>GET /api/stripwolf/v1/admin/libraries/stats</c>: totals per library for the admin pages (docs/stripwolf-api.md)</summary>
 public class LibraryStatsTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static async Task<List<JsonNode>> StatsAsync(HttpClient client)
     {
-        using var response = await client.GetAsync("/api/stripwolf/v1/libraries/stats", Ct);
+        using var response = await client.GetAsync("/api/stripwolf/v1/admin/libraries/stats", Ct);
         Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
         return (await TestServer.JsonAsync(response)).AsArray().Select(node => node!).ToList();
     }
@@ -29,7 +29,7 @@ public class LibraryStatsTests
         (await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/books?library_id={libraryId}&unpaged=true", Ct)))["content"]!.AsArray();
 
     [Fact]
-    public async Task Counts_series_books_pages_size_and_the_callers_reading_within_their_access()
+    public async Task Counts_series_books_pages_size_and_the_admins_reading_for_admins_only()
     {
         using var server = new TestServer();
         TestComics.WriteLibrary(server.LibraryPath);
@@ -38,11 +38,11 @@ public class LibraryStatsTests
         Directory.CreateDirectory(Path.Combine(server.LibraryPath, "Broken"));
         File.WriteAllBytes(Path.Combine(server.LibraryPath, "Broken", "Broken 1.cbz"), Encoding.ASCII.GetBytes("not a zip file at all"));
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        var comicsId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct)))["id"]!.GetValue<string>();
-        var otherId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Other", root = server.OtherLibraryPath }, Ct)))["id"]!.GetValue<string>();
+        var comicsId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath }, Ct)))["id"]!.GetValue<string>();
+        var otherId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Other", root = server.OtherLibraryPath }, Ct)))["id"]!.GetValue<string>();
         // a reader of "Other" only, and a reader of everything who may not see series rated 13 or more (Alpha is "Teen")
         var otherKey = await DocumentTests.UserAsync(server, admin, "other@example.com", ["PAGE_STREAMING"], [otherId]);
-        (await admin.PostAsJsonAsync("/api/stripwolf/v1/users", new
+        (await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/users", new
         {
             email = "young@example.com",
             password = "user-password-1",
@@ -84,7 +84,7 @@ public class LibraryStatsTests
         // a file that is gone: its book waits in the trash and leaves the totals and the size on disk
         var beta = books.Single(book => book!["name"]!.GetValue<string>() == "Beta 01")!;
         File.Delete(Path.Combine(server.LibraryPath, "Beta", "Beta 01.cbz"));
-        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{comicsId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{comicsId}/scan", null, Ct)).EnsureSuccessStatusCode();
         await server.WaitForIdleAsync();
         stats = await StatsAsync(admin);
         var betaSize = beta["sizeBytes"]!.GetValue<long>();
@@ -92,23 +92,13 @@ public class LibraryStatsTests
         Assert.Equal((0, 1, 1), States(stats[0]));
         Assert.Equal(size - betaSize, stats[0]["fileSizeOnDisk"]!.GetValue<long>());
 
-        // a reader restricted to "Other": only that library, no size on disk, their own reading
+        // the admin API: readers get 403, whatever they may see
         using var other = server.WithApiKey(otherKey);
-        var otherStats = Assert.Single(await StatsAsync(other));
-        Assert.Equal(otherId, otherStats["libraryId"]!.GetValue<string>());
-        Assert.Equal((1, 1, 2L), (Totals(otherStats).Series, Totals(otherStats).Books, Totals(otherStats).Pages));
-        Assert.Equal((0, 0, 1), Reading(otherStats));
-        Assert.Null(otherStats["fileSizeOnDisk"]);
-
-        // content restrictions: the Alpha series and its books are not counted
-        var young = (await StatsAsync(youngBasic))[0];
-        var alphaSize = books.Where(book => book!["name"]!.GetValue<string>().StartsWith("Alpha", StringComparison.Ordinal)).Sum(book => book!["sizeBytes"]!.GetValue<long>());
-        Assert.Equal((2, 2), (Totals(young).Series, Totals(young).Books));
-        Assert.Equal(size - betaSize - alphaSize, Totals(young).Size);
-        Assert.Equal((0, 0, 2), Reading(young));
+        Assert.Equal(HttpStatusCode.Forbidden, (await other.GetAsync("/api/stripwolf/v1/admin/libraries/stats", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await youngBasic.GetAsync("/api/stripwolf/v1/admin/libraries/stats", Ct)).StatusCode);
 
         // anonymous: 401
         using var anonymous = server.Anonymous();
-        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/stripwolf/v1/libraries/stats", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/stripwolf/v1/admin/libraries/stats", Ct)).StatusCode);
     }
 }

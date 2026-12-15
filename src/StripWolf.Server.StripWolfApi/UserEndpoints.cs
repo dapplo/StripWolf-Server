@@ -95,14 +95,14 @@ public static class UserEndpoints
             return Results.NoContent();
         });
 
-        var admin = app.MapGroup("/api/stripwolf/v1/users").RequireAuthorization(Policies.Admin);
+        var admin = app.MapGroup(Api.AdminPrefix + "/users").RequireAuthorization(Policies.Admin);
         admin.MapGet("", async (IUserRepository users, CancellationToken ct) => TypedResults.Ok((await users.ListAsync(ct)).ToDto(user => user.ToDto())));
 
         admin.MapPost("", async (HttpContext context, UserAdministration administration) =>
         {
             var creation = (await Http.ReadJsonAsync<UserCreationDto>(context)).ToDomain();
             var user = await administration.CreateAsync(creation, context.RequestAborted);
-            return TypedResults.Created($"/api/stripwolf/v1/users/{user.Id}", user.ToDto());
+            return TypedResults.Created($"/api/stripwolf/v1/admin/users/{user.Id}", user.ToDto());
         });
 
         admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, IUserRepository users, ISyncRepository sync, EventHub events) =>
@@ -134,14 +134,9 @@ public static class UserEndpoints
             return Results.NoContent();
         });
 
-        // Admins change any password, users their own (Komga: hasRole('ADMIN') or own id)
-        app.MapMethods("/api/stripwolf/v1/users/{id}/password", [HttpMethods.Patch], async (string id, HttpContext context, UserAdministration administration, EventHub events) =>
+        // Admins change any password; users change their own with users/me/password
+        admin.MapMethods("/{id}/password", [HttpMethods.Patch], async (string id, HttpContext context, UserAdministration administration, EventHub events) =>
         {
-            var user = context.CurrentUser();
-            if (!user.IsAdmin && user.Id != id)
-            {
-                throw ServiceException.Forbidden();
-            }
             var body = await Http.ReadJsonAsync<PasswordUpdateDto>(context);
             if (!await administration.ChangePasswordAsync(id, body.Password, context.RequestAborted))
             {

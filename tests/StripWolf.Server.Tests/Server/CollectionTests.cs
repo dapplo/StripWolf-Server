@@ -111,14 +111,14 @@ public class CollectionTests(ScannedServer server) : IClassFixture<ScannedServer
         using var admin = server.Admin();
         var alpha = (await server.SeriesAsync("Alpha Saga"))["id"]!.GetValue<string>();
         var book = (await server.BooksOfAsync(alpha))[0]!["id"]!.GetValue<string>();
-        foreach (var path in new[] { $"/api/stripwolf/v1/series/{alpha}/analyze", $"/api/stripwolf/v1/series/{alpha}/metadata/refresh", $"/api/stripwolf/v1/books/{book}/analyze", $"/api/stripwolf/v1/books/{book}/metadata/refresh" })
+        foreach (var path in new[] { $"/api/stripwolf/v1/admin/series/{alpha}/analyze", $"/api/stripwolf/v1/admin/series/{alpha}/metadata/refresh", $"/api/stripwolf/v1/admin/books/{book}/analyze", $"/api/stripwolf/v1/admin/books/{book}/metadata/refresh" })
         {
             Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsync(path, null, Ct)).StatusCode);
             using var reader = server.Reader();
             Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsync(path, null, Ct)).StatusCode);
         }
-        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync("/api/stripwolf/v1/series/0000000000000/analyze", null, Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync("/api/stripwolf/v1/books/0000000000000/metadata/refresh", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync("/api/stripwolf/v1/admin/series/0000000000000/analyze", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync("/api/stripwolf/v1/admin/books/0000000000000/metadata/refresh", null, Ct)).StatusCode);
         // destructive file deletion is not offered
         Assert.Contains((await admin.DeleteAsync($"/api/stripwolf/v1/books/{book}/file", Ct)).StatusCode, new[] { HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed });
         await server.WaitForIdleAsync();

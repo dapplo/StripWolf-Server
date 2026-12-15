@@ -7,13 +7,14 @@ namespace StripWolf.Server.Web.Infrastructure;
 /// count as activity but not as interactive: nobody waits for something to show, and a scan started by a request should not begin
 /// slowed down; so do reads marked <c>X-StripWolf-Refresh</c> (the browser reloading a page after a live update during a scan, and
 /// every request of the browser's admin pages: <c>X-StripWolf-Refresh: admin</c>, or the query parameter <c>refresh=admin</c> on
-/// the images they show) and the monitoring reads (<see cref="IsMonitoring"/>: the progress, counts and states that admin pages poll
-/// while a scan or a conversion runs), so watching a scan or working in the admin pages never slows it down.
+/// the images they show) and the monitoring reads (<see cref="IsMonitoring"/>: every admin API read under
+/// <c>/api/stripwolf/v1/admin</c>, which only the admin pages make, and the states that clients poll while a conversion, a pairing
+/// or another server's sync runs), so watching a scan or working in the admin pages never slows it down.
 /// For each interactive request it notes who made it (<see cref="ServerActivity.NoteInteractive"/>): the scan progress names it, so
 /// an admin sees what slows a scan down.
 /// Not counted at all: the health probes (<c>/health</c>, <c>/alive</c>), so a container health check neither keeps the server from
 /// trimming its memory nor slows a scan, the event streams (<c>/sse/v1/events</c>), which stay open for hours, and the server status
-/// (<c>GET /api/stripwolf/v1/server</c>), which must not change the activity it reports.
+/// (<c>GET /api/stripwolf/v1/admin/server</c>), which must not change the activity it reports.
 /// </summary>
 public sealed class ActivityMiddleware(RequestDelegate next, ServerActivity activity)
 {
@@ -85,15 +86,14 @@ public sealed class ActivityMiddleware(RequestDelegate next, ServerActivity acti
 
     private static string Shorten(string value, int max) => value.Length <= max ? value : value[..(max - 1)] + "…";
 
-    /// <summary><c>GET /api/stripwolf/v1/server</c>: the server status page, not counted at all</summary>
+    /// <summary><c>GET /api/stripwolf/v1/admin/server</c>: the server status page, not counted at all</summary>
     public static bool IsServerStatus(HttpRequest request) =>
-        HttpMethods.IsGet(request.Method) && request.Path.Equals("/api/stripwolf/v1/server", StringComparison.OrdinalIgnoreCase);
+        HttpMethods.IsGet(request.Method) && request.Path.Equals("/api/stripwolf/v1/admin/server", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// The reads that only watch background work and are polled while it runs, by any client and with or without
-    /// <c>X-StripWolf-Refresh</c>: scan and task progress (<c>tasks/progress</c>), the library card totals (<c>libraries/stats</c>), the
-    /// conversion overview and a book's conversion state, a pairing's state, the sync pages (<c>remotes</c>) and other servers' syncs
-    /// (<c>sync-source</c>), and the import folders (<c>imports</c>, admins only)
+    /// The reads nobody waits for, with or without <c>X-StripWolf-Refresh</c>: the whole admin API (<c>admin/...</c>: scan and task
+    /// progress, library totals, conversions, syncs, import folders and their covers, ...), which only the admin pages use, and the
+    /// states clients poll while background work runs: a book's conversion, a pairing, and other servers' syncs (<c>sync-source</c>)
     /// </summary>
     public static bool IsMonitoring(PathString path)
     {
@@ -104,17 +104,13 @@ public sealed class ActivityMiddleware(RequestDelegate next, ServerActivity acti
         var segments = rest.Value!.Split('/', StringSplitOptions.RemoveEmptyEntries);
         return segments switch
         {
-            ["tasks", ..] => true,
-            ["libraries", "stats"] => true,
-            ["conversions"] => true,
+            // administration: progress, totals, conversions, syncs and import folders the admin pages poll, and their images
+            ["admin", ..] => true,
             ["books", _, "conversion"] => true,
             ["pairing", _] => true,
-            // syncs: the admin pages poll a running sync; another server copying books (the sync source API) is a machine, not a
-            // reader, and its hours of downloads must not keep scans slowed down
-            ["remotes", ..] => true,
+            // another server copying books (the sync source API) is a machine, not a reader, and its hours of downloads must not keep
+            // scans slowed down
             ["sync-source", ..] => true,
-            // import folders: the admin page polls them, and their covers are images that carry no header
-            ["imports", ..] => true,
             _ => false,
         };
     }

@@ -27,7 +27,7 @@ public sealed class LibraryWatcherServerTests
             (await anonymous.SendAsync(claim, Ct)).EnsureSuccessStatusCode();
         }
         var admin = server.WithBasic(TestServer.AdminEmail, TestServer.AdminPassword);
-        var library = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries",
+        var library = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries",
             new { name = "Watched", root = server.LibraryPath, watchForChanges = watch, watchSettleSeconds = SettleSeconds }, Ct));
         Assert.Equal(watch, library["watchForChanges"]!.GetValue<bool>());
         Assert.Equal(SettleSeconds, library["watchSettleSeconds"]!.GetValue<int>());
@@ -149,7 +149,7 @@ public sealed class LibraryWatcherServerTests
         Assert.Equal(0, watcher.PendingCount(libraryId));
         Assert.Null(await BookAsync(server, libraryId, book));
 
-        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{libraryId}", new { watchForChanges = true }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}", new { watchForChanges = true }, Ct)).EnsureSuccessStatusCode();
         await WaitUntilAsync(() => Task.FromResult(watcher.StateOf(libraryId) == LibraryWatcher.State.Watching), "watching starts");
         await server.WaitForIdleAsync();
         Assert.NotNull(await BookAsync(server, libraryId, book));
@@ -174,7 +174,7 @@ public sealed class LibraryWatcherServerTests
         Assert.NotNull(await BookAsync(server, libraryId, Path.Combine(server.LibraryPath, "Second.cbz")));
 
         // the settle period is validated
-        using var invalid = await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{libraryId}", new { watchSettleSeconds = 1 }, Ct);
+        using var invalid = await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}", new { watchSettleSeconds = 1 }, Ct);
         Assert.Equal(System.Net.HttpStatusCode.BadRequest, invalid.StatusCode);
     }
 }

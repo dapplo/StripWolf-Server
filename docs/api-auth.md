@@ -68,7 +68,7 @@ Without it the answer is **403**, even with a valid cookie. Cross-site forms can
 Send the header on **every** request from the browser client, GETs included: a 401 to a request with this header has no `WWW-Authenticate: Basic` header, so the browser does not pop up its own login dialog.
 
 ```http
-POST /api/stripwolf/v1/libraries/0SFXV8STHA79N/scan
+POST /api/stripwolf/v1/admin/libraries/0SFXV8STHA79N/scan
 Cookie: stripwolf_session=v1....
 X-Requested-With: XMLHttpRequest
 ```
@@ -104,7 +104,7 @@ Content-Type: application/json
 {"password":"the-new-password"}
 ```
 
-**204**. Every other session of the user ends; when the request came with the cookie, a fresh cookie for this browser is in the response, so the user stays signed in here. Basic credentials cached by the server for the old password are dropped at once. Admins set another user's password with `PATCH /api/stripwolf/v1/users/{id}/password` (same body).
+**204**. Every other session of the user ends; when the request came with the cookie, a fresh cookie for this browser is in the response, so the user stays signed in here. Basic credentials cached by the server for the old password are dropped at once. Admins set another user's password with `PATCH /api/stripwolf/v1/admin/users/{id}/password` (same body).
 
 ## API keys
 
@@ -131,7 +131,7 @@ A key is the credential most likely to leak: it sits on a phone or in a reader a
 else: these answer **403** (`This needs the password or a browser session; ...`) to a request authenticated by `X-API-Key`, in
 both APIs, and work with Basic credentials or the session cookie:
 
-- `PATCH users/me/password` and `PATCH users/{id}/password` (Komga: `/api/v2/...`)
+- `PATCH users/me/password` and `PATCH admin/users/{id}/password` (Komga: `/api/v2/...`)
 - `POST users/me/api-keys` (a new key)
 - `POST /api/stripwolf/v1/pairing` (an app pairing code or a browser sign-in code)
 
@@ -168,7 +168,7 @@ X-API-Key: 4f0c...
 ## Roles
 
 `UserDto.roles` holds Komga's roles (`ADMIN`, `FILE_DOWNLOAD`, `PAGE_STREAMING`, `KOBO_SYNC`, `KOREADER_SYNC`; `USER` is implicit
-and always reported) plus three of StripWolf's. Admins set them with `POST /api/stripwolf/v1/users` and `PATCH /api/stripwolf/v1/users/{id}` (`roles`,
+and always reported) plus three of StripWolf's. Admins set them with `POST /api/stripwolf/v1/admin/users` and `PATCH /api/stripwolf/v1/admin/users/{id}` (`roles`,
 case-insensitive; an unknown role is **400**). The Komga API (`/api/v2/users`) shows and sets only Komga's roles: a Komga `PATCH`
 that sends `roles` keeps the StripWolf roles the user already has. A user created without `roles` has none of them; the claimed first admin has all.
 

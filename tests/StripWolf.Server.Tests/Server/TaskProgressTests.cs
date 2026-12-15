@@ -4,7 +4,7 @@ using StripWolf.Server.Tests.Core;
 
 namespace StripWolf.Server.Tests.Server;
 
-/// <summary><c>GET /api/stripwolf/v1/tasks/progress</c> and the event <c>StripWolfScanProgress</c></summary>
+/// <summary><c>GET /api/stripwolf/v1/admin/tasks/progress</c> and the event <c>StripWolfScanProgress</c></summary>
 public sealed class TaskProgressTests(ScannedServer server) : IClassFixture<ScannedServer>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -13,12 +13,12 @@ public sealed class TaskProgressTests(ScannedServer server) : IClassFixture<Scan
     public async Task Only_admins_see_the_progress()
     {
         using var anonymous = server.Anonymous();
-        using (var response = await anonymous.GetAsync("/api/stripwolf/v1/tasks/progress", Ct))
+        using (var response = await anonymous.GetAsync("/api/stripwolf/v1/admin/tasks/progress", Ct))
         {
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
         using var reader = server.Reader();
-        using (var response = await reader.GetAsync("/api/stripwolf/v1/tasks/progress", Ct))
+        using (var response = await reader.GetAsync("/api/stripwolf/v1/admin/tasks/progress", Ct))
         {
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         }
@@ -30,11 +30,11 @@ public sealed class TaskProgressTests(ScannedServer server) : IClassFixture<Scan
         using var reader = server.Reader();
         foreach (var action in new[] { "pause", "resume" })
         {
-            using var response = await reader.PostAsync($"/api/stripwolf/v1/tasks/{action}", null, Ct);
+            using var response = await reader.PostAsync($"/api/stripwolf/v1/admin/tasks/{action}", null, Ct);
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         }
         using var admin = server.Admin();
-        var progress = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/tasks/progress", Ct));
+        var progress = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/tasks/progress", Ct));
         Assert.Null(progress["backgroundPausedSince"]);
     }
 
@@ -43,10 +43,10 @@ public sealed class TaskProgressTests(ScannedServer server) : IClassFixture<Scan
     {
         using var admin = server.Admin();
         await server.WaitForIdleAsync();
-        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{server.OtherLibraryId}/scan?deep=true", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{server.OtherLibraryId}/scan?deep=true", null, Ct)).EnsureSuccessStatusCode();
         await server.WaitForIdleAsync();
 
-        using var response = await admin.GetAsync("/api/stripwolf/v1/tasks/progress", Ct);
+        using var response = await admin.GetAsync("/api/stripwolf/v1/admin/tasks/progress", Ct);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
         var body = await TestServer.JsonAsync(response);
@@ -84,7 +84,7 @@ public sealed class TaskProgressTests(ScannedServer server) : IClassFixture<Scan
         using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(Ct));
 
         CoreTestFiles.WriteZip(Path.Combine(server.LibraryPath, "Alpha", "Alpha 009.cbz"), [("1.jpg", CoreTestFiles.Jpeg(300, 450))]);
-        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{server.LibraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{server.LibraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         cts.CancelAfter(TimeSpan.FromSeconds(30));

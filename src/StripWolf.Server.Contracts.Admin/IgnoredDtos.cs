@@ -1,4 +1,4 @@
-namespace StripWolf.Server.Contracts.StripWolf;
+namespace StripWolf.Server.Contracts.Admin;
 
 /// <summary>
 /// Why a file is on the ignored files list (<c>GET /api/stripwolf/v1/ignored</c>). <see cref="TextBook"/> and

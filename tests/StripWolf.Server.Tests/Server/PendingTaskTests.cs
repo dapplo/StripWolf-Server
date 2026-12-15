@@ -97,7 +97,7 @@ public sealed class PendingTaskTests
             string libraryId;
             using (var client = server.WithApiKey(key = await UploadServer.ClaimAndKeyAsync(server)))
             {
-                var created = await TestServer.JsonAsync(await client.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct));
+                var created = await TestServer.JsonAsync(await client.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath }, Ct));
                 libraryId = created["id"]!.GetValue<string>();
                 await server.WaitForIdleAsync();
                 WriteBooks(Path.Combine(server.LibraryPath, "Series"), 30);

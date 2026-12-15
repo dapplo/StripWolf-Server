@@ -137,9 +137,9 @@ public class StripWolfApiTests(ScannedServer server) : IClassFixture<ScannedServ
         var lonelyBook = (await server.BooksOfAsync(lonely))[0]!["id"]!.GetValue<string>();
         var before = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/sync?since={cursor}", Ct)))["cursor"]!.GetValue<long>();
         File.Delete(Path.Combine(server.LibraryPath, "Lonely.cbz"));
-        Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsync($"/api/stripwolf/v1/libraries/{server.LibraryId}/scan", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{server.LibraryId}/scan", null, Ct)).StatusCode);
         await server.WaitForIdleAsync();
-        Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsync($"/api/stripwolf/v1/libraries/{server.LibraryId}/empty-trash", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{server.LibraryId}/empty-trash", null, Ct)).StatusCode);
         await server.WaitForIdleAsync();
         var deleted = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/sync?since={before}", Ct));
         Assert.Contains(lonelyBook, deleted["deleted"]!["books"]!.AsArray().Select(id => id!.GetValue<string>()));
@@ -175,7 +175,7 @@ public class StripWolfApiTests(ScannedServer server) : IClassFixture<ScannedServ
     public async Task Access_change_forces_a_resync()
     {
         using var admin = server.Admin();
-        var user = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/users", new
+        var user = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/users", new
         {
             email = "changing@example.com",
             password = "changing-password-1",
@@ -186,7 +186,7 @@ public class StripWolfApiTests(ScannedServer server) : IClassFixture<ScannedServ
         var cursor = (await TestServer.JsonAsync(await changing.GetAsync("/api/stripwolf/v1/sync", Ct)))["cursor"]!.GetValue<long>();
         Assert.False((await TestServer.JsonAsync(await changing.GetAsync($"/api/stripwolf/v1/sync?since={cursor}", Ct)))["resync"]!.GetValue<bool>());
 
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/users/{user["id"]}",
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/users/{user["id"]}",
             new { sharedLibraries = new { all = false, libraryIds = new[] { server.OtherLibraryId } } }, Ct)).StatusCode);
         var after = await TestServer.JsonAsync(await changing.GetAsync($"/api/stripwolf/v1/sync?since={cursor}", Ct));
         Assert.True(after["resync"]!.GetValue<bool>());

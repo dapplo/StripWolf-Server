@@ -9,7 +9,7 @@ publish under it). The assemblies and namespaces keep their names without the pr
 
 | Package | Project | Version in | What it holds |
 |---|---|---|---|
-| `Dapplo.StripWolf.Server.Contracts` | `src/StripWolf.Server.Contracts` | its `.csproj` | The wire DTOs of the StripWolf API (`/api/stripwolf/v1`, [stripwolf-api.md](stripwolf-api.md)) and their source-generated `JsonSerializerContext`s |
+| `Dapplo.StripWolf.Server.Contracts` | `src/StripWolf.Server.Contracts` | its `.csproj` | The wire DTOs of the StripWolf client API (`/api/stripwolf/v1`, [stripwolf-api.md](stripwolf-api.md); not the admin API, whose types are in the unpublished `src/StripWolf.Server.Contracts.Admin`) and their source-generated `JsonSerializerContext`s |
 | `Dapplo.StripWolf.Formats` | `src/StripWolf.Formats` | its `.csproj` | The comic file formats: ComicInfo.xml ([comicinfo.md](comicinfo.md)) and ACBF ([acbf.md](acbf.md)) reading and writing (with the panel frames), natural page order, image types and sizes from file headers, the EPUB check (is an EPUB a picture book, which image is each page, its metadata), names from file names ([file-names.md](file-names.md)) |
 
 
@@ -30,6 +30,10 @@ publish under it). The assemblies and namespaces keep their names without the pr
   file (another page order, another ComicInfo value) is at least a minor version and named in the release notes, because the
   app and the server must agree on it (page numbers in read progress and thumbnails depend on the page order).
 - The app only needs a newer package when it starts to use something new; Dependabot in the app offers the update.
+- `Dapplo.StripWolf.Server.Contracts` holds only the client API: what an app or a reader uses. The admin API's types (library
+  settings, users, tasks, conversions, imports, syncs, server status, ...) are in `src/StripWolf.Server.Contracts.Admin`, which only
+  the server and the browser client reference and which is never packed: the app never administers a server, and admin types can
+  change with every server version without a new package. 2.0.0 moved them out.
 
 ## Releasing
 

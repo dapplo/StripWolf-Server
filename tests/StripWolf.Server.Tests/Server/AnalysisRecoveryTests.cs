@@ -31,7 +31,7 @@ public class AnalysisRecoveryTests
 
     private static async Task<string> CreateLibraryAsync(TestServer server, HttpClient client)
     {
-        var created = await TestServer.JsonAsync(await client.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct));
+        var created = await TestServer.JsonAsync(await client.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath }, Ct));
         await server.WaitForIdleAsync();
         return created["id"]!.GetValue<string>();
     }
@@ -79,7 +79,7 @@ public class AnalysisRecoveryTests
         Assert.Contains("UNKNOWN", statuses);
 
         // the files did not change: the next scan still analyzes the books the cancelled one left
-        (await client.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await client.PostAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
         await server.WaitForIdleAsync();
         Assert.All(await StatusesAsync(client), status => Assert.Equal("READY", status));
     }
@@ -159,7 +159,7 @@ public class AnalysisRecoveryTests
             return 0;
         }, Ct);
 
-        (await client.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await client.PostAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
         await server.WaitForIdleAsync();
 
         var books = (await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/books?unpaged=true", Ct)))["content"]!.AsArray();

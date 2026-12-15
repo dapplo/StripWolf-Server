@@ -7,7 +7,7 @@ using StripWolf.Server.Catalogues;
 
 namespace StripWolf.Server.Tests.Server;
 
-/// <summary>Server settings admins change in the browser on top of the container's (<c>GET/PUT /api/stripwolf/v1/settings</c>)</summary>
+/// <summary>Server settings admins change in the browser on top of the container's (<c>GET/PUT /api/stripwolf/v1/admin/settings</c>)</summary>
 public sealed class ServerSettingsTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -134,7 +134,7 @@ public sealed class ServerSettingsTests
 
     private static async Task<JsonObject> SettingAsync(HttpClient client, string key)
     {
-        var all = await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/settings", Ct));
+        var all = await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/admin/settings", Ct));
         return all["settings"]!.AsArray().Single(setting => setting!["key"]!.GetValue<string>() == key)!.AsObject();
     }
 
@@ -150,16 +150,16 @@ public sealed class ServerSettingsTests
             {
                 using (var anonymous = server.Anonymous())
                 {
-                    Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/stripwolf/v1/settings", Ct)).StatusCode);
+                    Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/stripwolf/v1/admin/settings", Ct)).StatusCode);
                 }
-                using (var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/users", new { email = "reader@example.com", password = "reader-password-1", roles = new[] { "PAGE_STREAMING" } }, Ct))
+                using (var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/users", new { email = "reader@example.com", password = "reader-password-1", roles = new[] { "PAGE_STREAMING" } }, Ct))
                 {
                     created.EnsureSuccessStatusCode();
                 }
                 using (var reader = server.WithBasic("reader@example.com", "reader-password-1"))
                 {
-                    Assert.Equal(HttpStatusCode.Forbidden, (await reader.GetAsync("/api/stripwolf/v1/settings", Ct)).StatusCode);
-                    Assert.Equal(HttpStatusCode.Forbidden, (await reader.PutAsJsonAsync("/api/stripwolf/v1/settings", new { values = new { SessionHours = "1" } }, Ct)).StatusCode);
+                    Assert.Equal(HttpStatusCode.Forbidden, (await reader.GetAsync("/api/stripwolf/v1/admin/settings", Ct)).StatusCode);
+                    Assert.Equal(HttpStatusCode.Forbidden, (await reader.PutAsJsonAsync("/api/stripwolf/v1/admin/settings", new { values = new { SessionHours = "1" } }, Ct)).StatusCode);
                 }
 
                 // the test server's container sets ImageWorkers=1
@@ -170,12 +170,12 @@ public sealed class ServerSettingsTests
                 Assert.Equal("", secret["value"]!.GetValue<string>());
                 Assert.True(secret["valueSet"]!.GetValue<bool>());
 
-                using (var bad = await admin.PutAsJsonAsync("/api/stripwolf/v1/settings", new { values = new Dictionary<string, string> { ["SessionHours"] = "2", ["ScanWorkers"] = "99" } }, Ct))
+                using (var bad = await admin.PutAsJsonAsync("/api/stripwolf/v1/admin/settings", new { values = new Dictionary<string, string> { ["SessionHours"] = "2", ["ScanWorkers"] = "99" } }, Ct))
                 {
                     Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
                 }
 
-                using var saved = await admin.PutAsJsonAsync("/api/stripwolf/v1/settings", new
+                using var saved = await admin.PutAsJsonAsync("/api/stripwolf/v1/admin/settings", new
                 {
                     values = new Dictionary<string, string>
                     {
@@ -207,11 +207,11 @@ public sealed class ServerSettingsTests
                 Assert.Equal(2, options.SessionHours);
                 Assert.Equal(3, options.ScanWorkers);
                 Assert.Equal("browser-key", options.IsbnLookup.GoogleBooksApiKey);
-                var all = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/settings", Ct));
+                var all = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/settings", Ct));
                 Assert.False(all["restartNeeded"]!.GetValue<bool>());
                 Assert.Equal("override", (await SettingAsync(admin, "ScanWorkers"))["source"]!.GetValue<string>());
 
-                using var reset = await admin.PutAsJsonAsync("/api/stripwolf/v1/settings", new { reset = new[] { "SessionHours", "IsbnLookup:GoogleBooksApiKey" } }, Ct);
+                using var reset = await admin.PutAsJsonAsync("/api/stripwolf/v1/admin/settings", new { reset = new[] { "SessionHours", "IsbnLookup:GoogleBooksApiKey" } }, Ct);
                 reset.EnsureSuccessStatusCode();
                 Assert.Equal(12, options.SessionHours);
                 Assert.Equal("container-key", options.IsbnLookup.GoogleBooksApiKey);

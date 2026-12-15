@@ -9,6 +9,8 @@ public static class SeriesEndpoints
     public static void Map(IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/stripwolf/v1/series");
+        // the per-series tasks are server administration
+        var admin = app.MapGroup(Api.AdminPrefix + "/series");
 
         group.MapPost("/list", async (HttpContext context, ISeriesRepository series) =>
         {
@@ -125,14 +127,14 @@ public static class SeriesEndpoints
             return TypedResults.Ok(result.ToDto());
         }).RequireAuthorization(Policies.Admin);
 
-        group.MapPost("/{id}/analyze", async (string id, HttpContext context, ISeriesRepository series, TaskQueue queue) =>
+        admin.MapPost("/{id}/analyze", async (string id, HttpContext context, ISeriesRepository series, TaskQueue queue) =>
         {
             var libraryId = await series.GetLibraryIdAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             queue.Enqueue(new AnalyzeSeriesTask(libraryId, id));
             return Results.Accepted();
         }).RequireAuthorization(Policies.Admin);
 
-        group.MapPost("/{id}/metadata/refresh", async (string id, HttpContext context, ISeriesRepository series, TaskQueue queue) =>
+        admin.MapPost("/{id}/metadata/refresh", async (string id, HttpContext context, ISeriesRepository series, TaskQueue queue) =>
         {
             var libraryId = await series.GetLibraryIdAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             queue.Enqueue(new RefreshSeriesMetadataTask(libraryId, id));

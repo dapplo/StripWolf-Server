@@ -42,7 +42,7 @@ public class ParallelScanTests
             }
         }
         using var client = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        (await client.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct)).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath }, Ct)).EnsureSuccessStatusCode();
         await server.WaitForIdleAsync();
 
         var books = (await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/books?unpaged=true", Ct)))["content"]!.AsArray();
@@ -81,9 +81,9 @@ public class ParallelScanTests
                 [("001.jpg", CoreTestFiles.Jpeg(600, 900)), ("002.jpg", CoreTestFiles.Jpeg(600, 900))]);
         }
         using var client = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        using var tooMany = await client.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath, scanDiskReads = 17 }, Ct);
+        using var tooMany = await client.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath, scanDiskReads = 17 }, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, tooMany.StatusCode);
-        using var created = await client.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath, scanDiskReads = 1 }, Ct);
+        using var created = await client.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath, scanDiskReads = 1 }, Ct);
         created.EnsureSuccessStatusCode();
         var library = await TestServer.JsonAsync(created);
         Assert.Equal(1, library["scanDiskReads"]!.GetValue<int>());
@@ -94,10 +94,10 @@ public class ParallelScanTests
         Assert.All(books, book => Assert.Matches("^[0-9a-f]{32}$", book!["fileHash"]!.GetValue<string>()));
 
         var libraryId = library["id"]!.GetValue<string>();
-        (await client.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{libraryId}", new { scanDiskReads = 0 }, Ct)).EnsureSuccessStatusCode();
-        using var invalid = await client.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{libraryId}", new { scanDiskReads = -1 }, Ct);
+        (await client.PatchAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}", new { scanDiskReads = 0 }, Ct)).EnsureSuccessStatusCode();
+        using var invalid = await client.PatchAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}", new { scanDiskReads = -1 }, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
-        var updated = await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/libraries/{libraryId}", Ct));
+        var updated = await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}", Ct));
         Assert.Equal(0, updated["scanDiskReads"]!.GetValue<int>());
     }
 

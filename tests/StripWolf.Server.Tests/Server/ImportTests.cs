@@ -43,12 +43,12 @@ public sealed class ImportTests
         }
         var admin = server.WithBasic(TestServer.AdminEmail, TestServer.AdminPassword);
         var writePath = Path.Combine(server.Root, "write");
-        var library = await TestServer.JsonAsync(await admin.PostAsJsonAsync($"{Base}/libraries", new { name = "Comics", root = server.LibraryPath, writePath }, Ct));
+        var library = await TestServer.JsonAsync(await admin.PostAsJsonAsync($"{Base}/admin/libraries", new { name = "Comics", root = server.LibraryPath, writePath }, Ct));
         var libraryId = library["id"]!.GetValue<string>();
-        (await admin.PostAsync($"{Base}/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"{Base}/admin/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
         await server.WaitForIdleAsync();
         var importPath = Path.Combine(server.Root, "import");
-        await TestServer.JsonAsync(await admin.PutAsJsonAsync($"{Base}/imports/folders/{libraryId}", new { path = importPath, mode }, Ct));
+        await TestServer.JsonAsync(await admin.PutAsJsonAsync($"{Base}/admin/imports/folders/{libraryId}", new { path = importPath, mode }, Ct));
         return new Setup(server, admin, libraryId, writePath, importPath);
     }
 
@@ -64,7 +64,7 @@ public sealed class ImportTests
     {
         await setup.Server.Services.GetRequiredService<ImportService>().RunOnceAsync(Ct);
         await setup.Server.WaitForIdleAsync();
-        return (JsonArray)await TestServer.JsonAsync(await setup.Admin.GetAsync($"{Base}/imports?state={state ?? ""}", Ct));
+        return (JsonArray)await TestServer.JsonAsync(await setup.Admin.GetAsync($"{Base}/admin/imports?state={state ?? ""}", Ct));
     }
 
     private static JsonNode Item(JsonArray items, string path) => items.Single(item => item!["path"]!.GetValue<string>() == path)!;
@@ -110,10 +110,10 @@ public sealed class ImportTests
         var bookId = item["bookId"]!.GetValue<string>();
         var book = await TestServer.JsonAsync(await setup.Admin.GetAsync($"{Base}/books/{bookId}", Ct));
         Assert.Equal("Alpha Saga", book["seriesTitle"]!.GetValue<string>());
-        var operations = (JsonArray)await TestServer.JsonAsync(await setup.Admin.GetAsync($"{Base}/imports/{item["id"]}/operations", Ct));
+        var operations = (JsonArray)await TestServer.JsonAsync(await setup.Admin.GetAsync($"{Base}/admin/imports/{item["id"]}/operations", Ct));
         Assert.Equal(["COPY", "MOVE"], operations.Select(operation => operation!["kind"]!.GetValue<string>()));
 
-        var undone = await TestServer.JsonAsync(await setup.Admin.PostAsync($"{Base}/imports/{item["id"]}/undo", null, Ct));
+        var undone = await TestServer.JsonAsync(await setup.Admin.PostAsync($"{Base}/admin/imports/{item["id"]}/undo", null, Ct));
 
         Assert.Equal("NEEDS_DECISION", undone["state"]!.GetValue<string>());
         Assert.Equal("HELD", undone["reason"]!.GetValue<string>());
@@ -124,7 +124,7 @@ public sealed class ImportTests
 
         // a held file stays put on later rounds, until an admin places it
         Assert.Equal("NEEDS_DECISION", Item(await RoundAsync(setup), "alpha.003.cbz")["state"]!.GetValue<string>());
-        var again = await TestServer.JsonAsync(await setup.Admin.PostAsJsonAsync($"{Base}/imports/{item["id"]}/place", new { number = "3" }, Ct));
+        var again = await TestServer.JsonAsync(await setup.Admin.PostAsJsonAsync($"{Base}/admin/imports/{item["id"]}/place", new { number = "3" }, Ct));
         Assert.Equal("PLACED", again["state"]!.GetValue<string>());
         Assert.True(File.Exists(placed));
     }
@@ -150,7 +150,7 @@ public sealed class ImportTests
         // the emptied folder of the import folder is removed
         Assert.False(Directory.Exists(Path.Combine(setup.ImportPath, "Saga")));
 
-        var placed = await TestServer.JsonAsync(await setup.Admin.PostAsJsonAsync($"{Base}/imports/{gamma["id"]}/place", new { newSeries = "Gamma Ray", title = "Der Anfang" }, Ct));
+        var placed = await TestServer.JsonAsync(await setup.Admin.PostAsJsonAsync($"{Base}/admin/imports/{gamma["id"]}/place", new { newSeries = "Gamma Ray", title = "Der Anfang" }, Ct));
         Assert.Equal("PLACED", placed["state"]!.GetValue<string>());
         Assert.True(File.Exists(Path.Combine(setup.WritePath, "Gamma Ray", "Gamma Ray 01 - Der Anfang.cbz")));
     }
@@ -175,7 +175,7 @@ public sealed class ImportTests
         var broken = Item(items, "broken.cbz");
         Assert.Equal("FAILED", broken["state"]!.GetValue<string>());
 
-        var discarded = await TestServer.JsonAsync(await setup.Admin.PostAsync($"{Base}/imports/{broken["id"]}/discard", null, Ct));
+        var discarded = await TestServer.JsonAsync(await setup.Admin.PostAsync($"{Base}/admin/imports/{broken["id"]}/discard", null, Ct));
         Assert.Equal("DISCARDED", discarded["state"]!.GetValue<string>());
         Assert.True(File.Exists(Path.Combine(setup.ImportPath, ImportService.RejectedFolderName, "broken.cbz")));
         Assert.False(File.Exists(Path.Combine(setup.ImportPath, "broken.cbz")));
@@ -191,18 +191,18 @@ public sealed class ImportTests
         Assert.Equal("READY", item["state"]!.GetValue<string>());
         Assert.Equal("ASK_MODE", item["reason"]!.GetValue<string>());
 
-        var placed = await TestServer.JsonAsync(await setup.Admin.PostAsync($"{Base}/imports/{item["id"]}/place", null, Ct));
+        var placed = await TestServer.JsonAsync(await setup.Admin.PostAsync($"{Base}/admin/imports/{item["id"]}/place", null, Ct));
         Assert.Equal("PLACED", placed["state"]!.GetValue<string>());
         Assert.True(placed["originalKept"]!.GetValue<bool>());
-        var folders = (JsonArray)await TestServer.JsonAsync(await setup.Admin.GetAsync($"{Base}/imports/folders", Ct));
+        var folders = (JsonArray)await TestServer.JsonAsync(await setup.Admin.GetAsync($"{Base}/admin/imports/folders", Ct));
         Assert.Equal(1, folders[0]!["originals"]!.GetValue<int>());
 
-        var deleted = await TestServer.JsonAsync(await setup.Admin.PostAsync($"{Base}/imports/originals/delete?libraryId={setup.LibraryId}", null, Ct));
+        var deleted = await TestServer.JsonAsync(await setup.Admin.PostAsync($"{Base}/admin/imports/originals/delete?libraryId={setup.LibraryId}", null, Ct));
 
         Assert.Equal(1, deleted["deleted"]!.GetValue<int>());
         Assert.False(Directory.Exists(Path.Combine(setup.ImportPath, ImportService.ImportedFolderName, "Beta")));
         // undo still works: the placed file goes back
-        var undone = await TestServer.JsonAsync(await setup.Admin.PostAsync($"{Base}/imports/{item["id"]}/undo", null, Ct));
+        var undone = await TestServer.JsonAsync(await setup.Admin.PostAsync($"{Base}/admin/imports/{item["id"]}/undo", null, Ct));
         Assert.Equal("NEEDS_DECISION", undone["state"]!.GetValue<string>());
         Assert.True(File.Exists(Path.Combine(setup.ImportPath, "Beta", "Beta 2.cbz")));
     }
@@ -212,12 +212,12 @@ public sealed class ImportTests
     {
         await using var setup = await StartAsync();
 
-        var inside = await setup.Admin.PutAsJsonAsync($"{Base}/imports/folders/{setup.LibraryId}", new { path = Path.Combine(setup.Server.LibraryPath, "inbox") }, Ct);
+        var inside = await setup.Admin.PutAsJsonAsync($"{Base}/admin/imports/folders/{setup.LibraryId}", new { path = Path.Combine(setup.Server.LibraryPath, "inbox") }, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, inside.StatusCode);
-        var write = await setup.Admin.PutAsJsonAsync($"{Base}/imports/folders/{setup.LibraryId}", new { path = setup.WritePath }, Ct);
+        var write = await setup.Admin.PutAsJsonAsync($"{Base}/admin/imports/folders/{setup.LibraryId}", new { path = setup.WritePath }, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, write.StatusCode);
 
         using var anonymous = setup.Server.Anonymous();
-        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync($"{Base}/imports", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync($"{Base}/admin/imports", Ct)).StatusCode);
     }
 }

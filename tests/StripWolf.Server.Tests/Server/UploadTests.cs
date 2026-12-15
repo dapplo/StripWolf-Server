@@ -51,9 +51,9 @@ public sealed class UploadServer : TestServer, IAsyncLifetime
         TestComics.WriteLibrary(LibraryPath);
         AdminKey = await ClaimAndKeyAsync(this);
         using var admin = WithApiKey(AdminKey);
-        ComicsId = (await JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = LibraryPath })))["id"]!.GetValue<string>();
+        ComicsId = (await JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = LibraryPath })))["id"]!.GetValue<string>();
         // A writable library whose folder does not exist yet: the server creates it
-        UploadsId = (await JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Uploads", root = UploadsPath, writable = true })))["id"]!.GetValue<string>();
+        UploadsId = (await JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Uploads", root = UploadsPath, writable = true })))["id"]!.GetValue<string>();
 
         (UploaderKey, UploaderId) = await UserAsync(admin, "uploader@example.com", ["UPLOAD", "PAGE_STREAMING", "BOOK_REPLACE"], null);
         (Uploader2Key, _) = await UserAsync(admin, "uploader2@example.com", ["UPLOAD", "BOOK_REPLACE"], null);
@@ -78,7 +78,7 @@ public sealed class UploadServer : TestServer, IAsyncLifetime
 
     public async Task<(string Key, string Id)> UserAsync(HttpClient admin, string email, string[] roles, string[]? libraries)
     {
-        var id = (await JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/users", new
+        var id = (await JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/users", new
         {
             email,
             password = "user-password-1",
@@ -595,7 +595,7 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         Assert.Equal(["Issue 1.cbz", "Issue 2.cbz"], Directory.GetFiles(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal));
 
         // A rescan keeps everything
-        Assert.Equal(HttpStatusCode.Accepted, await StatusOfAsync(admin.PostAsync($"/api/stripwolf/v1/libraries/{server.UploadsId}/scan", null, Ct)));
+        Assert.Equal(HttpStatusCode.Accepted, await StatusOfAsync(admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{server.UploadsId}/scan", null, Ct)));
         await server.WaitForIdleAsync();
         Assert.Equal([a, issue2], await BookIdsOfSeriesAsync(owner, seriesId));
     }
@@ -702,8 +702,8 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         }
 
         // Rescans of both libraries change nothing
-        Assert.Equal(HttpStatusCode.Accepted, await StatusOfAsync(admin.PostAsync($"/api/stripwolf/v1/libraries/{server.ComicsId}/scan", null, Ct)));
-        Assert.Equal(HttpStatusCode.Accepted, await StatusOfAsync(admin.PostAsync($"/api/stripwolf/v1/libraries/{server.UploadsId}/scan", null, Ct)));
+        Assert.Equal(HttpStatusCode.Accepted, await StatusOfAsync(admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{server.ComicsId}/scan", null, Ct)));
+        Assert.Equal(HttpStatusCode.Accepted, await StatusOfAsync(admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{server.UploadsId}/scan", null, Ct)));
         await server.WaitForIdleAsync();
         Assert.DoesNotContain(originalId, await BookIdsOfSeriesAsync(client, alphaId));
 
@@ -906,7 +906,7 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         await SendAllAsync(client, sessionId, data);
 
         // The admin takes the right away while the upload runs: complete refuses it and ends the session
-        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.PatchAsJsonAsync($"/api/stripwolf/v1/users/{userId}", new { roles = new[] { "UPLOAD" } }, Ct)));
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/users/{userId}", new { roles = new[] { "UPLOAD" } }, Ct)));
         using (var response = await CompleteAsync(client, sessionId))
         {
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
@@ -924,26 +924,26 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         static List<string> Roles(JsonNode user) => user["roles"]!.AsArray().Select(role => role!.GetValue<string>()).ToList();
 
         // Not granted when roles are omitted, nor with UPLOAD alone
-        var bare = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/users", new { email = "bare@example.com", password = "user-password-1" }, Ct));
+        var bare = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/users", new { email = "bare@example.com", password = "user-password-1" }, Ct));
         Assert.DoesNotContain("BOOK_REPLACE", Roles(bare));
-        var uploader = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/users", new { email = "roundtrip@example.com", password = "user-password-1", roles = new[] { "UPLOAD" } }, Ct));
+        var uploader = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/users", new { email = "roundtrip@example.com", password = "user-password-1", roles = new[] { "UPLOAD" } }, Ct));
         Assert.Equal(["UPLOAD", "USER"], Roles(uploader).Order());
         var id = uploader["id"]!.GetValue<string>();
 
         // Granted and taken away through the user API (case-insensitive like the other roles)
-        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.PatchAsJsonAsync($"/api/stripwolf/v1/users/{id}", new { roles = new[] { "UPLOAD", "book_replace" } }, Ct)));
-        var users = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/users", Ct))).AsArray();
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/users/{id}", new { roles = new[] { "UPLOAD", "book_replace" } }, Ct)));
+        var users = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/users", Ct))).AsArray();
         Assert.Equal(["BOOK_REPLACE", "UPLOAD", "USER"], Roles(users.Single(user => user!["id"]!.GetValue<string>() == id)!).Order());
         using (var basic = server.WithBasic("roundtrip@example.com", "user-password-1"))
         {
             Assert.Contains("BOOK_REPLACE", Roles(await TestServer.JsonAsync(await basic.GetAsync("/api/stripwolf/v1/users/me", Ct))));
         }
-        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.PatchAsJsonAsync($"/api/stripwolf/v1/users/{id}", new { roles = new[] { "UPLOAD" } }, Ct)));
-        users = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/users", Ct))).AsArray();
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/users/{id}", new { roles = new[] { "UPLOAD" } }, Ct)));
+        users = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/users", Ct))).AsArray();
         Assert.DoesNotContain("BOOK_REPLACE", Roles(users.Single(user => user!["id"]!.GetValue<string>() == id)!));
 
         // Created with it
-        var granted = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/users", new { email = "granted@example.com", password = "user-password-1", roles = new[] { "UPLOAD", "BOOK_REPLACE" } }, Ct));
+        var granted = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/users", new { email = "granted@example.com", password = "user-password-1", roles = new[] { "UPLOAD", "BOOK_REPLACE" } }, Ct));
         Assert.Contains("BOOK_REPLACE", Roles(granted));
     }
 
@@ -969,11 +969,11 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
     {
         using var admin = server.Admin();
         // A read-only library needs an existing folder; a writable one may create it when the parent exists
-        Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Missing", root = Path.Combine(server.Root, "missing") }, Ct)));
-        Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Deep", root = Path.Combine(server.Root, "no", "parent"), writable = true }, Ct)));
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Missing", root = Path.Combine(server.Root, "missing") }, Ct)));
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Deep", root = Path.Combine(server.Root, "no", "parent"), writable = true }, Ct)));
         Assert.False(Directory.Exists(Path.Combine(server.Root, "no")));
         // Inside the data folder: never
-        Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Data", root = Path.Combine(server.DataPath, "library"), writable = true }, Ct)));
+        Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Data", root = Path.Combine(server.DataPath, "library"), writable = true }, Ct)));
         Assert.False(Directory.Exists(Path.Combine(server.DataPath, "library")));
 
         var library = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/libraries/{server.UploadsId}", Ct));
@@ -985,7 +985,7 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
             var locked = Path.Combine(server.Root, "locked");
             Directory.CreateDirectory(locked);
             File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserExecute);
-            Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Locked", root = locked, writable = true }, Ct)));
+            Assert.Equal(HttpStatusCode.BadRequest, await StatusOfAsync(admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Locked", root = locked, writable = true }, Ct)));
             File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
     }
@@ -1000,7 +1000,7 @@ public class UploadLifecycleTests
     {
         var key = await UploadServer.ClaimAndKeyAsync(server);
         using var admin = server.WithApiKey(key);
-        var library = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Uploads", root = Path.Combine(server.Root, "uploads-library"), writable = true }, Ct));
+        var library = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Uploads", root = Path.Combine(server.Root, "uploads-library"), writable = true }, Ct));
         return (key, library["id"]!.GetValue<string>());
     }
 
@@ -1036,7 +1036,7 @@ public class UploadLifecycleTests
         var key = await UploadServer.ClaimAndKeyAsync(server);
         using var admin = server.WithApiKey(key);
         var writePath = Path.Combine(server.Root, "extra");
-        var libraryId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath, writePath, convertToCbz = false }, Ct)))["id"]!
+        var libraryId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath, writePath, convertToCbz = false }, Ct)))["id"]!
             .GetValue<string>();
         await server.WaitForIdleAsync();
         Assert.Contains(libraryId, (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/capabilities", Ct)))["uploads"]!["libraryIds"]!.AsArray()
@@ -1088,7 +1088,7 @@ public class UploadLifecycleTests
         Assert.Equal(["Fresh 02", "Fresh 1"], (await SeriesAsync("Fresh")).Books);
 
         // a full scan keeps both halves of the series together, with the same books
-        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
         await server.WaitForIdleAsync();
         await AssertSagaAsync(["Saga 1", "Saga 2"]);
         Assert.Equal(["Fresh 02", "Fresh 1"], (await SeriesAsync("Fresh")).Books);
@@ -1124,7 +1124,7 @@ public class UploadLifecycleTests
         var key = await UploadServer.ClaimAndKeyAsync(server);
         using var admin = server.WithApiKey(key);
         var writePath = Path.Combine(server.Root, "extra");
-        var libraryId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath, writePath, convertToCbz = false }, Ct)))["id"]!
+        var libraryId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath, writePath, convertToCbz = false }, Ct)))["id"]!
             .GetValue<string>();
         await server.WaitForIdleAsync();
 
@@ -1148,7 +1148,7 @@ public class UploadLifecycleTests
         (status, body) = await UploadSmallAsync(admin, new { libraryId, placement = "AUTO", fileName = "mystery.cbz", size = unknown.Length }, unknown);
         Assert.True(status == HttpStatusCode.Created, body?.ToJsonString());
         Assert.True(File.Exists(Path.Combine(writePath, "mystery", "mystery.cbz")));
-        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{libraryId}", new { oneshotsDirectory = "_oneshots" }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}", new { oneshotsDirectory = "_oneshots" }, Ct)).EnsureSuccessStatusCode();
         await server.WaitForIdleAsync();
         var another = UploadTests.Cbz(2, seed: 402);
         (status, body) = await UploadSmallAsync(admin, new { libraryId, fileName = "riddle.cbz", size = another.Length }, another);

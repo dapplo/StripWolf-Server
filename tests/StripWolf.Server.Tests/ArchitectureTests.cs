@@ -11,6 +11,7 @@ public class ArchitectureTests
     private const string Domain = "StripWolf.Server.Domain";
     private const string Application = "StripWolf.Server.Application";
     private const string Contracts = "StripWolf.Server.Contracts";
+    private const string AdminContracts = "StripWolf.Server.Contracts.Admin";
     private const string Web = "StripWolf.Server.Web";
 
     // The comic file formats shared with the StripWolf app (NuGet package Dapplo.StripWolf.Formats): a dependency-free kernel that
@@ -20,7 +21,7 @@ public class ArchitectureTests
     // Everything this repository builds, apart from the host (the composition root) and the dev-only Aspire projects
     private static readonly string[] Ours =
     [
-        Domain, Application, Contracts, Web, "StripWolf.Server.Persistence", "StripWolf.Server.Files", "StripWolf.Server.Imaging",
+        Domain, Application, Contracts, AdminContracts, Web, "StripWolf.Server.Persistence", "StripWolf.Server.Files", "StripWolf.Server.Imaging",
         "StripWolf.Server.Ocr", "StripWolf.Server.Catalogues", "StripWolf.Server.Remotes", "StripWolf.Server.KomgaApi", "StripWolf.Server.StripWolfApi",
         "StripWolf.Server.Client", "StripWolf.Server.ServiceDefaults", "StripWolf.Server",
     ];
@@ -35,6 +36,7 @@ public class ArchitectureTests
 
     [Theory]
     [InlineData(Contracts)]
+    [InlineData(AdminContracts)]
     [InlineData("StripWolf.Server.Client")]
     public void The_wire_contracts_and_the_browser_client_do_not_use_the_formats(string assembly) =>
         Assert.DoesNotContain(Formats, Load(assembly).GetReferencedAssemblies().Select(a => a.Name));
@@ -46,6 +48,11 @@ public class ArchitectureTests
     [Fact]
     public void Contracts_depend_on_nothing() =>
         Assert.Empty(NonBcl(Contracts));
+
+    // the admin contracts are not in the NuGet package; their answers embed the client contracts' books and series
+    [Fact]
+    public void Admin_contracts_depend_only_on_the_contracts() =>
+        Assert.Equal([Contracts], NonBcl(AdminContracts));
 
     [Theory]
     [InlineData("StripWolf.Server.Persistence")]
@@ -67,11 +74,11 @@ public class ArchitectureTests
 
     [Fact]
     public void StripWolf_api_knows_only_the_core_its_contracts_and_the_web_adapter() =>
-        Assert.Equal([Application, Contracts, Domain, Web], OursIn("StripWolf.Server.StripWolfApi"));
+        Assert.Equal([Application, Contracts, AdminContracts, Domain, Web], OursIn("StripWolf.Server.StripWolfApi"));
 
     [Fact]
     public void Browser_client_knows_only_the_contracts() =>
-        Assert.Equal([Contracts], OursIn("StripWolf.Server.Client"));
+        Assert.Equal([Contracts, AdminContracts], OursIn("StripWolf.Server.Client"));
 
     [Theory]
     [InlineData(Formats)]

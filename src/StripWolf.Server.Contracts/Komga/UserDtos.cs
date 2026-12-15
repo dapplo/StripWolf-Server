@@ -52,48 +52,6 @@ public sealed record UserDto
 /// <summary>Age restriction of a user: <c>ALLOW_ONLY</c> (only series rated at most <see cref="Age"/>) or <c>EXCLUDE</c> (no series rated <see cref="Age"/> or more)</summary>
 public sealed record AgeRestrictionDto(int Age, string Restriction);
 
-/// <summary>Age restriction in a create/update body; restriction is ALLOW_ONLY, EXCLUDE or NONE (removes it)</summary>
-public sealed record AgeRestrictionUpdateDto(int Age, string Restriction);
-
-/// <summary>Shared libraries in a create/update body</summary>
-public sealed record SharedLibrariesUpdateDto(bool All, IReadOnlyList<string> LibraryIds);
-
-/// <summary>Body of <c>POST /api/v2/users</c></summary>
-public sealed record UserCreationDto
-{
-    public string Email { get; init; } = "";
-    public string Password { get; init; } = "";
-    public IReadOnlyList<string> Roles { get; init; } = [];
-    public AgeRestrictionUpdateDto? AgeRestriction { get; init; }
-    public IReadOnlyList<string>? LabelsAllow { get; init; }
-    public IReadOnlyList<string>? LabelsExclude { get; init; }
-    public SharedLibrariesUpdateDto? SharedLibraries { get; init; }
-}
-
-/// <summary>Body of <c>PATCH /api/v2/users/{id}</c>: every field is optional, explicit null clears where it makes sense</summary>
-public sealed record UserUpdateDto
-{
-    [JsonConverter(typeof(OptionalConverter<AgeRestrictionUpdateDto?>))]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public Optional<AgeRestrictionUpdateDto?> AgeRestriction { get; init; }
-
-    [JsonConverter(typeof(OptionalConverter<IReadOnlyList<string>?>))]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public Optional<IReadOnlyList<string>?> LabelsAllow { get; init; }
-
-    [JsonConverter(typeof(OptionalConverter<IReadOnlyList<string>?>))]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public Optional<IReadOnlyList<string>?> LabelsExclude { get; init; }
-
-    [JsonConverter(typeof(OptionalConverter<IReadOnlyList<string>?>))]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public Optional<IReadOnlyList<string>?> Roles { get; init; }
-
-    [JsonConverter(typeof(OptionalConverter<SharedLibrariesUpdateDto?>))]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public Optional<SharedLibrariesUpdateDto?> SharedLibraries { get; init; }
-}
-
 /// <summary>Body of <c>PATCH /api/v2/users/{id}/password</c> and <c>/api/v2/users/me/password</c></summary>
 public sealed record PasswordUpdateDto(string Password);
 

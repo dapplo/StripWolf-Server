@@ -11,7 +11,7 @@ public static class FileSystemEndpoints
 {
     public static void Map(IEndpointRouteBuilder app)
     {
-        app.MapPost("/api/stripwolf/v1/filesystem", async (HttpContext context, FolderBrowser browser) =>
+        app.MapPost(Api.AdminPrefix + "/filesystem", async (HttpContext context, FolderBrowser browser) =>
         {
             var request = await Requests.ReadOptionalJsonAsync(context, new DirectoryRequestDto());
             var listing = browser.List(request.Path, request.ShowFiles);

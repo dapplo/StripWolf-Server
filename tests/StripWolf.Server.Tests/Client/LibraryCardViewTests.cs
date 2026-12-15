@@ -1,3 +1,4 @@
+using StripWolf.Server.Contracts.Admin;
 using StripWolf.Server.Client.Logic;
 using StripWolf.Server.Client.Services;
 using StripWolf.Server.Contracts.Komga;
@@ -45,11 +46,11 @@ public class LibraryCardViewTests
     [Fact]
     public void Formats_and_metadata()
     {
-        Assert.Equal("CBZ, CBR, CB7, CBT, ACBF, PDF, EPUB; text books kept out", LibraryCardView.Formats(new LibraryDto()));
-        Assert.Equal("CBZ, CBR, CB7, CBT, ACBF", LibraryCardView.Formats(new LibraryDto { ScanPdf = false, ScanEpub = false }));
-        Assert.Equal("PDF; text books listed", LibraryCardView.Formats(new LibraryDto { ScanCbx = false, ScanEpub = false, IncludeTextBooks = true }));
-        Assert.Equal("ComicInfo, EPUB, local artwork, barcode ISBN", LibraryCardView.Metadata(new LibraryDto()));
-        Assert.Equal("None", LibraryCardView.Metadata(new LibraryDto
+        Assert.Equal("CBZ, CBR, CB7, CBT, ACBF, PDF, EPUB; text books kept out", LibraryCardView.Formats(new AdminLibraryDto()));
+        Assert.Equal("CBZ, CBR, CB7, CBT, ACBF", LibraryCardView.Formats(new AdminLibraryDto { ScanPdf = false, ScanEpub = false }));
+        Assert.Equal("PDF; text books listed", LibraryCardView.Formats(new AdminLibraryDto { ScanCbx = false, ScanEpub = false, IncludeTextBooks = true }));
+        Assert.Equal("ComicInfo, EPUB, local artwork, barcode ISBN", LibraryCardView.Metadata(new AdminLibraryDto()));
+        Assert.Equal("None", LibraryCardView.Metadata(new AdminLibraryDto
         {
             ImportComicInfoBook = false, ImportComicInfoSeries = false, ImportComicInfoCollection = false, ImportComicInfoReadList = false,
             ImportEpubBook = false, ImportEpubSeries = false, ImportLocalArtwork = false, ImportBarcodeIsbn = false,
@@ -71,18 +72,18 @@ public class LibraryCardViewTests
     [Fact]
     public void The_conversion_says_what_and_where()
     {
-        Assert.Equal("PDFs, comic EPUBs, ACBF files and solid CBR/CB7 to CBZ in the server's cache only", LibraryCardView.Conversion(new LibraryDto()));
-        Assert.Equal("PDFs, comic EPUBs and ACBF files to CBZ in the server's cache only", LibraryCardView.Conversion(new LibraryDto { ConvertSolidArchives = false }));
+        Assert.Equal("PDFs, comic EPUBs, ACBF files and solid CBR/CB7 to CBZ in the server's cache only", LibraryCardView.Conversion(new AdminLibraryDto()));
+        Assert.Equal("PDFs, comic EPUBs and ACBF files to CBZ in the server's cache only", LibraryCardView.Conversion(new AdminLibraryDto { ConvertSolidArchives = false }));
         Assert.Equal("PDFs, comic EPUBs, ACBF files and solid CBR/CB7 to CBZ, stored in the root for the same books",
-            LibraryCardView.Conversion(new LibraryDto { ConvertToCbz = true, Writable = true }));
+            LibraryCardView.Conversion(new AdminLibraryDto { ConvertToCbz = true, Writable = true }));
         Assert.Equal("PDFs, comic EPUBs, ACBF files, solid CBR/CB7 and text PDFs to CBZ, stored in /extra/comics for the same books",
-            LibraryCardView.Conversion(new LibraryDto { ConvertToCbz = true, WritePath = "/extra/comics", ConvertTextBooks = true, IncludeTextBooks = true }));
+            LibraryCardView.Conversion(new AdminLibraryDto { ConvertToCbz = true, WritePath = "/extra/comics", ConvertTextBooks = true, IncludeTextBooks = true }));
         Assert.Equal("PDFs, comic EPUBs, ACBF files and solid CBR/CB7 to CBZ, stored in the write folder for the same books",
-            LibraryCardView.Conversion(new LibraryDto { ConvertToCbz = true, WritePath = "" })); // non-admins do not see the path
+            LibraryCardView.Conversion(new AdminLibraryDto { ConvertToCbz = true, WritePath = "" })); // non-admins do not see the path
         Assert.Equal("PDFs, comic EPUBs, ACBF files and solid CBR/CB7 to CBZ in the server's cache only (no write folder)",
-            LibraryCardView.Conversion(new LibraryDto { ConvertToCbz = true }));
+            LibraryCardView.Conversion(new AdminLibraryDto { ConvertToCbz = true }));
         // text PDFs that are not listed are never converted
-        Assert.DoesNotContain("text PDFs", LibraryCardView.Conversion(new LibraryDto { ConvertToCbz = true, ConvertTextBooks = true }));
+        Assert.DoesNotContain("text PDFs", LibraryCardView.Conversion(new AdminLibraryDto { ConvertToCbz = true, ConvertTextBooks = true }));
     }
 
     [Fact]

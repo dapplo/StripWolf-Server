@@ -1,4 +1,4 @@
-namespace StripWolf.Server.Contracts.StripWolf;
+namespace StripWolf.Server.Contracts.Admin;
 
 /// <summary>Why a book was converted (<see cref="ConversionHistoryDto.Reason"/>)</summary>
 public static class ConversionReasons

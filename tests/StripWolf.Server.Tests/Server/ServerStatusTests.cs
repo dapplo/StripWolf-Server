@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace StripWolf.Server.Tests.Server;
 
-/// <summary><c>GET /api/stripwolf/v1/server</c> and <c>POST server/trim</c>: what the server process uses (docs/stripwolf-api.md, "Server status")</summary>
+/// <summary><c>GET /api/stripwolf/v1/admin/server</c> and <c>POST server/trim</c>: what the server process uses (docs/stripwolf-api.md, "Server status")</summary>
 public class ServerStatusTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -15,13 +15,13 @@ public class ServerStatusTests
         using var server = new TestServer();
         TestComics.WriteLibrary(server.LibraryPath);
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        using (var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct))
+        using (var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath }, Ct))
         {
             created.EnsureSuccessStatusCode();
         }
         await server.WaitForIdleAsync();
 
-        using var response = await admin.GetAsync("/api/stripwolf/v1/server", Ct);
+        using var response = await admin.GetAsync("/api/stripwolf/v1/admin/server", Ct);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
         var status = await TestServer.JsonAsync(response);
@@ -57,7 +57,7 @@ public class ServerStatusTests
 
         // the second request reports the processor use since the first
         await Task.Delay(1100, Ct);
-        var again = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/server", Ct));
+        var again = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/server", Ct));
         Assert.NotNull(again["cpu"]!["recentPercent"]);
         Assert.True(again["cpu"]!["recentSeconds"]!.GetValue<double>() >= 1);
     }
@@ -71,9 +71,9 @@ public class ServerStatusTests
         using var reader = server.WithApiKey(readerKey);
         using var anonymous = server.Anonymous();
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await reader.GetAsync("/api/stripwolf/v1/server", Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsync("/api/stripwolf/v1/server/trim", null, Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/stripwolf/v1/server", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.GetAsync("/api/stripwolf/v1/admin/server", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsync("/api/stripwolf/v1/admin/server/trim", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/stripwolf/v1/admin/server", Ct)).StatusCode);
     }
 
     [Fact]
@@ -81,10 +81,10 @@ public class ServerStatusTests
     {
         using var server = new TestServer();
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        var before = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/server", Ct));
+        var before = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/server", Ct));
         var trims = before["memory"]!["trims"]!.GetValue<int>();
 
-        using var response = await admin.PostAsync("/api/stripwolf/v1/server/trim", null, Ct);
+        using var response = await admin.PostAsync("/api/stripwolf/v1/admin/server/trim", null, Ct);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var after = (await TestServer.JsonAsync(response))["memory"]!;
         Assert.Equal(trims + 1, after["trims"]!.GetValue<int>());
@@ -101,7 +101,7 @@ public class ServerStatusTests
         var activity = server.Services.GetRequiredService<ServerActivity>();
         activity.TakePending();
 
-        (await admin.GetAsync("/api/stripwolf/v1/server", Ct)).EnsureSuccessStatusCode();
+        (await admin.GetAsync("/api/stripwolf/v1/admin/server", Ct)).EnsureSuccessStatusCode();
         Assert.False(activity.HasPending);
         Assert.False(activity.IsInteractive);
 
@@ -111,11 +111,12 @@ public class ServerStatusTests
     }
 
     [Theory]
-    [InlineData("GET", "/api/stripwolf/v1/server", true)]
-    [InlineData("GET", "/api/stripwolf/v1/Server", true)]
-    [InlineData("POST", "/api/stripwolf/v1/server/trim", false)]
-    [InlineData("POST", "/api/stripwolf/v1/server", false)]
-    [InlineData("GET", "/api/stripwolf/v1/server/x", false)]
+    [InlineData("GET", "/api/stripwolf/v1/admin/server", true)]
+    [InlineData("GET", "/api/stripwolf/v1/Admin/Server", true)]
+    [InlineData("GET", "/api/stripwolf/v1/server", false)]
+    [InlineData("POST", "/api/stripwolf/v1/admin/server/trim", false)]
+    [InlineData("POST", "/api/stripwolf/v1/admin/server", false)]
+    [InlineData("GET", "/api/stripwolf/v1/admin/server/x", false)]
     [InlineData("GET", "/api/v1/server", false)]
     public void Only_reading_the_status_is_exempt(string method, string path, bool exempt)
     {

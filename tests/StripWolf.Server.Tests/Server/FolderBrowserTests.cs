@@ -25,12 +25,12 @@ public class FolderBrowserTests
         var admin = server.WithBasic(TestServer.AdminEmail, TestServer.AdminPassword);
         if (withReader)
         {
-            (await admin.PostAsJsonAsync("/api/stripwolf/v1/users", new { email = ReaderEmail, password = ReaderPassword, roles = new[] { "PAGE_STREAMING" } }, Ct)).EnsureSuccessStatusCode();
+            (await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/users", new { email = ReaderEmail, password = ReaderPassword, roles = new[] { "PAGE_STREAMING" } }, Ct)).EnsureSuccessStatusCode();
         }
         return admin;
     }
 
-    private static Task<HttpResponseMessage> ListAsync(HttpClient client, string? path, string api = "/api/stripwolf/v1/filesystem", bool showFiles = false) =>
+    private static Task<HttpResponseMessage> ListAsync(HttpClient client, string? path, string api = "/api/stripwolf/v1/admin/filesystem", bool showFiles = false) =>
         client.PostAsync(api, path is null ? null : JsonContent.Create(new { path, showFiles }), Ct);
 
     private static List<string> Names(JsonNode listing, string kind = "directories") =>
@@ -115,7 +115,7 @@ public class FolderBrowserTests
             Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
         }
         using var reader = server.WithBasic(ReaderEmail, ReaderPassword);
-        foreach (var api in new[] { "/api/v1/filesystem", "/api/stripwolf/v1/filesystem" })
+        foreach (var api in new[] { "/api/v1/filesystem", "/api/stripwolf/v1/admin/filesystem" })
         {
             using (var forbidden = await ListAsync(reader, server.Root, api))
             {
@@ -174,7 +174,7 @@ public class FolderBrowserTests
 
             foreach (var root in new[] { locked, Path.Join(locked, "Inside") })
             {
-                using var create = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Dutch", root }, Ct);
+                using var create = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Dutch", root }, Ct);
                 Assert.Equal(HttpStatusCode.BadRequest, create.StatusCode);
                 var message = (await create.Content.ReadFromJsonAsync<JsonNode>(Ct))!["message"]!.GetValue<string>();
                 Assert.Contains("not allowed", message);
@@ -197,7 +197,7 @@ public class FolderBrowserTests
     {
         using var server = new TestServer();
         using var admin = await AdminAsync(server);
-        using var create = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Missing", root = Path.Join(server.Root, "missing") }, Ct);
+        using var create = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Missing", root = Path.Join(server.Root, "missing") }, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, create.StatusCode);
         Assert.Contains("does not exist", (await create.Content.ReadFromJsonAsync<JsonNode>(Ct))!["message"]!.GetValue<string>());
     }

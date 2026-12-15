@@ -99,7 +99,7 @@ public class KomgaApiTests(ScannedServer server) : IClassFixture<ScannedServer>
         Assert.DoesNotContain("BOOK_REPLACE", roles);
 
         // give the reader UPLOAD through the StripWolf API, then patch its roles through Komga's
-        var patch = await admin.PatchAsJsonAsync($"/api/stripwolf/v1/users/{server.ReaderId}", new { roles = new[] { "PAGE_STREAMING", "UPLOAD" } }, Ct);
+        var patch = await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/users/{server.ReaderId}", new { roles = new[] { "PAGE_STREAMING", "UPLOAD" } }, Ct);
         Assert.True(patch.IsSuccessStatusCode, await patch.Content.ReadAsStringAsync(Ct));
         try
         {
@@ -110,7 +110,7 @@ public class KomgaApiTests(ScannedServer server) : IClassFixture<ScannedServer>
             var komgaReader = komgaUsers.First(user => user!["id"]!.GetValue<string>() == server.ReaderId)!;
             Assert.Equal(["FILE_DOWNLOAD", "PAGE_STREAMING", "USER"], komgaReader["roles"]!.AsArray().Select(r => r!.GetValue<string>()).Order());
 
-            var users = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/users", Ct))).AsArray();
+            var users = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/users", Ct))).AsArray();
             var reader = users.First(user => user!["id"]!.GetValue<string>() == server.ReaderId)!;
             var all = reader["roles"]!.AsArray().Select(r => r!.GetValue<string>()).ToList();
             Assert.Contains("UPLOAD", all);
@@ -118,7 +118,7 @@ public class KomgaApiTests(ScannedServer server) : IClassFixture<ScannedServer>
         }
         finally
         {
-            await admin.PatchAsJsonAsync($"/api/stripwolf/v1/users/{server.ReaderId}", new { roles = new[] { "PAGE_STREAMING" } }, Ct);
+            await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/users/{server.ReaderId}", new { roles = new[] { "PAGE_STREAMING" } }, Ct);
         }
     }
 

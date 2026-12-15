@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The JSON contracts of the admin API (/api/stripwolf/v1/admin/..., docs/stripwolf-api.md): server administration that only the
+    server and the browser client's admin pages use, plus the source of a server-to-server sync. Not a NuGet package: the StripWolf
+    app never administers a server, so these types stay out of Dapplo.StripWolf.Server.Contracts (docs/packages.md) and can change
+    with every server version. Depends only on StripWolf.Server.Contracts (the admin answers embed its books, series and pages), and
+    is AOT and trimming safe like it.
+  -->
+
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsTrimmable>true</IsTrimmable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StripWolf.Server.Contracts\StripWolf.Server.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="StripWolf.Server.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -14,7 +14,7 @@ public static class TaskProgressEndpoints
 {
     public static void Map(IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/stripwolf/v1/tasks/progress", async (HttpContext context, ScanProgressTracker tracker, TaskQueue queue, ConversionService conversions,
+        app.MapGet(Api.AdminPrefix + "/tasks/progress", async (HttpContext context, ScanProgressTracker tracker, TaskQueue queue, ConversionService conversions,
             ILibraryRepository libraries, IIgnoredFileRepository ignored, BackgroundPause pause) =>
         {
             var access = context.CurrentUser().Access;
@@ -40,13 +40,13 @@ public static class TaskProgressEndpoints
             return TypedResults.Ok(new TasksProgress(scans, queue.Pending, waiting, running, counts) { BackgroundPausedSince = pause.PausedSince }.ToDto());
         }).RequireAuthorization(Policies.Admin);
 
-        app.MapPost("/api/stripwolf/v1/tasks/pause", async (HttpContext context, BackgroundPause pause) =>
+        app.MapPost(Api.AdminPrefix + "/tasks/pause", async (HttpContext context, BackgroundPause pause) =>
         {
             await pause.PauseAsync(context.RequestAborted);
             return TypedResults.NoContent();
         }).RequireAuthorization(Policies.Admin);
 
-        app.MapPost("/api/stripwolf/v1/tasks/resume", async (HttpContext context, BackgroundPause pause) =>
+        app.MapPost(Api.AdminPrefix + "/tasks/resume", async (HttpContext context, BackgroundPause pause) =>
         {
             await pause.ResumeAsync(context.RequestAborted);
             return TypedResults.NoContent();

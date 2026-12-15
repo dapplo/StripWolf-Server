@@ -14,7 +14,7 @@ public static class ImportEndpoints
 
     public static void Map(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/stripwolf/v1/imports").RequireAuthorization(Policies.Admin);
+        var group = app.MapGroup(Api.AdminPrefix + "/imports").RequireAuthorization(Policies.Admin);
 
         group.MapGet("/folders", async (HttpContext context, ImportService imports, StripWolfOptions options) =>
         {

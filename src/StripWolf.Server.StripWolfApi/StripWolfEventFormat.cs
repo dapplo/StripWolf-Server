@@ -6,5 +6,5 @@ namespace StripWolf.Server.StripWolfApi;
 /// <summary>The StripWolf-only server-sent events in the StripWolf API's contract</summary>
 public sealed class StripWolfEventFormat : IStripWolfEventFormat
 {
-    public string ScanProgress(Domain.ScanProgressInfo progress) => JsonSerializer.Serialize(progress.ToDto(), StripWolfJsonContext.Default.ScanProgressDto);
+    public string ScanProgress(Domain.ScanProgressInfo progress) => JsonSerializer.Serialize(progress.ToDto(), AdminJsonContext.Default.ScanProgressDto);
 }

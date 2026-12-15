@@ -44,7 +44,7 @@ public class SolidArchiveServerTests
 
     private static async Task<JsonNode> LibraryAsync(HttpClient admin, object body)
     {
-        using var response = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", body, Ct);
+        using var response = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", body, Ct);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await TestServer.JsonAsync(response);
     }
@@ -150,7 +150,7 @@ public class SolidArchiveServerTests
             Assert.Equal(HttpStatusCode.OK, download.StatusCode);
         }
 
-        var overview = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/conversions", Ct));
+        var overview = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/conversions", Ct));
         Assert.Equal(0, overview["waiting"]!.GetValue<int>());
         Assert.Empty(overview["failures"]!.AsArray());
         Assert.True(overview["pinnedBytes"]!.GetValue<long>() > 0);
@@ -164,7 +164,7 @@ public class SolidArchiveServerTests
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
         var libraryId = (await LibraryAsync(admin, new { name = "Comics", root = server.LibraryPath, convertSolidArchives = false }))["id"]!.GetValue<string>();
         await DocumentTests.SettleAsync(server);
-        Assert.False((await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/libraries/{libraryId}", Ct)))["convertSolidArchives"]!.GetValue<bool>());
+        Assert.False((await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}", Ct)))["convertSolidArchives"]!.GetValue<bool>());
         Assert.Empty(CachedCbzs(server));
 
         // reading works from the solid archive itself (and does not queue a conversion)
@@ -185,7 +185,7 @@ public class SolidArchiveServerTests
         await AssertPagesAsync(admin, sevenZip, "comic_solid.cb7");
 
         // switching the option on converts the rest after the scan the change starts
-        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{libraryId}", new { convertSolidArchives = true }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}", new { convertSolidArchives = true }, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         Assert.Equal(2, CachedCbzs(server).Count);
     }
@@ -224,7 +224,7 @@ public class SolidArchiveServerTests
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/books/{original}/read-progress", new { page = 3 }, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/books/{original}/metadata", new { title = "Edited Title", titleLock = true, isbn = "9780306406157", isbnLock = true }, Ct)).StatusCode);
 
-        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{source}", new { convertSolidArchives = true }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{source}", new { convertSolidArchives = true }, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
 
         var stored = Path.Combine(writePath, ".stripwolf-converted", "Solid");
@@ -246,7 +246,7 @@ public class SolidArchiveServerTests
         Wipe(Path.Combine(server.LibraryPath, "Solid", "Solid 7z.cb7"));
         await AssertPagesAsync(admin, original, "comic_solid.cb7");
         // one book, one ISBN: no duplicate of itself
-        var groups = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/duplicates", Ct)))["content"]!.AsArray();
+        var groups = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/duplicates", Ct)))["content"]!.AsArray();
         Assert.DoesNotContain(groups, g => g!["reason"]!.GetValue<string>() == "ISBN");
 
         // a changed source is converted again into the same file, for the same book
@@ -254,7 +254,7 @@ public class SolidArchiveServerTests
         var before = File.GetLastWriteTimeUtc(cbzFile);
         var sourceFile = Path.Combine(server.LibraryPath, "Solid", "Solid RAR.cbr");
         File.SetLastWriteTimeUtc(sourceFile, File.GetLastWriteTimeUtc(sourceFile).AddMinutes(1));
-        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{source}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{source}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         Assert.NotEqual(before, File.GetLastWriteTimeUtc(cbzFile));
         Assert.Equal(books["Solid RAR"]["id"]!.GetValue<string>(), (await BooksAsync(admin, source))["Solid RAR"]["id"]!.GetValue<string>());
@@ -289,7 +289,7 @@ public class SolidArchiveServerTests
         Assert.False(string.IsNullOrWhiteSpace(status["error"]!.GetValue<string>()));
         Assert.Empty(CachedCbzs(server));
         Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(server.DataPath, "cache", "tmp")));
-        var failure = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/conversions", Ct)))["failures"]!.AsArray().Single()!;
+        var failure = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/conversions", Ct)))["failures"]!.AsArray().Single()!;
         Assert.Equal((rar, "SOLID_RAR"), (failure["bookId"]!.GetValue<string>(), failure["source"]!.GetValue<string>()));
         Assert.False(string.IsNullOrWhiteSpace(failure["reason"]!.GetValue<string>()));
         // the book stays as it was
@@ -298,13 +298,13 @@ public class SolidArchiveServerTests
         // repaired: "retry" converts it
         File.WriteAllBytes(path, good);
         File.SetLastWriteTimeUtc(path, time);
-        using (var retry = await admin.PostAsync($"/api/stripwolf/v1/conversions/{rar}", null, Ct))
+        using (var retry = await admin.PostAsync($"/api/stripwolf/v1/admin/conversions/{rar}", null, Ct))
         {
             Assert.True(retry.IsSuccessStatusCode, retry.StatusCode.ToString());
         }
         await DocumentTests.SettleAsync(server);
         Assert.Equal("ready", await StateAsync(admin, rar));
-        Assert.Empty((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/conversions", Ct)))["failures"]!.AsArray());
+        Assert.Empty((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/conversions", Ct)))["failures"]!.AsArray());
         await AssertPagesAsync(admin, rar, "comic_solid.cbr");
     }
 

@@ -203,8 +203,8 @@ server's cache only), the library's **CBZ conversions** and **ignored files** (w
 **Excluded folders**, **ISBN** (how many books have one from ComicInfo, from a [barcode](#isbns-from-back-cover-barcodes) or none),
 **Your reading** ("7 read · 2 in progress · 15 unread") and **Needs attention** (books not analyzed yet,
 books that cannot be shown, linking to the ignored files list, books in the trash, and [groups of duplicates](#duplicates)). On a phone the labels stand above their
-values and the tiles form two columns. The totals come from `GET /api/stripwolf/v1/libraries/stats` (counted over what the
-caller sees; `docs/stripwolf-api.md`) when the page opens, when a scan ends, and every few seconds while a scan or conversions run.
+values and the tiles form two columns. The totals come from `GET /api/stripwolf/v1/admin/libraries/stats` (admins only;
+`docs/stripwolf-api.md`) when the page opens, when a scan ends, and every few seconds while a scan or conversions run.
 
 **Scan progress.** While a scan runs, its library card shows it in the row "Scanning now": what it does (looking for files, comparing
 with the database, analyzing books and making covers, finishing), a progress bar, "212 of 640 books", the speed (books and MB per
@@ -218,7 +218,7 @@ because the cache is full) and its **ignored files** (kept out of the catalogue,
 "Conversions" page and to the ignored files list of that library. In the
 navigation, "Manage libraries" carries the percentage of the running analysis (with a pause sign while slowed down; its tooltip
 names the library, the books and the time left) instead of the task count. The numbers come live from the server's event stream
-(`StripWolfScanProgress`), and from `GET /api/stripwolf/v1/tasks/progress` when the page opens.
+(`StripWolfScanProgress`), and from `GET /api/stripwolf/v1/admin/tasks/progress` when the page opens.
 
 ![The "Manage libraries" page: the card of "Comics" with its totals (96 series, 2,400 books, 9,318 pages, 850.5 MB on disk), its labelled settings (location, read-only, every 6 hours, watching for changes) and a scan in progress in the row "Scanning now" (906 of 2,400 books, the speed, the time left, "Slowed down while someone reads"; the navigation shows 37 %), and below it the card of "Graphic novels" after its scan](images/scan-progress.png)
 
@@ -555,7 +555,7 @@ book page).
 books, files an admin ignored) and files that need a decision (PDFs the server could not classify, unreadable, encrypted or
 unsupported files), with library, path, size, format, reason and dates. Per file: "Treat as comic" (include it), "Keep", "Ignore",
 "Undo", and a download link. Unreadable, encrypted and unsupported files also get "Check again", which reads just that file
-again (`POST books/{id}/analyze`), for a file that was repaired or replaced: a normal scan already re-reads a file whose size or
+again (`POST admin/books/{id}/analyze`), for a file that was repaired or replaced: a normal scan already re-reads a file whose size or
 modification time changed, but not one whose repair kept both. Decisions are stored by library and path, so they survive rescans. Admins can also take any book out
 of the catalogue with "Ignore this file" on its book page.
 

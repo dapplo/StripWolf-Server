@@ -12,7 +12,7 @@ public static class ConversionAdminEndpoints
 {
     public static void Map(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/stripwolf/v1/conversions").RequireAuthorization(Policies.Admin);
+        var group = app.MapGroup(Api.AdminPrefix + "/conversions").RequireAuthorization(Policies.Admin);
 
         group.MapGet("", async (HttpContext context, ConversionService conversions, ILibraryRepository libraries) =>
         {
