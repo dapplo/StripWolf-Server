@@ -624,6 +624,10 @@ public static class Text
     public const string WatchSettleSeconds = "Settle time (seconds)";
     public const string WatchSettleSecondsHint = "How long nothing may change in a folder before its changes are imported (2 to 3600).";
     public const string WatchSettleSecondsRange = "The settle time must be 2 to 3600 seconds.";
+    public const string ScanDiskReads = "Books read from disk at once";
+    public const string ScanDiskReadsHint = "How many books a scan reads from the disk at the same time (0 to 16). 0 uses the server setting, "
+        + "which reads as many as the scan analyzes. Spinning disks can be faster with fewer: try 2 or 1 for a two-disk mirror, and compare the MB/s while a scan runs.";
+    public const string ScanDiskReadsRange = "Books read from disk at once must be 0 to 16.";
     public const string ScanForceModifiedTime = "Series time from its newest file";
     public const string SeriesCover = "Series cover";
     public const string HashFiles = "Hash files";

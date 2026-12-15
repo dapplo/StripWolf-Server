@@ -225,7 +225,8 @@ unavailable and nothing is deleted.
 Admins also have per library: "Analyze" (re-read every book), "Refresh metadata" and "Empty trash", plus Komga's library options
 (scan interval, scan on startup, excluded folder names, one-shots folder, series cover, formats to scan, ComicInfo and EPUB import
 switches, local artwork, "series time from its newest file" (Komga's "force modified time"), hashing, image dimensions, empty trash
-after scan, barcode ISBNs), and StripWolf's "Watch for changes" with its settle time. Which Komga options are supported: [komga-compatibility.md](komga-compatibility.md#library-options).
+after scan, barcode ISBNs), and StripWolf's "Watch for changes" with its settle time and "Books read from disk at once" (how many
+books a scan reads from the disk at the same time; 0 uses the server setting, and spinning disks can be faster with 2 or 1). Which Komga options are supported: [komga-compatibility.md](komga-compatibility.md#library-options).
 
 ## Metadata
 
@@ -667,7 +668,7 @@ want uploads and stored CBZ conversions). For HTTPS put a reverse proxy in front
 | `PublicUrl` | unset | Address apps use to reach the server (pairing codes) |
 | `ScanOnStartup` | `true` | Scan every library when the server starts |
 | `ScanWorkers` | 0 (processors, at most 4) | Books analyzed at the same time during a scan |
-| `ScanDiskReads` | 0 (no limit) | Books read from disk at the same time during a scan; for spinning disks try 1 per disk of a mirror |
+| `ScanDiskReads` | 0 (no limit) | Books read from disk at the same time during a scan; for spinning disks try 1 per disk of a mirror. Each library can set its own in the library editor ("Books read from disk at once") |
 | `ImageWorkers` | 2 | Concurrent image decode/encode operations |
 | `MaxImagePixels` | 100 000 000 | Larger images are not decoded |
 | `LibraryRoots` | empty | When set (`StripWolf__LibraryRoots__0=/comics`), library folders must be inside these |
