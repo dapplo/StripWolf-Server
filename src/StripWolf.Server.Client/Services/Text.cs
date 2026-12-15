@@ -457,6 +457,10 @@ public static class Text
     // account and admin
     public static string UiLanguage => L("UiLanguage");
     public static string UiLanguageHint => L("UiLanguageHint");
+    public static string FileLocations => L("FileLocations");
+    public static string ShowFileLocations => L("ShowFileLocations");
+    public static string ShowFileLocationsHint => L("ShowFileLocationsHint");
+    public static string Folder => L("Folder");
     public static string UiLanguageBrowser => L("UiLanguageBrowser");
     public static string ChangePassword => L("ChangePassword");
     public static string PasswordChanged => L("PasswordChanged");

@@ -102,6 +102,7 @@ img { max-width: 100%; }
 .error-text { color: var(--danger); }
 .ok-text { color: var(--ok); }
 .mono { font-family: var(--mono); }
+.path { overflow-wrap: anywhere; }
 .spacer { flex: 1; }
 .hidden { display: none !important; }
 

@@ -597,6 +597,10 @@ collection/read list") need "Administrator", upload and replace follow "Upload c
 **Passwords** are stored as salted PBKDF2 hashes; failed sign-ins are slowed down per address and per account. Browser sessions
 last 12 hours, or 30 days with "remember me".
 
+**File locations** (Account page, "File locations"): the series page shows the series' folder and the book page the book's file
+on the server. On by default for admins, off for everyone else; each user can switch it in their browser (saved per user, in
+`localStorage`). It only changes what the browser shows: the Komga API returns `url` to every user, as Komga does.
+
 **API keys** (Account page): for the StripWolf app and scripts. A key is shown once; the server stores only a keyed hash. The
 list shows when each key was last used, and a key can be revoked at any time.
 

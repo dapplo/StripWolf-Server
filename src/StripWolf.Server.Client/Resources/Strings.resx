@@ -1643,4 +1643,8 @@
   <data name="PanelViewHint" xml:space="preserve"><value>Shows one panel at a time; pages without panels are shown whole</value></data>
   <data name="PanelOf_2" xml:space="preserve"><value>Panel {0} of {1}</value></data>
   <data name="Shortcut_25" xml:space="preserve"><value>Panel by panel on/off (books with panels)</value></data>
+  <data name="FileLocations" xml:space="preserve"><value>File locations</value></data>
+  <data name="ShowFileLocations" xml:space="preserve"><value>Show where series and books are stored</value></data>
+  <data name="ShowFileLocationsHint" xml:space="preserve"><value>Shows the folder of a series and the file of a book on the server. Saved in this browser for your account.</value></data>
+  <data name="Folder" xml:space="preserve"><value>Folder</value></data>
 </root>

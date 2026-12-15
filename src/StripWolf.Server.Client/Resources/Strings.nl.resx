@@ -1643,4 +1643,8 @@
   <data name="PanelViewHint" xml:space="preserve"><value>Toont één paneel tegelijk; pagina's zonder panelen worden helemaal getoond</value></data>
   <data name="PanelOf_2" xml:space="preserve"><value>Paneel {0} van {1}</value></data>
   <data name="Shortcut_25" xml:space="preserve"><value>Paneel voor paneel aan/uit (boeken met panelen)</value></data>
+  <data name="FileLocations" xml:space="preserve"><value>Opslaglocaties</value></data>
+  <data name="ShowFileLocations" xml:space="preserve"><value>Tonen waar series en boeken zijn opgeslagen</value></data>
+  <data name="ShowFileLocationsHint" xml:space="preserve"><value>Toont de map van een serie en het bestand van een boek op de server. Wordt in deze browser voor je account bewaard.</value></data>
+  <data name="Folder" xml:space="preserve"><value>Map</value></data>
 </root>
