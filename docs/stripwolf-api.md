@@ -1718,11 +1718,11 @@ import folder setting (**204**); the files in it and the import history stay unt
 
 `GET imports?libraryId=&state=NEEDS_DECISION,READY&size=` (`state` comma separated, size default 200, at most 1000) answers
 `[ImportItemDto]`, most recently changed first. An item carries the file (`path` relative to the import folder, `fileSize`, `fileLastModified`,
-`fileHash`, `format`, `pages`), `state` (`WAITING`, `NEEDS_DECISION`, `READY`, `DUPLICATE`, `FAILED`, `PLACED`, `DISCARDED`),
+`fileHash`, `format`, `pages`, `converted`: converted to CBZ before placing, `docs/imports.md`), `state` (`WAITING`, `NEEDS_DECISION`, `READY`, `DUPLICATE`, `FAILED`, `PLACED`, `DISCARDED`),
 `reason` (`NO_SERIES`, `SEVERAL_SERIES`, `ONE_SOURCE`, `NO_NUMBER`, `NUMBER_TAKEN`, `NAME_TAKEN`, `SAME_FILE`, `SAME_ISBN`,
 `NO_FOLDER`, `NO_WRITE_FOLDER`, `ASK_MODE`, `HELD`, `NOT_A_BOOK`, `UNREADABLE`, `PLACE_FAILED`), `detail`, the `clues` found
 (`{"source", "series", "number", "title", "isbn", "detail"}` with source `COMICINFO`, `EPUB`, `FILE_NAME`, `FOLDER`, `BARCODE`,
-`CATALOGUE`, `ADMIN`), the proposed or used `target` (`{"seriesId", "series", "folder", "fileName", "number", "title"}`),
+`OCR`, `CATALOGUE`, `ADMIN`), the proposed or used `target` (`{"seriesId", "series", "folder", "fileName", "number", "title"}`),
 `duplicateBookId`, `held` (set aside), and after placing `bookId`, `placedPath` (the placed file on the server), `originalKept`,
 `placedDate`. `GET imports/{id}` answers one item, **404** for an unknown id.
 

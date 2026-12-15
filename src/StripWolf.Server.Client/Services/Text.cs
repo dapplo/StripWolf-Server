@@ -1710,10 +1710,12 @@ public static class Text
         "FILE_NAME" => L("ImportSourceName_FILE_NAME"),
         "FOLDER" => L("ImportSourceName_FOLDER"),
         "BARCODE" => L("ImportSourceName_BARCODE"),
+        "OCR" => L("ImportSourceName_OCR"),
         "CATALOGUE" => L("ImportSourceName_CATALOGUE"),
         _ => source,
     };
     public static string ImportGoesTo => L("ImportGoesTo");
+    public static string ImportConverted => L("ImportConverted");
     public static string ImportNewSeries => L("ImportNewSeries");
     public static string ImportAccept => L("ImportAccept");
     public static string ImportChoose => L("ImportChoose");

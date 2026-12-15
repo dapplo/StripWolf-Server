@@ -16,7 +16,7 @@ public sealed class ImportRepository(Database database) : IImportRepository
 
     private const string ItemColumns = """
         id, library_id, path, file_size, file_last_modified, file_hash, format, pages, state, reason, detail, clues, target,
-        duplicate_book_id, held, book_id, placed_path, original_path, placed_date, created_date, last_modified_date
+        duplicate_book_id, held, book_id, placed_path, original_path, placed_date, created_date, last_modified_date, converted, placed_hash
         """;
 
     private static ImportFolder ReadFolder(SqliteDataReader r) => new()
@@ -51,6 +51,8 @@ public sealed class ImportRepository(Database database) : IImportRepository
         PlacedDate = r.TimeOrNull(18),
         CreatedDate = r.Time(19),
         LastModifiedDate = r.Time(20),
+        Converted = r.Bool(21),
+        PlacedHash = r.StrOrNull(22),
     };
 
     public Task<List<ImportFolder>> ListFoldersAsync(CancellationToken cancellationToken = default) =>
@@ -209,7 +211,8 @@ public sealed class ImportRepository(Database database) : IImportRepository
                 UPDATE import_item SET path = $path, file_size = $size, file_last_modified = $modified, file_hash = $hash, format = $format,
                     pages = $pages, state = $state, reason = $reason, detail = $detail, clues = $clues, target = $target,
                     duplicate_book_id = $duplicate, held = $held, book_id = $book, placed_path = $placed, original_path = $original,
-                    original_size = CASE WHEN $original IS NULL THEN 0 ELSE $size END, placed_date = $placedDate, last_modified_date = $now
+                    original_size = CASE WHEN $original IS NULL THEN 0 ELSE $size END, placed_date = $placedDate, last_modified_date = $now,
+                    converted = $converted, placed_hash = $placedHash
                 WHERE id = $id
                 """);
             command.P("$id", item.Id).P("$path", item.Path).P("$size", item.FileSize).P("$modified", item.FileLastModified).P("$hash", item.FileHash)
@@ -217,7 +220,8 @@ public sealed class ImportRepository(Database database) : IImportRepository
                 .P("$clues", JsonSerializer.Serialize(item.Clues.ToList(), DataJsonContext.Default.ListImportClue))
                 .P("$target", item.Target is null ? null : JsonSerializer.Serialize(item.Target, DataJsonContext.Default.ImportTarget))
                 .P("$duplicate", item.DuplicateBookId).P("$held", item.Held).P("$book", item.BookId).P("$placed", item.PlacedPath)
-                .P("$original", item.OriginalPath).P("$placedDate", item.PlacedDate).P("$now", now);
+                .P("$original", item.OriginalPath).P("$placedDate", item.PlacedDate).P("$now", now)
+                .P("$converted", item.Converted).P("$placedHash", item.PlacedHash);
             command.ExecuteNonQuery();
             return item with { LastModifiedDate = now };
         }, cancellationToken);

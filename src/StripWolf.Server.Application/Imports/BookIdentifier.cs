@@ -1,4 +1,9 @@
+using StripWolf.Server.Application.Ocr;
+
 namespace StripWolf.Server.Application.Imports;
+
+/// <summary>The file the ISBN is searched in (barcode, OCR): the CBZ a file was converted to before it is placed, or the file itself</summary>
+public sealed record IsbnScanFile(string Path, BookFormat Format, BookAnalysis Analysis);
 
 /// <summary>
 /// Works out which series a book file belongs to: the clues it gives about itself (ComicInfo.xml, EPUB metadata, file and folder
@@ -11,14 +16,17 @@ public sealed class BookIdentifier(
     IBarcodeReader barcodeReader,
     IImageProcessor images,
     IBookCatalogues catalogues,
+    OcrService ocr,
     ILogger<BookIdentifier> logger)
 {
     /// <summary>
     /// What the file says about itself (<paramref name="relativePath"/>: its path in the import folder, or just the file name), and
-    /// with <paramref name="isbnSources"/> what its ISBN says (barcode and catalogues, when the library allows them)
+    /// with <paramref name="isbnSources"/> what its ISBN says (barcode, imprint-page OCR and catalogues, when the library allows
+    /// them). The barcode and the OCR read <paramref name="scanFile"/> when given (the CBZ the file was converted to: a PDF's or solid
+    /// archive's pages are read there once, not rendered or decompressed twice), else the file itself.
     /// </summary>
     public async Task<List<ImportClue>> CluesAsync(Library library, string path, string relativePath, BookFormat format, BookAnalysis analysis, NamingRules rules,
-        bool isbnSources, CancellationToken cancellationToken)
+        bool isbnSources, CancellationToken cancellationToken, IsbnScanFile? scanFile = null)
     {
         var clues = new List<ImportClue>();
         if (analysis.ComicInfo is { } comicInfo)
@@ -46,12 +54,24 @@ public sealed class BookIdentifier(
         {
             return clues;
         }
-        if (isbn is null && library.ImportBarcodeIsbn && !analysis.IsSolid && analysis.Pages.Count > 0 && format is not (BookFormat.Pdf or BookFormat.Acbf))
+        var scan = scanFile ?? new IsbnScanFile(path, format, analysis);
+        // a solid archive or a PDF that is not converted is not searched (reading its pages costs too much here; the library's
+        // searches find its ISBN once it is a book)
+        var searchable = !scan.Analysis.IsSolid && scan.Analysis.Pages.Count > 0 && scan.Format is not (BookFormat.Pdf or BookFormat.Acbf);
+        if (isbn is null && library.ImportBarcodeIsbn && searchable)
         {
-            isbn = await ReadBarcodeAsync(path, format, analysis.Pages[^1].FileName, cancellationToken);
+            isbn = await ReadBarcodeAsync(scan.Path, scan.Format, scan.Analysis.Pages[^1].FileName, cancellationToken);
             if (isbn is not null)
             {
                 clues.Add(new ImportClue(ImportSources.Barcode, Isbn: isbn));
+            }
+        }
+        if (isbn is null && library.ImportOcrIsbn && searchable)
+        {
+            isbn = await ocr.FindIsbnAsync(scan.Path, scan.Format, scan.Analysis.Pages, cancellationToken);
+            if (isbn is not null)
+            {
+                clues.Add(new ImportClue(ImportSources.Ocr, Isbn: isbn));
             }
         }
         if (isbn is not null && library.LookupIsbnMetadata)

@@ -27,6 +27,7 @@ namespace StripWolf.Server.Application.Ocr;
 public sealed class OcrService(
     ILibraryRepository libraries,
     IBookRepository books,
+    IComicFiles comicFiles,
     IOcrRepository ocr,
     IBarcodeReader barcodeReader,
     ITextRecognition engine,
@@ -266,8 +267,10 @@ public sealed class OcrService(
     /// The lines of an encoded page of text only; null when the page is not one (decoded small first, large only for the OCR;
     /// <paramref name="textOnly"/> false: any page, decoded once)
     /// </summary>
-    private async Task<List<TextLine>?> ReadTextAsync(ITextReader reader, Stream page, CancellationToken cancellationToken, bool textOnly = true)
+    private async Task<List<TextLine>?> ReadTextAsync(ITextReader reader, Stream page, CancellationToken cancellationToken, bool textOnly = true,
+        Func<int, byte[]>? buffer = null)
     {
+        buffer ??= Pixels;
         if (textOnly)
         {
             var start = page.CanSeek ? page.Position : 0;
@@ -287,11 +290,87 @@ public sealed class OcrService(
             image =>
             {
                 var length = image.Width * image.Height;
-                var pixels = Pixels(length);
+                var pixels = buffer(length);
                 image.Pixels.AsSpan(0, length).CopyTo(pixels);
                 return new LuminanceImage(pixels, image.Width, image.Height);
             }, cancellationToken, WorkPriority.Background);
         return await background.Run(() => reader.Read(grey, out _, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>
+    /// Searches the imprint pages and the back cover of an archive that is no book yet (a file of an import folder, converted to CBZ
+    /// when it needed converting) for an ISBN, like <see cref="ScanAsync"/> searches a book's; nothing is stored. Null when none is
+    /// found or the OCR is not available here. Loads the OCR models for the call (a few hundred MB while it runs).
+    /// </summary>
+    public async Task<string?> FindIsbnAsync(string path, BookFormat format, IReadOnlyList<BookPage> pageList, CancellationToken cancellationToken)
+    {
+        if (!engine.IsAvailable || pageList.Count == 0)
+        {
+            return null;
+        }
+        ITextReader reader;
+        try
+        {
+            reader = await background.Run(engine.Load, cancellationToken);
+        }
+        catch (InvalidDataException exception)
+        {
+            logger.LogError("The OCR models could not be loaded: {Reason}", exception.Message);
+            return null;
+        }
+        // its own buffer: the library's search may run at the same time
+        byte[]? own = null;
+        byte[] Buffer(int length) => own is not null && own.Length >= length ? own : own = new byte[length];
+        try
+        {
+            using var archive = comicFiles.Open(path, null, format);
+            async Task<List<TextLine>?> ReadAsync(BookPage page, bool textOnly)
+            {
+                if (archive.FindEntry(page.FileName) is not { } entry)
+                {
+                    return null;
+                }
+                await using var bytes = new PooledBufferStream();
+                await using (var input = archive.OpenEntry(entry))
+                {
+                    await input.CopyToAsync(bytes, cancellationToken);
+                }
+                bytes.Position = 0;
+                return await ReadTextAsync(reader, bytes, cancellationToken, textOnly, Buffer);
+            }
+            var maxTextPages = Math.Max(1, options.Ocr.MaxTextPages);
+            var textPages = 0;
+            foreach (var number in ImprintPages.Candidates(pageList.Count))
+            {
+                if (await ReadAsync(pageList[number - 1], textOnly: true) is not { } lines)
+                {
+                    continue;
+                }
+                if (IsbnText.Find(lines.Select(line => line.Text)) is { } isbn)
+                {
+                    return isbn.Isbn;
+                }
+                if (++textPages >= maxTextPages)
+                {
+                    break;
+                }
+            }
+            if (pageList.Count >= 2 && await ReadAsync(pageList[^1], textOnly: false) is { } back
+                && IsbnText.Find(back.Select(line => line.Text), backCover: true) is { } found)
+            {
+                return found.Isbn;
+            }
+            return null;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogDebug("The imprint pages of {Path} could not be searched for an ISBN: {Reason}", path, exception.Message);
+            return null;
+        }
+        finally
+        {
+            reader.Dispose();
+        }
     }
 
     /// <summary>The page buffer of the run, at least <paramref name="length"/> bytes</summary>

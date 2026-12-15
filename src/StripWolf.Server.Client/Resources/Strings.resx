@@ -1443,6 +1443,8 @@
   <data name="ImportSourceName_FILE_NAME" xml:space="preserve"><value>File name</value></data>
   <data name="ImportSourceName_FOLDER" xml:space="preserve"><value>Folder</value></data>
   <data name="ImportSourceName_BARCODE" xml:space="preserve"><value>Barcode</value></data>
+  <data name="ImportSourceName_OCR" xml:space="preserve"><value>Text on the pages (OCR)</value></data>
+  <data name="ImportConverted" xml:space="preserve"><value>Converted to CBZ</value></data>
   <data name="ImportSourceName_CATALOGUE" xml:space="preserve"><value>Catalogue</value></data>
   <data name="ImportPlacedAt_1" xml:space="preserve"><value>Placed as {0}</value></data>
   <data name="SelectedCount_1" xml:space="preserve"><value>Tap covers to select</value></data>

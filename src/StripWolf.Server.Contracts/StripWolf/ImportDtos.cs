@@ -96,7 +96,11 @@ public sealed record ImportItemDto(
     bool OriginalKept,
     DateTime? PlacedDate,
     DateTime CreatedDate,
-    DateTime LastModifiedDate);
+    DateTime LastModifiedDate)
+{
+    /// <summary>The file was converted to CBZ before it was placed (a PDF, comic EPUB, solid archive or ACBF): the CBZ is the book</summary>
+    public bool Converted { get; init; }
+}
 
 /// <summary>Body of <c>POST imports/{id}/place</c>: everything optional, the proposal is taken for what is left out</summary>
 /// <param name="SeriesId">An existing series of the library</param>

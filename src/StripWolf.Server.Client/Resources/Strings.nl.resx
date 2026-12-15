@@ -1443,6 +1443,8 @@
   <data name="ImportSourceName_FILE_NAME" xml:space="preserve"><value>Bestandsnaam</value></data>
   <data name="ImportSourceName_FOLDER" xml:space="preserve"><value>Map</value></data>
   <data name="ImportSourceName_BARCODE" xml:space="preserve"><value>Streepjescode</value></data>
+  <data name="ImportSourceName_OCR" xml:space="preserve"><value>Tekst op de pagina's (OCR)</value></data>
+  <data name="ImportConverted" xml:space="preserve"><value>Omgezet naar CBZ</value></data>
   <data name="ImportSourceName_CATALOGUE" xml:space="preserve"><value>Catalogus</value></data>
   <data name="ImportPlacedAt_1" xml:space="preserve"><value>Geplaatst als {0}</value></data>
   <data name="SelectedCount_1" xml:space="preserve"><value>Tik op covers om ze te selecteren</value></data>

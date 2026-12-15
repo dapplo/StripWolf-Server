@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -67,6 +68,17 @@ public sealed class ImportTests
         return (JsonArray)await TestServer.JsonAsync(await setup.Admin.GetAsync($"{Base}/imports?state={state ?? ""}", Ct));
     }
 
+    private static string Fixture(string name, [System.Runtime.CompilerServices.CallerFilePath] string callerFile = "") =>
+        Path.Combine(Path.GetDirectoryName(callerFile)!, "..", "Core", "Fixtures", name);
+
+    /// <summary>The ComicInfo.xml of a placed CBZ</summary>
+    private static string ComicInfoOf(string cbz)
+    {
+        using var zip = ZipFile.OpenRead(cbz);
+        using var reader = new StreamReader(zip.GetEntry("ComicInfo.xml")!.Open());
+        return reader.ReadToEnd();
+    }
+
     private static JsonNode Item(JsonArray items, string path) => items.Single(item => item!["path"]!.GetValue<string>() == path)!;
 
     private static byte[] Comic(int seed, string? comicInfo = null)
@@ -112,6 +124,12 @@ public sealed class ImportTests
         Assert.Equal("Alpha Saga", book["seriesTitle"]!.GetValue<string>());
         var operations = (JsonArray)await TestServer.JsonAsync(await setup.Admin.GetAsync($"{Base}/imports/{item["id"]}/operations", Ct));
         Assert.Equal(["COPY", "MOVE"], operations.Select(operation => operation!["kind"]!.GetValue<string>()));
+        // what the import found is written into the placed CBZ's ComicInfo.xml (it had none)
+        var comicInfo = ComicInfoOf(placed);
+        Assert.Contains("<Series>Alpha Saga</Series>", comicInfo, StringComparison.Ordinal);
+        Assert.Contains("<Number>3</Number>", comicInfo, StringComparison.Ordinal);
+        Assert.Contains("<PageCount>2</PageCount>", comicInfo, StringComparison.Ordinal);
+        Assert.False(item["converted"]!.GetValue<bool>());
 
         var undone = await TestServer.JsonAsync(await setup.Admin.PostAsync($"{Base}/imports/{item["id"]}/undo", null, Ct));
 
@@ -127,6 +145,72 @@ public sealed class ImportTests
         var again = await TestServer.JsonAsync(await setup.Admin.PostAsJsonAsync($"{Base}/imports/{item["id"]}/place", new { number = "3" }, Ct));
         Assert.Equal("PLACED", again["state"]!.GetValue<string>());
         Assert.True(File.Exists(placed));
+    }
+
+    [Fact]
+    public async Task A_comic_info_with_values_keeps_them_and_only_gets_its_gaps_filled()
+    {
+        await using var setup = await StartAsync();
+        Put(setup, "alpha 4.cbz", Comic(4, "<?xml version=\"1.0\"?><ComicInfo><Title>Own title</Title><Series>Alpha Saga</Series><Number>4</Number><Writer>Somebody</Writer><Pages><Page Image=\"0\" Type=\"FrontCover\" /></Pages></ComicInfo>"));
+
+        var item = Item(await RoundAsync(setup), "alpha 4.cbz");
+
+        Assert.Equal("PLACED", item["state"]!.GetValue<string>());
+        var comicInfo = ComicInfoOf(item["placedPath"]!.GetValue<string>());
+        Assert.Contains("<Title>Own title</Title>", comicInfo, StringComparison.Ordinal);
+        Assert.Contains("<Writer>Somebody</Writer>", comicInfo, StringComparison.Ordinal);
+        Assert.Contains("<Page Image=\"0\" Type=\"FrontCover\" />", comicInfo, StringComparison.Ordinal);
+        // the page count goes in its place of the schema: after the writer, before the pages
+        Assert.True(comicInfo.IndexOf("<Writer>", StringComparison.Ordinal) < comicInfo.IndexOf("<PageCount>2</PageCount>", StringComparison.Ordinal));
+        Assert.True(comicInfo.IndexOf("<PageCount>", StringComparison.Ordinal) < comicInfo.IndexOf("<Pages>", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_solid_archive_or_pdf_is_converted_first_and_the_cbz_is_placed()
+    {
+        await using var setup = await StartAsync();
+        // a library that converts to CBZ
+        (await setup.Admin.PatchAsJsonAsync($"{Base}/libraries/{setup.LibraryId}", new { convertToCbz = true }, Ct)).EnsureSuccessStatusCode();
+        // its ComicInfo.xml: "StripWolf Test Series" 7, "The Wolf Strip"
+        Put(setup, "StripWolf Test Series 07.cbr", File.ReadAllBytes(Fixture("comic_solid.cbr")));
+        Put(setup, "Alpha Saga 5.pdf", StripWolf.Server.Tests.Core.PdfServiceTests.ComicPdf(3));
+
+        var items = await RoundAsync(setup);
+
+        var rar = Item(items, "StripWolf Test Series 07.cbr");
+        Assert.Equal("PLACED", rar["state"]!.GetValue<string>());
+        Assert.True(rar["converted"]!.GetValue<bool>());
+        var rarPlaced = Path.Combine(setup.WritePath, "StripWolf Test Series", "StripWolf Test Series 07 - The Wolf Strip.cbz");
+        Assert.Equal(rarPlaced, rar["placedPath"]!.GetValue<string>());
+        // its own ComicInfo.xml is kept, the page count added
+        var rarInfo = ComicInfoOf(rarPlaced);
+        Assert.Contains("<Title>The Wolf Strip</Title>", rarInfo, StringComparison.Ordinal);
+        Assert.Contains("<PageCount>", rarInfo, StringComparison.Ordinal);
+        // the original is kept as it was
+        Assert.True(File.Exists(Path.Combine(setup.ImportPath, ImportService.ImportedFolderName, "StripWolf Test Series 07.cbr")));
+        var book = await TestServer.JsonAsync(await setup.Admin.GetAsync($"{Base}/books/{rar["bookId"]}", Ct));
+        Assert.StartsWith("StripWolf Test Series", book["seriesTitle"]!.GetValue<string>(), StringComparison.Ordinal);
+
+        var pdf = Item(items, "Alpha Saga 5.pdf");
+        Assert.Equal("PLACED", pdf["state"]!.GetValue<string>());
+        Assert.True(pdf["converted"]!.GetValue<bool>());
+        var pdfPlaced = pdf["placedPath"]!.GetValue<string>();
+        Assert.Equal(".cbz", Path.GetExtension(pdfPlaced));
+        using (var zip = ZipFile.OpenRead(pdfPlaced))
+        {
+            Assert.Equal(3, zip.Entries.Count(entry => entry.FullName.EndsWith(".jpg", StringComparison.Ordinal)));
+        }
+        // nothing left behind in the data folder
+        Assert.Empty(Directory.EnumerateFiles(Path.Combine(setup.Server.DataPath, ImportService.WorkFolderName)));
+
+        // undone after the original is deleted: the CBZ comes back
+        (await setup.Admin.PostAsync($"{Base}/imports/originals/delete?libraryId={setup.LibraryId}", null, Ct)).EnsureSuccessStatusCode();
+        var undone = await TestServer.JsonAsync(await setup.Admin.PostAsync($"{Base}/imports/{pdf["id"]}/undo", null, Ct));
+        Assert.Equal("NEEDS_DECISION", undone["state"]!.GetValue<string>());
+        Assert.Equal("Alpha Saga 5.cbz", undone["path"]!.GetValue<string>());
+        Assert.False(undone["converted"]!.GetValue<bool>());
+        Assert.True(File.Exists(Path.Combine(setup.ImportPath, "Alpha Saga 5.cbz")));
+        Assert.False(File.Exists(pdfPlaced));
     }
 
     [Fact]

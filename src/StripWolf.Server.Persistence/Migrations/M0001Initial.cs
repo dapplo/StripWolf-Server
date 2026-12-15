@@ -680,6 +680,12 @@ internal static class M0001Initial
         // moves between libraries look books up by size and time in every library
         session.Exec("DROP INDEX IF EXISTS ix_book_library_size; CREATE INDEX IF NOT EXISTS ix_book_size_time ON book (file_size, file_last_modified);");
         AddBookGtin(session);
+        if (!HasColumn(session, "import_item", "converted"))
+        {
+            // imports converted to CBZ before they are placed, and the hash of the placed file (docs/imports.md)
+            session.Exec("ALTER TABLE import_item ADD COLUMN converted INTEGER NOT NULL DEFAULT 0;");
+            session.Exec("ALTER TABLE import_item ADD COLUMN placed_hash TEXT NULL;");
+        }
         if (!HasColumn(session, "upload", "placement"))
         {
             // where an upload goes: AUTO, SERIES or ONESHOT (UploadPlacements); null for the sessions started before
@@ -1118,7 +1124,9 @@ internal static class M0001Initial
             original_size INTEGER NOT NULL DEFAULT 0,
             placed_date TEXT NULL,
             created_date TEXT NOT NULL,
-            last_modified_date TEXT NOT NULL
+            last_modified_date TEXT NOT NULL,
+            converted INTEGER NOT NULL DEFAULT 0,
+            placed_hash TEXT NULL
         );
         CREATE INDEX IF NOT EXISTS ix_import_item_library ON import_item (library_id, state, last_modified_date);
         -- the journal: every file operation of an import item, so a placement can be undone

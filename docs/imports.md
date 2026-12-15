@@ -34,8 +34,9 @@ being downloaded (`.part`, `.crdownload`, `.tmp` ...). At most 2,000 files per w
 | Step | What happens | Waits for an admin when |
 |---|---|---|
 | Arrive (`WAITING`) | A new file is recorded with its size and modification time. It is looked at once it has not changed for `ImportSettleSeconds` (60) seconds, so a copy over SMB or a download is complete. A file that changes later starts again. | never |
-| Check | Format by content, then the checks of an upload: readable, not encrypted, has pages, no decompression bomb. | the file is no book or broken (`FAILED`, `NOT_A_BOOK` or `UNREADABLE`) |
-| Identify | Clues, each with its source: `COMICINFO` (series, number, title, GTIN as ISBN), `EPUB` (package metadata, Calibre series), `FILE_NAME` (`BookNameParser` with the library's naming languages, `docs/file-names.md`), `FOLDER` (the folder the file lies in inside the import folder, made readable by `SeriesNameChooser`), `BARCODE` (the EAN-13 on the last page, when the library has `importBarcodeIsbn` and the file has no ISBN yet; not for PDFs and solid archives) and `CATALOGUE` (the online catalogues for the ISBN, only when the library has `lookupIsbnMetadata`: the same catalogues and order as the ISBN lookup, `docs/isbn-lookup.md`). | |
+| Check | Format by content, then the checks of an upload: readable, not encrypted, has pages, no decompression bomb. The same file (by hash) in the library stops here (`DUPLICATE`, `SAME_FILE`), before anything is converted. | the file is no book or broken (`FAILED`, `NOT_A_BOOK` or `UNREADABLE`) |
+| Convert | When the library converts to CBZ (`convertToCbz`) and has a write folder: a comic PDF (a text PDF with `convertTextBooks`), a comic EPUB, a solid RAR or 7z (with `convertSolidArchives`) and a standalone ACBF are converted to CBZ first, like the library's own conversions, into `DataPath/imports/{id}.cbz` (`converted` on the item). The barcode and OCR below read that CBZ, and that CBZ is what is placed. A file that cannot be converted (or with too little free space: three times its size) is placed as it is, and the library converts it later like any book. | |
+| Identify | Clues, each with its source: `COMICINFO` (series, number, title, GTIN as ISBN), `EPUB` (package metadata, Calibre series), `FILE_NAME` (`BookNameParser` with the library's naming languages, `docs/file-names.md`), `FOLDER` (the folder the file lies in inside the import folder, made readable by `SeriesNameChooser`), `BARCODE` (the EAN-13 on the last page, when the library has `importBarcodeIsbn` and the file has no ISBN yet), `OCR` (the imprint pages and the back cover read as text, `docs/ocr.md`, when the library has `importOcrIsbn`, the OCR is available and still no ISBN is known; the models are loaded for the file) — both on the converted CBZ, and not for a PDF or solid archive that is not converted — and `CATALOGUE` (the online catalogues for the ISBN, only when the library has `lookupIsbnMetadata`: the same catalogues and order as the ISBN lookup, `docs/isbn-lookup.md`). | |
 | Compare | A book of the library with the same file hash (`SAME_FILE`) or the same ISBN (`SAME_ISBN`). | always (`DUPLICATE`): a duplicate is placed only when an admin says so |
 | Plan | `ImportPlanner` (below). | the server is not sure (`NEEDS_DECISION` with the reason), or the mode is `ASK` (`READY`) |
 | Place (`PLACED`) | Below. | the name is taken (`NAME_TAKEN`), the disk is full or the write folder fails (`PLACE_FAILED`) |
@@ -66,18 +67,28 @@ Everything else waits, with a proposal where there is one: `NO_SERIES`, `SEVERAL
   gets a folder named after it at the top of the write folder.
 - **Name**: the series' naming, `Series 05 - Title.cbz` (`Series 05` without a title; numbers below 10 with a leading zero; the
   series' title as the library shows it), the extension from the detected format. Without number and title the name stays.
-- **How**: the file is copied to `DataPath/uploads/import-*.part`, stored through the same path as an upload
+- **ComicInfo.xml**: a CBZ (also a converted one) is placed with the series, number, title and ISBN of the plan and its page count
+  in its ComicInfo.xml, but only where that has nothing yet (`PlacedComicInfo`): an element with a value is never changed, every
+  other element (pages, panel data, unknown ones) is kept, a new element goes to its place in the schema order, and a
+  ComicInfo.xml that cannot be read (or one over 1 MB, or with a DTD) is left as it is. The CBZ is written anew for that: entries
+  in their order and with their times, images stored, the rest deflated. The placed file's hash then differs from the original's
+  (`placedHash` in the database; the `COPY` operation records it), so a later import of the same original is a duplicate only by
+  its ISBN.
+- **How**: the file (or its CBZ) is copied to `DataPath/uploads/import-*.part`, stored through the same path as an upload
   (`UploadService.StoreImportedAsync`: checked again against the hash it was identified with, moved into place through
   `LibraryFiles`, which never overwrites a file, then registered by a scan of that one folder; analysis and hashing are queued). A
   taken name is not numbered: the file waits (`NAME_TAKEN`). Then the original moves to the import folder's `.imported` folder, at
   the same relative path. Free disk space for the file plus `UploadReserveBytes` is needed on the data and the write folder volume.
+- The converted CBZ in `DataPath/imports` is deleted once the file is placed, set aside, changed or gone (and hourly, for any an
+  item no longer waits for); one that is missing when an admin places the file is made again.
 - **Journal**: every file operation is recorded in `import_operation` (`COPY` original to book file, `MOVE` original to
   `.imported`, `DELETE`), with the file hash; `GET imports/{id}/operations` lists them.
 
 ## Undo, set aside, delete originals
 
 - **Undo** (`PLACED` only): refused when the placed file was changed since (its hash differs). The original goes back from
-  `.imported` to where it was in the import folder (when it was deleted already, the placed file is copied back instead), the book
+  `.imported` to where it was in the import folder (when it was deleted already, the placed file is copied back instead: a
+  converted CBZ under the original's name with `.cbz`), the book
   and its file are deleted (with a stored CBZ and an emptied series folder), and the file waits as `HELD`.
 - **Set aside** (`discard`): the file moves to the import folder's `.rejected` folder (`DISCARDED`) and is never looked at again.
   The server never deletes it.
@@ -97,8 +108,8 @@ Everything else waits, with a proposal where there is one: `NO_SERIES`, `SEVERAL
 
 ## Not yet
 
-These are planned (the proposal "Import folder for new comics", phases 2 to 5): writing ComicInfo.xml into imported CBZs and
-converting PDFs and EPUBs on import; "Find ISBN" by series and title for waiting files; improved copies of existing books
+These are planned (the proposal "Import folder for new comics", phases 2 to 5): catalogue details (publisher, authors) in the
+placed ComicInfo.xml; "Find ISBN" by series and title for waiting files; improved copies of existing books
 (ComicInfo, CBZ) in the write folder that supersede the originals; reorganizing a writable library by approved, undoable plans.
 File names like `saga_v01` (a `v` glued to the number) are not read as a number yet.
 
