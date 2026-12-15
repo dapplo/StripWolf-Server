@@ -54,6 +54,24 @@
             </dl>
             <p class="muted small">@Text.IdleTrimEvery(m.IdleTrimSeconds)</p>
         </section>
+        @if (m.Container is { } c)
+        {
+            var other = c.UsageBytes - c.ProcessBytes - c.FileCacheBytes;
+            <section class="panel">
+                <h2>@Text.ContainerMemory</h2>
+                <dl class="meta" data-testid="server-container-memory">
+                    <dt>@Text.ContainerTotal</dt><dd data-testid="container-total"><strong>@Text.Bytes(c.UsageBytes)</strong></dd>
+                    <dt title="@Text.ContainerProcessHint">@Text.ContainerProcess</dt><dd data-testid="container-process">@Text.Bytes(c.ProcessBytes)</dd>
+                    <dt>@Text.ContainerFileCache</dt><dd data-testid="container-file-cache">@Text.ContainerFileCacheValue(c.FileCacheBytes, c.ActiveFileCacheBytes, c.InactiveFileCacheBytes)</dd>
+                    @if (other > 0)
+                    {
+                        <dt>@Text.ContainerOther</dt><dd>@Text.Bytes(other)</dd>
+                    }
+                    <dt>@Text.ContainerLimit</dt><dd>@(c.LimitBytes is { } limit ? Text.Bytes(limit) : Text.ContainerNoLimit)</dd>
+                </dl>
+                <p class="muted small">@Text.ContainerHint</p>
+            </section>
+        }
 
         <section class="panel">
             <h2>@Text.ServerStorage</h2>

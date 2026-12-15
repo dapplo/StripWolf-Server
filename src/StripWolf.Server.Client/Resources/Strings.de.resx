@@ -511,6 +511,16 @@
   <data name="SqliteMemoryHint" xml:space="preserve"><value>Speicher, den SQLite für seine Seiten-Caches belegt</value></data>
   <data name="MemoryAvailable" xml:space="preserve"><value>Für den Server verfügbar</value></data>
   <data name="MemoryAvailableHint" xml:space="preserve"><value>Das Speicherlimit des Containers, sonst der RAM des Rechners</value></data>
+  <data name="ContainerMemory" xml:space="preserve"><value>Container (wie Docker und Synology zählen)</value></data>
+  <data name="ContainerTotal" xml:space="preserve"><value>Gesamt</value></data>
+  <data name="ContainerProcess" xml:space="preserve"><value>Serverprozess</value></data>
+  <data name="ContainerProcessHint" xml:space="preserve"><value>Speicher, den das Serverprogramm selbst belegt (Heaps und Stacks); wie „Belegt“ oben ohne eingeblendete Dateien</value></data>
+  <data name="ContainerFileCache" xml:space="preserve"><value>Dateicache</value></data>
+  <data name="ContainerFileCacheValue" xml:space="preserve"><value>{0} ({1} mehrfach gelesen, {2} einmal gelesen)</value></data>
+  <data name="ContainerOther" xml:space="preserve"><value>Kernel und Sonstiges</value></data>
+  <data name="ContainerLimit" xml:space="preserve"><value>Speicherlimit</value></data>
+  <data name="ContainerNoLimit" xml:space="preserve"><value>Keins</value></data>
+  <data name="ContainerHint" xml:space="preserve"><value>Der Dateicache enthält Dateien, die der Server zuletzt gelesen oder geschrieben hat (Bücher, Cover, die Datenbank). Linux gibt ihn sofort zurück, sobald etwas anderes Speicher braucht, er ist also kein verlorener RAM; ohne Speicherlimit für den Container fragt aber nie jemand danach, und die Summe wächst nur. Der Server entfernt seine Dateien nach Hintergrundarbeit und im Leerlauf aus dem Cache, ebenso „Jetzt Speicher freigeben“. Ein Speicherlimit für den Container (z. B. 1 GB) begrenzt die Summe.</value></data>
   <data name="AfterTrim" xml:space="preserve"><value>Nach der Speicherfreigabe</value></data>
   <data name="AfterTrimHint" xml:space="preserve"><value>Das Working Set direkt nach der letzten Speicherfreigabe: was der Server im Leerlauf braucht</value></data>
   <data name="Threads" xml:space="preserve"><value>Threads</value></data>

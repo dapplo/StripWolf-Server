@@ -110,7 +110,7 @@ public sealed class ArchiveCache : IDisposable
             {
                 foreach (var old in evicted)
                 {
-                    _ = DisposeWhenFreeAsync(old);
+                    _ = DisposeWhenFreeAsync(old, forget: true);
                 }
             }
 
@@ -205,12 +205,17 @@ public sealed class ArchiveCache : IDisposable
         }
         foreach (var entry in idle)
         {
-            _ = DisposeWhenFreeAsync(entry);
+            _ = DisposeWhenFreeAsync(entry, forget: true);
         }
         return idle.Count;
     }
 
-    private async Task DisposeWhenFreeAsync(Entry entry)
+    /// <summary>
+    /// Closes an archive once its reader is done. With <paramref name="forget"/> (pushed out by other books, or no one read it for a
+    /// while) the operating system may also drop the file from its cache: no one reads it any more, and Docker and Synology count the
+    /// cache of every book once read as the container's memory.
+    /// </summary>
+    private async Task DisposeWhenFreeAsync(Entry entry, bool forget = false)
     {
         await entry.Lock.WaitAsync();
         try
@@ -218,6 +223,10 @@ public sealed class ArchiveCache : IDisposable
             entry.Evicted = true;
             entry.Archive?.Dispose();
             entry.Archive = null;
+            if (forget)
+            {
+                _comicFiles.ForgetCachedFile(entry.Path);
+            }
         }
         catch (Exception exception)
         {

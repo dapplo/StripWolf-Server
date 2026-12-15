@@ -738,6 +738,8 @@ public sealed class ImportService(
                 await output.FlushAsync(cancellationToken);
                 output.Flush(flushToDisk: true);
             }
+            // the import folder's file was read once and is not needed again soon (the copy is dropped once it is placed)
+            comicFiles.ForgetCachedFile(source);
             string bookId;
             string placed;
             try

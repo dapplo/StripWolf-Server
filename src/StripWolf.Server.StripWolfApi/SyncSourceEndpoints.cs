@@ -48,7 +48,7 @@ public static class SyncSourceEndpoints
                 list.Count == limit ? list[^1].Id : null));
         });
 
-        group.MapGet("/books/{id}/file", async Task<IResult> (string id, HttpContext context, ISyncSourceRepository source, SyncBandwidth bandwidth, ILoggerFactory logs) =>
+        group.MapGet("/books/{id}/file", async Task<IResult> (string id, HttpContext context, ISyncSourceRepository source, SyncBandwidth bandwidth, IComicFiles comicFiles, ILoggerFactory logs) =>
         {
             var file = await source.FileAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             FileStream stream;
@@ -93,6 +93,9 @@ public static class SyncSourceEndpoints
                 {
                     logs.CreateLogger("StripWolf.Server.SyncSource").LogInformation("Sending {File} to another server stopped: {Reason}", file.FileName, exception.Message);
                 }
+                // the other server has (most of) it now: the file must not stay in the operating system's cache, which Docker and
+                // Synology count as this container's memory
+                comicFiles.ForgetCachedFile(file.Path);
                 return Results.Empty;
             }
         });

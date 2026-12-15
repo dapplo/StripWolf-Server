@@ -48,6 +48,8 @@ public sealed record ServerCpu(double TotalSeconds, double AveragePercent, doubl
 /// <param name="LastTrimAt">When it last did (UTC), null before the first time</param>
 /// <param name="WorkingSetAfterTrimBytes">The working set right after that, the server's floor; null before the first time</param>
 /// <param name="IdleTrimSeconds">The idle delay after which memory is given back (0: off)</param>
+/// <param name="Container">The memory the operating system charges to the server's control group (its container), split into the
+/// process's own memory and the file cache; null where there is none to read (not Linux, no cgroup memory controller)</param>
 public sealed record ServerMemory(
     long WorkingSetBytes,
     long PeakWorkingSetBytes,
@@ -59,7 +61,29 @@ public sealed record ServerMemory(
     int Trims,
     DateTime? LastTrimAt,
     long? WorkingSetAfterTrimBytes,
-    int IdleTrimSeconds);
+    int IdleTrimSeconds,
+    ContainerMemory? Container = null);
+
+/// <summary>
+/// The memory of the server's control group, the figure Docker and Synology's Container Manager show for the container. Besides the
+/// process's own memory it counts the operating system's file cache of every file the server read or wrote: that cache is given back
+/// as soon as anything else needs the memory, but without a memory limit on the container nothing ever asks for it.
+/// </summary>
+/// <param name="CgroupVersion">1 (Synology DSM 7, older Docker hosts) or 2</param>
+/// <param name="UsageBytes">Everything charged to the group (<c>memory.usage_in_bytes</c>, <c>memory.current</c>)</param>
+/// <param name="LimitBytes">The group's memory limit; null when it has none</param>
+/// <param name="ProcessBytes">The processes' own memory (anonymous memory: heaps, stacks; <c>rss</c>, <c>anon</c>)</param>
+/// <param name="FileCacheBytes">Cached file contents (<c>cache</c>, <c>file</c>)</param>
+/// <param name="ActiveFileCacheBytes">The part of it read more than once lately (the kernel keeps it longest)</param>
+/// <param name="InactiveFileCacheBytes">The part read once (the kernel takes it back first; <c>docker stats</c> leaves it out)</param>
+public sealed record ContainerMemory(
+    int CgroupVersion,
+    long UsageBytes,
+    long? LimitBytes,
+    long ProcessBytes,
+    long FileCacheBytes,
+    long ActiveFileCacheBytes,
+    long InactiveFileCacheBytes);
 
 /// <summary>Disk use of the data folder (StripWolf:DataPath)</summary>
 /// <param name="DataPath">The data folder as the server sees it (inside the container: <c>/data</c>)</param>
