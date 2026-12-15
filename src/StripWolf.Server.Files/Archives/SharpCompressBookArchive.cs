@@ -94,7 +94,8 @@ internal sealed class SharpCompressBookArchive : IBookArchive
         {
             if (!IsSolid)
             {
-                return new LimitedReadStream(archiveEntry.OpenEntryStream(), _limits.MaxEntrySize, entry.Size);
+                // RAR decompresses the whole entry here (SharpCompress' RarStream), so its decoder crashes surface here
+                return Map(() => new LimitedReadStream(archiveEntry.OpenEntryStream(), _limits.MaxEntrySize, entry.Size), onlySharpCompress: true);
             }
 
             // Solid: decompress sequentially up to the entry; the reader lives as long as the returned stream
@@ -138,12 +139,25 @@ internal sealed class SharpCompressBookArchive : IBookArchive
                     continue;
                 }
 
-                using var stream = OpenEntry(entry);
-                Map(() =>
+                Stream stream;
+                try
                 {
-                    visitor(entry, stream);
-                    return true;
-                });
+                    stream = OpenEntry(entry);
+                }
+                catch (ArchiveException exception) when (exception is not ArchiveEncryptedException and not ArchiveMultiVolumeException
+                                                             and not ArchiveLimitExceededException)
+                {
+                    // Non-solid: every entry is decompressed on its own, so one that fails costs that entry, not the visit
+                    stream = new FailedEntryStream(exception);
+                }
+                using (stream)
+                {
+                    Map(() =>
+                    {
+                        visitor(entry, stream);
+                        return true;
+                    });
+                }
             }
 
             return;
@@ -228,8 +242,11 @@ internal sealed class SharpCompressBookArchive : IBookArchive
         };
     }
 
-    /// <summary>Runs an archive operation, translating SharpCompress exceptions into <see cref="ArchiveException"/>s.</summary>
-    private static T Map<T>(Func<T> operation)
+    /// <summary>
+    /// Runs an archive operation, translating SharpCompress exceptions into <see cref="ArchiveException"/>s. With
+    /// <paramref name="onlySharpCompress"/> (no code of ours runs inside) index and null errors are decompressor crashes too.
+    /// </summary>
+    private static T Map<T>(Func<T> operation, bool onlySharpCompress = false)
     {
         try
         {
@@ -246,6 +263,12 @@ internal sealed class SharpCompressBookArchive : IBookArchive
         catch (SharpCompressException exception)
         {
             throw new ArchiveException("The archive could not be read: " + exception.Message, exception);
+        }
+        catch (Exception exception) when (onlySharpCompress && exception is IndexOutOfRangeException or ArgumentOutOfRangeException or NullReferenceException)
+        {
+            // A decompressor crash inside SharpCompress on bytes it does not expect (seen: RAR 2.9 filter code at the end of its
+            // 32 KiB input buffer, in files unrar reads fine). The entry cannot be read by this server; the archive is not ours to fix
+            throw new ArchiveException($"SharpCompress failed to decompress the entry ({exception.GetType().Name}: {exception.Message})", exception);
         }
     }
 }
