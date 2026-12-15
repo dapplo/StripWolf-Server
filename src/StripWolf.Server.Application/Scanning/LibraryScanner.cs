@@ -764,6 +764,7 @@ public sealed class LibraryScanner(
         var done = 0;
         var throttle = new BackgroundThrottle(activity, clock, options.EffectiveScanWorkers, pause);
         var parallel = new ParallelOptions { MaxDegreeOfParallelism = throttle.Workers, CancellationToken = cancellationToken };
+        using var diskReads = processor.CreateDiskReadLimit(library);
         tracked?.StartAnalysis(bookIds.Count, throttle);
         try
         {
@@ -779,7 +780,7 @@ public sealed class LibraryScanner(
                 BookProcessResult result;
                 try
                 {
-                    result = await processor.ProcessAsync(info, library, token, hash: library.HashFiles, readThrough: true);
+                    result = await processor.ProcessAsync(info, library, token, hash: library.HashFiles, readThrough: true, diskReads: diskReads);
                 }
                 catch (Exception exception) when (!token.IsCancellationRequested)
                 {

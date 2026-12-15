@@ -26,5 +26,6 @@ global using StripWolf.Server.Application.Scanning;
 global using StripWolf.Server.Application.Security;
 global using StripWolf.Server.Application.Uploads;
 global using StripWolf.Server.Application.RemoteSync;
+global using StripWolf.Server.Application.Imports;
 global using StripWolf.Formats.Epub;
 global using StripWolf.Formats.Metadata;

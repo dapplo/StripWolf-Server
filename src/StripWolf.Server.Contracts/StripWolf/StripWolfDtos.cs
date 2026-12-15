@@ -70,6 +70,9 @@ public static class StripWolfFeatures
     /// </summary>
     public const string ServerSync = "serverSync";
 
+    /// <summary>Import folders (<c>imports</c>, admins only): new files put into a library's import folder are identified and placed into its write folder (docs/imports.md)</summary>
+    public const string Imports = "imports";
+
     /// <summary>
     /// ISBNs read by text recognition (OCR) on a book's imprint page (library option <c>importOcrIsbn</c>), with
     /// <c>metadata.isbnSource</c> <c>OCR</c>; only listed when this server can run OCR (models and ONNX Runtime for its platform)

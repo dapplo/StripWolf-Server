@@ -1073,12 +1073,24 @@ public class UploadLifecycleTests
         Assert.True(status == HttpStatusCode.Created, body?.ToJsonString());
         Assert.True(File.Exists(Path.Combine(writePath, "Fresh", "Fresh 1.cbz")));
         Assert.Equal(["Fresh 1"], (await SeriesAsync("Fresh")).Books);
+        // an upload without a series never lands in the write folder's root: the series its file name starts with is joined,
+        // else it gets a folder of its own
+        var second = UploadTests.Cbz(2, seed: 302);
+        (status, body) = await UploadSmallAsync(admin, new { libraryId, fileName = "Fresh 2.cbz", size = second.Length }, second);
+        Assert.True(status == HttpStatusCode.Created, body?.ToJsonString());
+        Assert.True(File.Exists(Path.Combine(writePath, "Fresh", "Fresh 2.cbz")));
+        var lonely = UploadTests.Cbz(2, seed: 303);
+        (status, body) = await UploadSmallAsync(admin, new { libraryId, fileName = "Lonely Tale.cbz", size = lonely.Length }, lonely);
+        Assert.True(status == HttpStatusCode.Created, body?.ToJsonString());
+        Assert.True(File.Exists(Path.Combine(writePath, "Lonely Tale", "Lonely Tale.cbz")));
+        Assert.Empty(Directory.GetFiles(writePath));
+        Assert.Equal(["Fresh 1", "Fresh 2"], (await SeriesAsync("Fresh")).Books);
 
         // a full scan keeps both halves of the series together, with the same books
         (await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
         await server.WaitForIdleAsync();
         await AssertSagaAsync(["Saga 1", "Saga 2"]);
-        Assert.Equal(["Fresh 1"], (await SeriesAsync("Fresh")).Books);
+        Assert.Equal(["Fresh 1", "Fresh 2"], (await SeriesAsync("Fresh")).Books);
         Assert.Equal(uploaded, (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{uploaded}", Ct)))["id"]!.GetValue<string>());
 
         // only files in the write folder can be deleted; the root is never touched

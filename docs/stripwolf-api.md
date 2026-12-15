@@ -51,8 +51,8 @@ What these endpoints add to Komga's:
 - **Fields** (after Komga's): `thumbnailId` of `BookDto` and `SeriesDto`; `media.contentKind` and `media.solid`;
   `metadata.comicInfo` and `metadata.isbnSource` (`docs/comicinfo.md`, "ISBN lookup" and "Uploads" below); the page fields
   `type`, `doublePage`, `bookmark`, `skip` (see "Repeated pages"); the library fields `writable`, `writePath`, `convertTextBooks`, `includeTextBooks`,
-  `convertSolidArchives`, `watchForChanges`, `watchSettleSeconds`, `namingLanguages`, `lookupIsbnMetadata`, `importOcrIsbn`; the
-  API key's `lastUsedDate` (recorded at most hourly, `null` when never used); `readable` of each `POST filesystem` entry (`false`:
+  `convertSolidArchives`, `watchForChanges`, `watchSettleSeconds`, `namingLanguages`, `lookupIsbnMetadata`, `importOcrIsbn`,
+  `scanDiskReads` (books a scan reads from disk at the same time, 0 to 16; 0: the server setting `ScanDiskReads`); the API key's `lastUsedDate` (recorded at most hourly, `null` when never used); `readable` of each `POST filesystem` entry (`false`:
   the server is not allowed to list that folder or open that file, a permission problem such as a Synology shared folder the
   server's user may not read; such a folder cannot be opened) and `truncated` of the listing (more than 2,000 entries, the rest
   left out). Their meaning: `docs/architecture.md` and the
@@ -122,7 +122,7 @@ fields of `GET libraries/stats` and `GET tasks/progress`). `isbnLookup`: the lib
 (empty book details filled from online catalogues by ISBN, `booksIsbnLookupPendingCount` in `GET libraries/stats`) and
 `POST books/{id}/isbn-lookup` exists (see "ISBN lookup"). `ocrIsbn`: the library option `importOcrIsbn` has an effect (ISBNs read
 from imprint pages by text recognition, `metadata.isbnSource` `OCR`, the OCR fields of `GET libraries/stats` and `GET tasks/progress`);
-only listed when this server can run OCR (`docs/ocr.md`, "Models and platforms"). `shelves`: the endpoints of "Shelves" below.
+only listed when this server can run OCR (`docs/ocr.md`, "Models and platforms"). `shelves`: the endpoints of "Shelves" below. `serverSync`: "Sync source" below. `imports`: "Import folders" below.
 `repeatedPages`: pages carry `skip` and `page-hashes` exists (see "Repeated pages").
 
 ## GET sync
@@ -666,8 +666,9 @@ limit open sessions (**429**).
    ```
 
    `series` and `fileName` come back sanitized (see "Names" below); `fileName` loses its extension, which the server takes from
-   the detected content. `series` empty or `null`: the book becomes a one-shot (in the library's one-shots folder when it has one,
-   else directly in the root). The checks that need no bytes run here already: **413** too large, **404** unknown or invisible
+   the detected content. `series` empty or `null`: the book goes into the library's one-shots folder when it has one, else into a series
+   folder chosen when the file is stored (the series of its ComicInfo.xml, else the series its file name starts with, else the
+   book's own name; an existing series of that name is joined), never directly into the root. The checks that need no bytes run here already: **413** too large, **404** unknown or invisible
    library, **409** read-only or unavailable library, **507** not enough free disk space (`UploadReserveBytes`, 1 GiB, always stays
    free), **429** too many sessions.
 
@@ -1469,8 +1470,9 @@ The reports. `GET remotes/runs?remoteId=&before=&size=` (size default 50, at mos
 "nextBefore": 123}`, newest first. A run carries `trigger` (`MANUAL`, `SCHEDULED`), `state` (`QUEUED`, `RUNNING`, `DONE`, `PARTIAL`
 (some books failed), `FAILED`, `CANCELLED`), the dates, `seconds`, `booksSeen`, `booksPresent`, `booksExcluded`, `booksMissing`,
 `booksWaiting` (missing books of series that wait for a decision), `seriesWaiting`, `newLibraries` (names of remote libraries not
-synced because nobody mapped them yet), `booksCopied`, `booksFailed`, `bytesCopied`, `bytesMissing`, `error` and, while running, `current` (`{"series", "name", "bytes",
-"size"}` of the download). `GET remotes/runs/{id}` adds `books`: every copied or failed book (with `localBookId` or `error`) and,
+synced because nobody mapped them yet), `booksCopied`, `booksFailed`, `bytesCopied`, `bytesMissing`, `error`, while running `current` (`{"series", "name", "bytes",
+"size"}` of the download) and, while queued, `waitingFor`: `LOCAL_WORK` (this server still scans, analyses, hashes, converts or searches pages for ISBNs) or
+`PAUSED` (background work is paused); null while it only waits for another run. `GET remotes/runs/{id}` adds `books`: every copied or failed book (with `localBookId` or `error`) and,
 for a dry run, every missing one (`result` `COPIED`, `FAILED`, `MISSING`; at most 10,000 per run). The newest 500 runs are kept.
 
 ### GET / PUT remotes/settings
@@ -1507,6 +1509,78 @@ Query: `libraryId` (repeatable, optional), `after`, `size` (default and at most 
 
 The file (`application/octet-stream`, `Content-Disposition: attachment`), sent at most at the upload speed limit. `Range:
 bytes=N-` resumes (**206** with `Content-Range`; **416** past the end). Other range forms are ignored (whole file).
+
+## Import folders
+
+A per-library inbox for new books (`docs/imports.md`): files dropped in a library's import folder are read, identified and, when
+the server is sure (or the admin decides), placed into the library's write folder under the series' naming. Every endpoint below
+needs the `ADMIN` role (**403** otherwise). `GET capabilities` lists the feature `imports`.
+
+### GET imports/folders
+
+`[ImportFolderDto]`: `{"libraryId", "libraryName", "path", "mode", "counts": {"WAITING": 1, …}, "originals", "originalBytes",
+"keepOriginalsDays", "problem"}`. `originals` and `originalBytes` are the kept originals of placed files (in the folder's
+`.imported`); `problem` says why the folder cannot be used right now (missing folder, no write folder, …), `null` when fine.
+
+### PUT / DELETE imports/folders/{libraryId}
+
+`PUT` with `{"path": "/import/comics", "mode": "WHEN_SURE"}` sets the library's import folder (`mode` `WHEN_SURE`, the default:
+place automatically when sure; `ASK`: every file waits for the admin). The path must be an existing, writable folder outside every
+library root, the data folder and other import folders (**400** otherwise); **404** for an unknown library. `DELETE` removes the
+import folder setting (**204**); the files in it and the import history stay untouched.
+
+### GET imports, GET imports/{id}
+
+`GET imports?libraryId=&state=NEEDS_DECISION,READY&size=` (`state` comma separated, size default 200, at most 1000) answers
+`[ImportItemDto]`, most recently changed first. An item carries the file (`path` relative to the import folder, `fileSize`, `fileLastModified`,
+`fileHash`, `format`, `pages`), `state` (`WAITING`, `NEEDS_DECISION`, `READY`, `DUPLICATE`, `FAILED`, `PLACED`, `DISCARDED`),
+`reason` (`NO_SERIES`, `SEVERAL_SERIES`, `ONE_SOURCE`, `NO_NUMBER`, `NUMBER_TAKEN`, `NAME_TAKEN`, `SAME_FILE`, `SAME_ISBN`,
+`NO_FOLDER`, `NO_WRITE_FOLDER`, `ASK_MODE`, `HELD`, `NOT_A_BOOK`, `UNREADABLE`, `PLACE_FAILED`), `detail`, the `clues` found
+(`{"source", "series", "number", "title", "isbn", "detail"}` with source `COMICINFO`, `EPUB`, `FILE_NAME`, `FOLDER`, `BARCODE`,
+`CATALOGUE`, `ADMIN`), the proposed or used `target` (`{"seriesId", "series", "folder", "fileName", "number", "title"}`),
+`duplicateBookId`, `held` (set aside), and after placing `bookId`, `placedPath` (the placed file on the server), `originalKept`,
+`placedDate`. `GET imports/{id}` answers one item, **404** for an unknown id.
+
+### GET imports/{id}/operations
+
+The journal of the item's file operations (`[{"kind": "COPY"|"MOVE"|"DELETE", "source", "destination", "date",
+"undoneDate"}]`), oldest first. Undo replays it backwards.
+
+### GET imports/{id}/cover
+
+A JPEG thumbnail of the file's first page while it waits (at most 300×450). **404** when there is none (PDF, ACBF, solid
+archives, placed or gone files).
+
+### POST imports/check-now
+
+Starts a pass over all import folders now instead of at the next tick. **202**.
+
+### POST imports/{id}/place
+
+Places a waiting item. Without a body it uses the proposed `target` (**400** when there is none). With a body
+`{"seriesId": "…", "newSeries": null, "number": "3", "title": "…"}` the admin decides: `seriesId` joins an existing series of the
+library, `newSeries` creates a series folder by that name (a name that matches an existing series joins it). `number` and `title`
+are optional and override the clues. Answers the placed item. **409** when the item does not wait for a decision, the library has no write folder or the file
+could not be placed (a file of that name exists already, the disk is full, …: the message says why, and the item keeps waiting
+with that reason); **400** for invalid fields, a series of another library or no proposal and no choice.
+
+### POST imports/{id}/discard, POST imports/{id}/check-again
+
+Both work only on files still in the import folder (`WAITING`, `NEEDS_DECISION`, `READY`, `DUPLICATE`, `FAILED`; **409**
+otherwise). `discard` moves the file to the import folder's `.rejected` (state `DISCARDED`; the server never deletes it).
+`check-again` forgets what was found and reads the file again from the start (state `WAITING`), for example after ComicInfo.xml
+was added or a catalogue answers again. Both answer the item.
+
+### POST imports/{id}/undo
+
+Undoes a placed item: the placed file and its book are removed and the original goes back into the import folder (copied back
+from the placed file when the original was already deleted). The item is then set aside (`held`), so it is not placed again by
+itself. **409** when the item is not placed or the placed file changed since (different hash). Answers the item.
+
+### POST imports/originals/delete
+
+`?libraryId=` (optional, all import folders without it) deletes the kept originals of placed files now instead of after
+`StripWolf:ImportKeepOriginalsDays` (10 days). Answers `{"deleted": 3}`. Undo still works afterwards, from the placed file.
 
 ## Shelves
 

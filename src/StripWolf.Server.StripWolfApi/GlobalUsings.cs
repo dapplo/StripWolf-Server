@@ -10,6 +10,7 @@ global using StripWolf.Server.Application.Configuration;
 global using StripWolf.Server.Application.Conversion;
 global using StripWolf.Server.Application.IO;
 global using StripWolf.Server.Application.Imaging;
+global using StripWolf.Server.Application.Imports;
 global using StripWolf.Server.Application.Infrastructure;
 global using StripWolf.Server.Application.IsbnLookup;
 global using StripWolf.Server.Application.Ocr;

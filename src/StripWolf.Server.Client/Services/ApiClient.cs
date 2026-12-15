@@ -621,6 +621,36 @@ public sealed class ApiClient(HttpClient http)
     public Task<StripWolf.Server.Contracts.StripWolf.SyncSettingsDto> SaveSyncSettingsAsync(StripWolf.Server.Contracts.StripWolf.SyncSettingsDto body) =>
         SendAsync(HttpMethod.Put, "api/stripwolf/v1/remotes/settings", body, Sw.SyncSettingsDto, Sw.SyncSettingsDto);
 
+    // ----- import folders (docs/imports.md) -----
+
+    public Task<List<StripWolf.Server.Contracts.StripWolf.ImportFolderDto>> ImportFoldersAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/imports/folders", Sw.ListImportFolderDto, ct);
+
+    public Task<StripWolf.Server.Contracts.StripWolf.ImportFolderDto> SaveImportFolderAsync(string libraryId, StripWolf.Server.Contracts.StripWolf.ImportFolderRequestDto body) =>
+        SendAsync(HttpMethod.Put, $"api/stripwolf/v1/imports/folders/{Esc(libraryId)}", body, Sw.ImportFolderRequestDto, Sw.ImportFolderDto);
+
+    public Task DeleteImportFolderAsync(string libraryId) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/imports/folders/{Esc(libraryId)}");
+
+    /// <summary>The files of the import folders (<paramref name="states"/> comma separated, all when null)</summary>
+    public Task<List<StripWolf.Server.Contracts.StripWolf.ImportItemDto>> ImportItemsAsync(string? libraryId, string? states, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/imports?size=500&libraryId={Esc(libraryId ?? "")}&state={Esc(states ?? "")}", Sw.ListImportItemDto, ct);
+
+    public Task<StripWolf.Server.Contracts.StripWolf.ImportItemDto> PlaceImportAsync(long id, StripWolf.Server.Contracts.StripWolf.ImportPlaceDto body) =>
+        SendAsync(HttpMethod.Post, $"api/stripwolf/v1/imports/{id.ToString(System.Globalization.CultureInfo.InvariantCulture)}/place", body, Sw.ImportPlaceDto, Sw.ImportItemDto);
+
+    /// <summary>discard, check-again or undo</summary>
+    public Task ImportActionAsync(long id, string action) =>
+        SendAsync(HttpMethod.Post, $"api/stripwolf/v1/imports/{id.ToString(System.Globalization.CultureInfo.InvariantCulture)}/{action}");
+
+    public Task CheckImportsNowAsync() => SendAsync(HttpMethod.Post, "api/stripwolf/v1/imports/check-now");
+
+    public Task<StripWolf.Server.Contracts.StripWolf.ImportOriginalsDeletedDto> DeleteImportOriginalsAsync(string? libraryId) =>
+        PostJsonTextAsync($"api/stripwolf/v1/imports/originals/delete?libraryId={Esc(libraryId ?? "")}", "{}", Sw.ImportOriginalsDeletedDto);
+
+    /// <summary>The URL of the first page of an imported file (a small JPEG)</summary>
+    public static string ImportCoverUrl(long id, DateTime changed) =>
+        $"api/stripwolf/v1/imports/{id.ToString(System.Globalization.CultureInfo.InvariantCulture)}/cover?v={changed.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+
     /// <summary>"Treat as a comic anyway"</summary>
     public Task IncludeFileAsync(string bookId) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/ignored/{Esc(bookId)}/include");
 
