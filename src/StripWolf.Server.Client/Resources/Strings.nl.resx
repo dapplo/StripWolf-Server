@@ -511,6 +511,16 @@
   <data name="SqliteMemoryHint" xml:space="preserve"><value>Geheugen dat SQLite vasthoudt voor zijn paginacaches</value></data>
   <data name="MemoryAvailable" xml:space="preserve"><value>Beschikbaar voor de server</value></data>
   <data name="MemoryAvailableHint" xml:space="preserve"><value>De geheugenlimiet van de container, anders het RAM van de machine</value></data>
+  <data name="ContainerMemory" xml:space="preserve"><value>Container (zoals Docker en Synology tellen)</value></data>
+  <data name="ContainerTotal" xml:space="preserve"><value>Totaal</value></data>
+  <data name="ContainerProcess" xml:space="preserve"><value>Serverproces</value></data>
+  <data name="ContainerProcessHint" xml:space="preserve"><value>Geheugen dat het serverprogramma zelf inneemt (heaps en stacks); hetzelfde als „In gebruik” hierboven zonder ingelezen bestanden</value></data>
+  <data name="ContainerFileCache" xml:space="preserve"><value>Bestandscache</value></data>
+  <data name="ContainerFileCacheValue" xml:space="preserve"><value>{0} ({1} herhaaldelijk gelezen, {2} eenmaal gelezen)</value></data>
+  <data name="ContainerOther" xml:space="preserve"><value>Kernel en overig</value></data>
+  <data name="ContainerLimit" xml:space="preserve"><value>Geheugenlimiet</value></data>
+  <data name="ContainerNoLimit" xml:space="preserve"><value>Geen</value></data>
+  <data name="ContainerHint" xml:space="preserve"><value>De bestandscache bevat bestanden die de server onlangs las of schreef (boeken, covers, de database). Linux geeft hem meteen terug zodra iets anders geheugen nodig heeft, het is dus geen verloren RAM; maar zonder geheugenlimiet op de container vraagt niemand erom en groeit het totaal alleen. De server haalt zijn bestanden na achtergrondwerk en bij inactiviteit uit de cache, net als „Nu geheugen vrijgeven”. Een geheugenlimiet op de container (bijv. 1 GB) begrenst het totaal.</value></data>
   <data name="AfterTrim" xml:space="preserve"><value>Na het vrijgeven van geheugen</value></data>
   <data name="AfterTrimHint" xml:space="preserve"><value>De working set direct nadat de server voor het laatst geheugen vrijgaf: wat hij nodig heeft als hij niets doet</value></data>
   <data name="Threads" xml:space="preserve"><value>Threads</value></data>

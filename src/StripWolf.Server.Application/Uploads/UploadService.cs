@@ -560,8 +560,12 @@ public sealed class UploadService(
         return (format, analysis);
     }
 
-    /// <summary>Moves the file into <paramref name="folder"/> of the write folder; with <paramref name="numbered"/> a taken name gets a free one</summary>
-    private static string Place(Library library, string? folderPath, string baseName, string extension, string path, bool numbered)
+    /// <summary>
+    /// Moves the file into <paramref name="folder"/> of the write folder; with <paramref name="numbered"/> a taken name gets a free one.
+    /// The stored file is then dropped from the operating system's cache: the upload, the hash and the check read all of it (and a
+    /// move to another volume copies it), which Docker and Synology would count as the container's memory.
+    /// </summary>
+    private string Place(Library library, string? folderPath, string baseName, string extension, string path, bool numbered)
     {
         try
         {
@@ -572,6 +576,7 @@ public sealed class UploadService(
                 try
                 {
                     LibraryFiles.MoveInto(library, path, destination, overwrite: false);
+                    comicFiles.ForgetCachedFile(destination);
                     return destination;
                 }
                 catch (LibraryWriteException exception) when (exception.Conflict && numbered && attempt < MaxNameAttempts && File.Exists(path))

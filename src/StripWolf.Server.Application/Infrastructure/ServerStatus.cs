@@ -59,7 +59,8 @@ public sealed class ServerStatus(ServerPaths paths, IDatabaseMaintenance databas
             Trims: trimmer.Trims,
             LastTrimAt: trimmedAt?.UtcDateTime,
             WorkingSetAfterTrimBytes: trimmedAt is null ? null : trimmer.WorkingSetAfterTrim,
-            IdleTrimSeconds: (int)trimmer.Delay.TotalSeconds);
+            IdleTrimSeconds: (int)trimmer.Delay.TotalSeconds,
+            Container: ContainerMemoryReader.Read());
 
         var folders = GetFolderSizes(now);
         var databaseFile = database.FilePath ?? "";

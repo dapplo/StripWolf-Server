@@ -1178,6 +1178,7 @@ public sealed class ConversionService(
             if (pdfPages.ConvertedFile(book.Info) is { } cached)
             {
                 File.Copy(cached, temp);
+                comicFiles.ForgetCachedFile(cached);
             }
             else
             {
@@ -1188,6 +1189,8 @@ public sealed class ConversionService(
         finally
         {
             File.Delete(temp);
+            // a move to another volume copies the CBZ: the copy must not stay in the operating system's cache either
+            comicFiles.ForgetCachedFile(destination);
         }
 
         await conversions.RecordAsync(book.Info.Id, destination, stamp, new FileInfo(destination).Length, CancellationToken.None);

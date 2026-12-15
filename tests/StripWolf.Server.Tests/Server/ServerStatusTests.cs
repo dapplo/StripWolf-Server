@@ -40,6 +40,14 @@ public class ServerStatusTests
         Assert.True(memory["sqliteBytes"]!.GetValue<long>() > 0);
         Assert.True(memory["availableBytes"]!.GetValue<long>() > 0);
         Assert.True(memory["threads"]!.GetValue<int>() > 0);
+        if (OperatingSystem.IsLinux() && File.Exists("/proc/self/cgroup"))
+        {
+            // the test process's own control group (CI and this container both have one)
+            var container = memory["container"]!;
+            Assert.True(container["usageBytes"]!.GetValue<long>() > 0);
+            Assert.True(container["processBytes"]!.GetValue<long>() >= 0);
+            Assert.True(container["fileCacheBytes"]!.GetValue<long>() >= 0);
+        }
 
         var storage = status["storage"]!;
         var dataPath = Path.GetFullPath(server.DataPath);

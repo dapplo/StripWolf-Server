@@ -800,8 +800,18 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   hash and the cover), hashing, the barcode and OCR searches (unless a reader has the book open) and conversions (the source and
   the CBZ written, after it is flushed to disk). A reader's pages keep their cache. Measured on 1,020 test books: the container
   went from 5,058 MB to 149 MB during the first scan, with the scan as fast as before. Windows and macOS: nothing to do.
+  The same goes for every other file the server is done with: an imported file once copied, an uploaded, imported or synced
+  book once placed in the library (also when the move to another volume copied it), a converted CBZ moved into the write folder,
+  a whole-file download (`GET books/{id}/file` without `Range`, after the response) and a file sent to another server's sync.
+  A reader's book is dropped when its archive is closed (pushed out of the `OpenArchives` LRU or idle for `ArchiveIdleSeconds`).
+  The server's own files (the database and its WAL, thumbnails, rendered pages, converted CBZs) stay cached while it works and are
+  dropped by the idle trim and "Free memory now" (`IdleTrimmer.ForgetDataFiles`). On a NAS whose container has no memory limit,
+  the kernel never needs that memory back, so without this the container's figure only grows.
 - **Watching it**: the admin's Server page (`GET /api/stripwolf/v1/server`) shows the working set, the working set right after the
   last trim (the idle floor), the .NET heap, SQLite's memory and the sizes under `DataPath`; "Free memory now" runs the trim at once.
+  It also shows the container's figure as Docker and Synology count it, read from the control group (`ContainerMemoryReader`:
+  cgroup v1 `memory.usage_in_bytes` + `memory.stat`, v2 `memory.current` + `memory.stat`), split into the process's own memory
+  (`rss`/`anon`), the file cache (`cache`/`file`, active and inactive) and the rest (kernel), with the group's limit.
   That request is not counted as activity, so looking does not keep the server from trimming.
 - **Startup**: no configuration file watcher (settings are read once), no EventSource/EventPipe (`EventSourceSupport=false`:
   `dotnet-counters` and `dotnet-trace` cannot attach; OpenTelemetry does not need it), PDFium is loaded but initialized on first use.
