@@ -1,0 +1,39 @@
+@* Floating buttons at the bottom right of every page of the main layout: back and to the top once the page is scrolled down a
+   screen, to the bottom while more than a screen is left below (app.js installScrollButtons sets data-up / data-down). Back goes
+   back in the browser's history, so the page left is shown where the user was; it is there only when this tab has an earlier
+   page of the app. In an installed app (no browser toolbar) these are the only way back from far down a long page. *@
+@implements IAsyncDisposable
+@inject Interop Interop
+@inject NavHistory History
+@inject NavigationManager Nav
+<div class="scroll-fab" @ref="_el">
+    @if (History.CanGoBack)
+    {
+        <button type="button" class="fab-btn fab-back" aria-label="@Text.Back" title="@Text.Back" @onclick="@(() => Interop.CallAsync("goBack"))"><Icon Name="back" /></button>
+    }
+    <button type="button" class="fab-btn fab-up" aria-label="@Text.ScrollToTop" title="@Text.ScrollToTop" @onclick="@(() => Interop.CallAsync("scrollToTop"))"><Icon Name="arrow-up" /></button>
+    <button type="button" class="fab-btn fab-down" aria-label="@Text.ScrollToBottom" title="@Text.ScrollToBottom" @onclick="@(() => Interop.CallAsync("scrollToBottom"))"><Icon Name="arrow-down" /></button>
+</div>
+
+@code {
+    private ElementReference _el;
+    private IJSObjectReference? _buttons;
+
+    protected override void OnInitialized() => Nav.LocationChanged += OnLocationChanged;
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => InvokeAsync(StateHasChanged);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _buttons = await Interop.CallForObjectAsync("installScrollButtons", _el);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
+        await Interop.DisposeObjectAsync(_buttons);
+    }
+}

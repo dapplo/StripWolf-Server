@@ -24,13 +24,13 @@ else
         <a class="btn ghost @(_next is null ? "hidden" : "")" href="@(_next is null ? null : BookHref(_next))" aria-label="@Text.NextBook"><span class="nowrap">@Text.NextBook</span> <Icon Name="chevron-right" /></a>
     </nav>
     <div class="detail">
-        <div class="cover">
+        <div class="cover"><div class="cover-art">
             <CoverImg Src="@Live.Cover("books", _book.Id, _book.ThumbnailId)" alt="@Text.CoverOf(m.Title)" width="200" height="300" decoding="async" />
             @if (_book.ReadProgress is { Completed: false } rp && pages > 0)
             {
                 <progress max="@pages" value="@rp.Page" aria-label="@Text.ProgressText(rp.Page, pages)"></progress>
             }
-        </div>
+        </div></div>
         <div>
             <h1 tabindex="-1">@m.Title</h1>
             <div class="subtitle">#@m.Number · @Text.PagesCount(pages)@(_book.ReadProgress is { Completed: false } p ? " · " + Text.ProgressText(p.Page, pages) : _book.ReadProgress is { Completed: true } ? " · " + Text.Read : "")</div>

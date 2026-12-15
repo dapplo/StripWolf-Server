@@ -254,6 +254,8 @@
   <data name="Reader" xml:space="preserve"><value>Lezer</value></data>
   <data name="BackToSeries" xml:space="preserve"><value>Terug</value></data>
   <data name="Back" xml:space="preserve"><value>Terug</value></data>
+  <data name="ScrollToTop" xml:space="preserve"><value>Naar boven</value></data>
+  <data name="ScrollToBottom" xml:space="preserve"><value>Naar beneden</value></data>
   <data name="Settings" xml:space="preserve"><value>Instellingen</value></data>
   <data name="ReadingMode" xml:space="preserve"><value>Leesmodus</value></data>
   <data name="ModeSingle" xml:space="preserve"><value>Enkele pagina</value></data>

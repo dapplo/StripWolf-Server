@@ -158,10 +158,19 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   number and title, "Check again" reads the file once more, "Set aside" moves it to `.rejected`, and "Undo" (placed files,
   with a confirmation) puts the original back. It refreshes every 5 s.
 - Covers and thumbnails are always shown whole, never cropped: the server fits them into 300 × 300 keeping their shape (a page
-  is about 2:3), and every place that shows one (cards, detail pages, list rows, member lists, search suggestions, the reader's
-  thumbnail strip and end card) uses a box of a fixed 2:3 shape with `object-fit: contain` on a neutral background, so a
-  landscape spread or a square poster shows whole with a band and grids don't jump while images load. Cards align the image to
-  the bottom (next to the title). The e2e run checks this (`assertCoversWhole`).
+  is about 2:3). Cards keep a tile of a fixed 2:3 shape, so grids line up and don't jump while images load, but the cover inside
+  it (`.cover-art`) has the image's own shape and sits on the tile's bottom edge (next to the title): a Franco-Belgian album
+  (about 3:4) or a spread leaves empty space above it, never a dark band; a taller image is fitted into the tile (`100cqh`, the
+  tile is a size container). The book and series pages show the cover in its own shape with no tile. The series stack
+  (`CoverStack`) puts its tilted layers inside `.cover-art`, so they have the front cover's shape. List rows, member lists, search
+  suggestions and the reader keep their fixed boxes with `object-fit: contain`. The e2e run checks this (`assertCoversWhole`).
+- A book card shows the book's number before its title ("12 De mysterieuze mijn") unless the title already starts with it
+  (`Logic/BookNumber.cs`).
+- Scrolling: going back to a series page (browser back, or the book page's back arrow) puts the window where it was (`app.js`
+  remembers each page's scroll position when it is left, `NavHistory.CameBack` tells the page it was a return; the series page
+  then draws all its books first). Every page of the main layout has floating buttons at the bottom right (`ScrollButtons`):
+  back and to the top once scrolled down a screen, to the bottom while more than a screen is left (it follows a list that renders
+  more as it scrolls, for at most two seconds).
 - A missing cover (`thumbnail` answers 404, as Komga does for a book without pages, e.g. an unsupported PDF) is hidden by
   `js/theme.js` (`img.img-missing`), so the card shows its empty placeholder instead of a broken image
 

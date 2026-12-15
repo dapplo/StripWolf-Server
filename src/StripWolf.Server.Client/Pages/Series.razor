@@ -1,5 +1,6 @@
 @page "/series/{Id}"
 @inherits AppComponent
+@inject NavHistory History
 
 <PageTitle>@(_series?.Metadata.Title ?? Text.Series) · @Text.AppName</PageTitle>
 
@@ -15,7 +16,7 @@ else
 {
     var m = _series.Metadata;
     <div class="detail">
-        <CoverStack Depth="@CoverStack.DepthFor(_series.BooksCount)" Behind="@StackCovers()"><span class="cover"><CoverImg Src="@Live.Cover("series", _series.Id, _series.ThumbnailId)" alt="@Text.CoverOf(m.Title)" width="200" height="300" decoding="async" /></span></CoverStack>
+        <CoverStack Depth="@CoverStack.DepthFor(_series.BooksCount)" Behind="@StackCovers()"><CoverImg Src="@Live.Cover("series", _series.Id, _series.ThumbnailId)" alt="@Text.CoverOf(m.Title)" width="200" height="300" decoding="async" /></CoverStack>
         <div>
             <h1 tabindex="-1">@m.Title</h1>
             <div class="subtitle">
@@ -190,6 +191,8 @@ else
     private bool _listView;
     private bool _summaryOpen;
     private string? _loadedId;
+    /// <summary>The user came back to this series (back button or link): put the window back where it was once the books are drawn</summary>
+    private bool _restoreScroll;
     /// <summary>Books rendered so far: a long series is rendered in steps as it scrolls into view (<see cref="SeriesBooks"/>)</summary>
     private int _shown;
 
@@ -218,6 +221,15 @@ else
             _notFound = loaded is null;
             _books = list;
             _shown = SeriesBooks.Shown(list.Count, _shown);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_restoreScroll && _books is not null)
+        {
+            _restoreScroll = false;
+            await Interop.CallAsync("restoreScroll");
         }
     }
 
@@ -259,8 +271,15 @@ else
                 StateHasChanged();
             }
             var list = SeriesBooks.ToBooks(await books);
+            var first = _books is null;
             _books = list;
             _shown = SeriesBooks.Shown(list.Count, _shown);
+            if (first && History.CameBack)
+            {
+                // the place the user left may be far down: draw every book, so it exists again
+                _shown = list.Count;
+                _restoreScroll = true;
+            }
         });
         await LoadCollectionsAsync();
     }
