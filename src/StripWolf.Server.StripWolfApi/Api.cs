@@ -48,6 +48,7 @@ public static class Api
         SettingsEndpoints.Map(app);
         FileSystemEndpoints.Map(app);
         RemoteSyncEndpoints.Map(app);
+        ImportEndpoints.Map(app);
         SyncSourceEndpoints.Map(app);
         SseEndpoints.Map(app);
         return app;

@@ -625,6 +625,10 @@ public static class Text
     public const string WatchSettleSeconds = "Settle time (seconds)";
     public const string WatchSettleSecondsHint = "How long nothing may change in a folder before its changes are imported (2 to 3600).";
     public const string WatchSettleSecondsRange = "The settle time must be 2 to 3600 seconds.";
+    public const string ScanDiskReads = "Books read from disk at once";
+    public const string ScanDiskReadsHint = "How many books a scan reads from the disk at the same time (0 to 16). 0 uses the server setting, "
+        + "which reads as many as the scan analyzes. Spinning disks can be faster with fewer: try 2 or 1 for a two-disk mirror, and compare the MB/s while a scan runs.";
+    public const string ScanDiskReadsRange = "Books read from disk at once must be 0 to 16.";
     public const string ScanForceModifiedTime = "Series time from its newest file";
     public const string SeriesCover = "Series cover";
     public const string HashFiles = "Hash files";
@@ -1406,7 +1410,12 @@ public static class Text
           + $", {Count(run.BooksPresent, "book")} already here" + (run.BooksExcluded > 0 ? $", {Count(run.BooksExcluded, "book")} excluded" : "")
           + (run.BooksWaiting > 0 ? $", {Count(run.BooksWaiting, "book")} waiting for a decision" : "");
     public static string SyncRunProgress(SyncRunDto run) => run.State == SyncRunStates.Queued
-        ? "Waiting for another sync to end"
+        ? run.WaitingFor switch
+        {
+            SyncWaitReasons.LocalWork => "Waiting for this server's scans, hashing, conversions and ISBN searches to finish",
+            SyncWaitReasons.Paused => "Waiting: background work is paused",
+            _ => "Waiting for another sync to end",
+        }
         : run.BooksMissing == 0 && run.Current is null
             ? $"Comparing: {Count(run.BooksSeen, "book")} seen"
             : $"{run.BooksCopied.ToString(CultureInfo.InvariantCulture)} of {Count(run.BooksMissing, "book")} copied ({Bytes(run.BytesCopied)} of {Bytes(run.BytesMissing)})";
@@ -1566,4 +1575,95 @@ public static class Text
         "Ocr:DetectionSide" => "Memory grows with its square; small print may need more, a small NAS may want less.",
         _ => "",
     };
+
+    // import folders (docs/imports.md)
+    public const string Import = "Import";
+    public const string ImportTitle = "Import folders";
+    public const string ImportIntro = "Put new comics (a Humble Bundle download, a new album) into a library's import folder. The server checks each file, finds out which series it belongs to (ComicInfo.xml, file and folder name, the ISBN of its barcode and the online catalogues, when the library allows them) and places it into the library's write folder, under the series' naming. When it is not sure, the file waits here for you. The original stays in the import folder's hidden .imported folder for a while, so a placement can be undone.";
+    public const string ImportCheckNow = "Look now";
+    public const string ImportLooking = "Looking at the import folders.";
+    public const string ImportFolders = "Folders";
+    public const string ImportAddFolder = "Add an import folder";
+    public const string ImportNoFolders = "No library has an import folder yet.";
+    public const string ImportFolder = "Import folder";
+    public const string ImportFolderPlaceholder = "/import/comics";
+    public const string ImportFolderHint = "A folder outside every library and write folder; the server needs write access there (it moves the originals aside). Files go into the library's write folder.";
+    public const string ImportMode = "When the server is sure";
+    public const string ImportModeWhenSure = "Place the file right away";
+    public const string ImportModeAsk = "Ask me first";
+    public static string ImportModeName(string mode) => mode == ImportModes.Ask ? ImportModeAsk : ImportModeWhenSure;
+    public const string ImportFolderSaved = "Import folder saved.";
+    public const string ImportFolderRemoved = "Import folder removed. Its files stay where they are.";
+    public const string ImportRemoveFolder = "Remove this import folder? Its files stay where they are; the list and history are forgotten.";
+    public static string ImportOriginals(int count, long bytes, int days) => count == 0
+        ? $"No originals kept (kept {days.ToString(CultureInfo.InvariantCulture)} days)"
+        : $"{count.ToString(CultureInfo.InvariantCulture)} originals kept ({Bytes(bytes)}), each for {days.ToString(CultureInfo.InvariantCulture)} days";
+    public const string ImportDeleteOriginals = "Delete originals now";
+    public const string ImportDeleteOriginalsConfirm = "Delete the kept originals of placed files now? Placements can still be undone afterwards (the placed file goes back).";
+    public static string ImportOriginalsDeleted(int count) => count == 1 ? "1 original deleted." : $"{count.ToString(CultureInfo.InvariantCulture)} originals deleted.";
+    public const string ImportTabDecide = "Needs a decision";
+    public const string ImportTabWaiting = "Arriving";
+    public const string ImportTabPlaced = "Placed";
+    public const string ImportTabDiscarded = "Set aside";
+    public const string ImportNothing = "Nothing here.";
+    public static string ImportStateName(string state) => state switch
+    {
+        ImportStates.Waiting => "Arriving",
+        ImportStates.NeedsDecision => "Needs a decision",
+        ImportStates.Ready => "Ready to place",
+        ImportStates.Duplicate => "Already in the library",
+        ImportStates.Failed => "Cannot be read",
+        ImportStates.Placed => "Placed",
+        ImportStates.Discarded => "Set aside",
+        _ => state,
+    };
+    public static string ImportReasonText(string? reason) => reason switch
+    {
+        "NO_SERIES" => "No series name was found.",
+        "SEVERAL_SERIES" => "The names found point at more than one series.",
+        "ONE_SOURCE" => "A new series, but only one source names it.",
+        "NO_NUMBER" => "The book's number is unknown.",
+        "NUMBER_TAKEN" => "The series has a book with this number already.",
+        "NAME_TAKEN" => "The series folder has a file with this name already.",
+        "SAME_FILE" => "The library has this very file already.",
+        "SAME_ISBN" => "The library has a book with this ISBN already.",
+        "NO_FOLDER" => "The series' folder has a name the server cannot write next to.",
+        "NO_WRITE_FOLDER" => "The library has no write folder.",
+        "ASK_MODE" => "Waiting for your OK.",
+        "HELD" => "You undid its placement.",
+        "NOT_A_BOOK" => "Not a comic file the server can read.",
+        "UNREADABLE" => "The file cannot be read.",
+        "PLACE_FAILED" => "Placing it failed.",
+        null => "",
+        _ => reason,
+    };
+    public static string ImportSourceName(string source) => source switch
+    {
+        "COMICINFO" => "ComicInfo.xml",
+        "EPUB" => "EPUB",
+        "FILE_NAME" => "File name",
+        "FOLDER" => "Folder",
+        "BARCODE" => "Barcode",
+        "CATALOGUE" => "Catalogue",
+        _ => source,
+    };
+    public const string ImportGoesTo = "Goes to";
+    public const string ImportNewSeries = "new series";
+    public const string ImportAccept = "Place";
+    public const string ImportChoose = "Choose…";
+    public const string ImportDiscard = "Set aside";
+    public const string ImportCheckAgain = "Check again";
+    public const string ImportUndo = "Undo";
+    public const string ImportUndoConfirm = "Undo this placement? The book is removed from the library and the file goes back into the import folder, where it waits for you.";
+    public const string ImportPlaced = "Placed.";
+    public const string ImportDiscarded = "Set aside in the folder's .rejected folder.";
+    public const string ImportUndone = "Placement undone; the file is back in the import folder.";
+    public const string ImportSeriesSearch = "Existing series";
+    public const string ImportSeriesSearchPlaceholder = "Type to search the library's series";
+    public const string ImportOrNewSeries = "or a new series";
+    public const string ImportNumber = "Number";
+    public const string ImportBookTitle = "Title";
+    public const string ImportShowBook = "Show the book";
+    public const string ImportDuplicateOf = "Show the copy in the library";
+    public static string ImportPlacedAt(string path) => $"Placed as {path}";
 }

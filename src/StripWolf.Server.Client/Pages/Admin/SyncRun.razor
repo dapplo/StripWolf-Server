@@ -19,6 +19,7 @@
             @Text.DateAndTime(run.StartedDate ?? run.QueuedDate) · @Text.Duration(run.Seconds) · @(run.Trigger == SyncTriggers.Scheduled ? Text.SyncTriggerScheduled : Text.SyncTriggerManual)
         </p>
         @if (run.Error is { } error) { <p class="notice warn" role="status">@error</p> }
+        @if (run.State == SyncRunStates.Queued) { <p class="notice" role="status" data-testid="sync-run-waiting">@Text.SyncRunProgress(run)</p> }
         @if (run.SeriesWaiting > 0) { <p class="notice" role="status"><a href="@($"admin/sync/{run.RemoteId}#review")">@Text.SyncWaiting(run.SeriesWaiting)</a></p> }
         @if (run.NewLibraries is { Count: > 0 } newLibraries) { <p class="notice" role="status">@Text.SyncNewOnRemote(newLibraries)</p> }
         <dl class="sync-counts" data-testid="sync-run-counts">

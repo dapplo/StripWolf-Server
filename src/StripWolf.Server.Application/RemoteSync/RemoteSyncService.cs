@@ -10,7 +10,9 @@ namespace StripWolf.Server.Application.RemoteSync;
 /// remote), places each remaining series (a remembered placement, the local series of that name in the mapped library, or a new
 /// series there; unclear ones wait for an admin's decision), then downloads the books one at a time into the write folders, at most
 /// at the download speed limit, checks each file like an upload and adds it to the catalogue. One run at a time for the whole
-/// server; remotes with a schedule run by themselves. Every run leaves a report.
+/// server; remotes with a schedule run by themselves. A run starts only once this server's own scans, analysis, file hashing,
+/// conversions and barcode and OCR searches are done and the background work is not paused, so it never downloads what a running scan is about to find. Every
+/// run leaves a report.
 /// </summary>
 public sealed class RemoteSyncService(
     IRemoteSyncRepository repository,
@@ -18,6 +20,8 @@ public sealed class RemoteSyncService(
     RemoteKeySealer sealer,
     ILibraryRepository libraries,
     UploadService uploads,
+    TaskQueue tasks,
+    BackgroundPause pause,
     SyncBandwidth bandwidth,
     ServerPaths paths,
     DiskSpace disk,
@@ -33,6 +37,9 @@ public sealed class RemoteSyncService(
 
     /// <summary>Prefix of the temp files of downloads in <c>DataPath/uploads</c></summary>
     public const string TempPrefix = "sync-";
+
+    /// <summary>How often a queued run looks again whether the local scans and file work are done</summary>
+    public static readonly TimeSpan LocalWorkPoll = TimeSpan.FromSeconds(5);
 
     private const int MaxNameLength = 100;
     private const int MaxLabelLength = 100;
@@ -559,6 +566,22 @@ public sealed class RemoteSyncService(
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, live.Cancel.Token);
         var cancellationToken = linked.Token;
+        try
+        {
+            await WaitForLocalWorkAsync(live, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            live.Update(run => run with
+            {
+                State = SyncRunStates.Cancelled,
+                EndedDate = clock.GetUtcNow().UtcDateTime,
+                Error = stoppingToken.IsCancellationRequested ? "The server stopped before the run started" : "Cancelled",
+                WaitingFor = null,
+            });
+            await repository.UpdateRunAsync(live.Run, CancellationToken.None);
+            return;
+        }
         live.Update(run => run with { State = SyncRunStates.Running, StartedDate = clock.GetUtcNow().UtcDateTime });
         string? error = null;
         var fatal = false;
@@ -692,6 +715,32 @@ public sealed class RemoteSyncService(
             var done = live.Run;
             logger.LogInformation("Sync run {Run} of {Remote} ended {State}: {Seen} books seen, {Missing} missing, {Copied} copied ({Bytes} bytes), {Failed} failed",
                 done.Id, done.RemoteName, done.State, done.BooksSeen, done.BooksMissing, done.BooksCopied, done.BytesCopied, done.BooksFailed);
+        }
+    }
+
+    /// <summary>
+    /// Waits while this server scans, analyses, hashes, converts or searches pages for ISBNs (barcodes, OCR), or the background work is
+    /// paused: a run during that work would miss the books a scan has not found, hashed or read the ISBN of yet and download them
+    /// again (the ISBN catalogue lookup is not waited for: it finds no ISBNs)
+    /// </summary>
+    private async Task WaitForLocalWorkAsync(LiveRun live, CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            var reason = pause.IsPaused ? SyncWaitReasons.Paused : tasks.HasFileWork ? SyncWaitReasons.LocalWork : null;
+            if (live.Run.WaitingFor != reason)
+            {
+                if (reason is not null)
+                {
+                    logger.LogInformation("Sync run {Run} of {Remote} waits: {Reason}", live.Id, live.Run.RemoteName, reason);
+                }
+                live.Update(run => run with { WaitingFor = reason });
+            }
+            if (reason is null)
+            {
+                return;
+            }
+            await Task.Delay(LocalWorkPoll, clock, cancellationToken);
         }
     }
 

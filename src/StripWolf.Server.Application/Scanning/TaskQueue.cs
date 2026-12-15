@@ -188,6 +188,25 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
     }
 
     /// <summary>
+    /// A task that changes what the catalogue knows about the files is queued or running: a scan, analysis, file hashing, conversion,
+    /// metadata refresh, or a barcode or OCR search for ISBNs. A remote sync waits for these, so it compares with a catalogue that has
+    /// every file, its hash and its ISBN. The ISBN catalogue lookup is not counted: it finds no ISBNs, only data for known ones, and
+    /// waits for a catalogue's quota to come back
+    /// </summary>
+    public bool HasFileWork
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _normal.Count + _low.Count > 0 || _lowest.Any(FindsFileFacts) || _runningTasks.Any(FindsFileFacts);
+            }
+        }
+    }
+
+    private static bool FindsFileFacts(ServerTask task) => task is not LookupIsbnTask;
+
+    /// <summary>
     /// For the barcode and OCR searches: <see cref="HasWaitingAbove"/>, or a lowest task of a smaller
     /// <see cref="ServerTask.LowestOrder"/> than <paramref name="running"/> waits: an ISBN lookup (so the ISBNs found are looked up
     /// without waiting for the whole search), and for the OCR also a barcode search (of any library)

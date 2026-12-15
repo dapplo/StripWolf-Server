@@ -103,7 +103,9 @@ the administration pages; see [features.md](features.md).
 
 Everything the server stores is in **one data folder**: the SQLite database `stripwolf.db`, `thumbnails/`, `cache/` (rendered PDF
 pages, CBZ conversions), `uploads/` (uploads in progress) and `secret.key` (signs sessions and API keys). Your comic folders are
-only read, unless you make a library writable.
+only read, unless you make a library writable. An import folder (`docs/imports.md`) is a folder of your own, outside your
+libraries and the data folder; in Docker mount it read-write, for example `-v /volume1/comics-import:/import`, and pick
+`/import` (or a subfolder per library) on the Import page.
 
 | | |
 |---|---|

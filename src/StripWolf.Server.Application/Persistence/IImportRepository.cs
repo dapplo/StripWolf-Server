@@ -1,0 +1,57 @@
+namespace StripWolf.Server.Application.Persistence;
+
+/// <summary>Port: see the adapter <c>ImportRepository</c> (docs/imports.md)</summary>
+public interface IImportRepository
+{
+    Task<List<ImportFolder>> ListFoldersAsync(CancellationToken cancellationToken = default);
+
+    Task<ImportFolder?> GetFolderAsync(string libraryId, CancellationToken cancellationToken = default);
+
+    /// <summary>Adds or changes the import folder of a library</summary>
+    Task<ImportFolder> SaveFolderAsync(string libraryId, string path, string mode, CancellationToken cancellationToken = default);
+
+    /// <summary>Removes the import folder of a library; its items and journal go with it (the files stay where they are)</summary>
+    Task<bool> DeleteFolderAsync(string libraryId, CancellationToken cancellationToken = default);
+
+    /// <summary>Counts of each folder's items by state, and its originals kept</summary>
+    Task<Dictionary<string, ImportCounts>> CountsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The items of a library (every library when null), of the given states (all when empty), newest change first</summary>
+    Task<List<ImportItem>> ListItemsAsync(string? libraryId, IReadOnlyCollection<string> states, int limit, CancellationToken cancellationToken = default);
+
+    Task<ImportItem?> GetItemAsync(long id, CancellationToken cancellationToken = default);
+
+    /// <summary>The item of a file still in the import folder (an open state), by its relative path</summary>
+    Task<Dictionary<string, ImportItem>> OpenItemsAsync(string libraryId, CancellationToken cancellationToken = default);
+
+    /// <summary>Stores a new item (its id and dates are set here)</summary>
+    Task<ImportItem> AddItemAsync(ImportItem item, CancellationToken cancellationToken = default);
+
+    /// <summary>Saves an item's state, plan and paths (its last change date is set here)</summary>
+    Task<ImportItem> UpdateItemAsync(ImportItem item, CancellationToken cancellationToken = default);
+
+    Task DeleteItemsAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken = default);
+
+    /// <summary>Placed items whose original is still kept in <c>.imported</c>, placed before <paramref name="before"/> (all when null)</summary>
+    Task<List<ImportItem>> KeptOriginalsAsync(string? libraryId, DateTime? before, CancellationToken cancellationToken = default);
+
+    /// <summary>Records a file operation of an item</summary>
+    Task AddOperationAsync(long itemId, string kind, string source, string? destination, string? hash, CancellationToken cancellationToken = default);
+
+    Task<List<ImportOperation>> OperationsAsync(long itemId, CancellationToken cancellationToken = default);
+
+    /// <summary>Marks the operations of an item as undone</summary>
+    Task UndoOperationsAsync(long itemId, CancellationToken cancellationToken = default);
+
+    /// <summary>The series of a library a file may join (not one-shots, not deleted), with their urls</summary>
+    Task<List<(ImportSeriesCandidate Candidate, string Url)>> SeriesAsync(string libraryId, CancellationToken cancellationToken = default);
+
+    /// <summary>The numbers of a series' books (from ComicInfo or edits, else from the file names), not normalized</summary>
+    Task<List<string>> NumbersAsync(string seriesId, CancellationToken cancellationToken = default);
+
+    /// <summary>A book of the library (not deleted) with this file hash, else with this ISBN; null when none</summary>
+    Task<(string BookId, string Reason)?> FindDuplicateAsync(string libraryId, string hash, string? isbn, CancellationToken cancellationToken = default);
+
+    /// <summary>Deletes placed items whose original is gone, changed before <paramref name="before"/></summary>
+    Task<int> PruneAsync(DateTime before, CancellationToken cancellationToken = default);
+}

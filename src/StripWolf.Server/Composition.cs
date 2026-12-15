@@ -74,6 +74,7 @@ public static class Composition
         services.AddSingleton<IChangeFeedRepository, ChangeFeedRepository>();
         services.AddSingleton<IRemoteSyncRepository, RemoteSyncRepository>();
         services.AddSingleton<ISyncSourceRepository, SyncSourceRepository>();
+        services.AddSingleton<IImportRepository, ImportRepository>();
 
         // Core
         // What the server is doing (requests, background work) and the low-priority threads background work computes on
@@ -160,6 +161,9 @@ public static class Composition
         services.AddSingleton<RemoteKeySealer>();
         services.AddSingleton<RemoteSyncService>();
         services.AddHostedService(provider => provider.GetRequiredService<RemoteSyncService>());
+        // Import folders (docs/imports.md): walked every 15 seconds, one file at a time
+        services.AddSingleton<ImportService>();
+        services.AddHostedService(provider => provider.GetRequiredService<ImportService>());
         services.AddHostedService<Scheduler>();
         services.AddSingleton<IdleTrimmer>();
         services.AddHostedService(provider => provider.GetRequiredService<IdleTrimmer>());
