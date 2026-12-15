@@ -20,6 +20,8 @@
                 <span id="u-replace-hint" class="hint">@Text.RoleBookReplaceHint</span>
                 <label class="check"><input type="checkbox" @bind="_serverSync" aria-describedby="u-sync-hint" data-testid="role-server-sync" /> @Text.RoleServerSync</label>
                 <span id="u-sync-hint" class="hint">@Text.RoleServerSyncHint</span>
+                <label class="check"><input type="checkbox" @bind="_panelEdit" aria-describedby="u-panels-hint" data-testid="role-panel-edit" /> @Text.RolePanelEdit</label>
+                <span id="u-panels-hint" class="hint">@Text.RolePanelEditHint</span>
             </fieldset>
             <fieldset>
                 <legend>@Text.LibraryAccess</legend>
@@ -65,7 +67,7 @@
     [Parameter] public EventCallback OnSaved { get; set; }
 
     private string _email = "", _password = "";
-    private bool _admin, _download, _streaming = true, _upload, _replace, _serverSync, _all = true, _busy;
+    private bool _admin, _download, _streaming = true, _upload, _replace, _serverSync, _panelEdit, _all = true, _busy;
     private HashSet<string> _libraries = [];
     private string? _error;
     private List<StripWolf.Server.Contracts.StripWolf.ShelfDto>? _shelves;
@@ -89,6 +91,7 @@
         _upload = u.Roles.Contains(UserRoles.Upload);
         _replace = u.Roles.Contains(UserRoles.BookReplace);
         _serverSync = u.Roles.Contains(UserRoles.ServerSync);
+        _panelEdit = u.Roles.Contains(UserRoles.PanelEdit);
         _all = u.SharedAllLibraries;
         _libraries = [.. u.SharedLibrariesIds];
     }
@@ -118,6 +121,7 @@
         if (_upload) roles.Add(UserRoles.Upload);
         if (_replace) roles.Add(UserRoles.BookReplace);
         if (_serverSync) roles.Add(UserRoles.ServerSync);
+        if (_panelEdit) roles.Add(UserRoles.PanelEdit);
         return roles;
     }
 

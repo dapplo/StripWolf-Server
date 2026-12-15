@@ -473,6 +473,9 @@ The **reader**:
 - **Panel by panel** for comics with panels (the frames of an ACBF document, `docs/panels.md`): the panels button in the top bar
   or key P zooms to one panel at a time and darkens the rest; turning goes to the next panel, then to the next page. Single page
   mode only. The book search finds such comics ("With panels").
+- **Panel editor** ("Edit panels" on the book page, for admins and users with "Edit panels"): draw the panels of each page,
+  put them into reading order and mark the page checked, with the keys of StripWolf's PanelBench label editor. Saved as you go;
+  only checked pages are read panel by panel. See `docs/panels.md`.
 - **Thumbnail strip** under the page slider, with labels for special pages (cover, ad, letters, back cover, …); it can be hidden.
 - **Pan and zoom** in single and double page mode: pinch, double tap (or double click) where to zoom in, Ctrl+wheel or a
   touchpad pinch, and + / − on the keyboard; up to 500 %. A zoomed page moves with a finger, by dragging with the mouse, with the
@@ -583,6 +586,7 @@ set `StripWolf__AdminEmail` and `StripWolf__AdminPassword` to create it at start
 | Upload comics (`UPLOAD`) | Upload books into writable libraries; delete one's own uploads |
 | Replace books (`BOOK_REPLACE`) | With "Upload comics": replace a book with another file (the original is hidden, not changed) |
 | Sync to other servers (`SERVER_SYNC`) | Another StripWolf Server may copy books from the libraries shared for syncing with this user's API key |
+| Edit panels (`PANEL_EDIT`) | Draw and correct the panels of pages in the panel editor |
 
 The first admin gets every right. A new user gets none of them by default. As in Komga, "Administrator" does not include
 "Download files" or "Page streaming": an admin who should read or download needs those too. Komga's `KOBO_SYNC` and `KOREADER_SYNC` roles can be

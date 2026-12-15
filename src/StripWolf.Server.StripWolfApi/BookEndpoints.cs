@@ -99,6 +99,19 @@ public static class BookEndpoints
             return list is null ? ApiErrorResult.NotFound() : TypedResults.Ok(list.ToDto(id));
         });
 
+        group.MapPut("/{id}/panels/{number:int}", async Task<IResult> (string id, int number, HttpContext context, StripWolf.Server.Application.Panels.PanelService panels) =>
+        {
+            // the panel editor saves one page (docs/panels.md); 404 for a book the user cannot see or a page it does not have
+            var body = await Http.ReadJsonAsync<PagePanelsUpdateDto>(context);
+            var (clean, error) = StripWolf.Server.Domain.Panels.PanelEdits.Clean(body.Panels?.Select(panel => panel?.ToDomain()!).ToList());
+            if (error is not null)
+            {
+                throw ServiceException.BadRequest(error);
+            }
+            var saved = await panels.SavePageAsync(id, number, body.Reviewed, clean!, context.CurrentUser().Access, context.RequestAborted);
+            return saved is null ? ApiErrorResult.NotFound() : TypedResults.Ok(saved.ToDto());
+        }).RequireAuthorization(Policies.PanelEdit);
+
         group.MapGet("/{id}/pages/{number}", async (string id, string number, HttpContext context, PageService pages) =>
         {
             var user = context.CurrentUser();

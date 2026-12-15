@@ -5,7 +5,10 @@ namespace StripWolf.Server.Application.Persistence;
 /// <summary>Port: see the adapter <c>PanelRepository</c> (the panels of book pages, docs/panels.md)</summary>
 public interface IPanelRepository
 {
-    /// <summary>The pages of a book that have panels, by page number (no access check: the caller checked the book)</summary>
+    /// <summary>
+    /// The pages of a book that have panels or that a person reviewed as having none, by page number (no access check: the caller
+    /// checked the book)
+    /// </summary>
     Task<IReadOnlyList<PagePanels>> GetBookPanelsAsync(string bookId, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -13,6 +16,12 @@ public interface IPanelRepository
     /// reads their ACBF panels or marks them as read
     /// </summary>
     Task<List<string>> ListBooksWithoutPanelsAsync(string libraryId, int limit, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// A person's panels for one page (source EDITED, replacing what the page had); no panels and not reviewed removes the page's
+    /// panels. Null when the book has no such page.
+    /// </summary>
+    Task<PagePanels?> SaveEditedPanelsAsync(string bookId, int number, bool reviewed, IReadOnlyList<Panel> panels, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Stores the ACBF panels read from a book's file by page number (pages with a person's panels keep theirs) and marks its panels as

@@ -1753,4 +1753,32 @@
   <data name="ShowFileLocations" xml:space="preserve"><value>Zeigen, wo Serien und Bücher gespeichert sind</value></data>
   <data name="ShowFileLocationsHint" xml:space="preserve"><value>Zeigt den Ordner einer Serie und die Datei eines Buchs auf dem Server. Wird in diesem Browser für dein Konto gespeichert.</value></data>
   <data name="Folder" xml:space="preserve"><value>Ordner</value></data>
+  <data name="EditPanels" xml:space="preserve"><value>Panels bearbeiten</value></data>
+  <data name="PanelPagesReviewed_2" xml:space="preserve"><value>{0} von {1} Seiten geprüft</value></data>
+  <data name="NextUnreviewed" xml:space="preserve"><value>Nächste ungeprüfte</value></data>
+  <data name="PanelWholePage" xml:space="preserve"><value>Ganze Seite</value></data>
+  <data name="PanelSortRows" xml:space="preserve"><value>In Reihen sortieren</value></data>
+  <data name="PanelCopyPrevious" xml:space="preserve"><value>Vorherige Seite kopieren</value></data>
+  <data name="PanelClear" xml:space="preserve"><value>Leeren</value></data>
+  <data name="PanelUndo" xml:space="preserve"><value>Rückgängig</value></data>
+  <data name="PanelReviewed" xml:space="preserve"><value>Geprüft</value></data>
+  <data name="PanelReviewedHint" xml:space="preserve"><value>Die Panels dieser Seite stimmen (auch eine Seite ohne Panels kann geprüft sein). Nur geprüfte Seiten werden beim Lesen Panel für Panel verwendet.</value></data>
+  <data name="PanelDone" xml:space="preserve"><value>Geprüft, nächste Seite</value></data>
+  <data name="PanelCount_1" xml:space="preserve"><value>{0} Panels</value></data>
+  <data name="PanelSource_NONE" xml:space="preserve"><value>nichts gespeichert</value></data>
+  <data name="PanelSource_ACBF" xml:space="preserve"><value>aus dem ACBF des Comics</value></data>
+  <data name="PanelSource_EDITED" xml:space="preserve"><value>bearbeitet</value></data>
+  <data name="PanelSource_DETECTED" xml:space="preserve"><value>erkannt</value></data>
+  <data name="PanelUnchecked" xml:space="preserve"><value>nicht geprüft</value></data>
+  <data name="PanelKeyDraw" xml:space="preserve"><value>Ziehen</value></data>
+  <data name="PanelKeyDrawHint" xml:space="preserve"><value>auf freier Fläche zeichnet ein Panel; ein Panel ziehen verschiebt es, eine Ecke ändert die Größe</value></data>
+  <data name="PanelKeyDelete" xml:space="preserve"><value>Ausgewähltes Panel löschen</value></data>
+  <data name="PanelKeyOrder" xml:space="preserve"><value>Ausgewähltes Panel in der Lesereihenfolge nach vorn oder hinten</value></data>
+  <data name="PanelEditNotAllowed" xml:space="preserve"><value>Zum Bearbeiten von Panels braucht es das Recht „Panels bearbeiten“ und das Recht, Seiten zu lesen.</value></data>
+  <data name="PanelAllReviewed" xml:space="preserve"><value>Alle Seiten sind geprüft.</value></data>
+  <data name="PanelUnsaved" xml:space="preserve"><value>Noch nicht gespeichert</value></data>
+  <data name="PanelSaving" xml:space="preserve"><value>Wird gespeichert…</value></data>
+  <data name="PanelNotSaved_1" xml:space="preserve"><value>Nicht gespeichert: {0}</value></data>
+  <data name="RolePanelEdit" xml:space="preserve"><value>Panels bearbeiten</value></data>
+  <data name="RolePanelEditHint" xml:space="preserve"><value>Darf im Panel-Editor die Panels von Seiten zeichnen und korrigieren, in den Büchern, die dieser Benutzer sieht.</value></data>
 </root>

@@ -1,7 +1,7 @@
 namespace StripWolf.Server.KomgaApi.Endpoints;
 
 /// <summary>
-/// The user roles as Komga knows them. The StripWolf roles (<c>UPLOAD</c>, <c>BOOK_REPLACE</c>) are neither shown to Komga clients nor
+/// The user roles as Komga knows them. The StripWolf roles (<c>UPLOAD</c>, <c>BOOK_REPLACE</c>, <c>SERVER_SYNC</c>, <c>PANEL_EDIT</c>) are neither shown to Komga clients nor
 /// set or removed by them.
 /// </summary>
 public static class KomgaRoles

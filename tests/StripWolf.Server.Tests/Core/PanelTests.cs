@@ -87,3 +87,34 @@ public class PanelTests
         Assert.Equal(0, PanelSources.Rank("SOMETHING"));
     }
 }
+
+public class PanelEditTests
+{
+    [Fact]
+    public void Edited_panels_are_clamped_and_kept_in_order()
+    {
+        var (panels, error) = PanelEdits.Clean(
+        [
+            new Panel(0.5, 0, 0.6, 0.5),
+            new Panel(-0.005, 0.5, 1, 0.5, [new(0, 0.5), new(1.005, 0.6), new(1, 1)]),
+            new Panel(0, 0, 0.5, 0.5, [new(0, 0), new(1, 1)]),
+        ]);
+        Assert.Null(error);
+        Assert.Equal(new Panel(0.5, 0, 0.5, 0.5), panels![0]);
+        Assert.Equal(0, panels[1].X);
+        Assert.Equal(new PanelPoint(1, 0.6), panels[1].Polygon![1]);
+        Assert.Null(panels[2].Polygon);
+        Assert.Empty(PanelEdits.Clean(null).Panels!);
+    }
+
+    [Fact]
+    public void Broken_panels_are_refused()
+    {
+        Assert.NotNull(PanelEdits.Clean([new Panel(0, 0, 0.005, 0.5)]).Error);
+        Assert.NotNull(PanelEdits.Clean([new Panel(double.NaN, 0, 0.5, 0.5)]).Error);
+        Assert.NotNull(PanelEdits.Clean([new Panel(0, 1.2, 0.5, 0.5)]).Error);
+        Assert.NotNull(PanelEdits.Clean([null!]).Error);
+        Assert.NotNull(PanelEdits.Clean([.. Enumerable.Range(0, 201).Select(_ => new Panel(0, 0, 1, 1))]).Error);
+        Assert.NotNull(PanelEdits.Clean([new Panel(0, 0, 1, 1, [.. Enumerable.Range(0, 65).Select(_ => new PanelPoint(0, 0))])]).Error);
+    }
+}

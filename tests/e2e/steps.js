@@ -2552,6 +2552,62 @@ step('reader-panels', async (state) => {
   await waitFor(async () => !(await zoomState(page)).zoomed, 'the whole page again');
 });
 
+step('panel-editor', async (state) => {
+  const page = state.page;
+  // the panel editor on the book of reader-panels: page 2 has no panels, page 3 one slanted ACBF frame
+  const library = (await api(page, 'GET', '/api/stripwolf/v1/libraries')).json.find((l) => l.name === 'Panels').id;
+  const book = (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${library}&unpaged=true`)).json.content[0];
+  await page.goto(`/book/${book.id}`);
+  await page.getByTestId('edit-panels').click();
+  await page.waitForURL(`**/book/${book.id}/panels`);
+  await page.locator('[data-keys="on"]').waitFor();
+  const shown = () => page.evaluate(() => ({
+    panels: document.querySelectorAll('.pe-svg .pe-panel').length,
+    polygons: document.querySelectorAll('.pe-svg polygon.pe-panel').length,
+    page: document.querySelector('[data-testid="pe-page"]')?.textContent?.trim(),
+    status: document.querySelector('[data-testid="pe-status"]')?.textContent?.trim(),
+  }));
+  await waitFor(async () => (await shown()).panels === 2, 'the two ACBF panels of page 1');
+  await page.keyboard.press('n');
+  await waitFor(async () => { const s = await shown(); return s.page === 'Page 2 of 3' && s.panels === 0; }, 'page 2 without panels');
+  await waitFor(() => imagesLoaded(page, '.pe-img'), 'page 2 image');
+  // draw two panels: the top and the bottom half
+  const box = await page.locator('.pe-img').boundingBox();
+  const drag = async (x1, y1, x2, y2) => {
+    await page.mouse.move(box.x + box.width * x1, box.y + box.height * y1);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * x2, box.y + box.height * y2, { steps: 5 });
+    await page.mouse.up();
+  };
+  await drag(0.05, 0.55, 0.95, 0.95);
+  await drag(0.05, 0.05, 0.95, 0.45);
+  await waitFor(async () => (await shown()).panels === 2, 'two panels drawn');
+  // O sorts them into reading order: the top one first
+  await page.keyboard.press('o');
+  await waitFor(async () => {
+    const p = (await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}/panels`)).json.pages.find((x) => x.number === 2);
+    return p && p.source === 'EDITED' && !p.reviewed && p.panels.length === 2 && p.panels[0].y < 0.1;
+  }, 'saved in reading order, not checked yet', 10000);
+  await shot(page, 'panel-editor');
+  // Enter: checked and the next page
+  await page.keyboard.press('Enter');
+  await waitFor(async () => { const s = await shown(); return s.page === 'Page 3 of 3' && s.polygons === 1; }, 'page 3 with its slanted ACBF panel');
+  const page2 = (await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}/panels`)).json.pages.find((x) => x.number === 2);
+  assert.equal(page2.reviewed, true);
+  // S makes it one whole-page panel, Ctrl+Z brings the outline back
+  await page.keyboard.press('s');
+  await waitFor(async () => { const s = await shown(); return s.panels === 1 && s.polygons === 0; }, 'one whole-page panel');
+  await page.keyboard.press('Control+z');
+  await waitFor(async () => (await shown()).polygons === 1, 'undo');
+  await waitFor(async () => /^Saved/.test((await shown()).status ?? ''), 'saved after the undo', 10000);
+  // the reader reads the drawn panels of page 2
+  await page.goto(`/book/${book.id}/read?page=2`);
+  await page.getByTestId('panel-view').click();
+  await waitFor(async () => (await readerState(page)).label?.startsWith('2 / 3'), 'reader on page 2');
+  await waitFor(async () => (await page.getByTestId('panel-no').textContent()).trim() === '· 1/2', 'the first drawn panel');
+  await page.getByTestId('panel-view').click();
+});
+
 step('backups', async (state) => {
   const page = state.page;
   // a backup by hand: it appears with what it holds

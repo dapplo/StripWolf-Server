@@ -33,7 +33,9 @@ server again, counted with the DevTools protocol), "Check again" on the ignored 
 `/tmp/e2e-lib/repair`, repaired in place with the same size and modification time: a scan leaves it unreadable; "Check again" while the background work is paused shows "Queued" with the pause as the reason and keeps the button disabled, after resuming "Checked again …: still failing"; after the repair "Check again"
 reads it, the row goes and a note says it can be read now), panel by panel (a CBZ with an ACBF document in the library
 `/tmp/e2e-lib/panels`: its panels from `GET books/{id}/panels` and the `panels` search, key P zooming to each panel with the
-rest dimmed, a page without panels shown whole, back to the last panel of the previous page, a click zone, the button turning it off), with
+rest dimmed, a page without panels shown whole, back to the last panel of the previous page, a click zone, the button turning it off), the panel editor (opened from the book page, two panels drawn with the mouse on a page without
+panels, O sorting them, the page saved as EDITED and Enter checking it, S and Ctrl+Z on the slanted ACBF panel, the drawn panels read
+panel by panel), with
 screenshots at 1280x800 and 390x844.
 
 Every step fails on a console error, a CSP violation, a failed request or an HTTP error that the step did not provoke on

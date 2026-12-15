@@ -75,4 +75,5 @@ public sealed class Prefs(Interop interop)
 /// <summary>Source-generated JSON for the client's own local data</summary>
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true)]
 [JsonSerializable(typeof(ReaderSettings))]
+[JsonSerializable(typeof(List<StripWolf.Server.Contracts.StripWolf.PanelDto>))]
 internal sealed partial class ClientJsonContext : JsonSerializerContext;

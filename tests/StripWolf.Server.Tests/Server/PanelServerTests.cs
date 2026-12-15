@@ -134,4 +134,97 @@ public class PanelServerTests
             Assert.Equal(0L, unread);
         }
     }
+
+    private static Task<HttpResponseMessage> PutAsync(HttpClient client, string bookId, int number, object body) =>
+        client.PutAsJsonAsync($"/api/stripwolf/v1/books/{bookId}/panels/{number}", body, Ct);
+
+    [Fact]
+    public async Task A_person_with_the_right_saves_the_panels_of_a_page()
+    {
+        var (server, admin, books) = await StartAsync();
+        using (server)
+        using (admin)
+        {
+            var framed = books["Framed"];
+            using var reader = server.WithApiKey(await DocumentTests.UserAsync(server, admin, "reader@example.com", ["PAGE_STREAMING"], null));
+            using var editor = server.WithApiKey(await DocumentTests.UserAsync(server, admin, "editor@example.com", ["PAGE_STREAMING", "PANEL_EDIT"], null));
+            using var elsewhere = server.WithApiKey(await DocumentTests.UserAsync(server, admin, "other@example.com", ["PANEL_EDIT"], ["nope"]));
+            var body = new
+            {
+                reviewed = false,
+                panels = new object[]
+                {
+                    new { x = 0.5, y = 0, width = 0.5, height = 0.5 },
+                    new { x = -0.005, y = 0.5, width = 1.005, height = 0.5, points = new[] { new { x = 0.0, y = 0.5 }, new { x = 1.0, y = 0.6 }, new { x = 1.0, y = 1.0 }, new { x = 0.0, y = 1.0 } } },
+                },
+            };
+
+            // the right is needed, and the book must be visible to the user
+            using (var forbidden = await PutAsync(reader, framed, 3, body))
+            {
+                Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+            }
+            using (var hidden = await PutAsync(elsewhere, framed, 3, body))
+            {
+                Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
+            }
+            using (var noPage = await PutAsync(editor, framed, 4, body))
+            {
+                Assert.Equal(HttpStatusCode.NotFound, noPage.StatusCode);
+            }
+
+            // saved as EDITED, clamped to the page, in the order sent; not checked yet (the reader leaves such pages whole)
+            using (var saved = await PutAsync(editor, framed, 3, body))
+            {
+                Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+                var page = await TestServer.JsonAsync(saved);
+                Assert.Equal("EDITED", page["source"]!.GetValue<string>());
+                Assert.False(page["reviewed"]!.GetValue<bool>());
+                Assert.Equal(0, page["panels"]![1]!["x"]!.GetValue<double>());
+                Assert.Equal(1, page["panels"]![1]!["width"]!.GetValue<double>());
+                Assert.Equal(4, page["panels"]![1]!["points"]!.AsArray().Count);
+            }
+            var pages = await PagesAsync(reader, framed);
+            Assert.Equal([(2, true), (3, false)], pages.Select(p => (p!["number"]!.GetValue<int>(), p["reviewed"]!.GetValue<bool>())));
+            Assert.Contains("Framed", await SearchAsync(admin, "REVIEWED"));
+
+            // checked: listed; an edit of the ACBF page replaces its panels; a checked page without panels is listed with none
+            (await PutAsync(editor, framed, 3, new { reviewed = true, panels = body.panels })).EnsureSuccessStatusCode();
+            (await PutAsync(editor, framed, 2, new { reviewed = true, panels = new[] { new { x = 0, y = 0, width = 1, height = 1 } } })).EnsureSuccessStatusCode();
+            (await PutAsync(admin, framed, 1, new { reviewed = true, panels = Array.Empty<object>() })).EnsureSuccessStatusCode();
+            pages = await PagesAsync(reader, framed);
+            Assert.Equal([(1, "EDITED", 0), (2, "EDITED", 1), (3, "EDITED", 2)],
+                pages.Select(p => (p!["number"]!.GetValue<int>(), p["source"]!.GetValue<string>(), p["panels"]!.AsArray().Count)));
+            Assert.Equal(["Framed"], await SearchAsync(admin, "COMPLETE"));
+            Assert.DoesNotContain("Framed", await SearchAsync(admin, "ACBF"));
+
+            // a re-analysis keeps the person's panels over the file's frames
+            (await admin.PostAsync($"/api/stripwolf/v1/admin/books/{framed}/analyze", null, Ct)).EnsureSuccessStatusCode();
+            await DocumentTests.SettleAsync(server);
+            Assert.Equal(["EDITED", "EDITED", "EDITED"], (await PagesAsync(reader, framed)).Select(p => p!["source"]!.GetValue<string>()));
+
+            // nothing and not checked: the page has no panels again
+            (await PutAsync(editor, framed, 3, new { reviewed = false, panels = Array.Empty<object>() })).EnsureSuccessStatusCode();
+            Assert.Equal([1, 2], (await PagesAsync(reader, framed)).Select(p => p!["number"]!.GetValue<int>()));
+        }
+    }
+
+    [Theory]
+    [InlineData("""{"reviewed":true,"panels":[{"x":0.5,"y":0.5,"width":0.001,"height":0.5}]}""")]
+    [InlineData("""{"reviewed":true,"panels":[{"x":1.5,"y":0,"width":0.2,"height":0.5}]}""")]
+    [InlineData("""{"reviewed":true,"panels":[{"x":0,"y":0,"width":0.5,"height":0.5,"points":[{"x":2,"y":0},{"x":0,"y":0},{"x":0,"y":1}]}]}""")]
+    [InlineData("""{"reviewed":true,"panels":[null]}""")]
+    [InlineData("""not json""")]
+    public async Task Invalid_panels_are_refused(string json)
+    {
+        var (server, admin, books) = await StartAsync();
+        using (server)
+        using (admin)
+        {
+            using var content = new StringContent(json, Encoding.UTF8, "application/json");
+            using var response = await admin.PutAsync($"/api/stripwolf/v1/books/{books["Framed"]}/panels/2", content, Ct);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.Equal("ACBF", (await PagesAsync(admin, books["Framed"])).Single()!["source"]!.GetValue<string>());
+        }
+    }
 }

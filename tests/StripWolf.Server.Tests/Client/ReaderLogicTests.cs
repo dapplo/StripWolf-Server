@@ -1,4 +1,5 @@
 using StripWolf.Server.Client.Logic;
+using StripWolf.Server.Contracts.StripWolf;
 
 namespace StripWolf.Server.Tests.Client;
 
@@ -331,7 +332,7 @@ public class ReaderPanelsTests
     [Fact]
     public void Only_reviewed_pages_with_usable_panels_are_read_panel_by_panel()
     {
-        var book = new StripWolf.Server.Contracts.StripWolf.BookPanelsDto("b",
+        var book = new BookPanelsDto("b",
         [
             new(1, "ACBF", true, [new(0, 0, 1, 0.5, null), new(0, 0.5, 1, 0.5, null)]),
             new(2, "DETECTED", false, [new(0, 0, 1, 1, null)]),
@@ -356,4 +357,61 @@ public class ReaderPanelsTests
     [InlineData(5, 3, 2)]
     [InlineData(1, 0, null)]
     public void Previous_panel_or_the_previous_page(int index, int count, int? expected) => Assert.Equal(expected, ReaderPanels.Previous(index, count));
+}
+
+public class PanelEditingTests
+{
+    private static PanelDto Box(double x, double y, double w, double h) => new(x, y, w, h, null);
+
+    [Fact]
+    public void Rows_are_read_top_down_and_left_to_right_or_right_to_left()
+    {
+        IReadOnlyList<PanelDto> panels = [Box(0.5, 0.55, 0.5, 0.45), Box(0, 0, 0.5, 0.5), Box(0, 0.5, 0.5, 0.5), Box(0.5, 0.02, 0.5, 0.45)];
+        Assert.Equal([panels[1], panels[3], panels[2], panels[0]], PanelOps.SortRows(panels, rightToLeft: false));
+        Assert.Equal([panels[3], panels[1], panels[0], panels[2]], PanelOps.SortRows(panels, rightToLeft: true));
+    }
+
+    [Fact]
+    public void Moving_and_removing_the_selected_panel()
+    {
+        IReadOnlyList<PanelDto> panels = [Box(0, 0, 1, 0.3), Box(0, 0.3, 1, 0.3), Box(0, 0.6, 1, 0.4)];
+        var (moved, selected) = PanelOps.Move(panels, 0, 1);
+        Assert.Equal([panels[1], panels[0], panels[2]], moved);
+        Assert.Equal(1, selected);
+        Assert.Same(panels, PanelOps.Move(panels, 2, 1).Panels);
+        Assert.Same(panels, PanelOps.Move(panels, -1, 1).Panels);
+        Assert.Equal([panels[0], panels[2]], PanelOps.Remove(panels, 1));
+        Assert.Same(panels, PanelOps.Remove(panels, 5));
+    }
+
+    [Fact]
+    public void Panels_from_the_browser_are_cleaned()
+    {
+        var cleaned = PanelOps.Clean([Box(-0.1, 0.123456, 1.5, 0.5), Box(0.2, 0.2, 0.005, 0.5), Box(double.NaN, 0, 1, 1),
+            new PanelDto(0, 0, 0.5, 0.5, [new(0, 0), new(1, 1)])]);
+        Assert.Equal([Box(0, 0.1235, 1, 0.5), Box(0, 0, 0.5, 0.5)], cleaned);
+    }
+
+    [Fact]
+    public void A_page_tracks_its_changes_saving_and_undo()
+    {
+        var pages = PanelEditorPage.ForBook(3, new BookPanelsDto("b", [new PagePanelsDto(2, "ACBF", true, [Box(0, 0, 1, 1)])]));
+        Assert.Equal([PanelPageState.None, PanelPageState.Reviewed, PanelPageState.None], pages.Select(page => page.State));
+        var page = pages[0];
+        Assert.False(page.SetPanels([]));
+        Assert.True(page.SetPanels([Box(0, 0, 1, 0.5)]));
+        Assert.Equal(PanelPageState.Unreviewed, page.State);
+        Assert.True(page.Dirty);
+        Assert.True(page.SetReviewed(true));
+        page.Saved("EDITED", [Box(0, 0, 1, 0.5)], true);
+        Assert.False(page.Dirty);
+        Assert.Equal("EDITED", page.Source);
+        Assert.True(page.Undo());
+        Assert.False(page.Reviewed);
+        Assert.True(page.Undo());
+        Assert.Empty(page.Panels);
+        Assert.False(page.Undo());
+        Assert.Equal(1, PanelOps.NextUnreviewed(pages, 3));
+        Assert.Equal(3, PanelOps.NextUnreviewed(pages, 2));
+    }
 }

@@ -1753,4 +1753,32 @@
   <data name="ShowFileLocations" xml:space="preserve"><value>Tonen waar series en boeken zijn opgeslagen</value></data>
   <data name="ShowFileLocationsHint" xml:space="preserve"><value>Toont de map van een serie en het bestand van een boek op de server. Wordt in deze browser voor je account bewaard.</value></data>
   <data name="Folder" xml:space="preserve"><value>Map</value></data>
+  <data name="EditPanels" xml:space="preserve"><value>Panelen bewerken</value></data>
+  <data name="PanelPagesReviewed_2" xml:space="preserve"><value>{0} van {1} pagina's gecontroleerd</value></data>
+  <data name="NextUnreviewed" xml:space="preserve"><value>Volgende ongecontroleerde</value></data>
+  <data name="PanelWholePage" xml:space="preserve"><value>Hele pagina</value></data>
+  <data name="PanelSortRows" xml:space="preserve"><value>In rijen sorteren</value></data>
+  <data name="PanelCopyPrevious" xml:space="preserve"><value>Vorige pagina kopiëren</value></data>
+  <data name="PanelClear" xml:space="preserve"><value>Wissen</value></data>
+  <data name="PanelUndo" xml:space="preserve"><value>Ongedaan maken</value></data>
+  <data name="PanelReviewed" xml:space="preserve"><value>Gecontroleerd</value></data>
+  <data name="PanelReviewedHint" xml:space="preserve"><value>De panelen van deze pagina kloppen (ook een pagina zonder panelen kan gecontroleerd zijn). Alleen gecontroleerde pagina's worden gebruikt bij het lezen per paneel.</value></data>
+  <data name="PanelDone" xml:space="preserve"><value>Gecontroleerd, volgende pagina</value></data>
+  <data name="PanelCount_1" xml:space="preserve"><value>{0} panelen</value></data>
+  <data name="PanelSource_NONE" xml:space="preserve"><value>niets opgeslagen</value></data>
+  <data name="PanelSource_ACBF" xml:space="preserve"><value>uit de ACBF van de strip</value></data>
+  <data name="PanelSource_EDITED" xml:space="preserve"><value>bewerkt</value></data>
+  <data name="PanelSource_DETECTED" xml:space="preserve"><value>herkend</value></data>
+  <data name="PanelUnchecked" xml:space="preserve"><value>niet gecontroleerd</value></data>
+  <data name="PanelKeyDraw" xml:space="preserve"><value>Slepen</value></data>
+  <data name="PanelKeyDrawHint" xml:space="preserve"><value>op een lege plek tekent een paneel; een paneel slepen verplaatst het, een hoek verandert de grootte</value></data>
+  <data name="PanelKeyDelete" xml:space="preserve"><value>Geselecteerd paneel verwijderen</value></data>
+  <data name="PanelKeyOrder" xml:space="preserve"><value>Geselecteerd paneel eerder of later in de leesvolgorde</value></data>
+  <data name="PanelEditNotAllowed" xml:space="preserve"><value>Voor het bewerken van panelen zijn het recht "Panelen bewerken" en het recht om pagina's te lezen nodig.</value></data>
+  <data name="PanelAllReviewed" xml:space="preserve"><value>Alle pagina's zijn gecontroleerd.</value></data>
+  <data name="PanelUnsaved" xml:space="preserve"><value>Nog niet opgeslagen</value></data>
+  <data name="PanelSaving" xml:space="preserve"><value>Opslaan…</value></data>
+  <data name="PanelNotSaved_1" xml:space="preserve"><value>Niet opgeslagen: {0}</value></data>
+  <data name="RolePanelEdit" xml:space="preserve"><value>Panelen bewerken</value></data>
+  <data name="RolePanelEditHint" xml:space="preserve"><value>Mag in de paneeleditor de panelen van pagina's tekenen en corrigeren, in de boeken die deze gebruiker ziet.</value></data>
 </root>

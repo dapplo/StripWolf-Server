@@ -20,10 +20,12 @@ public sealed class PanelRepository(Database database) : IPanelRepository
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
+                // a page a person reviewed as having no panels (a text page) is listed with none
                 var panels = PanelCodec.Decode(reader.GetString(3));
-                if (panels.Count > 0)
+                var reviewed = reader.Bool(2);
+                if (panels.Count > 0 || reviewed)
                 {
-                    list.Add(new PagePanels(reader.GetInt32(0), reader.GetString(1), reader.Bool(2), panels));
+                    list.Add(new PagePanels(reader.GetInt32(0), reader.GetString(1), reviewed, panels));
                 }
             }
             return list;
@@ -48,6 +50,11 @@ public sealed class PanelRepository(Database database) : IPanelRepository
             }
             return list;
         }, cancellationToken);
+    }
+
+    public Task<PagePanels?> SaveEditedPanelsAsync(string bookId, int number, bool reviewed, IReadOnlyList<Panel> panels, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session => PagePanelWrites.SaveEdited(session, bookId, number, reviewed, panels, session.Now()), cancellationToken);
     }
 
     public Task SaveAcbfPanelsAsync(string bookId, IReadOnlyDictionary<int, IReadOnlyList<Panel>> panelsByPage, CancellationToken cancellationToken = default)

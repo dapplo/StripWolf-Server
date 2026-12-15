@@ -189,6 +189,11 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   keeps the reviewed pages, `Reader.razor` steps through the panels before turning a page, and `reader.js` (`showPanel`,
   `hidePanel`) zooms the page onto the panel with its pan and zoom code and lays a `.panel-mask` over the rest (placed through
   CSSOM). In panel mode one-finger moves are swipes and the wheel turns panels.
+- The panel editor (`Pages/PanelEditor.razor`, `/book/{id}/panels`, `docs/panels.md`): the page and the panel list, commands and
+  saving in C# (`Logic/PanelEditing.cs`: `PanelEditorPage` with undo, `PanelOps` for sorting into rows, moving, cleaning);
+  `wwwroot/js/panels.js` draws the panels as an SVG (viewBox 1 x the page's aspect, geometry as SVG attributes because of the
+  CSP) and handles the pointer, and sends each finished drag and the editor keys back. A page is saved 0.8 s after a change and at
+  once when another page opens.
 - Pure logic: `ReaderPages`, `ReaderPanels` and `Spreads` in `Logic/ReaderLogic.cs` (tested in `tests/StripWolf.Server.Tests/Client/`).
 
 ## Selecting many
