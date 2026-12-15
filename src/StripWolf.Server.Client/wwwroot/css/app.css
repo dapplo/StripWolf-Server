@@ -302,6 +302,14 @@ a.chip:hover { text-decoration: none; background: var(--border); }
 }
 .cover img { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; display: block; }
 img.img-missing { visibility: hidden; }
+/* The StripWolf app's series stack (CoverStack): the front cover and the layers behind it share one grid cell, so they have the
+   same size; the padding leaves room for the tilted layers, also when there are none, so every card's cover has the same size.
+   Cards have content-visibility (paint containment), so the layers must stay inside the box. */
+.cover-stack { display: grid; padding: 9% 8% 0; }
+.cover-stack > * { grid-area: 1 / 1; min-width: 0; }
+.cover-stack > .stack-layer { background: var(--bg-hover); border: 1px solid var(--border); box-shadow: 0 1px 4px rgb(0 0 0 / 30%); }
+.cover-stack > .stack-2 { transform: translate(-3%, -4.5%) rotate(-5deg); opacity: .7; }
+.cover-stack > .stack-1 { transform: translate(3%, -2%) rotate(5deg); opacity: .85; }
 .card-title { margin: 6px 0 0; font-size: .875rem; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .card-sub { font-size: .8rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .badge {
@@ -369,13 +377,13 @@ progress::-moz-progress-bar { background: var(--accent); }
 
 /* ---------- detail pages (series, book) ---------- */
 .detail { display: grid; grid-template-columns: minmax(150px, 240px) 1fr; gap: 24px; align-items: start; margin-bottom: 28px; }
-.detail .cover { box-shadow: var(--shadow); }
+.detail .cover:not(.stack-layer) { box-shadow: var(--shadow); }
 .detail h1 { margin-bottom: 4px; overflow-wrap: anywhere; }
 .detail .subtitle { color: var(--text-muted); margin-bottom: 12px; }
 @media (max-width: 640px) {
     /* phone: small cover floated next to the title, everything else full width below */
     .detail { display: block; }
-    .detail > .cover { float: left; width: 112px; margin: 0 14px 10px 0; }
+    .detail > .cover, .detail > .cover-stack { float: left; width: 112px; margin: 0 14px 10px 0; }
     .detail h1 { font-size: 1.25rem; }
     .detail .btn-row, .detail .meta, .detail .panel { clear: both; }
     .detail .btn-row { padding-top: 4px; }
