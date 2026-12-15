@@ -208,7 +208,7 @@
   <data name="Removed" xml:space="preserve"><value>Entfernt.</value></data>
   <data name="Deleted" xml:space="preserve"><value>Gelöscht.</value></data>
   <data name="Labels" xml:space="preserve"><value>Labels</value></data>
-  <data name="LabelsHint" xml:space="preserve"><value>Ein Label pro Zeile oder durch Kommas getrennt. Regale zeigen Serien anhand ihrer Labels; Labels funktionieren auch in Suchfiltern.</value></data>
+  <data name="LabelsHint" xml:space="preserve"><value>Regale zeigen Serien anhand ihrer Labels; Labels funktionieren auch in Suchfiltern.</value></data>
   <data name="UserSees" xml:space="preserve"><value>Sieht</value></data>
   <data name="SeesEverything" xml:space="preserve"><value>Alles in den Bibliotheken oben</value></data>
   <data name="SeesOnlyShelves" xml:space="preserve"><value>Nur diese Regale</value></data>
@@ -1344,7 +1344,6 @@
   <data name="RemoveGenres" xml:space="preserve"><value>Genres entfernen</value></data>
   <data name="AddLabels" xml:space="preserve"><value>Labels hinzufügen</value></data>
   <data name="RemoveLabels" xml:space="preserve"><value>Labels entfernen</value></data>
-  <data name="CommaSeparated" xml:space="preserve"><value>Mehrere mit Kommas trennen</value></data>
   <data name="KeepValue" xml:space="preserve"><value>Unverändert lassen</value></data>
   <data name="AddAuthor" xml:space="preserve"><value>Autor hinzufügen</value></data>
   <data name="RemoveAuthor" xml:space="preserve"><value>Autor entfernen</value></data>
@@ -1604,4 +1603,7 @@
   <data name="SettingLabel_AccessLog_RetentionDays" xml:space="preserve"><value>Zugriffsversuche aufbewahren (Tage)</value></data>
   <data name="SettingHint_AccessLog_Enabled" xml:space="preserve"><value>Anfragen ohne Anmeldung, eine Zeile pro Adresse und Tag (Seite Zugriffsversuche).</value></data>
   <data name="SettingHint_AccessLog_RetentionDays" xml:space="preserve"><value>Ältere Tage werden gelöscht.</value></data>
+  <data name="PillPlaceholder" xml:space="preserve"><value>Auswählen oder eintippen…</value></data>
+  <data name="PillRemove_1" xml:space="preserve"><value>{0} entfernen</value></data>
+  <data name="PillCreate_1" xml:space="preserve"><value>„{0}“ neu anlegen</value></data>
 </root>
