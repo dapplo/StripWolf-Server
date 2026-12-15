@@ -78,6 +78,12 @@ public interface IRemoteServers
     /// <summary>One page of series (of one library when set), filtered by <paramref name="search"/></summary>
     Task<RemoteSeriesPage> SeriesAsync(RemoteEndpoint remote, string? libraryId, string? search, string? cursor, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The labels of every series of the libraries <paramref name="libraryIds"/> that has any (lower case), by series id: Komga's
+    /// sharing labels, a StripWolf Server's labels
+    /// </summary>
+    Task<Dictionary<string, IReadOnlyList<string>>> SeriesLabelsAsync(RemoteEndpoint remote, IReadOnlyCollection<string> libraryIds, CancellationToken cancellationToken);
+
     /// <summary>Every book of the libraries <paramref name="libraryIds"/> (none: no book), read page by page</summary>
     IAsyncEnumerable<RemoteBook> BooksAsync(RemoteEndpoint remote, IReadOnlyCollection<string> libraryIds, CancellationToken cancellationToken);
 

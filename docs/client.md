@@ -139,10 +139,14 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
 - The remote sync (`docs/remote-sync.md`, `docs/stripwolf-api.md` "Remote sync"): the admin page `/admin/sync`
   (`Pages/Admin/Sync.razor`) lists the remotes with their last run ("Sync now", "Check only", "Stop", edit, delete), the reports
   and the settings (speed limits in KB/s, shared libraries); it refreshes every 2 s while a run is queued or running. The remote
-  editor (`Components/SyncRemoteEditor.razor`) has the kind, address, API key ("Test connection" loads the remote's libraries for
-  the "What to sync" checkboxes), the target library (only libraries with a write folder or writable root) and the schedule
-  (default daily). `/admin/sync/{id}` lists the excluded series and searches the remote's series to exclude or include them;
-  `/admin/sync/runs/{id}` is one report with its books. The user editor has "Sync to other servers" (`SERVER_SYNC`).
+  editor (`Components/SyncRemoteEditor.razor`) has the kind, address, API key ("Test connection" loads the remote's libraries), one
+  select per remote library ("Don't sync" or a library with a write folder or writable root, prefilled with the stored mapping or the
+  suggestion), the place for libraries added later ("Don't sync until I map them" by default), "Keep everything in the mapped
+  library", "Ask me about every new series", the labels to skip and the label for new series, and the schedule (default daily). The
+  remotes table shows the mapped libraries, "N series need a decision" and new unmapped remote libraries. `/admin/sync/{id}` has
+  "Needs a decision" (per series a target select: the candidates, disabled when their library cannot take books, and "New series
+  in" every library that can; Approve, Ignore, "Approve all suggestions"), "Remembered places" (Forget), the excluded series with
+  the remote series search; `/admin/sync/runs/{id}` is one report with its books, the waiting count and new libraries. The user editor has "Sync to other servers" (`SERVER_SYNC`).
 - Covers and thumbnails are always shown whole, never cropped: the server fits them into 300 × 300 keeping their shape (a page
   is about 2:3), and every place that shows one (cards, detail pages, list rows, member lists, search suggestions, the reader's
   thumbnail strip and end card) uses a box of a fixed 2:3 shape with `object-fit: contain` on a neutral background, so a

@@ -36,44 +36,98 @@ public static class SyncBookResults
     public const string Failed = "FAILED";
 }
 
+/// <summary>Why a remote series waits for a decision (<see cref="SyncReviewDto.Reason"/>)</summary>
+public static class SyncReviewReasons
+{
+    /// <summary>A series of that name exists in another local library, not in the mapped one</summary>
+    public const string OtherLibrary = "OTHER_LIBRARY";
+
+    /// <summary>More than one local series has that name</summary>
+    public const string Several = "SEVERAL";
+
+    /// <summary>The remote asks about every new series</summary>
+    public const string AskAll = "ASK_ALL";
+}
+
+/// <summary>Decisions on a waiting series (<see cref="SyncReviewDecisionDto.Action"/>)</summary>
+public static class SyncReviewActions
+{
+    /// <summary>Take the suggestion</summary>
+    public const string Approve = "APPROVE";
+
+    /// <summary>Never sync the series (it becomes an excluded series)</summary>
+    public const string Ignore = "IGNORE";
+
+    /// <summary>Add its books to <see cref="SyncReviewDecisionDto.LocalSeriesId"/></summary>
+    public const string Series = "SERIES";
+
+    /// <summary>Make a new series in <see cref="SyncReviewDecisionDto.LocalLibraryId"/></summary>
+    public const string Library = "LIBRARY";
+}
+
 /// <summary>A remote server whose books are copied into a local library (<c>GET remotes</c>)</summary>
 /// <param name="Id">The remote's id on this server</param>
 /// <param name="Name">The name an admin gave it</param>
 /// <param name="Kind">One of <see cref="RemoteKinds"/></param>
 /// <param name="Url">The remote's address</param>
 /// <param name="KeyHint">The last four characters of its API key (the key is never shown again)</param>
-/// <param name="LibraryId">The local library the books go into (its write folder)</param>
+/// <param name="LibraryId">The local library that remote libraries without a mapping go into (its write folder); null: those are not synced until mapped</param>
 /// <param name="ScheduleHours">Hours between scheduled runs, 0: by hand only</param>
-/// <param name="ExcludedLibraryIds">Remote libraries that are not synced (empty: all)</param>
+/// <param name="ExcludedLibraryIds">Remote libraries that are not synced (mapped to no library)</param>
 /// <param name="Exclusions">The number of excluded remote series</param>
 /// <param name="LastRun">The newest run (live while it runs), null before the first</param>
 /// <param name="NextRun">When the schedule runs it next, null without a schedule</param>
 /// <param name="CreatedDate">When it was added</param>
 /// <param name="LastModifiedDate">When its settings last changed</param>
+/// <param name="Libraries">The remote libraries this server knows and where each goes</param>
+/// <param name="KeepInTarget">Books stay in the mapped library: they never join a series of another local library</param>
+/// <param name="ReviewAll">Every new remote series waits for a decision</param>
+/// <param name="SkipLabels">Remote series with one of these labels are not synced</param>
+/// <param name="TagLabel">The label put on series a sync creates, null: none</param>
+/// <param name="Waiting">Remote series that wait for a decision</param>
 public sealed record SyncRemoteDto(
     string Id,
     string Name,
     string Kind,
     string Url,
     string KeyHint,
-    string LibraryId,
+    string? LibraryId,
     int ScheduleHours,
     IReadOnlyList<string> ExcludedLibraryIds,
     int Exclusions,
     SyncRunDto? LastRun,
     DateTime? NextRun,
     DateTime CreatedDate,
-    DateTime LastModifiedDate);
+    DateTime LastModifiedDate,
+    IReadOnlyList<SyncLibraryMapDto>? Libraries = null,
+    bool KeepInTarget = false,
+    bool ReviewAll = false,
+    IReadOnlyList<string>? SkipLabels = null,
+    string? TagLabel = null,
+    int Waiting = 0);
+
+/// <summary>Where a remote library goes</summary>
+/// <param name="RemoteLibraryId">The library id on the remote</param>
+/// <param name="Name">Its name on the remote</param>
+/// <param name="LocalLibraryId">The local library it goes into, null: not synced</param>
+/// <param name="IsNew">Not mapped by an admin yet: it follows <see cref="SyncRemoteDto.LibraryId"/> (ignored in requests)</param>
+public sealed record SyncLibraryMapDto(string RemoteLibraryId, string Name, string? LocalLibraryId, bool IsNew = false);
 
 /// <summary>Body of <c>POST remotes</c> and <c>PATCH remotes/{id}</c></summary>
 /// <param name="Name">1 to 100 characters</param>
 /// <param name="Kind">One of <see cref="RemoteKinds"/></param>
 /// <param name="Url">The remote's address: absolute http or https, no user info, query or fragment</param>
 /// <param name="ApiKey">An API key of a user on the remote; required for a new remote, null or empty on a change keeps the stored key</param>
-/// <param name="LibraryId">A local library with a write folder (or a writable root)</param>
+/// <param name="LibraryId">Where remote libraries without a mapping go: a local library with a write folder (or a writable root); null: not synced until mapped</param>
 /// <param name="ScheduleHours">0 (by hand only), 1, 6, 12, 24 or 168</param>
-/// <param name="ExcludedLibraryIds">Remote libraries not to sync (empty: all, new ones included)</param>
-public sealed record SyncRemoteRequestDto(string Name, string Kind, string Url, string? ApiKey, string LibraryId, int ScheduleHours, IReadOnlyList<string>? ExcludedLibraryIds);
+/// <param name="ExcludedLibraryIds">Without <paramref name="Libraries"/>: remote libraries not to sync</param>
+/// <param name="Libraries">The mapping of the remote's libraries; null keeps the stored one</param>
+/// <param name="KeepInTarget">Books stay in the mapped library: they never join a series of another local library</param>
+/// <param name="ReviewAll">Every new remote series waits for a decision</param>
+/// <param name="SkipLabels">Remote series with one of these labels are not synced</param>
+/// <param name="TagLabel">A label to put on series a sync creates, null or empty: none</param>
+public sealed record SyncRemoteRequestDto(string Name, string Kind, string Url, string? ApiKey, string? LibraryId, int ScheduleHours, IReadOnlyList<string>? ExcludedLibraryIds,
+    IReadOnlyList<SyncLibraryMapDto>? Libraries = null, bool KeepInTarget = false, bool ReviewAll = false, IReadOnlyList<string>? SkipLabels = null, string? TagLabel = null);
 
 /// <summary>Body of <c>POST remotes/test</c>: checks a remote before (or after) it is saved</summary>
 /// <param name="Kind">One of <see cref="RemoteKinds"/></param>
@@ -90,7 +144,12 @@ public sealed record SyncRemoteTestDto(string Kind, string Url, string? ApiKey, 
 public sealed record SyncRemoteTestResultDto(bool Ok, string? Error, string? Message, IReadOnlyList<RemoteLibraryDto> Libraries);
 
 /// <summary>A library a remote offers</summary>
-public sealed record RemoteLibraryDto(string Id, string Name);
+/// <param name="Id">The library id on the remote</param>
+/// <param name="Name">Its name</param>
+/// <param name="LocalLibraryId">The local library it is mapped to, null: none (or not mapped yet)</param>
+/// <param name="IsNew">Not mapped by an admin yet</param>
+/// <param name="SuggestedLibraryId">A local library of the same name or language that can take books, null: none fits</param>
+public sealed record RemoteLibraryDto(string Id, string Name, string? LocalLibraryId = null, bool IsNew = true, string? SuggestedLibraryId = null);
 
 /// <summary>A series a remote offers, with whether it is excluded (<c>GET remotes/{id}/series</c>)</summary>
 public sealed record RemoteSeriesDto(string Id, string LibraryId, string Title, int Books, bool Excluded);
@@ -128,6 +187,9 @@ public sealed record SyncRunRequestDto(bool DryRun);
 /// <param name="BooksPresent">Of those, books this server already has</param>
 /// <param name="BooksExcluded">Of those, books of excluded series</param>
 /// <param name="BooksMissing">Of those, books this server lacks</param>
+/// <param name="BooksWaiting">Of the missing books, those whose series waits for a decision (not copied)</param>
+/// <param name="SeriesWaiting">The series those books belong to</param>
+/// <param name="NewLibraries">Remote libraries this run met for the first time and did not sync (not mapped yet)</param>
 /// <param name="BooksCopied">Books copied</param>
 /// <param name="BooksFailed">Books that could not be copied (tried again next time)</param>
 /// <param name="BytesCopied">Bytes copied</param>
@@ -155,7 +217,10 @@ public sealed record SyncRunDto(
     long BytesMissing,
     string? Error,
     double Seconds,
-    SyncCurrentBookDto? Current);
+    SyncCurrentBookDto? Current,
+    int BooksWaiting = 0,
+    int SeriesWaiting = 0,
+    IReadOnlyList<string>? NewLibraries = null);
 
 /// <summary>The book a running sync downloads</summary>
 /// <param name="Series">Its series title</param>
@@ -190,8 +255,8 @@ public sealed record SyncSourceDto(string Server, string Version, IReadOnlyList<
 /// <summary>A shared library with its book count and size</summary>
 public sealed record SyncSourceLibraryDto(string Id, string Name, int Books, long Bytes);
 
-/// <summary>A shared series (<c>GET sync-source/series</c>)</summary>
-public sealed record SyncSourceSeriesDto(string Id, string LibraryId, string Title, int Books);
+/// <summary>A shared series (<c>GET sync-source/series</c>) with its labels</summary>
+public sealed record SyncSourceSeriesDto(string Id, string LibraryId, string Title, int Books, IReadOnlyList<string>? Labels = null);
 
 /// <summary>A shared book (<c>GET sync-source/books</c>)</summary>
 /// <param name="Id">The book id</param>
@@ -210,3 +275,50 @@ public sealed record SyncSourceBookDto(string Id, string SeriesId, string Librar
 /// <param name="Content">The items</param>
 /// <param name="Next">Pass as <c>after</c> for the next page; null at the end</param>
 public sealed record SyncSourcePageDto<T>(IReadOnlyList<T> Content, string? Next);
+
+/// <summary>A local series a waiting remote series could join</summary>
+/// <param name="Id">The local series id</param>
+/// <param name="Title">Its title</param>
+/// <param name="LibraryId">Its library</param>
+/// <param name="LibraryName">The library's name</param>
+/// <param name="Writable">Its library can take books (a write folder or a writable root)</param>
+public sealed record SyncCandidateDto(string Id, string Title, string LibraryId, string LibraryName, bool Writable);
+
+/// <summary>A remote series whose missing books wait until an admin decides where they go (<c>GET remotes/{id}/review</c>)</summary>
+/// <param name="SeriesId">The series id on the remote</param>
+/// <param name="LibraryId">Its library on the remote</param>
+/// <param name="Title">Its title on the remote</param>
+/// <param name="Books">Its missing books</param>
+/// <param name="Bytes">Their size</param>
+/// <param name="Reason">One of <see cref="SyncReviewReasons"/></param>
+/// <param name="TargetLibraryId">The local library its remote library is mapped to</param>
+/// <param name="SuggestedSeriesId">The local series "Approve" adds the books to, null: a new series in <paramref name="TargetLibraryId"/></param>
+/// <param name="Candidates">The local series of that name</param>
+/// <param name="UpdatedDate">When a run last found it</param>
+public sealed record SyncReviewDto(string SeriesId, string LibraryId, string Title, int Books, long Bytes, string Reason, string TargetLibraryId,
+    string? SuggestedSeriesId, IReadOnlyList<SyncCandidateDto> Candidates, DateTime UpdatedDate);
+
+/// <summary>An admin's decision on a waiting series</summary>
+/// <param name="SeriesId">The remote series id</param>
+/// <param name="Action">One of <see cref="SyncReviewActions"/></param>
+/// <param name="LocalSeriesId">For <see cref="SyncReviewActions.Series"/>: the local series to add the books to</param>
+/// <param name="LocalLibraryId">For <see cref="SyncReviewActions.Library"/>: the local library to make a new series in</param>
+public sealed record SyncReviewDecisionDto(string SeriesId, string Action, string? LocalSeriesId, string? LocalLibraryId);
+
+/// <summary>Body of <c>POST remotes/{id}/review</c></summary>
+public sealed record SyncReviewRequestDto(IReadOnlyList<SyncReviewDecisionDto> Decisions);
+
+/// <summary>Where the books of a remote series go (<c>GET remotes/{id}/placements</c>)</summary>
+/// <param name="SeriesId">The series id on the remote</param>
+/// <param name="Title">Its title on the remote</param>
+/// <param name="LocalSeriesId">The local series its books join, null: a new series in <paramref name="LocalLibraryId"/></param>
+/// <param name="LocalLibraryId">The local library</param>
+/// <param name="Automatic">Remembered from the first copy, not an admin's choice</param>
+/// <param name="LocalSeriesTitle">The local series' title, null when none</param>
+/// <param name="LocalLibraryName">The local library's name</param>
+/// <param name="CreatedDate">When it was decided</param>
+public sealed record SyncPlacementDto(string SeriesId, string Title, string? LocalSeriesId, string? LocalLibraryId, bool Automatic, string? LocalSeriesTitle,
+    string? LocalLibraryName, DateTime CreatedDate);
+
+/// <summary>Body of <c>POST remotes/{id}/placements/delete</c>: forget these placements (the series are placed again by the next run)</summary>
+public sealed record SyncSeriesIdsDto(IReadOnlyList<string> SeriesIds);

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Persistence.Sql;
@@ -59,7 +60,8 @@ public sealed class SyncSourceRepository(Database database) : ISyncSourceReposit
             var searchSql = string.IsNullOrWhiteSpace(search) ? "1" : $"instr(lower(sm.title), {p.Add(search.Trim().ToLowerInvariant())}) > 0";
             var command = session.Command($"""
                 SELECT s.id, s.library_id, sm.title,
-                    (SELECT COUNT(*) FROM book b WHERE b.series_id = s.id AND {BookFilter(access, libraryIds, p)})
+                    (SELECT COUNT(*) FROM book b WHERE b.series_id = s.id AND {BookFilter(access, libraryIds, p)}),
+                    (SELECT json_group_array(x.label) FROM series_sharing_label x WHERE x.series_id = s.id)
                 FROM series s JOIN series_metadata sm ON sm.series_id = s.id
                 WHERE s.id > {p.Add(after ?? "")} AND s.deleted_date IS NULL AND {Shared(access, libraryIds, p, "s.library_id")} AND {AccessSql.Series(access, p)}
                   AND {searchSql}
@@ -70,7 +72,8 @@ public sealed class SyncSourceRepository(Database database) : ISyncSourceReposit
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
-                list.Add(new SyncSourceSeries(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.Int(3)));
+                list.Add(new SyncSourceSeries(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.Int(3),
+                    JsonSerializer.Deserialize(reader.GetString(4), DataJsonContext.Default.IReadOnlyListString) ?? []));
             }
             return list;
         }, cancellationToken);

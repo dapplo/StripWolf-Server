@@ -17,7 +17,49 @@
             <button type="button" class="btn primary" @onclick="() => StartAsync(false)"><Icon Name="refresh" /> @Text.SyncNow</button>
             <button type="button" class="btn" title="@Text.SyncCheckOnlyHint" @onclick="() => StartAsync(true)"><Icon Name="search" /> @Text.SyncCheckOnly</button>
         </div>
-        <p class="muted">@Text.SyncKindName(_remote.Kind) · @_remote.Url · @Text.SyncTargetLibrary: @Session.LibraryName(_remote.LibraryId) · @Text.SyncScheduleName(_remote.ScheduleHours)</p>
+        <p class="muted">@Text.SyncKindName(_remote.Kind) · @_remote.Url · @Text.SyncTargetLibrary: @Text.SyncMappedTo(_remote, Session.LibraryName) · @Text.SyncScheduleName(_remote.ScheduleHours)</p>
+
+        <section class="panel" id="review" data-testid="sync-review">
+            <div class="page-head">
+                <h2>@Text.SyncReviewTitle</h2>
+                @if (_review.Count > 1)
+                {
+                    <button type="button" class="btn small primary" data-testid="sync-approve-all" @onclick="ApproveAllAsync">@Text.SyncApproveAll</button>
+                }
+            </div>
+            <p class="muted small">@Text.SyncReviewHint</p>
+            @if (_review.Count == 0)
+            {
+                <p class="muted">@Text.SyncReviewEmpty</p>
+            }
+            else
+            {
+                <ul class="sync-series sync-review">
+                    @foreach (var review in _review)
+                    {
+                        var seriesId = review.SeriesId;
+                        <li @key="seriesId" data-testid="sync-review-item">
+                            <span class="grow">
+                                <strong>@review.Title</strong>
+                                <span class="muted small">· @Text.BooksCount(review.Books) · @Text.Bytes(review.Bytes) · @Text.SyncReviewReason(review.Reason)</span>
+                            </span>
+                            <select aria-label="@($"{Text.SyncTargetLibrary}: {review.Title}")" value="@Choice(review)" @onchange="e => _choices[seriesId] = e.Value as string ?? Choice(review)" data-testid="sync-review-target">
+                                @foreach (var candidate in review.Candidates)
+                                {
+                                    <option value="@($"s:{candidate.Id}")" disabled="@(!candidate.Writable)">@Text.SyncJoin(candidate.Title, candidate.LibraryName)</option>
+                                }
+                                @foreach (var library in Targets)
+                                {
+                                    <option value="@($"l:{library.Id}")">@Text.SyncNewSeriesIn(library.Name)</option>
+                                }
+                            </select>
+                            <button type="button" class="btn small primary" data-testid="sync-review-approve" @onclick="() => DecideAsync(review, Choice(review))">@Text.SyncApprove</button>
+                            <button type="button" class="btn small" data-testid="sync-review-ignore" @onclick="() => IgnoreAsync(review)">@Text.SyncIgnore</button>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
 
         <section class="panel" data-testid="sync-exclusions">
             <h2>@Text.SyncSeriesExclusions</h2>
@@ -69,6 +111,31 @@
             }
         </section>
 
+        <section class="panel" data-testid="sync-placements">
+            <h2>@Text.SyncPlacements</h2>
+            <p class="muted small">@Text.SyncPlacementsHint</p>
+            @if (_placements.Count == 0)
+            {
+                <p class="muted">@Text.SyncPlacementsEmpty</p>
+            }
+            else
+            {
+                <ul class="sync-series">
+                    @foreach (var placement in _placements)
+                    {
+                        var seriesId = placement.SeriesId;
+                        <li @key="seriesId">
+                            <span class="grow">@placement.Title →
+                                @if (placement.LocalSeriesId is { } local) { <a href="@($"series/{local}")">@placement.LocalSeriesTitle</a> } else { @Text.SyncNewSeriesIn(placement.LocalLibraryName ?? "") }
+                                <span class="muted small">· @(placement.LocalSeriesId is null ? "" : placement.LocalLibraryName + " · ")@(placement.Automatic ? Text.SyncAutomatic : Text.SyncChosen)</span>
+                            </span>
+                            <button type="button" class="btn small" @onclick="() => ForgetAsync(seriesId)">@Text.SyncForget</button>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
         <section class="panel">
             <h2 title="@Text.SyncReportsHint">@Text.SyncReports</h2>
             <SyncRunTable Runs="_runs" />
@@ -84,6 +151,44 @@
     private readonly List<RemoteSeriesDto> _series = [];
     private List<RemoteLibraryDto> _libraries = [];
     private List<SyncRunDto> _runs = [];
+    private List<SyncReviewDto> _review = [];
+    private List<SyncPlacementDto> _placements = [];
+    /// <summary>The target chosen per waiting series: "s:&lt;local series id&gt;" or "l:&lt;local library id&gt;"</summary>
+    private readonly Dictionary<string, string> _choices = new(StringComparer.Ordinal);
+
+    private List<LibraryDto> Targets => Session.Libraries.Where(l => l.WritePath is not null || l.Writable).ToList();
+
+    /// <summary>The chosen target of a waiting series, by default its suggestion</summary>
+    private string Choice(SyncReviewDto review) =>
+        _choices.GetValueOrDefault(review.SeriesId) ?? (review.SuggestedSeriesId is { } suggested ? $"s:{suggested}" : $"l:{review.TargetLibraryId}");
+
+    private async Task DecideAsync(SyncReviewDto review, string choice) =>
+        await TryAsync(async () =>
+        {
+            _review = await Api.DecideSyncReviewAsync(Id, [Decision(review.SeriesId, choice)]);
+            _placements = await Api.SyncPlacementsAsync(Id, Token);
+        }, Text.SyncDecided);
+
+    private async Task ApproveAllAsync() =>
+        await TryAsync(async () =>
+        {
+            _review = await Api.DecideSyncReviewAsync(Id, _review.Select(review => Decision(review.SeriesId, Choice(review))).ToList());
+            _placements = await Api.SyncPlacementsAsync(Id, Token);
+        }, Text.SyncDecided);
+
+    private static SyncReviewDecisionDto Decision(string seriesId, string choice) => choice.StartsWith("s:", StringComparison.Ordinal)
+        ? new SyncReviewDecisionDto(seriesId, SyncReviewActions.Series, choice[2..], null)
+        : new SyncReviewDecisionDto(seriesId, SyncReviewActions.Library, null, choice[2..]);
+
+    private async Task IgnoreAsync(SyncReviewDto review) =>
+        await TryAsync(async () =>
+        {
+            _review = await Api.DecideSyncReviewAsync(Id, [new SyncReviewDecisionDto(review.SeriesId, SyncReviewActions.Ignore, null, null)]);
+            _exclusions = await Api.SyncExclusionsAsync(Id, Token);
+        });
+
+    private async Task ForgetAsync(string seriesId) =>
+        await TryAsync(async () => _placements = await Api.ForgetSyncPlacementsAsync(Id, [seriesId]));
     private string _search = "";
     private string? _next, _seriesError;
     private CancellationTokenSource? _typing;
@@ -99,6 +204,8 @@
             _remote = await Api.SyncRemoteAsync(Id, Token);
             _exclusions = await Api.SyncExclusionsAsync(Id, Token);
             _runs = [.. (await Api.SyncRunsAsync(Id, null, Token)).Content];
+            _review = await Api.SyncReviewAsync(Id, Token);
+            _placements = await Api.SyncPlacementsAsync(Id, Token);
         });
         try
         {

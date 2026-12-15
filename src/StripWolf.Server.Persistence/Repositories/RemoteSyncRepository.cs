@@ -23,7 +23,7 @@ public sealed class RemoteSyncRepository(Database database) : IRemoteSyncReposit
     private const string DownloadKey = "sync_download_bps";
     private const string UploadKey = "sync_upload_bps";
 
-    private const string RemoteColumns = "id, name, kind, url, key_hint, library_id, schedule_hours, excluded_library_ids, created_date, last_modified_date";
+    private const string RemoteColumns = "id, name, kind, url, key_hint, library_id, schedule_hours, keep_in_target, review_all, skip_labels, tag_label, created_date, last_modified_date";
 
     private static SyncRemote ReadRemote(SqliteDataReader r) => new()
     {
@@ -32,11 +32,14 @@ public sealed class RemoteSyncRepository(Database database) : IRemoteSyncReposit
         Kind = r.GetString(2),
         Url = r.GetString(3),
         KeyHint = r.GetString(4),
-        LibraryId = r.GetString(5),
+        LibraryId = r.StrOrNull(5),
         ScheduleHours = r.Int(6),
-        ExcludedLibraryIds = JsonSerializer.Deserialize(r.GetString(7), DataJsonContext.Default.IReadOnlyListString) ?? [],
-        CreatedDate = r.Time(8),
-        LastModifiedDate = r.Time(9),
+        KeepInTarget = r.Bool(7),
+        ReviewAll = r.Bool(8),
+        SkipLabels = JsonSerializer.Deserialize(r.GetString(9), DataJsonContext.Default.IReadOnlyListString) ?? [],
+        TagLabel = r.StrOrNull(10),
+        CreatedDate = r.Time(11),
+        LastModifiedDate = r.Time(12),
     };
 
     public Task<List<SyncRemote>> ListRemotesAsync(CancellationToken cancellationToken = default) =>
@@ -44,12 +47,14 @@ public sealed class RemoteSyncRepository(Database database) : IRemoteSyncReposit
         {
             var command = session.Command($"SELECT {RemoteColumns} FROM sync_remote ORDER BY name COLLATE NOCASE, id");
             var list = new List<SyncRemote>();
-            using var reader = command.ExecuteReader();
-            while (reader.Read())
+            using (var reader = command.ExecuteReader())
             {
-                list.Add(ReadRemote(reader));
+                while (reader.Read())
+                {
+                    list.Add(ReadRemote(reader));
+                }
             }
-            return list;
+            return list.Select(remote => remote with { Libraries = Libraries(session, remote.Id) }).ToList();
         }, cancellationToken);
 
     public Task<SyncRemote?> GetRemoteAsync(string id, CancellationToken cancellationToken = default) =>
@@ -59,8 +64,32 @@ public sealed class RemoteSyncRepository(Database database) : IRemoteSyncReposit
     {
         var command = session.Command($"SELECT {RemoteColumns} FROM sync_remote WHERE id = $id");
         command.P("$id", id);
+        SyncRemote remote;
+        using (var reader = command.ExecuteReader())
+        {
+            if (!reader.Read())
+            {
+                return null;
+            }
+            remote = ReadRemote(reader);
+        }
+        return remote with { Libraries = Libraries(session, id) };
+    }
+
+    /// <summary>The library mapping of a remote, by name</summary>
+    private static List<SyncLibraryMap> Libraries(DbSession session, string remoteId)
+    {
+        var command = session.Command("""
+            SELECT remote_library_id, name, local_library_id, decided FROM sync_remote_library WHERE remote_id = $r ORDER BY name COLLATE NOCASE, remote_library_id
+            """);
+        command.P("$r", remoteId);
+        var list = new List<SyncLibraryMap>();
         using var reader = command.ExecuteReader();
-        return reader.Read() ? ReadRemote(reader) : null;
+        while (reader.Read())
+        {
+            list.Add(new SyncLibraryMap(reader.GetString(0), reader.GetString(1), reader.StrOrNull(2), reader.Bool(3)));
+        }
+        return list;
     }
 
     public Task<byte[]?> GetSealedKeyAsync(string id, CancellationToken cancellationToken = default) =>
@@ -77,27 +106,75 @@ public sealed class RemoteSyncRepository(Database database) : IRemoteSyncReposit
             var id = Tsid.New();
             var now = session.Now();
             var insert = session.Command("""
-                INSERT INTO sync_remote (id, name, kind, url, api_key_sealed, key_hint, library_id, schedule_hours, excluded_library_ids, created_date, last_modified_date)
-                VALUES ($id, $name, $kind, $url, $key, $hint, $lib, $hours, $excluded, $now, $now)
+                INSERT INTO sync_remote (id, name, kind, url, api_key_sealed, key_hint, library_id, schedule_hours, keep_in_target, review_all,
+                    skip_labels, tag_label, created_date, last_modified_date)
+                VALUES ($id, $name, $kind, $url, $key, $hint, $lib, $hours, $keep, $all, $skip, $tag, $now, $now)
                 """);
-            insert.P("$id", id).P("$name", remote.Name).P("$kind", remote.Kind).P("$url", remote.Url).P("$key", sealedKey).P("$hint", remote.KeyHint)
-                .P("$lib", remote.LibraryId).P("$hours", remote.ScheduleHours).P("$excluded", Db.JsonArray(remote.ExcludedLibraryIds)).P("$now", now);
+            Bind(insert, remote).P("$id", id).P("$key", sealedKey).P("$now", now);
             insert.ExecuteNonQuery();
+            SaveLibraries(session, id, remote.Libraries);
             return GetRemote(session, id)!;
         }, cancellationToken);
 
-    public Task<SyncRemote?> UpdateRemoteAsync(SyncRemote remote, byte[]? sealedKey, CancellationToken cancellationToken = default) =>
+    private static SqliteCommand Bind(SqliteCommand command, SyncRemote remote) =>
+        command.P("$name", remote.Name).P("$kind", remote.Kind).P("$url", remote.Url).P("$hint", remote.KeyHint).P("$lib", remote.LibraryId)
+            .P("$hours", remote.ScheduleHours).P("$keep", remote.KeepInTarget).P("$all", remote.ReviewAll).P("$skip", Db.JsonArray(remote.SkipLabels))
+            .P("$tag", remote.TagLabel);
+
+    public Task<SyncRemote?> UpdateRemoteAsync(SyncRemote remote, byte[]? sealedKey, bool saveLibraries, CancellationToken cancellationToken = default) =>
         database.WriteAsync(session =>
         {
             var update = session.Command("""
                 UPDATE sync_remote SET name = $name, kind = $kind, url = $url, api_key_sealed = COALESCE($key, api_key_sealed),
                     key_hint = CASE WHEN $key IS NULL THEN key_hint ELSE $hint END, library_id = $lib, schedule_hours = $hours,
-                    excluded_library_ids = $excluded, last_modified_date = $now
+                    keep_in_target = $keep, review_all = $all, skip_labels = $skip, tag_label = $tag, last_modified_date = $now
                 WHERE id = $id
                 """);
-            update.P("$id", remote.Id).P("$name", remote.Name).P("$kind", remote.Kind).P("$url", remote.Url).P("$key", sealedKey).P("$hint", remote.KeyHint)
-                .P("$lib", remote.LibraryId).P("$hours", remote.ScheduleHours).P("$excluded", Db.JsonArray(remote.ExcludedLibraryIds)).P("$now", session.Now());
-            return update.ExecuteNonQuery() == 0 ? null : GetRemote(session, remote.Id);
+            Bind(update, remote).P("$id", remote.Id).P("$key", sealedKey).P("$now", session.Now());
+            if (update.ExecuteNonQuery() == 0)
+            {
+                return null;
+            }
+            if (saveLibraries)
+            {
+                SaveLibraries(session, remote.Id, remote.Libraries);
+            }
+            return GetRemote(session, remote.Id);
+        }, cancellationToken);
+
+    /// <summary>Stores an admin's mapping: every listed library is decided; libraries not listed are forgotten (seen again: new)</summary>
+    private static void SaveLibraries(DbSession session, string remoteId, IReadOnlyList<SyncLibraryMap> libraries)
+    {
+        var delete = session.Command("DELETE FROM sync_remote_library WHERE remote_id = $r");
+        delete.P("$r", remoteId);
+        delete.ExecuteNonQuery();
+        var now = session.Now();
+        foreach (var map in libraries)
+        {
+            var insert = session.Command("""
+                INSERT OR IGNORE INTO sync_remote_library (remote_id, remote_library_id, name, local_library_id, decided, first_seen_date)
+                VALUES ($r, $id, $name, (SELECT id FROM library WHERE id = $local), 1, $now)
+                """);
+            insert.P("$r", remoteId).P("$id", map.RemoteLibraryId).P("$name", map.Name).P("$local", map.LocalLibraryId).P("$now", now);
+            insert.ExecuteNonQuery();
+        }
+    }
+
+    public Task<List<SyncLibraryMap>> SeeLibrariesAsync(string remoteId, IReadOnlyList<RemoteLibrary> libraries, CancellationToken cancellationToken = default) =>
+        database.WriteAsync(session =>
+        {
+            var now = session.Now();
+            foreach (var library in libraries)
+            {
+                var upsert = session.Command("""
+                    INSERT INTO sync_remote_library (remote_id, remote_library_id, name, local_library_id, decided, first_seen_date)
+                    VALUES ($r, $id, $name, NULL, 0, $now)
+                    ON CONFLICT (remote_id, remote_library_id) DO UPDATE SET name = excluded.name
+                    """);
+                upsert.P("$r", remoteId).P("$id", library.Id).P("$name", library.Name).P("$now", now);
+                upsert.ExecuteNonQuery();
+            }
+            return Libraries(session, remoteId);
         }, cancellationToken);
 
     public Task<bool> DeleteRemoteAsync(string id, CancellationToken cancellationToken = default) =>
@@ -197,7 +274,7 @@ public sealed class RemoteSyncRepository(Database database) : IRemoteSyncReposit
 
     private const string RunColumns = """
         id, remote_id, remote_name, trigger, state, dry_run, queued_date, started_date, ended_date, books_seen, books_present,
-        books_excluded, books_missing, books_copied, books_failed, bytes_copied, bytes_missing, error
+        books_excluded, books_missing, books_copied, books_failed, bytes_copied, bytes_missing, error, books_waiting, series_waiting, new_libraries
         """;
 
     private static SyncRun ReadRun(SqliteDataReader r, DateTime now)
@@ -224,6 +301,9 @@ public sealed class RemoteSyncRepository(Database database) : IRemoteSyncReposit
             BytesCopied = r.Long(15),
             BytesMissing = r.Long(16),
             Error = r.StrOrNull(17),
+            BooksWaiting = r.Int(18),
+            SeriesWaiting = r.Int(19),
+            NewLibraries = JsonSerializer.Deserialize(r.GetString(20), DataJsonContext.Default.IReadOnlyListString) ?? [],
             Seconds = started is { } s ? Math.Round(Math.Max(0, ((ended ?? now) - s).TotalSeconds), 1) : 0,
         };
     }
@@ -250,12 +330,14 @@ public sealed class RemoteSyncRepository(Database database) : IRemoteSyncReposit
             var update = session.Command("""
                 UPDATE sync_run SET state = $s, started_date = $start, ended_date = $end, books_seen = $seen, books_present = $present,
                     books_excluded = $excluded, books_missing = $missing, books_copied = $copied, books_failed = $failed,
-                    bytes_copied = $bytes, bytes_missing = $bytesMissing, error = $e
+                    bytes_copied = $bytes, bytes_missing = $bytesMissing, error = $e, books_waiting = $waiting, series_waiting = $seriesWaiting,
+                    new_libraries = $newLibraries
                 WHERE id = $id
                 """);
             update.P("$id", run.Id).P("$s", run.State).P("$start", run.StartedDate).P("$end", run.EndedDate).P("$seen", run.BooksSeen)
                 .P("$present", run.BooksPresent).P("$excluded", run.BooksExcluded).P("$missing", run.BooksMissing).P("$copied", run.BooksCopied)
-                .P("$failed", run.BooksFailed).P("$bytes", run.BytesCopied).P("$bytesMissing", run.BytesMissing).P("$e", run.Error);
+                .P("$failed", run.BooksFailed).P("$bytes", run.BytesCopied).P("$bytesMissing", run.BytesMissing).P("$e", run.Error)
+                .P("$waiting", run.BooksWaiting).P("$seriesWaiting", run.SeriesWaiting).P("$newLibraries", Db.JsonArray(run.NewLibraries));
             update.ExecuteNonQuery();
         }, cancellationToken);
 
@@ -417,5 +499,180 @@ public sealed class RemoteSyncRepository(Database database) : IRemoteSyncReposit
             var insert = session.Command("INSERT OR IGNORE INTO sync_share (library_id) SELECT id FROM library WHERE id IN (SELECT value FROM json_each($ids))");
             insert.P("$ids", Db.JsonArray(settings.SharedLibraryIds));
             insert.ExecuteNonQuery();
+        }, cancellationToken);
+
+    // ----- placing books: local series, decisions, waiting series -----
+
+    public Task<List<LocalSeriesEntry>> LocalSeriesAsync(CancellationToken cancellationToken = default) =>
+        database.ReadAsync(session =>
+        {
+            var command = session.Command("""
+                SELECT s.id, s.library_id, s.name, COALESCE(m.title, s.name), s.url
+                FROM series s LEFT JOIN series_metadata m ON m.series_id = s.id
+                WHERE s.deleted_date IS NULL AND s.oneshot = 0
+                """);
+            var list = new List<LocalSeriesEntry>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add(new LocalSeriesEntry(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4)));
+            }
+            return list;
+        }, cancellationToken);
+
+    public Task<List<SyncPlacement>> ListPlacementsAsync(string remoteId, CancellationToken cancellationToken = default) =>
+        database.ReadAsync(session =>
+        {
+            var command = session.Command("""
+                SELECT p.series_id, p.title, p.local_series_id, COALESCE(p.local_library_id, s.library_id), p.automatic, COALESCE(m.title, s.name),
+                    l.name, p.created_date
+                FROM sync_placement p
+                LEFT JOIN series s ON s.id = p.local_series_id AND s.deleted_date IS NULL
+                LEFT JOIN series_metadata m ON m.series_id = s.id
+                LEFT JOIN library l ON l.id = COALESCE(p.local_library_id, s.library_id)
+                WHERE p.remote_id = $r AND (s.id IS NOT NULL OR p.local_library_id IS NOT NULL)
+                ORDER BY p.title COLLATE NOCASE, p.series_id
+                """);
+            command.P("$r", remoteId);
+            var list = new List<SyncPlacement>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                list.Add(new SyncPlacement(reader.GetString(0), reader.GetString(1), reader.StrOrNull(2), reader.StrOrNull(3), reader.Bool(4),
+                    reader.StrOrNull(5), reader.StrOrNull(6), reader.Time(7)));
+            }
+            return list;
+        }, cancellationToken);
+
+    public Task SetPlacementAsync(string remoteId, string seriesId, string title, string? localSeriesId, string? localLibraryId, bool automatic, CancellationToken cancellationToken = default) =>
+        database.WriteAsync(session =>
+        {
+            // an automatic placement never overwrites an admin's choice
+            var upsert = session.Command("""
+                INSERT INTO sync_placement (remote_id, series_id, title, local_series_id, local_library_id, automatic, created_date)
+                VALUES ($r, $s, $t, (SELECT id FROM series WHERE id = $ls), (SELECT id FROM library WHERE id = $ll), $auto, $now)
+                ON CONFLICT (remote_id, series_id) DO UPDATE SET title = excluded.title, local_series_id = excluded.local_series_id,
+                    local_library_id = excluded.local_library_id, automatic = excluded.automatic, created_date = excluded.created_date
+                    WHERE excluded.automatic = 0 OR sync_placement.automatic = 1
+                """);
+            upsert.P("$r", remoteId).P("$s", seriesId).P("$t", title).P("$ls", localSeriesId).P("$ll", localLibraryId).P("$auto", automatic).P("$now", session.Now());
+            upsert.ExecuteNonQuery();
+            var review = session.Command("DELETE FROM sync_review WHERE remote_id = $r AND series_id = $s");
+            review.P("$r", remoteId).P("$s", seriesId);
+            review.ExecuteNonQuery();
+        }, cancellationToken);
+
+    public Task RemovePlacementsAsync(string remoteId, IReadOnlyList<string> seriesIds, CancellationToken cancellationToken = default) =>
+        database.WriteAsync(session =>
+        {
+            var delete = session.Command("DELETE FROM sync_placement WHERE remote_id = $r AND series_id IN (SELECT value FROM json_each($ids))");
+            delete.P("$r", remoteId).P("$ids", Db.JsonArray(seriesIds));
+            delete.ExecuteNonQuery();
+        }, cancellationToken);
+
+    public Task<List<SyncReview>> ListReviewsAsync(string remoteId, CancellationToken cancellationToken = default) =>
+        database.ReadAsync(session =>
+        {
+            var command = session.Command("""
+                SELECT series_id, library_id, title, folder, books, bytes, reason, target_library_id, suggested_series_id, candidates, updated_date
+                FROM sync_review WHERE remote_id = $r ORDER BY title COLLATE NOCASE, series_id
+                """);
+            command.P("$r", remoteId);
+            var rows = new List<(SyncReview Review, IReadOnlyList<string> Candidates)>();
+            using (var reader = command.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    var candidates = JsonSerializer.Deserialize(reader.GetString(9), DataJsonContext.Default.IReadOnlyListString) ?? [];
+                    rows.Add((new SyncReview(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.StrOrNull(3), reader.Int(4), reader.Long(5),
+                        reader.GetString(6), reader.GetString(7), reader.StrOrNull(8), [], reader.Time(10)), candidates));
+                }
+            }
+            return rows.Select(row => row.Review with { Candidates = Candidates(session, row.Candidates) }).ToList();
+        }, cancellationToken);
+
+    /// <summary>The local series of these ids that still exist, with their library and whether it can take books</summary>
+    private static List<SyncCandidate> Candidates(DbSession session, IReadOnlyList<string> seriesIds)
+    {
+        if (seriesIds.Count == 0)
+        {
+            return [];
+        }
+        var command = session.Command("""
+            SELECT s.id, COALESCE(m.title, s.name), l.id, l.name, l.writable OR l.write_path IS NOT NULL
+            FROM series s JOIN library l ON l.id = s.library_id LEFT JOIN series_metadata m ON m.series_id = s.id
+            WHERE s.id IN (SELECT value FROM json_each($ids)) AND s.deleted_date IS NULL
+            ORDER BY l.name COLLATE NOCASE, s.id
+            """);
+        command.P("$ids", Db.JsonArray(seriesIds));
+        var list = new List<SyncCandidate>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            list.Add(new SyncCandidate(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.Bool(4)));
+        }
+        return list;
+    }
+
+    public Task ReplaceReviewsAsync(string remoteId, IReadOnlyList<SyncReview> reviews, CancellationToken cancellationToken = default) =>
+        database.WriteAsync(session =>
+        {
+            var delete = session.Command("DELETE FROM sync_review WHERE remote_id = $r");
+            delete.P("$r", remoteId);
+            delete.ExecuteNonQuery();
+            var now = session.Now();
+            foreach (var review in reviews)
+            {
+                var insert = session.Command("""
+                    INSERT OR REPLACE INTO sync_review (remote_id, series_id, library_id, title, folder, books, bytes, reason, target_library_id,
+                        suggested_series_id, candidates, updated_date)
+                    VALUES ($r, $s, $l, $t, $f, $books, $bytes, $reason, $target, $suggested, $candidates, $now)
+                    """);
+                insert.P("$r", remoteId).P("$s", review.SeriesId).P("$l", review.LibraryId).P("$t", review.Title).P("$f", review.Folder).P("$books", review.Books)
+                    .P("$bytes", review.Bytes).P("$reason", review.Reason).P("$target", review.TargetLibraryId).P("$suggested", review.SuggestedSeriesId)
+                    .P("$candidates", Db.JsonArray(review.Candidates.Select(candidate => candidate.Id).ToList())).P("$now", now);
+                insert.ExecuteNonQuery();
+            }
+        }, cancellationToken);
+
+    public Task RemoveReviewsAsync(string remoteId, IReadOnlyList<string> seriesIds, CancellationToken cancellationToken = default) =>
+        database.WriteAsync(session =>
+        {
+            var delete = session.Command("DELETE FROM sync_review WHERE remote_id = $r AND series_id IN (SELECT value FROM json_each($ids))");
+            delete.P("$r", remoteId).P("$ids", Db.JsonArray(seriesIds));
+            delete.ExecuteNonQuery();
+        }, cancellationToken);
+
+    public Task<Dictionary<string, int>> CountReviewsAsync(CancellationToken cancellationToken = default) =>
+        database.ReadAsync(session =>
+        {
+            var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+            using var reader = session.Command("SELECT remote_id, COUNT(*) FROM sync_review GROUP BY remote_id").ExecuteReader();
+            while (reader.Read())
+            {
+                counts[reader.GetString(0)] = reader.Int(1);
+            }
+            return counts;
+        }, cancellationToken);
+
+    public Task<bool> TagNewSeriesAsync(string seriesId, string label, CancellationToken cancellationToken = default) =>
+        database.WriteAsync(session =>
+        {
+            // only a series the sync just made (its only book is the copied one): a series that already had books stays as it was
+            var insert = session.Command("""
+                INSERT OR IGNORE INTO series_sharing_label (series_id, label)
+                SELECT id, $l FROM series WHERE id = $s AND (SELECT COUNT(*) FROM book WHERE series_id = $s AND deleted_date IS NULL) <= 1
+                """);
+            insert.P("$s", seriesId).P("$l", label);
+            if (insert.ExecuteNonQuery() == 0)
+            {
+                return false;
+            }
+            var touch = session.Command("UPDATE series_metadata SET last_modified_date = $now WHERE series_id = $s");
+            touch.P("$now", session.Now()).P("$s", seriesId);
+            touch.ExecuteNonQuery();
+            Writes.Log(session, ChangeKind.Series, seriesId);
+            Writes.LogBooksOfSeries(session, seriesId);
+            return true;
         }, cancellationToken);
 }

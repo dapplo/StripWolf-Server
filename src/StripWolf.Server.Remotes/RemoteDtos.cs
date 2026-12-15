@@ -7,7 +7,7 @@ namespace StripWolf.Server.Remotes;
 
 internal sealed record KomgaLibrary(string Id, string Name);
 
-internal sealed record KomgaSeriesMetadata(string? Title);
+internal sealed record KomgaSeriesMetadata(string? Title, List<string>? SharingLabels);
 
 internal sealed record KomgaSeries(string Id, string LibraryId, string Name, int BooksCount, KomgaSeriesMetadata? Metadata);
 
@@ -24,7 +24,7 @@ internal sealed record SourceLibrary(string Id, string Name, int Books, long Byt
 
 internal sealed record SourceOverview(string Server, string Version, List<SourceLibrary> Libraries);
 
-internal sealed record SourceSeries(string Id, string LibraryId, string Title, int Books);
+internal sealed record SourceSeries(string Id, string LibraryId, string Title, int Books, List<string>? Labels);
 
 internal sealed record SourceBook(string Id, string SeriesId, string LibraryId, string SeriesTitle, string Folder, string FileName, long Size, string Hash, string Isbn, bool Oneshot);
 

@@ -46,6 +46,8 @@ public sealed class RemoteServerClient(RemoteTransport transport) : IRemoteServe
     public const int KomgaSeriesPageSize = 100;
     public const int SourceBookPageSize = 1000;
     public const int SourceSeriesPageSize = 100;
+    public const int KomgaLabelPageSize = 500;
+    public const int SourceLabelPageSize = 500;
 
     public static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(60);
     public static readonly TimeSpan StallTimeout = TimeSpan.FromMinutes(2);
@@ -102,6 +104,53 @@ public sealed class RemoteServerClient(RemoteTransport transport) : IRemoteServe
         return new RemoteSeriesPage(
             komga.Content.Select(series => new RemoteSeries(series.Id, series.LibraryId, series.Metadata?.Title is { Length: > 0 } title ? title : series.Name, series.BooksCount)).ToList(),
             komga.Last || komga.Content.Count == 0 ? null : (number + 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    public async Task<Dictionary<string, IReadOnlyList<string>>> SeriesLabelsAsync(RemoteEndpoint remote, IReadOnlyCollection<string> libraryIds, CancellationToken cancellationToken)
+    {
+        var labels = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        void Add(string seriesId, List<string>? values)
+        {
+            var list = (values ?? []).Where(value => !string.IsNullOrWhiteSpace(value)).Select(value => value.Trim().ToLowerInvariant()).Distinct(StringComparer.Ordinal).ToList();
+            if (list.Count > 0)
+            {
+                labels[seriesId] = list;
+            }
+        }
+        foreach (var libraryId in libraryIds)
+        {
+            if (remote.Kind == RemoteKinds.StripWolf)
+            {
+                string? after = null;
+                do
+                {
+                    var path = $"{SourcePath}/series?size={SourceLabelPageSize}&libraryId={Uri.EscapeDataString(libraryId)}" + (after is null ? "" : "&after=" + Uri.EscapeDataString(after));
+                    var page = await GetJsonAsync(remote, path, RemoteJsonContext.Default.SourcePageSourceSeries, cancellationToken, notStripWolfOn404: true);
+                    foreach (var series in page.Content)
+                    {
+                        Add(series.Id, series.Labels);
+                    }
+                    after = page.Content.Count == 0 ? null : page.Next;
+                }
+                while (after is not null);
+                continue;
+            }
+            for (var number = 0; ; number++)
+            {
+                var body = new KomgaSearch(new KomgaCondition(new KomgaIs("is", libraryId)), null);
+                var page = await PostJsonAsync(remote, $"/api/v1/series/list?page={number}&size={KomgaLabelPageSize}&sort=createdDate,asc&sort=id,asc", body,
+                    RemoteJsonContext.Default.KomgaSearch, RemoteJsonContext.Default.KomgaPageKomgaSeries, cancellationToken);
+                foreach (var series in page.Content)
+                {
+                    Add(series.Id, series.Metadata?.SharingLabels);
+                }
+                if (page.Last || page.Content.Count == 0)
+                {
+                    break;
+                }
+            }
+        }
+        return labels;
     }
 
     public async IAsyncEnumerable<RemoteBook> BooksAsync(RemoteEndpoint remote, IReadOnlyCollection<string> libraryIds, [EnumeratorCancellation] CancellationToken cancellationToken)

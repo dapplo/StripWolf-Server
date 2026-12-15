@@ -1,7 +1,7 @@
 # Remote sync
 
-Copies the comics this server does not have yet from another server, for example a friend's Komga or StripWolf Server, into one of
-this server's libraries. Admin page **Sync**; API: `docs/stripwolf-api.md`, "Remote sync" and "Sync source".
+Copies the comics this server does not have yet from another server, for example a friend's Komga or StripWolf Server, into this
+server's libraries (each remote library into the local library it is mapped to). Admin page **Sync**; API: `docs/stripwolf-api.md`, "Remote sync" and "Sync source".
 
 ## Two kinds of remotes
 
@@ -22,41 +22,87 @@ stops with `NOT_STRIPWOLF`.
 Nothing by default. An admin chooses the shared libraries in **Sync** > **Settings** ("Libraries other servers may copy from") and
 gives the friend's account the right **Sync to other servers** (`SERVER_SYNC`, not granted by default). The friend's server then
 sees only the libraries that are shared **and** that account may see, with its age rating and label restrictions; hidden
-(superseded, ignored) books are never offered. Folder names go out, never server paths. Files can be resumed (`Range`).
+(superseded, ignored) books are never offered. Folder names and series labels go out, never server paths. Files can be resumed
+(`Range`).
+
+## Libraries: where each one goes
+
+A remote's libraries are mapped one by one to local libraries that can take copies (a write folder, or a writable root), or to
+"Don't sync": the friend's Dutch library into your Dutch one, his English into your English one, all in one remote. The editor
+suggests a local library of the same name, else of the same language (a language word in the name, in German, English, French,
+Dutch, Spanish or Italian: "Nederlands", "Dutch", "Niederländisch" and "NL" are one language); only a single fit is suggested.
+
+A library the remote adds later is *new*: it goes into the remote's library for new libraries (`libraryId`), which is "Don't sync
+until I map them" by default, so nothing arrives in a place nobody chose. Every run lists such libraries on its report and the Sync
+page until they are mapped. A mapped local library that is deleted turns its row into "Don't sync".
+
+Whether this server already has a book is always checked against **every** local library, so a separate library such as "From Tom"
+receives only what you have nowhere.
+
+## Where books go
+
+Per remote series, in this order:
+
+1. A remembered placement: an admin's decision, or where the first copied book of the series went (so later books follow it, even
+   when a name changes on either side). Placements are listed on the remote's page and can be forgotten.
+2. One-shots go into the mapped library's one-shot folder.
+3. Local series of the same name (title or folder name, ignoring case, accents, punctuation and collection status tags like
+   `(ic) 1-12`) are looked for:
+   - exactly one in the mapped library: the books join it (placed in the write folder under that series' folder, which the scanner
+     merges with the series);
+   - none anywhere: a new series folder in the mapped library, named like the remote's;
+   - only in other libraries, or several: the series **waits for a decision**. Its books are counted as waiting and not copied.
+4. With **Keep everything in the mapped library** other libraries are never looked at (no series waits because of them; several of
+   one name in the mapped library: the folder name decides, as for uploads). With **Ask me about every new series** every series
+   without a placement waits.
+
+The remote's page lists the waiting series ("Needs a decision") with their books, size and reason, and a suggestion: the local
+series in the mapped library, else the single series in another library that can take books, else a new series in the mapped
+library. Per series: **Approve** (the chosen target, by default the suggestion: one of the candidates, or a new series in any
+library that can take copies), **Ignore** (an excluded series), or "Approve all suggestions". Decisions are remembered; the next run
+copies the books. Every run replaces the list with what it found.
+
+## Labels
+
+- **Skip their series with these labels**: remote series carrying one of these labels (Komga's sharing labels, a StripWolf Server's
+  labels) are not synced; their books count as excluded. Labels are compared without case.
+- **Label new series with**: series the sync creates here get this label (lower case), so a shelf can show or hide them. A series
+  that already had books here is never labelled. The remote's own labels are not copied: they describe its shelves, not yours.
 
 ## A run
 
-1. Check the remote (kind, key; fatal problems end the run as `FAILED`).
-2. List every book of the remote's libraries that are not excluded (`excludedLibraryIds`; empty means all, including libraries
-   the remote adds later). Books of excluded series are counted as excluded.
+1. Check the remote (kind, key; fatal problems end the run as `FAILED`). Record the libraries it offers (new ones as above).
+2. List every book of the mapped libraries. Books of excluded series, or of series with a skipped label, count as excluded.
 3. A remote book is **present** when this server copied it from that remote before (remembered by remote book id, so a deleted copy
    is not fetched again), or a book here has the same XXH3-128 file hash, or the same ISBN-13, or the same file name and size.
    Komga leaves the hash empty while its library is not hashed: then ISBN and name + size decide.
-4. Every missing book is downloaded (at most 3 attempts, resumed with a range), with the download speed limit, into a temporary
-   file under the data folder (`uploads/sync-*.part`), then placed like an upload into the target library's write folder (or its
-   writable root): into the folder of an existing series of the same folder name, else a new series folder named like the remote's,
-   one-shots into the one-shot folder. A name that exists is numbered. The new book is scanned, hashed and analysed like any
-   upload. Files from a StripWolf remote are checked against the hash it sent.
-5. Before each book the free space is checked (`UploadReserveBytes`); a full disk ends the run.
+4. Each missing book is placed (above); waiting series are stored for the remote's page.
+5. Every placed book is downloaded (at most 3 attempts, resumed with a range), with the download speed limit, into a temporary
+   file under the data folder (`uploads/sync-*.part`), then stored like an upload into its library's write folder (or writable
+   root). A name that exists is numbered. The new book is scanned, hashed and analysed like any upload. Files from a StripWolf
+   remote are checked against the hash it sent.
+6. Before each book the free space is checked (`UploadReserveBytes`); a full disk ends the run.
 
-"Check only" (`dryRun`) does steps 1 to 3 and lists the missing books with their sizes in the report.
+"Check only" (`dryRun`) does steps 1 to 4 and lists the books a sync would copy in the report; it also fills the waiting list, so
+decisions can be made before the first copy.
 
 States: `DONE`, `PARTIAL` (some books failed: they are tried again next run), `FAILED` (the remote could not be read), `CANCELLED`.
 A run interrupted by a restart is marked `CANCELLED` at start; the next run continues where it stopped (copied books are present).
 
 ## Doing as little as possible
 
-- A new remote syncs everything; nothing has to be picked.
-- Unwanted remote libraries are unticked once in the remote editor; unwanted series are excluded on the remote's page (search, then
-  "Exclude"). Exclusions are remembered by the remote's series id and can be undone.
+- A new remote syncs every mapped library completely; nothing has to be picked series by series.
+- The mapping is suggested by name and language; unwanted series are excluded on the remote's page (search, then "Exclude").
+  Exclusions are remembered by the remote's series id and can be undone.
+- Only unclear series wait for a decision, and each decision is remembered.
 - Schedules: by hand only, every 1, 6, 12 or 24 hours (the editor's default) or weekly. The first scheduled run comes one interval
   after the remote was added (use "Sync now" for the first one); afterwards one interval after the last run started. Only one run
   goes at a time across the server; a remote with a queued or running run is not queued twice.
 
 ## Reports
 
-Every run is kept with its duration, the books seen, present, excluded, missing, copied and failed, the bytes copied and missing
-and its error. The run page lists every copied and failed book (with a link to the new book) and, for a check, every missing one.
+Every run is kept with its duration, the books seen, present, excluded, missing, waiting, copied and failed, the bytes copied and
+missing, the waiting series, the new unmapped remote libraries and its error. The run page lists every copied and failed book (with a link to the new book) and, for a check, every missing one.
 The newest 500 runs are kept, up to 10,000 books each.
 
 ## Speed limits
