@@ -362,6 +362,26 @@
   <data name="SeeAllResults" xml:space="preserve"><value>See all results</value></data>
   <data name="ChangePassword" xml:space="preserve"><value>Change password</value></data>
   <data name="PasswordChanged" xml:space="preserve"><value>Password changed.</value></data>
+  <data name="LostPasswordLink" xml:space="preserve"><value>Lost your password?</value></data>
+  <data name="LostPassword" xml:space="preserve"><value>Lost password</value></data>
+  <data name="LostPasswordUser" xml:space="preserve"><value>Ask an administrator of this server: they can set a new password for you under Users.</value></data>
+  <data name="LostPasswordAdmin" xml:space="preserve"><value>If you are the administrator and nobody else can do that, add this setting to the server (for Docker: under environment) and restart it:</value></data>
+  <data name="LostPasswordAdminThen" xml:space="preserve"><value>The server then writes a one-time code to its log and to the file password-reset-code.txt in its data folder. Come back to this page to enter it.</value></data>
+  <data name="ResetIntro" xml:space="preserve"><value>Enter the one-time code from the server log, or from the file password-reset-code.txt in the data folder, and choose a new password for the administrator.</value></data>
+  <data name="ResetCode" xml:space="preserve"><value>Reset code</value></data>
+  <data name="ResetEmail" xml:space="preserve"><value>Email address of the administrator</value></data>
+  <data name="ResetEmailHint" xml:space="preserve"><value>Only needed when there are several administrators. They are listed in the file next to the code.</value></data>
+  <data name="ResetSetPassword" xml:space="preserve"><value>Set the new password</value></data>
+  <data name="ResetCodeWrong" xml:space="preserve"><value>The reset code is wrong.</value></data>
+  <data name="ResetAccountUnclear" xml:space="preserve"><value>Check the email address (it must be an administrator; with several administrators it is required) and the password (at least 8 characters).</value></data>
+  <data name="ResetDone" xml:space="preserve"><value>The password of {0} is changed.</value></data>
+  <data name="ResetRemoveSetting" xml:space="preserve"><value>Now remove StripWolf__ResetAdminPassword from the server settings. As long as it is set, every restart makes a new code.</value></data>
+  <data name="CurrentPassword" xml:space="preserve"><value>Current password</value></data>
+  <data name="CurrentPasswordWrong" xml:space="preserve"><value>The current password is wrong.</value></data>
+  <data name="YourPassword" xml:space="preserve"><value>Your own password</value></data>
+  <data name="YourPasswordHint" xml:space="preserve"><value>To confirm it is you who changes this password.</value></data>
+  <data name="SyncUrlInsecure" xml:space="preserve"><value>This address is not encrypted (http://): the API key and the comics can be read by anyone on the way. Use an https:// address outside your own network.</value></data>
+  <data name="SyncUnencrypted" xml:space="preserve"><value>not encrypted</value></data>
   <data name="ApiKeys" xml:space="preserve"><value>API keys</value></data>
   <data name="ApiKeysIntro" xml:space="preserve"><value>API keys let apps such as the StripWolf client sign in without your password. Paste the key into StripWolf's server settings.</value></data>
   <data name="ApiKeyComment" xml:space="preserve"><value>Name (e.g. the device)</value></data>

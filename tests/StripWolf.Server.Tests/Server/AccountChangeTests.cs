@@ -21,6 +21,15 @@ public class AccountChangeTests
         { "POST", "/api/stripwolf/v1/users/me/api-keys", """{"comment":"stolen"}""" },
         { "POST", "/api/stripwolf/v1/pairing", """{}""" },
         { "POST", "/api/stripwolf/v1/pairing", """{"purpose":"browser"}""" },
+        // an admin's key cannot make itself a second admin, or fetch the server secret and the password hashes in a backup
+        { "POST", "/api/v2/users", """{"email":"second@example.com","password":"second-password-1","roles":["ADMIN"]}""" },
+        { "POST", "/api/stripwolf/v1/admin/users", """{"email":"second@example.com","password":"second-password-1","roles":["ADMIN"]}""" },
+        { "POST", "/api/stripwolf/v1/admin/backups/upload", "not a zip" },
+        { "GET", "/api/stripwolf/v1/admin/backups/none.zip/download", "" },
+        { "POST", "/api/stripwolf/v1/admin/backups/none.zip/restore", "" },
+        { "DELETE", "/api/stripwolf/v1/admin/backups/none.zip", "" },
+        { "PATCH", "/api/stripwolf/v1/admin/users/unknown", """{"roles":["ADMIN"]}""" },
+        { "DELETE", "/api/v2/users/unknown", "" },
     };
 
     [Theory]
@@ -33,15 +42,16 @@ public class AccountChangeTests
         var me = (await TestServer.JsonAsync(await basic.GetAsync("/api/stripwolf/v1/users/me", Ct)))["id"]!.GetValue<string>();
         path = path.Replace("{me}", me, StringComparison.Ordinal);
 
-        using var withKey = server.WithApiKey(key);
-        using (var refused = await withKey.SendAsync(new HttpRequestMessage(new HttpMethod(method), path) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") }, Ct))
+        HttpRequestMessage Request() => new(new HttpMethod(method), path) { Content = body.Length == 0 ? null : new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
+        using var withKey = server.WithApiKeyOnly(key);
+        using (var refused = await withKey.SendAsync(Request(), Ct))
         {
             Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
             Assert.Contains("API key", await refused.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
         }
-        // the password still works
-        using var allowed = await basic.SendAsync(new HttpRequestMessage(new HttpMethod(method), path) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") }, Ct);
-        Assert.True(allowed.IsSuccessStatusCode, $"{method} {path}: {allowed.StatusCode}");
+        // the password still works (an unknown user or backup, or a file that is no backup, gets past the rule and is then refused as such)
+        using var allowed = await basic.SendAsync(Request(), Ct);
+        Assert.True(allowed.IsSuccessStatusCode || allowed.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest, $"{method} {path}: {allowed.StatusCode}");
     }
 
     [Fact]

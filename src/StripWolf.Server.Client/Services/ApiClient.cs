@@ -161,6 +161,14 @@ public sealed class ApiClient(HttpClient http)
 
     public Task<ClaimStatusDto> ClaimStatusAsync(CancellationToken ct = default) => GetAsync("api/stripwolf/v1/claim", Json.ClaimStatusDto, ct);
 
+    /// <summary>Whether the server accepts a reset code for a lost admin password now</summary>
+    public Task<PasswordResetStatusDto> PasswordResetStatusAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/password-reset", AdminJsonContext.Default.PasswordResetStatusDto, ct);
+
+    /// <summary>Sets a new admin password with the server's one-time code: 403 wrong code, 400 unclear account or weak password, 404 not possible now</summary>
+    public Task<PasswordResetResultDto> ResetPasswordAsync(PasswordResetRequestDto body, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, "api/stripwolf/v1/password-reset", body, AdminJsonContext.Default.PasswordResetRequestDto, AdminJsonContext.Default.PasswordResetResultDto, ct);
+
     public async Task<UserDto> ClaimAsync(string email, string password, CancellationToken ct = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "api/stripwolf/v1/claim");
@@ -364,9 +372,18 @@ public sealed class ApiClient(HttpClient http)
 
     public Task DeleteUserAsync(string id) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/admin/users/{Esc(id)}");
 
-    /// <summary>userId null: the caller's own password</summary>
-    public Task ChangePasswordAsync(string? userId, string password) =>
-        SendAsync(HttpMethod.Patch, userId is null ? "api/stripwolf/v1/users/me/password" : $"api/stripwolf/v1/admin/users/{Esc(userId)}/password", new PasswordUpdateDto(password), Json.PasswordUpdateDto);
+    /// <summary>
+    /// userId null: the caller's own password. <paramref name="currentPassword"/> is the caller's own password, which the server
+    /// asks a browser session for again (header <c>X-Current-Password</c>, UTF-8 as base64); a wrong one is a 403.
+    /// </summary>
+    public async Task ChangePasswordAsync(string? userId, string password, string currentPassword)
+    {
+        var url = userId is null ? "api/stripwolf/v1/users/me/password" : $"api/stripwolf/v1/admin/users/{Esc(userId)}/password";
+        using var request = new HttpRequestMessage(HttpMethod.Patch, url) { Content = JsonContent.Create(new PasswordUpdateDto(password), Json.PasswordUpdateDto) };
+        request.Headers.TryAddWithoutValidation("X-Current-Password", Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(currentPassword)));
+        using var response = await http.SendAsync(request);
+        await EnsureSuccessAsync(response, default);
+    }
 
     public Task<List<ApiKeyDto>> ApiKeysAsync(CancellationToken ct = default) => GetAsync("api/stripwolf/v1/users/me/api-keys", Json.ListApiKeyDto, ct);
 

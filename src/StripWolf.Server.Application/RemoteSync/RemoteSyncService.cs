@@ -786,6 +786,11 @@ public sealed class RemoteSyncService(
 
     private async Task DownloadAsync(LiveRun live, RemoteEndpoint endpoint, RemoteBook book, string temp, CancellationToken cancellationToken)
     {
+        if (book.Size <= 0)
+        {
+            // the free-space check and the download bound both go by the size the remote lists
+            throw new RemoteException(RemoteErrors.BadAnswer, "The remote lists no size for this file");
+        }
         for (var attempt = 1; ; attempt++)
         {
             try
@@ -805,7 +810,17 @@ public sealed class RemoteSyncService(
                 file.SetLength(download.Offset);
                 file.Position = download.Offset;
                 live.SetCurrent(new SyncCurrentBook(book.SeriesTitle, book.FileName, download.Offset, book.Size));
-                await SyncBandwidth.CopyAsync(download.Content, file, bandwidth.Download, live.AddBytes, cancellationToken);
+                // never more than the listed size: the free-space check went by it, and a remote must not be able to fill the disk
+                var received = download.Offset;
+                await SyncBandwidth.CopyAsync(download.Content, file, bandwidth.Download, bytes =>
+                {
+                    live.AddBytes(bytes);
+                    received += bytes;
+                    if (received > book.Size)
+                    {
+                        throw new RemoteException(RemoteErrors.BadAnswer, $"The remote sends more than the {book.Size} bytes it listed for this file");
+                    }
+                }, cancellationToken);
                 await file.FlushAsync(cancellationToken);
                 if (file.Length < book.Size)
                 {

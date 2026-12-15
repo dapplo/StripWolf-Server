@@ -122,6 +122,7 @@ public static class Composition
         services.AddSingleton<ApiKeyService>();
         services.AddSingleton<BasicAuthCache>();
         services.AddSingleton<LoginThrottle>();
+        services.AddSingleton<AdminPasswordReset>();
         // requests without a signed-in user, one row per address and day (docs/access-log.md), written once a minute
         services.AddSingleton<AccessLog>();
         services.AddHostedService<AccessLogWriter>();
@@ -274,6 +275,7 @@ public static class Composition
         _ = services.GetRequiredService<ServerSecret>();
         app.Logger.LogInformation("StripWolf Server {Version}, data folder {DataPath}", ServerVersion.Current, services.GetRequiredService<ServerPaths>().DataPath);
         await services.GetRequiredService<UserAdministration>().CreateConfiguredAdminAsync(app.Lifetime.ApplicationStopping);
+        await services.GetRequiredService<AdminPasswordReset>().StartAsync(app.Lifetime.ApplicationStopping);
         if (!PdfService.IsAvailable)
         {
             app.Logger.LogWarning("PDF support is not available ({Reason}): PDFs stay download-only", PdfService.UnavailableReason);

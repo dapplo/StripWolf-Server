@@ -99,12 +99,43 @@ X-Requested-With: XMLHttpRequest
 PATCH /api/stripwolf/v1/users/me/password
 Cookie: stripwolf_session=v1....
 X-Requested-With: XMLHttpRequest
+X-Current-Password: dGhlLW9sZC1wYXNzd29yZA==
 Content-Type: application/json
 
 {"password":"the-new-password"}
 ```
 
+A browser session must prove the password again: `X-Current-Password` holds the caller's own current password, UTF-8 as base64 (as
+in Basic). So a session left open on a shared device, or a stolen cookie, cannot lock the owner out, and an admin's session cannot
+take other accounts: the admin endpoint asks for the **admin's own** password too. Without the header or with a wrong password the
+answer is **403** (`The current password is missing or wrong`), and the attempt counts like a failed sign-in (429 with
+`Retry-After` after a few). A request with Basic credentials has just proven the password and needs no header; an API key is refused
+(below). The Komga paths (`/api/v2/users/.../password`) follow the same rule, a deviation from Komga only for cookie sessions.
+
 **204**. Every other session of the user ends; when the request came with the cookie, a fresh cookie for this browser is in the response, so the user stays signed in here. Basic credentials cached by the server for the old password are dropped at once. Admins set another user's password with `PATCH /api/stripwolf/v1/admin/users/{id}/password` (same body).
+
+## A lost admin password
+
+Another admin sets a new password with `PATCH admin/users/{id}/password`. When no admin can sign in, whoever runs the server sets
+`StripWolf__ResetAdminPassword=true` and restarts it: the start writes a one-time code (12 letters and digits) to the log and to
+`password-reset-code.txt` in the data folder (mode 600, with the admins' email addresses). Then, without signing in:
+
+```http
+GET /api/stripwolf/v1/password-reset          ->  {"available":true}
+
+POST /api/stripwolf/v1/password-reset
+Content-Type: application/json
+
+{"code":"ABCD-EFGH-JKMN","password":"the-new-password","email":"admin@example.com"}
+```
+
+**200** `{"email":"admin@example.com"}`: the password is set, every session of that admin ends, the code and its file are gone.
+`email` may be left out when there is exactly one admin; only admin accounts can be reset. **403** for a wrong code (counted like
+a failed sign-in for the address, and at most 20 wrong codes in 10 minutes from all addresses together, then **429**), **400**
+when the account is unclear or the password too short, **404** when no reset is possible (the setting is off, or the code of this
+start was used). The browser's sign-in page links to it ("Lost your password?"). The code takes access to the server itself, the
+same trust as the recovery code (`docs/backup.md`); the setting is container-only and is to be removed afterwards, because every
+start with it makes a new code.
 
 ## API keys
 
@@ -134,6 +165,10 @@ both APIs, and work with Basic credentials or the session cookie:
 - `PATCH users/me/password` and `PATCH admin/users/{id}/password` (Komga: `/api/v2/...`)
 - `POST users/me/api-keys` (a new key)
 - `POST /api/stripwolf/v1/pairing` (an app pairing code or a browser sign-in code)
+- for an admin's key: `POST`, `PATCH` and `DELETE admin/users[/{id}]` (Komga: `/api/v2/users`): a leaked admin key could otherwise
+  make itself a second admin with a password of its choosing, or give any user every role
+- for an admin's key: `GET admin/backups/{name}/download`, `POST admin/backups/upload`, `POST admin/backups/{name}/restore` and
+  `DELETE admin/backups/{name}`: a backup holds the server secret and every password hash, and a restored one replaces the users
 
 A key still reads, tracks progress, uploads (with the role), lists the user's keys and revokes one, its own included. Komga lets a
 key do all of the above; this is a deliberate deviation (`docs/komga-compatibility.md`). The StripWolf app needs none of them: it

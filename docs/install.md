@@ -247,6 +247,7 @@ the browser, which then wins over the container ([Settings](#settings)); these s
 |---|---|---|
 | `StripWolf__DataPath` | `/data` | The data folder (leave it) |
 | `StripWolf__AdminEmail`, `StripWolf__AdminPassword` | unset | Create the first admin at start instead of the browser claim; used only while there is no user. Remove them afterwards |
+| `StripWolf__ResetAdminPassword` | `false` | [A lost admin password](#a-lost-admin-password): `true` and a restart give a one-time code to set a new one. Remove it afterwards |
 | `StripWolf__PublicUrl` | unset | The address apps use, put into pairing QR codes (`https://stripwolf.your-tailnet.ts.net`). Unset: the address the browser used. Also on the Settings page |
 | `StripWolf__ForwardedHeaders__Enabled` | `false` | Behind a reverse proxy (TSDProxy, `tailscale serve`, Caddy, nginx, Traefik): take the client's address and `https` from the proxy's `X-Forwarded-For`/`-Proto` headers |
 | `StripWolf__ForwardedHeaders__KnownNetworks__0` | none | The networks the proxy's requests come from; for a proxy in Docker `172.16.0.0/12` (Docker's default networks). Only these are believed |
@@ -413,6 +414,20 @@ long as the new version did not change the database. Before a new version touche
 
 To stay on one version, use its tag (`ghcr.io/dapplo/stripwolf-server:0.2.0-ci.379`) instead of `latest`. The version running is
 on the admin page **Server**.
+
+## A lost admin password
+
+Another admin can set a new password under **Users**. When there is none, or nobody knows any admin password:
+
+1. Add `StripWolf__ResetAdminPassword=true` to the container's environment and restart it.
+2. The server writes a one-time code (12 letters and digits) to its log and to `/data/password-reset-code.txt`, together with the
+   email addresses of the admin accounts.
+3. Open the server in a browser, choose **Lost your password?** on the sign-in page, enter the code and a new password (and the
+   admin's email address when there are several admins). Every session of that admin ends; sign in with the new password.
+4. Remove the setting and restart. While it is set, every start makes a new code.
+
+The code works once and only for admin accounts. Reading it takes access to the server's log or data folder, so whoever can only
+reach the web page cannot use it. Nothing else is touched: users, reading progress and API keys stay as they are.
 
 ## Troubleshooting
 

@@ -39,7 +39,11 @@
 <section class="panel" aria-labelledby="pw-head">
     <h2 id="pw-head">@Text.ChangePassword</h2>
     <form @onsubmit="ChangePasswordAsync" @onsubmit:preventDefault>
-        @if (_pwError is not null) { <p class="form-error" role="alert">@_pwError</p> }
+        @if (_pwError is not null) { <p class="form-error" role="alert" data-testid="pw-error">@_pwError</p> }
+        <div class="field">
+            <label for="acc-pw-current">@Text.CurrentPassword</label>
+            <input id="acc-pw-current" type="password" autocomplete="current-password" @bind="_pwCurrent" required data-testid="pw-current" />
+        </div>
         <div class="grid-2">
             <div class="field">
                 <label for="acc-pw">@Text.NewPassword</label>
@@ -134,6 +138,7 @@
     private string _language = "";
     private string _pw = "";
     private string _pw2 = "";
+    private string _pwCurrent = "";
     private string? _pwError;
     private List<ApiKeyDto>? _keys;
     private string _comment = "";
@@ -180,9 +185,24 @@
         {
             return;
         }
-        if (await TryAsync(() => Api.ChangePasswordAsync(null, _pw), Text.PasswordChanged))
+        if (_pwCurrent.Length == 0)
         {
-            _pw = _pw2 = "";
+            _pwError = Text.CurrentPasswordWrong;
+            return;
+        }
+        try
+        {
+            await Api.ChangePasswordAsync(null, _pw, _pwCurrent);
+            Toaster.Info(Text.PasswordChanged);
+            _pw = _pw2 = _pwCurrent = "";
+        }
+        catch (ApiException e) when (e.Status == System.Net.HttpStatusCode.Forbidden)
+        {
+            _pwError = Text.CurrentPasswordWrong;
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            Toaster.Error(e);
         }
     }
 

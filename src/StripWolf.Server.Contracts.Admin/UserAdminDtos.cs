@@ -43,3 +43,15 @@ public sealed record UserUpdateDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public Optional<SharedLibrariesUpdateDto?> SharedLibraries { get; init; }
 }
+
+/// <summary><c>GET /api/stripwolf/v1/password-reset</c>: whether the server accepts a reset code now (<c>StripWolf:ResetAdminPassword</c>)</summary>
+public sealed record PasswordResetStatusDto(bool Available);
+
+/// <summary>
+/// Body of <c>POST /api/stripwolf/v1/password-reset</c>: the one-time code of the server's log, the new password, and the admin's
+/// email address when there is more than one admin
+/// </summary>
+public sealed record PasswordResetRequestDto(string Code, string Password, string? Email = null);
+
+/// <summary>The admin whose password was set</summary>
+public sealed record PasswordResetResultDto(string Email);

@@ -91,11 +91,53 @@ public class TestServer : WebApplicationFactory<Program>
 
     public HttpClient Anonymous() => CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
 
+    /// <summary>
+    /// A client with an API key. The steps an admin's key may not do (docs/api-auth.md, "What an API key cannot do": users, backups)
+    /// are sent again with the admin's password, as the browser's session would do them, so tests that only set something up need
+    /// no second client; <see cref="WithApiKeyOnly"/> is the key alone, for the tests of that rule.
+    /// </summary>
     public HttpClient WithApiKey(string key)
+    {
+        var client = CreateDefaultClient(new PasswordForAccountSteps());
+        client.DefaultRequestHeaders.Add("X-API-Key", key);
+        return client;
+    }
+
+    public HttpClient WithApiKeyOnly(string key)
     {
         var client = Anonymous();
         client.DefaultRequestHeaders.Add("X-API-Key", key);
         return client;
+    }
+
+    private sealed class PasswordForAccountSteps : DelegatingHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var body = request.Content is null ? null : await request.Content.ReadAsByteArrayAsync(cancellationToken);
+            var response = await base.SendAsync(request, cancellationToken);
+            if (response.StatusCode != System.Net.HttpStatusCode.Forbidden
+                || !(await response.Content.ReadAsStringAsync(cancellationToken)).Contains("an API key cannot", StringComparison.Ordinal))
+            {
+                return response;
+            }
+            response.Dispose();
+            var again = new HttpRequestMessage(request.Method, request.RequestUri);
+            foreach (var header in request.Headers.Where(header => header.Key != "X-API-Key"))
+            {
+                again.Headers.TryAddWithoutValidation(header.Key, header.Value);
+            }
+            again.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(AdminEmail + ":" + AdminPassword)));
+            if (body is not null)
+            {
+                again.Content = new ByteArrayContent(body);
+                foreach (var header in request.Content!.Headers)
+                {
+                    again.Content.Headers.TryAddWithoutValidation(header.Key, header.Value);
+                }
+            }
+            return await base.SendAsync(again, cancellationToken);
+        }
     }
 
     public HttpClient WithBasic(string email, string password)

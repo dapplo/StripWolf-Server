@@ -22,6 +22,12 @@ public sealed class StripWolfOptions
     /// <summary>Password of the admin created from <see cref="AdminEmail"/></summary>
     public string? AdminPassword { get; set; }
 
+    /// <summary>
+    /// A lost admin password: with this set, a start writes a one-time code to the log and to <c>password-reset-code.txt</c> in the
+    /// data folder, and the sign-in page's "Lost your password?" sets a new admin password with it. To be removed afterwards.
+    /// </summary>
+    public bool ResetAdminPassword { get; set; }
+
     /// <summary>Scan all libraries when the server starts</summary>
     public bool ScanOnStartup { get; set; } = true;
 

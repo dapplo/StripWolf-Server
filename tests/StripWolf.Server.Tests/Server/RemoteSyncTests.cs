@@ -176,6 +176,38 @@ public sealed class RemoteSyncTests
     }
 
     [Fact]
+    public async Task A_remote_whose_list_never_ends_is_given_up_and_overlong_values_are_cut()
+    {
+        using var transport = new RemoteTransport(new EndlessKomga());
+        var client = new RemoteServerClient(transport);
+        var endpoint = new RemoteEndpoint("KOMGA", RemoteUrl, "key");
+        var books = new List<Domain.RemoteBook>();
+        var failure = await Assert.ThrowsAsync<RemoteException>(async () =>
+        {
+            await foreach (var book in client.BooksAsync(endpoint, ["L"], Ct))
+            {
+                books.Add(book);
+            }
+        });
+        Assert.Equal(RemoteErrors.BadAnswer, failure.Code);
+        // one usable book per page; the one with an overlong id is left out
+        Assert.Equal(RemoteServerClient.MaxPagesPerList, books.Count);
+        Assert.Equal(RemoteServerClient.MaxTextLength, books[0].SeriesTitle.Length);
+        Assert.Equal("", books[0].Isbn);
+    }
+
+    private sealed class EndlessKomga : HttpMessageHandler
+    {
+        private static readonly string Page = "{\"last\":false,\"content\":["
+            + "{\"id\":\"B1\",\"seriesId\":\"S1\",\"libraryId\":\"L\",\"name\":\"One\",\"url\":\"/c/S/One.cbz\",\"sizeBytes\":10,\"seriesTitle\":\"" + new string('t', 5000)
+            + "\",\"metadata\":{\"isbn\":\"<script>alert(1)</script>\"}},"
+            + "{\"id\":\"" + new string('i', 200) + "\",\"seriesId\":\"S1\",\"libraryId\":\"L\",\"name\":\"Two\",\"url\":\"/c/S/Two.cbz\",\"sizeBytes\":10}]}";
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Page, System.Text.Encoding.UTF8, "application/json") });
+    }
+
+    [Fact]
     public async Task A_stripwolf_server_cannot_be_synced_as_komga()
     {
         await using var remote = new Remote();

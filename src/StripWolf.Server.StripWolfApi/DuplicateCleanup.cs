@@ -18,7 +18,7 @@ internal static class DuplicateCleanup
         {
             string[] fields =
             [
-                row.Path, Cell(row.LibraryName), row.RelativePath, row.Size.ToString(CultureInfo.InvariantCulture), row.Format, row.Reason, row.Key,
+                row.Path, Cell(row.LibraryName), Cell(row.RelativePath), row.Size.ToString(CultureInfo.InvariantCulture), row.Format, row.Reason, Cell(row.Key),
                 row.KeptPath, row.Writable ? "true" : "false", row.BookId,
             ];
             text.AppendJoin(',', fields.Select(Quote)).Append("\r\n");
@@ -48,6 +48,10 @@ internal static class DuplicateCleanup
 
     private static string Quote(string value) => "\"" + value.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
 
-    /// <summary>A name typed by an admin: a leading = + - @ would be a formula in a spreadsheet, so it gets a leading apostrophe</summary>
-    private static string Cell(string value) => value.Length > 0 && value[0] is '=' or '+' or '-' or '@' ? "'" + value : value;
+    /// <summary>
+    /// A value that does not start with a path root (a library name typed by an admin, a file name inside the library, a number read
+    /// from a book): a leading = + - @, tab or carriage return would be a formula in a spreadsheet, so it gets a leading apostrophe.
+    /// The full paths in <c>path</c> and <c>keptPath</c> start with the library root and stay exactly as they are, for scripts.
+    /// </summary>
+    private static string Cell(string value) => value.Length > 0 && value[0] is '=' or '+' or '-' or '@' or '\t' or '\r' ? "'" + value : value;
 }

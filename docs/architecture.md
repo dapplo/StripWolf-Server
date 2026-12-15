@@ -90,6 +90,7 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 |---|---|---|
 | `DataPath` | `data` next to the published executable (relative paths are relative to the content root: the executable's folder when published, else the working directory); `/data` in the image | `stripwolf.db`, `thumbnails/`, `secret.key` (64 random bytes, mode 600: signs session cookies and keys the API-key HMAC; back it up with the database, losing it invalidates every API key and session) |
 | `AdminEmail`, `AdminPassword` | unset | Creates the first admin on an empty database; otherwise the first visitor claims the server in the browser (like Komga) |
+| `ResetAdminPassword` | `false` | A lost admin password: a start writes a one-time code to the log and to `password-reset-code.txt` in the data folder; "Lost your password?" on the sign-in page sets a new admin password with it (`docs/api-auth.md`, "A lost admin password"). Remove it afterwards |
 | `ScanOnStartup` | `true` | Scan all libraries when the server starts |
 | `ThumbnailWidth`, `ThumbnailHeight` | 300 × 300 | Bounding box of generated covers: the longest edge is 300 pixels, as Komga's default thumbnail size (JPEG, quality 85, never upscaled); the height is also that of read list and collection mosaics (212 × 300, as Komga). A change applies to covers generated from then on; stored covers are kept (see "Storage") |
 | `MaxImagePixels` | 100 000 000 | Larger pages are refused for decoding (decompression-bomb guard) |
@@ -140,6 +141,7 @@ key `setting:option:<key>`) and wins over the container's until an admin resets 
 and the shortest password, `PublicUrl`, `ServerName`, `PairingMinutes`, `IdleTrimSeconds`, the ISBN lookup (catalogue lists, Google
 Books API key, contact address, intervals), OCR and the backup schedule and retention. Deliberately **container-only**: `DataPath`,
 `Backup:Path`, `Backup:CheckOnStart` and `Backup:RestoreFrom` (they act before the database with the stored settings is open), `AdminEmail`/`AdminPassword`,
+`ResetAdminPassword` (it must take access to the server itself, not an admin session),
 `LibraryRoots` (which folders a library may use is a decision of whoever runs the container), `PasswordIterations`,
 `MaxRequestBodyBytes`, `ThumbnailUploadMaxBytes`, `UploadChunkBytes`, `MaxImagePixels`, `ThumbnailWidth`/`Height`,
 `EventStreams*`, `ForwardedHeaders`, `Ocr:ModelPath`, and the listening address, ports and HTTPS (Kestrel): security guards and what
@@ -255,7 +257,7 @@ media type always agree; `?rendition=original` still sends the original. See "PD
 - **Brute force**: failed logins are rate limited per client address (IPv6 per /64) and per account, in memory and bounded: 5 free attempts, then an exponential delay (at most 15 minutes per address, 1 minute per account). A blocked client gets 429 with `Retry-After` and its credentials are not checked. Unknown emails cost the same PBKDF2 work as wrong passwords.
 - **Access log**: requests without a signed-in user (sign-in page, wrong passwords and API keys, scanners) are noted per address and day by `AccessLogMiddleware` right after the authentication, counted in memory and written once a minute, bounded in rows, paths and days; signed-in requests only mark their address. Admin page **Access attempts**, off with `AccessLog:Enabled=false` (docs/access-log.md).
 - **CSRF**: cookie-authenticated unsafe methods must carry the header `X-Requested-With: XMLHttpRequest`; API-key and Basic requests are not affected.
-- **Public endpoints** (everything else needs an authenticated user): `/health`, `/alive`, the static client files, `GET` and `POST /api/stripwolf/v1/claim` and Komga's `GET` and `POST /api/v1/claim` (`POST` only while no user exists), `POST /api/stripwolf/v1/pairing/redeem` and `POST /api/stripwolf/v1/pairing/sign-in` (a one-time pairing code; rate limited, see "Pairing" above). While the database is
+- **Public endpoints** (everything else needs an authenticated user): `/health`, `/alive`, the static client files, `GET` and `POST /api/stripwolf/v1/claim` and Komga's `GET` and `POST /api/v1/claim` (`POST` only while no user exists), `POST /api/stripwolf/v1/pairing/redeem` and `POST /api/stripwolf/v1/pairing/sign-in` (a one-time pairing code; rate limited, see "Pairing" above), and `GET` and `POST /api/stripwolf/v1/password-reset` (`GET` only says whether a reset is possible; `POST` answers 404 unless `ResetAdminPassword` made a code at this start, needs that code and is rate limited). While the database is
   missing or damaged at start, a separate recovery server runs instead (docs/backup.md, "Recovery page"): its page and
   `GET /api/stripwolf/v1/recovery/status` are public, its other calls need the recovery code or the container's admin, every other API
   path answers 503.

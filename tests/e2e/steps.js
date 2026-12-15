@@ -1103,6 +1103,13 @@ step('account', async (state) => {
   await page.goto('/account');
   await page.getByRole('heading', { name: 'Change password' }).waitFor();
   const newPassword = 'Admin-password-2';
+  // the current password is asked again: a wrong one changes nothing
+  await page.fill('#acc-pw-current', 'not-the-password');
+  await page.fill('#acc-pw', newPassword);
+  await page.fill('#acc-pw2', newPassword);
+  await page.locator('form').filter({ has: page.locator('#acc-pw') }).getByRole('button', { name: 'Change password' }).click();
+  await page.getByTestId('pw-error').getByText('The current password is wrong.').waitFor();
+  await page.fill('#acc-pw-current', admin.password);
   await page.fill('#acc-pw', newPassword);
   await page.fill('#acc-pw2', newPassword);
   await page.locator('form').filter({ has: page.locator('#acc-pw') }).getByRole('button', { name: 'Change password' }).click();

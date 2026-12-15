@@ -105,8 +105,41 @@ public class IsolatedServerTests
         using var first = await SignInAsync(TestServer.AdminPassword);
         using var second = await SignInAsync(TestServer.AdminPassword);
 
+        // A browser session must prove the password again: without it, or with a wrong one, nothing changes (in both APIs)
+        static HttpRequestMessage Change(string path, string? current)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Patch, path) { Content = Json("""{"password":"new-password-1"}""") };
+            if (current is not null)
+            {
+                request.Headers.Add("X-Current-Password", Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(current)));
+            }
+            return request;
+        }
+        var me = (await TestServer.JsonAsync(await first.GetAsync("/api/stripwolf/v1/users/me", Ct)))["id"]!.GetValue<string>();
+        foreach (var path in new[] { "/api/stripwolf/v1/users/me/password", "/api/v2/users/me/password", $"/api/v2/users/{me}/password", $"/api/stripwolf/v1/admin/users/{me}/password" })
+        {
+            using var missing = await first.SendAsync(Change(path, null), Ct);
+            Assert.Equal(HttpStatusCode.Forbidden, missing.StatusCode);
+            Assert.Contains("current password", await missing.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+        }
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            using var wrong = await first.SendAsync(Change("/api/stripwolf/v1/users/me/password", "not-the-password"), Ct);
+            Assert.Equal(HttpStatusCode.Forbidden, wrong.StatusCode);
+        }
+        using (var still = await second.GetAsync("/api/stripwolf/v1/users/me", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, still.StatusCode);
+        }
+        // wrong attempts count like failed sign-ins: after six the session is told to wait
+        using (var throttled = await first.SendAsync(Change("/api/stripwolf/v1/users/me/password", "not-the-password"), Ct))
+        {
+            Assert.Equal(HttpStatusCode.TooManyRequests, throttled.StatusCode);
+        }
+        Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<LoginThrottle>(server.Services).Success(LoginThrottle.AddressKey(null), TestServer.AdminEmail);
+
         // A password change through the first session keeps it (new cookie) and ends the second
-        using var change = await first.PatchAsync("/api/stripwolf/v1/users/me/password", Json("""{"password":"new-password-1"}"""), Ct);
+        using var change = await first.SendAsync(Change("/api/stripwolf/v1/users/me/password", TestServer.AdminPassword), Ct);
         Assert.Equal(HttpStatusCode.NoContent, change.StatusCode);
         var renewed = change.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
         using (var secondAfter = await second.GetAsync("/api/stripwolf/v1/users/me", Ct))

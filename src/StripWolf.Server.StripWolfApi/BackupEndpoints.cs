@@ -53,22 +53,27 @@ public static class BackupEndpoints
             }
             var stored = await backups.StoreUploadAsync(context.Request.Body, context.RequestAborted);
             return TypedResults.Ok(ToDto(stored, database.LatestSchemaVersion));
-        });
+        }).RequirePasswordOrSession();
 
-        group.MapGet("/{name}/download", (string name, BackupService backups) =>
-            TypedResults.PhysicalFile(backups.PathOf(name), "application/zip", name, enableRangeProcessing: true));
+        // A backup holds the server secret and the password hashes, and a restored one replaces the users: like the other steps
+        // that hand out accounts, download, upload, restore and delete need the password or a browser session, not an API key
+        group.MapGet("/{name}/download", (string name, HttpContext context, BackupService backups) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.PhysicalFile(backups.PathOf(name), "application/zip", name, enableRangeProcessing: true);
+        }).RequirePasswordOrSession();
 
         group.MapDelete("/{name}", (string name, BackupService backups) =>
         {
             backups.Delete(name);
             return TypedResults.NoContent();
-        });
+        }).RequirePasswordOrSession();
 
         group.MapPost("/{name}/restore", async (string name, HttpContext context, BackupService backups) =>
         {
             await backups.RequestRestoreAsync(name, context.RequestAborted);
             return TypedResults.Accepted((string?)null);
-        });
+        }).RequirePasswordOrSession();
     }
 
     private static BackupDto ToDto(BackupInfo backup, int latestSchemaVersion)

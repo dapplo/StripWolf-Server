@@ -51,11 +51,13 @@
             <ChildContent>
                 <form id="reset-form" @onsubmit="ResetAsync" @onsubmit:preventDefault>
                     <div class="field"><label for="reset-pw">@Text.NewPassword</label><input id="reset-pw" type="password" autocomplete="new-password" minlength="8" @bind="_newPassword" @bind:event="oninput" required autofocus /><span class="hint">@Text.PasswordTooShort</span></div>
+                    <div class="field"><label for="reset-own">@Text.YourPassword</label><input id="reset-own" type="password" autocomplete="current-password" @bind="_ownPassword" @bind:event="oninput" required data-testid="reset-own-password" /><span class="hint">@Text.YourPasswordHint</span></div>
+                    @if (_resetError is not null) { <p class="form-error" role="alert" data-testid="reset-error">@_resetError</p> }
                 </form>
             </ChildContent>
             <Footer>
                 <button type="button" class="btn" @onclick="() => _resetting = null">@Text.Cancel</button>
-                <button type="submit" form="reset-form" class="btn primary" disabled="@(_newPassword.Length < PasswordStrength.MinLength)">@Text.Save</button>
+                <button type="submit" form="reset-form" class="btn primary" disabled="@(_newPassword.Length < PasswordStrength.MinLength || _ownPassword.Length == 0)">@Text.Save</button>
             </Footer>
         </Modal>
     }
@@ -68,6 +70,8 @@
     private UserDto? _deleting;
     private UserDto? _resetting;
     private string _newPassword = "";
+    private string _ownPassword = "";
+    private string? _resetError;
 
     protected override Task OnInitializedAsync() => Session.IsAdmin ? LoadAsync() : Task.CompletedTask;
 
@@ -90,20 +94,31 @@
     private void StartReset(UserDto user)
     {
         _resetting = user;
-        _newPassword = "";
+        _newPassword = _ownPassword = "";
+        _resetError = null;
     }
 
     private async Task ResetAsync()
     {
         var user = _resetting;
-        if (user is null || _newPassword.Length < PasswordStrength.MinLength)
+        if (user is null || _newPassword.Length < PasswordStrength.MinLength || _ownPassword.Length == 0)
         {
             return;
         }
-        if (await TryAsync(() => Api.ChangePasswordAsync(user.Id, _newPassword), Text.PasswordChanged))
+        try
         {
+            await Api.ChangePasswordAsync(user.Id, _newPassword, _ownPassword);
+            Toaster.Info(Text.PasswordChanged);
             _resetting = null;
-            _newPassword = "";
+            _newPassword = _ownPassword = "";
+        }
+        catch (ApiException e) when (e.Status == System.Net.HttpStatusCode.Forbidden)
+        {
+            _resetError = Text.CurrentPasswordWrong;
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            Toaster.Error(e);
         }
     }
 }

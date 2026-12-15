@@ -35,8 +35,12 @@ State columns:
 
 Behaviour that differs from Komga although the Komga API sends no field Komga does not have:
 
-- An API key cannot change a password, create an API key or make a pairing code (403); Basic credentials and the browser
-  session can (`docs/api-auth.md`, "What an API key cannot do").
+- An API key cannot change a password, create an API key, make a pairing code or (an admin's key) create, change or delete
+  users (403); Basic credentials and the browser session can (`docs/api-auth.md`, "What an API key cannot do").
+- ComicInfo values are bounded, as untrusted input (Komga stores them whole): texts are cut at 500 characters (the summary at
+  10 000), lists keep 200 entries, and one book names at most 50 collections and 50 read lists (`docs/comicinfo.md`, "Bounds").
+- A password change from a browser session (cookie) needs the caller's current password in `X-Current-Password` (403 without);
+  Basic requests, which Komga clients send, are unchanged (`docs/api-auth.md`, "Password change").
 - Notable entities are not stored: always `[]`, `notableEntity is` matches nothing, and patched values are ignored.
 - Full-text search uses SQLite FTS5 with prefix matching on every word, not Lucene. Results are similar but not identical. Books
   are also found by ComicInfo characters, teams, locations and story arcs, and an ISBN (`978-3-551-...`, with hyphens or spaces,

@@ -124,6 +124,12 @@ reading activity, so it does not slow down scans.
   id; only their last four characters are shown again. Deleting `secret.key` makes them unreadable (enter them again).
 - Redirects are not followed (the key would go along to another host). Answers are size-limited (32 MiB of JSON), a stalled
   download is dropped after 2 minutes, a request times out after 60 seconds.
+- What a remote lists is untrusted too: a list that does not end after 2 000 pages per library ends the run, ids longer than 64
+  characters are left out, titles and names are cut at 500 characters, an ISBN is digits only. A download never takes more than the
+  size the remote listed for the file (the free-space check goes by that size), and a file listed without a size is not fetched.
+- The API key travels in a header on every request: use an `https://` address for a remote outside your own network. The editor
+  warns about a plain `http://` address and the list marks such a remote "not encrypted" (addresses of the machine itself excepted);
+  it is not refused, because a friend's server inside a VPN or tailnet is often plain HTTP.
 - Files from a remote are untrusted like uploads: they are placed under the write folder with sanitized names and then go through the
   normal analysis (archive limits, zip bombs, huge images).
 - Only admins manage remotes. The sync source needs `SERVER_SYNC`, which is a separate right.

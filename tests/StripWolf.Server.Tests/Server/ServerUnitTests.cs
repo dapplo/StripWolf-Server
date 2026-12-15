@@ -75,6 +75,49 @@ public class ServerUnitTests
         Assert.Equal(expected, ComicInfoMapping.ValidateIsbn(value));
 
     [Fact]
+    public void A_crafted_ComicInfo_cannot_flood_the_database()
+    {
+        var many = string.Join(',', Enumerable.Range(0, 5000).Select(i => "n" + i));
+        var info = new StripWolf.Formats.Metadata.ComicInfo
+        {
+            Title = new string('t', 100_000), Summary = new string('s', 100_000), Number = new string('9', 100_000),
+            Series = new string('x', 100_000), Publisher = new string('p', 100_000),
+            Writer = many, Tags = many + "," + new string('g', 100_000), Genre = many, SeriesGroup = many, StoryArc = many, AlternateSeries = new string('a', 100_000),
+        };
+
+        var book = ComicInfoMapping.ToBookMetadata(info);
+        Assert.Equal(ComicInfoMapping.MaxShortText, book.Title!.Length);
+        Assert.Equal(ComicInfoMapping.MaxLongText, book.Summary!.Length);
+        Assert.Equal(ComicInfoMapping.MaxShortText, book.Number!.Length);
+        Assert.Equal(ComicInfoMapping.MaxListEntries, book.Authors!.Count);
+        Assert.Equal(ComicInfoMapping.MaxListEntries, book.Tags!.Count);
+        Assert.All(book.Tags!, tag => Assert.True(tag.Length <= ComicInfoMapping.MaxShortText));
+
+        var series = ComicInfoMapping.ToSeriesPatch(info, appendVolume: false);
+        Assert.Equal(ComicInfoMapping.MaxShortText, series.Title!.Length);
+        Assert.Equal(ComicInfoMapping.MaxShortText, series.Publisher!.Length);
+        Assert.Equal(ComicInfoMapping.MaxListEntries, series.Genres!.Count);
+        Assert.Equal(ComicInfoMapping.MaxNamedLists, series.Collections.Count);
+
+        var lists = ComicInfoMapping.ToReadLists(info);
+        Assert.Equal(ComicInfoMapping.MaxNamedLists + 1, lists.Count);
+        Assert.All(lists, list => Assert.True(list.Name.Length <= ComicInfoMapping.MaxShortText));
+    }
+
+    [Fact]
+    public void The_cleanup_csv_defuses_formulas_in_file_names()
+    {
+        var csv = StripWolf.Server.StripWolfApi.DuplicateCleanup.Csv(
+        [
+            new DuplicateCleanupRow("ISBN", "+1", "B1", "@lib", "/comics/=HYPERLINK(\"http://x\").cbz", "=HYPERLINK(\"http://x\").cbz", 1, "cbz", "/comics/kept.cbz", true),
+        ]);
+        var row = csv.Split("\r\n")[1];
+        Assert.Contains("\"/comics/=HYPERLINK(", row, StringComparison.Ordinal);
+        Assert.Contains(",\"'@lib\",\"'=HYPERLINK(", row, StringComparison.Ordinal);
+        Assert.Contains("\"'+1\",", row, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Session_tokens_are_signed_expire_and_follow_the_user()
     {
         using var server = new TestServer();

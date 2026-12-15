@@ -20,6 +20,49 @@ public static class UserEndpoints
             return TypedResults.Ok((await administration.ClaimAsync(email, password, context.RequestAborted)).ToDto());
         }).AllowAnonymous();
 
+        // A lost admin password (docs/api-auth.md): anonymous by nature, open only while StripWolf:ResetAdminPassword made a code
+        app.MapGet("/api/stripwolf/v1/password-reset", (HttpContext context, AdminPasswordReset reset) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(new PasswordResetStatusDto(reset.Available));
+        }).AllowAnonymous();
+
+        app.MapPost("/api/stripwolf/v1/password-reset", async (HttpContext context, AdminPasswordReset reset, LoginThrottle throttle, EventHub events) =>
+        {
+            if (!reset.Available)
+            {
+                throw ServiceException.NotFound();
+            }
+            var address = LoginThrottle.AddressKey(context.Connection.RemoteIpAddress);
+            if (throttle.RetryAfter(address, null) is { } wait)
+            {
+                context.MarkFailedSignIn(null);
+                throw new ServiceException(ServiceError.TooManyRequests, "Too many attempts, try again later")
+                {
+                    Headers = new Dictionary<string, string>(StringComparer.Ordinal)
+                    {
+                        ["Retry-After"] = Math.Max(1, (int)Math.Ceiling(wait.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    },
+                };
+            }
+            var body = await Http.ReadJsonAsync<PasswordResetRequestDto>(context);
+            try
+            {
+                var admin = await reset.ResetAsync(body.Code, body.Email, body.Password, context.RequestAborted);
+                // the admin's sessions and event streams end; signing in takes the new password
+                events.ExpireUser(admin.Id);
+                context.Response.Headers.CacheControl = "no-store";
+                return TypedResults.Ok(new PasswordResetResultDto(admin.Email));
+            }
+            catch (ServiceException exception) when (exception.Status == StatusCodes.Status403Forbidden)
+            {
+                // a wrong code counts like a failed sign-in for the address (and is in the access log)
+                throttle.Failure(address, null);
+                context.MarkFailedSignIn(body.Email);
+                throw;
+            }
+        }).AllowAnonymous();
+
         app.MapGet("/api/stripwolf/v1/actuator/info", () => TypedResults.Ok(new ActuatorInfoDto(new BuildInfoDto(ServerVersion.Current))))
             .RequireAuthorization(Policies.Admin);
 
@@ -60,7 +103,7 @@ public static class UserEndpoints
                 SessionCookie.Append(context, value, token);
             }
             return TypedResults.NoContent();
-        }).RequirePasswordOrSession();
+        }).RequirePasswordOrSession().RequireCurrentPassword();
 
         app.MapGet("/api/stripwolf/v1/users/me/api-keys", async (HttpContext context, IUserRepository users) =>
             TypedResults.Ok((await users.ListApiKeysAsync(context.CurrentUser().Id, context.RequestAborted)).ToDto(key => key.ToDto())));
@@ -103,7 +146,7 @@ public static class UserEndpoints
             var creation = (await Http.ReadJsonAsync<UserCreationDto>(context)).ToDomain();
             var user = await administration.CreateAsync(creation, context.RequestAborted);
             return TypedResults.Created($"/api/stripwolf/v1/admin/users/{user.Id}", user.ToDto());
-        });
+        }).RequirePasswordOrSession();
 
         admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, IUserRepository users, ISyncRepository sync, EventHub events) =>
         {
@@ -121,7 +164,7 @@ public static class UserEndpoints
             // roles or access changed: the user's event streams reconnect with the new ones
             events.ExpireUser(id);
             return Results.NoContent();
-        });
+        }).RequirePasswordOrSession();
 
         admin.MapDelete("/{id}", async (string id, HttpContext context, UserAdministration administration, EventHub events) =>
         {
@@ -132,7 +175,7 @@ public static class UserEndpoints
             }
             events.ExpireUser(id);
             return Results.NoContent();
-        });
+        }).RequirePasswordOrSession();
 
         // Admins change any password; users change their own with users/me/password
         admin.MapMethods("/{id}/password", [HttpMethods.Patch], async (string id, HttpContext context, UserAdministration administration, EventHub events) =>
@@ -144,7 +187,7 @@ public static class UserEndpoints
             }
             events.ExpireUser(id);
             return Results.NoContent();
-        }).RequirePasswordOrSession();
+        }).RequirePasswordOrSession().RequireCurrentPassword();
     }
 
     private static IResult Logout(HttpContext context, SessionTokens sessions, EventHub events)
