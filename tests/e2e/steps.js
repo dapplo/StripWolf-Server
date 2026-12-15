@@ -1016,6 +1016,12 @@ step('metadata-edit', async (state) => {
   await dialog.getByRole('button', { name: 'Remove kids' }).waitFor();
   await genres.press('Backspace');
   await waitFor(async () => (await dialog.getByRole('button', { name: 'Remove kids' }).count()) === 0, 'Backspace removed the last pill');
+  // a pasted "noir, pulp" adds "noir" and keeps "pulp" in the box, still being typed
+  await genres.fill('noir, pulp');
+  await dialog.getByRole('button', { name: 'Remove noir' }).waitFor();
+  assert.equal(await genres.inputValue(), 'pulp');
+  await genres.fill('');
+  await dialog.getByRole('button', { name: 'Remove noir' }).click();
   // Escape closes the list, not the dialog
   await genres.press('ArrowDown');
   await options.waitFor();

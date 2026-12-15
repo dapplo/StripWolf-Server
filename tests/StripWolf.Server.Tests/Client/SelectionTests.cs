@@ -66,7 +66,7 @@ public class SelectionTests
         Assert.Null(form.ForSeries(["S"], out var error));
         Assert.Null(error);
 
-        form.AddTags = "Kids, fantasy,, kids";
+        form.AddTags = ["Kids", " fantasy", "", "kids"];
         form.Status = "ENDED";
         var series = form.ForSeries(["S"], out _)!;
         Assert.Equal(["kids", "fantasy"], series.AddTags!);

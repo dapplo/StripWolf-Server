@@ -46,6 +46,7 @@
     private ElementReference _input;
     private IJSObjectReference? _keys;
     private bool _disposed;
+    private int _shownActive = -1;
 
     private string _typed = "";
     private bool _focused;
@@ -86,6 +87,16 @@
             {
                 await Interop.DisposeObjectAsync(_keys);
             }
+        }
+        // the arrow keys may pick a choice below or above the list's visible part
+        if (Open && _active >= 0 && _active != _shownActive)
+        {
+            _shownActive = _active;
+            await Interop.CallAsync("scrollOptionIntoView", OptionId(_active));
+        }
+        else if (!Open || _active < 0)
+        {
+            _shownActive = -1;
         }
     }
 
@@ -129,13 +140,14 @@
     private async Task OnInputAsync(ChangeEventArgs e)
     {
         var (done, rest) = PillChoices.SplitTyped(e.Value as string ?? "");
-        _typed = rest;
-        _closed = false;
-        _active = rest.Trim().Length > 0 ? 0 : -1;
         if (done.Count > 0)
         {
             await AddManyAsync(done);
         }
+        // adding clears the box: what follows the last comma is still being typed
+        _typed = rest;
+        _closed = false;
+        _active = rest.Trim().Length > 0 ? 0 : -1;
         Refresh();
     }
 

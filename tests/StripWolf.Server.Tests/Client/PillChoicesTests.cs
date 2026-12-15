@@ -71,10 +71,11 @@ public sealed class PillChoicesTests
     }
 
     [Fact]
-    public void Bulk_edit_pills_go_back_into_the_field_text_and_come_out_the_same()
+    public void A_bulk_edit_pill_stays_one_value_even_with_commas_or_semicolons()
     {
-        var text = BulkEditForm.Join(["kids", "signed edition"]);
+        var edit = new BulkEditForm { AddTags = ["kids;family", "signed, numbered"], RemoveGenres = ["sci-fi, space"] }.ForSeries(["S"], out _)!;
 
-        Assert.Equal(["kids", "signed edition"], BulkEditForm.Values(text));
+        Assert.Equal(["kids;family", "signed, numbered"], edit.AddTags!);
+        Assert.Equal(["sci-fi, space"], edit.RemoveGenres!);
     }
 }

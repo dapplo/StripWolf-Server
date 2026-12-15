@@ -5,17 +5,17 @@ using StripWolf.Server.Contracts.StripWolf;
 namespace StripWolf.Server.Client.Logic;
 
 /// <summary>
-/// The fields of the bulk edit dialog as typed (comma-separated values, "" for "keep as is") and the request they make. Only what
+/// The fields of the bulk edit dialog as typed (picked values, "" or none for "keep as is") and the request they make. Only what
 /// was filled in goes into the request, so an empty field never changes anything.
 /// </summary>
 public sealed class BulkEditForm
 {
-    public string AddTags { get; set; } = "";
-    public string RemoveTags { get; set; } = "";
-    public string AddGenres { get; set; } = "";
-    public string RemoveGenres { get; set; } = "";
-    public string AddLabels { get; set; } = "";
-    public string RemoveLabels { get; set; } = "";
+    public IReadOnlyList<string> AddTags { get; set; } = [];
+    public IReadOnlyList<string> RemoveTags { get; set; } = [];
+    public IReadOnlyList<string> AddGenres { get; set; } = [];
+    public IReadOnlyList<string> RemoveGenres { get; set; } = [];
+    public IReadOnlyList<string> AddLabels { get; set; } = [];
+    public IReadOnlyList<string> RemoveLabels { get; set; } = [];
     /// <summary>A Komga status name (ENDED ...) or "" to keep</summary>
     public string Status { get; set; } = "";
     /// <summary>A Komga reading direction name or "" to keep</summary>
@@ -32,13 +32,10 @@ public sealed class BulkEditForm
     /// <summary>The roles offered for authors (Komga's)</summary>
     public static readonly IReadOnlyList<string> Roles = ["writer", "penciller", "inker", "colorist", "letterer", "cover", "editor", "translator"];
 
-    /// <summary>"Kids, Fantasy ,, kids" → ["kids", "fantasy"]</summary>
-    public static IReadOnlyList<string> Values(string text) =>
-        text.Split([',', '\n', ';'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+    /// <summary>["Kids", " Fantasy ", "", "kids"] → ["kids", "fantasy"]; each picked value stays whole, whatever characters it holds</summary>
+    public static IReadOnlyList<string> Values(IEnumerable<string> picked) =>
+        picked.Select(v => v.Trim()).Where(v => v.Length > 0)
             .Select(v => v.ToLowerInvariant()).Distinct(StringComparer.Ordinal).ToList();
-
-    /// <summary>Values picked as pills back into the field's text, the inverse of <see cref="Values"/></summary>
-    public static string Join(IEnumerable<string> values) => string.Join(", ", values);
 
     /// <summary>The series request, or null when nothing was filled in or a value is invalid (<paramref name="error"/>)</summary>
     public SeriesBulkEditDto? ForSeries(IReadOnlyList<string> ids, out string? error)
