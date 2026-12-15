@@ -184,7 +184,11 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   labels every page that is not a plain story page. Reaching the last shown page completes the book.
 - The book page shows `metadata.comicInfo` in a collapsed "Details" block; characters, teams and locations link to
   `/search?character=…`, `?team=…`, `?location=…`, which lists the books found with the StripWolf search conditions.
-- Pure logic: `ReaderPages` and `Spreads` in `Logic/ReaderLogic.cs` (tested in `tests/StripWolf.Server.Tests/Client/`).
+- Panel by panel (`docs/panels.md`): the reader loads `GET /api/stripwolf/v1/books/{id}/panels` next to the pages; `ReaderPanels`
+  keeps the reviewed pages, `Reader.razor` steps through the panels before turning a page, and `reader.js` (`showPanel`,
+  `hidePanel`) zooms the page onto the panel with its pan and zoom code and lays a `.panel-mask` over the rest (placed through
+  CSSOM). In panel mode one-finger moves are swipes and the wheel turns panels.
+- Pure logic: `ReaderPages`, `ReaderPanels` and `Spreads` in `Logic/ReaderLogic.cs` (tested in `tests/StripWolf.Server.Tests/Client/`).
 
 ## Selecting many
 

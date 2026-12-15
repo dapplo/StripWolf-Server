@@ -17,6 +17,12 @@ public interface IComicFiles
     /// <summary>Only the metadata (ComicInfo.xml or ACBF) of an opened archive</summary>
     ComicInfo? ReadMetadata(IBookArchive archive, BookAnalysisOptions? options = null);
 
+    /// <summary>
+    /// The panel frames of an open book's ACBF document for its stored pages (by file name), one entry per page; null when it has no
+    /// ACBF document with frames (docs/panels.md).
+    /// </summary>
+    IReadOnlyList<IReadOnlyList<AcbfFrame>>? ReadPageFrames(IBookArchive archive, IReadOnlyList<BookPage> pages, BookAnalysisOptions? options = null);
+
     /// <summary>The format of a file by its first bytes, null when it is no book</summary>
     DetectedBookFormat? DetectFormat(string path);
 

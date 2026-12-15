@@ -1631,4 +1631,16 @@
   <data name="PillPlaceholder" xml:space="preserve"><value>Pick or type…</value></data>
   <data name="PillRemove_1" xml:space="preserve"><value>Remove {0}</value></data>
   <data name="PillCreate_1" xml:space="preserve"><value>Add “{0}” as new</value></data>
+  <data name="PanelsFilter" xml:space="preserve"><value>Panels</value></data>
+  <data name="PanelsValue_ACBF" xml:space="preserve"><value>From the comic's ACBF</value></data>
+  <data name="PanelsValue_REVIEWED" xml:space="preserve"><value>Checked on some pages</value></data>
+  <data name="PanelsValue_COMPLETE" xml:space="preserve"><value>Checked on every page</value></data>
+  <data name="PanelsValue_DETECTED" xml:space="preserve"><value>Only detected</value></data>
+  <data name="PanelsValue_NONE" xml:space="preserve"><value>None</value></data>
+  <data name="PresetPanels" xml:space="preserve"><value>With panels</value></data>
+  <data name="PresetPanelsHint" xml:space="preserve"><value>Books whose panels are known: from their ACBF document or checked by someone</value></data>
+  <data name="PanelView" xml:space="preserve"><value>Panel by panel</value></data>
+  <data name="PanelViewHint" xml:space="preserve"><value>Shows one panel at a time; pages without panels are shown whole</value></data>
+  <data name="PanelOf_2" xml:space="preserve"><value>Panel {0} of {1}</value></data>
+  <data name="Shortcut_25" xml:space="preserve"><value>Panel by panel on/off (books with panels)</value></data>
 </root>

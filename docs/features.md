@@ -470,6 +470,9 @@ The **reader**:
 - **Page types**: pages typed `Deleted` are always skipped; advertisements are skipped with "Skip advertisements" (off by default).
   Page numbers never change, so progress stays the same on every device.
 - **Bookmarks** from ComicInfo: a list in the toolbar (key B) and marks on the page slider.
+- **Panel by panel** for comics with panels (the frames of an ACBF document, `docs/panels.md`): the panels button in the top bar
+  or key P zooms to one panel at a time and darkens the rest; turning goes to the next panel, then to the next page. Single page
+  mode only. The book search finds such comics ("With panels").
 - **Thumbnail strip** under the page slider, with labels for special pages (cover, ad, letters, back cover, …); it can be hidden.
 - **Pan and zoom** in single and double page mode: pinch, double tap (or double click) where to zoom in, Ctrl+wheel or a
   touchpad pinch, and + / − on the keyboard; up to 500 %. A zoomed page moves with a finger, by dragging with the mouse, with the
@@ -479,7 +482,7 @@ The **reader**:
 - **Navigation**: keyboard, tap or click zones (left and right third turn pages, the centre shows the toolbar; in the paged modes a tap waits a quarter of a second for a possible double tap), swipes, mouse
   wheel, the slider and "go to page". At the end of a book it offers the next book of the series (or read list).
 - **Keyboard**: arrows (they follow the reading direction), Space / Shift+Space, Page Up / Page Down, Home / End, F (fullscreen),
-  D (double page), C (continuous), R (direction), W (fit), G (go to page), B (bookmarks), M (toolbar), + / − / 0 (zoom), ? or H (help), Esc (close).
+  D (double page), C (continuous), R (direction), W (fit), G (go to page), B (bookmarks), P (panel by panel), M (toolbar), + / − / 0 (zoom), ? or H (help), Esc (close).
 - **Progress** is saved while reading (also when the tab closes) and shared with the StripWolf app through the server. Reaching the
   last page marks the book read.
 - The next pages are preloaded. Settings are remembered per series in the browser.

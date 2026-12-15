@@ -120,6 +120,19 @@ public sealed record HashPagesTask(string LibraryId) : ServerTask
 }
 
 /// <summary>
+/// Read the ACBF panels of the books of a library analyzed before panels were kept (the entry list and the .acbf only; see
+/// <see cref="Panels.PanelService"/>); nothing to do once every book was read
+/// </summary>
+public sealed record ReadPanelsTask(string LibraryId) : ServerTask
+{
+    public override string Key => "panels:" + LibraryId;
+
+    public override bool Lowest => true;
+
+    public override int LowestOrder => 1;
+}
+
+/// <summary>
 /// Read the ISBN on the imprint page of the books of a library that still have none after the barcode search, by OCR (library
 /// option importOcrIsbn), after its scan, conversions and barcodes (see <see cref="Ocr.OcrService"/>)
 /// </summary>

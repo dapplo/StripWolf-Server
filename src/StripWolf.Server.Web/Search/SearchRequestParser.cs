@@ -98,6 +98,7 @@ public static class SearchRequestParser
         new(SearchField.IsbnSource, Family.EnumEquality, false, true, [.. BookSearchValues.IsbnSources], Extension: true),
         new(SearchField.Barcode, Family.EnumEquality, false, true, [.. BookSearchValues.BarcodeResults], Extension: true),
         new(SearchField.IsbnLookup, Family.EnumEquality, false, true, [.. BookSearchValues.IsbnLookupResults], Extension: true),
+        new(SearchField.Panels, Family.EnumEquality, false, true, [.. BookSearchValues.PanelStates], Extension: true),
         new(SearchField.PageCount, Family.WholeNumber, false, true, Extension: true),
         new(SearchField.PageWidth, Family.WholeNumber, false, true, Extension: true),
         new(SearchField.PageHeight, Family.WholeNumber, false, true, Extension: true),

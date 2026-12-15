@@ -98,6 +98,7 @@ public class ReaderInputTests
     [InlineData("End", false, ReaderDirection.LeftToRight, ReaderAction.Last)]
     [InlineData("f", false, ReaderDirection.LeftToRight, ReaderAction.Fullscreen)]
     [InlineData("Escape", false, ReaderDirection.LeftToRight, ReaderAction.Exit)]
+    [InlineData("p", false, ReaderDirection.LeftToRight, ReaderAction.TogglePanels)]
     [InlineData("x", false, ReaderDirection.LeftToRight, ReaderAction.None)]
     public void Keys(string key, bool shift, ReaderDirection direction, ReaderAction expected) =>
         Assert.Equal(expected, ReaderInput.Key(key, shift, direction));
@@ -323,4 +324,36 @@ public class ComicInfoReaderTests
         Assert.False(new ReaderSettings().SkipAds);
         Assert.True((new ReaderSettings { SkipAds = true }).Normalized().SkipAds);
     }
+}
+
+public class ReaderPanelsTests
+{
+    [Fact]
+    public void Only_reviewed_pages_with_usable_panels_are_read_panel_by_panel()
+    {
+        var book = new StripWolf.Server.Contracts.StripWolf.BookPanelsDto("b",
+        [
+            new(1, "ACBF", true, [new(0, 0, 1, 0.5, null), new(0, 0.5, 1, 0.5, null)]),
+            new(2, "DETECTED", false, [new(0, 0, 1, 1, null)]),
+            new(3, "EDITED", true, [new(0, 0, 0, 1, null)]),
+        ]);
+        var usable = ReaderPanels.Usable(book);
+        Assert.Equal([1], usable.Keys);
+        Assert.Equal(2, usable[1].Count);
+        Assert.Empty(ReaderPanels.Usable(null));
+    }
+
+    [Theory]
+    [InlineData(0, 3, 1)]
+    [InlineData(1, 3, 2)]
+    [InlineData(2, 3, null)]
+    [InlineData(0, 0, null)]
+    public void Next_panel_or_the_next_page(int index, int count, int? expected) => Assert.Equal(expected, ReaderPanels.Next(index, count));
+
+    [Theory]
+    [InlineData(2, 3, 1)]
+    [InlineData(0, 3, null)]
+    [InlineData(5, 3, 2)]
+    [InlineData(1, 0, null)]
+    public void Previous_panel_or_the_previous_page(int index, int count, int? expected) => Assert.Equal(expected, ReaderPanels.Previous(index, count));
 }
