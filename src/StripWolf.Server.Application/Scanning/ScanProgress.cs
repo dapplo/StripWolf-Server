@@ -460,6 +460,7 @@ public sealed class ScanProgress
             ThrottledByUser = reader?.User,
             ThrottledByAgent = reader?.Agent,
             ThrottledByRequest = reader?.Request,
+            ThrottledByAddress = reader?.Address,
         };
     }
 

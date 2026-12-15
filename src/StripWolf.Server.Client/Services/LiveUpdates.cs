@@ -103,6 +103,22 @@ public sealed class LiveUpdates : IAsyncDisposable
     /// </summary>
     public IReadOnlyDictionary<string, ScanProgressDto> Scans => _scans;
 
+    private readonly Dictionary<string, ScanReader> _readers = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The latest reader that slowed a library's scan down and when that was last seen, kept after the slowdown ends: the server names
+    /// a reader only while it slows the scan down, often for two seconds, too short to read
+    /// </summary>
+    public ScanReader? LastReader(string libraryId) => _readers.GetValueOrDefault(libraryId);
+
+    private void RememberReader(ScanProgressDto scan)
+    {
+        if (scan.Throttled && scan.ThrottledByRequest is { } request)
+        {
+            _readers[scan.LibraryId] = new ScanReader(scan.ThrottledByUser, scan.ThrottledByClient, scan.ThrottledByAgent, request, scan.ThrottledByAddress, DateTime.UtcNow);
+        }
+    }
+
     /// <summary>The running scans, oldest first</summary>
     public IEnumerable<ScanProgressDto> RunningScans => _scans.Values.Where(scan => scan.Running).OrderBy(scan => scan.StartedAt);
 
@@ -135,6 +151,7 @@ public sealed class LiveUpdates : IAsyncDisposable
         foreach (var scan in progress.Scans)
         {
             _scans[scan.LibraryId] = scan;
+            RememberReader(scan);
         }
         ProgressChanged?.Invoke();
         return progress;
@@ -310,6 +327,7 @@ public sealed class LiveUpdates : IAsyncDisposable
                 if (Parse(json, AdminJsonContext.Default.ScanProgressDto) is { } scan)
                 {
                     _scans[scan.LibraryId] = scan;
+                    RememberReader(scan);
                     ProgressChanged?.Invoke();
                 }
                 break;
@@ -380,3 +398,6 @@ public sealed class LiveUpdates : IAsyncDisposable
         _self?.Dispose();
     }
 }
+
+/// <summary>A reader that slowed a scan down (<see cref="LiveUpdates.LastReader"/>), <paramref name="SeenAt"/> in UTC</summary>
+public sealed record ScanReader(string? User, string? Client, string? Agent, string Request, string? Address, DateTime SeenAt);
