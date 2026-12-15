@@ -394,6 +394,9 @@ internal static class M0001Initial
             content_kind TEXT NULL,
             -- 1: a solid RAR or 7z archive (a page needs every entry before it decompressed), converted to CBZ like PDFs
             solid INTEGER NOT NULL DEFAULT 0,
+            -- 1: the pages' crc32 were read from the archive's entry list (by the analysis, or by the repeated-pages task for books
+            -- analyzed before it existed); also 1 when the format declares none (TAR, ACBF, PDF)
+            page_crcs INTEGER NOT NULL DEFAULT 0,
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL
         );
@@ -408,7 +411,11 @@ internal static class M0001Initial
             width INTEGER NULL,
             height INTEGER NULL,
             file_size INTEGER NULL,
+            -- XXH3-128 of the page's bytes as Komga's page hashes, only for pages whose crc32 and size repeat in other books of
+            -- libraries with hash_pages (docs/architecture.md, "Repeated pages"); '' when not hashed
             file_hash TEXT NOT NULL DEFAULT '',
+            -- the CRC-32 the archive's entry list declares for the page (ZIP, RAR, 7-Zip, EPUB); NULL when it declares none
+            crc32 INTEGER NULL,
             -- from ComicInfo <Pages>: normalized page types separated by spaces (FrontCover, Story, Deleted, ...), double page, bookmark
             page_type TEXT NULL,
             double_page INTEGER NOT NULL DEFAULT 0,
@@ -416,6 +423,8 @@ internal static class M0001Initial
             PRIMARY KEY (book_id, number)
         ) WITHOUT ROWID;
         CREATE INDEX ix_media_page_typed ON media_page (book_id) WHERE page_type IS NOT NULL;
+        CREATE INDEX ix_media_page_crc ON media_page (crc32, file_size, book_id) WHERE crc32 IS NOT NULL;
+        CREATE INDEX ix_media_page_hash ON media_page (file_hash) WHERE file_hash <> '';
 
         CREATE TABLE "user" (
             id TEXT PRIMARY KEY NOT NULL,
@@ -672,6 +681,18 @@ internal static class M0001Initial
         {
             session.Exec("ALTER TABLE book ADD COLUMN converted_file TEXT NULL;");
         }
+        if (!HasColumn(session, "media_page", "crc32"))
+        {
+            session.Exec("ALTER TABLE media_page ADD COLUMN crc32 INTEGER NULL;");
+        }
+        if (!HasColumn(session, "media", "page_crcs"))
+        {
+            session.Exec("ALTER TABLE media ADD COLUMN page_crcs INTEGER NOT NULL DEFAULT 0;");
+        }
+        session.Exec("""
+            CREATE INDEX IF NOT EXISTS ix_media_page_crc ON media_page (crc32, file_size, book_id) WHERE crc32 IS NOT NULL;
+            CREATE INDEX IF NOT EXISTS ix_media_page_hash ON media_page (file_hash) WHERE file_hash <> '';
+            """);
         if (!HasColumn(session, "library", "import_ocr_isbn"))
         {
             session.Exec("ALTER TABLE library ADD COLUMN import_ocr_isbn INTEGER NOT NULL DEFAULT 0;");
@@ -754,6 +775,25 @@ internal static class M0001Initial
         command.P("$t", table).P("$c", column);
         return command.ScalarLong() > 0;
     }
+
+    /// <summary>
+    /// Page hashes an admin decided on (Komga's known page hashes; added in place before the first release, run on every open like
+    /// <see cref="ConversionHistorySql"/>, so it must stay idempotent)
+    /// </summary>
+    internal const string PageHashSql = """
+        -- a page image (by its XXH3-128, media_page.file_hash) an admin decided on, as Komga's page_hash: action DELETE_AUTO or
+        -- DELETE_MANUAL skips the page in the readers of every book with hash_pages (files are never changed), IGNORE keeps it and
+        -- takes it off the list of repeated pages; size: the page's byte size (NULL when unknown); delete_count stays 0 (nothing is
+        -- ever deleted from a file)
+        CREATE TABLE IF NOT EXISTS page_hash (
+            hash TEXT PRIMARY KEY NOT NULL,
+            size INTEGER NULL,
+            action TEXT NOT NULL,
+            delete_count INTEGER NOT NULL DEFAULT 0,
+            created_date TEXT NOT NULL,
+            last_modified_date TEXT NOT NULL
+        ) WITHOUT ROWID;
+        """;
 
     internal const string DuplicateChoiceSql = """
         -- per group of GET duplicates (reason FILE: key = file hash, ISBN: key = ISBN-13, GTIN: key = Gtin.DuplicateKey) the book an admin keeps; the other books of

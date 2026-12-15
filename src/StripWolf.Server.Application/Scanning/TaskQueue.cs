@@ -104,6 +104,19 @@ public sealed record ReadBarcodesTask(string LibraryId) : ServerTask
 }
 
 /// <summary>
+/// Find the repeated pages of a library (library option hashPages): read the page checksums its archives declare where they are
+/// missing and hash the pages whose checksum repeats in other books (see <see cref="PageHashes.PageHashService"/>)
+/// </summary>
+public sealed record HashPagesTask(string LibraryId) : ServerTask
+{
+    public override string Key => "page-hashes:" + LibraryId;
+
+    public override bool Lowest => true;
+
+    public override int LowestOrder => 1;
+}
+
+/// <summary>
 /// Read the ISBN on the imprint page of the books of a library that still have none after the barcode search, by OCR (library
 /// option importOcrIsbn), after its scan, conversions and barcodes (see <see cref="Ocr.OcrService"/>)
 /// </summary>

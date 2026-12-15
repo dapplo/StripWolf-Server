@@ -81,6 +81,12 @@ public static class StripWolfFeatures
 
     /// <summary>Shelves (<c>GET shelves</c>, <c>users/{id}/shelves</c>): named rules over series labels that users can be limited to</summary>
     public const string Shelves = "shelves";
+
+    /// <summary>
+    /// Repeated pages (library option <c>hashPages</c>): a page an admin marked carries <c>skip: true</c> in <c>books/{id}/pages</c>
+    /// and readers leave it out; <c>page-hashes</c> lists and decides them (admins)
+    /// </summary>
+    public const string RepeatedPages = "repeatedPages";
 }
 
 /// <summary>

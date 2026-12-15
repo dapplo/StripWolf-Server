@@ -896,3 +896,12 @@ body:has(.selection-bar) .toasts { bottom: calc(96px + env(safe-area-inset-botto
     .selection-actions .btn { padding: 0 14px; min-height: 40px; }
     .selection-actions .btn svg { width: 22px; height: 22px; }
 }
+
+/* Repeated pages (admin) */
+.rp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.rp-card { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.rp-thumb { width: 100%; aspect-ratio: 2 / 3; object-fit: contain; background: var(--bg-sunken); border-radius: 6px; }
+.rp-info { display: flex; flex-direction: column; gap: 2px; }
+.rp-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.rp-matches { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
+.rp-matches li { overflow-wrap: anywhere; }

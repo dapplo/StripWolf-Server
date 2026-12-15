@@ -50,7 +50,7 @@ What these endpoints add to Komga's:
 
 - **Fields** (after Komga's): `thumbnailId` of `BookDto` and `SeriesDto`; `media.contentKind` and `media.solid`;
   `metadata.comicInfo` and `metadata.isbnSource` (`docs/comicinfo.md`, "ISBN lookup" and "Uploads" below); the page fields
-  `type`, `doublePage`, `bookmark`; the library fields `writable`, `writePath`, `convertTextBooks`, `includeTextBooks`,
+  `type`, `doublePage`, `bookmark`, `skip` (see "Repeated pages"); the library fields `writable`, `writePath`, `convertTextBooks`, `includeTextBooks`,
   `convertSolidArchives`, `watchForChanges`, `watchSettleSeconds`, `namingLanguages`, `lookupIsbnMetadata`, `importOcrIsbn`,
   `scanDiskReads` (books a scan reads from disk at the same time, 0 to 16; 0: the server setting `ScanDiskReads`); the API key's `lastUsedDate` (recorded at most hourly, `null` when never used); `readable` of each `POST filesystem` entry (`false`:
   the server is not allowed to list that folder or open that file, a permission problem such as a Synology shared folder the
@@ -90,7 +90,7 @@ X-API-Key: 4f0c...
   "server": "StripWolf",
   "version": "0.1.0",
   "api": 1,
-  "features": ["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn", "isbnLookup"],
+  "features": ["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn", "isbnLookup", "repeatedPages"],
   "limits": {
     "syncDefaultLimit": 500,
     "syncMaxLimit": 5000,
@@ -123,6 +123,7 @@ fields of `GET libraries/stats` and `GET tasks/progress`). `isbnLookup`: the lib
 `POST books/{id}/isbn-lookup` exists (see "ISBN lookup"). `ocrIsbn`: the library option `importOcrIsbn` has an effect (ISBNs read
 from imprint pages by text recognition, `metadata.isbnSource` `OCR`, the OCR fields of `GET libraries/stats` and `GET tasks/progress`);
 only listed when this server can run OCR (`docs/ocr.md`, "Models and platforms"). `shelves`: the endpoints of "Shelves" below. `serverSync`: "Sync source" below. `imports`: "Import folders" below.
+`repeatedPages`: pages carry `skip` and `page-hashes` exists (see "Repeated pages").
 
 ## GET sync
 
@@ -402,7 +403,7 @@ GET /api/stripwolf/v1/duplicates?reason=FILE&library_id=0SFXV8STHA79N&page=0&siz
 - `keptBookId`: the copy an admin keeps (`PUT duplicates/choice`), `null` while undecided or when that book is no longer one of the
   group's books (deleted, moved out, its hash, ISBN or GTIN changed).
 - Not in any group: books in the trash, ignored files, originals hidden by a replacement. Books that only share some pages (an issue
-  and the collection that contains it) are not found: page hashes are not computed.
+  and the collection that contains it) are not found here; repeated single pages are "Repeated pages" below.
 - Cost: the candidate keys come from indexes on `book.file_hash`, `book_metadata.isbn` and `book_gtin.gtin` (keys that occur more than once);
   only their books are checked against the caller's access, so the query grows with the number of duplicates, not the collection.
 
@@ -432,6 +433,38 @@ Each book once, ordered by library name and path. `Cache-Control: no-store`, sen
 - `format=txt`: `text/plain`, one full path per line (LF) after `#` comment lines, for a script. A path containing a line break is
   left out (a script would read it as two paths) and counted in a comment; the CSV lists it.
 - `library_id`: only copies in that library. Any other `format` is 400.
+
+## Repeated pages
+
+Pages whose image recurs in many books (a scanner's credit page, a publisher's advert), for libraries with the Komga option
+`hashPages` (off by default). The server finds them cheaply: ZIP, RAR and 7-Zip archives (and EPUBs) declare a CRC-32 and size
+per entry, which the analysis stores with each page; a CRC and size pair in at least three different books (identical files count
+once; server option `StripWolf:RepeatedPageMinBooks`) of such libraries is read and hashed (XXH3-128 of the page's bytes, as
+Komga's page hashes) in the background. PDF pages are not compared. Details: `docs/architecture.md`, "Repeated pages".
+
+An admin decides per image, with Komga's actions: `DELETE_AUTO` or `DELETE_MANUAL` skips the page, `IGNORE` keeps it and takes it
+off the list. **Files are never changed.** A skipped page has `"skip": true` in `GET books/{id}/pages` (in every book of a library
+with `hashPages` that has the image, also books added later); readers leave it out like a ComicInfo `Deleted` page, it keeps its
+number and is still served. A book whose every page would be skipped is read whole (`skip` false everywhere). The Komga API lists
+pages without `skip`.
+
+The endpoints are Komga's (`docs/komga-compatibility.md`, "Deliberate deviations"), admins only, with StripWolf fields after
+Komga's:
+
+- `GET page-hashes?action=DELETE_AUTO&action=IGNORE&page=&size=&sort=`: the decided images, `PageHashKnownDto` plus a page that
+  shows it: `bookId` and `pageNumber` (for `books/{bookId}/pages/{pageNumber}/thumbnail`; `null` and 0 when no book has it any
+  more), `mediaType`, `width`, `height`. `matchCount` counts the pages with the image, `deleteCount` is always 0.
+- `GET page-hashes/unknown`: the repeated images no one decided on, most pages first: `PageHashUnknownDto` (`hash`, `size`,
+  `matchCount`) plus `bookCount`, `seriesCount`, `bookId`, `pageNumber`, `mediaType`, `width`, `height`.
+- `GET page-hashes/{hash}`: the pages with the image, by book path: `PageHashMatchDto` (`bookId`, `url`, `pageNumber`,
+  `fileName`, `fileSize`, `mediaType`) plus `seriesId`, `seriesTitle`, `bookTitle`, `libraryId` and `skipped`.
+- `GET page-hashes/{hash}/thumbnail`, `GET page-hashes/unknown/{hash}/thumbnail[?resize=]`: the image from the first book that has
+  it (a page thumbnail; the unknown one without `resize` is the page itself, as Komga).
+- `PUT page-hashes` with `{"hash": "...", "size": 12345, "action": "DELETE_AUTO"}`: records or changes the decision (202). The hash
+  is lowercased; an unknown action or a hash that is not hexadecimal is 400.
+- `DELETE page-hashes/{hash}`: forgets the decision (204; 404 when there was none): the image is listed as unknown again.
+- `POST page-hashes/{hash}/delete-all`: as the Komga API, marks the image `DELETE_MANUAL` (202); `POST page-hashes/{hash}/delete-match`
+  answers 202 and changes nothing.
 
 ## GET series/{seriesId}/book-rows
 

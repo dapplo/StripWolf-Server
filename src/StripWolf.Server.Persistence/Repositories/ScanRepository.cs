@@ -545,7 +545,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
             var now = session.Now();
             var media = session.Command("""
                 UPDATE media SET status = $status, media_type = $type, page_count = $count, comment = $comment,
-                    epub_divina_compatible = $divina, epub_is_kepub = $kepub, content_kind = $kind, solid = $solid, last_modified_date = $now
+                    epub_divina_compatible = $divina, epub_is_kepub = $kepub, content_kind = $kind, solid = $solid, page_crcs = 1, last_modified_date = $now
                 WHERE book_id = $b AND (NOT $pending OR status IN ('UNKNOWN', 'OUTDATED'))
                 """);
             media.P("$pending", onlyIfPending).P("$status", analysis.Status).P("$type", analysis.MediaType).P("$count", analysis.Pages.Count).P("$comment", analysis.Comment)
@@ -554,19 +554,33 @@ public sealed class ScanRepository(Database database) : IScanRepository
             {
                 return null;
             }
+            // page hashes are read only for repeated pages (docs/architecture.md, "Repeated pages"): a page with the same CRC-32 and
+            // size as before keeps its hash, so a new analysis of an unchanged page does not read it again
+            var hashes = new Dictionary<(long Crc, long Size), string>();
+            var known = session.Command("SELECT crc32, file_size, file_hash FROM media_page WHERE book_id = $b AND file_hash <> '' AND crc32 IS NOT NULL AND file_size IS NOT NULL");
+            known.P("$b", bookId);
+            using (var reader = known.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    hashes.TryAdd((reader.GetInt64(0), reader.GetInt64(1)), reader.GetString(2));
+                }
+            }
             var delete = session.Command("DELETE FROM media_page WHERE book_id = $b");
             delete.P("$b", bookId);
             delete.ExecuteNonQuery();
             var insert = session.Command("""
-                INSERT INTO media_page (book_id, number, file_name, media_type, width, height, file_size, file_hash, page_type, double_page, bookmark)
-                VALUES ($b, $n, $f, $t, $w, $h, $s, $hash, $type, $double, $bookmark)
+                INSERT INTO media_page (book_id, number, file_name, media_type, width, height, file_size, file_hash, crc32, page_type, double_page, bookmark)
+                VALUES ($b, $n, $f, $t, $w, $h, $s, $hash, $crc, $type, $double, $bookmark)
                 """);
             var number = 1;
             foreach (var page in analysis.Pages)
             {
+                var hash = page.FileHash.Length == 0 && page.Crc32 is { } crc && page.FileSize is { } size ? hashes.GetValueOrDefault((crc, size), "") : page.FileHash;
                 insert.Parameters.Clear();
                 insert.P("$b", bookId).P("$n", number++).P("$f", page.FileName).P("$t", page.MediaType).P("$w", page.Width).P("$h", page.Height)
-                    .P("$s", page.FileSize).P("$hash", page.FileHash).P("$type", page.PageType).P("$double", page.DoublePage).P("$bookmark", page.Bookmark);
+                    .P("$s", page.FileSize).P("$hash", hash).P("$crc", page.Crc32 is { } value ? (long?)value : null).P("$type", page.PageType)
+                    .P("$double", page.DoublePage).P("$bookmark", page.Bookmark);
                 insert.ExecuteNonQuery();
             }
             Touch(session, bookId, now);

@@ -222,7 +222,7 @@ public static class BookAnalyzer
         {
             if (byName.TryGetValue(name, out var entry) && details.TryGetValue(entry.Index, out var page))
             {
-                pages.Add(new BookPage(pages.Count + 1, entry.Name, page.MediaType, page.Width, page.Height, entry.Size));
+                pages.Add(new BookPage(pages.Count + 1, entry.Name, page.MediaType, page.Width, page.Height, entry.Size, entry.Crc32));
             }
             else
             {
@@ -611,7 +611,7 @@ public static class BookAnalyzer
             var bookPages = new List<BookPage>(pages.Count);
             foreach (var (entry, mediaType, width, height) in pages)
             {
-                bookPages.Add(new BookPage(bookPages.Count + 1, entry.Name, mediaType, width, height, entry.Size));
+                bookPages.Add(new BookPage(bookPages.Count + 1, entry.Name, mediaType, width, height, entry.Size, entry.Crc32));
             }
 
             files.Sort((x, y) => NaturalPathComparer.Instance.Compare(x.FileName, y.FileName));

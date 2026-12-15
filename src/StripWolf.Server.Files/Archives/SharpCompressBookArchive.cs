@@ -59,7 +59,9 @@ internal sealed class SharpCompressBookArchive : IBookArchive
                         continue;
                     }
 
-                    var entry = new BookArchiveEntry(_entries.Count, name, Math.Max(0, archiveEntry.Size));
+                    // TAR has no checksum and RAR5 may store another one: SharpCompress reports 0 then
+                    var crc = archiveEntry.Crc is > 0 and <= uint.MaxValue && archiveEntry.Size > 0 ? (uint?)(uint)archiveEntry.Crc : null;
+                    var entry = new BookArchiveEntry(_entries.Count, name, Math.Max(0, archiveEntry.Size), crc);
                     _entries.Add(entry);
                     _archiveEntries.Add(archiveEntry);
                     _byName.TryAdd(name, entry);

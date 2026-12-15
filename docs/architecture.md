@@ -553,13 +553,38 @@ One query per request: candidate keys come from a `GROUP BY` over the partial in
 WHERE file_hash <> ''` and `ix_book_metadata_isbn (isbn) WHERE isbn <> ''` (only keys that appear more than once), then the
 caller's visibility (`AccessSql.Books`, `SupersedeSql.ListedFor`: not deleted, ignored or superseded, libraries and age/label
 restrictions) is applied to the members and a group must still have two of them. Groups are paged in SQL; the books of one page
-are loaded in a second query. Each user sees only groups of books they can see; the browser page is admin only. Page hashes
-(Komga's `hashPages`) are not computed: they would need every page of every book to be read and hashed, which costs as much as a
-deep scan for a result that only matters for books sharing some pages.
+are loaded in a second query. Each user sees only groups of books they can see; the browser page is admin only. Books that share
+only some pages are not grouped; single repeated pages are the next section.
+
+### Repeated pages
+
+Scanner credit pages, publisher adverts and other images that recur in many books, for libraries with Komga's option `hashPages`
+(off by default; `Application/PageHashes/PageHashService.cs`, `PageHashRepository`). Komga hashes the first and last three pages of
+every CBZ, which reads those pages of every book. This server reads nothing extra to find candidates:
+
+- ZIP (`ZipArchiveEntry.Crc32`), RAR and 7-Zip (SharpCompress' `Crc`) declare a CRC-32 per entry in the entry list the analysis
+  reads anyway; `BookArchiveEntry.Crc32` carries it and the analysis stores it in `media_page.crc32` (NULL when the format has none:
+  TAR, ACBF, PDF, RAR5 entries with another checksum). `media.page_crcs` says the CRCs were read; books analyzed before (older
+  pre-release databases) get them from their archive's entry list (no page decompressed) the first time the option runs.
+- A CRC and size pair in at least `StripWolf:RepeatedPageMinBooks` (default 3) different books of libraries with `hash_pages`
+  (identical files count once: `book.file_hash`, else the book) makes a candidate (`ix_media_page_crc`). Only candidate pages are
+  read (`PageReader`, a solid archive's page from its converted CBZ) and hashed: XXH3-128 of the bytes into `media_page.file_hash`,
+  Komga's page hash, which confirms the candidates. A new analysis keeps the hash of a page with the same CRC and size.
+- `HashPagesTask` (lowest priority, after scans of a library with the option and at startup) does both, gives way to any other
+  task and pauses while someone reads, like the barcode search; archives it opened only for itself are closed and dropped from
+  the file cache.
+
+An admin decides per hash (`page_hash`, Komga's actions): DELETE_AUTO or DELETE_MANUAL **skip** the page, IGNORE keeps it and takes
+it off the list of unknown hashes (hashes of at least the minimum number of different books without a decision). Files are never
+changed: `GetPageInfosAsync` marks a page `Skip` when its hash has a skipping decision and its book's library has `hash_pages`
+(`PageHashSql.Skipped`, the primary key and `ix_media_page_hash`), unless every page of the book would be skipped. The StripWolf API
+sends it as the page field `skip`; the browser reader skips it like a ComicInfo `Deleted` page; the page keeps its number, is
+still served, and read progress counts it as before. Turning the option off stops the skipping and the hashing; the stored hashes
+stay. Endpoints: `docs/stripwolf-api.md`, "Repeated pages", and Komga's `/api/v1/page-hashes`.
 
 ## Reading
 
-`GET /api/stripwolf/v1/books/{id}/pages` lists the pages with ComicInfo's page type, double-page flag and bookmark (Komga's `GET /api/v1/books/{id}/pages` without them); page numbers always follow the archive (a page typed `Deleted` is listed and served; the browser reader skips it). `GET .../books/{id}/pages/{n}` streams one page straight from the archive entry (1-based, `zero_based=true` supported). `convert=jpeg|png` and the `Accept` header trigger conversion only when needed (e.g. TIFF for a browser). A small LRU keeps the last few archives open so consecutive pages do not reopen the file. Page thumbnails and book files (`/file`, with `Range`, `ETag`, `If-Range`) are streamed, never buffered whole.
+`GET /api/stripwolf/v1/books/{id}/pages` lists the pages with ComicInfo's page type, double-page flag and bookmark and the repeated-page `skip` flag (Komga's `GET /api/v1/books/{id}/pages` without them); page numbers always follow the archive (a page typed `Deleted` or marked `skip` is listed and served; the browser reader skips it). `GET .../books/{id}/pages/{n}` streams one page straight from the archive entry (1-based, `zero_based=true` supported). `convert=jpeg|png` and the `Accept` header trigger conversion only when needed (e.g. TIFF for a browser). A small LRU keeps the last few archives open so consecutive pages do not reopen the file. Page thumbnails and book files (`/file`, with `Range`, `ETag`, `If-Range`) are streamed, never buffered whole.
 
 ### Solid archives
 

@@ -70,10 +70,11 @@ public sealed record MediaAnalysis(
 
 /// <summary>
 /// One analyzed page: archive entry name, media type, dimensions and size when known, and what ComicInfo's <c>Pages</c> says about
-/// it: normalized page types (space separated), double page, bookmark
+/// it: normalized page types (space separated), double page, bookmark; the CRC-32 the archive declares for the entry (null when it
+/// declares none), which finds repeated pages without reading them
 /// </summary>
 public sealed record MediaPageInput(string FileName, string MediaType, int? Width, int? Height, long? FileSize, string FileHash = "",
-    string? PageType = null, bool DoublePage = false, string? Bookmark = null);
+    string? PageType = null, bool DoublePage = false, string? Bookmark = null, uint? Crc32 = null);
 
 
 /// <summary>

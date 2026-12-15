@@ -455,6 +455,11 @@ public sealed class LibraryScanner(
         {
             queue.Enqueue(new ReadBarcodesTask(libraryId));
         }
+        if (library.HashPages)
+        {
+            // also when nothing was analyzed: deleted books can end a repeat, and the books of another library can start one
+            queue.Enqueue(new HashPagesTask(libraryId));
+        }
         if (library.ImportOcrIsbn)
         {
             queue.Enqueue(new ReadIsbnTextTask(libraryId));
@@ -813,6 +818,11 @@ public sealed class LibraryScanner(
         {
             // the lowest priority: after everything else this scan queued (hashing, conversions), see Barcodes.BarcodeService
             queue.Enqueue(new ReadBarcodesTask(library.Id));
+        }
+        if (done > 0 && library.HashPages)
+        {
+            // the new pages' checksums may repeat others (lowest priority, see PageHashes.PageHashService)
+            queue.Enqueue(new HashPagesTask(library.Id));
         }
         if (done > 0 && library.ImportOcrIsbn)
         {

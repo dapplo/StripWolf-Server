@@ -53,6 +53,13 @@ public sealed class StripWolfOptions
     public int ScanDiskReads { get; set; }
 
     /// <summary>
+    /// A page image counts as repeated (a scanner's credit page, a publisher's advert) when it is in at least this many different
+    /// books (identical files count once) of the libraries with the option <c>hashPages</c>; only such pages are hashed and listed
+    /// (docs/architecture.md, "Repeated pages"). Default 3, at least 2.
+    /// </summary>
+    public int RepeatedPageMinBooks { get; set; } = 3;
+
+    /// <summary>
     /// Longest time the hashing and analysis of one book may take (a hang guard for a stalled network share: the book ends as ERROR
     /// and the scan goes on); 0 or less: no limit
     /// </summary>

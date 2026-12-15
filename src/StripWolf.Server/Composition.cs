@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.ResponseCompression;
 using StripWolf.Server.Domain;
 using StripWolf.Server.Application.Imaging;
 using StripWolf.Server.Imaging;
+using StripWolf.Server.Application.PageHashes;
 using StripWolf.Server.Application.Pdf;
 using StripWolf.Server.Files.Pdf;
 using StripWolf.Server.Persistence;
@@ -70,6 +71,7 @@ public static class Composition
         services.AddSingleton<IOcrRepository, OcrRepository>();
         services.AddSingleton<IIsbnLookupRepository, IsbnLookupRepository>();
         services.AddSingleton<IDuplicateRepository, DuplicateRepository>();
+        services.AddSingleton<IPageHashRepository, PageHashRepository>();
         services.AddSingleton<IPairingRepository, PairingRepository>();
         services.AddSingleton<IChangeFeedRepository, ChangeFeedRepository>();
         services.AddSingleton<IRemoteSyncRepository, RemoteSyncRepository>();
@@ -143,6 +145,7 @@ public static class Composition
         services.AddSingleton<PageReader>();
         services.AddSingleton<PageService>();
         services.AddSingleton<BarcodeService>();
+        services.AddSingleton<PageHashService>();
         services.AddSingleton<OcrService>();
         services.AddSingleton<IsbnLookupService>();
         services.AddHostedService<TaskWorker>();

@@ -168,8 +168,9 @@ public class KomgaJsonShapeTests
     {
         var page = new PageDto { Number = 1, FileName = "page1.jpg", MediaType = "image/jpeg", Width = 300, Height = 450, SizeBytes = 5448, Size = ByteSize.Format(5448) };
         var json = JsonNode.Parse(JsonSerializer.Serialize(new List<PageDto> { page, new() { Number = 2, Size = ByteSize.Format(0) } }, KomgaJsonContext.Default.ListPageDto))!.AsArray();
-        // Komga's fields first, then the StripWolf additions from ComicInfo
-        Assert.Equal(["number", "fileName", "mediaType", "width", "height", "sizeBytes", "size", "type", "doublePage", "bookmark"], Keys(json[0]!.AsObject()));
+        // Komga's fields first, then the StripWolf additions from ComicInfo and the repeated-page skip
+        Assert.Equal(["number", "fileName", "mediaType", "width", "height", "sizeBytes", "size", "type", "doublePage", "bookmark", "skip"], Keys(json[0]!.AsObject()));
+        Assert.False(json[0]!["skip"]!.GetValue<bool>());
         Assert.Null(json[0]!["type"]);
         Assert.False(json[0]!["doublePage"]!.GetValue<bool>());
         Assert.Null(json[0]!["bookmark"]);
