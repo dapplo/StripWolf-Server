@@ -49,6 +49,16 @@ public sealed class RemoteServerClient(RemoteTransport transport) : IRemoteServe
     public const int KomgaLabelPageSize = 500;
     public const int SourceLabelPageSize = 500;
 
+    /// <summary>
+    /// Pages read of one library's list before the run gives up: a remote that never ends its list (a bug, or on purpose) must not
+    /// keep a run going forever or fill the memory. 2 000 pages are 1 000 000 books of a Komga, 2 000 000 of a StripWolf Server.
+    /// </summary>
+    public const int MaxPagesPerList = 2000;
+
+    /// <summary>Longest id, and longest title or name, taken from a remote; an entry with a longer id is left out, longer texts are cut</summary>
+    public const int MaxIdLength = 64;
+    public const int MaxTextLength = 500;
+
     public static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(60);
     public static readonly TimeSpan StallTimeout = TimeSpan.FromMinutes(2);
 
@@ -94,7 +104,7 @@ public sealed class RemoteServerClient(RemoteTransport transport) : IRemoteServe
                 + (string.IsNullOrWhiteSpace(search) ? "" : "&search=" + Uri.EscapeDataString(search.Trim()))
                 + (string.IsNullOrEmpty(cursor) ? "" : "&after=" + Uri.EscapeDataString(cursor));
             var page = await GetJsonAsync(remote, path, RemoteJsonContext.Default.SourcePageSourceSeries, cancellationToken, notStripWolfOn404: true);
-            return new RemoteSeriesPage(page.Content.Select(series => new RemoteSeries(series.Id, series.LibraryId, series.Title, series.Books)).ToList(), page.Next);
+            return new RemoteSeriesPage(page.Content.Select(series => new RemoteSeries(series.Id, series.LibraryId, Cut(series.Title), series.Books)).ToList(), page.Next);
         }
         var number = int.TryParse(cursor, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var parsed) ? parsed : 0;
         var body = new KomgaSearch(string.IsNullOrEmpty(libraryId) ? null : new KomgaCondition(new KomgaIs("is", libraryId)),
@@ -102,7 +112,7 @@ public sealed class RemoteServerClient(RemoteTransport transport) : IRemoteServe
         var komga = await PostJsonAsync(remote, $"/api/v1/series/list?page={number}&size={KomgaSeriesPageSize}&sort=metadata.titleSort,asc", body,
             RemoteJsonContext.Default.KomgaSearch, RemoteJsonContext.Default.KomgaPageKomgaSeries, cancellationToken);
         return new RemoteSeriesPage(
-            komga.Content.Select(series => new RemoteSeries(series.Id, series.LibraryId, series.Metadata?.Title is { Length: > 0 } title ? title : series.Name, series.BooksCount)).ToList(),
+            komga.Content.Select(series => new RemoteSeries(series.Id, series.LibraryId, Cut(series.Metadata?.Title is { Length: > 0 } title ? title : series.Name), series.BooksCount)).ToList(),
             komga.Last || komga.Content.Count == 0 ? null : (number + 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
 
@@ -111,8 +121,8 @@ public sealed class RemoteServerClient(RemoteTransport transport) : IRemoteServe
         var labels = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
         void Add(string seriesId, List<string>? values)
         {
-            var list = (values ?? []).Where(value => !string.IsNullOrWhiteSpace(value)).Select(value => value.Trim().ToLowerInvariant()).Distinct(StringComparer.Ordinal).ToList();
-            if (list.Count > 0)
+            var list = (values ?? []).Where(value => !string.IsNullOrWhiteSpace(value)).Select(value => Cut(value.Trim().ToLowerInvariant())).Distinct(StringComparer.Ordinal).Take(200).ToList();
+            if (list.Count > 0 && IsId(seriesId))
             {
                 labels[seriesId] = list;
             }
@@ -122,8 +132,10 @@ public sealed class RemoteServerClient(RemoteTransport transport) : IRemoteServe
             if (remote.Kind == RemoteKinds.StripWolf)
             {
                 string? after = null;
+                var pages = 0;
                 do
                 {
+                    CheckPages(++pages);
                     var path = $"{SourcePath}/series?size={SourceLabelPageSize}&libraryId={Uri.EscapeDataString(libraryId)}" + (after is null ? "" : "&after=" + Uri.EscapeDataString(after));
                     var page = await GetJsonAsync(remote, path, RemoteJsonContext.Default.SourcePageSourceSeries, cancellationToken, notStripWolfOn404: true);
                     foreach (var series in page.Content)
@@ -137,6 +149,7 @@ public sealed class RemoteServerClient(RemoteTransport transport) : IRemoteServe
             }
             for (var number = 0; ; number++)
             {
+                CheckPages(number + 1);
                 var body = new KomgaSearch(new KomgaCondition(new KomgaIs("is", libraryId)), null);
                 var page = await PostJsonAsync(remote, $"/api/v1/series/list?page={number}&size={KomgaLabelPageSize}&sort=createdDate,asc&sort=id,asc", body,
                     RemoteJsonContext.Default.KomgaSearch, RemoteJsonContext.Default.KomgaPageKomgaSeries, cancellationToken);
@@ -160,15 +173,21 @@ public sealed class RemoteServerClient(RemoteTransport transport) : IRemoteServe
             if (remote.Kind == RemoteKinds.StripWolf)
             {
                 string? after = null;
+                var pages = 0;
                 do
                 {
+                    CheckPages(++pages);
                     var path = $"{SourcePath}/books?size={SourceBookPageSize}&libraryId={Uri.EscapeDataString(libraryId)}"
                         + (after is null ? "" : "&after=" + Uri.EscapeDataString(after));
                     var page = await GetJsonAsync(remote, path, RemoteJsonContext.Default.SourcePageSourceBook, cancellationToken, notStripWolfOn404: true);
                     foreach (var book in page.Content)
                     {
-                        yield return new RemoteBook(book.Id, book.SeriesId, book.LibraryId, book.SeriesTitle, book.Oneshot ? null : book.Folder,
-                            book.FileName, book.Size, Hash(book.Hash), book.Isbn ?? "", book.Oneshot);
+                        if (!IsId(book.Id) || !IsId(book.SeriesId))
+                        {
+                            continue;
+                        }
+                        yield return new RemoteBook(book.Id, book.SeriesId, book.LibraryId, Cut(book.SeriesTitle), book.Oneshot || book.Folder is null ? null : Cut(book.Folder),
+                            Cut(book.FileName), book.Size, Hash(book.Hash), Isbn(book.Isbn), book.Oneshot);
                     }
                     after = page.Content.Count == 0 ? null : page.Next;
                 }
@@ -177,13 +196,14 @@ public sealed class RemoteServerClient(RemoteTransport transport) : IRemoteServe
             }
             for (var number = 0; ; number++)
             {
+                CheckPages(number + 1);
                 var body = new KomgaSearch(new KomgaCondition(new KomgaIs("is", libraryId)), null);
                 // createdDate keeps the pages stable while the remote adds books (new ones come last); id breaks ties
                 var page = await PostJsonAsync(remote, $"/api/v1/books/list?page={number}&size={KomgaBookPageSize}&sort=createdDate,asc&sort=id,asc", body,
                     RemoteJsonContext.Default.KomgaSearch, RemoteJsonContext.Default.KomgaPageKomgaBook, cancellationToken);
                 foreach (var book in page.Content)
                 {
-                    if (book.Deleted || book.LibraryId != libraryId)
+                    if (book.Deleted || book.LibraryId != libraryId || !IsId(book.Id) || !IsId(book.SeriesId))
                     {
                         continue;
                     }
@@ -191,8 +211,8 @@ public sealed class RemoteServerClient(RemoteTransport transport) : IRemoteServe
                     var fileName = FileName(url) is { Length: > 0 } name ? name : book.Name;
                     // Komga shows admins the full path: its series folder name is then known; others see the file name only
                     var folder = book.Oneshot ? null : FolderOf(url);
-                    yield return new RemoteBook(book.Id, book.SeriesId, book.LibraryId, book.SeriesTitle ?? "", folder, fileName, book.SizeBytes,
-                        Hash(book.FileHash), book.Metadata?.Isbn ?? "", book.Oneshot);
+                    yield return new RemoteBook(book.Id, book.SeriesId, book.LibraryId, Cut(book.SeriesTitle ?? ""), folder is null ? null : Cut(folder), Cut(fileName), book.SizeBytes,
+                        Hash(book.FileHash), Isbn(book.Metadata?.Isbn), book.Oneshot);
                 }
                 if (page.Last || page.Content.Count == 0)
                 {
@@ -224,6 +244,21 @@ public sealed class RemoteServerClient(RemoteTransport transport) : IRemoteServe
             throw;
         }
     }
+
+    private static void CheckPages(int page)
+    {
+        if (page > MaxPagesPerList)
+        {
+            throw new RemoteException(RemoteErrors.BadAnswer, $"The remote's list does not end after {MaxPagesPerList} pages");
+        }
+    }
+
+    private static bool IsId(string? id) => id is { Length: > 0 and <= MaxIdLength };
+
+    private static string Cut(string? text) => text is null ? "" : text.Length <= MaxTextLength ? text : text[..MaxTextLength];
+
+    /// <summary>Only digits and X count as an ISBN (it is compared with local ISBNs); anything else is no ISBN</summary>
+    private static string Isbn(string? isbn) => isbn is { Length: > 0 and <= 17 } && isbn.All(c => char.IsAsciiDigit(c) || c is 'X' or 'x' or '-') ? isbn : "";
 
     private static string Hash(string? hash) => hash is { Length: 32 } && hash.All(char.IsAsciiHexDigit) ? hash.ToLowerInvariant() : "";
 

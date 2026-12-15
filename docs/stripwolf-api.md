@@ -459,8 +459,9 @@ Each book once, ordered by library name and path. `Cache-Control: no-store`, sen
 
 - `format=csv` (default): `text/csv`, UTF-8 with a byte order mark (spreadsheets read the umlauts), comma separated, CRLF, every
   value quoted, a header row: `path,library,relativePath,size,format,reason,key,keptPath,libraryWritable,bookId`. `path` and
-  `keptPath` are full paths as the server sees them (in a container: the mounted paths). A library name starting with `=`, `+`,
-  `-` or `@` gets a leading apostrophe so a spreadsheet does not run it as a formula.
+  `keptPath` are full paths as the server sees them (in a container: the mounted paths). A `library`, `relativePath` or `key` value starting with
+  `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading apostrophe so a spreadsheet does not run it as a formula (file names
+  come from the files, untrusted); the full paths stay exactly as they are.
 - `format=txt`: `text/plain`, one full path per line (LF) after `#` comment lines, for a script. A path containing a line break is
   left out (a script would read it as two paths) and counted in a comment; the CSV lists it.
 - `library_id`: only copies in that library. Any other `format` is 400.

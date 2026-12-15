@@ -19,7 +19,10 @@ Rules:
   property); it is replaced as a whole whenever the file's ComicInfo is read, so it always says what the file says.
 - **Bounds** (untrusted input): text values are trimmed and cut (500 characters; Notes, Review, ScanInformation 10 000), lists keep
   200 distinct entries (case-insensitive), a community rating outside 0..5 is dropped, declared page dimensions outside
-  1..100 000 are ignored.
+  1..100 000 are ignored. The values mapped like Komga are bounded the same way (a deviation: Komga stores them whole): title,
+  number, series, publisher and each author, tag and genre 500 characters, the summary 10 000, 200 authors per role, 200 tags,
+  200 genres; one book names at most 50 collections (`SeriesGroup`) and 50 read lists (`StoryArc`), so a crafted file cannot
+  create thousands.
 - **Pages**: `Image` is the 0-based index into the archive's naturally sorted image list, which is the server's page order, so page
   number = `Image` + 1. A `Page` without a numeric `Image`, with an index outside the book or repeating an index (the first one
   wins) is ignored. `Type` is a space separated list (`xs:list`): entries are matched case-insensitively to the enumeration

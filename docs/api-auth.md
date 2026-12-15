@@ -134,6 +134,10 @@ both APIs, and work with Basic credentials or the session cookie:
 - `PATCH users/me/password` and `PATCH admin/users/{id}/password` (Komga: `/api/v2/...`)
 - `POST users/me/api-keys` (a new key)
 - `POST /api/stripwolf/v1/pairing` (an app pairing code or a browser sign-in code)
+- for an admin's key: `POST`, `PATCH` and `DELETE admin/users[/{id}]` (Komga: `/api/v2/users`): a leaked admin key could otherwise
+  make itself a second admin with a password of its choosing, or give any user every role
+- for an admin's key: `GET admin/backups/{name}/download`, `POST admin/backups/upload`, `POST admin/backups/{name}/restore` and
+  `DELETE admin/backups/{name}`: a backup holds the server secret and every password hash, and a restored one replaces the users
 
 A key still reads, tracks progress, uploads (with the role), lists the user's keys and revokes one, its own included. Komga lets a
 key do all of the above; this is a deliberate deviation (`docs/komga-compatibility.md`). The StripWolf app needs none of them: it

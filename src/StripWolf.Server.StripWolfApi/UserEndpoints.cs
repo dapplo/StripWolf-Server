@@ -103,7 +103,7 @@ public static class UserEndpoints
             var creation = (await Http.ReadJsonAsync<UserCreationDto>(context)).ToDomain();
             var user = await administration.CreateAsync(creation, context.RequestAborted);
             return TypedResults.Created($"/api/stripwolf/v1/admin/users/{user.Id}", user.ToDto());
-        });
+        }).RequirePasswordOrSession();
 
         admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, IUserRepository users, ISyncRepository sync, EventHub events) =>
         {
@@ -121,7 +121,7 @@ public static class UserEndpoints
             // roles or access changed: the user's event streams reconnect with the new ones
             events.ExpireUser(id);
             return Results.NoContent();
-        });
+        }).RequirePasswordOrSession();
 
         admin.MapDelete("/{id}", async (string id, HttpContext context, UserAdministration administration, EventHub events) =>
         {
@@ -132,7 +132,7 @@ public static class UserEndpoints
             }
             events.ExpireUser(id);
             return Results.NoContent();
-        });
+        }).RequirePasswordOrSession();
 
         // Admins change any password; users change their own with users/me/password
         admin.MapMethods("/{id}/password", [HttpMethods.Patch], async (string id, HttpContext context, UserAdministration administration, EventHub events) =>

@@ -94,7 +94,7 @@ public static class UserEndpoints
             creation = creation with { Roles = KomgaRoles.Only(creation.Roles) };
             var user = await administration.CreateAsync(creation, context.RequestAborted);
             return TypedResults.Created($"/api/v2/users/{user.Id}", user.ToKomga());
-        });
+        }).RequirePasswordOrSession();
 
         admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, IUserRepository users, ISyncRepository sync, EventHub events) =>
         {
@@ -118,7 +118,7 @@ public static class UserEndpoints
             // roles or access changed: the user's event streams reconnect with the new ones
             events.ExpireUser(id);
             return Results.NoContent();
-        });
+        }).RequirePasswordOrSession();
 
         admin.MapDelete("/{id}", async (string id, HttpContext context, UserAdministration administration, EventHub events) =>
         {
@@ -129,7 +129,7 @@ public static class UserEndpoints
             }
             events.ExpireUser(id);
             return Results.NoContent();
-        });
+        }).RequirePasswordOrSession();
 
         // Admins change any password, users their own (Komga: hasRole('ADMIN') or own id)
         app.MapMethods("/api/v2/users/{id}/password", [HttpMethods.Patch], async (string id, HttpContext context, UserAdministration administration, EventHub events) =>

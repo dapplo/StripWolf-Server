@@ -45,13 +45,13 @@ public static partial class ComicInfoMapping
             }
         }
 
-        var tags = info.Tags?.Split(',').Select(tag => tag.Trim().ToLowerInvariant()).Where(tag => tag.Length > 0).Distinct().ToList();
+        var tags = LowerCaseList(info.Tags);
 
         return new BookMetadataInput
         {
-            Title = Blank(info.Title),
-            Summary = Blank(info.Summary),
-            Number = Blank(info.Number),
+            Title = Short(info.Title),
+            Summary = Bound(info.Summary, MaxLongText),
+            Number = Short(info.Number),
             NumberSort = info.GetNumberSort(),
             ReleaseDate = info.GetReleaseDate(),
             Authors = authors.Count > 0 ? authors : null,
@@ -67,8 +67,14 @@ public static partial class ComicInfoMapping
     /// <summary>Longest stored long text value (Notes, Review, ScanInformation); longer values are cut</summary>
     public const int MaxLongText = 10_000;
 
-    /// <summary>Most entries kept of a Characters, Teams or Locations list</summary>
+    /// <summary>Most entries kept of a list (authors of one role, tags, genres, Characters, Teams, Locations)</summary>
     public const int MaxListEntries = 200;
+
+    /// <summary>
+    /// Most collections (SeriesGroup) and read lists (StoryArc, AlternateSeries) one book's ComicInfo may name: each name creates a
+    /// collection or read list, so a crafted file must not be able to create thousands
+    /// </summary>
+    public const int MaxNamedLists = 50;
 
     /// <summary>
     /// The ComicInfo values Komga's book metadata does not hold, as written (trimmed, bounded): see docs/comicinfo.md.
@@ -147,12 +153,12 @@ public static partial class ComicInfoMapping
         var entries = new List<ReadListEntry>();
         if (!string.IsNullOrWhiteSpace(info.AlternateSeries))
         {
-            entries.Add(new ReadListEntry(info.AlternateSeries.Trim(), ParseInt(info.AlternateNumber)));
+            entries.Add(new ReadListEntry(Short(info.AlternateSeries)!, ParseInt(info.AlternateNumber)));
         }
         if (info.StoryArc is { } storyArc)
         {
-            var arcs = storyArc.Split(',').Select(arc => Blank(arc.Trim())).ToList();
-            var numbers = info.StoryArcNumber?.Split(',').Select(number => ParseInt(number.Trim())).ToList();
+            var arcs = storyArc.Split(',').Take(MaxNamedLists).Select(Short).ToList();
+            var numbers = info.StoryArcNumber?.Split(',').Take(MaxNamedLists).Select(number => ParseInt(number.Trim())).ToList();
             if (numbers is { Count: > 0 })
             {
                 for (var i = 0; i < Math.Min(arcs.Count, numbers.Count); i++)
@@ -174,17 +180,17 @@ public static partial class ComicInfoMapping
     /// <summary>The series values of one book (title with Komga's volume rule when <paramref name="appendVolume"/>)</summary>
     public static SeriesPatch ToSeriesPatch(ComicInfo info, bool appendVolume)
     {
-        var genres = info.Genre?.Split(',').Select(genre => genre.Trim().ToLowerInvariant()).Where(genre => genre.Length > 0).Distinct().ToList();
-        var collections = info.SeriesGroup?.Split(',').Select(group => group.Trim()).Where(group => group.Length > 0).Distinct().ToList() ?? [];
+        var genres = LowerCaseList(info.Genre);
+        var collections = info.SeriesGroup?.Split(',').Select(Short).OfType<string>().Distinct().Take(MaxNamedLists).ToList() ?? [];
         return new SeriesPatch(
-            appendVolume ? SeriesWithVolume(info.Series, info.Volume) : Blank(info.Series),
+            appendVolume ? SeriesWithVolume(Short(info.Series), info.Volume) : Short(info.Series),
             info.Manga switch
             {
                 Manga.No => ReadingDirection.LeftToRight,
                 Manga.YesAndRightToLeft => ReadingDirection.RightToLeft,
                 _ => null,
             },
-            Blank(info.Publisher),
+            Short(info.Publisher),
             info.GetAgeRating(),
             NormalizeLanguage(info.LanguageISO),
             genres is { Count: > 0 } ? genres : null,
@@ -281,7 +287,7 @@ public static partial class ComicInfoMapping
 
     private static void AddAuthors(List<Author> authors, string? value, string role)
     {
-        foreach (var name in ComicInfo.SplitList(value))
+        foreach (var name in BoundList(value))
         {
             authors.Add(new Author(name, role));
         }
@@ -289,7 +295,9 @@ public static partial class ComicInfoMapping
 
     private static int? ParseInt(string? value) => int.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var number) ? number : null;
 
-    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
+    /// <summary>A comma-separated list as Komga reads tags and genres (trimmed, lower case, distinct), bounded in length and count</summary>
+    private static List<string>? LowerCaseList(string? value) =>
+        value?.Split(',').Select(Short).OfType<string>().Select(entry => entry.ToLowerInvariant()).Distinct().Take(MaxListEntries).ToList();
 
     [GeneratedRegex("^[A-Za-z]{2,3}([-_][A-Za-z0-9]{2,8})*$")]
     private static partial Regex Bcp47();
