@@ -8,14 +8,14 @@
         {
             <li class="pill">
                 <span>@value</span>
-                <button type="button" aria-label="@Text.PillRemove(value)" title="@Text.PillRemove(value)" @onclick="() => RemoveAsync(value)" @onclick:stopPropagation><Icon Name="close" /></button>
+                <button type="button" aria-label="@Text.PillRemove(value)" title="@Text.PillRemove(value)" @onclick="() => RemoveByButtonAsync(value)" @onclick:stopPropagation><Icon Name="close" /></button>
             </li>
         }
     </ul>
     <input id="@Id" @ref="_input" autocomplete="off" maxlength="200" placeholder="@(Placeholder ?? Text.PillPlaceholder)"
            role="combobox" aria-autocomplete="list" aria-controls="@ListId" aria-expanded="@(Open ? "true" : "false")"
            aria-activedescendant="@(Open && _active >= 0 ? OptionId(_active) : null)" aria-describedby="@DescribedBy"
-           value="@_typed" @oninput="OnInputAsync" @onkeydown="OnKeyAsync" @onfocus="OnFocus" @onblur="OnBlurAsync" />
+           @bind:get="_typed" @bind:set="OnInputAsync" @bind:event="oninput" @onkeydown="OnKeyAsync" @onfocus="OnFocus" @onblur="OnBlurAsync" />
     @if (Open)
     {
         <ul id="@ListId" class="suggestions pill-options" role="listbox" aria-label="@Label" @onmousedown:preventDefault>
@@ -137,9 +137,10 @@
         await AddAsync(_typed);
     }
 
-    private async Task OnInputAsync(ChangeEventArgs e)
+    // through @bind:get/set, so Blazor writes the box back even when what is left equals what it had before ("" after pasting "humor,")
+    private async Task OnInputAsync(string? value)
     {
-        var (done, rest) = PillChoices.SplitTyped(e.Value as string ?? "");
+        var (done, rest) = PillChoices.SplitTyped(value ?? "");
         if (done.Count > 0)
         {
             await AddManyAsync(done);
@@ -200,6 +201,13 @@
             await ValuesChanged.InvokeAsync(values);
         }
         Refresh();
+    }
+
+    // the pressed x goes away with its pill: focus moves to the box, so it stays inside the dialog
+    private async Task RemoveByButtonAsync(string value)
+    {
+        await RemoveAsync(value);
+        await FocusAsync();
     }
 
     private async Task RemoveAsync(string value)
