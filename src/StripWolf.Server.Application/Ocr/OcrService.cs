@@ -99,7 +99,10 @@ public sealed class OcrService(
         var progress = current ?? progressTracker.Start(libraryId, ScanKinds.Ocr, 1, ScanPhases.Analyzing);
         // the library's whole stored search, like the barcodes
         progress.OcrStarted(await ocr.CountAsync(libraryId, ImprintPages.Version, barcodeReader.Version, cancellationToken));
-        logger.LogInformation("Reading the imprint pages of {Count} books of library {Library} by OCR", pending.Count, library.Name);
+        // the pages most likely to hold the ISBN first, learned from the library's finds so far
+        var order = await PageOrderAsync(libraryId, cancellationToken);
+        logger.LogInformation("Reading the imprint pages of {Count} books of library {Library} by OCR ({Order} page order, {Finds} finds)", pending.Count,
+            library.Name, order.Learned ? "learned" : "fixed", order.Finds);
         var lookupBatch = new IsbnLookupBatch();
         var watch = Stopwatch.StartNew();
         int done = 0, found = 0, textPages = 0;
@@ -113,7 +116,7 @@ public sealed class OcrService(
                     Yield(libraryId);
                     return;
                 }
-                var (isbn, read) = await ScanAsync(reader, library.Root, bookId, cancellationToken);
+                var (isbn, read) = await ScanAsync(reader, library.Root, bookId, order, cancellationToken);
                 done++;
                 textPages += read;
                 if (isbn)
@@ -149,8 +152,12 @@ public sealed class OcrService(
         }
     }
 
+    /// <summary>The order the library's imprint page candidates are tried in (<see cref="ImprintPageOrder"/>)</summary>
+    public async Task<ImprintPageOrder> PageOrderAsync(string libraryId, CancellationToken cancellationToken) =>
+        ImprintPageOrder.From(await ocr.FoundPagesAsync(libraryId, cancellationToken));
+
     /// <summary>Searches one book and stores the result; true when the book got an ISBN, and the text pages read</summary>
-    internal async Task<(bool Isbn, int TextPages)> ScanAsync(ITextReader reader, string root, string bookId, CancellationToken cancellationToken)
+    internal async Task<(bool Isbn, int TextPages)> ScanAsync(ITextReader reader, string root, string bookId, ImprintPageOrder order, CancellationToken cancellationToken)
     {
         if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, cancellationToken) is not { MediaStatus: "READY", PageCount: > 0 } info
             || LibraryRoots.ResolveBookPath(info.Url, root) is not { } path || !File.Exists(path)
@@ -168,7 +175,7 @@ public sealed class OcrService(
         var cached = archives.Contains(book.Path);
         try
         {
-            foreach (var number in ImprintPages.Candidates(pageList.Count))
+            foreach (var number in order.Candidates(pageList.Count))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var page = pageList[number - 1];

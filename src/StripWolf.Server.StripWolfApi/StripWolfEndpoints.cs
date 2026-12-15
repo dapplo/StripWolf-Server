@@ -156,6 +156,25 @@ public static class StripWolfEndpoints
             });
         }).RequireAuthorization(Policies.Admin);
 
+        // where the OCR found each library's ISBNs, and whether it tries the likely pages first (docs/ocr.md, "Which pages")
+        admin.MapGet("/ocr/page-order", async (HttpContext context, ILibraryRepository libraries, OcrService ocr) =>
+        {
+            var result = new List<OcrPageOrderDto>();
+            foreach (var library in await libraries.ListAsync(LibraryAccess.All, context.RequestAborted))
+            {
+                var order = await ocr.PageOrderAsync(library.Id, context.RequestAborted);
+                if (!library.ImportOcrIsbn && order.Hits.Count == 0)
+                {
+                    continue;
+                }
+                var slots = order.Hits.OrderByDescending(hit => hit.Value).ThenBy(hit => hit.Key.FromBack).ThenBy(hit => hit.Key.Offset)
+                    .Select(hit => new OcrPageSlotDto(hit.Key.FromBack ? "BACK" : "FRONT", hit.Key.Offset, hit.Value)).ToList();
+                result.Add(new OcrPageOrderDto(library.Id, library.Name, order.Finds, order.Learned, ImprintPageOrder.MinFinds, slots));
+            }
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(result);
+        }).RequireAuthorization(Policies.Admin);
+
         // how each online catalogue has answered since the start (docs/isbn-lookup.md, "Catalogue health")
         admin.MapGet("/isbn-lookup/catalogues", (HttpContext context, IBookCatalogues catalogues) =>
         {

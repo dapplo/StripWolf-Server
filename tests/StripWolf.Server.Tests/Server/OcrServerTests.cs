@@ -101,6 +101,13 @@ public class OcrServerTests
         Assert.Equal(1, stats["booksIsbnOcrCount"]!.GetValue<int>());
         Assert.Equal(0, stats["booksIsbnUserCount"]!.GetValue<int>());
         Assert.Equal(0, stats["booksOcrPendingCount"]!.GetValue<int>());
+        // where it was found, for the page order (fixed until enough finds)
+        var order = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/ocr/page-order", Ct))).AsArray()
+            .Single(o => o!["libraryId"]!.GetValue<string>() == libraryId)!;
+        Assert.Equal(1, order["finds"]!.GetValue<int>());
+        Assert.False(order["learned"]!.GetValue<bool>());
+        Assert.Equal(("FRONT", 4, 1), (order["slots"]![0]!["side"]!.GetValue<string>(), order["slots"]![0]!["offset"]!.GetValue<int>(),
+            order["slots"]![0]!["count"]!.GetValue<int>()));
         var search = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/books/list?unpaged=true",
             JsonNode.Parse("""{"condition":{"isbnSource":{"operator":"is","value":"OCR"}}}"""), Ct));
         Assert.Equal(["Harbor 1"], search["content"]!.AsArray().Select(book => book!["name"]!.GetValue<string>()));

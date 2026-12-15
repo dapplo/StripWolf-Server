@@ -444,6 +444,17 @@
   <data name="CatalogueName_GOOGLEBOOKS" xml:space="preserve"><value>Google Books</value></data>
   <data name="OnlineCatalogues" xml:space="preserve"><value>Online catalogues (ISBN lookup)</value></data>
   <data name="OnlineCataloguesHint" xml:space="preserve"><value>How each catalogue has answered since the server started. A catalogue that keeps failing or gives unreadable answers may have changed its interface: see docs/isbn-lookup.md.</value></data>
+  <data name="OcrPageOrder" xml:space="preserve"><value>Where the OCR finds ISBNs</value></data>
+  <data name="OcrPageOrderHint_1" xml:space="preserve"><value>Per library, the pages where the OCR found the ISBN. From {0} finds on it reads the most likely pages of that library first: the same pages, only sooner.</value></data>
+  <data name="OcrFinds" xml:space="preserve"><value>Finds</value></data>
+  <data name="OcrOrder" xml:space="preserve"><value>Order</value></data>
+  <data name="OcrWhere" xml:space="preserve"><value>Where</value></data>
+  <data name="OcrLearned" xml:space="preserve"><value>Likely pages first</value></data>
+  <data name="OcrFixedOrder_1" xml:space="preserve"><value>Fixed order ({0} more finds needed)</value></data>
+  <data name="OcrSlotFront_1" xml:space="preserve"><value>page {0}</value></data>
+  <data name="OcrSlotLastInner" xml:space="preserve"><value>last inner page</value></data>
+  <data name="OcrSlotBack_1" xml:space="preserve"><value>{0} pages before the end</value></data>
+  <data name="OcrSlotBackCover" xml:space="preserve"><value>back cover</value></data>
   <data name="Catalogue" xml:space="preserve"><value>Catalogue</value></data>
   <data name="IsbnPrefixes" xml:space="preserve"><value>ISBNs</value></data>
   <data name="Answers" xml:space="preserve"><value>Answers</value></data>
