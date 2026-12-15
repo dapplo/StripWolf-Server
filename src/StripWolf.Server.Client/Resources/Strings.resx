@@ -1267,6 +1267,7 @@
   <data name="RepeatedPageSkippedToast" xml:space="preserve"><value>Readers now skip this page.</value></data>
   <data name="RepeatedPageKeptToast" xml:space="preserve"><value>The page stays and leaves the list.</value></data>
   <data name="RepeatedPageUndoneToast" xml:space="preserve"><value>Decision undone.</value></data>
+  <data name="RepeatedPageEnlarge" xml:space="preserve"><value>Show the page larger</value></data>
   <data name="SettingsIntro" xml:space="preserve"><value>Settings of the whole server. The container's configuration is the starting point; a value saved here wins over it until you reset it. Where the data lives, the first admin, the allowed library folders, the network address and other security settings stay in the container's configuration.</value></data>
   <data name="SettingsRestartNeeded" xml:space="preserve"><value>Some saved values take effect only after a restart. Restart the container (or the server) when it suits you.</value></data>
   <data name="SettingsSave" xml:space="preserve"><value>Save changes</value></data>

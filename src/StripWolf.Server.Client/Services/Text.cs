@@ -1156,6 +1156,7 @@ public static class Text
     public static string RepeatedPageSkippedToast => L("RepeatedPageSkippedToast");
     public static string RepeatedPageKeptToast => L("RepeatedPageKeptToast");
     public static string RepeatedPageUndoneToast => L("RepeatedPageUndoneToast");
+    public static string RepeatedPageEnlarge => L("RepeatedPageEnlarge");
     public static string RepeatedPageCounts(int books, int series) =>
         F("RepeatedPageCounts", BooksCount(books), SeriesCount(series));
     public static string RepeatedPageMatches(int pages) => pages == 1 ? L("RepeatedPageMatches_1") : F("RepeatedPageMatches_2", N(pages));
