@@ -1,5 +1,5 @@
 'use strict';
-const { step, api, waitFor, signIn, shot, shotElement, newPage, allow, timings, admin, reader, base, libraryRoot, kidsRoot, assert } = require('./e2e.js');
+const { step, api, waitFor, signIn, shot, shotElement, newPage, allow, problems, timings, admin, reader, base, libraryRoot, kidsRoot, assert } = require('./e2e.js');
 const qr = require('./qrdecode.js');
 
 const shelfReader = { email: 'shelf@example.com', password: 'Shelf-password-1' };
@@ -2422,6 +2422,52 @@ step('check-again', async (state) => {
   const books = (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${library}&unpaged=true`)).json.content;
   assert.equal(books.length, 1);
   assert.equal(books[0].media.status, 'READY', JSON.stringify(books[0].media));
+});
+
+step('backups', async (state) => {
+  const page = state.page;
+  // a backup by hand: it appears with what it holds
+  await page.goto('/admin/backups');
+  await page.getByTestId('backup-summary').waitFor();
+  await page.getByTestId('backup-now').click();
+  const row = page.getByTestId('backup-row').filter({ has: page.getByTestId('backup-reason').getByText('made by hand') }).first();
+  await row.waitFor({ timeout: 60000 });
+  await row.getByTestId('backup-counts').waitFor();
+  assert.match(await row.getByTestId('backup-counts').innerText(), /books in .* series/);
+  await page.getByTestId('backup-same-disk').waitFor();
+  await shot(page, 'backups');
+  const phone = await newPage(state.browser, 'phone backups', { width: 390, height: 844 });
+  await signIn(phone, admin);
+  await phone.goto('/admin/backups');
+  await phone.getByTestId('backup-row').first().waitFor();
+  await shot(phone, 'backups');
+  await phone.context().close();
+
+  // a collection made after the backup is gone once the backup is restored; the server restarts in its process
+  const name = (await api(page, 'GET', '/api/stripwolf/v1/admin/backups')).json.backups.find((b) => b.reason === 'manual').name;
+  const series = (await api(page, 'GET', '/api/stripwolf/v1/series?unpaged=true')).json.content[0].id;
+  assert.equal((await api(page, 'POST', '/api/stripwolf/v1/collections', { name: 'E2E after the backup', ordered: false, seriesIds: [series] })).status, 200);
+  const before = problems.length;
+  // while the server restarts: the page asks whether the recovery page answers (404 signed in, 401 signed out from the normal server: it is back)
+  const undos = [allow(404, /^\/api\/stripwolf\/v1\/recovery\/status$/), allow(401, /^\/api\/stripwolf\/v1\/recovery\/status$/)];
+  await page.locator(`tr[data-name="${name}"]`).getByTestId('backup-restore').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Restore' }).click();
+  await page.getByTestId('backup-restarting').waitFor();
+  await shot(page, 'backups-restoring');
+  await page.getByTestId('backup-restored').waitFor({ timeout: 120000 });
+  undos.forEach((undo) => undo());
+  // the server was away for a moment: the event stream and the polls of the page could not connect then (expected)
+  for (let i = problems.length - 1; i >= before; i--) {
+    if (/request failed: .*net::ERR_(CONNECTION_REFUSED|EMPTY_RESPONSE|CONNECTION_RESET|INCOMPLETE_CHUNKED_ENCODING|CONNECTION_CLOSED)/.test(problems[i])) {
+      problems.splice(i, 1);
+    }
+  }
+  await shot(page, 'backups-restored');
+  const collections = (await api(page, 'GET', '/api/stripwolf/v1/collections?unpaged=true')).json.content.map((c) => c.name);
+  assert.ok(!collections.includes('E2E after the backup'), collections.join(', '));
+  const overview = (await api(page, 'GET', '/api/stripwolf/v1/admin/backups')).json;
+  assert.equal(overview.lastRestore.backupName, name);
+  assert.ok(overview.backups.some((b) => b.reason === 'before-restore'));
 });
 
 step('sign-out', async (state) => {

@@ -41,8 +41,10 @@ do
         return 0;
     }
     app.UseStripWolf();
+    // resolved before RunAsync: it disposes the services when the server stops
+    var serverRestart = app.Services.GetRequiredService<StripWolf.Server.Application.Infrastructure.ServerRestart>();
     await app.RunAsync();
-    restart = app.Services.GetRequiredService<StripWolf.Server.Application.Infrastructure.ServerRestart>().Requested;
+    restart = serverRestart.Requested;
 }
 while (restart);
 return 0;

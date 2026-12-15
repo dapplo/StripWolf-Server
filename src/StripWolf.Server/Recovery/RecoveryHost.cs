@@ -363,7 +363,7 @@ public static class RecoveryHost
             h1 { font-size: 1.4rem; margin: 0 0 .25rem; }
             h2 { font-size: 1.05rem; margin: 2rem 0 .5rem; }
             .lead { font-size: 1.1rem; font-weight: 600; color: #c0392b; margin: .5rem 0; }
-            .muted { opacity: .75; font-size: .92rem; }
+            .muted { opacity: .75; font-size: .92rem; overflow-wrap: anywhere; }
             .card { border: 1px solid color-mix(in srgb, CanvasText 18%, transparent); border-radius: .6rem; padding: .8rem 1rem; margin: .6rem 0; }
             .card.best { border-color: #2e7d32; border-width: 2px; }
             .row { display: flex; gap: .75rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
@@ -402,8 +402,11 @@ public static class RecoveryHost
           for (const child of children) if (child !== null && child !== undefined) node.append(child);
           return node;
         }
+        // replaceChildren would show a null as the text "null"
+        function show(...children) { app.replaceChildren(...children.filter(c => c !== null && c !== undefined)); }
+        function add(...children) { app.append(...children.filter(c => c !== null && c !== undefined)); }
         function fmt(text, ...args) { return text.replace(/\{(\d)\}/g, (_, i) => args[+i].toLocaleString()); }
-        function size(bytes) { return bytes >= 1073741824 ? (bytes / 1073741824).toFixed(1) + " GB" : Math.max(1, Math.round(bytes / 1048576)) + " MB"; }
+        function size(bytes) { return bytes >= 1073741824 ? (bytes / 1073741824).toFixed(1) + " GB" : bytes >= 1048576 ? Math.round(bytes / 1048576) + " MB" : Math.max(1, Math.round(bytes / 1024)) + " KB"; }
         async function call(method, path, body, raw) {
           const headers = Object.assign({}, auth);
           if (body !== undefined && !raw) headers["Content-Type"] = "application/json";
@@ -414,7 +417,7 @@ public static class RecoveryHost
         }
 
         function signIn(message) {
-          app.replaceChildren(el("h1", null, T.Title), el("p", null, T.SignInIntro));
+          show(el("h1", null, T.Title), el("p", null, T.SignInIntro));
           const codeInput = el("input", { id: "code", autocomplete: "off", spellcheck: "false", placeholder: "XXXX-XXXX-XXXX" });
           const email = el("input", { id: "email", type: "email", autocomplete: "username" });
           const password = el("input", { id: "password", type: "password", autocomplete: "current-password" });
@@ -431,7 +434,7 @@ public static class RecoveryHost
               : { "Authorization": "Basic " + btoa(unescape(encodeURIComponent(email.value + ":" + password.value))) };
             await load();
           });
-          app.append(form);
+          add(form);
           codeInput.focus();
         }
 
@@ -443,7 +446,7 @@ public static class RecoveryHost
         }
 
         function render(state, message) {
-          app.replaceChildren(
+          show(
             el("h1", null, T.Title),
             el("p", { class: "lead" }, state.state === "MISSING" ? T.Missing : T.Damaged),
             el("p", null, T.Intro),
@@ -452,10 +455,10 @@ public static class RecoveryHost
             el("h2", null, T.Backups),
             el("p", { class: "muted" }, T.BackupFolder + ": ", el("code", null, state.backupFolder)));
           const best = state.backups.find(b => b.usable && b.reason !== "before-restore") || state.backups.find(b => b.usable);
-          if (state.backups.length === 0) app.append(el("p", null, T.NoBackups));
+          if (state.backups.length === 0) add(el("p", null, T.NoBackups));
           for (const backup of state.backups) {
             const reason = T["Reason_" + backup.reason] || backup.reason;
-            app.append(el("div", { class: "card" + (backup === best ? " best" : "") },
+            add(el("div", { class: "card" + (backup === best ? " best" : "") },
               el("div", { class: "row" },
                 el("div", null,
                   el("strong", null, new Date(backup.created).toLocaleString()),
@@ -464,17 +467,17 @@ public static class RecoveryHost
                   el("div", { class: "muted" }, backup.usable ? fmt(T.Contents, backup.books, backup.series, backup.users, backup.readProgress) : T.NewerServer)),
                 el("button", { type: "button", disabled: backup.usable ? null : "disabled", onclick: () => restore(backup.name) }, T.Restore))));
           }
-          app.append(el("p", { class: "muted" }, T.Lost));
+          add(el("p", { class: "muted" }, T.Lost));
           const file = el("input", { type: "file", accept: ".zip,application/zip" });
-          app.append(el("h2", null, T.Upload), el("p", { class: "muted" }, T.UploadHint), file);
+          add(el("h2", null, T.Upload), el("p", { class: "muted" }, T.UploadHint), file);
           file.addEventListener("change", async () => {
             if (!file.files.length) return;
-            app.append(el("p", { class: "status" }, T.Uploading));
+            add(el("p", { class: "status" }, T.Uploading));
             try { await call("POST", "/upload", file.files[0], true); render(await call("GET", "")); }
             catch (error) { render(state, T.Failed + ": " + error.message); }
           });
           const confirmInput = el("input", { id: "confirm", autocomplete: "off" });
-          app.append(el("h2", null, T.StartEmpty), el("p", { class: "muted" }, T.StartEmptyHint),
+          add(el("h2", null, T.StartEmpty), el("p", { class: "muted" }, T.StartEmptyHint),
             el("label", { for: "confirm" }, T.StartEmptyConfirm), confirmInput, " ",
             el("button", { type: "button", class: "danger", onclick: async () => {
               try { await call("POST", "/start-empty", { confirm: confirmInput.value.trim() }); starting(); }
@@ -484,13 +487,13 @@ public static class RecoveryHost
 
         async function restore(name) {
           const state = await call("GET", "");
-          app.replaceChildren(el("h1", null, T.Title), el("p", { class: "status" }, T.Restoring));
+          show(el("h1", null, T.Title), el("p", { class: "status" }, T.Restoring));
           try { await call("POST", "/restore", { name }); starting(); }
           catch (error) { render(state, T.Failed + ": " + error.message); }
         }
 
         function starting() {
-          app.replaceChildren(el("h1", null, T.Title), el("p", { class: "status" }, T.Starting));
+          show(el("h1", null, T.Title), el("p", { class: "status" }, T.Starting));
           const poll = async () => {
             try {
               const response = await fetch("/api/stripwolf/v1/recovery/status", { cache: "no-store" });
