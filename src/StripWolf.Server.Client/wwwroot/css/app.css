@@ -734,6 +734,10 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
 .scan-progress progress:indeterminate::-moz-progress-bar { background: transparent; }
 @keyframes scan-sweep { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .scan-progress progress:indeterminate { animation: none; } }
+/* background work running: a pulsing dot in the navigation instead of a task count */
+.nav-item .nav-busy { margin-left: auto; flex: none; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--accent); animation: busy-pulse 1.4s ease-in-out infinite; }
+@keyframes busy-pulse { 0%, 100% { opacity: .35; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .nav-item .nav-busy { animation: none; } }
 .scan-progress-line { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .9rem; font-variant-numeric: tabular-nums; }
 .scan-counts { font-variant-numeric: tabular-nums; }
 .scan-conversions { font-variant-numeric: tabular-nums; }

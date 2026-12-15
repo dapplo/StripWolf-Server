@@ -888,8 +888,7 @@
   <data name="IsbnFrom_USER" xml:space="preserve"><value>bewerkt</value></data>
   <data name="Book" xml:space="preserve"><value>Boek</value></data>
   <data name="IgnoredFiles" xml:space="preserve"><value>Genegeerde bestanden</value></data>
-  <data name="TasksRunning_1" xml:space="preserve"><value>1 achtergrondtaak (scan, analyse) in de wachtrij of bezig</value></data>
-  <data name="TasksRunning_2" xml:space="preserve"><value>{0} achtergrondtaken (scan, analyse) in de wachtrij of bezig</value></data>
+  <data name="BackgroundWorkRunning" xml:space="preserve"><value>Achtergrondwerk bezig (scans, bestandscontroles, zoekacties, conversies)</value></data>
   <data name="IgnoredAttention_1" xml:space="preserve"><value>1 bestand vraagt om een blik</value></data>
   <data name="IgnoredAttention_2" xml:space="preserve"><value>{0} bestanden vragen om een blik</value></data>
   <data name="IgnoredIntro" xml:space="preserve"><value>Bestanden die de server buiten de stripcatalogus houdt (tekstboeken, bestanden die een beheerder negeerde), en bestanden die een beslissing nodig hebben: pdf's die hij niet kon indelen en bestanden die hij niet kon lezen. Lezers zien de genegeerde nooit.</value></data>
