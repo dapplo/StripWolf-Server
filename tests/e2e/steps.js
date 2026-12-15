@@ -1021,7 +1021,16 @@ step('metadata-edit', async (state) => {
   await dialog.getByRole('button', { name: 'Remove noir' }).waitFor();
   assert.equal(await genres.inputValue(), 'pulp');
   await genres.fill('');
-  await dialog.getByRole('button', { name: 'Remove noir' }).click();
+  // a pasted "pulp," leaves an empty box behind
+  await genres.fill('pulp,');
+  await dialog.getByRole('button', { name: 'Remove pulp' }).waitFor();
+  await waitFor(async () => (await genres.inputValue()) === '', 'the box is empty after "pulp,"');
+  await dialog.getByRole('button', { name: 'Remove pulp' }).click();
+  // the x pressed with the keyboard leaves the focus in the box, inside the dialog
+  await dialog.getByRole('button', { name: 'Remove noir' }).focus();
+  await page.keyboard.press('Enter');
+  await waitFor(async () => (await dialog.getByRole('button', { name: 'Remove noir' }).count()) === 0, 'noir removed');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'se-genres');
   // Escape closes the list, not the dialog
   await genres.press('ArrowDown');
   await options.waitFor();
