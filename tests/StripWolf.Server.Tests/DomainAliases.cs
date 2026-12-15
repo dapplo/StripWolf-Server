@@ -7,6 +7,7 @@ global using ConversionSources = StripWolf.Server.Domain.ConversionSources;
 global using ConversionStartsAfter = StripWolf.Server.Domain.ConversionStartsAfter;
 global using IgnoredReasons = StripWolf.Server.Domain.IgnoredReasons;
 global using ImportModes = StripWolf.Server.Domain.ImportModes;
+global using UploadPlacements = StripWolf.Server.Domain.UploadPlacements;
 global using ImportStates = StripWolf.Server.Domain.ImportStates;
 global using IsbnSources = StripWolf.Server.Domain.IsbnSources;
 global using MediaProfiles = StripWolf.Server.Domain.MediaProfiles;

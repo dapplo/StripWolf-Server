@@ -1073,24 +1073,25 @@ public class UploadLifecycleTests
         Assert.True(status == HttpStatusCode.Created, body?.ToJsonString());
         Assert.True(File.Exists(Path.Combine(writePath, "Fresh", "Fresh 1.cbz")));
         Assert.Equal(["Fresh 1"], (await SeriesAsync("Fresh")).Books);
-        // an upload without a series never lands in the write folder's root: the series its file name starts with is joined,
-        // else it gets a folder of its own
+        // an upload without a series is placed automatically (never in the write folder's root): the series its file name starts
+        // with is joined, named like the import folder names books; a book the server cannot place is a one-shot in a folder of
+        // its own (the library has no one-shots folder)
         var second = UploadTests.Cbz(2, seed: 302);
         (status, body) = await UploadSmallAsync(admin, new { libraryId, fileName = "Fresh 2.cbz", size = second.Length }, second);
         Assert.True(status == HttpStatusCode.Created, body?.ToJsonString());
-        Assert.True(File.Exists(Path.Combine(writePath, "Fresh", "Fresh 2.cbz")));
+        Assert.True(File.Exists(Path.Combine(writePath, "Fresh", "Fresh 02.cbz")));
         var lonely = UploadTests.Cbz(2, seed: 303);
         (status, body) = await UploadSmallAsync(admin, new { libraryId, fileName = "Lonely Tale.cbz", size = lonely.Length }, lonely);
         Assert.True(status == HttpStatusCode.Created, body?.ToJsonString());
         Assert.True(File.Exists(Path.Combine(writePath, "Lonely Tale", "Lonely Tale.cbz")));
         Assert.Empty(Directory.GetFiles(writePath));
-        Assert.Equal(["Fresh 1", "Fresh 2"], (await SeriesAsync("Fresh")).Books);
+        Assert.Equal(["Fresh 02", "Fresh 1"], (await SeriesAsync("Fresh")).Books);
 
         // a full scan keeps both halves of the series together, with the same books
         (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
         await server.WaitForIdleAsync();
         await AssertSagaAsync(["Saga 1", "Saga 2"]);
-        Assert.Equal(["Fresh 1", "Fresh 2"], (await SeriesAsync("Fresh")).Books);
+        Assert.Equal(["Fresh 02", "Fresh 1"], (await SeriesAsync("Fresh")).Books);
         Assert.Equal(uploaded, (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{uploaded}", Ct)))["id"]!.GetValue<string>());
 
         // only files in the write folder can be deleted; the root is never touched
@@ -1110,6 +1111,66 @@ public class UploadLifecycleTests
         Assert.True(File.Exists(Path.Combine(writePath, "Publisher", "Saga", "Saga 1.cbz")));
         await AssertSagaAsync(["Saga 1"]); // the replacement takes the original's place
         Assert.NotEqual(original, body!["id"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Uploads_are_placed_automatically_into_a_series_or_as_one_shots_or_where_told()
+    {
+        using var server = new TestServer();
+        UploadServer.ConfigureUploads(server);
+        var nested = Path.Combine(server.LibraryPath, "Publisher", "Saga");
+        Directory.CreateDirectory(nested);
+        CoreTestFiles.WriteZip(Path.Combine(nested, "Saga 1.cbz"), [("01.jpg", CoreTestFiles.Jpeg(300, 450))]);
+        var key = await UploadServer.ClaimAndKeyAsync(server);
+        using var admin = server.WithApiKey(key);
+        var writePath = Path.Combine(server.Root, "extra");
+        var libraryId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath, writePath, convertToCbz = false }, Ct)))["id"]!
+            .GetValue<string>();
+        await server.WaitForIdleAsync();
+
+        // AUTO (the default without a series): the ComicInfo.xml names the existing series, whatever the file is called; the file
+        // is named like the import folder names books
+        var withComicInfo = Path.Combine(server.Root, "ci.cbz");
+        CoreTestFiles.WriteZip(withComicInfo, [
+            ("01.jpg", CoreTestFiles.Jpeg(300, 450)),
+            ("ComicInfo.xml", System.Text.Encoding.UTF8.GetBytes("<ComicInfo><Series>Saga</Series><Number>3</Number><Title>The Return</Title></ComicInfo>")),
+        ]);
+        var data = await File.ReadAllBytesAsync(withComicInfo, Ct);
+        var session = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/uploads", new { libraryId, fileName = "download-0042.cbz", size = data.Length }, Ct));
+        Assert.Equal("AUTO", session["placement"]!.GetValue<string>());
+        await admin.DeleteAsync($"/api/stripwolf/v1/uploads/{session["id"]!.GetValue<string>()}", Ct);
+        var (status, body) = await UploadSmallAsync(admin, new { libraryId, fileName = "download-0042.cbz", size = data.Length }, data);
+        Assert.True(status == HttpStatusCode.Created, body?.ToJsonString());
+        Assert.True(File.Exists(Path.Combine(writePath, "Publisher", "Saga", "Saga 03 - The Return.cbz")));
+
+        // AUTO for a book the server cannot place: a one-shot, in the library's one-shots folder once it has one
+        var unknown = UploadTests.Cbz(2, seed: 401);
+        (status, body) = await UploadSmallAsync(admin, new { libraryId, placement = "AUTO", fileName = "mystery.cbz", size = unknown.Length }, unknown);
+        Assert.True(status == HttpStatusCode.Created, body?.ToJsonString());
+        Assert.True(File.Exists(Path.Combine(writePath, "mystery", "mystery.cbz")));
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}", new { oneshotsDirectory = "_oneshots" }, Ct)).EnsureSuccessStatusCode();
+        await server.WaitForIdleAsync();
+        var another = UploadTests.Cbz(2, seed: 402);
+        (status, body) = await UploadSmallAsync(admin, new { libraryId, fileName = "riddle.cbz", size = another.Length }, another);
+        Assert.True(status == HttpStatusCode.Created, body?.ToJsonString());
+        Assert.True(File.Exists(Path.Combine(writePath, "_oneshots", "riddle.cbz")));
+
+        // ONESHOT: even a name that matches a series stays a one-shot, with its name
+        var lone = UploadTests.Cbz(2, seed: 403);
+        (status, body) = await UploadSmallAsync(admin, new { libraryId, placement = "ONESHOT", series = "Saga", fileName = "Saga 4.cbz", size = lone.Length }, lone);
+        Assert.True(status == HttpStatusCode.Created, body?.ToJsonString());
+        Assert.True(File.Exists(Path.Combine(writePath, "_oneshots", "Saga 4.cbz")));
+
+        // SERIES: where told, with the file's own name
+        var told = UploadTests.Cbz(2, seed: 404);
+        (status, body) = await UploadSmallAsync(admin, new { libraryId, placement = "SERIES", series = "Elsewhere", fileName = "Saga 5.cbz", size = told.Length }, told);
+        Assert.True(status == HttpStatusCode.Created, body?.ToJsonString());
+        Assert.True(File.Exists(Path.Combine(writePath, "Elsewhere", "Saga 5.cbz")));
+
+        // SERIES needs a series; unknown placements are refused
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/stripwolf/v1/uploads", new { libraryId, placement = "SERIES", fileName = "x.cbz", size = 10 }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/stripwolf/v1/uploads", new { libraryId, placement = "SOMEWHERE", fileName = "x.cbz", size = 10 }, Ct)).StatusCode);
+        Assert.Empty(Directory.GetFiles(writePath));
     }
 
     [Fact]

@@ -14,7 +14,8 @@ public sealed record UploadSessionRow(
     string? ReplacesBookId,
     long Received,
     DateTime Created,
-    DateTime LastModified);
+    DateTime LastModified,
+    string? Placement = null);
 
 
 /// <summary>Outcome of <see cref="UploadRepository.CreateAsync"/></summary>

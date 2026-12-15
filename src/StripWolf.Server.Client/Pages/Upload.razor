@@ -47,10 +47,22 @@ else
                     }
                 </select>
             </div>
+            @if (_replaceBook is null)
+            {
+                <fieldset class="upload-placement" data-testid="upload-placement">
+                    <legend>@Text.UploadPlacement</legend>
+                    @foreach (var (value, label) in Placements)
+                    {
+                        <label><input type="radio" name="upload-placement" value="@value" checked="@(_placement == value)"
+                                      data-testid="@($"upload-placement-{value}")" @onchange="() => _placement = value" /><span>@label</span></label>
+                    }
+                    <span class="hint">@PlacementHint</span>
+                </fieldset>
+            }
             <div class="field">
                 <label for="upload-series">@Text.UploadSeries</label>
                 <input id="upload-series" list="upload-folders" @bind="_series" @bind:event="oninput" maxlength="150" autocomplete="off"
-                       aria-describedby="upload-series-hint" />
+                       disabled="@(_replaceBook is null && _placement != UploadPlacements.Series)" aria-describedby="upload-series-hint" />
                 <datalist id="upload-folders">
                     @foreach (var folder in _folders)
                     {
@@ -58,6 +70,10 @@ else
                     }
                 </datalist>
                 <span id="upload-series-hint" class="hint">@(_replaceBook is null ? Text.UploadSeriesHint : Text.UploadSeriesKeep)</span>
+                @if (_seriesMissing && _placement == UploadPlacements.Series && string.IsNullOrWhiteSpace(_series))
+                {
+                    <span class="form-error" role="alert" data-testid="upload-series-missing">@Text.UploadSeriesMissing</span>
+                }
             </div>
         </div>
         <div class="dropzone" @ref="_zone">
@@ -153,6 +169,23 @@ else
     private List<LibraryDto> _libraries = [];
     private string _libraryId = "";
     private string _series = "";
+    private string _placement = UploadPlacements.Auto;
+
+    private bool _seriesMissing;
+
+    private static (string Value, string Label)[] Placements =>
+    [
+        (UploadPlacements.Auto, Text.UploadPlacementAuto),
+        (UploadPlacements.Series, Text.UploadPlacementSeries),
+        (UploadPlacements.Oneshot, Text.UploadPlacementOneshot),
+    ];
+
+    private string? PlacementHint => _placement switch
+    {
+        UploadPlacements.Auto => Text.UploadPlacementAutoHint,
+        UploadPlacements.Oneshot => Text.UploadPlacementOneshotHint,
+        _ => null,
+    };
     private List<string> _folders = [];
     private UploadCapabilitiesDto? _capabilities;
     private BookDto? _replaceBook;
@@ -258,7 +291,18 @@ else
             StateHasChanged();
             return;
         }
-        Queue.Add(files, _libraryId, _series, null);
+        _seriesMissing = _placement == UploadPlacements.Series && string.IsNullOrWhiteSpace(_series);
+        if (_seriesMissing)
+        {
+            // "Into a series" needs the series: the files are let go, the user names it and picks them again
+            foreach (var file in files)
+            {
+                await Interop.CallOnAsync(await Queue.ModuleAsync(), "forget", file.Key);
+            }
+            StateHasChanged();
+            return;
+        }
+        Queue.Add(files, _libraryId, _placement == UploadPlacements.Series ? _series : null, null, _placement);
     }
 
     private void ConfirmReplace()

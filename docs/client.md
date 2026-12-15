@@ -198,7 +198,10 @@ select many series or books at once and act on all of them (`SelectionBar`, `Sel
 ## Uploads
 
 `Pages/Upload.razor` (`/upload`, in the menu for users with the `UPLOAD` role when they can see a library with a write folder or a
-writable root) picks such a library (the file goes into its write folder, or its root without one) and a series folder (autocompleted from `GET /api/stripwolf/v1/libraries/{id}/folders`), and takes files from a
+writable root) picks such a library (the file goes into its write folder, or its root without one) and where the books go: three
+radio buttons for `placement` ("Detect automatically", the default; "Into a series", which turns on the series folder box,
+autocompleted from `GET /api/stripwolf/v1/libraries/{id}/folders`; "As one-shots"). "Into a series" with an empty box lets the
+picked files go and asks for the series first. It takes files from a
 file picker or drag and drop. `wwwroot/js/upload.js` keeps the browser's `File` objects (never read whole) and sends each file in
 `chunkSize` slices (`Blob.slice` + `fetch`, `PATCH uploads/{id}?offset=N`), one chunk in flight per file, so memory stays flat even
 for a 1 GB file. `Services/UploadQueue.cs` is the queue: registered scoped, which in WebAssembly means one instance for the whole
