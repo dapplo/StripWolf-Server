@@ -1025,3 +1025,10 @@ body:has(.selection-bar) .toasts { bottom: calc(96px + env(safe-area-inset-botto
 .pill-options li button { padding: 6px 10px; }
 .pill-options .pill-new { color: var(--accent); }
 .pill-options .pill-new svg { width: 16px; height: 16px; flex: none; }
+
+/* loose books (admin) */
+.loose-table td.actions { white-space: normal; }
+.loose-table td.actions .btn { margin: 2px 0 2px 6px; }
+.loose-choose { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: center; }
+.loose-choose .input { min-width: 14ch; max-width: 28ch; }
+.loose-joined { margin-top: 24px; }

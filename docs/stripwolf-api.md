@@ -1948,6 +1948,40 @@ itself. **409** when the item is not placed or the placed file changed since (di
 `?libraryId=` (optional, all import folders without it) deletes the kept originals of placed files now instead of after
 `StripWolf:ImportKeepOriginalsDays` (10 days). Answers `{"deleted": 3}`. Undo still works afterwards, from the placed file.
 
+## Loose books
+
+Books in a library's root folder or one-shots folder (one-shots) with the series each may join, and joins that show such a book in a
+series without moving its file (`docs/loose-books.md`). Every endpoint needs the `ADMIN` role (**403** otherwise) and a
+`library_id` the admin can see (**400** without one, **404** for an unknown one).
+
+### GET admin/loose-books
+
+`?library_id=` answers `{"books": [LooseBookDto], "sure"}`, the books by name; `sure` counts those `join-sure` would join. A book:
+`{"bookId", "seriesId" (its one-shot series), "name", "path" (relative to the library folder), "suggestedSeriesId",
+"suggestedSeriesTitle", "number", "sure", "reason", "sources", "twin"}`. `suggestedSeriesId` is `null` when no series of the library
+fits (`suggestedSeriesTitle` may still name what the file says); `sources` say where the series name came from (`COMICINFO`,
+`FILE_NAME`). `reason` is `null` when sure, else `NO_SERIES`, `SEVERAL_SERIES`, `ONE_SOURCE` (no such series in the library),
+`NO_NUMBER`, `NUMBER_TAKEN` (the series has this number), `SAME_FILE` or `SAME_ISBN`; for the last two `twin`
+(`{"bookId", "name", "seriesId", "seriesTitle", "reason"}`) is the book of a series that is the same book: a duplicate.
+
+### GET admin/loose-books/series
+
+`?library_id=` answers `[{"id", "title"}]`: the series of the library a loose book can join (not one-shots), by title.
+
+### POST admin/loose-books/join, POST admin/loose-books/join-sure
+
+`join?library_id=` with `{"joins": [{"bookId", "seriesId"}]}` (1 to 1000) joins each book to the series; `join-sure?library_id=`
+joins every book `GET admin/loose-books` marks `sure`. Both answer `{"joined", "skipped"}`: skipped are books that are not loose (any
+more), whose file is gone, or whose series is not one of the library's. The book keeps its id, read progress and metadata; its file
+is not touched; its one-shot series is deleted.
+
+### GET admin/loose-books/joins, DELETE admin/loose-books/joins
+
+`GET ?library_id=` answers `[{"path", "relativePath", "bookId", "bookName", "seriesId", "seriesTitle", "joinedDate"}]`, newest
+first; `bookId` is `null` when the file is gone, `seriesId` when the series folder is gone (the book is a one-shot again then).
+`DELETE ?library_id=&path=` (the `path` from that list) takes the book out of the series again: it becomes a one-shot with the same
+id (**204**; **404** when the file has no join).
+
 ## Shelves
 
 A shelf is a named rule over series labels (Komga's `sharingLabels`, set per series by admins, never by scans or ComicInfo),

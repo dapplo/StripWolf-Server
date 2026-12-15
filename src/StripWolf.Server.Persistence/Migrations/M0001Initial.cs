@@ -1338,4 +1338,23 @@ internal static class M0001Initial
             deep INTEGER NOT NULL DEFAULT 0
         );
         """;
+
+    /// <summary>
+    /// Loose books joined to a series (added in place before the first release, run on every open like
+    /// <see cref="ConversionHistorySql"/>, so it must stay idempotent)
+    /// </summary>
+    internal const string LooseBookJoinSql = """
+        -- a book file in a library's root or one-shots folder that an admin joined to a series (docs/loose-books.md): the scanner
+        -- shows it in that series instead of as a one-shot; the file stays where it is. Paths, because the scanner works with them;
+        -- a join whose file or series folder is gone does nothing (the book is a one-shot again, or gone)
+        CREATE TABLE IF NOT EXISTS loose_book_join (
+            library_id TEXT NOT NULL REFERENCES library (id) ON DELETE CASCADE,
+            book_url TEXT NOT NULL,
+            series_url TEXT NOT NULL,
+            joined_by TEXT NULL REFERENCES "user" (id) ON DELETE SET NULL,
+            joined_date TEXT NOT NULL,
+            PRIMARY KEY (library_id, book_url)
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS ix_loose_book_join_series ON loose_book_join (library_id, series_url);
+        """;
 }

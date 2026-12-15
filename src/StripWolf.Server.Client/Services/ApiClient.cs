@@ -505,6 +505,38 @@ public sealed class ApiClient(HttpClient http)
         return GetAsync(query, AdminJsonContext.Default.KomgaPageIgnoredFileDto, ct);
     }
 
+    // ---------- loose books (admins) ----------
+
+    /// <summary>The loose books of a library with the series each may join (<c>GET loose-books</c>)</summary>
+    public Task<LooseBooksDto> LooseBooksAsync(string libraryId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/loose-books?library_id={Esc(libraryId)}", AdminJsonContext.Default.LooseBooksDto, ct);
+
+    /// <summary>The series of a library a loose book can join (<c>GET loose-books/series</c>)</summary>
+    public Task<List<LooseBookSeriesDto>> LooseBookSeriesAsync(string libraryId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/loose-books/series?library_id={Esc(libraryId)}", AdminJsonContext.Default.ListLooseBookSeriesDto, ct);
+
+    /// <summary>Joins loose books to series (<c>POST loose-books/join</c>)</summary>
+    public Task<LooseBookJoinResultDto> JoinLooseBooksAsync(string libraryId, IEnumerable<(string BookId, string SeriesId)> joins) =>
+        SendAsync(HttpMethod.Post, $"api/stripwolf/v1/admin/loose-books/join?library_id={Esc(libraryId)}",
+            new LooseBookJoinRequestDto(joins.Select(join => new LooseBookJoinItemDto(join.BookId, join.SeriesId)).ToList()),
+            AdminJsonContext.Default.LooseBookJoinRequestDto, AdminJsonContext.Default.LooseBookJoinResultDto);
+
+    /// <summary>Joins every loose book the server is sure of (<c>POST loose-books/join-sure</c>)</summary>
+    public async Task<LooseBookJoinResultDto> JoinSureLooseBooksAsync(string libraryId)
+    {
+        using var response = await http.PostAsync($"api/stripwolf/v1/admin/loose-books/join-sure?library_id={Esc(libraryId)}", null);
+        await EnsureSuccessAsync(response, default);
+        return (await response.Content.ReadFromJsonAsync(AdminJsonContext.Default.LooseBookJoinResultDto))!;
+    }
+
+    /// <summary>The loose books joined to series (<c>GET loose-books/joins</c>)</summary>
+    public Task<List<LooseBookJoinDto>> LooseBookJoinsAsync(string libraryId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/loose-books/joins?library_id={Esc(libraryId)}", AdminJsonContext.Default.ListLooseBookJoinDto, ct);
+
+    /// <summary>Takes a joined book out of its series again (<c>DELETE loose-books/joins</c>)</summary>
+    public Task UnjoinLooseBookAsync(string libraryId, string path) =>
+        SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/admin/loose-books/joins?library_id={Esc(libraryId)}&path={Esc(path)}");
+
     /// <summary>Groups of duplicates the caller can see (<c>GET duplicates</c>)</summary>
     public Task<KomgaPage<DuplicateGroupDto>> DuplicatesAsync(string? libraryId, string? reason, int page, int size,
         bool? decided = null, CancellationToken ct = default)

@@ -27,6 +27,7 @@ public sealed class LibraryScanner(
     ScanProgressTracker progressTracker,
     BackgroundPause pause,
     IScanHistoryRepository history,
+    ILooseBookRepository looseBooks,
     TimeProvider clock,
     ILogger<LibraryScanner> logger)
 {
@@ -144,7 +145,8 @@ public sealed class LibraryScanner(
 
         var storedBooks = await scans.ListBookFilesAsync(libraryId, cancellationToken);
         var storedSeries = await scans.ListSeriesFilesAsync(libraryId, cancellationToken);
-        var presentSeries = await CompareAsync(library, folders, walk, storedBooks, storedSeries, progress, cancellationToken);
+        var joins = await looseBooks.JoinsAsync(libraryId, cancellationToken);
+        var presentSeries = await CompareAsync(library, folders, walk, storedBooks, storedSeries, joins, progress, cancellationToken);
         var deleted = await scans.SoftDeleteMissingSeriesAsync(libraryId, presentSeries, cancellationToken);
         progress.SeriesDeleted(deleted.Count);
         var analyzed = await FinishAsync(library, walk, storedSeries, storedBooks, deep, progress, cancellationToken);
@@ -200,7 +202,8 @@ public sealed class LibraryScanner(
 
         var storedBooks = await scans.ListBookFilesAsync(library.Id, cancellationToken);
         var storedSeries = await scans.ListSeriesFilesAsync(library.Id, cancellationToken);
-        var presentSeries = await CompareAsync(library, folders, walk, storedBooks, storedSeries, progress, cancellationToken);
+        var joins = await looseBooks.JoinsAsync(library.Id, cancellationToken);
+        var presentSeries = await CompareAsync(library, folders, walk, storedBooks, storedSeries, joins, progress, cancellationToken);
 
         // the series inside the scanned folders that are gone (a one-shot's url is its book file, in the folder it lies in)
         var errorPaths = walk.Errors.Select(error => error.Path).ToList();
@@ -338,9 +341,13 @@ public sealed class LibraryScanner(
     /// Compares the walked series and one-shots with the database (<see cref="IScanRepository.ScanSeriesAsync"/>, moves and renames
     /// included) and returns the urls of the series that are present: the walked ones, those below unreadable folders, and in a
     /// writable library those with a book stored by an upload during the walk.
+    /// <para>
+    /// Loose books an admin joined to a series (<paramref name="joins"/>, book path to series url, docs/loose-books.md) are compared
+    /// with that series, not as one-shots, while the series is there (walked now, or known and not deleted); the file stays where it is.
+    /// </para>
     /// </summary>
     private async Task<HashSet<string>> CompareAsync(Library library, LibraryFolders folders, LibraryScan walk, List<BookFileRow> storedBooks,
-        List<SeriesFileRow> storedSeries, ScanProgress progress, CancellationToken cancellationToken)
+        List<SeriesFileRow> storedSeries, IReadOnlyDictionary<string, string> joins, ScanProgress progress, CancellationToken cancellationToken)
     {
         var libraryId = library.Id;
         var errorPaths = walk.Errors.Select(error => error.Path).ToList();
@@ -348,6 +355,7 @@ public sealed class LibraryScanner(
         var rules = NamingRules.For(library.NamingLanguages);
         // the server stores files in this library (uploads, conversions): one may land while the walk runs
         var takesFiles = library.Writable || folders.Write is not null;
+        var joinTargets = JoinTargets(library, folders, walk, storedSeries, joins);
         foreach (var series in walk.Series)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -360,6 +368,12 @@ public sealed class LibraryScanner(
             {
                 foreach (var book in bookFiles)
                 {
+                    if (JoinedTo(joins, joinTargets, book.Path) is { } target)
+                    {
+                        // compared with its series; that series stays even when only this folder was walked
+                        presentSeries.Add(target);
+                        continue;
+                    }
                     presentSeries.Add(book.Path);
                     await CompareOneAsync(library, book.Path, progress, 1, () => ScanOneshotAsync(library, book, cancellationToken), cancellationToken);
                 }
@@ -388,6 +402,7 @@ public sealed class LibraryScanner(
                     scanned.Add(Book(stored.Url, stored.FileSize, stored.FileLastModified, false, rules));
                 }
             }
+            AddJoinedBooks(library, series.Path, joins, scanned, rules);
             presentSeries.Add(series.Path);
             await CompareOneAsync(library, series.Path, progress, bookFiles.Count,
                 () => scans.ScanSeriesAsync(libraryId, Series(series.Path, series.Name, SeriesTime(library, folders, series.Path, scanned), scanned, rules), scanned,
@@ -396,6 +411,11 @@ public sealed class LibraryScanner(
         }
         foreach (var oneshot in walk.OneShots.Where(book => Accepts(library, book.FileName)))
         {
+            if (JoinedTo(joins, joinTargets, oneshot.Path) is { } target)
+            {
+                presentSeries.Add(target);
+                continue;
+            }
             presentSeries.Add(oneshot.Path);
             await CompareOneAsync(library, oneshot.Path, progress, 1, () => ScanOneshotAsync(library, oneshot, cancellationToken), cancellationToken);
         }
@@ -603,35 +623,73 @@ public sealed class LibraryScanner(
         var oneshot = folders.IsTop(folder)
             || (!string.IsNullOrEmpty(library.OneshotsDirectory) && Path.GetDirectoryName(folder) is { } parent && folders.IsTop(parent)
                 && string.Equals(Path.GetFileName(folder), library.OneshotsDirectory, StringComparison.OrdinalIgnoreCase));
-        if (oneshot)
+        if (oneshot && JoinedTo(await looseBooks.JoinsAsync(library.Id, cancellationToken), path) is { } joined && SeriesFolderExists(folders, joined))
+        {
+            await ScanSeriesFolderAsync(library, folders, joined, cancellationToken);
+        }
+        else if (oneshot)
         {
             var info = new FileInfo(path);
             await ScanOneshotAsync(library, new WalkedBook(path, name, info.Length, info.LastWriteTimeUtc), cancellationToken);
         }
         else
         {
-            var rules = NamingRules.For(library.NamingLanguages);
-            var books = new List<DataScannedBook>();
-            // both halves of the series: its folder under the root and the one in the write folder
-            foreach (var half in new[] { folder, folders.Twin(folder) })
-            {
-                if (half is null || !Directory.Exists(half))
-                {
-                    continue;
-                }
-                foreach (var file in new DirectoryInfo(half).EnumerateFiles())
-                {
-                    if (!file.Name.StartsWith('.') && Accepts(library, file.Name) && file.LinkTarget is null)
-                    {
-                        books.Add(Book(file.FullName, file.Length, file.LastWriteTimeUtc, false, rules));
-                    }
-                }
-            }
-            var seriesUrl = folders.SeriesUrl(folder);
-            await scans.ScanSeriesAsync(library.Id, Series(seriesUrl, Path.GetFileName(folder), SeriesTime(library, folders, seriesUrl, books), books, rules), books,
-                cancellationToken, FileGone, Directory.Exists);
+            await ScanSeriesFolderAsync(library, folders, folders.SeriesUrl(folder), cancellationToken);
         }
         return await scans.FindBookByUrlAsync(library.Id, path, cancellationToken) is { } row ? (row.Id, row.SeriesId) : null;
+    }
+
+    /// <summary>
+    /// Compares one series folder (both halves: under the root and in the write folder, and the loose books joined to it) with the
+    /// database, without walking the library: after an upload into it, or a loose book joined to it or taken out of it
+    /// (docs/loose-books.md). A series whose folder is gone is left as it is (the next scan deletes it).
+    /// </summary>
+    public async Task ScanSeriesFolderAsync(Library library, string seriesUrl, CancellationToken cancellationToken)
+    {
+        var folders = LibraryFolders.Of(library);
+        if (SeriesFolderExists(folders, seriesUrl))
+        {
+            await ScanSeriesFolderAsync(library, folders, seriesUrl, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Makes a loose book file a one-shot again (after its join was removed): the book keeps its id, read progress and metadata, it
+    /// only moves back to a one-shot series. False when the file is gone or not a book the library scans.
+    /// </summary>
+    public async Task<bool> ScanLooseFileAsync(Library library, string path, CancellationToken cancellationToken)
+    {
+        var file = new FileInfo(path);
+        if (!file.Exists || !Accepts(library, file.Name))
+        {
+            return false;
+        }
+        await ScanOneshotAsync(library, new WalkedBook(path, file.Name, file.Length, file.LastWriteTimeUtc), cancellationToken);
+        return true;
+    }
+
+    private async Task ScanSeriesFolderAsync(Library library, LibraryFolders folders, string seriesUrl, CancellationToken cancellationToken)
+    {
+        var rules = NamingRules.For(library.NamingLanguages);
+        var books = new List<DataScannedBook>();
+        // both halves of the series: its folder under the root and the one in the write folder
+        foreach (var half in new[] { seriesUrl, folders.Twin(seriesUrl) })
+        {
+            if (half is null || !Directory.Exists(half))
+            {
+                continue;
+            }
+            foreach (var file in new DirectoryInfo(half).EnumerateFiles())
+            {
+                if (!file.Name.StartsWith('.') && Accepts(library, file.Name) && file.LinkTarget is null)
+                {
+                    books.Add(Book(file.FullName, file.Length, file.LastWriteTimeUtc, false, rules));
+                }
+            }
+        }
+        AddJoinedBooks(library, seriesUrl, await looseBooks.JoinsAsync(library.Id, cancellationToken), books, rules);
+        await scans.ScanSeriesAsync(library.Id, Series(seriesUrl, Path.GetFileName(seriesUrl), SeriesTime(library, folders, seriesUrl, books), books, rules), books,
+            cancellationToken, FileGone, Directory.Exists);
     }
 
     /// <summary>Re-analyzes every book of a library, or of one series, or one book</summary>
@@ -928,6 +986,63 @@ public sealed class LibraryScanner(
         var title = BookNameParser.Parse(data.Name, rules).CleanName;
         return await scans.ScanSeriesAsync(library.Id, new DataScannedSeries(book.Path, data.Name, book.LastWriteUtc, Oneshot: true, Title: title), [data],
             cancellationToken, FileGone, Directory.Exists);
+    }
+
+    /// <summary>
+    /// The series urls joined books may be compared with: walked series folders and known series that are not deleted (a join whose
+    /// series folder is gone leaves its book a one-shot)
+    /// </summary>
+    private static HashSet<string> JoinTargets(Library library, LibraryFolders folders, LibraryScan walk, IEnumerable<SeriesFileRow> storedSeries, IReadOnlyDictionary<string, string> joins)
+    {
+        var targets = new HashSet<string>(StringComparer.Ordinal);
+        if (joins.Count == 0)
+        {
+            return targets;
+        }
+        var wanted = joins.Values.ToHashSet(StringComparer.Ordinal);
+        foreach (var series in walk.Series)
+        {
+            if (wanted.Contains(series.Path)
+                && !(!string.IsNullOrEmpty(library.OneshotsDirectory) && string.Equals(series.Name, library.OneshotsDirectory, StringComparison.OrdinalIgnoreCase)))
+            {
+                targets.Add(series.Path);
+            }
+        }
+        foreach (var series in storedSeries)
+        {
+            if (!series.Deleted && wanted.Contains(series.Url) && SeriesFolderExists(folders, series.Url))
+            {
+                targets.Add(series.Url);
+            }
+        }
+        return targets;
+    }
+
+    /// <summary>A series folder is there: under the root or in the write folder</summary>
+    private static bool SeriesFolderExists(LibraryFolders folders, string seriesUrl) =>
+        Directory.Exists(seriesUrl) || (folders.Twin(seriesUrl) is { } twin && Directory.Exists(twin));
+
+    /// <summary>The series url a loose book is joined to, null when it is not joined or that series is not there</summary>
+    private static string? JoinedTo(IReadOnlyDictionary<string, string> joins, HashSet<string> targets, string bookPath) =>
+        joins.TryGetValue(bookPath, out var target) && targets.Contains(target) ? target : null;
+
+    private static string? JoinedTo(IReadOnlyDictionary<string, string> joins, string bookPath) => joins.TryGetValue(bookPath, out var target) ? target : null;
+
+    /// <summary>Adds the loose books joined to a series (whose files exist and the library scans) to its books</summary>
+    private static void AddJoinedBooks(Library library, string seriesUrl, IReadOnlyDictionary<string, string> joins, List<DataScannedBook> books, NamingRules rules)
+    {
+        foreach (var (bookUrl, target) in joins)
+        {
+            if (target != seriesUrl || !Accepts(library, Path.GetFileName(bookUrl)) || books.Any(book => book.Url == bookUrl))
+            {
+                continue;
+            }
+            var file = new FileInfo(bookUrl);
+            if (file.Exists && file.LinkTarget is null)
+            {
+                books.Add(Book(bookUrl, file.Length, file.LastWriteTimeUtc, false, rules));
+            }
+        }
     }
 
     private static void Compared(ScanProgress progress, int files, SeriesScanResult result) =>

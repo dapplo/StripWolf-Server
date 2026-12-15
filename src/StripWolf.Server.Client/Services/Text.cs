@@ -2093,4 +2093,55 @@ public static class Text
     public static string ScanReadKilobytesLabel => L("ScanReadKilobytesLabel");
     public static string ScanReadKilobytesHint => L("ScanReadKilobytesHint");
     public static string ScanReadKilobytesRange => L("ScanReadKilobytesRange");
+
+    // ---------- loose books (admins) ----------
+    public static string LooseBooks => L("LooseBooks");
+    public static string LooseBooksIntro => L("LooseBooksIntro");
+    public static string LooseBooksNone => L("LooseBooksNone");
+    public static string LooseBooksCount(long n) => n == 1 ? L("LooseBooksCount_1") : F("LooseBooksCount_2", N(n));
+    public static string LooseBooksJoinSure(int n) => F("LooseBooksJoinSure_1", N(n));
+    public static string LooseBooksJoin => L("LooseBooksJoin");
+    public static string LooseBooksJoinTo(string series) => F("LooseBooksJoinTo_1", series);
+    public static string LooseBooksOtherSeries => L("LooseBooksOtherSeries");
+    public static string LooseBooksSeriesPlaceholder => L("LooseBooksSeriesPlaceholder");
+    public static string LooseBooksUnknownSeries => L("LooseBooksUnknownSeries");
+    public static string LooseBooksSuggested => L("LooseBooksSuggested");
+    public static string LooseBooksState => L("LooseBooksState");
+    public static string LooseBooksSure => L("LooseBooksSure");
+    public static string LooseBooksNoSuggestion => L("LooseBooksNoSuggestion");
+    public static string LooseBooksFilterAll => L("LooseBooksFilterAll");
+    public static string LooseBooksFilterSure => L("LooseBooksFilterSure");
+    public static string LooseBooksFilterCheck => L("LooseBooksFilterCheck");
+    public static string LooseBooksFilterSame => L("LooseBooksFilterSame");
+    public static string LooseBooksJoined(int n) => n == 1 ? L("LooseBooksJoined_1") : F("LooseBooksJoined_2", N(n));
+    public static string LooseBooksJoinedTitle => L("LooseBooksJoinedTitle");
+    public static string LooseBooksJoinedHint => L("LooseBooksJoinedHint");
+    public static string LooseBooksUndo => L("LooseBooksUndo");
+    public static string LooseBooksUndone => L("LooseBooksUndone");
+    public static string LooseBooksFileGone => L("LooseBooksFileGone");
+    public static string LooseBooksSeriesGone => L("LooseBooksSeriesGone");
+    public static string LooseBooksShowMore => L("LooseBooksShowMore");
+    public static string LooseBooksDuplicatesLink => L("LooseBooksDuplicatesLink");
+
+    /// <summary>Why the server is not sure about a loose book (the server's reason codes)</summary>
+    public static string LooseBookReason(string reason, string? number, string? twinName, string? twinSeries) => reason switch
+    {
+        "NO_SERIES" => L("LooseBookReason_NO_SERIES"),
+        "SEVERAL_SERIES" => L("LooseBookReason_SEVERAL_SERIES"),
+        "ONE_SOURCE" => L("LooseBookReason_ONE_SOURCE"),
+        "NO_NUMBER" => L("LooseBookReason_NO_NUMBER"),
+        "NUMBER_TAKEN" => F("LooseBookReason_NUMBER_TAKEN_1", number ?? ""),
+        "SAME_FILE" => F("LooseBookReason_SAME_FILE_2", twinName ?? "", twinSeries ?? ""),
+        "SAME_ISBN" => F("LooseBookReason_SAME_ISBN_2", twinName ?? "", twinSeries ?? ""),
+        _ => reason,
+    };
+
+    /// <summary>Where a series name came from: "from file name, ComicInfo"</summary>
+    public static string LooseBooksFrom(IEnumerable<string> sources) =>
+        F("LooseBooksFrom_1", string.Join(", ", sources.Select(source => source switch
+        {
+            "FILE_NAME" => L("LooseBookSource_FILE_NAME"),
+            "COMICINFO" => L("LooseBookSource_COMICINFO"),
+            _ => source,
+        })));
 }
