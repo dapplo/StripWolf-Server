@@ -1,7 +1,7 @@
 <div class="card">
     <a class="card-link" href="@Href">
         @* an empty list has no poster (the server answers 404), so none is asked for *@
-        <span class="cover">@if (Thumbnail is not null) { <img src="@Thumbnail" alt="@Text.CoverOf(Title)" width="200" height="300" loading="lazy" decoding="async" /> }</span>
+        <CoverStack Depth="@CoverStack.DepthFor(Count)"><span class="cover">@if (Thumbnail is not null) { <img src="@Thumbnail" alt="@Text.CoverOf(Title)" width="200" height="300" loading="lazy" decoding="async" /> }</span></CoverStack>
         <span class="card-title">@Title</span>
     </a>
     <div class="card-sub">@Sub</div>
@@ -12,4 +12,6 @@
     [Parameter, EditorRequired] public string? Thumbnail { get; set; }
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter] public string Sub { get; set; } = "";
+    /// <summary>How many series or books the list holds: two or more show as a stack</summary>
+    [Parameter] public int Count { get; set; }
 }

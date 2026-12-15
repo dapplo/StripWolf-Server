@@ -152,7 +152,7 @@ const bookDto = (b, user) => {
             releaseDate: b.releaseDate, releaseDateLock: !!b.locks.releaseDate, authors: b.authors, authorsLock: !!b.locks.authors, notableEntities: [], notableEntitiesLock: false, tags: b.tags, tagsLock: !!b.locks.tags,
             isbn: b.isbn, isbnLock: !!b.locks.isbn, links: b.links, linksLock: !!b.locks.links, created: b.created, lastModified: b.lastModified,
         },
-        readProgress: p ? { ...p, deviceId: '', deviceName: '' } : null, deleted: false, fileHash: '', oneshot: false,
+        readProgress: p ? { ...p, deviceId: '', deviceName: '' } : null, deleted: false, fileHash: '', oneshot: false, thumbnailId: 'T' + b.id,
     };
 };
 const seriesDto = (s, user) => {
@@ -170,7 +170,7 @@ const seriesDto = (s, user) => {
             sharingLabels: [], sharingLabelsLock: false, links: s.links, linksLock: !!s.locks.links, alternateTitles: s.alternateTitles, alternateTitlesLock: !!s.locks.alternateTitles, created: s.created, lastModified: s.lastModified,
         },
         booksMetadata: { authors, notableEntities: [], tags: [], releaseDate: bs[0]?.releaseDate || null, summary: bs[0]?.summary || '', summaryNumber: bs[0] ? '1' : '', created: s.created, lastModified: s.lastModified },
-        deleted: false, oneshot: false,
+        deleted: false, oneshot: false, thumbnailId: 'T' + s.id,
     };
 };
 const libraryDto = l => ({
@@ -493,6 +493,12 @@ async function route(req, res, p, q, user) {
         return json(res, 200, pageOf(list, q));
     }
     if ((m = /^\/api\/stripwolf\/v1\/series\/([^/]+)$/.exec(p)) && M === 'GET') { const s = findSeries(m[1]); return s ? json(res, 200, seriesDto(s, user)) : error(res, 404, '', p); }
+    if ((m = /^\/api\/stripwolf\/v1\/series\/([^/]+)\/book-rows$/.exec(p))) {
+        const rows = visBooks().filter(b => b.seriesId === m[1]).map(b => bookDto(b, user)).sort((a, b) => a.number - b.number).map(b => ({
+            id: b.id, number: b.metadata.number, numberSort: b.metadata.numberSort, title: b.metadata.title, pages: b.media.pagesCount, mediaStatus: b.media.status,
+            releaseDate: b.metadata.releaseDate, readPage: b.readProgress?.page ?? null, completed: !!b.readProgress?.completed, deleted: false, coverETag: b.thumbnailId }));
+        return json(res, 200, { seriesId: m[1], books: rows });
+    }
     if ((m = /^\/api\/stripwolf\/v1\/series\/([^/]+)\/books$/.exec(p))) {
         const list = visBooks().filter(b => b.seriesId === m[1]).map(b => bookDto(b, user)).sort((a, b) => a.number - b.number);
         return json(res, 200, pageOf(list, q));

@@ -1,0 +1,29 @@
+@* The StripWolf app's series stack (LibraryView's series header): up to two more covers fanned out behind the front one, the
+   back one tilted left, the middle one tilted right, the front one straight. The child content is the front cover (a .cover).
+   A layer behind without a URL is a plain sheet, so a card shows "more than one book" without asking the server for more images.
+   The box is the same with or without layers (they sit in its padding), so stacked and single covers line up in a grid. *@
+<span class="cover-stack @Class">
+    @for (var i = Math.Min(Depth, 2); i >= 1; i--)
+    {
+        var src = Behind is not null && i <= Behind.Count ? Behind[i - 1] : null;
+        <span class="cover stack-layer stack-@i" aria-hidden="true">@if (src is not null) { <img src="@src" alt="" width="200" height="300" loading="lazy" decoding="async" /> }</span>
+    }
+    @ChildContent
+</span>
+
+@code {
+    /// <summary>How many layers to show behind the front cover, 0 to 2</summary>
+    [Parameter] public int Depth { get; set; }
+
+    /// <summary>Cover URLs for the layers behind, nearest first; missing or null entries are plain sheets</summary>
+    [Parameter] public IReadOnlyList<string?>? Behind { get; set; }
+
+    /// <summary>Extra classes for the box</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>The front cover</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Layers behind for a list of <paramref name="count"/> items: one for two, two for three or more</summary>
+    public static int DepthFor(int count) => Math.Clamp(count - 1, 0, 2);
+}

@@ -15,7 +15,7 @@ else
 {
     var m = _series.Metadata;
     <div class="detail">
-        <div class="cover"><CoverImg Src="@Live.Cover("series", _series.Id, _series.ThumbnailId)" alt="@Text.CoverOf(m.Title)" width="200" height="300" decoding="async" /></div>
+        <CoverStack Depth="@CoverStack.DepthFor(_series.BooksCount)" Behind="@StackCovers()"><span class="cover"><CoverImg Src="@Live.Cover("series", _series.Id, _series.ThumbnailId)" alt="@Text.CoverOf(m.Title)" width="200" height="300" decoding="async" /></span></CoverStack>
         <div>
             <h1 tabindex="-1">@m.Title</h1>
             <div class="subtitle">
@@ -278,6 +278,14 @@ else
     }
 
     /// <summary>The book in progress, else the first unread one, else the first book</summary>
+    /// <summary>
+    /// The covers fanned out behind the series cover, as in the StripWolf app: the first two books whose cover is not the one in
+    /// front. The book list below shows the same covers, so they cost no extra requests.
+    /// </summary>
+    private List<string?>? StackCovers() =>
+        _books?.Where(b => b.ThumbnailId is not null && b.ThumbnailId != _series?.ThumbnailId)
+            .Take(2).Select(b => Live.Cover("books", b.Id, b.ThumbnailId)).ToList();
+
     private BookDto? ContinueBook =>
         _books?.FirstOrDefault(b => b.ReadProgress is { Completed: false })
         ?? _books?.FirstOrDefault(b => b.ReadProgress is null)

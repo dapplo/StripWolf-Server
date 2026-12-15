@@ -1,6 +1,7 @@
 @inject LiveUpdates Live
 <div class="card @(Selected ? "selected" : "")" data-select-id="@(Selection is null ? null : Series.Id)">
     <a class="card-link" href="@($"series/{Uri.EscapeDataString(Series.Id)}")" @onclick="Click" @onclick:preventDefault="@(Selection?.Active == true)">
+        <CoverStack Depth="@CoverStack.DepthFor(Series.BooksCount)">
         <span class="cover">
             <CoverImg Src="@Live.Cover("series", Series.Id, Series.ThumbnailId)" alt="@Text.CoverOf(Series.Metadata.Title)" width="200" height="300" loading="lazy" decoding="async" />
             @if (Unread > 0)
@@ -12,6 +13,7 @@
                 <span class="badge read" title="@Text.Read"><Icon Name="check" /><span class="visually-hidden">@Text.Read</span></span>
             }
         </span>
+        </CoverStack>
         <span class="card-title">@Series.Metadata.Title</span>
     </a>
     <div class="card-sub">@Text.BooksCount(Series.BooksCount)</div>
