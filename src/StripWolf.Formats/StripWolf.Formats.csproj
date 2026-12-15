@@ -12,8 +12,8 @@
     <IsAotCompatible>true</IsAotCompatible>
     <IsTrimmable>true</IsTrimmable>
     <IsPackable>true</IsPackable>
-    <!-- The package version: raise it in every pull request that changes the package; main publishes it (docs/packages.md). 1.2.0: names from file names (StripWolf.Formats.Naming) -->
-    <Version>1.2.0</Version>
+    <!-- The package version: raise it in every pull request that changes the package; main publishes it (docs/packages.md). 1.2.0: names from file names (StripWolf.Formats.Naming); 1.3.0: series titles without collection status tags like (ic) 1-12 -->
+    <Version>1.3.0</Version>
     <PackageId>Dapplo.StripWolf.Formats</PackageId>
     <Description>Comic file formats of StripWolf: ComicInfo.xml and ACBF (with panel frames) reading and writing, natural page order, image type and size from file headers, EPUB picture-book detection and metadata, series, number, title and year from file names. No dependencies, AOT and trimming safe.</Description>
     <PackageTags>stripwolf;comics;comicinfo;acbf;cbz;epub;filename</PackageTags>

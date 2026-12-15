@@ -17,7 +17,7 @@ dependencies, Native AOT and trimming safe. Every parser treats its input as unt
   page images in spine order and reads the package metadata (`EpubReader.ToComicInfo`). No HTML engine, nothing rendered.
 - `StripWolf.Formats.Naming`: names of comics without (or with an incomplete) ComicInfo.xml. `BookNameParser.Parse` reads series,
   number (with a value to sort by), title, publisher and year from a file name; `SeriesNameChooser.Choose` picks the nicest series
-  title from a folder name and its books' names; `NamingRules` holds the number words ("Band", "Tome", "Vol.", "Deel") and spellings
+  title from a folder name (without collection status tags like `(ic) 1-12`, see `SeriesNameChooser.WithoutStatusTags`) and its books' names; `NamingRules` holds the number words ("Band", "Tome", "Vol.", "Deel") and spellings
   (`ue` for `ü`) of German, English, French and Dutch, all together by default. `UnicodeComposition` composes names typed on macOS
   (NFD) also where `string.Normalize` does nothing (invariant globalization). Details:
   [file-names.md](https://github.com/dapplo/StripWolf-Server/blob/main/docs/file-names.md).
