@@ -31,6 +31,14 @@ public sealed class LibraryRoots(StripWolfOptions options, ServerPaths paths, IL
     public Task<string> ValidateWritePathAsync(string? path, string libraryRoot, string? exceptLibraryId, CancellationToken cancellationToken) =>
         ValidateFolderAsync(path, "write folder", exceptLibraryId, libraryRoot, cancellationToken, writable: true);
 
+    /// <summary>
+    /// The canonical import folder of a library (docs/imports.md), or a 400 with the reason: the rules of a write folder (created when
+    /// its parent exists, the server must be able to write there, because it moves the originals aside), and it must not overlap any
+    /// library's root or write folder, its own included
+    /// </summary>
+    public Task<string> ValidateImportPathAsync(string? path, CancellationToken cancellationToken) =>
+        ValidateFolderAsync(path, "import folder", null, null, cancellationToken, writable: true);
+
     private async Task<string> ValidateFolderAsync(string? root, string what, string? exceptLibraryId, string? ownRoot, CancellationToken cancellationToken, bool writable)
     {
         if (string.IsNullOrWhiteSpace(root) || root.Length > 4096 || root.Contains('\0') || !Path.IsPathFullyQualified(root))

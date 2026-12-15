@@ -143,6 +143,13 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   the "What to sync" checkboxes), the target library (only libraries with a write folder or writable root) and the schedule
   (default daily). `/admin/sync/{id}` lists the excluded series and searches the remote's series to exclude or include them;
   `/admin/sync/runs/{id}` is one report with its books. The user editor has "Sync to other servers" (`SERVER_SYNC`).
+- The import folders (`docs/imports.md`, `docs/stripwolf-api.md` "Import folders"): the admin page `/admin/import`
+  (`Pages/Admin/Import.razor`) sets an import folder per library (folder picker, "Place automatically when sure" or "Ask first"),
+  shows each folder's counts and problem, and has "Check now" and "Delete originals now" (with a confirmation). Tabs list the
+  files that need a decision, are waiting, were placed or set aside; a card shows the cover, the clues with their source, the
+  reason and the proposed place. "Place" accepts the proposal, "Choose…" searches the library's series or names a new one with
+  number and title, "Check again" reads the file once more, "Set aside" moves it to `.rejected`, and "Undo" (placed files,
+  with a confirmation) puts the original back. It refreshes every 5 s.
 - Covers and thumbnails are always shown whole, never cropped: the server fits them into 300 × 300 keeping their shape (a page
   is about 2:3), and every place that shows one (cards, detail pages, list rows, member lists, search suggestions, the reader's
   thumbnail strip and end card) uses a box of a fixed 2:3 shape with `object-fit: contain` on a neutral background, so a

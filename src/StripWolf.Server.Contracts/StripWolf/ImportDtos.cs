@@ -1,0 +1,114 @@
+namespace StripWolf.Server.Contracts.StripWolf;
+
+/// <summary>How an import folder places what it identifies (<see cref="ImportFolderDto.Mode"/>)</summary>
+public static class ImportModes
+{
+    /// <summary>Files the server is sure about are placed right away (the default)</summary>
+    public const string WhenSure = "WHEN_SURE";
+
+    /// <summary>Every file waits for an admin's Accept</summary>
+    public const string Ask = "ASK";
+}
+
+/// <summary>Where an imported file stands (<see cref="ImportItemDto.State"/>)</summary>
+public static class ImportStates
+{
+    public const string Waiting = "WAITING";
+    public const string NeedsDecision = "NEEDS_DECISION";
+    public const string Ready = "READY";
+    public const string Duplicate = "DUPLICATE";
+    public const string Failed = "FAILED";
+    public const string Placed = "PLACED";
+    public const string Discarded = "DISCARDED";
+}
+
+/// <summary>The import folder of a library (<c>GET imports/folders</c>)</summary>
+/// <param name="LibraryId">The library the files go into (its write folder)</param>
+/// <param name="LibraryName">The library's name</param>
+/// <param name="Path">The folder on the server</param>
+/// <param name="Mode">One of <see cref="ImportModes"/></param>
+/// <param name="Counts">Files by state (<see cref="ImportStates"/>); a state without files is left out</param>
+/// <param name="Originals">Originals of placed files kept in the folder's <c>.imported</c> folder</param>
+/// <param name="OriginalBytes">Their size in bytes</param>
+/// <param name="KeepOriginalsDays">Days originals are kept before they are deleted</param>
+/// <param name="Problem">What stops the folder (in English), null when it works</param>
+public sealed record ImportFolderDto(
+    string LibraryId,
+    string LibraryName,
+    string Path,
+    string Mode,
+    IReadOnlyDictionary<string, int> Counts,
+    int Originals,
+    long OriginalBytes,
+    int KeepOriginalsDays,
+    string? Problem);
+
+/// <summary>Body of <c>PUT imports/folders/{libraryId}</c></summary>
+/// <param name="Path">An absolute folder path outside every library root and write folder; created when its parent exists</param>
+/// <param name="Mode">One of <see cref="ImportModes"/>; null: <see cref="ImportModes.WhenSure"/></param>
+public sealed record ImportFolderRequestDto(string Path, string? Mode);
+
+/// <summary>What one source says about an imported file</summary>
+/// <param name="Source"><c>COMICINFO</c>, <c>EPUB</c>, <c>FILE_NAME</c>, <c>FOLDER</c>, <c>BARCODE</c> or <c>CATALOGUE</c></param>
+/// <param name="Detail">The catalogue's name for <c>CATALOGUE</c></param>
+public sealed record ImportClueDto(string Source, string? Series, string? Number, string? Title, string? Isbn, string? Detail);
+
+/// <summary>Where an imported file goes</summary>
+/// <param name="SeriesId">The existing series, null for a new one</param>
+/// <param name="Series">The series' title</param>
+/// <param name="Folder">The folder relative to the library's write folder</param>
+/// <param name="FileName">The file name without extension</param>
+public sealed record ImportTargetDto(string? SeriesId, string Series, string Folder, string FileName, string? Number, string? Title);
+
+/// <summary>A file of an import folder (<c>GET imports</c>)</summary>
+/// <param name="Path">Relative to the import folder</param>
+/// <param name="FileHash">XXH3-128, empty until it was checked</param>
+/// <param name="Format">CBZ, CBR, CB7, CBT, PDF, EPUB or ACBF; null until checked or when it is no book</param>
+/// <param name="State">One of <see cref="ImportStates"/></param>
+/// <param name="Reason">Why it waits or failed (<c>NO_SERIES</c>, <c>SEVERAL_SERIES</c>, <c>ONE_SOURCE</c>, <c>NO_NUMBER</c>,
+/// <c>NUMBER_TAKEN</c>, <c>NAME_TAKEN</c>, <c>SAME_FILE</c>, <c>SAME_ISBN</c>, <c>NO_FOLDER</c>, <c>NO_WRITE_FOLDER</c>,
+/// <c>ASK_MODE</c>, <c>HELD</c>, <c>NOT_A_BOOK</c>, <c>UNREADABLE</c>, <c>PLACE_FAILED</c>)</param>
+/// <param name="Detail">More about a failure, in English</param>
+/// <param name="Target">The plan or proposal</param>
+/// <param name="DuplicateBookId">The library's book it duplicates</param>
+/// <param name="Held">Its placement was undone: it is never placed without an admin again</param>
+/// <param name="BookId">The book it became</param>
+/// <param name="PlacedPath">Where it was placed</param>
+/// <param name="OriginalKept">The original is still in <c>.imported</c> (or <c>.rejected</c>)</param>
+public sealed record ImportItemDto(
+    long Id,
+    string LibraryId,
+    string Path,
+    long FileSize,
+    DateTime FileLastModified,
+    string FileHash,
+    string? Format,
+    int Pages,
+    string State,
+    string? Reason,
+    string? Detail,
+    IReadOnlyList<ImportClueDto> Clues,
+    ImportTargetDto? Target,
+    string? DuplicateBookId,
+    bool Held,
+    string? BookId,
+    string? PlacedPath,
+    bool OriginalKept,
+    DateTime? PlacedDate,
+    DateTime CreatedDate,
+    DateTime LastModifiedDate);
+
+/// <summary>Body of <c>POST imports/{id}/place</c>: everything optional, the proposal is taken for what is left out</summary>
+/// <param name="SeriesId">An existing series of the library</param>
+/// <param name="NewSeries">The title of a new series (an existing series of that name is joined instead)</param>
+/// <param name="Number">The book's number</param>
+/// <param name="Title">The book's title ("" for none)</param>
+public sealed record ImportPlaceDto(string? SeriesId, string? NewSeries, string? Number, string? Title);
+
+/// <summary>A recorded file operation of an import (<c>GET imports/{id}/operations</c>)</summary>
+/// <param name="Kind"><c>COPY</c>, <c>MOVE</c> or <c>DELETE</c></param>
+public sealed record ImportOperationDto(string Kind, string Source, string? Destination, DateTime Date, DateTime? UndoneDate);
+
+/// <summary>Answer of <c>POST imports/originals/delete</c></summary>
+/// <param name="Deleted">The number of originals deleted</param>
+public sealed record ImportOriginalsDeletedDto(int Deleted);

@@ -122,7 +122,7 @@ fields of `GET libraries/stats` and `GET tasks/progress`). `isbnLookup`: the lib
 (empty book details filled from online catalogues by ISBN, `booksIsbnLookupPendingCount` in `GET libraries/stats`) and
 `POST books/{id}/isbn-lookup` exists (see "ISBN lookup"). `ocrIsbn`: the library option `importOcrIsbn` has an effect (ISBNs read
 from imprint pages by text recognition, `metadata.isbnSource` `OCR`, the OCR fields of `GET libraries/stats` and `GET tasks/progress`);
-only listed when this server can run OCR (`docs/ocr.md`, "Models and platforms"). `shelves`: the endpoints of "Shelves" below.
+only listed when this server can run OCR (`docs/ocr.md`, "Models and platforms"). `shelves`: the endpoints of "Shelves" below. `serverSync`: "Sync source" below. `imports`: "Import folders" below.
 
 ## GET sync
 
@@ -1441,6 +1441,78 @@ Query: `libraryId` (repeatable, optional), `after`, `size` (default and at most 
 
 The file (`application/octet-stream`, `Content-Disposition: attachment`), sent at most at the upload speed limit. `Range:
 bytes=N-` resumes (**206** with `Content-Range`; **416** past the end). Other range forms are ignored (whole file).
+
+## Import folders
+
+A per-library inbox for new books (`docs/imports.md`): files dropped in a library's import folder are read, identified and, when
+the server is sure (or the admin decides), placed into the library's write folder under the series' naming. Every endpoint below
+needs the `ADMIN` role (**403** otherwise). `GET capabilities` lists the feature `imports`.
+
+### GET imports/folders
+
+`[ImportFolderDto]`: `{"libraryId", "libraryName", "path", "mode", "counts": {"WAITING": 1, …}, "originals", "originalBytes",
+"keepOriginalsDays", "problem"}`. `originals` and `originalBytes` are the kept originals of placed files (in the folder's
+`.imported`); `problem` says why the folder cannot be used right now (missing folder, no write folder, …), `null` when fine.
+
+### PUT / DELETE imports/folders/{libraryId}
+
+`PUT` with `{"path": "/import/comics", "mode": "WHEN_SURE"}` sets the library's import folder (`mode` `WHEN_SURE`, the default:
+place automatically when sure; `ASK`: every file waits for the admin). The path must be an existing, writable folder outside every
+library root, the data folder and other import folders (**400** otherwise); **404** for an unknown library. `DELETE` removes the
+import folder setting (**204**); the files in it and the import history stay untouched.
+
+### GET imports, GET imports/{id}
+
+`GET imports?libraryId=&state=NEEDS_DECISION,READY&size=` (`state` comma separated, size default 200, at most 1000) answers
+`[ImportItemDto]`, most recently changed first. An item carries the file (`path` relative to the import folder, `fileSize`, `fileLastModified`,
+`fileHash`, `format`, `pages`), `state` (`WAITING`, `NEEDS_DECISION`, `READY`, `DUPLICATE`, `FAILED`, `PLACED`, `DISCARDED`),
+`reason` (`NO_SERIES`, `SEVERAL_SERIES`, `ONE_SOURCE`, `NO_NUMBER`, `NUMBER_TAKEN`, `NAME_TAKEN`, `SAME_FILE`, `SAME_ISBN`,
+`NO_FOLDER`, `NO_WRITE_FOLDER`, `ASK_MODE`, `HELD`, `NOT_A_BOOK`, `UNREADABLE`, `PLACE_FAILED`), `detail`, the `clues` found
+(`{"source", "series", "number", "title", "isbn", "detail"}` with source `COMICINFO`, `EPUB`, `FILE_NAME`, `FOLDER`, `BARCODE`,
+`CATALOGUE`, `ADMIN`), the proposed or used `target` (`{"seriesId", "series", "folder", "fileName", "number", "title"}`),
+`duplicateBookId`, `held` (set aside), and after placing `bookId`, `placedPath` (the placed file on the server), `originalKept`,
+`placedDate`. `GET imports/{id}` answers one item, **404** for an unknown id.
+
+### GET imports/{id}/operations
+
+The journal of the item's file operations (`[{"kind": "COPY"|"MOVE"|"DELETE", "source", "destination", "date",
+"undoneDate"}]`), oldest first. Undo replays it backwards.
+
+### GET imports/{id}/cover
+
+A JPEG thumbnail of the file's first page while it waits (at most 300×450). **404** when there is none (PDF, ACBF, solid
+archives, placed or gone files).
+
+### POST imports/check-now
+
+Starts a pass over all import folders now instead of at the next tick. **202**.
+
+### POST imports/{id}/place
+
+Places a waiting item. Without a body it uses the proposed `target` (**400** when there is none). With a body
+`{"seriesId": "…", "newSeries": null, "number": "3", "title": "…"}` the admin decides: `seriesId` joins an existing series of the
+library, `newSeries` creates a series folder by that name (a name that matches an existing series joins it). `number` and `title`
+are optional and override the clues. Answers the placed item. **409** when the item does not wait for a decision, the library has no write folder or the file
+could not be placed (a file of that name exists already, the disk is full, …: the message says why, and the item keeps waiting
+with that reason); **400** for invalid fields, a series of another library or no proposal and no choice.
+
+### POST imports/{id}/discard, POST imports/{id}/check-again
+
+Both work only on files still in the import folder (`WAITING`, `NEEDS_DECISION`, `READY`, `DUPLICATE`, `FAILED`; **409**
+otherwise). `discard` moves the file to the import folder's `.rejected` (state `DISCARDED`; the server never deletes it).
+`check-again` forgets what was found and reads the file again from the start (state `WAITING`), for example after ComicInfo.xml
+was added or a catalogue answers again. Both answer the item.
+
+### POST imports/{id}/undo
+
+Undoes a placed item: the placed file and its book are removed and the original goes back into the import folder (copied back
+from the placed file when the original was already deleted). The item is then set aside (`held`), so it is not placed again by
+itself. **409** when the item is not placed or the placed file changed since (different hash). Answers the item.
+
+### POST imports/originals/delete
+
+`?libraryId=` (optional, all import folders without it) deletes the kept originals of placed files now instead of after
+`StripWolf:ImportKeepOriginalsDays` (10 days). Answers `{"deleted": 3}`. Undo still works afterwards, from the placed file.
 
 ## Shelves
 

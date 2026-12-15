@@ -489,6 +489,39 @@ public sealed class UploadService(
         }
     }
 
+    /// <summary>
+    /// Stores a file of an import folder (docs/imports.md), copied to <paramref name="path"/> outside the libraries, into
+    /// <paramref name="library"/>'s write folder: in <paramref name="folder"/> (relative to the write folder, '/' separated, each
+    /// component sanitized), named <paramref name="baseName"/> plus the extension of its format, with the same checks as an upload.
+    /// A taken name is refused (409), never replaced or numbered. Returns the new book's id and the stored file's path.
+    /// </summary>
+    public async Task<(string BookId, string Path)> StoreImportedAsync(Library library, string folder, string baseName, string path, long size, string hash,
+        CancellationToken cancellationToken)
+    {
+        await _workers.WaitAsync(cancellationToken);
+        try
+        {
+            if (LibraryRoots.WriteFolder(library) is null || library.Unavailable)
+            {
+                throw new ServiceException(ServiceError.Conflict, "The library has no write folder, or its folder is unavailable");
+            }
+            var (format, analysis) = await CheckFileAsync(library, path, size, hash, cancellationToken);
+            var components = folder.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(component => FileNameSanitizer.Sanitize(component, "Imported"));
+            var destination = Place(library, string.Join('/', components), FileNameSanitizer.Sanitize(baseName, "Book"), FileNameSanitizer.ExtensionOf(format), path,
+                numbered: false);
+            var registered = await scanner.ScanFileAsync(library, destination, CancellationToken.None)
+                ?? throw new InvalidOperationException("The stored file was not registered");
+            QueueFollowUps(library, registered);
+            logger.LogInformation("Imported file stored as book {Book} in library {Library} ({Format}, {Pages} pages)", registered.BookId, library.Name, format,
+                analysis.Pages.Count);
+            return (registered.BookId, destination);
+        }
+        finally
+        {
+            _workers.Release();
+        }
+    }
+
     /// <summary>Length, hash, format and readability of a finished file (throws <see cref="ServiceException"/>)</summary>
     private async Task<(BookFormat Format, BookAnalysis Analysis)> CheckFileAsync(Library library, string path, long size, string? hash, CancellationToken cancellationToken)
     {
@@ -549,17 +582,27 @@ public sealed class UploadService(
     /// <summary>
     /// Archives must be readable comics. PDF and EPUB are accepted when readable (a comic EPUB) or unsupported here (PDFs are not
     /// rendered during an upload, text and DRM EPUBs are download-only); the scan of the stored file classifies them for real.
+    /// Throws 422 when the file cannot be stored as a book.
     /// </summary>
     private static void Verify(BookAnalysis analysis, BookFormat format, long size)
+    {
+        if (Problem(analysis, format, size) is { } message)
+        {
+            throw new ServiceException(ServiceError.UnprocessableEntity, message);
+        }
+    }
+
+    /// <summary>Why a file cannot be stored as a book (see <see cref="Verify"/>), in English; null when it can</summary>
+    public static string? Problem(BookAnalysis analysis, BookFormat format, long size)
     {
         if (!BookFormats.IsComicArchive(format))
         {
             if (analysis.Status == MediaStatus.Ready
                 || (analysis.Status == MediaStatus.Unsupported && analysis.Comment is MediaComments.UnsupportedMediaType or MediaComments.Encrypted))
             {
-                return;
+                return null;
             }
-            throw new ServiceException(ServiceError.UnprocessableEntity, "The file is damaged");
+            return "The file is damaged";
         }
         var message = analysis.Comment switch
         {
@@ -573,14 +616,11 @@ public sealed class UploadService(
         };
         if (message is not null)
         {
-            throw new ServiceException(ServiceError.UnprocessableEntity, message);
+            return message;
         }
         // Comics are images, which hardly compress: an archive that unpacks to far more than its size is a bomb
         var unpacked = analysis.Pages.Sum(page => page.Size) + analysis.Files.Sum(file => file.Size);
-        if (unpacked > (size * 20) + (64L * 1024 * 1024))
-        {
-            throw new ServiceException(ServiceError.UnprocessableEntity, "The archive unpacks to far more than its size (a decompression bomb)");
-        }
+        return unpacked > (size * 20) + (64L * 1024 * 1024) ? "The archive unpacks to far more than its size (a decompression bomb)" : null;
     }
 
     /// <summary>How many names a replacement tries ("Name", "Name (2)" ... "Name (99)") before giving up with 409</summary>
