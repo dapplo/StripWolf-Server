@@ -164,4 +164,12 @@ public sealed partial class KomgaJsonContext : JsonSerializerContext;
 [JsonSerializable(typeof(ShelfUpdateDto))]
 [JsonSerializable(typeof(ShelfSeriesDto))]
 [JsonSerializable(typeof(UserShelvesDto))]
+[JsonSerializable(typeof(List<ImportFolderDto>))]
+[JsonSerializable(typeof(ImportFolderDto))]
+[JsonSerializable(typeof(ImportFolderRequestDto))]
+[JsonSerializable(typeof(List<ImportItemDto>))]
+[JsonSerializable(typeof(ImportItemDto))]
+[JsonSerializable(typeof(ImportPlaceDto))]
+[JsonSerializable(typeof(List<ImportOperationDto>))]
+[JsonSerializable(typeof(ImportOriginalsDeletedDto))]
 public sealed partial class StripWolfJsonContext : JsonSerializerContext;

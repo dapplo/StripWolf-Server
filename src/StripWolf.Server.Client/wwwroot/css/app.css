@@ -826,3 +826,22 @@ section.gone { margin-top: 2rem; }
 .sync-review li { flex-wrap: wrap; gap: .4rem; }
 .sync-review select { max-width: 22rem; }
 .chip.warn { background: color-mix(in srgb, var(--warn, #c77700) 18%, transparent); color: inherit; }
+/* import folders (Pages/Admin/Import.razor) */
+.import-item { display: flex; gap: 16px; align-items: flex-start; }
+.import-cover { width: 96px; height: 144px; object-fit: contain; border-radius: 6px; background: var(--bg-hover); flex: none; }
+.import-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.import-name { font-size: 1rem; margin: 0; overflow-wrap: anywhere; }
+.import-state { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.import-clues { margin: 0; padding-left: 18px; }
+.import-target { overflow-wrap: anywhere; }
+.import-actions, .form-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.import-decide, .import-folder-form { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--border); padding-top: 8px; margin-top: 8px; }
+@media (max-width: 600px) { .import-cover { width: 64px; height: 96px; } }
+/* the folders table stacks on a phone: one block per folder, the actions under it */
+@media (max-width: 600px) {
+  .import-folders thead { display: none; }
+  .import-folders tr, .import-folders td { display: block; }
+  .import-folders td { border: none; padding: 4px 0; }
+  .import-folders tr { border-bottom: 1px solid var(--border); padding: 8px 0; }
+  .import-folders td.actions { display: flex; flex-wrap: wrap; gap: 6px; }
+}

@@ -592,6 +592,19 @@ leaves a report (duration, books and bytes copied, failures). Speed limits for d
 servers keep a sync in the background. A StripWolf Server is only synced through its own sync API, never through its Komga API, so
 its sharing rules always apply. Details: [remote-sync.md](remote-sync.md).
 
+## Import folders
+
+Admin page **Import**: give a library an import folder (for example where a Humble Bundle download lands) and drop new books
+there. The server reads each file once it has stopped changing, gathers what it says about itself (ComicInfo.xml, EPUB metadata,
+file and folder name, the back-cover barcode and the online catalogues when the library has those turned on) and, when it is sure
+(two sources agree on a series, or the series exists already, and the album number is free and the book is not there yet), copies
+it into the library's write folder: into the existing series' folder or a new one, renamed to "Series 05 - Title". Everything else
+waits on the Import page with the reason and the clues: accept the proposal, choose a series (or name a new one), number and
+title, check again, or set the file aside. Duplicates (same file or same ISBN) are never placed by themselves. "Ask first" mode
+makes every file wait. Every file operation is journaled, so a placement can be undone; originals are kept for 10 days (or
+deleted at once with "Delete originals now"). Your existing books and folders are never touched. Details:
+[imports.md](imports.md).
+
 ## For API clients
 
 The **Komga API** (`/api/v1/...`, `/api/v2/...`) is strictly Komga: Komga's field names, paging and sorting, search conditions
@@ -604,7 +617,7 @@ should use): every Komga endpoint again, with the StripWolf additions (ComicInfo
 flags, writable libraries, the extra roles and book search conditions), plus endpoints for fewer round trips: a capabilities
 document, an incremental `sync` (all changes since a cursor), a whole library's series in one response, many covers in one
 request, batched read progress, resumable uploads, CBZ downloads and conversions, pairing, and the admin views for conversions and
-ignored files, and the remote sync. Wire formats and examples: [stripwolf-api.md](stripwolf-api.md).
+ignored files, the remote sync and the import folders. Wire formats and examples: [stripwolf-api.md](stripwolf-api.md).
 
 **Server-sent events** (`GET /api/stripwolf/v1/events`, and Komga's `GET /sse/v1/events` without the StripWolf events) tell
 clients what changed, with Komga's event names and payloads, filtered by what each user may see:
