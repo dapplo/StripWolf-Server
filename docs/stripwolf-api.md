@@ -1861,16 +1861,19 @@ itself. **409** when the item is not placed or the placed file changed since (di
 
 ## Shelves
 
-A shelf is a named rule over series labels (Komga's `sharingLabels`, set per series by admins, never by scans or ComicInfo): a
-series is on it when it has at least one of `labelsAny`, none of `labelsNone`, and lies in one of `libraryIds` (empty: every
-library). A shelf holds no list of series, so a pick follows its series wherever its folder moves (`docs/features.md`, "Series
-follow their books"). Labels are stored trimmed and in lower case. Komga has no shelves; the Komga API only shows their effect
-(the users' `labelsAllow`/`labelsExclude`).
+A shelf is a named rule over series labels (Komga's `sharingLabels`, set per series by admins, never by scans or ComicInfo),
+genres and tags: a series is on it when it has at least one of `labelsAny`, `genresAny` or `tagsAny`, none of `labelsNone`,
+`genresNone` and `tagsNone` (leaving out always wins), and lies in one of `libraryIds` (empty: every library). Tags are the
+series' own and its books' tags, as Komga's `tag` filter. A shelf needs at least one wanted label, genre or tag; one with only
+genres and tags fills itself from metadata and cannot take series by hand. A shelf holds no list of series, so a pick follows its
+series wherever its folder moves (`docs/features.md`, "Series follow their books"). Labels, genres and tags are stored trimmed
+and in lower case (as scans and Komga store genres and tags). Komga has no shelves; the Komga API only shows their effect.
 
 A user can be limited to shelves: they then see only the series of those shelves, everywhere (lists, search, sync, the Komga
-API). Their `labelsAllow` becomes every `labelsAny` of their shelves and their `labelsExclude` every `labelsNone` (Komga's rule
-is per user, so a left-out label of one shelf applies to their other shelves too). The library limit of a shelf is for browsing
-only. A user's shared libraries still apply on top.
+API), each shelf by its own rule and library limit (a left-out value of one shelf does not hide the series of another). The
+age restriction and the user's shared libraries still apply on top. For Komga clients the user's `labelsAllow` shows every
+`labelsAny` of their shelves and `labelsExclude` every `labelsNone`; for a user limited to shelves these are not enforced again
+(the shelves are), so label changes through the Komga API do not widen or narrow what they see.
 
 ### GET shelves, GET shelves/{id}
 
@@ -1878,10 +1881,12 @@ Every user: admins and users without shelves get every shelf, a user limited to 
 
 ```json
 { "id": "0SG5A1B2C3D4E", "name": "Mila", "labelsAny": ["kids", "mila"], "labelsNone": ["scary"], "libraryIds": [],
-  "userIds": ["0SG4X..."], "seriesCount": 14, "createdDate": "2026-12-15T08:00:00Z", "lastModifiedDate": "2026-12-15T08:00:00Z" }
+  "userIds": ["0SG4X..."], "seriesCount": 14, "createdDate": "2026-12-15T08:00:00Z", "lastModifiedDate": "2026-12-15T08:00:00Z",
+  "genresAny": ["science fiction"], "genresNone": [], "tagsAny": [], "tagsNone": ["nudity"] }
 ```
 
-`seriesCount` counts the series the caller can see; `userIds` (the users limited to this shelf) is empty for non-admins.
+`seriesCount` counts the series the caller can see; `userIds` (the users limited to this shelf) is empty for non-admins. The
+genre and tag fields are new in Contracts 2.2.0 (always present, empty when unused).
 
 ### GET shelves/{id}/series
 
@@ -1890,23 +1895,26 @@ title unless `sort` is given).
 
 ### POST admin/shelves, PATCH admin/shelves/{id}, DELETE admin/shelves/{id}
 
-`POST` body `{"name": "Mila", "labelsAny": ["kids"], "labelsNone": [], "libraryIds": []}` answers **201** with the shelf. `PATCH`
-takes the same fields, each optional; changed labels apply at once to the users limited to the shelf (their clients get a resync).
-A shelf needs a name (1 to 255 characters, unique ignoring case) and at least one `labelsAny`; a label cannot be in both lists
-(**400** otherwise). `DELETE` answers **204**, or **400** while users are limited to the shelf (taking it away could show them
+`POST` body `{"name": "Science fiction", "genresAny": ["science fiction"], "labelsNone": ["nudity"]}` (also `labelsAny`,
+`genresNone`, `tagsAny`, `tagsNone`, `libraryIds`, each optional) answers **201** with the shelf. `PATCH` takes the same fields,
+each optional; a changed rule or library limit applies at once to the users limited to the shelf (their clients get a resync). A
+shelf needs a name (1 to 255 characters, unique ignoring case) and at least one of `labelsAny`, `genresAny`, `tagsAny`; a value
+cannot be both wanted and left out (**400** otherwise). `DELETE` answers **204**, or **400** while users are limited to the shelf (taking it away could show them
 everything).
 
 ### POST admin/shelves/{id}/series, DELETE admin/shelves/{id}/series
 
 Body `{"seriesIds": ["..."], "label": "mila"}`. `POST` puts the series on the shelf by adding `label` (one of its `labelsAny`, the
-first when absent, else **400**) to each; `DELETE` takes them off by removing all of its `labelsAny`. Unknown series ids are
-ignored. **204**. A series with a `labelsNone` label stays off the shelf.
+first when absent, else **400**; a shelf without `labelsAny` is **400**) to each; `DELETE` takes them off by removing all of its
+`labelsAny` (a series that also matches by genre or tag stays on). Unknown series ids are ignored. **204**. A series with a
+left-out label, genre or tag stays off the shelf.
 
 ### GET admin/shelves/{id}/gone, DELETE admin/gone-series/{id}
 
 "Gone from disk": a series with labels that is deleted for good (its trash emptied, its library removed, its last uploaded book
 deleted) leaves a record of its title, library name, labels and the file hashes of its books. `GET admin/shelves/{id}/gone` lists the
-records that were on the shelf (by its `labelsAny`/`labelsNone`; the library limit is ignored), newest first:
+records that were on the shelf (by its `labelsAny`/`labelsNone` only, records keep no genres or tags; the library limit is
+ignored), newest first:
 
 ```json
 [{ "id": "0SG6...", "title": "Paper Kites", "libraryName": "Comics", "labels": ["bedtime"], "bookCount": 6,
@@ -1924,4 +1932,4 @@ The shelves a series is on, sorted by name.
 ### GET admin/users/{id}/shelves, PUT admin/users/{id}/shelves
 
 `{"shelfIds": ["..."]}`: the only shelves the user sees; empty: everything. `PUT` replaces them (an unknown shelf id is **400**),
-derives the user's labels again (an empty list clears them) and makes the user's clients resync. **204**.
+derives the user's shown labels again (an empty list clears them) and makes the user's clients resync. **204**.

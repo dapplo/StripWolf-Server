@@ -42,6 +42,11 @@ public sealed record User
     public IReadOnlyList<string> LabelsAllow { get; init; } = [];
     public IReadOnlyList<string> LabelsExclude { get; init; } = [];
     public AgeRestriction? AgeRestriction { get; init; }
+    /// <summary>
+    /// StripWolf: the shelves the user is limited to (empty: none). When set they decide what the user sees in place of
+    /// <see cref="LabelsAllow"/> and <see cref="LabelsExclude"/>, which are only derived from them for Komga clients to show.
+    /// </summary>
+    public IReadOnlyList<Shelf> Shelves { get; init; } = [];
 }
 
 /// <summary>Age restriction of a user: <c>ALLOW_ONLY</c> (only series rated at most <see cref="Age"/>) or <c>EXCLUDE</c> (no series rated <see cref="Age"/> or more)</summary>

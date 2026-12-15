@@ -124,6 +124,7 @@ public static partial class ContractMapper
     public static partial UploadCapabilitiesDto ToDto(this UploadCapabilities source);
     public static partial UploadCreateDto ToDto(this UploadCreate source);
     public static partial UploadSessionDto ToDto(this UploadSession source);
+    [MapperIgnoreSource(nameof(User.Shelves))]
     public static partial UserDto ToDto(this User source);
     public static partial UserCreationDto ToDto(this UserCreation source);
     public static partial UserUpdateDto ToDto(this UserUpdate source);
@@ -224,6 +225,7 @@ public static partial class ContractMapper
     public static partial UploadCapabilities ToDomain(this UploadCapabilitiesDto source);
     public static partial UploadCreate ToDomain(this UploadCreateDto source);
     public static partial UploadSession ToDomain(this UploadSessionDto source);
+    [MapperIgnoreTarget(nameof(User.Shelves))]
     public static partial User ToDomain(this UserDto source);
     public static partial UserCreation ToDomain(this UserCreationDto source);
     public static partial UserUpdate ToDomain(this UserUpdateDto source);

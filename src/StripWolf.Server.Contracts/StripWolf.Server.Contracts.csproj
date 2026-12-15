@@ -12,7 +12,7 @@
     <IsTrimmable>true</IsTrimmable>
     <IsPackable>true</IsPackable>
     <!-- The package version: raise it in every pull request that changes the package; main publishes it (docs/packages.md). 1.0.1: package icon; 1.1.0: duplicate reason GTIN, DuplicateBookDto.GtinSource; 1.16.0: upload series detection; 2.0.0: admin types moved to the unpublished StripWolf.Server.Contracts.Admin; 2.1.0: upload state, bookId, error (background completion) -->
-    <Version>2.1.0</Version>
+    <Version>2.2.0</Version>
     <PackageId>Dapplo.StripWolf.Server.Contracts</PackageId>
     <Description>The JSON contracts (request and response types plus a source-generated JsonSerializerContext) of the StripWolf Server API, /api/stripwolf/v1.</Description>
     <PackageTags>stripwolf;komga;comics;api;contracts</PackageTags>

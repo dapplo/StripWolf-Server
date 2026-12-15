@@ -286,10 +286,7 @@ public static class Text
     public static string SeesOnlyShelvesHint => L("SeesOnlyShelvesHint");
     public static string NoShelvesYetHint => L("NoShelvesYetHint");
     public static string PickAShelf => L("PickAShelf");
-    public static string ShelfLabelsAny => L("ShelfLabelsAny");
     public static string ShelfLabelsAnyHint => L("ShelfLabelsAnyHint");
-    public static string ShelfLabelsNone => L("ShelfLabelsNone");
-    public static string ShelfLabelsNoneHint => L("ShelfLabelsNoneHint");
     public static string ShelfLibrariesHint => L("ShelfLibrariesHint");
     public static string ShelfNeedsLabel => L("ShelfNeedsLabel");
     public static string ShelfLabelBoth => L("ShelfLabelBoth");
@@ -309,8 +306,26 @@ public static class Text
         1 => L("ShelfGivenTo_1"),
         _ => F("ShelfGivenTo_Other", users),
     };
-    public static string ShelfRule(IReadOnlyList<string> any, IReadOnlyList<string> none) =>
-        none.Count == 0 ? F("ShelfRule_1", string.Join(", ", any)) : F("ShelfRule_2", string.Join(", ", any), string.Join(", ", none));
+    /// <summary>A shelf's rule in a line: "Shows genres x or labels y, but never labels z."</summary>
+    public static string ShelfRule(StripWolf.Server.Contracts.StripWolf.ShelfDto shelf)
+    {
+        static string Terms(IReadOnlyList<string> labels, IReadOnlyList<string> genres, IReadOnlyList<string> tags)
+        {
+            var parts = new List<string>();
+            if (labels.Count > 0) { parts.Add(F("ShelfTermLabels", string.Join(", ", labels))); }
+            if (genres.Count > 0) { parts.Add(F("ShelfTermGenres", string.Join(", ", genres))); }
+            if (tags.Count > 0) { parts.Add(F("ShelfTermTags", string.Join(", ", tags))); }
+            return string.Join(L("ShelfTermOr"), parts);
+        }
+        var show = Terms(shelf.LabelsAny, shelf.GenresAny, shelf.TagsAny);
+        var hide = Terms(shelf.LabelsNone, shelf.GenresNone, shelf.TagsNone);
+        return hide.Length == 0 ? F("ShelfRule_1", show) : F("ShelfRule_2", show, hide);
+    }
+    public static string ShelfShow => L("ShelfShow");
+    public static string ShelfShowHint => L("ShelfShowHint");
+    public static string ShelfHide => L("ShelfHide");
+    public static string ShelfHideHint => L("ShelfHideHint");
+    public static string ShelfByRuleOnly => L("ShelfByRuleOnly");
     public static string NoCollections => L("NoCollections");
     public static string NoReadLists => L("NoReadLists");
     public static string Added => L("Added");

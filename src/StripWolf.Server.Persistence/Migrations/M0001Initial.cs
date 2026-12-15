@@ -1150,7 +1150,7 @@ internal static class M0001Initial
         """;
 
     internal const string ShelfSql = """
-        -- shelves (StripWolf): a named rule over series labels (series_sharing_label). shelf_label kind ANY: a series needs one of
+        -- shelves (StripWolf): a named rule over series labels (series_sharing_label), genres and tags (shelf_term). shelf_label kind ANY: a series needs one of
         -- them; NONE: a series with one is left out. shelf_library: only these libraries (none: all). user_shelf: a user with rows
         -- sees only the series of those shelves (their user_sharing rows are derived from them by ShelfRepository).
         CREATE TABLE IF NOT EXISTS shelf (
@@ -1164,6 +1164,15 @@ internal static class M0001Initial
             kind TEXT NOT NULL CHECK (kind IN ('ANY', 'NONE')),
             label TEXT NOT NULL COLLATE NOCASE,
             PRIMARY KEY (shelf_id, kind, label)
+        ) WITHOUT ROWID;
+        -- genres and tags of a shelf's rule (labels are in shelf_label): field GENRE matches series_genre, TAG series_tag and
+        -- series_books_tag; kind as in shelf_label (a NONE match always keeps a series off)
+        CREATE TABLE IF NOT EXISTS shelf_term (
+            shelf_id TEXT NOT NULL REFERENCES shelf (id) ON DELETE CASCADE,
+            field TEXT NOT NULL CHECK (field IN ('GENRE', 'TAG')),
+            kind TEXT NOT NULL CHECK (kind IN ('ANY', 'NONE')),
+            value TEXT NOT NULL COLLATE NOCASE,
+            PRIMARY KEY (shelf_id, field, kind, value)
         ) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS shelf_library (
             shelf_id TEXT NOT NULL REFERENCES shelf (id) ON DELETE CASCADE,

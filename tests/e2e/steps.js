@@ -1411,6 +1411,28 @@ step('shelves', async (state) => {
   assert.deepEqual(gone, []);
   assert.equal(await page.getByTestId('gone-list').count(), 0);
 
+  // a shelf filled by genres: any of adventure or fantasy, but never action (leaving out wins, so Moonlit Blade stays off)
+  await page.locator('#nav').getByRole('link', { name: 'Shelves' }).click();
+  await page.getByRole('button', { name: 'New shelf' }).click();
+  const shelfEditor = page.getByRole('dialog');
+  await shelfEditor.locator('#sh-name').fill('Adventures');
+  await shelfEditor.locator('#sh-genres-any').fill('Adventure, fantasy');
+  await shelfEditor.locator('#sh-genres-none').fill('action');
+  await shotElement(shelfEditor, 'shelf-editor-genres');
+  await shelfEditor.getByRole('button', { name: 'Create' }).click();
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  const adventures = (await api(page, 'GET', '/api/stripwolf/v1/shelves')).json.find((x) => x.name === 'Adventures');
+  assert.deepEqual([adventures.labelsAny, adventures.genresAny, adventures.genresNone], [[], ['adventure', 'fantasy'], ['action']]);
+  const onAdventures = (await api(page, 'GET', `/api/stripwolf/v1/shelves/${adventures.id}/series?unpaged=true`)).json.content.map((x) => x.metadata.title);
+  assert.deepEqual(onAdventures, ['The Long Voyage of the Starship Wolfhound - Collected Edition']);
+  await page.goto(`/shelves/${adventures.id}`);
+  await page.getByRole('heading', { name: 'Adventures', level: 1 }).waitFor();
+  await page.getByText('Shows genres adventure, fantasy, but never genres action.').waitFor();
+  await page.locator('.grid .card-title', { hasText: 'Starship Wolfhound' }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Take off the shelf' }).count(), 0, 'nothing to take off a shelf without labels');
+  await waitFor(() => imagesLoaded(page, '#main img'), 'genre shelf covers');
+  await shot(page, 'shelf-genres');
+
   // a user who sees only that shelf, in every library
   await page.goto('/admin/users');
   await page.getByRole('button', { name: 'New user' }).click();

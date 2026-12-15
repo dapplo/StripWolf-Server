@@ -17,9 +17,16 @@
             @foreach (var shelf in _shelves)
             {
                 <li @key="shelf.Id">
-                    <span class="grow">@shelf.Name <span class="muted small">· @string.Join(", ", shelf.LabelsAny)</span></span>
-                    <button type="button" class="btn small" disabled="@_busy" @onclick="() => ChangeAsync(shelf, true)"><Icon Name="plus" /> @Text.PutOnShelf</button>
-                    <button type="button" class="btn small" disabled="@_busy" @onclick="() => ChangeAsync(shelf, false)"><Icon Name="close" /> @Text.TakeOffShelves</button>
+                    <span class="grow">@shelf.Name <span class="muted small">· @Text.ShelfRule(shelf)</span></span>
+                    @if (shelf.LabelsAny.Count == 0)
+                    {
+                        <span class="muted small">@Text.ShelfByRuleOnly</span>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn small" disabled="@_busy" @onclick="() => ChangeAsync(shelf, true)"><Icon Name="plus" /> @Text.PutOnShelf</button>
+                        <button type="button" class="btn small" disabled="@_busy" @onclick="() => ChangeAsync(shelf, false)"><Icon Name="close" /> @Text.TakeOffShelves</button>
+                    }
                 </li>
             }
         </ul>

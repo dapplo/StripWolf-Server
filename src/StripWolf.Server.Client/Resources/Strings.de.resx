@@ -215,17 +215,14 @@
   <data name="SeesOnlyShelvesHint" xml:space="preserve"><value>Der Benutzer sieht nur Serien in den angehakten Regalen, in den Bibliotheken oben, auch in der StripWolf-App.</value></data>
   <data name="NoShelvesYetHint" xml:space="preserve"><value>Noch keine Regale. Lege eins auf der Seite Regale an.</value></data>
   <data name="PickAShelf" xml:space="preserve"><value>Hake mindestens ein Regal an oder lass den Benutzer alles sehen.</value></data>
-  <data name="ShelfLabelsAny" xml:space="preserve"><value>Zeigt Serien mit einem dieser Labels</value></data>
-  <data name="ShelfLabelsAnyHint" xml:space="preserve"><value>Ein Label pro Zeile oder durch Kommas getrennt. Eine Serie, die ins Regal gestellt wird, bekommt das erste.</value></data>
-  <data name="ShelfLabelsNone" xml:space="preserve"><value>Aber nicht mit diesen Labels</value></data>
-  <data name="ShelfLabelsNoneHint" xml:space="preserve"><value>Optional. Eine Serie mit einem dieser Labels bleibt aus dem Regal.</value></data>
+  <data name="ShelfLabelsAnyHint" xml:space="preserve"><value>Durch Kommas getrennt. Eine Serie, die von Hand ins Regal gestellt wird, bekommt das erste Label; ein Regal ohne Labels füllt sich nur aus Genres und Tags.</value></data>
   <data name="ShelfLibrariesHint" xml:space="preserve"><value>Nur aus diesen Bibliotheken. Keine angehakt: alle Bibliotheken.</value></data>
-  <data name="ShelfNeedsLabel" xml:space="preserve"><value>Ein Regal braucht mindestens ein Label, das es zeigt.</value></data>
-  <data name="ShelfLabelBoth" xml:space="preserve"><value>Ein Label kann nicht zugleich gezeigt und ausgeschlossen werden.</value></data>
+  <data name="ShelfNeedsLabel" xml:space="preserve"><value>Ein Regal braucht mindestens ein Label, Genre oder Tag, das es zeigt.</value></data>
+  <data name="ShelfLabelBoth" xml:space="preserve"><value>Dasselbe Label, Genre oder Tag kann nicht zugleich gezeigt und ausgeschlossen werden.</value></data>
   <data name="NoShelves" xml:space="preserve"><value>Noch keine Regale für dich.</value></data>
-  <data name="NoShelvesAdmin" xml:space="preserve"><value>Noch keine Regale. Ein Regal zeigt Serien anhand ihrer Labels; gib es Benutzern, um einzuschränken, was sie sehen.</value></data>
+  <data name="NoShelvesAdmin" xml:space="preserve"><value>Noch keine Regale. Ein Regal zeigt Serien anhand ihrer Labels, Genres und Tags; gib es Benutzern, um einzuschränken, was sie sehen.</value></data>
   <data name="TakeOffShelf" xml:space="preserve"><value>Aus dem Regal nehmen</value></data>
-  <data name="EmptyShelfAdmin" xml:space="preserve"><value>In diesem Regal steht noch nichts. Stelle Serien von ihrer Seite aus hinein oder gib Serien eines seiner Labels.</value></data>
+  <data name="EmptyShelfAdmin" xml:space="preserve"><value>In diesem Regal steht noch nichts. Stelle Serien von ihrer Seite aus hinein oder gib Serien eines seiner Labels, Genres oder Tags.</value></data>
   <data name="GoneFromDisk" xml:space="preserve"><value>Nicht mehr auf der Festplatte</value></data>
   <data name="GoneFromDiskHint" xml:space="preserve"><value>Serien dieses Regals, die endgültig gelöscht wurden. Sobald eine ihrer Dateien wieder auf der Festplatte ist und ihr Hash berechnet wurde, bekommt die Serie ihre Labels von selbst zurück.</value></data>
   <data name="Forget" xml:space="preserve"><value>Vergessen</value></data>
@@ -237,8 +234,17 @@
   <data name="ShelfGivenTo_0" xml:space="preserve"><value>Keinem Benutzer zugewiesen.</value></data>
   <data name="ShelfGivenTo_1" xml:space="preserve"><value>1 Benutzer zugewiesen.</value></data>
   <data name="ShelfGivenTo_Other" xml:space="preserve"><value>{0} Benutzern zugewiesen.</value></data>
-  <data name="ShelfRule_1" xml:space="preserve"><value>Labels: {0}.</value></data>
-  <data name="ShelfRule_2" xml:space="preserve"><value>Labels: {0}, aber nicht {1}.</value></data>
+  <data name="ShelfRule_1" xml:space="preserve"><value>Zeigt {0}.</value></data>
+  <data name="ShelfTermLabels" xml:space="preserve"><value>Labels {0}</value></data>
+  <data name="ShelfTermGenres" xml:space="preserve"><value>Genres {0}</value></data>
+  <data name="ShelfTermTags" xml:space="preserve"><value>Tags {0}</value></data>
+  <data name="ShelfTermOr" xml:space="preserve"><value> oder </value></data>
+  <data name="ShelfShow" xml:space="preserve"><value>Serien mit einem davon zeigen</value></data>
+  <data name="ShelfShowHint" xml:space="preserve"><value>Eine Serie braucht nur einen Treffer, aus einem der drei Felder.</value></data>
+  <data name="ShelfHide" xml:space="preserve"><value>Aber nie Serien mit einem davon</value></data>
+  <data name="ShelfHideHint" xml:space="preserve"><value>Optional. Ausschließen gewinnt immer: Eine Serie mit einem davon bleibt aus dem Regal, auch wenn sie oben passt.</value></data>
+  <data name="ShelfByRuleOnly" xml:space="preserve"><value>Füllt sich aus Genres und Tags</value></data>
+  <data name="ShelfRule_2" xml:space="preserve"><value>Zeigt {0}, aber nie {1}.</value></data>
   <data name="NoCollections" xml:space="preserve"><value>Noch keine Sammlungen. Füge Serien von ihrer Seite aus hinzu.</value></data>
   <data name="NoReadLists" xml:space="preserve"><value>Noch keine Leselisten. Füge Bücher von ihrer Seite aus hinzu.</value></data>
   <data name="Added" xml:space="preserve"><value>Hinzugefügt.</value></data>
