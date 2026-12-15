@@ -277,4 +277,32 @@ void WriteImprints(string path, int book, bool imprint)
 }
 WriteImprints(Path.Combine(imprints, "Harbor Tales 001.cbz"), 1, true);
 WriteImprints(Path.Combine(imprints, "Harbor Tales 002.cbz"), 2, false);
+// the panels library: a CBZ with an ACBF document whose frames are the panels of pages 1 (two) and 3 (one slanted); page 2 has none
+var panelBooks = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar))!, "panels", "Panel Patrol");
+Directory.CreateDirectory(panelBooks);
+using (var zip = ZipFile.Open(Path.Combine(panelBooks, "Panel Patrol 01.cbz"), ZipArchiveMode.Create))
+{
+    for (var p = 1; p <= 3; p++)
+    {
+        var entry = zip.CreateEntry($"p{p}.jpg", CompressionLevel.NoCompression);
+        using var s = entry.Open();
+        s.Write(Page(10, 1, p, false));
+    }
+    var acbf = zip.CreateEntry("Panel Patrol 01.acbf");
+    using var writer = new StreamWriter(acbf.Open(), new UTF8Encoding(false));
+    writer.Write("""
+        <?xml version="1.0" encoding="UTF-8"?>
+        <ACBF xmlns="http://www.acbf.info/xml/acbf/1.1">
+          <meta-data>
+            <book-info><book-title>Panel Patrol</book-title><sequence title="Panel Patrol">1</sequence>
+              <coverpage><image href="p1.jpg"/><frame points="0,0 800,0 800,600 0,600"/><frame points="0,600 800,600 800,1200 0,1200"/></coverpage>
+            </book-info>
+          </meta-data>
+          <body>
+            <page><image href="p2.jpg"/></page>
+            <page><image href="p3.jpg"/><frame points="100,200 700,100 700,900 100,1000"/></page>
+          </body>
+        </ACBF>
+        """);
+}
 Console.WriteLine("ok");

@@ -405,6 +405,9 @@ internal static class M0001Initial
             -- 1: the pages' crc32 were read from the archive's entry list (by the analysis, or by the repeated-pages task for books
             -- analyzed before it existed); also 1 when the format declares none (TAR, ACBF, PDF)
             page_crcs INTEGER NOT NULL DEFAULT 0,
+            -- 1: the panels of the book's ACBF document were read into page_panel (by the analysis, or by the panel task for books
+            -- analyzed before panels were kept); also 1 for formats without ACBF
+            panels_read INTEGER NOT NULL DEFAULT 0,
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL
         );
@@ -713,6 +716,11 @@ internal static class M0001Initial
         if (!HasColumn(session, "media", "page_crcs"))
         {
             session.Exec("ALTER TABLE media ADD COLUMN page_crcs INTEGER NOT NULL DEFAULT 0;");
+        }
+        if (!HasColumn(session, "media", "panels_read"))
+        {
+            // the panel task reads the ACBF panels of the books analyzed before (docs/panels.md)
+            session.Exec("ALTER TABLE media ADD COLUMN panels_read INTEGER NOT NULL DEFAULT 0;");
         }
         if (!HasColumn(session, "media", "comment_detail"))
         {
@@ -1293,6 +1301,30 @@ internal static class M0001Initial
     /// The background tasks that were queued or running when the server stopped (added in place before the first release, run on
     /// every open like <see cref="ConversionHistorySql"/>, so it must stay idempotent)
     /// </summary>
+    /// <summary>
+    /// The panels of book pages (docs/panels.md; added in place before the first release, run on every open like
+    /// <see cref="ConversionHistorySql"/>, so it must stay idempotent)
+    /// </summary>
+    internal const string PagePanelSql = """
+        -- the panels of one page in reading order (PanelCodec: normalized 0..1 boxes, polygons where the frame is no rectangle);
+        -- source ACBF (the comic's own ACBF frames, reviewed), DETECTED or EDITED (PanelSources). file_name, crc32 and file_size are
+        -- the page's when the row was written, so a new analysis can find the page again after the pages moved
+        CREATE TABLE IF NOT EXISTS page_panel (
+            book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            number INTEGER NOT NULL,
+            source TEXT NOT NULL,
+            reviewed INTEGER NOT NULL DEFAULT 0,
+            panels TEXT NOT NULL,
+            panel_count INTEGER NOT NULL DEFAULT 0,
+            file_name TEXT NOT NULL DEFAULT '',
+            crc32 INTEGER NULL,
+            file_size INTEGER NULL,
+            last_modified_date TEXT NOT NULL,
+            PRIMARY KEY (book_id, number)
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS ix_page_panel_source ON page_panel (source, book_id);
+        """;
+
     internal const string PendingTaskSql = """
         -- tasks an admin, a schedule or the file watcher asked for that had not finished when the server stopped
         -- (PendingTaskRepository): written at shutdown, queued again and deleted at the next start; no foreign keys, a task whose

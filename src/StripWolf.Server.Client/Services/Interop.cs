@@ -157,6 +157,32 @@ public sealed class Interop(IJSRuntime js) : IAsyncDisposable
 
     public Task ScrollIntoViewAsync(string selector) => CallAsync("scrollIntoView", selector);
 
+    /// <summary>POSTs the file chosen in <paramref name="input"/> as the raw body to <paramref name="url"/>; null when it worked, else the error</summary>
+    public async Task<string?> UploadFileAsync(Microsoft.AspNetCore.Components.ElementReference input, string url)
+    {
+        try
+        {
+            return await (await ModuleAsync()).InvokeAsync<string?>("uploadFile", input, url);
+        }
+        catch (JSException exception)
+        {
+            return exception.Message;
+        }
+    }
+
+    /// <summary>True once the server answers normally again (after a restart into a restored backup)</summary>
+    public async Task<bool> ServerIsUpAsync()
+    {
+        try
+        {
+            return await (await ModuleAsync()).InvokeAsync<bool>("serverIsUp");
+        }
+        catch (JSException)
+        {
+            return false;
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (_module is { IsCompletedSuccessfully: true })

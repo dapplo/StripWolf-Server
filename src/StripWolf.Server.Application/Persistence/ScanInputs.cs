@@ -73,10 +73,12 @@ public sealed record MediaAnalysis(
 /// <summary>
 /// One analyzed page: archive entry name, media type, dimensions and size when known, and what ComicInfo's <c>Pages</c> says about
 /// it: normalized page types (space separated), double page, bookmark; the CRC-32 the archive declares for the entry (null when it
-/// declares none), which finds repeated pages without reading them
+/// declares none), which finds repeated pages without reading them; the panels of the book's ACBF document for the page (null or
+/// empty: none)
 /// </summary>
 public sealed record MediaPageInput(string FileName, string MediaType, int? Width, int? Height, long? FileSize, string FileHash = "",
-    string? PageType = null, bool DoublePage = false, string? Bookmark = null, uint? Crc32 = null);
+    string? PageType = null, bool DoublePage = false, string? Bookmark = null, uint? Crc32 = null,
+    IReadOnlyList<StripWolf.Server.Domain.Panels.Panel>? AcbfPanels = null);
 
 
 /// <summary>

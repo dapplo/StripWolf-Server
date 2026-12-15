@@ -83,6 +83,7 @@
                         <li><NavLink class="nav-item" href="admin/import"><Icon Name="upload" /><span>@Text.Import</span></NavLink></li>
                         <li><NavLink class="nav-item" href="admin/server"><Icon Name="server" /><span>@Text.AdminServer</span></NavLink></li>
                         <li><NavLink class="nav-item" href="admin/access"><Icon Name="lock" /><span>@Text.AccessAttempts</span></NavLink></li>
+                        <li><NavLink class="nav-item" href="admin/backups"><Icon Name="backup" /><span>@Text.Backups</span>@if (Session.BackupAlert) { <span class="nav-count warn" title="@Text.BackupNeedsAttention">!</span> }</NavLink></li>
                         <li><NavLink class="nav-item" href="admin/settings"><Icon Name="tune" /><span>@Text.AdminSettings</span></NavLink></li>
                     </ul>
                 }
@@ -95,6 +96,10 @@
 
         <main id="main" class="content" tabindex="-1">
             <AuthGate>
+                @if (Session.DatabaseDamaged && !Nav.Uri.Contains("/admin/backups", StringComparison.Ordinal))
+                {
+                    <p class="notice warn" role="alert" data-testid="database-damaged-banner">@Text.DatabaseDamagedBanner <a href="admin/backups">@Text.Backups</a></p>
+                }
                 <ErrorBoundary @ref="_boundary">
                     <ChildContent>@Body</ChildContent>
                     <ErrorContent>

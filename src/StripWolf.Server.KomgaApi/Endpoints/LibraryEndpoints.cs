@@ -119,8 +119,10 @@ public static class LibraryEndpoints
         });
 
         admin.MapDelete("/{id}", async (string id, HttpContext context, ILibraryRepository libraries, ThumbnailFiles files, EventHub events, ScanProgressTracker progress,
-            LibraryWatcher watcher, TaskQueue queue) =>
+            LibraryWatcher watcher, TaskQueue queue, StripWolf.Server.Application.Backups.BackupService backups) =>
         {
+            // a backup first (unless a fresh one is there): the library's read progress, edits and lists go with it (docs/backup.md)
+            await backups.BeforeDeletionAsync(context.RequestAborted);
             var removed = await libraries.DeleteAsync(id, context.RequestAborted) ?? throw ServiceException.NotFound();
             watcher.Refresh();
             files.Delete(removed);

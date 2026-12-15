@@ -12,7 +12,7 @@ API (`POST /api/v1/books/list`) accepts only Komga's conditions and answers 400 
 - Every filter is one URL query parameter, so a search can be bookmarked or shared; back and forward work. A link with a search
   shows its results first (the form is folded), an empty search shows the form. All filters must match (`allOf`).
 - Quick searches: "Without ISBN" (`isbn=no`), "No ISBN, barcode not found" (`isbn=no&barcode=NONE`), "Filled in from catalogues"
-  (`isbnLookup=FILLED`), "Without ComicInfo.xml"
+  (`isbnLookup=FILLED`), "With panels" (`panels=REVIEWED`), "Without ComicInfo.xml"
   (`comicInfo=no`), "Low resolution" (`heightMax=1199`), "Unreadable files" (`status=ERROR`).
 - Text fields (words, title, file name, path, author) are applied with "Search" or Enter; choices apply at once.
 - Results: 50 per page, a table (a card per book on phones) with cover, title and series, file name and library, pages, format
@@ -47,6 +47,7 @@ Books only (400 for series, as Komga answers 400 for any of them). `greaterThan`
 | `isbnSource` | `is`, `isNot` | `COMICINFO`, `BARCODE`, `OCR`, `USER` (`isNot` also matches books without an ISBN) |
 | `barcode` | `is`, `isNot` | the back-cover barcode search: `FOUND`, `NONE` (nothing found), `FAILED` (the page could not be read), `NOT_SCANNED` (not run) |
 | `isbnLookup` | `is`, `isNot` | the book's last catalogue lookup by ISBN (`docs/isbn-lookup.md`): `FILLED` (it filled at least one field; added catalogue links alone do not count), `NOTHING_FILLED` (a catalogue knew the ISBN, the details were already there), `NONE` (no catalogue knew it), `FAILED` (no catalogue could be asked), `NOT_LOOKED_UP`. Every book has exactly one; the book page's "From catalogues" line says which field came from which catalogue |
+| `panels` | `is`, `isNot` | the panels of its pages (`docs/panels.md`): `ACBF` (some page has panels from the comic's ACBF frames), `REVIEWED` (some page has reviewed panels), `COMPLETE` (every page has reviewed panels), `DETECTED` (only panels nobody reviewed), `NONE` (no panels) |
 | `comicInfo` | `isTrue`, `isFalse` | the file has a ComicInfo.xml |
 | `manga` | `isTrue`, `isFalse` | ComicInfo `Manga` is `Yes` or `YesAndRightToLeft` |
 | `blackAndWhite` | `isTrue`, `isFalse` | ComicInfo `BlackAndWhite` is `Yes` |

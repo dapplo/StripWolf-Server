@@ -1,5 +1,5 @@
 'use strict';
-const { step, api, waitFor, signIn, shot, shotElement, newPage, allow, timings, admin, reader, base, libraryRoot, kidsRoot, assert } = require('./e2e.js');
+const { step, api, waitFor, signIn, shot, shotElement, newPage, allow, problems, timings, admin, reader, base, libraryRoot, kidsRoot, assert } = require('./e2e.js');
 const qr = require('./qrdecode.js');
 
 const shelfReader = { email: 'shelf@example.com', password: 'Shelf-password-1' };
@@ -320,6 +320,38 @@ step('book-page', async (state) => {
   await waitFor(() => imagesLoaded(page, '.detail .cover img'), 'book cover');
   await assertCoversWhole(page, '.detail .cover img', 'book page', 1);
   await shot(page, 'book');
+});
+
+step('file-locations', async (state) => {
+  // admins see where a series and a book are stored until they switch it off under Account (saved per user in the browser)
+  const page = state.page;
+  const book = state.longBooks[2];
+  await page.goto(`/series/${state.longSeries.id}`);
+  const folder = page.getByTestId('series-folder');
+  await folder.waitFor();
+  assert.equal((await folder.textContent()).trim(), state.longSeries.url);
+  await shot(page, 'series-folder');
+  await page.goto(`/book/${book.id}`);
+  const file = page.getByTestId('book-file');
+  await file.waitFor();
+  assert.ok((await file.textContent()).includes(book.url), await file.textContent());
+  await page.goto('/account');
+  const toggle = page.getByTestId('show-file-locations');
+  await toggle.waitFor();
+  assert.ok(await toggle.isChecked(), 'on by default for an admin');
+  await page.getByTestId('file-locations').scrollIntoViewIfNeeded();
+  await shot(page, 'account-file-locations');
+  await toggle.uncheck();
+  await page.goto(`/book/${book.id}`);
+  await page.getByRole('heading', { name: /Extraordinarily Long Chapter Title/ }).waitFor();
+  await page.getByTestId('format').waitFor();
+  assert.equal(await page.getByTestId('book-file').count(), 0, 'book file hidden once switched off');
+  await page.goto(`/series/${state.longSeries.id}`);
+  await page.getByRole('heading', { name: LONG }).waitFor();
+  await page.locator('dl.meta').waitFor();
+  assert.equal(await page.getByTestId('series-folder').count(), 0, 'series folder hidden once switched off');
+  await page.goto('/account');
+  await page.getByTestId('show-file-locations').check();
 });
 
 step('book-back', async (state) => {
@@ -1383,6 +1415,7 @@ step('restricted-user', async (state) => {
   await kidPage.goto(`/book/${little[0].id}`);
   await kidPage.locator('.btn-row a.btn.primary').first().waitFor();
   assert.equal(await kidPage.getByRole('link', { name: 'Download', exact: true }).count(), 0, 'no download link without FILE_DOWNLOAD');
+  assert.equal(await kidPage.getByTestId('book-file').count(), 0, 'file locations are off by default for a non-admin');
   await kidPage.goto(`/book/${little[0].id}/read?page=1`);
   await kidPage.locator('.viewport .page-img').first().waitFor();
   await waitFor(() => imagesLoaded(kidPage, '.viewport .page-img'), 'kid reader page');
@@ -2463,6 +2496,106 @@ step('check-again', async (state) => {
   const books = (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${library}&unpaged=true`)).json.content;
   assert.equal(books.length, 1);
   assert.equal(books[0].media.status, 'READY', JSON.stringify(books[0].media));
+});
+
+const panelsRoot = path.join(path.dirname(path.resolve(libraryRoot)), 'panels');
+
+step('reader-panels', async (state) => {
+  const page = state.page;
+  // a comic with an ACBF document: its frames are the panels of pages 1 (two) and 3 (one), page 2 has none
+  const created = await api(page, 'POST', '/api/stripwolf/v1/admin/libraries', { name: 'Panels', root: panelsRoot, convertToCbz: false });
+  assert.equal(created.status, 200);
+  const library = created.json.id;
+  const book = await waitFor(async () => {
+    const list = (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${library}&unpaged=true`)).json?.content ?? [];
+    return list.length === 1 && list[0].media.status === 'READY' && list[0];
+  }, 'the panels library scan', 30000);
+  const panels = (await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}/panels`)).json;
+  assert.deepEqual(panels.pages.map((p) => [p.number, p.source, p.panels.length]), [[1, 'ACBF', 2], [3, 'ACBF', 1]]);
+  const found = (await api(page, 'POST', '/api/stripwolf/v1/books/list?unpaged=true', { condition: { panels: { operator: 'is', value: 'REVIEWED' } } })).json;
+  assert.deepEqual(found.content.map((b) => b.id), [book.id]);
+
+  const panelState = () => page.evaluate(() => ({
+    on: document.querySelector('.reader[data-panel]') !== null,
+    masks: document.querySelectorAll('.panel-mask').length,
+    label: document.querySelector('.page-no')?.textContent?.replace(/\s+/g, ' ').trim(),
+  }));
+  await page.goto(`/book/${book.id}/read`);
+  await waitFor(async () => (await readerState(page)).label?.startsWith('1 / 3'), 'reader on page 1');
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'page 1 image');
+  await page.getByTestId('panel-view').waitFor();
+  assert.equal((await panelState()).on, false, 'panel by panel is off until chosen');
+  await page.keyboard.press('p');
+  await waitFor(async () => { const s = await panelState(); return s.on && s.masks === 1 && s.label === '1 / 3 · 1/2'; }, 'the first panel');
+  await waitFor(async () => (await zoomState(page)).s > 1.5, 'zoomed onto the first panel');
+  await page.waitForTimeout(400);
+  await shot(page, 'reader-panels');
+  // the next panel, then the next page without panels (whole, not zoomed), then the panel of page 3
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => (await panelState()).label === '1 / 3 · 2/2', 'the second panel');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => { const s = await panelState(); return s.label === '2 / 3' && s.masks === 0; }, 'page 2 whole');
+  await waitFor(async () => (await zoomState(page)).s === 1, 'page 2 not zoomed');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => { const s = await panelState(); return s.label === '3 / 3 · 1/1' && s.masks === 1; }, 'the panel of page 3');
+  // back: page 2, then the last panel of page 1; a click in the left third goes back too
+  await page.keyboard.press('ArrowLeft');
+  await waitFor(async () => (await panelState()).label === '2 / 3', 'back to page 2');
+  await page.keyboard.press('ArrowLeft');
+  await waitFor(async () => (await panelState()).label === '1 / 3 · 2/2', 'back to the last panel of page 1');
+  const box = await page.locator('.viewport').boundingBox();
+  await page.mouse.click(box.x + box.width * 0.1, box.y + box.height / 2);
+  await waitFor(async () => (await panelState()).label === '1 / 3 · 1/2', 'a click in the left third');
+  // off again: the whole page
+  await page.getByTestId('panel-view').click();
+  await waitFor(async () => { const s = await panelState(); return !s.on && s.masks === 0 && s.label === '1 / 3'; }, 'panel by panel off');
+  await waitFor(async () => !(await zoomState(page)).zoomed, 'the whole page again');
+});
+
+step('backups', async (state) => {
+  const page = state.page;
+  // a backup by hand: it appears with what it holds
+  await page.goto('/admin/backups');
+  await page.getByTestId('backup-summary').waitFor();
+  await page.getByTestId('backup-now').click();
+  const row = page.getByTestId('backup-row').filter({ has: page.getByTestId('backup-reason').getByText('made by hand') }).first();
+  await row.waitFor({ timeout: 60000 });
+  await row.getByTestId('backup-counts').waitFor();
+  assert.match(await row.getByTestId('backup-counts').innerText(), /books in .* series/);
+  await page.getByTestId('backup-same-disk').waitFor();
+  await shot(page, 'backups');
+  const phone = await newPage(state.browser, 'phone backups', { width: 390, height: 844 });
+  await signIn(phone, admin);
+  await phone.goto('/admin/backups');
+  await phone.getByTestId('backup-row').first().waitFor();
+  await shot(phone, 'backups');
+  await phone.context().close();
+
+  // a collection made after the backup is gone once the backup is restored; the server restarts in its process
+  const name = (await api(page, 'GET', '/api/stripwolf/v1/admin/backups')).json.backups.find((b) => b.reason === 'manual').name;
+  const series = (await api(page, 'GET', '/api/stripwolf/v1/series?unpaged=true')).json.content[0].id;
+  assert.equal((await api(page, 'POST', '/api/stripwolf/v1/collections', { name: 'E2E after the backup', ordered: false, seriesIds: [series] })).status, 200);
+  const before = problems.length;
+  // while the server restarts: the page asks whether the recovery page answers (404 signed in, 401 signed out from the normal server: it is back)
+  const undos = [allow(404, /^\/api\/stripwolf\/v1\/recovery\/status$/), allow(401, /^\/api\/stripwolf\/v1\/recovery\/status$/)];
+  await page.locator(`tr[data-name="${name}"]`).getByTestId('backup-restore').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Restore' }).click();
+  await page.getByTestId('backup-restarting').waitFor();
+  await shot(page, 'backups-restoring');
+  await page.getByTestId('backup-restored').waitFor({ timeout: 120000 });
+  undos.forEach((undo) => undo());
+  // the server was away for a moment: the event stream and the polls of the page could not connect then (expected)
+  for (let i = problems.length - 1; i >= before; i--) {
+    if (/request failed: .*net::ERR_(CONNECTION_REFUSED|EMPTY_RESPONSE|CONNECTION_RESET|INCOMPLETE_CHUNKED_ENCODING|CONNECTION_CLOSED)/.test(problems[i])) {
+      problems.splice(i, 1);
+    }
+  }
+  await shot(page, 'backups-restored');
+  const collections = (await api(page, 'GET', '/api/stripwolf/v1/collections?unpaged=true')).json.content.map((c) => c.name);
+  assert.ok(!collections.includes('E2E after the backup'), collections.join(', '));
+  const overview = (await api(page, 'GET', '/api/stripwolf/v1/admin/backups')).json;
+  assert.equal(overview.lastRestore.backupName, name);
+  assert.ok(overview.backups.some((b) => b.reason === 'before-restore'));
 });
 
 step('sign-out', async (state) => {

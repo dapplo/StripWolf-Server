@@ -1,3 +1,5 @@
+using StripWolf.Server.Contracts.StripWolf;
+
 namespace StripWolf.Server.Client.Logic;
 
 public enum ReaderMode
@@ -40,6 +42,11 @@ public sealed record ReaderSettings
     public bool CoverAlone { get; init; } = true;
     /// <summary>Skip pages ComicInfo types as Advertisement (pages typed Deleted are always skipped)</summary>
     public bool SkipAds { get; init; }
+    /// <summary>
+    /// Panel by panel (docs/panels.md): books with panels show one panel at a time, single pages only; books without panels are
+    /// read as before
+    /// </summary>
+    public bool PanelView { get; init; }
 
     /// <summary>Defaults applied to a series without own settings: the direction comes from <c>metadata.readingDirection</c></summary>
     public static ReaderSettings ForSeries(ReaderSettings defaults, string? komgaReadingDirection) => komgaReadingDirection switch
@@ -256,6 +263,7 @@ public enum ReaderAction
     GoTo,
     Help,
     Bookmarks,
+    TogglePanels,
 }
 
 /// <summary>Maps input to actions, depending on the reading direction</summary>
@@ -307,9 +315,38 @@ public static class ReaderInput
         "w" or "W" => ReaderAction.CycleFit,
         "g" or "G" => ReaderAction.GoTo,
         "b" or "B" => ReaderAction.Bookmarks,
+        "p" or "P" => ReaderAction.TogglePanels,
         "?" or "h" or "H" => ReaderAction.Help,
         _ => ReaderAction.None,
     };
+}
+
+/// <summary>
+/// Panel by panel (docs/panels.md): which pages the reader frames panel by panel. Only reviewed panels count (the comic's own ACBF
+/// frames, or panels a person checked); unreviewed detections are left out, those pages are shown whole.
+/// </summary>
+public static class ReaderPanels
+{
+    /// <summary>The panels per page number, of the pages with reviewed panels</summary>
+    public static Dictionary<int, IReadOnlyList<PanelDto>> Usable(BookPanelsDto? panels)
+    {
+        var result = new Dictionary<int, IReadOnlyList<PanelDto>>();
+        foreach (var page in panels?.Pages ?? [])
+        {
+            var list = page.Panels.Where(panel => panel.Width > 0 && panel.Height > 0).ToList();
+            if (page.Reviewed && list.Count > 0)
+            {
+                result[page.Number] = list;
+            }
+        }
+        return result;
+    }
+
+    /// <summary>The panel to show after <paramref name="index"/> on a page with <paramref name="count"/> panels; null: the next page</summary>
+    public static int? Next(int index, int count) => index + 1 < count ? index + 1 : null;
+
+    /// <summary>The panel to show before <paramref name="index"/>; null: the previous page</summary>
+    public static int? Previous(int index, int count) => index > 0 && count > 0 ? Math.Min(index, count) - 1 : null;
 }
 
 /// <summary>Page image URLs</summary>
