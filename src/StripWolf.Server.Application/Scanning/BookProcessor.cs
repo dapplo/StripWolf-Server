@@ -31,23 +31,31 @@ public sealed class BookProcessor(
     /// </summary>
     public const long ReadThroughMaxBytes = 512L * 1024 * 1024;
 
-    /// <summary>The scan's whole-file reads in flight at once (<see cref="StripWolfOptions.ScanDiskReads"/>); null: no limit</summary>
-    private readonly SemaphoreSlim? _diskReads = options.ScanDiskReads > 0 ? new SemaphoreSlim(Math.Min(options.ScanDiskReads, 16)) : null;
+    /// <summary>
+    /// The limit on a scan's whole-file reads in flight at once: the library's <see cref="Library.ScanDiskReads"/>, else the
+    /// server's <see cref="StripWolfOptions.ScanDiskReads"/>; null: no limit. One per scan, shared by its workers.
+    /// </summary>
+    public SemaphoreSlim? CreateDiskReadLimit(Library library)
+    {
+        var reads = library.ScanDiskReads > 0 ? library.ScanDiskReads : options.ScanDiskReads;
+        return reads > 0 ? new SemaphoreSlim(Math.Min(reads, 16)) : null;
+    }
 
     /// <summary>
     /// Analyzes a book and stores everything derived from it. With <paramref name="hash"/> the file is hashed first: one
     /// sequential read in large pieces that leaves the file in the page cache for the analysis and the cover, instead of a second
     /// pass over the library later. With <paramref name="readThrough"/> and no hash the file is read the same way without hashing
     /// (up to <see cref="ReadThroughMaxBytes"/>): on a NAS disk one sequential read costs less than a small read for every page.
+    /// That read waits for a place in <paramref name="diskReads"/> (<see cref="CreateDiskReadLimit"/>).
     /// The series aggregates are not refreshed; the caller does that once per series.
     /// </summary>
     public async Task<BookProcessResult> ProcessAsync(BookFileInfo book, Library library, CancellationToken cancellationToken, bool hash = false,
-        bool readThrough = false)
+        bool readThrough = false, SemaphoreSlim? diskReads = null)
     {
         var path = LibraryRoots.ResolveBookPath(book.Url, library);
         try
         {
-            return await ProcessAsync(book, library, path, hash, readThrough, cancellationToken);
+            return await ProcessAsync(book, library, path, hash, readThrough, diskReads, cancellationToken);
         }
         finally
         {
@@ -61,7 +69,7 @@ public sealed class BookProcessor(
     }
 
     private async Task<BookProcessResult> ProcessAsync(BookFileInfo book, Library library, string? path, bool hash, bool readThrough,
-        CancellationToken cancellationToken)
+        SemaphoreSlim? diskReads, CancellationToken cancellationToken)
     {
         BookAnalysis analysis;
         if (path is null)
@@ -81,9 +89,9 @@ public sealed class BookProcessor(
                 if (hash || (readThrough && book.FileSize <= ReadThroughMaxBytes))
                 {
                     // the disk streams this file alone or with few others (ScanDiskReads); the other workers analyze books already read
-                    if (_diskReads is not null)
+                    if (diskReads is not null)
                     {
-                        await _diskReads.WaitAsync(limit.Token);
+                        await diskReads.WaitAsync(limit.Token);
                     }
                     try
                     {
@@ -98,7 +106,7 @@ public sealed class BookProcessor(
                     }
                     finally
                     {
-                        _diskReads?.Release();
+                        diskReads?.Release();
                     }
                 }
                 var analysisOptions = new BookAnalysisOptions { AnalyzeDimensions = library.AnalyzeDimensions, Pdf = pdf };
@@ -160,6 +168,13 @@ public sealed class BookProcessor(
             {
                 seriesPatch = ComicInfoMapping.ToSeriesPatch(fromEpub, appendVolume: false);
             }
+        }
+        else if (analysis.Pdf is { } pdfInfo && PdfMetadataFallback.From(pdfInfo.Metadata, book.Name) is { } fromPdf)
+        {
+            // a PDF's own title, author, subject and keywords fill only what is still empty (docs/architecture.md, "PDF metadata");
+            // the title replaces the one made from a file name without a title of its own, as for catalogue lookups
+            var parsed = BookNameParser.Parse(book.Name, NamingRules.For(library.NamingLanguages));
+            await scans.ApplyPdfMetadataAsync(book.Id, fromPdf, parsed.Title is null ? parsed.CleanName : null, cancellationToken, refreshSeries: false);
         }
         if (analysis.ComicInfo is null || !library.ImportComicInfoBook)
         {

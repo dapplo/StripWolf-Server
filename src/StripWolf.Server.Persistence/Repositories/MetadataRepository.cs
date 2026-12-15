@@ -121,6 +121,13 @@ public sealed class MetadataRepository(Database database) : IMetadataRepository
             {
                 MetadataWrites.ReplaceBookLinks(session, bookId, (patch.Links.Value ?? []).Select(l => new WebLink(l.Label!, l.Url!)));
             }
+            // an edited field is the user's, even when it equals what a PDF filled
+            var edited = new List<PdfMetadataSql.Field>();
+            if (patch.Title is not null) edited.Add(PdfMetadataSql.Field.Title);
+            if (patch.Summary.IsSet) edited.Add(PdfMetadataSql.Field.Summary);
+            if (patch.Authors.IsSet) edited.Add(PdfMetadataSql.Field.Authors);
+            if (patch.Tags.IsSet) edited.Add(PdfMetadataSql.Field.Tags);
+            PdfMetadataSql.Forget(session, bookId, edited);
             var touch = session.Command("UPDATE book SET last_modified_date = $now WHERE id = $b");
             touch.P("$now", session.Now()).P("$b", bookId);
             touch.ExecuteNonQuery();

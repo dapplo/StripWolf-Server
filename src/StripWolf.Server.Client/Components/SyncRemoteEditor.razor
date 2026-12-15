@@ -27,32 +27,58 @@
                     </p>
                 }
             </div>
-            @if (_libraries.Count > 0)
-            {
-                <fieldset>
-                    <legend>@Text.SyncWhat</legend>
-                    <span class="hint">@Text.SyncLibrariesHint</span>
-                    @foreach (var library in _libraries)
-                    {
-                        var id = library.Id;
-                        <label class="check"><input type="checkbox" checked="@(!_excluded.Contains(id))" @onchange="() => Toggle(id)" /> @library.Name</label>
-                    }
-                </fieldset>
-            }
-            <div class="field">
-                <label for="sync-library">@Text.SyncTargetLibrary</label>
+            <fieldset data-testid="sync-mapping">
+                <legend>@Text.SyncMapping</legend>
                 @if (Targets.Count == 0)
                 {
                     <p class="form-error">@Text.SyncNoTargetLibrary</p>
                 }
+                else if (_libraries.Count == 0)
+                {
+                    <span class="hint">@Text.SyncMappingTestFirst</span>
+                }
                 else
                 {
-                    <select id="sync-library" @bind="_libraryId" data-testid="sync-library">
-                        @foreach (var library in Targets) { <option value="@library.Id">@library.Name</option> }
-                    </select>
+                    <span class="hint">@Text.SyncMappingHint</span>
+                    <div class="sync-mapping">
+                        @foreach (var library in _libraries)
+                        {
+                            var id = library.Id;
+                            <label for="@($"sync-map-{id}")">@library.Name @if (library.IsNew && !_seen.Contains(id)) { <span class="chip">@Text.SyncNewLibrary</span> }</label>
+                            <select id="@($"sync-map-{id}")" value="@(_mapping.GetValueOrDefault(id) ?? "")" @onchange="e => Map(id, e.Value as string)" data-testid="sync-map">
+                                <option value="">@Text.SyncDontSync</option>
+                                @foreach (var target in Targets)
+                                {
+                                    <option value="@target.Id">@target.Name@(target.Id == library.SuggestedLibraryId ? $" ({Text.SyncSuggested})" : "")</option>
+                                }
+                            </select>
+                        }
+                    </div>
                 }
-                <span class="hint">@Text.SyncTargetLibraryHint</span>
-            </div>
+                @if (Targets.Count > 0)
+                {
+                    <div class="field">
+                        <label for="sync-library">@Text.SyncNewLibraries</label>
+                        <select id="sync-library" @bind="_libraryId" data-testid="sync-library">
+                            <option value="">@Text.SyncNewLibrariesSkip</option>
+                            @foreach (var library in Targets) { <option value="@library.Id">@Text.SyncNewLibrariesInto(library.Name)</option> }
+                        </select>
+                        <span class="hint">@Text.SyncNewLibrariesHint</span>
+                    </div>
+                }
+            </fieldset>
+            <fieldset>
+                <legend>@Text.SyncPlacementOptions</legend>
+                <label class="check"><input type="checkbox" @bind="_keepInTarget" data-testid="sync-keep" /> @Text.SyncKeepInTarget</label>
+                <span class="hint">@Text.SyncKeepInTargetHint</span>
+                <label class="check"><input type="checkbox" @bind="_reviewAll" data-testid="sync-review-all" /> @Text.SyncReviewAll</label>
+                <span class="hint">@Text.SyncReviewAllHint</span>
+            </fieldset>
+            <fieldset>
+                <legend>@Text.SyncLabels</legend>
+                <div class="field"><label for="sync-skip-labels">@Text.SyncSkipLabels</label><input id="sync-skip-labels" @bind="_skipLabels" data-testid="sync-skip-labels" /><span class="hint">@Text.SyncSkipLabelsHint</span></div>
+                <div class="field"><label for="sync-tag-label">@Text.SyncTagLabel</label><input id="sync-tag-label" maxlength="100" @bind="_tagLabel" data-testid="sync-tag-label" /><span class="hint">@Text.SyncTagLabelHint</span></div>
+            </fieldset>
             <div class="field">
                 <label for="sync-schedule">@Text.SyncSchedule</label>
                 <select id="sync-schedule" @bind="_schedule" data-testid="sync-schedule">
@@ -63,7 +89,7 @@
     </ChildContent>
     <Footer>
         <button type="button" class="btn" @onclick="OnClose">@Text.Cancel</button>
-        <button type="submit" form="sync-remote-form" class="btn primary" disabled="@(_busy || Targets.Count == 0)" data-testid="sync-save">@(Remote is null ? Text.Create : Text.Save)</button>
+        <button type="submit" form="sync-remote-form" class="btn primary" disabled="@_busy" data-testid="sync-save">@(Remote is null ? Text.Create : Text.Save)</button>
     </Footer>
 </Modal>
 
@@ -72,9 +98,13 @@
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback OnSaved { get; set; }
 
-    private string _kind = RemoteKinds.StripWolf, _name = "", _url = "", _key = "", _libraryId = "";
+    private string _kind = RemoteKinds.StripWolf, _name = "", _url = "", _key = "", _libraryId = "", _skipLabels = "", _tagLabel = "";
     private int _schedule = 24;
-    private HashSet<string> _excluded = [];
+    private bool _keepInTarget, _reviewAll;
+    /// <summary>Remote library id to local library id (null: don't sync)</summary>
+    private readonly Dictionary<string, string?> _mapping = new(StringComparer.Ordinal);
+    /// <summary>Remote libraries an admin mapped before (not new)</summary>
+    private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
     private List<RemoteLibraryDto> _libraries = [];
     private SyncRemoteTestResultDto? _test;
     private bool _busy, _testing;
@@ -85,7 +115,6 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _libraryId = Targets.FirstOrDefault()?.Id ?? "";
         if (Remote is not { } remote)
         {
             return;
@@ -93,12 +122,20 @@
         _kind = remote.Kind;
         _name = remote.Name;
         _url = remote.Url;
-        _libraryId = remote.LibraryId;
+        _libraryId = remote.LibraryId ?? "";
         _schedule = remote.ScheduleHours;
-        _excluded = [.. remote.ExcludedLibraryIds];
+        _keepInTarget = remote.KeepInTarget;
+        _reviewAll = remote.ReviewAll;
+        _skipLabels = string.Join(", ", remote.SkipLabels ?? []);
+        _tagLabel = remote.TagLabel ?? "";
+        foreach (var map in (remote.Libraries ?? []).Where(map => !map.IsNew))
+        {
+            _mapping[map.RemoteLibraryId] = map.LocalLibraryId;
+            _seen.Add(map.RemoteLibraryId);
+        }
         try
         {
-            _libraries = await Api.SyncRemoteLibrariesAsync(remote.Id, Token);
+            SetLibraries(await Api.SyncRemoteLibrariesAsync(remote.Id, Token));
         }
         catch (Exception e) when (e is ApiException or HttpRequestException)
         {
@@ -106,18 +143,22 @@
         }
     }
 
+    /// <summary>Shows the server's libraries; one without a choice yet gets its stored place, else the suggestion</summary>
+    private void SetLibraries(IEnumerable<RemoteLibraryDto> libraries)
+    {
+        _libraries = [.. libraries];
+        foreach (var library in _libraries.Where(library => !_mapping.ContainsKey(library.Id)))
+        {
+            _mapping[library.Id] = library.IsNew ? library.SuggestedLibraryId : library.LocalLibraryId;
+        }
+    }
+
+    private void Map(string remoteLibraryId, string? localLibraryId) => _mapping[remoteLibraryId] = string.IsNullOrEmpty(localLibraryId) ? null : localLibraryId;
+
     private void SetKind(string kind)
     {
         _kind = kind;
         _test = null;
-    }
-
-    private void Toggle(string id)
-    {
-        if (!_excluded.Remove(id))
-        {
-            _excluded.Add(id);
-        }
     }
 
     private async Task TestAsync()
@@ -129,7 +170,7 @@
             _test = await Api.TestSyncRemoteAsync(new SyncRemoteTestDto(_kind, _url.Trim(), string.IsNullOrWhiteSpace(_key) ? null : _key.Trim(), Remote?.Id), Token);
             if (_test.Ok)
             {
-                _libraries = [.. _test.Libraries];
+                SetLibraries(_test.Libraries);
             }
         });
         _testing = false;
@@ -139,8 +180,18 @@
     {
         _error = null;
         _busy = true;
-        var body = new SyncRemoteRequestDto(_name.Trim(), _kind, _url.Trim(), string.IsNullOrWhiteSpace(_key) ? null : _key.Trim(), _libraryId, _schedule,
-            _excluded.Where(id => _libraries.Count == 0 || _libraries.Any(l => l.Id == id)).ToList());
+        // without the server's list (it could not be read) the stored mapping stays; libraries it no longer offers keep their place
+        List<SyncLibraryMapDto>? maps = null;
+        if (_libraries.Count > 0 || Remote is null)
+        {
+            maps = _libraries.Select(library => new SyncLibraryMapDto(library.Id, library.Name, _mapping.GetValueOrDefault(library.Id)))
+                .Concat((Remote?.Libraries ?? []).Where(map => !map.IsNew && _libraries.All(library => library.Id != map.RemoteLibraryId)))
+                .ToList();
+        }
+        var labels = _skipLabels.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        var body = new SyncRemoteRequestDto(_name.Trim(), _kind, _url.Trim(), string.IsNullOrWhiteSpace(_key) ? null : _key.Trim(),
+            string.IsNullOrEmpty(_libraryId) ? null : _libraryId, _schedule, null, maps, _keepInTarget, _reviewAll, labels,
+            string.IsNullOrWhiteSpace(_tagLabel) ? null : _tagLabel.Trim());
         var ok = Remote is null
             ? await TryAsync(() => Api.CreateSyncRemoteAsync(body), Text.SyncSaved)
             : await TryAsync(() => Api.UpdateSyncRemoteAsync(Remote.Id, body), Text.SyncSaved);

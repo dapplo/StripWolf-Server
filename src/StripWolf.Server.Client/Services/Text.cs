@@ -624,6 +624,10 @@ public static class Text
     public const string WatchSettleSeconds = "Settle time (seconds)";
     public const string WatchSettleSecondsHint = "How long nothing may change in a folder before its changes are imported (2 to 3600).";
     public const string WatchSettleSecondsRange = "The settle time must be 2 to 3600 seconds.";
+    public const string ScanDiskReads = "Books read from disk at once";
+    public const string ScanDiskReadsHint = "How many books a scan reads from the disk at the same time (0 to 16). 0 uses the server setting, "
+        + "which reads as many as the scan analyzes. Spinning disks can be faster with fewer: try 2 or 1 for a two-disk mirror, and compare the MB/s while a scan runs.";
+    public const string ScanDiskReadsRange = "Books read from disk at once must be 0 to 16.";
     public const string ScanForceModifiedTime = "Series time from its newest file";
     public const string SeriesCover = "Series cover";
     public const string HashFiles = "Hash files";
@@ -1287,7 +1291,7 @@ public static class Text
     // syncing from other servers (Pages/Admin/Sync*.razor)
     public const string Sync = "Sync";
     public const string SyncTitle = "Sync from other servers";
-    public const string SyncIntro = "Copy the comics another Komga or StripWolf Server has and this one lacks. Everything is synced by default, new series too; exclude only what you don't want. Books this server already has (the same file, the same ISBN, or copied before) are never copied again.";
+    public const string SyncIntro = "Copy the comics another Komga or StripWolf Server has and this one lacks. Map each of its libraries to one of yours (Dutch to Dutch, English to English); every series is synced by default, new ones too, so exclude only what you don't want. Books this server already has in any library (the same file, the same ISBN, or copied before) are never copied again.";
     public const string SyncAddServer = "Add server";
     public const string SyncNoRemotes = "No server added yet.";
     public const string SyncRemoteName = "Name";
@@ -1303,8 +1307,57 @@ public static class Text
     public const string SyncApiKey = "API key";
     public const string SyncApiKeyHint = "An API key of a user on that server (created on its Account page).";
     public static string SyncApiKeyKeep(string hint) => hint.Length > 0 ? $"Leave empty to keep the stored key (…{hint})." : "Leave empty to keep the stored key.";
-    public const string SyncTargetLibrary = "Copy into library";
-    public const string SyncTargetLibraryHint = "Copied comics go into this library's write folder; a series with the same folder name joins the existing series.";
+    public const string SyncTargetLibrary = "Copy into";
+    public const string SyncTargetLibraryHint = "Copied comics go into the write folder of the library each remote library is mapped to.";
+    public const string SyncMapping = "Where each library goes";
+    public const string SyncMappingHint = "Choose one of your libraries for each library on that server (suggested by name or language), or \"Don't sync\".";
+    public const string SyncMappingTestFirst = "Test the connection to see the server's libraries.";
+    public const string SyncDontSync = "Don't sync";
+    public const string SyncNewLibraries = "Libraries the server adds later";
+    public const string SyncNewLibrariesSkip = "Don't sync until I map them";
+    public static string SyncNewLibrariesInto(string library) => $"Copy into {library}";
+    public const string SyncNewLibrariesHint = "A run lists new libraries on its report; map them here when you want them.";
+    public const string SyncNewLibrary = "new";
+    public const string SyncSuggested = "suggested";
+    public const string SyncPlacementOptions = "Series";
+    public const string SyncKeepInTarget = "Keep everything in the mapped library";
+    public const string SyncKeepInTargetHint = "Copied books never join a series in your other libraries and no series waits for a decision because of one: for a separate library like \"From Tom\". Books you have in any library are still never copied.";
+    public const string SyncReviewAll = "Ask me about every new series";
+    public const string SyncReviewAllHint = "Otherwise only unclear series wait for you: a series you have in another library, or several series of that name.";
+    public const string SyncLabels = "Labels";
+    public const string SyncSkipLabels = "Skip their series with these labels";
+    public const string SyncSkipLabelsHint = "Comma separated. Series with one of these labels on that server are not synced (for example its kids shelf).";
+    public const string SyncTagLabel = "Label new series with";
+    public const string SyncTagLabelHint = "Series a sync creates here get this label, so a shelf can show or hide them. Empty: none.";
+    public static string SyncMappedTo(SyncRemoteDto remote, Func<string, string> libraryName)
+    {
+        var mapped = (remote.Libraries ?? []).Where(map => map.LocalLibraryId is not null).Select(map => libraryName(map.LocalLibraryId!)).Distinct().ToList();
+        return mapped.Count == 0 ? (remote.LibraryId is { } fallback ? libraryName(fallback) : "nothing mapped") : string.Join(", ", mapped);
+    }
+    public static string SyncWaiting(int series) => series == 1 ? "1 series needs a decision" : $"{series.ToString(CultureInfo.InvariantCulture)} series need a decision";
+    public static string SyncNewOnRemote(IReadOnlyList<string> names) => names.Count == 1 ? $"New library on the server, not synced until mapped: {names[0]}" : $"New libraries on the server, not synced until mapped: {string.Join(", ", names)}";
+    public const string SyncReviewTitle = "Needs a decision";
+    public const string SyncReviewHint = "These series could join a series you already have elsewhere, or several fit. Their books wait until you decide; your choice is remembered. Everything else syncs by itself.";
+    public const string SyncReviewEmpty = "Nothing waits for a decision.";
+    public static string SyncReviewReason(string reason) => reason switch
+    {
+        SyncReviewReasons.OtherLibrary => "You have a series of that name in another library",
+        SyncReviewReasons.Several => "Several of your series have that name",
+        _ => "New series",
+    };
+    public const string SyncApprove = "Approve";
+    public const string SyncApproveAll = "Approve all suggestions";
+    public const string SyncIgnore = "Ignore";
+    public static string SyncJoin(string title, string library) => $"Add to {title} ({library})";
+    public static string SyncNewSeriesIn(string library) => $"New series in {library}";
+    public const string SyncDecided = "Saved. The next sync copies these books.";
+    public const string SyncPlacements = "Remembered places";
+    public const string SyncPlacementsHint = "Where the books of a series go, chosen by you or remembered from the first copy. Forget one to place the series again on the next sync.";
+    public const string SyncPlacementsEmpty = "Nothing remembered yet.";
+    public const string SyncForget = "Forget";
+    public const string SyncChosen = "your choice";
+    public const string SyncAutomatic = "first copy";
+    public const string SyncWaitingCount = "Waiting";
     public const string SyncNoTargetLibrary = "No library can take copies yet: give a library a write folder on Manage libraries first.";
     public const string SyncSchedule = "Sync automatically";
     public static string SyncScheduleName(int hours) => hours switch
@@ -1350,9 +1403,11 @@ public static class Text
         _ => state,
     };
     public static string SyncRunSummary(SyncRunDto run) => run.DryRun
-        ? $"{Count(run.BooksMissing, "book")} ({Bytes(run.BytesMissing)}) to copy, {Count(run.BooksPresent, "book")} already here, {Count(run.BooksExcluded, "book")} excluded"
+        ? $"{Count(run.BooksMissing - run.BooksWaiting, "book")} to copy, {Count(run.BooksPresent, "book")} already here, {Count(run.BooksExcluded, "book")} excluded"
+          + (run.BooksWaiting > 0 ? $", {Count(run.BooksWaiting, "book")} waiting for a decision" : "")
         : $"{Count(run.BooksCopied, "book")} copied ({Bytes(run.BytesCopied)})" + (run.BooksFailed > 0 ? $", {run.BooksFailed.ToString(CultureInfo.InvariantCulture)} failed" : "")
-          + $", {Count(run.BooksPresent, "book")} already here" + (run.BooksExcluded > 0 ? $", {Count(run.BooksExcluded, "book")} excluded" : "");
+          + $", {Count(run.BooksPresent, "book")} already here" + (run.BooksExcluded > 0 ? $", {Count(run.BooksExcluded, "book")} excluded" : "")
+          + (run.BooksWaiting > 0 ? $", {Count(run.BooksWaiting, "book")} waiting for a decision" : "");
     public static string SyncRunProgress(SyncRunDto run) => run.State == SyncRunStates.Queued
         ? "Waiting for another sync to end"
         : run.BooksMissing == 0 && run.Current is null
@@ -1377,8 +1432,6 @@ public static class Text
     public const string SyncShared = "Libraries other servers may copy from";
     public const string SyncSharedHint = "Another StripWolf Server copies with the API key of a user who has the role \"Sync to other servers\", and only from these libraries, as far as that user can see them. None by default.";
     public const string SyncSettingsSaved = "Sync settings saved.";
-    public const string SyncWhat = "What to sync";
-    public const string SyncLibrariesHint = "Unchecked libraries are skipped. Libraries the server adds later are synced too.";
     public const string SyncSeriesExclusions = "Excluded series";
     public const string SyncSeriesExclusionsHint = "Find series you don't want and exclude them; the choice is remembered for every future sync.";
     public const string SyncNoExclusions = "Nothing is excluded: every series is synced.";

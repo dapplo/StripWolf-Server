@@ -35,6 +35,8 @@ internal static class M0001Initial
             -- 1: books without an ISBN after the barcode search get the one on their imprint page, read by OCR (docs/ocr.md); off by
             -- default: it costs processor time and memory
             import_ocr_isbn INTEGER NOT NULL DEFAULT 0,
+            -- books a scan reads from disk at the same time (the whole-file read per book); 0: the server setting ScanDiskReads
+            scan_disk_reads INTEGER NOT NULL DEFAULT 0,
             scan_force_modified_time INTEGER NOT NULL DEFAULT 0,
             scan_interval TEXT NOT NULL DEFAULT 'EVERY_6H',
             scan_on_startup INTEGER NOT NULL DEFAULT 0,
@@ -601,7 +603,7 @@ internal static class M0001Initial
 
         """ + ConversionHistorySql + PendingTaskSql + """
 
-        """ + DuplicateChoiceSql + BookOcrSql + RemoteSyncSql + ShelfSql + ImportSql + """
+        """ + DuplicateChoiceSql + BookOcrSql + RemoteSyncSql + ShelfSql + BookPdfMetadataSql + ImportSql + """
 
         -- monotonic log of changes for the StripWolf sync endpoint (user_id null: visible to everyone with access);
         -- hard deletions of series and books record their library_id, so /sync lists a deleted id only to users who could see it
@@ -674,12 +676,75 @@ internal static class M0001Initial
         {
             session.Exec("ALTER TABLE library ADD COLUMN import_ocr_isbn INTEGER NOT NULL DEFAULT 0;");
         }
+        if (!HasColumn(session, "library", "scan_disk_reads"))
+        {
+            session.Exec("ALTER TABLE library ADD COLUMN scan_disk_reads INTEGER NOT NULL DEFAULT 0;");
+        }
+        PatchSyncRemote(session);
+        if (!HasColumn(session, "sync_run", "books_waiting"))
+        {
+            session.Exec("""
+                ALTER TABLE sync_run ADD COLUMN books_waiting INTEGER NOT NULL DEFAULT 0;
+                ALTER TABLE sync_run ADD COLUMN series_waiting INTEGER NOT NULL DEFAULT 0;
+                ALTER TABLE sync_run ADD COLUMN new_libraries TEXT NOT NULL DEFAULT '[]';
+                """);
+        }
         if (HasColumn(session, "book", "converted_from_book_id"))
         {
             session.Exec("""
                 UPDATE book SET supersedes_book_id = NULL WHERE converted_from_book_id IS NOT NULL AND supersedes_book_id = converted_from_book_id;
                 UPDATE book SET converted_from_book_id = NULL, converted_source_stamp = NULL WHERE converted_from_book_id IS NOT NULL;
                 """);
+        }
+    }
+
+    /// <summary>
+    /// The first pre-release of the remote sync had one target library per remote (<c>library_id NOT NULL</c>, deleting the library
+    /// deleted the remote) and a list of excluded remote libraries. The table is rebuilt with the library mapping's columns: the old
+    /// target becomes the library for unmapped remote libraries, and every excluded one a "not synced" mapping row. Foreign keys are
+    /// off while the table is swapped, so the rows that point to the remotes (exclusions, copied books) stay.
+    /// </summary>
+    private static void PatchSyncRemote(DbSession session)
+    {
+        if (!HasColumn(session, "sync_remote", "excluded_library_ids"))
+        {
+            return;
+        }
+        session.Exec("PRAGMA foreign_keys=OFF;");
+        try
+        {
+            session.InTransaction(s =>
+            {
+                s.Exec("""
+                    CREATE TABLE sync_remote_new (
+                        id TEXT PRIMARY KEY NOT NULL,
+                        name TEXT NOT NULL,
+                        kind TEXT NOT NULL,
+                        url TEXT NOT NULL,
+                        api_key_sealed BLOB NOT NULL,
+                        key_hint TEXT NOT NULL,
+                        library_id TEXT NULL REFERENCES library (id) ON DELETE SET NULL,
+                        schedule_hours INTEGER NOT NULL DEFAULT 0,
+                        keep_in_target INTEGER NOT NULL DEFAULT 0,
+                        review_all INTEGER NOT NULL DEFAULT 0,
+                        skip_labels TEXT NOT NULL DEFAULT '[]',
+                        tag_label TEXT NULL,
+                        created_date TEXT NOT NULL,
+                        last_modified_date TEXT NOT NULL
+                    );
+                    INSERT INTO sync_remote_new (id, name, kind, url, api_key_sealed, key_hint, library_id, schedule_hours, created_date, last_modified_date)
+                        SELECT id, name, kind, url, api_key_sealed, key_hint, library_id, schedule_hours, created_date, last_modified_date FROM sync_remote;
+                    INSERT OR IGNORE INTO sync_remote_library (remote_id, remote_library_id, name, local_library_id, decided, first_seen_date)
+                        SELECT r.id, j.value, j.value, NULL, 1, r.created_date FROM sync_remote r, json_each(r.excluded_library_ids) j;
+                    DROP TABLE sync_remote;
+                    ALTER TABLE sync_remote_new RENAME TO sync_remote;
+                    """);
+                return true;
+            });
+        }
+        finally
+        {
+            session.Exec("PRAGMA foreign_keys=ON;");
         }
     }
 
@@ -785,6 +850,25 @@ internal static class M0001Initial
     }
 
     /// <summary>
+    /// The PDF metadata a book was filled with (added in place before the first release; <see cref="MigrationRunner"/> also runs it
+    /// on databases made before it existed, so it must stay idempotent)
+    /// </summary>
+    internal const string BookPdfMetadataSql = """
+        -- the values a PDF's document information (/Title, /Subject, /Author, /Keywords) filled into empty book fields, docs/architecture.md,
+        -- "PDF metadata": a field still holding its value counts as empty for a catalogue lookup and for the next analysis of the file,
+        -- a changed value (an edit, ComicInfo.xml, a catalogue) is never touched. null: the field was not filled from the PDF.
+        -- authors and tags: the names, one per line
+        CREATE TABLE IF NOT EXISTS book_pdf_metadata (
+            book_id TEXT PRIMARY KEY NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            title TEXT NULL,
+            summary TEXT NULL,
+            authors TEXT NULL,
+            tags TEXT NULL
+        ) WITHOUT ROWID;
+
+        """;
+
+    /// <summary>
     /// The OCR search of imprint pages (added in place before the first release; <see cref="MigrationRunner"/> also runs it on
     /// databases made before it existed, so it must stay idempotent)
     /// </summary>
@@ -813,9 +897,11 @@ internal static class M0001Initial
     /// run on every open like <see cref="ConversionHistorySql"/>, so it must stay idempotent)
     /// </summary>
     internal const string RemoteSyncSql = """
-        -- remote servers (Komga or StripWolf) whose books are copied into a local library; api_key_sealed: the remote's API key,
+        -- remote servers (Komga or StripWolf) whose books are copied into local libraries; api_key_sealed: the remote's API key,
         -- AES-GCM encrypted with a key derived from the server secret (it must be sent, so it cannot be hashed); key_hint: its last
-        -- four characters; excluded_library_ids: remote libraries not synced (JSON array, empty: all)
+        -- four characters; library_id: where remote libraries without a mapping go (NULL: not synced until mapped); keep_in_target:
+        -- books never join a series of another local library; review_all: every new series waits for a decision; skip_labels:
+        -- remote series with one of these labels are not synced (JSON array); tag_label: put on series a sync creates
         CREATE TABLE IF NOT EXISTS sync_remote (
             id TEXT PRIMARY KEY NOT NULL,
             name TEXT NOT NULL,
@@ -823,12 +909,55 @@ internal static class M0001Initial
             url TEXT NOT NULL,
             api_key_sealed BLOB NOT NULL,
             key_hint TEXT NOT NULL,
-            library_id TEXT NOT NULL REFERENCES library (id) ON DELETE CASCADE,
+            library_id TEXT NULL REFERENCES library (id) ON DELETE SET NULL,
             schedule_hours INTEGER NOT NULL DEFAULT 0,
-            excluded_library_ids TEXT NOT NULL DEFAULT '[]',
+            keep_in_target INTEGER NOT NULL DEFAULT 0,
+            review_all INTEGER NOT NULL DEFAULT 0,
+            skip_labels TEXT NOT NULL DEFAULT '[]',
+            tag_label TEXT NULL,
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL
         );
+        -- where each remote library goes: local_library_id NULL = not synced; decided 0 = new on the remote (follows
+        -- sync_remote.library_id until an admin maps it)
+        CREATE TABLE IF NOT EXISTS sync_remote_library (
+            remote_id TEXT NOT NULL REFERENCES sync_remote (id) ON DELETE CASCADE,
+            remote_library_id TEXT NOT NULL,
+            name TEXT NOT NULL,
+            local_library_id TEXT NULL REFERENCES library (id) ON DELETE SET NULL,
+            decided INTEGER NOT NULL DEFAULT 0,
+            first_seen_date TEXT NOT NULL,
+            PRIMARY KEY (remote_id, remote_library_id)
+        ) WITHOUT ROWID;
+        -- where the books of a remote series go: a local series, or a new series in a local library (automatic: remembered from
+        -- the first copy, not an admin's choice); a row whose targets are both gone counts as undecided
+        CREATE TABLE IF NOT EXISTS sync_placement (
+            remote_id TEXT NOT NULL REFERENCES sync_remote (id) ON DELETE CASCADE,
+            series_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            local_series_id TEXT NULL REFERENCES series (id) ON DELETE SET NULL,
+            local_library_id TEXT NULL REFERENCES library (id) ON DELETE SET NULL,
+            automatic INTEGER NOT NULL DEFAULT 0,
+            created_date TEXT NOT NULL,
+            PRIMARY KEY (remote_id, series_id)
+        ) WITHOUT ROWID;
+        -- remote series whose missing books wait for an admin's decision (replaced by every run of the remote); candidates: JSON
+        -- array of local series ids of the same name
+        CREATE TABLE IF NOT EXISTS sync_review (
+            remote_id TEXT NOT NULL REFERENCES sync_remote (id) ON DELETE CASCADE,
+            series_id TEXT NOT NULL,
+            library_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            folder TEXT NULL,
+            books INTEGER NOT NULL,
+            bytes INTEGER NOT NULL,
+            reason TEXT NOT NULL,
+            target_library_id TEXT NOT NULL,
+            suggested_series_id TEXT NULL,
+            candidates TEXT NOT NULL DEFAULT '[]',
+            updated_date TEXT NOT NULL,
+            PRIMARY KEY (remote_id, series_id)
+        ) WITHOUT ROWID;
         -- remote series that are never synced
         CREATE TABLE IF NOT EXISTS sync_exclusion (
             remote_id TEXT NOT NULL REFERENCES sync_remote (id) ON DELETE CASCADE,
@@ -862,6 +991,9 @@ internal static class M0001Initial
             books_present INTEGER NOT NULL DEFAULT 0,
             books_excluded INTEGER NOT NULL DEFAULT 0,
             books_missing INTEGER NOT NULL DEFAULT 0,
+            books_waiting INTEGER NOT NULL DEFAULT 0,
+            series_waiting INTEGER NOT NULL DEFAULT 0,
+            new_libraries TEXT NOT NULL DEFAULT '[]',
             books_copied INTEGER NOT NULL DEFAULT 0,
             books_failed INTEGER NOT NULL DEFAULT 0,
             bytes_copied INTEGER NOT NULL DEFAULT 0,

@@ -71,7 +71,8 @@ authors from the first record that has any).
 
 ## What is filled
 
-Only **empty** values, never a locked one, never one from ComicInfo.xml, EPUB metadata or an edit:
+Only **empty** values, never a locked one, never one from ComicInfo.xml, EPUB metadata or an edit. A title, summary or authors
+that a PDF's document information filled (docs/architecture.md, "PDF metadata") count as empty: the catalogue's values replace them.
 
 | Value | Filled when |
 |---|---|

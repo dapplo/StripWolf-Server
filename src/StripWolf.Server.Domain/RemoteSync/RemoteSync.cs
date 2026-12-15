@@ -61,10 +61,42 @@ public static class SyncBookResults
     public const string Failed = "FAILED";
 }
 
+/// <summary>Why a remote series waits for an admin's decision (<see cref="SyncReview.Reason"/>)</summary>
+public static class SyncReviewReasons
+{
+    /// <summary>A series of that name exists in another local library, not in the mapped one</summary>
+    public const string OtherLibrary = "OTHER_LIBRARY";
+
+    /// <summary>More than one local series has that name</summary>
+    public const string Several = "SEVERAL";
+
+    /// <summary>The remote asks about every new series (<see cref="SyncRemote.ReviewAll"/>)</summary>
+    public const string AskAll = "ASK_ALL";
+}
+
+/// <summary>What an admin decides for a remote series that waits (<c>POST remotes/{id}/review</c>)</summary>
+public static class SyncReviewActions
+{
+    /// <summary>Take the suggestion</summary>
+    public const string Approve = "APPROVE";
+
+    /// <summary>Never sync it (it becomes an excluded series)</summary>
+    public const string Ignore = "IGNORE";
+
+    /// <summary>Add its books to a chosen local series</summary>
+    public const string Series = "SERIES";
+
+    /// <summary>Make a new series in a chosen local library</summary>
+    public const string Library = "LIBRARY";
+
+    public static readonly IReadOnlyList<string> All = [Approve, Ignore, Series, Library];
+}
+
 /// <summary>
-/// A remote server whose books are copied into a local library (admin feature, docs/remote-sync.md). Everything the remote offers is
-/// synced unless an admin excludes a remote library (<see cref="ExcludedLibraryIds"/>) or a series (<see cref="SyncExclusion"/>);
-/// new libraries and series on the remote are included by default.
+/// A remote server whose books are copied into local libraries (admin feature, docs/remote-sync.md). Each remote library goes into the
+/// local library it is mapped to (<see cref="Libraries"/>), or is not synced; libraries the remote adds later go to
+/// <see cref="LibraryId"/>, or wait until they are mapped. Every series of a synced library is copied unless excluded
+/// (<see cref="SyncExclusion"/>); a series whose place is unclear waits for a decision (<see cref="SyncReview"/>).
 /// </summary>
 public sealed record SyncRemote
 {
@@ -82,19 +114,47 @@ public sealed record SyncRemote
     /// <summary>The last four characters of the remote API key (the key itself never leaves the server)</summary>
     public string KeyHint { get; init; } = "";
 
-    /// <summary>The local library the books are copied into (its write folder, or its root when writable)</summary>
-    public string LibraryId { get; init; } = "";
+    /// <summary>
+    /// The local library that remote libraries without a mapping go into (its write folder, or its root when writable); null: such
+    /// libraries are not synced until an admin maps them
+    /// </summary>
+    public string? LibraryId { get; init; }
 
     /// <summary>Hours between scheduled runs, 0: only by hand</summary>
     public int ScheduleHours { get; init; }
 
-    /// <summary>Remote library ids that are not synced (empty: all of them)</summary>
-    public IReadOnlyList<string> ExcludedLibraryIds { get; init; } = [];
+    /// <summary>The remote's libraries this server knows, each with its local library or none (not synced)</summary>
+    public IReadOnlyList<SyncLibraryMap> Libraries { get; init; } = [];
+
+    /// <summary>Remote libraries that are not synced (mapped to no library)</summary>
+    public IEnumerable<string> ExcludedLibraryIds => Libraries.Where(map => map.Decided && map.LocalLibraryId is null).Select(map => map.RemoteLibraryId);
+
+    /// <summary>
+    /// Books stay in the mapped library: they never join a series of another local library, and no series waits for a decision
+    /// because of one (a separate "from my friend" library). Whether this server already has a book still looks at every library.
+    /// </summary>
+    public bool KeepInTarget { get; init; }
+
+    /// <summary>Every remote series without a decision waits for one (not only the unclear ones)</summary>
+    public bool ReviewAll { get; init; }
+
+    /// <summary>Remote series with one of these labels are not synced (lower case)</summary>
+    public IReadOnlyList<string> SkipLabels { get; init; } = [];
+
+    /// <summary>A label (lower case) put on every series a sync creates here, null: none</summary>
+    public string? TagLabel { get; init; }
 
     public DateTime CreatedDate { get; init; }
 
     public DateTime LastModifiedDate { get; init; }
 }
+
+/// <summary>Where a remote library goes</summary>
+/// <param name="RemoteLibraryId">The library id on the remote</param>
+/// <param name="Name">Its name on the remote (as last seen)</param>
+/// <param name="LocalLibraryId">The local library it is copied into, null: not synced</param>
+/// <param name="Decided">An admin chose; false: new on the remote, it follows <see cref="SyncRemote.LibraryId"/></param>
+public sealed record SyncLibraryMap(string RemoteLibraryId, string Name, string? LocalLibraryId, bool Decided);
 
 /// <summary>A remote series that is never synced (remembered per remote)</summary>
 /// <param name="SeriesId">The series id on the remote</param>
@@ -141,6 +201,15 @@ public sealed record SyncRun
     /// <summary>Of those, the books this server does not have</summary>
     public int BooksMissing { get; init; }
 
+    /// <summary>Of the missing books, those whose series waits for a decision (not copied)</summary>
+    public int BooksWaiting { get; init; }
+
+    /// <summary>The series those books belong to</summary>
+    public int SeriesWaiting { get; init; }
+
+    /// <summary>Remote libraries this run met for the first time that are not synced until mapped</summary>
+    public IReadOnlyList<string> NewLibraries { get; init; } = [];
+
     public int BooksCopied { get; init; }
 
     public int BooksFailed { get; init; }
@@ -179,6 +248,14 @@ public sealed record SyncSettings(long DownloadBytesPerSecond, long UploadBytesP
 /// <summary>A library a remote offers</summary>
 public sealed record RemoteLibrary(string Id, string Name);
 
+/// <summary>A library a remote offers, with where it goes here</summary>
+/// <param name="Library">The remote library</param>
+/// <param name="LocalLibraryId">The mapped local library, null: none (or not mapped yet)</param>
+/// <param name="Known">The remote has a mapping row for it (an admin decided, or a run saw it)</param>
+/// <param name="Decided">An admin chose its place</param>
+/// <param name="SuggestedLibraryId">A local library of the same name or language, null: none fits</param>
+public sealed record RemoteLibraryChoice(RemoteLibrary Library, string? LocalLibraryId, bool Known, bool Decided, string? SuggestedLibraryId);
+
 /// <summary>A series a remote offers (for exclusions)</summary>
 public sealed record RemoteSeries(string Id, string LibraryId, string Title, int Books);
 
@@ -197,21 +274,69 @@ public sealed record RemoteSeries(string Id, string LibraryId, string Title, int
 /// <param name="Oneshot">A one-shot (no series folder)</param>
 public sealed record RemoteBook(string Id, string SeriesId, string LibraryId, string SeriesTitle, string? Folder, string FileName, long Size, string Hash, string Isbn, bool Oneshot);
 
+/// <summary>A local series a remote series could join</summary>
+/// <param name="Id">The local series id</param>
+/// <param name="Title">Its title</param>
+/// <param name="LibraryId">Its library</param>
+/// <param name="LibraryName">The library's name</param>
+/// <param name="Writable">Its library has a write folder (or a writable root): books can be added</param>
+public sealed record SyncCandidate(string Id, string Title, string LibraryId, string LibraryName, bool Writable);
+
+/// <summary>A remote series whose books wait until an admin decides where they go (or ignores it)</summary>
+/// <param name="SeriesId">The series id on the remote</param>
+/// <param name="LibraryId">Its library on the remote</param>
+/// <param name="Title">Its title on the remote</param>
+/// <param name="Folder">Its folder name on the remote, null when unknown</param>
+/// <param name="Books">Its missing books</param>
+/// <param name="Bytes">Their size</param>
+/// <param name="Reason">One of <see cref="SyncReviewReasons"/></param>
+/// <param name="TargetLibraryId">The local library the remote library is mapped to</param>
+/// <param name="SuggestedSeriesId">The local series the books would join, null: a new series in <paramref name="TargetLibraryId"/></param>
+/// <param name="Candidates">The local series of that name</param>
+/// <param name="UpdatedDate">When a run last found it</param>
+public sealed record SyncReview(string SeriesId, string LibraryId, string Title, string? Folder, int Books, long Bytes, string Reason, string TargetLibraryId,
+    string? SuggestedSeriesId, IReadOnlyList<SyncCandidate> Candidates, DateTime UpdatedDate);
+
+/// <summary>Where the books of a remote series go (an admin's decision, or remembered after a first copy)</summary>
+/// <param name="SeriesId">The series id on the remote</param>
+/// <param name="Title">Its title on the remote</param>
+/// <param name="LocalSeriesId">The local series its books join, null: <paramref name="LocalLibraryId"/></param>
+/// <param name="LocalLibraryId">The local library a new series is made in (when <paramref name="LocalSeriesId"/> is null)</param>
+/// <param name="Automatic">Remembered by a run (the first book went there), not chosen by an admin</param>
+/// <param name="LocalSeriesTitle">The local series' title (for the list), null when none</param>
+/// <param name="LocalLibraryName">The local library's name (for the list)</param>
+/// <param name="CreatedDate">When it was decided</param>
+public sealed record SyncPlacement(string SeriesId, string Title, string? LocalSeriesId, string? LocalLibraryId, bool Automatic, string? LocalSeriesTitle,
+    string? LocalLibraryName, DateTime CreatedDate);
+
+/// <summary>An admin's decision on a waiting series</summary>
+/// <param name="SeriesId">The remote series</param>
+/// <param name="Action">One of <see cref="SyncReviewActions"/></param>
+/// <param name="LocalSeriesId">For <see cref="SyncReviewActions.Series"/></param>
+/// <param name="LocalLibraryId">For <see cref="SyncReviewActions.Library"/></param>
+public sealed record SyncReviewDecision(string SeriesId, string Action, string? LocalSeriesId, string? LocalLibraryId);
+
+/// <summary>A local series by its comparable names (<see cref="RemoteSyncMatching"/>)</summary>
+public sealed record LocalSeriesEntry(string Id, string LibraryId, string Name, string Title, string Url);
+
 /// <summary>A book this server shares with other servers (the sync source API)</summary>
 public sealed record SyncSourceBook(string Id, string SeriesId, string LibraryId, string SeriesTitle, string Folder, string FileName, long Size, string Hash, string Isbn, bool Oneshot);
 
-/// <summary>A series this server shares with other servers</summary>
-public sealed record SyncSourceSeries(string Id, string LibraryId, string Title, int Books);
+/// <summary>A series this server shares with other servers, with its labels</summary>
+public sealed record SyncSourceSeries(string Id, string LibraryId, string Title, int Books, IReadOnlyList<string> Labels);
 
 /// <summary>A library this server shares with other servers, with its book count and size</summary>
 public sealed record SyncSourceLibrary(string Id, string Name, int Books, long Bytes);
 
 /// <summary>A new remote or a change of one (<c>POST remotes</c>, <c>PATCH remotes/{id}</c>)</summary>
 /// <param name="ApiKey">The remote API key; null on a change keeps the stored one</param>
-public sealed record SyncRemoteRequest(string Name, string Kind, string Url, string? ApiKey, string LibraryId, int ScheduleHours, IReadOnlyList<string> ExcludedLibraryIds);
+/// <param name="LibraryId">Where libraries without a mapping go, null: not synced until mapped</param>
+/// <param name="Libraries">The mapping (null: keep the stored one; <paramref name="ExcludedLibraryIds"/> then marks libraries not to sync)</param>
+public sealed record SyncRemoteRequest(string Name, string Kind, string Url, string? ApiKey, string? LibraryId, int ScheduleHours, IReadOnlyList<string> ExcludedLibraryIds,
+    IReadOnlyList<SyncLibraryMap>? Libraries = null, bool KeepInTarget = false, bool ReviewAll = false, IReadOnlyList<string>? SkipLabels = null, string? TagLabel = null);
 
-/// <summary>A remote with its latest run (the live one while it runs) and the next scheduled run</summary>
-public sealed record SyncRemoteOverview(SyncRemote Remote, SyncRun? LastRun, DateTime? NextRun, int Exclusions);
+/// <summary>A remote with its latest run (the live one while it runs), the next scheduled run and what waits for an admin</summary>
+public sealed record SyncRemoteOverview(SyncRemote Remote, SyncRun? LastRun, DateTime? NextRun, int Exclusions, int Waiting = 0);
 
 /// <summary>A remote series with whether it is excluded</summary>
 public sealed record RemoteSeriesChoice(RemoteSeries Series, bool Excluded);

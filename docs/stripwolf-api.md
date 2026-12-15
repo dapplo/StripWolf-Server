@@ -51,8 +51,8 @@ What these endpoints add to Komga's:
 - **Fields** (after Komga's): `thumbnailId` of `BookDto` and `SeriesDto`; `media.contentKind` and `media.solid`;
   `metadata.comicInfo` and `metadata.isbnSource` (`docs/comicinfo.md`, "ISBN lookup" and "Uploads" below); the page fields
   `type`, `doublePage`, `bookmark`; the library fields `writable`, `writePath`, `convertTextBooks`, `includeTextBooks`,
-  `convertSolidArchives`, `watchForChanges`, `watchSettleSeconds`, `namingLanguages`, `lookupIsbnMetadata`, `importOcrIsbn`; the
-  API key's `lastUsedDate` (recorded at most hourly, `null` when never used); `readable` of each `POST filesystem` entry (`false`:
+  `convertSolidArchives`, `watchForChanges`, `watchSettleSeconds`, `namingLanguages`, `lookupIsbnMetadata`, `importOcrIsbn`,
+  `scanDiskReads` (books a scan reads from disk at the same time, 0 to 16; 0: the server setting `ScanDiskReads`); the API key's `lastUsedDate` (recorded at most hourly, `null` when never used); `readable` of each `POST filesystem` entry (`false`:
   the server is not allowed to list that folder or open that file, a permission problem such as a Synology shared folder the
   server's user may not read; such a folder cannot be opened) and `truncated` of the listing (more than 2,000 entries, the rest
   left out). Their meaning: `docs/architecture.md` and the
@@ -1342,7 +1342,7 @@ changed or re-added file; it goes with the library. **204**, or **404** for an u
 
 ## Remote sync
 
-Copies the books this server lacks from another server (a friend's Komga or StripWolf Server) into a local library. Design,
+Copies the books this server lacks from another server (a friend's Komga or StripWolf Server) into local libraries. Design,
 matching rules and defaults: `docs/remote-sync.md`. Every endpoint below needs the `ADMIN` role (**403** otherwise). A remote that
 cannot be read while answering (`libraries`, `series`) is **502** with the remote error code in the message: `UNREACHABLE`,
 `UNAUTHORIZED` (the remote refused the key), `FORBIDDEN` (the key's user lacks `FILE_DOWNLOAD` on Komga or `SERVER_SYNC` on
@@ -1354,21 +1354,30 @@ remote is a StripWolf Server: add it as `STRIPWOLF` so its own permissions apply
 `GET` lists the remotes (`SyncRemoteDto`, the newest run in `lastRun`, live while it runs). `POST` adds one:
 
 ```json
-{ "name": "Jan's Komga", "kind": "KOMGA", "url": "https://komga.example.net", "apiKey": "…", "libraryId": "0SG4X9P7Q1AB2",
-  "scheduleHours": 24, "excludedLibraryIds": [] }
+{ "name": "Jan's Komga", "kind": "KOMGA", "url": "https://komga.example.net", "apiKey": "…", "libraryId": null,
+  "scheduleHours": 24,
+  "libraries": [ { "remoteLibraryId": "0AB1", "name": "Nederlands", "localLibraryId": "0SG4X9P7Q1AB2" },
+                 { "remoteLibraryId": "0AB2", "name": "Manga", "localLibraryId": null } ],
+  "keepInTarget": false, "reviewAll": false, "skipLabels": ["kids"], "tagLabel": "from jan" }
 ```
 
 `kind` is `KOMGA` or `STRIPWOLF`; `url` absolute http(s) without user info, query or fragment; `scheduleHours` 0 (by hand only),
-1, 6, 12, 24 or 168; `excludedLibraryIds` remote libraries not to sync (empty: all, libraries the remote adds later included). The
-target `libraryId` needs a write folder or a writable root (**409** otherwise). The API key is stored sealed (AES-GCM with a key
+1, 6, 12, 24 or 168. `libraries` maps each remote library to a local library (`null`: not synced); on a `PATCH` it replaces the
+stored mapping, and `null` (absent) keeps it. `libraryId` is where remote libraries without a mapping (added later on the remote)
+go, `null`: not synced until mapped. Every local library named needs a write folder or a writable root (**409** otherwise).
+`keepInTarget`: books never join a series of another local library; `reviewAll`: every new series waits for a decision;
+`skipLabels` (at most 50, stored trimmed and in lower case): remote series with one of these labels are not synced; `tagLabel`: put
+on series a sync creates. Older clients may still send `excludedLibraryIds` without `libraries`: those remote libraries are then
+mapped to "not synced". The answer (`SyncRemoteDto`) carries the same fields, `libraries` with `isNew` (not mapped by an admin yet),
+`excludedLibraryIds` (the libraries mapped to none) and `waiting` (series waiting for a decision). The API key is stored sealed (AES-GCM with a key
 derived from the server secret) and never shown again: answers carry only `keyHint` (its last four characters). Answers the saved
 remote, **400** for invalid fields.
 
 ### POST remotes/test
 
 `{"kind", "url", "apiKey", "remoteId"}`: checks a remote before or after saving (an empty `apiKey` with `remoteId` uses the stored
-key). Always **200** with `{"ok": true, "error": null, "message": null, "libraries": [{"id", "name"}]}` or `ok: false` with the
-remote error code and a message.
+key). Always **200** with `{"ok": true, "error": null, "message": null, "libraries": [RemoteLibraryDto]}` (see `libraries` below)
+or `ok: false` with the remote error code and a message.
 
 ### GET / PATCH / DELETE remotes/{id}
 
@@ -1378,7 +1387,9 @@ unknown id.
 
 ### GET remotes/{id}/libraries
 
-The libraries the remote offers to the stored key: `[{"id", "name"}]`.
+The libraries the remote offers to the stored key: `[{"id", "name", "localLibraryId", "isNew", "suggestedLibraryId"}]`.
+`localLibraryId` is the mapping (`null`: none), `isNew` true while no admin mapped it, `suggestedLibraryId` a local library that can
+take copies and has the same name, else the same language (`null` when none or several fit).
 
 ### GET remotes/{id}/series
 
@@ -1392,11 +1403,31 @@ Excluded remote series are never synced. `GET` lists them (`[{"seriesId", "title
 series of the body `{"series": [{"seriesId", "title", "libraryId"}]}` (at most 1000), `exclusions/delete` includes the listed
 `seriesId`s again. Both answer the new list. Exclusions are stored by the remote's series id, so they survive renames on the remote.
 
+### GET / POST remotes/{id}/review
+
+The remote series whose missing books wait for a decision (`docs/remote-sync.md`, "Where books go"), as the last run of the remote
+found them: `[{"seriesId", "libraryId", "title", "books", "bytes", "reason", "targetLibraryId", "suggestedSeriesId", "candidates":
+[{"id", "title", "libraryId", "libraryName", "writable"}], "updatedDate"}]`. `reason` is `OTHER_LIBRARY` (a series of that name is in
+another local library only), `SEVERAL` (several local series have that name) or `ASK_ALL` (`reviewAll`). `suggestedSeriesId` null
+means "a new series in `targetLibraryId`" (the mapped library).
+
+`POST` with `{"decisions": [{"seriesId", "action", "localSeriesId", "localLibraryId"}]}` (at most 1000): `APPROVE` takes the
+suggestion, `IGNORE` excludes the series, `SERIES` adds its books to `localSeriesId`, `LIBRARY` makes a new series in
+`localLibraryId`. The target library must take copies (**409**); a series that does not wait is **400**. Decisions are remembered as
+placements; the next run copies the books. Answers the remaining list.
+
+### GET remotes/{id}/placements, POST remotes/{id}/placements/delete
+
+Where the books of a remote series go: `[{"seriesId", "title", "localSeriesId", "localLibraryId", "automatic", "localSeriesTitle",
+"localLibraryName", "createdDate"}]` (`automatic`: remembered from the first copied book; an admin's decision is never replaced by
+one). Placements whose target is gone are left out (the series is placed again). `placements/delete` with `{"seriesIds": [...]}`
+forgets them; answers the new list.
+
 ### POST remotes/{id}/run, POST remotes/{id}/cancel
 
 `run` with optional body `{"dryRun": false}` queues a run and answers **202** with the run (`Location: /api/stripwolf/v1/remotes/runs/{id}`).
 A remote that already has a queued or running run answers that run instead of starting a second. Runs go one at a time across the
-server. `dryRun: true` ("Check only") compares and lists the missing books without copying. `cancel` stops the queued or running
+server. `dryRun: true` ("Check only") compares, fills the waiting list and lists the books a sync would copy, without copying. `cancel` stops the queued or running
 run (**204**; **409** when there is none); books copied so far stay.
 
 ### GET remotes/runs, GET remotes/runs/{id}
@@ -1404,7 +1435,8 @@ run (**204**; **409** when there is none); books copied so far stay.
 The reports. `GET remotes/runs?remoteId=&before=&size=` (size default 50, at most 200) answers `{"content": [SyncRunDto],
 "nextBefore": 123}`, newest first. A run carries `trigger` (`MANUAL`, `SCHEDULED`), `state` (`QUEUED`, `RUNNING`, `DONE`, `PARTIAL`
 (some books failed), `FAILED`, `CANCELLED`), the dates, `seconds`, `booksSeen`, `booksPresent`, `booksExcluded`, `booksMissing`,
-`booksCopied`, `booksFailed`, `bytesCopied`, `bytesMissing`, `error` and, while running, `current` (`{"series", "name", "bytes",
+`booksWaiting` (missing books of series that wait for a decision), `seriesWaiting`, `newLibraries` (names of remote libraries not
+synced because nobody mapped them yet), `booksCopied`, `booksFailed`, `bytesCopied`, `bytesMissing`, `error` and, while running, `current` (`{"series", "name", "bytes",
 "size"}` of the download). `GET remotes/runs/{id}` adds `books`: every copied or failed book (with `localBookId` or `error`) and,
 for a dry run, every missing one (`result` `COPIED`, `FAILED`, `MISSING`; at most 10,000 per run). The newest 500 runs are kept.
 
@@ -1429,7 +1461,8 @@ visible to that user (library access, age rating and label restrictions) are off
 ### GET sync-source/series
 
 Query: `libraryId` (repeatable, optional), `search` (optional, at most 200 characters), `after` (the previous page's `next`),
-`size` (default 100, at most 500). Answers `{"content": [{"id", "libraryId", "title", "books"}], "next": "…"}` by id.
+`size` (default 100, at most 500). Answers `{"content": [{"id", "libraryId", "title", "books", "labels"}], "next": "…"}` by id
+(`labels`: the series' labels, which the other server can skip by).
 
 ### GET sync-source/books
 

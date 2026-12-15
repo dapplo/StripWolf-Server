@@ -21,11 +21,17 @@ public interface IRemoteSyncRepository
     /// <summary>The sealed (encrypted) API key of a remote, null when the remote is gone</summary>
     Task<byte[]?> GetSealedKeyAsync(string id, CancellationToken cancellationToken = default);
 
-    /// <summary>Stores a new remote (its id and dates are set here)</summary>
+    /// <summary>Stores a new remote with its library mapping (its id and dates are set here)</summary>
     Task<SyncRemote> AddRemoteAsync(SyncRemote remote, byte[] sealedKey, CancellationToken cancellationToken = default);
 
-    /// <summary>Replaces a remote's settings; <paramref name="sealedKey"/> null keeps the key</summary>
-    Task<SyncRemote?> UpdateRemoteAsync(SyncRemote remote, byte[]? sealedKey, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Replaces a remote's settings; <paramref name="sealedKey"/> null keeps the key; with <paramref name="saveLibraries"/> its
+    /// library mapping is replaced by <see cref="SyncRemote.Libraries"/> (every listed library decided, unlisted ones forgotten)
+    /// </summary>
+    Task<SyncRemote?> UpdateRemoteAsync(SyncRemote remote, byte[]? sealedKey, bool saveLibraries, CancellationToken cancellationToken = default);
+
+    /// <summary>Records the libraries a remote offers now: names are refreshed, unknown ones added as new (undecided). Returns the mapping.</summary>
+    Task<List<SyncLibraryMap>> SeeLibrariesAsync(string remoteId, IReadOnlyList<RemoteLibrary> libraries, CancellationToken cancellationToken = default);
 
     Task<bool> DeleteRemoteAsync(string id, CancellationToken cancellationToken = default);
 
@@ -69,6 +75,34 @@ public interface IRemoteSyncRepository
 
     /// <summary>Runs left queued or running by a stopped server end as cancelled</summary>
     Task<int> CancelInterruptedRunsAsync(string reason, CancellationToken cancellationToken = default);
+
+    /// <summary>Every local series that is not a one-shot and not in the trash</summary>
+    Task<List<LocalSeriesEntry>> LocalSeriesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The placements of a remote's series whose target still exists</summary>
+    Task<List<SyncPlacement>> ListPlacementsAsync(string remoteId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Remembers where a remote series goes (and takes it off the waiting list); an <paramref name="automatic"/> one never replaces an
+    /// admin's choice
+    /// </summary>
+    Task SetPlacementAsync(string remoteId, string seriesId, string title, string? localSeriesId, string? localLibraryId, bool automatic, CancellationToken cancellationToken = default);
+
+    Task RemovePlacementsAsync(string remoteId, IReadOnlyList<string> seriesIds, CancellationToken cancellationToken = default);
+
+    /// <summary>The series of a remote that wait for a decision, with their candidates that still exist</summary>
+    Task<List<SyncReview>> ListReviewsAsync(string remoteId, CancellationToken cancellationToken = default);
+
+    /// <summary>Replaces a remote's waiting series with what a run found</summary>
+    Task ReplaceReviewsAsync(string remoteId, IReadOnlyList<SyncReview> reviews, CancellationToken cancellationToken = default);
+
+    Task RemoveReviewsAsync(string remoteId, IReadOnlyList<string> seriesIds, CancellationToken cancellationToken = default);
+
+    /// <summary>The number of waiting series per remote</summary>
+    Task<Dictionary<string, int>> CountReviewsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Puts <paramref name="label"/> on a series a sync just made (it has only one book); false when it had more or has it already</summary>
+    Task<bool> TagNewSeriesAsync(string seriesId, string label, CancellationToken cancellationToken = default);
 
     Task<SyncSettings> GetSettingsAsync(CancellationToken cancellationToken = default);
 

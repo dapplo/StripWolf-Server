@@ -54,6 +54,10 @@ text; a reflowable EPUB is text.
 - **Unknown** PDFs stay in the catalogue and are also listed on Ignored files for a decision; they are converted only when
   someone opens them.
 
+A PDF's own document information fills the book details that are still empty: its title (unless it is only a placeholder such as
+"Untitled", "Scan 0012" or a program's name), its author as writer, its subject as summary and its keywords as tags. ComicInfo.xml,
+your edits and locked fields always win, and an ISBN lookup replaces what came from the PDF.
+
 ![A comic PDF open in the browser reader, with the page slider and thumbnail strip](images/reader-pdf.png)
 *A comic PDF in the browser reader: pages look and behave like those of a CBZ.*
 
@@ -221,7 +225,8 @@ unavailable and nothing is deleted.
 Admins also have per library: "Analyze" (re-read every book), "Refresh metadata" and "Empty trash", plus Komga's library options
 (scan interval, scan on startup, excluded folder names, one-shots folder, series cover, formats to scan, ComicInfo and EPUB import
 switches, local artwork, "series time from its newest file" (Komga's "force modified time"), hashing, image dimensions, empty trash
-after scan, barcode ISBNs), and StripWolf's "Watch for changes" with its settle time. Which Komga options are supported: [komga-compatibility.md](komga-compatibility.md#library-options).
+after scan, barcode ISBNs), and StripWolf's "Watch for changes" with its settle time and "Books read from disk at once" (how many
+books a scan reads from the disk at the same time; 0 uses the server setting, and spinning disks can be faster with 2 or 1). Which Komga options are supported: [komga-compatibility.md](komga-compatibility.md#library-options).
 
 ## Metadata
 
@@ -574,11 +579,14 @@ works once and for 5 minutes (`PairingMinutes`). The page warns when the address
 
 ## Syncing from other servers
 
-Admin page **Sync**: copy the comics you do not have yet from a friend's Komga or StripWolf Server into one of your libraries (its
-write folder). Add the remote with its kind, address and an API key of an account there (Komga: with "Download files"; StripWolf
-Server: with "Sync to other servers" and the libraries shared), pick the library the books go to and a schedule (daily by default).
-Everything is synced by default: untick remote libraries you do not want, and exclude single series on the remote's page; the choices
-are remembered. A book counts as present when the file hash, the ISBN or the file name and size match a book here, or when it was
+Admin page **Sync**: copy the comics you do not have yet from a friend's Komga or StripWolf Server into your libraries (their write
+folders). Add the remote with its kind, address and an API key of an account there (Komga: with "Download files"; StripWolf
+Server: with "Sync to other servers" and the libraries shared), map each of its libraries to one of yours (suggested by name or
+language: his Dutch into your Dutch, his English into your English) or "Don't sync", and pick a schedule (daily by default).
+Everything in a mapped library is synced: exclude single series on the remote's page, or skip series by their labels on the remote;
+the choices are remembered. A series you already have in the mapped library gets the new books; a series you have only in another
+library, or several of that name, waits on "Needs a decision" (approve the suggestion, pick another place, or ignore it), unless
+"Keep everything in the mapped library" is on (for a separate "From Tom" library). New series can get a label of yours for shelves. A book counts as present when the file hash, the ISBN or the file name and size match a book here, or when it was
 copied before (deleting a copy does not bring it back). "Check only" lists what would be copied, "Sync now" copies, and every run
 leaves a report (duration, books and bytes copied, failures). Speed limits for downloads and for what this server sends to other
 servers keep a sync in the background. A StripWolf Server is only synced through its own sync API, never through its Komga API, so
@@ -673,7 +681,7 @@ want uploads and stored CBZ conversions). For HTTPS put a reverse proxy in front
 | `PublicUrl` | unset | Address apps use to reach the server (pairing codes) |
 | `ScanOnStartup` | `true` | Scan every library when the server starts |
 | `ScanWorkers` | 0 (processors, at most 4) | Books analyzed at the same time during a scan |
-| `ScanDiskReads` | 0 (no limit) | Books read from disk at the same time during a scan; for spinning disks try 1 per disk of a mirror |
+| `ScanDiskReads` | 0 (no limit) | Books read from disk at the same time during a scan; for spinning disks try 1 per disk of a mirror. Each library can set its own in the library editor ("Books read from disk at once") |
 | `ImageWorkers` | 2 | Concurrent image decode/encode operations |
 | `MaxImagePixels` | 100 000 000 | Larger images are not decoded |
 | `LibraryRoots` | empty | When set (`StripWolf__LibraryRoots__0=/comics`), library folders must be inside these |

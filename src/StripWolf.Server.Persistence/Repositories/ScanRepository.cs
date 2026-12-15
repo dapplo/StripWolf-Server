@@ -889,6 +889,98 @@ public sealed class ScanRepository(Database database) : IScanRepository
         }, cancellationToken);
     }
 
+    /// <inheritdoc/>
+    public Task<List<string>?> ApplyPdfMetadataAsync(string bookId, BookMetadataInput input, string? placeholderTitle, CancellationToken cancellationToken = default,
+        bool refreshSeries = true)
+    {
+        return database.WriteAsync(session =>
+        {
+            var current = session.Command("""
+                SELECT b.name, bm.title, bm.title_lock, bm.summary, bm.summary_lock, bm.authors_lock, bm.tags_lock
+                FROM book b JOIN book_metadata bm ON bm.book_id = b.id
+                WHERE b.id = $b
+                """);
+            current.P("$b", bookId);
+            string name, title, summary;
+            bool titleLock, summaryLock, authorsLock, tagsLock;
+            using (var reader = current.ExecuteReader())
+            {
+                if (!reader.Read())
+                {
+                    return null;
+                }
+                name = reader.GetString(0);
+                title = reader.GetString(1);
+                titleLock = reader.Bool(2);
+                summary = reader.GetString(3);
+                summaryLock = reader.Bool(4);
+                authorsLock = reader.Bool(5);
+                tagsLock = reader.Bool(6);
+            }
+            var before = PdfMetadataSql.Get(session, bookId);
+            var filled = new List<string>();
+
+            // title: while it is the file name, or still the PDF's earlier title
+            var titleFromPdf = before?.Title is { } pdfTitle && title == pdfTitle;
+            var newTitle = !titleLock && input.Title?.Trim() is { Length: > 0 } t && t != title
+                && (title == name || (placeholderTitle is not null && title == placeholderTitle) || titleFromPdf) ? t : null;
+            var summaryFromPdf = before?.Summary is { } pdfSummary && summary == pdfSummary;
+            var newSummary = !summaryLock && input.Summary?.Trim() is { Length: > 0 } s && s != summary && (summary.Length == 0 || summaryFromPdf) ? s : null;
+            if (newTitle is not null || newSummary is not null)
+            {
+                var update = session.Command("""
+                    UPDATE book_metadata SET title = COALESCE($title, title), title_key = COALESCE($titleKey, title_key), summary = COALESCE($summary, summary),
+                        last_modified_date = $now
+                    WHERE book_id = $b
+                    """);
+                update.P("$title", newTitle).P("$titleKey", newTitle is null ? null : TextKey.Fold(newTitle)).P("$summary", newSummary)
+                    .P("$now", session.Now()).P("$b", bookId);
+                update.ExecuteNonQuery();
+                if (newTitle is not null) filled.Add("title");
+                if (newSummary is not null) filled.Add("summary");
+            }
+
+            // writers: while the book has no authors, or still exactly the PDF's earlier ones
+            var authorsKey = PdfMetadataSql.AuthorsKey(session, bookId);
+            var authorsFromPdf = before?.Authors is { } pdfAuthors && authorsKey == PdfMetadataSql.Key(pdfAuthors.Split('\n'), sort: false);
+            string? newAuthors = null;
+            if (!authorsLock && input.Authors is { Count: > 0 } authors && (authorsKey.Length == 0 || authorsFromPdf)
+                && PdfMetadataSql.Key(authors.Select(a => a.Name), sort: false) != authorsKey)
+            {
+                MetadataWrites.ReplaceBookAuthors(session, bookId, authors);
+                newAuthors = PdfMetadataSql.Lines(authors.Select(a => a.Name));
+                filled.Add("authors");
+            }
+            var tagsKey = PdfMetadataSql.TagsKey(session, bookId);
+            var tagsFromPdf = before?.Tags is { } pdfTags && tagsKey == PdfMetadataSql.Key(pdfTags.Split('\n'), sort: true);
+            string? newTags = null;
+            if (!tagsLock && input.Tags is { Count: > 0 } tags && (tagsKey.Length == 0 || tagsFromPdf) && PdfMetadataSql.Key(tags, sort: true) != tagsKey)
+            {
+                MetadataWrites.ReplaceBookTags(session, bookId, tags);
+                newTags = PdfMetadataSql.Lines(tags);
+                filled.Add("tags");
+            }
+
+            // remember what holds the PDF's values now; a field changed since by anything else is forgotten
+            PdfMetadataSql.Set(session, bookId, new PdfMetadataSql.Filled(
+                newTitle ?? (titleFromPdf ? before!.Title : null),
+                newSummary ?? (summaryFromPdf ? before!.Summary : null),
+                newAuthors ?? (authorsFromPdf ? before!.Authors : null),
+                newTags ?? (tagsFromPdf ? before!.Tags : null)));
+            if (filled.Count > 0)
+            {
+                var now = session.Now();
+                Touch(session, bookId, now);
+                Writes.IndexBook(session, bookId);
+                if (refreshSeries && Writes.SeriesOfBook(session, bookId) is { } seriesId)
+                {
+                    MetadataWrites.RefreshSeriesAggregates(session, seriesId);
+                }
+            }
+            return filled;
+        }, cancellationToken);
+    }
+
     /// <summary>Applies series metadata read from files, field by field unless locked; false when the series does not exist</summary>
     public Task<bool> ApplySeriesMetadataAsync(string seriesId, SeriesMetadataInput input, CancellationToken cancellationToken = default)
     {

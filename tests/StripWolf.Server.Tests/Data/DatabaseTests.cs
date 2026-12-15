@@ -81,6 +81,30 @@ public sealed class DatabaseTests
             Assert.Contains("'GTIN'", await sixth.ReadAsync(s => s.Command("SELECT sql FROM sqlite_master WHERE name = 'duplicate_choice'").ScalarString(), Ct));
             Assert.Equal(1L, await sixth.ReadAsync(s => s.Command("SELECT COUNT(*) FROM sqlite_master WHERE name = 'ix_duplicate_choice_kept'").ScalarLong(), Ct));
             Assert.Equal(0L, await sixth.ReadAsync(s => s.Command("SELECT COUNT(*) FROM book_gtin").ScalarLong(), Ct));
+
+            // ... and one from the first remote sync: one target library (deleting it deleted the remote) and excluded remote
+            // libraries; the table is rebuilt, its rows and the rows that point to it stay
+            await sixth.WriteAsync(session => session.Exec($"""
+                DROP TABLE sync_remote_library;
+                DROP TABLE sync_remote;
+                CREATE TABLE sync_remote (
+                    id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, url TEXT NOT NULL, api_key_sealed BLOB NOT NULL,
+                    key_hint TEXT NOT NULL, library_id TEXT NOT NULL REFERENCES library (id) ON DELETE CASCADE,
+                    schedule_hours INTEGER NOT NULL DEFAULT 0, excluded_library_ids TEXT NOT NULL DEFAULT '[]',
+                    created_date TEXT NOT NULL, last_modified_date TEXT NOT NULL);
+                INSERT INTO sync_remote VALUES ('r1', 'Friend', 'KOMGA', 'http://x', x'00', 'abcd', '{libraryId}', 24, '["remote-lib"]', '2026-12-15T00:00:00.000Z', '2026-12-15T00:00:00.000Z');
+                INSERT INTO sync_exclusion VALUES ('r1', 'remote-series', 'Saga', 'remote-lib', '2026-12-15T00:00:00.000Z');
+                """), Ct);
+            await sixth.DisposeAsync();
+            await using var seventh = await Database.OpenAsync(new DatabaseOptions { DataPath = folder }, Ct);
+            var syncs = new StripWolf.Server.Persistence.Repositories.RemoteSyncRepository(seventh);
+            var migrated = await syncs.GetRemoteAsync("r1", Ct);
+            Assert.NotNull(migrated);
+            Assert.Equal(libraryId, migrated.LibraryId);
+            Assert.Equal(new SyncLibraryMap("remote-lib", "remote-lib", null, true), Assert.Single(migrated.Libraries));
+            Assert.Single(await syncs.ListExclusionsAsync("r1", Ct));
+            Assert.Equal(1L, await seventh.ReadAsync(s => s.Command("PRAGMA foreign_keys").ScalarLong(), Ct));
+            Assert.Equal(0L, await seventh.ReadAsync(s => s.Command("SELECT COUNT(*) FROM pragma_foreign_key_check").ScalarLong(), Ct));
         }
         finally
         {

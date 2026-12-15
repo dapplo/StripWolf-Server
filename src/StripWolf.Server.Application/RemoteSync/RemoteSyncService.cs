@@ -4,12 +4,13 @@ using System.Threading.Channels;
 namespace StripWolf.Server.Application.RemoteSync;
 
 /// <summary>
-/// Copies the books a remote Komga or StripWolf Server has and this server lacks into a local library (docs/remote-sync.md). A run
-/// lists the remote's books (every library unless excluded), leaves out excluded series and every book this server already has (the
-/// same file hash, the same ISBN, the same file name and size, or copied by an earlier run of the remote), then downloads the rest
-/// one at a time into the target library's write folder, at most at the download speed limit, checks each file like an upload and
-/// adds it to the catalogue. One run at a time for the whole server; remotes with a schedule run by themselves. Every run leaves a
-/// report.
+/// Copies the books a remote Komga or StripWolf Server has and this server lacks into local libraries (docs/remote-sync.md). A run
+/// lists the books of the remote libraries that are mapped to a local library, leaves out excluded series (by id or label) and every
+/// book this server already has (the same file hash, the same ISBN, the same file name and size, or copied by an earlier run of the
+/// remote), places each remaining series (a remembered placement, the local series of that name in the mapped library, or a new
+/// series there; unclear ones wait for an admin's decision), then downloads the books one at a time into the write folders, at most
+/// at the download speed limit, checks each file like an upload and adds it to the catalogue. One run at a time for the whole
+/// server; remotes with a schedule run by themselves. Every run leaves a report.
 /// </summary>
 public sealed class RemoteSyncService(
     IRemoteSyncRepository repository,
@@ -34,6 +35,8 @@ public sealed class RemoteSyncService(
     public const string TempPrefix = "sync-";
 
     private const int MaxNameLength = 100;
+    private const int MaxLabelLength = 100;
+    private const int MaxLabels = 50;
 
     private readonly Channel<long> _queue = Channel.CreateUnbounded<long>(new UnboundedChannelOptions { SingleReader = true });
     private readonly ConcurrentDictionary<string, LiveRun> _live = new(StringComparer.Ordinal);
@@ -96,12 +99,13 @@ public sealed class RemoteSyncService(
         var remotes = await repository.ListRemotesAsync(cancellationToken);
         var latest = await repository.LatestRunsAsync(cancellationToken);
         var starts = await repository.LastRealRunStartsAsync(cancellationToken);
+        var waiting = await repository.CountReviewsAsync(cancellationToken);
         var list = new List<SyncRemoteOverview>();
         foreach (var remote in remotes)
         {
             var last = _live.TryGetValue(remote.Id, out var live) ? live.Run : latest.GetValueOrDefault(remote.Id);
             var exclusions = (await repository.ListExclusionsAsync(remote.Id, cancellationToken)).Count;
-            list.Add(new SyncRemoteOverview(remote, Seconds(last), NextRun(remote, starts), exclusions));
+            list.Add(new SyncRemoteOverview(remote, Seconds(last), NextRun(remote, starts), exclusions, waiting.GetValueOrDefault(remote.Id)));
         }
         return list;
     }
@@ -112,7 +116,8 @@ public sealed class RemoteSyncService(
         var last = _live.TryGetValue(id, out var live) ? live.Run : (await repository.ListRunsAsync(id, null, 1, cancellationToken)).Content.FirstOrDefault();
         var starts = await repository.LastRealRunStartsAsync(cancellationToken);
         var exclusions = (await repository.ListExclusionsAsync(id, cancellationToken)).Count;
-        return new SyncRemoteOverview(remote, Seconds(last), NextRun(remote, starts), exclusions);
+        var waiting = (await repository.CountReviewsAsync(cancellationToken)).GetValueOrDefault(id);
+        return new SyncRemoteOverview(remote, Seconds(last), NextRun(remote, starts), exclusions, waiting);
     }
 
     /// <summary>When the remote's schedule runs it next (one interval after the last real run, or after it was added)</summary>
@@ -131,7 +136,7 @@ public sealed class RemoteSyncService(
         var remote = await ValidateAsync(new SyncRemote(), request, cancellationToken);
         // the key is bound to the id, which the repository assigns: store a placeholder, then seal with the real id
         var created = await repository.AddRemoteAsync(remote with { KeyHint = RemoteKeySealer.Hint(request.ApiKey) }, [], cancellationToken);
-        return await repository.UpdateRemoteAsync(created, sealer.Seal(created.Id, request.ApiKey.Trim()), cancellationToken) ?? created;
+        return await repository.UpdateRemoteAsync(created, sealer.Seal(created.Id, request.ApiKey.Trim()), saveLibraries: false, cancellationToken) ?? created;
     }
 
     public async Task<SyncRemote> UpdateAsync(string id, SyncRemoteRequest request, CancellationToken cancellationToken)
@@ -144,7 +149,8 @@ public sealed class RemoteSyncService(
             sealedKey = sealer.Seal(id, request.ApiKey.Trim());
             remote = remote with { KeyHint = RemoteKeySealer.Hint(request.ApiKey.Trim()) };
         }
-        return await repository.UpdateRemoteAsync(remote, sealedKey, cancellationToken) ?? throw ServiceException.NotFound();
+        var saveLibraries = request.Libraries is not null || request.ExcludedLibraryIds.Count > 0;
+        return await repository.UpdateRemoteAsync(remote, sealedKey, saveLibraries, cancellationToken) ?? throw ServiceException.NotFound();
     }
 
     public async Task DeleteAsync(string id, CancellationToken cancellationToken)
@@ -182,29 +188,84 @@ public sealed class RemoteSyncService(
         {
             throw ServiceException.BadRequest("scheduleHours must be one of " + string.Join(", ", Schedules));
         }
-        var library = await libraries.GetAsync(request.LibraryId ?? "", LibraryAccess.All, cancellationToken)
-            ?? throw ServiceException.BadRequest("libraryId is not a library");
-        if (LibraryRoots.WriteFolder(library) is null)
+        string? libraryId = null;
+        if (!string.IsNullOrWhiteSpace(request.LibraryId))
         {
-            throw new ServiceException(ServiceError.Conflict, "The library is read-only: give it a write folder first");
+            libraryId = (await TargetLibraryAsync(request.LibraryId, cancellationToken)).Id;
         }
-        var excluded = (request.ExcludedLibraryIds ?? []).Where(value => !string.IsNullOrWhiteSpace(value) && value.Length <= 64).Distinct(StringComparer.Ordinal).Take(1000).ToList();
+        IReadOnlyList<SyncLibraryMap> maps;
+        if (request.Libraries is { } requested)
+        {
+            if (requested.Count > 1000)
+            {
+                throw ServiceException.BadRequest("At most 1000 libraries");
+            }
+            var list = new List<SyncLibraryMap>();
+            foreach (var map in requested.Where(map => !string.IsNullOrWhiteSpace(map.RemoteLibraryId) && map.RemoteLibraryId.Length <= 64).DistinctBy(map => map.RemoteLibraryId, StringComparer.Ordinal))
+            {
+                var local = string.IsNullOrWhiteSpace(map.LocalLibraryId) ? null : (await TargetLibraryAsync(map.LocalLibraryId, cancellationToken)).Id;
+                var mapName = string.IsNullOrWhiteSpace(map.Name) ? map.RemoteLibraryId : map.Name.Trim();
+                list.Add(new SyncLibraryMap(map.RemoteLibraryId, mapName.Length > 200 ? mapName[..200] : mapName, local, Decided: true));
+            }
+            maps = list;
+        }
+        else
+        {
+            // an older client: the stored mapping, with the listed remote libraries not synced
+            var excluded = (request.ExcludedLibraryIds ?? []).Where(value => !string.IsNullOrWhiteSpace(value) && value.Length <= 64).Distinct(StringComparer.Ordinal).Take(1000).ToHashSet(StringComparer.Ordinal);
+            maps = current.Libraries.Where(map => !excluded.Contains(map.RemoteLibraryId))
+                .Concat(excluded.Select(id => new SyncLibraryMap(id, current.Libraries.FirstOrDefault(map => map.RemoteLibraryId == id)?.Name ?? id, null, true)))
+                .Select(map => map with { Decided = true })
+                .ToList();
+        }
+        var skipLabels = (request.SkipLabels ?? []).Select(NormalizeLabel).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+        if (skipLabels.Count > MaxLabels)
+        {
+            throw ServiceException.BadRequest($"At most {MaxLabels} labels");
+        }
         return current with
         {
             Name = name,
             Kind = request.Kind,
             Url = url,
-            LibraryId = library.Id,
+            LibraryId = libraryId,
             ScheduleHours = request.ScheduleHours,
-            ExcludedLibraryIds = excluded,
+            Libraries = maps,
+            KeepInTarget = request.KeepInTarget,
+            ReviewAll = request.ReviewAll,
+            SkipLabels = skipLabels,
+            TagLabel = NormalizeLabel(request.TagLabel),
         };
+    }
+
+    /// <summary>A label as stored: trimmed, lower case (as shelves keep them); null for an empty one</summary>
+    private static string? NormalizeLabel(string? label)
+    {
+        var trimmed = label?.Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return null;
+        }
+        return trimmed.Length > MaxLabelLength ? throw ServiceException.BadRequest($"Labels have at most {MaxLabelLength} characters") : trimmed;
+    }
+
+    /// <summary>A local library books can be copied into (a write folder, or a writable root)</summary>
+    private async Task<Library> TargetLibraryAsync(string id, CancellationToken cancellationToken)
+    {
+        var library = await libraries.GetAsync(id, LibraryAccess.All, cancellationToken)
+            ?? throw ServiceException.BadRequest($"{id} is not a library");
+        if (LibraryRoots.WriteFolder(library) is null)
+        {
+            throw new ServiceException(ServiceError.Conflict, $"The library {library.Name} is read-only: give it a write folder first");
+        }
+        return library;
     }
 
     /// <summary>
     /// Checks a remote before it is saved (or a saved one, with <paramref name="remoteId"/> and no key): reachable, the key works, the
     /// kind is right (a StripWolf Server added as Komga is refused). Returns the libraries it offers.
     /// </summary>
-    public async Task<IReadOnlyList<RemoteLibrary>> TestAsync(string kind, string url, string? apiKey, string? remoteId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<RemoteLibraryChoice>> TestAsync(string kind, string url, string? apiKey, string? remoteId, CancellationToken cancellationToken)
     {
         if (!RemoteKinds.All.Contains(kind))
         {
@@ -225,15 +286,28 @@ public sealed class RemoteSyncService(
         }
         var endpoint = new RemoteEndpoint(kind, normalized, key);
         await CheckKindAsync(endpoint, cancellationToken);
-        return await servers.LibrariesAsync(endpoint, cancellationToken);
+        var stored = remoteId is null ? null : await repository.GetRemoteAsync(remoteId, cancellationToken);
+        return await ChoicesAsync(await servers.LibrariesAsync(endpoint, cancellationToken), stored?.Libraries ?? [], cancellationToken);
     }
 
-    /// <summary>The libraries a saved remote offers</summary>
-    public async Task<IReadOnlyList<RemoteLibrary>> RemoteLibrariesAsync(string id, CancellationToken cancellationToken)
+    /// <summary>The libraries a saved remote offers, with their mapping and a suggestion for each</summary>
+    public async Task<IReadOnlyList<RemoteLibraryChoice>> RemoteLibrariesAsync(string id, CancellationToken cancellationToken)
     {
         var endpoint = await EndpointAsync(id, cancellationToken);
         await CheckKindAsync(endpoint, cancellationToken);
-        return await servers.LibrariesAsync(endpoint, cancellationToken);
+        var remote = await repository.GetRemoteAsync(id, cancellationToken) ?? throw ServiceException.NotFound();
+        return await ChoicesAsync(await servers.LibrariesAsync(endpoint, cancellationToken), remote.Libraries, cancellationToken);
+    }
+
+    private async Task<List<RemoteLibraryChoice>> ChoicesAsync(IReadOnlyList<RemoteLibrary> offered, IReadOnlyList<SyncLibraryMap> maps, CancellationToken cancellationToken)
+    {
+        var targets = (await libraries.ListAsync(LibraryAccess.All, cancellationToken))
+            .Where(library => LibraryRoots.WriteFolder(library) is not null).Select(library => (library.Id, library.Name)).ToList();
+        return offered.Select(library =>
+        {
+            var map = maps.FirstOrDefault(candidate => candidate.RemoteLibraryId == library.Id);
+            return new RemoteLibraryChoice(library, map?.LocalLibraryId, map is not null, map?.Decided ?? false, RemoteSyncMatching.SuggestLibrary(library.Name, targets));
+        }).ToList();
     }
 
     /// <summary>A page of a saved remote's series, each with whether it is excluded</summary>
@@ -269,6 +343,77 @@ public sealed class RemoteSyncService(
     {
         _ = await repository.GetRemoteAsync(id, cancellationToken) ?? throw ServiceException.NotFound();
         await repository.RemoveExclusionsAsync(id, seriesIds, cancellationToken);
+    }
+
+    // ----- series that wait, placements -----
+
+    public async Task<List<SyncReview>> ReviewsAsync(string id, CancellationToken cancellationToken)
+    {
+        _ = await repository.GetRemoteAsync(id, cancellationToken) ?? throw ServiceException.NotFound();
+        return await repository.ListReviewsAsync(id, cancellationToken);
+    }
+
+    /// <summary>
+    /// An admin's decisions on waiting series: approve the suggestion, ignore (exclude) the series, or send its books to a chosen local
+    /// series or into a new series of a chosen library. Decisions are remembered; the next run copies the books.
+    /// </summary>
+    public async Task DecideAsync(string id, IReadOnlyList<SyncReviewDecision> decisions, CancellationToken cancellationToken)
+    {
+        _ = await repository.GetRemoteAsync(id, cancellationToken) ?? throw ServiceException.NotFound();
+        if (decisions.Count > 1000)
+        {
+            throw ServiceException.BadRequest("At most 1000 decisions at a time");
+        }
+        var waiting = (await repository.ListReviewsAsync(id, cancellationToken)).ToDictionary(review => review.SeriesId, StringComparer.Ordinal);
+        Dictionary<string, LocalSeriesEntry>? local = null;
+        foreach (var decision in decisions)
+        {
+            if (!SyncReviewActions.All.Contains(decision.Action))
+            {
+                throw ServiceException.BadRequest("action must be one of " + string.Join(", ", SyncReviewActions.All));
+            }
+            if (!waiting.TryGetValue(decision.SeriesId ?? "", out var review))
+            {
+                throw ServiceException.BadRequest($"The series {decision.SeriesId} does not wait for a decision");
+            }
+            switch (decision.Action)
+            {
+                case SyncReviewActions.Ignore:
+                    await repository.AddExclusionsAsync(id, [new SyncExclusion(review.SeriesId, review.Title, review.LibraryId, default)], cancellationToken);
+                    await repository.RemoveReviewsAsync(id, [review.SeriesId], cancellationToken);
+                    break;
+                case SyncReviewActions.Library:
+                    var library = await TargetLibraryAsync(decision.LocalLibraryId ?? "", cancellationToken);
+                    await repository.SetPlacementAsync(id, review.SeriesId, review.Title, null, library.Id, automatic: false, cancellationToken);
+                    break;
+                default:
+                    var seriesId = decision.Action == SyncReviewActions.Series ? decision.LocalSeriesId : review.SuggestedSeriesId;
+                    if (seriesId is null)
+                    {
+                        // approving "a new series in the mapped library"
+                        await repository.SetPlacementAsync(id, review.SeriesId, review.Title, null, (await TargetLibraryAsync(review.TargetLibraryId, cancellationToken)).Id, automatic: false, cancellationToken);
+                        break;
+                    }
+                    local ??= (await repository.LocalSeriesAsync(cancellationToken)).ToDictionary(entry => entry.Id, StringComparer.Ordinal);
+                    var series = local.GetValueOrDefault(seriesId) ?? throw ServiceException.BadRequest($"{seriesId} is not a local series");
+                    _ = await TargetLibraryAsync(series.LibraryId, cancellationToken);
+                    await repository.SetPlacementAsync(id, review.SeriesId, review.Title, series.Id, null, automatic: false, cancellationToken);
+                    break;
+            }
+        }
+    }
+
+    public async Task<List<SyncPlacement>> PlacementsAsync(string id, CancellationToken cancellationToken)
+    {
+        _ = await repository.GetRemoteAsync(id, cancellationToken) ?? throw ServiceException.NotFound();
+        return await repository.ListPlacementsAsync(id, cancellationToken);
+    }
+
+    /// <summary>Forgets placements: the next run places those series again (and may ask again)</summary>
+    public async Task ForgetPlacementsAsync(string id, IReadOnlyList<string> seriesIds, CancellationToken cancellationToken)
+    {
+        _ = await repository.GetRemoteAsync(id, cancellationToken) ?? throw ServiceException.NotFound();
+        await repository.RemovePlacementsAsync(id, seriesIds.Where(value => !string.IsNullOrEmpty(value)).Take(1000).ToList(), cancellationToken);
     }
 
     // ----- runs -----
@@ -424,22 +569,45 @@ public sealed class RemoteSyncService(
             var remote = await repository.GetRemoteAsync(remoteId, cancellationToken) ?? throw new RemoteException(RemoteErrors.NotFound, "The remote was deleted");
             var endpoint = await EndpointAsync(remoteId, cancellationToken);
             await CheckKindAsync(endpoint, cancellationToken);
-            var library = await libraries.GetAsync(remote.LibraryId, LibraryAccess.System, cancellationToken)
-                ?? throw new ServiceException(ServiceError.Conflict, "The target library is gone");
-            if (LibraryRoots.WriteFolder(library) is null || library.Unavailable)
+            var localLibraries = (await libraries.ListAsync(LibraryAccess.System, cancellationToken)).ToDictionary(library => library.Id, StringComparer.Ordinal);
+            // where each remote library goes: its mapping, or (new on the remote) the remote's library for unmapped ones
+            var maps = await repository.SeeLibrariesAsync(remoteId, await servers.LibrariesAsync(endpoint, cancellationToken), cancellationToken);
+            var targets = new Dictionary<string, Library>(StringComparer.Ordinal);
+            var newLibraries = new List<string>();
+            foreach (var map in maps)
             {
-                throw new ServiceException(ServiceError.Conflict, "The target library has no write folder, or its folder is unavailable");
+                var localId = map.Decided ? map.LocalLibraryId : remote.LibraryId;
+                if (localId is null)
+                {
+                    if (!map.Decided)
+                    {
+                        newLibraries.Add(map.Name);
+                    }
+                    continue;
+                }
+                if (!localLibraries.TryGetValue(localId, out var local) || LibraryRoots.WriteFolder(local) is null || local.Unavailable)
+                {
+                    throw new ServiceException(ServiceError.Conflict, $"The library for {map.Name} is gone, has no write folder, or its folder is unavailable");
+                }
+                targets[map.RemoteLibraryId] = local;
             }
+            live.Update(run => run with { NewLibraries = newLibraries });
 
-            var excludedLibraries = remote.ExcludedLibraryIds.ToHashSet(StringComparer.Ordinal);
-            var remoteLibraries = (await servers.LibrariesAsync(endpoint, cancellationToken)).Where(l => !excludedLibraries.Contains(l.Id)).Select(l => l.Id).ToList();
             var excludedSeries = (await repository.ListExclusionsAsync(remoteId, cancellationToken)).Select(e => e.SeriesId).ToHashSet(StringComparer.Ordinal);
+            var labels = remote.SkipLabels.Count == 0 ? [] : await servers.SeriesLabelsAsync(endpoint, targets.Keys.ToList(), cancellationToken);
+            var skipLabels = remote.SkipLabels.ToHashSet(StringComparer.OrdinalIgnoreCase);
             var copied = await repository.CopiedAsync(remoteId, cancellationToken);
             var keys = await repository.LocalBookKeysAsync(cancellationToken);
-            var missing = new List<RemoteBook>();
-            await foreach (var book in servers.BooksAsync(endpoint, remoteLibraries, cancellationToken))
+            var placer = new Placer(remote, localLibraries, await repository.LocalSeriesAsync(cancellationToken),
+                (await repository.ListPlacementsAsync(remoteId, cancellationToken)).ToDictionary(placement => placement.SeriesId, StringComparer.Ordinal));
+            var missing = new List<(RemoteBook Book, Placing Target)>();
+            await foreach (var book in servers.BooksAsync(endpoint, targets.Keys.ToList(), cancellationToken))
             {
-                if (excludedSeries.Contains(book.SeriesId))
+                if (!targets.TryGetValue(book.LibraryId, out var mapped))
+                {
+                    continue;
+                }
+                if (excludedSeries.Contains(book.SeriesId) || (labels.TryGetValue(book.SeriesId, out var seriesLabels) && seriesLabels.Any(skipLabels.Contains)))
                 {
                     live.Update(run => run with { BooksSeen = run.BooksSeen + 1, BooksExcluded = run.BooksExcluded + 1 });
                 }
@@ -449,24 +617,37 @@ public sealed class RemoteSyncService(
                 }
                 else
                 {
-                    missing.Add(book);
                     Remember(keys, book);
-                    live.Update(run => run with { BooksSeen = run.BooksSeen + 1, BooksMissing = run.BooksMissing + 1, BytesMissing = run.BytesMissing + book.Size });
+                    var target = placer.Place(book, mapped);
+                    var waits = target is null;
+                    if (target is not null)
+                    {
+                        missing.Add((book, target));
+                    }
+                    live.Update(run => run with
+                    {
+                        BooksSeen = run.BooksSeen + 1,
+                        BooksMissing = run.BooksMissing + 1,
+                        BytesMissing = run.BytesMissing + book.Size,
+                        BooksWaiting = run.BooksWaiting + (waits ? 1 : 0),
+                    });
                 }
             }
+            live.Update(run => run with { SeriesWaiting = placer.Reviews.Count });
+            await repository.ReplaceReviewsAsync(remoteId, placer.Reviews, CancellationToken.None);
             await repository.UpdateRunAsync(live.Run, CancellationToken.None);
             if (live.Run.DryRun)
             {
-                await repository.AddRunBooksAsync(live.Id, missing.Select(book => new SyncRunBook(book.Id, book.SeriesTitle, book.FileName, book.Size, SyncBookResults.Missing, null, null)).ToList(), CancellationToken.None);
+                await repository.AddRunBooksAsync(live.Id, missing.Select(item => new SyncRunBook(item.Book.Id, item.Book.SeriesTitle, item.Book.FileName, item.Book.Size, SyncBookResults.Missing, null, null)).ToList(), CancellationToken.None);
                 return;
             }
             var temps = new HashSet<string>(StringComparer.Ordinal);
             try
             {
-                foreach (var book in missing)
+                foreach (var (book, target) in missing)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    await CopyBookAsync(live, endpoint, library, book, temps, cancellationToken);
+                    await CopyBookAsync(live, remote, endpoint, book, target, temps, cancellationToken);
                 }
             }
             finally
@@ -515,20 +696,28 @@ public sealed class RemoteSyncService(
     }
 
     /// <summary>Downloads one book and stores it; a book-level failure is recorded and the run goes on, a fatal one ends the run</summary>
-    private async Task CopyBookAsync(LiveRun live, RemoteEndpoint endpoint, Library library, RemoteBook book, HashSet<string> temps, CancellationToken cancellationToken)
+    private async Task CopyBookAsync(LiveRun live, SyncRemote remote, RemoteEndpoint endpoint, RemoteBook book, Placing target, HashSet<string> temps, CancellationToken cancellationToken)
     {
         var temp = Path.Join(paths.UploadsPath, $"{TempPrefix}{live.Id}-{Guid.NewGuid():N}.part");
         temps.Add(temp);
         live.SetCurrent(new SyncCurrentBook(book.SeriesTitle, book.FileName, 0, book.Size));
         try
         {
-            CheckSpace(library, book.Size);
+            CheckSpace(target.Library, book.Size);
             await DownloadAsync(live, endpoint, book, temp, cancellationToken);
             // Komga hashes the same way (XXH3-128), but only a StripWolf hash is checked: a mismatch must not block a Komga sync
             var hash = endpoint.Kind == RemoteKinds.StripWolf && book.Hash.Length == 32 ? book.Hash : null;
-            var folder = book.Oneshot ? null : string.IsNullOrWhiteSpace(book.Folder) ? book.SeriesTitle : book.Folder;
-            var bookId = await uploads.StoreSyncedAsync(library, folder, book.FileName, temp, book.Size, hash, cancellationToken);
+            var (bookId, seriesId) = await uploads.StoreSyncedAsync(target.Library, target.Folder, target.SeriesUrl, book.FileName, temp, book.Size, hash, cancellationToken);
             await repository.AddCopiedAsync(live.Run.RemoteId, book.Id, book.Hash, bookId, CancellationToken.None);
+            if (!book.Oneshot)
+            {
+                // later books of the series follow this one, even when names change on either side
+                await repository.SetPlacementAsync(remote.Id, book.SeriesId, book.SeriesTitle, seriesId, null, automatic: true, CancellationToken.None);
+                if (remote.TagLabel is { } label)
+                {
+                    await repository.TagNewSeriesAsync(seriesId, label, CancellationToken.None);
+                }
+            }
             live.Update(run => run with { BooksCopied = run.BooksCopied + 1, BytesCopied = run.BytesCopied + book.Size });
             await repository.AddRunBooksAsync(live.Id, [new SyncRunBook(book.Id, book.SeriesTitle, book.FileName, book.Size, SyncBookResults.Copied, null, bookId)], CancellationToken.None);
         }
@@ -594,6 +783,88 @@ public sealed class RemoteSyncService(
         if (disk.Available(paths.UploadsPath) < needed || disk.Available(LibraryRoots.WriteFolder(library) ?? library.Root) < needed)
         {
             throw new ServiceException(ServiceError.InsufficientStorage, "Not enough free disk space: the sync stopped");
+        }
+    }
+
+    /// <summary>Where a missing book goes: a library, and a local series to join (its url) or a series folder name</summary>
+    internal sealed record Placing(Library Library, string? SeriesUrl, string? Folder);
+
+    /// <summary>
+    /// Places the missing books of one run, series by series (docs/remote-sync.md, "Where books go"): a remembered placement first;
+    /// one-shots into the mapped library; else the local series of the same name in the mapped library, or a new series there when no
+    /// local series has that name. A series that matches series in other libraries, or several, waits for a decision
+    /// (<see cref="Reviews"/>), as does every new one with <see cref="SyncRemote.ReviewAll"/>. With <see cref="SyncRemote.KeepInTarget"/>
+    /// other libraries are never looked at.
+    /// </summary>
+    internal sealed class Placer(SyncRemote remote, Dictionary<string, Library> libraries, IEnumerable<LocalSeriesEntry> localSeries, Dictionary<string, SyncPlacement> placements)
+    {
+        private readonly RemoteSyncMatching.SeriesIndex _index = new(localSeries);
+        private readonly Dictionary<string, LocalSeriesEntry> _byId = localSeries.ToDictionary(entry => entry.Id, StringComparer.Ordinal);
+        private readonly Dictionary<string, Placing?> _decided = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, SyncReview> _reviews = new(StringComparer.Ordinal);
+
+        public List<SyncReview> Reviews => [.. _reviews.Values];
+
+        /// <summary>Where the book goes; null: its series waits for a decision (counted in <see cref="Reviews"/>)</summary>
+        public Placing? Place(RemoteBook book, Library mapped)
+        {
+            var folder = string.IsNullOrWhiteSpace(book.Folder) ? book.SeriesTitle : book.Folder;
+            if (book.Oneshot)
+            {
+                return new Placing(mapped, null, null);
+            }
+            if (!_decided.TryGetValue(book.SeriesId, out var placing))
+            {
+                placing = Decide(book, mapped, folder);
+                _decided[book.SeriesId] = placing;
+            }
+            if (placing is null && _reviews.TryGetValue(book.SeriesId, out var review))
+            {
+                _reviews[book.SeriesId] = review with { Books = review.Books + 1, Bytes = review.Bytes + book.Size };
+            }
+            return placing;
+        }
+
+        private Placing? Decide(RemoteBook book, Library mapped, string folder)
+        {
+            if (placements.TryGetValue(book.SeriesId, out var placement))
+            {
+                if (placement.LocalSeriesId is { } seriesId && _byId.TryGetValue(seriesId, out var series) && libraries.TryGetValue(series.LibraryId, out var seriesLibrary))
+                {
+                    return new Placing(seriesLibrary, series.Url, folder);
+                }
+                if (placement.LocalSeriesId is null && placement.LocalLibraryId is { } libraryId && libraries.TryGetValue(libraryId, out var library))
+                {
+                    return new Placing(library, null, folder);
+                }
+            }
+            var candidates = _index.Find(book.SeriesTitle, book.Folder);
+            var inMapped = candidates.Where(candidate => candidate.LibraryId == mapped.Id).ToList();
+            var others = remote.KeepInTarget ? [] : candidates.Where(candidate => candidate.LibraryId != mapped.Id).ToList();
+            string? reason = null;
+            if (inMapped.Count > 1 && !remote.KeepInTarget)
+            {
+                reason = SyncReviewReasons.Several;
+            }
+            else if (inMapped.Count == 0 && others.Count > 0)
+            {
+                reason = others.Count == 1 ? SyncReviewReasons.OtherLibrary : SyncReviewReasons.Several;
+            }
+            else if (remote.ReviewAll)
+            {
+                reason = SyncReviewReasons.AskAll;
+            }
+            if (reason is null)
+            {
+                // with KeepInTarget and several of that name, the folder name decides (as for an upload)
+                return inMapped.Count == 1 ? new Placing(mapped, inMapped[0].Url, folder) : new Placing(mapped, null, folder);
+            }
+            var suggestion = inMapped.Count > 0 ? inMapped[0]
+                : others.Count == 1 && libraries.TryGetValue(others[0].LibraryId, out var other) && LibraryRoots.WriteFolder(other) is not null ? others[0]
+                : null;
+            _reviews[book.SeriesId] = new SyncReview(book.SeriesId, book.LibraryId, book.SeriesTitle, book.Folder, 0, 0, reason, mapped.Id, suggestion?.Id,
+                inMapped.Concat(others).Select(candidate => new SyncCandidate(candidate.Id, candidate.Title, candidate.LibraryId, "", false)).ToList(), default);
+            return null;
         }
     }
 

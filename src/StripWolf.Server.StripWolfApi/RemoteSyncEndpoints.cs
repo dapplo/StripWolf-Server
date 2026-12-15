@@ -123,6 +123,33 @@ public static class RemoteSyncEndpoints
             return TypedResults.Ok((await sync.ExclusionsAsync(id, context.RequestAborted)).Select(ToDto).ToList());
         });
 
+        group.MapGet("/{id}/review", async (string id, HttpContext context, RemoteSyncService sync) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok((await sync.ReviewsAsync(id, context.RequestAborted)).Select(ToDto).ToList());
+        });
+
+        group.MapPost("/{id}/review", async (string id, HttpContext context, RemoteSyncService sync) =>
+        {
+            var body = await Http.ReadJsonAsync<SyncReviewRequestDto>(context);
+            await sync.DecideAsync(id, (body.Decisions ?? []).Select(decision =>
+                new SyncReviewDecision(decision.SeriesId ?? "", decision.Action ?? "", decision.LocalSeriesId, decision.LocalLibraryId)).ToList(), context.RequestAborted);
+            return TypedResults.Ok((await sync.ReviewsAsync(id, context.RequestAborted)).Select(ToDto).ToList());
+        });
+
+        group.MapGet("/{id}/placements", async (string id, HttpContext context, RemoteSyncService sync) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok((await sync.PlacementsAsync(id, context.RequestAborted)).Select(ToDto).ToList());
+        });
+
+        group.MapPost("/{id}/placements/delete", async (string id, HttpContext context, RemoteSyncService sync) =>
+        {
+            var body = await Http.ReadJsonAsync<SyncSeriesIdsDto>(context);
+            await sync.ForgetPlacementsAsync(id, body.SeriesIds ?? [], context.RequestAborted);
+            return TypedResults.Ok((await sync.PlacementsAsync(id, context.RequestAborted)).Select(ToDto).ToList());
+        });
+
         group.MapPost("/{id}/run", async (string id, HttpContext context, RemoteSyncService sync) =>
         {
             var body = context.Request.ContentLength is > 0 ? await Http.ReadJsonAsync<SyncRunRequestDto>(context) : new SyncRunRequestDto(false);
@@ -148,9 +175,20 @@ public static class RemoteSyncEndpoints
     }
 
     private static SyncRemoteRequest ToDomain(SyncRemoteRequestDto body) =>
-        new(body.Name ?? "", body.Kind ?? "", body.Url ?? "", body.ApiKey, body.LibraryId ?? "", body.ScheduleHours, body.ExcludedLibraryIds ?? []);
+        new(body.Name ?? "", body.Kind ?? "", body.Url ?? "", body.ApiKey, body.LibraryId, body.ScheduleHours, body.ExcludedLibraryIds ?? [],
+            body.Libraries?.Select(map => new SyncLibraryMap(map.RemoteLibraryId ?? "", map.Name ?? "", map.LocalLibraryId, true)).ToList(),
+            body.KeepInTarget, body.ReviewAll, body.SkipLabels, body.TagLabel);
 
-    private static RemoteLibraryDto ToDto(RemoteLibrary library) => new(library.Id, library.Name);
+    private static RemoteLibraryDto ToDto(RemoteLibraryChoice choice) =>
+        new(choice.Library.Id, choice.Library.Name, choice.LocalLibraryId, !choice.Decided, choice.SuggestedLibraryId);
+
+    private static SyncReviewDto ToDto(SyncReview review) => new(review.SeriesId, review.LibraryId, review.Title, review.Books, review.Bytes, review.Reason,
+        review.TargetLibraryId, review.SuggestedSeriesId,
+        review.Candidates.Select(candidate => new SyncCandidateDto(candidate.Id, candidate.Title, candidate.LibraryId, candidate.LibraryName, candidate.Writable)).ToList(),
+        review.UpdatedDate);
+
+    private static SyncPlacementDto ToDto(SyncPlacement placement) => new(placement.SeriesId, placement.Title, placement.LocalSeriesId, placement.LocalLibraryId,
+        placement.Automatic, placement.LocalSeriesTitle, placement.LocalLibraryName, placement.CreatedDate);
 
     private static SyncExclusionDto ToDto(SyncExclusion exclusion) => new(exclusion.SeriesId, exclusion.Title, exclusion.LibraryId, exclusion.CreatedDate);
 
@@ -160,12 +198,15 @@ public static class RemoteSyncEndpoints
     {
         var remote = overview.Remote;
         return new SyncRemoteDto(remote.Id, remote.Name, remote.Kind, remote.Url, remote.KeyHint, remote.LibraryId, remote.ScheduleHours,
-            remote.ExcludedLibraryIds, overview.Exclusions, overview.LastRun is { } run ? ToDto(run) : null, overview.NextRun,
-            remote.CreatedDate, remote.LastModifiedDate);
+            remote.ExcludedLibraryIds.ToList(), overview.Exclusions, overview.LastRun is { } run ? ToDto(run) : null, overview.NextRun,
+            remote.CreatedDate, remote.LastModifiedDate,
+            remote.Libraries.Select(map => new SyncLibraryMapDto(map.RemoteLibraryId, map.Name, map.LocalLibraryId, !map.Decided)).ToList(),
+            remote.KeepInTarget, remote.ReviewAll, remote.SkipLabels, remote.TagLabel, overview.Waiting);
     }
 
     private static SyncRunDto ToDto(SyncRun run) => new(run.Id, run.RemoteId, run.RemoteName, run.Trigger, run.State, run.DryRun, run.QueuedDate,
         run.StartedDate, run.EndedDate, run.BooksSeen, run.BooksPresent, run.BooksExcluded, run.BooksMissing, run.BooksCopied, run.BooksFailed,
         run.BytesCopied, run.BytesMissing, run.Error, run.Seconds,
-        run.Current is { } current ? new SyncCurrentBookDto(current.Series, current.Name, current.Bytes, current.Size) : null);
+        run.Current is { } current ? new SyncCurrentBookDto(current.Series, current.Name, current.Bytes, current.Size) : null,
+        run.BooksWaiting, run.SeriesWaiting, run.NewLibraries);
 }

@@ -821,6 +821,11 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
 .sync-test { margin: 8px 0 0; }
 section.gone { margin-top: 2rem; }
 
+/* remote sync: library mapping, waiting series */
+.sync-mapping { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(10rem, 1.4fr); gap: .4rem .8rem; align-items: center; margin: .4rem 0 .8rem; }
+.sync-review li { flex-wrap: wrap; gap: .4rem; }
+.sync-review select { max-width: 22rem; }
+.chip.warn { background: color-mix(in srgb, var(--warn, #c77700) 18%, transparent); color: inherit; }
 /* import folders (Pages/Admin/Import.razor) */
 .import-item { display: flex; gap: 16px; align-items: flex-start; }
 .import-cover { width: 96px; height: 144px; object-fit: contain; border-radius: 6px; background: var(--bg-hover); flex: none; }
