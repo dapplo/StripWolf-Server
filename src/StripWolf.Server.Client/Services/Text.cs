@@ -786,6 +786,7 @@ public static class Text
         Services.UploadState.Uploading => L("UploadStateName_Uploading"),
         Services.UploadState.Paused => L("UploadStateName_Paused"),
         Services.UploadState.Verifying => L("UploadStateName_Verifying"),
+        Services.UploadState.Checking => L("UploadStateName_Checking"),
         Services.UploadState.Done => L("UploadStateName_Done"),
         _ => L("UploadStateName_Other"),
     };

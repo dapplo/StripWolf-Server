@@ -207,7 +207,9 @@ for a 1 GB file. `Services/UploadQueue.cs` is the queue: registered scoped, whic
 app, so uploads continue while the user browses; it runs at most two files at a time, pauses (aborts the chunk in flight; the
 server keeps what arrived), resumes from the server's offset, retries network failures and 5xx with a back-off, and shows each
 refusal with its reason (too large, unsupported format, name conflict, read-only library, damaged file, no space). While an
-upload is active, leaving the site asks for confirmation (`beforeunload`). Names the client checks before sending (extension,
+upload is active, leaving the site asks for confirmation (`beforeunload`). "Detect automatically" uploads are completed with
+`?background=true` (the server may convert the file and read its barcode and imprint pages first): the row shows "Identifying and
+filing…" while the queue polls `GET uploads/{id}` every 2 seconds, then the series the book went to. Names the client checks before sending (extension,
 empty file, `maxFileBytes`) only save a pointless upload; the server checks everything again.
 
 The book page keeps two different things apart: "Edit details" (admins: the metadata editor) and "Replace with another file…"

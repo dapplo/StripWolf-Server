@@ -115,9 +115,11 @@ File names like `saga_v01` (a `v` glued to the number) are not read as a number 
 
 ## Browser uploads
 
-The upload page's default, "Detect automatically" (`placement` `AUTO`, `docs/stripwolf-api.md` "Uploads"), places an uploaded file
-with the same planner (`BookIdentifier`, `ImportPlanner`): ComicInfo.xml, EPUB metadata and the file name are the clues, an existing
-series it clearly belongs to takes it (also when its number is taken: the user chose to upload it), a new series needs two
-agreeing clues, and the file is named like an import. An upload never waits on the Import page: what the server cannot place
-becomes a one-shot (the library's one-shots folder, or a folder of its own). The barcode and the catalogues are not asked while
-the upload request waits; the usual background work reads them after the book is stored.
+The upload page's default, "Detect automatically" (`placement` `AUTO`, `docs/stripwolf-api.md` "Uploads"), takes an uploaded file
+through the same steps (`BookPreparer`, `BookIdentifier`, `ImportPlanner`): converted to CBZ first when the library converts it
+(only the CBZ is stored; the uploader still has the original), identified by ComicInfo.xml, EPUB metadata, the file name, the
+barcode, the OCR and the catalogues as far as the library allows them, ComicInfo.xml gaps filled, then stored. An existing series
+it clearly belongs to takes it (also when its number is taken: the user chose to upload it), a new series needs two agreeing
+clues, and the file is named like an import. An upload never waits on the Import page: what the server cannot place becomes a
+one-shot (the library's one-shots folder, or a folder of its own). The browser completes these uploads in the background
+(`complete?background=true`) and shows "Identifying and filing…" until the book is stored, then its series.

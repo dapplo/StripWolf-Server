@@ -33,8 +33,7 @@ public sealed class ImportService(
     IConversionRepository conversions,
     ThumbnailFiles thumbnails,
     BookIdentifier identifier,
-    ConversionService converter,
-    IPdfRenderer pdf,
+    BookPreparer preparer,
     IImageProcessor images,
     BackgroundPause pause,
     ServerActivity activity,
@@ -521,7 +520,7 @@ public sealed class ImportService(
         {
             return false;
         }
-        var analysis = await Task.Run(() => comicFiles.Analyze(path, AnalysisOptions, cancellationToken), cancellationToken);
+        var analysis = await preparer.AnalyzeAsync(path, cancellationToken);
         var entryName = analysis.Pages.Count > 0 ? analysis.Pages[0].FileName : analysis.CoverEntryName;
         if (entryName is null || archive.FindEntry(entryName) is not { } entry)
         {
@@ -703,7 +702,7 @@ public sealed class ImportService(
                 Detail = "Not a supported book format (CBZ, CBR, CB7, CBT, PDF, EPUB, ACBF)",
             }, cancellationToken);
         }
-        var analysis = await Task.Run(() => comicFiles.Analyze(path, AnalysisOptions, cancellationToken), cancellationToken);
+        var analysis = await preparer.AnalyzeAsync(path, cancellationToken);
         item = item with { Format = format.ToString().ToUpperInvariant(), Pages = analysis.Pages.Count };
         if (UploadService.Problem(analysis, format, info.Length) is { } problem)
         {
@@ -721,11 +720,11 @@ public sealed class ImportService(
 
         // converted first (when the library converts it), so the barcode and OCR read the CBZ's pages, and the CBZ is placed
         IsbnScanFile? scanFile = null;
-        if (LibraryRoots.WriteFolder(library) is not null && ConversionService.ConvertsBeforePlacing(library, format, analysis))
+        if (LibraryRoots.WriteFolder(library) is not null)
         {
-            scanFile = await ConvertAsync(item, path, format, analysis, cancellationToken);
+            scanFile = await ConvertAsync(library, item, path, format, analysis, cancellationToken);
         }
-        else
+        if (scanFile is null)
         {
             DeleteWorkFile(item.Id);
         }
@@ -785,7 +784,7 @@ public sealed class ImportService(
         if (item.Converted)
         {
             // the CBZ (made again when it was cleaned up meanwhile); the original when it cannot be made
-            source = await WorkFileAsync(item, original, cancellationToken) ?? original;
+            source = await WorkFileAsync(library, item, original, cancellationToken) ?? original;
             item = item with { Converted = source != original };
         }
         var sourceSize = new FileInfo(source).Length;
@@ -805,16 +804,7 @@ public sealed class ImportService(
         {
             var gaps = new ComicInfoGaps(target.Series, target.Number, target.Title,
                 item.Clues.Select(clue => clue.Isbn).FirstOrDefault(value => value is not null), item.Pages);
-            var filled = (item.Converted || comicFiles.DetectFormat(source)?.Format == BookFormat.Cbz)
-                && await PlacedComicInfo.WriteFilledAsync(source, temp, gaps, (sourceSize * 20) + (64L * 1024 * 1024), cancellationToken);
-            if (!filled)
-            {
-                await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.Asynchronous | FileOptions.SequentialScan);
-                await using var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.Asynchronous);
-                await input.CopyToAsync(output, 1024 * 1024, cancellationToken);
-                await output.FlushAsync(cancellationToken);
-                output.Flush(flushToDisk: true);
-            }
+            var filled = await preparer.WriteForPlacingAsync(source, gaps, temp, cancellationToken);
             var placedSize = new FileInfo(temp).Length;
             var placedHash = filled || item.Converted ? await comicFiles.ComputeHashAsync(temp, cancellationToken) : item.FileHash;
             string bookId;
@@ -878,70 +868,16 @@ public sealed class ImportService(
 
     // ----- conversion before placing -----
 
-    /// <summary>Pages without their sizes; a PDF's pages and content kind through PDFium</summary>
-    private BookAnalysisOptions AnalysisOptions => new() { AnalyzeDimensions = false, Pdf = pdf };
-
     private string WorkFile(long id) => Path.Join(paths.DataPath, WorkFolderName, $"{id.ToString(System.Globalization.CultureInfo.InvariantCulture)}.cbz");
 
-    private void DeleteWorkFile(long id)
-    {
-        try
-        {
-            File.Delete(WorkFile(id));
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DirectoryNotFoundException)
-        {
-            logger.LogDebug("The converted file of import {Item} could not be deleted: {Reason}", id, exception.Message);
-        }
-    }
+    private void DeleteWorkFile(long id) => preparer.Delete(WorkFile(id));
 
-    /// <summary>
-    /// Converts a file of an import folder into its CBZ in <c>DataPath/imports</c> and reads that; null when it could not be converted
-    /// (then the original is placed as it is, and the library converts it later like any book)
-    /// </summary>
-    private async Task<IsbnScanFile?> ConvertAsync(ImportItem item, string path, BookFormat format, BookAnalysis analysis, CancellationToken cancellationToken)
-    {
-        var work = WorkFile(item.Id);
-        var folder = Path.GetDirectoryName(work)!;
-        // a PDF's rendered pages can be larger than the PDF
-        var needed = (item.FileSize * 3) + Math.Max(0, options.UploadReserveBytes);
-        Directory.CreateDirectory(folder);
-        if (disk.Available(folder) < needed)
-        {
-            logger.LogWarning("Import {Item}: {Path} is not converted before it is placed: not enough free disk space", item.Id, item.Path);
-            return null;
-        }
-        var part = $"{work}.part";
-        try
-        {
-            var comicInfo = analysis.ComicInfo ?? (analysis.Epub?.Metadata is { } metadata ? comicFiles.ToComicInfo(metadata) : new ComicInfo());
-            await converter.ConvertFileAsync(path, format, analysis, comicInfo, part, cancellationToken);
-            File.Move(part, work, overwrite: true);
-            var converted = await Task.Run(() => comicFiles.Analyze(work, new BookAnalysisOptions { AnalyzeDimensions = false }, cancellationToken), cancellationToken);
-            if (converted.Pages.Count != analysis.Pages.Count || UploadService.Problem(converted, BookFormat.Cbz, new FileInfo(work).Length) is not null)
-            {
-                throw new InvalidDataException($"The CBZ has {converted.Pages.Count} readable pages, the file {analysis.Pages.Count}");
-            }
-            logger.LogInformation("Import {Item}: {Path} converted to CBZ ({Pages} pages)", item.Id, item.Path, converted.Pages.Count);
-            return new IsbnScanFile(work, BookFormat.Cbz, converted);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            logger.LogWarning("Import {Item}: {Path} could not be converted before it is placed: {Reason}", item.Id, item.Path, exception.Message);
-            DeleteWorkFile(item.Id);
-            return null;
-        }
-        finally
-        {
-            if (File.Exists(part))
-            {
-                File.Delete(part);
-            }
-        }
-    }
+    /// <summary>Converts a file of an import folder into its CBZ in <c>DataPath/imports</c> when the library converts it (<see cref="BookPreparer.ConvertAsync"/>)</summary>
+    private Task<IsbnScanFile?> ConvertAsync(Library library, ImportItem item, string path, BookFormat format, BookAnalysis analysis, CancellationToken cancellationToken) =>
+        preparer.ConvertAsync(library, path, format, analysis, WorkFile(item.Id), $"Import {item.Id} ({item.Path})", cancellationToken);
 
     /// <summary>The CBZ of a converted item, converted again when it is gone; null when that fails</summary>
-    private async Task<string?> WorkFileAsync(ImportItem item, string original, CancellationToken cancellationToken)
+    private async Task<string?> WorkFileAsync(Library library, ImportItem item, string original, CancellationToken cancellationToken)
     {
         var work = WorkFile(item.Id);
         if (File.Exists(work))
@@ -952,8 +888,8 @@ public sealed class ImportService(
         {
             return null;
         }
-        var analysis = await Task.Run(() => comicFiles.Analyze(original, AnalysisOptions, cancellationToken), cancellationToken);
-        return (await ConvertAsync(item, original, format, analysis, cancellationToken))?.Path;
+        var analysis = await preparer.AnalyzeAsync(original, cancellationToken);
+        return (await ConvertAsync(library, item, original, format, analysis, cancellationToken))?.Path;
     }
 
     /// <summary>Deletes the converted files of items that no longer wait (a crash between placing and cleaning up)</summary>

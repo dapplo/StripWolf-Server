@@ -12,6 +12,9 @@ public enum UploadState
     Uploading,
     Paused,
     Verifying,
+
+    /// <summary>Received whole; the server converts, identifies and stores it (placement AUTO)</summary>
+    Checking,
     Done,
     Failed,
 }
@@ -38,7 +41,7 @@ public sealed class UploadItem
     public BookDto? Book { get; internal set; }
     internal bool PauseRequested { get; set; }
 
-    public bool Active => State is UploadState.Queued or UploadState.Uploading or UploadState.Verifying;
+    public bool Active => State is UploadState.Queued or UploadState.Uploading or UploadState.Verifying or UploadState.Checking;
 }
 
 /// <summary>
@@ -292,7 +295,23 @@ public sealed class UploadQueue(ApiClient api, Interop interop) : IAsyncDisposab
             Notify();
             try
             {
-                var book = await api.CompleteUploadAsync(session.Id);
+                BookDto? book;
+                if (item.Placement == UploadPlacements.Auto && item.ReplacesBookId is null)
+                {
+                    // converting, the barcode, the OCR and the catalogues can take longer than a request may wait
+                    await api.CompleteUploadInBackgroundAsync(session.Id);
+                    item.State = UploadState.Checking;
+                    Notify();
+                    book = await WaitForCheckAsync(item, session.Id);
+                    if (book is null)
+                    {
+                        return;
+                    }
+                }
+                else
+                {
+                    book = await api.CompleteUploadAsync(session.Id);
+                }
                 item.State = UploadState.Done;
                 item.Book = book;
                 item.SessionId = null;
@@ -441,6 +460,43 @@ public sealed class UploadQueue(ApiClient api, Interop interop) : IAsyncDisposab
             }
             catch (JSDisconnectedException)
             {
+            }
+        }
+    }
+
+    /// <summary>
+    /// Polls a background completion until the server stored the file (its book) or refused it (null, the item failed); a lost
+    /// connection is retried, a forgotten session (the server restarted) fails the item so it can be uploaded again
+    /// </summary>
+    private async Task<BookDto?> WaitForCheckAsync(UploadItem item, string id)
+    {
+        var failures = 0;
+        while (true)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            UploadSessionDto? session;
+            try
+            {
+                session = await api.UploadAsync(id);
+            }
+            catch (HttpRequestException) when (++failures <= MaxNetworkRetries * 4)
+            {
+                continue;
+            }
+            switch (session?.State)
+            {
+                case UploadStates.Stored when session.BookId is { } bookId:
+                    return await api.BookAsync(bookId) ?? throw new ApiException(HttpStatusCode.NotFound, Text.UploadError(HttpStatusCode.NotFound, ""));
+                case UploadStates.Checking:
+                    continue;
+                default:
+                    item.SessionId = session is { State: UploadStates.Uploading } ? id : null;
+                    Fail(item, session?.Error ?? Text.UploadError(HttpStatusCode.NotFound, ""), item.SessionId is not null);
+                    if (item.SessionId is null)
+                    {
+                        await ForgetFileAsync(item);
+                    }
+                    return null;
             }
         }
     }

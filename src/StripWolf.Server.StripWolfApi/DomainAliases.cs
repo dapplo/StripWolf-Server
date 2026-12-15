@@ -9,6 +9,7 @@ global using DuplicateReasons = StripWolf.Server.Domain.DuplicateReasons;
 global using IgnoredReasons = StripWolf.Server.Domain.IgnoredReasons;
 global using ImportModes = StripWolf.Server.Domain.ImportModes;
 global using UploadPlacements = StripWolf.Server.Domain.UploadPlacements;
+global using UploadStates = StripWolf.Server.Domain.UploadStates;
 global using ImportStates = StripWolf.Server.Domain.ImportStates;
 global using MediaProfiles = StripWolf.Server.Domain.MediaProfiles;
 global using PairingAddress = StripWolf.Server.Domain.PairingAddress;
