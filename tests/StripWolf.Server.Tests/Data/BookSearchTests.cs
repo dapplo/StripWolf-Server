@@ -79,6 +79,41 @@ public sealed class BookSearchTests
     }
 
     [Fact]
+    public async Task IsbnLookup_condition_splits_books_by_their_last_catalogue_lookup()
+    {
+        var (db, ids) = await SeedAsync();
+        await using (db)
+        {
+            await db.Database.WriteAsync(session =>
+            {
+                // Tintin: filled a title (and links); Asterix: a catalogue knew it, only links were new; Ölfass: no catalogue knew it;
+                // Zorro: never looked up
+                foreach (var (id, result, fields) in new[]
+                {
+                    (ids[0], "PARTIAL", "links:BNF,title:BNF+OPENLIBRARY"),
+                    (ids[1], "APPLIED", "links:DNB"),
+                    (ids[2], "NONE", ""),
+                })
+                {
+                    var command = session.Command("""
+                        INSERT INTO book_isbn_lookup (book_id, isbn, result, fields, looked_up_date) VALUES ($b, '9780000000002', $r, $f, '2026-12-15T00:00:00Z')
+                        """);
+                    command.Parameters.AddWithValue("$b", id);
+                    command.Parameters.AddWithValue("$r", result);
+                    command.Parameters.AddWithValue("$f", fields);
+                    command.ExecuteNonQuery();
+                }
+            }, Ct);
+            Assert.Equal(["Tintin 01 Kuifje"], await NamesAsync(db, """{"isbnLookup":{"operator":"is","value":"FILLED"}}"""));
+            Assert.Equal(["Asterix 02"], await NamesAsync(db, """{"isbnLookup":{"operator":"is","value":"nothing_filled"}}"""));
+            Assert.Equal(["Ölfass 03"], await NamesAsync(db, """{"isbnLookup":{"operator":"is","value":"NONE"}}"""));
+            Assert.Empty(await NamesAsync(db, """{"isbnLookup":{"operator":"is","value":"FAILED"}}"""));
+            Assert.Equal(["Zorro 04"], await NamesAsync(db, """{"isbnLookup":{"operator":"is","value":"NOT_LOOKED_UP"}}"""));
+            Assert.Equal(["Asterix 02", "Zorro 04", "Ölfass 03"], await NamesAsync(db, """{"isbnLookup":{"operator":"isNot","value":"FILLED"}}"""));
+        }
+    }
+
+    [Fact]
     public async Task File_name_path_and_author_name_match_without_case_and_accents()
     {
         var (db, _) = await SeedAsync();
