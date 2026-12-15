@@ -240,7 +240,7 @@ class StripWolf(Server):
         # the conversion state is a request: asked only once the database says the scan is done, so the polling does not count as
         # someone using the server (which slows a scan down, see "Readers before background work" in docs/architecture.md)
         if self.args.convert and convertible and done:
-            overview = session.get(self.base + "/api/stripwolf/v1/conversions", timeout=30).json()
+            overview = session.get(self.base + "/api/stripwolf/v1/admin/conversions", timeout=30).json()
             pinned = len(glob.glob(f"{self.data}/cache/converted/*.pinned.cbz"))
             state.update({"conv_waiting": overview["waiting"], "conv_running": overview["current"] is not None, "pinned": pinned})
             done = done and overview["waiting"] == 0 and overview["current"] is None and pinned >= convertible
@@ -691,7 +691,7 @@ class Bench:
                 deadline = time.time() + 3600
                 seen = False
                 while time.time() < deadline:
-                    overview = self.session.get(self.server.base + "/api/stripwolf/v1/conversions", timeout=30).json()
+                    overview = self.session.get(self.server.base + "/api/stripwolf/v1/admin/conversions", timeout=30).json()
                     busy = overview["waiting"] > 0 or overview["current"] is not None
                     seen = seen or busy
                     pinned = len(glob.glob(f"{self.data}/cache/converted/*.pinned.cbz"))

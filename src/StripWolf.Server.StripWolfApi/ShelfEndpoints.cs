@@ -5,7 +5,8 @@ namespace StripWolf.Server.StripWolfApi;
 
 /// <summary>
 /// <c>/api/stripwolf/v1/shelves</c> (StripWolf only, docs/stripwolf-api.md "Shelves"): named rules over series labels, browsable by
-/// everyone, managed by admins, and the shelves a user is limited to (<c>users/{id}/shelves</c>)
+/// everyone; managed by admins under <c>/api/stripwolf/v1/admin/shelves</c>, with the shelves a user is limited to
+/// (<c>admin/users/{id}/shelves</c>)
 /// </summary>
 public static class ShelfEndpoints
 {
@@ -49,7 +50,7 @@ public static class ShelfEndpoints
             return TypedResults.Ok(Http.Restrict(result, user));
         });
 
-        var admin = group.MapGroup("").RequireAuthorization(Policies.Admin);
+        var admin = app.MapGroup(Api.AdminPrefix + "/shelves").RequireAuthorization(Policies.Admin);
 
         admin.MapPost("", async (HttpContext context, IShelfRepository shelves, ISeriesRepository series) =>
         {
@@ -61,7 +62,7 @@ public static class ShelfEndpoints
                 LabelsNone = body.LabelsNone ?? [],
                 LibraryIds = body.LibraryIds ?? [],
             }, context.RequestAborted);
-            return TypedResults.Created($"/api/stripwolf/v1/shelves/{shelf.Id}", await ToDtoAsync(shelf, context.CurrentUser(), series, context.RequestAborted));
+            return TypedResults.Created($"/api/stripwolf/v1/admin/shelves/{shelf.Id}", await ToDtoAsync(shelf, context.CurrentUser(), series, context.RequestAborted));
         });
 
         admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, IShelfRepository shelves, ISyncRepository sync, EventHub events) =>
@@ -97,12 +98,12 @@ public static class ShelfEndpoints
             return TypedResults.Ok(gone.Select(g => new GoneSeriesDto(g.Id, g.Title, g.LibraryName, g.Labels, g.BookCount, g.GoneDate)).ToList());
         });
 
-        app.MapDelete("/api/stripwolf/v1/gone-series/{id}", async (string id, HttpContext context, IShelfRepository shelves) =>
+        app.MapDelete(Api.AdminPrefix + "/gone-series/{id}", async (string id, HttpContext context, IShelfRepository shelves) =>
             await shelves.DismissGoneAsync(id, context.RequestAborted) ? Results.NoContent() : throw ServiceException.NotFound())
             .RequireAuthorization(Policies.Admin);
 
         // the shelves a series is on (admins: for the series page's shelf picker)
-        app.MapGet("/api/stripwolf/v1/series/{id}/shelves", async (string id, HttpContext context, IShelfRepository shelves, ISeriesRepository series) =>
+        app.MapGet(Api.AdminPrefix + "/series/{id}/shelves", async (string id, HttpContext context, IShelfRepository shelves, ISeriesRepository series) =>
         {
             var user = context.CurrentUser();
             _ = await series.GetAsync(id, user.Id, user.Access, context.RequestAborted) ?? throw ServiceException.NotFound();
@@ -114,7 +115,7 @@ public static class ShelfEndpoints
             return TypedResults.Ok(result);
         }).RequireAuthorization(Policies.Admin);
 
-        var users = app.MapGroup("/api/stripwolf/v1/users/{userId}/shelves").RequireAuthorization(Policies.Admin);
+        var users = app.MapGroup(Api.AdminPrefix + "/users/{userId}/shelves").RequireAuthorization(Policies.Admin);
 
         users.MapGet("", async (string userId, HttpContext context, IShelfRepository shelves, IUserRepository userRepository) =>
         {

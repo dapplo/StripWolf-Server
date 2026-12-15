@@ -1,4 +1,4 @@
-namespace StripWolf.Server.Contracts.StripWolf;
+namespace StripWolf.Server.Contracts.Admin;
 
 /// <summary>Kinds of sync remotes (<see cref="SyncRemoteDto.Kind"/>)</summary>
 public static class RemoteKinds

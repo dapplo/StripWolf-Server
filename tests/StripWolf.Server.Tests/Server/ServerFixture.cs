@@ -164,10 +164,10 @@ public sealed class ScannedServer : TestServer, IAsyncLifetime
         AdminKey = (await JsonAsync(await basic.PostAsJsonAsync("/api/stripwolf/v1/users/me/api-keys", new { comment = "StripWolf" })))["key"]!.GetValue<string>();
 
         using var admin = WithApiKey(AdminKey);
-        LibraryId = (await JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = LibraryPath })))["id"]!.GetValue<string>();
-        OtherLibraryId = (await JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Other", root = OtherLibraryPath })))["id"]!.GetValue<string>();
+        LibraryId = (await JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = LibraryPath })))["id"]!.GetValue<string>();
+        OtherLibraryId = (await JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Other", root = OtherLibraryPath })))["id"]!.GetValue<string>();
 
-        ReaderId = (await JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/users", new
+        ReaderId = (await JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/users", new
         {
             email = ReaderEmail,
             password = ReaderPassword,

@@ -15,7 +15,7 @@ namespace StripWolf.Server.Tests.Server;
 
 /// <summary>
 /// The barcode scan of last pages (library option importBarcodeIsbn, docs/architecture.md "Barcodes") and the duplicates
-/// (<c>GET /api/stripwolf/v1/duplicates</c>), on a server of their own with generated back covers (tests/Shared/TestBarcodes.cs)
+/// (<c>GET /api/stripwolf/v1/admin/duplicates</c>), on a server of their own with generated back covers (tests/Shared/TestBarcodes.cs)
 /// </summary>
 public class BarcodeServerTests
 {
@@ -52,7 +52,7 @@ public class BarcodeServerTests
 
     private static async Task<string> LibraryAsync(HttpClient admin, string name, string root, bool barcodes)
     {
-        using var response = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name, root, importBarcodeIsbn = barcodes }, Ct);
+        using var response = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name, root, importBarcodeIsbn = barcodes }, Ct);
         var library = await TestServer.JsonAsync(response);
         Assert.Equal(barcodes, library["importBarcodeIsbn"]!.GetValue<bool>());
         return library["id"]!.GetValue<string>();
@@ -66,10 +66,10 @@ public class BarcodeServerTests
         (book["metadata"]!["isbn"]!.GetValue<string>(), book["metadata"]!["isbnSource"]?.GetValue<string>(), book["metadata"]!["isbnLock"]!.GetValue<bool>());
 
     private static async Task<JsonNode> StatsAsync(HttpClient client, string libraryId) =>
-        (await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/libraries/stats", Ct))).AsArray().Single(s => s!["libraryId"]!.GetValue<string>() == libraryId)!;
+        (await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/admin/libraries/stats", Ct))).AsArray().Single(s => s!["libraryId"]!.GetValue<string>() == libraryId)!;
 
     private static async Task<JsonNode> DuplicatesAsync(HttpClient client, string query = "") =>
-        await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/duplicates" + query, Ct));
+        await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/admin/duplicates" + query, Ct));
 
     [Fact]
     public async Task Back_cover_barcodes_fill_missing_isbns_and_duplicates_are_grouped()
@@ -103,8 +103,8 @@ public class BarcodeServerTests
         Assert.Equal(0, (await StatsAsync(admin, comics))["booksBarcodePendingCount"]!.GetValue<int>());
 
         // switched on: the books without an ISBN are read in the background
-        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{comics}", new { importBarcodeIsbn = true }, Ct)).EnsureSuccessStatusCode();
-        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{other}", new { importBarcodeIsbn = true }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{comics}", new { importBarcodeIsbn = true }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{other}", new { importBarcodeIsbn = true }, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
 
         books = await BooksAsync(admin);
@@ -138,7 +138,7 @@ public class BarcodeServerTests
         Assert.Equal([books["Saga 3"]["id"]!.GetValue<string>()], await repository.ListPendingAsync(comics, BackCoverBarcode.Version + 1, Ct));
 
         // the barcodes are counted with the library's last task (like its conversions, also after it ended)
-        var progress = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/tasks/progress", Ct)))["scans"]!.AsArray()
+        var progress = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/tasks/progress", Ct)))["scans"]!.AsArray()
             .Single(scan => scan!["libraryId"]!.GetValue<string>() == comics)!;
         Assert.NotEqual(ScanKinds.Barcodes, progress["kind"]!.GetValue<string>());
         Assert.Equal(2, progress["barcodesTotal"]!.GetValue<int>());
@@ -171,14 +171,12 @@ public class BarcodeServerTests
         Assert.Equal(3, groups[1]!["books"]!.AsArray().Count);
         Assert.Equal(1, (await DuplicatesAsync(admin, "?reason=ISBN"))["totalElements"]!.GetValue<int>());
         Assert.Equal(2, (await DuplicatesAsync(admin, $"?library_id={other}"))["totalElements"]!.GetValue<int>());
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync("/api/stripwolf/v1/duplicates?reason=NAME", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync("/api/stripwolf/v1/admin/duplicates?reason=NAME", Ct)).StatusCode);
 
-        // a user who sees only the other library: the identical files are one book there, so only the ISBN group is left
+        // the duplicates and the library totals are the admin API's: a reader gets 403
         using var narrow = server.WithApiKey(await DocumentTests.UserAsync(server, admin, "narrow@example.com", ["PAGE_STREAMING"], [other]));
-        var visible = await DuplicatesAsync(narrow);
-        Assert.Equal(1, visible["totalElements"]!.GetValue<int>());
-        Assert.All(visible["content"]![0]!["books"]!.AsArray(), b => Assert.Equal(other, b!["libraryId"]!.GetValue<string>()));
-        Assert.Equal(1, (await StatsAsync(narrow, other))["duplicateGroupsCount"]!.GetValue<int>());
+        Assert.Equal(HttpStatusCode.Forbidden, (await narrow.GetAsync("/api/stripwolf/v1/admin/duplicates", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await narrow.GetAsync("/api/stripwolf/v1/admin/libraries/stats", Ct)).StatusCode);
 
         // search by ISBN, typed with hyphens
         var found = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books?search=978-3-551-71234-{IsbnA[12]}&unpaged=true", Ct)))["content"]!.AsArray();
@@ -210,7 +208,7 @@ public class BarcodeServerTests
         // one group: the album's three files; the magazine issues share their ISSN, which never groups
         var duplicates = await DuplicatesAsync(admin);
         var group = Assert.Single(duplicates["content"]!.AsArray())!;
-        Assert.Equal(DuplicateReasons.Gtin, group["reason"]!.GetValue<string>());
+        Assert.Equal(StripWolf.Server.Contracts.Admin.DuplicateReasons.Gtin, group["reason"]!.GetValue<string>());
         Assert.Equal(ean, group["key"]!.GetValue<string>());
         var sources = group["books"]!.AsArray().ToDictionary(b => Path.GetFileNameWithoutExtension(b!["path"]!.GetValue<string>()), b => b!["gtinSource"]!.GetValue<string>());
         Assert.Equal(new Dictionary<string, string> { ["Album 1"] = "COMICINFO", ["Album 1 scan"] = "BARCODE", ["Album 1 other"] = "COMICINFO" }, sources);
@@ -220,9 +218,9 @@ public class BarcodeServerTests
 
         // the choice and the cleanup list work as for the other reasons
         var kept = books["Album 1"]["id"]!.GetValue<string>();
-        (await admin.PutAsJsonAsync("/api/stripwolf/v1/duplicates/choice", new { reason = "GTIN", key = ean, keptBookId = kept }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PutAsJsonAsync("/api/stripwolf/v1/admin/duplicates/choice", new { reason = "GTIN", key = ean, keptBookId = kept }, Ct)).EnsureSuccessStatusCode();
         Assert.Equal(kept, (await DuplicatesAsync(admin))["content"]![0]!["keptBookId"]!.GetValue<string>());
-        var cleanup = await (await admin.GetAsync("/api/stripwolf/v1/duplicates/cleanup?format=txt", Ct)).Content.ReadAsStringAsync(Ct);
+        var cleanup = await (await admin.GetAsync("/api/stripwolf/v1/admin/duplicates/cleanup?format=txt", Ct)).Content.ReadAsStringAsync(Ct);
         Assert.Equal(["Album 1 other.cbz", "Album 1 scan.cbz"], cleanup.Split('\n', StringSplitOptions.RemoveEmptyEntries).Where(line => !line.StartsWith('#')).Select(line => Path.GetFileName(line.Trim())).Order());
 
         // a changed ComicInfo GTIN leaves the group
@@ -248,7 +246,7 @@ public class BarcodeServerTests
 
         async Task<(int Total, int Done, int Found)> CountsAsync()
         {
-            var scan = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/tasks/progress", Ct)))["scans"]!.AsArray()
+            var scan = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/tasks/progress", Ct)))["scans"]!.AsArray()
                 .Single(scan => scan!["libraryId"]!.GetValue<string>() == libraryId)!;
             return (scan["barcodesTotal"]!.GetValue<int>(), scan["barcodesDone"]!.GetValue<int>(), scan["barcodesFound"]!.GetValue<int>());
         }
@@ -260,7 +258,7 @@ public class BarcodeServerTests
         Directory.Move(saga, moved);
         File.Move(Path.Combine(moved, "Saga 2.cbz"), Path.Combine(moved, "Saga 02.cbz"));
         var scanned = await RowsAsync();
-        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         var books = await BooksAsync(admin);
         Assert.Equal(before["Saga 2"]["id"]!.GetValue<string>(), books["Saga 02"]["id"]!.GetValue<string>());
@@ -271,14 +269,14 @@ public class BarcodeServerTests
         // one deleted, one added: the deleted one leaves the counts, the added one is read and joins them
         File.Delete(Path.Combine(moved, "Saga 3.cbz"));
         WriteComic(Path.Combine(moved, "Saga 4.cbz"), BackCover(IsbnC, seed: 4), color: 60);
-        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         Assert.Equal((IsbnC, "BARCODE", false), Isbn((await BooksAsync(admin))["Saga 4"]));
         Assert.Equal((3, 3, 2), await CountsAsync());
 
         // only deleted: nothing to read, still counted again
         File.Delete(Path.Combine(moved, "Saga 4.cbz"));
-        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         Assert.Equal((2, 2, 1), await CountsAsync());
 
@@ -389,7 +387,7 @@ public class BarcodeServerTests
         {
             using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
             // the option's default, as Komga's: on
-            using (var response = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Docs", root = server.LibraryPath }, Ct))
+            using (var response = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Docs", root = server.LibraryPath }, Ct))
             {
                 Assert.True((await TestServer.JsonAsync(response))["importBarcodeIsbn"]!.GetValue<bool>());
             }

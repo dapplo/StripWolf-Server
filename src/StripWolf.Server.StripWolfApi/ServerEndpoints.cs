@@ -11,7 +11,7 @@ public static class ServerEndpoints
 {
     public static void Map(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/stripwolf/v1/server").RequireAuthorization(Policies.Admin);
+        var group = app.MapGroup(Api.AdminPrefix + "/server").RequireAuthorization(Policies.Admin);
 
         group.MapGet("", (HttpContext context, ServerStatus status) =>
         {

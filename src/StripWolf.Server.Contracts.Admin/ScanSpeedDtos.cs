@@ -1,4 +1,4 @@
-namespace StripWolf.Server.Contracts.StripWolf;
+namespace StripWolf.Server.Contracts.Admin;
 
 /// <summary>How a finished scan or test run ended (<see cref="ScanHistoryEntryDto.Outcome"/>)</summary>
 public static class ScanOutcomes

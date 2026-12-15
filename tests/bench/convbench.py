@@ -114,7 +114,7 @@ class Run:
 
     def library(self):
         root = os.path.join(self.args.inputs, "Conv")
-        r = self.session.post(self.base + "/api/stripwolf/v1/libraries", json={"name": "Conv", "root": root, "includeTextBooks": True}, timeout=60)
+        r = self.session.post(self.base + "/api/stripwolf/v1/admin/libraries", json={"name": "Conv", "root": root, "includeTextBooks": True}, timeout=60)
         r.raise_for_status()
         self.library_id = r.json()["id"]
         deadline = time.time() + 600

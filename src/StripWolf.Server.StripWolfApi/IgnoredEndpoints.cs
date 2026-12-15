@@ -11,7 +11,7 @@ public static class IgnoredEndpoints
 {
     public static void Map(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/stripwolf/v1").RequireAuthorization(Policies.Admin);
+        var group = app.MapGroup(Api.AdminPrefix).RequireAuthorization(Policies.Admin);
 
         group.MapGet("/ignored", async (HttpContext context, IIgnoredFileRepository ignored) =>
         {

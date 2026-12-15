@@ -22,9 +22,10 @@ Dependencies point inwards only; `tests/StripWolf.Server.Tests/ArchitectureTests
 | `StripWolf.Server.Remotes` | Driven adapter: the HTTP client of remote Komga and StripWolf Servers for the remote sync (`RemoteServerClient`, no redirects, bounded answers), `docs/remote-sync.md` | Application, Domain |
 | `StripWolf.Server.Web` | HTTP plumbing both APIs share: the authentication handler and policies, the Komga/Spring error body (`Infrastructure/ApiErrors.cs`), security, cache and activity middleware, `PageService` (page and file responses), the multipart upload body, the event hub behind the server-sent events (`Events/`), the search request parser, request helpers | Application, Domain |
 | `StripWolf.Server.KomgaApi` | Driving adapter: the Komga API (`/api/v1`, `/api/v2`, `/sse/v1/events`, `/api/logout`), strictly Komga's endpoints and fields (`docs/komga-compatibility.md`). Its own Komga DTOs (`Dtos/`) and JSON context (`Json/`), mapped from the domain by `Endpoints/KomgaMapper.cs` (Riok.Mapperly, source-generated) | Web, Application, Domain (not Contracts) |
-| `StripWolf.Server.StripWolfApi` | Driving adapter: the StripWolf API, every route under `/api/stripwolf/v1` (`docs/stripwolf-api.md`): all of Komga's endpoints again plus the StripWolf extras. DTOs from Contracts, mapped by `ContractMapper.cs` (Mapperly) | Web, Contracts, Application, Domain |
-| `StripWolf.Server.Contracts` | Wire DTOs of the StripWolf API (`Komga/`: Komga's DTOs with the StripWolf fields; `StripWolf/`: the extras), with their source-generated `JsonSerializerContext`; shared by the StripWolf API and the browser client, and published as the NuGet package `Dapplo.StripWolf.Server.Contracts` for the StripWolf app ([packages.md](packages.md)) | nothing |
-| `StripWolf.Server.Client` | Blazor WebAssembly UI: browse, read, administer. Calls only `/api/stripwolf/v1` | Contracts |
+| `StripWolf.Server.StripWolfApi` | Driving adapter: the StripWolf API, every route under `/api/stripwolf/v1` (`docs/stripwolf-api.md`): all of Komga's endpoints again plus the StripWolf extras; the server administration under `/api/stripwolf/v1/admin` (the admin API, `Api.AdminPrefix`). DTOs from Contracts and Contracts.Admin, mapped by `ContractMapper.cs` (Mapperly) | Web, Contracts, Contracts.Admin, Application, Domain |
+| `StripWolf.Server.Contracts` | Wire DTOs of the StripWolf API (`Komga/`: Komga's DTOs with the StripWolf fields; `StripWolf/`: the extras), with their source-generated `JsonSerializerContext`; shared by the StripWolf API and the browser client, and published as the NuGet package `Dapplo.StripWolf.Server.Contracts` for the StripWolf app ([packages.md](packages.md)). Only what a client needs: no server administration | nothing |
+| `StripWolf.Server.Contracts.Admin` | Wire DTOs of the admin API (`/api/stripwolf/v1/admin`: library settings, users, tasks, conversions, imports, syncs, server status and settings, ...) and of the sync source, with `AdminJsonContext`; used only by the StripWolf API and the browser's admin pages, not published, so they change with the server | Contracts |
+| `StripWolf.Server.Client` | Blazor WebAssembly UI: browse, read, administer. Calls only `/api/stripwolf/v1` (the admin pages also `/api/stripwolf/v1/admin`) | Contracts, Contracts.Admin |
 | `StripWolf.Server` | Host and composition root (`Composition.cs`): wires the ports to their adapters, maps both APIs, serves the client, `--self-check` | everything above, ServiceDefaults |
 | `StripWolf.Server.ServiceDefaults` | Aspire defaults: OpenTelemetry (only when an OTLP endpoint is set), health checks | nothing |
 | `StripWolf.Server.AppHost` | Aspire app host for local development (dashboard) | launches the server |
@@ -131,7 +132,7 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 
 ### Settings in the browser
 
-Admins can change many of these settings on the page **Settings** (`/admin/settings`, API `GET`/`PUT settings` of
+Admins can change many of these settings on the page **Settings** (`/admin/settings`, API `GET`/`PUT admin/settings` of
 `docs/stripwolf-api.md`). The container's configuration stays the base; a value saved there is stored in the database (table `meta`,
 key `setting:option:<key>`) and wins over the container's until an admin resets it ("Use the container's value"). The list is
 `ServerSettingDefinitions` (Application): scanning workers and limits, conversions, reading and PDF limits, uploads, session lifetimes
@@ -182,7 +183,7 @@ A folder that exists but that the server may not read (or behind a folder it may
 permission problem, not as missing (`FolderBrowser.Probe`: `File.GetAttributes` fails with "access denied" rather than "not
 found", and opening the folder shows a missing read permission).
 
-**Folder picker.** The library editor's "Browse" buttons use `POST /api/stripwolf/v1/filesystem` (Komga's `POST /api/v1/filesystem`,
+**Folder picker.** The library editor's "Browse" buttons use `POST /api/stripwolf/v1/admin/filesystem` (Komga's `POST /api/v1/filesystem`,
 admins only; `Application/Scanning/FolderBrowser.cs`). It lists only folders a root could be: inside `LibraryRoots` when set
 (they are then the top level, and every path, links resolved, must stay inside them), never the data folder or anything in it (a
 link to it is left out), no dot folders or `@eaDir`, at most 2,000 entries. Folders the server may not read are listed with
@@ -321,7 +322,7 @@ scan, and the next scan stopped at the same book again). Hashing and analysis of
 artwork is logged and counted as a scan error; the folder is kept as it was and the rest of the scan, analysis included, goes on.
 Cover generation failures leave the book READY without a cover (logged).
 
-One background worker processes tasks from a bounded channel (a scan analyzes up to `ScanWorkers` books in parallel within its task); image work is limited by `ImageWorkers`, database writes go through the single writer. A scan runs at startup, on demand (`POST /api/stripwolf/v1/libraries/{id}/scan`, Komga's `POST /api/v1/libraries/{id}/scan`), on each library's interval, and for the changed folders when the file watcher saw changes (see "Watching libraries").
+One background worker processes tasks from a bounded channel (a scan analyzes up to `ScanWorkers` books in parallel within its task); image work is limited by `ImageWorkers`, database writes go through the single writer. A scan runs at startup, on demand (`POST /api/stripwolf/v1/admin/libraries/{id}/scan`, Komga's `POST /api/v1/libraries/{id}/scan`), on each library's interval, and for the changed folders when the file watcher saw changes (see "Watching libraries").
 
 ### Stopping and starting again
 
@@ -446,7 +447,7 @@ priority together with the pages list, and the thumbnail strip and the preloads 
 `Reader.razor`, `reader.js`).
 
 An admin can also stop the background work altogether for a while (`Infrastructure/BackgroundPause.cs`, the "Pause scans and
-conversions" button on Manage libraries and Conversions, `POST tasks/pause` in `docs/stripwolf-api.md`): the task worker takes no
+conversions" button on Manage libraries and Conversions, `POST admin/tasks/pause` in `docs/stripwolf-api.md`): the task worker takes no
 task, `BackgroundThrottle` gives no turn (a running scan stops before its next book), hashing stops before its next file, the
 lowest tasks give way as if other work were queued (`TaskQueue.HasWaitingAbove`), and the conversion worker runs only conversions a
 person asked for or reads. Nothing is cancelled; the pause is kept in the `meta` table (`setting:background_paused_since`) across restarts until an admin resumes.
@@ -476,7 +477,7 @@ Internal work (scanner, conversions, uploads) uses `LibraryAccess.System`.
 
 Unreadable (`ERROR`), encrypted and `UNSUPPORTED` files and PDFs/EPUBs of kind `UNKNOWN` **stay in the catalogue** (Komga shows
 them too, with their media status) but are **listed** for a look, until an admin decides. The admin page "Ignored files" and
-`/api/stripwolf/v1/ignored` (`docs/stripwolf-api.md`, "Ignored files") show the list with library, path, size, format, reason, first
+`/api/stripwolf/v1/admin/ignored` (`docs/stripwolf-api.md`, "Ignored files") show the list with library, path, size, format, reason, first
 and last seen; the admin navigation shows the number of entries that need a decision.
 
 ### Barcodes
@@ -552,7 +553,7 @@ are replaced (see "PDF and EPUB", "PDF metadata"). Rules, limits and configurati
 
 ### Duplicates
 
-`GET /api/stripwolf/v1/duplicates` (`DuplicateRepository`) groups books that are in the collection more than once:
+`GET /api/stripwolf/v1/admin/duplicates` (`DuplicateRepository`) groups books that are in the collection more than once:
 
 - `FILE`: the same `book.file_hash` (XXH128 of the whole file, library option "Hash files"), across libraries.
 - `ISBN`: the same `book_metadata.isbn` among books whose files are not all identical (otherwise the group says nothing new).
@@ -565,7 +566,7 @@ are replaced (see "PDF and EPUB", "PDF metadata"). Rules, limits and configurati
 
 The server does nothing with duplicates by itself: every copy stays in the catalogue. An admin can record the copy to keep per group
 (`duplicate_choice`, `M0001Initial.DuplicateChoiceSql`, also run on older databases like the conversion history; keyed by reason and key; a choice whose book left the group counts as
-undecided) and download the other copies of decided groups as a cleanup list (`GET duplicates/cleanup`, CSV or one path per line).
+undecided) and download the other copies of decided groups as a cleanup list (`GET admin/duplicates/cleanup`, CSV or one path per line).
 A book kept by one group is never listed because another group kept a different book. Files are deleted only by "Delete the other
 copies" on the page, which the client offers only when every other copy can be deleted (it lies in its library's write folder, or
 under a writable root) and which uses the normal file delete (`DELETE /api/stripwolf/v1/books/{id}`, which refuses the others
@@ -724,7 +725,7 @@ book, library conversions, conversions ahead of time; PDF rendering for it uses 
 first. It stops with the server (the half-written temp file is deleted; the conversion temp folder is emptied at startup). Jobs are in memory; at startup the scheduler queues every
 library again, and books with a current CBZ are skipped, so a restart resumes without converting anything twice. While a comic EPUB
 waits, it is read from the EPUB as before. Admins see the queue, the running book with its progress and source (PDF, EPUB, solid RAR,
-solid 7z), recent failures (the latest 200, in memory) with "retry", and the cache in the "Conversions" view (`/api/stripwolf/v1/conversions`). Both caches are bounded LRUs (`Reading/DiskCache.cs`): names are made by the server and
+solid 7z), recent failures (the latest 200, in memory) with "retry", and the cache in the "Conversions" view (`/api/stripwolf/v1/admin/conversions`). Both caches are bounded LRUs (`Reading/DiskCache.cs`): names are made by the server and
 checked against `[A-Za-z0-9._-]`, leftovers are swept and the size trimmed at startup, a file in use by a response stays readable
 when evicted.
 
@@ -756,7 +757,7 @@ in-process hub, `Web/Events/EventHub.cs`:
   while its conversions go on. Its change signal only sets a
   flag in the hub; with an admin listening, each flush sends `StripWolfScanProgress` for every running scan the admin can see
   (once a second while one runs, for elapsed time, speed and throttling) and once more when it ended. The same numbers answer
-  `GET /api/stripwolf/v1/tasks/progress`. With `?libraries=true` (the library list, when it opens and every 5 s while conversions
+  `GET /api/stripwolf/v1/admin/tasks/progress`. With `?libraries=true` (the library list, when it opens and every 5 s while conversions
   go on) that adds per library the conversion queue and failures (in memory), how many of the books it converts have a CBZ (one
   indexed query over the library's convertible books, an in-memory lookup of the converted cache per book) and the counts of the
   ignored files list; nothing of this is computed otherwise.
@@ -807,7 +808,7 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   The server's own files (the database and its WAL, thumbnails, rendered pages, converted CBZs) stay cached while it works and are
   dropped by the idle trim and "Free memory now" (`IdleTrimmer.ForgetDataFiles`). On a NAS whose container has no memory limit,
   the kernel never needs that memory back, so without this the container's figure only grows.
-- **Watching it**: the admin's Server page (`GET /api/stripwolf/v1/server`) shows the working set, the working set right after the
+- **Watching it**: the admin's Server page (`GET /api/stripwolf/v1/admin/server`) shows the working set, the working set right after the
   last trim (the idle floor), the .NET heap, SQLite's memory and the sizes under `DataPath`; "Free memory now" runs the trim at once.
   It also shows the container's figure as Docker and Synology count it, read from the control group (`ContainerMemoryReader`:
   cgroup v1 `memory.usage_in_bytes` + `memory.stat`, v2 `memory.current` + `memory.stat`), split into the process's own memory

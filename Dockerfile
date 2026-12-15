@@ -12,6 +12,7 @@ COPY src/StripWolf.Formats/StripWolf.Formats.csproj src/StripWolf.Formats/
 COPY src/StripWolf.Server.Domain/StripWolf.Server.Domain.csproj src/StripWolf.Server.Domain/
 COPY src/StripWolf.Server.Application/StripWolf.Server.Application.csproj src/StripWolf.Server.Application/
 COPY src/StripWolf.Server.Contracts/StripWolf.Server.Contracts.csproj src/StripWolf.Server.Contracts/
+COPY src/StripWolf.Server.Contracts.Admin/StripWolf.Server.Contracts.Admin.csproj src/StripWolf.Server.Contracts.Admin/
 COPY src/StripWolf.Server.Persistence/StripWolf.Server.Persistence.csproj src/StripWolf.Server.Persistence/
 COPY src/StripWolf.Server.Files/StripWolf.Server.Files.csproj src/StripWolf.Server.Files/
 COPY src/StripWolf.Server.Imaging/StripWolf.Server.Imaging.csproj src/StripWolf.Server.Imaging/

@@ -84,7 +84,7 @@ public class ComicInfoServerTests
             (await anonymous.SendAsync(claim, Ct)).EnsureSuccessStatusCode();
         }
         using var client = server.WithBasic(TestServer.AdminEmail, TestServer.AdminPassword);
-        (await client.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct)).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath }, Ct)).EnsureSuccessStatusCode();
         await server.WaitForIdleAsync();
 
         var books = (await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/books?sort=name,asc", Ct)))["content"]!.AsArray();
@@ -158,7 +158,7 @@ public class ComicInfoServerTests
         var lastWrite = File.GetLastWriteTimeUtc(typedPath);
         WriteBook(typedPath, frontCoverImage: 2);
         File.SetLastWriteTimeUtc(typedPath, lastWrite);
-        (await client.PostAsync($"/api/stripwolf/v1/books/{typedId}/metadata/refresh", null, Ct)).EnsureSuccessStatusCode();
+        (await client.PostAsync($"/api/stripwolf/v1/admin/books/{typedId}/metadata/refresh", null, Ct)).EnsureSuccessStatusCode();
         await server.WaitForIdleAsync();
         pages = (await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/books/{typedId}/pages", Ct))).AsArray();
         Assert.Equal("InnerCover", pages[0]!["type"]!.GetValue<string>());

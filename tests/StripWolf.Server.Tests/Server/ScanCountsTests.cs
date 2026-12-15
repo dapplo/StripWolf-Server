@@ -38,14 +38,14 @@ public class ScanCountsTests
 
     private static async Task<JsonNode> LibraryAsync(HttpClient admin, object body)
     {
-        using var response = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", body, Ct);
+        using var response = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", body, Ct);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await TestServer.JsonAsync(response);
     }
 
     private static async Task<(JsonNode Scan, JsonNode Library)> CountsAsync(HttpClient admin, string libraryId)
     {
-        var body = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/tasks/progress?libraries=true", Ct));
+        var body = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/tasks/progress?libraries=true", Ct));
         var scan = body["scans"]!.AsArray().Single(scan => scan!["libraryId"]!.GetValue<string>() == libraryId)!;
         var library = body["libraries"]!.AsArray().Single(library => library!["libraryId"]!.GetValue<string>() == libraryId)!;
         return (scan, library);
@@ -69,7 +69,7 @@ public class ScanCountsTests
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
         await LibraryAsync(admin, new { name = "Comics", root = server.LibraryPath });
         await DocumentTests.SettleAsync(server);
-        var plain = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/tasks/progress", Ct));
+        var plain = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/tasks/progress", Ct));
         Assert.Null(plain["libraries"]);
         var empty = await CountsAsync(admin, (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/libraries", Ct))).AsArray()[0]!["id"]!.GetValue<string>());
         Assert.Equal((0, 0, 0, 0, 0), LibraryConversions(empty.Library));
@@ -109,7 +109,7 @@ public class ScanCountsTests
         using var events = await admin.GetAsync("/api/stripwolf/v1/events", HttpCompletionOption.ResponseHeadersRead, Ct);
         Assert.Equal(HttpStatusCode.OK, events.StatusCode);
         using var reader = new StreamReader(await events.Content.ReadAsStreamAsync(Ct));
-        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{libraryId}", new { convertSolidArchives = true }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}", new { convertSolidArchives = true }, Ct)).EnsureSuccessStatusCode();
 
         // the finished scan is sent again as its conversions go on, until both ended
         using (var cts = CancellationTokenSource.CreateLinkedTokenSource(Ct))
@@ -151,7 +151,7 @@ public class ScanCountsTests
         Assert.Equal((1, 0, 0), Ignored(library));
 
         // a rescan finds everything converted already (the failed one is remembered for a while)
-        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         (scan, library) = await CountsAsync(admin, libraryId);
         Assert.Equal((0, 0, 0, 0), Conversions(scan));
@@ -175,7 +175,7 @@ public class ScanCountsTests
         Assert.Equal((0, 0, 0, 4, 4), LibraryConversions(library));
         Assert.Equal((1, 0, 0), Ignored(library));
         // the stored CBZs are not books: a rescan finds and converts nothing new
-        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         (_, library) = await CountsAsync(admin, libraryId);
         Assert.Equal((0, 0, 0, 4, 4), LibraryConversions(library));

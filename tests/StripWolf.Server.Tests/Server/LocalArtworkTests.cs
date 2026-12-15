@@ -31,9 +31,9 @@ public class LocalArtworkTests
         File.WriteAllBytes(Path.Combine(server.OtherLibraryPath, "Gamma", "cover.jpg"), CoreTestFiles.Jpeg(300, 450));
 
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        var libraryId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root }, Ct)))["id"]!.GetValue<string>();
+        var libraryId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root }, Ct)))["id"]!.GetValue<string>();
         Assert.True((await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/libraries/{libraryId}", Ct)))["importLocalArtwork"]!.GetValue<bool>());
-        var otherId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries",
+        var otherId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries",
             new { name = "Other", root = server.OtherLibraryPath, importLocalArtwork = false }, Ct)))["id"]!.GetValue<string>();
         await server.WaitForIdleAsync();
 
@@ -91,7 +91,7 @@ public class LocalArtworkTests
         Assert.Equal(Id(alphaCover), Id(Assert.Single(await ThumbnailsAsync(admin, $"/api/stripwolf/v1/series/{series["Alpha"]}"))));
 
         // a metadata refresh re-reads local artwork whatever its size and time (as Komga): the garbage is refused, the cover goes
-        Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsync($"/api/stripwolf/v1/series/{series["Alpha"]}/metadata/refresh", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsync($"/api/stripwolf/v1/admin/series/{series["Alpha"]}/metadata/refresh", null, Ct)).StatusCode);
         await server.WaitForIdleAsync();
         Assert.Empty(await ThumbnailsAsync(admin, $"/api/stripwolf/v1/series/{series["Alpha"]}"));
 
@@ -156,8 +156,8 @@ public class LocalArtworkTests
             Directory.SetLastWriteTimeUtc(folder, folderTime);
         }
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        (await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Forced", root = server.LibraryPath, scanForceModifiedTime = true }, Ct)).EnsureSuccessStatusCode();
-        (await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Plain", root = server.OtherLibraryPath }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Forced", root = server.LibraryPath, scanForceModifiedTime = true }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Plain", root = server.OtherLibraryPath }, Ct)).EnsureSuccessStatusCode();
         await server.WaitForIdleAsync();
 
         var series = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/series?unpaged=true", Ct)))["content"]!.AsArray()
@@ -168,7 +168,7 @@ public class LocalArtworkTests
 
     private static async Task ScanAsync(TestServer server, HttpClient admin, string libraryId)
     {
-        Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/scan", null, Ct)).StatusCode);
         await server.WaitForIdleAsync();
     }
 

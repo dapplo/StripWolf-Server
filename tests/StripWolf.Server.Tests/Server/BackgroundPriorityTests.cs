@@ -212,13 +212,13 @@ public sealed class BackgroundPriorityTests
     }
 
     [Theory]
-    [InlineData("/api/stripwolf/v1/tasks/progress")]
-    [InlineData("/api/stripwolf/v1/libraries/stats")]
-    [InlineData("/api/stripwolf/v1/conversions")]
+    [InlineData("/api/stripwolf/v1/admin/tasks/progress")]
+    [InlineData("/api/stripwolf/v1/admin/libraries/stats")]
+    [InlineData("/api/stripwolf/v1/admin/conversions")]
     [InlineData("/api/stripwolf/v1/books/0A/conversion")]
     [InlineData("/api/stripwolf/v1/pairing/0P")]
-    [InlineData("/api/stripwolf/v1/imports/folders")]
-    [InlineData("/api/stripwolf/v1/imports/7/cover")]
+    [InlineData("/api/stripwolf/v1/admin/imports/folders")]
+    [InlineData("/api/stripwolf/v1/admin/imports/7/cover")]
     public async Task Watching_a_scan_does_not_slow_it_down(string path)
     {
         var clock = new ManualClock();
@@ -246,7 +246,7 @@ public sealed class BackgroundPriorityTests
         var middleware = new ActivityMiddleware(_ => Task.CompletedTask, activity);
 
         // everything the browser asks for on an admin page carries the header, its images the query parameter
-        var page = new DefaultHttpContext { Request = { Method = "GET", Path = "/api/stripwolf/v1/duplicates" } };
+        var page = new DefaultHttpContext { Request = { Method = "GET", Path = "/api/stripwolf/v1/admin/duplicates" } };
         page.Request.Headers["X-StripWolf-Refresh"] = "admin";
         await middleware.InvokeAsync(page);
         Assert.False(activity.IsInteractive);
@@ -296,7 +296,8 @@ public sealed class BackgroundPriorityTests
     [Theory]
     [InlineData("/api/stripwolf/v1/libraries")]
     [InlineData("/api/stripwolf/v1/books/0A/pages")]
-    [InlineData("/api/stripwolf/v1/conversions/x")]
+    [InlineData("/api/stripwolf/v1/administration")]
+    [InlineData("/api/stripwolf/v1/series/admin")]
     [InlineData("/api/v1/libraries/stats")]
     [InlineData("/api/stripwolf/v1/pairing")]
     public void Only_the_monitoring_reads_are_exempt(string path) => Assert.False(ActivityMiddleware.IsMonitoring(path));

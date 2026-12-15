@@ -1,4 +1,5 @@
 using System.Text.Json;
+using StripWolf.Server.Contracts.Admin;
 using StripWolf.Server.Contracts.Json;
 using StripWolf.Server.Contracts.Komga;
 
@@ -69,7 +70,7 @@ public class PatchDtoTests
     [Fact]
     public void Library_patch_optional_fields()
     {
-        var patch = JsonSerializer.Deserialize("""{"oneshotsDirectory":null,"hashFiles":false}""", KomgaJsonContext.Default.LibraryUpdateDto)!;
+        var patch = JsonSerializer.Deserialize("""{"oneshotsDirectory":null,"hashFiles":false}""", AdminJsonContext.Default.LibraryUpdateDto)!;
         Assert.True(patch.OneshotsDirectory.IsSet);
         Assert.False(patch.ScanDirectoryExclusions.IsSet);
         Assert.False(patch.HashFiles);

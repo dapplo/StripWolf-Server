@@ -1,4 +1,4 @@
-namespace StripWolf.Server.Contracts.StripWolf;
+namespace StripWolf.Server.Contracts.Admin;
 
 /// <summary>
 /// <c>GET /api/stripwolf/v1/settings</c> (admins): the server-wide settings admins may change in the browser, on top of the

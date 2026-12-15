@@ -11,7 +11,7 @@ public static class RemoteSyncEndpoints
 {
     public static void Map(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/stripwolf/v1/remotes").RequireAuthorization(Policies.Admin);
+        var group = app.MapGroup(Api.AdminPrefix + "/remotes").RequireAuthorization(Policies.Admin);
 
         group.MapGet("", async (HttpContext context, RemoteSyncService sync) =>
         {
@@ -154,7 +154,7 @@ public static class RemoteSyncEndpoints
         {
             var body = context.Request.ContentLength is > 0 ? await Http.ReadJsonAsync<SyncRunRequestDto>(context) : new SyncRunRequestDto(false);
             var run = await sync.StartAsync(id, SyncTriggers.Manual, body.DryRun, context.RequestAborted);
-            return TypedResults.Accepted($"/api/stripwolf/v1/remotes/runs/{run.Id}", ToDto(run));
+            return TypedResults.Accepted($"/api/stripwolf/v1/admin/remotes/runs/{run.Id}", ToDto(run));
         });
 
         group.MapPost("/{id}/cancel", async (string id, RemoteSyncService sync) =>

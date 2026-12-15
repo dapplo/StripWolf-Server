@@ -2,7 +2,8 @@
 
 `src/StripWolf.Server.Client` is the browser UI: a Blazor WebAssembly app that the host serves as static files.
 It talks to the server only through HTTP and only to the StripWolf API (`/api/stripwolf/v1/...`, `docs/stripwolf-api.md`), using the DTOs from `StripWolf.Server.Contracts` and the
-source-generated `KomgaJsonContext` / `StripWolfJsonContext` (no reflection-based JSON).
+source-generated `KomgaJsonContext` / `StripWolfJsonContext`, and for the admin pages the admin API (`/api/stripwolf/v1/admin/...`) with
+`StripWolf.Server.Contracts.Admin` and its `AdminJsonContext` (no reflection-based JSON).
 
 ## Structure
 
@@ -72,7 +73,7 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
 - `GET /api/stripwolf/v1/books/{id}/next|previous` and `GET /api/stripwolf/v1/readlists/{id}/books/{bookId}/next|previous` (404 at the ends)
 - `GET /api/stripwolf/v1/tags/series`, `genres`, `publishers`, `languages`, `age-ratings` (with `library_id`)
 - `unpaged=true` on series books, collections, read lists and their content; `search=` on collections and read lists
-- `POST /api/stripwolf/v1/libraries/{id}/scan?deep=true`
+- `POST /api/stripwolf/v1/admin/libraries/{id}/scan?deep=true`
 - `GET /api/stripwolf/v1/capabilities` (`uploads` decides which libraries the upload page offers)
 - The upload routes under `/api/stripwolf/v1/` (`docs/stripwolf-api.md`, "Uploads")
 - `metadata.comicInfo`, the page fields `type`, `doublePage`, `bookmark` and the book search conditions `character`, `team`,
@@ -87,7 +88,7 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   workers; every request of the admin pages carries `X-StripWolf-Refresh: admin`, their images `?refresh=admin`); the navigation reloads the library list on library events and shows admins the number of background tasks
   (`TaskQueueStatus`), or the percentage of a running scan (`StripWolfScanProgress`, a StripWolf event; the "Manage libraries"
   page shows the whole progress per library with `Components/ScanProgressPanel.razor` and loads `GET
-  /api/stripwolf/v1/tasks/progress` when it opens). Cover URLs get `?v=N` after an event about that book or series, so a cover generated after its card
+  /api/stripwolf/v1/admin/tasks/progress` when it opens). Cover URLs get `?v=N` after an event about that book or series, so a cover generated after its card
   appeared is fetched again; the server ignores the parameter. The same code would work with Komga's stream, which sends every event to everyone.
 - `PATCH /api/stripwolf/v1/books/{id}/read-progress` is also sent with `fetch(..., { keepalive: true })` when the tab closes
 - Deep links need an SPA fallback to `index.html` for every non-API path
@@ -124,9 +125,9 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   `/admin/duplicates` (`Pages/Admin/Duplicates.razor`; filters by library (`?library=`) and reason chips; each group with its
   reason and key, a "Why" sentence (identical bytes, the same ISBN with different files, warning when a barcode ISBN is
   involved, or the same non-ISBN barcode number, saying whether it came from ComicInfo or the back cover) and its books with library, series, path, writable/read-only library, "converted CBZ", size, format, pages and read
-  state, linking to book and series; a "Keep" radio per book (`PUT duplicates/choice`), "Undo choice", "Delete the other copies"
+  state, linking to book and series; a "Keep" radio per book (`PUT admin/duplicates/choice`), "Undo choice", "Delete the other copies"
   only when every other copy is in a writable library (a confirmation, then `DELETE books/{id}` per copy), the
-  "Not decided"/"Decided" chips (`decided=`), the cleanup list download as CSV or text (`GET duplicates/cleanup`, library filter
+  "Not decided"/"Decided" chips (`decided=`), the cleanup list download as CSV or text (`GET admin/duplicates/cleanup`, library filter
   carried over); a pager), linked from the admin navigation, the links row of "Manage libraries" and a library card's "Needs attention"
   ("2 groups of duplicates"). The library card's ISBN row ("n from ComicInfo, m from barcode, k without", `LibraryCardView.Isbns`),
   the scan panel's "Reading barcodes: x of y" with books read and ISBNs found, the library editor's "ISBN from the barcode on the

@@ -18,7 +18,7 @@ public class SecurityTests(ScannedServer server) : IClassFixture<ScannedServer>
         "/api/stripwolf/v1/books/ondeck",
         "/api/stripwolf/v1/readlists",
         "/api/stripwolf/v1/users/me",
-        "/api/stripwolf/v1/users",
+        "/api/stripwolf/v1/admin/users",
         "/api/stripwolf/v1/actuator/info",
         "/api/unknown",
     ];
@@ -299,10 +299,10 @@ public class SecurityTests(ScannedServer server) : IClassFixture<ScannedServer>
 
         foreach (var (method, path) in new[]
         {
-            (HttpMethod.Get, "/api/stripwolf/v1/users"),
-            (HttpMethod.Post, "/api/stripwolf/v1/libraries"),
-            (HttpMethod.Post, $"/api/stripwolf/v1/libraries/{server.OtherLibraryId}/scan"),
-            (HttpMethod.Delete, $"/api/stripwolf/v1/libraries/{server.OtherLibraryId}"),
+            (HttpMethod.Get, "/api/stripwolf/v1/admin/users"),
+            (HttpMethod.Post, "/api/stripwolf/v1/admin/libraries"),
+            (HttpMethod.Post, $"/api/stripwolf/v1/admin/libraries/{server.OtherLibraryId}/scan"),
+            (HttpMethod.Delete, $"/api/stripwolf/v1/admin/libraries/{server.OtherLibraryId}"),
             (HttpMethod.Post, "/api/stripwolf/v1/readlists"),
             (HttpMethod.Patch, $"/api/stripwolf/v1/books/{bookId}/metadata"),
         })
@@ -320,7 +320,7 @@ public class SecurityTests(ScannedServer server) : IClassFixture<ScannedServer>
         var bookId = (await server.BooksOfAsync(alpha["id"]!.GetValue<string>()))[0]!["id"]!.GetValue<string>();
         using (var admin = server.Admin())
         {
-            var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/users", new { email = "bare-admin@example.com", password = "bare-admin-password", roles = new[] { "ADMIN" } }, Ct);
+            var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/users", new { email = "bare-admin@example.com", password = "bare-admin-password", roles = new[] { "ADMIN" } }, Ct);
             var user = await TestServer.JsonAsync(created);
             Assert.Contains("ADMIN", user["roles"]!.AsArray().Select(r => r!.GetValue<string>()));
             Assert.DoesNotContain("FILE_DOWNLOAD", user["roles"]!.AsArray().Select(r => r!.GetValue<string>()));
@@ -343,7 +343,7 @@ public class SecurityTests(ScannedServer server) : IClassFixture<ScannedServer>
         }
 
         // everything else an admin may do still works: page list and thumbnails (no role in Komga), administration, uploads (implied)
-        foreach (var path in new[] { $"/api/stripwolf/v1/books/{bookId}/pages", $"/api/stripwolf/v1/books/{bookId}/pages/1/thumbnail", "/api/stripwolf/v1/users", "/api/stripwolf/v1/ignored/summary" })
+        foreach (var path in new[] { $"/api/stripwolf/v1/books/{bookId}/pages", $"/api/stripwolf/v1/books/{bookId}/pages/1/thumbnail", "/api/stripwolf/v1/admin/users", "/api/stripwolf/v1/admin/ignored/summary" })
         {
             using var response = await bareAdmin.GetAsync(path, Ct);
             Assert.True(response.StatusCode == HttpStatusCode.OK, $"{path}: {(int)response.StatusCode}");
@@ -370,7 +370,7 @@ public class SecurityTests(ScannedServer server) : IClassFixture<ScannedServer>
         };
         foreach (var root in roots)
         {
-            using var response = await admin.PostAsync("/api/stripwolf/v1/libraries", Json(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["name"] = "Bad", ["root"] = root })), Ct);
+            using var response = await admin.PostAsync("/api/stripwolf/v1/admin/libraries", Json(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["name"] = "Bad", ["root"] = root })), Ct);
             Assert.True(response.StatusCode == HttpStatusCode.BadRequest, $"{root}: {(int)response.StatusCode}");
         }
     }
