@@ -534,6 +534,13 @@ panels; an empty list with `reviewed` false removes the page's panels. Values a 
 under 1% of the page wide or high, more than 200 panels or a malformed body is **400**. A book the user cannot see or a page it
 does not have is **404**. The book file is not changed.
 
+### PUT books/{id}/pages/{number}/type
+
+The panel editor sets a page's type (needs `PANEL_EDIT` or `ADMIN`): `{"type": "BackCover", "doublePage": false}`. `type` is one
+ComicInfo page type (any case; null for none), else **400**. It wins over ComicInfo.xml's `Pages`, also after a new analysis, and
+shows in `GET books/{id}/pages` (`type`, `doublePage`); a new front cover makes the book's cover again. **204**; **404** for a book
+the user cannot see or a page it does not have. The file changes only with `POST books/{id}/panels/file` (into its ComicInfo.xml).
+
 ### GET and POST books/{id}/panels/file
 
 Saving panels into the book's CBZ (`docs/panels.md`, "Saving panels into the file"; needs `PANEL_EDIT` or `ADMIN`). `GET` answers
@@ -546,8 +553,9 @@ whether it can be done, `POST` (no body) does it:
 `state` is `WRITABLE` (a CBZ in a writable library or its write folder), `CONVERTED` (another format whose library keeps a CBZ of it
 in the write folder: the panels go there), `CONVERT` (the same, but that CBZ is not made yet: `POST` starts the conversion, answers
 **202** with `CONVERTING`, and the conversion writes the panels), `CONVERTING`, `READ_ONLY`, `FORMAT` (not a CBZ and no stored CBZ),
-`MISSING` (the file is not there) or `NOTHING_REVIEWED`; `document`, `created` (the CBZ got a new `book.acbf`) and `pages` (pages whose panels were
-written) come with a `POST` that wrote the file. Only checked pages are written; a book's own CBZ is analyzed again afterwards. `POST`
+`MISSING` (the file is not there) or `NOTHING_REVIEWED`; `document` (null when no page had panels to write), `created` (the CBZ got
+a new `book.acbf`), `pages` (pages whose panels were written) and `pageTypes` (pages whose type went into its ComicInfo.xml) come
+with a `POST` that wrote the file. Only checked pages are written; a book's own CBZ is analyzed again afterwards. `POST`
 answers **409** for `READ_ONLY`, `FORMAT`, `MISSING`, `NOTHING_REVIEWED`, `CONVERTING` and when the file cannot be written, **422** when the CBZ (or its ACBF document)
 cannot be read, **404** for a book the user cannot see.
 

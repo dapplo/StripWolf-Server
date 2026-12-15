@@ -58,9 +58,21 @@ analysis. Only checked pages are
 read panel by panel and count for the search values `REVIEWED` and `COMPLETE`; a checked page without panels (a text page) counts
 as checked. Outlines that came from ACBF are drawn and kept; moving keeps them, resizing turns them into boxes.
 
+## Page types
+
+The editor's side bar also sets the open page's **type** (ComicInfo's page types: front cover, story, advertisement, letters, back
+cover, deleted, ...) and whether it is a **double page** (`PUT books/{id}/pages/{number}/type`, saved at once). Table `page_edit`
+keeps them; they are written over the types ComicInfo.xml gives (`media_page`), so the reader, the search condition `pageType`, the
+cover (a new front cover makes the book's cover again) and conversions use them. A new analysis or metadata refresh reads ComicInfo
+again and applies them again; like panels they find their page by checksum and size, else file name. "Save panels into the file"
+writes them into the CBZ's ComicInfo.xml (`ComicInfoRewriter.SetPageTypes`: only `Type` and `DoublePage` of those pages change,
+everything else stays); a CBZ without a ComicInfo.xml keeps them on the server only (a new ComicInfo.xml would change where the book's
+metadata comes from).
+
 ## Saving panels into the file
 
-"Save panels into the file" in the editor's side bar writes the panels of the **checked** pages into the book's CBZ, so other apps
+"Save panels into the file" in the editor's side bar writes the panels of the **checked** pages (and the page types set in the
+editor, above) into the book's CBZ, so other apps
 (the StripWolf app, ACBF viewers) can read them. It is offered only for a CBZ where the server may change files: a library marked
 writable, or a book in the library's write folder (`LibraryFiles.Replace`, the same rule as deleting); otherwise the side bar says why
 (read-only library, not a CBZ). A confirmation comes first.

@@ -81,4 +81,14 @@ public static class PanelFileStates
 /// <param name="Document">After a save: the entry name of the ACBF document in the CBZ</param>
 /// <param name="Created">After a save: true when the CBZ got a new ACBF document (<c>book.acbf</c>)</param>
 /// <param name="Pages">After a save: the pages whose panels were written</param>
-public sealed record PanelFileDto(string State, string? Document = null, bool Created = false, int Pages = 0);
+/// <param name="PageTypes">After a save: the pages whose type was written into the CBZ's ComicInfo.xml (0 when it has none)</param>
+public sealed record PanelFileDto(string State, string? Document = null, bool Created = false, int Pages = 0, int PageTypes = 0);
+
+/// <summary>
+/// <c>PUT /api/stripwolf/v1/books/{id}/pages/{number}/type</c>: a page's type and double-page flag, as a person sets them in the panel
+/// editor. They win over the ComicInfo.xml's, also after a new analysis, and go into the file with "Save panels into the file".
+/// </summary>
+/// <param name="Type">One ComicInfo page type (FrontCover, InnerCover, Roundup, Story, Advertisement, Editorial, Letters, Preview,
+/// BackCover, Other, Deleted), null for none</param>
+/// <param name="DoublePage">A double page spread</param>
+public sealed record PageTypeUpdateDto(string? Type, bool DoublePage);

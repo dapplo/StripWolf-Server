@@ -569,6 +569,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
             }
             // panels a person or the detection made stay with their page, found again by checksum or name (docs/panels.md)
             var keptPanels = PagePanelWrites.TakeKept(session, bookId);
+            var keptEdits = PageEditWrites.TakeKept(session, bookId);
             var delete = session.Command("DELETE FROM media_page WHERE book_id = $b");
             delete.P("$b", bookId);
             delete.ExecuteNonQuery();
@@ -587,6 +588,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
                 insert.ExecuteNonQuery();
             }
             PagePanelWrites.Restore(session, bookId, analysis.Pages, keptPanels, now);
+            PageEditWrites.Restore(session, bookId, analysis.Pages, keptEdits, now);
             Touch(session, bookId, now);
             // a text book, an unreadable or encrypted file leaves the catalogue (or comes back after a fix)
             var refreshed = IgnoreSql.Refresh(session, "b.id = $b", command => command.P("$b", bookId));
@@ -632,6 +634,8 @@ public sealed class ScanRepository(Database database) : IScanRepository
                     .P("$b", bookId).P("$n", page.Number);
                 update.ExecuteNonQuery();
             }
+            // the page types a person set win over ComicInfo's (docs/panels.md)
+            PageEditWrites.Apply(session, bookId);
             var after = CoverPage(session, bookId);
             Touch(session, bookId, session.Now());
             return new PageMetadataResult(true, before, after);
@@ -719,7 +723,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
         }
     }
 
-    private static int CoverPage(DbSession session, string bookId)
+    internal static int CoverPage(DbSession session, string bookId)
     {
         var command = session.Command("""
             SELECT MIN(number) FROM media_page WHERE book_id = $b AND page_type IS NOT NULL AND instr(' ' || page_type || ' ', ' FrontCover ') > 0

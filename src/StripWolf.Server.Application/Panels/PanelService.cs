@@ -18,6 +18,7 @@ public sealed class PanelService(
     IComicFiles comicFiles,
     ArchiveCache archives,
     ConversionService conversions,
+    BookProcessor processor,
     TaskQueue queue,
     ServerActivity activity,
     TimeProvider clock,
@@ -117,8 +118,9 @@ public sealed class PanelService(
             return new PanelFileWrite(state, null, false, 0);
         }
         var stored = await panels.GetBookPanelsAsync(bookId, cancellationToken);
+        var edits = await panels.GetPageEditsAsync(bookId, cancellationToken);
         var pageList = await books.GetPageInfosAsync(bookId, LibraryAccess.System, cancellationToken) ?? [];
-        if (pageList.Count == 0 || !stored.Any(page => page.Reviewed))
+        if (pageList.Count == 0 || (!stored.Any(page => page.Reviewed) && edits.Count == 0))
         {
             return new PanelFileWrite(PanelFileState.NothingReviewed, null, false, 0);
         }
@@ -129,8 +131,8 @@ public sealed class PanelService(
             return new PanelFileWrite(PanelFileState.Converting, null, false, 0);
         }
         var pages = state == PanelFileState.Writable
-            ? PanelFilePages.Of(pageList, stored, page => page.FileName)
-            : PanelFilePages.Of(pageList, stored, page => ConversionService.ConvertedEntryName(info, page.Number, page.MediaType));
+            ? PanelFilePages.Of(pageList, stored, edits, page => page.FileName)
+            : PanelFilePages.Of(pageList, stored, edits, page => ConversionService.ConvertedEntryName(info, page.Number, page.MediaType));
 
         await FileWrites.WaitAsync(cancellationToken);
         PanelFileResult result;
@@ -142,6 +144,11 @@ public sealed class PanelService(
                 LibraryFiles.Replace(library!, path!, output => written = comicFiles.WritePanels(path!, pages, output, cancellationToken));
                 return written!;
             }, cancellationToken);
+        }
+        catch (NothingToWriteException)
+        {
+            // only page types, and the CBZ has no ComicInfo.xml to take them
+            return new PanelFileWrite(PanelFileState.NothingReviewed, null, false, 0);
         }
         catch (ArchiveException exception)
         {
@@ -172,11 +179,32 @@ public sealed class PanelService(
             // the stored CBZ belongs to the book as it is: only its size changed
             await conversions.RecordStoredSizeAsync(info, path!, cancellationToken);
         }
-        return new PanelFileWrite(state, result.DocumentName, result.Created, result.Pages);
+        return new PanelFileWrite(state, result.DocumentName, result.Created, result.Pages, result.PageTypes);
     }
 
     /// <summary>One file rewrite at a time: each reads and writes a whole book</summary>
     private static readonly SemaphoreSlim FileWrites = new(1, 1);
+
+    /// <summary>
+    /// Sets a page's type and double-page flag (the panel editor, docs/panels.md): they win over ComicInfo's, also after a new analysis;
+    /// a new front cover makes the book's cover again. False when the book is not accessible or has no such page.
+    /// </summary>
+    /// <param name="pageType">One ComicInfo page type (<see cref="StripWolf.Formats.Metadata.ComicPageTypes"/>, any case) or null; the
+    /// caller refuses others</param>
+    public async Task<bool> SavePageTypeAsync(string bookId, int number, string? pageType, bool doublePage, LibraryAccess access, CancellationToken cancellationToken)
+    {
+        if (number < 1 || await books.GetFileInfoAsync(bookId, access, cancellationToken) is not { } info)
+        {
+            return false;
+        }
+        var result = await panels.SavePageTypeAsync(bookId, number, StripWolf.Formats.Metadata.ComicPageTypes.Canonical(pageType), doublePage, cancellationToken);
+        if (result.Found && result.CoverPage != result.PreviousCoverPage
+            && await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken) is { } library)
+        {
+            await processor.RegenerateCoverAsync(info, library, result.CoverPage, cancellationToken);
+        }
+        return result.Found;
+    }
 
     public async Task RunAsync(string libraryId, CancellationToken cancellationToken)
     {
@@ -320,4 +348,4 @@ public enum PanelFileState
 /// What <see cref="PanelService.WriteFileAsync"/> did: <see cref="PanelFileState.Writable"/> or <see cref="PanelFileState.Converted"/>
 /// when it wrote the file, <see cref="PanelFileState.Converting"/> when the conversion that writes them was started
 /// </summary>
-public sealed record PanelFileWrite(PanelFileState State, string? DocumentName, bool Created, int Pages);
+public sealed record PanelFileWrite(PanelFileState State, string? DocumentName, bool Created, int Pages, int PageTypes = 0);

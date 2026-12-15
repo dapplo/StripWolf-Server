@@ -5,7 +5,7 @@ The comic file formats of [StripWolf Server](https://github.com/dapplo/StripWolf
 dependencies, Native AOT and trimming safe. Every parser treats its input as untrusted: no DTDs, bounded sizes and counts.
 
 - `StripWolf.Formats.Metadata`: ComicInfo.xml (`ComicInfo`, `ComicInfoParser`, `ComicInfoWriter`, page types in
-  `ComicInfoPages`) and ACBF (`AcbfParser`, `AcbfDocument` with its ComicInfo mapping, `AcbfPages` to match pages to images,
+  `ComicInfoPages`, `ComicInfoRewriter.SetPageTypes` to change page types and keep the rest) and ACBF (`AcbfParser`, `AcbfDocument` with its ComicInfo mapping, `AcbfPages` to match pages to images,
   `AcbfRewriter`), with the panel frames of each page (`AcbfPage.Frames`, polygons in image pixels) for guided reading, and
   `AcbfWriter` for a minimal ACBF that holds pages and frames (recognized by `AcbfDocument.IsPanelDocument`, which gives no book
   metadata); `AcbfRewriter.ReplaceFrames` puts new frames into an existing document and keeps the rest. Details: [comicinfo.md](https://github.com/dapplo/StripWolf-Server/blob/main/docs/comicinfo.md),

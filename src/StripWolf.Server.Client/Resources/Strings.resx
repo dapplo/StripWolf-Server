@@ -1827,4 +1827,9 @@
   <data name="PanelFileConfirmConvert_1" xml:space="preserve"><value>This book is not a CBZ. It is converted to a CBZ copy in the library's write folder first (this can take a while), and the panels of {0} checked pages go into that copy. The original file stays as it is.</value></data>
   <data name="PanelFileConverting" xml:space="preserve"><value>The book is being converted to a CBZ; the panels go into it when that is done.</value></data>
   <data name="PanelFileCopyNote" xml:space="preserve"><value>The panels go into the CBZ copy in the write folder; the original stays as it is.</value></data>
+  <data name="PanelPageType" xml:space="preserve"><value>Page type</value></data>
+  <data name="PanelPageTypeNone" xml:space="preserve"><value>Not set</value></data>
+  <data name="PanelDoublePage" xml:space="preserve"><value>Double page</value></data>
+  <data name="PanelPageTypeHint" xml:space="preserve"><value>Kept over ComicInfo.xml and written into it when the panels are saved into the file.</value></data>
+  <data name="PanelFileSavedTypes_1" xml:space="preserve"><value>Page types of {0} pages written into ComicInfo.xml.</value></data>
 </root>

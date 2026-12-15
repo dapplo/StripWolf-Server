@@ -28,4 +28,14 @@ public interface IPanelRepository
     /// read; an empty map only marks it
     /// </summary>
     Task SaveAcbfPanelsAsync(string bookId, IReadOnlyDictionary<int, IReadOnlyList<Panel>> panelsByPage, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sets a page's type (canonical ComicInfo page types separated by spaces, null for none) and double-page flag as a person chose
+    /// them in the panel editor; they win over ComicInfo's, also after a new analysis. The cover page (first FrontCover, else 1) before
+    /// and after; not found when the book has no such page.
+    /// </summary>
+    Task<PageMetadataResult> SavePageTypeAsync(string bookId, int number, string? pageType, bool doublePage, CancellationToken cancellationToken = default);
+
+    /// <summary>The page types a person set for a book, by page number</summary>
+    Task<IReadOnlyDictionary<int, (string? PageType, bool DoublePage)>> GetPageEditsAsync(string bookId, CancellationToken cancellationToken = default);
 }

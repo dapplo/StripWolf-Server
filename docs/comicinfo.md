@@ -72,6 +72,9 @@ Rules:
 | `Pages/Page@Key` | not stored (no known use) | - | - |
 | `PageProgressionDirection` (not in the schema; some tools write it) | not stored (`Manga` gives the direction) | - | - |
 
+A page type or double-page flag set in the panel editor (`page_edit`, `docs/panels.md`) wins over `Page@Type` and `Page@DoublePage`
+and is written into the file's ComicInfo.xml when the panels are saved into it.
+
 Page numbers are never changed by ComicInfo: a `Deleted` page stays in the page list, so page *n* is the same image for every
 client (StripWolf, Komga clients, the browser), and read progress stays comparable.
 

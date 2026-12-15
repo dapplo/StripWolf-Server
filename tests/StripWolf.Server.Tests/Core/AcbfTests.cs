@@ -581,6 +581,57 @@ public class AcbfTests
     }
 
     [Fact]
+    public void Page_types_go_into_the_comicinfo_and_keep_the_rest()
+    {
+        var source = """
+            <?xml version="1.0" encoding="iso-8859-1"?>
+            <ComicInfo xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><Title>Wölfe</Title><Pages>
+              <Page Image="0" Type="FrontCover" Key="k0" ImageWidth="20"/><Page Image="1" Bookmark="Start" DoublePage="true"/></Pages><Notes>n</Notes></ComicInfo>
+            """;
+        var result = ComicInfoRewriter.SetPageTypes(Encoding.Latin1.GetBytes(source),
+            new Dictionary<int, ComicInfoPageType> { [1] = new("Story", false), [3] = new("BackCover", true) })!;
+
+        var info = ComicInfoParser.Parse(result)!;
+        Assert.Equal("Wölfe", info.Title);
+        Assert.Equal("n", info.Notes);
+        Assert.Equal([0, 1, 3], info.Pages.Select(page => page.Image!.Value));
+        Assert.Equal(("FrontCover", "k0"), (info.Pages[0].Type, info.Pages[0].Key));
+        Assert.Equal(("Story", false, "Start"), (info.Pages[1].Type, info.Pages[1].DoublePage, info.Pages[1].Bookmark));
+        Assert.Equal(("BackCover", true), (info.Pages[2].Type, info.Pages[2].DoublePage));
+
+        // no Pages element yet: one is added
+        var added = ComicInfoParser.Parse(ComicInfoRewriter.SetPageTypes("<ComicInfo><Title>T</Title></ComicInfo>"u8, new Dictionary<int, ComicInfoPageType> { [0] = new("FrontCover", false) })!)!;
+        Assert.Equal("FrontCover", Assert.Single(added.Pages).Type);
+        Assert.Null(ComicInfoRewriter.SetPageTypes("<Other/>"u8, new Dictionary<int, ComicInfoPageType>()));
+    }
+
+    [Fact]
+    public void Page_types_are_written_into_the_comicinfo_of_a_cbz_without_touching_the_acbf()
+    {
+        using var temp = new TempFolder();
+        var acbf = Encoding.UTF8.GetBytes("<ACBF xmlns=\"http://www.acbf.info/xml/acbf/1.1\"><body><page><image href=\"a.jpg\"/></page></body></ACBF>");
+        CoreTestFiles.WriteZip(temp.File("a.cbz"), [("a.jpg", CoreTestFiles.Jpeg(20, 20)), ("b.jpg", CoreTestFiles.Jpeg(20, 20)),
+            ("ComicInfo.xml", "<ComicInfo><Title>T</Title></ComicInfo>"u8.ToArray()), ("x.acbf", acbf)]);
+        PanelFilePage[] pages = [new("a.jpg", null), new("b.jpg", null, Type: new ComicInfoPageType("BackCover", false))];
+
+        PanelFileResult result;
+        using (var output = File.Create(temp.File("b.cbz")))
+        {
+            result = CbzPanelWriter.Write(temp.File("a.cbz"), pages, output, cancellationToken: Ct);
+        }
+
+        Assert.Equal(new PanelFileResult(null, false, 0, 1), result);
+        using var zip = ZipFile.OpenRead(temp.File("b.cbz"));
+        Assert.Equal(acbf, ReadZip(zip, "x.acbf"));
+        var info = ComicInfoParser.Parse(ReadZip(zip, "ComicInfo.xml"))!;
+        Assert.Equal(("T", 1, "BackCover"), (info.Title, info.Pages.Single().Image!.Value, info.Pages.Single().Type));
+
+        // without a ComicInfo.xml and without panels there is nothing to write
+        CoreTestFiles.WriteZip(temp.File("c.cbz"), [("a.jpg", CoreTestFiles.Jpeg(20, 20))]);
+        Assert.Throws<NothingToWriteException>(() => CbzPanelWriter.Write(temp.File("c.cbz"), [new("a.jpg", null, Type: new ComicInfoPageType("Story", false))], new MemoryStream(), cancellationToken: Ct));
+    }
+
+    [Fact]
     public void Writing_panels_refuses_what_is_no_zip()
     {
         using var temp = new TempFolder();

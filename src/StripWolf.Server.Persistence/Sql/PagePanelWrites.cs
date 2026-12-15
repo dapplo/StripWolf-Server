@@ -38,35 +38,11 @@ internal static class PagePanelWrites
     /// <summary>Puts the kept rows back on their pages and adds the file's ACBF panels where no person's panels are</summary>
     public static void Restore(DbSession session, string bookId, IReadOnlyList<MediaPageInput> pages, List<KeptRow> kept, DateTime now)
     {
-        // identical images (blank pages, repeated credits) share a checksum: each kept row takes the first page of it still free,
-        // preferring the page of the same name
-        var byChecksum = new Dictionary<(long Crc, long Size), List<int>>();
-        var byName = new Dictionary<string, int>(StringComparer.Ordinal);
-        for (var i = 0; i < pages.Count; i++)
-        {
-            if (pages[i].Crc32 is { } crc && pages[i].FileSize is { } size)
-            {
-                if (!byChecksum.TryGetValue((crc, size), out var numbers))
-                {
-                    byChecksum[(crc, size)] = numbers = [];
-                }
-                numbers.Add(i + 1);
-            }
-            byName.TryAdd(pages[i].FileName, i + 1);
-        }
+        var match = new PageMatcher(pages);
         var taken = new Dictionary<int, string>();
         foreach (var row in kept)
         {
-            var named = byName.TryGetValue(row.FileName, out var n) && !taken.ContainsKey(n) ? n : 0;
-            var number = 0;
-            if (row.Crc32 is { } crc && row.FileSize is { } size && byChecksum.TryGetValue((crc, size), out var same))
-            {
-                number = same.Contains(named) ? named : same.FirstOrDefault(candidate => !taken.ContainsKey(candidate));
-            }
-            else
-            {
-                number = named;
-            }
+            var number = match.Find(row.FileName, row.Crc32, row.FileSize);
             if (number == 0)
             {
                 continue;
@@ -183,5 +159,52 @@ internal static class PagePanelWrites
         insert.P("$b", bookId).P("$n", number).P("$s", source).P("$r", reviewed).P("$p", panels).P("$c", count).P("$f", page.FileName)
             .P("$crc", page.Crc32 is { } crc ? (long?)crc : null).P("$size", page.FileSize).P("$now", now);
         insert.ExecuteNonQuery();
+    }
+}
+
+/// <summary>
+/// Finds the page a row written for an earlier analysis belongs to now: the page with the same checksum and size (identical images,
+/// blank pages or repeated credits, share one: each row takes the first page of it still free, preferring the page of the same name),
+/// else the page of the same file name; 0 when it is gone. A page is given out once.
+/// </summary>
+internal sealed class PageMatcher
+{
+    private readonly Dictionary<(long Crc, long Size), List<int>> _byChecksum = [];
+    private readonly Dictionary<string, int> _byName = new(StringComparer.Ordinal);
+    private readonly HashSet<int> _taken = [];
+
+    public PageMatcher(IReadOnlyList<MediaPageInput> pages)
+    {
+        for (var i = 0; i < pages.Count; i++)
+        {
+            if (pages[i].Crc32 is { } crc && pages[i].FileSize is { } size)
+            {
+                if (!_byChecksum.TryGetValue((crc, size), out var numbers))
+                {
+                    _byChecksum[(crc, size)] = numbers = [];
+                }
+                numbers.Add(i + 1);
+            }
+            _byName.TryAdd(pages[i].FileName, i + 1);
+        }
+    }
+
+    public int Find(string fileName, long? crc32, long? fileSize)
+    {
+        var named = _byName.TryGetValue(fileName, out var n) && !_taken.Contains(n) ? n : 0;
+        int number;
+        if (crc32 is { } crc && fileSize is { } size && _byChecksum.TryGetValue((crc, size), out var same))
+        {
+            number = same.Contains(named) ? named : same.FirstOrDefault(candidate => !_taken.Contains(candidate));
+        }
+        else
+        {
+            number = named;
+        }
+        if (number != 0)
+        {
+            _taken.Add(number);
+        }
+        return number;
     }
 }

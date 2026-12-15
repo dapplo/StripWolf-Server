@@ -1323,6 +1323,20 @@ internal static class M0001Initial
             PRIMARY KEY (book_id, number)
         ) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS ix_page_panel_source ON page_panel (source, book_id);
+
+        -- page types a person set in the panel editor (docs/panels.md); they win over ComicInfo's and are applied to media_page.
+        -- file_name, crc32 and file_size find the page again after a new analysis, like page_panel
+        CREATE TABLE IF NOT EXISTS page_edit (
+            book_id TEXT NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            number INTEGER NOT NULL,
+            page_type TEXT NULL,
+            double_page INTEGER NOT NULL DEFAULT 0,
+            file_name TEXT NOT NULL DEFAULT '',
+            crc32 INTEGER NULL,
+            file_size INTEGER NULL,
+            last_modified_date TEXT NOT NULL,
+            PRIMARY KEY (book_id, number)
+        ) WITHOUT ROWID;
         """;
 
     internal const string PendingTaskSql = """
