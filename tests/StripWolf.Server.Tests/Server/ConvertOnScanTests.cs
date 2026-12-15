@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
 using StripWolf.Server.Tests.Shared;
 
 namespace StripWolf.Server.Tests.Server;
@@ -382,5 +383,72 @@ public class ConvertOnScanTests
         (await admin.PostAsync($"/api/stripwolf/v1/libraries/{source}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         Assert.Equal(["Saga 1.pdf.cbz", "Saga 2.epub.cbz"], Directory.GetFiles(writePath, "*.cbz", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
+    }
+
+    /// <summary>A disk whose free space the test sets</summary>
+    private sealed class FakeDiskSpace : StripWolf.Server.Application.Uploads.DiskSpace
+    {
+        public long Free = 0;
+
+        public override long Available(string path) => Interlocked.Read(ref Free);
+    }
+
+    [Fact]
+    public async Task Conversions_pause_while_the_disk_is_too_full_and_go_on_by_themselves()
+    {
+        var disk = new FakeDiskSpace();
+        using var server = Server();
+        server.ExtraServices = services => services.AddSingleton<StripWolf.Server.Application.Uploads.DiskSpace>(disk);
+        WriteSaga(server);
+        var conversions = server.Services.GetRequiredService<StripWolf.Server.Application.Conversion.ConversionService>();
+        conversions.SpaceRetryInterval = TimeSpan.FromMilliseconds(100);
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        var libraryId = (await LibraryAsync(admin, new { name = "Docs", root = server.LibraryPath }))["id"]!.GetValue<string>();
+        await server.WaitForIdleAsync();
+
+        // no room for the CBZ plus the reserve: nothing is converted, nothing fails, the books wait and the admin view says why
+        JsonNode overview = null!;
+        await WaitUntilAsync(async () => (overview = await OverviewAsync(admin))["paused"] is JsonObject, "the pause");
+        var paused = overview["paused"]!;
+        Assert.Equal(ConvertedFolder(server), paused["folder"]!.GetValue<string>());
+        Assert.Equal(0, paused["freeBytes"]!.GetValue<long>());
+        Assert.True(paused["neededBytes"]!.GetValue<long>() > 1024L * 1024 * 1024); // the CBZ plus the 1 GiB reserve
+        await Task.Delay(500, Ct);
+        overview = await OverviewAsync(admin);
+        Assert.Equal(2, overview["waiting"]!.GetValue<int>());
+        Assert.Null(overview["current"]);
+        Assert.Empty(overview["failures"]!.AsArray());
+        Assert.Empty(Pinned(server));
+
+        // room again: the conversions go on without a new scan
+        Interlocked.Exchange(ref disk.Free, long.MaxValue);
+        await WaitUntilAsync(() => Task.FromResult(Pinned(server).Count == 2), "the conversions after the pause");
+        await DocumentTests.SettleAsync(server);
+        overview = await OverviewAsync(admin);
+        Assert.Null(overview["paused"]);
+        Assert.Empty(overview["failures"]!.AsArray());
+        Assert.Equal(2, (await BookIdsAsync(admin, libraryId)).Count);
+    }
+
+    [Fact]
+    public void A_full_disk_is_told_apart_from_other_write_errors()
+    {
+        Assert.True(StripWolf.Server.Application.Conversion.ConversionService.IsDiskFull(new IOException("No space left on device", 28)));
+        Assert.True(StripWolf.Server.Application.Conversion.ConversionService.IsDiskFull(new InvalidDataException("zip", new IOException("quota", 122))));
+        Assert.True(StripWolf.Server.Application.Conversion.ConversionService.IsDiskFull(new IOException("full", unchecked((int)0x80070070))));
+        Assert.False(StripWolf.Server.Application.Conversion.ConversionService.IsDiskFull(new IOException("The book file is missing")));
+        Assert.False(StripWolf.Server.Application.Conversion.ConversionService.IsDiskFull(new UnauthorizedAccessException("denied")));
+    }
+
+    [Fact]
+    public void The_expected_cbz_size_covers_rendered_pdf_pages_and_doubles_after_running_out_of_space()
+    {
+        static StripWolf.Server.Application.Persistence.BookFileInfo Book(string mediaType, long size, int pages) =>
+            new("b", "s", "l", "n", "file:/x", size, DateTime.UtcNow, "", "READY", mediaType, pages, false);
+        var estimate = StripWolf.Server.Application.Conversion.ConversionService.EstimateBytes;
+        Assert.Equal(1000, estimate(Book("application/epub+zip", 1000, 10), 0));
+        Assert.Equal(10L * 1024 * 1024, estimate(Book("application/pdf", 1000, 10), 0));
+        Assert.Equal(50L * 1024 * 1024, estimate(Book("application/pdf", 50L * 1024 * 1024, 10), 0));
+        Assert.Equal(4000, estimate(Book("application/epub+zip", 1000, 10), 2));
     }
 }

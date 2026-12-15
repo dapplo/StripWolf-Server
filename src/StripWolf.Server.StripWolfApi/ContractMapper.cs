@@ -40,6 +40,7 @@ public static partial class ContractMapper
     public static partial ConversionOverviewDto ToDto(this ConversionOverview source);
     public static partial ConversionStatusDto ToDto(this ConversionStatus source);
     public static partial ConversionTargetProblemDto ToDto(this ConversionTargetProblem source);
+    public static partial ConversionPauseDto ToDto(this ConversionPause source);
     public static partial DuplicateBookDto ToDto(this DuplicateBook source);
     public static partial DuplicateChoiceDto ToDto(this DuplicateChoice source);
     public static partial DuplicateGroupDto ToDto(this DuplicateGroup source);
@@ -135,6 +136,7 @@ public static partial class ContractMapper
     public static partial ConversionOverview ToDomain(this ConversionOverviewDto source);
     public static partial ConversionStatus ToDomain(this ConversionStatusDto source);
     public static partial ConversionTargetProblem ToDomain(this ConversionTargetProblemDto source);
+    public static partial ConversionPause ToDomain(this ConversionPauseDto source);
     public static partial DuplicateBook ToDomain(this DuplicateBookDto source);
     public static partial DuplicateChoice ToDomain(this DuplicateChoiceDto source);
     public static partial DuplicateGroup ToDomain(this DuplicateGroupDto source);

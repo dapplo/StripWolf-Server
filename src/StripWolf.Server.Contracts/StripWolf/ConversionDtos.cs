@@ -80,7 +80,21 @@ public sealed record ConversionOverviewDto(
     /// or it was made read-only without a write folder), so their books are converted into the cache instead
     /// </summary>
     public IReadOnlyList<ConversionTargetProblemDto> TargetProblems { get; init; } = [];
+
+    /// <summary>Set while the conversions wait for free disk space (nothing fails meanwhile); null when they run</summary>
+    public ConversionPauseDto? Paused { get; init; }
 }
+
+/// <summary>
+/// The conversions wait for free disk space (<see cref="ConversionOverviewDto.Paused"/>): the next conversion would leave less than
+/// StripWolf:ConversionReserveBytes free in <paramref name="Folder"/>, or a conversion ran out of space there. They go on by
+/// themselves once there is room again (checked every minute).
+/// </summary>
+/// <param name="Folder">The folder whose volume is too full (the conversion temp folder, the converted cache or a write folder)</param>
+/// <param name="FreeBytes">Free bytes on that volume when last checked</param>
+/// <param name="NeededBytes">Free bytes the next conversion needs there: its expected CBZ size plus the reserve</param>
+/// <param name="Since">When the conversions paused</param>
+public sealed record ConversionPauseDto(string Folder, long FreeBytes, long NeededBytes, DateTime Since);
 
 /// <summary>A library that converts to CBZ but cannot store the CBZs as books (<see cref="ConversionOverviewDto.TargetProblems"/>)</summary>
 /// <param name="LibraryId">The library with <c>convertToCbz</c></param>

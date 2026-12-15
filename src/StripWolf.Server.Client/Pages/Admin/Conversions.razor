@@ -18,6 +18,10 @@
         {
             <p class="notice" role="status" data-testid="convert-on-scan-off">@Text.ConvertOnScanOff</p>
         }
+        @if (_overview.Paused is { } paused)
+        {
+            <p class="notice warn" role="status" data-testid="conversions-paused">@Text.ConversionsPaused(paused.Folder, paused.FreeBytes, paused.NeededBytes)</p>
+        }
         @foreach (var problem in _overview.TargetProblems)
         {
             <p class="notice warn" role="status" data-testid="conversion-target-problem"><a href="admin/libraries">@problem.LibraryName</a>: @problem.Reason</p>
