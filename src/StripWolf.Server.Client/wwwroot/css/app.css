@@ -665,6 +665,13 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
     .ignored-table .detail { max-width: none; }
 }
 
+/* ---------- access attempts (administration) ---------- */
+.access-table .chips { margin-top: 4px; }
+.access-table .detail { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+.access-table .chip.detail { display: inline-block; }
+.access-paths { list-style: none; margin: 0; padding: 0; }
+.access-paths li { overflow-wrap: anywhere; }
+
 /* ---------- duplicates (administration) ---------- */
 .dup-group { margin-bottom: 14px; }
 .dup-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 1rem; margin: 0 0 8px; }

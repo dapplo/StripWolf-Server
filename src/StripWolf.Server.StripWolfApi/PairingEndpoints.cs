@@ -72,7 +72,7 @@ public static class PairingEndpoints
         var address = CheckRedeemRequest(context, throttle);
         var body = (await Http.ReadJsonAsync<PairingRedeemDto>(context)).ToDomain();
         var key = ApiKeyService.NewKey();
-        var redeemed = await RedeemOrFailAsync(body.Code, browser: false, address, codes, throttle, shortCodes,
+        var redeemed = await RedeemOrFailAsync(context, body.Code, browser: false, address, codes, throttle, shortCodes,
             (hash, isShort) => pairings.RedeemAsync(hash, isShort, apiKeys.Hash(key), body.DeviceName, context.RequestAborted));
         NoStore(context);
         return TypedResults.Ok(new PairingResultDto(redeemed.BaseUrl, key, new PairingUserDto(redeemed.Email), options.ServerName, ServerVersion.Current));
@@ -92,7 +92,7 @@ public static class PairingEndpoints
             throw new ServiceException(ServiceError.Forbidden, "X-Requested-With: XMLHttpRequest is required");
         }
         var body = (await Http.ReadJsonAsync<PairingSignInDto>(context)).ToDomain();
-        var redeemed = await RedeemOrFailAsync(body.Code, browser: true, address, codes, throttle, shortCodes,
+        var redeemed = await RedeemOrFailAsync(context, body.Code, browser: true, address, codes, throttle, shortCodes,
             (hash, isShort) => pairings.RedeemAsync(hash, isShort, null, body.DeviceName, context.RequestAborted));
         // the session is bound to the user's current stamp and password hash, like any other: a password change ends it
         var record = await users.GetRecordAsync(redeemed.UserId, context.RequestAborted) ?? throw ServiceException.BadRequest(InvalidCode);
@@ -108,6 +108,7 @@ public static class PairingEndpoints
         var address = LoginThrottle.AddressKey(context.Connection.RemoteIpAddress);
         if (throttle.RetryAfter(address, null) is { } wait)
         {
+            context.MarkFailedSignIn(null);
             throw TooManyRequests(wait);
         }
         if (!context.Request.HasJsonContentType())
@@ -121,7 +122,7 @@ public static class PairingEndpoints
     /// Parses the code, applies the server-wide short-code limit and redeems it by its hash (for the given purpose); every
     /// failure counts like a failed login for the address (and wrong short codes server-wide) and answers the same 400.
     /// </summary>
-    private static async Task<RedeemedPairing> RedeemOrFailAsync(string? input, bool browser, string address, PairingCodes codes, LoginThrottle throttle,
+    private static async Task<RedeemedPairing> RedeemOrFailAsync(HttpContext context, string? input, bool browser, string address, PairingCodes codes, LoginThrottle throttle,
         ShortCodeGuard shortCodes, Func<string, bool, Task<RedeemedPairing?>> redeem)
     {
         var parsed = PairingCodes.Parse(input);
@@ -135,6 +136,7 @@ public static class PairingEndpoints
         {
             // like a failed login: counts for the address (exponential delay after five)
             throttle.Failure(address, null);
+            context.MarkFailedSignIn(null);
             if (parsed is not { Short: false })
             {
                 shortCodes.Failure();

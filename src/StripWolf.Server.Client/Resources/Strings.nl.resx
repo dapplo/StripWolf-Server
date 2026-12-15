@@ -1554,4 +1554,52 @@
   <data name="ScanReadKilobytesRange" xml:space="preserve"><value>De leesgrootte moet 0 of 64 tot 16384 KiB zijn.</value></data>
   <data name="SettingLabel_ScanReadKilobytes" xml:space="preserve"><value>Leesgrootte bij scans (KiB)</value></data>
   <data name="SettingHint_ScanReadKilobytes" xml:space="preserve"><value>Hoeveel een scan in één verzoek uit een boek leest. Grotere leesopdrachten betekenen minder verzoeken aan de schijf. Een bibliotheek kan haar eigen waarde hebben; een testrun meet die.</value></data>
+  <data name="AccessAttempts" xml:space="preserve"><value>Toegangspogingen</value></data>
+  <data name="AccessIntro" xml:space="preserve"><value>Wie de server gebruikte zonder aangemeld te zijn: de aanmeldpagina, verkeerde wachtwoorden of API-sleutels, en scanners die paden als /wp-login.php proberen. Eén regel per adres en dag, met een teller in plaats van elk verzoek. Aangemelde lezers staan er nooit in.</value></data>
+  <data name="AccessOff" xml:space="preserve"><value>Het toegangslogboek staat uit, er wordt niets nieuws genoteerd. Aanzetten bij</value></data>
+  <data name="AccessDays" xml:space="preserve"><value>Periode</value></data>
+  <data name="AccessLastDays_1" xml:space="preserve"><value>Vandaag</value></data>
+  <data name="AccessLastDays_2" xml:space="preserve"><value>Laatste {0} dagen</value></data>
+  <data name="AccessFilter" xml:space="preserve"><value>Welke adressen</value></data>
+  <data name="AccessAllAddresses" xml:space="preserve"><value>Alle</value></data>
+  <data name="AccessStrangers" xml:space="preserve"><value>Nooit aangemeld</value></data>
+  <data name="AccessNone" xml:space="preserve"><value>Geen verzoeken zonder aanmelding in deze periode.</value></data>
+  <data name="AccessAddress" xml:space="preserve"><value>Adres</value></data>
+  <data name="AccessRequests" xml:space="preserve"><value>Verzoeken</value></data>
+  <data name="AccessTried" xml:space="preserve"><value>Opgevraagd</value></data>
+  <data name="AccessNetwork_LOOPBACK" xml:space="preserve"><value>Deze machine</value></data>
+  <data name="AccessNetwork_DOCKER" xml:space="preserve"><value>Docker</value></data>
+  <data name="AccessNetwork_LOCAL" xml:space="preserve"><value>Thuisnetwerk</value></data>
+  <data name="AccessNetwork_SHARED" xml:space="preserve"><value>Tailscale / provider</value></data>
+  <data name="AccessNetwork_INTERNET" xml:space="preserve"><value>Internet</value></data>
+  <data name="AccessNetworkHint_LOOPBACK" xml:space="preserve"><value>127.0.0.1 of ::1: een programma op de machine of in de container van de server.</value></data>
+  <data name="AccessNetworkHint_DOCKER" xml:space="preserve"><value>172.16.0.0/12: de netwerken van Docker. Meestal de NAS zelf of een andere container; met Dockers port forwarding ook elke client die de NAS doorstuurt.</value></data>
+  <data name="AccessNetworkHint_LOCAL" xml:space="preserve"><value>10.x, 192.168.x of een lokaal IPv6-adres: een apparaat in je thuisnetwerk.</value></data>
+  <data name="AccessNetworkHint_SHARED" xml:space="preserve"><value>100.64.0.0/10: een Tailscale-apparaat, of gedeelde adressen van een internetprovider.</value></data>
+  <data name="AccessNetworkHint_INTERNET" xml:space="preserve"><value>Een openbaar adres op internet.</value></data>
+  <data name="AccessSignedIn" xml:space="preserve"><value>Ook aangemeld</value></data>
+  <data name="AccessSignedInHint" xml:space="preserve"><value>Dit adres heeft zich ook met succes aangemeld, dus waarschijnlijk ben jij het of iemand die je kent.</value></data>
+  <data name="AccessBlocked_1" xml:space="preserve"><value>Aanmelden geblokkeerd voor {0}</value></data>
+  <data name="AccessRequestCount_1" xml:space="preserve"><value>{0} verzoek</value></data>
+  <data name="AccessRequestCount_2" xml:space="preserve"><value>{0} verzoeken</value></data>
+  <data name="AccessVisits_1" xml:space="preserve"><value>{0} bezoek</value></data>
+  <data name="AccessVisits_2" xml:space="preserve"><value>{0} bezoeken</value></data>
+  <data name="AccessEvery_1" xml:space="preserve"><value>ongeveer elke {0}</value></data>
+  <data name="AccessFailedSignIns_1" xml:space="preserve"><value>{0} mislukte aanmelding</value></data>
+  <data name="AccessFailedSignIns_2" xml:space="preserve"><value>{0} mislukte aanmeldingen</value></data>
+  <data name="AccessAccount_1" xml:space="preserve"><value>geprobeerd: {0}</value></data>
+  <data name="AccessDeniedAndMissing_1" xml:space="preserve"><value>{0} geweigerd, {1} niet gevonden</value></data>
+  <data name="AccessSeen_1" xml:space="preserve"><value>{0} tot {1}</value></data>
+  <data name="AccessSeen_2" xml:space="preserve"><value>{0} tot {1}, op {2} dagen</value></data>
+  <data name="AccessMorePaths_1" xml:space="preserve"><value>nog {0}</value></data>
+  <data name="AccessUnlisted_1" xml:space="preserve"><value>en {0} verzoeken naar andere paden</value></data>
+  <data name="AccessForget" xml:space="preserve"><value>Vergeten</value></data>
+  <data name="AccessKept_1" xml:space="preserve"><value>Wordt {0} dagen bewaard.</value></data>
+  <data name="AccessClear" xml:space="preserve"><value>Lijst leegmaken</value></data>
+  <data name="AccessClearConfirm" xml:space="preserve"><value>Alle genoteerde adressen en verzoeken verwijderen? Zolang het toegangslogboek aan staat, worden nieuwe weer genoteerd.</value></data>
+  <data name="AccessCleared" xml:space="preserve"><value>Het toegangslogboek is leeg.</value></data>
+  <data name="SettingLabel_AccessLog_Enabled" xml:space="preserve"><value>Toegangspogingen noteren</value></data>
+  <data name="SettingLabel_AccessLog_RetentionDays" xml:space="preserve"><value>Toegangspogingen bewaren (dagen)</value></data>
+  <data name="SettingHint_AccessLog_Enabled" xml:space="preserve"><value>Verzoeken zonder aanmelding, één regel per adres en dag (pagina Toegangspogingen).</value></data>
+  <data name="SettingHint_AccessLog_RetentionDays" xml:space="preserve"><value>Oudere dagen worden verwijderd.</value></data>
 </root>

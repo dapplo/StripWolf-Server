@@ -1,0 +1,160 @@
+@page "/admin/access"
+@inherits AppComponent
+@using StripWolf.Server.Contracts.Admin
+
+<PageTitle>@Text.AccessAttempts · @Text.AppName</PageTitle>
+
+<AdminOnly>
+    <div class="page-head">
+        <h1 tabindex="-1">@Text.AccessAttempts</h1>
+        <div class="actions">
+            <button type="button" class="btn" @onclick="LoadAsync" disabled="@_busy" data-testid="access-refresh"><Icon Name="refresh" /> @Text.ServerRefresh</button>
+            @if (_list is { Addresses.Count: > 0 })
+            {
+                <button type="button" class="btn" @onclick="() => _clearing = true" disabled="@_busy" data-testid="access-clear"><Icon Name="delete" /> @Text.AccessClear</button>
+            }
+        </div>
+    </div>
+    <p class="muted page-intro">@Text.AccessIntro</p>
+
+    @if (_list is { Enabled: false })
+    {
+        <p class="notice warn" role="status" data-testid="access-off">@Text.AccessOff <a href="admin/settings">@Text.AdminSettings</a></p>
+    }
+
+    <div class="ignored-filters">
+        <div class="field"><label for="access-days">@Text.AccessDays</label>
+            <select id="access-days" @bind="_days" @bind:after="LoadAsync" data-testid="access-days">
+                @foreach (var days in DayChoices) { <option value="@days">@Text.AccessLastDays(days)</option> }
+            </select></div>
+    </div>
+    <div class="chips reason-chips" role="group" aria-label="@Text.AccessFilter">
+        <button type="button" class="chip @(_hideSignedIn ? "" : "accent")" aria-pressed="@(_hideSignedIn ? "false" : "true")" data-testid="access-all" @onclick="() => _hideSignedIn = false">
+            @Text.AccessAllAddresses @if (_list is not null) { <span class="count">@_list.Addresses.Count</span> }
+        </button>
+        <button type="button" class="chip @(_hideSignedIn ? "accent" : "")" aria-pressed="@(_hideSignedIn ? "true" : "false")" data-testid="access-strangers" @onclick="() => _hideSignedIn = true">
+            @Text.AccessStrangers @if (_list is not null) { <span class="count">@_list.Addresses.Count(a => !a.SignedIn)</span> }
+        </button>
+    </div>
+
+    @if (_list is null)
+    {
+        <div class="spinner"></div>
+    }
+    else if (Shown.Count == 0)
+    {
+        <div class="empty" data-testid="access-empty">@Text.AccessNone</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table ignored-table access-table" data-testid="access-table">
+                <thead>
+                    <tr>
+                        <th scope="col">@Text.AccessAddress</th>
+                        <th scope="col">@Text.AccessRequests</th>
+                        <th scope="col">@Text.Seen</th>
+                        <th scope="col">@Text.AccessTried</th>
+                        <th scope="col"><span class="visually-hidden">@Text.Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var address in Shown)
+                    {
+                        <tr @key="address.Address" data-address="@address.Address" data-testid="access-row">
+                            <td class="file-cell">
+                                <span class="file-name mono">@address.Address</span>
+                                <span class="chips">
+                                    <span class="chip" title="@Text.AccessNetworkHint(address.Network)" data-testid="access-network">@Text.AccessNetwork(address.Network)</span>
+                                    @if (address.SignedIn) { <span class="chip tag-ok" title="@Text.AccessSignedInHint" data-testid="access-signed-in">@Text.AccessSignedIn</span> }
+                                    @if (address.BlockedSeconds is { } blocked) { <span class="chip tag-warn" data-testid="access-blocked">@Text.AccessBlocked(blocked)</span> }
+                                </span>
+                                @if (address.UserAgent is { } agent) { <span class="muted small mono detail" data-testid="access-agent">@agent</span> }
+                            </td>
+                            <td class="small">
+                                <span class="label-sm">@Text.AccessRequests: </span>
+                                <span data-testid="access-requests">@Text.AccessRequestCount(address.Requests, address.Visits)</span>
+                                @if (address.IntervalSeconds is { } interval) { <span class="muted detail" data-testid="access-interval">@Text.AccessEvery(interval)</span> }
+                                @if (address.FailedSignIns > 0)
+                                {
+                                    <span class="chip tag-warn detail" data-testid="access-failed">@Text.AccessFailedSignIns(address.FailedSignIns, address.Account)</span>
+                                }
+                                @if (address.Denied > 0 || address.NotFound > 0) { <span class="muted detail">@Text.AccessDeniedAndMissing(address.Denied, address.NotFound)</span> }
+                            </td>
+                            <td class="small nowrap">
+                                <span class="label-sm">@Text.Seen: </span>@Text.AccessSeen(address.FirstSeen, address.LastSeen, address.Days)
+                            </td>
+                            <td class="small">
+                                <span class="label-sm">@Text.AccessTried: </span>
+                                <ul class="access-paths" data-testid="access-paths">
+                                    @foreach (var path in address.Paths.Take(_expanded.Contains(address.Address) ? int.MaxValue : CollapsedPaths))
+                                    {
+                                        <li><span class="mono">@path.Method @path.Path</span> <span class="muted">→ @path.Status · ×@path.Count</span></li>
+                                    }
+                                </ul>
+                                @if (address.Paths.Count > CollapsedPaths && !_expanded.Contains(address.Address))
+                                {
+                                    <button type="button" class="btn small" @onclick="() => _expanded.Add(address.Address)">@Text.AccessMorePaths(address.Paths.Count - CollapsedPaths)</button>
+                                }
+                                @if (address.UnlistedRequests > 0) { <span class="muted detail">@Text.AccessUnlisted(address.UnlistedRequests)</span> }
+                            </td>
+                            <td class="actions">
+                                <button type="button" class="btn small" disabled="@_busy" data-testid="access-forget" @onclick="() => ForgetAsync(address.Address)"><Icon Name="delete" /> @Text.AccessForget</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="muted small">@Text.AccessKept(_list.RetentionDays)</p>
+    }
+
+    @if (_clearing)
+    {
+        <ConfirmDialog Message="@Text.AccessClearConfirm" ConfirmLabel="@Text.AccessClear" OnCancel="() => _clearing = false" OnConfirm="ClearAsync" />
+    }
+</AdminOnly>
+
+@code {
+    private static readonly int[] DayChoices = [1, 7, 30, 90];
+    private const int CollapsedPaths = 4;
+
+    private AccessAttemptsDto? _list;
+    private int _days = 7;
+    private bool _hideSignedIn;
+    private bool _busy;
+    private bool _clearing;
+    private readonly HashSet<string> _expanded = new(StringComparer.Ordinal);
+
+    private IReadOnlyList<AccessAddressDto> Shown =>
+        _list is null ? [] : _hideSignedIn ? [.. _list.Addresses.Where(address => !address.SignedIn)] : _list.Addresses;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var token = RestartToken();
+        await TryAsync(async () => _list = await Api.AccessAttemptsAsync(_days, token));
+    }
+
+    private async Task ForgetAsync(string address)
+    {
+        _busy = true;
+        if (await TryAsync(() => Api.ClearAccessAttemptsAsync(address)))
+        {
+            await LoadAsync();
+        }
+        _busy = false;
+    }
+
+    private async Task ClearAsync()
+    {
+        _clearing = false;
+        _busy = true;
+        if (await TryAsync(() => Api.ClearAccessAttemptsAsync(null), Text.AccessCleared))
+        {
+            await LoadAsync();
+        }
+        _busy = false;
+    }
+}

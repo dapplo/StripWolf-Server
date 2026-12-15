@@ -569,6 +569,15 @@ public sealed class ApiClient(HttpClient http)
         return (await response.Content.ReadFromJsonAsync(AdminJsonContext.Default.ServerStatusDto, ct))!;
     }
 
+    /// <summary>The access log: what each address did without being signed in over the last <paramref name="days"/> days (admins)</summary>
+    public Task<AccessAttemptsDto> AccessAttemptsAsync(int days, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/access-attempts?days={days.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
+            AdminJsonContext.Default.AccessAttemptsDto, ct);
+
+    /// <summary>Forgets one address of the access log, or with null all of them (admins)</summary>
+    public Task ClearAccessAttemptsAsync(string? address, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Delete, address is null ? "api/stripwolf/v1/admin/access-attempts" : $"api/stripwolf/v1/admin/access-attempts?address={Uri.EscapeDataString(address)}", ct);
+
     /// <summary>The server-wide settings with their values and origin (admins)</summary>
     public Task<ServerSettingsDto> ServerSettingsAsync(CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/admin/settings", AdminJsonContext.Default.ServerSettingsDto, ct);

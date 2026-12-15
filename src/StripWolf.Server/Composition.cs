@@ -65,6 +65,7 @@ public static class Composition
         services.AddSingleton<IConversionRepository, ConversionRepository>();
         services.AddSingleton<IConversionHistoryRepository, ConversionHistoryRepository>();
         services.AddSingleton<IScanHistoryRepository, ScanHistoryRepository>();
+        services.AddSingleton<IAccessAttemptRepository, AccessAttemptRepository>();
         services.AddSingleton<IPendingTaskRepository, PendingTaskRepository>();
         services.AddSingleton<IServerSettingRepository, ServerSettingRepository>();
         services.AddSingleton<IIgnoredFileRepository, IgnoredFileRepository>();
@@ -116,6 +117,9 @@ public static class Composition
         services.AddSingleton<ApiKeyService>();
         services.AddSingleton<BasicAuthCache>();
         services.AddSingleton<LoginThrottle>();
+        // requests without a signed-in user, one row per address and day (docs/access-log.md), written once a minute
+        services.AddSingleton<AccessLog>();
+        services.AddHostedService<AccessLogWriter>();
         services.AddSingleton<PairingCodes>();
         services.AddSingleton<ShortCodeGuard>();
         services.AddSingleton<SessionTokens>();
@@ -273,6 +277,7 @@ public static class Composition
         app.UseRouting();
         app.UseAuthentication();
         app.UseMiddleware<ReaderActivityMiddleware>();
+        app.UseMiddleware<AccessLogMiddleware>();
         app.UseMiddleware<CsrfMiddleware>();
         app.UseAuthorization();
 

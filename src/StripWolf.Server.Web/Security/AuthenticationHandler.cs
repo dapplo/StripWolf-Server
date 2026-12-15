@@ -14,6 +14,25 @@ public static class CurrentUserExtensions
 {
     internal const string ItemKey = "stripwolf.user";
     internal const string RetryAfterKey = "stripwolf.retry-after";
+    internal const string FailedSignInKey = "stripwolf.failed-sign-in";
+
+    /// <summary>
+    /// Marks the request as a failed sign-in for the access log (<see cref="Infrastructure.AccessLogMiddleware"/>): wrong credentials,
+    /// an unknown API key or pairing code, or a sign-in refused because of earlier failures
+    /// </summary>
+    public static void MarkFailedSignIn(this HttpContext context, string? account) => context.Items[FailedSignInKey] = account ?? "";
+
+    /// <summary>True (with the account name tried, or null) when <see cref="MarkFailedSignIn"/> was called</summary>
+    public static bool FailedSignIn(this HttpContext context, out string? account)
+    {
+        if (context.Items[FailedSignInKey] is string tried)
+        {
+            account = tried.Length > 0 ? tried : null;
+            return true;
+        }
+        account = null;
+        return false;
+    }
 
     /// <summary>The caller; endpoints behind the fallback policy always have one</summary>
     public static AuthenticatedUser CurrentUser(this HttpContext context) =>
@@ -107,6 +126,7 @@ public sealed class StripWolfAuthenticationHandler(
         if (match is null)
         {
             throttle.Failure(address, null);
+            Context.MarkFailedSignIn(null);
             return AuthenticateResult.Fail("Invalid API key");
         }
         if (apiKeys.ShouldRecordUse(match.KeyId))
@@ -142,6 +162,7 @@ public sealed class StripWolfAuthenticationHandler(
 
         if (Blocked(address, email))
         {
+            Context.MarkFailedSignIn(email);
             return AuthenticateResult.Fail("Too many failed attempts");
         }
         var record = await users.FindByEmailAsync(email, Context.RequestAborted);
@@ -158,6 +179,7 @@ public sealed class StripWolfAuthenticationHandler(
         if (!valid)
         {
             throttle.Failure(address, email);
+            Context.MarkFailedSignIn(email);
             Logger.LogInformation("Failed login for {Email} from {Address}", email, address);
             return AuthenticateResult.Fail("Invalid credentials");
         }

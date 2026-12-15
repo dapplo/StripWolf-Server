@@ -1230,6 +1230,34 @@ internal static class M0001Initial
         CREATE INDEX IF NOT EXISTS ix_scan_history_library ON scan_history (library_id, id);
         """;
 
+    /// <summary>
+    /// The access log (added in place before the first release, run on every open like <see cref="ConversionHistorySql"/>, so it must
+    /// stay idempotent)
+    /// </summary>
+    internal const string AccessAttemptSql = """
+        -- requests without a signed-in user, one row per client address and UTC day (AccessAttemptRepository, docs/access-log.md):
+        -- counters, first and last request, the latest User-Agent and failed account name, and up to 12 paths as lines
+        -- "count<TAB>status<TAB>method<TAB>path"; old rows are deleted after StripWolf:AccessLog:RetentionDays, at most 20,000 kept
+        CREATE TABLE IF NOT EXISTS access_attempt (
+            day TEXT NOT NULL,
+            address TEXT NOT NULL,
+            first_seen TEXT NOT NULL,
+            last_seen TEXT NOT NULL,
+            requests INTEGER NOT NULL,
+            visits INTEGER NOT NULL,
+            failed_sign_ins INTEGER NOT NULL,
+            denied INTEGER NOT NULL,
+            not_found INTEGER NOT NULL,
+            signed_in INTEGER NOT NULL DEFAULT 0,
+            user_agent TEXT NULL,
+            account TEXT NULL,
+            paths TEXT NOT NULL,
+            unlisted_requests INTEGER NOT NULL,
+            PRIMARY KEY (day, address)
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS ix_access_attempt_last_seen ON access_attempt (last_seen);
+        """;
+
     internal const string ConversionHistorySql = """
         -- the latest finished conversions to CBZ (ConversionHistoryRepository keeps the newest 2,000): what was converted, why, where
         -- the CBZ went, how long it took, or why it failed; ids and names are copies (no foreign keys: the history outlives the book)
