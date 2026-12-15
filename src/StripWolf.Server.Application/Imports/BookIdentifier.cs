@@ -68,7 +68,9 @@ public sealed class BookIdentifier(
         }
         if (isbn is null && library.ImportOcrIsbn && searchable)
         {
-            isbn = await ocr.FindIsbnAsync(scan.Path, scan.Format, scan.Analysis.Pages, cancellationToken);
+            // the library's learned page order (docs/ocr.md, "Learned order")
+            var order = await ocr.PageOrderAsync(library.Id, cancellationToken);
+            isbn = await ocr.FindIsbnAsync(scan.Path, scan.Format, scan.Analysis.Pages, order, cancellationToken);
             if (isbn is not null)
             {
                 clues.Add(new ImportClue(ImportSources.Ocr, Isbn: isbn));

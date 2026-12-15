@@ -361,7 +361,7 @@ page shows it as "From catalogues".
 ### GET admin/ocr/page-order
 
 Admins only. Per library that searches with OCR (or has finds), where the OCR found its ISBNs and whether it tries the likely pages
-first (`docs/ocr.md`, "Learned order"): `finds` (on candidate pages; the back cover not counted), `learned` (`false` until
+first (`docs/ocr.md`, "Learned order"): `finds` (the back cover included), `learned` (`false` until
 `minFinds`), and `slots` most often first, each `side` `FRONT` (page `offset`) or `BACK` (`offset` pages before the end: 1 the last
 inner page, 0 the back cover) with its `count`:
 

@@ -9,16 +9,16 @@ public readonly record struct ImprintSlot(bool FromBack, int Offset)
     public static ImprintSlot Of(int page, int pageCount) =>
         page < pageCount && page <= ImprintPages.FrontPages + 1 ? new ImprintSlot(false, page) : new ImprintSlot(true, Math.Max(0, pageCount - page));
 
-    /// <summary>The back cover (read last, as a whole page, after every candidate)</summary>
+    /// <summary>The back cover (read as a whole page, without the text page test)</summary>
     public bool IsBackCover => FromBack && Offset == 0;
 }
 
 /// <summary>
-/// The order in which the OCR tries a library's imprint page candidates (docs/ocr.md, "Which pages"): learned from where it found
-/// the library's ISBNs so far. Below <see cref="MinFinds"/> finds on candidate pages the fixed order of
-/// <see cref="ImprintPages.Candidates"/> is kept; from then on the candidates are tried by how often their slot held the ISBN, most
-/// often first (ties keep the fixed order). Only the order changes: the same pages are looked at, so nothing is missed that the fixed
-/// order would find, it is just found sooner.
+/// The order in which the OCR tries a library's pages (docs/ocr.md, "Which pages"): learned from where it found the library's ISBNs
+/// so far. Below <see cref="MinFinds"/> finds the fixed order is kept (<see cref="ImprintPages.Candidates"/>, then the back cover);
+/// from then on the pages, the back cover included, are tried by how often their slot held the ISBN, most often first (ties keep the
+/// fixed order). Only the order changes: the same pages are looked at, so nothing is missed that the fixed order would find, it is
+/// just found sooner.
 /// </summary>
 public sealed class ImprintPageOrder
 {
@@ -33,7 +33,7 @@ public sealed class ImprintPageOrder
     public ImprintPageOrder(IReadOnlyDictionary<ImprintSlot, int> hits)
     {
         _hits = hits;
-        Finds = hits.Where(hit => !hit.Key.IsBackCover).Sum(hit => hit.Value);
+        Finds = hits.Sum(hit => hit.Value);
     }
 
     /// <summary>The order from stored finds: (page, page count of its book, books)</summary>
@@ -52,28 +52,35 @@ public sealed class ImprintPageOrder
         return new ImprintPageOrder(hits);
     }
 
-    /// <summary>ISBNs found on candidate pages (the back cover not counted: it is always read last)</summary>
+    /// <summary>ISBNs found (the back cover included)</summary>
     public int Finds { get; }
 
     /// <summary>True when the learned order is used</summary>
     public bool Learned => Finds >= MinFinds;
 
-    /// <summary>The finds per slot, back cover included</summary>
+    /// <summary>The finds per slot</summary>
     public IReadOnlyDictionary<ImprintSlot, int> Hits => _hits;
 
-    /// <summary>The candidate pages of a book of <paramref name="pageCount"/> pages, in the order to try them</summary>
-    public IReadOnlyList<int> Candidates(int pageCount)
+    /// <summary>
+    /// The pages of a book of <paramref name="pageCount"/> pages to read, in order: the imprint page candidates and (books of 2 pages
+    /// or more) the back cover, last in the fixed order, in its learned place otherwise
+    /// </summary>
+    public IReadOnlyList<(int Page, bool BackCover)> Plan(int pageCount)
     {
-        var candidates = ImprintPages.Candidates(pageCount);
-        if (!Learned || candidates.Count < 2)
+        var plan = ImprintPages.Candidates(pageCount).Select(page => (Page: page, BackCover: false)).ToList();
+        if (pageCount >= 2)
         {
-            return candidates;
+            plan.Add((pageCount, true));
         }
-        return candidates
-            .Select((page, index) => (Page: page, Index: index, Hits: _hits.GetValueOrDefault(ImprintSlot.Of(page, pageCount))))
+        if (!Learned || plan.Count < 2)
+        {
+            return plan;
+        }
+        return plan
+            .Select((entry, index) => (Entry: entry, Index: index, Hits: _hits.GetValueOrDefault(ImprintSlot.Of(entry.Page, pageCount))))
             .OrderByDescending(candidate => candidate.Hits)
             .ThenBy(candidate => candidate.Index)
-            .Select(candidate => candidate.Page)
+            .Select(candidate => candidate.Entry)
             .ToList();
     }
 }

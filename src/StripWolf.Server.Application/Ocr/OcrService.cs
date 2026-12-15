@@ -175,18 +175,27 @@ public sealed class OcrService(
         var cached = archives.Contains(book.Path);
         try
         {
-            foreach (var number in order.Candidates(pageList.Count))
+            foreach (var (number, backCover) in order.Plan(pageList.Count))
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (!backCover && textPages >= maxTextPages)
+                {
+                    // enough text pages read; the back cover may still come
+                    continue;
+                }
                 var page = pageList[number - 1];
                 try
                 {
-                    if (await ReadTextAsync(reader, book, page, cancellationToken) is not { } lines)
+                    // the back cover: a picture, so read as a whole, and its numbers under the barcode (an ISBN-10 with hyphens counts)
+                    if (await ReadTextAsync(reader, book, page, cancellationToken, textOnly: !backCover) is not { } lines)
                     {
                         continue;
                     }
-                    textPages++;
-                    if (IsbnText.Find(lines.Select(line => line.Text)) is { } isbn)
+                    if (!backCover)
+                    {
+                        textPages++;
+                    }
+                    if (IsbnText.Find(lines.Select(line => line.Text), backCover) is { } isbn)
                     {
                         result = new OcrScan(OcrResults.Found, isbn.Isbn, page.Number, isbn.Line, textPages, watch.Elapsed.TotalSeconds);
                         break;
@@ -195,29 +204,6 @@ public sealed class OcrService(
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
                     logger.LogDebug("Page {Page} of book {BookId} could not be searched for an ISBN: {Reason}", page.Number, bookId, exception.Message);
-                    failed = true;
-                }
-                if (textPages >= maxTextPages)
-                {
-                    break;
-                }
-            }
-            if (result is null && pageList.Count >= 2)
-            {
-                // the back cover: a picture, so read as a whole, and its numbers under the barcode (an ISBN-10 with hyphens counts)
-                cancellationToken.ThrowIfCancellationRequested();
-                var page = pageList[^1];
-                try
-                {
-                    if (await ReadTextAsync(reader, book, page, cancellationToken, textOnly: false) is { } lines
-                        && IsbnText.Find(lines.Select(line => line.Text), backCover: true) is { } isbn)
-                    {
-                        result = new OcrScan(OcrResults.Found, isbn.Isbn, page.Number, isbn.Line, textPages, watch.Elapsed.TotalSeconds);
-                    }
-                }
-                catch (Exception exception) when (exception is not OperationCanceledException)
-                {
-                    logger.LogDebug("The back cover of book {BookId} could not be searched for an ISBN: {Reason}", bookId, exception.Message);
                     failed = true;
                 }
             }
@@ -309,7 +295,8 @@ public sealed class OcrService(
     /// when it needed converting) for an ISBN, like <see cref="ScanAsync"/> searches a book's; nothing is stored. Null when none is
     /// found or the OCR is not available here. Loads the OCR models for the call (a few hundred MB while it runs).
     /// </summary>
-    public async Task<string?> FindIsbnAsync(string path, BookFormat format, IReadOnlyList<BookPage> pageList, CancellationToken cancellationToken)
+    public async Task<string?> FindIsbnAsync(string path, BookFormat format, IReadOnlyList<BookPage> pageList, ImprintPageOrder order,
+        CancellationToken cancellationToken)
     {
         if (!engine.IsAvailable || pageList.Count == 0)
         {
@@ -347,25 +334,24 @@ public sealed class OcrService(
             }
             var maxTextPages = Math.Max(1, options.Ocr.MaxTextPages);
             var textPages = 0;
-            foreach (var number in ImprintPages.Candidates(pageList.Count))
+            foreach (var (number, backCover) in order.Plan(pageList.Count))
             {
-                if (await ReadAsync(pageList[number - 1], textOnly: true) is not { } lines)
+                if (!backCover && textPages >= maxTextPages)
                 {
                     continue;
                 }
-                if (IsbnText.Find(lines.Select(line => line.Text)) is { } isbn)
+                if (await ReadAsync(pageList[number - 1], textOnly: !backCover) is not { } lines)
+                {
+                    continue;
+                }
+                if (IsbnText.Find(lines.Select(line => line.Text), backCover) is { } isbn)
                 {
                     return isbn.Isbn;
                 }
-                if (++textPages >= maxTextPages)
+                if (!backCover)
                 {
-                    break;
+                    textPages++;
                 }
-            }
-            if (pageList.Count >= 2 && await ReadAsync(pageList[^1], textOnly: false) is { } back
-                && IsbnText.Find(back.Select(line => line.Text), backCover: true) is { } found)
-            {
-                return found.Isbn;
             }
             return null;
         }

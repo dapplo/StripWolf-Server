@@ -2,9 +2,11 @@ using StripWolf.Server.Application.Ocr;
 
 namespace StripWolf.Server.Tests.Core;
 
-/// <summary>The OCR tries a library's imprint page candidates where its ISBNs were found most often, once it has enough finds</summary>
+/// <summary>The OCR tries a library's pages where its ISBNs were found most often, once it has enough finds</summary>
 public sealed class ImprintPageOrderTests
 {
+    private static List<(int, bool)> Fixed(int pageCount) => [.. ImprintPages.Candidates(pageCount).Select(page => (page, false)), (pageCount, true)];
+
     [Fact]
     public void Pages_are_counted_from_the_front_or_from_the_back()
     {
@@ -17,11 +19,12 @@ public sealed class ImprintPageOrderTests
     }
 
     [Fact]
-    public void The_fixed_order_is_kept_until_enough_finds()
+    public void The_fixed_order_with_the_back_cover_last_is_kept_until_enough_finds()
     {
-        var few = ImprintPageOrder.From([(47, 48, ImprintPageOrder.MinFinds - 1), (48, 48, 500)]);
+        var few = ImprintPageOrder.From([(47, 48, ImprintPageOrder.MinFinds - 1)]);
         Assert.False(few.Learned);
-        Assert.Equal(ImprintPages.Candidates(48), few.Candidates(48));
+        Assert.Equal(Fixed(48), few.Plan(48));
+        Assert.Equal([(2, true)], ImprintPageOrder.Default.Plan(2));
     }
 
     [Fact]
@@ -32,9 +35,18 @@ public sealed class ImprintPageOrderTests
         Assert.True(order.Learned);
         Assert.Equal(70, order.Finds);
 
-        var candidates = order.Candidates(48);
+        var plan = order.Plan(48);
 
-        Assert.Equal([47, 3, 2, 4], candidates.Take(4));
-        Assert.Equal(ImprintPages.Candidates(48).Order(), candidates.Order());
+        Assert.Equal([(47, false), (3, false), (2, false), (4, false)], plan.Take(4));
+        Assert.Equal(Fixed(48).Order(), plan.Order());
+        Assert.Equal((48, true), plan[^1]);
+    }
+
+    [Fact]
+    public void The_back_cover_moves_up_when_it_is_where_the_isbns_are()
+    {
+        var order = ImprintPageOrder.From([(48, 48, 60), (4, 48, 20)]);
+
+        Assert.Equal([(48, true), (4, false), (2, false)], order.Plan(48).Take(3));
     }
 }

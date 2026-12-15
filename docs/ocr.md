@@ -24,11 +24,12 @@ it to C# (Greenshot, `Greenshot.Plugin.RapidOcr`, GPL-3.0 like this project; Rap
 
    **Learned order** (`ImprintPageOrder`): every find stores its page, so each library learns where its ISBNs are. A find is
    counted as a slot: from the front (page 2, 3 …, for the front candidates) or from the back (1: the last inner page, 0: the back
-   cover). Once a library has `ImprintPageOrder.MinFinds` (50) finds on candidate pages, its candidates are tried by how often
+   cover). Once a library has `ImprintPageOrder.MinFinds` (50) finds, its pages, the back cover included, are tried by how often
    their slot held the ISBN, most often first (ties keep the fixed order above); a library of French albums then reads the last
-   inner page first, a Dutch one page 4. The same pages are read as before, only in another order, so the order never finds less;
-   it saves OCR runs on the books that have an ISBN (and the `MaxTextPages` limit then spends its pages on the likely ones). The
-   back cover stays last. The order is worked out at the start of each run from the stored finds; the Server page shows it per
+   inner page first, a Dutch one page 4, and a library whose ISBNs are mostly under the barcode the back cover. The same pages are
+   read as before, only in another order, so the order never finds less; it saves OCR runs on the books that have an ISBN (and the
+   `MaxTextPages` limit then spends its pages on the likely ones; the back cover is not counted in it, and is still read as a
+   whole page without the text page test). The order is worked out at the start of each run from the stored finds; the Server page shows it per
    library ("Where the OCR finds ISBNs", `GET admin/ocr/page-order`).
 2. **Text pages only.** `TextPage.Measure` decodes each page small (longer edge at least 400 px, a JPEG through the scaled IDCT)
    and looks at it in 16 × 16 px tiles: a page of text only is at least 80 % plain paper, at most 15 % ink, at most 6 % of its tiles
