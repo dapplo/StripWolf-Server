@@ -477,6 +477,16 @@
   <data name="OcrFinds" xml:space="preserve"><value>Funde</value></data>
   <data name="OcrOrder" xml:space="preserve"><value>Reihenfolge</value></data>
   <data name="OcrWhere" xml:space="preserve"><value>Wo</value></data>
+  <data name="OcrTimes" xml:space="preserve"><value>Was die OCR kostet</value></data>
+  <data name="OcrTimesHint" xml:space="preserve"><value>Je Bibliothek und Ergebnis: die durchsuchten Bücher, die per OCR gelesenen Textseiten und die Zeit der Suchen, einschließlich des Lesens der Seiten und der Prüfung auf Text. Bei Büchern ohne Textseite wurde nur die Rückseite gelesen, ihre Zeit je Buch entspricht daher etwa einer OCR-Seite.</value></data>
+  <data name="OcrResult" xml:space="preserve"><value>Ergebnis</value></data>
+  <data name="OcrTextPages" xml:space="preserve"><value>Gelesene Textseiten</value></data>
+  <data name="OcrTime" xml:space="preserve"><value>Zeit</value></data>
+  <data name="OcrPerBook" xml:space="preserve"><value>Je Buch</value></data>
+  <data name="OcrResult_FOUND" xml:space="preserve"><value>ISBN gefunden</value></data>
+  <data name="OcrResult_NONE" xml:space="preserve"><value>Text gelesen, keine ISBN</value></data>
+  <data name="OcrResult_NO_TEXT_PAGE" xml:space="preserve"><value>Keine Textseite</value></data>
+  <data name="OcrResult_FAILED" xml:space="preserve"><value>Fehlgeschlagen</value></data>
   <data name="OcrLearned" xml:space="preserve"><value>Wahrscheinliche Seiten zuerst</value></data>
   <data name="OcrFixedOrder_1" xml:space="preserve"><value>Feste Reihenfolge (noch {0} Funde nötig)</value></data>
   <data name="OcrSlotFront_1" xml:space="preserve"><value>Seite {0}</value></data>
@@ -1571,6 +1581,9 @@
   <data name="ScanColumnTime" xml:space="preserve"><value>Dauer</value></data>
   <data name="ScanColumnSpeed" xml:space="preserve"><value>Tempo</value></data>
   <data name="ScanColumnCpu" xml:space="preserve"><value>Prozessorzeit</value></data>
+  <data name="ScanColumnPhases" xml:space="preserve"><value>Je Buch: Lesen · Analyse · Cover</value></data>
+  <data name="ScanCpuKernel_1" xml:space="preserve"><value>({0} % im Betriebssystem)</value></data>
+  <data name="ScanPhasesHint" xml:space="preserve"><value>Je Buch: wie lange das Lesen der ganzen Datei, die Analyse und das Cover im Mittel gedauert haben. Die Prozessorzeit ist die des ganzen Servers; der Anteil im Betriebssystem ist das Lesen der Dateien und das Dateisystem, der Rest die eigene Arbeit des Servers (Hashen, Analyse, Cover).</value></data>
   <data name="ScanColumnWhen" xml:space="preserve"><value>Gestartet</value></data>
   <data name="ScanColumnKind" xml:space="preserve"><value>Was</value></data>
   <data name="ScanColumnBooks" xml:space="preserve"><value>Bücher</value></data>

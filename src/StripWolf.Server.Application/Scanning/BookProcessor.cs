@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using StripWolf.Server.Domain.Panels;
 
 namespace StripWolf.Server.Application.Scanning;
@@ -6,6 +7,9 @@ namespace StripWolf.Server.Application.Scanning;
 /// <param name="Problem">The analysis ended in ERROR or UNSUPPORTED (not a text EPUB, which is download-only by design)</param>
 /// <param name="Ignored">The book is out of the catalogue now (a text book, or ignored by an admin; docs/architecture.md, "Text books and the ignored files list")</param>
 public sealed record BookProcessResult(bool Ready, SeriesPatch? SeriesPatch, bool Problem = false, bool Ignored = false);
+
+/// <summary>What <see cref="BookProcessor.MeasureAsync"/> read and how long each step of the book took</summary>
+public readonly record struct ScanMeasure(long Bytes, TimeSpan Read, TimeSpan Analysis, TimeSpan Cover);
 
 /// <summary>
 /// The per-book steps of a scan: analyze the file (Core's <see cref="BookAnalyzer"/>), store media and pages, apply ComicInfo
@@ -399,15 +403,17 @@ public sealed class BookProcessor(
     /// book with <paramref name="settings"/>, storing nothing (a scan test run, <see cref="ScanTestService"/>): the whole-file read
     /// (hashing it when the library hashes files, the hash is thrown away), the analysis and the cover (encoded, then thrown away).
     /// The file is dropped from the operating system's cache before and after, so every run reads it from the disk. Returns the
-    /// bytes the file has; a book that cannot be read counts like in a scan (its failure is part of the time).
+    /// bytes the file has and how long each step took (the wait for a place among the disk reads is not counted); a book that cannot
+    /// be read counts like in a scan (its failure is part of the time).
     /// </summary>
-    public async Task<long> MeasureAsync(BookFileInfo book, Library library, ScanSettings settings, SemaphoreSlim? diskReads, CancellationToken cancellationToken)
+    public async Task<ScanMeasure> MeasureAsync(BookFileInfo book, Library library, ScanSettings settings, SemaphoreSlim? diskReads, CancellationToken cancellationToken)
     {
         if (LibraryRoots.ResolveBookPath(book.Url, library) is not { } path)
         {
-            return 0;
+            return default;
         }
         comicFiles.ForgetCachedFile(path);
+        long readTicks = 0, analysisTicks = 0, coverTicks = 0;
         try
         {
             if (library.HashFiles || book.FileSize <= ReadThroughMaxBytes)
@@ -416,6 +422,7 @@ public sealed class BookProcessor(
                 {
                     await diskReads.WaitAsync(cancellationToken);
                 }
+                var reading = Stopwatch.GetTimestamp();
                 try
                 {
                     await background.Run(() =>
@@ -436,13 +443,17 @@ public sealed class BookProcessor(
                 }
                 finally
                 {
+                    readTicks = Stopwatch.GetElapsedTime(reading).Ticks;
                     diskReads?.Release();
                 }
             }
             var analysisOptions = new BookAnalysisOptions { AnalyzeDimensions = library.AnalyzeDimensions, Pdf = pdf };
+            var analyzing = Stopwatch.GetTimestamp();
             var analysis = await background.Run(() => comicFiles.Analyze(path, analysisOptions, cancellationToken), cancellationToken);
+            analysisTicks = Stopwatch.GetElapsedTime(analyzing).Ticks;
             if (analysis.Status == MediaStatus.Ready && analysis.Pages.Count > 0 && analysis.Format is { } format)
             {
+                var covering = Stopwatch.GetTimestamp();
                 var pageData = ComicInfoPages.Map(analysis.Pages.Count, library.ImportComicInfoBook ? analysis.ComicInfo : null);
                 var cover = ComicInfoPages.CoverPage(pageData.Select(data => data.Type).ToList());
                 try
@@ -460,8 +471,9 @@ public sealed class BookProcessor(
                 {
                     // a scan goes on without a cover too
                 }
+                coverTicks = Stopwatch.GetElapsedTime(covering).Ticks;
             }
-            return book.FileSize;
+            return new ScanMeasure(book.FileSize, new TimeSpan(readTicks), new TimeSpan(analysisTicks), new TimeSpan(coverTicks));
         }
         finally
         {

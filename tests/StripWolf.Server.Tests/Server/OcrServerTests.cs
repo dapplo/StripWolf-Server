@@ -108,6 +108,13 @@ public class OcrServerTests
         Assert.False(order["learned"]!.GetValue<bool>());
         Assert.Equal(("FRONT", 4, 1), (order["slots"]![0]!["side"]!.GetValue<string>(), order["slots"]![0]!["offset"]!.GetValue<int>(),
             order["slots"]![0]!["count"]!.GetValue<int>()));
+        // what the searches cost, per result: every searched book is in exactly one row, a find read at least one text page
+        var times = order["times"]!.AsArray();
+        var foundTimes = times.Single(time => time!["result"]!.GetValue<string>() == "FOUND")!;
+        Assert.Equal(1, foundTimes["books"]!.GetValue<int>());
+        Assert.InRange(foundTimes["textPages"]!.GetValue<int>(), 1, 3);
+        Assert.True(foundTimes["seconds"]!.GetValue<double>() > 0);
+        Assert.Equal((await ocr.CountAsync(libraryId, ImprintPages.Version, BackCoverBarcode.Version, Ct)).Done, times.Sum(time => time!["books"]!.GetValue<int>()));
         var search = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/books/list?unpaged=true",
             JsonNode.Parse("""{"condition":{"isbnSource":{"operator":"is","value":"OCR"}}}"""), Ct));
         Assert.Equal(["Harbor 1"], search["content"]!.AsArray().Select(book => book!["name"]!.GetValue<string>()));

@@ -99,6 +99,29 @@ public sealed class OcrRepository(Database database) : IOcrRepository
         }, cancellationToken);
     }
 
+    public Task<List<OcrTimes>> TimesAsync(string libraryId, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command("""
+                SELECT o.result, COUNT(*), COALESCE(SUM(o.pages), 0), COALESCE(SUM(o.seconds), 0)
+                FROM book_ocr o
+                JOIN book b ON b.id = o.book_id
+                WHERE b.library_id = $l AND b.deleted_date IS NULL
+                GROUP BY o.result
+                ORDER BY o.result
+                """);
+            command.P("$l", libraryId);
+            using var reader = command.ExecuteReader();
+            var times = new List<OcrTimes>();
+            while (reader.Read())
+            {
+                times.Add(new OcrTimes(reader.GetString(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetDouble(3)));
+            }
+            return times;
+        }, cancellationToken);
+    }
+
     public Task<List<(int Page, int PageCount, int Count)>> FoundPagesAsync(string libraryId, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>

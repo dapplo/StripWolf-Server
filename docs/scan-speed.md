@@ -42,6 +42,19 @@ A test run measures the settings instead of guessing them, without changing the 
 
 Every measured run is also added to the scan history (kind "Test run").
 
+### Where the time goes
+
+Each run also says what limits it:
+
+- **Per book: reading · analysis · cover**: the mean time of a book's whole-file read (with the hash when the library hashes
+  files), of its analysis and of its cover (reading the page, waiting for an image slot, decoding, encoding). With several books
+  at once these add up to more than the run's time. A read that takes most of the time points at the disks or at whatever the
+  operating system does to hand the file over; a long cover time at large or unusual cover pages.
+- **Processor time**, with the part spent **in the operating system**: reading files and the file system (checksums, an encrypted
+  folder, a network share), not the server's own work. When the processor time is several times the run's time and the speed no
+  longer rises with more books at once, the processor is the limit, not the disks; a high share in the operating system then says
+  that reading itself is what costs.
+
 ### How a test chooses what to try
 
 Nothing is assumed about the hardware. Each step changes one setting and goes on only while the change reads the sample at least

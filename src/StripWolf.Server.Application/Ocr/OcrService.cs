@@ -156,6 +156,9 @@ public sealed class OcrService(
     public async Task<ImprintPageOrder> PageOrderAsync(string libraryId, CancellationToken cancellationToken) =>
         ImprintPageOrder.From(await ocr.FoundPagesAsync(libraryId, cancellationToken));
 
+    /// <summary>What the library's stored searches cost so far, per result (docs/ocr.md, "What it costs")</summary>
+    public Task<List<OcrTimes>> TimesAsync(string libraryId, CancellationToken cancellationToken) => ocr.TimesAsync(libraryId, cancellationToken);
+
     /// <summary>Searches one book and stores the result; true when the book got an ISBN, and the text pages read</summary>
     internal async Task<(bool Isbn, int TextPages)> ScanAsync(ITextReader reader, string root, string bookId, ImprintPageOrder order, CancellationToken cancellationToken)
     {

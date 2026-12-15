@@ -84,6 +84,14 @@ took.
   `DetectionSide` 1024: peak 264 MB (+177 MB), 5.1 s; with 1600: +265 MB. The idle trimmer gives it back after the run (about 105 MB).
   1280 is the default because a slightly skewed test page loses lines at 1024 (the ISBN was still found on every test page).
 
+### What it costs
+
+Every search stores how long it took and how many text pages it read (`book_ocr.seconds`, `pages`). The Server page adds them up per
+library and result ("What the OCR costs", `times` of `GET admin/ocr/page-order`): books, text pages read, time in all and per
+book. The time is the whole search of a book: reading the candidate pages from the file, the text page tests and the OCR. Books
+with the result "No text page" had only their back cover read by OCR, so their time per book is close to one OCR page on this
+machine plus the page reads; "Text read, no ISBN" books are the most expensive (up to `MaxTextPages` pages and the back cover).
+
 Progress: counted with the library's last tracked task, else a task of its own of kind `OCR` (`ocrTotal`, `ocrDone`, `ocrFound` in
 `ScanProgressDto`), for the whole library from the stored results like the barcodes, so a rescan or a moved file keeps them; the
 library card says "Reading imprint pages (OCR): 12 of 40 books", and its ISBN row counts the books "from
