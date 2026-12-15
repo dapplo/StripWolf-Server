@@ -12,6 +12,12 @@ public interface IOcrRepository
     /// <summary>Books that need a search per library with the option on (libraries without such books are left out), as <see cref="ListPendingAsync"/></summary>
     Task<Dictionary<string, int>> CountPendingAsync(int readerVersion, int barcodeVersion, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Where the OCR search of a library stands by reader <paramref name="readerVersion"/> (searched, found, still to search as
+    /// <see cref="ListPendingAsync"/>)
+    /// </summary>
+    Task<IsbnSearchCounts> CountAsync(string libraryId, int readerVersion, int barcodeVersion, CancellationToken cancellationToken = default);
+
     /// <summary>The stored search of a book, null when it was never searched</summary>
     Task<OcrScanState?> GetAsync(string bookId, CancellationToken cancellationToken = default);
 

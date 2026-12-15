@@ -293,12 +293,15 @@ public sealed class ScanProgress
     }
 
     /// <summary>
-    /// The barcode reading of the library (after this task and its conversions) starts or resumes with <paramref name="remaining"/>
-    /// books: the total becomes the books read so far plus these
+    /// The barcode reading of the library starts or resumes, or a task checked where it stands: the counts become the library's
+    /// whole stored state (<paramref name="counts"/>: every book searched so far, also by earlier tasks, plus those still to search),
+    /// so a rescan, a moved file or a restart never starts them again from zero
     /// </summary>
-    internal void BarcodesStarted(int remaining)
+    internal void BarcodesStarted(Persistence.IsbnSearchCounts counts)
     {
-        Volatile.Write(ref _barcodesTotal, Volatile.Read(ref _barcodesDone) + remaining);
+        Volatile.Write(ref _barcodesDone, counts.Done);
+        Volatile.Write(ref _barcodesFound, counts.Found);
+        Volatile.Write(ref _barcodesTotal, counts.Total);
         Changed();
     }
 
@@ -313,14 +316,33 @@ public sealed class ScanProgress
         Changed();
     }
 
-    /// <summary>
-    /// The OCR search of the library's imprint pages starts or resumes with <paramref name="remaining"/> books: the total becomes the
-    /// books searched so far plus these
-    /// </summary>
-    internal void OcrStarted(int remaining)
+    /// <summary>The OCR search of the library's imprint pages starts or resumes, or a task checked where it stands: like <see cref="BarcodesStarted"/></summary>
+    internal void OcrStarted(Persistence.IsbnSearchCounts counts)
     {
-        Volatile.Write(ref _ocrTotal, Volatile.Read(ref _ocrDone) + remaining);
+        Volatile.Write(ref _ocrDone, counts.Done);
+        Volatile.Write(ref _ocrFound, counts.Found);
+        Volatile.Write(ref _ocrTotal, counts.Total);
         Changed();
+    }
+
+    /// <summary>
+    /// A new task of the library takes over the barcode and OCR counts of its last one (<paramref name="previous"/>) while the
+    /// library still searches that way, so they stay in view until the search checks the stored state again
+    /// </summary>
+    internal void CarryIsbnSearches(ScanProgress previous, bool barcodes, bool ocr)
+    {
+        if (barcodes && Volatile.Read(ref previous._barcodesTotal) >= 0)
+        {
+            Volatile.Write(ref _barcodesDone, Volatile.Read(ref previous._barcodesDone));
+            Volatile.Write(ref _barcodesFound, Volatile.Read(ref previous._barcodesFound));
+            Volatile.Write(ref _barcodesTotal, Volatile.Read(ref previous._barcodesTotal));
+        }
+        if (ocr && Volatile.Read(ref previous._ocrTotal) >= 0)
+        {
+            Volatile.Write(ref _ocrDone, Volatile.Read(ref previous._ocrDone));
+            Volatile.Write(ref _ocrFound, Volatile.Read(ref previous._ocrFound));
+            Volatile.Write(ref _ocrTotal, Volatile.Read(ref previous._ocrTotal));
+        }
     }
 
     /// <summary>One more book was searched by OCR; <paramref name="found"/>: an ISBN was read and stored</summary>
@@ -491,12 +513,20 @@ public sealed class ScanProgressTracker(TimeProvider clock)
     /// <summary>Raised on every change of a tracked task (often: per book); handlers must return at once</summary>
     public event Action? Changed;
 
-    /// <summary>Starts tracking a task of <paramref name="libraryId"/> (replacing its last one)</summary>
-    public ScanProgress Start(string libraryId, string kind, int workers, string phase = ScanPhases.Discovering)
+    /// <summary>
+    /// Starts tracking a task of <paramref name="libraryId"/> (replacing its last one). The barcode and OCR counts of the last one
+    /// are carried over when the library still searches that way (<paramref name="barcodes"/>, <paramref name="ocr"/>): they count
+    /// the library's whole search, not one task.
+    /// </summary>
+    public ScanProgress Start(string libraryId, string kind, int workers, string phase = ScanPhases.Discovering, bool barcodes = false, bool ocr = false)
     {
         var progress = new ScanProgress(this, clock, libraryId, kind, workers, phase);
         lock (_lock)
         {
+            if ((barcodes || ocr) && _byLibrary.GetValueOrDefault(libraryId) is { } previous)
+            {
+                progress.CarryIsbnSearches(previous, barcodes, ocr);
+            }
             _byLibrary[libraryId] = progress;
         }
         OnChanged();

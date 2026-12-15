@@ -9,6 +9,9 @@ public interface IBarcodeRepository
     /// <summary>Books that need a scan per library (libraries without such books are left out)</summary>
     Task<Dictionary<string, int>> CountPendingAsync(int readerVersion, CancellationToken cancellationToken = default);
 
+    /// <summary>Where the barcode search of a library stands by reader <paramref name="readerVersion"/> (searched, found, still to search)</summary>
+    Task<IsbnSearchCounts> CountAsync(string libraryId, int readerVersion, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Stores the result of a scan of the file state <paramref name="fileSize"/>/<paramref name="fileLastModified"/> (nothing is stored
     /// when the file changed meanwhile: the book is scanned again). With an <paramref name="isbn"/> the book's ISBN is set with the

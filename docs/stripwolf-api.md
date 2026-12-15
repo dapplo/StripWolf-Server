@@ -1230,11 +1230,14 @@ search when no other task of the library is tracked (`BARCODES`); analyses of si
   book (failed ones do not count; `null` before the first). `conversionsEtaSeconds`: the waiting books at that average plus what
   is left of the running one by its pages (`null` when there is no average yet or nothing is left).
 - `barcodesTotal`, `barcodesDone`, `barcodesFound`: the search for ISBN barcodes on the back covers (library option
-  `importBarcodeIsbn`, `docs/architecture.md`, "Barcodes") that ran or runs after this task: books to search (`null` when none was
-  searched since this task started), books searched, ISBNs found. Like conversions, a finished task keeps counting. When the
-  library has no tracked task (for example after a restart), the search is a task of its own with `kind` `BARCODES` and `phase`
-  `ANALYZING` until it is `DONE`. The search gives way to every other task, so it can stop and be continued later; `barcodesTotal`
-  then grows by what is still left.
+  `importBarcodeIsbn`, `docs/architecture.md`, "Barcodes") for the whole library, from the stored results: books searched already
+  (by earlier tasks too) plus books still to search, books searched, books whose ISBN came from a barcode. A rescan or a moved
+  file does not start the counts again (a result belongs to the book, which a move keeps); a deleted book leaves them, a new one
+  adds to the books to search. A new task of the library takes them over from its last one, and every run of the search (also
+  one with nothing to read, queued after each scan) counts them again from the database. `barcodesTotal` is `null` until then
+  (for example after a restart). Like conversions, a finished task keeps counting. When the library has no tracked task, the
+  search is a task of its own with `kind` `BARCODES` and `phase` `ANALYZING` until it is `DONE`. The search gives way to every
+  other task, so it can stop and be continued later.
 - `ocrTotal`, `ocrDone`, `ocrFound` (after `conversionsEtaSeconds`): the same for the OCR search of imprint pages (library option
   `importOcrIsbn`, `docs/ocr.md`), which runs after the barcode search; a task of its own has `kind` `OCR`.
 - Top level `conversionsWaiting`, `conversionRunning`: the whole conversion queue (details: `GET conversions`).

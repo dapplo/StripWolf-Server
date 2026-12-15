@@ -16,14 +16,25 @@ public sealed class OcrRepository(Database database) : IOcrRepository
 {
     /// <summary>The books that need a search (aliases b, md, bm, ci, l, bc, bo; the reader versions are <paramref name="version"/> and <paramref name="barcodeVersion"/>)</summary>
     internal static string Pending(string version, string barcodeVersion) => $"""
-        b.deleted_date IS NULL AND b.ignored_reason IS NULL AND md.status = 'READY' AND md.page_count > 0
+        {BarcodeRepository.InCatalogue}
         AND bm.isbn = '' AND bm.isbn_lock = 0 AND COALESCE(ci.gtin, '') = ''
-        AND NOT EXISTS (SELECT 1 FROM book sup WHERE sup.supersedes_book_id = b.id AND sup.deleted_date IS NULL)
         AND (l.import_barcode_isbn = 0
              OR (bc.book_id IS NOT NULL AND bc.file_size = b.file_size AND bc.file_last_modified = b.file_last_modified
                  AND (bc.result = '{BarcodeResults.Found}' OR bc.reader_version >= {barcodeVersion})))
         AND (bo.book_id IS NULL OR bo.file_size <> b.file_size OR bo.file_last_modified <> b.file_last_modified
              OR (bo.result <> '{OcrResults.Found}' AND bo.reader_version < {version}))
+        """;
+
+    /// <summary>
+    /// A book of the catalogue whose imprint pages were searched already (aliases b, md, bm, ci, bo), like
+    /// <see cref="BarcodeRepository.Searched"/>: by the current reader or with an ISBN found, at the file state it has now, and its
+    /// ISBN does not come from the file or its barcode (those make the search moot)
+    /// </summary>
+    internal static string Searched(string version) => $"""
+        {BarcodeRepository.InCatalogue}
+        AND bm.isbn_source NOT IN ('{IsbnSources.ComicInfo}', '{IsbnSources.Barcode}') AND COALESCE(ci.gtin, '') = ''
+        AND bo.book_id IS NOT NULL AND bo.file_size = b.file_size AND bo.file_last_modified = b.file_last_modified
+        AND (bo.result = '{OcrResults.Found}' OR bo.reader_version >= {version})
         """;
 
     private const string PendingFrom = """
@@ -67,6 +78,24 @@ public sealed class OcrRepository(Database database) : IOcrRepository
                 counts[reader.GetString(0)] = reader.GetInt32(1);
             }
             return counts;
+        }, cancellationToken);
+    }
+
+    /// <summary>Where the OCR search of a library stands by reader <paramref name="readerVersion"/> (searched, found, still to search)</summary>
+    public Task<IsbnSearchCounts> CountAsync(string libraryId, int readerVersion, int barcodeVersion, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command($"""
+                SELECT COALESCE(SUM(CASE WHEN {Searched("$v")} THEN 1 ELSE 0 END), 0),
+                       COALESCE(SUM(CASE WHEN {Searched("$v")} AND bm.isbn_source = '{IsbnSources.Ocr}' THEN 1 ELSE 0 END), 0),
+                       COALESCE(SUM(CASE WHEN {Pending("$v", "$bv")} THEN 1 ELSE 0 END), 0)
+                {PendingFrom} WHERE b.library_id = $l AND b.deleted_date IS NULL
+                """);
+            command.P("$l", libraryId).P("$v", readerVersion).P("$bv", barcodeVersion);
+            using var reader = command.ExecuteReader();
+            reader.Read();
+            return new IsbnSearchCounts(reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2));
         }, cancellationToken);
     }
 

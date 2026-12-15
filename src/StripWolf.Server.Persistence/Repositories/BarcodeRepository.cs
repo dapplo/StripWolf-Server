@@ -14,11 +14,31 @@ public sealed class BarcodeRepository(Database database) : IBarcodeRepository
 {
     /// <summary>The books that need a scan (aliases b, md, bm, ci, bc; the reader version is <paramref name="version"/>)</summary>
     internal static string Pending(string version) => $"""
-        b.deleted_date IS NULL AND b.ignored_reason IS NULL AND md.status = 'READY' AND md.page_count > 0
+        {InCatalogue}
         AND bm.isbn = '' AND bm.isbn_lock = 0 AND COALESCE(ci.gtin, '') = ''
-        AND NOT EXISTS (SELECT 1 FROM book sup WHERE sup.supersedes_book_id = b.id AND sup.deleted_date IS NULL)
         AND (bc.book_id IS NULL OR bc.file_size <> b.file_size OR bc.file_last_modified <> b.file_last_modified
              OR (bc.result <> '{BarcodeResults.Found}' AND bc.reader_version < {version}))
+        """;
+
+    /// <summary>
+    /// A book a search may count (aliases b, md): READY with pages and part of the catalogue (not ignored, not hidden by a
+    /// replacement). Shared with <see cref="OcrRepository"/>.
+    /// </summary>
+    internal const string InCatalogue = """
+        b.deleted_date IS NULL AND b.ignored_reason IS NULL AND md.status = 'READY' AND md.page_count > 0
+        AND NOT EXISTS (SELECT 1 FROM book sup WHERE sup.supersedes_book_id = b.id AND sup.deleted_date IS NULL)
+        """;
+
+    /// <summary>
+    /// A book of the catalogue whose last page was searched already (aliases b, md, bm, ci, bc): by the current reader or with a
+    /// barcode found, at the file state it has now, and its ISBN does not come from the file (a ComicInfo ISBN or GTIN makes the
+    /// search moot). The row belongs to the book id, which a move or rename keeps, so a moved book stays counted.
+    /// </summary>
+    internal static string Searched(string version) => $"""
+        {InCatalogue}
+        AND bm.isbn_source <> '{IsbnSources.ComicInfo}' AND COALESCE(ci.gtin, '') = ''
+        AND bc.book_id IS NOT NULL AND bc.file_size = b.file_size AND bc.file_last_modified = b.file_last_modified
+        AND (bc.result = '{BarcodeResults.Found}' OR bc.reader_version >= {version})
         """;
 
     private const string PendingFrom = """
@@ -60,6 +80,24 @@ public sealed class BarcodeRepository(Database database) : IBarcodeRepository
                 counts[reader.GetString(0)] = reader.GetInt32(1);
             }
             return counts;
+        }, cancellationToken);
+    }
+
+    /// <summary>Where the barcode search of a library stands by reader <paramref name="readerVersion"/> (searched, found, still to search)</summary>
+    public Task<IsbnSearchCounts> CountAsync(string libraryId, int readerVersion, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command($"""
+                SELECT COALESCE(SUM(CASE WHEN {Searched("$v")} THEN 1 ELSE 0 END), 0),
+                       COALESCE(SUM(CASE WHEN {Searched("$v")} AND bm.isbn_source = '{IsbnSources.Barcode}' THEN 1 ELSE 0 END), 0),
+                       COALESCE(SUM(CASE WHEN {Pending("$v")} THEN 1 ELSE 0 END), 0)
+                {PendingFrom} WHERE b.library_id = $l AND b.deleted_date IS NULL
+                """);
+            command.P("$l", libraryId).P("$v", readerVersion);
+            using var reader = command.ExecuteReader();
+            reader.Read();
+            return new IsbnSearchCounts(reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2));
         }, cancellationToken);
     }
 

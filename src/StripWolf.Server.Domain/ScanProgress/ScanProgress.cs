@@ -84,10 +84,11 @@ public static class ScanPhases
 /// <param name="ConversionsRunning">Of those, running now (0 or 1: one conversion runs at a time)</param>
 /// <param name="ConversionsDone">Of those, converted</param>
 /// <param name="ConversionsFailed">Of those, failed (details and retry: <c>GET conversions</c>)</param>
-/// <param name="BarcodesTotal">Books whose last page is searched for an ISBN barcode after this task and its conversions (library option
-/// <c>importBarcodeIsbn</c>); null when none were</param>
+/// <param name="BarcodesTotal">The library's books whose last page the ISBN barcode search reads (library option <c>importBarcodeIsbn</c>):
+/// searched already, also by earlier tasks, plus still to search, from the stored results (a rescan or a moved file keeps them, a deleted
+/// book leaves, a new one adds); null when the search did not run or report since this task started</param>
 /// <param name="BarcodesDone">Of those, searched</param>
-/// <param name="BarcodesFound">Of those, the books that got an ISBN from their barcode</param>
+/// <param name="BarcodesFound">Of those, the books whose ISBN came from their barcode</param>
 public sealed record ScanProgressInfo(
     string LibraryId,
     string Kind,
@@ -139,15 +140,15 @@ public sealed record ScanProgressInfo(
     public double? ConversionsEtaSeconds { get; init; }
 
     /// <summary>
-    /// Books whose imprint page is searched for an ISBN by OCR after this task, its conversions and barcodes (library option
-    /// <c>importOcrIsbn</c>); null when none were
+    /// The library's books whose imprint pages the OCR search reads (library option <c>importOcrIsbn</c>), counted like
+    /// <c>BarcodesTotal</c>: searched already plus still to search; null when the search did not run or report since this task started
     /// </summary>
     public int? OcrTotal { get; init; }
 
     /// <summary>Of <see cref="OcrTotal"/>, searched</summary>
     public int OcrDone { get; init; }
 
-    /// <summary>Of <see cref="OcrTotal"/>, the books that got an ISBN from their imprint page</summary>
+    /// <summary>Of <see cref="OcrTotal"/>, the books whose ISBN came from their imprint page</summary>
     public int OcrFound { get; init; }
 }
 

@@ -78,6 +78,8 @@ public sealed class OcrService(
         var pending = await ocr.ListPendingAsync(libraryId, ImprintPages.Version, barcodeReader.Version, cancellationToken);
         if (pending.Count == 0)
         {
+            // nothing to read: the library's last task still shows where the search stands (deleted books leave the counts)
+            progressTracker.Find(libraryId)?.OcrStarted(await ocr.CountAsync(libraryId, ImprintPages.Version, barcodeReader.Version, cancellationToken));
             return;
         }
         ITextReader reader;
@@ -94,7 +96,8 @@ public sealed class OcrService(
         var current = progressTracker.Find(libraryId);
         var own = current is null;
         var progress = current ?? progressTracker.Start(libraryId, ScanKinds.Ocr, 1, ScanPhases.Analyzing);
-        progress.OcrStarted(pending.Count);
+        // the library's whole stored search, like the barcodes
+        progress.OcrStarted(await ocr.CountAsync(libraryId, ImprintPages.Version, barcodeReader.Version, cancellationToken));
         logger.LogInformation("Reading the imprint pages of {Count} books of library {Library} by OCR", pending.Count, library.Name);
         var lookupBatch = new IsbnLookupBatch();
         var watch = Stopwatch.StartNew();
