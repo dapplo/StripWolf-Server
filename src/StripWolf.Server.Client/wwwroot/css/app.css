@@ -844,4 +844,55 @@ section.gone { margin-top: 2rem; }
   .import-folders td { border: none; padding: 4px 0; }
   .import-folders tr { border-bottom: 1px solid var(--border); padding: 8px 0; }
   .import-folders td.actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+
+/* selecting many series or books (SelectionBar, SelectTick): a tick on each card, a bar at the bottom with the actions */
+[data-select-id] { -webkit-touch-callout: none; }
+.select-tick {
+    position: absolute; top: 6px; left: 6px; z-index: 2; width: 28px; height: 28px; padding: 0; border-radius: 50%;
+    display: grid; place-items: center; cursor: pointer; color: transparent;
+    background: rgb(0 0 0 / 45%); border: 2px solid rgb(255 255 255 / 85%); box-shadow: 0 1px 4px rgb(0 0 0 / 45%);
+    opacity: 0; transition: opacity .12s ease;
+}
+.select-tick svg { width: 18px; height: 18px; }
+.select-tick:focus-visible, .selecting .select-tick { opacity: 1; }
+@media (hover: hover) { .card:hover .select-tick, .book-list li:hover .select-tick { opacity: 1; } }
+.select-tick[aria-checked="true"] { opacity: 1; color: var(--accent-text); background: var(--accent); border-color: var(--accent); }
+.selecting [data-select-id] { user-select: none; -webkit-user-select: none; }
+.selecting .card-link { cursor: pointer; }
+/* a border drawn inside the cover: the card's content-visibility clips anything drawn outside it */
+.card.selected .cover::after { content: ""; position: absolute; inset: 0; border: 4px solid var(--accent); border-radius: inherit; pointer-events: none; }
+.card.selected .cover img { filter: brightness(.82); }
+.book-list li { position: relative; }
+.book-list li .select-tick { top: 50%; left: 16px; transform: translateY(-50%); }
+.book-list li.selected .book-row { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.btn.select-start[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 20%, transparent); border-color: var(--accent); color: var(--accent); }
+.page-head .select-start { margin-left: auto; }
+.book-search-table .select-col { width: 34px; padding-right: 0; }
+.book-search-table .select-col input { width: 18px; height: 18px; }
+.book-search-table tr.selected td { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+
+.selection-bar {
+    position: fixed; left: var(--drawer-w); right: 0; bottom: 0; z-index: 35;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
+    padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--bg-raised) 94%, transparent); backdrop-filter: blur(10px);
+    border-top: 1px solid var(--accent); box-shadow: 0 -6px 20px rgb(0 0 0 / 35%);
+}
+.selection-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.selection-count { font-weight: 700; white-space: nowrap; margin-right: 4px; }
+.selection-actions { display: flex; gap: 6px; margin-left: auto; overflow-x: auto; scrollbar-width: none; }
+.selection-actions .btn { flex: none; white-space: nowrap; }
+.selection-spacer { height: 120px; }
+body:has(.selection-bar) .toasts { bottom: calc(96px + env(safe-area-inset-bottom)); }
+@media (max-width: 900px) {
+    .selection-bar { left: 0; padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); }
+    .selection-actions { margin-left: 0; width: 100%; justify-content: space-between; }
+    body:has(.selection-bar) .toasts { bottom: calc(124px + env(safe-area-inset-bottom)); }
+}
+/* phones: the actions as icons (their names are their tooltips and accessible names) so all of them fit */
+@media (max-width: 600px) {
+    .selection-actions .action-label { display: none; }
+    .selection-actions .btn { padding: 0 14px; min-height: 40px; }
+    .selection-actions .btn svg { width: 22px; height: 22px; }
 }

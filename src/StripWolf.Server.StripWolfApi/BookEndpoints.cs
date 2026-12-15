@@ -1,6 +1,7 @@
-using StripWolf.Server.Contracts.Komga;
 using System.Globalization;
 using Microsoft.Net.Http.Headers;
+using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Contracts.StripWolf;
 
 namespace StripWolf.Server.StripWolfApi;
 
@@ -167,6 +168,23 @@ public static class BookEndpoints
             var info = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             queue.Enqueue(new RefreshSeriesMetadataTask(info.LibraryId, info.SeriesId, info.Id));
             return Results.Accepted();
+        }).RequireAuthorization(Policies.Admin);
+
+        // StripWolf extra: add or remove tags and authors, or shift the numbers, of many books at once
+        group.MapPost("/metadata/bulk", async (HttpContext context, IMetadataRepository metadata) =>
+        {
+            var edit = (await Http.ReadJsonAsync<BookBulkEditDto>(context)).ToDomain();
+            var ids = StripWolfEndpoints.BulkIds(edit.BookIds, "bookIds");
+            if (edit.NumberShift is { } shift && (!float.IsFinite(shift) || Math.Abs(shift) > 100_000))
+            {
+                throw ServiceException.BadRequest("numberShift must be a number between -100000 and 100000");
+            }
+            if ((edit.AddAuthors ?? []).Any(a => string.IsNullOrWhiteSpace(a.Name) || string.IsNullOrWhiteSpace(a.Role)))
+            {
+                throw ServiceException.BadRequest("addAuthors need a name and a role");
+            }
+            var result = edit.IsEmpty ? new BulkEditResult(0, ids.Count, 0) : await metadata.PatchBooksManyAsync(ids, edit.PatchFor, LibraryAccess.All, context.RequestAborted);
+            return TypedResults.Ok(result.ToDto());
         }).RequireAuthorization(Policies.Admin);
 
         group.MapMethods("/{id}/metadata", [HttpMethods.Patch], async (string id, HttpContext context, IMetadataRepository metadata, IBookRepository books,

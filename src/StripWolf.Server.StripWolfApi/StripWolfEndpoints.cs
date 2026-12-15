@@ -13,6 +13,8 @@ public static class StripWolfEndpoints
     public const int SyncMaxLimit = 5000;
     public const int ThumbnailBatchMaxItems = 100;
     public const int ReadProgressBatchMaxItems = 1000;
+    /// <summary>Ids per bulk edit or bulk read-progress request (<c>series/metadata/bulk</c>, <c>books/metadata/bulk</c>, <c>series/read-progress</c>)</summary>
+    public const int BulkMaxItems = 1000;
     public const string ThumbnailBatchMediaType = "application/vnd.stripwolf.thumbnails";
 
     /// <summary>The first bytes of a thumbnail batch response (format version 1)</summary>
@@ -285,6 +287,16 @@ public static class StripWolfEndpoints
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(result.ToDto());
         });
+    }
+
+    /// <summary>The ids of a bulk request: 1 to <see cref="BulkMaxItems"/> non-empty ids, else 400</summary>
+    internal static IReadOnlyList<string> BulkIds(IReadOnlyList<string>? ids, string field)
+    {
+        if (ids is null || ids.Count == 0 || ids.Count > BulkMaxItems || ids.Any(id => string.IsNullOrEmpty(id) || id.Length > 64))
+        {
+            throw ServiceException.BadRequest($"{field} must be a list of 1 to {BulkMaxItems} ids");
+        }
+        return ids;
     }
 
     /// <summary>

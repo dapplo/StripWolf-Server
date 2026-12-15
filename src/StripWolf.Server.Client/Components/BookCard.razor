@@ -1,7 +1,7 @@
 @inject Session Session
 @inject LiveUpdates Live
-<div class="card">
-    <a class="card-link" href="@Href">
+<div class="card @(Selected ? "selected" : "")" data-select-id="@(Selection is null ? null : Book.Id)">
+    <a class="card-link" href="@Href" @onclick="Click" @onclick:preventDefault="@(Selection?.Active == true)">
         <span class="cover">
             <CoverImg Src="@Live.Cover("books", Book.Id, Book.ThumbnailId)" alt="@Text.CoverOf(Book.Metadata.Title)" width="200" height="300" loading="lazy" decoding="async" />
             @if (Book.ReadProgress is { Completed: true })
@@ -16,6 +16,10 @@
         <span class="card-title">@Book.Metadata.Title</span>
     </a>
     <div class="card-sub">@(ShowSeries ? Book.SeriesTitle : Text.PagesCount(Book.Media.PagesCount))</div>
+    @if (Selection is not null)
+    {
+        <SelectTick Selection="Selection" Id="@Book.Id" Title="@Book.Metadata.Title" />
+    }
 </div>
 
 @code {
@@ -24,6 +28,12 @@
     /// <summary>Open the reader directly instead of the book page</summary>
     [Parameter] public bool OpenReader { get; set; }
     [Parameter] public string? ReadListId { get; set; }
+    /// <summary>The page's selection: the card gets a tick, and a tap selects it while selection mode is on</summary>
+    [Parameter] public Selection? Selection { get; set; }
+
+    private bool Selected => Selection?.IsSelected(Book.Id) == true;
+
+    private void Click(MouseEventArgs e) => SelectTick.Click(Selection, Book.Id, e);
 
     private string Href
     {

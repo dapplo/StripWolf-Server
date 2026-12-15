@@ -174,6 +174,24 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   `/search?character=…`, `?team=…`, `?location=…`, which lists the books found with the StripWolf search conditions.
 - Pure logic: `ReaderPages` and `Spreads` in `Logic/ReaderLogic.cs` (tested in `tests/StripWolf.Server.Tests/Client/`).
 
+## Selecting many
+
+The library and "All libraries" grids, a series' books (grid and list), "Find books", collections, read lists and shelves can
+select many series or books at once and act on all of them (`SelectionBar`, `SelectTick`, `Logic/Selection.cs`):
+
+- **Start**: the page's "Select" button, the tick that appears on a cover under the mouse, or a long press on a cover on a
+  phone or tablet (`installSelection` in `app.js`: 450 ms without moving; the following click and the browser's link menu are
+  swallowed). While selection mode is on, a tap on a cover selects it instead of opening it; Escape or the bar's close button
+  ends it. Leaving the page's query (another library, filter or sort, another search) ends it too.
+- **Ranges**: Shift with a click selects everything from the last ticked item to the clicked one, in the page's order.
+  "Select all" takes every item of the page; where the page loads while scrolling (library grids, "Find books") it says
+  "Select all N" and loads the ids of all N first. On "Find books" ticks stay while paging through the results.
+- **Actions** (the bar at the bottom; icons only on a phone): mark read or unread (unread asks first: it removes the progress),
+  and for admins add to a collection (series) or read list (books, appended in selection order), put on or take off a shelf
+  (series), and "Edit metadata": add or remove single tags, genres, labels or authors, set status, reading direction,
+  publisher, language or age rating, or shift book numbers. Empty fields change nothing; changed fields get locked, as in the
+  single editors. Requests go in parts of 500 ids to the bulk endpoints in `docs/stripwolf-api.md` ("Bulk actions").
+
 ## Uploads
 
 `Pages/Upload.razor` (`/upload`, in the menu for users with the `UPLOAD` role when they can see a library with a write folder or a

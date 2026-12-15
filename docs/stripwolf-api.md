@@ -589,6 +589,52 @@ Response **200**, one result per item in request order:
 
 The changes also appear in `GET sync` (as `readProgress` and updated series counters) for the user's other devices.
 
+## Bulk actions
+
+What the browser's selection mode (`docs/client.md`, "Selecting many") sends: one request for many series or books instead of one
+request each. Every request takes 1 to 1000 ids (400 otherwise); larger selections are sent in parts. Ids the caller cannot see
+are skipped, never an error. Books are marked read or unread with `PUT read-progress` above (`completed: true` or `deleted: true`
+per book); collections, read lists and shelves already take lists (`PATCH collections/{id}`, `PATCH readlists/{id}`,
+`POST shelves/{id}/series`).
+
+### PUT series/read-progress
+
+```http
+PUT /api/stripwolf/v1/series/read-progress
+{"seriesIds":["0SFXZ4M8W2K7T","0SFXZ9Q8R7S6T"],"completed":true}
+```
+
+Marks every book of each series read (`completed: true`) or unread (`false`) for the caller, in one transaction; as Komga's
+`POST`/`DELETE series/{id}/read-progress` per series. Response **204**.
+
+### POST series/metadata/bulk (admin)
+
+```http
+POST /api/stripwolf/v1/series/metadata/bulk
+{"seriesIds":["0SFXZ4M8W2K7T","0SFXZ9Q8R7S6T"],"addTags":["franco-belgian"],"removeTags":["todo"],"addSharingLabels":["kids"],"status":"ENDED"}
+```
+
+- `addTags`/`removeTags`, `addGenres`/`removeGenres`, `addSharingLabels`/`removeSharingLabels`: add or take away single values;
+  every other value of the series stays. Values are trimmed and lower case, as Komga stores them.
+- `status`, `publisher`, `language`, `ageRating` (0 or more), `readingDirection`: set on every series. Null or absent: unchanged.
+- Every field that changes on a series is locked, as an edit in the metadata editor locks it, so a rescan keeps it.
+
+Response **200** `{"changed":2,"unchanged":0,"notFound":0}`: series changed, series that already had every value, ids not found.
+
+### POST books/metadata/bulk (admin)
+
+```http
+POST /api/stripwolf/v1/books/metadata/bulk
+{"bookIds":["0SFY0A1B2C3D4"],"addTags":["signed"],"addAuthors":[{"name":"Hergé","role":"writer"}],"removeAuthors":[{"name":"Unknown","role":"writer"}],"numberShift":1}
+```
+
+- `addTags`/`removeTags` and `addAuthors`/`removeAuthors` (name and role, compared without case) add or take away single values.
+- `numberShift` moves each book's `number` and `numberSort` by the same amount (between -100000 and 100000): `"3"` becomes `"4"`,
+  `"1.5"` becomes `"2.5"`; a number that is not a plain number (`"3a"`) keeps its text and only its sort number moves.
+- Changed fields are locked. The series' aggregated book metadata (authors, tags) is refreshed once per series.
+
+Response **200**, as for series.
+
 ## Uploads
 
 Upload, replace and delete book files. Only **writable** libraries are ever written to (`LibraryDto.writable`, set by an admin);
