@@ -24,13 +24,13 @@
         <p class="muted small" data-testid="conversions-pending"><a href="admin/conversions">@_conversions</a></p>
     }
     <p class="muted small"><a href="admin/duplicates" data-testid="duplicates-link"><Icon Name="copy" /> @Text.Duplicates</a> · <a href="admin/ignored">@Text.IgnoredFiles</a></p>
-    @if (Session.Libraries.Count == 0)
+    @if (_libraries.Count == 0)
     {
         <div class="empty">@Text.NoLibraries @Text.NoLibrariesAdmin</div>
     }
     else
     {
-        @foreach (var library in Session.Libraries)
+        @foreach (var library in _libraries)
         {
             var stats = _stats.GetValueOrDefault(library.Id);
             var running = Live.Scans.TryGetValue(library.Id, out var scan) && scan.Running;
@@ -159,8 +159,10 @@
 
 @code {
     private bool _editorOpen;
-    private LibraryDto? _editing;
-    private LibraryDto? _deleting;
+    /// <summary>The libraries with all their settings (the admin API); the navigation's list is reloaded with them</summary>
+    private List<AdminLibraryDto> _libraries = [];
+    private AdminLibraryDto? _editing;
+    private AdminLibraryDto? _deleting;
 
     private string _conversions = "";
     /// <summary>When an admin paused the scans, imports and conversions (null: they run)</summary>
@@ -194,7 +196,7 @@
         Live.ProgressChanged += OnProgress;
         // the live stream sends running scans; the endpoint also has the last finished one per library, and the library counts
         var progress = LoadAsync();
-        await Session.ReloadLibrariesAsync();
+        await ReloadLibrariesAsync();
         await progress;
         _ = RefreshWhileConvertingAsync();
     }
@@ -388,7 +390,7 @@
         base.Dispose();
     }
 
-    private async Task ActionAsync(LibraryDto library, string action, bool deep)
+    private async Task ActionAsync(AdminLibraryDto library, string action, bool deep)
     {
         if (await TryAsync(() => Api.LibraryActionAsync(library.Id, action, deep), Text.TaskQueued) && !Live.Connected)
         {
@@ -398,10 +400,23 @@
         }
     }
 
+    private async Task ReloadLibrariesAsync()
+    {
+        try
+        {
+            _libraries = (await Api.AdminLibrariesAsync(_closed.Token)).OrderBy(l => l.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            // keeps the cards it has
+        }
+        await Session.ReloadLibrariesAsync();
+    }
+
     /// <summary>A library was created or changed: the list, and the counts (a new library shows its zeros at once)</summary>
     private async Task SavedAsync()
     {
-        await Session.ReloadLibrariesAsync();
+        await ReloadLibrariesAsync();
         await ReloadAllAsync();
     }
 
@@ -411,7 +426,7 @@
         _deleting = null;
         if (library is not null && await TryAsync(() => Api.DeleteLibraryAsync(library.Id)))
         {
-            await Session.ReloadLibrariesAsync();
+            await ReloadLibrariesAsync();
         }
     }
 }

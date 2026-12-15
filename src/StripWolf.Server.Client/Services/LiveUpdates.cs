@@ -307,7 +307,7 @@ public sealed class LiveUpdates : IAsyncDisposable
                 change.ReadLists = true;
                 break;
             case StripWolfSseEventNames.ScanProgress:
-                if (Parse(json, StripWolfJsonContext.Default.ScanProgressDto) is { } scan)
+                if (Parse(json, AdminJsonContext.Default.ScanProgressDto) is { } scan)
                 {
                     _scans[scan.LibraryId] = scan;
                     ProgressChanged?.Invoke();

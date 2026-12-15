@@ -113,7 +113,7 @@ docs/stripwolf-api.md), which works in any library.
   is blocked (a book whose own catalogues are all blocked is tried again later). Google Books answers its daily quota with a 429
   that names "Queries per day" and no `Retry-After`: that blocks it for 6 hours too (without an API key the shared anonymous quota
   is often used up or 0, so Dutch, French and German books end up `PARTIAL` until a `GoogleBooksApiKey` is set). Each request may take `TimeoutSeconds` (15); answers over 2 MiB are refused; XML is read without DTDs.
-- **Progress**: `booksIsbnLookupPendingCount` in `GET /api/stripwolf/v1/libraries/stats` (admins); the library card shows
+- **Progress**: `booksIsbnLookupPendingCount` in `GET /api/stripwolf/v1/admin/libraries/stats` (admins); the library card shows
   "(12 ISBNs still to look up)".
 
 ## Where the details came from
@@ -129,7 +129,7 @@ later" (`unavailable`: the catalogues of the ISBN's list that are blocked by a r
 
 Catalogues change their interfaces now and then (an index renamed, a JSON field moved, an endpoint retired). So the client counts,
 per catalogue since the server started: asked, found, unknown, failed, unreadable, rate-limited, problems in a row, the last time it
-found something and the last problem. The Server page (admins) shows them as "Online catalogues" (`GET isbn-lookup/catalogues`),
+found something and the last problem. The Server page (admins) shows them as "Online catalogues" (`GET admin/isbn-lookup/catalogues`),
 with a status: OK, not asked yet, rate-limited (until when), failing (3+ failures in a row), unreadable answers (the interface
 probably changed) or "never found anything" (20+ answers without a hit: a silently changed query looks like that).
 

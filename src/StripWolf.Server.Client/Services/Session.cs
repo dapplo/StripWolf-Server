@@ -43,7 +43,7 @@ public sealed class Session
     public bool CanReplaceBooks => Capabilities.CanReplaceBooks(User?.Roles);
 
     /// <summary>The writable libraries the user can see (the server checks again on every upload)</summary>
-    public IEnumerable<LibraryDto> UploadLibraries => HasUploadRole ? Libraries.Where(l => (l.Writable || l.WritePath is not null) && !l.Unavailable) : [];
+    public IEnumerable<LibraryDto> UploadLibraries => HasUploadRole ? Libraries.Where(l => l.AcceptsUploads && !l.Unavailable) : [];
 
     /// <summary>Show the Upload entry: the role and at least one writable library</summary>
     public bool CanUpload => UploadLibraries.Any();

@@ -24,7 +24,7 @@ public class CoverCachingTests
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
         Directory.CreateDirectory(Path.Combine(server.LibraryPath, "Series"));
         CoreTestFiles.WriteZip(Path.Combine(server.LibraryPath, "Series", "Book 1.cbz"), [("001.jpg", CoreTestFiles.Jpeg(300, 450)), ("002.jpg", CoreTestFiles.Jpeg(300, 450))]);
-        (await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath, watchForChanges = false }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath, watchForChanges = false }, Ct)).EnsureSuccessStatusCode();
         await server.WaitForIdleAsync();
 
         var book = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/books", Ct)))["content"]![0]!;
@@ -84,7 +84,7 @@ public class CoverCachingTests
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
         Directory.CreateDirectory(Path.Combine(server.LibraryPath, "Series"));
         File.WriteAllBytes(Path.Combine(server.LibraryPath, "Series", "Broken.cbz"), [1, 2, 3, 4]);
-        (await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath, watchForChanges = false }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath, watchForChanges = false }, Ct)).EnsureSuccessStatusCode();
         await server.WaitForIdleAsync();
 
         var book = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/books", Ct)))["content"]![0]!;

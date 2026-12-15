@@ -6,6 +6,18 @@ under /api/stripwolf/v1" below) with the StripWolf fields, roles and search cond
 StripWolf Server: sync, compact rows, batches, uploads, conversions, pairing and administration. The Komga API (`/api/v1`,
 `/api/v2`, `/sse/v1/events`) stays for Komga clients and is strictly Komga (`docs/komga-compatibility.md`).
 
+It has two parts:
+
+- **The client API**, everything outside `admin/`: what a reader needs (libraries, series, books, pages, read progress, read
+  lists, collections, shelves, sync, uploads, pairing, the account) and editing what is in the catalogue (metadata, posters,
+  collections, read lists). The StripWolf app and the browser share it; its JSON contracts are the NuGet package
+  `Dapplo.StripWolf.Server.Contracts` (`docs/packages.md`).
+- **The admin API**, everything under `/api/stripwolf/v1/admin/`: server administration (libraries and their settings, users,
+  scans and other tasks, conversions, ignored files, duplicates, repeated pages, imports, syncs from other servers, server status
+  and settings, the folder picker). Only the browser's admin pages use it, never an app. Every endpoint needs the `ADMIN` role
+  (403 otherwise); its JSON contracts are in the project `StripWolf.Server.Contracts.Admin`, which is not published, so they can
+  change with any server version. Its reads never slow a scan down (`docs/architecture.md`, "Scans and readers").
+
 **Note for the StripWolf app**: the app ([dapplo/StripWolf](https://github.com/dapplo/StripWolf), `KomgaApiService.cs`) still
 calls `/api/v1` and `/api/v2`. Plain Komga use keeps working there, but the extras (`thumbnailId`, `metadata.comicInfo`,
 `isbnSource`, page types, the StripWolf roles and search conditions, `StripWolfScanProgress`) are only here now; the app needs a
@@ -21,7 +33,8 @@ Common rules:
   sort syntax and status codes. Requests may send timestamps with a fraction or an offset (`2026-12-10T08:15:30.250+01:00`);
   they are converted to UTC.
 - **Errors** are Komga/Spring error bodies: `{"timestamp":"...","status":400,"error":"Bad Request","message":"...","path":"..."}`.
-- **DTOs** (`StripWolf.Server.Contracts`, shared with the browser client): `SeriesDto`, `BookDto`, `LibraryDto`, `UserDto`,
+- **DTOs** (`StripWolf.Server.Contracts`, shared by the app and the browser client; the admin API's in
+  `StripWolf.Server.Contracts.Admin`): `SeriesDto`, `BookDto`, `LibraryDto`, `UserDto`,
   `ReadProgressDto`, `ReadListDto`, `CollectionDto` and the rest are Komga's DTOs with the StripWolf fields added after Komga's
   (listed below); for non-admins `series.url` is `""` and `book.url` is the file name only, as in Komga.
 
@@ -31,15 +44,16 @@ Detect the server first: `GET /api/stripwolf/v1/capabilities` answers 200 here a
 
 Each Komga endpoint `/api/v1/X` or `/api/v2/X` is `/api/stripwolf/v1/X` here, with the same behaviour, query parameters and status
 codes (`docs/komga-compatibility.md`, "Endpoints"). Renamed: `POST /api/logout` is `POST logout`, `GET /sse/v1/events` is
-`GET events`. The deprecated v1 author lists exist only in the Komga API; `authors` here is Komga's v2 list. All paths below are
-relative to `/api/stripwolf/v1/`.
+`GET events`. Komga's server administration (creating and changing libraries and users, the library, series and book tasks, the
+folder picker) is in the admin API: `/api/v1/X` is `/api/stripwolf/v1/admin/X` there. The deprecated v1 author lists exist only
+in the Komga API; `authors` here is Komga's v2 list. All paths below are relative to `/api/stripwolf/v1/`.
 
 | Group | Endpoints |
 |---|---|
-| Server and users | `GET`/`POST claim` (anonymous), `GET actuator/info` (admins), `GET users/me` (signs the browser in, `docs/api-auth.md`), `POST logout`, `POST users/logout`, `POST users/me/logout-everywhere`, `PATCH users/me/password`, `GET`/`POST users/me/api-keys`, `DELETE users/me/api-keys/{keyId}`, `GET`/`POST users`, `PATCH`/`DELETE users/{id}`, `PATCH users/{id}/password` |
-| Libraries | `GET`/`POST libraries` (for a user with content restrictions, only the libraries holding a series they see; Komga lists all),  `GET`/`PATCH`/`DELETE libraries/{id}`, `POST libraries/{id}/scan`, `/analyze`, `/metadata/refresh` (and `/refresh-metadata`), `/empty-trash`, `POST filesystem` (admins: the folder picker) |
-| Series | `GET series`, `POST series/list`, `POST series/list/alphabetical-groups`, `GET series/latest`, `/new`, `/updated`, `GET series/{id}`, `GET series/{id}/books`, `GET series/{id}/collections`, `PATCH series/{id}/metadata`, `POST`/`DELETE series/{id}/read-progress`, `POST series/{id}/analyze`, `/metadata/refresh` |
-| Books | `GET books`, `POST books/list`, `GET books/latest`, `/ondeck`, `GET books/{id}`, `/previous`, `/next`, `/readlists`, `GET books/{id}/pages`, `/pages/{n}`, `/pages/{n}/thumbnail`, `GET books/{id}/file` (and `/file/{name}`), `PATCH`/`DELETE books/{id}/read-progress`, `PATCH books/{id}/metadata`, `POST books/{id}/analyze`, `/metadata/refresh` |
+| Server and users | `GET`/`POST claim` (anonymous), `GET actuator/info` (admins), `GET users/me` (signs the browser in, `docs/api-auth.md`), `POST logout`, `POST users/logout`, `POST users/me/logout-everywhere`, `PATCH users/me/password`, `GET`/`POST users/me/api-keys`, `DELETE users/me/api-keys/{keyId}`, `GET`/`POST admin/users`, `PATCH`/`DELETE admin/users/{id}`, `PATCH admin/users/{id}/password` (admins: any user's; a user changes their own with `users/me/password`) |
+| Libraries | `GET libraries` (for a user with content restrictions, only the libraries holding a series they see; Komga lists all), `GET libraries/{id}`: Komga's fields plus `writable` and `acceptsUploads`. Admin API: `GET`/`POST admin/libraries`, `GET`/`PATCH`/`DELETE admin/libraries/{id}` (every library with all its settings, `AdminLibraryDto`), `POST admin/libraries/{id}/scan`, `/analyze`, `/metadata/refresh` (and `/refresh-metadata`), `/empty-trash`, `POST admin/filesystem` (the folder picker) |
+| Series | `GET series`, `POST series/list`, `POST series/list/alphabetical-groups`, `GET series/latest`, `/new`, `/updated`, `GET series/{id}`, `GET series/{id}/books`, `GET series/{id}/collections`, `PATCH series/{id}/metadata`, `POST`/`DELETE series/{id}/read-progress`, `POST admin/series/{id}/analyze`, `/metadata/refresh` |
+| Books | `GET books`, `POST books/list`, `GET books/latest`, `/ondeck`, `GET books/{id}`, `/previous`, `/next`, `/readlists`, `GET books/{id}/pages`, `/pages/{n}`, `/pages/{n}/thumbnail`, `GET books/{id}/file` (and `/file/{name}`), `PATCH`/`DELETE books/{id}/read-progress`, `PATCH books/{id}/metadata`, `POST admin/books/{id}/analyze`, `/metadata/refresh` |
 | Read lists | `GET`/`POST readlists`, `GET`/`PATCH`/`DELETE readlists/{id}`, `GET readlists/{id}/books`, `GET readlists/{id}/books/{bookId}/previous`, `/next` |
 | Collections | `GET`/`POST collections`, `GET`/`PATCH`/`DELETE collections/{id}`, `GET collections/{id}/series` |
 | Thumbnails | for `books/{id}`, `series/{id}`, `readlists/{id}` and `collections/{id}`: `GET .../thumbnail`, `GET`/`POST .../thumbnails`, `GET`/`DELETE .../thumbnails/{thumbnailId}`, `PUT .../thumbnails/{thumbnailId}/selected`; `GET readlists/{id}/thumbnail` and `collections/{id}/thumbnail` answer 404 when no poster is selected and no member has a cover (Komga sends an all-black mosaic) |
@@ -50,9 +64,11 @@ What these endpoints add to Komga's:
 
 - **Fields** (after Komga's): `thumbnailId` of `BookDto` and `SeriesDto`; `media.contentKind` and `media.solid`;
   `metadata.comicInfo` and `metadata.isbnSource` (`docs/comicinfo.md`, "ISBN lookup" and "Uploads" below); the page fields
-  `type`, `doublePage`, `bookmark`, `skip` (see "Repeated pages"); the library fields `writable`, `writePath`, `convertTextBooks`, `includeTextBooks`,
+  `type`, `doublePage`, `bookmark`, `skip` (see "Repeated pages"); the library fields `writable` and `acceptsUploads` (new books
+  can be stored in it: it is writable or has a write folder, so it is a choice for uploads); in the admin API's `AdminLibraryDto`,
+  after `writable`, the library settings `writePath`, `convertTextBooks`, `includeTextBooks`,
   `convertSolidArchives`, `watchForChanges`, `watchSettleSeconds`, `namingLanguages`, `lookupIsbnMetadata`, `importOcrIsbn`,
-  `scanDiskReads` (books a scan reads from disk at the same time, 0 to 16; 0: the server setting `ScanDiskReads`); the API key's `lastUsedDate` (recorded at most hourly, `null` when never used); `readable` of each `POST filesystem` entry (`false`:
+  `scanDiskReads` (books a scan reads from disk at the same time, 0 to 16; 0: the server setting `ScanDiskReads`); the API key's `lastUsedDate` (recorded at most hourly, `null` when never used); `readable` of each `POST admin/filesystem` entry (`false`:
   the server is not allowed to list that folder or open that file, a permission problem such as a Synology shared folder the
   server's user may not read; such a folder cannot be opened) and `truncated` of the listing (more than 2,000 entries, the rest
   left out). Their meaning: `docs/architecture.md` and the
@@ -118,12 +134,12 @@ the `UPLOAD` role or without such a library). The response is not cached (`Cache
 
 `pdfPages`: PDFs (and comic EPUBs) are READY books whose pages `GET /api/stripwolf/v1/books/{id}/pages/{n}` serves as JPEG images; it is
 missing when the server's PDF library could not be loaded (then PDFs stay download-only). `cbzConversion`: the endpoints of
-"CBZ from PDF and EPUB" below. `libraryStats`: `GET libraries/stats`. `duplicates`: `GET duplicates`. `barcodeIsbn`: the library
+"CBZ from PDF and EPUB" below. `libraryStats`: `GET admin/libraries/stats`. `duplicates`: `GET admin/duplicates`. `barcodeIsbn`: the library
 option `importBarcodeIsbn` has an effect (ISBNs read from back-cover barcodes, `metadata.isbnSource` `BARCODE`, the barcode
-fields of `GET libraries/stats` and `GET tasks/progress`). `isbnLookup`: the library option `lookupIsbnMetadata` has an effect
-(empty book details filled from online catalogues by ISBN, `booksIsbnLookupPendingCount` in `GET libraries/stats`) and
+fields of `GET admin/libraries/stats` and `GET admin/tasks/progress`). `isbnLookup`: the library option `lookupIsbnMetadata` has an effect
+(empty book details filled from online catalogues by ISBN, `booksIsbnLookupPendingCount` in `GET admin/libraries/stats`) and
 `POST books/{id}/isbn-lookup` exists (see "ISBN lookup"). `ocrIsbn`: the library option `importOcrIsbn` has an effect (ISBNs read
-from imprint pages by text recognition, `metadata.isbnSource` `OCR`, the OCR fields of `GET libraries/stats` and `GET tasks/progress`);
+from imprint pages by text recognition, `metadata.isbnSource` `OCR`, the OCR fields of `GET admin/libraries/stats` and `GET admin/tasks/progress`);
 only listed when this server can run OCR (`docs/ocr.md`, "Models and platforms"). `shelves`: the endpoints of "Shelves" below. `serverSync`: "Sync source" below. `imports`: "Import folders" below.
 `repeatedPages`: pages carry `skip` and `page-hashes` exists (see "Repeated pages").
 
@@ -258,10 +274,10 @@ Content-Type: application/json; charset=utf-8
 - `cursor` is a valid `since` for `GET sync`: load the rows, then follow `sync` from there.
 - 404 when the library does not exist or the caller cannot see it.
 
-## GET libraries/stats
+## GET admin/libraries/stats
 
-Totals of every library the caller can see, sorted by name, for a library overview (the browser's "Manage libraries" shows them).
-`Cache-Control: no-store`.
+Totals of every library, sorted by name, for the library overview of the browser's "Manage libraries" (admins only; reading counts
+are the admin's own). `Cache-Control: no-store`.
 
 ```json
 [{
@@ -283,7 +299,7 @@ Totals of every library the caller can see, sorted by name, for a library overvi
   names as in Komga's `SeriesDto`.
 - `booksNotAnalyzedCount`: waiting for (re)analysis (`media.status` `UNKNOWN`, `OUTDATED`). `booksErrorCount`: books the server
   cannot show (`ERROR`, `UNSUPPORTED`; listed with a reason under "Ignored files" until an admin decides).
-- `booksInTrashCount`: books whose file is gone, kept until "Empty trash" (`POST /api/stripwolf/v1/libraries/{id}/empty-trash`).
+- `booksInTrashCount`: books whose file is gone, kept until "Empty trash" (`POST /api/stripwolf/v1/admin/libraries/{id}/empty-trash`).
 - `fileSizeOnDisk`: admins only (`null` for others): every file of the library the server knows, also ignored files, originals
   hidden by a replacement and series an admin's own restrictions would hide; books in the trash do not count.
 - `lastScanDate`: when the last complete scan of the library ended (`null`: never).
@@ -296,7 +312,7 @@ Totals of every library the caller can see, sorted by name, for a library overvi
   by OCR (`metadata.isbnSource` `OCR`). Not part of `booksIsbnUserCount`; with the four counts above it adds up to `booksCount`.
 - `booksOcrPendingCount`: admins only (`0` for others, when the library's `importOcrIsbn` is off, and when the server cannot run
   OCR): books without an ISBN whose imprint pages are still to be read (`docs/ocr.md`), over the whole library.
-- `duplicateGroupsCount`: groups of `GET duplicates` with a book in this library, as the caller sees them.
+- `duplicateGroupsCount`: groups of `GET admin/duplicates` with a book in this library, as the caller sees them.
 - `booksIsbnLookupPendingCount`: admins only (`0` for others, and when the library's `lookupIsbnMetadata` is off): books with an
   ISBN still to be looked up in the online catalogues, or due for another try (`docs/isbn-lookup.md`), over the whole library.
 - Cost: two grouped queries (one pass over the caller's libraries' books with their media, metadata and the caller's progress,
@@ -340,7 +356,7 @@ page shows it as "From catalogues".
 
 `unavailable` as in the POST answer, as things are now (a rate limit that has passed is no longer listed).
 
-### GET isbn-lookup/catalogues
+### GET admin/isbn-lookup/catalogues
 
 Admins only. How each catalogue in use has answered since the server started (memory only), for the Server page:
 
@@ -357,14 +373,13 @@ finding anything).
 
 The changed book and series come through `GET sync` and the event stream like any edit.
 
-## GET duplicates
+## GET admin/duplicates
 
-Groups of books the caller can see that are in the collection more than once. Any authenticated user (each sees only
-what their access allows: a group needs two visible books), `Cache-Control: no-store`. The server does nothing with duplicates by
+Groups of books that are in the collection more than once. Admins only, `Cache-Control: no-store`. The server does nothing with duplicates by
 itself; admins can record the copy to keep per group and download the other copies as a cleanup list (below). The browser's admin page "Duplicates" shows it.
 
 ```http
-GET /api/stripwolf/v1/duplicates?reason=FILE&library_id=0SFXV8STHA79N&page=0&size=20
+GET /api/stripwolf/v1/admin/duplicates?reason=FILE&library_id=0SFXV8STHA79N&page=0&size=20
 ```
 ```json
 {
@@ -402,27 +417,27 @@ GET /api/stripwolf/v1/duplicates?reason=FILE&library_id=0SFXV8STHA79N&page=0&siz
   where the book's number came from, `COMICINFO` or `BARCODE` (`COMICINFO` when both).
   `writable`: the book's library is writable. `converted`: a CBZ the server made by a conversion (`convertToCbz`); its source is
   superseded and never a member.
-- `keptBookId`: the copy an admin keeps (`PUT duplicates/choice`), `null` while undecided or when that book is no longer one of the
+- `keptBookId`: the copy an admin keeps (`PUT admin/duplicates/choice`), `null` while undecided or when that book is no longer one of the
   group's books (deleted, moved out, its hash, ISBN or GTIN changed).
 - Not in any group: books in the trash, ignored files, originals hidden by a replacement. Books that only share some pages (an issue
   and the collection that contains it) are not found here; repeated single pages are "Repeated pages" below.
 - Cost: the candidate keys come from indexes on `book.file_hash`, `book_metadata.isbn` and `book_gtin.gtin` (keys that occur more than once);
   only their books are checked against the caller's access, so the query grows with the number of duplicates, not the collection.
 
-### PUT duplicates/choice, DELETE duplicates/choice
+### PUT admin/duplicates/choice, DELETE admin/duplicates/choice
 
 Admins only (others 403). Records which copy of a group is kept; nothing is hidden, moved or deleted because of it.
 
 ```http
-PUT /api/stripwolf/v1/duplicates/choice
+PUT /api/stripwolf/v1/admin/duplicates/choice
 { "reason": "FILE", "key": "6c1e0f6d4ad6a0a2b4c0d7b6f7e81a2c", "keptBookId": "0SG4XH7TQ2B1C" }
 ```
 
 204; 400 without a valid `reason`, `key` and `keptBookId`; 404 when there is no such group or the book is not one of its books (as
-the admin sees them). A second `PUT` replaces the choice. `DELETE /api/stripwolf/v1/duplicates/choice?reason=FILE&key=...` forgets
+the admin sees them). A second `PUT` replaces the choice. `DELETE /api/stripwolf/v1/admin/duplicates/choice?reason=FILE&key=...` forgets
 it (204, also when there was none).
 
-### GET duplicates/cleanup
+### GET admin/duplicates/cleanup
 
 Admins only. The copies to clean up: every book of a decided group that is not its kept copy, and not the kept copy of another
 decided group either (a file kept as the best of its identical copies is never listed because its ISBN group kept another file).
@@ -453,19 +468,19 @@ pages without `skip`.
 The endpoints are Komga's (`docs/komga-compatibility.md`, "Deliberate deviations"), admins only, with StripWolf fields after
 Komga's:
 
-- `GET page-hashes?action=DELETE_AUTO&action=IGNORE&page=&size=&sort=`: the decided images, `PageHashKnownDto` plus a page that
+- `GET admin/page-hashes?action=DELETE_AUTO&action=IGNORE&page=&size=&sort=`: the decided images, `PageHashKnownDto` plus a page that
   shows it: `bookId` and `pageNumber` (for `books/{bookId}/pages/{pageNumber}/thumbnail`; `null` and 0 when no book has it any
   more), `mediaType`, `width`, `height`. `matchCount` counts the pages with the image, `deleteCount` is always 0.
-- `GET page-hashes/unknown`: the repeated images no one decided on, most pages first: `PageHashUnknownDto` (`hash`, `size`,
+- `GET admin/page-hashes/unknown`: the repeated images no one decided on, most pages first: `PageHashUnknownDto` (`hash`, `size`,
   `matchCount`) plus `bookCount`, `seriesCount`, `bookId`, `pageNumber`, `mediaType`, `width`, `height`.
-- `GET page-hashes/{hash}`: the pages with the image, by book path: `PageHashMatchDto` (`bookId`, `url`, `pageNumber`,
+- `GET admin/page-hashes/{hash}`: the pages with the image, by book path: `PageHashMatchDto` (`bookId`, `url`, `pageNumber`,
   `fileName`, `fileSize`, `mediaType`) plus `seriesId`, `seriesTitle`, `bookTitle`, `libraryId` and `skipped`.
-- `GET page-hashes/{hash}/thumbnail`, `GET page-hashes/unknown/{hash}/thumbnail[?resize=]`: the image from the first book that has
+- `GET admin/page-hashes/{hash}/thumbnail`, `GET admin/page-hashes/unknown/{hash}/thumbnail[?resize=]`: the image from the first book that has
   it (a page thumbnail; the unknown one without `resize` is the page itself, as Komga).
-- `PUT page-hashes` with `{"hash": "...", "size": 12345, "action": "DELETE_AUTO"}`: records or changes the decision (202). The hash
+- `PUT admin/page-hashes` with `{"hash": "...", "size": 12345, "action": "DELETE_AUTO"}`: records or changes the decision (202). The hash
   is lowercased; an unknown action or a hash that is not hexadecimal is 400.
-- `DELETE page-hashes/{hash}`: forgets the decision (204; 404 when there was none): the image is listed as unknown again.
-- `POST page-hashes/{hash}/delete-all`: as the Komga API, marks the image `DELETE_MANUAL` (202); `POST page-hashes/{hash}/delete-match`
+- `DELETE admin/page-hashes/{hash}`: forgets the decision (204; 404 when there was none): the image is listed as unknown again.
+- `POST admin/page-hashes/{hash}/delete-all`: as the Komga API, marks the image `DELETE_MANUAL` (202); `POST admin/page-hashes/{hash}/delete-match`
   answers 202 and changes nothing.
 
 ## GET series/{seriesId}/book-rows
@@ -630,7 +645,7 @@ What the browser's selection mode (`docs/client.md`, "Selecting many") sends: on
 request each. Every request takes 1 to 1000 ids (400 otherwise); larger selections are sent in parts. Ids the caller cannot see
 are skipped, never an error. Books are marked read or unread with `PUT read-progress` above (`completed: true` or `deleted: true`
 per book); collections, read lists and shelves already take lists (`PATCH collections/{id}`, `PATCH readlists/{id}`,
-`POST shelves/{id}/series`).
+`POST admin/shelves/{id}/series`).
 
 ### PUT series/read-progress
 
@@ -1001,7 +1016,7 @@ priority, and stores each CBZ **for the same book**:
 - A place that stops working (the write folder missing or not writable, the root made read-only without a write folder) stores
   nothing: the library's books are converted into the conversion cache instead, exactly as for a library without `convertToCbz`
   (ahead of time with `ConvertOnScan`, else on first use), library jobs already queued move there too, the server logs the reason
-  once, and `GET conversions` lists the library in `targetProblems` until the place works again.
+  once, and `GET admin/conversions` lists the library in `targetProblems` until the place works again.
 
 ## Pairing
 
@@ -1150,7 +1165,7 @@ most 80 % of `ConvertedCacheMaxBytes` and are never evicted for other cache file
 converted on first use instead (and counted below). A client sees no difference except that `GET`/`POST books/{id}/conversion`
 answers `ready` more often.
 
-### GET conversions
+### GET admin/conversions
 
 Admins (**403** otherwise), `Cache-Control: no-store`:
 
@@ -1192,10 +1207,10 @@ a PDF at least 1 MiB per page) plus `ConversionReserveBytes` (1 GiB). If one has
 A book that ran out of space is expected to need twice as much the next time; the third time it fails like any other conversion.
 Barcode and OCR reading, which otherwise wait for the conversions, do not wait for paused ones.
 
-`backgroundPausedSince` is set while an admin paused the scans, imports and conversions (`POST tasks/pause`, see "Task progress"):
-only conversions someone asked for (`POST conversions/{bookId}`) or reads (`ON_DEMAND`) run meanwhile; the rest wait in the queue.
+`backgroundPausedSince` is set while an admin paused the scans, imports and conversions (`POST admin/tasks/pause`, see "Task progress"):
+only conversions someone asked for (`POST admin/conversions/{bookId}`) or reads (`ON_DEMAND`) run meanwhile; the rest wait in the queue.
 
-### POST conversions/{bookId}
+### POST admin/conversions/{bookId}
 
 "Convert now" and "retry" (admins): forgets an earlier failure and puts the book at the front of the queue, as a library conversion
 when its library stores CBZs (`convertToCbz` with a write folder), else into the cache (pinned when it fits the share, otherwise as a normal cache entry).
@@ -1203,7 +1218,7 @@ Answers like `POST books/{id}/conversion`: **202** with the state (`Location`, `
 for a book that cannot be converted (a text EPUB, an unreadable file), **404** for an unknown book or one outside the admin's
 access. Not counted against `ConversionQueueMax`.
 
-### GET conversions/history
+### GET admin/conversions/history
 
 Admins (**403** otherwise), `Cache-Control: no-store`. The finished conversions, newest first, of the libraries the admin can see
 (the server keeps the newest 2,000 in `conversion_history`; a conversion that turned out to have nothing to do is not recorded).
@@ -1232,11 +1247,11 @@ Query: `size` (1 to 200, default 50), `before` (the `nextBefore` of the previous
 
 What the server process uses, for the admin's Server page. Admins only (403 otherwise). Cheap: no database query; the database
 and cache sizes are read from the file system and the caches' own bookkeeping, the `thumbnails/` and `uploads/` folders are walked at
-most once a minute (`measuredAt`). `GET server` is not counted as activity (like `/health`): looking at it neither slows a scan down
+most once a minute (`measuredAt`). `GET admin/server` is not counted as activity (like `/health`): looking at it neither slows a scan down
 nor keeps the server from giving memory back, so the numbers it shows are not changed by looking. The browser page loads it once and
 on "Refresh"; it does not poll.
 
-### GET server
+### GET admin/server
 
 ```json
 {
@@ -1268,15 +1283,15 @@ on "Refresh"; it does not poll.
 ```
 
 - `memory.workingSetBytes`: the RAM the process occupies (resident set); `workingSetAfterTrimBytes`: the same right after the server
-  last gave memory back (idle trim or `POST server/trim`), what it needs when idle; null before the first trim.
+  last gave memory back (idle trim or `POST admin/server/trim`), what it needs when idle; null before the first trim.
 - `memory.managedHeapBytes`: live .NET objects; `managedCommittedBytes`: what the garbage collector holds from the system.
 - `memory.sqliteBytes`: SQLite's memory (page caches of the connections). `availableBytes`: the container's memory limit, else the RAM.
 - `cpu.averagePercent`: processor time since the start in percent of all processors; `recentPercent` the same since the previous
-  `GET server` (at most an hour ago, null otherwise), over `recentSeconds`.
+  `GET admin/server` (at most an hour ago, null otherwise), over `recentSeconds`.
 - `storage.databaseWalBytes`: the `-wal` and `-shm` files next to the database. `freeBytes`, `totalBytes`: the data folder's volume
   (0 when unknown).
 
-### POST server/trim
+### POST admin/server/trim
 
 "Free memory now": gives memory back at once, exactly like the idle trim (`docs/architecture.md`, "Memory"), and answers the status
 afterwards. Safe at any time; while a scan runs it frees less and the scan takes it back.
@@ -1286,7 +1301,7 @@ afterwards. Safe at any time; while a scan runs it frees less and the scan takes
 Server-wide settings admins change in the browser, on top of the container's configuration (`docs/architecture.md`, "Settings in the
 browser"). Admins only (**403** otherwise), `Cache-Control: no-store`.
 
-### GET settings
+### GET admin/settings
 
 ```json
 {
@@ -1315,7 +1330,7 @@ browser"). Admins only (**403** otherwise), `Cache-Control: no-store`.
 - `runningValue`: what the running server uses; `restartNeeded`: it differs from `value` until a restart.
 - For a secret, `value`, `containerValue` and `runningValue` are always empty; `valueSet` and `containerSet` tell whether there is one.
 
-### PUT settings
+### PUT admin/settings
 
 ```json
 { "values": { "ScanWorkers": "3", "UploadMaxBytes": "4294967296", "IsbnLookup:GoogleBooksApiKey": "AIza..." }, "reset": ["SessionHours"] }
@@ -1324,14 +1339,14 @@ browser"). Admins only (**403** otherwise), `Cache-Control: no-store`.
 Saves `values` (they win over the container's) and removes the saved values of `reset` (the container's apply again); keys are
 matched ignoring case. All or nothing: an unknown key, an invalid value or a key in both lists changes nothing and answers **400**
 with the reason. An empty text clears a `text`, `url` or `secret` setting (a saved empty value, so a key the container sets is not
-used either; reset to use it again). A value equal to the container's is saved too. Answers like `GET settings`.
+used either; reset to use it again). A value equal to the container's is saved too. Answers like `GET admin/settings`.
 
 ## Task progress
 
 How far a library scan or analysis is, for admins (who start them). The scanner counts as it goes (no cost per book beyond a few
 counters); speed and ETA are computed when someone asks.
 
-### GET tasks/progress
+### GET admin/tasks/progress
 
 Admins (**403** otherwise), `Cache-Control: no-store`:
 
@@ -1418,11 +1433,11 @@ search when no other task of the library is tracked (`BARCODES`); analyses of si
   user's e-mail (`null` when not signed in), the first product of its `User-Agent` (`null` for browsers) and its method and path
   without the query (at most 160 characters); all `null` when not throttled. The libraries page shows them under the "slowed down"
   chip.
-- Top level `conversionsWaiting`, `conversionRunning`: the whole conversion queue (details: `GET conversions`).
+- Top level `conversionsWaiting`, `conversionRunning`: the whole conversion queue (details: `GET admin/conversions`).
 - `libraries` (only with `libraries=true`; a few queries per library, so the library list asks for it when it opens and every few
   seconds while conversions go on, and nothing else does):
   - `conversionsWaiting`, `conversionsRunning`, `conversionsFailed`: the library's jobs of every kind in the queue (in memory) and
-    its recent failures (the list of `GET conversions`; a retry or a restart clears them).
+    its recent failures (the list of `GET admin/conversions`; a retry or a restart clears them).
   - `convertible`: the books the server converts after a scan with the library's options: into the write folder
     (`convertToCbz` with a working write folder or writable root) the comic and unclassified PDFs, comic EPUBs, solid archives with
     `convertSolidArchives` and text PDFs with `convertTextBooks`; otherwise, with `StripWolf:ConvertOnScan`, ahead of time the comic
@@ -1431,13 +1446,13 @@ search when no other task of the library is tracked (`BARCODES`); analyses of si
     `converted`: of those, the books with a CBZ of their current file (a library conversion, or a CBZ in the converted cache). One
     indexed query over the library's convertible books and an in-memory lookup per book; no file is touched.
   - `notPreConverted`: books not converted ahead of time because the pinned share of the converted cache is full.
-  - `ignored`, `needsALook`, `failed`: the library's entries on the ignored files list, as `GET ignored/summary` counts them.
+  - `ignored`, `needsALook`, `failed`: the library's entries on the ignored files list, as `GET admin/ignored/summary` counts them.
   - `conversionsStartAfter`: the conversions after a scan are queued by a low-priority task that runs only after the scan's other
     work, so for a while `convertible` > `converted` with nothing waiting. Meanwhile this says what comes first: `HASHING` while
     the library's files are hashed or wait to be (`hashFiles`; it reads every file in full, so on a large library it takes the
     longest), `TASKS` for any other task ahead; `null` when no such task waits.
 
-- `backgroundPausedSince` (after `libraries`): when an admin paused the background work (`POST tasks/pause` below), `null` while it
+- `backgroundPausedSince` (after `libraries`): when an admin paused the background work (`POST admin/tasks/pause` below), `null` while it
   runs.
 
 The same `ScanProgressDto` is pushed on the event stream as **`StripWolfScanProgress`** (`GET /api/stripwolf/v1/events`), to admins who can
@@ -1445,7 +1460,7 @@ see the library: when an admin connects (running scans), about once a second whi
 event hub), once when it ends, and again whenever the conversion counts of a finished task change. Nothing is computed while no admin listens. Komga clients ignore the event (see
 `docs/komga-compatibility.md`, "Server-sent events").
 
-### POST tasks/pause, POST tasks/resume
+### POST admin/tasks/pause, POST admin/tasks/resume
 
 Admins (**403** otherwise); **204** with no body, also when nothing changes (pausing twice keeps the first time). Pausing stops the
 server's own background work without cancelling or forgetting any of it, for whatever reason an admin has (the NAS is busy with a
@@ -1459,8 +1474,8 @@ backup, the disks should sleep, a big copy into a library is not finished yet):
   reads still run.
 
 Reading, browsing, downloads, uploads (stored and listed at once, analyzed after the resume) and the StripWolf app's sync are not paused. The
-pause is saved in the database and survives a restart: the startup work is queued but waits. `POST tasks/resume`
-lets everything go on where it stopped. `GET tasks/progress` and `GET conversions` say since when the work is paused
+pause is saved in the database and survives a restart: the startup work is queued but waits. `POST admin/tasks/resume`
+lets everything go on where it stopped. `GET admin/tasks/progress` and `GET admin/conversions` say since when the work is paused
 (`backgroundPausedSince`); the browser shows it on Manage libraries and Conversions, with the buttons to pause and resume.
 
 ## Ignored files
@@ -1486,7 +1501,7 @@ Reasons (`reason`):
 
 A failed or unclassified file disappears from the list once an admin decides (include or ignore).
 
-### GET ignored
+### GET admin/ignored
 
 Query: `library_id` (optional), `reason` (optional, one of the above, else **400**), `search` (part of the relative path, case
 insensitive, at most 200 characters), `page`, `size` (default 20, at most 2000). Ordered by library name, then path. Answers a
@@ -1504,16 +1519,16 @@ Komga page (`Cache-Control: no-store`) of:
 `id` is the book id (download with `GET /api/stripwolf/v1/books/{id}/file`); `detail` explains a failure in words (Komga's comment codes such
 as `ERR_1002` translated); `override` is `INCLUDE`, `IGNORE` or `null`; `lastSeen` is the end of the library's last scan.
 
-### GET ignored/summary
+### GET admin/ignored/summary
 
 `{"ignored": 2, "needsALook": 1, "failed": 0, "reasons": {"TEXT_BOOK": 2, "IGNORED_BY_ADMIN": 0, ...}}`: `ignored` counts the files
 out of the catalogue, `needsALook` and `failed` the ones that still need a decision (the admin navigation badge shows the sum of
 these two).
 
-### POST / DELETE ignored/{id}/include, POST / DELETE books/{id}/ignore
+### POST / DELETE admin/ignored/{id}/include, POST / DELETE admin/books/{id}/ignore
 
-`POST ignored/{id}/include` treats the file as a comic: it joins the catalogue at once (its series appears, sync sends it).
-`POST books/{id}/ignore` takes any book out of the catalogue. `DELETE` on either removes the decision, and the automatic one
+`POST admin/ignored/{id}/include` treats the file as a comic: it joins the catalogue at once (its series appears, sync sends it).
+`POST admin/books/{id}/ignore` takes any book out of the catalogue. `DELETE` on either removes the decision, and the automatic one
 applies again. The decision is stored by library and path relative to the library root, so it survives rescans, re-analysis and a
 changed or re-added file; it goes with the library. **204**, or **404** for an unknown id.
 
@@ -1527,7 +1542,7 @@ cannot be read while answering (`libraries`, `series`) is **502** with the remot
 StripWolf), `NOT_STRIPWOLF` (kind `STRIPWOLF`, but the remote is not a StripWolf Server), `IS_STRIPWOLF` (kind `KOMGA`, but the
 remote is a StripWolf Server: add it as `STRIPWOLF` so its own permissions apply), `BAD_ANSWER`, `NOT_FOUND`, `HTTP_ERROR`.
 
-### GET remotes, POST remotes
+### GET admin/remotes, POST admin/remotes
 
 `GET` lists the remotes (`SyncRemoteDto`, the newest run in `lastRun`, live while it runs). `POST` adds one:
 
@@ -1551,37 +1566,37 @@ mapped to "not synced". The answer (`SyncRemoteDto`) carries the same fields, `l
 derived from the server secret) and never shown again: answers carry only `keyHint` (its last four characters). Answers the saved
 remote, **400** for invalid fields.
 
-### POST remotes/test
+### POST admin/remotes/test
 
 `{"kind", "url", "apiKey", "remoteId"}`: checks a remote before or after saving (an empty `apiKey` with `remoteId` uses the stored
 key). Always **200** with `{"ok": true, "error": null, "message": null, "libraries": [RemoteLibraryDto]}` (see `libraries` below)
 or `ok: false` with the remote error code and a message.
 
-### GET / PATCH / DELETE remotes/{id}
+### GET / PATCH / DELETE admin/remotes/{id}
 
 `GET` one remote, `PATCH` with the body of `POST` (all fields; an empty `apiKey` keeps the stored key), `DELETE` removes the remote,
 its exclusions and its memory of copied books (**204**; the copied books stay, run reports stay until they age out). **404** for an
 unknown id.
 
-### GET remotes/{id}/libraries
+### GET admin/remotes/{id}/libraries
 
 The libraries the remote offers to the stored key: `[{"id", "name", "localLibraryId", "isNew", "suggestedLibraryId"}]`.
 `localLibraryId` is the mapping (`null`: none), `isNew` true while no admin mapped it, `suggestedLibraryId` a local library that can
 take copies and has the same name, else the same language (`null` when none or several fit).
 
-### GET remotes/{id}/series
+### GET admin/remotes/{id}/series
 
 Query: `libraryId` (optional), `search` (optional, part of the title, at most 200 characters), `cursor` (the previous page's
 `next`). Answers `{"content": [{"id", "libraryId", "title", "books", "excluded"}], "next": "…"}` from the remote (Komga: `POST
 /api/v1/series/list`, StripWolf: `GET sync-source/series`), with whether each series is excluded here. Pages of up to 100.
 
-### GET / POST remotes/{id}/exclusions, POST remotes/{id}/exclusions/delete
+### GET / POST admin/remotes/{id}/exclusions, POST admin/remotes/{id}/exclusions/delete
 
 Excluded remote series are never synced. `GET` lists them (`[{"seriesId", "title", "libraryId", "createdDate"}]`), `POST` adds the
 series of the body `{"series": [{"seriesId", "title", "libraryId"}]}` (at most 1000), `exclusions/delete` includes the listed
 `seriesId`s again. Both answer the new list. Exclusions are stored by the remote's series id, so they survive renames on the remote.
 
-### GET / POST remotes/{id}/review
+### GET / POST admin/remotes/{id}/review
 
 The remote series whose missing books wait for a decision (`docs/remote-sync.md`, "Where books go"), as the last run of the remote
 found them: `[{"seriesId", "libraryId", "title", "books", "bytes", "reason", "targetLibraryId", "suggestedSeriesId", "candidates":
@@ -1594,32 +1609,32 @@ suggestion, `IGNORE` excludes the series, `SERIES` adds its books to `localSerie
 `localLibraryId`. The target library must take copies (**409**); a series that does not wait is **400**. Decisions are remembered as
 placements; the next run copies the books. Answers the remaining list.
 
-### GET remotes/{id}/placements, POST remotes/{id}/placements/delete
+### GET admin/remotes/{id}/placements, POST admin/remotes/{id}/placements/delete
 
 Where the books of a remote series go: `[{"seriesId", "title", "localSeriesId", "localLibraryId", "automatic", "localSeriesTitle",
 "localLibraryName", "createdDate"}]` (`automatic`: remembered from the first copied book; an admin's decision is never replaced by
 one). Placements whose target is gone are left out (the series is placed again). `placements/delete` with `{"seriesIds": [...]}`
 forgets them; answers the new list.
 
-### POST remotes/{id}/run, POST remotes/{id}/cancel
+### POST admin/remotes/{id}/run, POST admin/remotes/{id}/cancel
 
-`run` with optional body `{"dryRun": false}` queues a run and answers **202** with the run (`Location: /api/stripwolf/v1/remotes/runs/{id}`).
+`run` with optional body `{"dryRun": false}` queues a run and answers **202** with the run (`Location: /api/stripwolf/v1/admin/remotes/runs/{id}`).
 A remote that already has a queued or running run answers that run instead of starting a second. Runs go one at a time across the
 server. `dryRun: true` ("Check only") compares, fills the waiting list and lists the books a sync would copy, without copying. `cancel` stops the queued or running
 run (**204**; **409** when there is none); books copied so far stay.
 
-### GET remotes/runs, GET remotes/runs/{id}
+### GET admin/remotes/runs, GET admin/remotes/runs/{id}
 
-The reports. `GET remotes/runs?remoteId=&before=&size=` (size default 50, at most 200) answers `{"content": [SyncRunDto],
+The reports. `GET admin/remotes/runs?remoteId=&before=&size=` (size default 50, at most 200) answers `{"content": [SyncRunDto],
 "nextBefore": 123}`, newest first. A run carries `trigger` (`MANUAL`, `SCHEDULED`), `state` (`QUEUED`, `RUNNING`, `DONE`, `PARTIAL`
 (some books failed), `FAILED`, `CANCELLED`), the dates, `seconds`, `booksSeen`, `booksPresent`, `booksExcluded`, `booksMissing`,
 `booksWaiting` (missing books of series that wait for a decision), `seriesWaiting`, `newLibraries` (names of remote libraries not
 synced because nobody mapped them yet), `booksCopied`, `booksFailed`, `bytesCopied`, `bytesMissing`, `error`, while running `current` (`{"series", "name", "bytes",
 "size"}` of the download) and, while queued, `waitingFor`: `LOCAL_WORK` (this server still scans, analyses, hashes, converts or searches pages for ISBNs) or
-`PAUSED` (background work is paused); null while it only waits for another run. `GET remotes/runs/{id}` adds `books`: every copied or failed book (with `localBookId` or `error`) and,
+`PAUSED` (background work is paused); null while it only waits for another run. `GET admin/remotes/runs/{id}` adds `books`: every copied or failed book (with `localBookId` or `error`) and,
 for a dry run, every missing one (`result` `COPIED`, `FAILED`, `MISSING`; at most 10,000 per run). The newest 500 runs are kept.
 
-### GET / PUT remotes/settings
+### GET / PUT admin/remotes/settings
 
 `{"downloadBytesPerSecond": 0, "uploadBytesPerSecond": 0, "sharedLibraryIds": []}`. The speed limits (bytes per second, 0: none)
 hold server-wide: downloads for all syncs of this server together, uploads for every book file this server sends through
@@ -1660,22 +1675,22 @@ A per-library inbox for new books (`docs/imports.md`): files dropped in a librar
 the server is sure (or the admin decides), placed into the library's write folder under the series' naming. Every endpoint below
 needs the `ADMIN` role (**403** otherwise). `GET capabilities` lists the feature `imports`.
 
-### GET imports/folders
+### GET admin/imports/folders
 
 `[ImportFolderDto]`: `{"libraryId", "libraryName", "path", "mode", "counts": {"WAITING": 1, …}, "originals", "originalBytes",
 "keepOriginalsDays", "problem"}`. `originals` and `originalBytes` are the kept originals of placed files (in the folder's
 `.imported`); `problem` says why the folder cannot be used right now (missing folder, no write folder, …), `null` when fine.
 
-### PUT / DELETE imports/folders/{libraryId}
+### PUT / DELETE admin/imports/folders/{libraryId}
 
 `PUT` with `{"path": "/import/comics", "mode": "WHEN_SURE"}` sets the library's import folder (`mode` `WHEN_SURE`, the default:
 place automatically when sure; `ASK`: every file waits for the admin). The path must be an existing, writable folder outside every
 library root, the data folder and other import folders (**400** otherwise); **404** for an unknown library. `DELETE` removes the
 import folder setting (**204**); the files in it and the import history stay untouched.
 
-### GET imports, GET imports/{id}
+### GET admin/imports, GET admin/imports/{id}
 
-`GET imports?libraryId=&state=NEEDS_DECISION,READY&size=` (`state` comma separated, size default 200, at most 1000) answers
+`GET admin/imports?libraryId=&state=NEEDS_DECISION,READY&size=` (`state` comma separated, size default 200, at most 1000) answers
 `[ImportItemDto]`, most recently changed first. An item carries the file (`path` relative to the import folder, `fileSize`, `fileLastModified`,
 `fileHash`, `format`, `pages`), `state` (`WAITING`, `NEEDS_DECISION`, `READY`, `DUPLICATE`, `FAILED`, `PLACED`, `DISCARDED`),
 `reason` (`NO_SERIES`, `SEVERAL_SERIES`, `ONE_SOURCE`, `NO_NUMBER`, `NUMBER_TAKEN`, `NAME_TAKEN`, `SAME_FILE`, `SAME_ISBN`,
@@ -1683,23 +1698,23 @@ import folder setting (**204**); the files in it and the import history stay unt
 (`{"source", "series", "number", "title", "isbn", "detail"}` with source `COMICINFO`, `EPUB`, `FILE_NAME`, `FOLDER`, `BARCODE`,
 `CATALOGUE`, `ADMIN`), the proposed or used `target` (`{"seriesId", "series", "folder", "fileName", "number", "title"}`),
 `duplicateBookId`, `held` (set aside), and after placing `bookId`, `placedPath` (the placed file on the server), `originalKept`,
-`placedDate`. `GET imports/{id}` answers one item, **404** for an unknown id.
+`placedDate`. `GET admin/imports/{id}` answers one item, **404** for an unknown id.
 
-### GET imports/{id}/operations
+### GET admin/imports/{id}/operations
 
 The journal of the item's file operations (`[{"kind": "COPY"|"MOVE"|"DELETE", "source", "destination", "date",
 "undoneDate"}]`), oldest first. Undo replays it backwards.
 
-### GET imports/{id}/cover
+### GET admin/imports/{id}/cover
 
 A JPEG thumbnail of the file's first page while it waits (at most 300×450). **404** when there is none (PDF, ACBF, solid
 archives, placed or gone files).
 
-### POST imports/check-now
+### POST admin/imports/check-now
 
 Starts a pass over all import folders now instead of at the next tick. **202**.
 
-### POST imports/{id}/place
+### POST admin/imports/{id}/place
 
 Places a waiting item. Without a body it uses the proposed `target` (**400** when there is none). With a body
 `{"seriesId": "…", "newSeries": null, "number": "3", "title": "…"}` the admin decides: `seriesId` joins an existing series of the
@@ -1708,20 +1723,20 @@ are optional and override the clues. Answers the placed item. **409** when the i
 could not be placed (a file of that name exists already, the disk is full, …: the message says why, and the item keeps waiting
 with that reason); **400** for invalid fields, a series of another library or no proposal and no choice.
 
-### POST imports/{id}/discard, POST imports/{id}/check-again
+### POST admin/imports/{id}/discard, POST admin/imports/{id}/check-again
 
 Both work only on files still in the import folder (`WAITING`, `NEEDS_DECISION`, `READY`, `DUPLICATE`, `FAILED`; **409**
 otherwise). `discard` moves the file to the import folder's `.rejected` (state `DISCARDED`; the server never deletes it).
 `check-again` forgets what was found and reads the file again from the start (state `WAITING`), for example after ComicInfo.xml
 was added or a catalogue answers again. Both answer the item.
 
-### POST imports/{id}/undo
+### POST admin/imports/{id}/undo
 
 Undoes a placed item: the placed file and its book are removed and the original goes back into the import folder (copied back
 from the placed file when the original was already deleted). The item is then set aside (`held`), so it is not placed again by
 itself. **409** when the item is not placed or the placed file changed since (different hash). Answers the item.
 
-### POST imports/originals/delete
+### POST admin/imports/originals/delete
 
 `?libraryId=` (optional, all import folders without it) deletes the kept originals of placed files now instead of after
 `StripWolf:ImportKeepOriginalsDays` (10 days). Answers `{"deleted": 3}`. Undo still works afterwards, from the placed file.
@@ -1755,7 +1770,7 @@ Every user: admins and users without shelves get every shelf, a user limited to 
 The shelf's series the caller can see, as a Komga page of `SeriesDto`, with the filters and paging of `GET series` (sorted by
 title unless `sort` is given).
 
-### POST shelves, PATCH shelves/{id}, DELETE shelves/{id} (admins)
+### POST admin/shelves, PATCH admin/shelves/{id}, DELETE admin/shelves/{id}
 
 `POST` body `{"name": "Mila", "labelsAny": ["kids"], "labelsNone": [], "libraryIds": []}` answers **201** with the shelf. `PATCH`
 takes the same fields, each optional; changed labels apply at once to the users limited to the shelf (their clients get a resync).
@@ -1763,16 +1778,16 @@ A shelf needs a name (1 to 255 characters, unique ignoring case) and at least on
 (**400** otherwise). `DELETE` answers **204**, or **400** while users are limited to the shelf (taking it away could show them
 everything).
 
-### POST shelves/{id}/series, DELETE shelves/{id}/series (admins)
+### POST admin/shelves/{id}/series, DELETE admin/shelves/{id}/series
 
 Body `{"seriesIds": ["..."], "label": "mila"}`. `POST` puts the series on the shelf by adding `label` (one of its `labelsAny`, the
 first when absent, else **400**) to each; `DELETE` takes them off by removing all of its `labelsAny`. Unknown series ids are
 ignored. **204**. A series with a `labelsNone` label stays off the shelf.
 
-### GET shelves/{id}/gone, DELETE gone-series/{id} (admins)
+### GET admin/shelves/{id}/gone, DELETE admin/gone-series/{id}
 
 "Gone from disk": a series with labels that is deleted for good (its trash emptied, its library removed, its last uploaded book
-deleted) leaves a record of its title, library name, labels and the file hashes of its books. `GET shelves/{id}/gone` lists the
+deleted) leaves a record of its title, library name, labels and the file hashes of its books. `GET admin/shelves/{id}/gone` lists the
 records that were on the shelf (by its `labelsAny`/`labelsNone`; the library limit is ignored), newest first:
 
 ```json
@@ -1782,13 +1797,13 @@ records that were on the shelf (by its `labelsAny`/`labelsNone`; the library lim
 
 When a book whose file hash is in a record is hashed again (the same file back on disk, anywhere), its series gets the record's
 labels back and the record goes. `bookCount` 0 means no book had a hash yet, so the series cannot come back by itself.
-`DELETE gone-series/{id}` forgets a record (**204**, **404** when unknown).
+`DELETE admin/gone-series/{id}` forgets a record (**204**, **404** when unknown).
 
-### GET series/{id}/shelves (admins)
+### GET admin/series/{id}/shelves
 
 The shelves a series is on, sorted by name.
 
-### GET users/{id}/shelves, PUT users/{id}/shelves (admins)
+### GET admin/users/{id}/shelves, PUT admin/users/{id}/shelves
 
 `{"shelfIds": ["..."]}`: the only shelves the user sees; empty: everything. `PUT` replaces them (an unknown shelf id is **400**),
 derives the user's labels again (an empty list clears them) and makes the user's clients resync. **204**.

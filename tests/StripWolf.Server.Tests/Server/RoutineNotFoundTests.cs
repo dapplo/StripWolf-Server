@@ -31,7 +31,7 @@ public class RoutineNotFoundTests
         {
             CoreTestFiles.WriteZip(Path.Combine(ready, $"Ready {number}.cbz"), [("001.jpg", CoreTestFiles.Jpeg(300, 450)), ("002.jpg", CoreTestFiles.Jpeg(300, 450))]);
         }
-        var created = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries",
+        var created = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries",
             new { name = "Comics", root = server.LibraryPath, watchForChanges = false }, Ct));
         var libraryId = created["id"]!.GetValue<string>();
         await server.WaitForIdleAsync();

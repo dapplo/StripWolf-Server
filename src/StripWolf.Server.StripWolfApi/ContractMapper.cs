@@ -51,7 +51,23 @@ public static partial class ContractMapper
     public static partial IsbnFilledFieldDto ToDto(this IsbnFilledField source);
     public static partial IsbnLookupResultDto ToDto(this IsbnLookupResult source);
     public static partial IsbnUnavailableCatalogueDto ToDto(this IsbnUnavailableCatalogue source);
-    public static partial LibraryDto ToDto(this Library source);
+    /// <summary>A library for every client: Komga's fields, <c>writable</c> and <c>acceptsUploads</c>; the settings are in <see cref="ToAdminDto"/></summary>
+    public static LibraryDto ToDto(this Library source) => source.ToClientDto() with { AcceptsUploads = source.Writable || source.WritePath is not null };
+
+    [MapperIgnoreSource(nameof(Library.WritePath))]
+    [MapperIgnoreSource(nameof(Library.ConvertTextBooks))]
+    [MapperIgnoreSource(nameof(Library.IncludeTextBooks))]
+    [MapperIgnoreSource(nameof(Library.ConvertSolidArchives))]
+    [MapperIgnoreSource(nameof(Library.WatchForChanges))]
+    [MapperIgnoreSource(nameof(Library.WatchSettleSeconds))]
+    [MapperIgnoreSource(nameof(Library.NamingLanguages))]
+    [MapperIgnoreSource(nameof(Library.LookupIsbnMetadata))]
+    [MapperIgnoreSource(nameof(Library.ImportOcrIsbn))]
+    [MapperIgnoreSource(nameof(Library.ScanDiskReads))]
+    [MapperIgnoreTarget(nameof(LibraryDto.AcceptsUploads))]
+    private static partial LibraryDto ToClientDto(this Library source);
+
+    public static partial AdminLibraryDto ToAdminDto(this Library source);
     public static partial LibraryCountsDto ToDto(this LibraryCounts source);
     public static partial LibraryCreationDto ToDto(this LibraryCreation source);
     public static partial LibraryFoldersDto ToDto(this LibraryFolderList source);
@@ -147,7 +163,7 @@ public static partial class ContractMapper
     public static partial IsbnFilledField ToDomain(this IsbnFilledFieldDto source);
     public static partial IsbnLookupResult ToDomain(this IsbnLookupResultDto source);
     public static partial IsbnUnavailableCatalogue ToDomain(this IsbnUnavailableCatalogueDto source);
-    public static partial Library ToDomain(this LibraryDto source);
+    public static partial Library ToDomain(this AdminLibraryDto source);
     public static partial LibraryCounts ToDomain(this LibraryCountsDto source);
     public static partial LibraryCreation ToDomain(this LibraryCreationDto source);
     public static partial LibraryFolderList ToDomain(this LibraryFoldersDto source);

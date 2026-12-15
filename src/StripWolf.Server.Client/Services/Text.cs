@@ -615,7 +615,7 @@ public static class Text
         _ => status,
     };
 
-    public static string CatalogueAnswers(StripWolf.Server.Contracts.StripWolf.IsbnCatalogueDto c) =>
+    public static string CatalogueAnswers(IsbnCatalogueDto c) =>
         F("CatalogueAnswers_1", c.Asked, c.Found, c.NotFound, c.Failed, c.Unreadable > 0 ? F("CatalogueAnswers_2", c.Unreadable) : "", c.RateLimited);
 
     public static string IsbnPrefixList(IReadOnlyList<string> prefixes) => string.Join(", ", prefixes.Select(p => p == "*" ? L("IsbnPrefixList_1") : p));
@@ -1092,7 +1092,7 @@ public static class Text
     public static string LibraryConversions => L("LibraryConversions");
     public static string LibraryConverted(int converted, int convertible) => F("LibraryConverted_1", N(converted), N(convertible));
     public static string LibraryConvertedHint => L("LibraryConvertedHint");
-    public static string ConversionsStartAfter(string after) => after == Contracts.StripWolf.ConversionStartsAfter.Hashing
+    public static string ConversionsStartAfter(string after) => after == ConversionStartsAfter.Hashing
         ? L("ConversionsStartAfter_1") : L("ConversionsStartAfter_2");
     public static string ConversionsStartAfterHint => L("ConversionsStartAfterHint");
     public static string LibraryNotPreConverted(int n) => F("LibraryNotPreConverted_1", N(n));

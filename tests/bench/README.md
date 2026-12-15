@@ -69,7 +69,7 @@ Polled every 0.5 s from the servers' own SQLite files, opened read-only:
 
 - **StripWolf Server**: every book file is in the database and not deleted; no book has media status `UNKNOWN` or `OUTDATED`
   (all analyzed); every book has its file hash (`hashFiles` is on by default); every `READY` book has a cover thumbnail row;
-  and, with `ConvertOnScan` on (the default), the conversion queue is empty and idle (`GET /api/stripwolf/v1/conversions`, asked
+  and, with `ConvertOnScan` on (the default), the conversion queue is empty and idle (`GET /api/stripwolf/v1/admin/conversions`, asked
   only once the database part holds: a request counts as someone using the server, which slows a scan down) and every comic PDF
   and EPUB has its CBZ in `cache/converted` (`*.pinned.cbz`, converted ahead of time).
 - **Komga**: its task queue (`tasks.sqlite`, table `TASK`) is empty; every book file is in the database and not deleted; no

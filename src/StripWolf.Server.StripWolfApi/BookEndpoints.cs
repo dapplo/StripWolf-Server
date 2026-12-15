@@ -11,6 +11,8 @@ public static class BookEndpoints
     public static void Map(IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/stripwolf/v1/books");
+        // the per-book tasks are server administration
+        var admin = app.MapGroup(Api.AdminPrefix + "/books");
 
         group.MapPost("/list", async (HttpContext context, IBookRepository books) =>
         {
@@ -157,14 +159,14 @@ public static class BookEndpoints
         });
 
         // Komga's per-book tasks (202); destructive file deletion is deliberately not offered
-        group.MapPost("/{id}/analyze", async (string id, HttpContext context, IBookRepository books, TaskQueue queue) =>
+        admin.MapPost("/{id}/analyze", async (string id, HttpContext context, IBookRepository books, TaskQueue queue) =>
         {
             var info = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             queue.Enqueue(new AnalyzeSeriesTask(info.LibraryId, info.SeriesId, info.Id));
             return Results.Accepted();
         }).RequireAuthorization(Policies.Admin);
 
-        group.MapPost("/{id}/metadata/refresh", async (string id, HttpContext context, IBookRepository books, TaskQueue queue) =>
+        admin.MapPost("/{id}/metadata/refresh", async (string id, HttpContext context, IBookRepository books, TaskQueue queue) =>
         {
             var info = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             queue.Enqueue(new RefreshSeriesMetadataTask(info.LibraryId, info.SeriesId, info.Id));

@@ -95,35 +95,35 @@ public sealed class BackgroundPauseTests
             string libraryId;
             using (var client = server.WithApiKey(key = await UploadServer.ClaimAndKeyAsync(server)))
             {
-                var created = await TestServer.JsonAsync(await client.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct));
+                var created = await TestServer.JsonAsync(await client.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath }, Ct));
                 libraryId = created["id"]!.GetValue<string>();
                 await server.WaitForIdleAsync();
 
-                using (var paused = await client.PostAsync("/api/stripwolf/v1/tasks/pause", null, Ct))
+                using (var paused = await client.PostAsync("/api/stripwolf/v1/admin/tasks/pause", null, Ct))
                 {
                     Assert.Equal(HttpStatusCode.NoContent, paused.StatusCode);
                 }
-                var progress = await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/tasks/progress", Ct));
+                var progress = await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/admin/tasks/progress", Ct));
                 Assert.NotNull(progress["backgroundPausedSince"]);
 
                 WriteBooks(Path.Combine(server.LibraryPath, "Series"), 3);
-                (await client.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+                (await client.PostAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
                 await Task.Delay(500, Ct);
                 Assert.Equal(0, await BookCountAsync(client));
-                progress = await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/tasks/progress", Ct));
+                progress = await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/admin/tasks/progress", Ct));
                 Assert.True(progress["tasksPending"]!.GetValue<int>() >= 1);
             }
 
             // the pause and the waiting scan survive the restart
             server = await server.RestartAsync();
             using var restarted = server.WithApiKey(key);
-            var after = await TestServer.JsonAsync(await restarted.GetAsync("/api/stripwolf/v1/tasks/progress", Ct));
+            var after = await TestServer.JsonAsync(await restarted.GetAsync("/api/stripwolf/v1/admin/tasks/progress", Ct));
             Assert.NotNull(after["backgroundPausedSince"]);
-            var conversions = await TestServer.JsonAsync(await restarted.GetAsync("/api/stripwolf/v1/conversions", Ct));
+            var conversions = await TestServer.JsonAsync(await restarted.GetAsync("/api/stripwolf/v1/admin/conversions", Ct));
             Assert.NotNull(conversions["backgroundPausedSince"]);
             // the scan saved at the stop is queued again (the scheduler starts in the background) and waits
             var deadline = DateTime.UtcNow.AddSeconds(30);
-            while ((await TestServer.JsonAsync(await restarted.GetAsync("/api/stripwolf/v1/tasks/progress", Ct)))["tasksPending"]!.GetValue<int>() == 0)
+            while ((await TestServer.JsonAsync(await restarted.GetAsync("/api/stripwolf/v1/admin/tasks/progress", Ct)))["tasksPending"]!.GetValue<int>() == 0)
             {
                 Assert.True(DateTime.UtcNow < deadline, "the scan saved at the stop was not queued again");
                 await Task.Delay(50, Ct);
@@ -131,13 +131,13 @@ public sealed class BackgroundPauseTests
             await Task.Delay(300, Ct);
             Assert.Equal(0, await BookCountAsync(restarted));
 
-            using (var resumed = await restarted.PostAsync("/api/stripwolf/v1/tasks/resume", null, Ct))
+            using (var resumed = await restarted.PostAsync("/api/stripwolf/v1/admin/tasks/resume", null, Ct))
             {
                 Assert.Equal(HttpStatusCode.NoContent, resumed.StatusCode);
             }
             await server.WaitForIdleAsync();
             Assert.Equal(3, await BookCountAsync(restarted));
-            after = await TestServer.JsonAsync(await restarted.GetAsync("/api/stripwolf/v1/tasks/progress", Ct));
+            after = await TestServer.JsonAsync(await restarted.GetAsync("/api/stripwolf/v1/admin/tasks/progress", Ct));
             Assert.Null(after["backgroundPausedSince"]);
         }
         finally

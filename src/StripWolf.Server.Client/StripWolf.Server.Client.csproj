@@ -32,6 +32,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\StripWolf.Server.Contracts\StripWolf.Server.Contracts.csproj" />
+    <ProjectReference Include="..\StripWolf.Server.Contracts.Admin\StripWolf.Server.Contracts.Admin.csproj" />
   </ItemGroup>
 
   <ItemGroup>

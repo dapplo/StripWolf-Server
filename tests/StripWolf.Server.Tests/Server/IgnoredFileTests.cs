@@ -35,8 +35,8 @@ public sealed class IgnoredServer : TestServer, IAsyncLifetime
 
         AdminKey = await UploadServer.ClaimAndKeyAsync(this);
         using var admin = WithApiKey(AdminKey);
-        MixedId = (await JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Mixed", root = LibraryPath })))["id"]!.GetValue<string>();
-        OtherId = (await JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Other", root = OtherLibraryPath })))["id"]!.GetValue<string>();
+        MixedId = (await JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Mixed", root = LibraryPath })))["id"]!.GetValue<string>();
+        OtherId = (await JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Other", root = OtherLibraryPath })))["id"]!.GetValue<string>();
         ReaderKey = await DocumentTests.UserAsync(this, admin, "reader@example.com", ["PAGE_STREAMING", "FILE_DOWNLOAD"], null);
         NarrowAdminKey = await DocumentTests.UserAsync(this, admin, "narrow-admin@example.com", ["ADMIN"], [OtherId]);
         await DocumentTests.SettleAsync(this);
@@ -58,7 +58,7 @@ public class IgnoredFileTests(IgnoredServer server) : IClassFixture<IgnoredServe
     /// <summary>The ignored files list entries (all reasons) by path</summary>
     private async Task<Dictionary<string, JsonNode>> ListAsync(HttpClient client, string query = "")
     {
-        var page = await Json(client, "/api/stripwolf/v1/ignored?size=100" + query);
+        var page = await Json(client, "/api/stripwolf/v1/admin/ignored?size=100" + query);
         return page["content"]!.AsArray().ToDictionary(item => item!["path"]!.GetValue<string>(), item => item!);
     }
 
@@ -162,16 +162,16 @@ public class IgnoredFileTests(IgnoredServer server) : IClassFixture<IgnoredServe
         Assert.True(all["Comics/Notes.pdf"]["size"]!.GetValue<long>() > 0);
         Assert.True(all["Comics/Notes.pdf"]["lastSeen"]!.GetValue<DateTime>() >= all["Comics/Notes.pdf"]["firstSeen"]!.GetValue<DateTime>());
 
-        var first = await Json(admin, "/api/stripwolf/v1/ignored?size=4&page=0");
-        var second = await Json(admin, "/api/stripwolf/v1/ignored?size=4&page=1");
+        var first = await Json(admin, "/api/stripwolf/v1/admin/ignored?size=4&page=0");
+        var second = await Json(admin, "/api/stripwolf/v1/admin/ignored?size=4&page=1");
         Assert.Equal((6, 2, 4, 2), (first["totalElements"]!.GetValue<int>(), first["totalPages"]!.GetValue<int>(), first["content"]!.AsArray().Count, second["content"]!.AsArray().Count));
         Assert.Equal(["Comics/Notes.pdf", "Novels/Essay.pdf", "Novels/Novel.epub", "Other Novel.epub"], (await ListAsync(admin, "&reason=TEXT_BOOK")).Keys.Order(StringComparer.Ordinal));
         Assert.Equal(["Shapes/Shapes.pdf"], (await ListAsync(admin, "&reason=NEEDS_A_LOOK")).Keys);
         Assert.Equal(["Other Novel.epub"], (await ListAsync(admin, $"&library_id={server.OtherId}")).Keys);
         Assert.Equal(["Novels/Novel.epub", "Other Novel.epub"], (await ListAsync(admin, "&search=NOVEL.")).Keys.Order(StringComparer.Ordinal));
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync("/api/stripwolf/v1/ignored?reason=NOPE", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync("/api/stripwolf/v1/admin/ignored?reason=NOPE", Ct)).StatusCode);
 
-        var summary = await Json(admin, "/api/stripwolf/v1/ignored/summary");
+        var summary = await Json(admin, "/api/stripwolf/v1/admin/ignored/summary");
         Assert.Equal((4, 1, 1), (summary["ignored"]!.GetValue<int>(), summary["needsALook"]!.GetValue<int>(), summary["failed"]!.GetValue<int>()));
         Assert.Equal(4, summary["reasons"]!["TEXT_BOOK"]!.GetValue<int>());
     }
@@ -183,18 +183,18 @@ public class IgnoredFileTests(IgnoredServer server) : IClassFixture<IgnoredServe
     {
         var notes = await IdOfAsync("Comics/Notes.pdf");
         using var reader = server.WithApiKey(server.ReaderKey);
-        Assert.Equal(HttpStatusCode.Forbidden, (await reader.GetAsync("/api/stripwolf/v1/ignored", Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await reader.GetAsync("/api/stripwolf/v1/ignored/summary", Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsync($"/api/stripwolf/v1/ignored/{notes}/include", null, Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsync($"/api/stripwolf/v1/books/{notes}/ignore", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.GetAsync("/api/stripwolf/v1/admin/ignored", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.GetAsync("/api/stripwolf/v1/admin/ignored/summary", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsync($"/api/stripwolf/v1/admin/ignored/{notes}/include", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsync($"/api/stripwolf/v1/admin/books/{notes}/ignore", null, Ct)).StatusCode);
         using var anonymous = server.Anonymous();
-        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/stripwolf/v1/ignored", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/stripwolf/v1/admin/ignored", Ct)).StatusCode);
 
         using var narrow = server.WithApiKey(server.NarrowAdminKey);
         Assert.Equal(["Other Novel.epub"], (await ListAsync(narrow)).Keys);
-        Assert.Equal(HttpStatusCode.NotFound, (await narrow.PostAsync($"/api/stripwolf/v1/ignored/{notes}/include", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await narrow.PostAsync($"/api/stripwolf/v1/admin/ignored/{notes}/include", null, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await narrow.GetAsync($"/api/stripwolf/v1/books/{notes}", Ct)).StatusCode);
-        Assert.Equal(0, (await Json(narrow, "/api/stripwolf/v1/ignored/summary"))["needsALook"]!.GetValue<int>());
+        Assert.Equal(0, (await Json(narrow, "/api/stripwolf/v1/admin/ignored/summary"))["needsALook"]!.GetValue<int>());
     }
 
     [Fact]
@@ -205,7 +205,7 @@ public class IgnoredFileTests(IgnoredServer server) : IClassFixture<IgnoredServe
         var essay = await IdOfAsync("Novels/Essay.pdf");
         var cursor = (await Json(admin, "/api/stripwolf/v1/sync?limit=5000"))["cursor"]!.GetValue<long>();
 
-        (await admin.PostAsync($"/api/stripwolf/v1/ignored/{essay}/include", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/ignored/{essay}/include", null, Ct)).EnsureSuccessStatusCode();
         Assert.Contains("Essay", Strings((await Json(admin, "/api/stripwolf/v1/books?unpaged=true"))["content"], "name"));
         Assert.Contains("Novels", Strings((await Json(admin, "/api/stripwolf/v1/series?unpaged=true"))["content"], "name"));
         Assert.Equal(("INCLUDED", "INCLUDE", true), ((await ListAsync(admin))["Novels/Essay.pdf"]["reason"]!.GetValue<string>(),
@@ -216,11 +216,11 @@ public class IgnoredFileTests(IgnoredServer server) : IClassFixture<IgnoredServe
         cursor = changes["cursor"]!.GetValue<long>();
 
         // a deep rescan and a changed file keep the decision
-        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{server.MixedId}/scan?deep=true", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{server.MixedId}/scan?deep=true", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         File.WriteAllBytes(essayPath, TestPdf.Text(3, title: "Longer essay"));
         File.SetLastWriteTimeUtc(essayPath, DateTime.UtcNow.AddMinutes(2));
-        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{server.MixedId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{server.MixedId}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         var reanalyzed = await Json(admin, $"/api/stripwolf/v1/books/{essay}");
         Assert.Equal(3, reanalyzed["media"]!["pagesCount"]!.GetValue<int>());
@@ -229,12 +229,12 @@ public class IgnoredFileTests(IgnoredServer server) : IClassFixture<IgnoredServe
         // the book row is recreated (file gone, trash emptied, file back): the decision is keyed by the path
         var aside = Path.Combine(server.Root, "Essay.pdf");
         File.Move(essayPath, aside);
-        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{server.MixedId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{server.MixedId}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
-        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{server.MixedId}/empty-trash", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{server.MixedId}/empty-trash", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         File.Move(aside, essayPath);
-        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{server.MixedId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{server.MixedId}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         var recreated = (await ListAsync(admin))["Novels/Essay.pdf"];
         Assert.NotEqual(essay, recreated["id"]!.GetValue<string>());
@@ -242,7 +242,7 @@ public class IgnoredFileTests(IgnoredServer server) : IClassFixture<IgnoredServe
         essay = recreated["id"]!.GetValue<string>();
 
         // undo: back on the list, and sync clients drop it (and the series that holds only text books again)
-        (await admin.DeleteAsync($"/api/stripwolf/v1/ignored/{essay}/include", Ct)).EnsureSuccessStatusCode();
+        (await admin.DeleteAsync($"/api/stripwolf/v1/admin/ignored/{essay}/include", Ct)).EnsureSuccessStatusCode();
         Assert.Equal("TEXT_BOOK", (await ListAsync(admin))["Novels/Essay.pdf"]["reason"]!.GetValue<string>());
         Assert.DoesNotContain("Essay", Strings((await Json(admin, "/api/stripwolf/v1/books?unpaged=true"))["content"], "name"));
         changes = await Json(admin, $"/api/stripwolf/v1/sync?since={cursor}&limit=5000");
@@ -251,15 +251,15 @@ public class IgnoredFileTests(IgnoredServer server) : IClassFixture<IgnoredServe
 
         // "ignore this book" for a comic, kept by a rescan, then undone
         var shapes = await IdOfAsync("Shapes/Shapes.pdf");
-        (await admin.PostAsync($"/api/stripwolf/v1/books/{shapes}/ignore", null, Ct)).EnsureSuccessStatusCode();
-        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{server.MixedId}/scan?deep=true", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/books/{shapes}/ignore", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{server.MixedId}/scan?deep=true", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         Assert.Equal(("IGNORED_BY_ADMIN", "IGNORE"), ((await ListAsync(admin))["Shapes/Shapes.pdf"]["reason"]!.GetValue<string>(), (await ListAsync(admin))["Shapes/Shapes.pdf"]["override"]!.GetValue<string>()));
         Assert.DoesNotContain("Shapes", Strings((await Json(admin, "/api/stripwolf/v1/series?unpaged=true"))["content"], "name"));
-        (await admin.DeleteAsync($"/api/stripwolf/v1/books/{shapes}/ignore", Ct)).EnsureSuccessStatusCode();
+        (await admin.DeleteAsync($"/api/stripwolf/v1/admin/books/{shapes}/ignore", Ct)).EnsureSuccessStatusCode();
         Assert.Equal("NEEDS_A_LOOK", (await ListAsync(admin))["Shapes/Shapes.pdf"]["reason"]!.GetValue<string>());
         Assert.Contains("Shapes", Strings((await Json(admin, "/api/stripwolf/v1/series?unpaged=true"))["content"], "name"));
-        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync("/api/stripwolf/v1/books/0000000000000/ignore", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync("/api/stripwolf/v1/admin/books/0000000000000/ignore", null, Ct)).StatusCode);
     }
 
     [Fact]
@@ -267,8 +267,8 @@ public class IgnoredFileTests(IgnoredServer server) : IClassFixture<IgnoredServe
     {
         using var admin = server.Admin();
         using var reader = server.WithApiKey(server.ReaderKey);
-        Assert.False((await Json(admin, $"/api/stripwolf/v1/libraries/{server.OtherId}"))["includeTextBooks"]!.GetValue<bool>());
-        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{server.OtherId}", new { includeTextBooks = true }, Ct)).EnsureSuccessStatusCode();
+        Assert.False((await Json(admin, $"/api/stripwolf/v1/admin/libraries/{server.OtherId}"))["includeTextBooks"]!.GetValue<bool>());
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{server.OtherId}", new { includeTextBooks = true }, Ct)).EnsureSuccessStatusCode();
         try
         {
             var books = (await Json(reader, $"/api/stripwolf/v1/books?library_id={server.OtherId}&unpaged=true"))["content"]!.AsArray();
@@ -278,7 +278,7 @@ public class IgnoredFileTests(IgnoredServer server) : IClassFixture<IgnoredServe
         }
         finally
         {
-            (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{server.OtherId}", new { includeTextBooks = false }, Ct)).EnsureSuccessStatusCode();
+            (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{server.OtherId}", new { includeTextBooks = false }, Ct)).EnsureSuccessStatusCode();
             await DocumentTests.SettleAsync(server);
         }
         Assert.Equal(["Gamma 1"], Strings((await Json(reader, $"/api/stripwolf/v1/books?library_id={server.OtherId}&unpaged=true"))["content"], "name"));

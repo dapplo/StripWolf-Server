@@ -1,4 +1,4 @@
-namespace StripWolf.Server.Contracts.StripWolf;
+namespace StripWolf.Server.Contracts.Admin;
 
 /// <summary>
 /// <c>GET /api/stripwolf/v1/page-hashes</c>: a page image an admin decided on (Komga's <c>PageHashKnownDto</c>, then a page that

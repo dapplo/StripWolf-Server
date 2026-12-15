@@ -1,4 +1,4 @@
-namespace StripWolf.Server.Contracts.StripWolf;
+namespace StripWolf.Server.Contracts.Admin;
 
 /// <summary>Kinds of tracked library tasks (<see cref="ScanProgressDto.Kind"/>)</summary>
 public static class ScanKinds

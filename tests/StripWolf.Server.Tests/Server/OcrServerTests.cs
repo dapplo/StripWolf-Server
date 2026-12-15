@@ -70,7 +70,7 @@ public class OcrServerTests
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
         var capabilities = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/capabilities", Ct));
         Assert.Contains(StripWolfFeatures.OcrIsbn, capabilities["features"]!.AsArray().Select(feature => feature!.GetValue<string>()));
-        using var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct);
+        using var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath }, Ct);
         var library = await TestServer.JsonAsync(created);
         // off by default: it costs processor time
         Assert.False(library["importOcrIsbn"]!.GetValue<bool>());
@@ -80,7 +80,7 @@ public class OcrServerTests
         Assert.Equal(("", null), IsbnOf(books["Harbor 1"]));
 
         // switched on: after the barcode search (on by default), the imprint pages are read in the background
-        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{libraryId}", new { importOcrIsbn = true }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}", new { importOcrIsbn = true }, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
 
         books = await BooksAsync(admin);
@@ -96,7 +96,7 @@ public class OcrServerTests
         // the archives opened for the search were not kept in the readers' cache
         Assert.Equal(0, server.Services.GetRequiredService<ArchiveCache>().Count);
 
-        var stats = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/libraries/stats", Ct))).AsArray()
+        var stats = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/libraries/stats", Ct))).AsArray()
             .Single(s => s!["libraryId"]!.GetValue<string>() == libraryId)!;
         Assert.Equal(1, stats["booksIsbnOcrCount"]!.GetValue<int>());
         Assert.Equal(0, stats["booksIsbnUserCount"]!.GetValue<int>());
@@ -117,7 +117,7 @@ public class OcrServerTests
         using var server = new TestServer();
         WriteComic(Path.Combine(server.LibraryPath, "Harbor", "Harbor 1.cbz"), Imprint());
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        using var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries",
+        using var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries",
             new { name = "Comics", root = server.LibraryPath, importBarcodeIsbn = true, importOcrIsbn = true }, Ct);
         var libraryId = (await TestServer.JsonAsync(created))["id"]!.GetValue<string>();
         await DocumentTests.SettleAsync(server);

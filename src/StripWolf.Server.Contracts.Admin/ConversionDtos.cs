@@ -1,4 +1,4 @@
-namespace StripWolf.Server.Contracts.StripWolf;
+namespace StripWolf.Server.Contracts.Admin;
 
 /// <summary>Kinds of conversion jobs (<see cref="ConversionJobDto.Kind"/>)</summary>
 public static class ConversionKinds

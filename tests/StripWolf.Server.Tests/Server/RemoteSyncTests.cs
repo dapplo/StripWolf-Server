@@ -32,7 +32,7 @@ public sealed class RemoteSyncTests
         {
             await Server.InitializeAsync();
             using var admin = Server.Admin();
-            await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/users", new
+            await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/users", new
             {
                 email = SyncEmail,
                 password = SyncPassword,
@@ -46,7 +46,7 @@ public sealed class RemoteSyncTests
         public async Task ShareAsync(params string[] libraryIds)
         {
             using var admin = Server.Admin();
-            await TestServer.JsonAsync(await admin.PutAsJsonAsync("/api/stripwolf/v1/remotes/settings",
+            await TestServer.JsonAsync(await admin.PutAsJsonAsync("/api/stripwolf/v1/admin/remotes/settings",
                 new { downloadBytesPerSecond = 0, uploadBytesPerSecond = 0, sharedLibraryIds = libraryIds }, Ct));
         }
 
@@ -69,18 +69,18 @@ public sealed class RemoteSyncTests
         var admin = local.WithBasic(TestServer.AdminEmail, TestServer.AdminPassword);
         var writePath = Path.Combine(local.Root, "write");
         Directory.CreateDirectory(writePath);
-        var library = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Local", root = local.LibraryPath, writePath }, Ct));
+        var library = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Local", root = local.LibraryPath, writePath }, Ct));
         return (local, admin, library["id"]!.GetValue<string>(), writePath);
     }
 
     private static async Task<JsonNode> RunAsync(HttpClient admin, string remoteId, bool dryRun = false)
     {
-        var started = await TestServer.JsonAsync(await admin.PostAsJsonAsync($"/api/stripwolf/v1/remotes/{remoteId}/run", new { dryRun }, Ct));
+        var started = await TestServer.JsonAsync(await admin.PostAsJsonAsync($"/api/stripwolf/v1/admin/remotes/{remoteId}/run", new { dryRun }, Ct));
         var runId = started["id"]!.GetValue<long>();
         var deadline = DateTime.UtcNow.AddSeconds(60);
         while (true)
         {
-            var detail = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/remotes/runs/{runId}", Ct));
+            var detail = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/remotes/runs/{runId}", Ct));
             var state = detail["run"]!["state"]!.GetValue<string>();
             if (state is not "QUEUED" and not "RUNNING")
             {
@@ -184,17 +184,17 @@ public sealed class RemoteSyncTests
         using (local)
         using (admin)
         {
-            var test = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/remotes/test",
+            var test = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/remotes/test",
                 new { kind = "KOMGA", url = RemoteUrl, apiKey = remote.Server.AdminKey }, Ct));
             Assert.False(test["ok"]!.GetValue<bool>());
             Assert.Equal("IS_STRIPWOLF", test["error"]!.GetValue<string>());
 
-            var asStripWolf = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/remotes/test",
+            var asStripWolf = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/remotes/test",
                 new { kind = "STRIPWOLF", url = RemoteUrl, apiKey = remote.SyncKey }, Ct));
             Assert.True(asStripWolf["ok"]!.GetValue<bool>());
             Assert.Empty(asStripWolf["libraries"]!.AsArray());
 
-            using var reader = await admin.PostAsJsonAsync("/api/stripwolf/v1/remotes/test", new { kind = "STRIPWOLF", url = RemoteUrl, apiKey = remote.Server.ReaderKey }, Ct);
+            using var reader = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/remotes/test", new { kind = "STRIPWOLF", url = RemoteUrl, apiKey = remote.Server.ReaderKey }, Ct);
             Assert.Equal("FORBIDDEN", (await TestServer.JsonAsync(reader))["error"]!.GetValue<string>());
         }
     }
@@ -212,10 +212,10 @@ public sealed class RemoteSyncTests
         {
             Directory.CreateDirectory(Path.Combine(local.LibraryPath, "Beta"));
             File.Copy(Path.Combine(remote.Server.LibraryPath, "Beta", "Beta 01.cbz"), Path.Combine(local.LibraryPath, "Beta", "Beta 01.cbz"));
-            (await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+            (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
             await local.WaitForIdleAsync();
 
-            var created = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/remotes", new
+            var created = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/remotes", new
             {
                 name = "Friend",
                 kind = "STRIPWOLF",
@@ -243,10 +243,10 @@ public sealed class RemoteSyncTests
             Assert.False(Directory.EnumerateFiles(writePath, "*.cbz", SearchOption.AllDirectories).Any());
 
             // exclude Alpha (remembered), then sync for real
-            var series = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/remotes/{remoteId}/series?search=alpha", Ct));
+            var series = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/remotes/{remoteId}/series?search=alpha", Ct));
             var alpha = Assert.Single(series["content"]!.AsArray())!;
             Assert.False(alpha["excluded"]!.GetValue<bool>());
-            await TestServer.JsonAsync(await admin.PostAsJsonAsync($"/api/stripwolf/v1/remotes/{remoteId}/exclusions", new
+            await TestServer.JsonAsync(await admin.PostAsJsonAsync($"/api/stripwolf/v1/admin/remotes/{remoteId}/exclusions", new
             {
                 series = new[] { new { seriesId = alpha["id"]!.GetValue<string>(), title = "Alpha", libraryId = alpha["libraryId"]!.GetValue<string>() } },
             }, Ct));
@@ -264,7 +264,7 @@ public sealed class RemoteSyncTests
             Assert.NotNull(copied["localBookId"]);
 
             // include Alpha again: the next run copies only Alpha, into its series folder
-            using (await admin.PostAsJsonAsync($"/api/stripwolf/v1/remotes/{remoteId}/exclusions/delete", new
+            using (await admin.PostAsJsonAsync($"/api/stripwolf/v1/admin/remotes/{remoteId}/exclusions/delete", new
             {
                 series = new[] { new { seriesId = alpha["id"]!.GetValue<string>(), title = "", libraryId = "" } },
             }, Ct))
@@ -281,9 +281,9 @@ public sealed class RemoteSyncTests
             Assert.Equal(0, third["run"]!["booksCopied"]!.GetValue<int>());
             Assert.Equal(4, third["run"]!["booksPresent"]!.GetValue<int>());
 
-            var runs = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/remotes/runs?remoteId={remoteId}", Ct));
+            var runs = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/remotes/runs?remoteId={remoteId}", Ct));
             Assert.Equal(4, runs["content"]!.AsArray().Count);
-            var overview = Assert.Single((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/remotes", Ct))).AsArray())!;
+            var overview = Assert.Single((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/remotes", Ct))).AsArray())!;
             Assert.Equal(third["run"]!["id"]!.GetValue<long>(), overview["lastRun"]!["id"]!.GetValue<long>());
         }
     }
@@ -299,17 +299,17 @@ public sealed class RemoteSyncTests
         using (admin)
         {
             await local.WaitForIdleAsync();
-            var created = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/remotes", new
+            var created = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/remotes", new
             {
                 name = "Friend", kind = "STRIPWOLF", url = RemoteUrl, apiKey = remote.SyncKey, libraryId, scheduleHours = 0,
             }, Ct));
             var remoteId = created["id"]!.GetValue<string>();
-            (await admin.PostAsync("/api/stripwolf/v1/tasks/pause", null, Ct)).EnsureSuccessStatusCode();
-            var started = await TestServer.JsonAsync(await admin.PostAsJsonAsync($"/api/stripwolf/v1/remotes/{remoteId}/run", new { dryRun = true }, Ct));
+            (await admin.PostAsync("/api/stripwolf/v1/admin/tasks/pause", null, Ct)).EnsureSuccessStatusCode();
+            var started = await TestServer.JsonAsync(await admin.PostAsJsonAsync($"/api/stripwolf/v1/admin/remotes/{remoteId}/run", new { dryRun = true }, Ct));
             var runId = started["id"]!.GetValue<long>();
             var deadline = DateTime.UtcNow.AddSeconds(30);
             JsonNode run;
-            while ((run = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/remotes/runs/{runId}", Ct)))["run"]!)["waitingFor"] is null)
+            while ((run = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/remotes/runs/{runId}", Ct)))["run"]!)["waitingFor"] is null)
             {
                 Assert.True(DateTime.UtcNow < deadline, "the run did not wait");
                 await Task.Delay(50, Ct);
@@ -319,9 +319,9 @@ public sealed class RemoteSyncTests
             Assert.Null(run["startedDate"]);
             Assert.Equal(0, run["booksSeen"]!.GetValue<int>());
 
-            (await admin.PostAsync("/api/stripwolf/v1/tasks/resume", null, Ct)).EnsureSuccessStatusCode();
+            (await admin.PostAsync("/api/stripwolf/v1/admin/tasks/resume", null, Ct)).EnsureSuccessStatusCode();
             deadline = DateTime.UtcNow.AddSeconds(60);
-            while ((run = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/remotes/runs/{runId}", Ct)))["run"]!)["state"]!.GetValue<string>() is "QUEUED" or "RUNNING")
+            while ((run = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/remotes/runs/{runId}", Ct)))["run"]!)["state"]!.GetValue<string>() is "QUEUED" or "RUNNING")
             {
                 Assert.True(DateTime.UtcNow < deadline, "the run did not end");
                 await Task.Delay(100, Ct);
@@ -341,7 +341,7 @@ public sealed class RemoteSyncTests
         using (local)
         using (admin)
         {
-            var created = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/remotes", new
+            var created = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/remotes", new
             {
                 name = "Friend", kind = "STRIPWOLF", url = RemoteUrl, apiKey = "0123456789abcdef", libraryId, scheduleHours = 0,
             }, Ct));
@@ -352,7 +352,7 @@ public sealed class RemoteSyncTests
             Assert.StartsWith("UNAUTHORIZED", run["run"]!["error"]!.GetValue<string>());
 
             // a new key fixes it; nothing is shared, so nothing is seen
-            await TestServer.JsonAsync(await admin.PatchAsJsonAsync($"/api/stripwolf/v1/remotes/{remoteId}", new
+            await TestServer.JsonAsync(await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/remotes/{remoteId}", new
             {
                 name = "Friend", kind = "STRIPWOLF", url = RemoteUrl, apiKey = remote.SyncKey, libraryId, scheduleHours = 0,
             }, Ct));
@@ -381,15 +381,15 @@ public sealed class RemoteSyncTests
             // "Local" already has a Gamma series (another file); a second local library "Andere" takes the remote's "Other"
             Directory.CreateDirectory(Path.Combine(local.LibraryPath, "Gamma"));
             CoreTestFiles.WriteZip(Path.Combine(local.LibraryPath, "Gamma", "Gamma 2.cbz"), [("1.jpg", CoreTestFiles.Jpeg(310, 450))]);
-            (await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+            (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
             await local.WaitForIdleAsync();
             var otherRoot = Path.Combine(local.Root, "andere");
             var otherWrite = Path.Combine(local.Root, "andere-write");
             Directory.CreateDirectory(otherRoot);
             Directory.CreateDirectory(otherWrite);
-            var otherId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Andere", root = otherRoot, writePath = otherWrite }, Ct)))["id"]!.GetValue<string>();
+            var otherId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Andere", root = otherRoot, writePath = otherWrite }, Ct)))["id"]!.GetValue<string>();
 
-            var created = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/remotes", new
+            var created = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/remotes", new
             {
                 name = "Friend",
                 kind = "STRIPWOLF",
@@ -426,22 +426,22 @@ public sealed class RemoteSyncTests
             var alphaId = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/series?library_id={libraryId}&search=alpha", Ct)))["content"]![0]!["id"]!.GetValue<string>();
             var alpha = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/series/{alphaId}", Ct));
             Assert.Contains("from friend", alpha["metadata"]!["sharingLabels"]!.AsArray().Select(label => label!.GetValue<string>()));
-            var review = Assert.Single((await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/remotes/{remoteId}/review", Ct))).AsArray())!;
+            var review = Assert.Single((await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/remotes/{remoteId}/review", Ct))).AsArray())!;
             Assert.Equal("OTHER_LIBRARY", review["reason"]!.GetValue<string>());
             Assert.Equal(otherId, review["targetLibraryId"]!.GetValue<string>());
             var candidate = Assert.Single(review["candidates"]!.AsArray())!;
             Assert.Equal(libraryId, candidate["libraryId"]!.GetValue<string>());
             Assert.True(candidate["writable"]!.GetValue<bool>());
             Assert.Equal(candidate["id"]!.GetValue<string>(), review["suggestedSeriesId"]!.GetValue<string>());
-            var overview = Assert.Single((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/remotes", Ct))).AsArray())!;
+            var overview = Assert.Single((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/remotes", Ct))).AsArray())!;
             Assert.Equal(1, overview["waiting"]!.GetValue<int>());
 
             // the admin keeps it apart: a new series in "Andere"; the next run copies it there and remembers the choice
-            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync($"/api/stripwolf/v1/remotes/{remoteId}/review", new
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync($"/api/stripwolf/v1/admin/remotes/{remoteId}/review", new
             {
                 decisions = new[] { new { seriesId = "unknown", action = "APPROVE", localSeriesId = (string?)null, localLibraryId = (string?)null } },
             }, Ct)).StatusCode);
-            var left = await TestServer.JsonAsync(await admin.PostAsJsonAsync($"/api/stripwolf/v1/remotes/{remoteId}/review", new
+            var left = await TestServer.JsonAsync(await admin.PostAsJsonAsync($"/api/stripwolf/v1/admin/remotes/{remoteId}/review", new
             {
                 decisions = new[] { new { seriesId = review["seriesId"]!.GetValue<string>(), action = "LIBRARY", localSeriesId = (string?)null, localLibraryId = (string?)otherId } },
             }, Ct));
@@ -450,7 +450,7 @@ public sealed class RemoteSyncTests
             Assert.Equal(1, second["run"]!["booksCopied"]!.GetValue<int>());
             Assert.Equal(0, second["run"]!["booksWaiting"]!.GetValue<int>());
             Assert.True(File.Exists(Path.Combine(otherWrite, "Gamma", "Gamma 1.cbz")));
-            var placements = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/remotes/{remoteId}/placements", Ct))).AsArray();
+            var placements = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/remotes/{remoteId}/placements", Ct))).AsArray();
             Assert.Contains(placements, placement => placement!["localLibraryName"]!.GetValue<string>() == "Andere" && !placement["automatic"]!.GetValue<bool>());
             Assert.Contains(placements, placement => placement!["localSeriesId"]?.GetValue<string>() == alphaId && placement["automatic"]!.GetValue<bool>());
 
@@ -460,14 +460,14 @@ public sealed class RemoteSyncTests
             CoreTestFiles.WriteZip(Path.Combine(newRoot, "Delta", "Delta 1.cbz"), [("1.jpg", CoreTestFiles.Jpeg(320, 450))]);
             using (var remoteAdmin = remote.Server.Admin())
             {
-                var neu = (await TestServer.JsonAsync(await remoteAdmin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Neu", root = newRoot }, Ct)))["id"]!.GetValue<string>();
+                var neu = (await TestServer.JsonAsync(await remoteAdmin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Neu", root = newRoot }, Ct)))["id"]!.GetValue<string>();
                 await remote.Server.WaitForIdleAsync();
                 await remote.ShareAsync(remote.Server.LibraryId, remote.Server.OtherLibraryId, neu);
             }
             var third = await RunAsync(admin, remoteId);
             Assert.Equal(["Neu"], third["run"]!["newLibraries"]!.AsArray().Select(name => name!.GetValue<string>()));
             Assert.Equal(0, third["run"]!["booksCopied"]!.GetValue<int>());
-            var libraries = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/remotes/{remoteId}/libraries", Ct))).AsArray();
+            var libraries = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/remotes/{remoteId}/libraries", Ct))).AsArray();
             Assert.True(libraries.Single(library => library!["name"]!.GetValue<string>() == "Neu")!["isNew"]!.GetValue<bool>());
             Assert.False(libraries.Single(library => library!["name"]!.GetValue<string>() == "Comics")!["isNew"]!.GetValue<bool>());
         }

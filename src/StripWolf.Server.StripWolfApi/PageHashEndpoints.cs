@@ -11,7 +11,7 @@ public static class PageHashEndpoints
 {
     public static void Map(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/stripwolf/v1/page-hashes").RequireAuthorization(Policies.Admin);
+        var group = app.MapGroup(Api.AdminPrefix + "/page-hashes").RequireAuthorization(Policies.Admin);
 
         group.MapGet("", async (HttpContext context, IPageHashRepository pageHashes) =>
         {

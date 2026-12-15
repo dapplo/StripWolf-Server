@@ -324,7 +324,7 @@ public class ClientApiTests(ScannedServer server) : IClassFixture<ScannedServer>
         var email = $"user-{Guid.NewGuid():N}@example.com";
         using (var admin = server.Admin())
         {
-            await TestServer.JsonAsync(await admin.PostAsync("/api/stripwolf/v1/users",
+            await TestServer.JsonAsync(await admin.PostAsync("/api/stripwolf/v1/admin/users",
                 Json($$$$"""{"email":"{{{{email}}}}","password":"password-123","roles":["PAGE_STREAMING","FILE_DOWNLOAD"],"sharedLibraries":{"all":true,"libraryIds":[]}}"""), Ct));
         }
         using var basic = server.WithBasic(email, "password-123");

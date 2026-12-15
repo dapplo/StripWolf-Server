@@ -33,7 +33,7 @@ public class FileNamingTests
         }
 
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        var libraryId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Deutsch", root = server.LibraryPath }, Ct)))["id"]!
+        var libraryId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Deutsch", root = server.LibraryPath }, Ct)))["id"]!
             .GetValue<string>();
         await server.WaitForIdleAsync();
 
@@ -59,12 +59,12 @@ public class FileNamingTests
         }
 
         // English only: "ue" no longer matches "ü", so the series takes the spelling of the other eleven files
-        using (var patch = await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{libraryId}", new { namingLanguages = new[] { "en" } }, Ct))
+        using (var patch = await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}", new { namingLanguages = new[] { "en" } }, Ct))
         {
             Assert.Equal(HttpStatusCode.NoContent, patch.StatusCode);
         }
         await server.WaitForIdleAsync();
-        var library = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/libraries/{libraryId}", Ct));
+        var library = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}", Ct));
         Assert.Equal(["en"], library["namingLanguages"]!.AsArray().Select(code => code!.GetValue<string>()));
         var renamed = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/series/{series["id"]!.GetValue<string>()}", Ct));
         Assert.Equal("Die schiffbruechigen von ythaq", renamed["metadata"]!["title"]!.GetValue<string>());
@@ -73,7 +73,7 @@ public class FileNamingTests
         Assert.Equal("Seufzer der Sterne", Title(books[2]));
 
         // only known languages
-        using var bad = await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{libraryId}", new { namingLanguages = new[] { "xx" } }, Ct);
+        using var bad = await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}", new { namingLanguages = new[] { "xx" } }, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
     }
 

@@ -16,7 +16,7 @@ public class AccountChangeTests
         { "PATCH", "/api/v2/users/me/password", """{"password":"new-password-123"}""" },
         { "PATCH", "/api/stripwolf/v1/users/me/password", """{"password":"new-password-123"}""" },
         { "PATCH", "/api/v2/users/{me}/password", """{"password":"new-password-123"}""" },
-        { "PATCH", "/api/stripwolf/v1/users/{me}/password", """{"password":"new-password-123"}""" },
+        { "PATCH", "/api/stripwolf/v1/admin/users/{me}/password", """{"password":"new-password-123"}""" },
         { "POST", "/api/v2/users/me/api-keys", """{"comment":"stolen"}""" },
         { "POST", "/api/stripwolf/v1/users/me/api-keys", """{"comment":"stolen"}""" },
         { "POST", "/api/stripwolf/v1/pairing", """{}""" },

@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace StripWolf.Server.Contracts.Komga;
+namespace StripWolf.Server.Contracts.Admin;
 
 /// <summary>Body of <c>POST filesystem</c> (Komga's <c>DirectoryRequestDto</c>); no body or an empty path: the top level</summary>
 public sealed record DirectoryRequestDto

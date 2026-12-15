@@ -23,7 +23,7 @@ public class CoverSizeTests
         TestComics.WriteLibrary(first.LibraryPath);
         using (var admin = first.WithApiKey(key = await UploadServer.ClaimAndKeyAsync(first)))
         {
-            libraryId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = first.LibraryPath }, Ct)))["id"]!.GetValue<string>();
+            libraryId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = first.LibraryPath }, Ct)))["id"]!.GetValue<string>();
             await first.WaitForIdleAsync();
             oldBookId = await BookIdAsync(admin, libraryId, "Alpha 001");
             oldCover = Generated(await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{oldBookId}/thumbnails", Ct)));
@@ -42,7 +42,7 @@ public class CoverSizeTests
             await second.WaitForIdleAsync();
             Directory.CreateDirectory(Path.Combine(second.LibraryPath, "Delta"));
             CoreTestFiles.WriteZip(Path.Combine(second.LibraryPath, "Delta", "Delta 1.cbz"), [("1.jpg", CoreTestFiles.Jpeg(400, 600))]);
-            (await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+            (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
             await second.WaitForIdleAsync();
             newBookId = await BookIdAsync(admin, libraryId, "Delta 1");
             newBytes = await admin.GetByteArrayAsync($"/api/stripwolf/v1/books/{newBookId}/thumbnail", Ct);

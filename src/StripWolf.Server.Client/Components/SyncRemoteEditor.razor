@@ -111,7 +111,7 @@
     private string? _error;
 
     /// <summary>Libraries that can take copies: a write folder, or a writable root</summary>
-    private List<LibraryDto> Targets => Session.Libraries.Where(l => l.WritePath is not null || l.Writable).ToList();
+    private List<LibraryDto> Targets => Session.Libraries.Where(l => l.AcceptsUploads).ToList();
 
     protected override async Task OnInitializedAsync()
     {

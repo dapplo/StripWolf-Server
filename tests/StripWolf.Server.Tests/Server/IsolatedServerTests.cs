@@ -144,7 +144,7 @@ public class IsolatedServerTests
         TestComics.WriteLibrary(server.LibraryPath);
         (await ClaimAsync(server, TestServer.AdminEmail, TestServer.AdminPassword)).EnsureSuccessStatusCode();
         using var admin = server.WithBasic(TestServer.AdminEmail, TestServer.AdminPassword);
-        var libraryId = (await TestServer.JsonAsync(await admin.PostAsync("/api/stripwolf/v1/libraries",
+        var libraryId = (await TestServer.JsonAsync(await admin.PostAsync("/api/stripwolf/v1/admin/libraries",
             Json(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["name"] = "Comics", ["root"] = server.LibraryPath })), Ct)))["id"]!.GetValue<string>();
         await server.WaitForIdleAsync();
 
@@ -160,7 +160,7 @@ public class IsolatedServerTests
         // A new book and a removed book
         File.Copy(Path.Combine(server.LibraryPath, "Alpha", "Alpha 002.cbz"), Path.Combine(server.LibraryPath, "Alpha", "Alpha 003.cbz"));
         File.Delete(Path.Combine(server.LibraryPath, "Lonely.cbz"));
-        using (var scan = await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct))
+        using (var scan = await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/scan", null, Ct))
         {
             Assert.Equal(HttpStatusCode.Accepted, scan.StatusCode);
         }
@@ -168,7 +168,7 @@ public class IsolatedServerTests
         Assert.Equal(4, await CountAsync("/api/stripwolf/v1/books?deleted=false"));
         Assert.Equal(1, await CountAsync("/api/stripwolf/v1/books?deleted=true"));
 
-        using (var empty = await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/empty-trash", null, Ct))
+        using (var empty = await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/empty-trash", null, Ct))
         {
             Assert.Equal(HttpStatusCode.Accepted, empty.StatusCode);
         }
@@ -178,14 +178,14 @@ public class IsolatedServerTests
         // The root disappears (unmounted share): the library is unavailable, nothing is deleted
         var moved = server.LibraryPath + "-away";
         Directory.Move(server.LibraryPath, moved);
-        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct)).Dispose();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/scan", null, Ct)).Dispose();
         await server.WaitForIdleAsync();
         var library = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/libraries/{libraryId}", Ct));
         Assert.True(library["unavailable"]!.GetValue<bool>());
         Assert.Equal(4, await CountAsync("/api/stripwolf/v1/books?deleted=false"));
 
         Directory.Move(moved, server.LibraryPath);
-        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan?deep=true", null, Ct)).Dispose();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/scan?deep=true", null, Ct)).Dispose();
         await server.WaitForIdleAsync();
         library = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/libraries/{libraryId}", Ct));
         Assert.False(library["unavailable"]!.GetValue<bool>());
@@ -198,12 +198,12 @@ public class IsolatedServerTests
         using var server = new RestrictedRootsServer();
         (await ClaimAsync(server, TestServer.AdminEmail, TestServer.AdminPassword)).EnsureSuccessStatusCode();
         using var admin = server.WithBasic(TestServer.AdminEmail, TestServer.AdminPassword);
-        using (var outside = await admin.PostAsync("/api/stripwolf/v1/libraries",
+        using (var outside = await admin.PostAsync("/api/stripwolf/v1/admin/libraries",
             Json(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["name"] = "Outside", ["root"] = server.OtherLibraryPath })), Ct))
         {
             Assert.Equal(HttpStatusCode.BadRequest, outside.StatusCode);
         }
-        using var inside = await admin.PostAsync("/api/stripwolf/v1/libraries",
+        using var inside = await admin.PostAsync("/api/stripwolf/v1/admin/libraries",
             Json(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["name"] = "Inside", ["root"] = server.LibraryPath })), Ct);
         Assert.Equal(HttpStatusCode.OK, inside.StatusCode);
     }

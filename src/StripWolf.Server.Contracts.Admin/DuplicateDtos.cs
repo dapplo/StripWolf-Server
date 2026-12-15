@@ -1,4 +1,4 @@
-namespace StripWolf.Server.Contracts.StripWolf;
+namespace StripWolf.Server.Contracts.Admin;
 
 /// <summary>Why books form a duplicate group (<see cref="DuplicateGroupDto.Reason"/>, the <c>reason</c> filter)</summary>
 public static class DuplicateReasons

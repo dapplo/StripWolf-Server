@@ -31,6 +31,7 @@ public static class StripWolfEndpoints
     public static void Map(IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/stripwolf/v1");
+        var admin = app.MapGroup(Api.AdminPrefix).RequireAuthorization(Policies.Admin);
 
         group.MapGet("/capabilities", async (HttpContext context, StripWolfOptions options, UploadService uploads, ITextRecognition ocrEngine, IPdfRenderer pdf) =>
         {
@@ -104,7 +105,7 @@ public static class StripWolfEndpoints
         });
 
         // totals per visible library for the library cards (docs/stripwolf-api.md, "GET libraries/stats")
-        group.MapGet("/libraries/stats", async (HttpContext context, ILibraryRepository libraries, IDuplicateRepository duplicates, IBarcodeRepository barcodes,
+        admin.MapGet("/libraries/stats", async (HttpContext context, ILibraryRepository libraries, IDuplicateRepository duplicates, IBarcodeRepository barcodes,
             IOcrRepository ocr, ITextRecognition ocrEngine, IsbnLookupService isbnLookup, IBarcodeReader barcodeReader) =>
         {
             var user = context.CurrentUser();
@@ -156,7 +157,7 @@ public static class StripWolfEndpoints
         }).RequireAuthorization(Policies.Admin);
 
         // how each online catalogue has answered since the start (docs/isbn-lookup.md, "Catalogue health")
-        group.MapGet("/isbn-lookup/catalogues", (HttpContext context, IBookCatalogues catalogues) =>
+        admin.MapGet("/isbn-lookup/catalogues", (HttpContext context, IBookCatalogues catalogues) =>
         {
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(catalogues.Health().Select(h => new IsbnCatalogueDto(h.Source, catalogues.Groups.PrefixesOf(h.Source),
@@ -165,7 +166,7 @@ public static class StripWolfEndpoints
         }).RequireAuthorization(Policies.Admin);
 
         // groups of books that are the same comic (docs/stripwolf-api.md, "Duplicates"); read-only, filtered by the caller's access
-        group.MapGet("/duplicates", async (HttpContext context, IDuplicateRepository duplicates) =>
+        admin.MapGet("/duplicates", async (HttpContext context, IDuplicateRepository duplicates) =>
         {
             var user = context.CurrentUser();
             var query = context.Request.Query;
@@ -188,7 +189,7 @@ public static class StripWolfEndpoints
         });
 
         // the copy an admin keeps of a group; only recorded, nothing is hidden or deleted (docs/stripwolf-api.md, "Duplicates")
-        group.MapPut("/duplicates/choice", async (HttpContext context, IDuplicateRepository duplicates) =>
+        admin.MapPut("/duplicates/choice", async (HttpContext context, IDuplicateRepository duplicates) =>
         {
             var user = context.CurrentUser();
             var choice = (await Http.ReadJsonAsync<DuplicateChoiceDto>(context)).ToDomain();
@@ -204,7 +205,7 @@ public static class StripWolfEndpoints
             return Results.NoContent();
         }).RequireAuthorization(Policies.Admin);
 
-        group.MapDelete("/duplicates/choice", async (HttpContext context, IDuplicateRepository duplicates) =>
+        admin.MapDelete("/duplicates/choice", async (HttpContext context, IDuplicateRepository duplicates) =>
         {
             var query = context.Request.Query;
             var reason = query["reason"].ToString();
@@ -218,7 +219,7 @@ public static class StripWolfEndpoints
         }).RequireAuthorization(Policies.Admin);
 
         // the copies that are not kept, with their full paths, as CSV or one path per line (for a cleanup by hand or a script)
-        group.MapGet("/duplicates/cleanup", async (HttpContext context, IDuplicateRepository duplicates) =>
+        admin.MapGet("/duplicates/cleanup", async (HttpContext context, IDuplicateRepository duplicates) =>
         {
             var user = context.CurrentUser();
             var query = context.Request.Query;

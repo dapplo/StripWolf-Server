@@ -127,10 +127,10 @@
     private void OnLiveProgress() => InvokeAsync(StateHasChanged);
 
     /// <summary>The navigation badge's title: which library, what the scan does, how far it is</summary>
-    private string ScanTitle(StripWolf.Server.Contracts.StripWolf.ScanProgressDto scan)
+    private string ScanTitle(ScanProgressDto scan)
     {
         var library = Session.Libraries.FirstOrDefault(l => l.Id == scan.LibraryId)?.Name ?? scan.LibraryId;
-        var detail = scan.Phase == StripWolf.Server.Contracts.StripWolf.ScanPhases.Analyzing && scan.BooksTotal is { } total
+        var detail = scan.Phase == ScanPhases.Analyzing && scan.BooksTotal is { } total
             ? Text.BooksOf(scan.BooksDone, total) + (scan.EtaSeconds is { } eta ? ", " + Text.TimeLeft(eta) : "")
             : Text.ScanPhase(scan.Phase);
         var tasks = Live.Tasks > 1 ? " · " + Text.TasksRunning(Live.Tasks) : "";

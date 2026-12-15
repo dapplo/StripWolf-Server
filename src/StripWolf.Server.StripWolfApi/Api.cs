@@ -9,6 +9,12 @@ public static class Api
     /// <summary>The route prefix of every endpoint of this API</summary>
     public const string Prefix = "/api/stripwolf/v1";
 
+    /// <summary>
+    /// The route prefix of the admin API: server administration that only the browser's admin pages use, never an app. Its JSON
+    /// contracts are in StripWolf.Server.Contracts.Admin, which is not part of the NuGet package.
+    /// </summary>
+    public const string AdminPrefix = Prefix + "/admin";
+
     /// <summary>The services only this API needs</summary>
     public static IServiceCollection AddStripWolfApi(this IServiceCollection services)
     {
@@ -22,6 +28,7 @@ public static class Api
         json.Converters.Add(new KomgaDateTimeConverter());
         json.Converters.Add(new KomgaDateOnlyConverter());
         // ahead of any reflection-based resolver the host may have
+        json.TypeInfoResolverChain.Insert(0, AdminJsonContext.Default);
         json.TypeInfoResolverChain.Insert(0, StripWolfJsonContext.Default);
         json.TypeInfoResolverChain.Insert(0, KomgaJsonContext.Default);
     }
