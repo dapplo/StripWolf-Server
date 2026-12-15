@@ -27,8 +27,14 @@ public static class UserRoles
     /// </summary>
     public const string ServerSync = "SERVER_SYNC";
 
+    /// <summary>
+    /// StripWolf addition: may draw and correct the panels of book pages in the panel editor (<c>PUT books/{id}/panels/{number}</c>,
+    /// docs/panels.md), in the books the user can see. Not granted by default; admins always may.
+    /// </summary>
+    public const string PanelEdit = "PANEL_EDIT";
+
     /// <summary>Roles that can be stored (USER is implied)</summary>
-    public static readonly IReadOnlyList<string> Assignable = [Admin, FileDownload, PageStreaming, KoboSync, KoreaderSync, Upload, BookReplace, ServerSync];
+    public static readonly IReadOnlyList<string> Assignable = [Admin, FileDownload, PageStreaming, KoboSync, KoreaderSync, Upload, BookReplace, ServerSync, PanelEdit];
 }
 
 /// <summary>Komga's <c>User</c> (v2). <see cref="AgeRestriction"/> is omitted when null (Komga: <c>NON_NULL</c>).</summary>

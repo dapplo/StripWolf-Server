@@ -48,6 +48,10 @@ else
                         <a class="btn primary" href="@ReaderHref(1)"><Icon Name="play" /> @(_book.ReadProgress is null ? Text.StartReading : Text.ReadAgain)</a>
                     }
                 }
+                @if (Readable && Session.CanReadPages && Session.CanEditPanels)
+                {
+                    <a class="btn" href="@($"book/{Esc(_book.Id)}/panels")" data-testid="edit-panels"><Icon Name="panels" /> @Text.EditPanels</a>
+                }
                 @if (_book.ReadProgress is not { Completed: true })
                 {
                     <button type="button" class="btn" @onclick="() => MarkAsync(true)"><Icon Name="check" /> @Text.MarkRead</button>

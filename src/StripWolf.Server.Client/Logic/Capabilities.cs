@@ -26,5 +26,8 @@ public static class Capabilities
     public static bool CanReplaceBooks(IReadOnlyCollection<string>? roles) =>
         IsAdmin(roles) || (Has(roles, UserRoles.Upload) && Has(roles, UserRoles.BookReplace));
 
+    /// <summary>The panel editor (<c>PUT books/{id}/panels/{number}</c>): ADMIN or PANEL_EDIT</summary>
+    public static bool CanEditPanels(IReadOnlyCollection<string>? roles) => IsAdmin(roles) || Has(roles, UserRoles.PanelEdit);
+
     private static bool Has(IReadOnlyCollection<string>? roles, string role) => roles?.Contains(role) == true;
 }

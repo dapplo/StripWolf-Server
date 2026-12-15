@@ -30,6 +30,15 @@ public sealed record PanelDto(double X, double Y, double Width, double Height, I
 public sealed record PagePanelsDto(int Number, string Source, bool Reviewed, IReadOnlyList<PanelDto> Panels);
 
 /// <summary>
+/// <c>PUT /api/stripwolf/v1/books/{id}/panels/{number}</c>: a person's panels for one page, in reading order. They replace whatever
+/// the page had (also panels from the comic's ACBF) and are stored as <see cref="PanelSources.Edited"/>; an empty list with
+/// <paramref name="Reviewed"/> true says the page has no panels (a text page), an empty list with false removes the page's panels.
+/// </summary>
+/// <param name="Reviewed">The person checked the page</param>
+/// <param name="Panels">At most 200, coordinates 0..1, at least 1% of the page wide and high</param>
+public sealed record PagePanelsUpdateDto(bool Reviewed, IReadOnlyList<PanelDto>? Panels);
+
+/// <summary>
 /// <c>GET /api/stripwolf/v1/books/{id}/panels</c>: the pages of a book that have panels (pages without panels are left out; an empty
 /// list when the book has none)
 /// </summary>

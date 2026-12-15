@@ -42,6 +42,9 @@ public sealed class Session
     /// <summary>The user may upload a new version of a book: UPLOAD and BOOK_REPLACE (admins implicitly; the server checks again)</summary>
     public bool CanReplaceBooks => Capabilities.CanReplaceBooks(User?.Roles);
 
+    /// <summary>PANEL_EDIT (admins implicitly): the panel editor</summary>
+    public bool CanEditPanels => Capabilities.CanEditPanels(User?.Roles);
+
     /// <summary>The writable libraries the user can see (the server checks again on every upload)</summary>
     public IEnumerable<LibraryDto> UploadLibraries => HasUploadRole ? Libraries.Where(l => l.AcceptsUploads && !l.Unavailable) : [];
 

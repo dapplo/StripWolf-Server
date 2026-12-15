@@ -1,0 +1,440 @@
+@page "/book/{Id}/panels"
+@layout ReaderLayout
+@inherits AppComponent
+@implements IAsyncDisposable
+@using StripWolf.Server.Contracts.StripWolf
+@using System.Text.Json
+
+@* The panel editor (docs/panels.md): PanelBench's label editor as a page. Commands, the panel list and saving live here;
+   wwwroot/js/panels.js draws the panels over the page and handles the pointer. *@
+
+<PageTitle>@Text.EditPanels@(_book is null ? "" : $": {_book.Metadata.Title}") · @Text.AppName</PageTitle>
+
+<div class="panel-editor" @ref="_root" data-testid="panel-editor">
+    <header class="pe-bar">
+        <a class="icon-btn" href="@($"book/{Esc(Id)}")" aria-label="@Text.Back" title="@Text.Back"><Icon Name="back" /></a>
+        <div class="pe-title">
+            <strong class="ellipsis">@(_book?.Metadata.Title ?? Text.EditPanels)</strong>
+            @if (_pages.Count > 0)
+            {
+                <span class="small muted" data-testid="pe-progress">@Text.PanelPagesReviewed(_pages.Count(p => p.Reviewed), _pages.Count)</span>
+            }
+        </div>
+        <span class="spacer"></span>
+        <span class="small muted" role="status" aria-live="polite" data-testid="pe-status">@_status</span>
+    </header>
+
+    @if (_error is not null)
+    {
+        <div class="reader-message" role="alert"><p>@_error</p><a class="btn" href="@($"book/{Esc(Id)}")">@Text.Back</a></div>
+    }
+    else if (_book is null || Current is null)
+    {
+        <div class="reader-message"><div class="spinner" role="status"><span class="visually-hidden">@Text.Loading</span></div></div>
+    }
+    else
+    {
+        var cur = Current;
+        <div class="pe-tools btn-row" role="toolbar" aria-label="@Text.EditPanels">
+            <button type="button" class="btn" title="@Text.Previous (P, ←)" @onclick="() => GoAsync(_current - 1)" disabled="@(_current <= 1)"><Icon Name="chevron-left" /></button>
+            <span class="pe-page" data-testid="pe-page">@Text.PageOf(_current, _pages.Count)</span>
+            <button type="button" class="btn" title="@Text.Next (N, →)" @onclick="() => GoAsync(_current + 1)" disabled="@(_current >= _pages.Count)"><Icon Name="chevron-right" /></button>
+            <button type="button" class="btn" title="U" data-testid="pe-next-unreviewed" @onclick="NextUnreviewedAsync">@Text.NextUnreviewed</button>
+            <span class="pe-sep"></span>
+            <button type="button" class="btn" title="S" data-testid="pe-whole" @onclick="() => Change(PanelOps.WholePage())">@Text.PanelWholePage</button>
+            <button type="button" class="btn" title="O" data-testid="pe-sort" @onclick="SortRows">@Text.PanelSortRows</button>
+            <button type="button" class="btn" title="D" @onclick="CopyPrevious" disabled="@(_current <= 1)">@Text.PanelCopyPrevious</button>
+            <button type="button" class="btn" @onclick="() => Change([])" disabled="@(cur.Panels.Count == 0)">@Text.PanelClear</button>
+            <button type="button" class="btn" title="Ctrl+Z" @onclick="Undo" disabled="@(!cur.CanUndo)"><Icon Name="undo" /> @Text.PanelUndo</button>
+            <span class="pe-sep"></span>
+            <label class="check" title="@Text.PanelReviewedHint"><input type="checkbox" data-testid="pe-reviewed" checked="@cur.Reviewed" @onchange="e => SetReviewed(e.Value is true)" /> @Text.PanelReviewed</label>
+            <button type="button" class="btn primary" title="Enter" data-testid="pe-done" @onclick="DoneAsync"><Icon Name="check" /> @Text.PanelDone</button>
+        </div>
+
+        <div class="pe-main">
+            <div class="pe-stage">
+                <div class="pe-wrap">
+                    <img class="pe-img" src="@PageImages.Url(Id, cur.Number, MediaType(cur.Number), version: _version)" alt="@Text.PageOf(cur.Number, _pages.Count)" draggable="false" />
+                    <svg class="pe-svg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" aria-label="@Text.PanelCount(cur.Panels.Count)" data-testid="pe-svg"></svg>
+                </div>
+            </div>
+            <aside class="pe-side">
+                <p class="small" data-testid="pe-page-state">@Text.PanelCount(cur.Panels.Count) · @Text.PanelSourceName(cur.Source, cur.Reviewed)</p>
+                <ol class="pe-pages" aria-label="@Text.Pages">
+                    @foreach (var p in _pages)
+                    {
+                        var number = p.Number;
+                        <li><button type="button" class="pe-page-btn @StateClass(p) @(number == _current ? "current" : "")" aria-current="@(number == _current ? "page" : null)"
+                                    title="@Text.PageOf(number, _pages.Count) · @Text.PanelCount(p.Panels.Count)" @onclick="() => GoAsync(number)">@number</button></li>
+                    }
+                </ol>
+                <dl class="pe-keys small">
+                    <dt>@Text.PanelKeyDraw</dt><dd>@Text.PanelKeyDrawHint</dd>
+                    <dt>Enter</dt><dd>@Text.PanelDone</dd>
+                    <dt>Del</dt><dd>@Text.PanelKeyDelete</dd>
+                    <dt>[ ]</dt><dd>@Text.PanelKeyOrder</dd>
+                    <dt>S · O · D</dt><dd>@Text.PanelWholePage · @Text.PanelSortRows · @Text.PanelCopyPrevious</dd>
+                    <dt>N · P · U</dt><dd>@Text.Next · @Text.Previous · @Text.NextUnreviewed</dd>
+                    <dt>Ctrl+Z</dt><dd>@Text.PanelUndo</dd>
+                </dl>
+            </aside>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+    [SupplyParameterFromQuery(Name = "page")] public int? QueryPage { get; set; }
+
+    private ElementReference _root;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _editor;
+    private DotNetObjectReference<PanelEditor>? _self;
+    private bool _creating;
+    private bool _disposed;
+
+    private BookDto? _book;
+    private List<PageDto> _pageInfo = [];
+    private List<PanelEditorPage> _pages = [];
+    private string? _version;
+    private bool _rightToLeft;
+    private int _current = 1;
+    private int _selected = -1;
+    private bool _sendPanels;
+    private string? _error;
+    private string _status = "";
+    private string? _loadedId;
+
+    private readonly SemaphoreSlim _saving = new(1, 1);
+    private CancellationTokenSource? _saveDelay;
+
+    private PanelEditorPage? Current => _current >= 1 && _current <= _pages.Count ? _pages[_current - 1] : null;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedId == Id)
+        {
+            return;
+        }
+        _loadedId = Id;
+        RestartToken();
+        var token = Token;
+        if (!Session.CanEditPanels || !Session.CanReadPages)
+        {
+            _error = Text.PanelEditNotAllowed;
+            return;
+        }
+        await TryAsync(async () =>
+        {
+            var book = await Api.BookAsync(Id, token);
+            if (book is not { Media.Status: "READY", Media.PagesCount: > 0 })
+            {
+                _error = book is null ? Text.NotFoundTitle : Text.NotReadable;
+                return;
+            }
+            var pages = Api.PagesAsync(Id, token);
+            var panels = Api.PanelsAsync(Id, token);
+            var series = Api.SeriesAsync(book.SeriesId, token);
+            _pageInfo = await pages;
+            _pages = PanelEditorPage.ForBook(_pageInfo.Count, await panels);
+            _rightToLeft = (await series)?.Metadata.ReadingDirection == "RIGHT_TO_LEFT";
+            _version = PageImages.Version(book);
+            _current = Math.Clamp(QueryPage ?? 1, 1, Math.Max(1, _pages.Count));
+            _book = book;
+            _sendPanels = true;
+        });
+        if (_book is null && _error is null)
+        {
+            _error = Text.SomethingWrong;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_editor is null && !_creating && Current is not null)
+        {
+            _creating = true;
+            try
+            {
+                _module ??= await Interop.ImportAsync("./js/panels.js");
+                if (_module is null)
+                {
+                    return;
+                }
+                _self ??= DotNetObjectReference.Create(this);
+                _editor = await _module.InvokeAsync<IJSObjectReference>("createPanelEditor", _root, _self);
+            }
+            catch (JSException)
+            {
+                return;
+            }
+            finally
+            {
+                _creating = false;
+            }
+            if (_disposed)
+            {
+                await Interop.DisposeObjectAsync(_editor);
+                _editor = null;
+                return;
+            }
+            _sendPanels = true;
+        }
+        if (_sendPanels && _editor is not null && Current is { } page)
+        {
+            _sendPanels = false;
+            await Interop.CallOnAsync(_editor, "setPanels", JsonSerializer.Serialize(page.Panels.ToList(), ClientJsonContext.Default.ListPanelDto), _selected, true);
+        }
+    }
+
+    private static string Esc(string v) => Uri.EscapeDataString(v);
+
+    private string? MediaType(int number) => number >= 1 && number <= _pageInfo.Count ? _pageInfo[number - 1].MediaType : null;
+
+    private static string StateClass(PanelEditorPage page) => page.State switch
+    {
+        PanelPageState.Reviewed => "reviewed",
+        PanelPageState.Unreviewed => "unreviewed",
+        _ => "",
+    };
+
+    // ---------- commands ----------
+
+    private void Change(IReadOnlyList<PanelDto> panels, int selected = -1)
+    {
+        if (Current is { } page && page.SetPanels(PanelOps.Clean(panels)))
+        {
+            _selected = selected < page.Panels.Count ? selected : -1;
+            Edited(page);
+        }
+        else
+        {
+            _selected = selected;
+        }
+        _sendPanels = true;
+    }
+
+    private void SortRows()
+    {
+        if (Current is { } page)
+        {
+            Change(PanelOps.SortRows(page.Panels, _rightToLeft));
+        }
+    }
+
+    private void CopyPrevious()
+    {
+        if (_current > 1)
+        {
+            Change(_pages[_current - 2].Panels);
+        }
+    }
+
+    private void SetReviewed(bool reviewed)
+    {
+        if (Current is { } page && page.SetReviewed(reviewed))
+        {
+            Edited(page);
+        }
+    }
+
+    private void Undo()
+    {
+        if (Current is { } page && page.Undo())
+        {
+            _selected = -1;
+            _sendPanels = true;
+            Edited(page);
+        }
+    }
+
+    private void MoveSelected(int delta)
+    {
+        if (Current is { } page)
+        {
+            var (panels, selected) = PanelOps.Move(page.Panels, _selected, delta);
+            Change(panels, selected);
+        }
+    }
+
+    private void DeleteSelected()
+    {
+        if (Current is { } page && _selected >= 0)
+        {
+            Change(PanelOps.Remove(page.Panels, _selected));
+        }
+    }
+
+    /// <summary>Enter: the page is reviewed, saved, and the next page opens</summary>
+    private async Task DoneAsync()
+    {
+        if (Current is not { } page)
+        {
+            return;
+        }
+        page.SetReviewed(true);
+        await SaveAsync(page);
+        if (_current < _pages.Count)
+        {
+            await GoAsync(_current + 1);
+        }
+    }
+
+    private async Task NextUnreviewedAsync()
+    {
+        if (PanelOps.NextUnreviewed(_pages, _current) is { } number)
+        {
+            await GoAsync(number);
+        }
+        else
+        {
+            _status = Text.PanelAllReviewed;
+        }
+    }
+
+    private async Task GoAsync(int number)
+    {
+        if (number < 1 || number > _pages.Count || number == _current)
+        {
+            return;
+        }
+        if (Current is { } page)
+        {
+            await SaveAsync(page);
+        }
+        _current = number;
+        _selected = -1;
+        _sendPanels = true;
+        Nav.NavigateTo($"book/{Esc(Id)}/panels?page={number}", new NavigationOptions { ReplaceHistoryEntry = true });
+    }
+
+    // ---------- saving: shortly after each change, and at once when leaving the page ----------
+
+    private void Edited(PanelEditorPage page)
+    {
+        _status = Text.PanelUnsaved;
+        _saveDelay?.Cancel();
+        var delay = _saveDelay = new CancellationTokenSource();
+        _ = SaveLaterAsync(page, delay.Token);
+    }
+
+    private async Task SaveLaterAsync(PanelEditorPage page, CancellationToken cancel)
+    {
+        try
+        {
+            await Task.Delay(800, cancel);
+        }
+        catch (TaskCanceledException)
+        {
+            return;
+        }
+        await InvokeAsync(async () =>
+        {
+            await SaveAsync(page);
+            StateHasChanged();
+        });
+    }
+
+    private async Task SaveAsync(PanelEditorPage page)
+    {
+        await _saving.WaitAsync();
+        try
+        {
+            if (!page.Dirty)
+            {
+                return;
+            }
+            _status = Text.PanelSaving;
+            var (panels, reviewed) = (page.Panels, page.Reviewed);
+            var saved = await Api.SavePagePanelsAsync(Id, page.Number, new PagePanelsUpdateDto(reviewed, [.. panels]));
+            page.Saved(saved.Source, saved.Panels, saved.Reviewed);
+            _status = page.Dirty ? Text.PanelUnsaved : Text.Saved;
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _status = Text.PanelNotSaved(e.Message);
+        }
+        finally
+        {
+            _saving.Release();
+        }
+    }
+
+    // ---------- from panels.js ----------
+
+    [JSInvokable]
+    public void OnPanelsEdited(string json, int selected)
+    {
+        List<PanelDto>? panels;
+        try
+        {
+            panels = JsonSerializer.Deserialize(json, ClientJsonContext.Default.ListPanelDto);
+        }
+        catch (JsonException)
+        {
+            return;
+        }
+        Change(panels ?? [], selected);
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void OnSelected(int selected)
+    {
+        _selected = selected;
+    }
+
+    [JSInvokable]
+    public async Task OnKey(string key, bool ctrl)
+    {
+        if (Current is null)
+        {
+            return;
+        }
+        switch (key)
+        {
+            case "z" or "Z" when ctrl: Undo(); break;
+            case "z" or "Z": return;
+            case "Enter": await DoneAsync(); break;
+            case "Delete" or "Backspace": DeleteSelected(); break;
+            case "[": MoveSelected(-1); break;
+            case "]": MoveSelected(1); break;
+            case "s" or "S": Change(PanelOps.WholePage()); break;
+            case "o" or "O": SortRows(); break;
+            case "d" or "D": CopyPrevious(); break;
+            case "n" or "N" or "ArrowRight": await GoAsync(_current + 1); break;
+            case "p" or "P" or "ArrowLeft": await GoAsync(_current - 1); break;
+            case "u" or "U": await NextUnreviewedAsync(); break;
+            case "Escape":
+                _selected = -1;
+                _sendPanels = true;
+                break;
+            default: return;
+        }
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        _saveDelay?.Cancel();
+        if (Current is { Dirty: true } page)
+        {
+            // leaving the editor: the last change is still sent
+            _ = SaveAsync(page);
+        }
+        await Interop.DisposeObjectAsync(_editor);
+        if (_module is not null)
+        {
+            try
+            {
+                await _module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+        _self?.Dispose();
+        Dispose();
+    }
+}

@@ -39,6 +39,20 @@ public sealed class PanelService(
         return await panels.GetBookPanelsAsync(bookId, cancellationToken);
     }
 
+    /// <summary>
+    /// Stores a person's panels for one page (docs/panels.md, the panel editor). Null when the book is not accessible or has no such
+    /// page; the caller validated the panels (<see cref="PanelEdits.Clean"/>) and checked the PANEL_EDIT role.
+    /// </summary>
+    public async Task<PagePanels?> SavePageAsync(string bookId, int number, bool reviewed, IReadOnlyList<Panel> pagePanels, LibraryAccess access,
+        CancellationToken cancellationToken)
+    {
+        if (number < 1 || await books.GetFileInfoAsync(bookId, access, cancellationToken) is null)
+        {
+            return null;
+        }
+        return await panels.SaveEditedPanelsAsync(bookId, number, reviewed, pagePanels, cancellationToken);
+    }
+
     public async Task RunAsync(string libraryId, CancellationToken cancellationToken)
     {
         var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);

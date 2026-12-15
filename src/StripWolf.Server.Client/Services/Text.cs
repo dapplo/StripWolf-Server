@@ -486,6 +486,8 @@ public static class Text
     public static string RoleBookReplaceHint => L("RoleBookReplaceHint");
     public static string RoleServerSync => L("RoleServerSync");
     public static string RoleServerSyncHint => L("RoleServerSyncHint");
+    public static string RolePanelEdit => L("RolePanelEdit");
+    public static string RolePanelEditHint => L("RolePanelEditHint");
 
     /// <summary>The display name of a Komga role; unknown roles are shown as sent.</summary>
     public static string RoleName(string role) => role switch
@@ -498,6 +500,7 @@ public static class Text
         UserRoles.Upload => RoleUpload,
         UserRoles.BookReplace => RoleBookReplace,
         UserRoles.ServerSync => RoleServerSync,
+        UserRoles.PanelEdit => RolePanelEdit,
         _ => role,
     };
     public static string LibraryAccess => L("LibraryAccess");
@@ -1420,6 +1423,38 @@ public static class Text
     public static string PresetPanelsHint => L("PresetPanelsHint");
     public static string PanelView => L("PanelView");
     public static string PanelViewHint => L("PanelViewHint");
+    public static string EditPanels => L("EditPanels");
+    public static string PanelPagesReviewed(int reviewed, int total) => F("PanelPagesReviewed_2", reviewed, total);
+    public static string NextUnreviewed => L("NextUnreviewed");
+    public static string PanelWholePage => L("PanelWholePage");
+    public static string PanelSortRows => L("PanelSortRows");
+    public static string PanelCopyPrevious => L("PanelCopyPrevious");
+    public static string PanelClear => L("PanelClear");
+    public static string PanelUndo => L("PanelUndo");
+    public static string PanelReviewed => L("PanelReviewed");
+    public static string PanelReviewedHint => L("PanelReviewedHint");
+    public static string PanelDone => L("PanelDone");
+    public static string PanelCount(int count) => F("PanelCount_1", count);
+
+    /// <summary>Where a page's stored panels come from, and whether they are checked</summary>
+    public static string PanelSourceName(string source, bool reviewed) =>
+        source switch
+        {
+            "ACBF" => L("PanelSource_ACBF"),
+            "EDITED" => L("PanelSource_EDITED"),
+            "DETECTED" => L("PanelSource_DETECTED"),
+            _ => L("PanelSource_NONE"),
+        } + (reviewed ? "" : " · " + L("PanelUnchecked"));
+
+    public static string PanelKeyDraw => L("PanelKeyDraw");
+    public static string PanelKeyDrawHint => L("PanelKeyDrawHint");
+    public static string PanelKeyDelete => L("PanelKeyDelete");
+    public static string PanelKeyOrder => L("PanelKeyOrder");
+    public static string PanelEditNotAllowed => L("PanelEditNotAllowed");
+    public static string PanelAllReviewed => L("PanelAllReviewed");
+    public static string PanelUnsaved => L("PanelUnsaved");
+    public static string PanelSaving => L("PanelSaving");
+    public static string PanelNotSaved(string reason) => F("PanelNotSaved_1", reason);
     public static string PanelOf(int panel, int count) => F("PanelOf_2", panel, count);
 
     /// <summary>The values of the <c>panels</c> filter (docs/panels.md)</summary>

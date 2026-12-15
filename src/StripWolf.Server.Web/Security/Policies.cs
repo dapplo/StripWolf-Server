@@ -12,4 +12,7 @@ public static class Policies
 
     /// <summary>The SERVER_SYNC role or ADMIN: another server copies books through the sync source API</summary>
     public const string ServerSync = "server-sync";
+
+    /// <summary>The PANEL_EDIT role or ADMIN: the panel editor saves a page's panels</summary>
+    public const string PanelEdit = "panel-edit";
 }

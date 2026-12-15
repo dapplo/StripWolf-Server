@@ -513,7 +513,22 @@ The panels of a book's pages (`docs/panels.md`): from the comic's ACBF frames, l
 Only pages with panels are listed, by page number. Coordinates are 0..1 of the page, x to the right, y down; panels in reading
 order. `points` is the outline of a panel that is no axis-aligned rectangle (else `null`); `x`, `y`, `width`, `height` are always its
 bounding box. `source` is `ACBF`, `EDITED` or `DETECTED`; `reviewed` is false only for detected panels nobody checked. A book
-without panels answers `"pages": []`; hidden and unknown books are **404**. Book search: condition `panels` (`docs/book-search.md`).
+without panels answers `"pages": []`; hidden and unknown books are **404**. A page a person checked as having no panels (a text page)
+is listed with `"panels": []`. Book search: condition `panels` (`docs/book-search.md`).
+
+### PUT books/{id}/panels/{number}
+
+The panel editor saves one page (needs `PANEL_EDIT` or `ADMIN`, **403** otherwise):
+
+```json
+{"reviewed": true, "panels": [{"x": 0, "y": 0, "width": 1, "height": 0.5}, {"x": 0, "y": 0.5, "width": 1, "height": 0.5}]}
+```
+
+The panels, in reading order, replace whatever the page had, also its ACBF frames, as source `EDITED`; the answer is the stored
+page (`PagePanelsDto`). `points` may give an outline (3 to 64 points). An empty list with `reviewed` true marks a page without
+panels; an empty list with `reviewed` false removes the page's panels. Values a little outside 0..1 are clamped; more, a panel
+under 1% of the page wide or high, more than 200 panels or a malformed body is **400**. A book the user cannot see or a page it
+does not have is **404**. The book file is not changed.
 
 ## GET series/{seriesId}/book-rows
 

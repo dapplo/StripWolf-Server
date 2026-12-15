@@ -9,6 +9,12 @@ public static class PanelMapping
     public static BookPanelsDto ToDto(this IReadOnlyList<PagePanels> pages, string bookId) =>
         new(bookId, pages.Select(page => new PagePanelsDto(page.Number, page.Source, page.Reviewed, page.Panels.Select(ToDto).ToList())).ToList());
 
+    public static PagePanelsDto ToDto(this PagePanels page) =>
+        new(page.Number, page.Source, page.Reviewed, page.Panels.Select(ToDto).ToList());
+
+    public static Panel ToDomain(this PanelDto panel) =>
+        new(panel.X, panel.Y, panel.Width, panel.Height, panel.Points?.Select(point => new PanelPoint(point.X, point.Y)).ToList());
+
     public static PanelDto ToDto(Panel panel) =>
         new(panel.X, panel.Y, panel.Width, panel.Height, panel.Polygon?.Select(point => new PanelPointDto(point.X, point.Y)).ToList());
 }

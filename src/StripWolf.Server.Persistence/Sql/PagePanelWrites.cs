@@ -38,23 +38,36 @@ internal static class PagePanelWrites
     /// <summary>Puts the kept rows back on their pages and adds the file's ACBF panels where no person's panels are</summary>
     public static void Restore(DbSession session, string bookId, IReadOnlyList<MediaPageInput> pages, List<KeptRow> kept, DateTime now)
     {
-        var byChecksum = new Dictionary<(long Crc, long Size), int>();
+        // identical images (blank pages, repeated credits) share a checksum: each kept row takes the first page of it still free,
+        // preferring the page of the same name
+        var byChecksum = new Dictionary<(long Crc, long Size), List<int>>();
         var byName = new Dictionary<string, int>(StringComparer.Ordinal);
         for (var i = 0; i < pages.Count; i++)
         {
             if (pages[i].Crc32 is { } crc && pages[i].FileSize is { } size)
             {
-                byChecksum.TryAdd((crc, size), i + 1);
+                if (!byChecksum.TryGetValue((crc, size), out var numbers))
+                {
+                    byChecksum[(crc, size)] = numbers = [];
+                }
+                numbers.Add(i + 1);
             }
             byName.TryAdd(pages[i].FileName, i + 1);
         }
         var taken = new Dictionary<int, string>();
         foreach (var row in kept)
         {
-            var number = row.Crc32 is { } crc && row.FileSize is { } size && byChecksum.TryGetValue((crc, size), out var found) ? found
-                : byName.TryGetValue(row.FileName, out var named) ? named
-                : 0;
-            if (number == 0 || taken.ContainsKey(number))
+            var named = byName.TryGetValue(row.FileName, out var n) && !taken.ContainsKey(n) ? n : 0;
+            var number = 0;
+            if (row.Crc32 is { } crc && row.FileSize is { } size && byChecksum.TryGetValue((crc, size), out var same))
+            {
+                number = same.Contains(named) ? named : same.FirstOrDefault(candidate => !taken.ContainsKey(candidate));
+            }
+            else
+            {
+                number = named;
+            }
+            if (number == 0)
             {
                 continue;
             }
@@ -124,6 +137,41 @@ internal static class PagePanelWrites
         var done = session.Command("UPDATE media SET panels_read = 1 WHERE book_id = $b");
         done.P("$b", bookId);
         done.ExecuteNonQuery();
+    }
+
+    /// <summary>
+    /// A person's panels for one page (the panel editor): stored as <see cref="PanelSources.Edited"/> in place of whatever the page had;
+    /// no panels and not reviewed removes the page's row. Null when the book has no such page.
+    /// </summary>
+    public static PagePanels? SaveEdited(DbSession session, string bookId, int number, bool reviewed, IReadOnlyList<Panel> panels, DateTime now)
+    {
+        var select = session.Command("SELECT file_name, crc32, file_size FROM media_page WHERE book_id = $b AND number = $n");
+        select.P("$b", bookId).P("$n", number);
+        string fileName;
+        long? crc, size;
+        using (var reader = select.ExecuteReader())
+        {
+            if (!reader.Read())
+            {
+                return null;
+            }
+            (fileName, crc, size) = (reader.GetString(0), reader.LongOrNull(1), reader.LongOrNull(2));
+        }
+        if (!reviewed && panels.Count == 0)
+        {
+            var delete = session.Command("DELETE FROM page_panel WHERE book_id = $b AND number = $n");
+            delete.P("$b", bookId).P("$n", number);
+            delete.ExecuteNonQuery();
+            return new PagePanels(number, PanelSources.Edited, false, []);
+        }
+        var upsert = session.Command("""
+            INSERT OR REPLACE INTO page_panel (book_id, number, source, reviewed, panels, panel_count, file_name, crc32, file_size, last_modified_date)
+            VALUES ($b, $n, $s, $r, $p, $c, $f, $crc, $size, $now)
+            """);
+        upsert.P("$b", bookId).P("$n", number).P("$s", PanelSources.Edited).P("$r", reviewed).P("$p", PanelCodec.Encode(panels))
+            .P("$c", panels.Count).P("$f", fileName).P("$crc", crc).P("$size", size).P("$now", now);
+        upsert.ExecuteNonQuery();
+        return new PagePanels(number, PanelSources.Edited, reviewed, PanelCodec.Decode(PanelCodec.Encode(panels)));
     }
 
     private static void Insert(DbSession session, string bookId, int number, string source, bool reviewed, string panels, int count, MediaPageInput page, DateTime now)

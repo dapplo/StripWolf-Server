@@ -133,7 +133,8 @@ public static class Composition
             .AddPolicy(Policies.FileDownload, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.FileDownload))
             .AddPolicy(Policies.PageStreaming, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.PageStreaming))
             .AddPolicy(Policies.Upload, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.Upload, Domain.UserRoles.Admin))
-            .AddPolicy(Policies.ServerSync, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.ServerSync, Domain.UserRoles.Admin));
+            .AddPolicy(Policies.ServerSync, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.ServerSync, Domain.UserRoles.Admin))
+            .AddPolicy(Policies.PanelEdit, policy => policy.RequireAuthenticatedUser().RequireRole(Domain.UserRoles.PanelEdit, Domain.UserRoles.Admin));
 
         // Libraries, scanning, reading
         services.AddSingleton<LibraryRoots>();
