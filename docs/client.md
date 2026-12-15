@@ -104,7 +104,8 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   "Download as CBZ" like for PDFs; the "Conversions" admin page labels each job and failure with its `source` ("PDF", "EPUB",
   "Solid RAR", "Solid 7z"), and names each library in `targetProblems` (its CBZ target is no longer writable) with the reason.
 - The ignored files list (`docs/stripwolf-api.md`, "Ignored files"): the admin page `/admin/ignored` (filters by library,
-  reason chips and a name search; "Treat as comic", "Keep", "Ignore" and "Undo" per file; a download link; a card layout on
+  reason chips and a name search; "Treat as comic", "Keep", "Ignore" and "Undo" per file; "Check again" for unreadable, encrypted
+  and unsupported files (`books/{id}/analyze`; the row updates on the book's live change, or after 10 s); a download link; a card layout on
   phones), a count badge next to "Ignored files" in the admin navigation (`ignored/summary`: `needsALook` + `failed`), the
   library editor's "Include text books" switch (`includeTextBooks`; "Convert text books too" is disabled while it is off) and
   "Ignore this file" on the book page for admins. Against a server without the list the badge stays hidden.

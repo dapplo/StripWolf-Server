@@ -560,6 +560,9 @@ public sealed class ApiClient(HttpClient http)
     public Task<List<StripWolf.Server.Contracts.StripWolf.IsbnCatalogueDto>> IsbnCataloguesAsync(CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/isbn-lookup/catalogues", Sw.ListIsbnCatalogueDto, ct);
 
+    /// <summary>Queues a new analysis of one book (admins), e.g. after its file was repaired with the same size and date</summary>
+    public Task AnalyzeBookAsync(string bookId) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/books/{Esc(bookId)}/analyze");
+
     public Task IgnoreBookAsync(string bookId) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/books/{Esc(bookId)}/ignore");
 
     /// <summary>The original file of a book (admins also reach ignored files)</summary>

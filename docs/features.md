@@ -485,7 +485,9 @@ book page).
 **Ignored files** (admin page "Ignored files", with a count badge in the menu). It lists files kept out of the catalogue (text
 books, files an admin ignored) and files that need a decision (PDFs the server could not classify, unreadable, encrypted or
 unsupported files), with library, path, size, format, reason and dates. Per file: "Treat as comic" (include it), "Keep", "Ignore",
-"Undo", and a download link. Decisions are stored by library and path, so they survive rescans. Admins can also take any book out
+"Undo", and a download link. Unreadable, encrypted and unsupported files also get "Check again", which reads just that file
+again (`POST books/{id}/analyze`), for a file that was repaired or replaced: a normal scan already re-reads a file whose size or
+modification time changed, but not one whose repair kept both. Decisions are stored by library and path, so they survive rescans. Admins can also take any book out
 of the catalogue with "Ignore this file" on its book page.
 
 ![The Ignored files page: filters by library and reason, and rows for an unreadable PDF and two text books](images/ignored-files.png)

@@ -89,6 +89,11 @@
                                 {
                                     <button type="button" class="btn small" data-testid="undo" disabled="@_busy" title="@Text.UndoDecisionHint" @onclick="() => ResetAsync(file)"><Icon Name="undo" /> @Text.UndoDecision</button>
                                 }
+                                @if (Failed(file.Reason))
+                                {
+                                    var checking = _checking.Contains(file.Id);
+                                    <button type="button" class="btn small" data-testid="check-again" disabled="@(_busy || checking)" title="@Text.CheckAgainHint" @onclick="() => CheckAgainAsync(file)"><Icon Name="refresh" /> @(checking ? Text.Checking : Text.CheckAgain)</button>
+                                }
                                 <a class="btn small" href="@ApiClient.FileUrl(file.Id)" download="@System.IO.Path.GetFileName(file.Path)" aria-label="@($"{Text.Download}: {file.Name}")" title="@Text.Download"><Icon Name="download" /></a>
                             </td>
                         </tr>
@@ -131,6 +136,15 @@
     protected override Task OnInitializedAsync()
     {
         _libraryId = LibraryParameter ?? "";
+        // a file that is read again changes its book: show the new state as soon as the server reports it
+        OnLiveChange(async change =>
+        {
+            if (_checking.Count > 0 && (change.All || _checking.Overlaps(change.Books)))
+            {
+                if (change.All) { _checking.Clear(); } else { _checking.ExceptWith(change.Books); }
+                await LoadAsync();
+            }
+        });
         return Session.IsAdmin ? ReloadAsync() : Task.CompletedTask;
     }
 
@@ -179,6 +193,29 @@
         _pageNumber = Math.Max(0, page);
         return LoadAsync();
     }
+
+    private static bool Failed(string reason) =>
+        reason is IgnoredReasons.Unreadable or IgnoredReasons.Encrypted or IgnoredReasons.Unsupported;
+
+    /// <summary>Files read again whose result has not arrived yet</summary>
+    private readonly HashSet<string> _checking = new(StringComparer.Ordinal);
+
+    private async Task CheckAgainAsync(IgnoredFileDto file)
+    {
+        if (!await TryAsync(() => Api.AnalyzeBookAsync(file.Id), Text.CheckAgainToast(file.Name)))
+        {
+            return;
+        }
+        _checking.Add(file.Id);
+        // without live updates (or when the file is still broken and nothing changes) the list is reloaded once a little later
+        await Task.Delay(CheckAgainFallback);
+        if (!IsDisposed && _checking.Remove(file.Id))
+        {
+            await LoadAsync();
+        }
+    }
+
+    private static readonly TimeSpan CheckAgainFallback = TimeSpan.FromSeconds(10);
 
     private Task IncludeAsync(IgnoredFileDto file) => ChangeAsync(() => Api.IncludeFileAsync(file.Id), Text.IncludedToast(file.Name));
 

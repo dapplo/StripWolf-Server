@@ -39,4 +39,52 @@ public class SeriesNameChooserTests
     {
         Assert.Equal("Die Schiffbrüchigen von Ythaq", SeriesNameChooser.Choose("Die Schiffbrüchigen von Ythaq", ["die schiffbruechigen von ythaq"]));
     }
+
+    [Theory]
+    [InlineData("Thorgal (ic)", "Thorgal")]
+    [InlineData("Thorgal (ic) 1-12", "Thorgal")]
+    [InlineData("Thorgal (ic 1-12)", "Thorgal")]
+    [InlineData("Thorgal (IC) 1-12, 15", "Thorgal")]
+    [InlineData("Thorgal (ic 1-3+5-7)", "Thorgal")]
+    [InlineData("Thorgal 1-38 (c)", "Thorgal")]
+    [InlineData("Thorgal (c)", "Thorgal")]
+    [InlineData("Thorgal [c]", "Thorgal")]
+    [InlineData("Thorgal (1-12)", "Thorgal")]
+    [InlineData("Thorgal (i.c.)", "Thorgal")]
+    [InlineData("Thorgal (compleet)", "Thorgal")]
+    [InlineData("Thorgal (incompleet 1-20)", "Thorgal")]
+    [InlineData("Thorgal (complet)", "Thorgal")]
+    [InlineData("Thorgal (unvollständig)", "Thorgal")]
+    [InlineData("Thorgal (komplett)", "Thorgal")]
+    [InlineData("Thorgal.(ic).1-12", "Thorgal")]
+    [InlineData("Thorgal(ic)", "Thorgal")]
+    [InlineData("Thorgal (ic) - Die Saga", "Thorgal - Die Saga")]
+    public void Collection_status_tags_and_their_issue_ranges_are_dropped(string folder, string title)
+    {
+        Assert.Equal(title, SeriesNameChooser.Choose(folder, []));
+    }
+
+    [Theory]
+    [InlineData("Batman (2016)")]
+    [InlineData("Batman (2016-2020)")]
+    [InlineData("Spirou (Carlsen)")]
+    [InlineData("Die 1-2-3 Bande")]
+    [InlineData("Catwoman (Comic)")]
+    [InlineData("100 Bullets")]
+    public void Other_brackets_and_numbers_stay(string folder)
+    {
+        Assert.Equal(folder, SeriesNameChooser.Choose(folder, []));
+    }
+
+    [Fact]
+    public void A_folder_that_is_only_a_tag_keeps_its_name()
+    {
+        Assert.Equal("(ic)", SeriesNameChooser.Choose("(ic)", []));
+    }
+
+    [Fact]
+    public void Without_the_tag_the_books_spelling_matches_the_folder()
+    {
+        Assert.Equal("Die Schiffbrüchigen von Ythaq", SeriesNameChooser.Choose("die schiffbruechigen von ythaq (ic) 1-12", ["Die Schiffbrüchigen von Ythaq"], NamingRules.For(["de"])));
+    }
 }

@@ -2225,6 +2225,46 @@ step('ocr-imprint-isbn', async (state) => {
   assert.equal((await api(page, 'DELETE', `/api/stripwolf/v1/libraries/${library}`)).status, 204);
 });
 
+const repairRoot = path.join(path.dirname(path.resolve(libraryRoot)), 'repair');
+
+step('check-again', async (state) => {
+  const page = state.page;
+  // a damaged comic that is later repaired in place with the same size and modification time (as a copy that keeps the
+  // dates would): a scan does not notice that, "Check again" on the ignored files list reads just that file again
+  const good = fs.readFileSync(fs.readdirSync(libraryRoot, { recursive: true })
+    .map((name) => path.join(libraryRoot, name)).find((file) => file.endsWith('.cbz')));
+  const file = path.join(repairRoot, 'Repair Me', 'Repair Me 01.cbz');
+  const time = new Date('2026-01-02T03:04:05Z');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  // the archive's directory at its end is overwritten: a damaged ZIP
+  fs.writeFileSync(file, Buffer.concat([good.subarray(0, good.length - 256), Buffer.alloc(256)]));
+  fs.utimesSync(file, time, time);
+  const created = await api(page, 'POST', '/api/stripwolf/v1/libraries', { name: 'Repair', root: repairRoot, convertToCbz: false });
+  assert.equal(created.status, 200);
+  const library = created.json.id;
+  const listed = async () => (await api(page, 'GET', `/api/stripwolf/v1/ignored?library_id=${library}`)).json?.content ?? [];
+  await waitFor(async () => (await listed()).some((f) => f.reason === 'UNREADABLE'), 'the damaged file on the ignored files list', 30000);
+
+  // the repair keeps size and time: a scan leaves the file as it is
+  fs.writeFileSync(file, good);
+  fs.utimesSync(file, time, time);
+  assert.equal((await api(page, 'POST', `/api/stripwolf/v1/libraries/${library}/scan`)).status, 202);
+  await waitFor(async () => (await api(page, 'GET', '/api/stripwolf/v1/tasks/progress')).json.tasksPending === 0, 'the scan of the repaired file', 30000);
+  assert.equal((await listed())[0]?.reason, 'UNREADABLE', 'a scan does not read a file with the same size and time again');
+
+  // "Check again" reads it again: the row goes, and the book is readable
+  await page.goto(`/admin/ignored?library=${library}`);
+  const row = page.getByTestId('ignored-table').locator('tr[data-path="Repair Me/Repair Me 01.cbz"]');
+  await row.getByText('Unreadable').waitFor();
+  await shot(page, 'ignored-check-again');
+  await row.getByTestId('check-again').click();
+  await row.waitFor({ state: 'detached', timeout: 20000 });
+  await page.getByText('No ignored files').or(page.getByText('Nothing matches these filters.')).first().waitFor();
+  const books = (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${library}&unpaged=true`)).json.content;
+  assert.equal(books.length, 1);
+  assert.equal(books[0].media.status, 'READY', JSON.stringify(books[0].media));
+});
+
 step('sign-out', async (state) => {
   const page = state.page;
   await page.goto('/');

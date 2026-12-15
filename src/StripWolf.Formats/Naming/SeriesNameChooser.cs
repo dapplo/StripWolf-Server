@@ -1,18 +1,21 @@
 
+using System.Text.RegularExpressions;
+
 namespace StripWolf.Formats.Naming;
 
 /// <summary>
 /// Picks a series' title when its files carry none: the folder's name made readable, or, when the books' file names spell that
 /// same name (the folder may add words in front, like "Comic  die.schiffbruechigen.von.ythaq"), the nicest of those spellings:
 /// the one with the most accented letters (umlauts), then the most capital letters (a name written in lower case has one at most), then the most frequent.
+/// Collection status tags in the folder name are dropped first (see <see cref="WithoutStatusTags"/>).
 /// </summary>
-public static class SeriesNameChooser
+public static partial class SeriesNameChooser
 {
     /// <summary>The series title for a folder and the series names parsed from its books' file names</summary>
     public static string Choose(string folderName, IEnumerable<string?> bookSeries, NamingRules? rules = null)
     {
         rules ??= NamingRules.FitsMost;
-        var folder = BookNameParser.Separators(UnicodeComposition.Compose(folderName));
+        var folder = BookNameParser.Separators(WithoutStatusTags(UnicodeComposition.Compose(folderName)));
         if (folder.Length == 0)
         {
             return folderName;
@@ -49,4 +52,29 @@ public static class SeriesNameChooser
             .Select(pair => BookNameParser.FixCase(pair.Key))
             .First();
     }
+
+    /// <summary>
+    /// A folder name without the tags collectors put on a series folder to say how much of it they have: <c>(ic)</c> (incomplete),
+    /// <c>(c)</c> (complete) and their spelled-out forms in English, German, French and Dutch, each with the issue range next to it
+    /// inside or outside the brackets (<c>Thorgal (ic) 1-12</c>, <c>Thorgal (ic 1-12, 15)</c>, <c>Thorgal 1-38 [c]</c>), and a bracketed
+    /// issue range alone (<c>Thorgal (1-12)</c>). Other bracket groups stay: a year like <c>(2016)</c> can tell two series apart.
+    /// The name is kept as it is when nothing else would be left.
+    /// </summary>
+    public static string WithoutStatusTags(string folderName)
+    {
+        var stripped = StatusTag().Replace(folderName, " ");
+        return stripped.Any(char.IsLetterOrDigit) ? stripped : folderName;
+    }
+
+    // An issue range: "1-12", "01 - 12", "1-12, 15", "1-3+5-7"; at most three digits a number, so years ("2019-2021") are not ranges
+    private const string Range = @"[0-9]{1,3}(?:\s*-\s*[0-9]{1,3})?(?:\s*[,+&]\s*[0-9]{1,3}(?:\s*-\s*[0-9]{1,3})?)*";
+
+    private const string RangeWithDash = @"[0-9]{1,3}\s*-\s*[0-9]{1,3}(?:\s*[,+&]\s*[0-9]{1,3}(?:\s*-\s*[0-9]{1,3})?)*";
+
+    private const string Status = @"(?:i\.?\s?c|c|complete|complet|compleet|incomplete|incomplet|incompleet|komplett|vollst(?:ä|ae)ndig|unvollst(?:ä|ae)ndig)\.?";
+
+    [GeneratedRegex(
+        @"(?:(?<![\p{L}\p{N}])" + RangeWithDash + @"[\s._]*)?[\(\[]\s*(?:" + Status + @"(?:[\s.,:_]*" + Range + @")?|" + Range + @"[\s.,:_]+" + Status + @"|" + RangeWithDash + @")\s*[\)\]](?:[\s._]*" + RangeWithDash + @"(?![\p{L}\p{N}]))?",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex StatusTag();
 }

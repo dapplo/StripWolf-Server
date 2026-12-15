@@ -1128,6 +1128,10 @@ public static class Text
     public const string IgnoreFile = "Ignore";
     public const string UndoDecision = "Undo";
     public const string UndoDecisionHint = "Forget the decision for this file: the server classifies it again";
+    public const string CheckAgain = "Check again";
+    public const string CheckAgainHint = "Read this file again, e.g. after you repaired or replaced it (a scan only does that when its size or date changed)";
+    public const string Checking = "Checking…";
+    public static string CheckAgainToast(string name) => $"Reading {name} again; the list updates when it is done.";
     public const string Previous = "Previous";
     public const string Next = "Next";
     public static string PageOf(int page, int total) => $"Page {page} of {total}";
