@@ -1459,4 +1459,55 @@ public static class Text
     public const string SyncDeleteRemote = "Remove this server? Copied comics stay, the reports too.";
     public static string SyncDownloading(string name, long bytes, long size) => $"{name}: {Bytes(bytes)} of {Bytes(size)}";
     public static string SyncExclusionCount(int n) => n == 0 ? "everything" : n == 1 ? "all but 1 series" : $"all but {n.ToString(CultureInfo.InvariantCulture)} series";
+
+    // selecting many series or books (bulk actions)
+    public const string Select = "Select";
+    public const string SelectHint = "Select (Shift: everything since the last one)";
+    public static string SelectItem(string title) => "Select " + title;
+    public const string SelectionBar = "Selection";
+    public const string ExitSelection = "Leave selection";
+    public static string SelectedCount(int n) => n == 0 ? "Tap covers to select" : $"{N(n)} selected";
+    public const string SelectAllShown = "Select all";
+    public static string SelectAllCount(long n) => $"Select all {N(n)}";
+    public const string SelectNone = "Select none";
+    public const string SelectLoading = "Selecting…";
+    public const string MoreActions = "More";
+    public static string MarkedSeries(int n, bool read) => $"{SeriesCount(n)} marked as {(read ? "read" : "unread")}.";
+    public static string MarkedBooks(int n, bool read) => $"{BooksCount(n)} marked as {(read ? "read" : "unread")}.";
+    public const string ConfirmUnreadTitle = "Mark as unread?";
+    public static string ConfirmUnreadSeries(int n) => $"The reading progress of every book in {SeriesCount(n)} is removed.";
+    public static string ConfirmUnreadBooks(int n) => $"The reading progress of {BooksCount(n)} is removed.";
+    public static string AddedSeriesTo(int n, string name) => $"{SeriesCount(n)} added to {name}.";
+    public static string AddedBooksTo(int n, string name) => $"{BooksCount(n)} added to {name}.";
+    public static string AllAlreadyIn(string name) => $"Everything selected is already in {name}.";
+    public static string SomeAlreadyIn(int n, int of) => $"{N(n)} of {N(of)} already in it";
+    public const string BulkEditSeriesTitle = "Edit selected series";
+    public const string BulkEditBooksTitle = "Edit selected books";
+    public static string BulkEditFor(string what) => $"Changes apply to {what}. Empty fields change nothing; values not listed stay as they are.";
+    public const string AddTags = "Add tags";
+    public const string RemoveTags = "Remove tags";
+    public const string AddGenres = "Add genres";
+    public const string RemoveGenres = "Remove genres";
+    public const string AddLabels = "Add labels";
+    public const string RemoveLabels = "Remove labels";
+    public const string CommaSeparated = "Separate several with commas";
+    public const string KeepValue = "Keep as is";
+    public const string AddAuthor = "Add author";
+    public const string RemoveAuthor = "Remove author";
+    public const string AuthorName = "Name";
+    public const string AuthorRole = "Role";
+    public const string ShiftNumbers = "Shift numbers by";
+    public const string ShiftNumbersHint = "1 turns 3 into 4, -1 turns it into 2. Numbers like 3a keep their text; only their order moves.";
+    public const string Apply = "Apply";
+    public static string BulkEdited(int changed, int unchanged, string kind) =>
+        changed == 0 ? $"Nothing to change: every selected {kind} has these values already." :
+        unchanged == 0 ? $"{N(changed)} {kind} changed." : $"{N(changed)} {kind} changed, {N(unchanged)} had these values already.";
+    public const string BulkEditNothing = "Fill in at least one change.";
+    public const string BulkShelvesTitle = "Shelves for the selected series";
+    public const string BulkShelvesHint = "Put on adds the shelf's label to every selected series; Take off removes the shelf's labels.";
+    public const string PutOnShelf = "Put on";
+    public const string TakeOffShelves = "Take off";
+    public static string PutOn(int n, string shelf) => $"{SeriesCount(n)} put on {shelf}.";
+    public static string TakenOff(int n, string shelf) => $"{SeriesCount(n)} taken off {shelf}.";
+    public const string NoShelvesYet = "No shelves yet: create one on the Shelves page.";
 }

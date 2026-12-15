@@ -31,6 +31,7 @@
     {
         <button type="button" class="btn ghost" @onclick="ClearFilters">@Text.ClearFilters</button>
     }
+    <button type="button" class="btn select-start" aria-pressed="@(_selection.Active ? "true" : "false")" @onclick="_selection.ToggleMode"><Icon Name="select" /> @Text.Select</button>
 </div>
 
 @if (_showFilters)
@@ -64,11 +65,11 @@
     <div class="btn-row section"><button type="button" class="btn" @onclick="LoadEarlier" disabled="@_busy">@Text.LoadEarlier</button></div>
 }
 
-<div class="grid">
+<div class="grid @(_selection.Active ? "selecting" : "")">
     @for (var i = 0; i < _items.Count; i++)
     {
         var series = _items[i];
-        <div id="@($"item-{_startPage * PageSize + i}")" @key="series.Id"><SeriesCard Series="series" /></div>
+        <div id="@($"item-{_startPage * PageSize + i}")" @key="series.Id"><SeriesCard Series="series" Selection="_selection" /></div>
     }
     @if (_loading || _busy)
     {
@@ -82,6 +83,8 @@
 }
 
 <InfiniteSentinel OnLoadMore="LoadMore" HasMore="@(!_loading && _nextPage is not null)" Busy="_busy" />
+
+<SelectionBar Selection="_selection" Total="_total" AllIds="AllIdsAsync" />
 
 @code {
     private const int PageSize = 60;
@@ -123,8 +126,11 @@
 
     private string PageName => LibraryId is null ? Text.AllLibraries : Session.LibraryName(LibraryId) is { Length: > 0 } name ? name : Text.Libraries;
 
+    private Selection _selection = default!;
+
     protected override void OnInitialized()
     {
+        _selection = NewSelection(() => _items.Select(series => series.Id).ToList());
         // series added, changed or removed in what this page lists: load the pages on screen again, keeping the scroll position
         OnLiveChange(change => !_loading && change.TouchesContent(LibraryId) ? RefreshLoadedAsync() : Task.CompletedTask);
     }
@@ -178,6 +184,8 @@
             return;
         }
         _stateKey = key;
+        // another library, filter or order: what was selected is no longer what the page shows
+        _selection.Exit();
         var token = RestartToken();
         _items.Clear();
         _total = null;
@@ -347,6 +355,21 @@
     private void ClearFilters() => Go(new BrowseQuery { Sort = _query.Sort, Descending = _query.Descending });
 
     private void Jump(char letter) => Go(_query with { Letter = letter.ToString() });
+
+    /// <summary>"Select all" beyond the loaded pages: the ids of every series the page's query finds</summary>
+    private async Task<IReadOnlyList<string>> AllIdsAsync(CancellationToken token)
+    {
+        var ids = new List<string>();
+        for (var page = 0; ; page++)
+        {
+            var result = await Api.SeriesListAsync(_body, page, 500, _query.KomgaSort, token);
+            ids.AddRange(result.Content.Select(series => series.Id));
+            if (result.Last || result.Content.Count == 0)
+            {
+                return ids;
+            }
+        }
+    }
 
     private void ToggleFilters()
     {

@@ -112,6 +112,7 @@ else
     <section class="section" aria-labelledby="books-head">
         <div class="page-head">
             <h2 id="books-head">@Text.Books</h2>
+            <button type="button" class="btn small select-start" aria-pressed="@(_selection.Active ? "true" : "false")" @onclick="_selection.ToggleMode"><Icon Name="select" /> @Text.Select</button>
             <button type="button" class="icon-btn" aria-pressed="@(_listView ? "false" : "true")" aria-label="@Text.GridView" @onclick="() => _listView = false"><Icon Name="grid" /></button>
             <button type="button" class="icon-btn" aria-pressed="@(_listView ? "true" : "false")" aria-label="@Text.ListView" @onclick="() => _listView = true"><Icon Name="list" /></button>
         </div>
@@ -121,11 +122,13 @@ else
         }
         else if (_listView)
         {
-            <ul class="book-list">
+            <ul class="book-list @(_selection.Active ? "selecting" : "")">
                 @foreach (var b in _books.Take(_shown))
                 {
-                    <li @key="b.Id">
-                        <a class="book-row" href="@($"book/{Esc(b.Id)}")">
+                    var book = b;
+                    <li @key="b.Id" class="@(_selection.IsSelected(b.Id) ? "selected" : "")" data-select-id="@b.Id">
+                        <SelectTick Selection="_selection" Id="@b.Id" Title="@b.Metadata.Title" />
+                        <a class="book-row" href="@($"book/{Esc(b.Id)}")" @onclick="e => SelectTick.Click(_selection, book.Id, e)" @onclick:preventDefault="@_selection.Active">
                             <CoverImg Src="@Live.Cover("books", b.Id, b.ThumbnailId)" alt="" width="48" height="72" loading="lazy" decoding="async" />
                             <span class="ellipsis"><strong>@b.Metadata.Number</strong> · @b.Metadata.Title<br /><span class="muted small">@Text.PagesCount(b.Media.PagesCount) · @Text.Date(b.Metadata.ReleaseDate)</span></span>
                             <span class="row-progress">
@@ -145,10 +148,10 @@ else
         }
         else
         {
-            <div class="grid">
+            <div class="grid @(_selection.Active ? "selecting" : "")">
                 @foreach (var b in _books.Take(_shown))
                 {
-                    <BookCard Book="b" @key="b.Id" />
+                    <BookCard Book="b" @key="b.Id" Selection="_selection" />
                 }
             </div>
         }
@@ -157,6 +160,8 @@ else
             <InfiniteSentinel OnLoadMore="ShowMore" HasMore="@(_shown < _books.Count)" />
         }
     </section>
+
+    <SelectionBar Selection="_selection" Books="true" OnDone="ReloadAsync" />
 
     @if (_editing)
     {
@@ -168,7 +173,7 @@ else
     }
     @if (_addToCollection)
     {
-        <AddToCollectionDialog SeriesId="@_series.Id" OnClose="() => _addToCollection = false" OnAdded="LoadCollectionsAsync" />
+        <AddToCollectionDialog SeriesIds="@([_series.Id])" OnClose="() => _addToCollection = false" OnAdded="LoadCollectionsAsync" />
     }
 }
 
@@ -190,8 +195,12 @@ else
 
     private static string Esc(string v) => Uri.EscapeDataString(v);
 
+    private Selection _selection = default!;
+
     protected override void OnInitialized()
     {
+        // every book of the series is loaded, even the ones not rendered yet: "Select all" takes them all
+        _selection = NewSelection(() => _books?.Select(book => book.Id).ToList() ?? []);
         // this series, its books or the user's progress in it changed: load it again in place
         OnLiveChange(change => _series is not null && (change.All || change.Series.Contains(Id)) ? RefreshAsync() : Task.CompletedTask);
     }
@@ -221,6 +230,7 @@ else
             return;
         }
         _loadedId = Id;
+        _selection.Exit();
         _series = null;
         _books = null;
         _shown = 0;

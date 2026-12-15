@@ -18,9 +18,10 @@
         <ul class="member-list">
             @foreach (var c in _collections)
             {
-                var already = c.BookIds.Contains(BookId);
+                var present = BookIds.Count(c.BookIds.Contains);
+                var already = present == BookIds.Count;
                 <li>
-                    <span class="grow">@c.Name <span class="muted small">· @Text.BooksCount(c.BookIds.Count)@(already ? " · " + Text.AlreadyContains : "")</span></span>
+                    <span class="grow">@c.Name <span class="muted small">· @Text.BooksCount(c.BookIds.Count)@(already ? " · " + Text.AlreadyContains : present > 0 ? " · " + Text.SomeAlreadyIn(present, BookIds.Count) : "")</span></span>
                     <button type="button" class="btn small" disabled="@(already || _busy)" @onclick="() => AddAsync(c)"><Icon Name="plus" /> @Text.AddToReadList</button>
                 </li>
             }
@@ -29,13 +30,15 @@
 </Modal>
 
 @code {
-    [Parameter, EditorRequired] public string BookId { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<string> BookIds { get; set; } = [];
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback OnAdded { get; set; }
 
     private IReadOnlyList<ReadListDto>? _collections;
     private string _name = "";
     private bool _busy;
+
+    private string Message(string name) => BookIds.Count == 1 ? Text.Added : Text.AddedBooksTo(BookIds.Count, name);
 
     protected override async Task OnInitializedAsync()
     {
@@ -46,7 +49,7 @@
     private async Task AddAsync(ReadListDto c)
     {
         _busy = true;
-        if (await TryAsync(() => Api.UpdateReadListAsync(c.Id, new ReadListUpdateDto(null, null, [.. c.BookIds, BookId], null)), Text.Added))
+        if (await TryAsync(() => Api.UpdateReadListAsync(c.Id, new ReadListUpdateDto(null, null, [.. c.BookIds, .. BookIds.Where(id => !c.BookIds.Contains(id))], null)), Message(c.Name)))
         {
             await OnAdded.InvokeAsync();
             await OnClose.InvokeAsync();
@@ -61,7 +64,7 @@
             return;
         }
         _busy = true;
-        if (await TryAsync(() => Api.CreateReadListAsync(new ReadListCreationDto { Name = _name.Trim(), Ordered = true, BookIds = [BookId] }), Text.Added))
+        if (await TryAsync(() => Api.CreateReadListAsync(new ReadListCreationDto { Name = _name.Trim(), Ordered = true, BookIds = [.. BookIds] }), Message(_name.Trim())))
         {
             await OnAdded.InvokeAsync();
             await OnClose.InvokeAsync();

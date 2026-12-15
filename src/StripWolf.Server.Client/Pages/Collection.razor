@@ -46,6 +46,7 @@ else
     <div class="page-head">
         <h1 tabindex="-1">@_collection.Name</h1>
         <span class="result-count">@Text.SeriesCount(_series.Count)</span>
+        <button type="button" class="btn select-start" aria-pressed="@(_selection.Active ? "true" : "false")" @onclick="_selection.ToggleMode"><Icon Name="select" /> @Text.Select</button>
         @if (Session.IsAdmin)
         {
             <button type="button" class="btn" @onclick="StartEdit"><Icon Name="edit" /> @Text.Edit</button>
@@ -55,10 +56,10 @@ else
     {
         <div class="empty">@Text.NoResults</div>
     }
-    <div class="grid">
+    <div class="grid @(_selection.Active ? "selecting" : "")">
         @foreach (var s in _series)
         {
-            <SeriesCard Series="s" @key="s.Id" />
+            <SeriesCard Series="s" @key="s.Id" Selection="_selection" />
         }
     </div>
 }
@@ -67,6 +68,8 @@ else
 {
     <ConfirmDialog Message="@(_collection?.Name ?? "")" OnCancel="() => _confirmDelete = false" OnConfirm="DeleteAsync" />
 }
+
+<SelectionBar Selection="_selection" OnDone="LoadAsync" />
 
 @code {
     [Parameter] public string Id { get; set; } = "";
@@ -80,7 +83,22 @@ else
     private string _name = "";
     private bool _ordered;
 
-    protected override Task OnParametersSetAsync() => LoadAsync();
+    private Selection _selection = default!;
+
+    protected override void OnInitialized() => _selection = NewSelection(() => _series?.Select(item => item.Id).ToList() ?? []);
+
+    private string? _selectionFor;
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (_selectionFor != Id)
+        {
+            // another list: its items are not the ones selected
+            _selectionFor = Id;
+            _selection.Exit();
+        }
+        return LoadAsync();
+    }
 
     private async Task LoadAsync()
     {

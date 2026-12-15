@@ -20,58 +20,89 @@ public sealed class MetadataRepository(Database database) : IMetadataRepository
             {
                 return false;
             }
-            var m = series.Metadata;
-            var title = patch.Title?.Trim() ?? m.Title;
-            var titleSort = patch.TitleSort?.Trim() ?? m.TitleSort;
-            var command = session.Command("""
-                UPDATE series_metadata SET
-                    status = $status, status_lock = $statusLock, title = $title, title_key = $titleKey, title_lock = $titleLock,
-                    title_sort = $titleSort, title_sort_key = $titleSortKey, title_sort_lock = $titleSortLock, summary = $summary, summary_lock = $summaryLock,
-                    reading_direction = $direction, reading_direction_lock = $directionLock, publisher = $publisher, publisher_lock = $publisherLock,
-                    age_rating = $age, age_rating_lock = $ageLock, language = $language, language_lock = $languageLock,
-                    genres_lock = $genresLock, tags_lock = $tagsLock, total_book_count = $total, total_book_count_lock = $totalLock,
-                    sharing_labels_lock = $labelsLock, links_lock = $linksLock, alternate_titles_lock = $alternatesLock, last_modified_date = $now
-                WHERE series_id = $s
-                """);
-            command.P("$status", patch.Status is { } status ? EnumNames.Of(status) : m.Status).P("$statusLock", patch.StatusLock ?? m.StatusLock)
-                .P("$title", title).P("$titleKey", TextKey.Fold(title)).P("$titleLock", patch.TitleLock ?? m.TitleLock)
-                .P("$titleSort", titleSort).P("$titleSortKey", TextKey.Fold(titleSort)).P("$titleSortLock", patch.TitleSortLock ?? m.TitleSortLock)
-                .P("$summary", patch.Summary ?? m.Summary).P("$summaryLock", patch.SummaryLock ?? m.SummaryLock)
-                .P("$direction", patch.ReadingDirection.IsSet
-                    ? (patch.ReadingDirection.Value is { } direction ? EnumNames.Of(direction) : null)
-                    : (m.ReadingDirection.Length == 0 ? null : m.ReadingDirection))
-                .P("$directionLock", patch.ReadingDirectionLock ?? m.ReadingDirectionLock)
-                .P("$publisher", patch.Publisher ?? m.Publisher).P("$publisherLock", patch.PublisherLock ?? m.PublisherLock)
-                .P("$age", patch.AgeRating.Or(m.AgeRating)).P("$ageLock", patch.AgeRatingLock ?? m.AgeRatingLock)
-                .P("$language", patch.Language ?? m.Language).P("$languageLock", patch.LanguageLock ?? m.LanguageLock)
-                .P("$genresLock", patch.GenresLock ?? m.GenresLock).P("$tagsLock", patch.TagsLock ?? m.TagsLock)
-                .P("$total", patch.TotalBookCount.Or(m.TotalBookCount)).P("$totalLock", patch.TotalBookCountLock ?? m.TotalBookCountLock)
-                .P("$labelsLock", patch.SharingLabelsLock ?? m.SharingLabelsLock).P("$linksLock", patch.LinksLock ?? m.LinksLock)
-                .P("$alternatesLock", patch.AlternateTitlesLock ?? m.AlternateTitlesLock)
-                .P("$now", session.Now()).P("$s", seriesId);
-            command.ExecuteNonQuery();
-            if (patch.Genres.IsSet) MetadataWrites.ReplaceSeriesSet(session, seriesId, MetadataWrites.SeriesSet.Genres, patch.Genres.Value ?? []);
-            if (patch.Tags.IsSet) MetadataWrites.ReplaceSeriesSet(session, seriesId, MetadataWrites.SeriesSet.Tags, patch.Tags.Value ?? []);
-            if (patch.SharingLabels.IsSet) MetadataWrites.ReplaceSeriesSet(session, seriesId, MetadataWrites.SeriesSet.SharingLabels, patch.SharingLabels.Value ?? []);
-            if (patch.Links.IsSet)
-            {
-                MetadataWrites.ReplaceSeriesLinks(session, seriesId, (patch.Links.Value ?? []).Select(l => new WebLink(l.Label!, l.Url!)));
-            }
-            if (patch.AlternateTitles.IsSet)
-            {
-                MetadataWrites.ReplaceAlternateTitles(session, seriesId, (patch.AlternateTitles.Value ?? []).Select(t => new AlternateTitle(t.Label!, t.Title!)));
-            }
-            var touch = session.Command("UPDATE series SET last_modified_date = $now WHERE id = $s");
-            touch.P("$now", session.Now()).P("$s", seriesId);
-            touch.ExecuteNonQuery();
-            Writes.IndexSeries(session, seriesId);
-            Writes.Log(session, ChangeKind.Series, seriesId);
-            if (title != m.Title)
-            {
-                Writes.LogBooksOfSeries(session, seriesId);
-            }
+            ApplySeries(session, series, patch);
             return true;
         }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Applies a patch computed from each series' current metadata (<paramref name="patchOf"/>, null: leave it as it is) to many
+    /// series in one transaction. Series that are not accessible are counted as not found.
+    /// </summary>
+    public Task<BulkEditResult> PatchSeriesManyAsync(IReadOnlyList<string> seriesIds, Func<SeriesMetadata, SeriesMetadataUpdate?> patchOf, LibraryAccess access,
+        CancellationToken cancellationToken = default)
+    {
+        var ids = seriesIds.Distinct(StringComparer.Ordinal).ToList();
+        return database.WriteAsync(session =>
+        {
+            var found = SeriesRepository.GetMany(session, ids, "", access);
+            var changed = 0;
+            foreach (var series in found)
+            {
+                if (patchOf(series.Metadata) is { } patch)
+                {
+                    Validate(patch);
+                    ApplySeries(session, series, patch);
+                    changed++;
+                }
+            }
+            return new BulkEditResult(changed, found.Count - changed, ids.Count - found.Count);
+        }, cancellationToken);
+    }
+
+    private static void ApplySeries(DbSession session, Series series, SeriesMetadataUpdate patch)
+    {
+        var seriesId = series.Id;
+        var m = series.Metadata;
+        var title = patch.Title?.Trim() ?? m.Title;
+        var titleSort = patch.TitleSort?.Trim() ?? m.TitleSort;
+        var command = session.Command("""
+            UPDATE series_metadata SET
+                status = $status, status_lock = $statusLock, title = $title, title_key = $titleKey, title_lock = $titleLock,
+                title_sort = $titleSort, title_sort_key = $titleSortKey, title_sort_lock = $titleSortLock, summary = $summary, summary_lock = $summaryLock,
+                reading_direction = $direction, reading_direction_lock = $directionLock, publisher = $publisher, publisher_lock = $publisherLock,
+                age_rating = $age, age_rating_lock = $ageLock, language = $language, language_lock = $languageLock,
+                genres_lock = $genresLock, tags_lock = $tagsLock, total_book_count = $total, total_book_count_lock = $totalLock,
+                sharing_labels_lock = $labelsLock, links_lock = $linksLock, alternate_titles_lock = $alternatesLock, last_modified_date = $now
+            WHERE series_id = $s
+            """);
+        command.P("$status", patch.Status is { } status ? EnumNames.Of(status) : m.Status).P("$statusLock", patch.StatusLock ?? m.StatusLock)
+            .P("$title", title).P("$titleKey", TextKey.Fold(title)).P("$titleLock", patch.TitleLock ?? m.TitleLock)
+            .P("$titleSort", titleSort).P("$titleSortKey", TextKey.Fold(titleSort)).P("$titleSortLock", patch.TitleSortLock ?? m.TitleSortLock)
+            .P("$summary", patch.Summary ?? m.Summary).P("$summaryLock", patch.SummaryLock ?? m.SummaryLock)
+            .P("$direction", patch.ReadingDirection.IsSet
+                ? (patch.ReadingDirection.Value is { } direction ? EnumNames.Of(direction) : null)
+                : (m.ReadingDirection.Length == 0 ? null : m.ReadingDirection))
+            .P("$directionLock", patch.ReadingDirectionLock ?? m.ReadingDirectionLock)
+            .P("$publisher", patch.Publisher ?? m.Publisher).P("$publisherLock", patch.PublisherLock ?? m.PublisherLock)
+            .P("$age", patch.AgeRating.Or(m.AgeRating)).P("$ageLock", patch.AgeRatingLock ?? m.AgeRatingLock)
+            .P("$language", patch.Language ?? m.Language).P("$languageLock", patch.LanguageLock ?? m.LanguageLock)
+            .P("$genresLock", patch.GenresLock ?? m.GenresLock).P("$tagsLock", patch.TagsLock ?? m.TagsLock)
+            .P("$total", patch.TotalBookCount.Or(m.TotalBookCount)).P("$totalLock", patch.TotalBookCountLock ?? m.TotalBookCountLock)
+            .P("$labelsLock", patch.SharingLabelsLock ?? m.SharingLabelsLock).P("$linksLock", patch.LinksLock ?? m.LinksLock)
+            .P("$alternatesLock", patch.AlternateTitlesLock ?? m.AlternateTitlesLock)
+            .P("$now", session.Now()).P("$s", seriesId);
+        command.ExecuteNonQuery();
+        if (patch.Genres.IsSet) MetadataWrites.ReplaceSeriesSet(session, seriesId, MetadataWrites.SeriesSet.Genres, patch.Genres.Value ?? []);
+        if (patch.Tags.IsSet) MetadataWrites.ReplaceSeriesSet(session, seriesId, MetadataWrites.SeriesSet.Tags, patch.Tags.Value ?? []);
+        if (patch.SharingLabels.IsSet) MetadataWrites.ReplaceSeriesSet(session, seriesId, MetadataWrites.SeriesSet.SharingLabels, patch.SharingLabels.Value ?? []);
+        if (patch.Links.IsSet)
+        {
+            MetadataWrites.ReplaceSeriesLinks(session, seriesId, (patch.Links.Value ?? []).Select(l => new WebLink(l.Label!, l.Url!)));
+        }
+        if (patch.AlternateTitles.IsSet)
+        {
+            MetadataWrites.ReplaceAlternateTitles(session, seriesId, (patch.AlternateTitles.Value ?? []).Select(t => new AlternateTitle(t.Label!, t.Title!)));
+        }
+        var touch = session.Command("UPDATE series SET last_modified_date = $now WHERE id = $s");
+        touch.P("$now", session.Now()).P("$s", seriesId);
+        touch.ExecuteNonQuery();
+        Writes.IndexSeries(session, seriesId);
+        Writes.Log(session, ChangeKind.Series, seriesId);
+        if (title != m.Title)
+        {
+            Writes.LogBooksOfSeries(session, seriesId);
+        }
     }
 
     /// <summary>
@@ -87,55 +118,93 @@ public sealed class MetadataRepository(Database database) : IMetadataRepository
             {
                 return false;
             }
-            var m = book.Metadata;
-            var title = patch.Title?.Trim() ?? m.Title;
-            var command = session.Command("""
-                UPDATE book_metadata SET
-                    title = $title, title_key = $titleKey, title_lock = $titleLock, summary = $summary, summary_lock = $summaryLock,
-                    number = $number, number_lock = $numberLock, number_sort = $numberSort, number_sort_lock = $numberSortLock,
-                    number_source = CASE WHEN $numberPatched THEN 1 ELSE number_source END,
-                    release_date = $release, release_date_lock = $releaseLock, authors_lock = $authorsLock, tags_lock = $tagsLock,
-                    isbn = $isbn, isbn_lock = $isbnLock, isbn_source = $isbnSource, links_lock = $linksLock, last_modified_date = $now
-                WHERE book_id = $b
-                """);
-            var isbn = patch.Isbn.IsSet ? new string((patch.Isbn.Value ?? "").Where(char.IsAsciiDigit).ToArray()) : m.Isbn;
-            // an edited ISBN is the user's; one that stays (the lock toggled, the same value sent again) keeps its source
-            var isbnSource = isbn.Length == 0 ? "" : isbn == m.Isbn && m.IsbnSource is { } kept ? kept : IsbnSources.User;
-            command.P("$title", title).P("$titleKey", TextKey.Fold(title)).P("$titleLock", patch.TitleLock ?? m.TitleLock)
-                .P("$summary", patch.Summary.IsSet ? patch.Summary.Value ?? "" : m.Summary).P("$summaryLock", patch.SummaryLock ?? m.SummaryLock)
-                .P("$number", patch.Number?.Trim() ?? m.Number).P("$numberLock", patch.NumberLock ?? m.NumberLock)
-                .P("$numberSort", patch.NumberSort ?? m.NumberSort).P("$numberSortLock", patch.NumberSortLock ?? m.NumberSortLock)
-                .P("$numberPatched", patch.Number is not null || patch.NumberSort is not null)
-                .P("$release", patch.ReleaseDate.Or(m.ReleaseDate)).P("$releaseLock", patch.ReleaseDateLock ?? m.ReleaseDateLock)
-                .P("$authorsLock", patch.AuthorsLock ?? m.AuthorsLock).P("$tagsLock", patch.TagsLock ?? m.TagsLock)
-                .P("$isbn", isbn).P("$isbnSource", isbnSource)
-                .P("$isbnLock", patch.IsbnLock ?? m.IsbnLock).P("$linksLock", patch.LinksLock ?? m.LinksLock)
-                .P("$now", session.Now()).P("$b", bookId);
-            command.ExecuteNonQuery();
-            if (patch.Authors.IsSet)
-            {
-                MetadataWrites.ReplaceBookAuthors(session, bookId, (patch.Authors.Value ?? []).Select(a => new Author(a.Name ?? "", a.Role ?? "")));
-            }
-            if (patch.Tags.IsSet) MetadataWrites.ReplaceBookTags(session, bookId, patch.Tags.Value ?? []);
-            if (patch.Links.IsSet)
-            {
-                MetadataWrites.ReplaceBookLinks(session, bookId, (patch.Links.Value ?? []).Select(l => new WebLink(l.Label!, l.Url!)));
-            }
-            // an edited field is the user's, even when it equals what a PDF filled
-            var edited = new List<PdfMetadataSql.Field>();
-            if (patch.Title is not null) edited.Add(PdfMetadataSql.Field.Title);
-            if (patch.Summary.IsSet) edited.Add(PdfMetadataSql.Field.Summary);
-            if (patch.Authors.IsSet) edited.Add(PdfMetadataSql.Field.Authors);
-            if (patch.Tags.IsSet) edited.Add(PdfMetadataSql.Field.Tags);
-            PdfMetadataSql.Forget(session, bookId, edited);
-            var touch = session.Command("UPDATE book SET last_modified_date = $now WHERE id = $b");
-            touch.P("$now", session.Now()).P("$b", bookId);
-            touch.ExecuteNonQuery();
-            Writes.IndexBook(session, bookId);
-            Writes.Log(session, ChangeKind.Book, bookId);
+            ApplyBook(session, book, patch);
             MetadataWrites.RefreshSeriesAggregates(session, book.SeriesId);
             return true;
         }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Applies a patch computed from each book's current metadata (<paramref name="patchOf"/>, null: leave it as it is) to many
+    /// books in one transaction; the aggregates of every touched series are refreshed once. Books that are not accessible are
+    /// counted as not found.
+    /// </summary>
+    public Task<BulkEditResult> PatchBooksManyAsync(IReadOnlyList<string> bookIds, Func<BookMetadata, BookMetadataUpdate?> patchOf, LibraryAccess access,
+        CancellationToken cancellationToken = default)
+    {
+        var ids = bookIds.Distinct(StringComparer.Ordinal).ToList();
+        return database.WriteAsync(session =>
+        {
+            var found = BookRepository.GetMany(session, ids, "", access);
+            var changed = 0;
+            var series = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var book in found)
+            {
+                if (patchOf(book.Metadata) is { } patch)
+                {
+                    Validate(patch);
+                    ApplyBook(session, book, patch);
+                    series.Add(book.SeriesId);
+                    changed++;
+                }
+            }
+            foreach (var seriesId in series)
+            {
+                MetadataWrites.RefreshSeriesAggregates(session, seriesId);
+            }
+            return new BulkEditResult(changed, found.Count - changed, ids.Count - found.Count);
+        }, cancellationToken);
+    }
+
+    private static void ApplyBook(DbSession session, Book book, BookMetadataUpdate patch)
+    {
+        var bookId = book.Id;
+        var m = book.Metadata;
+        var title = patch.Title?.Trim() ?? m.Title;
+        var command = session.Command("""
+            UPDATE book_metadata SET
+                title = $title, title_key = $titleKey, title_lock = $titleLock, summary = $summary, summary_lock = $summaryLock,
+                number = $number, number_lock = $numberLock, number_sort = $numberSort, number_sort_lock = $numberSortLock,
+                number_source = CASE WHEN $numberPatched THEN 1 ELSE number_source END,
+                release_date = $release, release_date_lock = $releaseLock, authors_lock = $authorsLock, tags_lock = $tagsLock,
+                isbn = $isbn, isbn_lock = $isbnLock, isbn_source = $isbnSource, links_lock = $linksLock, last_modified_date = $now
+            WHERE book_id = $b
+            """);
+        var isbn = patch.Isbn.IsSet ? new string((patch.Isbn.Value ?? "").Where(char.IsAsciiDigit).ToArray()) : m.Isbn;
+        // an edited ISBN is the user's; one that stays (the lock toggled, the same value sent again) keeps its source
+        var isbnSource = isbn.Length == 0 ? "" : isbn == m.Isbn && m.IsbnSource is { } kept ? kept : IsbnSources.User;
+        command.P("$title", title).P("$titleKey", TextKey.Fold(title)).P("$titleLock", patch.TitleLock ?? m.TitleLock)
+            .P("$summary", patch.Summary.IsSet ? patch.Summary.Value ?? "" : m.Summary).P("$summaryLock", patch.SummaryLock ?? m.SummaryLock)
+            .P("$number", patch.Number?.Trim() ?? m.Number).P("$numberLock", patch.NumberLock ?? m.NumberLock)
+            .P("$numberSort", patch.NumberSort ?? m.NumberSort).P("$numberSortLock", patch.NumberSortLock ?? m.NumberSortLock)
+            .P("$numberPatched", patch.Number is not null || patch.NumberSort is not null)
+            .P("$release", patch.ReleaseDate.Or(m.ReleaseDate)).P("$releaseLock", patch.ReleaseDateLock ?? m.ReleaseDateLock)
+            .P("$authorsLock", patch.AuthorsLock ?? m.AuthorsLock).P("$tagsLock", patch.TagsLock ?? m.TagsLock)
+            .P("$isbn", isbn).P("$isbnSource", isbnSource)
+            .P("$isbnLock", patch.IsbnLock ?? m.IsbnLock).P("$linksLock", patch.LinksLock ?? m.LinksLock)
+            .P("$now", session.Now()).P("$b", bookId);
+        command.ExecuteNonQuery();
+        if (patch.Authors.IsSet)
+        {
+            MetadataWrites.ReplaceBookAuthors(session, bookId, (patch.Authors.Value ?? []).Select(a => new Author(a.Name ?? "", a.Role ?? "")));
+        }
+        if (patch.Tags.IsSet) MetadataWrites.ReplaceBookTags(session, bookId, patch.Tags.Value ?? []);
+        if (patch.Links.IsSet)
+        {
+            MetadataWrites.ReplaceBookLinks(session, bookId, (patch.Links.Value ?? []).Select(l => new WebLink(l.Label!, l.Url!)));
+        }
+        // an edited field is the user's, even when it equals what a PDF filled
+        var edited = new List<PdfMetadataSql.Field>();
+        if (patch.Title is not null) edited.Add(PdfMetadataSql.Field.Title);
+        if (patch.Summary.IsSet) edited.Add(PdfMetadataSql.Field.Summary);
+        if (patch.Authors.IsSet) edited.Add(PdfMetadataSql.Field.Authors);
+        if (patch.Tags.IsSet) edited.Add(PdfMetadataSql.Field.Tags);
+        PdfMetadataSql.Forget(session, bookId, edited);
+        var touch = session.Command("UPDATE book SET last_modified_date = $now WHERE id = $b");
+        touch.P("$now", session.Now()).P("$b", bookId);
+        touch.ExecuteNonQuery();
+        Writes.IndexBook(session, bookId);
+        Writes.Log(session, ChangeKind.Book, bookId);
     }
 
     private static void Validate(SeriesMetadataUpdate patch)

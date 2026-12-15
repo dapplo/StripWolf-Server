@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using StripWolf.Server.Client.Logic;
 using StripWolf.Server.Client.Services;
 
 namespace StripWolf.Server.Client.Components;
@@ -47,6 +48,20 @@ public abstract class AppComponent : ComponentBase, IDisposable
     }
 
     private bool _disposed;
+    private Selection? _selection;
+
+    /// <summary>
+    /// The page's selection for bulk actions (<see cref="SelectionBar"/>); the page renders again on every change.
+    /// <paramref name="order"/> gives the ids of the items shown, in order (for shift-click ranges and "Select all").
+    /// </summary>
+    protected Selection NewSelection(Func<IReadOnlyList<string>> order)
+    {
+        _selection = new Selection { Order = order };
+        _selection.Changed += SelectionChanged;
+        return _selection;
+    }
+
+    private void SelectionChanged() => _ = InvokeAsync(StateHasChanged);
 
     /// <summary>Cancelled when the component goes away or <see cref="RestartToken"/> is called</summary>
     protected CancellationToken Token => _disposed ? new CancellationToken(true) : _cts.Token;
@@ -89,6 +104,10 @@ public abstract class AppComponent : ComponentBase, IDisposable
     {
         _disposed = true;
         _cts.Cancel();
+        if (_selection is not null)
+        {
+            _selection.Changed -= SelectionChanged;
+        }
         if (_liveHandler is not null)
         {
             Live.Changed -= _liveHandler;

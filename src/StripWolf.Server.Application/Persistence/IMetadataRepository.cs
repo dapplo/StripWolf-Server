@@ -14,4 +14,15 @@ public interface IMetadataRepository
     /// A patched number/numberSort is kept on later renumbering. Returns false when the book is not accessible.
     /// </summary>
     Task<bool> PatchBookAsync(string bookId, BookMetadataUpdate patch, LibraryAccess access, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Bulk edit: applies the patch <paramref name="patchOf"/> computes from each series' current metadata (null: leave that series
+    /// as it is) in one transaction. Series that are not accessible count as not found.
+    /// </summary>
+    Task<BulkEditResult> PatchSeriesManyAsync(IReadOnlyList<string> seriesIds, Func<SeriesMetadata, SeriesMetadataUpdate?> patchOf, LibraryAccess access,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Bulk edit of books, as <see cref="PatchSeriesManyAsync"/>; the aggregates of each touched series are refreshed once</summary>
+    Task<BulkEditResult> PatchBooksManyAsync(IReadOnlyList<string> bookIds, Func<BookMetadata, BookMetadataUpdate?> patchOf, LibraryAccess access,
+        CancellationToken cancellationToken = default);
 }

@@ -239,6 +239,26 @@ public sealed class ApiClient(HttpClient http)
 
     public Task MarkSeriesAsync(string id, bool read) => SendAsync(read ? HttpMethod.Post : HttpMethod.Delete, $"api/stripwolf/v1/series/{Esc(id)}/read-progress");
 
+    /// <summary>Marks many series read or unread (at most 1000 ids per call)</summary>
+    public Task MarkSeriesManyAsync(IReadOnlyList<string> ids, bool read) =>
+        SendAsync(HttpMethod.Put, "api/stripwolf/v1/series/read-progress", new StripWolf.Server.Contracts.StripWolf.SeriesReadProgressBulkDto(ids, read),
+            StripWolfJsonContext.Default.SeriesReadProgressBulkDto);
+
+    /// <summary>Marks many books read or unread through the progress batch (at most 1000 ids per call)</summary>
+    public Task MarkBooksManyAsync(IReadOnlyList<string> ids, bool read)
+    {
+        var now = DateTime.UtcNow;
+        var items = ids.Select(id => new StripWolf.Server.Contracts.StripWolf.ReadProgressBatchItemDto(id, null, read ? true : null, now, Deleted: !read)).ToList();
+        return SendAsync(HttpMethod.Put, "api/stripwolf/v1/read-progress", new StripWolf.Server.Contracts.StripWolf.ReadProgressBatchRequestDto(items),
+            StripWolfJsonContext.Default.ReadProgressBatchRequestDto, StripWolfJsonContext.Default.ReadProgressBatchResponseDto);
+    }
+
+    public Task<StripWolf.Server.Contracts.StripWolf.BulkEditResultDto> BulkEditSeriesAsync(StripWolf.Server.Contracts.StripWolf.SeriesBulkEditDto body) =>
+        SendAsync(HttpMethod.Post, "api/stripwolf/v1/series/metadata/bulk", body, StripWolfJsonContext.Default.SeriesBulkEditDto, StripWolfJsonContext.Default.BulkEditResultDto);
+
+    public Task<StripWolf.Server.Contracts.StripWolf.BulkEditResultDto> BulkEditBooksAsync(StripWolf.Server.Contracts.StripWolf.BookBulkEditDto body) =>
+        SendAsync(HttpMethod.Post, "api/stripwolf/v1/books/metadata/bulk", body, StripWolfJsonContext.Default.BookBulkEditDto, StripWolfJsonContext.Default.BulkEditResultDto);
+
     public Task PatchSeriesMetadataAsync(string id, SeriesMetadataUpdateDto body) => SendAsync(HttpMethod.Patch, $"api/stripwolf/v1/series/{Esc(id)}/metadata", body, Json.SeriesMetadataUpdateDto);
 
     // ---------- books ----------

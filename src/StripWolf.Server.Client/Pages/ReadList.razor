@@ -47,6 +47,7 @@ else
     <div class="page-head">
         <h1 tabindex="-1">@_list.Name</h1>
         <span class="result-count">@Text.BooksCount(_books.Count)</span>
+        <button type="button" class="btn select-start" aria-pressed="@(_selection.Active ? "true" : "false")" @onclick="_selection.ToggleMode"><Icon Name="select" /> @Text.Select</button>
         @if (Session.CanReadPages && FirstToRead is { } first)
         {
             <a class="btn primary" href="@($"book/{Uri.EscapeDataString(first.Id)}/read?readlist={Uri.EscapeDataString(Id)}")"><Icon Name="play" /> @(first.ReadProgress is null && first == _books[0] ? Text.StartReading : Text.Continue)</a>
@@ -64,10 +65,10 @@ else
     {
         <div class="empty">@Text.NoResults</div>
     }
-    <div class="grid">
+    <div class="grid @(_selection.Active ? "selecting" : "")">
         @foreach (var b in _books)
         {
-            <BookCard Book="b" ShowSeries="true" ReadListId="@Id" @key="b.Id" />
+            <BookCard Book="b" ShowSeries="true" ReadListId="@Id" @key="b.Id" Selection="_selection" />
         }
     </div>
 }
@@ -76,6 +77,8 @@ else
 {
     <ConfirmDialog Message="@(_list?.Name ?? "")" OnCancel="() => _confirmDelete = false" OnConfirm="DeleteAsync" />
 }
+
+<SelectionBar Selection="_selection" Books="true" OnDone="LoadAsync" />
 
 @code {
     [Parameter] public string Id { get; set; } = "";
@@ -92,7 +95,22 @@ else
 
     private BookDto? FirstToRead => _books?.FirstOrDefault(b => b.ReadProgress is not { Completed: true });
 
-    protected override Task OnParametersSetAsync() => LoadAsync();
+    private Selection _selection = default!;
+
+    protected override void OnInitialized() => _selection = NewSelection(() => _books?.Select(item => item.Id).ToList() ?? []);
+
+    private string? _selectionFor;
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (_selectionFor != Id)
+        {
+            // another list: its items are not the ones selected
+            _selectionFor = Id;
+            _selection.Exit();
+        }
+        return LoadAsync();
+    }
 
     private async Task LoadAsync()
     {

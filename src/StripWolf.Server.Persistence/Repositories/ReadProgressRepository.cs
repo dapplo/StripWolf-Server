@@ -34,21 +34,56 @@ public sealed class ReadProgressRepository(Database database) : IReadProgressRep
             {
                 return false;
             }
-            var now = session.Now();
-            var command = session.Command("""
-                INSERT INTO read_progress (user_id, book_id, page, completed, read_date, device_id, device_name, created_date, last_modified_date)
-                SELECT $u, b.id, MAX(md.page_count, 1), 1, $now, '', '', $now, $now
-                FROM book b JOIN media md ON md.book_id = b.id
-                WHERE b.series_id = $s AND b.deleted_date IS NULL AND b.ignored_reason IS NULL
-                  AND NOT EXISTS (SELECT 1 FROM read_progress x WHERE x.user_id = $u AND x.book_id = b.id AND x.completed = 1)
-                ON CONFLICT (user_id, book_id) DO UPDATE SET page = excluded.page, completed = 1, read_date = excluded.read_date, last_modified_date = excluded.last_modified_date
-                RETURNING book_id
-                """);
-            command.P("$u", userId).P("$s", seriesId).P("$now", now);
-            var changed = ReadIds(command);
-            Finish(session, userId, seriesId, changed);
+            MarkRead(session, userId, seriesId);
             return true;
         }, cancellationToken);
+    }
+
+    /// <summary>
+    /// <c>PUT /api/stripwolf/v1/series/read-progress</c>: marks many series read or unread in one transaction; returns how many of
+    /// them were accessible (the others are skipped)
+    /// </summary>
+    public Task<int> MarkSeriesManyAsync(string userId, IReadOnlyList<string> seriesIds, bool completed, LibraryAccess access, CancellationToken cancellationToken = default)
+    {
+        var ids = seriesIds.Distinct(StringComparer.Ordinal).ToList();
+        return database.WriteAsync(session =>
+        {
+            var found = 0;
+            foreach (var seriesId in ids)
+            {
+                if (!SeriesAccessible(session, seriesId, access))
+                {
+                    continue;
+                }
+                found++;
+                if (completed)
+                {
+                    MarkRead(session, userId, seriesId);
+                }
+                else
+                {
+                    MarkUnread(session, userId, seriesId);
+                }
+            }
+            return found;
+        }, cancellationToken);
+    }
+
+    private static void MarkRead(DbSession session, string userId, string seriesId)
+    {
+        var now = session.Now();
+        var command = session.Command("""
+            INSERT INTO read_progress (user_id, book_id, page, completed, read_date, device_id, device_name, created_date, last_modified_date)
+            SELECT $u, b.id, MAX(md.page_count, 1), 1, $now, '', '', $now, $now
+            FROM book b JOIN media md ON md.book_id = b.id
+            WHERE b.series_id = $s AND b.deleted_date IS NULL AND b.ignored_reason IS NULL
+              AND NOT EXISTS (SELECT 1 FROM read_progress x WHERE x.user_id = $u AND x.book_id = b.id AND x.completed = 1)
+            ON CONFLICT (user_id, book_id) DO UPDATE SET page = excluded.page, completed = 1, read_date = excluded.read_date, last_modified_date = excluded.last_modified_date
+            RETURNING book_id
+            """);
+        command.P("$u", userId).P("$s", seriesId).P("$now", now);
+        var changed = ReadIds(command);
+        Finish(session, userId, seriesId, changed);
     }
 
     /// <summary><c>DELETE /api/v1/series/{id}/read-progress</c>: every book of the series becomes unread. false when not accessible.</summary>
@@ -60,20 +95,25 @@ public sealed class ReadProgressRepository(Database database) : IReadProgressRep
             {
                 return false;
             }
-            var command = session.Command("DELETE FROM read_progress WHERE user_id = $u AND book_id IN (SELECT id FROM book WHERE series_id = $s) RETURNING book_id");
-            command.P("$u", userId).P("$s", seriesId);
-            var changed = ReadIds(command);
-            foreach (var bookId in changed)
-            {
-                Writes.Log(session, ChangeKind.ReadProgress, bookId, userId, deleted: true);
-            }
-            Writes.AggregateSeriesProgress(session, seriesId, userId);
-            if (changed.Count > 0)
-            {
-                Writes.Log(session, ChangeKind.Series, seriesId, userId);
-            }
+            MarkUnread(session, userId, seriesId);
             return true;
         }, cancellationToken);
+    }
+
+    private static void MarkUnread(DbSession session, string userId, string seriesId)
+    {
+        var command = session.Command("DELETE FROM read_progress WHERE user_id = $u AND book_id IN (SELECT id FROM book WHERE series_id = $s) RETURNING book_id");
+        command.P("$u", userId).P("$s", seriesId);
+        var changed = ReadIds(command);
+        foreach (var bookId in changed)
+        {
+            Writes.Log(session, ChangeKind.ReadProgress, bookId, userId, deleted: true);
+        }
+        Writes.AggregateSeriesProgress(session, seriesId, userId);
+        if (changed.Count > 0)
+        {
+            Writes.Log(session, ChangeKind.Series, seriesId, userId);
+        }
     }
 
     /// <summary>
