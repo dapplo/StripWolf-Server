@@ -68,6 +68,24 @@
                                     title="@Text.PageOf(number, _pages.Count) · @Text.PanelCount(p.Panels.Count)" @onclick="() => GoAsync(number)">@number</button></li>
                     }
                 </ol>
+                @if (_fileState is not null)
+                {
+                    <div class="pe-file" data-testid="pe-file">
+                        @if (_fileState is PanelFileStates.Writable or PanelFileStates.Converted or PanelFileStates.Convert)
+                        {
+                            <button type="button" class="btn" data-testid="pe-write-file" title="@Text.PanelFileHint" disabled="@_writingFile"
+                                    @onclick="() => _confirmFile = true"><Icon Name="save" /> @Text.PanelFileSave</button>
+                            @if (_fileState != PanelFileStates.Writable)
+                            {
+                                <p class="small muted" data-testid="pe-file-copy">@Text.PanelFileCopyNote</p>
+                            }
+                        }
+                        else
+                        {
+                            <p class="small muted" data-testid="pe-file-state">@FileStateText(_fileState)</p>
+                        }
+                    </div>
+                }
                 <dl class="pe-keys small">
                     <dt>@Text.PanelKeyDraw</dt><dd>@Text.PanelKeyDrawHint</dd>
                     <dt>Enter</dt><dd>@Text.PanelDone</dd>
@@ -81,6 +99,12 @@
         </div>
     }
 </div>
+
+@if (_confirmFile)
+{
+    <ConfirmDialog Title="@Text.PanelFileConfirmTitle" Message="@ConfirmText(_pages.Count(p => p.Reviewed))"
+                   ConfirmLabel="@Text.PanelFileSave" OnCancel="() => _confirmFile = false" OnConfirm="WriteFileAsync" />
+}
 
 @code {
     [Parameter] public string Id { get; set; } = "";
@@ -104,6 +128,10 @@
     private string? _error;
     private string _status = "";
     private string? _loadedId;
+
+    private string? _fileState;
+    private bool _confirmFile;
+    private bool _writingFile;
 
     private readonly SemaphoreSlim _saving = new(1, 1);
     private CancellationTokenSource? _saveDelay;
@@ -135,11 +163,13 @@
             var pages = Api.PagesAsync(Id, token);
             var panels = Api.PanelsAsync(Id, token);
             var series = Api.SeriesAsync(book.SeriesId, token);
+            var file = Api.PanelFileAsync(Id, token);
             _pageInfo = await pages;
             _pages = PanelEditorPage.ForBook(_pageInfo.Count, await panels);
             _rightToLeft = (await series)?.Metadata.ReadingDirection == "RIGHT_TO_LEFT";
             _version = PageImages.Version(book);
             _current = Math.Clamp(QueryPage ?? 1, 1, Math.Max(1, _pages.Count));
+            _fileState = (await file).State;
             _book = book;
             _sendPanels = true;
         });
@@ -357,6 +387,55 @@
         finally
         {
             _saving.Release();
+        }
+    }
+
+    // ---------- saving into the book's file ----------
+
+    private static string FileStateText(string? state) => state switch
+    {
+        PanelFileStates.ReadOnly => Text.PanelFileReadOnly,
+        PanelFileStates.Format => Text.PanelFileFormat,
+        PanelFileStates.Missing => Text.PanelFileMissing,
+        PanelFileStates.Converting => Text.PanelFileConverting,
+        _ => Text.PanelFileNothing,
+    };
+
+    private string ConfirmText(int pages) => _fileState switch
+    {
+        PanelFileStates.Converted => Text.PanelFileConfirmConverted(pages),
+        PanelFileStates.Convert => Text.PanelFileConfirmConvert(pages),
+        _ => Text.PanelFileConfirm(pages),
+    };
+
+    /// <summary>Saves the open page first, then writes the checked pages' panels into the CBZ (the server analyzes it again)</summary>
+    private async Task WriteFileAsync()
+    {
+        _confirmFile = false;
+        if (Current is { } page)
+        {
+            await SaveAsync(page);
+        }
+        if (!_pages.Exists(p => p.Reviewed))
+        {
+            _status = Text.PanelFileNothing;
+            return;
+        }
+        _writingFile = true;
+        _status = Text.PanelSaving;
+        try
+        {
+            var written = await Api.WritePanelFileAsync(Id);
+            _fileState = written.State;
+            _status = written.State == PanelFileStates.Converting ? Text.PanelFileConverting : Text.PanelFileSaved(written.Pages, written.Document ?? "");
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _status = Text.PanelNotSaved(e.Message);
+        }
+        finally
+        {
+            _writingFile = false;
         }
     }
 

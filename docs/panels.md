@@ -1,7 +1,8 @@
 # Panels
 
 Panel-by-panel reading in the browser reader, built on the panels of a comic's own ACBF document. The panel editor in the
-browser lets people draw and correct panels. Saving panels into the file, the panel detection and the training export come later.
+browser lets people draw and correct panels and save them into the comic's CBZ. The panel detection and the training export come
+later.
 
 ## Where panels come from
 
@@ -21,8 +22,8 @@ Table `page_panel`, one row per page with panels (`book_id`, `number`, `source`,
 clamped to the page, frames under 1% of the page width or height are dropped, at most 200 per page. A page whose size is not known
 (a page the analysis could not measure) gets no panels.
 
-**Files are never changed.** The database is the working copy because libraries can be read-only, a repack changes the file hash,
-and ACBF cannot mark panels as unreviewed. Writing the panels into a writable CBZ comes next.
+**The database is the working copy.** Libraries can be read-only, a rewrite changes the file hash, and ACBF cannot mark panels as
+unreviewed. A file changes only when a person saves the panels into it (below).
 
 A new analysis replaces the ACBF panels with the ones the file has now. Panels that are not from the file (`EDITED`, `DETECTED`)
 are taken before the pages are replaced and put back on the page with the same CRC-32 and size, else the same file name; a page
@@ -52,13 +53,41 @@ and the commands of StripWolf's PanelBench label editor:
 | Ctrl+Z | undoes the last change of the page |
 
 Every change is saved shortly after it is made and when another page opens (`PUT books/{id}/panels/{number}`), as source `EDITED`.
-An edit replaces the page's ACBF frames in the database (never in the file) and survives a new analysis. Only checked pages are
+An edit replaces the page's ACBF frames in the database (the file only when the panels are saved into it) and survives a new
+analysis. Only checked pages are
 read panel by panel and count for the search values `REVIEWED` and `COMPLETE`; a checked page without panels (a text page) counts
 as checked. Outlines that came from ACBF are drawn and kept; moving keeps them, resizing turns them into boxes.
 
+## Saving panels into the file
+
+"Save panels into the file" in the editor's side bar writes the panels of the **checked** pages into the book's CBZ, so other apps
+(the StripWolf app, ACBF viewers) can read them. It is offered only for a CBZ where the server may change files: a library marked
+writable, or a book in the library's write folder (`LibraryFiles.Replace`, the same rule as deleting); otherwise the side bar says why
+(read-only library, not a CBZ). A confirmation comes first.
+
+A book in another format (PDF, comic EPUB, CBR, CB7, standalone ACBF) gets the panels in the CBZ its library keeps of it in the write
+folder (`.stripwolf-converted`, library option "convert to CBZ" with a write folder, `docs/architecture.md`); the original file is
+never changed. Downloads serve that CBZ by default, so the app gets the panels. When there is no current CBZ yet, saving starts the
+book's conversion at the front of the queue (state `CONVERTING`) and the conversion writes the panels. Every library conversion
+writes the book's checked panels that are not from its file into the CBZ it stores, so a new conversion (after the original
+changed) keeps them. Without "convert to CBZ" and a write folder such a book keeps its panels on the server only.
+
+- The CBZ's ACBF document (the one the analysis reads: the shallowest `.acbf`) keeps everything (metadata, text layers, jumps,
+  embedded data); only the `frame` elements of the checked pages are replaced, at the place of the old ones. Pages it does not list
+  are added to the end of its `body` in book order, so its page order does not change.
+- A CBZ without one gets a new `book.acbf` that lists every page in book order with placeholder metadata (`AcbfWriter`). Such a
+  document of only panels (`AcbfDocument.IsPanelDocument`) gives no metadata and no page order: the book keeps its title from the
+  file name or its ComicInfo.xml.
+- Pages that are not checked keep what the file has. Panels are written in pixels of the page image (rounded); a box as its four
+  corners, an outline as its points.
+- Every other entry is copied unchanged (name, time, content; stored entries stay stored). The new file is written next to the old
+  one under a hidden temp name, flushed and renamed over it, so a failure leaves the file as it was. Then the book is analyzed again:
+  its page images are the same, so the panels stay with their pages (and stay `EDITED`).
+
 ## API
 
-`GET /api/stripwolf/v1/books/{id}/panels`, `PUT /api/stripwolf/v1/books/{id}/panels/{number}` (`docs/stripwolf-api.md`, "Panels") and the book search condition `panels`
+`GET /api/stripwolf/v1/books/{id}/panels`, `PUT /api/stripwolf/v1/books/{id}/panels/{number}`, `GET` and `POST
+/api/stripwolf/v1/books/{id}/panels/file` (`docs/stripwolf-api.md`, "Panels") and the book search condition `panels`
 (`docs/book-search.md`): `ACBF`, `REVIEWED`, `COMPLETE` (every page has reviewed panels), `DETECTED` (only unreviewed panels),
 `NONE`. The book search has a quick search "With panels" (`panels=REVIEWED`).
 

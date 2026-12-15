@@ -475,7 +475,8 @@ The **reader**:
   mode only. The book search finds such comics ("With panels").
 - **Panel editor** ("Edit panels" on the book page, for admins and users with "Edit panels"): draw the panels of each page,
   put them into reading order and mark the page checked, with the keys of StripWolf's PanelBench label editor. Saved as you go;
-  only checked pages are read panel by panel. See `docs/panels.md`.
+  only checked pages are read panel by panel. "Save panels into the file" writes the checked pages' panels into the CBZ's ACBF
+  document (a new `book.acbf` when it has none) for books in a writable library. See `docs/panels.md`.
 - **Thumbnail strip** under the page slider, with labels for special pages (cover, ad, letters, back cover, …); it can be hidden.
 - **Pan and zoom** in single and double page mode: pinch, double tap (or double click) where to zoom in, Ctrl+wheel or a
   touchpad pinch, and + / − on the keyboard; up to 500 %. A zoomed page moves with a finger, by dragging with the mouse, with the

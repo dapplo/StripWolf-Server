@@ -467,7 +467,7 @@ public static class BookAnalyzer
         {
             acbf = AcbfParser.Parse(stream, options.MaxAcbfBytes);
         }
-        if (acbf is null)
+        if (acbf is null || acbf.IsPanelDocument)
         {
             return null;
         }
@@ -645,9 +645,10 @@ public static class BookAnalyzer
             pages.Sort((x, y) => NaturalPathComparer.Instance.Compare(x.Entry.Name, y.Entry.Name));
 
             // Without ComicInfo.xml, an ACBF document gives the metadata and the page order (ComicInfo's Pages index the natural order,
-            // so with a ComicInfo.xml the order stays natural and ACBF is not used)
+            // so with a ComicInfo.xml the order stays natural and ACBF is not used). A document of only panels (written by the panel
+            // editor or the app, docs/panels.md) lists the pages in natural order and has no metadata: the file name gives it.
             AcbfDocument? usedAcbf = null;
-            if (comicInfo is null && acbf is not null && acbfEntry is not null)
+            if (comicInfo is null && acbf is not null && acbfEntry is not null && !acbf.IsPanelDocument)
             {
                 var ordered = AcbfPages.Order(acbf, acbfEntry.Name, pages.ConvertAll(page => page.Entry.Name));
                 if (ordered is not null)

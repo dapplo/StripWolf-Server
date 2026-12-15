@@ -480,6 +480,114 @@ public class AcbfTests
         Assert.Throws<ArgumentException>(() => AcbfWriter.Write(new MemoryStream(), []));
     }
 
+    [Fact]
+    public void Replacing_frames_keeps_metadata_text_layers_and_jumps()
+    {
+        var source = """
+            <?xml version="1.0"?>
+            <ACBF xmlns="http://www.acbf.info/xml/acbf/1.1">
+              <meta-data><book-info><author><nickname>Alice</nickname></author><book-title>Kept</book-title>
+                <coverpage><image href="a.jpg"/><frame points="1,1 2,2"/></coverpage></book-info></meta-data>
+              <body>
+                <page><title>Start</title><image href="b.jpg"/><text-layer lang="en"><text-area points="0,0 5,5"><p>Hi</p></text-area></text-layer>
+                  <frame points="0,0 10,0 10,10"/><frame points="0,0 3,3"/><jump page="1" points="0,0 1,1"/></page>
+                <page><image href="c.jpg"/><frame points="7,7 8,8"/></page>
+              </body>
+            </ACBF>
+            """;
+        var resolve = AcbfPages.Resolver("book.acbf", ["a.jpg", "b.jpg", "c.jpg", "d.jpg"]);
+        IReadOnlyList<AcbfFrame>?[] frames = [[], [AcbfFrame.Rectangle(0, 0, 50, 60)], null, null];
+
+        var result = AcbfRewriter.ReplaceFrames(new MemoryStream(Encoding.UTF8.GetBytes(source)), href => resolve(href) is { } i ? frames[i] : null,
+            [new AcbfPage("d.jpg", [AcbfFrame.Rectangle(1, 2, 3, 4)])], 1_000_000);
+
+        var text = Encoding.UTF8.GetString(result!);
+        var document = AcbfParser.Parse(result!)!;
+        Assert.Equal("Kept", document.ToComicInfo().Title);
+        Assert.Equal("Start", document.Pages[1].Titles.Single().Text);
+        Assert.Equal(["a.jpg", "b.jpg", "c.jpg", "d.jpg"], document.Pages.Select(page => page.ImageHref));
+        Assert.Equal([0, 1, 1, 1], document.Pages.Select(page => page.FrameCount));
+        Assert.Equal([new AcbfPoint(0, 0), new AcbfPoint(50, 0), new AcbfPoint(50, 60), new AcbfPoint(0, 60)], document.Pages[1].Frames[0].Points);
+        Assert.Equal(new AcbfPoint(7, 7), document.Pages[2].Frames[0].Points[0]);
+        Assert.Contains("<p>Hi</p>", text, StringComparison.Ordinal);
+        // the new frame takes the place of the old ones: after the text layer, before the jump
+        Assert.Matches("</text-layer><frame points=\"0,0 50,0 50,60 0,60\" /><jump", text);
+        Assert.Null(AcbfRewriter.ReplaceFrames(new MemoryStream("<nope/>"u8.ToArray()), _ => null, [], 1_000));
+    }
+
+    [Fact]
+    public void A_document_of_only_panels_gives_no_metadata_and_keeps_the_natural_order()
+    {
+        using var stream = new MemoryStream();
+        AcbfWriter.Write(stream, [new AcbfPage("b.jpg", [], isCover: true), new AcbfPage("a.jpg", [AcbfFrame.Rectangle(0, 0, 10, 10)])]);
+        Assert.True(AcbfParser.Parse(stream.ToArray())!.IsPanelDocument);
+        Assert.False(AcbfParser.Parse(Encoding.UTF8.GetBytes($"<ACBF xmlns=\"http://www.acbf.info/xml/acbf/1.1\">{MetaData}</ACBF>"))!.IsPanelDocument);
+
+        using var temp = new TempFolder();
+        CoreTestFiles.WriteZip(temp.File("a.cbz"), [("a.jpg", CoreTestFiles.Jpeg(20, 20)), ("b.jpg", CoreTestFiles.Jpeg(20, 20)), ("book.acbf", stream.ToArray())]);
+        var analysis = BookAnalyzer.Analyze(temp.File("a.cbz"), cancellationToken: Ct);
+
+        Assert.Equal(["a.jpg", "b.jpg"], analysis.Pages.Select(page => page.FileName));
+        Assert.Null(analysis.ComicInfo);
+        Assert.Null(analysis.Acbf);
+        Assert.NotNull(analysis.PageFrames);
+        Assert.Single(analysis.PageFrames![0]);
+        using var archive = BookArchive.Open(temp.File("a.cbz"));
+        Assert.Null(BookAnalyzer.ReadMetadata(archive));
+    }
+
+    [Fact]
+    public void Panels_are_written_into_a_new_or_the_existing_acbf_of_a_cbz()
+    {
+        using var temp = new TempFolder();
+        var cover = CoreTestFiles.Jpeg(20, 20);
+        CoreTestFiles.WriteZip(temp.File("plain.cbz"), [("p/1.jpg", cover), ("p/2 #.jpg", CoreTestFiles.Jpeg(20, 20)), ("notes.txt", "keep me"u8.ToArray())],
+            System.IO.Compression.CompressionLevel.NoCompression);
+        PanelFilePage[] pages = [new("p/1.jpg", null), new("p/2 #.jpg", [new StripWolf.Server.Domain.Panels.Panel(0, 0, 1, 0.5)])];
+
+        PanelFileResult result;
+        using (var output = File.Create(temp.File("plain-new.cbz")))
+        {
+            result = CbzPanelWriter.Write(temp.File("plain.cbz"), pages, output, cancellationToken: Ct);
+        }
+
+        Assert.Equal(new PanelFileResult("book.acbf", true, 1), result);
+        using (var zip = ZipFile.OpenRead(temp.File("plain-new.cbz")))
+        {
+            Assert.Equal(["p/1.jpg", "p/2 #.jpg", "notes.txt", "book.acbf"], zip.Entries.Select(entry => entry.FullName));
+            Assert.Equal(cover, ReadZip(zip, "p/1.jpg"));
+            Assert.Equal(zip.GetEntry("p/1.jpg")!.Length, zip.GetEntry("p/1.jpg")!.CompressedLength);
+            Assert.Equal("keep me", Encoding.UTF8.GetString(ReadZip(zip, "notes.txt")));
+        }
+        var analysis = BookAnalyzer.Analyze(temp.File("plain-new.cbz"), cancellationToken: Ct);
+        Assert.Equal(["p/1.jpg", "p/2 #.jpg"], analysis.Pages.Select(page => page.FileName));
+        Assert.Empty(analysis.PageFrames![0]);
+        Assert.Single(analysis.PageFrames[1]);
+        Assert.Null(analysis.ComicInfo);
+
+        // the existing document in a folder: frames replaced, its metadata kept, the page it does not list added
+        WriteCbzWithAcbf(temp.File("acbf.cbz"), withComicInfo: false);
+        var before = BookAnalyzer.Analyze(temp.File("acbf.cbz"), cancellationToken: Ct);
+        var replaced = before.Pages.Select(page => new PanelFilePage(page.FileName, [new StripWolf.Server.Domain.Panels.Panel(0.1, 0.1, 0.4, 0.4)])).ToList();
+        using (var output = File.Create(temp.File("acbf-new.cbz")))
+        {
+            result = CbzPanelWriter.Write(temp.File("acbf.cbz"), replaced, output, cancellationToken: Ct);
+        }
+        Assert.Equal(new PanelFileResult("book/wolf.acbf", false, 4), result);
+        var after = BookAnalyzer.Analyze(temp.File("acbf-new.cbz"), cancellationToken: Ct);
+        Assert.Equal(before.Pages.Select(page => page.FileName), after.Pages.Select(page => page.FileName));
+        Assert.Equal("Ordered by ACBF", after.ComicInfo!.Title);
+        Assert.All(after.PageFrames!, frames => Assert.Equal(1, Assert.Single(frames).Points[0].Y));
+    }
+
+    [Fact]
+    public void Writing_panels_refuses_what_is_no_zip()
+    {
+        using var temp = new TempFolder();
+        File.WriteAllText(temp.File("x.cbz"), "not a zip");
+        Assert.Throws<ArchiveException>(() => CbzPanelWriter.Write(temp.File("x.cbz"), [new("a.jpg", [])], new MemoryStream(), cancellationToken: Ct));
+    }
+
     private static byte[] ReadZip(ZipArchive zip, string name)
     {
         using var stream = zip.GetEntry(name)!.Open();

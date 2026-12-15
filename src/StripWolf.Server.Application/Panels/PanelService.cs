@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using StripWolf.Server.Application.Uploads;
 using StripWolf.Server.Domain.Panels;
 
 namespace StripWolf.Server.Application.Panels;
@@ -7,7 +8,8 @@ namespace StripWolf.Server.Application.Panels;
 /// The panels of book pages (docs/panels.md). The analysis stores the frames of a comic's ACBF document as the panels of its pages;
 /// this service reads them for the books analyzed before panels were kept: only the archive's entry list and its <c>.acbf</c> entry
 /// (no page is decompressed), once per book. Runs as a task of the lowest priority (<see cref="ReadPanelsTask"/>) at startup and gives
-/// way to any other work and to readers, like the repeated pages. Files are never changed.
+/// way to any other work and to readers, like the repeated pages. A book file is changed only when a person asks for it
+/// (<see cref="WriteFileAsync"/>, "Save panels into the file").
 /// </summary>
 public sealed class PanelService(
     ILibraryRepository libraries,
@@ -15,6 +17,7 @@ public sealed class PanelService(
     IPanelRepository panels,
     IComicFiles comicFiles,
     ArchiveCache archives,
+    ConversionService conversions,
     TaskQueue queue,
     ServerActivity activity,
     TimeProvider clock,
@@ -52,6 +55,128 @@ public sealed class PanelService(
         }
         return await panels.SaveEditedPanelsAsync(bookId, number, reviewed, pagePanels, cancellationToken);
     }
+
+    /// <summary>
+    /// Whether the panels of a book can be saved into its file (docs/panels.md): a CBZ where the server may change files (the write
+    /// folder, or a writable library), or for another format the CBZ its library stores in the write folder (made first when there is
+    /// none yet). Null when the book is not accessible.
+    /// </summary>
+    public async Task<PanelFileState?> GetFileStateAsync(string bookId, LibraryAccess access, CancellationToken cancellationToken)
+    {
+        if (await books.GetFileInfoAsync(bookId, access, cancellationToken) is not { } info)
+        {
+            return null;
+        }
+        return (await CheckFileAsync(info, cancellationToken)).State;
+    }
+
+    private async Task<(PanelFileState State, Library? Library, string? Path)> CheckFileAsync(BookFileInfo info, CancellationToken cancellationToken)
+    {
+        if (info.MediaStatus != "READY")
+        {
+            return (PanelFileState.Format, null, null);
+        }
+        if (await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken) is not { Unavailable: false } library
+            || LibraryRoots.ResolveBookPath(info.Url, library) is not { } path || !File.Exists(path))
+        {
+            return (PanelFileState.Missing, null, null);
+        }
+        if (PageReader.FormatOf(info) == BookFormat.Cbz)
+        {
+            return LibraryFiles.CanDelete(library, path) ? (PanelFileState.Writable, library, path) : (PanelFileState.ReadOnly, library, path);
+        }
+        if (!await conversions.StoresCbzAsync(info, cancellationToken))
+        {
+            return (PanelFileState.Format, library, null);
+        }
+        if (conversions.IsConverting(info.Id))
+        {
+            return (PanelFileState.Converting, library, null);
+        }
+        return await conversions.CurrentStoredCbzAsync(info, cancellationToken) is { } stored && LibraryFiles.CanDelete(library, stored)
+            ? (PanelFileState.Converted, library, stored)
+            : (PanelFileState.Convert, library, null);
+    }
+
+    /// <summary>
+    /// Saves the panels of a book's checked pages into its CBZ (docs/panels.md, "Save panels into the file"): into the ACBF document it
+    /// has (only the frames change) or a new <c>book.acbf</c>; pages that are not checked keep what the file has. The file is replaced
+    /// as a whole (<see cref="LibraryFiles.Replace"/>); the book's own CBZ is analyzed again. A book of another format gets them in the
+    /// CBZ its library stores in the write folder; without one yet, its conversion is started and writes them
+    /// (<see cref="PanelFileState.Convert"/>). Null when the book is not accessible.
+    /// </summary>
+    public async Task<PanelFileWrite?> WriteFileAsync(string bookId, LibraryAccess access, CancellationToken cancellationToken)
+    {
+        if (await books.GetFileInfoAsync(bookId, access, cancellationToken) is not { } info)
+        {
+            return null;
+        }
+        var (state, library, path) = await CheckFileAsync(info, cancellationToken);
+        if (state is not (PanelFileState.Writable or PanelFileState.Converted or PanelFileState.Convert))
+        {
+            return new PanelFileWrite(state, null, false, 0);
+        }
+        var stored = await panels.GetBookPanelsAsync(bookId, cancellationToken);
+        var pageList = await books.GetPageInfosAsync(bookId, LibraryAccess.System, cancellationToken) ?? [];
+        if (pageList.Count == 0 || !stored.Any(page => page.Reviewed))
+        {
+            return new PanelFileWrite(PanelFileState.NothingReviewed, null, false, 0);
+        }
+        if (state == PanelFileState.Convert)
+        {
+            // the conversion writes the checked panels into the CBZ it stores (ConversionService.AddPanelsAsync)
+            await conversions.ConvertNowAsync(bookId, cancellationToken);
+            return new PanelFileWrite(PanelFileState.Converting, null, false, 0);
+        }
+        var pages = state == PanelFileState.Writable
+            ? PanelFilePages.Of(pageList, stored, page => page.FileName)
+            : PanelFilePages.Of(pageList, stored, page => ConversionService.ConvertedEntryName(info, page.Number, page.MediaType));
+
+        await FileWrites.WaitAsync(cancellationToken);
+        PanelFileResult result;
+        try
+        {
+            result = await Task.Run(() =>
+            {
+                PanelFileResult? written = null;
+                LibraryFiles.Replace(library!, path!, output => written = comicFiles.WritePanels(path!, pages, output, cancellationToken));
+                return written!;
+            }, cancellationToken);
+        }
+        catch (ArchiveException exception)
+        {
+            logger.LogWarning("Panels of book {BookId} not saved into its file: {Reason}", bookId, exception.Message);
+            throw new ServiceException(ServiceError.UnprocessableEntity, "The book's file cannot be read: " + exception.Message);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // LibraryWriteException is an IOException too; the file stays as it was
+            logger.LogWarning("Panels of book {BookId} not saved into its file: {Reason}", bookId, exception.Message);
+            throw new ServiceException(ServiceError.Conflict, "The book's file cannot be written: " + exception.Message);
+        }
+        finally
+        {
+            FileWrites.Release();
+        }
+        logger.LogInformation("Panels of book {BookId}: {Pages} pages saved into {Document} of {Path}", bookId, result.Pages, result.DocumentName, path);
+        if (state == PanelFileState.Writable)
+        {
+            // the file changed: its size, time and hash are read again (the page images are the same, so the panels stay with their pages)
+            if (!queue.IsRunning(AnalyzeSeriesTask.BookKey(info.Id)))
+            {
+                queue.Enqueue(new AnalyzeSeriesTask(info.LibraryId, info.SeriesId, info.Id));
+            }
+        }
+        else
+        {
+            // the stored CBZ belongs to the book as it is: only its size changed
+            await conversions.RecordStoredSizeAsync(info, path!, cancellationToken);
+        }
+        return new PanelFileWrite(state, result.DocumentName, result.Created, result.Pages);
+    }
+
+    /// <summary>One file rewrite at a time: each reads and writes a whole book</summary>
+    private static readonly SemaphoreSlim FileWrites = new(1, 1);
 
     public async Task RunAsync(string libraryId, CancellationToken cancellationToken)
     {
@@ -162,3 +287,37 @@ public sealed class PanelService(
         return !queue.HasWaitingAhead(Self);
     }
 }
+
+/// <summary>Whether a book's panels can be saved into its file (<see cref="PanelService.GetFileStateAsync"/>)</summary>
+public enum PanelFileState
+{
+    /// <summary>A CBZ where the server may change files</summary>
+    Writable,
+
+    /// <summary>Not a CBZ (or not analyzed): only a CBZ gets panels written into it</summary>
+    Format,
+
+    /// <summary>The library is read-only (and the file is not in its write folder)</summary>
+    ReadOnly,
+
+    /// <summary>The file (or its library) is not there</summary>
+    Missing,
+
+    /// <summary>Not a CBZ, but its library stores a CBZ of it in the write folder: the panels go there (the original stays as it is)</summary>
+    Converted,
+
+    /// <summary>Like <see cref="Converted"/>, but that CBZ is not made yet: saving converts the book first and writes the panels then</summary>
+    Convert,
+
+    /// <summary>The book is being converted to its stored CBZ (the panels go into it when it is done)</summary>
+    Converting,
+
+    /// <summary>No page is marked as checked, so there is nothing to write</summary>
+    NothingReviewed,
+}
+
+/// <summary>
+/// What <see cref="PanelService.WriteFileAsync"/> did: <see cref="PanelFileState.Writable"/> or <see cref="PanelFileState.Converted"/>
+/// when it wrote the file, <see cref="PanelFileState.Converting"/> when the conversion that writes them was started
+/// </summary>
+public sealed record PanelFileWrite(PanelFileState State, string? DocumentName, bool Created, int Pages);

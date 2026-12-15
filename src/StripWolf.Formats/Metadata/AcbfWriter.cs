@@ -6,10 +6,17 @@ namespace StripWolf.Formats.Metadata;
 /// <summary>
 /// Writes a minimal ACBF 1.1 document that holds pages and their frames (panels), for guided reading: the first page is the cover
 /// page (<c>book-info/coverpage</c>), the others form the <c>body</c>. The metadata ACBF requires (an author, a genre) gets
-/// placeholders; titles of pages are not written. Book metadata belongs in ComicInfo.xml (docs/acbf.md).
+/// placeholders (<see cref="PlaceholderAuthor"/>, <see cref="PlaceholderGenre"/>; a reader recognizes such a document by
+/// <see cref="AcbfDocument.IsPanelDocument"/>); titles of pages are not written. Book metadata belongs in ComicInfo.xml (docs/acbf.md).
 /// </summary>
 public static class AcbfWriter
 {
+    /// <summary>The nickname of the author the document gets because ACBF requires one.</summary>
+    public const string PlaceholderAuthor = "Unknown";
+
+    /// <summary>The genre the document gets because ACBF requires one.</summary>
+    public const string PlaceholderGenre = "other";
+
     /// <summary>The namespace of ACBF 1.1.</summary>
     public const string Namespace11 = "http://www.acbf.info/xml/acbf/1.1";
 
@@ -33,13 +40,13 @@ public static class AcbfWriter
         writer.WriteStartElement("meta-data", Namespace11);
         writer.WriteStartElement("book-info", Namespace11);
         writer.WriteStartElement("author", Namespace11);
-        writer.WriteElementString("nickname", Namespace11, "Unknown");
+        writer.WriteElementString("nickname", Namespace11, PlaceholderAuthor);
         writer.WriteEndElement();
         if (!string.IsNullOrWhiteSpace(title))
         {
             writer.WriteElementString("book-title", Namespace11, title);
         }
-        writer.WriteElementString("genre", Namespace11, "other");
+        writer.WriteElementString("genre", Namespace11, PlaceholderGenre);
         writer.WriteStartElement("coverpage", Namespace11);
         WritePageContent(writer, pages[0]);
         writer.WriteEndElement(); // coverpage

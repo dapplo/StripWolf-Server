@@ -98,6 +98,17 @@ public sealed class AcbfDocument
     public bool HasFrames => Pages.Exists(page => page.FrameCount > 0);
 
     /// <summary>
+    /// True for a document that holds only pages and frames: its book metadata is just the placeholders <see cref="AcbfWriter"/> writes
+    /// (one author named <c>Unknown</c> without an activity, the genre <c>other</c>) and at most a title. Its metadata says nothing
+    /// about the book, so a reader takes the book's metadata from elsewhere (the file name) and only the frames from it.
+    /// </summary>
+    public bool IsPanelDocument =>
+        Authors is [{ Name: AcbfWriter.PlaceholderAuthor, Activity: null }]
+        && Genres is [AcbfWriter.PlaceholderGenre]
+        && Sequences.Count == 0 && Annotations.Count == 0 && Keywords.Count == 0 && Characters.Count == 0 && DatabaseReferences.Count == 0
+        && Publisher is null && Isbn is null && PublishDateValue is null && PublishDateText is null && ContentRating is null && ReadingDirection is null;
+
+    /// <summary>
     /// The language of the book: the first text layer that is not drawn (<c>show="False"</c>: its text is part of the images), else
     /// the first text layer, else the language of the first title.
     /// </summary>

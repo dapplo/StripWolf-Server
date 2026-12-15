@@ -90,6 +90,22 @@ public static class AcbfPanels
         return result;
     }
 
+    /// <summary>
+    /// The ACBF frames of panels for a page of the given size in pixels (the opposite of <see cref="FromFrames"/>): a panel with an outline
+    /// becomes its polygon, the others the four corners of their box, clockwise from the top left
+    /// </summary>
+    public static IReadOnlyList<AcbfFrame> ToFrames(IReadOnlyList<Panel> panels, int imageWidth, int imageHeight)
+    {
+        ArgumentNullException.ThrowIfNull(panels);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(imageWidth);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(imageHeight);
+        return panels.Select(panel => panel.Polygon is { Count: >= 3 } polygon
+                ? new AcbfFrame(polygon.Select(point => new AcbfPoint(Clamp(point.X) * imageWidth, Clamp(point.Y) * imageHeight)).ToList())
+                : AcbfFrame.Rectangle(Clamp(panel.X) * imageWidth, Clamp(panel.Y) * imageHeight,
+                    Clamp(panel.X + panel.Width) * imageWidth, Clamp(panel.Y + panel.Height) * imageHeight))
+            .ToList();
+    }
+
     private static double Clamp(double value) => double.IsFinite(value) ? Math.Clamp(value, 0, 1) : 0;
 
     /// <summary>An outline of only the corners of its bounding box (an ACBF rectangle, written as 4 points) needs no polygon</summary>

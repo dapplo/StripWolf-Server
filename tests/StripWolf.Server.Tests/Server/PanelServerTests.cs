@@ -40,7 +40,7 @@ public class PanelServerTests
         ]);
     }
 
-    private static async Task<(TestServer Server, HttpClient Admin, Dictionary<string, string> Books)> StartAsync()
+    private static async Task<(TestServer Server, HttpClient Admin, Dictionary<string, string> Books)> StartAsync(bool writable = false)
     {
         var server = new TestServer();
         WriteFramedComic(Path.Combine(server.LibraryPath, "Series", "Framed.cbz"));
@@ -48,7 +48,7 @@ public class PanelServerTests
         Directory.CreateDirectory(Path.Combine(server.LibraryPath, "Wolf"));
         File.WriteAllText(Path.Combine(server.LibraryPath, "Wolf", "Wolf 7.acbf"), AcbfTests.Standalone(CoreTestFiles.Jpeg(30, 45), CoreTestFiles.Jpeg(60, 45), CoreTestFiles.Png(30, 40)));
         var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        using var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath }, Ct);
+        using var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath, writable }, Ct);
         Assert.True(created.IsSuccessStatusCode, created.StatusCode.ToString());
         await DocumentTests.SettleAsync(server);
         var books = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/books?unpaged=true", Ct)))["content"]!.AsArray()
@@ -207,6 +207,148 @@ public class PanelServerTests
             (await PutAsync(editor, framed, 3, new { reviewed = false, panels = Array.Empty<object>() })).EnsureSuccessStatusCode();
             Assert.Equal([1, 2], (await PagesAsync(reader, framed)).Select(p => p!["number"]!.GetValue<int>()));
         }
+    }
+
+    private static async Task<string> FileStateAsync(HttpClient client, string bookId)
+    {
+        using var response = await client.GetAsync($"/api/stripwolf/v1/books/{bookId}/panels/file", Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await TestServer.JsonAsync(response))["state"]!.GetValue<string>();
+    }
+
+    [Fact]
+    public async Task Panels_are_saved_into_the_file_of_a_cbz_in_a_writable_library_only()
+    {
+        var (server, admin, books) = await StartAsync();
+        using (server)
+        using (admin)
+        {
+            Assert.Equal("READ_ONLY", await FileStateAsync(admin, books["Framed"]));
+            using var refused = await admin.PostAsync($"/api/stripwolf/v1/books/{books["Framed"]}/panels/file", null, Ct);
+            Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+            using var reader = server.WithApiKey(await DocumentTests.UserAsync(server, admin, "reader@example.com", ["PAGE_STREAMING"], null));
+            using var forbidden = await reader.PostAsync($"/api/stripwolf/v1/books/{books["Framed"]}/panels/file", null, Ct);
+            Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        }
+
+        (server, admin, books) = await StartAsync(writable: true);
+        using (server)
+        using (admin)
+        {
+            var framed = books["Framed"];
+            var plain = books["Plain"];
+            var path = Path.Combine(server.LibraryPath, "Series", "Framed.cbz");
+            Assert.Equal("WRITABLE", await FileStateAsync(admin, framed));
+            Assert.Equal("FORMAT", await FileStateAsync(admin, books["Wolf 7"]));
+            using (var nothing = await admin.PostAsync($"/api/stripwolf/v1/books/{plain}/panels/file", null, Ct))
+            {
+                Assert.Equal(HttpStatusCode.Conflict, nothing.StatusCode);
+            }
+
+            // page 2 (the ACBF page) gets no panels, page 3 one panel; the cover is not checked and keeps what the file has
+            (await PutAsync(admin, framed, 2, new { reviewed = true, panels = Array.Empty<object>() })).EnsureSuccessStatusCode();
+            (await PutAsync(admin, framed, 3, new { reviewed = true, panels = new[] { new { x = 0.5, y = 0, width = 0.5, height = 1 } } })).EnsureSuccessStatusCode();
+            var hash = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{framed}", Ct)))["fileHash"]?.GetValue<string>();
+            using (var saved = await admin.PostAsync($"/api/stripwolf/v1/books/{framed}/panels/file", null, Ct))
+            {
+                Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+                var body = await TestServer.JsonAsync(saved);
+                Assert.Equal("book.acbf", body["document"]!.GetValue<string>());
+                Assert.False(body["created"]!.GetValue<bool>());
+                Assert.Equal(2, body["pages"]!.GetValue<int>());
+            }
+            using (var zip = System.IO.Compression.ZipFile.OpenRead(path))
+            using (var stream = zip.GetEntry("book.acbf")!.Open())
+            {
+                var document = StripWolf.Formats.Metadata.AcbfParser.Parse(stream)!;
+                Assert.Equal("From ACBF", document.ToComicInfo().Title);
+                Assert.Equal([0, 0, 1], document.Pages.Select(page => page.FrameCount));
+                Assert.Equal(new StripWolf.Formats.Metadata.AcbfPoint(100, 0), document.Pages[2].Frames[0].Points[0]);
+                Assert.Equal(5, zip.Entries.Count);
+            }
+            Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(path)!, ".*"));
+
+            // the book is analyzed again: the person's panels stay, the file is the new one
+            await DocumentTests.SettleAsync(server);
+            Assert.Equal([(2, "EDITED", 0), (3, "EDITED", 1)],
+                (await PagesAsync(admin, framed)).Select(p => (p!["number"]!.GetValue<int>(), p["source"]!.GetValue<string>(), p["panels"]!.AsArray().Count)));
+            Assert.NotEqual(hash, (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{framed}", Ct)))["fileHash"]?.GetValue<string>());
+
+            // a CBZ without ACBF gets a document of only panels: its metadata stays the file name's
+            (await PutAsync(admin, plain, 1, new { reviewed = true, panels = new[] { new { x = 0, y = 0, width = 1, height = 0.5 } } })).EnsureSuccessStatusCode();
+            using (var created = await admin.PostAsync($"/api/stripwolf/v1/books/{plain}/panels/file", null, Ct))
+            {
+                Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+                Assert.True((await TestServer.JsonAsync(created))["created"]!.GetValue<bool>());
+            }
+            await DocumentTests.SettleAsync(server);
+            var book = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{plain}", Ct));
+            Assert.Equal("Plain", book["metadata"]!["title"]!.GetValue<string>());
+            Assert.Empty(book["metadata"]!["authors"]!.AsArray());
+            Assert.Equal(1, book["media"]!["pagesCount"]!.GetValue<int>());
+            Assert.Equal("EDITED", (await PagesAsync(admin, plain)).Single()!["source"]!.GetValue<string>());
+        }
+    }
+
+    [Fact]
+    public async Task Panels_of_other_formats_go_into_the_cbz_the_library_keeps_in_its_write_folder()
+    {
+        using var server = new TestServer();
+        Directory.CreateDirectory(Path.Combine(server.LibraryPath, "Saga"));
+        var pdfPath = Path.Combine(server.LibraryPath, "Saga", "Saga 1.pdf");
+        File.WriteAllBytes(pdfPath, DocumentServer.ComicPdf());
+        File.WriteAllBytes(Path.Combine(server.LibraryPath, "Saga", "Saga 2.epub"), DocumentServer.ComicEpub());
+        var pdfBytes = File.ReadAllBytes(pdfPath);
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        var writePath = Path.Combine(server.Root, "extra");
+        using (var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Saga", root = server.LibraryPath, writePath, convertToCbz = true }, Ct))
+        {
+            Assert.True(created.IsSuccessStatusCode, created.StatusCode.ToString());
+        }
+        await DocumentTests.SettleAsync(server);
+        var books = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/books?unpaged=true", Ct)))["content"]!.AsArray()
+            .ToDictionary(book => book!["name"]!.GetValue<string>(), book => book!["id"]!.GetValue<string>());
+        var folder = Path.Combine(writePath, ".stripwolf-converted", "Saga");
+        var panel = new[] { new { x = 0.5, y = 0, width = 0.5, height = 1 } };
+
+        static StripWolf.Formats.Metadata.AcbfDocument Document(string cbz)
+        {
+            using var zip = System.IO.Compression.ZipFile.OpenRead(cbz);
+            using var stream = zip.GetEntry("book.acbf")!.Open();
+            return StripWolf.Formats.Metadata.AcbfParser.Parse(stream)!;
+        }
+
+        // a stored CBZ: the panels go into it, the PDF stays as it is
+        var pdf = books["Saga 1"];
+        Assert.Equal("CONVERTED", await FileStateAsync(admin, pdf));
+        (await PutAsync(admin, pdf, 1, new { reviewed = true, panels = panel })).EnsureSuccessStatusCode();
+        using (var saved = await admin.PostAsync($"/api/stripwolf/v1/books/{pdf}/panels/file", null, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+            var body = await TestServer.JsonAsync(saved);
+            Assert.Equal("CONVERTED", body["state"]!.GetValue<string>());
+            Assert.True(body["created"]!.GetValue<bool>());
+            Assert.Equal(1, body["pages"]!.GetValue<int>());
+        }
+        var document = Document(Path.Combine(folder, "Saga 1.pdf.cbz"));
+        Assert.Equal("0001.jpg", document.Pages[0].ImageHref);
+        Assert.True(Assert.Single(document.Pages[0].Frames).Points[0].X > 0);
+        Assert.Equal(pdfBytes, File.ReadAllBytes(pdfPath));
+        Assert.Single(await PagesAsync(admin, pdf));
+
+        // no stored CBZ yet: saving converts first, and the conversion writes the panels
+        var epub = books["Saga 2"];
+        File.Delete(Path.Combine(folder, "Saga 2.epub.cbz"));
+        Assert.Equal("CONVERT", await FileStateAsync(admin, epub));
+        (await PutAsync(admin, epub, 1, new { reviewed = true, panels = panel })).EnsureSuccessStatusCode();
+        using (var started = await admin.PostAsync($"/api/stripwolf/v1/books/{epub}/panels/file", null, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Accepted, started.StatusCode);
+            Assert.Equal("CONVERTING", (await TestServer.JsonAsync(started))["state"]!.GetValue<string>());
+        }
+        await DocumentTests.SettleAsync(server);
+        Assert.Single(Document(Path.Combine(folder, "Saga 2.epub.cbz")).Pages[0].Frames);
+        Assert.Equal("CONVERTED", await FileStateAsync(admin, epub));
     }
 
     [Theory]

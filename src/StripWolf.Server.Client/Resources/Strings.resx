@@ -1801,4 +1801,17 @@
   <data name="PanelNotSaved_1" xml:space="preserve"><value>Not saved: {0}</value></data>
   <data name="RolePanelEdit" xml:space="preserve"><value>Edit panels</value></data>
   <data name="RolePanelEditHint" xml:space="preserve"><value>May draw and correct the panels of pages in the panel editor, in the books this user can see.</value></data>
+  <data name="PanelFileSave" xml:space="preserve"><value>Save panels into the file</value></data>
+  <data name="PanelFileHint" xml:space="preserve"><value>Writes the panels of the checked pages into the comic's ACBF document (a new book.acbf when it has none), so other apps can use them. Pages that are not checked keep what the file has.</value></data>
+  <data name="PanelFileConfirmTitle" xml:space="preserve"><value>Change the book's file?</value></data>
+  <data name="PanelFileConfirm_1" xml:space="preserve"><value>This changes the book's file in the library: the panels of {0} checked pages are written into its ACBF document. The pages and everything else in the file stay as they are.</value></data>
+  <data name="PanelFileSaved_2" xml:space="preserve"><value>Saved the panels of {0} pages into {1}.</value></data>
+  <data name="PanelFileReadOnly" xml:space="preserve"><value>The library is read-only: the panels stay on the server.</value></data>
+  <data name="PanelFileFormat" xml:space="preserve"><value>Only CBZ files can take panels, or the CBZ copy of a library that converts to CBZ with a write folder: this book's panels stay on the server.</value></data>
+  <data name="PanelFileMissing" xml:space="preserve"><value>The book's file is not there.</value></data>
+  <data name="PanelFileNothing" xml:space="preserve"><value>Check pages first: only checked pages are written into the file.</value></data>
+  <data name="PanelFileConfirmConverted_1" xml:space="preserve"><value>The panels of {0} checked pages are written into the CBZ copy the server keeps of this book in the library's write folder. The original file stays as it is.</value></data>
+  <data name="PanelFileConfirmConvert_1" xml:space="preserve"><value>This book is not a CBZ. It is converted to a CBZ copy in the library's write folder first (this can take a while), and the panels of {0} checked pages go into that copy. The original file stays as it is.</value></data>
+  <data name="PanelFileConverting" xml:space="preserve"><value>The book is being converted to a CBZ; the panels go into it when that is done.</value></data>
+  <data name="PanelFileCopyNote" xml:space="preserve"><value>The panels go into the CBZ copy in the write folder; the original stays as it is.</value></data>
 </root>
