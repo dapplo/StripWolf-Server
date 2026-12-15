@@ -65,6 +65,21 @@
                 <label class="check"><input type="checkbox" role="switch" @bind="_writable" @bind:after="FollowPlace" aria-describedby="lib-writable-hint" data-testid="writable-switch" /> @Text.Writable</label>
                 <span id="lib-writable-hint" class="hint">@Text.WritableHint</span>
             </div>
+            <fieldset class="scan-test-fields" data-testid="library-scan-test">
+                <legend>@Text.ScanTest</legend>
+                @if (Library is null)
+                {
+                    <p class="hint">@Text.NewLibraryScanTestIntro</p>
+                    <ScanTestPanel IdPrefix="lib-scan-test" NewLibrary="true" Test="_test" Busy="_testBusy" @bind-SampleSize="_sampleSize"
+                                   StartBlocked="@(string.IsNullOrWhiteSpace(_root) ? Text.NewLibraryScanTestNeedsRoot : null)" OnStart="StartTestAsync" OnCancel="CancelTestAsync"
+                                   ApplyLabel="@Text.NewLibraryScanTestApply" Applied="_testApplied" AppliedText="@Text.NewLibraryScanTestApplied" OnApply="ApplyTest" />
+                }
+                else
+                {
+                    <p class="hint">@Text.ScanSpeedIntro</p>
+                    <div class="btn-row"><a class="btn small" href="@($"admin/libraries/{Uri.EscapeDataString(Library.Id)}/scan-speed")" data-testid="library-scan-speed-link">@Text.ScanSpeed</a></div>
+                }
+            </fieldset>
             <fieldset class="convert-options">
                 <legend>@Text.ConvertLegend</legend>
                 <label class="check"><input type="checkbox" role="switch" @bind="_includeText" aria-describedby="lib-include-text-hint" data-testid="include-text-switch" /> @Text.IncludeTextBooks</label>
@@ -176,6 +191,102 @@
         _browse = null;
     }
     private bool _busy;
+
+    /// <summary>The new library as the form has it now</summary>
+    private LibraryCreationDto CreationBody() => new()
+    {
+        Name = _name.Trim(), Root = _root.Trim(), ScanInterval = KomgaEnumNames.ParseScanInterval(_interval), SeriesCover = KomgaEnumNames.ParseSeriesCover(_cover),
+        ScanDirectoryExclusions = EditField.SplitLines(_exclusions), OneshotsDirectory = string.IsNullOrWhiteSpace(_oneshots) ? null : _oneshots.Trim(),
+        ScanOnStartup = _scanOnStartup, ScanForceModifiedTime = _forceModified,
+        EmptyTrashAfterScan = _emptyTrash, HashFiles = _hashFiles, HashPages = _hashPages, AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub,
+        ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries, ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList,
+        ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook, ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, ImportBarcodeIsbn = _barcode, ImportOcrIsbn = _ocr, LookupIsbnMetadata = _isbnLookup, Writable = _writable,
+        ConvertToCbz = _convert, WritePath = string.IsNullOrWhiteSpace(_writePath) ? null : _writePath.Trim(), ConvertTextBooks = _convertText, IncludeTextBooks = _includeText,
+        ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _settle, ScanDiskReads = _diskReads, ScanWorkers = _scanWorkers, ScanReadKilobytes = _readKb, NamingLanguages = Languages(),
+    };
+
+    // the scan test of the new library (docs/scan-speed.md): measured on its folders before it exists, the recommendation fills the fields
+    private ScanTestDto? _test;
+    private int _sampleSize = 100;
+    private bool _testBusy, _testApplied, _polling;
+
+    private bool TestActive => _test is { State: ScanTestStates.Queued or ScanTestStates.Running };
+
+    private async Task StartTestAsync()
+    {
+        _testBusy = true;
+        _testApplied = false;
+        var body = CreationBody() with { ConvertToCbz = null };
+        if (await TryAsync(async () => _test = await Api.StartNewLibraryScanTestAsync(body, Math.Clamp(_sampleSize, 5, 1000), Token)))
+        {
+            _ = PollTestAsync(Token);
+        }
+        _testBusy = false;
+    }
+
+    private async Task CancelTestAsync()
+    {
+        if (_test is not { } test)
+        {
+            return;
+        }
+        _testBusy = true;
+        await TryAsync(async () =>
+        {
+            await Api.CancelNewLibraryScanTestAsync(test.Id, Token);
+            _test = await Api.NewLibraryScanTestAsync(test.Id, Token);
+        });
+        _testBusy = false;
+    }
+
+    /// <summary>The recommendation goes into the form's scan fields; the library keeps them once it is created</summary>
+    private void ApplyTest(ScanSettingValuesDto recommended)
+    {
+        _scanWorkers = recommended.Workers;
+        _diskReads = recommended.DiskReads;
+        _readKb = recommended.ReadKilobytes;
+        _testApplied = true;
+    }
+
+    /// <summary>Refreshes every two seconds while the test is queued or running</summary>
+    private async Task PollTestAsync(CancellationToken token)
+    {
+        if (_polling)
+        {
+            return;
+        }
+        _polling = true;
+        try
+        {
+            while (!token.IsCancellationRequested && TestActive && _test is { } test)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), token);
+                _test = await Api.NewLibraryScanTestAsync(test.Id, token);
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            // the form shows the last state; starting again works
+        }
+        finally
+        {
+            _polling = false;
+        }
+    }
+
+    /// <summary>A test still running when the form closes is of no use any more: it is cancelled so it frees the disks</summary>
+    public override void Dispose()
+    {
+        if (TestActive && _test is { } test)
+        {
+            _ = Api.CancelNewLibraryScanTestAsync(test.Id).ContinueWith(task => _ = task.Exception, TaskScheduler.Default);
+        }
+        base.Dispose();
+    }
 
     /// <summary>The CBZs have a place: the write folder, or the root of a writable library</summary>
     private bool HasPlace => _writable || !string.IsNullOrWhiteSpace(_writePath);
@@ -297,16 +408,7 @@
         bool ok;
         if (Library is null)
         {
-            var body = new LibraryCreationDto
-            {
-                Name = _name.Trim(), Root = _root.Trim(), ScanInterval = KomgaEnumNames.ParseScanInterval(_interval), SeriesCover = KomgaEnumNames.ParseSeriesCover(_cover),
-                ScanDirectoryExclusions = exclusions, OneshotsDirectory = oneshots, ScanOnStartup = _scanOnStartup, ScanForceModifiedTime = _forceModified,
-                EmptyTrashAfterScan = _emptyTrash, HashFiles = _hashFiles, HashPages = _hashPages, AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub,
-                ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries, ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList,
-                ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook, ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, ImportBarcodeIsbn = _barcode, ImportOcrIsbn = _ocr, LookupIsbnMetadata = _isbnLookup, Writable = _writable,
-                ConvertToCbz = _convert, WritePath = writePath, ConvertTextBooks = _convertText, IncludeTextBooks = _includeText,
-                ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _settle, ScanDiskReads = _diskReads, ScanWorkers = _scanWorkers, ScanReadKilobytes = _readKb, NamingLanguages = Languages(),
-            };
+            var body = CreationBody();
             ok = await TryAsync(() => Api.CreateLibraryAsync(body), Text.Saved);
         }
         else

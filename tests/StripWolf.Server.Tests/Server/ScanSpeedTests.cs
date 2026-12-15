@@ -198,6 +198,78 @@ public class ScanSpeedTests
     }
 
     [Fact]
+    public async Task A_library_that_is_not_created_yet_is_tested_on_the_book_files_of_its_folders()
+    {
+        using var server = new TestServer();
+        for (var number = 1; number <= 5; number++)
+        {
+            Directory.CreateDirectory(Path.Combine(server.LibraryPath, "Series"));
+            CoreTestFiles.WriteZip(Path.Combine(server.LibraryPath, "Series", $"Series {number}.cbz"), [("001.jpg", CoreTestFiles.Jpeg(300, 450))]);
+        }
+        // a format the form switched off and an excluded folder are left out, like a scan leaves them out
+        File.WriteAllBytes(Path.Combine(server.LibraryPath, "Series", "Notes.pdf"), [1, 2, 3]);
+        Directory.CreateDirectory(Path.Combine(server.LibraryPath, "Skip"));
+        CoreTestFiles.WriteZip(Path.Combine(server.LibraryPath, "Skip", "Skip 1.cbz"), [("001.jpg", CoreTestFiles.Jpeg(300, 450))]);
+        using var client = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+
+        using (var noRoot = await client.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries/scan-test", new { library = new { name = "", root = "" } }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, noRoot.StatusCode);
+        }
+        using (var missing = await client.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries/scan-test", new { library = new { name = "", root = Path.Combine(server.LibraryPath, "Missing") } }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+        }
+        using (var tooFew = await client.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries/scan-test", new { library = new { root = server.LibraryPath }, sampleSize = 2 }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, tooFew.StatusCode);
+        }
+        string testId;
+        using (var started = await client.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries/scan-test",
+            new { library = new { name = "", root = server.LibraryPath, scanPdf = false, scanDirectoryExclusions = new[] { "Skip" }, scanWorkers = 2 }, sampleSize = 10 }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Accepted, started.StatusCode);
+            var body = await TestServer.JsonAsync(started);
+            testId = body["id"]!.GetValue<string>();
+            Assert.Equal("", body["libraryId"]!.GetValue<string>());
+            Assert.Equal(2, body["current"]!["workers"]!.GetValue<int>());
+        }
+        await server.WaitForIdleAsync();
+        var test = await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/admin/libraries/scan-test/{testId}", Ct));
+        Assert.Equal("DONE", test["state"]!.GetValue<string>());
+        Assert.Equal(5, test["books"]!.GetValue<int>());
+        var runs = test["runs"]!.AsArray();
+        Assert.Equal("CURRENT", runs[0]!["step"]!.GetValue<string>());
+        Assert.All(runs, run => Assert.Equal(5, run!["books"]!.GetValue<int>()));
+        Assert.NotNull(test["recommended"]);
+
+        // nothing was created
+        Assert.Empty((await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/admin/libraries", Ct))).AsArray());
+        using (var unknown = await client.GetAsync("/api/stripwolf/v1/admin/libraries/scan-test/nope", Ct))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        }
+
+        // a folder without books: the test says so
+        var empty = Path.Combine(server.LibraryPath, "Skip", "Empty");
+        Directory.CreateDirectory(empty);
+        using (var started = await client.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries/scan-test", new { library = new { root = empty } }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Accepted, started.StatusCode);
+            var id = (await TestServer.JsonAsync(started))["id"]!.GetValue<string>();
+            await server.WaitForIdleAsync();
+            var failed = await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/admin/libraries/scan-test/{id}", Ct));
+            Assert.Equal("FAILED", failed["state"]!.GetValue<string>());
+            Assert.Equal("NO_BOOKS", failed["problem"]!.GetValue<string>());
+        }
+        // only the latest test of a new library is kept
+        using (var replaced = await client.GetAsync($"/api/stripwolf/v1/admin/libraries/scan-test/{testId}", Ct))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, replaced.StatusCode);
+        }
+    }
+
+    [Fact]
     public async Task Only_one_test_runs_at_a_time_and_a_queued_one_can_be_cancelled()
     {
         using var server = new TestServer();

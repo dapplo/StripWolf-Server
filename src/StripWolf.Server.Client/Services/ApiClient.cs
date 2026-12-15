@@ -717,6 +717,27 @@ public sealed class ApiClient(HttpClient http)
     public Task CancelScanTestAsync(string libraryId, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/admin/libraries/{Esc(libraryId)}/scan-test", ct);
 
+    /// <summary>Queues a scan test of a library that is not created yet, with the settings of the new-library form</summary>
+    public Task<ScanTestDto> StartNewLibraryScanTestAsync(LibraryCreationDto library, int sampleSize, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, "api/stripwolf/v1/admin/libraries/scan-test", new NewLibraryScanTestRequestDto(library, sampleSize),
+            AdminJsonContext.Default.NewLibraryScanTestRequestDto, AdminJsonContext.Default.ScanTestDto, ct);
+
+    /// <summary>A scan test of a library that is not created yet, null when a newer test replaced it</summary>
+    public async Task<ScanTestDto?> NewLibraryScanTestAsync(string testId, CancellationToken ct = default)
+    {
+        using var response = await http.GetAsync($"api/stripwolf/v1/admin/libraries/scan-test/{Esc(testId)}", HttpCompletionOption.ResponseHeadersRead, ct);
+        if (response.StatusCode is HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+        await EnsureSuccessAsync(response, ct);
+        return await response.Content.ReadFromJsonAsync(AdminJsonContext.Default.ScanTestDto, ct);
+    }
+
+    /// <summary>Cancels the queued or running scan test of a library that is not created yet</summary>
+    public Task CancelNewLibraryScanTestAsync(string testId, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/admin/libraries/scan-test/{Esc(testId)}", ct);
+
     /// <summary>Totals per visible library: series, books, pages, size, the caller's reading (<c>GET libraries/stats</c>)</summary>
     public Task<List<LibraryStatsDto>> LibraryStatsAsync(CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/admin/libraries/stats", AdminJsonContext.Default.ListLibraryStatsDto, ct);

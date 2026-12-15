@@ -1707,6 +1707,9 @@ disks (the browser's "Scan speed" page per library; how the test works: `docs/sc
 | `GET admin/libraries/{id}/scan-test` | **200** `ScanTestDto`: the library's latest test (queued, running or ended); **204** when none ran since the server started |
 | `POST admin/libraries/{id}/scan-test` (optional JSON `{"sampleSize": 100}`, 5 to 1000) | **202** `ScanTestDto` (state `QUEUED`); **409** when a test of any library is queued or running (two would share the disks) |
 | `DELETE admin/libraries/{id}/scan-test` | **204**: the queued or running test is cancelled; **404** when there is none |
+| `POST admin/libraries/scan-test` (JSON `{"library": LibraryCreationDto, "sampleSize": 100}`) | A test of a library that is not created yet: `root` and `writePath` are checked like `POST admin/libraries` does (the name may be empty), the sample is every n-th book file the walk of those folders finds (with `scanDirectoryExclusions`, `scanCbx`, `scanPdf`, `scanEpub`), runs start from the body's `scanWorkers`, `scanDiskReads`, `scanReadKilobytes`. **202** `ScanTestDto` with an empty `libraryId`; **400** for a bad folder or sample size; **409** when a test is queued or running. Nothing goes into a scan history; `NO_BOOKS` means the folders hold no book files |
+| `GET admin/libraries/scan-test/{testId}` | **200** `ScanTestDto` of that test; **404** when it is unknown (only the latest test of a new library is kept) |
+| `DELETE admin/libraries/scan-test/{testId}` | **204**: cancelled; **404** when it is not queued or running |
 
 `ScanHistoryEntryDto`: `kind` (`SCAN`, `DEEP_SCAN`, `ANALYZE`, `CHANGES`, `TEST`), `outcome` (`DONE`, `CANCELLED`, `FAILED`),
 `startedAt`, `seconds` (the whole task), `analysisSeconds` (the part that read and analyzed books: what the settings change),

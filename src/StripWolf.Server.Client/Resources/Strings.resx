@@ -1573,6 +1573,11 @@
   <data name="ScanTestFailed_NoBooks" xml:space="preserve"><value>The test could not run: the library has no analyzed books yet. Scan it first.</value></data>
   <data name="ScanTestFailed_Unavailable" xml:space="preserve"><value>The test could not run: the library's folder is not there.</value></data>
   <data name="ScanTestFailed_Other" xml:space="preserve"><value>The test failed. The server's log says why.</value></data>
+  <data name="NewLibraryScanTestIntro" xml:space="preserve"><value>Measures which scan settings are fastest for these folders before the library exists: reads and analyzes a sample of their book files like a scan, once per setting, and changes nothing. Set the location (and the write folder, the formats and excluded folders, if any) first.</value></data>
+  <data name="NewLibraryScanTestNeedsRoot" xml:space="preserve"><value>Enter the location first.</value></data>
+  <data name="NewLibraryScanTestApply" xml:space="preserve"><value>Use these settings</value></data>
+  <data name="NewLibraryScanTestApplied" xml:space="preserve"><value>Filled in above: the library scans with them once it is created.</value></data>
+  <data name="NewLibraryScanTestFailed_NoBooks" xml:space="preserve"><value>The test could not run: no book files were found in these folders.</value></data>
   <data name="ScanTestCancelled" xml:space="preserve"><value>The test was cancelled.</value></data>
   <data name="ScanTestCacheNotDropped" xml:space="preserve"><value>This server cannot drop books from the file cache (it does only on Linux): later runs may read books from memory and look faster than they are.</value></data>
   <data name="ScanTestSample_1" xml:space="preserve"><value>Sample: {0} books, {1}, spread over the library's folders.</value></data>

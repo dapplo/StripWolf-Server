@@ -153,6 +153,44 @@ public static class LibraryEndpoints
             return TypedResults.Ok(new ScanSettingValuesDto(settings.Workers, settings.EffectiveDiskReads, settings.ReadKilobytes));
         });
 
+        // a scan test of a library that is not created yet (the new-library form): its folders are checked like a new library's
+        admin.MapPost("/scan-test", async (HttpContext context, LibraryRoots roots, ScanTestService tests) =>
+        {
+            var request = await Http.ReadJsonAsync<NewLibraryScanTestRequestDto>(context);
+            var creation = (request.Library ?? throw ServiceException.BadRequest("library is required")).ToDomain();
+            var size = ValidateSampleSize(request.SampleSize);
+            ValidateScanSettings(creation.ScanDiskReads, creation.ScanWorkers, creation.ScanReadKilobytes);
+            var root = await roots.ValidateAsync(creation.Root, null, context.RequestAborted);
+            var writePath = string.IsNullOrWhiteSpace(creation.WritePath) ? null : await roots.ValidateWritePathAsync(creation.WritePath, root, null, context.RequestAborted);
+            var draft = new Library
+            {
+                Name = creation.Name.Trim(),
+                Root = root,
+                WritePath = writePath,
+                ScanCbx = creation.ScanCbx,
+                ScanPdf = creation.ScanPdf,
+                ScanEpub = creation.ScanEpub,
+                ScanDirectoryExclusions = creation.ScanDirectoryExclusions,
+                HashFiles = creation.HashFiles,
+                AnalyzeDimensions = creation.AnalyzeDimensions,
+                ImportComicInfoBook = creation.ImportComicInfoBook,
+                ScanWorkers = creation.ScanWorkers,
+                ScanDiskReads = creation.ScanDiskReads,
+                ScanReadKilobytes = creation.ScanReadKilobytes,
+            };
+            var test = tests.StartNew(draft, size) ?? throw new ServiceException(ServiceError.Conflict, "A scan test is queued or running already");
+            return TypedResults.Accepted($"/api/stripwolf/v1/admin/libraries/scan-test/{test.Id}", test.ToDto());
+        });
+
+        admin.MapGet("/scan-test/{testId}", (string testId, HttpContext context, ScanTestService tests) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok((tests.GetNew(testId) ?? throw ServiceException.NotFound()).ToDto());
+        });
+
+        admin.MapDelete("/scan-test/{testId}", (string testId, ScanTestService tests) =>
+            tests.CancelNew(testId) ? Results.NoContent() : Results.NotFound());
+
         admin.MapGet("/{id}/scan-test", async Task<Results<Ok<ScanTestDto>, NoContent>> (string id, HttpContext context, ILibraryRepository libraries, ScanTestService tests) =>
         {
             _ = await libraries.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
@@ -164,11 +202,7 @@ public static class LibraryEndpoints
         {
             var library = await libraries.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             var request = context.Request.ContentLength is > 0 ? await Http.ReadJsonAsync<ScanTestRequestDto>(context) : new ScanTestRequestDto();
-            var size = request.SampleSize ?? ScanTestService.DefaultSampleSize;
-            if (size is < ScanTestService.MinSampleSize or > ScanTestService.MaxSampleSize)
-            {
-                throw ServiceException.BadRequest($"sampleSize must be {ScanTestService.MinSampleSize} to {ScanTestService.MaxSampleSize}");
-            }
+            var size = ValidateSampleSize(request.SampleSize);
             var test = tests.Start(library, size) ?? throw new ServiceException(ServiceError.Conflict, "A scan test is queued or running already");
             return TypedResults.Accepted($"/api/stripwolf/v1/libraries/{id}/scan-test", test.ToDto());
         });
@@ -239,6 +273,16 @@ public static class LibraryEndpoints
             throw ServiceException.BadRequest($"namingLanguages may only contain {string.Join(", ", NamingLanguages.All)}");
         }
         return known;
+    }
+
+    private static int ValidateSampleSize(int? sampleSize)
+    {
+        var size = sampleSize ?? ScanTestService.DefaultSampleSize;
+        if (size is < ScanTestService.MinSampleSize or > ScanTestService.MaxSampleSize)
+        {
+            throw ServiceException.BadRequest($"sampleSize must be {ScanTestService.MinSampleSize} to {ScanTestService.MaxSampleSize}");
+        }
+        return size;
     }
 
     private static void ValidateScanSettings(int? diskReads, int? workers, int? readKilobytes)

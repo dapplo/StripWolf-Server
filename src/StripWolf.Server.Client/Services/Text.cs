@@ -2149,6 +2149,12 @@ public static class Text
         _ => L("ScanTestFailed_Other"),
     };
     public static string ScanTestCancelled => L("ScanTestCancelled");
+    public static string NewLibraryScanTestIntro => L("NewLibraryScanTestIntro");
+    public static string NewLibraryScanTestNeedsRoot => L("NewLibraryScanTestNeedsRoot");
+    public static string NewLibraryScanTestApply => L("NewLibraryScanTestApply");
+    public static string NewLibraryScanTestApplied => L("NewLibraryScanTestApplied");
+    public static string NewLibraryScanTestFailed(string? problem) =>
+        problem == ScanTestProblems.NoBooks ? L("NewLibraryScanTestFailed_NoBooks") : ScanTestFailed(problem);
     public static string ScanTestCacheNotDropped => L("ScanTestCacheNotDropped");
     public static string ScanTestSample(int books, long bytes) => F("ScanTestSample_1", N(books), Bytes(bytes));
     public static string ScanTestTried => L("ScanTestTried");

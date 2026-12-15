@@ -169,3 +169,11 @@ public sealed record ScanTestDto(
 /// <summary>Body of <c>POST /api/stripwolf/v1/libraries/{id}/scan-test</c></summary>
 /// <param name="SampleSize">Books to read in every run (5 to 1,000; default 100)</param>
 public sealed record ScanTestRequestDto(int? SampleSize = null);
+
+/// <summary>
+/// Body of <c>POST /api/stripwolf/v1/admin/libraries/scan-test</c>: a scan test of a library that is not created yet, with the
+/// settings of the new-library form (only the folders, formats, excluded folders and scan settings matter; the name may be empty)
+/// </summary>
+/// <param name="Library">The library as it would be created</param>
+/// <param name="SampleSize">Books to read in every run (5 to 1,000; default 100)</param>
+public sealed record NewLibraryScanTestRequestDto(LibraryCreationDto Library, int? SampleSize = null);
