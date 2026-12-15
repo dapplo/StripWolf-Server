@@ -220,7 +220,9 @@ The library option `convertToCbz` does **not** make new books: the CBZ made from
 through `LibraryFiles` in the write folder's `.stripwolf-converted` folder, at the original's relative path, named after the
 original's whole file name (`Saga/Saga 1.pdf` → `.stripwolf-converted/Saga/Saga 1.pdf.cbz`), and recorded on the original's
 book (`book.converted_file`, with the file state it was made from in `converted_source_stamp`). The book keeps its id, series,
-metadata, read progress, collections and read lists; its pages and `?format=cbz` downloads come from the CBZ. See "PDF and EPUB".
+metadata, read progress, collections and read lists; its pages and downloads come from the CBZ, and its `BookDto` presents it as the
+CBZ (with the original described in `original`, `converted_file_size` keeps the CBZ's size for that), so the default download and the
+media type always agree; `?rendition=original` still sends the original. See "PDF and EPUB".
 
 ## Identity and access
 
@@ -695,7 +697,7 @@ encoded straight into the zip entry (or copied from the page cache), other pages
 **Conversion** (`Conversion/ConversionService.cs`, one job at a time, background): a CBZ of stored (not deflated) page images
 (`0001.jpg` …, PDF pages as above, EPUB images and solid archive pages as they are, see "Solid archives") and a `ComicInfo.xml` (`StripWolf.Formats/Metadata/ComicInfoWriter.cs`: the book
 and series metadata, the PDF's title/author/subject/keywords as defaults, page types, the PDF outline as bookmarks). Requested
-conversions (`?format=cbz`, a reader opening the PDF) go to `DataPath/cache/converted/{bookId}-{hash}.cbz` (atomic: temp file and
+conversions (`?rendition=cbz`, a reader opening the PDF) go to `DataPath/cache/converted/{bookId}-{hash}.cbz` (atomic: temp file and
 rename; a changed source gets a new name and the old file goes); library conversions (`convertToCbz`) are stored in the write folder
 for the same book (see "Read-only libraries, write folders and writable roots"). `PdfPages.ConvertedFile` prefers the stored CBZ
 (while it was made from the book's current file) over the cache. When a stored CBZ already exists for a book the database does not
@@ -716,7 +718,7 @@ every queued analysis and its covers, alongside hashing) queues every READY comi
   unpinned part) and are counted for the admin view ("N books not pre-converted"), so nothing churns. Pinned files of deleted or
   changed books are removed at startup and by the daily maintenance.
 
-The conversion worker runs one job at a time in priority order: requested (`?format=cbz`, "convert now"), a reader who opened the
+The conversion worker runs one job at a time in priority order: requested (`?rendition=cbz`, "convert now"), a reader who opened the
 book, library conversions, conversions ahead of time; PDF rendering for it uses PDFium's lowest priority, so readers always come
 first. It stops with the server (the half-written temp file is deleted; the conversion temp folder is emptied at startup). Jobs are in memory; at startup the scheduler queues every
 library again, and books with a current CBZ are skipped, so a restart resumes without converting anything twice. While a comic EPUB
@@ -814,7 +816,7 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   - `POST thumbnails`: several covers by id in one streamed binary response (skipping the ones whose ETag the client already has).
   - `PUT read-progress`: a batch of progress updates, each resolved with last-writer-wins on its timestamp.
   - `uploads` (resumable, chunked), `libraries/{id}/books` (one multipart request), `books/{id}/file-state`, `DELETE books/{id}`: upload, replace and delete book files of writable libraries (`UPLOAD` role; replacing also needs `BOOK_REPLACE`).
-  - `books/{id}/file?format=cbz`, `GET`/`POST books/{id}/conversion`: PDFs, comic EPUBs and solid RAR/7z archives as CBZ, converted by the server.
+  - `books/{id}/file?rendition=original|cbz`, `books/{id}/renditions`, `GET`/`POST books/{id}/conversion`: PDFs, comic EPUBs and solid RAR/7z archives as CBZ, converted by the server.
   - `ignored`, `ignored/summary`, `ignored/{id}/include`, `books/{id}/ignore` (admins): the ignored files list and per-file overrides.
   - `conversions`, `conversions/{bookId}` (admins): the conversion queue, failures, "convert now" and "retry".
   - `server`, `server/trim` (admins): what the process uses (memory, processor, database and data folder sizes) and "Free memory now"; not counted as activity.

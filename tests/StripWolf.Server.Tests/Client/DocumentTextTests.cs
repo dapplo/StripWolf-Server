@@ -21,6 +21,6 @@ public class DocumentTextTests
     {
         Assert.Equal("Converting to CBZ: 3 of 12 pages…", Text.Converting(3, 12));
         Assert.Equal("Converting to CBZ…", Text.Converting(0, 0));
-        Assert.Equal("api/stripwolf/v1/books/a%2Fb/file?format=cbz", ApiClient.CbzUrl("a/b"));
+        Assert.Equal("api/stripwolf/v1/books/a%2Fb/file?rendition=cbz", ApiClient.CbzUrl("a/b"));
     }
 }

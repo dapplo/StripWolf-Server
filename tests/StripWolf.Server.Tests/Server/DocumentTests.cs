@@ -217,6 +217,34 @@ public class DocumentTests(DocumentServer server) : IClassFixture<DocumentServer
     }
 
     [Fact]
+    public async Task Renditions_list_the_original_as_default_while_the_cbz_is_only_in_the_cache()
+    {
+        using var admin = server.Admin();
+        var comicId = server.Books["comic"];
+        var body = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{comicId}/renditions", Ct));
+        Assert.Equal(comicId, body["bookId"]!.GetValue<string>());
+        var renditions = body["renditions"]!.AsArray();
+        Assert.Equal(["original", "cbz"], renditions.Select(r => r!["rendition"]!.GetValue<string>()));
+        Assert.True(renditions[0]!["default"]!.GetValue<bool>());
+        Assert.Equal(("application/pdf", "comic.pdf", new FileInfo(Path.Combine(server.LibraryPath, "Comic Pdf", "comic.pdf")).Length),
+            (renditions[0]!["mediaType"]!.GetValue<string>(), renditions[0]!["fileName"]!.GetValue<string>(), renditions[0]!["sizeBytes"]!.GetValue<long>()));
+        Assert.False(renditions[1]!["default"]!.GetValue<bool>());
+        Assert.Contains(renditions[1]!["state"]!.GetValue<string>(), new[] { "none", "queued", "running", "ready" });
+        Assert.Equal($"api/stripwolf/v1/books/{comicId}/file?rendition=cbz", renditions[1]!["url"]!.GetValue<string>());
+        // a cached CBZ does not change the book: it stays a PDF
+        var book = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{comicId}", Ct));
+        Assert.Equal("application/pdf", book["media"]!["mediaType"]!.GetValue<string>());
+        Assert.Null(book["original"]);
+
+        // a text EPUB has only its own file; hidden books are 404
+        var novel = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{server.Books["novel"]}/renditions", Ct)))["renditions"]!.AsArray();
+        Assert.Equal(["original"], novel.Select(r => r!["rendition"]!.GetValue<string>()));
+        using var reader = server.WithApiKey(server.ReaderKey);
+        using var hidden = await reader.GetAsync($"/api/stripwolf/v1/books/{comicId}/renditions", Ct);
+        Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
+    }
+
+    [Fact]
     public async Task Cbz_download_answers_202_then_the_cbz_with_comicinfo()
     {
         using var admin = server.Admin();
@@ -439,10 +467,12 @@ public class LibraryConversionTests
         var stored = Path.Combine(writePath, ".stripwolf-converted", "Saga");
         var converted = Directory.GetFiles(writePath, "*.cbz", SearchOption.AllDirectories).Select(Path.GetFileName).Order().ToList();
         Assert.Equal(["Saga 1.pdf.cbz", "Saga 2.epub.cbz"], converted); // text books are not converted (convertTextBooks is off)
-        // the books stay where they are: same library, same series, listed; the text books are ignored files
+        // the books stay where they are: same library, same series, listed, now presented as their CBZ with the original described;
+        // the text books are ignored files
         var books = await BooksAsync(admin, source);
-        Assert.Equal([("Saga 1", "application/pdf"), ("Saga 2", "application/epub+zip")],
-            books.Select(book => (book!["name"]!.GetValue<string>(), book["media"]!["mediaType"]!.GetValue<string>())).Order());
+        Assert.Equal([("Saga 1", "application/zip", "application/pdf"), ("Saga 2", "application/zip", "application/epub+zip")],
+            books.Select(book => (book!["name"]!.GetValue<string>(), book["media"]!["mediaType"]!.GetValue<string>(),
+                book["original"]!["mediaType"]!.GetValue<string>())).Order());
         var ignored = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/ignored?library_id={source}", Ct)))["content"]!.AsArray();
         Assert.Equal(["Saga/Notes.pdf", "Saga/Novel.epub"], ignored.Select(file => file!["path"]!.GetValue<string>()).Order());
         Assert.True(File.Exists(pdfPath));
@@ -458,12 +488,44 @@ public class LibraryConversionTests
         Assert.Equal(before, File.GetLastWriteTimeUtc(Path.Combine(stored, "Saga 1.pdf.cbz")));
         Assert.Equal(2, (await BooksAsync(admin, source)).Count);
 
-        // ?format=cbz sends the stored CBZ
-        using (var cbz = await admin.GetAsync($"/api/stripwolf/v1/books/{bookId}/file?format=cbz", Ct))
+        // the stored CBZ is the default download (both APIs) and what ?format=cbz and ?rendition=cbz send; ?rendition=original the PDF
+        var cbzBytes = await File.ReadAllBytesAsync(Path.Combine(stored, "Saga 1.pdf.cbz"), Ct);
+        var saga1Before = books.Single(book => book!["name"]!.GetValue<string>() == "Saga 1")!;
+        Assert.Equal(cbzBytes.Length, saga1Before["sizeBytes"]!.GetValue<long>());
+        Assert.Equal("DIVINA", saga1Before["media"]!["mediaProfile"]!.GetValue<string>());
+        Assert.Equal(new FileInfo(pdfPath).Length, saga1Before["original"]!["sizeBytes"]!.GetValue<long>());
+        foreach (var url in new[] { $"/api/stripwolf/v1/books/{bookId}/file", $"/api/stripwolf/v1/books/{bookId}/file/Saga%201.cbz",
+            $"/api/stripwolf/v1/books/{bookId}/file?format=cbz", $"/api/stripwolf/v1/books/{bookId}/file?rendition=cbz", $"/api/v1/books/{bookId}/file" })
         {
+            using var cbz = await admin.GetAsync(url, Ct);
             Assert.Equal(HttpStatusCode.OK, cbz.StatusCode);
-            Assert.Equal(await File.ReadAllBytesAsync(Path.Combine(stored, "Saga 1.pdf.cbz"), Ct), await cbz.Content.ReadAsByteArrayAsync(Ct));
+            Assert.Equal("application/zip", cbz.Content.Headers.ContentType!.MediaType);
+            Assert.Equal("Saga 1.cbz", cbz.Content.Headers.ContentDisposition!.FileNameStar);
+            Assert.Equal(cbzBytes, await cbz.Content.ReadAsByteArrayAsync(Ct));
         }
+        using (var pdf = await admin.GetAsync($"/api/stripwolf/v1/books/{bookId}/file?rendition=original", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, pdf.StatusCode);
+            Assert.Equal("application/pdf", pdf.Content.Headers.ContentType!.MediaType);
+            Assert.Equal(await File.ReadAllBytesAsync(pdfPath, Ct), await pdf.Content.ReadAsByteArrayAsync(Ct));
+        }
+        foreach (var url in new[] { $"/api/stripwolf/v1/books/{bookId}/file?rendition=pdf", $"/api/stripwolf/v1/books/{bookId}/file?format=cbz&rendition=original" })
+        {
+            using var wrong = await admin.GetAsync(url, Ct);
+            Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        }
+        // the Komga API presents the book the same way, without the StripWolf field
+        var komga = await TestServer.JsonAsync(await admin.GetAsync($"/api/v1/books/{bookId}", Ct));
+        Assert.Equal("application/zip", komga["media"]!["mediaType"]!.GetValue<string>());
+        Assert.Equal("DIVINA", komga["media"]!["mediaProfile"]!.GetValue<string>());
+        Assert.Equal(cbzBytes.Length, komga["sizeBytes"]!.GetValue<long>());
+        Assert.False(komga.AsObject().ContainsKey("original"));
+        // the renditions: the stored CBZ first, as the default
+        var renditions = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{bookId}/renditions", Ct)))["renditions"]!.AsArray();
+        Assert.Equal([("cbz", "application/zip", "Saga 1.cbz", (long?)cbzBytes.Length, "ready", true), ("original", "application/pdf", "Saga 1.pdf", new FileInfo(pdfPath).Length, "ready", false)],
+            renditions.Select(r => (r!["rendition"]!.GetValue<string>(), r["mediaType"]!.GetValue<string>(), r["fileName"]!.GetValue<string>(),
+                r["sizeBytes"]?.GetValue<long>(), r["state"]!.GetValue<string>(), r["default"]!.GetValue<bool>())));
+        Assert.Equal($"api/stripwolf/v1/books/{bookId}/file?rendition=original", renditions[1]!["url"]!.GetValue<string>());
 
         // a changed source is converted again, replacing the old CBZ (same book, now with 4 pages)
         File.WriteAllBytes(pdfPath, TestPdf.Images([.. Enumerable.Range(0, 4).Select(_ => (CoreTestFiles.Jpeg(300, 450), 300, 450))]));
@@ -504,7 +566,7 @@ public class LibraryConversionTests
         Assert.True(File.Exists(Path.Combine(server.LibraryPath, "Solo", "Solo.pdf")));
         Assert.False(File.Exists(Path.Combine(stored, "Words.pdf.cbz")));
         var books = (await BooksAsync(admin, library)).Select(book => (book!["name"]!.GetValue<string>(), book["media"]!["mediaType"]!.GetValue<string>())).Order().ToList();
-        Assert.Equal([("Solo", "application/pdf")], books); // the text PDF is an ignored file; the CBZ is not a book of its own
+        Assert.Equal([("Solo", "application/zip")], books); // the text PDF is an ignored file; the CBZ is not a book of its own
 
         // convertTextBooks alone does nothing: text books are not in the catalogue
         (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{library}", new { convertTextBooks = true }, Ct)).EnsureSuccessStatusCode();

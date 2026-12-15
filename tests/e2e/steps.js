@@ -1800,7 +1800,8 @@ step('documents', async (state) => {
   assert.ok(comicInfo.includes('Bookmark="Clouds"'), 'the outline became bookmarks');
   assert.ok(comicInfo.includes('<Title>Paper Planes: Take-off</Title>'), 'the PDF title is used');
   assert.ok(zipEntry(cbz, '0001.jpg').length > 1000, 'pages are named in order');
-  // the Komga download still sends the original PDF
+  // the book's own file stays one click away; the default download is the original too, as this CBZ is only in the conversion cache
+  await page.getByTestId('download-original').waitFor();
   const original = await page.evaluate(async (id) => {
     const r = await fetch(`/api/stripwolf/v1/books/${id}/file`);
     const bytes = new Uint8Array(await r.arrayBuffer());

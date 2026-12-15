@@ -29,7 +29,21 @@ public sealed record BookDto
     /// none. A client that adds it as <c>?v=</c> to the cover URL gets the cover as cacheable for a year (it changes with the id).
     /// </summary>
     public string? ThumbnailId { get; init; }
+
+    /// <summary>
+    /// StripWolf addition (after Komga's fields): the book's own file when the server stored a CBZ made from it (library option
+    /// <c>convertToCbz</c>). Such a book is presented as that CBZ: <see cref="Media"/>, <see cref="SizeBytes"/> and <see cref="Size"/>
+    /// describe the CBZ, which <c>GET books/{id}/file</c> sends by default; <c>?rendition=original</c> sends this file
+    /// (<c>GET books/{id}/renditions</c> lists both). Null when the book is served as its own file.
+    /// </summary>
+    public BookOriginalDto? Original { get; init; }
 }
+
+/// <summary>A book's own file, when the server serves a CBZ made from it (<see cref="BookDto.Original"/>)</summary>
+/// <param name="MediaType">The file's media type (for example <c>application/pdf</c>)</param>
+/// <param name="SizeBytes">The file's size in bytes</param>
+/// <param name="Solid">True for a solid RAR or 7z archive</param>
+public sealed record BookOriginalDto(string MediaType, long SizeBytes, bool Solid);
 
 /// <summary>Komga's <c>MediaDto</c>, including the computed <c>mediaProfile</c></summary>
 public sealed record MediaDto

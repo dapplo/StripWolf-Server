@@ -107,14 +107,15 @@ public sealed class ConversionRepository(Database database) : IConversionReposit
     /// state <paramref name="stamp"/>; from now on the book's pages and its <c>?format=cbz</c> download come from it. False when the
     /// book is gone.
     /// </summary>
-    public Task<bool> RecordAsync(string bookId, string file, string stamp, CancellationToken cancellationToken = default)
+    public Task<bool> RecordAsync(string bookId, string file, string stamp, long size, CancellationToken cancellationToken = default)
     {
         return database.WriteAsync(session =>
         {
             var update = session.Command("""
-                UPDATE book SET converted_file = $f, converted_source_stamp = $stamp, last_modified_date = $now WHERE id = $b
+                UPDATE book SET converted_file = $f, converted_source_stamp = $stamp, converted_file_size = $size, last_modified_date = $now
+                WHERE id = $b
                 """);
-            update.P("$f", file).P("$stamp", stamp).P("$now", session.Now()).P("$b", bookId);
+            update.P("$f", file).P("$stamp", stamp).P("$size", size).P("$now", session.Now()).P("$b", bookId);
             if (update.ExecuteNonQuery() == 0)
             {
                 return false;
@@ -129,9 +130,47 @@ public sealed class ConversionRepository(Database database) : IConversionReposit
     {
         return database.WriteAsync(session =>
         {
-            var update = session.Command("UPDATE book SET converted_file = NULL, converted_source_stamp = NULL WHERE id = $b");
+            var update = session.Command("UPDATE book SET converted_file = NULL, converted_source_stamp = NULL, converted_file_size = NULL WHERE id = $b");
             update.P("$b", bookId);
             update.ExecuteNonQuery();
+            return true;
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// The books after <paramref name="after"/> (by id) with a recorded CBZ whose size is not known yet (stored before the size was
+    /// recorded), at most <paramref name="limit"/>
+    /// </summary>
+    public Task<List<StoredConversion>> ListWithoutSizeAsync(string after, int limit, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command("""
+                SELECT id, converted_file, converted_source_stamp FROM book
+                WHERE id > $after AND converted_file IS NOT NULL AND converted_file_size IS NULL ORDER BY id LIMIT $limit
+                """);
+            command.P("$after", after).P("$limit", limit);
+            using var reader = command.ExecuteReader();
+            var list = new List<StoredConversion>();
+            while (reader.Read())
+            {
+                list.Add(new StoredConversion(reader.GetString(1), reader.StrOrNull(2), reader.GetString(0)));
+            }
+            return list;
+        }, cancellationToken);
+    }
+
+    /// <summary>Records the size of a book's CBZ, if it is still the recorded one</summary>
+    public Task SetSizeAsync(string bookId, string file, long size, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var update = session.Command("UPDATE book SET converted_file_size = $size, last_modified_date = $now WHERE id = $b AND converted_file = $f");
+            update.P("$size", size).P("$now", session.Now()).P("$b", bookId).P("$f", file);
+            if (update.ExecuteNonQuery() > 0)
+            {
+                Writes.Log(session, ChangeKind.Book, bookId);
+            }
             return true;
         }, cancellationToken);
     }

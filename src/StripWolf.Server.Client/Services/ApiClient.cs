@@ -467,7 +467,10 @@ public sealed class ApiClient(HttpClient http)
     }
 
     /// <summary>The URL that downloads a book as CBZ (once its conversion is ready)</summary>
-    public static string CbzUrl(string bookId) => $"api/stripwolf/v1/books/{Esc(bookId)}/file?format=cbz";
+    public static string CbzUrl(string bookId) => $"api/stripwolf/v1/books/{Esc(bookId)}/file?rendition=cbz";
+
+    /// <summary>The URL that downloads a book's own file (the PDF, EPUB or archive), also when the server stored a CBZ of it</summary>
+    public static string OriginalUrl(string bookId) => $"api/stripwolf/v1/books/{Esc(bookId)}/file?rendition=original";
 
     public Task DeleteBookFileAsync(string bookId) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/books/{Esc(bookId)}");
 
@@ -736,7 +739,7 @@ public sealed class ApiClient(HttpClient http)
 
     public Task IgnoreBookAsync(string bookId) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/books/{Esc(bookId)}/ignore");
 
-    /// <summary>The original file of a book (admins also reach ignored files)</summary>
+    /// <summary>The default download of a book: the CBZ the server stored for it, else its own file (admins also reach ignored files)</summary>
     public static string FileUrl(string bookId) => $"api/stripwolf/v1/books/{Esc(bookId)}/file";
 
     public static string Esc(string value) => Uri.EscapeDataString(value);

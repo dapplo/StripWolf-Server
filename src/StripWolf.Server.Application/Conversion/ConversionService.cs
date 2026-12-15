@@ -696,6 +696,33 @@ public sealed class ConversionService(
         }
     }
 
+    /// <summary>
+    /// Records the size of the CBZs stored before their size was recorded (once; a book shows the size of the CBZ it is downloaded as).
+    /// A CBZ that is gone is left alone: the next conversion pass makes it again.
+    /// </summary>
+    private async Task RecordStoredSizesAsync(CancellationToken cancellationToken)
+    {
+        const int batch = 500;
+        var after = "";
+        while (true)
+        {
+            var list = await conversions.ListWithoutSizeAsync(after, batch, cancellationToken);
+            foreach (var stored in list)
+            {
+                var file = new FileInfo(stored.File);
+                if (file.Exists)
+                {
+                    await conversions.SetSizeAsync(stored.BookId, stored.File, file.Length, cancellationToken);
+                }
+                after = stored.BookId;
+            }
+            if (list.Count < batch)
+            {
+                return;
+            }
+        }
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         SweepTempFolder();
@@ -706,6 +733,14 @@ public sealed class ConversionService(
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger.LogWarning("Pruning the converted cache failed: {Reason}", exception.Message);
+        }
+        try
+        {
+            await RecordStoredSizesAsync(stoppingToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning("Recording the sizes of stored CBZs failed: {Reason}", exception.Message);
         }
         try
         {
@@ -1132,7 +1167,7 @@ public sealed class ConversionService(
         {
             // made before the database knew it (a reset database, or a crash right after the rename): a CBZ only ever gets its final
             // name once it is complete, so it is taken as it is
-            await conversions.RecordAsync(book.Info.Id, destination, stamp, CancellationToken.None);
+            await conversions.RecordAsync(book.Info.Id, destination, stamp, new FileInfo(destination).Length, CancellationToken.None);
             logger.LogInformation("Book {BookId}: the CBZ already in the write folder is used ({File})", book.Info.Id, job.TargetFile);
             return false;
         }
@@ -1155,7 +1190,7 @@ public sealed class ConversionService(
             File.Delete(temp);
         }
 
-        await conversions.RecordAsync(book.Info.Id, destination, stamp, CancellationToken.None);
+        await conversions.RecordAsync(book.Info.Id, destination, stamp, new FileInfo(destination).Length, CancellationToken.None);
         if (previous is not null && previous.File != destination && File.Exists(previous.File))
         {
             try

@@ -206,6 +206,14 @@ public static class Text
     public static string TextPdfNote => L("TextPdfNote");
     public static string DownloadCbz => L("DownloadCbz");
     public static string PrepareCbz => L("PrepareCbz");
+    /// <summary>"Download original (PDF)": the book's own file next to its CBZ</summary>
+    public static string DownloadOriginal(string mediaType) => F("DownloadOriginal", FileFormat(mediaType));
+    /// <summary>The format line of a book the server serves as the CBZ it made: "CBZ, converted from PDF"</summary>
+    public static string ConvertedFrom(string mediaType) => F("ConvertedFrom", FileFormat(mediaType));
+
+    /// <summary>The file format of a media type (CBZ, CBR, PDF, …; the media type itself when unknown)</summary>
+    public static string FileFormat(string mediaType) =>
+        BookSearchValues.FileFormats.FirstOrDefault(format => BookSearchValues.MediaTypesOf(format).Contains(mediaType)) ?? mediaType;
     public static string CbzFailed => L("CbzFailed");
     public static string ConvertedNote => L("ConvertedNote");
 

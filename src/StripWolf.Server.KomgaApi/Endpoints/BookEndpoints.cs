@@ -178,17 +178,15 @@ public static class BookEndpoints
         }).RequireAuthorization(Policies.Admin);
     }
 
-    /// <summary>Streams the book file: Range/If-Range/If-None-Match handled by the file result, strong ETag from size and modification time</summary>
+    /// <summary>
+    /// Streams the book file the way the book DTO presents it: the CBZ the server stored for it (library option <c>convertToCbz</c>), else
+    /// its own file (<see cref="BookDownloads"/>)
+    /// </summary>
     private static async Task<IResult> File(string id, HttpContext context, PageService pages)
     {
         var user = context.CurrentUser();
         var book = await pages.ResolveAsync(id, Http.ById(user), context.RequestAborted);
-        var file = new FileInfo(book.Path);
-        var etag = "\"" + file.Length.ToString("x", CultureInfo.InvariantCulture) + "-" + file.LastWriteTimeUtc.Ticks.ToString("x", CultureInfo.InvariantCulture) + "\"";
-        var contentType = string.IsNullOrEmpty(book.Info.MediaType) ? "application/octet-stream" : book.Info.MediaType;
-        context.Response.Headers.CacheControl = PageService.CacheControl;
-        return TypedResults.PhysicalFile(book.Path, contentType, Path.GetFileName(book.Path),
-            lastModified: file.LastWriteTimeUtc, entityTag: new EntityTagHeaderValue(etag), enableRangeProcessing: true);
+        return BookDownloads.Default(context, book);
     }
 
     private static async Task<IResult> Sibling(string id, bool next, HttpContext context, IBookRepository books)
