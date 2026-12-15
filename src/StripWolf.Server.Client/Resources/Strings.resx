@@ -511,6 +511,16 @@
   <data name="SqliteMemoryHint" xml:space="preserve"><value>Memory SQLite holds for its page caches</value></data>
   <data name="MemoryAvailable" xml:space="preserve"><value>Available to the server</value></data>
   <data name="MemoryAvailableHint" xml:space="preserve"><value>The container's memory limit, else the machine's RAM</value></data>
+  <data name="ContainerMemory" xml:space="preserve"><value>Container (as Docker and Synology count it)</value></data>
+  <data name="ContainerTotal" xml:space="preserve"><value>Total</value></data>
+  <data name="ContainerProcess" xml:space="preserve"><value>Server process</value></data>
+  <data name="ContainerProcessHint" xml:space="preserve"><value>Memory the server program itself holds (heaps and stacks); the same as “In use” above minus mapped files</value></data>
+  <data name="ContainerFileCache" xml:space="preserve"><value>File cache</value></data>
+  <data name="ContainerFileCacheValue" xml:space="preserve"><value>{0} ({1} read repeatedly, {2} read once)</value></data>
+  <data name="ContainerOther" xml:space="preserve"><value>Kernel and other</value></data>
+  <data name="ContainerLimit" xml:space="preserve"><value>Memory limit</value></data>
+  <data name="ContainerNoLimit" xml:space="preserve"><value>None</value></data>
+  <data name="ContainerHint" xml:space="preserve"><value>The file cache holds files the server read or wrote lately (books, covers, the database). Linux gives it back as soon as anything else needs memory, so it is not lost RAM; but without a memory limit on the container nothing ever asks, and the total only grows. The server drops its files from the cache after background work and when idle, and so does “Free memory now”. A memory limit on the container (e.g. 1 GB) caps the total.</value></data>
   <data name="AfterTrim" xml:space="preserve"><value>After giving memory back</value></data>
   <data name="AfterTrimHint" xml:space="preserve"><value>The working set right after the server last gave memory back: what it needs when idle</value></data>
   <data name="Threads" xml:space="preserve"><value>Threads</value></data>

@@ -38,7 +38,8 @@ public sealed class IdleTrimmerTests : IAsyncLifetime
     {
         var options = new StripWolfOptions { IdleTrimSeconds = seconds };
         _activity = new ServerActivity(options, _db.Clock);
-        return new(options, _db.Clock, _activity, _archives, _images, _db.Database, NullLogger<IdleTrimmer>.Instance);
+        return new(options, _db.Clock, _activity, _archives, _images, _db.Database, new ServerPaths(new StripWolfOptions { DataPath = _db.Folder }),
+            new StripWolf.Server.Files.ComicFiles(), NullLogger<IdleTrimmer>.Instance);
     }
 
     [Fact]

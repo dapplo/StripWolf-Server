@@ -49,6 +49,12 @@ public interface IComicFiles
     /// </summary>
     bool ForgetCachedFile(string path);
 
+    /// <summary>
+    /// <see cref="ForgetCachedFile"/> for every file in a folder and its subfolders (links are not followed); returns how many files
+    /// were dropped. For the server's own data (thumbnails, caches) when it is idle.
+    /// </summary>
+    int ForgetCachedFiles(string folder);
+
     /// <summary>Walks a library root: the series folders and their books</summary>
     LibraryScan Scan(string root, LibraryWalkerOptions options, CancellationToken cancellationToken = default);
 

@@ -54,6 +54,45 @@ internal static partial class FileCache
         }
     }
 
+    /// <summary>
+    /// <see cref="Forget"/> for every file in <paramref name="folder"/> and its subfolders; links and unreadable entries are skipped.
+    /// Returns how many files were dropped (0 when not Linux or the folder is gone).
+    /// </summary>
+    public static int ForgetFolder(string folder)
+    {
+        if (!_available || !Directory.Exists(folder))
+        {
+            return 0;
+        }
+        var options = new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            IgnoreInaccessible = true,
+            AttributesToSkip = FileAttributes.ReparsePoint,
+            ReturnSpecialDirectories = false,
+        };
+        var forgotten = 0;
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(folder, "*", options))
+            {
+                if (Forget(file))
+                {
+                    forgotten++;
+                }
+                else if (!_available)
+                {
+                    break;
+                }
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // the folder went away meanwhile
+        }
+        return forgotten;
+    }
+
     [LibraryImport("libc.so.6", EntryPoint = "posix_fadvise")]
     private static partial int PosixFadvise(int fileDescriptor, long offset, long length, int advice);
 }

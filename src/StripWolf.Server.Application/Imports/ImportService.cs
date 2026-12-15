@@ -805,6 +805,8 @@ public sealed class ImportService(
             var gaps = new ComicInfoGaps(target.Series, target.Number, target.Title,
                 item.Clues.Select(clue => clue.Isbn).FirstOrDefault(value => value is not null), item.Pages);
             var filled = await preparer.WriteForPlacingAsync(source, gaps, temp, cancellationToken);
+            // the import folder's file was read once and is not needed again soon (the copy is dropped once it is placed)
+            comicFiles.ForgetCachedFile(source);
             var placedSize = new FileInfo(temp).Length;
             var placedHash = filled || item.Converted ? await comicFiles.ComputeHashAsync(temp, cancellationToken) : item.FileHash;
             string bookId;

@@ -24,4 +24,18 @@ public class FileCacheTests
         using var temp = new TempFolder();
         Assert.False(new ComicFiles().ForgetCachedFile(temp.File("gone.cbz")));
     }
+
+    [Fact]
+    public async Task Forgetting_a_folder_drops_every_file_in_it_and_its_subfolders()
+    {
+        using var temp = new TempFolder();
+        Directory.CreateDirectory(Path.Join(temp.Path, "a", "b"));
+        foreach (var name in new[] { "one.jpg", Path.Join("a", "two.jpg"), Path.Join("a", "b", "three.jpg") })
+        {
+            await File.WriteAllBytesAsync(Path.Join(temp.Path, name), [1, 2, 3], TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(OperatingSystem.IsLinux() ? 3 : 0, new ComicFiles().ForgetCachedFiles(temp.Path));
+        Assert.Equal(0, new ComicFiles().ForgetCachedFiles(Path.Join(temp.Path, "gone")));
+    }
 }

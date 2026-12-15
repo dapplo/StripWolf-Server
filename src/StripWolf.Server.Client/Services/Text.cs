@@ -690,6 +690,16 @@ public static class Text
     public static string SqliteMemoryHint => L("SqliteMemoryHint");
     public static string MemoryAvailable => L("MemoryAvailable");
     public static string MemoryAvailableHint => L("MemoryAvailableHint");
+    public static string ContainerMemory => L("ContainerMemory");
+    public static string ContainerTotal => L("ContainerTotal");
+    public static string ContainerProcess => L("ContainerProcess");
+    public static string ContainerProcessHint => L("ContainerProcessHint");
+    public static string ContainerFileCache => L("ContainerFileCache");
+    public static string ContainerFileCacheValue(long total, long active, long inactive) => F("ContainerFileCacheValue", Bytes(total), Bytes(active), Bytes(inactive));
+    public static string ContainerOther => L("ContainerOther");
+    public static string ContainerLimit => L("ContainerLimit");
+    public static string ContainerNoLimit => L("ContainerNoLimit");
+    public static string ContainerHint => L("ContainerHint");
     public static string AfterTrim => L("AfterTrim");
     public static string AfterTrimHint => L("AfterTrimHint");
     public static string Threads => L("Threads");

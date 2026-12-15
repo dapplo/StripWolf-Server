@@ -8,8 +8,10 @@ namespace StripWolf.Server.Application.Infrastructure;
 /// Requests and background work (scans, analysis, conversions) are counted by <see cref="ServerActivity"/>; once nothing has run for
 /// the idle delay and something ran since the last trim, the trimmer closes the archives no one reads, releases ImageSharp's pooled
 /// buffers, closes the database's idle read connections but one and empties SQLite's page caches, runs one compacting full garbage
-/// collection (which also returns the freed heap regions) and finally trims glibc's native heap (<see cref="NativeHeap"/>). It runs
-/// once per idle period, never while work is in flight.
+/// collection (which also returns the freed heap regions), trims glibc's native heap (<see cref="NativeHeap"/>) and finally lets the
+/// operating system drop the server's own files from its cache (the database, thumbnails, rendered pages and converted CBZs: Docker
+/// and Synology count that cache as the container's memory, <see cref="ForgetDataFiles"/>). It runs once per idle period, never while
+/// work is in flight.
 /// A client that sends a request more often than the idle delay (an open browser tab, an app syncing, a proxy's health check) would
 /// keep the server from ever being idle: so it also trims when no background work has run for the delay, nothing is in flight
 /// right now and the last trim is at least <see cref="BusyTrimFactor"/> delays ago (ten minutes by default).
@@ -22,10 +24,14 @@ public sealed class IdleTrimmer : BackgroundService
     private readonly IImageProcessor _images;
     private readonly IDatabaseMaintenance _database;
     private readonly ServerActivity _activity;
+    private readonly ServerPaths _paths;
+    private readonly IComicFiles _comicFiles;
 
     public IdleTrimmer(StripWolfOptions options, TimeProvider clock, ServerActivity activity, ArchiveCache archives, IImageProcessor images, IDatabaseMaintenance database,
-        ILogger<IdleTrimmer> logger)
+        ServerPaths paths, IComicFiles comicFiles, ILogger<IdleTrimmer> logger)
     {
+        _paths = paths;
+        _comicFiles = comicFiles;
         _clock = clock;
         _activity = activity;
         _archives = archives;
@@ -90,10 +96,35 @@ public sealed class IdleTrimmer : BackgroundService
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
         var trimmed = NativeHeap.Trim();
         WorkingSetAfterTrim = Environment.WorkingSet;
+        var files = await Task.Run(ForgetDataFiles, cancellationToken);
         LastTrimAt = _clock.GetUtcNow();
         Trims++;
-        _logger.LogDebug("Idle: gave memory back in {Milliseconds} ms (managed heap {Before} -> {After} KiB, {Archives} archives and {Connections} database connections closed, native heap trimmed: {Trimmed})",
-            watch.ElapsedMilliseconds, heapBefore / 1024, GC.GetTotalMemory(false) / 1024, archives, connections, trimmed);
+        _logger.LogDebug("Idle: gave memory back in {Milliseconds} ms (managed heap {Before} -> {After} KiB, {Archives} archives and {Connections} database connections closed, native heap trimmed: {Trimmed}, {Files} files dropped from the file cache)",
+            watch.ElapsedMilliseconds, heapBefore / 1024, GC.GetTotalMemory(false) / 1024, archives, connections, trimmed, files);
+    }
+
+    /// <summary>
+    /// Lets the operating system drop the server's own files from its cache: the database and its write-ahead log, the thumbnails and
+    /// the disk caches. While the server works they stay cached (fast); once it is idle they are only memory that Docker and Synology
+    /// charge to the container (on a NAS with no memory limit for it, the kernel never needs to take that memory back). Dirty pages
+    /// are written first and stay until written. Returns how many files were dropped.
+    /// </summary>
+    public int ForgetDataFiles()
+    {
+        var files = 0;
+        if (_database.FilePath is { Length: > 0 } databaseFile)
+        {
+            foreach (var file in new[] { databaseFile, databaseFile + "-wal" })
+            {
+                if (_comicFiles.ForgetCachedFile(file))
+                {
+                    files++;
+                }
+            }
+        }
+        files += _comicFiles.ForgetCachedFiles(_paths.ThumbnailsPath);
+        files += _comicFiles.ForgetCachedFiles(_paths.CachePath);
+        return files;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

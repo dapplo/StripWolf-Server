@@ -1294,7 +1294,11 @@ on "Refresh"; it does not poll.
     "workingSetBytes": 82313216, "peakWorkingSetBytes": 412000256,
     "managedHeapBytes": 6029312, "managedCommittedBytes": 11534336,
     "sqliteBytes": 1835008, "availableBytes": 8335478784, "threads": 23,
-    "trims": 7, "lastTrimAt": "2026-12-12T17:40:02Z", "workingSetAfterTrimBytes": 74760192, "idleTrimSeconds": 60
+    "trims": 7, "lastTrimAt": "2026-12-12T17:40:02Z", "workingSetAfterTrimBytes": 74760192, "idleTrimSeconds": 60,
+    "container": {
+      "cgroupVersion": 1, "usageBytes": 1073741824, "limitBytes": null, "processBytes": 402653184,
+      "fileCacheBytes": 650117120, "activeFileCacheBytes": 471859200, "inactiveFileCacheBytes": 178257920
+    }
   },
   "storage": {
     "dataPath": "/data", "databaseFile": "/data/stripwolf.db",
@@ -1312,6 +1316,11 @@ on "Refresh"; it does not poll.
   last gave memory back (idle trim or `POST admin/server/trim`), what it needs when idle; null before the first trim.
 - `memory.managedHeapBytes`: live .NET objects; `managedCommittedBytes`: what the garbage collector holds from the system.
 - `memory.sqliteBytes`: SQLite's memory (page caches of the connections). `availableBytes`: the container's memory limit, else the RAM.
+- `memory.container`: the memory of the server's control group, the figure Docker and Synology's Container Manager show
+  (cgroup v1 or v2; null where there is none, e.g. Windows). `usageBytes` is everything charged to it, `processBytes` the
+  processes' own memory (`rss`, `anon`), `fileCacheBytes` cached file contents (of it `activeFileCacheBytes` read repeatedly and
+  `inactiveFileCacheBytes` read once, which `docker stats` leaves out), the rest is kernel memory. `limitBytes`: the group's memory
+  limit, null without one.
 - `cpu.averagePercent`: processor time since the start in percent of all processors; `recentPercent` the same since the previous
   `GET admin/server` (at most an hour ago, null otherwise), over `recentSeconds`.
 - `storage.databaseWalBytes`: the `-wal` and `-shm` files next to the database. `freeBytes`, `totalBytes`: the data folder's volume
