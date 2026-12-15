@@ -45,7 +45,8 @@ Per remote series, in this order:
 
 1. A remembered placement: an admin's decision, or where the first copied book of the series went (so later books follow it, even
    when a name changes on either side). Placements are listed on the remote's page and can be forgotten.
-2. One-shots go into the mapped library's one-shot folder.
+2. One-shots go into the mapped library's one-shot folder. A library without one gives each a series folder (the series of its
+   ComicInfo.xml, else the series its file name starts with, else the book's own name), never the write folder's root.
 3. Local series of the same name (title or folder name, ignoring case, accents, punctuation and collection status tags like
    `(ic) 1-12`) are looked for:
    - exactly one in the mapped library: the books join it (placed in the write folder under that series' folder, which the scanner
@@ -98,10 +99,12 @@ A run interrupted by a restart is marked `CANCELLED` at start; the next run cont
 - Schedules: by hand only, every 1, 6, 12 or 24 hours (the editor's default) or weekly. The first scheduled run comes one interval
   after the remote was added (use "Sync now" for the first one); afterwards one interval after the last run started. Only one run
   goes at a time across the server; a remote with a queued or running run is not queued twice.
-- A run (also a check) starts only when this server is done with its own work: no scan, analysis, file hashing, conversion or
-  metadata refresh queued or running, and background work not paused. Otherwise it would compare with a catalogue that lacks the
-  books a scan has not found or hashed yet, and download them again. It waits as "Waiting" with the reason, looks again every
-  5 seconds, and its time counts only from the start. The barcode, OCR and ISBN searches are not waited for: they can take days.
+- A run (also a check) starts only when this server is done with its own work: no scan, analysis, file hashing, conversion,
+  metadata refresh or barcode or OCR search for ISBNs queued or running, and background work not paused. Otherwise it would compare
+  with a catalogue that lacks the books, hashes or ISBNs that work has not found yet, and download those books again. It waits as
+  "Waiting" with the reason, looks again every 5 seconds, and its time counts only from the start. After a library's first scan the
+  barcode and OCR searches can take hours or days, and the first run waits for them; later scans search only new books. The ISBN
+  catalogue lookup is not waited for: it finds no ISBNs, only data for known ones, and can wait an hour for a catalogue's quota.
 
 ## Reports
 

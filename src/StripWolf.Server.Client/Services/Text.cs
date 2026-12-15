@@ -1411,7 +1411,7 @@ public static class Text
     public static string SyncRunProgress(SyncRunDto run) => run.State == SyncRunStates.Queued
         ? run.WaitingFor switch
         {
-            SyncWaitReasons.LocalWork => "Waiting for this server's scans, hashing and conversions to finish",
+            SyncWaitReasons.LocalWork => "Waiting for this server's scans, hashing, conversions and ISBN searches to finish",
             SyncWaitReasons.Paused => "Waiting: background work is paused",
             _ => "Waiting for another sync to end",
         }

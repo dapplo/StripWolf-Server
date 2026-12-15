@@ -425,7 +425,11 @@ public sealed class UploadService(
             // Never over an existing file. A replacement whose name is taken (e.g. by the original it replaces, in the same
             // folder) gets a free name ("Name (2)"); a plain upload with a taken name is refused.
             var library = target.Library;
-            var destination = Place(library, SeriesFolder(target), target.BaseName, FileNameSanitizer.ExtensionOf(format), path, numbered: target.Replaces is not null);
+            // a new book without a series still gets a series folder (never the write folder's root); a replacement stays where
+            // its original's series is, a one-shot replacement in the root included
+            var folder = SeriesFolder(target)
+                ?? (target.Replaces is null ? await FolderWithoutSeriesAsync(library, analysis, target.BaseName, cancellationToken) : null);
+            var destination = Place(library, folder, target.BaseName, FileNameSanitizer.ExtensionOf(format), path, numbered: target.Replaces is not null);
 
             // From here the file is in the library; the database follows (a crash now is repaired by the next scan)
             var registered = await scanner.ScanFileAsync(library, destination, CancellationToken.None)
@@ -478,11 +482,9 @@ public sealed class UploadService(
                     folder = relative;
                 }
             }
-            else if (!string.IsNullOrEmpty(library.OneshotsDirectory))
-            {
-                folder = FileNameSanitizer.Sanitize(library.OneshotsDirectory, "_oneshots");
-            }
-            var destination = Place(library, folder, FileNameSanitizer.BookBaseName(fileName, "Book"), FileNameSanitizer.ExtensionOf(format), path, numbered: true);
+            var baseName = FileNameSanitizer.BookBaseName(fileName, "Book");
+            folder ??= await FolderWithoutSeriesAsync(library, analysis, baseName, cancellationToken);
+            var destination = Place(library, folder, baseName, FileNameSanitizer.ExtensionOf(format), path, numbered: true);
             var registered = await scanner.ScanFileAsync(library, destination, CancellationToken.None)
                 ?? throw new InvalidOperationException("The stored file was not registered");
             QueueFollowUps(library, registered);
@@ -643,7 +645,34 @@ public sealed class UploadService(
         return FileNameSanitizer.Sanitize(baseName, "Book", FileNameSanitizer.MaxLength - suffix.Length) + suffix;
     }
 
-    /// <summary>The folder (in the write folder) an upload goes to: its series, else the library's one-shots folder, else the root itself</summary>
+    /// <summary>
+    /// The series folder of a new book that came without a series (an upload without one, a remote one-shot): the library's
+    /// one-shots folder when it has one, else the series its ComicInfo.xml names, else the series its file name starts with
+    /// ("Asterix 05 - …"), else a folder named after the book itself. An existing series of that name (also in a sub-folder) is
+    /// joined. So nothing lands in the write folder's root.
+    /// </summary>
+    private async Task<string> FolderWithoutSeriesAsync(Library library, BookAnalysis analysis, string baseName, CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrEmpty(library.OneshotsDirectory))
+        {
+            return FileNameSanitizer.Sanitize(library.OneshotsDirectory, "_oneshots");
+        }
+        var rules = NamingRules.For(library.NamingLanguages);
+        var name = new[]
+            {
+                analysis.ComicInfo?.Series,
+                BookNameParser.Parse(baseName, rules).Series,
+                baseName,
+            }
+            .Select(candidate => string.IsNullOrWhiteSpace(candidate) ? null : SeriesNameChooser.WithoutStatusTags(candidate.Trim()).Trim())
+            .First(candidate => !string.IsNullOrEmpty(candidate))!;
+        var folder = FileNameSanitizer.Sanitize(name, "Book");
+        return await uploads.FindSeriesUrlAsync(library.Id, folder, cancellationToken) is { } url && RelativeSeriesFolder(library, url) is { } relative
+            ? relative
+            : folder;
+    }
+
+    /// <summary>The folder (in the write folder) an upload goes to: its series, else the library's one-shots folder, else null (see <see cref="FolderWithoutSeriesAsync"/>)</summary>
     private static string? SeriesFolder(UploadTarget target) =>
         target.Series ?? (string.IsNullOrEmpty(target.Library.OneshotsDirectory) ? null : FileNameSanitizer.Sanitize(target.Library.OneshotsDirectory, "_oneshots"));
 

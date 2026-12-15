@@ -256,7 +256,8 @@ public sealed class RemoteSyncTests
             Assert.Equal(1, run["run"]!["booksMissing"]!.GetValue<int>());
             Assert.Equal(1, run["run"]!["booksCopied"]!.GetValue<int>());
             Assert.True(run["run"]!["bytesCopied"]!.GetValue<long>() > 0);
-            Assert.True(File.Exists(Path.Combine(writePath, "Lonely.cbz")));
+            // a remote one-shot gets a series folder of its own, never the write folder's root
+            Assert.True(File.Exists(Path.Combine(writePath, "Lonely", "Lonely.cbz")));
             Assert.False(Directory.Exists(Path.Combine(writePath, "Alpha")));
             var copied = Assert.Single(run["books"]!.AsArray())!;
             Assert.Equal("COPIED", copied["result"]!.GetValue<string>());
