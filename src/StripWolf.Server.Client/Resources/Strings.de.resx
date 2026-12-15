@@ -215,7 +215,7 @@
   <data name="SeesOnlyShelvesHint" xml:space="preserve"><value>Der Benutzer sieht nur Serien in den angehakten Regalen, in den Bibliotheken oben, auch in der StripWolf-App.</value></data>
   <data name="NoShelvesYetHint" xml:space="preserve"><value>Noch keine Regale. Lege eins auf der Seite Regale an.</value></data>
   <data name="PickAShelf" xml:space="preserve"><value>Hake mindestens ein Regal an oder lass den Benutzer alles sehen.</value></data>
-  <data name="ShelfLabelsAnyHint" xml:space="preserve"><value>Durch Kommas getrennt. Eine Serie, die von Hand ins Regal gestellt wird, bekommt das erste Label; ein Regal ohne Labels füllt sich nur aus Genres und Tags.</value></data>
+  <data name="ShelfLabelsAnyHint" xml:space="preserve"><value>Eine Serie, die von Hand ins Regal gestellt wird, bekommt das erste Label. Ein Regal ohne Labels füllt sich nur aus Genres und Tags.</value></data>
   <data name="ShelfLibrariesHint" xml:space="preserve"><value>Nur aus diesen Bibliotheken. Keine angehakt: alle Bibliotheken.</value></data>
   <data name="ShelfNeedsLabel" xml:space="preserve"><value>Ein Regal braucht mindestens ein Label, Genre oder Tag, das es zeigt.</value></data>
   <data name="ShelfLabelBoth" xml:space="preserve"><value>Dasselbe Label, Genre oder Tag kann nicht zugleich gezeigt und ausgeschlossen werden.</value></data>

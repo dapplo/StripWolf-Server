@@ -215,7 +215,7 @@
   <data name="SeesOnlyShelvesHint" xml:space="preserve"><value>The user sees only series on the ticked shelves, in the libraries above, also in the StripWolf app.</value></data>
   <data name="NoShelvesYetHint" xml:space="preserve"><value>No shelves yet. Make one on the Shelves page.</value></data>
   <data name="PickAShelf" xml:space="preserve"><value>Tick at least one shelf, or let the user see everything.</value></data>
-  <data name="ShelfLabelsAnyHint" xml:space="preserve"><value>Separated by commas. Putting a series on the shelf by hand gives it the first label; a shelf without labels fills itself from genres and tags only.</value></data>
+  <data name="ShelfLabelsAnyHint" xml:space="preserve"><value>Putting a series on the shelf by hand gives it the first label. A shelf without labels fills itself from genres and tags only.</value></data>
   <data name="ShelfLibrariesHint" xml:space="preserve"><value>Only from these libraries. Tick none for all libraries.</value></data>
   <data name="ShelfNeedsLabel" xml:space="preserve"><value>A shelf needs at least one label, genre or tag to show.</value></data>
   <data name="ShelfLabelBoth" xml:space="preserve"><value>The same label, genre or tag cannot be both shown and left out.</value></data>

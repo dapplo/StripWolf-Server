@@ -215,7 +215,7 @@
   <data name="SeesOnlyShelvesHint" xml:space="preserve"><value>De gebruiker ziet alleen series op de aangevinkte planken, in de bibliotheken hierboven, ook in de StripWolf-app.</value></data>
   <data name="NoShelvesYetHint" xml:space="preserve"><value>Nog geen planken. Maak er een op de pagina Planken.</value></data>
   <data name="PickAShelf" xml:space="preserve"><value>Vink minstens één plank aan, of laat de gebruiker alles zien.</value></data>
-  <data name="ShelfLabelsAnyHint" xml:space="preserve"><value>Gescheiden door komma's. Een serie die met de hand op de plank wordt gezet, krijgt het eerste label; een plank zonder labels vult zich alleen uit genres en tags.</value></data>
+  <data name="ShelfLabelsAnyHint" xml:space="preserve"><value>Een serie die met de hand op de plank wordt gezet, krijgt het eerste label. Een plank zonder labels vult zich alleen uit genres en tags.</value></data>
   <data name="ShelfLibrariesHint" xml:space="preserve"><value>Alleen uit deze bibliotheken. Niets aangevinkt: alle bibliotheken.</value></data>
   <data name="ShelfNeedsLabel" xml:space="preserve"><value>Een plank heeft minstens één label, genre of tag nodig om te tonen.</value></data>
   <data name="ShelfLabelBoth" xml:space="preserve"><value>Hetzelfde label, genre of tag kan niet tegelijk getoond en uitgesloten worden.</value></data>

@@ -10,20 +10,17 @@
             <fieldset>
                 <legend>@Text.ShelfShow</legend>
                 <span class="hint">@Text.ShelfShowHint</span>
-                <div class="field"><label for="sh-any">@Text.Labels</label><input id="sh-any" list="sh-labels" @bind="_any" @bind:event="oninput" aria-describedby="sh-any-hint" /><span id="sh-any-hint" class="hint">@Text.ShelfLabelsAnyHint</span></div>
-                <div class="field"><label for="sh-genres-any">@Text.Genres</label><input id="sh-genres-any" list="sh-genres" @bind="_genresAny" @bind:event="oninput" /></div>
-                <div class="field"><label for="sh-tags-any">@Text.Tags</label><input id="sh-tags-any" list="sh-tags" @bind="_tagsAny" @bind:event="oninput" /></div>
+                <div class="field"><label for="sh-any">@Text.Labels</label><PillInput Id="sh-any" Label="@Text.Labels" @bind-Values="_any" Options="_labels" DescribedBy="sh-any-hint" /><span id="sh-any-hint" class="hint">@Text.ShelfLabelsAnyHint</span></div>
+                <div class="field"><label for="sh-genres-any">@Text.Genres</label><PillInput Id="sh-genres-any" Label="@Text.Genres" @bind-Values="_genresAny" Options="_genres" /></div>
+                <div class="field"><label for="sh-tags-any">@Text.Tags</label><PillInput Id="sh-tags-any" Label="@Text.Tags" @bind-Values="_tagsAny" Options="_tags" /></div>
             </fieldset>
             <fieldset>
                 <legend>@Text.ShelfHide</legend>
                 <span class="hint">@Text.ShelfHideHint</span>
-                <div class="field"><label for="sh-none">@Text.Labels</label><input id="sh-none" list="sh-labels" @bind="_none" @bind:event="oninput" /></div>
-                <div class="field"><label for="sh-genres-none">@Text.Genres</label><input id="sh-genres-none" list="sh-genres" @bind="_genresNone" @bind:event="oninput" /></div>
-                <div class="field"><label for="sh-tags-none">@Text.Tags</label><input id="sh-tags-none" list="sh-tags" @bind="_tagsNone" @bind:event="oninput" /></div>
+                <div class="field"><label for="sh-none">@Text.Labels</label><PillInput Id="sh-none" Label="@Text.Labels" @bind-Values="_none" Options="_labels" /></div>
+                <div class="field"><label for="sh-genres-none">@Text.Genres</label><PillInput Id="sh-genres-none" Label="@Text.Genres" @bind-Values="_genresNone" Options="_genres" /></div>
+                <div class="field"><label for="sh-tags-none">@Text.Tags</label><PillInput Id="sh-tags-none" Label="@Text.Tags" @bind-Values="_tagsNone" Options="_tags" /></div>
             </fieldset>
-            <datalist id="sh-labels">@foreach (var label in _labels) { <option value="@label"></option> }</datalist>
-            <datalist id="sh-genres">@foreach (var genre in _genres) { <option value="@genre"></option> }</datalist>
-            <datalist id="sh-tags">@foreach (var tag in _tags) { <option value="@tag"></option> }</datalist>
             <fieldset>
                 <legend>@Text.Libraries</legend>
                 <label class="check"><input type="checkbox" checked="@(_libraries.Count == 0)" @onchange="() => _libraries.Clear()" /> @Text.AllLibrariesAccess</label>
@@ -53,7 +50,8 @@
     [Parameter] public EventCallback<ShelfDto?> OnSaved { get; set; }
     [Parameter] public EventCallback OnDeleted { get; set; }
 
-    private string _name = "", _any = "", _none = "", _genresAny = "", _genresNone = "", _tagsAny = "", _tagsNone = "";
+    private string _name = "";
+    private IReadOnlyList<string> _any = [], _none = [], _genresAny = [], _genresNone = [], _tagsAny = [], _tagsNone = [];
     private HashSet<string> _libraries = [];
     private List<string> _labels = [], _genres = [], _tags = [];
     private string? _error;
@@ -64,12 +62,12 @@
         if (Shelf is { } shelf)
         {
             _name = shelf.Name;
-            _any = string.Join(", ", shelf.LabelsAny);
-            _none = string.Join(", ", shelf.LabelsNone);
-            _genresAny = string.Join(", ", shelf.GenresAny);
-            _genresNone = string.Join(", ", shelf.GenresNone);
-            _tagsAny = string.Join(", ", shelf.TagsAny);
-            _tagsNone = string.Join(", ", shelf.TagsNone);
+            _any = shelf.LabelsAny;
+            _none = shelf.LabelsNone;
+            _genresAny = shelf.GenresAny;
+            _genresNone = shelf.GenresNone;
+            _tagsAny = shelf.TagsAny;
+            _tagsNone = shelf.TagsNone;
             _libraries = [.. shelf.LibraryIds];
         }
         await TryAsync(async () =>
@@ -80,9 +78,9 @@
         });
     }
 
-    /// <summary>Comma separated labels (genres, tags) as the server stores them: trimmed, lower case, no duplicates</summary>
-    public static List<string> Split(string text) =>
-        text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(label => label.ToLowerInvariant()).Distinct().ToList();
+    /// <summary>Picked values as the server stores them: trimmed, lower case, no duplicates</summary>
+    private static List<string> Normalize(IReadOnlyList<string> values) =>
+        values.Select(value => value.Trim().ToLowerInvariant()).Where(value => value.Length > 0).Distinct().ToList();
 
     private void ToggleLibrary(string id)
     {
@@ -95,13 +93,13 @@
     private async Task SaveAsync()
     {
         _error = null;
-        var genresAny = Split(_genresAny);
-        var genresNone = Split(_genresNone);
-        var tagsAny = Split(_tagsAny);
-        var tagsNone = Split(_tagsNone);
+        var genresAny = Normalize(_genresAny);
+        var genresNone = Normalize(_genresNone);
+        var tagsAny = Normalize(_tagsAny);
+        var tagsNone = Normalize(_tagsNone);
         // a new shelf that shows nothing yet gets its name as its label
-        var any = Split(_any.Length == 0 && Shelf is null && genresAny.Count == 0 && tagsAny.Count == 0 ? _name : _any);
-        var none = Split(_none);
+        var any = _any.Count == 0 && Shelf is null && genresAny.Count == 0 && tagsAny.Count == 0 ? Normalize([_name]) : Normalize(_any);
+        var none = Normalize(_none);
         if (any.Count == 0 && genresAny.Count == 0 && tagsAny.Count == 0)
         {
             _error = Text.ShelfNeedsLabel;
