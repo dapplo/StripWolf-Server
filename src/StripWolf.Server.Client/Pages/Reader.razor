@@ -3,6 +3,7 @@
 @inherits AppComponent
 @implements IAsyncDisposable
 @inject Prefs Prefs
+@using StripWolf.Server.Contracts.StripWolf
 
 <PageTitle>@(_book is null ? Text.Reader : $"{_book.Metadata.Title} ({CurrentPage}/{PageCount})") · @Text.AppName</PageTitle>
 
@@ -80,6 +81,10 @@
                 <span>@_book.SeriesTitle · #@_book.Metadata.Number</span>
             </div>
             <button type="button" class="icon-btn @(_settings.Mode == ReaderMode.Double ? "on" : "")" aria-pressed="@(_settings.Mode == ReaderMode.Double ? "true" : "false")" aria-label="@Text.ModeDouble" title="@Text.ModeDouble (D)" @onclick="ToggleDouble"><Icon Name="double" /></button>
+            @if (_panelPages.Count > 0)
+            {
+                <button type="button" class="icon-btn @(PanelViewOn ? "on" : "")" data-testid="panel-view" aria-pressed="@(PanelViewOn ? "true" : "false")" aria-label="@Text.PanelView" title="@Text.PanelView (P)" @onclick="TogglePanelView"><Icon Name="panels" /></button>
+            }
             @if (_bookmarks.Count > 0)
             {
                 <button type="button" class="icon-btn @(_panel == Panel.Bookmarks ? "on" : "")" aria-expanded="@(_panel == Panel.Bookmarks ? "true" : "false")" aria-label="@Text.Bookmarks" title="@Text.Bookmarks (B)" @onclick="() => TogglePanel(Panel.Bookmarks)"><Icon Name="bookmark" /></button>
@@ -106,7 +111,10 @@
                         </div>
                     }
                 </div>
-                <button type="button" class="link-btn page-no" title="@Text.GoToPage (G)" @onclick="() => TogglePanel(Panel.GoTo)">@PageLabel / @PageCount</button>
+                <button type="button" class="link-btn page-no" title="@Text.GoToPage (G)" @onclick="() => TogglePanel(Panel.GoTo)">@PageLabel / @PageCount@if (CurrentPanels is { } shownPanels && _panelIndex >= 0)
+                    {
+                        <span class="panel-no" data-testid="panel-no" title="@Text.PanelOf(_panelIndex + 1, shownPanels.Count)"> · @(_panelIndex + 1)/@shownPanels.Count</span>
+                    }</button>
                 <button type="button" class="icon-btn" aria-label="@Text.NextBook" title="@Text.NextBook" @onclick="() => OpenSiblingAsync(true)"><Icon Name="@(_settings.Direction == ReaderDirection.RightToLeft ? "first" : "last")" /></button>
             </div>
             @if (_chrome && _thumbs && _firstPageShown)
@@ -146,6 +154,10 @@
                     @if (_settings.Mode == ReaderMode.Double)
                     {
                         <label class="check"><input type="checkbox" checked="@_settings.CoverAlone" @onchange="ToggleCoverAlone" /> @Text.CoverAlone</label>
+                    }
+                    @if (_panelPages.Count > 0)
+                    {
+                        <label class="check" title="@Text.PanelViewHint"><input type="checkbox" data-testid="panel-view-setting" checked="@PanelViewOn" @onchange="TogglePanelView" /> @Text.PanelView</label>
                     }
                 </fieldset>
                 <fieldset>
@@ -282,6 +294,12 @@
     private IReadOnlyList<ReaderBookmark> _bookmarks = [];
     private int _spreadIndex;
     private int _continuousPage = 1;
+
+    /// <summary>Panel by panel (docs/panels.md): the reviewed panels per page, and the panel on screen (-1: the whole page)</summary>
+    private Dictionary<int, IReadOnlyList<PanelDto>> _panelPages = [];
+    private int _panelIndex = -1;
+    private bool _panelDirty;
+    private bool _panelAnimated;
     private int _sliderValue = 1;
     private bool _readable;
     private string? _error;
@@ -325,6 +343,12 @@
         : CurrentPage.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private bool IsCurrent(int n) => _settings.Mode == ReaderMode.Continuous ? n == _continuousPage : _spreads.Count > 0 && Array.IndexOf(_spreads[_spreadIndex], n) >= 0;
+
+    /// <summary>Reading panel by panel: chosen, the book has panels, and a paged mode</summary>
+    private bool PanelViewOn => _settings.PanelView && _panelPages.Count > 0 && _settings.Mode != ReaderMode.Continuous;
+
+    /// <summary>The panels of the page on screen while reading panel by panel, else null</summary>
+    private IReadOnlyList<PanelDto>? CurrentPanels => PanelViewOn && _panelPages.TryGetValue(CurrentPage, out var list) ? list : null;
 
     private bool IsWide(int n) => n >= 1 && n <= _layout.Count && _layout[n - 1].IsSpread;
 
@@ -385,6 +409,8 @@
         _layout = [];
         _bookmarks = [];
         _spreadIndex = 0;
+        _panelPages = [];
+        _panelIndex = -1;
         _readable = false;
         await FlushProgressAsync();
         await Interop.CallOnAsync(_reader, "newBook");
@@ -400,6 +426,7 @@
             // the book turns out to be readable
             var bookTask = Api.BookAsync(Id, token);
             var pagesTask = Session.CanReadPages ? Api.PagesAsync(Id, token) : null;
+            var panelsTask = Session.CanReadPages ? LoadPanelsAsync(Id, token) : null;
             var book = await bookTask;
             if (book is null)
             {
@@ -420,6 +447,7 @@
             _settings = await Prefs.ReaderSettingsAsync(book.SeriesId, readingDirection);
             _pages = pages;
             _bookmarks = ReaderPages.Bookmarks(pages.Select(p => (p.Number, p.Bookmark)).ToList());
+            _panelPages = panelsTask is null ? [] : await panelsTask;
             _readable = _readable && _pages.Count > 0;
             _book = book;
             RebuildSpreads();
@@ -436,6 +464,19 @@
         }
         catch (OperationCanceledException)
         {
+        }
+    }
+
+    /// <summary>The reviewed panels of a book; none when they cannot be loaded (the book is read page by page then)</summary>
+    private async Task<Dictionary<int, IReadOnlyList<PanelDto>>> LoadPanelsAsync(string id, CancellationToken token)
+    {
+        try
+        {
+            return ReaderPanels.Usable(await Api.PanelsAsync(id, token));
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException or System.Text.Json.JsonException)
+        {
+            return [];
         }
     }
 
@@ -499,6 +540,19 @@
             _resetScroll = false;
             await Interop.CallOnAsync(_reader, "resetScroll", false);
         }
+        if (_panelDirty)
+        {
+            _panelDirty = false;
+            if (CurrentPanels is { } panels && _panelIndex >= 0 && _panelIndex < panels.Count)
+            {
+                var panel = panels[_panelIndex];
+                await Interop.CallOnAsync(_reader, "showPanel", CurrentPage, panel.X, panel.Y, panel.Width, panel.Height, _panelAnimated);
+            }
+            else
+            {
+                await Interop.CallOnAsync(_reader, "hidePanel");
+            }
+        }
         if (_bookmarks.Count > 0 && _chrome)
         {
             await Interop.CallOnAsync(_reader, "layoutMarks");
@@ -508,7 +562,7 @@
     private void RebuildSpreads()
     {
         _layout = ReaderPages.Layout(_pages.Select(p => (p.Width, p.Height, p.DoublePage, p.Type, p.Skip)).ToList(), _settings.SkipAds);
-        _spreads = Spreads.Build(_layout, _settings.Mode == ReaderMode.Double, _settings.CoverAlone);
+        _spreads = Spreads.Build(_layout, _settings.Mode == ReaderMode.Double && !PanelViewOn, _settings.CoverAlone);
     }
 
     // ---------- navigation ----------
@@ -534,7 +588,33 @@
             _spreadIndex = Spreads.IndexOf(_spreads, page);
             _resetScroll = true;
         }
+        ShowPanelOfPage(first: true, animated: false);
         AfterPageChange(updateUrl, saveProgress);
+    }
+
+    /// <summary>Panel by panel: the first (or last) panel of the page now on screen, or the whole page when it has none</summary>
+    private void ShowPanelOfPage(bool first, bool animated)
+    {
+        _panelIndex = CurrentPanels is { Count: > 0 } panels ? (first ? 0 : panels.Count - 1) : -1;
+        _panelAnimated = animated;
+        _panelDirty = true;
+    }
+
+    /// <summary>Panel by panel: moves within the page; false at its first or last panel (the page turns then)</summary>
+    private bool StepPanel(bool forward)
+    {
+        if (CurrentPanels is not { Count: > 0 } panels || _panelIndex < 0)
+        {
+            return false;
+        }
+        if ((forward ? ReaderPanels.Next(_panelIndex, panels.Count) : ReaderPanels.Previous(_panelIndex, panels.Count)) is not { } next)
+        {
+            return false;
+        }
+        _panelIndex = next;
+        _panelAnimated = true;
+        _panelDirty = true;
+        return true;
     }
 
     private void AfterPageChange(bool updateUrl, bool saveProgress)
@@ -559,6 +639,10 @@
             OpenSibling();
             return;
         }
+        if (_overlay == Overlay.None && StepPanel(forward: true))
+        {
+            return;
+        }
         if (_settings.Mode == ReaderMode.Continuous)
         {
             var index = Spreads.IndexOf(_spreads, _continuousPage);
@@ -577,6 +661,7 @@
         }
         _spreadIndex++;
         _resetScroll = true;
+        ShowPanelOfPage(first: true, animated: false);
         AfterPageChange(true, true);
     }
 
@@ -590,6 +675,10 @@
         if (_overlay == Overlay.End)
         {
             _overlay = Overlay.None;
+            return;
+        }
+        if (StepPanel(forward: false))
+        {
             return;
         }
         if (_settings.Mode == ReaderMode.Continuous)
@@ -610,6 +699,8 @@
         }
         _spreadIndex--;
         _resetScroll = true;
+        // going back: the page's last panel first
+        ShowPanelOfPage(first: false, animated: false);
         AfterPageChange(true, true);
     }
 
@@ -700,7 +791,24 @@
     private void SetMode(ReaderMode mode)
     {
         var page = CurrentPage;
-        _settings = _settings with { Mode = mode };
+        // double page and continuous scroll show whole pages: panel by panel goes off
+        _settings = _settings with { Mode = mode, PanelView = mode == ReaderMode.Single && _settings.PanelView };
+        RebuildSpreads();
+        _jsOptionsDirty = true;
+        GoToPage(page, updateUrl: false, saveProgress: false);
+        _ = SaveSettingsAsync();
+    }
+
+    /// <summary>Panel by panel on or off (single pages; the panels start at the page on screen)</summary>
+    private void TogglePanelView()
+    {
+        if (_panelPages.Count == 0)
+        {
+            return;
+        }
+        var page = CurrentPage;
+        var on = !PanelViewOn;
+        _settings = _settings with { PanelView = on, Mode = on ? ReaderMode.Single : _settings.Mode };
         RebuildSpreads();
         _jsOptionsDirty = true;
         GoToPage(page, updateUrl: false, saveProgress: false);
@@ -749,8 +857,9 @@
         }
         else
         {
-            // another fit lays the page out anew: it starts unzoomed, at the top
+            // another fit lays the page out anew: it starts unzoomed, at the top (panel by panel: the panel is framed again)
             _resetScroll = true;
+            _panelDirty = true;
         }
         _ = SaveSettingsAsync();
     }
@@ -934,6 +1043,7 @@
             case ReaderAction.GoTo: TogglePanel(Panel.GoTo); break;
             case ReaderAction.Help: TogglePanel(Panel.Help); break;
             case ReaderAction.Bookmarks when _bookmarks.Count > 0: TogglePanel(Panel.Bookmarks); break;
+            case ReaderAction.TogglePanels when _panelPages.Count > 0: TogglePanelView(); break;
             default: return;
         }
         StateHasChanged();

@@ -252,7 +252,7 @@ the browser, which then wins over the container ([Settings](#settings)); these s
 | `StripWolf__ForwardedHeaders__KnownNetworks__0` | none | The networks the proxy's requests come from; for a proxy in Docker `172.16.0.0/12` (Docker's default networks). Only these are believed |
 | `StripWolf__ForwardedHeaders__KnownProxies__0` | none | Or the proxy's exact address |
 | `StripWolf__LibraryRoots__0`, `__1`, ... | empty | Limit libraries, write and import folders (and the folder picker) to these folders |
-| `StripWolf__Backup__Path` | `/data/backups` | Where the [built-in backups](#built-in-backups) go; `/backups` on another disk is better |
+| `StripWolf__Backup__Path` | `/data/backups` | Where the [built-in backups](#built-in-backups) go; `/backups` on another disk is better. The other backup settings are on the Settings page |
 | `ASPNETCORE_HTTP_PORTS` | `25600` | The port inside the container; change the left side of `ports:` instead |
 
 The rest (scan workers, disk reads, conversions, cache sizes, upload limits, session lengths, ISBN catalogues, OCR): the Settings
@@ -345,40 +345,50 @@ Thumbnails and caches are rebuilt by themselves.
 
 ### Built-in backups
 
-> The built-in backup is being built. Until it is in your version, use the [manual backup](#manual-backup-works-today) below.
+The server backs itself up. Each backup is one zip in the backup folder, `stripwolf-backup-<time>-<reason>.zip`, holding the
+database, `secret.key` and a `manifest.json` with versions and counts. The copy is made while the server runs (SQLite's
+`VACUUM INTO`: consistent, scans and readers go on) and checked before it is kept. Details: [backup.md](backup.md).
 
-The server writes a **checked backup** of the database together with `secret.key` into one zip file (with a `manifest.json`):
-every 6 hours **if something changed** (`StripWolf__Backup__IntervalHours`), before an upgrade changes the database, and with
-**Back up now** on the admin page **Backups** (`/admin/backups`). Each copy is made consistently while the server runs and checked
-before it is kept; older backups are thinned out by themselves.
+- **When**: every 6 hours when something changed (at least once a day); before an upgrade changes the database (reason `upgrade`);
+  before a library is deleted; before a restore; and with **Back up now** on the admin page **Backups** (`/admin/backups`).
+- **How many**: every backup of the last 24 hours, then one a day for 7 days, one a week for 5 weeks, one a month for 6 months
+  (about 20 files), the newest 3 upgrade backups. When newer backups suddenly hold less than half the books, the last normal one
+  is kept whatever its age, so a wiped database cannot rotate the good backups away. Changeable on the Settings page ("Backups").
 
-**Where.** `StripWolf__Backup__Path`, by default `/data/backups`. That protects against a damaged database, but not against the
-disk dying. Mount a folder on **another volume or share** as `/backups`, writable by the container's user, and set
-`StripWolf__Backup__Path=/backups`. Then copy that folder off the NAS with Hyper Backup, Snapshot Replication or rsync. The zips
-contain `secret.key` and password hashes: keep them where only you can read them.
+**Where.** `StripWolf__Backup__Path`, by default `backups` in the data folder (`/data/backups`). That protects against a damaged
+database, but not against the disk dying. Mount a folder on **another volume or share** as `/backups`, writable by the container's
+user, and set `StripWolf__Backup__Path=/backups` (as in the [compose example](#docker-compose-example)); the Backups page warns while
+the backups are on the same disk as the database. Then copy that folder off the NAS with Hyper Backup, a snapshot task or rsync. The
+zips contain `secret.key` and password hashes (mode 600): keep them where only you can read them.
 
 | Setting | Default | What |
 |---|---|---|
+| `StripWolf__Backup__Path` | `backups` in the data folder | The backup folder (container only); better `/backups` on another disk |
 | `StripWolf__Backup__Enabled` | `true` | Scheduled backups on or off |
-| `StripWolf__Backup__Path` | `/data/backups` | The backup folder; better `/backups` on another disk |
-| `StripWolf__Backup__IntervalHours` | 6 | Hours between backups, taken only if something changed |
-| `StripWolf__Backup__CheckOnStart` | `true` | Check the database at start; a missing or damaged one opens recovery instead of an empty server |
-| `StripWolf__Backup__RestoreFrom` | unset | `latest` or a backup file name: restore it at start, only when the database is missing or damaged |
+| `StripWolf__Backup__IntervalHours` | 6 | Hours between backups (1 to 24), taken only if something changed |
+| `StripWolf__Backup__CheckOnStart` | `true` | Check the database at start (seconds) |
+| `StripWolf__Backup__RestoreFrom` | unset | `latest` or a backup's file name: restore it at start, only when the database is missing or damaged |
 
-**Recovering.** When `stripwolf.db` is missing or damaged, the server does **not** quietly start over with an empty database
-(which would look like a working, empty server). It shows a **Recovery** page instead of the library, where you pick a backup to
-restore. Sign in there with the admin email and password from the container's settings (`StripWolf__AdminEmail`,
-`StripWolf__AdminPassword`), or with the **recovery code** the server prints in its log and saves as `/data/recovery-code.txt`.
+**Recovering.** When `stripwolf.db` is missing or damaged at start, the server does **not** quietly start over with an empty
+database (which would look like a working, empty server). The apps get "unavailable", and the browser shows a **Recovery** page
+instead of the library. Sign in there with the **recovery code** (12 letters and digits, in the server log and in
+`/data/recovery-code.txt`) or with the admin of the container settings (`StripWolf__AdminEmail`, `StripWolf__AdminPassword`). The
+page lists the backups with the newest usable one recommended, and offers **Restore**, **Restore from a file** (upload a zip) and
+**Start with an empty database**. A damaged database is never deleted: it moves into `/data/damaged-<time>/`.
 
 Other ways to restore:
 
-- the **Backups** page, while the server runs normally;
-- put a backup zip into the data folder as **`/data/restore.zip`** (File Station is enough) before starting the container;
-- set `StripWolf__Backup__RestoreFrom=latest` for a start, used only when the database is missing or damaged.
+- the **Backups** page, while the server runs normally: "Restore" on a backup restarts the server on it;
+- put a backup zip into the data folder as **`/data/restore.zip`** (File Station is enough) and restart the container; it becomes
+  `restore.done-<time>.zip` (or `restore.failed-<time>.zip`, with the reason in the log);
+- set `StripWolf__Backup__RestoreFrom=latest`, used only when the database is missing or damaged.
 
-Read progress and edits made after the backup are lost; books added since then are found again by the next scan.
+After a restore the server scans every library, so books added since the backup are found again, and every app syncs once from
+scratch. Reading progress, edits, users and API keys made after the backup are lost.
 
-### Manual backup (works today)
+### Other copies of `/data`
+
+The built-in backups are the easy way: copy the backup folder off the NAS. If you also copy `/data` itself:
 
 - **Snapshots** (Synology Btrfs volumes: Snapshot Replication; ZFS on TrueNAS or Unraid): a snapshot of the share with `/data` is
   taken in one instant, so the database in it is consistent (as after a power cut, which SQLite survives). The easiest way.
@@ -393,7 +403,8 @@ and `-shm` left from the damaged database), start it. The scan at startup finds 
 ## Updating the Docker image
 
 The database is upgraded automatically at start. Docker keeps the old image until you remove it, so going back is possible as
-long as the new version did not change the database (a [backup](#backups) taken before the update is the safe way back).
+long as the new version did not change the database. Before a new version touches the database the server backs it up (reason
+`upgrade`), so restoring that backup with the old image is the safe way back.
 
 - **Synology Container Manager**: **Image**, the image shows "Update available": **Update** (it pulls the new image and recreates
   the container with the same settings).
@@ -523,7 +534,7 @@ libraries and the data folder; in Docker mount it read-write, for example `-v /v
 |---|---|
 | Default | `data/` **next to the executable** (a "portable" install: everything stays in the unpacked folder, delete the folder and nothing is left behind) |
 | Change it | `--StripWolf:DataPath=/path/to/data`, the environment variable `StripWolf__DataPath`, or `"DataPath"` in `appsettings.json`; a relative path is relative to the executable's folder |
-| Back up | at least `stripwolf.db` and `secret.key` together (losing `secret.key` invalidates every API key and sign-in); see [Backups](#backups) |
+| Back up | the server backs up `stripwolf.db` with `secret.key` itself, every 6 hours into `backups/` in the data folder; point `StripWolf__Backup__Path` at a folder on another disk. A missing or damaged database at start opens a recovery page instead of an empty server. See [Backups](#backups) |
 
 The folder must be writable by the user running the server: on Windows, unpack it somewhere you own (not `C:\Program Files`), or
 point `DataPath` to a writable folder such as `%LOCALAPPDATA%\StripWolf`. The startup log names the data folder in use.
@@ -656,7 +667,7 @@ true, loaded with `launchctl load`; or simply start it in Terminal when needed.
 ## Updating
 
 Stop the server, replace the executable folder's contents with the new version (keep `data/` and your `appsettings.json`
-changes), and start it again; the database is migrated at startup. With a `DataPath` outside the folder, unpack the new version
+changes), and start it again; the database is migrated at startup, after a backup of it (reason `upgrade`, [backup.md](backup.md)). With a `DataPath` outside the folder, unpack the new version
 anywhere and point it at the same data folder.
 
 ## Development with Aspire

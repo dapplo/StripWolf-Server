@@ -17,6 +17,8 @@ Built with .NET 11 (Native AOT), ASP.NET Core, Blazor, Aspire and SQLite. Work i
   fill collections and read lists. Hand-edited metadata is locked against rescans.
 - Browser reader: single page, double page and continuous scroll; left to right, right to left and vertical; fit modes,
   keyboard, touch and click zones, thumbnail strip, bookmarks, progress shared with the app. Light and dark theme, phone layout.
+- ACBF comics: ACBF documents inside archives and standalone `.acbf` books are read (metadata, page order, embedded images), and
+  their panel frames give the browser reader a **panel-by-panel** mode; the book search finds comics with panels.
 - Read-only libraries are never written to. Writable libraries take uploads (resumable) and replacements, which hide the original
   instead of overwriting it.
 - Users with per-library access and rights, API keys, and pairing of the StripWolf app by QR code or short code.
@@ -40,6 +42,7 @@ More, with screenshots: [docs/features.md](docs/features.md).
 - [API authentication](docs/api-auth.md): claim, sign-in, sessions, API keys, roles.
 - [ComicInfo.xml](docs/comicinfo.md): how each ComicInfo element is read, stored and used.
 - [ACBF](docs/acbf.md): ACBF documents inside archives and standalone `.acbf` books, and how they map to ComicInfo.
+- [Panels](docs/panels.md): panels from ACBF frames, how they are stored, and reading panel by panel.
 - [Data layer](docs/data-layer.md): SQLite schema, migrations, access control and repositories.
 - [Browser client](docs/client.md): structure of the Blazor client and the routes it uses.
 - [Benchmarks](docs/benchmarks.md): measured scan and reading performance.

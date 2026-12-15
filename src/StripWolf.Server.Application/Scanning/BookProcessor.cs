@@ -1,3 +1,4 @@
+using StripWolf.Server.Domain.Panels;
 
 namespace StripWolf.Server.Application.Scanning;
 
@@ -146,7 +147,10 @@ public sealed class BookProcessor(
             analysis.MediaType ?? "",
             analysis.Comment ?? "",
             analysis.Pages.Select((page, i) => new MediaPageInput(page.FileName, page.MediaType, page.Width ?? pageData[i].Width, page.Height ?? pageData[i].Height,
-                page.Size, PageType: pageData[i].Type, DoublePage: pageData[i].DoublePage, Bookmark: pageData[i].Bookmark ?? outline.GetValueOrDefault(i), Crc32: page.Crc32)).ToList(),
+                page.Size, PageType: pageData[i].Type, DoublePage: pageData[i].DoublePage, Bookmark: pageData[i].Bookmark ?? outline.GetValueOrDefault(i), Crc32: page.Crc32,
+                AcbfPanels: analysis.PageFrames is { } frames && i < frames.Count
+                    ? AcbfPanels.FromFrames(frames[i], page.Width ?? pageData[i].Width, page.Height ?? pageData[i].Height)
+                    : null)).ToList(),
             EpubDivinaCompatible: analysis.Format == BookFormat.Epub && analysis.Status == MediaStatus.Ready,
             ContentKind: analysis.ContentKind?.ToApiName(), Solid: analysis.IsSolid, Detail: analysis.Status == MediaStatus.Ready && analysis.Comment is null ? null : analysis.Detail),
             cancellationToken);

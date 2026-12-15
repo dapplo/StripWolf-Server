@@ -53,6 +53,7 @@ public static class Api
         PairingEndpoints.Map(app);
         ServerEndpoints.Map(app);
         AccessLogEndpoints.Map(app);
+        BackupEndpoints.Map(app);
         SettingsEndpoints.Map(app);
         FileSystemEndpoints.Map(app);
         PageHashEndpoints.Map(app);

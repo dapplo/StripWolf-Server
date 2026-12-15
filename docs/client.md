@@ -9,7 +9,7 @@ source-generated `KomgaJsonContext` / `StripWolfJsonContext`, and for the admin 
 
 | Folder | Content |
 |---|---|
-| `Services/` | `ApiClient` (one typed method per route), `Session` (current user, sign-in redirects), `UploadQueue` (uploads, see below), `Toaster`, `Interop` (all JS calls, guarded), `Prefs` (reader preferences in `localStorage`), `SearchBody` (Komga search JSON), `Text` (every UI string) |
+| `Services/` | `ApiClient` (one typed method per route), `Session` (current user, sign-in redirects), `UploadQueue` (uploads, see below), `Toaster`, `Interop` (all JS calls, guarded), `Prefs` (reader preferences and the file-locations choice in `localStorage`), `SearchBody` (Komga search JSON), `Text` (every UI string) |
 | `Logic/` | Pure, unit-tested logic: reader spreads, input zones, page URLs, safe links, browse URL state, metadata edit diffing, password strength, `Capabilities` (what the user may do, exactly the server's policies: ADMIN does not imply FILE_DOWNLOAD or PAGE_STREAMING, as in Komga) |
 | `Components/` | Reusable parts: cards, shelves, dialogs, editors, infinite-scroll sentinel |
 | `Layout/` | `MainLayout` (app bar and drawer), `BareLayout` (sign-in, claim), `ReaderLayout` |
@@ -30,7 +30,8 @@ Tests live in `tests/StripWolf.Server.Tests/Client/`.
   goes to `returnUrl` only when it is a plain relative path of the app (`Logic/ReturnPath.cs`: no scheme, host, leading slash,
   whitespace or control character), so a sign-in link cannot send the user to another site.
 - Sign-out is `POST /api/stripwolf/v1/logout`.
-- `localStorage` only holds the theme and reader preferences (`sw.theme`, `sw.reader.defaults`, `sw.reader.series.{id}`).
+- `localStorage` only holds the theme, reader preferences and whether file locations are shown (`sw.theme`, `sw.reader.defaults`,
+  `sw.reader.series.{id}`, `sw.fileLocations.{userId}`).
 
 ## Plain HTTP on a host name
 
@@ -184,7 +185,11 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   labels every page that is not a plain story page. Reaching the last shown page completes the book.
 - The book page shows `metadata.comicInfo` in a collapsed "Details" block; characters, teams and locations link to
   `/search?character=…`, `?team=…`, `?location=…`, which lists the books found with the StripWolf search conditions.
-- Pure logic: `ReaderPages` and `Spreads` in `Logic/ReaderLogic.cs` (tested in `tests/StripWolf.Server.Tests/Client/`).
+- Panel by panel (`docs/panels.md`): the reader loads `GET /api/stripwolf/v1/books/{id}/panels` next to the pages; `ReaderPanels`
+  keeps the reviewed pages, `Reader.razor` steps through the panels before turning a page, and `reader.js` (`showPanel`,
+  `hidePanel`) zooms the page onto the panel with its pan and zoom code and lays a `.panel-mask` over the rest (placed through
+  CSSOM). In panel mode one-finger moves are swipes and the wheel turns panels.
+- Pure logic: `ReaderPages`, `ReaderPanels` and `Spreads` in `Logic/ReaderLogic.cs` (tested in `tests/StripWolf.Server.Tests/Client/`).
 
 ## Selecting many
 

@@ -1,0 +1,14 @@
+using StripWolf.Server.Contracts.StripWolf;
+using StripWolf.Server.Domain.Panels;
+
+namespace StripWolf.Server.StripWolfApi;
+
+/// <summary>The panels of book pages as the API's contracts (docs/panels.md)</summary>
+public static class PanelMapping
+{
+    public static BookPanelsDto ToDto(this IReadOnlyList<PagePanels> pages, string bookId) =>
+        new(bookId, pages.Select(page => new PagePanelsDto(page.Number, page.Source, page.Reviewed, page.Panels.Select(ToDto).ToList())).ToList());
+
+    public static PanelDto ToDto(Panel panel) =>
+        new(panel.X, panel.Y, panel.Width, panel.Height, panel.Polygon?.Select(point => new PanelPointDto(point.X, point.Y)).ToList());
+}

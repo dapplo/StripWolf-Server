@@ -1631,4 +1631,87 @@
   <data name="PillPlaceholder" xml:space="preserve"><value>Kies of typ…</value></data>
   <data name="PillRemove_1" xml:space="preserve"><value>{0} verwijderen</value></data>
   <data name="PillCreate_1" xml:space="preserve"><value>“{0}” als nieuwe toevoegen</value></data>
+  <data name="Backups" xml:space="preserve"><value>Back-ups</value></data>
+  <data name="BackupNeedsAttention" xml:space="preserve"><value>De back-ups hebben aandacht nodig</value></data>
+  <data name="DatabaseDamagedBanner" xml:space="preserve"><value>De database meldt schade. Zet een back-up terug:</value></data>
+  <data name="BackupRestarting" xml:space="preserve"><value>De back-up van {0} wordt teruggezet. De server start ermee opnieuw; deze pagina laadt opnieuw zodra hij terug is.</value></data>
+  <data name="BackupNow" xml:space="preserve"><value>Nu back-up maken</value></data>
+  <data name="BackupCheck" xml:space="preserve"><value>Database controleren</value></data>
+  <data name="BackupIntro" xml:space="preserve"><value>Kopieën van de database met alles wat mensen deden: gebruikers, leesvoortgang, bewerkingen, collecties, leeslijsten en instellingen. De stripbestanden zelf zitten er niet in. Elke kopie wordt gecontroleerd voordat hij bewaard wordt.</value></data>
+  <data name="BackupDamaged" xml:space="preserve"><value>De database meldde op {0} schade.</value></data>
+  <data name="BackupDamagedHelp" xml:space="preserve"><value>Zet de nieuwste back-up van voor dat moment terug. Geplande back-ups en het opruimen van oude back-ups staan stil, zodat de goede back-ups blijven.</value></data>
+  <data name="BackupCheckFailed" xml:space="preserve"><value>De controle van de database op {0} vond schade.</value></data>
+  <data name="BackupCheckOk" xml:space="preserve"><value>Database gecontroleerd op {0}: geen schade gevonden.</value></data>
+  <data name="BackupFailed" xml:space="preserve"><value>De back-up van {0} is mislukt: {1}</value></data>
+  <data name="BackupSameDisk" xml:space="preserve"><value>De back-upmap staat op dezelfde schijf als de database. Een back-up daar overleeft het uitvallen van die schijf niet: koppel een map op een andere share of schijf als back-upmap (docs/backup.md).</value></data>
+  <data name="BackupOff" xml:space="preserve"><value>Geplande back-ups staan uit. Back-ups voor updates en verwijderingen worden nog steeds gemaakt.</value></data>
+  <data name="BackupRestoredFrom" xml:space="preserve"><value>Deze database is op {1} teruggezet uit de back-up van {0}. Wijzigingen tussen die momenten zitten er niet in.</value></data>
+  <data name="BackupLastGood" xml:space="preserve"><value>Laatste goede back-up</value></data>
+  <data name="BackupNone" xml:space="preserve"><value>Nog geen</value></data>
+  <data name="BackupSchedule" xml:space="preserve"><value>Planning</value></data>
+  <data name="BackupEvery_1" xml:space="preserve"><value>Elk uur, als er iets veranderd is</value></data>
+  <data name="BackupEvery_2" xml:space="preserve"><value>Elke {0} uur, als er iets veranderd is</value></data>
+  <data name="BackupScheduleOff" xml:space="preserve"><value>Uit</value></data>
+  <data name="BackupKept" xml:space="preserve"><value>Bewaard</value></data>
+  <data name="BackupKeptCount_1" xml:space="preserve"><value>1 back-up, {0}</value></data>
+  <data name="BackupKeptCount_2" xml:space="preserve"><value>{0} back-ups, {1}</value></data>
+  <data name="BackupFree" xml:space="preserve"><value>Vrij in de back-upmap</value></data>
+  <data name="BackupFolder" xml:space="preserve"><value>Back-upmap</value></data>
+  <data name="BackupRunning" xml:space="preserve"><value>Er loopt een back-up ({0})…</value></data>
+  <data name="BackupNoneYet" xml:space="preserve"><value>Nog geen back-ups. De eerste geplande wordt een paar minuten na het starten van de server gemaakt.</value></data>
+  <data name="BackupTaken" xml:space="preserve"><value>Gemaakt</value></data>
+  <data name="BackupContents" xml:space="preserve"><value>Inhoud</value></data>
+  <data name="BackupSize" xml:space="preserve"><value>Grootte</value></data>
+  <data name="BackupReason_scheduled" xml:space="preserve"><value>gepland</value></data>
+  <data name="BackupReason_manual" xml:space="preserve"><value>met de hand</value></data>
+  <data name="BackupReason_upgrade" xml:space="preserve"><value>voor een update</value></data>
+  <data name="BackupReason_before_delete" xml:space="preserve"><value>voor een verwijdering</value></data>
+  <data name="BackupReason_before_restore" xml:space="preserve"><value>voor een herstel</value></data>
+  <data name="BackupReason_uploaded" xml:space="preserve"><value>geüpload</value></data>
+  <data name="BackupSuspicious" xml:space="preserve"><value>veel minder boeken</value></data>
+  <data name="BackupSuspiciousHint" xml:space="preserve"><value>Minder dan de helft van de boeken van de back-up ervoor: is er een bibliotheek verwijderd, of de database geleegd?</value></data>
+  <data name="BackupProtected" xml:space="preserve"><value>bewaard als laatste normale</value></data>
+  <data name="BackupProtectedHint" xml:space="preserve"><value>Nieuwere back-ups bevatten veel minder boeken, daarom wordt deze niet opgeruimd.</value></data>
+  <data name="BackupCounts" xml:space="preserve"><value>{0} boeken in {1} series, {2} gebruikers, {3} leesvoortgangen</value></data>
+  <data name="BackupUnreadable" xml:space="preserve"><value>niet leesbaar</value></data>
+  <data name="BackupNotRestorable" xml:space="preserve"><value>Niet leesbaar, of gemaakt door een nieuwere serverversie</value></data>
+  <data name="BackupRestore" xml:space="preserve"><value>Terugzetten</value></data>
+  <data name="BackupRestoreTitle" xml:space="preserve"><value>Deze back-up terugzetten?</value></data>
+  <data name="BackupRestoreConfirm" xml:space="preserve"><value>De server start opnieuw met de back-up van {0}. Wijzigingen na dat moment gaan verloren; de huidige database wordt eerst als back-up bewaard. Apps laden alles opnieuw, en de bibliotheken worden doorzocht op bestanden die er sindsdien bij kwamen.</value></data>
+  <data name="BackupDeleteConfirm" xml:space="preserve"><value>De back-up van {0} verwijderen?</value></data>
+  <data name="BackupUpload" xml:space="preserve"><value>Back-upbestand toevoegen</value></data>
+  <data name="BackupUploadHint" xml:space="preserve"><value>Een back-up-zip uit een download of van een andere server. Hij wordt volledig gecontroleerd, daarna in de back-upmap gezet en hierboven getoond, klaar om terug te zetten.</value></data>
+  <data name="BackupUploadButton" xml:space="preserve"><value>Uploaden</value></data>
+  <data name="BackupUploaded" xml:space="preserve"><value>De back-up is gecontroleerd en toegevoegd.</value></data>
+  <data name="BackupUploadFailed" xml:space="preserve"><value>Het bestand is niet toegevoegd: {0}</value></data>
+  <data name="BackupStarted" xml:space="preserve"><value>Back-up gestart</value></data>
+  <data name="BackupDocs" xml:space="preserve"><value>Elke back-up bevat het servergeheim en de wachtwoord-hashes: bewaar downloads veilig. Als de server niet kan starten omdat de database ontbreekt of beschadigd is, toont hij in plaats daarvan een herstelpagina (docs/backup.md).</value></data>
+  <data name="SettingsGroup_backups" xml:space="preserve"><value>Back-ups</value></data>
+  <data name="SettingLabel_Backup_Enabled" xml:space="preserve"><value>Volgens planning back-ups maken</value></data>
+  <data name="SettingLabel_Backup_IntervalHours" xml:space="preserve"><value>Uren tussen back-ups</value></data>
+  <data name="SettingLabel_Backup_KeepHours" xml:space="preserve"><value>Elke back-up van de laatste uren bewaren</value></data>
+  <data name="SettingLabel_Backup_KeepDays" xml:space="preserve"><value>Daarna één per dag, voor dagen</value></data>
+  <data name="SettingLabel_Backup_KeepWeeks" xml:space="preserve"><value>Daarna één per week, voor weken</value></data>
+  <data name="SettingLabel_Backup_KeepMonths" xml:space="preserve"><value>Daarna één per maand, voor maanden</value></data>
+  <data name="SettingLabel_Backup_KeepUpgrades" xml:space="preserve"><value>Te bewaren back-ups voor updates</value></data>
+  <data name="SettingHint_Backup_Enabled" xml:space="preserve"><value>Back-ups voor updates, verwijderingen en herstel worden hoe dan ook gemaakt.</value></data>
+  <data name="SettingHint_Backup_IntervalHours" xml:space="preserve"><value>Overgeslagen zolang er niets verandert, maar minstens één back-up per dag.</value></data>
+  <data name="SettingHint_Backup_KeepHours" xml:space="preserve"><value>De map en het terugzetten zonder te vragen stel je in de container in (StripWolf__Backup__Path, StripWolf__Backup__RestoreFrom).</value></data>
+  <data name="SettingHint_Backup_KeepUpgrades" xml:space="preserve"><value>Er wordt er een gemaakt telkens als een nieuwe serverversie start.</value></data>
+  <data name="PanelsFilter" xml:space="preserve"><value>Panelen</value></data>
+  <data name="PanelsValue_ACBF" xml:space="preserve"><value>Uit de ACBF van het stripboek</value></data>
+  <data name="PanelsValue_REVIEWED" xml:space="preserve"><value>Op sommige pagina's gecontroleerd</value></data>
+  <data name="PanelsValue_COMPLETE" xml:space="preserve"><value>Op elke pagina gecontroleerd</value></data>
+  <data name="PanelsValue_DETECTED" xml:space="preserve"><value>Alleen herkend</value></data>
+  <data name="PanelsValue_NONE" xml:space="preserve"><value>Geen</value></data>
+  <data name="PresetPanels" xml:space="preserve"><value>Met panelen</value></data>
+  <data name="PresetPanelsHint" xml:space="preserve"><value>Boeken waarvan de panelen bekend zijn: uit hun ACBF-document of door iemand gecontroleerd</value></data>
+  <data name="PanelView" xml:space="preserve"><value>Paneel voor paneel</value></data>
+  <data name="PanelViewHint" xml:space="preserve"><value>Toont één paneel tegelijk; pagina's zonder panelen worden helemaal getoond</value></data>
+  <data name="PanelOf_2" xml:space="preserve"><value>Paneel {0} van {1}</value></data>
+  <data name="Shortcut_25" xml:space="preserve"><value>Paneel voor paneel aan/uit (boeken met panelen)</value></data>
+  <data name="FileLocations" xml:space="preserve"><value>Opslaglocaties</value></data>
+  <data name="ShowFileLocations" xml:space="preserve"><value>Tonen waar series en boeken zijn opgeslagen</value></data>
+  <data name="ShowFileLocationsHint" xml:space="preserve"><value>Toont de map van een serie en het bestand van een boek op de server. Wordt in deze browser voor je account bewaard.</value></data>
+  <data name="Folder" xml:space="preserve"><value>Map</value></data>
 </root>

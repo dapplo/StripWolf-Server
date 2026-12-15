@@ -129,6 +129,9 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
             case HashPagesTask pageHashes:
                 await services.GetRequiredService<PageHashes.PageHashService>().RunAsync(pageHashes.LibraryId, cancellationToken);
                 break;
+            case ReadPanelsTask readPanels:
+                await services.GetRequiredService<Panels.PanelService>().RunAsync(readPanels.LibraryId, cancellationToken);
+                break;
             case ReadIsbnTextTask ocr:
                 await services.GetRequiredService<Ocr.OcrService>().RunAsync(ocr.LibraryId, cancellationToken);
                 break;
@@ -223,6 +226,8 @@ public sealed class Scheduler(
                     // page checksums and hashes a stop interrupted (the lowest priority; nothing to do when all are done)
                     queue.Enqueue(new HashPagesTask(library.Id));
                 }
+                // the ACBF panels of books analyzed before panels were kept (the lowest priority; nothing to do when all are read)
+                queue.Enqueue(new ReadPanelsTask(library.Id));
                 if (library.ImportOcrIsbn)
                 {
                     // books whose imprint page was not read yet (after the barcodes, which are cheaper)
