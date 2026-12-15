@@ -39,13 +39,14 @@ public sealed class TaskQueueTests
     public async Task The_isbn_lookup_goes_ahead_of_the_barcode_and_ocr_searches()
     {
         var queue = new TaskQueue(NullLogger<TaskQueue>.Instance);
-        queue.Enqueue(new ReadBarcodesTask("a"));
+        var barcodes = new ReadBarcodesTask("a");
+        queue.Enqueue(barcodes);
         queue.Enqueue(new ReadIsbnTextTask("a"));
-        Assert.False(queue.HasWaitingAboveSearch);
+        Assert.False(queue.HasWaitingAhead(barcodes));
         queue.Enqueue(new LookupIsbnTask("a"));
         queue.Enqueue(new LookupIsbnTask("b"));
         // a running search gives way to the lookup, but the lookup itself does not (it is not above the lowest tier)
-        Assert.True(queue.HasWaitingAboveSearch);
+        Assert.True(queue.HasWaitingAhead(barcodes));
         Assert.False(queue.HasWaitingAbove);
 
         var order = new List<string>();
@@ -56,7 +57,42 @@ public sealed class TaskQueueTests
             queue.Done(task);
         }
         Assert.Equal(["isbn-lookup:a", "isbn-lookup:b", "barcodes:a", "ocr:a"], order);
-        Assert.False(queue.HasWaitingAboveSearch);
+        Assert.False(queue.HasWaitingAhead(barcodes));
+    }
+
+    [Fact]
+    public async Task Every_barcode_search_ends_before_the_ocr_starts()
+    {
+        var queue = new TaskQueue(NullLogger<TaskQueue>.Instance);
+        queue.Enqueue(new ReadBarcodesTask("a"));
+        queue.Enqueue(new ReadIsbnTextTask("a"));
+        queue.Enqueue(new ReadIsbnTextTask("b"));
+        queue.Enqueue(new ReadBarcodesTask("b"));
+
+        // the barcode search of "a" runs, finds ISBNs, queues their lookup and gives way: it resumes after the lookup and the other
+        // barcode searches, but before any OCR
+        var running = await queue.DequeueAsync(Ct);
+        Assert.Equal("barcodes:a", running.Key);
+        queue.Enqueue(new LookupIsbnTask("a"));
+        Assert.True(queue.HasWaitingAhead(running));
+        queue.Enqueue(running);
+        queue.Done(running);
+
+        var order = new List<string>();
+        while (queue.Pending > 0)
+        {
+            var task = await queue.DequeueAsync(Ct);
+            order.Add(task.Key);
+            if (task is ReadIsbnTextTask && order.Count == 4)
+            {
+                // a barcode search queued while the OCR runs (new books) goes first: the OCR gives way to it
+                queue.Enqueue(new ReadBarcodesTask("c"));
+                Assert.True(queue.HasWaitingAhead(task));
+                queue.Enqueue(task);
+            }
+            queue.Done(task);
+        }
+        Assert.Equal(["isbn-lookup:a", "barcodes:b", "barcodes:a", "ocr:a", "barcodes:c", "ocr:b", "ocr:a"], order);
     }
 
     [Fact]

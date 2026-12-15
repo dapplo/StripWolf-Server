@@ -323,7 +323,7 @@ library option **"ISBN from the imprint page (text recognition)"** (off by defau
   a one) are corrected. The ISBN gets the source "read by text recognition on the imprint page"; a barcode, ComicInfo or an edit
   always wins.
 - Everything happens on the server, nothing is sent anywhere. It costs about a second per text page on a desktop processor (several
-  on a small NAS) and about 200 MB of memory while it runs, in the background after the barcodes, with the lowest priority.
+  on a small NAS) and about 200 MB of memory while it runs, in the background once the barcodes of all libraries are read, with the lowest priority.
 - Every book is read **once** (again only when its file changes), and an interrupted run continues where it stopped.
 
 The library card shows "Reading imprint pages (OCR): 12 of 40 books" while it runs, and the ISBN row counts the books "from imprint

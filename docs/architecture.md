@@ -472,10 +472,13 @@ on their back cover, read from the **last page only** (`Barcodes/BarcodeService.
   decoder retries only the misses. A result is saved only if the file still has the size and time the search started with.
 - **When**: a `ReadBarcodesTask` per library, queued after each analysis that analyzed books, when the option is switched on, and at
   startup. It is the queue's third tier (`ServerTask.Lowest`): dequeued only when no normal or low-priority task waits. Between books
-  it gives way (queues itself again and ends) as soon as another task is queued (`TaskQueue.HasWaitingAbove`), waits while
+  it gives way (queues itself again and ends) as soon as another task is queued (`TaskQueue.HasWaitingAhead`), waits while
   conversions run or wait (polling once a second, giving way if a task is queued meanwhile), and pauses while someone reads
   (`ServerActivity.IsInteractive`, at most 10 s per book, so a client that polls without pause slows it down but never stops it).
-  One book at a time.
+  One book at a time. Within the lowest tier the tasks keep an order (`ServerTask.LowestOrder`): ISBN lookups, then the barcode
+  searches of all libraries, then the OCR. A search that gives way to a lookup queues itself again behind it but ahead of the OCR,
+  and the OCR gives way to a barcode search queued meanwhile, so every barcode is read before the slower OCR starts (it used to
+  take turns with the barcode search after each lookup).
 - **Reading the page**: archive and EPUB pages through `PageService.ReadPageAsync` (a solid archive's converted CBZ when there is
   one); an archive opened only for this is closed again so the readers' `ArchiveCache` is not displaced. A PDF page from its converted
   CBZ, else rendered by PDFium at 1600 px long edge at `PdfPriority.Bulk`. `ImageService.ReadLuminanceAsync` decodes to 8-bit grey in
@@ -503,7 +506,7 @@ on their back cover, read from the **last page only** (`Barcodes/BarcodeService.
 
 Library option `importOcrIsbn` (off by default: processor time and memory). Books still without an ISBN after the barcode search
 get the one printed on their imprint page, read by text recognition (`Application/Ocr/OcrService.cs`, the engine in `StripWolf.Server.Ocr`): a `ReadIsbnTextTask` of
-the lowest tier, queued after the barcode search, one book at a time with the same rules for giving way, conversions and readers.
+the lowest tier, run only once no barcode search waits (of any library), one book at a time with the same rules for giving way, conversions and readers.
 A cheap text page test (`TextPage`, a small greyscale copy) picks the front and back pages that hold only text; only those are read
 by ONNX Runtime with RapidOCR's PP-OCRv6 models (detection, then recognition per line; models loaded for one run), and
 `IsbnText` takes a labelled or 13-digit ISBN with a valid check digit. When none of them has one, the back cover is read as a
