@@ -1460,4 +1460,66 @@
   <data name="BulkEdited_NothingSeries" xml:space="preserve"><value>Niets te wijzigen: elke geselecteerde serie heeft deze waarden al.</value></data>
   <data name="BulkEdited_Changed" xml:space="preserve"><value>{0} gewijzigd.</value></data>
   <data name="BulkEdited_Partly" xml:space="preserve"><value>{0} gewijzigd, {1} hadden deze waarden al.</value></data>
+  <data name="ScanSpeed" xml:space="preserve"><value>Scansnelheid</value></data>
+  <data name="ScanSpeedIntro" xml:space="preserve"><value>Hoe snel scans van deze bibliotheek boeken lezen en onderzoeken, en een testrun die meet welke instellingen voor haar schijven het snelst zijn.</value></data>
+  <data name="ScanSettingsNow" xml:space="preserve"><value>Huidige instellingen</value></data>
+  <data name="ScanSettingsLine_1" xml:space="preserve"><value>{0} boeken tegelijk onderzocht, waarvan {1} tegelijk van schijf gelezen, leesgrootte {2}</value></data>
+  <data name="ScanSettingsShort_1" xml:space="preserve"><value>{0} tegelijk · {1} lezend · {2}</value></data>
+  <data name="ScanSettingsWhere" xml:space="preserve"><value>Wijzig ze in de bibliotheekeditor (ze gelden voor deze bibliotheek in plaats van de serverinstellingen) of pas toe wat een testrun aanbeveelt.</value></data>
+  <data name="ScanTest" xml:space="preserve"><value>Testrun</value></data>
+  <data name="ScanTestIntro" xml:space="preserve"><value>Leest en onderzoekt een steekproef van de boeken van deze bibliotheek zoals een scan, één keer per instelling, zonder iets te wijzigen. Elk boek wordt voor elke ronde uit de bestandscache gehaald, zodat elke ronde van de schijf leest. Hij begint met de huidige instellingen, probeert dan 1, 2, 4, 8 boeken tegelijk gelezen, dan meer werkers, dan grotere of kleinere leesopdrachten, en gaat alleen door zolang een stap minstens 5 % sneller is.</value></data>
+  <data name="ScanTestQueued" xml:space="preserve"><value>Wacht op de achtergrondtaken ervoor…</value></data>
+  <data name="ScanTestPreparing" xml:space="preserve"><value>Steekproef wordt gekozen…</value></data>
+  <data name="ScanTestMeasuring_1" xml:space="preserve"><value>Meet {0}: {1}. {2} van {3} boeken.</value></data>
+  <data name="ScanTestStep_Current" xml:space="preserve"><value>huidige instellingen</value></data>
+  <data name="ScanTestStep_DiskReads" xml:space="preserve"><value>boeken tegelijk gelezen</value></data>
+  <data name="ScanTestStep_Workers" xml:space="preserve"><value>meer werkers</value></data>
+  <data name="ScanTestStep_ReadSize" xml:space="preserve"><value>leesgrootte</value></data>
+  <data name="ScanTestBooks" xml:space="preserve"><value>Boeken per ronde</value></data>
+  <data name="ScanTestBooksHint" xml:space="preserve"><value>5 tot 1.000. Meer boeken geven stabielere cijfers maar duren langer: elke ronde leest ze allemaal.</value></data>
+  <data name="ScanTestStart" xml:space="preserve"><value>Testrun starten</value></data>
+  <data name="ScanTestKeep" xml:space="preserve"><value>De huidige instellingen waren even snel als alles wat geprobeerd is: niets te wijzigen.</value></data>
+  <data name="ScanTestRecommended_1" xml:space="preserve"><value>Aanbevolen: {0}. Daarmee was de steekproef {1} % sneller gelezen dan met de huidige instellingen.</value></data>
+  <data name="ScanTestApply_1" xml:space="preserve"><value>Deze instellingen voor {0} gebruiken</value></data>
+  <data name="ScanTestApplied" xml:space="preserve"><value>Opgeslagen: de volgende scans van deze bibliotheek gebruiken ze.</value></data>
+  <data name="ScanTestFailed_NoBooks" xml:space="preserve"><value>De test kon niet draaien: de bibliotheek heeft nog geen onderzochte boeken. Scan haar eerst.</value></data>
+  <data name="ScanTestFailed_Unavailable" xml:space="preserve"><value>De test kon niet draaien: de map van de bibliotheek is er niet.</value></data>
+  <data name="ScanTestFailed_Other" xml:space="preserve"><value>De test is mislukt. Het logboek van de server zegt waarom.</value></data>
+  <data name="ScanTestCancelled" xml:space="preserve"><value>De test is geannuleerd.</value></data>
+  <data name="ScanTestCacheNotDropped" xml:space="preserve"><value>Deze server kan boeken niet uit de bestandscache halen (dat kan alleen op Linux): latere rondes lezen boeken misschien uit het geheugen en lijken sneller dan ze zijn.</value></data>
+  <data name="ScanTestSample_1" xml:space="preserve"><value>Steekproef: {0} boeken, {1}, verspreid over de mappen van de bibliotheek.</value></data>
+  <data name="ScanTestTried" xml:space="preserve"><value>Geprobeerd</value></data>
+  <data name="ScanColumnSettings" xml:space="preserve"><value>Instellingen</value></data>
+  <data name="ScanColumnTime" xml:space="preserve"><value>Duur</value></data>
+  <data name="ScanColumnSpeed" xml:space="preserve"><value>Snelheid</value></data>
+  <data name="ScanColumnCpu" xml:space="preserve"><value>Processortijd</value></data>
+  <data name="ScanColumnWhen" xml:space="preserve"><value>Gestart</value></data>
+  <data name="ScanColumnKind" xml:space="preserve"><value>Wat</value></data>
+  <data name="ScanColumnBooks" xml:space="preserve"><value>Boeken</value></data>
+  <data name="ScanTestReused" xml:space="preserve"><value>al gemeten</value></data>
+  <data name="ScanTestReusedHint" xml:space="preserve"><value>Deze instellingen zijn eerder in deze test gemeten; het resultaat staat hier nog eens in plaats van de steekproef opnieuw te lezen.</value></data>
+  <data name="ScanSlowed" xml:space="preserve"><value>afgeremd</value></data>
+  <data name="ScanSlowedHint" xml:space="preserve"><value>Ondertussen las iemand op de server, liep er een conversie of was het achtergrondwerk gepauzeerd, dus deze snelheid zegt minder.</value></data>
+  <data name="MegabytesPerSecond_1" xml:space="preserve"><value>{0} MB/s</value></data>
+  <data name="MegabytesPerSecond_None" xml:space="preserve"><value>–</value></data>
+  <data name="ScanHistory" xml:space="preserve"><value>Scangeschiedenis</value></data>
+  <data name="ScanHistoryEmpty" xml:space="preserve"><value>Er is nog geen scan klaar sinds dit bestaat. Elke scan, analyse en testrun staat hier met zijn snelheid en instellingen.</value></data>
+  <data name="ScanHistoryKind_Scan" xml:space="preserve"><value>Scan</value></data>
+  <data name="ScanHistoryKind_DeepScan" xml:space="preserve"><value>Diepe scan</value></data>
+  <data name="ScanHistoryKind_Analyze" xml:space="preserve"><value>Analyse</value></data>
+  <data name="ScanHistoryKind_Changes" xml:space="preserve"><value>Wijzigingen</value></data>
+  <data name="ScanHistoryKind_Test_1" xml:space="preserve"><value>Testrun: {0}</value></data>
+  <data name="ScanOutcome_Cancelled" xml:space="preserve"><value>geannuleerd</value></data>
+  <data name="ScanOutcome_Failed" xml:space="preserve"><value>mislukt</value></data>
+  <data name="ScanHistoryBooks_1" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="ScanHistoryErrors_1" xml:space="preserve"><value>{0} fouten</value></data>
+  <data name="ScanAnalysisTook_1" xml:space="preserve"><value>lezen {0}</value></data>
+  <data name="ScanWorkersLabel" xml:space="preserve"><value>Boeken tegelijk onderzocht</value></data>
+  <data name="ScanWorkersHint" xml:space="preserve"><value>Hoeveel boeken een scan van deze bibliotheek tegelijk onderzoekt (0 tot 16). 0 gebruikt de serverinstelling. Een testrun op de pagina Scansnelheid meet de beste waarde.</value></data>
+  <data name="ScanWorkersRange" xml:space="preserve"><value>Boeken tegelijk onderzocht moet tussen 0 en 16 liggen.</value></data>
+  <data name="ScanReadKilobytesLabel" xml:space="preserve"><value>Leesgrootte (KiB)</value></data>
+  <data name="ScanReadKilobytesHint" xml:space="preserve"><value>Hoeveel een scan in één leesopdracht van de schijf vraagt als hij een boek leest, 64 tot 16384 KiB. 0 gebruikt de serverinstelling (1024).</value></data>
+  <data name="ScanReadKilobytesRange" xml:space="preserve"><value>De leesgrootte moet 0 of 64 tot 16384 KiB zijn.</value></data>
+  <data name="SettingLabel_ScanReadKilobytes" xml:space="preserve"><value>Leesgrootte bij scans (KiB)</value></data>
+  <data name="SettingHint_ScanReadKilobytes" xml:space="preserve"><value>Hoeveel een scan in één verzoek uit een boek leest. Grotere leesopdrachten betekenen minder verzoeken aan de schijf. Een bibliotheek kan haar eigen waarde hebben; een testrun meet die.</value></data>
 </root>

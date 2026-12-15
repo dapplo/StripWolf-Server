@@ -30,6 +30,7 @@ More, with screenshots: [docs/features.md](docs/features.md).
 ## Documentation
 
 - [Features](docs/features.md): what the server does, for people running it and for readers.
+- [Scan speed](docs/scan-speed.md): scan history, test runs that measure the fastest scan settings for a library's disks.
 - [Install without Docker](docs/install.md): standalone downloads for Windows, macOS and Linux, data folder, listening address, pairing the app, running as a service.
 - [Architecture](docs/architecture.md): projects (ports and adapters), configuration settings, storage, scanning, reading, conversions, security.
 - [Komga compatibility](docs/komga-compatibility.md): the Komga API (`/api/v1`): which Komga endpoints are implemented, and the deliberate differences.

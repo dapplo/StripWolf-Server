@@ -243,7 +243,7 @@ public class KomgaJsonShapeTests
         Assert.True(library.ContainsKey("oneshotsDirectory"));
         // StripWolf additions after Komga's fields
         Assert.Equal(["writable", "writePath", "convertTextBooks", "includeTextBooks", "convertSolidArchives", "watchForChanges", "watchSettleSeconds",
-            "namingLanguages", "lookupIsbnMetadata", "importOcrIsbn", "scanDiskReads"], Keys(library)[^11..]);
+            "namingLanguages", "lookupIsbnMetadata", "importOcrIsbn", "scanDiskReads", "scanWorkers", "scanReadKilobytes"], Keys(library)[^13..]);
         Assert.False(library["writable"]!.GetValue<bool>());
         Assert.True(library["watchForChanges"]!.GetValue<bool>());
         Assert.Equal(60, library["watchSettleSeconds"]!.GetValue<int>());

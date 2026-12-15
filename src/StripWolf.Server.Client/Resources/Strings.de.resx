@@ -1460,4 +1460,66 @@
   <data name="BulkEdited_NothingSeries" xml:space="preserve"><value>Nichts zu ändern: Jede ausgewählte Serie hat diese Werte schon.</value></data>
   <data name="BulkEdited_Changed" xml:space="preserve"><value>{0} geändert.</value></data>
   <data name="BulkEdited_Partly" xml:space="preserve"><value>{0} geändert, {1} hatten diese Werte schon.</value></data>
+  <data name="ScanSpeed" xml:space="preserve"><value>Scan-Tempo</value></data>
+  <data name="ScanSpeedIntro" xml:space="preserve"><value>Wie schnell Scans dieser Bibliothek Bücher lesen und untersuchen, und ein Testlauf, der misst, welche Einstellungen für ihre Platten am schnellsten sind.</value></data>
+  <data name="ScanSettingsNow" xml:space="preserve"><value>Aktuelle Einstellungen</value></data>
+  <data name="ScanSettingsLine_1" xml:space="preserve"><value>{0} Bücher gleichzeitig untersucht, davon {1} gleichzeitig von der Platte gelesen, Lesegröße {2}</value></data>
+  <data name="ScanSettingsShort_1" xml:space="preserve"><value>{0} gleichzeitig · {1} lesend · {2}</value></data>
+  <data name="ScanSettingsWhere" xml:space="preserve"><value>Ändern kannst du sie im Bibliothekseditor (sie gelten statt der Servereinstellungen für diese Bibliothek) oder mit der Empfehlung eines Testlaufs.</value></data>
+  <data name="ScanTest" xml:space="preserve"><value>Testlauf</value></data>
+  <data name="ScanTestIntro" xml:space="preserve"><value>Liest und untersucht eine Stichprobe der Bücher dieser Bibliothek wie ein Scan, einmal pro Einstellung, ohne etwas zu ändern. Jedes Buch wird vor jedem Durchgang aus dem Datei-Cache entfernt, damit jeder Durchgang von der Platte liest. Er beginnt mit den aktuellen Einstellungen, probiert dann 1, 2, 4, 8 gleichzeitig gelesene Bücher, dann mehr Arbeiter, dann größere oder kleinere Lesevorgänge, und macht nur weiter, solange ein Schritt mindestens 5 % schneller ist.</value></data>
+  <data name="ScanTestQueued" xml:space="preserve"><value>Wartet auf die Hintergrundaufgaben davor…</value></data>
+  <data name="ScanTestPreparing" xml:space="preserve"><value>Stichprobe wird ausgewählt…</value></data>
+  <data name="ScanTestMeasuring_1" xml:space="preserve"><value>Messe {0}: {1}. {2} von {3} Büchern.</value></data>
+  <data name="ScanTestStep_Current" xml:space="preserve"><value>aktuelle Einstellungen</value></data>
+  <data name="ScanTestStep_DiskReads" xml:space="preserve"><value>gleichzeitig gelesene Bücher</value></data>
+  <data name="ScanTestStep_Workers" xml:space="preserve"><value>mehr Arbeiter</value></data>
+  <data name="ScanTestStep_ReadSize" xml:space="preserve"><value>Lesegröße</value></data>
+  <data name="ScanTestBooks" xml:space="preserve"><value>Bücher pro Durchgang</value></data>
+  <data name="ScanTestBooksHint" xml:space="preserve"><value>5 bis 1.000. Mehr Bücher geben stabilere Zahlen, dauern aber länger: jeder Durchgang liest sie alle.</value></data>
+  <data name="ScanTestStart" xml:space="preserve"><value>Testlauf starten</value></data>
+  <data name="ScanTestKeep" xml:space="preserve"><value>Die aktuellen Einstellungen waren so schnell wie alles Probierte: nichts zu ändern.</value></data>
+  <data name="ScanTestRecommended_1" xml:space="preserve"><value>Empfohlen: {0}. Damit war die Stichprobe {1} % schneller gelesen als mit den aktuellen Einstellungen.</value></data>
+  <data name="ScanTestApply_1" xml:space="preserve"><value>Diese Einstellungen für {0} verwenden</value></data>
+  <data name="ScanTestApplied" xml:space="preserve"><value>Gespeichert: die nächsten Scans dieser Bibliothek verwenden sie.</value></data>
+  <data name="ScanTestFailed_NoBooks" xml:space="preserve"><value>Der Test konnte nicht laufen: die Bibliothek hat noch keine untersuchten Bücher. Scanne sie zuerst.</value></data>
+  <data name="ScanTestFailed_Unavailable" xml:space="preserve"><value>Der Test konnte nicht laufen: der Ordner der Bibliothek ist nicht da.</value></data>
+  <data name="ScanTestFailed_Other" xml:space="preserve"><value>Der Test ist fehlgeschlagen. Das Protokoll des Servers sagt, warum.</value></data>
+  <data name="ScanTestCancelled" xml:space="preserve"><value>Der Test wurde abgebrochen.</value></data>
+  <data name="ScanTestCacheNotDropped" xml:space="preserve"><value>Dieser Server kann Bücher nicht aus dem Datei-Cache entfernen (das geht nur unter Linux): spätere Durchgänge lesen Bücher vielleicht aus dem Speicher und wirken schneller, als sie sind.</value></data>
+  <data name="ScanTestSample_1" xml:space="preserve"><value>Stichprobe: {0} Bücher, {1}, verteilt über die Ordner der Bibliothek.</value></data>
+  <data name="ScanTestTried" xml:space="preserve"><value>Probiert</value></data>
+  <data name="ScanColumnSettings" xml:space="preserve"><value>Einstellungen</value></data>
+  <data name="ScanColumnTime" xml:space="preserve"><value>Dauer</value></data>
+  <data name="ScanColumnSpeed" xml:space="preserve"><value>Tempo</value></data>
+  <data name="ScanColumnCpu" xml:space="preserve"><value>Prozessorzeit</value></data>
+  <data name="ScanColumnWhen" xml:space="preserve"><value>Gestartet</value></data>
+  <data name="ScanColumnKind" xml:space="preserve"><value>Was</value></data>
+  <data name="ScanColumnBooks" xml:space="preserve"><value>Bücher</value></data>
+  <data name="ScanTestReused" xml:space="preserve"><value>schon gemessen</value></data>
+  <data name="ScanTestReusedHint" xml:space="preserve"><value>Diese Einstellungen wurden früher in diesem Test gemessen; das Ergebnis steht hier noch einmal, statt die Stichprobe erneut zu lesen.</value></data>
+  <data name="ScanSlowed" xml:space="preserve"><value>ausgebremst</value></data>
+  <data name="ScanSlowedHint" xml:space="preserve"><value>Währenddessen hat jemand auf dem Server gelesen, lief eine Umwandlung oder war die Hintergrundarbeit pausiert, daher sagt dieses Tempo weniger aus.</value></data>
+  <data name="MegabytesPerSecond_1" xml:space="preserve"><value>{0} MB/s</value></data>
+  <data name="MegabytesPerSecond_None" xml:space="preserve"><value>–</value></data>
+  <data name="ScanHistory" xml:space="preserve"><value>Scan-Verlauf</value></data>
+  <data name="ScanHistoryEmpty" xml:space="preserve"><value>Seitdem es das gibt, ist noch kein Scan fertig geworden. Jeder Scan, jede Untersuchung und jeder Testlauf steht hier mit Tempo und Einstellungen.</value></data>
+  <data name="ScanHistoryKind_Scan" xml:space="preserve"><value>Scan</value></data>
+  <data name="ScanHistoryKind_DeepScan" xml:space="preserve"><value>Tiefer Scan</value></data>
+  <data name="ScanHistoryKind_Analyze" xml:space="preserve"><value>Untersuchung</value></data>
+  <data name="ScanHistoryKind_Changes" xml:space="preserve"><value>Änderungen</value></data>
+  <data name="ScanHistoryKind_Test_1" xml:space="preserve"><value>Testlauf: {0}</value></data>
+  <data name="ScanOutcome_Cancelled" xml:space="preserve"><value>abgebrochen</value></data>
+  <data name="ScanOutcome_Failed" xml:space="preserve"><value>fehlgeschlagen</value></data>
+  <data name="ScanHistoryBooks_1" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="ScanHistoryErrors_1" xml:space="preserve"><value>{0} Fehler</value></data>
+  <data name="ScanAnalysisTook_1" xml:space="preserve"><value>Lesen {0}</value></data>
+  <data name="ScanWorkersLabel" xml:space="preserve"><value>Gleichzeitig untersuchte Bücher</value></data>
+  <data name="ScanWorkersHint" xml:space="preserve"><value>Wie viele Bücher ein Scan dieser Bibliothek gleichzeitig untersucht (0 bis 16). 0 nimmt die Servereinstellung. Ein Testlauf auf der Seite Scan-Tempo misst den besten Wert.</value></data>
+  <data name="ScanWorkersRange" xml:space="preserve"><value>Gleichzeitig untersuchte Bücher muss zwischen 0 und 16 liegen.</value></data>
+  <data name="ScanReadKilobytesLabel" xml:space="preserve"><value>Lesegröße (KiB)</value></data>
+  <data name="ScanReadKilobytesHint" xml:space="preserve"><value>Wie viel ein Scan beim Lesen eines Buchs auf einmal von der Platte anfordert, 64 bis 16384 KiB. 0 nimmt die Servereinstellung (1024).</value></data>
+  <data name="ScanReadKilobytesRange" xml:space="preserve"><value>Die Lesegröße muss 0 oder 64 bis 16384 KiB sein.</value></data>
+  <data name="SettingLabel_ScanReadKilobytes" xml:space="preserve"><value>Scan-Lesegröße (KiB)</value></data>
+  <data name="SettingHint_ScanReadKilobytes" xml:space="preserve"><value>Wie viel ein Scan mit einer Anfrage aus einem Buch liest. Größere Lesevorgänge bedeuten weniger Anfragen an die Platte. Eine Bibliothek kann ihren eigenen Wert haben; ein Testlauf misst ihn.</value></data>
 </root>

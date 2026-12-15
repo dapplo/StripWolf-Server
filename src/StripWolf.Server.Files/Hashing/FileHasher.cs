@@ -28,9 +28,13 @@ public static class FileHasher
         return await ComputeXxh128Async(stream, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Hashes a file with synchronous reads (for a dedicated background thread).</summary>
-    public static string ComputeXxh128(string path, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Hashes a file with synchronous reads (for a dedicated background thread) of <paramref name="readSize"/> bytes (0 or less:
+    /// <see cref="ReadSize"/>).
+    /// </summary>
+    public static string ComputeXxh128(string path, CancellationToken cancellationToken = default, int readSize = 0)
     {
+        readSize = readSize > 0 ? readSize : ReadSize;
         using var stream = new FileStream(path, new FileStreamOptions
         {
             Mode = FileMode.Open,
@@ -40,11 +44,11 @@ public static class FileHasher
             Options = FileOptions.SequentialScan,
         });
         var hash = new XxHash128();
-        var buffer = ArrayPool<byte>.Shared.Rent(ReadSize);
+        var buffer = ArrayPool<byte>.Shared.Rent(readSize);
         try
         {
             int read;
-            while ((read = stream.Read(buffer, 0, ReadSize)) > 0)
+            while ((read = stream.Read(buffer, 0, readSize)) > 0)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 hash.Append(buffer.AsSpan(0, read));
@@ -83,10 +87,11 @@ public static class FileHasher
     /// <summary>
     /// Reads a file once from start to end in <see cref="ReadSize"/> reads without hashing it, so the work that follows (the
     /// analysis and the cover of a scan) finds it in the operating system's cache instead of asking the disk for every page.
-    /// Returns the bytes read.
+    /// Returns the bytes read. <paramref name="readSize"/>: bytes per read (0 or less: <see cref="ReadSize"/>).
     /// </summary>
-    public static long ReadThrough(string path, CancellationToken cancellationToken = default)
+    public static long ReadThrough(string path, CancellationToken cancellationToken = default, int readSize = 0)
     {
+        readSize = readSize > 0 ? readSize : ReadSize;
         using var stream = new FileStream(path, new FileStreamOptions
         {
             Mode = FileMode.Open,
@@ -95,12 +100,12 @@ public static class FileHasher
             BufferSize = 0,
             Options = FileOptions.SequentialScan,
         });
-        var buffer = ArrayPool<byte>.Shared.Rent(ReadSize);
+        var buffer = ArrayPool<byte>.Shared.Rent(readSize);
         try
         {
             long total = 0;
             int read;
-            while ((read = stream.Read(buffer, 0, ReadSize)) > 0)
+            while ((read = stream.Read(buffer, 0, readSize)) > 0)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 total += read;

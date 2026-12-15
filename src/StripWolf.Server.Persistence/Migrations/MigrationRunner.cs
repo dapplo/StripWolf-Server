@@ -51,6 +51,7 @@ internal static class MigrationRunner
         session.Exec(M0001Initial.BookPdfMetadataSql);
         session.Exec(M0001Initial.ImportSql);
         session.Exec(M0001Initial.PageHashSql);
+        session.Exec(M0001Initial.ScanHistorySql);
         // book_gtin is made (and filled from older data) by PatchPreRelease
         M0001Initial.PatchPreRelease(session);
         return current;

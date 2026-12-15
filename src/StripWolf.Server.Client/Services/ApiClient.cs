@@ -571,6 +571,35 @@ public sealed class ApiClient(HttpClient http)
         GetAsync(before is { } b ? $"api/stripwolf/v1/conversions/history?before={b.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : "api/stripwolf/v1/conversions/history",
             Sw.ConversionHistoryPageDto, ct);
 
+    /// <summary>The scan settings a library's scans use now, each from the library or the server (<c>GET libraries/{id}/scan-settings</c>)</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.ScanSettingValuesDto> ScanSettingsAsync(string libraryId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/libraries/{Esc(libraryId)}/scan-settings", Sw.ScanSettingValuesDto, ct);
+
+    /// <summary>The newest finished scans and scan test runs of a library (<c>GET libraries/{id}/scan-history</c>)</summary>
+    public Task<List<StripWolf.Server.Contracts.StripWolf.ScanHistoryEntryDto>> ScanHistoryAsync(string libraryId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/libraries/{Esc(libraryId)}/scan-history", Sw.ListScanHistoryEntryDto, ct);
+
+    /// <summary>The latest scan test of a library, null when none ran since the server started</summary>
+    public async Task<StripWolf.Server.Contracts.StripWolf.ScanTestDto?> ScanTestAsync(string libraryId, CancellationToken ct = default)
+    {
+        using var response = await http.GetAsync($"api/stripwolf/v1/libraries/{Esc(libraryId)}/scan-test", HttpCompletionOption.ResponseHeadersRead, ct);
+        if (response.StatusCode is HttpStatusCode.NoContent or HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+        await EnsureSuccessAsync(response, ct);
+        return await response.Content.ReadFromJsonAsync(Sw.ScanTestDto, ct);
+    }
+
+    /// <summary>Queues a scan test of a library with <paramref name="sampleSize"/> books per run</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.ScanTestDto> StartScanTestAsync(string libraryId, int sampleSize, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, $"api/stripwolf/v1/libraries/{Esc(libraryId)}/scan-test", new StripWolf.Server.Contracts.StripWolf.ScanTestRequestDto(sampleSize),
+            Sw.ScanTestRequestDto, Sw.ScanTestDto, ct);
+
+    /// <summary>Cancels a library's queued or running scan test</summary>
+    public Task CancelScanTestAsync(string libraryId, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/libraries/{Esc(libraryId)}/scan-test", ct);
+
     /// <summary>Totals per visible library: series, books, pages, size, the caller's reading (<c>GET libraries/stats</c>)</summary>
     public Task<List<StripWolf.Server.Contracts.StripWolf.LibraryStatsDto>> LibraryStatsAsync(CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/libraries/stats", Sw.ListLibraryStatsDto, ct);
