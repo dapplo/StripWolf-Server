@@ -215,17 +215,14 @@
   <data name="SeesOnlyShelvesHint" xml:space="preserve"><value>De gebruiker ziet alleen series op de aangevinkte planken, in de bibliotheken hierboven, ook in de StripWolf-app.</value></data>
   <data name="NoShelvesYetHint" xml:space="preserve"><value>Nog geen planken. Maak er een op de pagina Planken.</value></data>
   <data name="PickAShelf" xml:space="preserve"><value>Vink minstens één plank aan, of laat de gebruiker alles zien.</value></data>
-  <data name="ShelfLabelsAny" xml:space="preserve"><value>Toont series met een van deze labels</value></data>
-  <data name="ShelfLabelsAnyHint" xml:space="preserve"><value>Eén label per regel of gescheiden door komma's. Een serie die op de plank wordt gezet, krijgt het eerste.</value></data>
-  <data name="ShelfLabelsNone" xml:space="preserve"><value>Maar niet met deze labels</value></data>
-  <data name="ShelfLabelsNoneHint" xml:space="preserve"><value>Optioneel. Een serie met een van deze labels blijft van de plank.</value></data>
+  <data name="ShelfLabelsAnyHint" xml:space="preserve"><value>Gescheiden door komma's. Een serie die met de hand op de plank wordt gezet, krijgt het eerste label; een plank zonder labels vult zich alleen uit genres en tags.</value></data>
   <data name="ShelfLibrariesHint" xml:space="preserve"><value>Alleen uit deze bibliotheken. Niets aangevinkt: alle bibliotheken.</value></data>
-  <data name="ShelfNeedsLabel" xml:space="preserve"><value>Een plank heeft minstens één label nodig om te tonen.</value></data>
-  <data name="ShelfLabelBoth" xml:space="preserve"><value>Een label kan niet tegelijk getoond en uitgesloten worden.</value></data>
+  <data name="ShelfNeedsLabel" xml:space="preserve"><value>Een plank heeft minstens één label, genre of tag nodig om te tonen.</value></data>
+  <data name="ShelfLabelBoth" xml:space="preserve"><value>Hetzelfde label, genre of tag kan niet tegelijk getoond en uitgesloten worden.</value></data>
   <data name="NoShelves" xml:space="preserve"><value>Nog geen planken voor jou.</value></data>
-  <data name="NoShelvesAdmin" xml:space="preserve"><value>Nog geen planken. Een plank toont series op hun labels; geef hem aan gebruikers om te beperken wat ze zien.</value></data>
+  <data name="NoShelvesAdmin" xml:space="preserve"><value>Nog geen planken. Een plank toont series op hun labels, genres en tags; geef hem aan gebruikers om te beperken wat ze zien.</value></data>
   <data name="TakeOffShelf" xml:space="preserve"><value>Van de plank halen</value></data>
-  <data name="EmptyShelfAdmin" xml:space="preserve"><value>Er staat nog niets op deze plank. Zet series erop vanaf hun pagina, of geef series een van haar labels.</value></data>
+  <data name="EmptyShelfAdmin" xml:space="preserve"><value>Er staat nog niets op deze plank. Zet series erop vanaf hun pagina, of geef series een van haar labels, genres of tags.</value></data>
   <data name="GoneFromDisk" xml:space="preserve"><value>Niet meer op schijf</value></data>
   <data name="GoneFromDiskHint" xml:space="preserve"><value>Series van deze plank die definitief verwijderd zijn. Zodra een van hun bestanden weer op schijf staat en gehasht is, krijgt de serie haar labels vanzelf terug.</value></data>
   <data name="Forget" xml:space="preserve"><value>Vergeten</value></data>
@@ -237,8 +234,17 @@
   <data name="ShelfGivenTo_0" xml:space="preserve"><value>Aan geen enkele gebruiker gegeven.</value></data>
   <data name="ShelfGivenTo_1" xml:space="preserve"><value>Aan 1 gebruiker gegeven.</value></data>
   <data name="ShelfGivenTo_Other" xml:space="preserve"><value>Aan {0} gebruikers gegeven.</value></data>
-  <data name="ShelfRule_1" xml:space="preserve"><value>Labels: {0}.</value></data>
-  <data name="ShelfRule_2" xml:space="preserve"><value>Labels: {0}, maar niet {1}.</value></data>
+  <data name="ShelfRule_1" xml:space="preserve"><value>Toont {0}.</value></data>
+  <data name="ShelfTermLabels" xml:space="preserve"><value>labels {0}</value></data>
+  <data name="ShelfTermGenres" xml:space="preserve"><value>genres {0}</value></data>
+  <data name="ShelfTermTags" xml:space="preserve"><value>tags {0}</value></data>
+  <data name="ShelfTermOr" xml:space="preserve"><value> of </value></data>
+  <data name="ShelfShow" xml:space="preserve"><value>Series met een van deze tonen</value></data>
+  <data name="ShelfShowHint" xml:space="preserve"><value>Een serie heeft maar één treffer nodig, uit een van de drie velden.</value></data>
+  <data name="ShelfHide" xml:space="preserve"><value>Maar nooit series met een van deze</value></data>
+  <data name="ShelfHideHint" xml:space="preserve"><value>Optioneel. Uitsluiten wint altijd: een serie met een van deze blijft van de plank, ook als ze hierboven past.</value></data>
+  <data name="ShelfByRuleOnly" xml:space="preserve"><value>Vult zich uit genres en tags</value></data>
+  <data name="ShelfRule_2" xml:space="preserve"><value>Toont {0}, maar nooit {1}.</value></data>
   <data name="NoCollections" xml:space="preserve"><value>Nog geen collecties. Voeg series toe vanaf hun pagina.</value></data>
   <data name="NoReadLists" xml:space="preserve"><value>Nog geen leeslijsten. Voeg boeken toe vanaf hun pagina.</value></data>
   <data name="Added" xml:space="preserve"><value>Toegevoegd.</value></data>

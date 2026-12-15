@@ -1,10 +1,15 @@
 namespace StripWolf.Server.Contracts.Admin;
 
-/// <summary>Body of <c>POST /api/stripwolf/v1/shelves</c>; labels are stored trimmed and in lower case</summary>
-public sealed record ShelfCreationDto(string Name, IReadOnlyList<string> LabelsAny, IReadOnlyList<string>? LabelsNone = null, IReadOnlyList<string>? LibraryIds = null);
+/// <summary>
+/// Body of <c>POST /api/stripwolf/v1/admin/shelves</c>; labels, genres and tags are stored trimmed and in lower case. A shelf needs at
+/// least one wanted label, genre or tag.
+/// </summary>
+public sealed record ShelfCreationDto(string Name, IReadOnlyList<string>? LabelsAny = null, IReadOnlyList<string>? LabelsNone = null, IReadOnlyList<string>? LibraryIds = null,
+    IReadOnlyList<string>? GenresAny = null, IReadOnlyList<string>? GenresNone = null, IReadOnlyList<string>? TagsAny = null, IReadOnlyList<string>? TagsNone = null);
 
-/// <summary>Body of <c>PATCH /api/stripwolf/v1/shelves/{id}</c>: null fields are kept</summary>
-public sealed record ShelfUpdateDto(string? Name = null, IReadOnlyList<string>? LabelsAny = null, IReadOnlyList<string>? LabelsNone = null, IReadOnlyList<string>? LibraryIds = null);
+/// <summary>Body of <c>PATCH /api/stripwolf/v1/admin/shelves/{id}</c>: null fields are kept</summary>
+public sealed record ShelfUpdateDto(string? Name = null, IReadOnlyList<string>? LabelsAny = null, IReadOnlyList<string>? LabelsNone = null, IReadOnlyList<string>? LibraryIds = null,
+    IReadOnlyList<string>? GenresAny = null, IReadOnlyList<string>? GenresNone = null, IReadOnlyList<string>? TagsAny = null, IReadOnlyList<string>? TagsNone = null);
 
 /// <summary>
 /// Body of <c>POST</c> and <c>DELETE /api/stripwolf/v1/shelves/{id}/series</c>: put series on the shelf (adds <see cref="Label"/>, one of

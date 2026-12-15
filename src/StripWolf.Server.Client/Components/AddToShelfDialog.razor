@@ -17,8 +17,8 @@
                     var on = _on.Contains(shelf.Id);
                     <li @key="shelf.Id">
                         <label class="check grow">
-                            <input type="checkbox" checked="@on" disabled="@_busy" @onchange="() => ToggleAsync(shelf, !on)" />
-                            @shelf.Name <span class="muted small">· @string.Join(", ", shelf.LabelsAny)</span>
+                            <input type="checkbox" checked="@on" disabled="@(_busy || shelf.LabelsAny.Count == 0)" title="@(shelf.LabelsAny.Count == 0 ? Text.ShelfByRuleOnly : null)" @onchange="() => ToggleAsync(shelf, !on)" />
+                            @shelf.Name <span class="muted small">· @Text.ShelfRule(shelf)</span>
                         </label>
                     </li>
                 }

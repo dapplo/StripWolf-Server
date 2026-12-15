@@ -326,6 +326,7 @@ public sealed class UserRepository(Database database) : IUserRepository
             LabelsAllow = allow,
             LabelsExclude = exclude,
             AgeRestriction = age is { } a && mode.Length > 0 ? new AgeRestriction(a, mode) : null,
+            Shelves = ShelvesSql.ForUser(session, id),
         }, password) { SecurityStamp = stamp };
     }
 

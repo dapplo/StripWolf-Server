@@ -420,8 +420,10 @@ the series on a shelf. Labels show on the series page (for admins) and are a fil
 series, not to a library, and follow its books when folders are renamed or moved, split or merged (see above); a scan never
 removes one.
 
-A **shelf** is a named view over labels: it shows every series with *any* of its labels, except series that have one of its
-*left-out* labels, optionally only from some libraries. A shelf can mix series from several libraries. Admins make shelves on
+A **shelf** is a named view over labels, genres and tags: it shows every series with *any* of its wanted labels, genres or
+tags, except series that have one of its *left-out* labels, genres or tags (leaving out always wins), optionally only from some
+libraries. For example "genre science fiction, but never the label nudity". Tags count the series' own and its books' tags. A
+shelf of only genres and tags fills itself from the metadata; to put series on a shelf by hand it needs a label. A shelf can mix series from several libraries. Admins make shelves on
 the "Shelves" page or straight from a series page ("Shelves", then "Create and add"), and put a series on or take it off a shelf
 from the series page or the shelf's own page; putting a series on a shelf gives it the shelf's first label.
 
@@ -429,7 +431,8 @@ A user can be limited to shelves (user editor, "Sees": "Only these shelves"): th
 the libraries they may use, everywhere, also in the StripWolf app and through the Komga API. Libraries without anything on their
 shelves are left out of their library list. This is how a child gets a hand-picked library; the shelves are not only for
 children, and there is no separate age setting. Changing a shelf or its series takes effect at once, also in the app's next sync.
-Under the hood a shelf user gets Komga's label rules (`labelsAllow`, `labelsExclude`), so a Komga client sees the same.
+Each shelf counts by its own rule, so what one shelf leaves out does not hide the series of another. A Komga client sees the
+same series; the user's Komga label rules (`labelsAllow`, `labelsExclude`) show the shelves' labels.
 
 **Gone from disk.** When a series with labels is deleted for good (its trash emptied, its library removed), the server keeps a
 small record of it: title, library, labels and the file hashes of its books. The shelf's page lists these under "Gone from disk".

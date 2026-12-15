@@ -215,17 +215,14 @@
   <data name="SeesOnlyShelvesHint" xml:space="preserve"><value>The user sees only series on the ticked shelves, in the libraries above, also in the StripWolf app.</value></data>
   <data name="NoShelvesYetHint" xml:space="preserve"><value>No shelves yet. Make one on the Shelves page.</value></data>
   <data name="PickAShelf" xml:space="preserve"><value>Tick at least one shelf, or let the user see everything.</value></data>
-  <data name="ShelfLabelsAny" xml:space="preserve"><value>Shows series with any of these labels</value></data>
-  <data name="ShelfLabelsAnyHint" xml:space="preserve"><value>One label per line or separated by commas. Putting a series on the shelf gives it the first one.</value></data>
-  <data name="ShelfLabelsNone" xml:space="preserve"><value>But not with these labels</value></data>
-  <data name="ShelfLabelsNoneHint" xml:space="preserve"><value>Optional. A series with one of these labels stays off the shelf.</value></data>
+  <data name="ShelfLabelsAnyHint" xml:space="preserve"><value>Separated by commas. Putting a series on the shelf by hand gives it the first label; a shelf without labels fills itself from genres and tags only.</value></data>
   <data name="ShelfLibrariesHint" xml:space="preserve"><value>Only from these libraries. Tick none for all libraries.</value></data>
-  <data name="ShelfNeedsLabel" xml:space="preserve"><value>A shelf needs at least one label to show.</value></data>
-  <data name="ShelfLabelBoth" xml:space="preserve"><value>A label cannot be both shown and left out.</value></data>
+  <data name="ShelfNeedsLabel" xml:space="preserve"><value>A shelf needs at least one label, genre or tag to show.</value></data>
+  <data name="ShelfLabelBoth" xml:space="preserve"><value>The same label, genre or tag cannot be both shown and left out.</value></data>
   <data name="NoShelves" xml:space="preserve"><value>No shelves for you yet.</value></data>
-  <data name="NoShelvesAdmin" xml:space="preserve"><value>No shelves yet. A shelf shows series by their labels; give it to users to limit what they see.</value></data>
+  <data name="NoShelvesAdmin" xml:space="preserve"><value>No shelves yet. A shelf shows series by their labels, genres and tags; give it to users to limit what they see.</value></data>
   <data name="TakeOffShelf" xml:space="preserve"><value>Take off the shelf</value></data>
-  <data name="EmptyShelfAdmin" xml:space="preserve"><value>Nothing on this shelf yet. Put series on it from their page, or give series one of its labels.</value></data>
+  <data name="EmptyShelfAdmin" xml:space="preserve"><value>Nothing on this shelf yet. Put series on it from their page, or give series one of its labels, genres or tags.</value></data>
   <data name="GoneFromDisk" xml:space="preserve"><value>Gone from disk</value></data>
   <data name="GoneFromDiskHint" xml:space="preserve"><value>Series of this shelf that were deleted for good. When one of their files is back on disk and hashed, the series gets its labels again by itself.</value></data>
   <data name="Forget" xml:space="preserve"><value>Forget</value></data>
@@ -237,8 +234,17 @@
   <data name="ShelfGivenTo_0" xml:space="preserve"><value>Not given to any user.</value></data>
   <data name="ShelfGivenTo_1" xml:space="preserve"><value>Given to 1 user.</value></data>
   <data name="ShelfGivenTo_Other" xml:space="preserve"><value>Given to {0} users.</value></data>
-  <data name="ShelfRule_1" xml:space="preserve"><value>Labels: {0}.</value></data>
-  <data name="ShelfRule_2" xml:space="preserve"><value>Labels: {0}, but not {1}.</value></data>
+  <data name="ShelfRule_1" xml:space="preserve"><value>Shows {0}.</value></data>
+  <data name="ShelfTermLabels" xml:space="preserve"><value>labels {0}</value></data>
+  <data name="ShelfTermGenres" xml:space="preserve"><value>genres {0}</value></data>
+  <data name="ShelfTermTags" xml:space="preserve"><value>tags {0}</value></data>
+  <data name="ShelfTermOr" xml:space="preserve"><value> or </value></data>
+  <data name="ShelfShow" xml:space="preserve"><value>Show series with any of these</value></data>
+  <data name="ShelfShowHint" xml:space="preserve"><value>A series needs just one of them, from any of the three fields.</value></data>
+  <data name="ShelfHide" xml:space="preserve"><value>But never series with any of these</value></data>
+  <data name="ShelfHideHint" xml:space="preserve"><value>Optional. Leaving out always wins: a series with one of these stays off the shelf, even when it matches above.</value></data>
+  <data name="ShelfByRuleOnly" xml:space="preserve"><value>Filled by genres and tags</value></data>
+  <data name="ShelfRule_2" xml:space="preserve"><value>Shows {0}, but never {1}.</value></data>
   <data name="NoCollections" xml:space="preserve"><value>No collections yet. Add series from their page.</value></data>
   <data name="NoReadLists" xml:space="preserve"><value>No read lists yet. Add books from their page.</value></data>
   <data name="Added" xml:space="preserve"><value>Added.</value></data>

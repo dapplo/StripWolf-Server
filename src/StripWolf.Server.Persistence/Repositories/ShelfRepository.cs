@@ -5,10 +5,10 @@ using StripWolf.Server.Persistence.Sql;
 namespace StripWolf.Server.Persistence.Repositories;
 
 /// <summary>
-/// Shelves (<c>shelf</c>, <c>shelf_label</c>, <c>shelf_library</c>, <c>user_shelf</c>). A shelf holds no series itself: series are on
-/// it by their labels (<c>series_sharing_label</c>), so picks follow a series wherever its folder goes. A user given shelves gets
-/// their <c>user_sharing</c> rows (Komga's labelsAllow/labelsExclude, enforced by <see cref="AccessSql"/>) derived from them whenever
-/// the user's shelves or one of those shelves change.
+/// Shelves (<c>shelf</c>, <c>shelf_label</c>, <c>shelf_term</c>, <c>shelf_library</c>, <c>user_shelf</c>). A shelf holds no series
+/// itself: series are on it by their labels (<c>series_sharing_label</c>), genres and tags, so picks follow a series wherever its
+/// folder goes. A user given shelves sees by those shelves' rules (<see cref="AccessSql"/>, through <c>User.Shelves</c>); their
+/// <c>user_sharing</c> rows (Komga's labelsAllow/labelsExclude) are derived from the shelves' labels for Komga clients to show.
 /// </summary>
 public sealed class ShelfRepository(Database database) : IShelfRepository
 {
@@ -21,9 +21,16 @@ public sealed class ShelfRepository(Database database) : IShelfRepository
     public Task<Shelf> CreateAsync(ShelfCreation creation, CancellationToken cancellationToken = default)
     {
         var name = creation.Name.Trim();
-        var labelsAny = ShelfRules.Labels(creation.LabelsAny);
-        var labelsNone = ShelfRules.Labels(creation.LabelsNone);
-        if (ShelfRules.Problem(name, labelsAny, labelsNone) is { } problem)
+        var rule = new Shelf
+        {
+            LabelsAny = ShelfRules.Labels(creation.LabelsAny),
+            LabelsNone = ShelfRules.Labels(creation.LabelsNone),
+            GenresAny = ShelfRules.Labels(creation.GenresAny),
+            GenresNone = ShelfRules.Labels(creation.GenresNone),
+            TagsAny = ShelfRules.Labels(creation.TagsAny),
+            TagsNone = ShelfRules.Labels(creation.TagsNone),
+        };
+        if (ShelfRules.Problem(name, rule) is { } problem)
         {
             throw new ArgumentException(problem);
         }
@@ -35,7 +42,7 @@ public sealed class ShelfRepository(Database database) : IShelfRepository
             var insert = session.Command("INSERT INTO shelf (id, name, created_date, last_modified_date) VALUES ($id, $n, $now, $now)");
             insert.P("$id", id).P("$n", name).P("$now", now);
             insert.ExecuteNonQuery();
-            SetLabels(session, id, labelsAny, labelsNone);
+            SetRule(session, id, rule);
             SetLibraries(session, id, creation.LibraryIds);
             return Get(session, id)!;
         }, cancellationToken);
@@ -50,9 +57,16 @@ public sealed class ShelfRepository(Database database) : IShelfRepository
                 return null;
             }
             var name = update.Name?.Trim() ?? shelf.Name;
-            var labelsAny = update.LabelsAny is null ? shelf.LabelsAny : ShelfRules.Labels(update.LabelsAny);
-            var labelsNone = update.LabelsNone is null ? shelf.LabelsNone : ShelfRules.Labels(update.LabelsNone);
-            if (ShelfRules.Problem(name, labelsAny, labelsNone) is { } problem)
+            var rule = shelf with
+            {
+                LabelsAny = update.LabelsAny is null ? shelf.LabelsAny : ShelfRules.Labels(update.LabelsAny),
+                LabelsNone = update.LabelsNone is null ? shelf.LabelsNone : ShelfRules.Labels(update.LabelsNone),
+                GenresAny = update.GenresAny is null ? shelf.GenresAny : ShelfRules.Labels(update.GenresAny),
+                GenresNone = update.GenresNone is null ? shelf.GenresNone : ShelfRules.Labels(update.GenresNone),
+                TagsAny = update.TagsAny is null ? shelf.TagsAny : ShelfRules.Labels(update.TagsAny),
+                TagsNone = update.TagsNone is null ? shelf.TagsNone : ShelfRules.Labels(update.TagsNone),
+            };
+            if (ShelfRules.Problem(name, rule) is { } problem)
             {
                 throw new ArgumentException(problem);
             }
@@ -60,16 +74,16 @@ public sealed class ShelfRepository(Database database) : IShelfRepository
             var command = session.Command("UPDATE shelf SET name = $n, last_modified_date = $now WHERE id = $id");
             command.P("$n", name).P("$now", session.Now()).P("$id", shelfId);
             command.ExecuteNonQuery();
-            SetLabels(session, shelfId, labelsAny, labelsNone);
+            SetRule(session, shelfId, rule);
             if (update.LibraryIds is { } libraryIds)
             {
                 SetLibraries(session, shelfId, libraryIds);
             }
-            if (update.LabelsAny is null && update.LabelsNone is null)
+            if (!update.ChangesRule)
             {
                 return [];
             }
-            // the users given this shelf see by its labels: derive their labels again
+            // the users given this shelf see by its rule: their clients must learn what changed, and their labels are derived again
             foreach (var userId in shelf.UserIds)
             {
                 DeriveUserLabels(session, userId);
@@ -104,6 +118,10 @@ public sealed class ShelfRepository(Database database) : IShelfRepository
             if (Get(session, shelfId) is not { } shelf)
             {
                 return null;
+            }
+            if (!shelf.CanPick)
+            {
+                throw new ArgumentException("The shelf shows series by genres or tags only; give it a label to put series on it by hand");
             }
             var chosen = label is null ? shelf.LabelsAny[0] : label.Trim().ToLowerInvariant();
             if (!shelf.LabelsAny.Contains(chosen, StringComparer.Ordinal))
@@ -161,16 +179,23 @@ public sealed class ShelfRepository(Database database) : IShelfRepository
                 return [];
             }
             var labels = new List<string>();
-            var select = session.Command("SELECT label FROM series_sharing_label WHERE series_id = $s");
+            var genres = new List<string>();
+            var tags = new List<string>();
+            var select = session.Command("""
+                SELECT 0, label FROM series_sharing_label WHERE series_id = $s
+                UNION ALL SELECT 1, genre FROM series_genre WHERE series_id = $s
+                UNION ALL SELECT 2, tag FROM series_tag WHERE series_id = $s
+                UNION ALL SELECT 2, tag FROM series_books_tag WHERE series_id = $s
+                """);
             select.P("$s", seriesId);
             using (var reader = select.ExecuteReader())
             {
                 while (reader.Read())
                 {
-                    labels.Add(reader.GetString(0));
+                    (reader.GetInt32(0) switch { 0 => labels, 1 => genres, _ => tags }).Add(reader.GetString(1));
                 }
             }
-            return All(session).Where(shelf => shelf.Holds(labels, libraryId)).ToList();
+            return All(session).Where(shelf => shelf.Holds(labels, genres, tags, libraryId)).ToList();
         }, cancellationToken);
     }
 
@@ -283,19 +308,32 @@ public sealed class ShelfRepository(Database database) : IShelfRepository
         }
     }
 
-    private static void SetLabels(DbSession session, string shelfId, IReadOnlyList<string> labelsAny, IReadOnlyList<string> labelsNone)
+    private static void SetRule(DbSession session, string shelfId, Shelf rule)
     {
-        var delete = session.Command("DELETE FROM shelf_label WHERE shelf_id = $id");
+        var delete = session.Command("DELETE FROM shelf_label WHERE shelf_id = $id; DELETE FROM shelf_term WHERE shelf_id = $id");
         delete.P("$id", shelfId);
         delete.ExecuteNonQuery();
-        var insert = session.Command("INSERT OR IGNORE INTO shelf_label (shelf_id, kind, label) VALUES ($id, $k, $l)");
-        foreach (var (kind, labels) in new[] { ("ANY", labelsAny), ("NONE", labelsNone) })
+        var insertLabel = session.Command("INSERT OR IGNORE INTO shelf_label (shelf_id, kind, label) VALUES ($id, $k, $l)");
+        foreach (var (kind, labels) in new[] { ("ANY", rule.LabelsAny), ("NONE", rule.LabelsNone) })
         {
             foreach (var label in labels)
             {
-                insert.Parameters.Clear();
-                insert.P("$id", shelfId).P("$k", kind).P("$l", label);
-                insert.ExecuteNonQuery();
+                insertLabel.Parameters.Clear();
+                insertLabel.P("$id", shelfId).P("$k", kind).P("$l", label);
+                insertLabel.ExecuteNonQuery();
+            }
+        }
+        var insertTerm = session.Command("INSERT OR IGNORE INTO shelf_term (shelf_id, field, kind, value) VALUES ($id, $f, $k, $v)");
+        foreach (var (field, kind, values) in new[]
+        {
+            ("GENRE", "ANY", rule.GenresAny), ("GENRE", "NONE", rule.GenresNone), ("TAG", "ANY", rule.TagsAny), ("TAG", "NONE", rule.TagsNone),
+        })
+        {
+            foreach (var value in values)
+            {
+                insertTerm.Parameters.Clear();
+                insertTerm.P("$id", shelfId).P("$f", field).P("$k", kind).P("$v", value);
+                insertTerm.ExecuteNonQuery();
             }
         }
     }
@@ -314,55 +352,7 @@ public sealed class ShelfRepository(Database database) : IShelfRepository
         }
     }
 
-    private static Shelf? Get(DbSession session, string shelfId) => Read(session, shelfId).FirstOrDefault();
+    private static Shelf? Get(DbSession session, string shelfId) => ShelvesSql.Read(session, shelfId).FirstOrDefault();
 
-    private static List<Shelf> All(DbSession session) => Read(session, null);
-
-    /// <summary>Shelves (one or all) with their labels, libraries and users, by name; four small queries</summary>
-    private static List<Shelf> Read(DbSession session, string? shelfId)
-    {
-        var shelves = new List<Shelf>();
-        var select = session.Command("SELECT id, name, created_date, last_modified_date FROM shelf WHERE $id IS NULL OR id = $id ORDER BY name");
-        select.P("$id", shelfId);
-        using (var reader = select.ExecuteReader())
-        {
-            while (reader.Read())
-            {
-                shelves.Add(new Shelf { Id = reader.GetString(0), Name = reader.GetString(1), CreatedDate = reader.Time(2), LastModifiedDate = reader.Time(3) });
-            }
-        }
-        if (shelves.Count == 0)
-        {
-            return shelves;
-        }
-        var any = Group(session, "SELECT shelf_id, label FROM shelf_label WHERE kind = 'ANY' AND ($id IS NULL OR shelf_id = $id) ORDER BY label", shelfId);
-        var none = Group(session, "SELECT shelf_id, label FROM shelf_label WHERE kind = 'NONE' AND ($id IS NULL OR shelf_id = $id) ORDER BY label", shelfId);
-        var libraries = Group(session, "SELECT shelf_id, library_id FROM shelf_library WHERE $id IS NULL OR shelf_id = $id ORDER BY library_id", shelfId);
-        var users = Group(session, "SELECT shelf_id, user_id FROM user_shelf WHERE $id IS NULL OR shelf_id = $id ORDER BY user_id", shelfId);
-        return shelves.Select(shelf => shelf with
-        {
-            LabelsAny = any.GetValueOrDefault(shelf.Id) ?? [],
-            LabelsNone = none.GetValueOrDefault(shelf.Id) ?? [],
-            LibraryIds = libraries.GetValueOrDefault(shelf.Id) ?? [],
-            UserIds = users.GetValueOrDefault(shelf.Id) ?? [],
-        }).ToList();
-    }
-
-    private static Dictionary<string, List<string>> Group(DbSession session, string sql, string? shelfId)
-    {
-        var command = session.Command(sql);
-        command.P("$id", shelfId);
-        var map = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        using var reader = command.ExecuteReader();
-        while (reader.Read())
-        {
-            var key = reader.GetString(0);
-            if (!map.TryGetValue(key, out var list))
-            {
-                map[key] = list = [];
-            }
-            list.Add(reader.GetString(1));
-        }
-        return map;
-    }
+    private static List<Shelf> All(DbSession session) => ShelvesSql.Read(session, null);
 }
