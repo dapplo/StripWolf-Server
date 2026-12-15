@@ -45,6 +45,8 @@ public static class Api
         PairingEndpoints.Map(app);
         ServerEndpoints.Map(app);
         FileSystemEndpoints.Map(app);
+        RemoteSyncEndpoints.Map(app);
+        SyncSourceEndpoints.Map(app);
         SseEndpoints.Map(app);
         return app;
     }

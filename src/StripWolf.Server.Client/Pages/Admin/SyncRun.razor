@@ -1,0 +1,96 @@
+@page "/admin/sync/runs/{Id:long}"
+@inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
+
+<PageTitle>@Text.SyncRunTitle · @Text.AppName</PageTitle>
+
+<AdminOnly>
+    <p><a href="admin/sync"><Icon Name="back" /> @Text.SyncBack</a></p>
+    @if (_detail is not { } detail)
+    {
+        <div class="spinner"></div>
+    }
+    else
+    {
+        var run = detail.Run;
+        <div class="page-head"><h1 tabindex="-1">@Text.SyncRunTitle: @run.RemoteName</h1></div>
+        <p class="muted">
+            <span class="chip">@(run.DryRun ? Text.SyncCheckRun + ": " : "")@Text.SyncRunState(run.State)</span>
+            @Text.DateAndTime(run.StartedDate ?? run.QueuedDate) · @Text.Duration(run.Seconds) · @(run.Trigger == SyncTriggers.Scheduled ? Text.SyncTriggerScheduled : Text.SyncTriggerManual)
+        </p>
+        @if (run.Error is { } error) { <p class="notice warn" role="status">@error</p> }
+        <dl class="sync-counts" data-testid="sync-run-counts">
+            <div><dt>@Text.SyncSeen</dt><dd>@run.BooksSeen</dd></div>
+            <div><dt>@Text.SyncPresent</dt><dd>@run.BooksPresent</dd></div>
+            <div><dt>@Text.SyncExcludedCount</dt><dd>@run.BooksExcluded</dd></div>
+            <div><dt>@Text.SyncMissing</dt><dd>@run.BooksMissing <span class="muted small">@Text.Bytes(run.BytesMissing)</span></dd></div>
+            <div><dt>@Text.SyncCopied</dt><dd>@run.BooksCopied <span class="muted small">@Text.Bytes(run.BytesCopied)</span></dd></div>
+            <div><dt>@Text.SyncFailed</dt><dd>@run.BooksFailed</dd></div>
+        </dl>
+
+        <section class="panel">
+            <h2 title="@Text.SyncRunBooksHint">@Text.SyncRunBooks</h2>
+            @if (detail.Books.Count == 0)
+            {
+                <p class="muted">@Text.SyncRunNoBooks</p>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="table" data-testid="sync-run-books">
+                        <thead><tr><th scope="col">@Text.Series</th><th scope="col">@Text.File</th><th scope="col">@Text.Size</th><th scope="col">@Text.SyncResult</th></tr></thead>
+                        <tbody>
+                            @foreach (var book in detail.Books)
+                            {
+                                <tr class="@(book.Result == SyncBookResults.Failed ? "warn" : "")">
+                                    <td class="small">@book.Series</td>
+                                    <td class="small">@if (book.LocalBookId is { } local) { <a href="@($"book/{local}")">@book.Name</a> } else { @book.Name }</td>
+                                    <td class="small">@Text.Bytes(book.Size)</td>
+                                    <td class="small">@Text.SyncBookResult(book.Result)@if (book.Error is { } reason) { <div>@reason</div> }</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+</AdminOnly>
+
+@code {
+    [Parameter] public long Id { get; set; }
+
+    private SyncRunDetailDto? _detail;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Session.IsAdmin)
+        {
+            return;
+        }
+        await TryAsync(async () => _detail = await Api.SyncRunAsync(Id, Token));
+        if (_detail?.Run.State is SyncRunStates.Queued or SyncRunStates.Running)
+        {
+            _ = PollAsync(Token);
+        }
+    }
+
+    private async Task PollAsync(CancellationToken token)
+    {
+        try
+        {
+            while (!token.IsCancellationRequested && _detail?.Run.State is SyncRunStates.Queued or SyncRunStates.Running)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), token);
+                _detail = await Api.SyncRunAsync(Id, token);
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+        }
+    }
+}

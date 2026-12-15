@@ -65,6 +65,12 @@ public static class StripWolfFeatures
     public const string IsbnLookup = "isbnLookup";
 
     /// <summary>
+    /// The sync source API (<c>sync-source</c>): another server copies the books of shared libraries with the key of a user who has
+    /// SERVER_SYNC (docs/remote-sync.md)
+    /// </summary>
+    public const string ServerSync = "serverSync";
+
+    /// <summary>
     /// ISBNs read by text recognition (OCR) on a book's imprint page (library option <c>importOcrIsbn</c>), with
     /// <c>metadata.isbnSource</c> <c>OCR</c>; only listed when this server can run OCR (models and ONNX Runtime for its platform)
     /// </summary>

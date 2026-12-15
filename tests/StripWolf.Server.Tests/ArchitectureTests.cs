@@ -21,7 +21,7 @@ public class ArchitectureTests
     private static readonly string[] Ours =
     [
         Domain, Application, Contracts, Web, "StripWolf.Server.Persistence", "StripWolf.Server.Files", "StripWolf.Server.Imaging",
-        "StripWolf.Server.Ocr", "StripWolf.Server.Catalogues", "StripWolf.Server.KomgaApi", "StripWolf.Server.StripWolfApi",
+        "StripWolf.Server.Ocr", "StripWolf.Server.Catalogues", "StripWolf.Server.Remotes", "StripWolf.Server.KomgaApi", "StripWolf.Server.StripWolfApi",
         "StripWolf.Server.Client", "StripWolf.Server.ServiceDefaults", "StripWolf.Server",
     ];
 
@@ -53,6 +53,7 @@ public class ArchitectureTests
     [InlineData("StripWolf.Server.Imaging")]
     [InlineData("StripWolf.Server.Ocr")]
     [InlineData("StripWolf.Server.Catalogues")]
+    [InlineData("StripWolf.Server.Remotes")]
     [InlineData(Web)]
     public void Driven_adapters_know_only_the_core(string adapter)
     {

@@ -16,6 +16,7 @@ public enum ServiceError
     UnsupportedMediaType = 415,
     UnprocessableEntity = 422,
     TooManyRequests = 429,
+    BadGateway = 502,
     ServiceUnavailable = 503,
     InsufficientStorage = 507,
 }
@@ -50,6 +51,7 @@ public sealed class ServiceException(ServiceError error, string? message = null)
         ServiceError.UnsupportedMediaType => "Unsupported Media Type",
         ServiceError.UnprocessableEntity => "Unprocessable Content",
         ServiceError.TooManyRequests => "Too Many Requests",
+        ServiceError.BadGateway => "Bad Gateway",
         ServiceError.ServiceUnavailable => "Service Unavailable",
         ServiceError.InsufficientStorage => "Insufficient Storage",
         _ => "Error",

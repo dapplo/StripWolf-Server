@@ -23,8 +23,15 @@ public static class UserRoles
     /// </summary>
     public const string BookReplace = "BOOK_REPLACE";
 
+    /// <summary>
+    /// StripWolf addition: another server may copy book files from this one with this user's API key (the sync source API,
+    /// docs/remote-sync.md), only from the libraries the user can see that an admin shares for syncing. Not granted by default; admins
+    /// always may.
+    /// </summary>
+    public const string ServerSync = "SERVER_SYNC";
+
     /// <summary>Roles that can be stored (USER is implied)</summary>
-    public static readonly IReadOnlyList<string> Assignable = [Admin, FileDownload, PageStreaming, KoboSync, KoreaderSync, Upload, BookReplace];
+    public static readonly IReadOnlyList<string> Assignable = [Admin, FileDownload, PageStreaming, KoboSync, KoreaderSync, Upload, BookReplace, ServerSync];
 }
 
 /// <summary>Komga's <c>UserDto</c> (v2). <see cref="AgeRestriction"/> is omitted when null (Komga: <c>NON_NULL</c>).</summary>

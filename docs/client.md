@@ -135,6 +135,13 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   notice "Conversions are paused" with the full folder, its free space and what the next book needs (`paused`); it refreshes
   every 2 s while open. For a new library the editor turns "Convert to CBZ" on when the server converts on scan and the library
   has a write folder or a writable root.
+- The remote sync (`docs/remote-sync.md`, `docs/stripwolf-api.md` "Remote sync"): the admin page `/admin/sync`
+  (`Pages/Admin/Sync.razor`) lists the remotes with their last run ("Sync now", "Check only", "Stop", edit, delete), the reports
+  and the settings (speed limits in KB/s, shared libraries); it refreshes every 2 s while a run is queued or running. The remote
+  editor (`Components/SyncRemoteEditor.razor`) has the kind, address, API key ("Test connection" loads the remote's libraries for
+  the "What to sync" checkboxes), the target library (only libraries with a write folder or writable root) and the schedule
+  (default daily). `/admin/sync/{id}` lists the excluded series and searches the remote's series to exclude or include them;
+  `/admin/sync/runs/{id}` is one report with its books. The user editor has "Sync to other servers" (`SERVER_SYNC`).
 - Covers and thumbnails are always shown whole, never cropped: the server fits them into 300 × 300 keeping their shape (a page
   is about 2:3), and every place that shows one (cards, detail pages, list rows, member lists, search suggestions, the reader's
   thumbnail strip and end card) uses a box of a fixed 2:3 shape with `object-fit: contain` on a neutral background, so a

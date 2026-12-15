@@ -16,6 +16,7 @@ global using StripWolf.Server.Application.Ocr;
 global using StripWolf.Server.Application.Pdf;
 global using StripWolf.Server.Application.Persistence;
 global using StripWolf.Server.Application.Reading;
+global using StripWolf.Server.Application.RemoteSync;
 global using StripWolf.Server.Application.Scanning;
 global using StripWolf.Server.Application.Security;
 global using StripWolf.Server.Application.Uploads;

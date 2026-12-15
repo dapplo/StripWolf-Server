@@ -18,6 +18,8 @@
                 <label class="check"><input type="checkbox" @bind="_upload" /> @Text.RoleUpload</label>
                 <label class="check"><input type="checkbox" @bind="_replace" aria-describedby="u-replace-hint" /> @Text.RoleBookReplace</label>
                 <span id="u-replace-hint" class="hint">@Text.RoleBookReplaceHint</span>
+                <label class="check"><input type="checkbox" @bind="_serverSync" aria-describedby="u-sync-hint" data-testid="role-server-sync" /> @Text.RoleServerSync</label>
+                <span id="u-sync-hint" class="hint">@Text.RoleServerSyncHint</span>
             </fieldset>
             <fieldset>
                 <legend>@Text.LibraryAccess</legend>
@@ -45,7 +47,7 @@
     [Parameter] public EventCallback OnSaved { get; set; }
 
     private string _email = "", _password = "";
-    private bool _admin, _download, _streaming = true, _upload, _replace, _all = true, _busy;
+    private bool _admin, _download, _streaming = true, _upload, _replace, _serverSync, _all = true, _busy;
     private HashSet<string> _libraries = [];
     private string? _error;
 
@@ -62,6 +64,7 @@
         _streaming = u.Roles.Contains(UserRoles.PageStreaming);
         _upload = u.Roles.Contains(UserRoles.Upload);
         _replace = u.Roles.Contains(UserRoles.BookReplace);
+        _serverSync = u.Roles.Contains(UserRoles.ServerSync);
         _all = u.SharedAllLibraries;
         _libraries = [.. u.SharedLibrariesIds];
     }
@@ -82,6 +85,7 @@
         if (_streaming) roles.Add(UserRoles.PageStreaming);
         if (_upload) roles.Add(UserRoles.Upload);
         if (_replace) roles.Add(UserRoles.BookReplace);
+        if (_serverSync) roles.Add(UserRoles.ServerSync);
         return roles;
     }
 

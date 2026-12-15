@@ -9,4 +9,7 @@ public static class Policies
 
     /// <summary>The UPLOAD role or ADMIN</summary>
     public const string Upload = "upload";
+
+    /// <summary>The SERVER_SYNC role or ADMIN: another server copies books through the sync source API</summary>
+    public const string ServerSync = "server-sync";
 }

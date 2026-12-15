@@ -600,7 +600,7 @@ internal static class M0001Initial
 
         """ + ConversionHistorySql + PendingTaskSql + """
 
-        """ + DuplicateChoiceSql + BookOcrSql + """
+        """ + DuplicateChoiceSql + BookOcrSql + RemoteSyncSql + """
 
         -- monotonic log of changes for the StripWolf sync endpoint (user_id null: visible to everyone with access);
         -- hard deletions of series and books record their library_id, so /sync lists a deleted id only to users who could see it
@@ -802,6 +802,86 @@ internal static class M0001Initial
             pages INTEGER NOT NULL DEFAULT 0,
             seconds REAL NOT NULL DEFAULT 0,
             scanned_date TEXT NOT NULL
+        ) WITHOUT ROWID;
+        """;
+
+    /// <summary>
+    /// Syncing books from other servers and sharing books with them (docs/remote-sync.md; added in place before the first release,
+    /// run on every open like <see cref="ConversionHistorySql"/>, so it must stay idempotent)
+    /// </summary>
+    internal const string RemoteSyncSql = """
+        -- remote servers (Komga or StripWolf) whose books are copied into a local library; api_key_sealed: the remote's API key,
+        -- AES-GCM encrypted with a key derived from the server secret (it must be sent, so it cannot be hashed); key_hint: its last
+        -- four characters; excluded_library_ids: remote libraries not synced (JSON array, empty: all)
+        CREATE TABLE IF NOT EXISTS sync_remote (
+            id TEXT PRIMARY KEY NOT NULL,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            url TEXT NOT NULL,
+            api_key_sealed BLOB NOT NULL,
+            key_hint TEXT NOT NULL,
+            library_id TEXT NOT NULL REFERENCES library (id) ON DELETE CASCADE,
+            schedule_hours INTEGER NOT NULL DEFAULT 0,
+            excluded_library_ids TEXT NOT NULL DEFAULT '[]',
+            created_date TEXT NOT NULL,
+            last_modified_date TEXT NOT NULL
+        );
+        -- remote series that are never synced
+        CREATE TABLE IF NOT EXISTS sync_exclusion (
+            remote_id TEXT NOT NULL REFERENCES sync_remote (id) ON DELETE CASCADE,
+            series_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            library_id TEXT NOT NULL,
+            created_date TEXT NOT NULL,
+            PRIMARY KEY (remote_id, series_id)
+        ) WITHOUT ROWID;
+        -- remote books a run copied: never copied again, even when the local copy is deleted later
+        CREATE TABLE IF NOT EXISTS sync_copied (
+            remote_id TEXT NOT NULL REFERENCES sync_remote (id) ON DELETE CASCADE,
+            remote_book_id TEXT NOT NULL,
+            file_hash TEXT NOT NULL,
+            local_book_id TEXT NULL,
+            copied_date TEXT NOT NULL,
+            PRIMARY KEY (remote_id, remote_book_id)
+        ) WITHOUT ROWID;
+        -- the report of every run (RemoteSyncRepository keeps the newest 500); no foreign key: the report outlives its remote
+        CREATE TABLE IF NOT EXISTS sync_run (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            remote_id TEXT NOT NULL,
+            remote_name TEXT NOT NULL,
+            trigger TEXT NOT NULL,
+            state TEXT NOT NULL,
+            dry_run INTEGER NOT NULL DEFAULT 0,
+            queued_date TEXT NOT NULL,
+            started_date TEXT NULL,
+            ended_date TEXT NULL,
+            books_seen INTEGER NOT NULL DEFAULT 0,
+            books_present INTEGER NOT NULL DEFAULT 0,
+            books_excluded INTEGER NOT NULL DEFAULT 0,
+            books_missing INTEGER NOT NULL DEFAULT 0,
+            books_copied INTEGER NOT NULL DEFAULT 0,
+            books_failed INTEGER NOT NULL DEFAULT 0,
+            bytes_copied INTEGER NOT NULL DEFAULT 0,
+            bytes_missing INTEGER NOT NULL DEFAULT 0,
+            error TEXT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_sync_run_remote ON sync_run (remote_id, id);
+        -- the books of a run: copied, failed, or missing (a dry run); at most RemoteSyncRepository.MaxRunBooks per run
+        CREATE TABLE IF NOT EXISTS sync_run_book (
+            run_id INTEGER NOT NULL REFERENCES sync_run (id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            remote_book_id TEXT NOT NULL,
+            series TEXT NOT NULL,
+            name TEXT NOT NULL,
+            size INTEGER NOT NULL,
+            result TEXT NOT NULL,
+            error TEXT NULL,
+            local_book_id TEXT NULL,
+            PRIMARY KEY (run_id, position)
+        ) WITHOUT ROWID;
+        -- the local libraries other servers may copy from (sync source API, users with SERVER_SYNC); none by default
+        CREATE TABLE IF NOT EXISTS sync_share (
+            library_id TEXT PRIMARY KEY NOT NULL REFERENCES library (id) ON DELETE CASCADE
         ) WITHOUT ROWID;
         """;
 

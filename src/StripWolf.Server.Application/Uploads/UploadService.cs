@@ -421,49 +421,11 @@ public sealed class UploadService(
         await _workers.WaitAsync(cancellationToken);
         try
         {
-            var length = new FileInfo(path).Length;
-            if (length != size)
-            {
-                throw new ServiceException(ServiceError.UnprocessableEntity, $"The file has {length} bytes, not the declared {size}");
-            }
-            if (hash is not null && await comicFiles.ComputeHashAsync(path, cancellationToken) != hash)
-            {
-                throw new ServiceException(ServiceError.UnprocessableEntity, "The file's XXH128 does not match: the upload is corrupt");
-            }
-            var format = comicFiles.DetectFormat(path)?.Format
-                ?? throw new ServiceException(ServiceError.UnsupportedMediaType, "Not a supported book format (CBZ, CBR, CB7, CBT, PDF, EPUB, ACBF)");
-            CheckAccepted(target.Library, format);
-            var analysis = await Task.Run(() => comicFiles.Analyze(path, new BookAnalysisOptions { AnalyzeDimensions = false }, cancellationToken), cancellationToken);
-            Verify(analysis, format, size);
-
-            var extension = FileNameSanitizer.ExtensionOf(format);
+            var (format, analysis) = await CheckFileAsync(target.Library, path, size, hash, cancellationToken);
+            // Never over an existing file. A replacement whose name is taken (e.g. by the original it replaces, in the same
+            // folder) gets a free name ("Name (2)"); a plain upload with a taken name is refused.
             var library = target.Library;
-            string destination;
-            try
-            {
-                // Never over an existing file. A replacement whose name is taken (e.g. by the original it replaces, in the same
-                // folder) gets a free name ("Name (2)"); a plain upload with a taken name is refused.
-                var folder = LibraryFiles.EnsureSeriesFolder(library, SeriesFolder(target));
-                for (var attempt = 1; ; attempt++)
-                {
-                    destination = LibraryFiles.ResolveFile(library, folder, Numbered(target.BaseName, attempt) + extension);
-                    try
-                    {
-                        LibraryFiles.MoveInto(library, path, destination, overwrite: false);
-                        break;
-                    }
-                    catch (LibraryWriteException exception) when (exception.Conflict && target.Replaces is not null && attempt < MaxNameAttempts && File.Exists(path))
-                    {
-                        // taken: try the next number
-                    }
-                }
-            }
-            catch (LibraryWriteException exception)
-            {
-                throw exception.Conflict
-                    ? new ServiceException(ServiceError.Conflict, "A file with this name already exists in the series")
-                    : new ServiceException(ServiceError.Conflict, "The file cannot be stored there: " + exception.Message);
-            }
+            var destination = Place(library, SeriesFolder(target), target.BaseName, FileNameSanitizer.ExtensionOf(format), path, numbered: target.Replaces is not null);
 
             // From here the file is in the library; the database follows (a crash now is repaired by the next scan)
             var registered = await scanner.ScanFileAsync(library, destination, CancellationToken.None)
@@ -471,11 +433,7 @@ public sealed class UploadService(
             // A replacement supersedes the original: hidden while this book lives, its place, edited metadata, read progress and
             // read list memberships carried over (IUploadRepository.RecordUploadAsync)
             await uploads.RecordUploadAsync(registered.BookId, user.Id, target.Replaces?.BookId, analysis.Pages.Count, CancellationToken.None);
-            queue.Enqueue(new AnalyzeSeriesTask(library.Id, registered.SeriesId, registered.BookId));
-            if (library.HashFiles)
-            {
-                queue.Enqueue(new HashLibraryTask(library.Id));
-            }
+            QueueFollowUps(library, registered);
             logger.LogInformation("Upload by {User} stored as book {Book} in library {Library} ({Format}, {Pages} pages)",
                 user.Id, registered.BookId, library.Name, format, analysis.Pages.Count);
             var book = await books.GetAsync(registered.BookId, user.Id, user.Access, CancellationToken.None)
@@ -486,6 +444,105 @@ public sealed class UploadService(
         finally
         {
             _workers.Release();
+        }
+    }
+
+    /// <summary>
+    /// Stores a book file a sync downloaded from another server (docs/remote-sync.md) into <paramref name="library"/>'s write folder,
+    /// with the same checks as an upload (size, hash, format, readable archive, no decompression bomb). <paramref name="series"/> is
+    /// the remote series folder name (joining a local series of that name), null for a one-shot. A taken name gets a free one
+    /// ("Name (2)"). The book is not recorded as anyone's upload. Returns the new book's id.
+    /// </summary>
+    public async Task<string> StoreSyncedAsync(Library library, string? series, string fileName, string path, long size, string? hash, CancellationToken cancellationToken)
+    {
+        await _workers.WaitAsync(cancellationToken);
+        try
+        {
+            if (LibraryRoots.WriteFolder(library) is null || library.Unavailable)
+            {
+                throw new ServiceException(ServiceError.Conflict, "The library has no write folder, or its folder is unavailable");
+            }
+            var (format, analysis) = await CheckFileAsync(library, path, size, hash, cancellationToken);
+            string? folder = null;
+            if (!string.IsNullOrWhiteSpace(series))
+            {
+                folder = FileNameSanitizer.Sanitize(series, "Synced");
+                if (await uploads.FindSeriesUrlAsync(library.Id, folder, cancellationToken) is { } seriesUrl && RelativeSeriesFolder(library, seriesUrl) is { } relative)
+                {
+                    folder = relative;
+                }
+            }
+            else if (!string.IsNullOrEmpty(library.OneshotsDirectory))
+            {
+                folder = FileNameSanitizer.Sanitize(library.OneshotsDirectory, "_oneshots");
+            }
+            var destination = Place(library, folder, FileNameSanitizer.BookBaseName(fileName, "Book"), FileNameSanitizer.ExtensionOf(format), path, numbered: true);
+            var registered = await scanner.ScanFileAsync(library, destination, CancellationToken.None)
+                ?? throw new InvalidOperationException("The stored file was not registered");
+            QueueFollowUps(library, registered);
+            logger.LogInformation("Synced file stored as book {Book} in library {Library} ({Format}, {Pages} pages)", registered.BookId, library.Name, format, analysis.Pages.Count);
+            return registered.BookId;
+        }
+        finally
+        {
+            _workers.Release();
+        }
+    }
+
+    /// <summary>Length, hash, format and readability of a finished file (throws <see cref="ServiceException"/>)</summary>
+    private async Task<(BookFormat Format, BookAnalysis Analysis)> CheckFileAsync(Library library, string path, long size, string? hash, CancellationToken cancellationToken)
+    {
+        var length = new FileInfo(path).Length;
+        if (length != size)
+        {
+            throw new ServiceException(ServiceError.UnprocessableEntity, $"The file has {length} bytes, not the declared {size}");
+        }
+        if (hash is not null && await comicFiles.ComputeHashAsync(path, cancellationToken) != hash)
+        {
+            throw new ServiceException(ServiceError.UnprocessableEntity, "The file's XXH128 does not match: the upload is corrupt");
+        }
+        var format = comicFiles.DetectFormat(path)?.Format
+            ?? throw new ServiceException(ServiceError.UnsupportedMediaType, "Not a supported book format (CBZ, CBR, CB7, CBT, PDF, EPUB, ACBF)");
+        CheckAccepted(library, format);
+        var analysis = await Task.Run(() => comicFiles.Analyze(path, new BookAnalysisOptions { AnalyzeDimensions = false }, cancellationToken), cancellationToken);
+        Verify(analysis, format, size);
+        return (format, analysis);
+    }
+
+    /// <summary>Moves the file into <paramref name="folder"/> of the write folder; with <paramref name="numbered"/> a taken name gets a free one</summary>
+    private static string Place(Library library, string? folderPath, string baseName, string extension, string path, bool numbered)
+    {
+        try
+        {
+            var folder = LibraryFiles.EnsureSeriesFolder(library, folderPath);
+            for (var attempt = 1; ; attempt++)
+            {
+                var destination = LibraryFiles.ResolveFile(library, folder, Numbered(baseName, attempt) + extension);
+                try
+                {
+                    LibraryFiles.MoveInto(library, path, destination, overwrite: false);
+                    return destination;
+                }
+                catch (LibraryWriteException exception) when (exception.Conflict && numbered && attempt < MaxNameAttempts && File.Exists(path))
+                {
+                    // taken: try the next number
+                }
+            }
+        }
+        catch (LibraryWriteException exception)
+        {
+            throw exception.Conflict
+                ? new ServiceException(ServiceError.Conflict, "A file with this name already exists in the series")
+                : new ServiceException(ServiceError.Conflict, "The file cannot be stored there: " + exception.Message);
+        }
+    }
+
+    private void QueueFollowUps(Library library, (string BookId, string SeriesId) registered)
+    {
+        queue.Enqueue(new AnalyzeSeriesTask(library.Id, registered.SeriesId, registered.BookId));
+        if (library.HashFiles)
+        {
+            queue.Enqueue(new HashLibraryTask(library.Id));
         }
     }
 

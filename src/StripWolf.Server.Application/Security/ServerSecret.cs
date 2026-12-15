@@ -18,6 +18,7 @@ public sealed class ServerSecret
         ApiKeyKey = HKDF.DeriveKey(HashAlgorithmName.SHA256, master, 32, info: Encoding.ASCII.GetBytes("stripwolf api-key v1"));
         SessionKey = HKDF.DeriveKey(HashAlgorithmName.SHA256, master, 32, info: Encoding.ASCII.GetBytes("stripwolf session v1"));
         PairingKey = HKDF.DeriveKey(HashAlgorithmName.SHA256, master, 32, info: Encoding.ASCII.GetBytes("stripwolf pairing v1"));
+        RemoteKeyKey = HKDF.DeriveKey(HashAlgorithmName.SHA256, master, 32, info: Encoding.ASCII.GetBytes("stripwolf remote-key v1"));
         CryptographicOperations.ZeroMemory(master);
     }
 
@@ -29,6 +30,9 @@ public sealed class ServerSecret
 
     /// <summary>HMAC key for pairing code hashes</summary>
     public byte[] PairingKey { get; }
+
+    /// <summary>AES-256-GCM key that seals the API keys of sync remotes (they are sent to the remote, so they cannot be hashed)</summary>
+    public byte[] RemoteKeyKey { get; }
 
     private static byte[] LoadOrCreate(string file, ILogger logger)
     {

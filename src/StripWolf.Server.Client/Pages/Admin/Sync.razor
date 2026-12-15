@@ -1,0 +1,257 @@
+@page "/admin/sync"
+@inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
+
+<PageTitle>@Text.SyncTitle · @Text.AppName</PageTitle>
+
+<AdminOnly>
+    <div class="page-head">
+        <h1 tabindex="-1">@Text.SyncTitle</h1>
+        <button type="button" class="btn primary" data-testid="sync-add" @onclick="() => { _editing = null; _editorOpen = true; }"><Icon Name="plus" /> @Text.SyncAddServer</button>
+    </div>
+    <p class="muted page-intro">@Text.SyncIntro</p>
+
+    @if (_remotes is null)
+    {
+        <div class="spinner"></div>
+    }
+    else if (_remotes.Count == 0)
+    {
+        <p class="empty" data-testid="sync-empty">@Text.SyncNoRemotes</p>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table" data-testid="sync-remotes">
+                <thead><tr><th scope="col">@Text.SyncServer</th><th scope="col">@Text.SyncTargetLibrary</th><th scope="col">@Text.SyncLastRun</th><th scope="col"><span class="visually-hidden">@Text.Edit</span></th></tr></thead>
+                <tbody>
+                    @foreach (var remote in _remotes)
+                    {
+                        var run = remote.LastRun;
+                        var active = run is { State: SyncRunStates.Queued or SyncRunStates.Running };
+                        <tr @key="remote.Id" data-testid="sync-remote">
+                            <td>
+                                <a href="@($"admin/sync/{remote.Id}")"><strong>@remote.Name</strong></a>
+                                <div class="muted small">@Text.SyncKindName(remote.Kind) · @remote.Url</div>
+                                <div class="muted small">@Text.SyncScheduleName(remote.ScheduleHours)@(remote.NextRun is { } next && !active ? $" · {Text.SyncNextRun}: {Text.DateAndTime(next)}" : "") · @Text.SyncExclusionCount(remote.Exclusions)</div>
+                            </td>
+                            <td class="small">@Session.LibraryName(remote.LibraryId)</td>
+                            <td class="small" data-testid="sync-last-run">
+                                @if (run is null)
+                                {
+                                    <span class="muted">@Text.SyncNever</span>
+                                }
+                                else
+                                {
+                                    <a href="@($"admin/sync/runs/{run.Id}")"><span class="chip @StateClass(run.State)">@(run.DryRun ? Text.SyncCheckRun + ": " : "")@Text.SyncRunState(run.State)</span></a>
+                                    @if (active)
+                                    {
+                                        <div>@Text.SyncRunProgress(run)</div>
+                                        @if (run.Current is { } current)
+                                        {
+                                            <progress max="@Math.Max(1, current.Size)" value="@current.Bytes" aria-label="@current.Name"></progress>
+                                            <div class="muted">@Text.SyncDownloading(current.Name, current.Bytes, current.Size)</div>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <div>@Text.SyncRunSummary(run)</div>
+                                        <div class="muted">@Text.DateAndTime(run.StartedDate ?? run.QueuedDate) · @Text.Duration(run.Seconds)</div>
+                                        @if (run.Error is { } error) { <div class="form-error">@error</div> }
+                                    }
+                                }
+                            </td>
+                            <td class="actions">
+                                @if (active)
+                                {
+                                    <button type="button" class="btn small" data-testid="sync-cancel" @onclick="() => CancelAsync(remote)"><Icon Name="pause" /> @Text.SyncCancel</button>
+                                }
+                                else
+                                {
+                                    <button type="button" class="btn small primary" data-testid="sync-now" @onclick="() => StartAsync(remote, false)"><Icon Name="refresh" /> @Text.SyncNow</button>
+                                    <button type="button" class="btn small" title="@Text.SyncCheckOnlyHint" data-testid="sync-check" @onclick="() => StartAsync(remote, true)"><Icon Name="search" /> @Text.SyncCheckOnly</button>
+                                }
+                                <button type="button" class="btn small" aria-label="@($"{Text.Edit}: {remote.Name}")" @onclick="() => { _editing = remote; _editorOpen = true; }"><Icon Name="edit" /></button>
+                                <button type="button" class="btn small danger" aria-label="@($"{Text.Delete}: {remote.Name}")" @onclick="() => _deleting = remote"><Icon Name="delete" /></button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    <section class="panel">
+        <h2 title="@Text.SyncReportsHint">@Text.SyncReports</h2>
+        <SyncRunTable Runs="_runs" ShowRemote="true" />
+        @if (_runsNext is { } before)
+        {
+            <button type="button" class="btn small" @onclick="() => LoadRunsAsync(before)">@Text.LoadMore</button>
+        }
+    </section>
+
+    @if (_settings is not null)
+    {
+        <section class="panel" data-testid="sync-settings">
+            <h2>@Text.SyncSettings</h2>
+            <form @onsubmit="SaveSettingsAsync" @onsubmit:preventDefault>
+                <div class="field">
+                    <label for="sync-down">@Text.SyncDownloadLimit</label>
+                    <input id="sync-down" type="number" min="0" step="1" @bind="_downloadKb" aria-describedby="sync-down-hint" />
+                    <span id="sync-down-hint" class="hint">@Text.SyncDownloadLimitHint</span>
+                </div>
+                <div class="field">
+                    <label for="sync-up">@Text.SyncUploadLimit</label>
+                    <input id="sync-up" type="number" min="0" step="1" @bind="_uploadKb" aria-describedby="sync-up-hint" />
+                    <span id="sync-up-hint" class="hint">@Text.SyncUploadLimitHint</span>
+                </div>
+                <fieldset>
+                    <legend>@Text.SyncShared</legend>
+                    <span class="hint">@Text.SyncSharedHint</span>
+                    @foreach (var library in Session.Libraries)
+                    {
+                        var id = library.Id;
+                        <label class="check"><input type="checkbox" checked="@_shared.Contains(id)" @onchange="() => Toggle(_shared, id)" /> @library.Name</label>
+                    }
+                </fieldset>
+                <button type="submit" class="btn primary" disabled="@_busy" data-testid="sync-settings-save">@Text.Save</button>
+            </form>
+        </section>
+    }
+
+    @if (_editorOpen)
+    {
+        <SyncRemoteEditor Remote="_editing" OnClose="() => _editorOpen = false" OnSaved="LoadAsync" />
+    }
+    @if (_deleting is { } deleting)
+    {
+        <ConfirmDialog Message="@($"{deleting.Name}: {Text.SyncDeleteRemote}")" OnCancel="() => _deleting = null" OnConfirm="DeleteAsync" />
+    }
+</AdminOnly>
+
+@code {
+    private List<SyncRemoteDto>? _remotes;
+    private readonly List<SyncRunDto> _runs = [];
+    private long? _runsNext;
+    private SyncSettingsDto? _settings;
+    private long _downloadKb, _uploadKb;
+    private HashSet<string> _shared = [];
+    private SyncRemoteDto? _editing, _deleting;
+    private bool _editorOpen, _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Session.IsAdmin)
+        {
+            return;
+        }
+        await LoadAsync();
+        await TryAsync(async () =>
+        {
+            _settings = await Api.SyncSettingsAsync(Token);
+            _downloadKb = _settings.DownloadBytesPerSecond / 1024;
+            _uploadKb = _settings.UploadBytesPerSecond / 1024;
+            _shared = [.. _settings.SharedLibraryIds];
+        });
+        _ = PollAsync(Token);
+    }
+
+    private async Task LoadAsync()
+    {
+        await TryAsync(async () => _remotes = await Api.SyncRemotesAsync(Token));
+        await LoadRunsAsync(null);
+    }
+
+    private async Task LoadRunsAsync(long? before)
+    {
+        await TryAsync(async () =>
+        {
+            var page = await Api.SyncRunsAsync(null, before, Token);
+            if (before is null)
+            {
+                _runs.Clear();
+            }
+            _runs.AddRange(page.Content);
+            _runsNext = page.NextBefore;
+        });
+    }
+
+    internal static string StateClass(string state) => state switch
+    {
+        SyncRunStates.Done => "ok",
+        SyncRunStates.Failed or SyncRunStates.Partial => "warn",
+        _ => "",
+    };
+
+    private static void Toggle(HashSet<string> set, string id)
+    {
+        if (!set.Remove(id))
+        {
+            set.Add(id);
+        }
+    }
+
+    /// <summary>Refreshes every two seconds while a sync is queued or running</summary>
+    private async Task PollAsync(CancellationToken token)
+    {
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), token);
+                if (_remotes?.Any(remote => remote.LastRun is { State: SyncRunStates.Queued or SyncRunStates.Running }) != true)
+                {
+                    continue;
+                }
+                _remotes = await Api.SyncRemotesAsync(token);
+                if (_remotes.All(remote => remote.LastRun is not { State: SyncRunStates.Queued or SyncRunStates.Running }))
+                {
+                    await LoadRunsAsync(null);
+                }
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+        }
+    }
+
+    private async Task StartAsync(SyncRemoteDto remote, bool dryRun)
+    {
+        if (await TryAsync(() => Api.StartSyncAsync(remote.Id, dryRun), dryRun ? Text.SyncCheckStarted(remote.Name) : Text.SyncStarted(remote.Name)))
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task CancelAsync(SyncRemoteDto remote)
+    {
+        if (await TryAsync(() => Api.CancelSyncAsync(remote.Id), Text.SyncStopped))
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_deleting is { } remote && await TryAsync(() => Api.DeleteSyncRemoteAsync(remote.Id), Text.SyncRemoteDeleted))
+        {
+            _deleting = null;
+            await LoadAsync();
+        }
+    }
+
+    private async Task SaveSettingsAsync()
+    {
+        _busy = true;
+        await TryAsync(async () =>
+        {
+            _settings = await Api.SaveSyncSettingsAsync(new SyncSettingsDto(Math.Max(0, _downloadKb) * 1024, Math.Max(0, _uploadKb) * 1024, [.. _shared]));
+            _shared = [.. _settings.SharedLibraryIds];
+        }, Text.SyncSettingsSaved);
+        _busy = false;
+    }
+}
