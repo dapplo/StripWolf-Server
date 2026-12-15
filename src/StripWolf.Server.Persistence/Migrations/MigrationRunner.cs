@@ -53,6 +53,7 @@ internal static class MigrationRunner
         session.Exec(M0001Initial.PageHashSql);
         session.Exec(M0001Initial.ScanHistorySql);
         session.Exec(M0001Initial.AccessAttemptSql);
+        session.Exec(M0001Initial.LooseBookJoinSql);
         // book_gtin is made (and filled from older data) by PatchPreRelease
         M0001Initial.PatchPreRelease(session);
         return current;

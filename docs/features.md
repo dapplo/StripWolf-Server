@@ -634,6 +634,16 @@ makes every file wait. Every file operation is journaled, so a placement can be 
 deleted at once with "Delete originals now"). Your existing books and folders are never touched. Details:
 [imports.md](imports.md).
 
+## Loose books
+
+Admin page **Loose books**: books that lie directly in a library's folder or in its one-shots folder are one-shots. The page lists
+them with the series each probably belongs to, found the same way as for import folders (ComicInfo.xml and the file name, an
+existing series of that name). "Sure" means: one existing series, its album number is not in that series yet, and no book of a
+series is the same book (same file or same ISBN). Join one with a click, pick another series, or "Join all sure ones". A join
+changes no file: the server shows the book in that series everywhere (browser, app, Komga API), keeping its read progress, and
+every scan keeps it there. "Take out" makes it a one-shot again. Nothing is joined by itself. Details:
+[loose-books.md](loose-books.md).
+
 ## For API clients
 
 The **Komga API** (`/api/v1/...`, `/api/v2/...`) is strictly Komga: Komga's field names, paging and sorting, search conditions

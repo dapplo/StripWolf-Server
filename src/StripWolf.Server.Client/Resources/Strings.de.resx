@@ -1631,4 +1631,43 @@
   <data name="PillPlaceholder" xml:space="preserve"><value>Auswählen oder eintippen…</value></data>
   <data name="PillRemove_1" xml:space="preserve"><value>{0} entfernen</value></data>
   <data name="PillCreate_1" xml:space="preserve"><value>„{0}“ neu anlegen</value></data>
+  <data name="LooseBooks" xml:space="preserve"><value>Lose Bücher</value></data>
+  <data name="LooseBooksIntro" xml:space="preserve"><value>Bücher, die direkt im Hauptordner einer Bibliothek oder in ihrem Einzelband-Ordner liegen, erscheinen als Einzelbände. Hier schlägt der Server vor, zu welcher Serie jedes gehören könnte, nach Dateiname und ComicInfo. Zuordnen zeigt das Buch im Browser und in der App in dieser Serie; die Datei wird weder verschoben noch geändert, und du kannst es wieder herausnehmen.</value></data>
+  <data name="LooseBooksNone" xml:space="preserve"><value>Diese Bibliothek hat keine losen Bücher.</value></data>
+  <data name="LooseBooksCount_1" xml:space="preserve"><value>1 loses Buch</value></data>
+  <data name="LooseBooksCount_2" xml:space="preserve"><value>{0} lose Bücher</value></data>
+  <data name="LooseBooksJoinSure_1" xml:space="preserve"><value>Alle sicheren zuordnen ({0})</value></data>
+  <data name="LooseBooksJoin" xml:space="preserve"><value>Zuordnen</value></data>
+  <data name="LooseBooksJoinTo_1" xml:space="preserve"><value>Zu {0} zuordnen</value></data>
+  <data name="LooseBooksOtherSeries" xml:space="preserve"><value>Andere Serie…</value></data>
+  <data name="LooseBooksSeriesPlaceholder" xml:space="preserve"><value>Serienname eingeben</value></data>
+  <data name="LooseBooksUnknownSeries" xml:space="preserve"><value>Diese Bibliothek hat keine Serie mit diesem Namen.</value></data>
+  <data name="LooseBooksSuggested" xml:space="preserve"><value>Vorgeschlagene Serie</value></data>
+  <data name="LooseBooksState" xml:space="preserve"><value>Prüfung</value></data>
+  <data name="LooseBooksSure" xml:space="preserve"><value>Sicher</value></data>
+  <data name="LooseBooksNoSuggestion" xml:space="preserve"><value>Kein Vorschlag</value></data>
+  <data name="LooseBooksFilterAll" xml:space="preserve"><value>Alle</value></data>
+  <data name="LooseBooksFilterSure" xml:space="preserve"><value>Sicher</value></data>
+  <data name="LooseBooksFilterCheck" xml:space="preserve"><value>Ansehen</value></data>
+  <data name="LooseBooksFilterSame" xml:space="preserve"><value>Gleiches Buch in einer Serie</value></data>
+  <data name="LooseBookReason_NO_SERIES" xml:space="preserve"><value>Kein Serienname gefunden</value></data>
+  <data name="LooseBookReason_SEVERAL_SERIES" xml:space="preserve"><value>Passt zu mehreren Serien</value></data>
+  <data name="LooseBookReason_ONE_SOURCE" xml:space="preserve"><value>Keine Serie mit diesem Namen in dieser Bibliothek</value></data>
+  <data name="LooseBookReason_NO_NUMBER" xml:space="preserve"><value>Keine Albumnummer gefunden</value></data>
+  <data name="LooseBookReason_NUMBER_TAKEN_1" xml:space="preserve"><value>Nummer {0} ist schon in dieser Serie</value></data>
+  <data name="LooseBookReason_SAME_FILE_2" xml:space="preserve"><value>Gleiche Datei wie „{0}“ in {1}</value></data>
+  <data name="LooseBookReason_SAME_ISBN_2" xml:space="preserve"><value>Gleiche ISBN wie „{0}“ in {1}</value></data>
+  <data name="LooseBookSource_FILE_NAME" xml:space="preserve"><value>Dateiname</value></data>
+  <data name="LooseBookSource_COMICINFO" xml:space="preserve"><value>ComicInfo</value></data>
+  <data name="LooseBooksFrom_1" xml:space="preserve"><value>aus {0}</value></data>
+  <data name="LooseBooksJoined_1" xml:space="preserve"><value>1 Buch seiner Serie zugeordnet.</value></data>
+  <data name="LooseBooksJoined_2" xml:space="preserve"><value>{0} Bücher ihren Serien zugeordnet.</value></data>
+  <data name="LooseBooksJoinedTitle" xml:space="preserve"><value>Zugeordnete Bücher</value></data>
+  <data name="LooseBooksJoinedHint" xml:space="preserve"><value>Diese Dateien bleiben, wo sie sind; der Server zeigt sie in der Serie. Nimm eins heraus, um es wieder zum Einzelband zu machen.</value></data>
+  <data name="LooseBooksUndo" xml:space="preserve"><value>Herausnehmen</value></data>
+  <data name="LooseBooksUndone" xml:space="preserve"><value>Das Buch ist wieder ein Einzelband.</value></data>
+  <data name="LooseBooksFileGone" xml:space="preserve"><value>Datei fehlt</value></data>
+  <data name="LooseBooksSeriesGone" xml:space="preserve"><value>Serienordner fehlt</value></data>
+  <data name="LooseBooksShowMore" xml:space="preserve"><value>Mehr anzeigen</value></data>
+  <data name="LooseBooksDuplicatesLink" xml:space="preserve"><value>Duplikate öffnen</value></data>
 </root>
