@@ -21,9 +21,12 @@ internal static class BookSql
         (SELECT t.id FROM thumbnail t WHERE t.owner_kind = 'book' AND t.owner_id = b.id AND t.selected = 1 LIMIT 1), bm.isbn_source
         """;
 
-    /// <summary>FROM clause; <paramref name="userParam"/> is the parameter holding the user id</summary>
-    public static string From(string userParam) => $"""
-        FROM book b
+    /// <summary>
+    /// FROM clause; <paramref name="userParam"/> is the parameter holding the user id. With <paramref name="first"/> (a source
+    /// aliased <c>fts</c> with an <c>id</c> column, see <see cref="FullText.Source"/>) only its books, read in its order.
+    /// </summary>
+    public static string From(string userParam, string? first = null) => $"""
+        {(first is null ? "FROM book b" : $"FROM {first}\nCROSS JOIN book b ON b.id = fts.id")}
         JOIN book_metadata bm ON bm.book_id = b.id
         JOIN media md ON md.book_id = b.id
         JOIN series_metadata sm ON sm.series_id = b.series_id

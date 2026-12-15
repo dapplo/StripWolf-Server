@@ -828,7 +828,10 @@ step('search', async (state) => {
   await page.keyboard.press('Enter');
   await page.waitForURL('**/search?q=kites');
   await page.getByRole('heading', { name: /kites/ }).waitFor();
-  const series = await page.locator('section').filter({ has: page.getByRole('heading', { name: /^Series/ }) }).locator('.card-title').allTextContents();
+  // each section fills in when its own search answers: wait for the series section to have its results
+  const seriesSection = page.locator('section:not([aria-busy])').filter({ has: page.getByRole('heading', { name: /^Series/ }) });
+  await seriesSection.locator('.card-title').first().waitFor();
+  const series = await seriesSection.locator('.card-title').allTextContents();
   assert.deepEqual(series, ['Paper Kites']);
   // books and read lists match too
   await page.goto('/search?q=crossover');

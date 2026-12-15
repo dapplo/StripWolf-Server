@@ -64,18 +64,22 @@
             var body = new SearchBody().FullText(q).ToJson();
             var series = Api.SeriesListAsync(body, 0, 5, null, token);
             var books = Api.BooksListAsync(body, 0, 5, null, token);
+            // the series suggestions show as soon as they are there, the books join them when their search answers
+            var seriesFirst = await Task.WhenAny(series, books) == series;
+            if (seriesFirst && !token.IsCancellationRequested)
+            {
+                _series = [.. (await series).Content];
+                _books = [];
+                ShowItems();
+                StateHasChanged();
+            }
             _series = [.. (await series).Content];
             _books = [.. (await books).Content];
             if (token.IsCancellationRequested)
             {
                 return;
             }
-            _items =
-            [
-                .. _series.Select(s => new Item(s.Metadata.Title, Text.BooksCount(s.BooksCount), $"series/{Uri.EscapeDataString(s.Id)}", LiveUpdates.CoverUrl("series", s.Id, s.ThumbnailId))),
-                .. _books.Select(b => new Item(b.Metadata.Title, b.SeriesTitle, $"book/{Uri.EscapeDataString(b.Id)}", LiveUpdates.CoverUrl("books", b.Id, b.ThumbnailId))),
-            ];
-            _active = -1;
+            ShowItems();
         }
         catch (OperationCanceledException)
         {
@@ -85,6 +89,18 @@
         {
             _items = [];
         }
+    }
+
+    private void ShowItems()
+    {
+        var active = _active >= 0 && _active < _items.Count ? _items[_active].Href : null;
+        _items =
+        [
+            .. _series.Select(s => new Item(s.Metadata.Title, Text.BooksCount(s.BooksCount), $"series/{Uri.EscapeDataString(s.Id)}", LiveUpdates.CoverUrl("series", s.Id, s.ThumbnailId))),
+            .. _books.Select(b => new Item(b.Metadata.Title, b.SeriesTitle, $"book/{Uri.EscapeDataString(b.Id)}", LiveUpdates.CoverUrl("books", b.Id, b.ThumbnailId))),
+        ];
+        // books joining below the series keep a suggestion picked with the arrow keys picked
+        _active = active is null ? -1 : _items.FindIndex(i => i.Href == active);
     }
 
     private void OnKey(KeyboardEventArgs e)

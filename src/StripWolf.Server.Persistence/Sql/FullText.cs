@@ -13,6 +13,18 @@ internal static class FullText
     private const int MaxTerms = 12;
     private const int MaxTermLength = 64;
 
+    /// <summary>
+    /// The matches of the FTS query in <paramref name="matchParam"/> for one <paramref name="kind"/> of document, as a FROM source
+    /// with the columns <c>id</c> (the entity id) and <c>rank</c> (bm25, lower is better). Callers join their entity table with
+    /// <c>CROSS JOIN</c> after it, so the matches drive the query: the planner (without statistics, as after a first scan) otherwise
+    /// put the index lookup inside the loop over every book and ran the match once per book (9 seconds for 10,700 books). The LIMIT
+    /// keeps SQLite from flattening the subquery into the outer join, which would give it that choice back.
+    /// </summary>
+    public static string Source(string kind, string matchParam) => $"""
+        (SELECT d.entity_id AS id, bm25(search_fts) AS rank FROM search_fts CROSS JOIN search_doc d ON d.rowid = search_fts.rowid
+            WHERE search_fts MATCH {matchParam} AND d.kind = '{kind}' LIMIT -1) fts
+        """;
+
     public static string? ToMatchQuery(string? text)
     {
         if (string.IsNullOrWhiteSpace(text))
