@@ -35,6 +35,8 @@ internal static class M0001Initial
             -- 1: books without an ISBN after the barcode search get the one on their imprint page, read by OCR (docs/ocr.md); off by
             -- default: it costs processor time and memory
             import_ocr_isbn INTEGER NOT NULL DEFAULT 0,
+            -- books a scan reads from disk at the same time (the whole-file read per book); 0: the server setting ScanDiskReads
+            scan_disk_reads INTEGER NOT NULL DEFAULT 0,
             scan_force_modified_time INTEGER NOT NULL DEFAULT 0,
             scan_interval TEXT NOT NULL DEFAULT 'EVERY_6H',
             scan_on_startup INTEGER NOT NULL DEFAULT 0,
@@ -673,6 +675,10 @@ internal static class M0001Initial
         if (!HasColumn(session, "library", "import_ocr_isbn"))
         {
             session.Exec("ALTER TABLE library ADD COLUMN import_ocr_isbn INTEGER NOT NULL DEFAULT 0;");
+        }
+        if (!HasColumn(session, "library", "scan_disk_reads"))
+        {
+            session.Exec("ALTER TABLE library ADD COLUMN scan_disk_reads INTEGER NOT NULL DEFAULT 0;");
         }
         PatchSyncRemote(session);
         if (!HasColumn(session, "sync_run", "books_waiting"))
