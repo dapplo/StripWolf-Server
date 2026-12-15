@@ -13,6 +13,8 @@ public sealed record BrowseQuery
     public IReadOnlyList<string> Publishers { get; init; } = [];
     public IReadOnlyList<string> Languages { get; init; } = [];
     public IReadOnlyList<string> AgeRatings { get; init; } = [];
+    /// <summary>Series labels (Komga's sharing labels)</summary>
+    public IReadOnlyList<string> Labels { get; init; } = [];
     /// <summary>Alphabet jump: start the list at the first series with this letter ('#' for others)</summary>
     public string? Letter { get; init; }
 
@@ -39,11 +41,11 @@ public sealed record BrowseQuery
 
     public bool IsTitleAscending => Sort == "title" && !Descending;
 
-    public bool HasFilters => ReadStatus.Count + Genres.Count + Tags.Count + Publishers.Count + Languages.Count + AgeRatings.Count > 0;
+    public bool HasFilters => ReadStatus.Count + Genres.Count + Tags.Count + Publishers.Count + Languages.Count + AgeRatings.Count + Labels.Count > 0;
 
-    public int FilterCount => ReadStatus.Count + Genres.Count + Tags.Count + Publishers.Count + Languages.Count + AgeRatings.Count;
+    public int FilterCount => ReadStatus.Count + Genres.Count + Tags.Count + Publishers.Count + Languages.Count + AgeRatings.Count + Labels.Count;
 
-    public static BrowseQuery From(string? sort, string? dir, string[]? read, string[]? genre, string[]? tag, string[]? publisher, string[]? language, string[]? age, string? letter) => new()
+    public static BrowseQuery From(string? sort, string? dir, string[]? read, string[]? genre, string[]? tag, string[]? publisher, string[]? language, string[]? age, string? letter, string[]? label = null) => new()
     {
         Sort = Sorts.Any(s => s.Key == sort) ? sort! : "title",
         Descending = dir == "desc",
@@ -53,6 +55,7 @@ public sealed record BrowseQuery
         Publishers = Clean(publisher),
         Languages = Clean(language),
         AgeRatings = Clean(age),
+        Labels = Clean(label),
         Letter = letter is { Length: 1 } && Alphabet.Letters.Contains(letter[0]) ? letter : null,
     };
 
@@ -72,6 +75,7 @@ public sealed record BrowseQuery
         foreach (var v in Publishers) Add("publisher", v);
         foreach (var v in Languages) Add("language", v);
         foreach (var v in AgeRatings) Add("age", v);
+        foreach (var v in Labels) Add("label", v);
         if (Letter is not null && IsTitleAscending) Add("letter", Letter);
         return sb.ToString();
     }
@@ -87,6 +91,7 @@ public sealed record BrowseQuery
             "publisher" => this with { Publishers = Flip(Publishers, value) },
             "language" => this with { Languages = Flip(Languages, value) },
             "age" => this with { AgeRatings = Flip(AgeRatings, value) },
+            "label" => this with { Labels = Flip(Labels, value) },
             _ => this,
         };
         return q with { Letter = null };

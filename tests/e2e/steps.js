@@ -2,6 +2,7 @@
 const { step, api, waitFor, signIn, shot, shotElement, newPage, allow, timings, admin, reader, base, libraryRoot, kidsRoot, assert } = require('./e2e.js');
 const qr = require('./qrdecode.js');
 
+const shelfReader = { email: 'shelf@example.com', password: 'Shelf-password-1' };
 const EXPECTED_BOOKS = 22; // 19 generated CBZ + CBR + CB7 + a PDF without pages
 const state0 = {};
 
@@ -76,6 +77,10 @@ step('create-library-and-scan', async (state) => {
   await convert.check();
   await page.getByRole('dialog').getByTestId('convert-place').getByText('Set a write folder above').waitFor();
   await convert.uncheck();
+  // new libraries skip ComicInfo read lists (StoryArc); this run reads them to check the read list pages
+  const readLists = page.getByRole('dialog').getByLabel('ComicInfo: read lists (StoryArc, AlternateSeries)');
+  assert.equal(await readLists.isChecked(), false, 'ComicInfo read lists are off for a new library');
+  await readLists.check();
   // record what the scan progress shows while the scan runs (the panel under the library, the badge in the navigation)
   await page.evaluate(() => {
     const seen = window.__scanSeen = { phases: [], counts: [], badge: false };
@@ -1307,6 +1312,59 @@ step('restricted-user', async (state) => {
   await kidPage.getByRole('menuitem', { name: 'Sign out' }).click();
   await kidPage.waitForURL('**/login**');
   await kidPage.context().close();
+});
+
+step('shelves', async (state) => {
+  const page = state.page;
+  // put a series on a new shelf from its page: the shelf is made with its name as label
+  const kites = await seriesByTitle(page, 'Paper Kites');
+  await page.goto(`/series/${kites.id}`);
+  await page.getByRole('button', { name: 'Shelves', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Shelves' });
+  await dialog.locator('#new-shelf').fill('Bedtime');
+  await dialog.getByRole('button', { name: 'Create and add' }).click();
+  await waitFor(async () => dialog.getByLabel(/Bedtime/).isChecked(), 'the series on the new shelf');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await page.locator('dl.meta').getByRole('link', { name: 'bedtime' }).waitFor();
+  // the Shelves page shows it
+  await page.locator('#nav').getByRole('link', { name: 'Shelves' }).click();
+  await page.getByRole('heading', { name: 'Shelves', level: 1 }).waitFor();
+  await page.locator('.card-title', { hasText: 'Paper Kites' }).waitFor();
+  await waitFor(() => imagesLoaded(page, '#main img'), 'shelf covers');
+  await shot(page, 'shelves');
+
+  // a user who sees only that shelf, in every library
+  await page.goto('/admin/users');
+  await page.getByRole('button', { name: 'New user' }).click();
+  await page.fill('#u-email', shelfReader.email);
+  await page.fill('#u-pw', shelfReader.password);
+  const editor = page.getByRole('dialog');
+  await editor.getByLabel('Only these shelves').check();
+  await editor.getByLabel('Bedtime').check();
+  await shotElement(editor, 'user-shelves');
+  await editor.getByRole('button', { name: 'Create' }).click();
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  const users = (await api(page, 'GET', '/api/stripwolf/v1/users')).json;
+  const shelfUser = users.find((u) => u.email === shelfReader.email);
+  const shelves = (await api(page, 'GET', '/api/stripwolf/v1/shelves')).json;
+  assert.deepEqual((await api(page, 'GET', `/api/stripwolf/v1/users/${shelfUser.id}/shelves`)).json.shelfIds, [shelves.find((x) => x.name === 'Bedtime').id]);
+
+  const shelfPage = await newPage(state.browser, 'shelf-reader');
+  await signIn(shelfPage, shelfReader);
+  await shelfPage.goto('/series');
+  await shelfPage.locator('.result-count').waitFor();
+  assert.deepEqual(await shelfPage.locator('.grid .card-title').allTextContents(), ['Paper Kites']);
+  // a library without anything on the shelf is not listed
+  const libs = (await api(shelfPage, 'GET', '/api/stripwolf/v1/libraries')).json.map((l) => l.name);
+  assert.deepEqual(libs, ['Comics']);
+  const harbor = state.harborId ?? (await seriesByTitle(page, 'Quiet Harbor')).id;
+  const undo = allow(404, new RegExp(`^/api/stripwolf/v1/series/${harbor}`));
+  assert.equal((await api(shelfPage, 'GET', `/api/stripwolf/v1/series/${harbor}`)).status, 404);
+  undo();
+  await shelfPage.locator('#nav').getByRole('link', { name: 'Shelves' }).click();
+  await shelfPage.locator('.card-title', { hasText: 'Paper Kites' }).waitFor();
+  assert.equal(await shelfPage.getByRole('button', { name: 'New shelf' }).count(), 0, 'no shelf editing for a reader');
+  await shelfPage.context().close();
 });
 
 step('mobile-screens', async (state) => {

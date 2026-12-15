@@ -1,0 +1,90 @@
+@page "/shelves/{Id}"
+@inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
+
+<PageTitle>@(_shelf?.Name ?? Text.Shelves) · @Text.AppName</PageTitle>
+
+@if (_notFound)
+{
+    <NotFoundBlock />
+}
+else if (_shelf is null || _series is null)
+{
+    <div class="grid"><SkeletonCards Count="8" /></div>
+}
+else
+{
+    <div class="page-head">
+        <h1 tabindex="-1">@_shelf.Name</h1>
+        <span class="result-count">@Text.SeriesCount(_series.Count)</span>
+        @if (Session.IsAdmin)
+        {
+            <button type="button" class="btn" @onclick="() => _editing = true"><Icon Name="edit" /> @Text.Edit</button>
+            <button type="button" class="btn" @onclick="() => _managing = !_managing" aria-pressed="@(_managing ? "true" : "false")"><Icon Name="close" /> @Text.TakeOffShelf</button>
+        }
+    </div>
+    @if (Session.IsAdmin)
+    {
+        <p class="muted small">@Text.ShelfRule(_shelf.LabelsAny, _shelf.LabelsNone)@(_shelf.LibraryIds.Count > 0 ? " · " + string.Join(", ", _shelf.LibraryIds.Select(Session.LibraryName)) : "")@(_shelf.UserIds.Count > 0 ? " · " + Text.ShelfGivenTo(_shelf.UserIds.Count) : "")</p>
+    }
+    @if (_series.Count == 0)
+    {
+        <div class="empty">@(Session.IsAdmin ? Text.EmptyShelfAdmin : Text.NoResults)</div>
+    }
+    else if (_managing)
+    {
+        <ul class="member-list">
+            @foreach (var s in _series)
+            {
+                <li @key="s.Id">
+                    <CoverImg Src="@LiveUpdates.CoverUrl("series", s.Id, s.ThumbnailId)" alt="" width="36" height="54" loading="lazy" />
+                    <span class="grow ellipsis">@s.Metadata.Title</span>
+                    <button type="button" class="btn small" @onclick="() => TakeOffAsync(s)"><Icon Name="close" /> @Text.TakeOffShelf</button>
+                </li>
+            }
+        </ul>
+    }
+    else
+    {
+        <div class="grid">
+            @foreach (var s in _series)
+            {
+                <SeriesCard Series="s" @key="s.Id" />
+            }
+        </div>
+    }
+}
+
+@if (_editing && _shelf is not null)
+{
+    <ShelfEditor Shelf="_shelf" OnClose="() => _editing = false" OnSaved="_ => LoadAsync()" OnDeleted="@(() => Nav.NavigateTo("shelves"))" />
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+
+    private ShelfDto? _shelf;
+    private List<SeriesDto>? _series;
+    private bool _notFound, _editing, _managing;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var token = RestartToken();
+        await TryAsync(async () =>
+        {
+            _shelf = await Api.ShelfAsync(Id, token);
+            _notFound = _shelf is null;
+            _series = _shelf is null ? [] : [.. (await Api.ShelfSeriesAsync(Id, 0, 2000, token)).Content];
+        });
+    }
+
+    private async Task TakeOffAsync(SeriesDto series)
+    {
+        if (await TryAsync(() => Api.RemoveFromShelfAsync(Id, [series.Id]), Text.Removed))
+        {
+            await LoadAsync();
+        }
+    }
+}

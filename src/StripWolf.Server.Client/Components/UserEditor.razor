@@ -33,6 +33,24 @@
                     }
                 }
             </fieldset>
+            <fieldset>
+                <legend>@Text.UserSees</legend>
+                <label class="check"><input type="radio" name="u-sees" checked="@(!_onlyShelves)" @onchange="() => _onlyShelves = false" /> @Text.SeesEverything</label>
+                <label class="check"><input type="radio" name="u-sees" checked="@_onlyShelves" @onchange="() => _onlyShelves = true" disabled="@(_shelves is not { Count: > 0 })" /> @Text.SeesOnlyShelves</label>
+                @if (_shelves is { Count: 0 })
+                {
+                    <span class="hint">@Text.NoShelvesYetHint</span>
+                }
+                @if (_onlyShelves && _shelves is not null)
+                {
+                    @foreach (var shelf in _shelves)
+                    {
+                        var id = shelf.Id;
+                        <label class="check"><input type="checkbox" checked="@_shelfIds.Contains(id)" @onchange="() => ToggleShelf(id)" /> @shelf.Name</label>
+                    }
+                    <span class="hint">@Text.SeesOnlyShelvesHint</span>
+                }
+            </fieldset>
         </form>
     </ChildContent>
     <Footer>
@@ -50,15 +68,21 @@
     private bool _admin, _download, _streaming = true, _upload, _replace, _serverSync, _all = true, _busy;
     private HashSet<string> _libraries = [];
     private string? _error;
+    private List<StripWolf.Server.Contracts.StripWolf.ShelfDto>? _shelves;
+    private HashSet<string> _shelfIds = [];
+    private bool _onlyShelves, _hadShelves;
 
     private bool IsSelf => User is not null && User.Id == Session.User?.Id;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
+        await TryAsync(async () => _shelves = await Api.ShelvesAsync(Token));
         if (User is not { } u)
         {
             return;
         }
+        await TryAsync(async () => _shelfIds = [.. (await Api.UserShelvesAsync(u.Id, Token)).ShelfIds]);
+        _onlyShelves = _hadShelves = _shelfIds.Count > 0;
         _admin = u.Roles.Contains(UserRoles.Admin);
         _download = u.Roles.Contains(UserRoles.FileDownload);
         _streaming = u.Roles.Contains(UserRoles.PageStreaming);
@@ -77,6 +101,14 @@
         }
     }
 
+    private void ToggleShelf(string id)
+    {
+        if (!_shelfIds.Remove(id))
+        {
+            _shelfIds.Add(id);
+        }
+    }
+
     private List<string> Roles()
     {
         var roles = new List<string>();
@@ -92,6 +124,11 @@
     private async Task SaveAsync()
     {
         _error = null;
+        if (_onlyShelves && _shelfIds.Count == 0)
+        {
+            _error = Text.PickAShelf;
+            return;
+        }
         var shared = new SharedLibrariesUpdateDto(_all, _all ? [] : _libraries.ToList());
         bool ok;
         _busy = true;
@@ -110,7 +147,14 @@
                 return;
             }
             var body = new UserCreationDto { Email = _email.Trim(), Password = _password, Roles = Roles(), SharedLibraries = shared };
-            ok = await TryAsync(() => Api.CreateUserAsync(body), Text.Saved);
+            ok = await TryAsync(async () =>
+            {
+                var created = await Api.CreateUserAsync(body);
+                if (_onlyShelves)
+                {
+                    await Api.SetUserShelvesAsync(created.Id, [.. _shelfIds]);
+                }
+            }, Text.Saved);
             if (ok)
             {
                 _password = "";
@@ -123,7 +167,14 @@
                 Roles = new Optional<IReadOnlyList<string>?>(Roles()),
                 SharedLibraries = new Optional<SharedLibrariesUpdateDto?>(shared),
             };
-            ok = await TryAsync(() => Api.UpdateUserAsync(User.Id, body), Text.Saved);
+            ok = await TryAsync(async () =>
+            {
+                await Api.UpdateUserAsync(User.Id, body);
+                if (_onlyShelves || _hadShelves)
+                {
+                    await Api.SetUserShelvesAsync(User.Id, _onlyShelves ? [.. _shelfIds] : []);
+                }
+            }, Text.Saved);
         }
         _busy = false;
         if (ok)

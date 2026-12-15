@@ -1,0 +1,118 @@
+@inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
+@* Creates or edits a shelf: its name, the labels a series needs (any of them), the labels that keep a series off, and its libraries *@
+
+<Modal Title="@(Shelf is null ? Text.NewShelf : Shelf.Name)" OnClose="OnClose">
+    <ChildContent>
+        <form id="shelf-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+            @if (_error is not null) { <p class="form-error" role="alert">@_error</p> }
+            <div class="field"><label for="sh-name">@Text.Name</label><input id="sh-name" @bind="_name" @bind:event="oninput" maxlength="255" required autofocus /></div>
+            <div class="field">
+                <label for="sh-any">@Text.ShelfLabelsAny</label>
+                <input id="sh-any" list="sh-labels" @bind="_any" @bind:event="oninput" aria-describedby="sh-any-hint" />
+                <span id="sh-any-hint" class="hint">@Text.ShelfLabelsAnyHint</span>
+            </div>
+            <div class="field">
+                <label for="sh-none">@Text.ShelfLabelsNone</label>
+                <input id="sh-none" list="sh-labels" @bind="_none" @bind:event="oninput" aria-describedby="sh-none-hint" />
+                <span id="sh-none-hint" class="hint">@Text.ShelfLabelsNoneHint</span>
+            </div>
+            <datalist id="sh-labels">@foreach (var label in _labels) { <option value="@label"></option> }</datalist>
+            <fieldset>
+                <legend>@Text.Libraries</legend>
+                <label class="check"><input type="checkbox" checked="@(_libraries.Count == 0)" @onchange="() => _libraries.Clear()" /> @Text.AllLibrariesAccess</label>
+                @foreach (var library in Session.Libraries)
+                {
+                    var id = library.Id;
+                    <label class="check"><input type="checkbox" checked="@_libraries.Contains(id)" @onchange="() => ToggleLibrary(id)" /> @library.Name</label>
+                }
+                <span class="hint">@Text.ShelfLibrariesHint</span>
+            </fieldset>
+        </form>
+    </ChildContent>
+    <Footer>
+        @if (Shelf is not null)
+        {
+            <button type="button" class="btn danger" @onclick="DeleteAsync" disabled="@_busy"><Icon Name="delete" /> @Text.Delete</button>
+            <span class="spacer"></span>
+        }
+        <button type="button" class="btn" @onclick="OnClose">@Text.Cancel</button>
+        <button type="submit" form="shelf-form" class="btn primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_name))">@(Shelf is null ? Text.Create : Text.Save)</button>
+    </Footer>
+</Modal>
+
+@code {
+    [Parameter] public ShelfDto? Shelf { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<ShelfDto?> OnSaved { get; set; }
+    [Parameter] public EventCallback OnDeleted { get; set; }
+
+    private string _name = "", _any = "", _none = "";
+    private HashSet<string> _libraries = [];
+    private List<string> _labels = [];
+    private string? _error;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Shelf is { } shelf)
+        {
+            _name = shelf.Name;
+            _any = string.Join(", ", shelf.LabelsAny);
+            _none = string.Join(", ", shelf.LabelsNone);
+            _libraries = [.. shelf.LibraryIds];
+        }
+        await TryAsync(async () => _labels = [.. (await Api.LabelsAsync(Token)).Order(StringComparer.OrdinalIgnoreCase)]);
+    }
+
+    /// <summary>Comma separated labels as the server stores them: trimmed, lower case, no duplicates</summary>
+    public static List<string> Split(string text) =>
+        text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(label => label.ToLowerInvariant()).Distinct().ToList();
+
+    private void ToggleLibrary(string id)
+    {
+        if (!_libraries.Remove(id))
+        {
+            _libraries.Add(id);
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        // a new shelf without labels gets its name as its label
+        var any = Split(_any.Length == 0 && Shelf is null ? _name : _any);
+        var none = Split(_none);
+        if (any.Count == 0)
+        {
+            _error = Text.ShelfNeedsLabel;
+            return;
+        }
+        if (any.Intersect(none).Any())
+        {
+            _error = Text.ShelfLabelBoth;
+            return;
+        }
+        _busy = true;
+        ShelfDto? saved = null;
+        var ok = Shelf is null
+            ? await TryAsync(async () => saved = await Api.CreateShelfAsync(new ShelfCreationDto(_name.Trim(), any, none, [.. _libraries])), Text.Saved)
+            : await TryAsync(() => Api.UpdateShelfAsync(Shelf.Id, new ShelfUpdateDto(_name.Trim(), any, none, [.. _libraries])), Text.Saved);
+        _busy = false;
+        if (ok)
+        {
+            await OnSaved.InvokeAsync(saved);
+            await OnClose.InvokeAsync();
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        _busy = true;
+        if (await TryAsync(() => Api.DeleteShelfAsync(Shelf!.Id), Text.Deleted))
+        {
+            await OnDeleted.InvokeAsync();
+        }
+        _busy = false;
+    }
+}

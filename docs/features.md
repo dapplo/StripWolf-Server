@@ -389,6 +389,30 @@ import off: these fields come from whoever tagged the file, not from the reader,
 admin ticks the option. A read list or collection with no covers to show has no poster (no black square). Admins also create and edit collections and read lists by
 hand ("Add to collection" on a series, "Add to read list" on a book). Reading from a read list moves to the next book of that list.
 
+### Labels and shelves
+
+A **label** is a word an admin gives a series (for example `bedtime` or `scary`): in the series' metadata editor, or by putting
+the series on a shelf. Labels show on the series page (for admins) and are a filter of the library grid. They belong to the
+series, not to a library, and follow its books when folders are renamed or moved, split or merged (see above); a scan never
+removes one.
+
+A **shelf** is a named view over labels: it shows every series with *any* of its labels, except series that have one of its
+*left-out* labels, optionally only from some libraries. A shelf can mix series from several libraries. Admins make shelves on
+the "Shelves" page or straight from a series page ("Shelves", then "Create and add"), and put a series on or take it off a shelf
+from the series page or the shelf's own page; putting a series on a shelf gives it the shelf's first label.
+
+A user can be limited to shelves (user editor, "Sees": "Only these shelves"): they then see only the series on those shelves, in
+the libraries they may use, everywhere, also in the StripWolf app and through the Komga API. Libraries without anything on their
+shelves are left out of their library list. This is how a child gets a hand-picked library; the shelves are not only for
+children, and there is no separate age setting. Changing a shelf or its series takes effect at once, also in the app's next sync.
+Under the hood a shelf user gets Komga's label rules (`labelsAllow`, `labelsExclude`), so a Komga client sees the same.
+
+![The Shelves page with the shelf "Bedtime" holding the series Paper Kites](images/shelves.png)
+*The Shelves page.*
+
+![The user editor's "Sees" choice: everything in the libraries above, or only the ticked shelves](images/user-shelves.png)
+*Limiting a user to shelves.*
+
 ![A series page on a phone: cover, actions, metadata and the start of the book list](images/series-phone.png)
 *A series page on a phone (390 px wide): the navigation folds into a menu.*
 
@@ -672,7 +696,7 @@ and looking at it does not count as activity, so it neither slows a scan down no
 - **Kobo and KOReader sync** are not implemented (the roles exist only for Komga compatibility).
 - Komga's library options **Mylar series.json**, **page hashes**, **KOReader hashes** and **repair extensions** are
   accepted and stored (Komga clients send them) but have no effect; the library editor does not show them.
-- **Age restrictions and sharing labels** per user are enforced by the server but can only be set through the API, not in the
-  browser's user editor.
+- **Age restrictions** per user are enforced by the server but can only be set through the API, not in the browser's user
+  editor (shelves are the browser's way to limit what a user sees).
 - Komga's v2 referential lists other than authors (`/api/v2/genres`, …) are not implemented.
 - The browser UI is in English only.

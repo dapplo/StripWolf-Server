@@ -601,7 +601,7 @@ internal static class M0001Initial
 
         """ + ConversionHistorySql + PendingTaskSql + """
 
-        """ + DuplicateChoiceSql + BookOcrSql + RemoteSyncSql + """
+        """ + DuplicateChoiceSql + BookOcrSql + RemoteSyncSql + ShelfSql + """
 
         -- monotonic log of changes for the StripWolf sync endpoint (user_id null: visible to everyone with access);
         -- hard deletions of series and books record their library_id, so /sync lists a deleted id only to users who could see it
@@ -886,6 +886,36 @@ internal static class M0001Initial
         CREATE TABLE IF NOT EXISTS sync_share (
             library_id TEXT PRIMARY KEY NOT NULL REFERENCES library (id) ON DELETE CASCADE
         ) WITHOUT ROWID;
+        """;
+
+    internal const string ShelfSql = """
+        -- shelves (StripWolf): a named rule over series labels (series_sharing_label). shelf_label kind ANY: a series needs one of
+        -- them; NONE: a series with one is left out. shelf_library: only these libraries (none: all). user_shelf: a user with rows
+        -- sees only the series of those shelves (their user_sharing rows are derived from them by ShelfRepository).
+        CREATE TABLE IF NOT EXISTS shelf (
+            id TEXT PRIMARY KEY NOT NULL,
+            name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            created_date TEXT NOT NULL,
+            last_modified_date TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS shelf_label (
+            shelf_id TEXT NOT NULL REFERENCES shelf (id) ON DELETE CASCADE,
+            kind TEXT NOT NULL CHECK (kind IN ('ANY', 'NONE')),
+            label TEXT NOT NULL COLLATE NOCASE,
+            PRIMARY KEY (shelf_id, kind, label)
+        ) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS shelf_library (
+            shelf_id TEXT NOT NULL REFERENCES shelf (id) ON DELETE CASCADE,
+            library_id TEXT NOT NULL REFERENCES library (id) ON DELETE CASCADE,
+            PRIMARY KEY (shelf_id, library_id)
+        ) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS user_shelf (
+            user_id TEXT NOT NULL REFERENCES "user" (id) ON DELETE CASCADE,
+            shelf_id TEXT NOT NULL REFERENCES shelf (id) ON DELETE CASCADE,
+            PRIMARY KEY (user_id, shelf_id)
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS ix_user_shelf_shelf ON user_shelf (shelf_id);
+
         """;
 
     internal const string ConversionHistorySql = """

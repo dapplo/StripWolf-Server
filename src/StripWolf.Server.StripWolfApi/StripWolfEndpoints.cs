@@ -37,10 +37,10 @@ public static class StripWolfEndpoints
             List<string> features = pdf.CanRender
                     ? [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.SeriesBooks, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
                         StripWolfFeatures.PdfPages, StripWolfFeatures.CbzConversion, StripWolfFeatures.Pairing, StripWolfFeatures.LibraryStats,
-                        StripWolfFeatures.Duplicates, StripWolfFeatures.BarcodeIsbn, StripWolfFeatures.IsbnLookup]
+                        StripWolfFeatures.Duplicates, StripWolfFeatures.BarcodeIsbn, StripWolfFeatures.IsbnLookup, StripWolfFeatures.Shelves]
                     : [StripWolfFeatures.Sync, StripWolfFeatures.LibrarySeries, StripWolfFeatures.SeriesBooks, StripWolfFeatures.ThumbnailBatch, StripWolfFeatures.ReadProgressBatch, StripWolfFeatures.Uploads,
                         StripWolfFeatures.CbzConversion, StripWolfFeatures.Pairing, StripWolfFeatures.LibraryStats, StripWolfFeatures.Duplicates,
-                        StripWolfFeatures.BarcodeIsbn, StripWolfFeatures.IsbnLookup];
+                        StripWolfFeatures.BarcodeIsbn, StripWolfFeatures.IsbnLookup, StripWolfFeatures.Shelves];
             if (ocrEngine.IsAvailable)
             {
                 features.Add(StripWolfFeatures.OcrIsbn);

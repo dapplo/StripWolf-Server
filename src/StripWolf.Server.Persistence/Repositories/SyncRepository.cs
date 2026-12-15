@@ -228,6 +228,27 @@ public sealed class SyncRepository(Database database) : ISyncRepository
         return hidden;
     }
 
+    /// <summary>Of these series or books (<paramref name="table"/>: series or book, a constant), those in a library the caller sees</summary>
+    private static List<string> HiddenInVisibleLibraries(DbSession session, string table, List<string> ids, LibraryAccess access)
+    {
+        if (ids.Count == 0)
+        {
+            return ids;
+        }
+        var command = session.Command($"SELECT id, library_id FROM {(table == "series" ? "series" : "book")} WHERE id IN (SELECT value FROM json_each($ids))");
+        command.P("$ids", Db.JsonArray(ids));
+        var result = new List<string>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            if (access.CanSeeLibrary(reader.GetString(1)))
+            {
+                result.Add(reader.GetString(0));
+            }
+        }
+        return result;
+    }
+
     /// <summary>Series the caller could see that are made only of ignored files: they left the catalogue "as if deleted"</summary>
     private static HashSet<string> IgnoredSeries(DbSession session, IReadOnlyCollection<string> seriesIds, LibraryAccess access)
     {
@@ -332,6 +353,21 @@ public sealed class SyncRepository(Database database) : ISyncRepository
             progress.RemoveAll(hidden.Contains);
         }
 
+        // Series and books of a library the caller sees that changed and that their content restrictions now hide (taken off a shelf,
+        // a label or age rating changed): listed as deletions so clients drop them. Changes in libraries the caller does not see stay
+        // unlisted, as before.
+        var seriesItems = SeriesRepository.GetMany(session, series, userId, access);
+        var bookItems = BookRepository.GetMany(session, books, userId, access);
+        if (access.Restrictions.IsRestricted)
+        {
+            var seen = seriesItems.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
+            deletedSeries.AddRange(HiddenInVisibleLibraries(session, "series", series.Where(id => !seen.Contains(id)).ToList(), access));
+            var seenBooks = bookItems.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
+            var gone = HiddenInVisibleLibraries(session, "book", books.Where(id => !seenBooks.Contains(id)).ToList(), access).ToHashSet(StringComparer.Ordinal);
+            deletedBooks.AddRange(gone);
+            progress.RemoveAll(gone.Contains);
+        }
+
         var progressItems = new List<SyncReadProgress>();
         foreach (var bookId in progress)
         {
@@ -349,8 +385,8 @@ public sealed class SyncRepository(Database database) : ISyncRepository
         {
             Cursor = next,
             HasMore = hasMore,
-            Series = SeriesRepository.GetMany(session, series, userId, access),
-            Books = BookRepository.GetMany(session, books, userId, access),
+            Series = seriesItems,
+            Books = bookItems,
             ReadProgress = progressItems,
             ReadLists = readLists.Select(id => ReadListRepository.Get(session, id, access)).OfType<ReadList>().ToList(),
             Collections = collections.Select(id => CollectionRepository.Get(session, id, access)).OfType<Collection>().ToList(),
