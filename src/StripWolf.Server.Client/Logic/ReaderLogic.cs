@@ -100,15 +100,25 @@ public static class ReaderPages
         return false;
     }
 
-    /// <summary>Deleted pages are always skipped, advertisements when <paramref name="skipAds"/></summary>
-    public static bool IsHidden(string? types, bool skipAds) => HasType(types, Deleted) || (skipAds && HasType(types, Advertisement));
+    /// <summary>
+    /// Deleted pages are always skipped, advertisements when <paramref name="skipAds"/>, and pages the server says to skip (a repeated
+    /// page an admin marked, <c>PageDto.Skip</c>)
+    /// </summary>
+    public static bool IsHidden(string? types, bool skipAds, bool skip = false) =>
+        skip || HasType(types, Deleted) || (skipAds && HasType(types, Advertisement));
 
     /// <summary>
     /// The layout input of every page. When every page would be hidden, none is: a book must stay readable whatever its ComicInfo says.
     /// </summary>
-    public static List<PageSize> Layout(IReadOnlyList<(int Width, int Height, bool DoublePage, string? Type)> pages, bool skipAds)
+    public static List<PageSize> Layout(IReadOnlyList<(int Width, int Height, bool DoublePage, string? Type)> pages, bool skipAds) =>
+        Layout(pages.Select(p => (p.Width, p.Height, p.DoublePage, p.Type, false)).ToList(), skipAds);
+
+    /// <summary>
+    /// The layout input of every page, with the server's skip flag (repeated pages). When every page would be hidden, none is.
+    /// </summary>
+    public static List<PageSize> Layout(IReadOnlyList<(int Width, int Height, bool DoublePage, string? Type, bool Skip)> pages, bool skipAds)
     {
-        var list = pages.Select(p => new PageSize(p.Width, p.Height, p.DoublePage, IsHidden(p.Type, skipAds))).ToList();
+        var list = pages.Select(p => new PageSize(p.Width, p.Height, p.DoublePage, IsHidden(p.Type, skipAds, p.Skip))).ToList();
         return list.All(p => p.Hidden) ? list.Select(p => p with { Hidden = false }).ToList() : list;
     }
 

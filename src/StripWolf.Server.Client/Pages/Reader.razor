@@ -328,7 +328,7 @@
 
     private bool IsWide(int n) => n >= 1 && n <= _layout.Count && _layout[n - 1].IsSpread;
 
-    /// <summary>Skipped by the reader: typed Deleted, or Advertisement with "skip advertisements" on</summary>
+    /// <summary>Skipped by the reader: typed Deleted, a repeated page an admin marked, or Advertisement with "skip advertisements" on</summary>
     private bool IsHidden(int n) => n >= 1 && n <= _layout.Count && _layout[n - 1].Hidden;
 
     /// <summary>On the last spread (hidden pages after it do not count): the book is complete</summary>
@@ -507,7 +507,7 @@
 
     private void RebuildSpreads()
     {
-        _layout = ReaderPages.Layout(_pages.Select(p => (p.Width, p.Height, p.DoublePage, p.Type)).ToList(), _settings.SkipAds);
+        _layout = ReaderPages.Layout(_pages.Select(p => (p.Width, p.Height, p.DoublePage, p.Type, p.Skip)).ToList(), _settings.SkipAds);
         _spreads = Spreads.Build(_layout, _settings.Mode == ReaderMode.Double, _settings.CoverAlone);
     }
 

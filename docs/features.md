@@ -379,8 +379,21 @@ If the kept file disappears (deleted, moved, its ISBN or barcode number changed)
   every issue of a magazine or a US comic series shares (ISSN, press codes, US UPCs without the issue add-on) are never grouped.
 
 Groups can be filtered by library and by reason. A library card shows how many groups have a book in that library. A converted
-CBZ is never a duplicate: it belongs to its book (stored in the write folder), and the book is labelled "converted CBZ". Komga's page hashes (finding books that share pages, such as an issue and
-the collection containing it) are not used: they would need every page of every book to be read and hashed.
+CBZ is never a duplicate: it belongs to its book (stored in the write folder), and the book is labelled "converted CBZ". Books
+that share only some pages (an issue and the collection containing it) are not grouped.
+
+### Repeated pages (scanner credits, adverts)
+
+Many scanned comics carry the same extra page: a scan group's credit page, a "scanned by" banner, a publisher's advert. Turn on
+**Find repeated pages** in a library's settings (Edit, Scan; Komga's option "hash pages", off by default) and the server lists
+such pages under **Administration, Repeated pages**: each image with how many books and series have it and a thumbnail. **Skip
+everywhere** makes the browser reader (and the StripWolf app, once it reads the server's skip flag) leave that page out of every
+book that has it, also of books added later; **Keep** takes it off the list; **Undo** on the Skipped or Kept tab reverses a
+decision. Files are never changed: the page keeps its number and the book its page count.
+
+Finding them costs almost nothing: CBZ, CBR, CB7 and EPUB files store a checksum for every page, which the scan reads anyway. Only
+pages whose checksum and size turn up in at least three different books are read once more, in the background, to confirm that
+they are the same image. PDF pages are not compared.
 
 ### Collections and read lists
 
@@ -706,7 +719,7 @@ and looking at it does not count as activity, so it neither slows a scan down no
 - **Text EPUBs** cannot be read in the browser or through Komga's EPUB reader endpoints (`manifest`, `resource`, positions); they
   are download only.
 - **Kobo and KOReader sync** are not implemented (the roles exist only for Komga compatibility).
-- Komga's library options **Mylar series.json**, **page hashes**, **KOReader hashes** and **repair extensions** are
+- Komga's library options **Mylar series.json**, **KOReader hashes** and **repair extensions** are
   accepted and stored (Komga clients send them) but have no effect; the library editor does not show them.
 - **Age restrictions** per user are enforced by the server but can only be set through the API, not in the browser's user
   editor (shelves are the browser's way to limit what a user sees).

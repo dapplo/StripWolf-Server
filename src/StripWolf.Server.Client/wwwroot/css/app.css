@@ -826,3 +826,12 @@ section.gone { margin-top: 2rem; }
 .sync-review li { flex-wrap: wrap; gap: .4rem; }
 .sync-review select { max-width: 22rem; }
 .chip.warn { background: color-mix(in srgb, var(--warn, #c77700) 18%, transparent); color: inherit; }
+
+/* Repeated pages (admin) */
+.rp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.rp-card { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.rp-thumb { width: 100%; aspect-ratio: 2 / 3; object-fit: contain; background: var(--bg-sunken); border-radius: 6px; }
+.rp-info { display: flex; flex-direction: column; gap: 2px; }
+.rp-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.rp-matches { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
+.rp-matches li { overflow-wrap: anywhere; }

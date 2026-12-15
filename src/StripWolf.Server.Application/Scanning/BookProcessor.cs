@@ -138,7 +138,7 @@ public sealed class BookProcessor(
             analysis.MediaType ?? "",
             analysis.Comment ?? "",
             analysis.Pages.Select((page, i) => new MediaPageInput(page.FileName, page.MediaType, page.Width ?? pageData[i].Width, page.Height ?? pageData[i].Height,
-                page.Size, PageType: pageData[i].Type, DoublePage: pageData[i].DoublePage, Bookmark: pageData[i].Bookmark ?? outline.GetValueOrDefault(i))).ToList(),
+                page.Size, PageType: pageData[i].Type, DoublePage: pageData[i].DoublePage, Bookmark: pageData[i].Bookmark ?? outline.GetValueOrDefault(i), Crc32: page.Crc32)).ToList(),
             EpubDivinaCompatible: analysis.Format == BookFormat.Epub && analysis.Status == MediaStatus.Ready,
             ContentKind: analysis.ContentKind?.ToApiName(), Solid: analysis.IsSolid), cancellationToken);
 

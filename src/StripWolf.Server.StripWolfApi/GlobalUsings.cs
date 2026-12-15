@@ -13,6 +13,7 @@ global using StripWolf.Server.Application.Imaging;
 global using StripWolf.Server.Application.Infrastructure;
 global using StripWolf.Server.Application.IsbnLookup;
 global using StripWolf.Server.Application.Ocr;
+global using StripWolf.Server.Application.PageHashes;
 global using StripWolf.Server.Application.Pdf;
 global using StripWolf.Server.Application.Persistence;
 global using StripWolf.Server.Application.Reading;

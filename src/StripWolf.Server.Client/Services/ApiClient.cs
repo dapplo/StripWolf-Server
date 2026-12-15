@@ -464,6 +464,25 @@ public sealed class ApiClient(HttpClient http)
     public Task ClearDuplicateChoiceAsync(string reason, string key) =>
         SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/duplicates/choice?reason={Esc(reason)}&key={Esc(key)}");
 
+    /// <summary>Repeated page images no admin decided on (<c>GET page-hashes/unknown</c>, admins), most pages first</summary>
+    public Task<KomgaPage<StripWolf.Server.Contracts.StripWolf.PageHashUnknownDto>> UnknownPageHashesAsync(int page, int size, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/page-hashes/unknown?page={page}&size={size}", Sw.KomgaPagePageHashUnknownDto, ct);
+
+    /// <summary>Page images an admin decided on with one of <paramref name="actions"/> (<c>GET page-hashes</c>, admins)</summary>
+    public Task<KomgaPage<StripWolf.Server.Contracts.StripWolf.PageHashKnownDto>> KnownPageHashesAsync(IEnumerable<string> actions, int page, int size, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/page-hashes?page={page}&size={size}" + string.Concat(actions.Select(a => "&action=" + Esc(a))), Sw.KomgaPagePageHashKnownDto, ct);
+
+    /// <summary>The pages with an image (<c>GET page-hashes/{hash}</c>, admins)</summary>
+    public Task<KomgaPage<StripWolf.Server.Contracts.StripWolf.PageHashMatchDto>> PageHashMatchesAsync(string hash, int size, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/page-hashes/{Esc(hash)}?size={size}", Sw.KomgaPagePageHashMatchDto, ct);
+
+    /// <summary>Records the decision on an image (<c>PUT page-hashes</c>, admins): DELETE_AUTO skips it, IGNORE keeps it</summary>
+    public Task SetPageHashAsync(string hash, long? size, string action) =>
+        SendAsync(HttpMethod.Put, "api/stripwolf/v1/page-hashes", new StripWolf.Server.Contracts.StripWolf.PageHashCreationDto(hash, size, action), Sw.PageHashCreationDto);
+
+    /// <summary>Forgets the decision on an image (<c>DELETE page-hashes/{hash}</c>, admins)</summary>
+    public Task ForgetPageHashAsync(string hash) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/page-hashes/{Esc(hash)}");
+
     /// <summary>The download link of the cleanup list (<c>GET duplicates/cleanup</c>): <paramref name="format"/> csv or txt</summary>
     public static string DuplicateCleanupUrl(string format, string? libraryId) =>
         $"api/stripwolf/v1/duplicates/cleanup?format={format}" + (string.IsNullOrEmpty(libraryId) ? "" : "&library_id=" + Esc(libraryId));

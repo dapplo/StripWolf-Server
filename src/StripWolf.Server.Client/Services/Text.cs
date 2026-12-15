@@ -627,6 +627,8 @@ public static class Text
     public const string ScanForceModifiedTime = "Series time from its newest file";
     public const string SeriesCover = "Series cover";
     public const string HashFiles = "Hash files";
+    public const string HashPages = "Find repeated pages";
+    public const string HashPagesHint = "Finds pages that recur in many books, such as a scanner's credit page or a publisher's advert, from the checksums the archives store (no extra reading). On the Repeated pages page you mark one once and readers skip it in every book. Files are never changed.";
     public const string AnalyzeDimensions = "Analyze page dimensions";
     public const string Exclusions = "Excluded folder names";
     public const string OneshotsDirectory = "One-shots folder";
@@ -1064,6 +1066,28 @@ public static class Text
 
     // duplicates (administration)
     public const string Duplicates = "Duplicates";
+    public const string RepeatedPages = "Repeated pages";
+    public const string RepeatedPagesIntro = "Pages whose image is in several books, such as a scanner's credit page or a publisher's advert. Skip one and the browser reader and the StripWolf app leave it out of every book that has it, also books added later. Files are never changed: the page keeps its number and Undo brings it back.";
+    public const string RepeatedPagesNoLibrary = "No library looks for repeated pages yet. Turn on \"Find repeated pages\" in a library's settings (Manage libraries, Edit, Scan).";
+    public const string RepeatedPagesHowFound = "Found from the checksums that CBZ, CBR, CB7 and EPUB files store for every page; such pages are read once to confirm they are the same image. PDF pages are not compared.";
+    public const string RepeatedPagesToDecide = "To decide";
+    public const string RepeatedPagesSkipped = "Skipped";
+    public const string RepeatedPagesKept = "Kept";
+    public const string RepeatedPagesNone = "No repeated pages found yet. They appear after a scan of a library with \"Find repeated pages\" once the background work is done.";
+    public const string RepeatedPagesNoneDecided = "Nothing here yet.";
+    public const string RepeatedPageSkip = "Skip everywhere";
+    public const string RepeatedPageKeep = "Keep";
+    public const string RepeatedPageUndo = "Undo";
+    public const string RepeatedPageBooks = "Show books";
+    public const string RepeatedPageHideBooks = "Hide books";
+    public const string RepeatedPageSkippedToast = "Readers now skip this page.";
+    public const string RepeatedPageKeptToast = "The page stays and leaves the list.";
+    public const string RepeatedPageUndoneToast = "Decision undone.";
+    public static string RepeatedPageCounts(int books, int series) =>
+        (books == 1 ? "1 book" : $"{N(books)} books") + " in " + (series == 1 ? "1 series" : $"{N(series)} series");
+    public static string RepeatedPageMatches(int pages) => pages == 1 ? "1 page" : $"{N(pages)} pages";
+    public static string RepeatedPageAt(int page) => $"page {page}";
+    public static string RepeatedPagesMoreBooks(long more) => more == 1 ? "and 1 more" : $"and {N(more)} more";
     public const string DuplicatesIntro = "Books that are the same comic: identical files (the same file hash), or different files with the same ISBN or the same other barcode number (EAN or UPC, for example a CBZ and a PDF of one album, or a copy in two libraries). Pick the copy you keep in each group, then download the list of the other copies to clean them up.";
     public const string DuplicatesWhatHappens = "What the server does with duplicates: nothing by itself. Every copy stays in its series and in the apps, and your choice of the copy to keep is only remembered for the cleanup list. A CBZ the server converted from a PDF, EPUB or solid archive replaces its source and is never listed here; the source file stays where it is.";
     public static string DuplicateWhy(string reason, string key, IEnumerable<string?> isbnSources, IEnumerable<string?>? gtinSources = null)
