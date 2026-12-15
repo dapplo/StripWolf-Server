@@ -45,7 +45,8 @@ Per remote series, in this order:
 
 1. A remembered placement: an admin's decision, or where the first copied book of the series went (so later books follow it, even
    when a name changes on either side). Placements are listed on the remote's page and can be forgotten.
-2. One-shots go into the mapped library's one-shot folder.
+2. One-shots go into the mapped library's one-shot folder. A library without one gives each a series folder (the series of its
+   ComicInfo.xml, else the series its file name starts with, else the book's own name), never the write folder's root.
 3. Local series of the same name (title or folder name, ignoring case, accents, punctuation and collection status tags like
    `(ic) 1-12`) are looked for:
    - exactly one in the mapped library: the books join it (placed in the write folder under that series' folder, which the scanner
