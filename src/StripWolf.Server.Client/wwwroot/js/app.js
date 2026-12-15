@@ -104,6 +104,7 @@ export function trapFocus(el, dotnet) {
     if (first) first.focus();
     const onKey = e => {
         if (e.key === 'Escape') {
+            if (e.defaultPrevented) return; // a control inside used it, such as an open pill list
             e.preventDefault();
             dotnet.invokeMethodAsync('Close').catch(() => { });
             return;
@@ -193,4 +194,19 @@ export function installSelection(dotnet) {
             document.removeEventListener('keydown', onKey);
         }
     };
+}
+
+/**
+ * Keys of a pill input that Blazor cannot cancel by itself: Enter adds the typed value instead of saving the form, Escape and the
+ * arrow keys work the open list instead of closing the dialog or moving the caret. Enter in an empty input still saves the form.
+ */
+export function installPillInput(input) {
+    const onKey = e => {
+        const open = input.getAttribute('aria-expanded') === 'true';
+        if (e.key === 'Enter' && (input.value.trim() !== '' || (open && input.getAttribute('aria-activedescendant')))) e.preventDefault();
+        else if (open && (e.key === 'Escape' || e.key === 'ArrowDown' || e.key === 'ArrowUp')) e.preventDefault();
+        else if (e.key === ',' && input.value.trim() === '') e.preventDefault();
+    };
+    input.addEventListener('keydown', onKey);
+    return { dispose() { input.removeEventListener('keydown', onKey); } };
 }

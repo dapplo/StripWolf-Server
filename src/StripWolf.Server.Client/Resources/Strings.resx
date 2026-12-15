@@ -208,7 +208,7 @@
   <data name="Removed" xml:space="preserve"><value>Removed.</value></data>
   <data name="Deleted" xml:space="preserve"><value>Deleted.</value></data>
   <data name="Labels" xml:space="preserve"><value>Labels</value></data>
-  <data name="LabelsHint" xml:space="preserve"><value>One label per line or separated by commas. Shelves show series by their labels; labels also work in search filters.</value></data>
+  <data name="LabelsHint" xml:space="preserve"><value>Shelves show series by their labels; labels also work in search filters.</value></data>
   <data name="UserSees" xml:space="preserve"><value>Sees</value></data>
   <data name="SeesEverything" xml:space="preserve"><value>Everything in the libraries above</value></data>
   <data name="SeesOnlyShelves" xml:space="preserve"><value>Only these shelves</value></data>
@@ -1342,7 +1342,6 @@
   <data name="RemoveGenres" xml:space="preserve"><value>Remove genres</value></data>
   <data name="AddLabels" xml:space="preserve"><value>Add labels</value></data>
   <data name="RemoveLabels" xml:space="preserve"><value>Remove labels</value></data>
-  <data name="CommaSeparated" xml:space="preserve"><value>Separate several with commas</value></data>
   <data name="KeepValue" xml:space="preserve"><value>Keep as is</value></data>
   <data name="AddAuthor" xml:space="preserve"><value>Add author</value></data>
   <data name="RemoveAuthor" xml:space="preserve"><value>Remove author</value></data>
@@ -1602,4 +1601,7 @@
   <data name="SettingLabel_AccessLog_RetentionDays" xml:space="preserve"><value>Keep access attempts (days)</value></data>
   <data name="SettingHint_AccessLog_Enabled" xml:space="preserve"><value>Requests without sign-in, one line per address and day (Access attempts page).</value></data>
   <data name="SettingHint_AccessLog_RetentionDays" xml:space="preserve"><value>Older days are deleted.</value></data>
+  <data name="PillPlaceholder" xml:space="preserve"><value>Pick or type…</value></data>
+  <data name="PillRemove_1" xml:space="preserve"><value>Remove {0}</value></data>
+  <data name="PillCreate_1" xml:space="preserve"><value>Add “{0}” as new</value></data>
 </root>

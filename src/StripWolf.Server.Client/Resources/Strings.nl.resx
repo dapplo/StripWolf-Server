@@ -208,7 +208,7 @@
   <data name="Removed" xml:space="preserve"><value>Weggehaald.</value></data>
   <data name="Deleted" xml:space="preserve"><value>Verwijderd.</value></data>
   <data name="Labels" xml:space="preserve"><value>Labels</value></data>
-  <data name="LabelsHint" xml:space="preserve"><value>Eén label per regel of gescheiden door komma's. Planken tonen series op hun labels; labels werken ook in zoekfilters.</value></data>
+  <data name="LabelsHint" xml:space="preserve"><value>Planken tonen series op hun labels; labels werken ook in zoekfilters.</value></data>
   <data name="UserSees" xml:space="preserve"><value>Ziet</value></data>
   <data name="SeesEverything" xml:space="preserve"><value>Alles in de bibliotheken hierboven</value></data>
   <data name="SeesOnlyShelves" xml:space="preserve"><value>Alleen deze planken</value></data>
@@ -1342,7 +1342,6 @@
   <data name="RemoveGenres" xml:space="preserve"><value>Genres verwijderen</value></data>
   <data name="AddLabels" xml:space="preserve"><value>Labels toevoegen</value></data>
   <data name="RemoveLabels" xml:space="preserve"><value>Labels verwijderen</value></data>
-  <data name="CommaSeparated" xml:space="preserve"><value>Scheid meerdere met komma's</value></data>
   <data name="KeepValue" xml:space="preserve"><value>Laten zoals het is</value></data>
   <data name="AddAuthor" xml:space="preserve"><value>Auteur toevoegen</value></data>
   <data name="RemoveAuthor" xml:space="preserve"><value>Auteur verwijderen</value></data>
@@ -1602,4 +1601,7 @@
   <data name="SettingLabel_AccessLog_RetentionDays" xml:space="preserve"><value>Toegangspogingen bewaren (dagen)</value></data>
   <data name="SettingHint_AccessLog_Enabled" xml:space="preserve"><value>Verzoeken zonder aanmelding, één regel per adres en dag (pagina Toegangspogingen).</value></data>
   <data name="SettingHint_AccessLog_RetentionDays" xml:space="preserve"><value>Oudere dagen worden verwijderd.</value></data>
+  <data name="PillPlaceholder" xml:space="preserve"><value>Kies of typ…</value></data>
+  <data name="PillRemove_1" xml:space="preserve"><value>{0} verwijderen</value></data>
+  <data name="PillCreate_1" xml:space="preserve"><value>“{0}” als nieuwe toevoegen</value></data>
 </root>

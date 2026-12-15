@@ -37,6 +37,9 @@ public sealed class BulkEditForm
         text.Split([',', '\n', ';'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Select(v => v.ToLowerInvariant()).Distinct(StringComparer.Ordinal).ToList();
 
+    /// <summary>Values picked as pills back into the field's text, the inverse of <see cref="Values"/></summary>
+    public static string Join(IEnumerable<string> values) => string.Join(", ", values);
+
     /// <summary>The series request, or null when nothing was filled in or a value is invalid (<paramref name="error"/>)</summary>
     public SeriesBulkEditDto? ForSeries(IReadOnlyList<string> ids, out string? error)
     {

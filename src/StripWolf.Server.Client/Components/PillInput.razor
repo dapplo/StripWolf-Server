@@ -1,0 +1,206 @@
+@implements IAsyncDisposable
+@inject Interop Interop
+@* Picks values (genres, tags, labels) as pills: x removes one, the list offers the values already in use, typing adds a new one *@
+
+<div class="pill-input" @onclick="FocusAsync">
+    <ul class="pills" aria-label="@Label">
+        @foreach (var value in Values)
+        {
+            <li class="pill">
+                <span>@value</span>
+                <button type="button" aria-label="@Text.PillRemove(value)" title="@Text.PillRemove(value)" @onclick="() => RemoveAsync(value)" @onclick:stopPropagation><Icon Name="close" /></button>
+            </li>
+        }
+    </ul>
+    <input id="@Id" @ref="_input" autocomplete="off" maxlength="200" placeholder="@(Placeholder ?? Text.PillPlaceholder)"
+           role="combobox" aria-autocomplete="list" aria-controls="@ListId" aria-expanded="@(Open ? "true" : "false")"
+           aria-activedescendant="@(Open && _active >= 0 ? OptionId(_active) : null)" aria-describedby="@DescribedBy"
+           value="@_typed" @oninput="OnInputAsync" @onkeydown="OnKeyAsync" @onfocus="OnFocus" @onblur="OnBlurAsync" />
+    @if (Open)
+    {
+        <ul id="@ListId" class="suggestions pill-options" role="listbox" aria-label="@Label" @onmousedown:preventDefault>
+            @for (var i = 0; i < _matches.Count; i++)
+            {
+                var value = _matches[i];
+                var index = i;
+                <li role="option" id="@OptionId(index)" aria-selected="@(index == _active ? "true" : "false")">
+                    <button type="button" tabindex="-1" class="@(index == _active ? "active" : "")" @onclick="() => AddAsync(value)" @onclick:stopPropagation>@value</button>
+                </li>
+            }
+            @if (_newValue is not null)
+            {
+                var index = _matches.Count;
+                <li role="option" id="@OptionId(index)" aria-selected="@(index == _active ? "true" : "false")">
+                    <button type="button" tabindex="-1" class="pill-new @(index == _active ? "active" : "")" @onclick="() => AddAsync(_newValue)" @onclick:stopPropagation>
+                        <Icon Name="plus" /> @Text.PillCreate(_newValue)
+                    </button>
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    private static int _counter;
+    private readonly string _uid = "pill-" + Interlocked.Increment(ref _counter);
+    private ElementReference _input;
+    private IJSObjectReference? _keys;
+    private bool _disposed;
+
+    private string _typed = "";
+    private bool _focused;
+    private bool _closed;
+    private int _active = -1;
+    private IReadOnlyList<string> _matches = [];
+    private string? _newValue;
+
+    /// <summary>The input's id, for the field's label</summary>
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    /// <summary>The field's name, read out for the list of pills and the choices</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public IReadOnlyList<string> Values { get; set; } = [];
+    [Parameter] public EventCallback<IReadOnlyList<string>> ValuesChanged { get; set; }
+    /// <summary>The values already in use on the server, offered for picking</summary>
+    [Parameter] public IReadOnlyList<string> Options { get; set; } = [];
+    /// <summary>False: the list offers no "add as new" entry (for removing values, where a new one means nothing); typed text still counts</summary>
+    [Parameter] public bool AllowNew { get; set; } = true;
+    [Parameter] public string? Placeholder { get; set; }
+    [Parameter] public string? DescribedBy { get; set; }
+
+    private string ListId => _uid + "-list";
+
+    private string OptionId(int index) => $"{_uid}-o{index}";
+
+    private int Count => _matches.Count + (_newValue is null ? 0 : 1);
+
+    private bool Open => _focused && !_closed && Count > 0;
+
+    protected override void OnParametersSet() => Refresh();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !_disposed)
+        {
+            _keys = await Interop.CallForObjectAsync("installPillInput", _input);
+            if (_disposed)
+            {
+                await Interop.DisposeObjectAsync(_keys);
+            }
+        }
+    }
+
+    private void Refresh()
+    {
+        _matches = PillChoices.Matches(Options, Values, _typed);
+        _newValue = AllowNew ? PillChoices.NewValue(Options, Values, _typed) : null;
+        if (_active >= Count)
+        {
+            _active = Count - 1;
+        }
+    }
+
+    private async Task FocusAsync()
+    {
+        _closed = false;
+        try
+        {
+            await _input.FocusAsync();
+        }
+        catch (Exception e) when (e is JSException or InvalidOperationException)
+        {
+            // not rendered yet or gone
+        }
+    }
+
+    private void OnFocus()
+    {
+        _focused = true;
+        _closed = false;
+    }
+
+    private async Task OnBlurAsync()
+    {
+        _focused = false;
+        _active = -1;
+        // what was typed but not confirmed is not lost when the user goes on to the next field or saves
+        await AddAsync(_typed);
+    }
+
+    private async Task OnInputAsync(ChangeEventArgs e)
+    {
+        var (done, rest) = PillChoices.SplitTyped(e.Value as string ?? "");
+        _typed = rest;
+        _closed = false;
+        _active = rest.Trim().Length > 0 ? 0 : -1;
+        if (done.Count > 0)
+        {
+            await AddManyAsync(done);
+        }
+        Refresh();
+    }
+
+    private async Task OnKeyAsync(KeyboardEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case "ArrowDown" when Count > 0:
+                _closed = false;
+                _active = (_active + 1) % Count;
+                break;
+            case "ArrowUp" when Count > 0:
+                _closed = false;
+                _active = _active <= 0 ? Count - 1 : _active - 1;
+                break;
+            case "Escape":
+                _closed = true;
+                _active = -1;
+                break;
+            case "Enter" when Open && _active >= 0 && _active < _matches.Count:
+                await AddAsync(_matches[_active]);
+                break;
+            case "Enter":
+                await AddAsync(_typed);
+                break;
+            case "Backspace" when _typed.Length == 0 && Values.Count > 0:
+                await RemoveAsync(Values[^1]);
+                break;
+        }
+    }
+
+    private Task AddAsync(string? typed) => AddManyAsync(typed is null ? [] : [typed]);
+
+    private async Task AddManyAsync(IReadOnlyList<string> typed)
+    {
+        var values = Values.ToList();
+        foreach (var t in typed)
+        {
+            var value = PillChoices.Resolve(Options, values, t);
+            if (value is not null)
+            {
+                values.Add(value);
+            }
+        }
+        _typed = "";
+        _active = -1;
+        if (values.Count != Values.Count)
+        {
+            Values = values;
+            await ValuesChanged.InvokeAsync(values);
+        }
+        Refresh();
+    }
+
+    private async Task RemoveAsync(string value)
+    {
+        var values = Values.Where(v => v != value).ToList();
+        Values = values;
+        await ValuesChanged.InvokeAsync(values);
+        Refresh();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        await Interop.DisposeObjectAsync(_keys);
+    }
+}

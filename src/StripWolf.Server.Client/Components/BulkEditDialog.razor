@@ -8,8 +8,8 @@
             <p class="hint">@Text.BulkEditFor(Books ? Text.BooksCount(Ids.Count) : Text.SeriesCount(Ids.Count))</p>
             @if (_error is not null) { <p class="form-error" role="alert">@_error</p> }
             <div class="grid-2">
-                <div class="field"><label for="be-addtags">@Text.AddTags</label><input id="be-addtags" @bind="_form.AddTags" @bind:event="oninput" list="be-tag-list" aria-describedby="be-comma" autocomplete="off" /></div>
-                <div class="field"><label for="be-removetags">@Text.RemoveTags</label><input id="be-removetags" @bind="_form.RemoveTags" @bind:event="oninput" list="be-tag-list" aria-describedby="be-comma" autocomplete="off" /></div>
+                <div class="field"><label for="be-addtags">@Text.AddTags</label><PillInput Id="be-addtags" Label="@Text.AddTags" Values="BulkEditForm.Values(_form.AddTags)" ValuesChanged="v => _form.AddTags = BulkEditForm.Join(v)" Options="_tags" /></div>
+                <div class="field"><label for="be-removetags">@Text.RemoveTags</label><PillInput Id="be-removetags" Label="@Text.RemoveTags" Values="BulkEditForm.Values(_form.RemoveTags)" ValuesChanged="v => _form.RemoveTags = BulkEditForm.Join(v)" Options="_tags" AllowNew="false" /></div>
                 @if (Books)
                 {
                     <div class="field"><label for="be-addauthor">@Text.AddAuthor</label><div class="field-row">
@@ -28,10 +28,10 @@
                 }
                 else
                 {
-                    <div class="field"><label for="be-addgenres">@Text.AddGenres</label><input id="be-addgenres" @bind="_form.AddGenres" @bind:event="oninput" list="be-genre-list" aria-describedby="be-comma" autocomplete="off" /></div>
-                    <div class="field"><label for="be-removegenres">@Text.RemoveGenres</label><input id="be-removegenres" @bind="_form.RemoveGenres" @bind:event="oninput" list="be-genre-list" aria-describedby="be-comma" autocomplete="off" /></div>
-                    <div class="field"><label for="be-addlabels">@Text.AddLabels</label><input id="be-addlabels" @bind="_form.AddLabels" @bind:event="oninput" list="be-label-list" aria-describedby="be-comma" autocomplete="off" /></div>
-                    <div class="field"><label for="be-removelabels">@Text.RemoveLabels</label><input id="be-removelabels" @bind="_form.RemoveLabels" @bind:event="oninput" list="be-label-list" aria-describedby="be-comma" autocomplete="off" /></div>
+                    <div class="field"><label for="be-addgenres">@Text.AddGenres</label><PillInput Id="be-addgenres" Label="@Text.AddGenres" Values="BulkEditForm.Values(_form.AddGenres)" ValuesChanged="v => _form.AddGenres = BulkEditForm.Join(v)" Options="_genres" /></div>
+                    <div class="field"><label for="be-removegenres">@Text.RemoveGenres</label><PillInput Id="be-removegenres" Label="@Text.RemoveGenres" Values="BulkEditForm.Values(_form.RemoveGenres)" ValuesChanged="v => _form.RemoveGenres = BulkEditForm.Join(v)" Options="_genres" AllowNew="false" /></div>
+                    <div class="field"><label for="be-addlabels">@Text.AddLabels</label><PillInput Id="be-addlabels" Label="@Text.AddLabels" Values="BulkEditForm.Values(_form.AddLabels)" ValuesChanged="v => _form.AddLabels = BulkEditForm.Join(v)" Options="_labels" /></div>
+                    <div class="field"><label for="be-removelabels">@Text.RemoveLabels</label><PillInput Id="be-removelabels" Label="@Text.RemoveLabels" Values="BulkEditForm.Values(_form.RemoveLabels)" ValuesChanged="v => _form.RemoveLabels = BulkEditForm.Join(v)" Options="_labels" AllowNew="false" /></div>
                     <div class="field"><label for="be-status">@Text.Status</label>
                         <select id="be-status" @bind="_form.Status">
                             <option value="">@Text.KeepValue</option>
@@ -47,10 +47,6 @@
                     <div class="field"><label for="be-age">@Text.AgeRating</label><input id="be-age" type="number" min="0" max="99" @bind="_form.AgeRating" @bind:event="oninput" placeholder="@Text.KeepValue" /></div>
                 }
             </div>
-            <p id="be-comma" class="hint">@Text.CommaSeparated</p>
-            <Suggestions Id="be-tag-list" Values="_tags" />
-            <Suggestions Id="be-genre-list" Values="_genres" />
-            <Suggestions Id="be-label-list" Values="_labels" />
             <Suggestions Id="be-publisher-list" Values="_publishers" />
             <Suggestions Id="be-language-list" Values="_languages" />
         </form>

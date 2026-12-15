@@ -256,6 +256,9 @@ public static class Text
     public static string LockField => L("LockField");
     public static string Saved => L("Saved");
     public static string OnePerLine => L("OnePerLine");
+    public static string PillPlaceholder => L("PillPlaceholder");
+    public static string PillRemove(string value) => F("PillRemove_1", value);
+    public static string PillCreate(string value) => F("PillCreate_1", value);
     public static string LinksHint => L("LinksHint");
     public static string AlternateTitlesHint => L("AlternateTitlesHint");
     public static string AuthorsHint => L("AuthorsHint");
@@ -1850,7 +1853,6 @@ public static class Text
     public static string RemoveGenres => L("RemoveGenres");
     public static string AddLabels => L("AddLabels");
     public static string RemoveLabels => L("RemoveLabels");
-    public static string CommaSeparated => L("CommaSeparated");
     public static string KeepValue => L("KeepValue");
     public static string AddAuthor => L("AddAuthor");
     public static string RemoveAuthor => L("RemoveAuthor");

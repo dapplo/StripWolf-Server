@@ -993,8 +993,35 @@ step('metadata-edit', async (state) => {
   await page.goto(`/series/${harbor.id}`);
   await page.getByRole('button', { name: 'Edit metadata' }).click();
   await page.fill('#se-publisher', 'Harbor House');
-  await page.fill('#se-genres', 'drama\nmystery');
   await page.selectOption('#se-status', 'ENDED');
+  // genres as pills: the genres in use on other series are offered, the series' own "drama" is not offered again
+  const dialog = page.getByRole('dialog');
+  const genres = page.locator('#se-genres');
+  await genres.click();
+  const options = page.getByRole('listbox', { name: 'Genres' });
+  await options.getByRole('option', { name: 'science fiction' }).waitFor();
+  assert.equal(await options.getByRole('option', { name: 'drama', exact: true }).count(), 0);
+  await dialog.getByRole('listitem').filter({ hasText: 'drama' }).getByRole('button', { name: 'Remove drama' }).waitFor();
+  // typing narrows the list; Enter picks the first match instead of saving the form
+  await genres.pressSequentially('adv');
+  await options.getByRole('option', { name: 'adventure' }).waitFor();
+  await shot(page, 'series-edit-genre-picker');
+  await genres.press('Enter');
+  await dialog.getByRole('button', { name: 'Remove adventure' }).click();
+  // a new genre: offered as new, added with Enter; a comma adds too, Backspace in the empty box takes the last pill away
+  await genres.pressSequentially('mystery');
+  await options.getByRole('option', { name: 'Add “mystery” as new' }).waitFor();
+  await genres.press('Enter');
+  await genres.pressSequentially('kids,');
+  await dialog.getByRole('button', { name: 'Remove kids' }).waitFor();
+  await genres.press('Backspace');
+  await waitFor(async () => (await dialog.getByRole('button', { name: 'Remove kids' }).count()) === 0, 'Backspace removed the last pill');
+  // Escape closes the list, not the dialog
+  await genres.press('ArrowDown');
+  await options.waitFor();
+  await genres.press('Escape');
+  await options.waitFor({ state: 'detached' });
+  assert.ok(await dialog.isVisible(), 'Escape in the pill list keeps the dialog open');
   await shot(page, 'series-edit');
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
@@ -1010,6 +1037,9 @@ step('metadata-edit', async (state) => {
   await page.getByRole('button', { name: 'Edit details' }).click();
   await page.fill('#be-title', 'Harbor Lights');
   await page.fill('#be-authors', 'Mira Writer | writer\nOtto Inker | inker');
+  await page.locator('#be-tags').pressSequentially('signed edition');
+  await page.locator('#be-tags').press('Enter');
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove signed edition' }).waitFor();
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
   await page.getByRole('heading', { name: 'Harbor Lights' }).waitFor();
@@ -1017,6 +1047,8 @@ step('metadata-edit', async (state) => {
   assert.equal(meta.title, 'Harbor Lights');
   assert.equal(meta.titleLock, true);
   assert.deepEqual(meta.authors.map((a) => `${a.name}/${a.role}`).sort(), ['Mira Writer/writer', 'Otto Inker/inker']);
+  assert.ok(meta.tags.includes('signed edition'), `book tags: ${meta.tags}`);
+  assert.equal(meta.tagsLock, true);
 });
 
 step('account', async (state) => {
