@@ -1,6 +1,7 @@
 @page "/series/{Id}"
 @inherits AppComponent
 @inject NavHistory History
+@inject Prefs Prefs
 
 <PageTitle>@(_series?.Metadata.Title ?? Text.Series) · @Text.AppName</PageTitle>
 
@@ -96,6 +97,10 @@ else
                 {
                     <dt>@Text.InCollections</dt>
                     <dd><ul class="chips">@foreach (var c in _collections) { <li><a class="chip accent" href="@($"collections/{Esc(c.Id)}")">@c.Name</a></li> }</ul></dd>
+                }
+                @if (_showLocations && _series.Url.Length > 0)
+                {
+                    <dt>@Text.Folder</dt><dd class="small mono path" data-testid="series-folder">@_series.Url</dd>
                 }
             </dl>
             @{ var summary = m.Summary.Length > 0 ? m.Summary : _series.BooksMetadata.Summary; }
@@ -235,6 +240,8 @@ else
 
     private void ShowMore() => _shown = Math.Min(_books?.Count ?? 0, _shown + SeriesBooks.RenderStep);
 
+    private bool _showLocations;
+
     protected override async Task OnParametersSetAsync()
     {
         if (_loadedId == Id)
@@ -242,6 +249,7 @@ else
             return;
         }
         _loadedId = Id;
+        _showLocations = await Prefs.ShowFileLocationsAsync(Session.User);
         _selection.Exit();
         _series = null;
         _books = null;

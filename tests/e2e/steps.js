@@ -322,6 +322,38 @@ step('book-page', async (state) => {
   await shot(page, 'book');
 });
 
+step('file-locations', async (state) => {
+  // admins see where a series and a book are stored until they switch it off under Account (saved per user in the browser)
+  const page = state.page;
+  const book = state.longBooks[2];
+  await page.goto(`/series/${state.longSeries.id}`);
+  const folder = page.getByTestId('series-folder');
+  await folder.waitFor();
+  assert.equal((await folder.textContent()).trim(), state.longSeries.url);
+  await shot(page, 'series-folder');
+  await page.goto(`/book/${book.id}`);
+  const file = page.getByTestId('book-file');
+  await file.waitFor();
+  assert.ok((await file.textContent()).includes(book.url), await file.textContent());
+  await page.goto('/account');
+  const toggle = page.getByTestId('show-file-locations');
+  await toggle.waitFor();
+  assert.ok(await toggle.isChecked(), 'on by default for an admin');
+  await page.getByTestId('file-locations').scrollIntoViewIfNeeded();
+  await shot(page, 'account-file-locations');
+  await toggle.uncheck();
+  await page.goto(`/book/${book.id}`);
+  await page.getByRole('heading', { name: /Extraordinarily Long Chapter Title/ }).waitFor();
+  await page.getByTestId('format').waitFor();
+  assert.equal(await page.getByTestId('book-file').count(), 0, 'book file hidden once switched off');
+  await page.goto(`/series/${state.longSeries.id}`);
+  await page.getByRole('heading', { name: LONG }).waitFor();
+  await page.locator('dl.meta').waitFor();
+  assert.equal(await page.getByTestId('series-folder').count(), 0, 'series folder hidden once switched off');
+  await page.goto('/account');
+  await page.getByTestId('show-file-locations').check();
+});
+
 step('book-back', async (state) => {
   const page = state.page;
   // a book opened from the home page: the back arrow goes home again, the series has its own link
@@ -1383,6 +1415,7 @@ step('restricted-user', async (state) => {
   await kidPage.goto(`/book/${little[0].id}`);
   await kidPage.locator('.btn-row a.btn.primary').first().waitFor();
   assert.equal(await kidPage.getByRole('link', { name: 'Download', exact: true }).count(), 0, 'no download link without FILE_DOWNLOAD');
+  assert.equal(await kidPage.getByTestId('book-file').count(), 0, 'file locations are off by default for a non-admin');
   await kidPage.goto(`/book/${little[0].id}/read?page=1`);
   await kidPage.locator('.viewport .page-img').first().waitFor();
   await waitFor(() => imagesLoaded(kidPage, '.viewport .page-img'), 'kid reader page');
