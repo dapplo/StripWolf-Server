@@ -288,6 +288,50 @@ public sealed class RemoteSyncTests
     }
 
     [Fact]
+    public async Task A_run_waits_while_background_work_is_paused()
+    {
+        await using var remote = new Remote();
+        await remote.StartAsync();
+        await remote.ShareAsync(remote.Server.LibraryId);
+        var (local, admin, libraryId, _) = await LocalAsync(remote);
+        using (local)
+        using (admin)
+        {
+            await local.WaitForIdleAsync();
+            var created = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/remotes", new
+            {
+                name = "Friend", kind = "STRIPWOLF", url = RemoteUrl, apiKey = remote.SyncKey, libraryId, scheduleHours = 0,
+            }, Ct));
+            var remoteId = created["id"]!.GetValue<string>();
+            (await admin.PostAsync("/api/stripwolf/v1/tasks/pause", null, Ct)).EnsureSuccessStatusCode();
+            var started = await TestServer.JsonAsync(await admin.PostAsJsonAsync($"/api/stripwolf/v1/remotes/{remoteId}/run", new { dryRun = true }, Ct));
+            var runId = started["id"]!.GetValue<long>();
+            var deadline = DateTime.UtcNow.AddSeconds(30);
+            JsonNode run;
+            while ((run = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/remotes/runs/{runId}", Ct)))["run"]!)["waitingFor"] is null)
+            {
+                Assert.True(DateTime.UtcNow < deadline, "the run did not wait");
+                await Task.Delay(50, Ct);
+            }
+            Assert.Equal("QUEUED", run["state"]!.GetValue<string>());
+            Assert.Equal("PAUSED", run["waitingFor"]!.GetValue<string>());
+            Assert.Null(run["startedDate"]);
+            Assert.Equal(0, run["booksSeen"]!.GetValue<int>());
+
+            (await admin.PostAsync("/api/stripwolf/v1/tasks/resume", null, Ct)).EnsureSuccessStatusCode();
+            deadline = DateTime.UtcNow.AddSeconds(60);
+            while ((run = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/remotes/runs/{runId}", Ct)))["run"]!)["state"]!.GetValue<string>() is "QUEUED" or "RUNNING")
+            {
+                Assert.True(DateTime.UtcNow < deadline, "the run did not end");
+                await Task.Delay(100, Ct);
+            }
+            Assert.Equal("DONE", run["state"]!.GetValue<string>());
+            Assert.Null(run["waitingFor"]);
+            Assert.True(run["booksSeen"]!.GetValue<int>() > 0);
+        }
+    }
+
+    [Fact]
     public async Task A_remote_without_shared_libraries_or_with_a_wrong_key_is_reported()
     {
         await using var remote = new Remote();

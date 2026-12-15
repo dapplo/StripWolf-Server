@@ -1436,8 +1436,9 @@ The reports. `GET remotes/runs?remoteId=&before=&size=` (size default 50, at mos
 "nextBefore": 123}`, newest first. A run carries `trigger` (`MANUAL`, `SCHEDULED`), `state` (`QUEUED`, `RUNNING`, `DONE`, `PARTIAL`
 (some books failed), `FAILED`, `CANCELLED`), the dates, `seconds`, `booksSeen`, `booksPresent`, `booksExcluded`, `booksMissing`,
 `booksWaiting` (missing books of series that wait for a decision), `seriesWaiting`, `newLibraries` (names of remote libraries not
-synced because nobody mapped them yet), `booksCopied`, `booksFailed`, `bytesCopied`, `bytesMissing`, `error` and, while running, `current` (`{"series", "name", "bytes",
-"size"}` of the download). `GET remotes/runs/{id}` adds `books`: every copied or failed book (with `localBookId` or `error`) and,
+synced because nobody mapped them yet), `booksCopied`, `booksFailed`, `bytesCopied`, `bytesMissing`, `error`, while running `current` (`{"series", "name", "bytes",
+"size"}` of the download) and, while queued, `waitingFor`: `LOCAL_WORK` (this server still scans, analyses, hashes or converts) or
+`PAUSED` (background work is paused); null while it only waits for another run. `GET remotes/runs/{id}` adds `books`: every copied or failed book (with `localBookId` or `error`) and,
 for a dry run, every missing one (`result` `COPIED`, `FAILED`, `MISSING`; at most 10,000 per run). The newest 500 runs are kept.
 
 ### GET / PUT remotes/settings

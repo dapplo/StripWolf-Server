@@ -28,7 +28,7 @@ public static class SyncTriggers
 /// <summary>The state of a sync run (<see cref="SyncRun.State"/>)</summary>
 public static class SyncRunStates
 {
-    /// <summary>Waiting for another run to end (one run at a time)</summary>
+    /// <summary>Waiting for another run to end (one run at a time), or for the local scans and file work (<see cref="SyncRun.WaitingFor"/>)</summary>
     public const string Queued = "QUEUED";
 
     public const string Running = "RUNNING";
@@ -59,6 +59,16 @@ public static class SyncBookResults
 
     /// <summary>Could not be copied (<see cref="SyncRunBook.Error"/>)</summary>
     public const string Failed = "FAILED";
+}
+
+/// <summary>What a queued run waits for before it starts (<see cref="SyncRun.WaitingFor"/>)</summary>
+public static class SyncWaitReasons
+{
+    /// <summary>A scan, analysis, file hashing, conversion or metadata refresh is queued or running here</summary>
+    public const string LocalWork = "LOCAL_WORK";
+
+    /// <summary>An admin paused the background work</summary>
+    public const string Paused = "PAUSED";
 }
 
 /// <summary>Why a remote series waits for an admin's decision (<see cref="SyncReview.Reason"/>)</summary>
@@ -228,6 +238,9 @@ public sealed record SyncRun
 
     /// <summary>While running: the book being downloaded and its progress</summary>
     public SyncCurrentBook? Current { get; init; }
+
+    /// <summary>While queued: one of <see cref="SyncWaitReasons"/> when the run waits for this server's own work, null otherwise</summary>
+    public string? WaitingFor { get; init; }
 }
 
 /// <summary>The book a running sync downloads right now</summary>

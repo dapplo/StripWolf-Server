@@ -36,6 +36,28 @@ public sealed class TaskQueueTests
     }
 
     [Fact]
+    public async Task File_work_counts_queued_and_running_tasks_but_not_the_lowest_searches()
+    {
+        var queue = new TaskQueue(NullLogger<TaskQueue>.Instance);
+        Assert.False(queue.HasFileWork);
+        queue.Enqueue(new ReadBarcodesTask("lib"));
+        Assert.False(queue.HasFileWork);
+        queue.Enqueue(new HashLibraryTask("lib"));
+        Assert.True(queue.HasFileWork);
+
+        var hash = await queue.DequeueAsync(Ct);
+        Assert.IsType<HashLibraryTask>(hash);
+        // running counts too
+        Assert.True(queue.HasFileWork);
+        queue.Done(hash);
+        Assert.False(queue.HasFileWork);
+
+        var barcodes = await queue.DequeueAsync(Ct);
+        Assert.False(queue.HasFileWork);
+        queue.Done(barcodes);
+    }
+
+    [Fact]
     public async Task The_isbn_lookup_goes_ahead_of_the_barcode_and_ocr_searches()
     {
         var queue = new TaskQueue(NullLogger<TaskQueue>.Instance);
