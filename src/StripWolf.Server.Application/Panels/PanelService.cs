@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using StripWolf.Server.Application.Uploads;
 using StripWolf.Server.Domain.Panels;
 
 namespace StripWolf.Server.Application.Panels;
@@ -7,7 +8,8 @@ namespace StripWolf.Server.Application.Panels;
 /// The panels of book pages (docs/panels.md). The analysis stores the frames of a comic's ACBF document as the panels of its pages;
 /// this service reads them for the books analyzed before panels were kept: only the archive's entry list and its <c>.acbf</c> entry
 /// (no page is decompressed), once per book. Runs as a task of the lowest priority (<see cref="ReadPanelsTask"/>) at startup and gives
-/// way to any other work and to readers, like the repeated pages. Files are never changed.
+/// way to any other work and to readers, like the repeated pages. A book file is changed only when a person asks for it
+/// (<see cref="WriteFileAsync"/>, "Save panels into the file").
 /// </summary>
 public sealed class PanelService(
     ILibraryRepository libraries,
@@ -52,6 +54,105 @@ public sealed class PanelService(
         }
         return await panels.SaveEditedPanelsAsync(bookId, number, reviewed, pagePanels, cancellationToken);
     }
+
+    /// <summary>
+    /// Whether the panels of a book can be saved into its file (docs/panels.md): only a CBZ where the server may change files (the write
+    /// folder, or a writable library). Null when the book is not accessible.
+    /// </summary>
+    public async Task<PanelFileState?> GetFileStateAsync(string bookId, LibraryAccess access, CancellationToken cancellationToken)
+    {
+        if (await books.GetFileInfoAsync(bookId, access, cancellationToken) is not { } info)
+        {
+            return null;
+        }
+        var (state, _, _) = await CheckFileAsync(info, cancellationToken);
+        return state;
+    }
+
+    private async Task<(PanelFileState State, Library? Library, string? Path)> CheckFileAsync(BookFileInfo info, CancellationToken cancellationToken)
+    {
+        if (info.MediaStatus != "READY" || PageReader.FormatOf(info) != BookFormat.Cbz)
+        {
+            return (PanelFileState.Format, null, null);
+        }
+        if (await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken) is not { Unavailable: false } library
+            || LibraryRoots.ResolveBookPath(info.Url, library) is not { } path || !File.Exists(path))
+        {
+            return (PanelFileState.Missing, null, null);
+        }
+        return LibraryFiles.CanDelete(library, path) ? (PanelFileState.Writable, library, path) : (PanelFileState.ReadOnly, library, path);
+    }
+
+    /// <summary>
+    /// Saves the panels of a book's reviewed pages into its CBZ (docs/panels.md, "Save panels into the file"): into the ACBF document it
+    /// has (only the frames change) or a new <c>book.acbf</c>; pages that are not reviewed keep what the file has. The file is replaced
+    /// as a whole (<see cref="LibraryFiles.Replace"/>) and the book is analyzed again. Null when the book is not accessible.
+    /// </summary>
+    public async Task<PanelFileWrite?> WriteFileAsync(string bookId, LibraryAccess access, CancellationToken cancellationToken)
+    {
+        if (await books.GetFileInfoAsync(bookId, access, cancellationToken) is not { } info)
+        {
+            return null;
+        }
+        var (state, library, path) = await CheckFileAsync(info, cancellationToken);
+        if (state != PanelFileState.Writable)
+        {
+            return new PanelFileWrite(state, null, false, 0);
+        }
+        var stored = await panels.GetBookPanelsAsync(bookId, cancellationToken);
+        var reviewed = stored.Where(page => page.Reviewed).ToDictionary(page => page.Number);
+        if (reviewed.Count == 0)
+        {
+            return new PanelFileWrite(PanelFileState.NothingReviewed, null, false, 0);
+        }
+        var pageList = await books.GetPageInfosAsync(bookId, LibraryAccess.System, cancellationToken) ?? [];
+        var pages = pageList.ConvertAll(page => new PanelFilePage(page.FileName,
+            reviewed.TryGetValue(page.Number, out var panelsOfPage) && page.Width is > 0 && page.Height is > 0
+                ? AcbfPanels.ToFrames(panelsOfPage.Panels, page.Width.Value, page.Height.Value)
+                : null));
+        if (pages.Count == 0 || !pages.Exists(page => page.Frames is not null))
+        {
+            // only pages without a known size are reviewed: nothing can be written in pixels
+            return new PanelFileWrite(PanelFileState.NothingReviewed, null, false, 0);
+        }
+
+        await FileWrites.WaitAsync(cancellationToken);
+        PanelFileResult result;
+        try
+        {
+            result = await Task.Run(() =>
+            {
+                PanelFileResult? written = null;
+                LibraryFiles.Replace(library!, path!, output => written = comicFiles.WritePanels(path!, pages, output, cancellationToken));
+                return written!;
+            }, cancellationToken);
+        }
+        catch (ArchiveException exception)
+        {
+            logger.LogWarning("Panels of book {BookId} not saved into its file: {Reason}", bookId, exception.Message);
+            throw new ServiceException(ServiceError.UnprocessableEntity, "The book's file cannot be read: " + exception.Message);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // LibraryWriteException is an IOException too; the file stays as it was
+            logger.LogWarning("Panels of book {BookId} not saved into its file: {Reason}", bookId, exception.Message);
+            throw new ServiceException(ServiceError.Conflict, "The book's file cannot be written: " + exception.Message);
+        }
+        finally
+        {
+            FileWrites.Release();
+        }
+        logger.LogInformation("Panels of book {BookId}: {Pages} pages saved into {Document} of {Path}", bookId, result.Pages, result.DocumentName, path);
+        // the file changed: its size, time and hash are read again (the page images are the same, so the panels stay with their pages)
+        if (!queue.IsRunning(AnalyzeSeriesTask.BookKey(info.Id)))
+        {
+            queue.Enqueue(new AnalyzeSeriesTask(info.LibraryId, info.SeriesId, info.Id));
+        }
+        return new PanelFileWrite(PanelFileState.Writable, result.DocumentName, result.Created, result.Pages);
+    }
+
+    /// <summary>One file rewrite at a time: each reads and writes a whole book</summary>
+    private static readonly SemaphoreSlim FileWrites = new(1, 1);
 
     public async Task RunAsync(string libraryId, CancellationToken cancellationToken)
     {
@@ -162,3 +263,25 @@ public sealed class PanelService(
         return !queue.HasWaitingAhead(Self);
     }
 }
+
+/// <summary>Whether a book's panels can be saved into its file (<see cref="PanelService.GetFileStateAsync"/>)</summary>
+public enum PanelFileState
+{
+    /// <summary>A CBZ where the server may change files</summary>
+    Writable,
+
+    /// <summary>Not a CBZ (or not analyzed): only a CBZ gets panels written into it</summary>
+    Format,
+
+    /// <summary>The library is read-only (and the file is not in its write folder)</summary>
+    ReadOnly,
+
+    /// <summary>The file (or its library) is not there</summary>
+    Missing,
+
+    /// <summary>No page is marked as checked, so there is nothing to write</summary>
+    NothingReviewed,
+}
+
+/// <summary>What <see cref="PanelService.WriteFileAsync"/> did: <see cref="PanelFileState.Writable"/> when it wrote the file</summary>
+public sealed record PanelFileWrite(PanelFileState State, string? DocumentName, bool Created, int Pages);

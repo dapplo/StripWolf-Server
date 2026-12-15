@@ -43,3 +43,32 @@ public sealed record PagePanelsUpdateDto(bool Reviewed, IReadOnlyList<PanelDto>?
 /// list when the book has none)
 /// </summary>
 public sealed record BookPanelsDto(string BookId, IReadOnlyList<PagePanelsDto> Pages);
+
+/// <summary>The values of <see cref="PanelFileDto.State"/></summary>
+public static class PanelFileStates
+{
+    /// <summary>A CBZ the server may change (in a writable library or its write folder): the panels can be saved into it</summary>
+    public const string Writable = "WRITABLE";
+
+    /// <summary>Not a CBZ (or not analyzed yet): only a CBZ gets panels written into it</summary>
+    public const string Format = "FORMAT";
+
+    /// <summary>The library is read-only: the server never changes its files</summary>
+    public const string ReadOnly = "READ_ONLY";
+
+    /// <summary>The file is not there (or its library is unavailable)</summary>
+    public const string Missing = "MISSING";
+
+    /// <summary>No page is checked yet, so there is nothing to save</summary>
+    public const string NothingReviewed = "NOTHING_REVIEWED";
+}
+
+/// <summary>
+/// <c>GET /api/stripwolf/v1/books/{id}/panels/file</c>: whether the panels can be saved into the book's file; and the answer of
+/// <c>POST</c> on the same path, which saves the checked pages' panels into the CBZ's ACBF document
+/// </summary>
+/// <param name="State">One of <see cref="PanelFileStates"/></param>
+/// <param name="Document">After a save: the entry name of the ACBF document in the CBZ</param>
+/// <param name="Created">After a save: true when the CBZ got a new ACBF document (<c>book.acbf</c>)</param>
+/// <param name="Pages">After a save: the pages whose panels were written</param>
+public sealed record PanelFileDto(string State, string? Document = null, bool Created = false, int Pages = 0);

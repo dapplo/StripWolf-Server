@@ -194,8 +194,8 @@ field: the library is validated as before when it is saved.
 All writes go through one guard (`Uploads/LibraryFiles.cs`): it writes only into the write folder (else a writable root) and
 deletes only there and under a writable root, takes sanitized path components, refuses symbolic links and any path whose
 canonical form leaves that folder, writes to a hidden temporary file in the target folder and renames it into place (mode 644),
-and never overwrites a book file (the only exception: the CBZ conversion re-converting a changed source overwrites its own earlier
-CBZ). The scanner skips dot files, so a temporary file is never seen as a book.
+and never overwrites a book file (the exceptions: the CBZ conversion re-converting a changed source overwrites its own earlier
+CBZ, and `LibraryFiles.Replace` writes a CBZ with new panels over itself where it may delete it, `docs/panels.md`). The scanner skips dot files, so a temporary file is never seen as a book.
 
 ### Uploads and the scanner
 

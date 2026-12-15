@@ -40,6 +40,9 @@ public sealed class ComicFiles : IComicFiles
     public RepackResult Repack(IBookArchive archive, IReadOnlyList<RepackPage> pages, Stream output, RepackOptions options, Action<int>? progress,
         CancellationToken cancellationToken = default) => CbzRepacker.Repack(archive, pages, output, options, progress, cancellationToken);
 
+    public PanelFileResult WritePanels(string path, IReadOnlyList<PanelFilePage> pages, Stream output, CancellationToken cancellationToken = default) =>
+        CbzPanelWriter.Write(path, pages, output, cancellationToken: cancellationToken);
+
     public byte[] WriteComicInfo(ComicInfo info) => ComicInfoWriter.Write(info);
 
     public ComicInfo ToComicInfo(EpubMetadata metadata) => EpubReader.ToComicInfo(metadata);

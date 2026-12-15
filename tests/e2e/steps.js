@@ -2606,6 +2606,23 @@ step('panel-editor', async (state) => {
   await waitFor(async () => (await readerState(page)).label?.startsWith('2 / 3'), 'reader on page 2');
   await waitFor(async () => (await page.getByTestId('panel-no').textContent()).trim() === '· 1/2', 'the first drawn panel');
   await page.getByTestId('panel-view').click();
+
+  // saving into the file: the library is read-only, so the editor only says so; once writable, the checked pages go into the CBZ
+  await page.goto(`/book/${book.id}/panels`);
+  await page.getByTestId('pe-file-state').waitFor();
+  assert.match(await page.getByTestId('pe-file-state').innerText(), /read-only/);
+  assert.equal((await api(page, 'PATCH', `/api/stripwolf/v1/admin/libraries/${library}`, { writable: true })).status, 204);
+  const hash = (await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}`)).json.fileHash;
+  await page.reload();
+  await page.getByTestId('pe-write-file').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Save panels into the file' }).click();
+  await waitFor(async () => /^Saved the panels of 3 pages into Panel Patrol 01\.acbf\./.test((await shown()).status ?? ''), 'saved into the file', 20000);
+  await shot(page, 'panel-file');
+  // the book is analyzed again: a new file, the same panels
+  await waitFor(async () => (await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}`)).json.fileHash !== hash, 'the book analyzed again', 30000);
+  const after = (await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}/panels`)).json.pages;
+  assert.equal(after.find((x) => x.number === 2).panels.length, 2);
+  assert.equal((await api(page, 'PATCH', `/api/stripwolf/v1/admin/libraries/${library}`, { writable: false })).status, 204);
 });
 
 step('backups', async (state) => {

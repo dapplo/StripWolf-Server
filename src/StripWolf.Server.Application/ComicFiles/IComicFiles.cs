@@ -74,6 +74,14 @@ public interface IComicFiles
     RepackResult Repack(IBookArchive archive, IReadOnlyList<RepackPage> pages, Stream output, RepackOptions options, Action<int>? progress,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Copies the CBZ at <paramref name="path"/> into <paramref name="output"/> with the panels of <paramref name="pages"/> in its ACBF
+    /// document (docs/panels.md): the document the analysis reads (the shallowest <c>.acbf</c>) gets the new frames and keeps everything
+    /// else; a CBZ without one gets a new <c>book.acbf</c> that lists every page. Every other entry is copied unchanged.
+    /// </summary>
+    /// <exception cref="ArchiveException">The file is no readable ZIP, is encrypted, exceeds a limit, or its ACBF document cannot be read.</exception>
+    PanelFileResult WritePanels(string path, IReadOnlyList<PanelFilePage> pages, Stream output, CancellationToken cancellationToken = default);
+
     /// <summary>A ComicInfo.xml document</summary>
     byte[] WriteComicInfo(ComicInfo info);
 

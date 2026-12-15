@@ -1781,4 +1781,13 @@
   <data name="PanelNotSaved_1" xml:space="preserve"><value>Nicht gespeichert: {0}</value></data>
   <data name="RolePanelEdit" xml:space="preserve"><value>Panels bearbeiten</value></data>
   <data name="RolePanelEditHint" xml:space="preserve"><value>Darf im Panel-Editor die Panels von Seiten zeichnen und korrigieren, in den Büchern, die dieser Benutzer sieht.</value></data>
+  <data name="PanelFileSave" xml:space="preserve"><value>Panels in die Datei speichern</value></data>
+  <data name="PanelFileHint" xml:space="preserve"><value>Schreibt die Panels der geprüften Seiten in das ACBF-Dokument des Comics (ein neues book.acbf, wenn es keins hat), damit andere Apps sie nutzen können. Nicht geprüfte Seiten behalten, was in der Datei steht.</value></data>
+  <data name="PanelFileConfirmTitle" xml:space="preserve"><value>Die Datei des Buchs ändern?</value></data>
+  <data name="PanelFileConfirm_1" xml:space="preserve"><value>Damit ändert sich die Datei des Buchs in der Bibliothek: Die Panels von {0} geprüften Seiten werden in ihr ACBF-Dokument geschrieben. Die Seiten und alles andere in der Datei bleiben, wie sie sind.</value></data>
+  <data name="PanelFileSaved_2" xml:space="preserve"><value>Die Panels von {0} Seiten wurden in {1} gespeichert.</value></data>
+  <data name="PanelFileReadOnly" xml:space="preserve"><value>Die Bibliothek ist schreibgeschützt: Die Panels bleiben auf dem Server.</value></data>
+  <data name="PanelFileFormat" xml:space="preserve"><value>Nur CBZ-Dateien können Panels aufnehmen: Die Panels dieses Buchs bleiben auf dem Server.</value></data>
+  <data name="PanelFileMissing" xml:space="preserve"><value>Die Datei des Buchs ist nicht da.</value></data>
+  <data name="PanelFileNothing" xml:space="preserve"><value>Prüfe zuerst Seiten: Nur geprüfte Seiten werden in die Datei geschrieben.</value></data>
 </root>

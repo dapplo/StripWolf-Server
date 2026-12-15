@@ -14,8 +14,9 @@ public sealed class LibraryWriteException(string message, bool conflict = false)
 /// writable library, under its root. Every method refuses a library without such a folder and any path whose canonical form (all
 /// links resolved) is not strictly inside it, and never follows a symbolic link at the final component. Series folders must be
 /// plain folders directly in the write folder: a linked folder is refused even when it points inside it, so the path the scanner
-/// sees is the path that was written. Nothing else in the server creates, changes, moves or deletes files of a library (the
-/// scanner and the readers only read).
+/// sees is the path that was written. Book files there are only ever changed as a whole (<see cref="Replace"/>, the panel editor's
+/// "Save panels into the file"). Nothing else in the server creates, changes, moves or deletes files of a library (the scanner and the
+/// readers only read).
 /// </summary>
 public static class LibraryFiles
 {
@@ -216,6 +217,50 @@ public static class LibraryFiles
             }
         }
         throw refused ?? new LibraryWriteException("The path leaves the library folder");
+    }
+
+    /// <summary>
+    /// Replaces a book file where <see cref="Delete"/> may delete it (the write folder, or under the root of a writable library) with
+    /// what <paramref name="write"/> writes: first into a hidden temp name in the same folder (flushed to disk), then one atomic
+    /// rename over the file, so a failure leaves the file as it was and readers of the old file keep their open handle. The file keeps
+    /// its permissions. Refuses a link.
+    /// </summary>
+    public static void Replace(Library library, string path, Action<Stream> write)
+    {
+        ArgumentNullException.ThrowIfNull(write);
+        CheckDeletable(library, path);
+        if (new FileInfo(path).LinkTarget is not null || !File.Exists(path))
+        {
+            throw new LibraryWriteException("The file is a link or does not exist");
+        }
+        var folder = Path.GetDirectoryName(path) ?? throw new LibraryWriteException("Invalid target");
+        var temp = Path.Join(folder, "." + Guid.NewGuid().ToString("N") + TempSuffix);
+        try
+        {
+            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 64 * 1024))
+            {
+                write(stream);
+                stream.Flush(flushToDisk: true);
+            }
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(temp, File.GetUnixFileMode(path));
+            }
+            // Checked again right before the rename (the folder could have been swapped for a link meanwhile)
+            CheckDeletable(library, path);
+            if (new FileInfo(path).LinkTarget is not null)
+            {
+                throw new LibraryWriteException("The file is a link");
+            }
+            File.Move(temp, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temp))
+            {
+                File.Delete(temp);
+            }
+        }
     }
 
     /// <summary>Removes a folder of the write folder (or of a writable root) when it is empty (never the folder itself); false when it stays</summary>

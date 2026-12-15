@@ -530,6 +530,21 @@ panels; an empty list with `reviewed` false removes the page's panels. Values a 
 under 1% of the page wide or high, more than 200 panels or a malformed body is **400**. A book the user cannot see or a page it
 does not have is **404**. The book file is not changed.
 
+### GET and POST books/{id}/panels/file
+
+Saving panels into the book's CBZ (`docs/panels.md`, "Saving panels into the file"; needs `PANEL_EDIT` or `ADMIN`). `GET` answers
+whether it can be done, `POST` (no body) does it:
+
+```json
+{"state": "WRITABLE", "document": "book.acbf", "created": false, "pages": 12}
+```
+
+`state` is `WRITABLE` (a CBZ in a writable library or its write folder), `READ_ONLY`, `FORMAT` (not a CBZ), `MISSING` (the file is
+not there) or `NOTHING_REVIEWED`; `document`, `created` (the CBZ got a new `book.acbf`) and `pages` (pages whose panels were
+written) come with a `POST` that wrote the file. Only checked pages are written; the book is analyzed again afterwards. `POST`
+answers **409** for every state but `WRITABLE` and when the file cannot be written, **422** when the CBZ (or its ACBF document)
+cannot be read, **404** for a book the user cannot see.
+
 ## GET series/{seriesId}/book-rows
 
 Every book of a series as compact rows, for a fast series screen: the books and the order of `GET series/{id}/books`

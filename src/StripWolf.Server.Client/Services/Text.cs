@@ -488,6 +488,15 @@ public static class Text
     public static string RoleServerSyncHint => L("RoleServerSyncHint");
     public static string RolePanelEdit => L("RolePanelEdit");
     public static string RolePanelEditHint => L("RolePanelEditHint");
+    public static string PanelFileSave => L("PanelFileSave");
+    public static string PanelFileHint => L("PanelFileHint");
+    public static string PanelFileConfirmTitle => L("PanelFileConfirmTitle");
+    public static string PanelFileConfirm(int pages) => F("PanelFileConfirm_1", pages);
+    public static string PanelFileSaved(int pages, string document) => F("PanelFileSaved_2", pages, document);
+    public static string PanelFileReadOnly => L("PanelFileReadOnly");
+    public static string PanelFileFormat => L("PanelFileFormat");
+    public static string PanelFileMissing => L("PanelFileMissing");
+    public static string PanelFileNothing => L("PanelFileNothing");
 
     /// <summary>The display name of a Komga role; unknown roles are shown as sent.</summary>
     public static string RoleName(string role) => role switch

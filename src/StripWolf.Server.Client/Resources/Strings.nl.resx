@@ -1781,4 +1781,13 @@
   <data name="PanelNotSaved_1" xml:space="preserve"><value>Niet opgeslagen: {0}</value></data>
   <data name="RolePanelEdit" xml:space="preserve"><value>Panelen bewerken</value></data>
   <data name="RolePanelEditHint" xml:space="preserve"><value>Mag in de paneeleditor de panelen van pagina's tekenen en corrigeren, in de boeken die deze gebruiker ziet.</value></data>
+  <data name="PanelFileSave" xml:space="preserve"><value>Panelen in het bestand opslaan</value></data>
+  <data name="PanelFileHint" xml:space="preserve"><value>Schrijft de panelen van de gecontroleerde pagina's in het ACBF-document van de strip (een nieuw book.acbf als die er geen heeft), zodat andere apps ze kunnen gebruiken. Niet gecontroleerde pagina's houden wat in het bestand staat.</value></data>
+  <data name="PanelFileConfirmTitle" xml:space="preserve"><value>Het bestand van het boek wijzigen?</value></data>
+  <data name="PanelFileConfirm_1" xml:space="preserve"><value>Hiermee verandert het bestand van het boek in de bibliotheek: de panelen van {0} gecontroleerde pagina's worden in het ACBF-document geschreven. De pagina's en al het andere in het bestand blijven zoals ze zijn.</value></data>
+  <data name="PanelFileSaved_2" xml:space="preserve"><value>De panelen van {0} pagina's zijn opgeslagen in {1}.</value></data>
+  <data name="PanelFileReadOnly" xml:space="preserve"><value>De bibliotheek is alleen-lezen: de panelen blijven op de server.</value></data>
+  <data name="PanelFileFormat" xml:space="preserve"><value>Alleen CBZ-bestanden kunnen panelen bevatten: de panelen van dit boek blijven op de server.</value></data>
+  <data name="PanelFileMissing" xml:space="preserve"><value>Het bestand van het boek is er niet.</value></data>
+  <data name="PanelFileNothing" xml:space="preserve"><value>Controleer eerst pagina's: alleen gecontroleerde pagina's worden in het bestand geschreven.</value></data>
 </root>

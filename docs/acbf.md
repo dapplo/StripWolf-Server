@@ -61,7 +61,9 @@ and stored as the panels of the pages, `docs/panels.md`).
 
 - **Archive with an `.acbf` and no ComicInfo.xml**: the images the document lists come first, in its order (an image listed twice
   comes once), then the images it does not list, in natural order. With a ComicInfo.xml the order stays natural, because ComicInfo's
-  `Pages` index the naturally sorted images.
+  `Pages` index the naturally sorted images. A document of only panels (one author `Unknown` without an activity and the genre
+  `other`, as `AcbfWriter` writes it for the panel editor's "Save panels into the file" and the StripWolf app) gives neither
+  metadata nor page order (`AcbfDocument.IsPanelDocument`); only its frames are read.
 - **Standalone**: the embedded images the cover page and the body point at (`#id`), in that order; an image named twice is shown
   twice, as ACBF viewers do. When they name none, every embedded image is a page, in document order. Embedded files that are no
   images (fonts) are not pages.

@@ -518,6 +518,8 @@ table.table { width: 100%; border-collapse: collapse; }
 .pe-page-btn.unreviewed { border-color: var(--accent); }
 .pe-page-btn.reviewed { background: rgb(92 207 138 / 25%); border-color: var(--ok); }
 .pe-page-btn.current { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pe-file { margin: 12px 0 0; }
+.pe-file .btn { width: 100%; justify-content: center; }
 .pe-keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; margin: 12px 0 0; }
 .pe-keys dt { font-weight: 600; white-space: nowrap; }
 .pe-keys dd { margin: 0; }
