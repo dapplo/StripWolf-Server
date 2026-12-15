@@ -84,7 +84,7 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   hands the changes to the pages at most once a second, and at most every five seconds while changes keep coming (a scan);
   after a gap in the stream every page loads again. The pages (home, library grid, series, book) reload in place, keeping the
   scroll position, and send those requests with `X-StripWolf-Refresh: live` (not counted as someone waiting, so a scan keeps its
-  workers); the navigation reloads the library list on library events and shows admins the number of background tasks
+  workers; every request of the admin pages carries `X-StripWolf-Refresh: admin`, their images `?refresh=admin`); the navigation reloads the library list on library events and shows admins the number of background tasks
   (`TaskQueueStatus`), or the percentage of a running scan (`StripWolfScanProgress`, a StripWolf event; the "Manage libraries"
   page shows the whole progress per library with `Components/ScanProgressPanel.razor` and loads `GET
   /api/stripwolf/v1/tasks/progress` when it opens). Cover URLs get `?v=N` after an event about that book or series, so a cover generated after its card

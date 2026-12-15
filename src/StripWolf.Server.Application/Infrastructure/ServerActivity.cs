@@ -80,6 +80,17 @@ public sealed class ServerActivity
         Interlocked.Decrement(ref _busy);
     }
 
+    private InteractiveSource? _lastSource;
+
+    /// <summary>
+    /// Records who made the latest interactive request (<see cref="ActivityMiddleware"/>), so an admin can see what slows a scan down
+    /// (<see cref="LastInteractive"/>). One reference write per interactive request.
+    /// </summary>
+    public void NoteInteractive(InteractiveSource source) => Volatile.Write(ref _lastSource, source);
+
+    /// <summary>Who made the latest interactive request while <see cref="IsInteractive"/>, otherwise null</summary>
+    public InteractiveSource? LastInteractive => IsInteractive ? Volatile.Read(ref _lastSource) : null;
+
     /// <summary>true while an interactive request runs or ended less than <see cref="InteractiveQuiet"/> ago</summary>
     public bool IsInteractive => InteractiveRemaining > TimeSpan.Zero;
 
@@ -118,3 +129,12 @@ public sealed class ServerActivity
     /// <summary>Clears <see cref="HasPending"/></summary>
     public void TakePending() => Volatile.Write(ref _pending, 0);
 }
+
+/// <summary>
+/// Who made an interactive request: <paramref name="Client"/> is how it signed in (<c>browser</c>: the browser client's session
+/// cookie, <c>apiKey</c>: an API key, as the StripWolf app uses, <c>basic</c>: a user name and password, as Komga apps use,
+/// <c>anonymous</c>: not signed in), <paramref name="User"/> the user's e-mail (null when anonymous), <paramref name="Agent"/> the
+/// first product of the <c>User-Agent</c> (null for browsers, whose agents all start with Mozilla), <paramref name="Request"/> the
+/// method and path without the query.
+/// </summary>
+public sealed record InteractiveSource(string Client, string? User, string? Agent, string Request);

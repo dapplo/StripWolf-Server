@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using StripWolf.Server.Client;
@@ -9,7 +10,13 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 
 var baseAddress = new Uri(builder.HostEnvironment.BaseAddress);
 // Same origin: the browser sends the session cookie itself; every request carries X-Requested-With (CSRF guard, no Basic prompt)
-builder.Services.AddScoped(_ => new HttpClient(new XhrHeaderHandler { InnerHandler = new HttpClientHandler() }) { BaseAddress = baseAddress });
+// The page is read when a request is sent (NavigationManager.Uri changes before the new page loads), not on LocationChanged, which
+// the router handles first
+builder.Services.AddScoped(services =>
+{
+    var navigation = services.GetRequiredService<NavigationManager>();
+    return new HttpClient(new XhrHeaderHandler(() => navigation.ToBaseRelativePath(navigation.Uri)) { InnerHandler = new HttpClientHandler() }) { BaseAddress = baseAddress };
+});
 builder.Services.AddScoped<ApiClient>();
 builder.Services.AddScoped<Session>();
 builder.Services.AddScoped<Toaster>();

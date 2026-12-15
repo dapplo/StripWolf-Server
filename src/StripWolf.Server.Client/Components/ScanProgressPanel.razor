@@ -18,6 +18,11 @@
             <span class="chip warn" title="@Text.ScanThrottledHint" data-testid="scan-throttled"><Icon Name="pause" /> @Text.ScanThrottled</span>
         }
     </div>
+    @if (Scan.Throttled && Scan.ThrottledByRequest is { } request)
+    {
+        @* what keeps the scan slow: the latest request someone waited for, so an admin can tell an app or another tab *@
+        <div class="muted scan-throttled-by" data-testid="scan-throttled-by">@Text.ScanThrottledBy(Scan.ThrottledByUser, Scan.ThrottledByClient, Scan.ThrottledByAgent, request)</div>
+    }
     @if (Scan.Running)
     {
         var bar = ScanProgressView.Bar(Scan);

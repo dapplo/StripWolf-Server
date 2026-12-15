@@ -150,6 +150,22 @@ public sealed record ScanProgressDto(
 
     /// <summary>Of <see cref="OcrTotal"/>, the books whose ISBN came from their imprint page</summary>
     public int OcrFound { get; init; }
+
+    /// <summary>
+    /// While <c>Throttled</c>: how the latest reader signed in: <c>browser</c> (a browser session), <c>apiKey</c> (an API key, as
+    /// the StripWolf app uses), <c>basic</c> (user name and password, as Komga apps use) or <c>anonymous</c>; null when not throttled
+    /// or not known
+    /// </summary>
+    public string? ThrottledByClient { get; init; }
+
+    /// <summary>While <c>Throttled</c>: the latest reader's e-mail, null when not signed in or not throttled</summary>
+    public string? ThrottledByUser { get; init; }
+
+    /// <summary>While <c>Throttled</c>: the first product of the latest reader's <c>User-Agent</c> (null for browsers)</summary>
+    public string? ThrottledByAgent { get; init; }
+
+    /// <summary>While <c>Throttled</c>: the latest reader's request, method and path without the query (shortened to 160 characters)</summary>
+    public string? ThrottledByRequest { get; init; }
 }
 
 /// <summary><c>GET /api/stripwolf/v1/tasks/progress</c> (admins): library tasks with their progress, and the queues behind them</summary>
