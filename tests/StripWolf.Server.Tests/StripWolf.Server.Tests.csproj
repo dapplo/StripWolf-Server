@@ -3,6 +3,9 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
+    <!-- Invariant globalization like the server, but cultures such as "de" may still be created (with invariant data),
+         so LocalizationTests can show the browser UI's texts in German and Dutch -->
+    <PredefinedCulturesOnly>false</PredefinedCulturesOnly>
   </PropertyGroup>
 
   <ItemGroup>

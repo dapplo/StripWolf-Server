@@ -446,6 +446,10 @@ books and series, recently updated series), library and series browsing with fil
 metadata. A theme switch in the top bar toggles light and dark; until you choose, it follows the system setting. The layout
 adapts to phones: the navigation folds into a menu and pages stack into one column.
 
+The UI is in **English, German (Deutsch) or Dutch (Nederlands)**: the first of the browser's languages that StripWolf has, else
+English. **Account › Language** overrides it for that browser. Numbers follow the language (1.234 in German and Dutch); dates stay
+`yyyy-MM-dd`. Your comics' own texts (titles, summaries) are never translated.
+
 The **reader**:
 
 - **Modes**: single page, **double page** (two pages side by side; the cover alone, like a printed book, optional), and
@@ -749,4 +753,4 @@ settings stay in the container's configuration.
 - **Age restrictions** per user are enforced by the server but can only be set through the API, not in the browser's user
   editor (shelves are the browser's way to limit what a user sees).
 - Komga's v2 referential lists other than authors (`/api/v2/genres`, …) are not implemented.
-- The browser UI is in English only.
+- The browser UI speaks English, German and Dutch; texts the server sends (error details, catalogue problems) stay English.

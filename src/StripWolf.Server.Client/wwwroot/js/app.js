@@ -22,6 +22,16 @@ export function setTheme(theme) {
     if (meta) meta.setAttribute('content', theme === 'light' ? '#f6f6f8' : '#121216');
 }
 
+// Stores the UI language for this device ('' = the browser's) and reloads: Blazor starts in it (js/language.js)
+export function setLanguage(code) {
+    try {
+        if (code) localStorage.setItem('sw.language', code); else localStorage.removeItem('sw.language');
+    } catch (e) {
+        // storage blocked: nothing to remember
+    }
+    location.reload();
+}
+
 export async function copyText(text) {
     try {
         await navigator.clipboard.writeText(text);

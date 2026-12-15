@@ -865,6 +865,19 @@ Blazor WebAssembly, served as static files by the server, talking only to the St
 ignored files; conversions), account (password, API keys, pairing). Pages follow the server's events (`Services/LiveUpdates.cs`, `wwwroot/js/events.js`, see
 "Live updates"). User guide with screenshots: `docs/features.md`.
 
+**UI texts and languages.** Every text the UI shows is a property or method of `Services/Text.cs` (and the library card's
+`Logic/LibraryCardView.cs`), which looks it up in `Resources/Strings.resx` (English) or its translations `Strings.de.resx` and
+`Strings.nl.resx` (`Services/Localized.cs`, a plain `ResourceManager`: trim safe, the translations are satellite assemblies that
+Blazor loads for the chosen culture). Texts with values use `string.Format` placeholders (`{0}`), so a translation can put them
+in its own word order; numbers are formatted in the UI culture. `wwwroot/js/language.js` picks the language before Blazor
+starts (the choice stored on this device by Account › Language, `sw.language` in localStorage, else the browser's languages, else
+English) and starts Blazor with it as `applicationCulture`, which loads that language's satellite assembly; choosing a language
+reloads the app. The client keeps invariant globalization (no ICU data to download; `PredefinedCulturesOnly` is off so the
+cultures exist by name), so `Program.cs` sets the culture itself from the `LANG` variable Blazor derives from
+`applicationCulture` (`LanguageChoice.UseLanguage`, which also gives German and Dutch their number format) before the host runs
+and loads the satellite assembly. `LocalizationTests` keep the three files in step: the same keys, the same placeholders, and every key the code asks for
+present. A new text gets a key in all three files.
+
 The client runs in the browser's WebAssembly interpreter, where parsing JSON costs about 1.7 ms per Komga `BookDto` (with its
 ComicInfo, authors and links) and rendering a card well under a millisecond: lists the client loads whole must be compact. The series
 page therefore shows its header as soon as the series is loaded, takes its books from `GET /api/stripwolf/v1/series/{id}/book-rows`

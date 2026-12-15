@@ -134,7 +134,7 @@
         _busy = false;
         if (done)
         {
-            Toaster.Info(Text.BulkEdited(changed, unchanged, Books ? (changed == 1 ? "book" : "books") : "series"));
+            Toaster.Info(Text.BulkEdited(changed, unchanged, Books));
             await OnSaved.InvokeAsync();
             await OnClose.InvokeAsync();
         }

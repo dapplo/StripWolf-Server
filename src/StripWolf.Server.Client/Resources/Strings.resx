@@ -1,0 +1,1457 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Home" xml:space="preserve"><value>Home</value></data>
+  <data name="Libraries" xml:space="preserve"><value>Libraries</value></data>
+  <data name="AllLibraries" xml:space="preserve"><value>All libraries</value></data>
+  <data name="Collections" xml:space="preserve"><value>Collections</value></data>
+  <data name="ReadLists" xml:space="preserve"><value>Read lists</value></data>
+  <data name="Account" xml:space="preserve"><value>Account</value></data>
+  <data name="Administration" xml:space="preserve"><value>Administration</value></data>
+  <data name="AdminLibraries" xml:space="preserve"><value>Manage libraries</value></data>
+  <data name="AdminUsers" xml:space="preserve"><value>Users</value></data>
+  <data name="AdminServer" xml:space="preserve"><value>Server</value></data>
+  <data name="SignOut" xml:space="preserve"><value>Sign out</value></data>
+  <data name="Menu" xml:space="preserve"><value>Menu</value></data>
+  <data name="CloseMenu" xml:space="preserve"><value>Close menu</value></data>
+  <data name="SearchPlaceholder" xml:space="preserve"><value>Search series, books, lists</value></data>
+  <data name="Search" xml:space="preserve"><value>Search</value></data>
+  <data name="ThemeToggle" xml:space="preserve"><value>Switch light/dark theme</value></data>
+  <data name="SkipToContent" xml:space="preserve"><value>Skip to content</value></data>
+  <data name="Dismiss" xml:space="preserve"><value>Dismiss</value></data>
+  <data name="Loading" xml:space="preserve"><value>Loading…</value></data>
+  <data name="NotFoundTitle" xml:space="preserve"><value>Not found</value></data>
+  <data name="NotFoundText" xml:space="preserve"><value>This page or item does not exist, or you do not have access to it.</value></data>
+  <data name="BackHome" xml:space="preserve"><value>Back to home</value></data>
+  <data name="SomethingWrong" xml:space="preserve"><value>Something went wrong while showing this page.</value></data>
+  <data name="Retry" xml:space="preserve"><value>Retry</value></data>
+  <data name="NoLibraries" xml:space="preserve"><value>No libraries yet.</value></data>
+  <data name="NoLibrariesAdmin" xml:space="preserve"><value>Add a library to start reading.</value></data>
+  <data name="ErrorForbidden" xml:space="preserve"><value>You are not allowed to do that.</value></data>
+  <data name="ErrorNetwork" xml:space="preserve"><value>The server cannot be reached. Check your connection.</value></data>
+  <data name="ErrorUnexpected" xml:space="preserve"><value>Something unexpected went wrong.</value></data>
+  <data name="ErrorRequest_1" xml:space="preserve"><value>Request failed: </value></data>
+  <data name="SignIn" xml:space="preserve"><value>Sign in</value></data>
+  <data name="Email" xml:space="preserve"><value>Email</value></data>
+  <data name="Password" xml:space="preserve"><value>Password</value></data>
+  <data name="PasswordRepeat" xml:space="preserve"><value>Repeat password</value></data>
+  <data name="NewPassword" xml:space="preserve"><value>New password</value></data>
+  <data name="WrongCredentials" xml:space="preserve"><value>Wrong email or password.</value></data>
+  <data name="InsecureConnection" xml:space="preserve"><value>This connection is not encrypted (plain HTTP): your password and everything you read travel readable for anyone on the network. Fine at home; for access from outside use HTTPS.</value></data>
+  <data name="Throttled_1" xml:space="preserve"><value>Too many attempts. Try again in {0} seconds.</value></data>
+  <data name="Throttled_2" xml:space="preserve"><value>Too many attempts. Try again in a moment.</value></data>
+  <data name="SetupTitle" xml:space="preserve"><value>Welcome to StripWolf</value></data>
+  <data name="SetupIntro" xml:space="preserve"><value>Create the administrator account. You can add more users and your libraries afterwards.</value></data>
+  <data name="CreateAdmin" xml:space="preserve"><value>Create administrator</value></data>
+  <data name="AlreadyClaimed" xml:space="preserve"><value>This server already has an administrator. Sign in instead.</value></data>
+  <data name="PasswordTooShort" xml:space="preserve"><value>Use at least 8 characters.</value></data>
+  <data name="PasswordsDiffer" xml:space="preserve"><value>The passwords do not match.</value></data>
+  <data name="EmailInvalid" xml:space="preserve"><value>Enter a valid email address.</value></data>
+  <data name="Strength_1" xml:space="preserve"><value>Weak password</value></data>
+  <data name="Strength_2" xml:space="preserve"><value>Fair password</value></data>
+  <data name="Strength_3" xml:space="preserve"><value>Good password</value></data>
+  <data name="Strength_Other" xml:space="preserve"><value>Strong password</value></data>
+  <data name="KeepReading" xml:space="preserve"><value>Keep reading</value></data>
+  <data name="OnDeck" xml:space="preserve"><value>On deck</value></data>
+  <data name="RecentlyAddedBooks" xml:space="preserve"><value>Recently added books</value></data>
+  <data name="RecentlyAddedSeries" xml:space="preserve"><value>Recently added series</value></data>
+  <data name="RecentlyUpdatedSeries" xml:space="preserve"><value>Recently updated series</value></data>
+  <data name="NothingHereYet" xml:space="preserve"><value>Nothing here yet. Once a library is scanned, your comics show up here.</value></data>
+  <data name="ScrollLeft" xml:space="preserve"><value>Scroll left</value></data>
+  <data name="ScrollRight" xml:space="preserve"><value>Scroll right</value></data>
+  <data name="Series" xml:space="preserve"><value>Series</value></data>
+  <data name="Books" xml:space="preserve"><value>Books</value></data>
+  <data name="Sort" xml:space="preserve"><value>Sort</value></data>
+  <data name="Filter" xml:space="preserve"><value>Filter</value></data>
+  <data name="Filters" xml:space="preserve"><value>Filters</value></data>
+  <data name="ClearFilters" xml:space="preserve"><value>Clear filters</value></data>
+  <data name="Ascending" xml:space="preserve"><value>Ascending</value></data>
+  <data name="Descending" xml:space="preserve"><value>Descending</value></data>
+  <data name="SortTitle" xml:space="preserve"><value>Title</value></data>
+  <data name="SortDateAdded" xml:space="preserve"><value>Date added</value></data>
+  <data name="SortDateUpdated" xml:space="preserve"><value>Date updated</value></data>
+  <data name="SortReleaseDate" xml:space="preserve"><value>Release date</value></data>
+  <data name="SortBooksCount" xml:space="preserve"><value>Number of books</value></data>
+  <data name="ReadStatus" xml:space="preserve"><value>Read status</value></data>
+  <data name="Unread" xml:space="preserve"><value>Unread</value></data>
+  <data name="InProgress" xml:space="preserve"><value>In progress</value></data>
+  <data name="Read" xml:space="preserve"><value>Read</value></data>
+  <data name="Genre" xml:space="preserve"><value>Genre</value></data>
+  <data name="Genres" xml:space="preserve"><value>Genres</value></data>
+  <data name="Tag" xml:space="preserve"><value>Tag</value></data>
+  <data name="Tags" xml:space="preserve"><value>Tags</value></data>
+  <data name="Publisher" xml:space="preserve"><value>Publisher</value></data>
+  <data name="Language" xml:space="preserve"><value>Language</value></data>
+  <data name="AgeRating" xml:space="preserve"><value>Age rating</value></data>
+  <data name="NoResults" xml:space="preserve"><value>No results.</value></data>
+  <data name="LoadMore" xml:space="preserve"><value>Load more</value></data>
+  <data name="LoadEarlier" xml:space="preserve"><value>Show earlier series</value></data>
+  <data name="JumpTo" xml:space="preserve"><value>Jump to letter</value></data>
+  <data name="SeriesCount_1" xml:space="preserve"><value>1 series</value></data>
+  <data name="SeriesCount_2" xml:space="preserve"><value>{0} series</value></data>
+  <data name="BooksCount_1" xml:space="preserve"><value>1 book</value></data>
+  <data name="BooksCount_2" xml:space="preserve"><value>{0} books</value></data>
+  <data name="UnreadBadge_1" xml:space="preserve"><value>{0} unread</value></data>
+  <data name="PagesCount_1" xml:space="preserve"><value>1 page</value></data>
+  <data name="PagesCount_2" xml:space="preserve"><value>{0} pages</value></data>
+  <data name="CoverOf_1" xml:space="preserve"><value>Cover of </value></data>
+  <data name="SeriesOf_1" xml:space="preserve"><value>Series: </value></data>
+  <data name="Status" xml:space="preserve"><value>Status</value></data>
+  <data name="Summary" xml:space="preserve"><value>Summary</value></data>
+  <data name="Links" xml:space="preserve"><value>Links</value></data>
+  <data name="AlternateTitles" xml:space="preserve"><value>Alternate titles</value></data>
+  <data name="Authors" xml:space="preserve"><value>Authors</value></data>
+  <data name="ReleaseDate" xml:space="preserve"><value>Release date</value></data>
+  <data name="ReadingDirection" xml:space="preserve"><value>Reading direction</value></data>
+  <data name="StartReading" xml:space="preserve"><value>Read</value></data>
+  <data name="Continue" xml:space="preserve"><value>Continue</value></data>
+  <data name="ReadAgain" xml:space="preserve"><value>Read again</value></data>
+  <data name="ReadFromStart" xml:space="preserve"><value>Read from start</value></data>
+  <data name="MarkRead" xml:space="preserve"><value>Mark as read</value></data>
+  <data name="MarkUnread" xml:space="preserve"><value>Mark as unread</value></data>
+  <data name="EditMetadata" xml:space="preserve"><value>Edit metadata</value></data>
+  <data name="EditDetails" xml:space="preserve"><value>Edit details</value></data>
+  <data name="AddToCollection" xml:space="preserve"><value>Add to collection</value></data>
+  <data name="AddToReadList" xml:space="preserve"><value>Add to read list</value></data>
+  <data name="Download" xml:space="preserve"><value>Download</value></data>
+  <data name="PreviousBook" xml:space="preserve"><value>Previous book</value></data>
+  <data name="NextBook" xml:space="preserve"><value>Next book</value></data>
+  <data name="InCollections" xml:space="preserve"><value>In collections</value></data>
+  <data name="InReadLists" xml:space="preserve"><value>In read lists</value></data>
+  <data name="Pages" xml:space="preserve"><value>Pages</value></data>
+  <data name="Size" xml:space="preserve"><value>Size</value></data>
+  <data name="Format" xml:space="preserve"><value>Format</value></data>
+  <data name="File" xml:space="preserve"><value>File</value></data>
+  <data name="Number" xml:space="preserve"><value>Number</value></data>
+  <data name="Progress" xml:space="preserve"><value>Progress</value></data>
+  <data name="Isbn" xml:space="preserve"><value>ISBN</value></data>
+  <data name="TotalBooks" xml:space="preserve"><value>Total books</value></data>
+  <data name="Title" xml:space="preserve"><value>Title</value></data>
+  <data name="SortTitleField" xml:space="preserve"><value>Sort title</value></data>
+  <data name="GridView" xml:space="preserve"><value>Grid view</value></data>
+  <data name="ListView" xml:space="preserve"><value>List view</value></data>
+  <data name="ProgressText_1" xml:space="preserve"><value>Page {0} of {1}</value></data>
+  <data name="ReadOf_1" xml:space="preserve"><value>{0} of {1} read</value></data>
+  <data name="MediaStatus_READY" xml:space="preserve"><value>Ready</value></data>
+  <data name="MediaStatus_ERROR" xml:space="preserve"><value>Error</value></data>
+  <data name="MediaStatus_UNSUPPORTED" xml:space="preserve"><value>Unsupported</value></data>
+  <data name="MediaStatus_OUTDATED" xml:space="preserve"><value>Outdated</value></data>
+  <data name="MediaStatus_Other" xml:space="preserve"><value>Not analyzed yet</value></data>
+  <data name="SeriesStatus_ENDED" xml:space="preserve"><value>Ended</value></data>
+  <data name="SeriesStatus_ABANDONED" xml:space="preserve"><value>Abandoned</value></data>
+  <data name="SeriesStatus_HIATUS" xml:space="preserve"><value>Hiatus</value></data>
+  <data name="SeriesStatus_Other" xml:space="preserve"><value>Ongoing</value></data>
+  <data name="Direction_LEFT_TO_RIGHT" xml:space="preserve"><value>Left to right</value></data>
+  <data name="Direction_RIGHT_TO_LEFT" xml:space="preserve"><value>Right to left (manga)</value></data>
+  <data name="Direction_VERTICAL" xml:space="preserve"><value>Vertical</value></data>
+  <data name="Direction_WEBTOON" xml:space="preserve"><value>Webtoon</value></data>
+  <data name="Direction_Other" xml:space="preserve"><value>Not set</value></data>
+  <data name="NotReadable" xml:space="preserve"><value>This book cannot be read in the browser yet.</value></data>
+  <data name="NoPageStreaming" xml:space="preserve"><value>Your account may not read pages (it lacks the page streaming role); ask an admin.</value></data>
+  <data name="NotReadableReason_1" xml:space="preserve"><value>Media status: {0}.</value></data>
+  <data name="NotReadableReason_2" xml:space="preserve"><value>The book has no pages.</value></data>
+  <data name="TextBookNote" xml:space="preserve"><value>This is a text book; download it to read.</value></data>
+  <data name="TextPdfNote" xml:space="preserve"><value>This PDF is mostly text. Its pages are shown as images, which suits comics better than text.</value></data>
+  <data name="DownloadCbz" xml:space="preserve"><value>Download as CBZ</value></data>
+  <data name="PrepareCbz" xml:space="preserve"><value>Prepare CBZ download</value></data>
+  <data name="CbzFailed" xml:space="preserve"><value>The conversion to CBZ failed.</value></data>
+  <data name="ConvertedNote" xml:space="preserve"><value>The server converted this book to CBZ and stored it in the library's write folder: pages and CBZ downloads come from it. The original file is unchanged.</value></data>
+  <data name="SolidState_ready" xml:space="preserve"><value>converted</value></data>
+  <data name="SolidState_queued" xml:space="preserve"><value>waiting for conversion</value></data>
+  <data name="SolidState_running" xml:space="preserve"><value>converting</value></data>
+  <data name="SolidState_failed" xml:space="preserve"><value>conversion failed, read from the original</value></data>
+  <data name="SolidState_Other" xml:space="preserve"><value>not converted</value></data>
+  <data name="Converting_1" xml:space="preserve"><value>Converting to CBZ: {0} of {1} pages…</value></data>
+  <data name="Converting_2" xml:space="preserve"><value>Converting to CBZ…</value></data>
+  <data name="FormatName_DIVINA" xml:space="preserve"><value>ACBF</value></data>
+  <data name="FormatName_DIVINA2" xml:space="preserve"><value>Solid archive</value></data>
+  <data name="FormatName_DIVINA3" xml:space="preserve"><value>Comic archive</value></data>
+  <data name="FormatName_PDF_COMIC" xml:space="preserve"><value>PDF (comic)</value></data>
+  <data name="FormatName_PDF_TEXT" xml:space="preserve"><value>PDF (text)</value></data>
+  <data name="FormatName_PDF" xml:space="preserve"><value>PDF</value></data>
+  <data name="FormatName_EPUB_TEXT" xml:space="preserve"><value>Book (text)</value></data>
+  <data name="FormatName_EPUB_COMIC" xml:space="preserve"><value>EPUB (comic)</value></data>
+  <data name="FormatName_EPUB" xml:space="preserve"><value>EPUB</value></data>
+  <data name="Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Create" xml:space="preserve"><value>Create</value></data>
+  <data name="Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="Rename" xml:space="preserve"><value>Rename</value></data>
+  <data name="Name" xml:space="preserve"><value>Name</value></data>
+  <data name="Locked" xml:space="preserve"><value>Locked (keep on rescan)</value></data>
+  <data name="LockField" xml:space="preserve"><value>Lock</value></data>
+  <data name="Saved" xml:space="preserve"><value>Saved.</value></data>
+  <data name="OnePerLine" xml:space="preserve"><value>One per line</value></data>
+  <data name="LinksHint" xml:space="preserve"><value>One per line: label | https://…</value></data>
+  <data name="AlternateTitlesHint" xml:space="preserve"><value>One per line: label | title</value></data>
+  <data name="AuthorsHint" xml:space="preserve"><value>One per line: name | role (writer, penciller, inker, colorist, letterer, cover, editor, translator)</value></data>
+  <data name="ConfirmDelete" xml:space="preserve"><value>Delete for good?</value></data>
+  <data name="Ordered" xml:space="preserve"><value>Manual order</value></data>
+  <data name="MoveUp" xml:space="preserve"><value>Move up</value></data>
+  <data name="MoveDown" xml:space="preserve"><value>Move down</value></data>
+  <data name="Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="NewCollection" xml:space="preserve"><value>New collection</value></data>
+  <data name="NewReadList" xml:space="preserve"><value>New read list</value></data>
+  <data name="Shelves" xml:space="preserve"><value>Shelves</value></data>
+  <data name="ShelvesButton" xml:space="preserve"><value>Shelves</value></data>
+  <data name="NewShelf" xml:space="preserve"><value>New shelf</value></data>
+  <data name="NewShelfHint" xml:space="preserve"><value>A new shelf shows every series with the shelf's name as a label.</value></data>
+  <data name="ShelfPickHint" xml:space="preserve"><value>Put this series on a shelf. It gets the shelf's first label.</value></data>
+  <data name="ShelfLeftOut" xml:space="preserve"><value>The series has a label this shelf leaves out, so it is still not on the shelf.</value></data>
+  <data name="Removed" xml:space="preserve"><value>Removed.</value></data>
+  <data name="Deleted" xml:space="preserve"><value>Deleted.</value></data>
+  <data name="Labels" xml:space="preserve"><value>Labels</value></data>
+  <data name="LabelsHint" xml:space="preserve"><value>One label per line or separated by commas. Shelves show series by their labels; labels also work in search filters.</value></data>
+  <data name="UserSees" xml:space="preserve"><value>Sees</value></data>
+  <data name="SeesEverything" xml:space="preserve"><value>Everything in the libraries above</value></data>
+  <data name="SeesOnlyShelves" xml:space="preserve"><value>Only these shelves</value></data>
+  <data name="SeesOnlyShelvesHint" xml:space="preserve"><value>The user sees only series on the ticked shelves, in the libraries above, also in the StripWolf app.</value></data>
+  <data name="NoShelvesYetHint" xml:space="preserve"><value>No shelves yet. Make one on the Shelves page.</value></data>
+  <data name="PickAShelf" xml:space="preserve"><value>Tick at least one shelf, or let the user see everything.</value></data>
+  <data name="ShelfLabelsAny" xml:space="preserve"><value>Shows series with any of these labels</value></data>
+  <data name="ShelfLabelsAnyHint" xml:space="preserve"><value>One label per line or separated by commas. Putting a series on the shelf gives it the first one.</value></data>
+  <data name="ShelfLabelsNone" xml:space="preserve"><value>But not with these labels</value></data>
+  <data name="ShelfLabelsNoneHint" xml:space="preserve"><value>Optional. A series with one of these labels stays off the shelf.</value></data>
+  <data name="ShelfLibrariesHint" xml:space="preserve"><value>Only from these libraries. Tick none for all libraries.</value></data>
+  <data name="ShelfNeedsLabel" xml:space="preserve"><value>A shelf needs at least one label to show.</value></data>
+  <data name="ShelfLabelBoth" xml:space="preserve"><value>A label cannot be both shown and left out.</value></data>
+  <data name="NoShelves" xml:space="preserve"><value>No shelves for you yet.</value></data>
+  <data name="NoShelvesAdmin" xml:space="preserve"><value>No shelves yet. A shelf shows series by their labels; give it to users to limit what they see.</value></data>
+  <data name="TakeOffShelf" xml:space="preserve"><value>Take off the shelf</value></data>
+  <data name="EmptyShelfAdmin" xml:space="preserve"><value>Nothing on this shelf yet. Put series on it from their page, or give series one of its labels.</value></data>
+  <data name="GoneFromDisk" xml:space="preserve"><value>Gone from disk</value></data>
+  <data name="GoneFromDiskHint" xml:space="preserve"><value>Series of this shelf that were deleted for good. When one of their files is back on disk and hashed, the series gets its labels again by itself.</value></data>
+  <data name="Forget" xml:space="preserve"><value>Forget</value></data>
+  <data name="GoneLine_1" xml:space="preserve"><value>no file known by hash, cannot come back by itself</value></data>
+  <data name="GoneLine_2" xml:space="preserve"><value>1 file known</value></data>
+  <data name="GoneLine_3" xml:space="preserve"><value>{0} files known</value></data>
+  <data name="GoneLine_4" xml:space="preserve"><value> · gone </value></data>
+  <data name="ShowAllSeries_1" xml:space="preserve"><value>Show all {0}</value></data>
+  <data name="ShelfGivenTo_0" xml:space="preserve"><value>Not given to any user.</value></data>
+  <data name="ShelfGivenTo_1" xml:space="preserve"><value>Given to 1 user.</value></data>
+  <data name="ShelfGivenTo_Other" xml:space="preserve"><value>Given to {0} users.</value></data>
+  <data name="ShelfRule_1" xml:space="preserve"><value>Labels: {0}.</value></data>
+  <data name="ShelfRule_2" xml:space="preserve"><value>Labels: {0}, but not {1}.</value></data>
+  <data name="NoCollections" xml:space="preserve"><value>No collections yet. Add series from their page.</value></data>
+  <data name="NoReadLists" xml:space="preserve"><value>No read lists yet. Add books from their page.</value></data>
+  <data name="Added" xml:space="preserve"><value>Added.</value></data>
+  <data name="CreateAndAdd" xml:space="preserve"><value>Create and add</value></data>
+  <data name="OrPickExisting" xml:space="preserve"><value>Or add to an existing one:</value></data>
+  <data name="AlreadyContains" xml:space="preserve"><value>already contains it</value></data>
+  <data name="Reader" xml:space="preserve"><value>Reader</value></data>
+  <data name="BackToSeries" xml:space="preserve"><value>Back</value></data>
+  <data name="Back" xml:space="preserve"><value>Back</value></data>
+  <data name="Settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="ReadingMode" xml:space="preserve"><value>Reading mode</value></data>
+  <data name="ModeSingle" xml:space="preserve"><value>Single page</value></data>
+  <data name="ModeDouble" xml:space="preserve"><value>Double page</value></data>
+  <data name="ModeContinuous" xml:space="preserve"><value>Continuous (webtoon)</value></data>
+  <data name="Direction_" xml:space="preserve"><value>Direction</value></data>
+  <data name="DirLtr" xml:space="preserve"><value>Left to right</value></data>
+  <data name="DirRtl" xml:space="preserve"><value>Right to left</value></data>
+  <data name="DirVertical" xml:space="preserve"><value>Vertical</value></data>
+  <data name="Fit" xml:space="preserve"><value>Fit</value></data>
+  <data name="FitScreen" xml:space="preserve"><value>Screen</value></data>
+  <data name="FitWidth" xml:space="preserve"><value>Width</value></data>
+  <data name="FitHeight" xml:space="preserve"><value>Height</value></data>
+  <data name="FitOriginal" xml:space="preserve"><value>Original</value></data>
+  <data name="Background" xml:space="preserve"><value>Background</value></data>
+  <data name="BgBlack" xml:space="preserve"><value>Black</value></data>
+  <data name="BgGray" xml:space="preserve"><value>Gray</value></data>
+  <data name="BgWhite" xml:space="preserve"><value>White</value></data>
+  <data name="CoverAlone" xml:space="preserve"><value>Show cover alone</value></data>
+  <data name="SkipAds" xml:space="preserve"><value>Skip advertisements</value></data>
+  <data name="Bookmarks" xml:space="preserve"><value>Bookmarks</value></data>
+  <data name="ShowThumbnails" xml:space="preserve"><value>Show page thumbnails</value></data>
+  <data name="Fullscreen" xml:space="preserve"><value>Fullscreen</value></data>
+  <data name="GoToPage" xml:space="preserve"><value>Go to page</value></data>
+  <data name="Go" xml:space="preserve"><value>Go</value></data>
+  <data name="PageSlider" xml:space="preserve"><value>Page</value></data>
+  <data name="Shortcuts" xml:space="preserve"><value>Keyboard shortcuts</value></data>
+  <data name="ResetZoom_1" xml:space="preserve"><value>Zoomed to {0} %: show the whole page</value></data>
+  <data name="EndOfBook" xml:space="preserve"><value>You finished this book.</value></data>
+  <data name="StartOfBook" xml:space="preserve"><value>This is the first page.</value></data>
+  <data name="NoNextBook" xml:space="preserve"><value>This was the last book.</value></data>
+  <data name="NoPreviousBook" xml:space="preserve"><value>There is no previous book.</value></data>
+  <data name="ReadNext" xml:space="preserve"><value>Read next</value></data>
+  <data name="ReadPrevious" xml:space="preserve"><value>Read previous</value></data>
+  <data name="ImageFailed" xml:space="preserve"><value>This page could not be loaded.</value></data>
+  <data name="PageAlt_1" xml:space="preserve"><value>Page {0}</value></data>
+  <data name="PageThumb_1" xml:space="preserve"><value>Go to page {0}</value></data>
+  <data name="Shortcut_1" xml:space="preserve"><value>→ ← / Space, Shift+Space / PgDn, PgUp</value></data>
+  <data name="Shortcut_2" xml:space="preserve"><value>Next / previous page (arrows follow the reading direction)</value></data>
+  <data name="Shortcut_3" xml:space="preserve"><value>Home / End</value></data>
+  <data name="Shortcut_4" xml:space="preserve"><value>First / last page</value></data>
+  <data name="Shortcut_5" xml:space="preserve"><value>Tap or click left / right third</value></data>
+  <data name="Shortcut_6" xml:space="preserve"><value>Previous / next page</value></data>
+  <data name="Shortcut_7" xml:space="preserve"><value>Tap or click centre, M</value></data>
+  <data name="Shortcut_8" xml:space="preserve"><value>Show or hide the toolbar</value></data>
+  <data name="Shortcut_9" xml:space="preserve"><value>Double tap or double click</value></data>
+  <data name="Shortcut_10" xml:space="preserve"><value>Zoom in there / back to the whole page</value></data>
+  <data name="Shortcut_11" xml:space="preserve"><value>Pinch, Ctrl+wheel, + / −</value></data>
+  <data name="Shortcut_12" xml:space="preserve"><value>Zoom in or out (single and double page)</value></data>
+  <data name="Shortcut_13" xml:space="preserve"><value>Drag, wheel, ↓ ↑ / Space while zoomed</value></data>
+  <data name="Shortcut_14" xml:space="preserve"><value>Move around the page (a swipe at its edge turns it)</value></data>
+  <data name="Shortcut_15" xml:space="preserve"><value>Whole page again</value></data>
+  <data name="Shortcut_16" xml:space="preserve"><value>Fullscreen</value></data>
+  <data name="Shortcut_17" xml:space="preserve"><value>Single / double page</value></data>
+  <data name="Shortcut_18" xml:space="preserve"><value>Continuous scroll on/off</value></data>
+  <data name="Shortcut_19" xml:space="preserve"><value>Change reading direction</value></data>
+  <data name="Shortcut_20" xml:space="preserve"><value>Change fit</value></data>
+  <data name="Shortcut_21" xml:space="preserve"><value>Go to page</value></data>
+  <data name="Shortcut_22" xml:space="preserve"><value>Bookmarks</value></data>
+  <data name="Shortcut_23" xml:space="preserve"><value>Esc</value></data>
+  <data name="Shortcut_24" xml:space="preserve"><value>Close the reader</value></data>
+  <data name="PageType_FrontCover" xml:space="preserve"><value>Cover</value></data>
+  <data name="PageType_InnerCover" xml:space="preserve"><value>Inner cover</value></data>
+  <data name="PageType_Roundup" xml:space="preserve"><value>Recap</value></data>
+  <data name="PageType_Story" xml:space="preserve"><value>Story</value></data>
+  <data name="PageType_Advertisement" xml:space="preserve"><value>Ad</value></data>
+  <data name="PageType_Editorial" xml:space="preserve"><value>Editorial</value></data>
+  <data name="PageType_Letters" xml:space="preserve"><value>Letters</value></data>
+  <data name="PageType_Preview" xml:space="preserve"><value>Preview</value></data>
+  <data name="PageType_BackCover" xml:space="preserve"><value>Back cover</value></data>
+  <data name="PageType_Deleted" xml:space="preserve"><value>Deleted</value></data>
+  <data name="PageType_Other" xml:space="preserve"><value>Other</value></data>
+  <data name="Details" xml:space="preserve"><value>Details</value></data>
+  <data name="Characters" xml:space="preserve"><value>Characters</value></data>
+  <data name="Teams" xml:space="preserve"><value>Teams</value></data>
+  <data name="Locations" xml:space="preserve"><value>Locations</value></data>
+  <data name="MainCharacterOrTeam" xml:space="preserve"><value>Main character or team</value></data>
+  <data name="Imprint" xml:space="preserve"><value>Imprint</value></data>
+  <data name="BookFormat" xml:space="preserve"><value>Format (ComicInfo)</value></data>
+  <data name="StoryArc" xml:space="preserve"><value>Story arc</value></data>
+  <data name="SeriesGroup" xml:space="preserve"><value>Series group</value></data>
+  <data name="AlternateSeries" xml:space="preserve"><value>Alternate series</value></data>
+  <data name="Volume" xml:space="preserve"><value>Volume</value></data>
+  <data name="IssueCount" xml:space="preserve"><value>Issues in series</value></data>
+  <data name="CommunityRating" xml:space="preserve"><value>Community rating</value></data>
+  <data name="BlackAndWhite" xml:space="preserve"><value>Black and white</value></data>
+  <data name="Manga" xml:space="preserve"><value>Manga</value></data>
+  <data name="Yes" xml:space="preserve"><value>Yes</value></data>
+  <data name="YesNo_Yes" xml:space="preserve"><value>Yes</value></data>
+  <data name="No" xml:space="preserve"><value>No</value></data>
+  <data name="YesNo_No" xml:space="preserve"><value>No</value></data>
+  <data name="YesNo_YesAndRightToLeft" xml:space="preserve"><value>Yes, right to left</value></data>
+  <data name="YesNo_Other" xml:space="preserve"><value>Unknown</value></data>
+  <data name="Notes" xml:space="preserve"><value>Notes</value></data>
+  <data name="Review" xml:space="preserve"><value>Review</value></data>
+  <data name="ScanInformation" xml:space="preserve"><value>Scan information</value></data>
+  <data name="DeclaredPages" xml:space="preserve"><value>Pages (ComicInfo)</value></data>
+  <data name="Gtin" xml:space="preserve"><value>GTIN</value></data>
+  <data name="BooksWith_character" xml:space="preserve"><value>Books with the character “{0}”</value></data>
+  <data name="BooksWith_team" xml:space="preserve"><value>Books with the team “{0}”</value></data>
+  <data name="BooksWith_Other" xml:space="preserve"><value>Books set in “{0}”</value></data>
+  <data name="SearchResults_1" xml:space="preserve"><value>Results for “{0}”</value></data>
+  <data name="SearchHint" xml:space="preserve"><value>Type at least two characters.</value></data>
+  <data name="SeeAllResults" xml:space="preserve"><value>See all results</value></data>
+  <data name="ChangePassword" xml:space="preserve"><value>Change password</value></data>
+  <data name="PasswordChanged" xml:space="preserve"><value>Password changed.</value></data>
+  <data name="ApiKeys" xml:space="preserve"><value>API keys</value></data>
+  <data name="ApiKeysIntro" xml:space="preserve"><value>API keys let apps such as the StripWolf client sign in without your password. Paste the key into StripWolf's server settings.</value></data>
+  <data name="ApiKeyComment" xml:space="preserve"><value>Name (e.g. the device)</value></data>
+  <data name="CreateApiKey" xml:space="preserve"><value>Create API key</value></data>
+  <data name="NewApiKey" xml:space="preserve"><value>Your new API key</value></data>
+  <data name="NewApiKeyHint" xml:space="preserve"><value>Copy it now: it is shown only once. StripWolf sends it as X-API-Key.</value></data>
+  <data name="Copy" xml:space="preserve"><value>Copy</value></data>
+  <data name="Copied" xml:space="preserve"><value>Copied.</value></data>
+  <data name="CopyFailed" xml:space="preserve"><value>Copy failed; select the key and copy it manually.</value></data>
+  <data name="NoApiKeys" xml:space="preserve"><value>No API keys yet.</value></data>
+  <data name="Created" xml:space="preserve"><value>Created</value></data>
+  <data name="Roles" xml:space="preserve"><value>Roles</value></data>
+  <data name="RoleAdmin" xml:space="preserve"><value>Administrator</value></data>
+  <data name="RoleDownload" xml:space="preserve"><value>Download files</value></data>
+  <data name="RoleStreaming" xml:space="preserve"><value>Page streaming</value></data>
+  <data name="RoleKoboSync" xml:space="preserve"><value>Kobo sync</value></data>
+  <data name="RoleKoreaderSync" xml:space="preserve"><value>KOReader sync</value></data>
+  <data name="RoleUpload" xml:space="preserve"><value>Upload comics</value></data>
+  <data name="RoleBookReplace" xml:space="preserve"><value>Replace books</value></data>
+  <data name="RoleBookReplaceHint" xml:space="preserve"><value>Upload a file that takes the place of an existing book. The original is never changed or deleted, only hidden. Needs Upload comics.</value></data>
+  <data name="RoleServerSync" xml:space="preserve"><value>Sync to other servers</value></data>
+  <data name="RoleServerSyncHint" xml:space="preserve"><value>Another StripWolf Server may copy book files from the libraries this user can see, with this user's API key, but only from libraries shared on the Sync page.</value></data>
+  <data name="LibraryAccess" xml:space="preserve"><value>Library access</value></data>
+  <data name="AllLibrariesAccess" xml:space="preserve"><value>All libraries (including future ones)</value></data>
+  <data name="NewUser" xml:space="preserve"><value>New user</value></data>
+  <data name="ResetPassword" xml:space="preserve"><value>Reset password</value></data>
+  <data name="You" xml:space="preserve"><value>you</value></data>
+  <data name="NewLibrary" xml:space="preserve"><value>New library</value></data>
+  <data name="Root" xml:space="preserve"><value>Root folder</value></data>
+  <data name="RootHint" xml:space="preserve"><value>A folder inside the server container, e.g. /comics</value></data>
+  <data name="BrowseFolders" xml:space="preserve"><value>Browse</value></data>
+  <data name="BrowseFoldersLabel" xml:space="preserve"><value>Pick the folder on the server</value></data>
+  <data name="FolderPickerTop" xml:space="preserve"><value>Top level</value></data>
+  <data name="FolderPickerUp" xml:space="preserve"><value>Up one folder</value></data>
+  <data name="FolderPickerUse" xml:space="preserve"><value>Use this folder</value></data>
+  <data name="FolderPickerEmpty" xml:space="preserve"><value>No folders here.</value></data>
+  <data name="FolderPickerLoading" xml:space="preserve"><value>Loading folders…</value></data>
+  <data name="FolderPickerNoPermission" xml:space="preserve"><value>no permission</value></data>
+  <data name="FolderPickerNoPermissionHint" xml:space="preserve"><value>The server is not allowed to read this folder: give the user the server runs as read access (on a Synology: in the shared folder's permissions).</value></data>
+  <data name="FolderPickerTruncated" xml:space="preserve"><value>Only the first 2,000 entries are shown.</value></data>
+  <data name="FolderPickerTitle_1" xml:space="preserve"><value>Pick the </value></data>
+  <data name="Scan" xml:space="preserve"><value>Scan</value></data>
+  <data name="ScanDeep" xml:space="preserve"><value>Deep scan</value></data>
+  <data name="Analyze" xml:space="preserve"><value>Analyze</value></data>
+  <data name="RefreshMetadata" xml:space="preserve"><value>Refresh metadata</value></data>
+  <data name="EmptyTrash" xml:space="preserve"><value>Empty trash</value></data>
+  <data name="TaskQueued" xml:space="preserve"><value>Task queued.</value></data>
+  <data name="ScanInterval" xml:space="preserve"><value>Scan interval</value></data>
+  <data name="ScanOnStartup" xml:space="preserve"><value>Scan on startup</value></data>
+  <data name="ScanFormats" xml:space="preserve"><value>Formats</value></data>
+  <data name="ImportOptions" xml:space="preserve"><value>Metadata import</value></data>
+  <data name="ImportComicInfoBook" xml:space="preserve"><value>ComicInfo: book metadata</value></data>
+  <data name="ImportComicInfoSeries" xml:space="preserve"><value>ComicInfo: series metadata</value></data>
+  <data name="ImportComicInfoCollection" xml:space="preserve"><value>ComicInfo: collections (SeriesGroup)</value></data>
+  <data name="ImportComicInfoReadList" xml:space="preserve"><value>ComicInfo: read lists (StoryArc, AlternateSeries)</value></data>
+  <data name="ImportComicInfoSeriesAppendVolume" xml:space="preserve"><value>ComicInfo: append volume to series title</value></data>
+  <data name="ImportLocalArtwork" xml:space="preserve"><value>Local artwork (cover files)</value></data>
+  <data name="ImportBarcodeIsbn" xml:space="preserve"><value>ISBN from the barcode on the back cover</value></data>
+  <data name="ImportBarcodeIsbnHint" xml:space="preserve"><value>Books without an ISBN in their ComicInfo.xml get the one printed as a barcode on their last page. Runs in the background after scans and conversions, one book at a time.</value></data>
+  <data name="ImportOcrIsbn" xml:space="preserve"><value>ISBN from the imprint page (text recognition)</value></data>
+  <data name="ImportOcrIsbnHint" xml:space="preserve"><value>Books still without an ISBN after the barcode search: the first pages after the cover and the last before the back cover that hold only text (the imprint, with publisher, credits and ISBN) are read by text recognition (OCR) on the server. Nothing is sent anywhere. Takes about a second per text page (longer on a small NAS) and about 200 MB of memory while it runs, in the background at the lowest priority.</value></data>
+  <data name="LookupIsbnMetadata" xml:space="preserve"><value>Fill in book details by ISBN (online)</value></data>
+  <data name="LookupIsbnMetadataHint" xml:space="preserve"><value>Books with an ISBN get their empty details (title, summary, number, date, authors, the series' publisher and language) from the national library of the ISBN's country (Germany, France, the Netherlands, the US), Open Library and Google Books. Sends only the ISBNs; details from ComicInfo.xml and your edits always win. Runs in the background.</value></data>
+  <data name="LookupIsbn" xml:space="preserve"><value>Fill in by ISBN</value></data>
+  <data name="LookupIsbnHint" xml:space="preserve"><value>Fill the empty details of this book by its ISBN from the national library of its country (Germany, France, the Netherlands, the US), Open Library and Google Books. Details that are already there stay.</value></data>
+  <data name="IsbnLookupResult_Filled" xml:space="preserve"><value>Filled in: {0}</value></data>
+  <data name="IsbnLookupResult_AlreadyFilled" xml:space="preserve"><value>Found, but every detail it knows is already filled in</value></data>
+  <data name="IsbnLookupResult_Unknown" xml:space="preserve"><value>No catalogue knows this ISBN</value></data>
+  <data name="IsbnLookupResult_NoIsbn" xml:space="preserve"><value>This book has no ISBN</value></data>
+  <data name="IsbnLookupResult_Unreachable" xml:space="preserve"><value>A catalogue could not be reached; it is tried again later</value></data>
+  <data name="FromCatalogues" xml:space="preserve"><value>From catalogues</value></data>
+  <data name="FromCataloguesHint" xml:space="preserve"><value>Which online catalogue each detail came from, by the book's ISBN</value></data>
+  <data name="IsbnLookupOrigin_NONE" xml:space="preserve"><value>No catalogue knows this ISBN</value></data>
+  <data name="IsbnLookupOrigin_FAILED" xml:space="preserve"><value>A catalogue could not be reached; tried again later</value></data>
+  <data name="IsbnLookupOrigin_Other" xml:space="preserve"><value>Nothing filled in (the details were already there)</value></data>
+  <data name="IsbnLookupOrigin_1" xml:space="preserve"><value> · a catalogue could not be reached; tried again later</value></data>
+  <data name="IsbnUnavailable_1" xml:space="preserve"><value> used up its daily quota (an API key raises it, see docs/isbn-lookup.md); asked again</value></data>
+  <data name="IsbnUnavailable_2" xml:space="preserve"><value> asked to wait; asked again</value></data>
+  <data name="IsbnUnavailable_3" xml:space="preserve"><value> could not be reached</value></data>
+  <data name="IsbnUnavailable_4" xml:space="preserve"><value>; tried again later</value></data>
+  <data name="After_1" xml:space="preserve"><value> after </value></data>
+  <data name="After_2" xml:space="preserve"><value> later</value></data>
+  <data name="CatalogueName_DNB" xml:space="preserve"><value>Deutsche Nationalbibliothek</value></data>
+  <data name="CatalogueName_BNF" xml:space="preserve"><value>Bibliothèque nationale de France</value></data>
+  <data name="CatalogueName_KB" xml:space="preserve"><value>KB (Netherlands)</value></data>
+  <data name="CatalogueName_LOC" xml:space="preserve"><value>Library of Congress</value></data>
+  <data name="CatalogueName_OPENLIBRARY" xml:space="preserve"><value>Open Library</value></data>
+  <data name="CatalogueName_GOOGLEBOOKS" xml:space="preserve"><value>Google Books</value></data>
+  <data name="OnlineCatalogues" xml:space="preserve"><value>Online catalogues (ISBN lookup)</value></data>
+  <data name="OnlineCataloguesHint" xml:space="preserve"><value>How each catalogue has answered since the server started. A catalogue that keeps failing or gives unreadable answers may have changed its interface: see docs/isbn-lookup.md.</value></data>
+  <data name="Catalogue" xml:space="preserve"><value>Catalogue</value></data>
+  <data name="IsbnPrefixes" xml:space="preserve"><value>ISBNs</value></data>
+  <data name="Answers" xml:space="preserve"><value>Answers</value></data>
+  <data name="LastFound" xml:space="preserve"><value>Last found</value></data>
+  <data name="LastProblem" xml:space="preserve"><value>Last problem</value></data>
+  <data name="CatalogueStatus_OK" xml:space="preserve"><value>OK</value></data>
+  <data name="CatalogueStatus_NOT_ASKED" xml:space="preserve"><value>Not asked yet</value></data>
+  <data name="CatalogueStatus_RATE_LIMITED" xml:space="preserve"><value>Asked us to wait</value></data>
+  <data name="CatalogueStatus_1" xml:space="preserve"><value> until </value></data>
+  <data name="CatalogueStatus_FAILING" xml:space="preserve"><value>Failing</value></data>
+  <data name="CatalogueStatus_UNREADABLE" xml:space="preserve"><value>Unreadable answers: interface changed?</value></data>
+  <data name="CatalogueStatus_NOTHING_FOUND" xml:space="preserve"><value>Never found anything: worth a look</value></data>
+  <data name="CatalogueAnswers_1" xml:space="preserve"><value>{0} asked: {1} found, {2} unknown, {3} failed{4}, {5} rate-limited</value></data>
+  <data name="CatalogueAnswers_2" xml:space="preserve"><value> ({0} unreadable)</value></data>
+  <data name="IsbnPrefixList_1" xml:space="preserve"><value>others</value></data>
+  <data name="IsbnLookupField_title" xml:space="preserve"><value>title</value></data>
+  <data name="IsbnLookupField_summary" xml:space="preserve"><value>summary</value></data>
+  <data name="IsbnLookupField_number" xml:space="preserve"><value>number</value></data>
+  <data name="IsbnLookupField_releaseDate" xml:space="preserve"><value>release date</value></data>
+  <data name="IsbnLookupField_authors" xml:space="preserve"><value>authors</value></data>
+  <data name="IsbnLookupField_links" xml:space="preserve"><value>links</value></data>
+  <data name="IsbnLookupField_seriesPublisher" xml:space="preserve"><value>series publisher</value></data>
+  <data name="IsbnLookupField_seriesLanguage" xml:space="preserve"><value>series language</value></data>
+  <data name="ImportEpubBook" xml:space="preserve"><value>EPUB: book metadata</value></data>
+  <data name="ImportEpubSeries" xml:space="preserve"><value>EPUB: series metadata</value></data>
+  <data name="EmptyTrashAfterScan" xml:space="preserve"><value>Empty trash after scan</value></data>
+  <data name="WatchForChanges" xml:space="preserve"><value>Watch for changes</value></data>
+  <data name="WatchForChangesHint" xml:space="preserve"><value>New, changed, moved and deleted files are picked up by themselves, without a full scan. Changes wait until the folder has been quiet for the settle time, so copies and renames in progress are not imported half-way. Keep a scan interval as a safety net: changes made over a network share by another computer may not be noticed.</value></data>
+  <data name="WatchSettleSeconds" xml:space="preserve"><value>Settle time (seconds)</value></data>
+  <data name="WatchSettleSecondsHint" xml:space="preserve"><value>How long nothing may change in a folder before its changes are imported (2 to 3600).</value></data>
+  <data name="WatchSettleSecondsRange" xml:space="preserve"><value>The settle time must be 2 to 3600 seconds.</value></data>
+  <data name="ScanForceModifiedTime" xml:space="preserve"><value>Series time from its newest file</value></data>
+  <data name="SeriesCover" xml:space="preserve"><value>Series cover</value></data>
+  <data name="HashFiles" xml:space="preserve"><value>Hash files</value></data>
+  <data name="AnalyzeDimensions" xml:space="preserve"><value>Analyze page dimensions</value></data>
+  <data name="Exclusions" xml:space="preserve"><value>Excluded folder names</value></data>
+  <data name="OneshotsDirectory" xml:space="preserve"><value>One-shots folder</value></data>
+  <data name="NamingLanguages" xml:space="preserve"><value>Languages of the file names</value></data>
+  <data name="NamingLanguagesFitsMost" xml:space="preserve"><value>None ticked: fits most. Names, numbers (Band, Tome, Vol.) and spellings (ue for ü) of every language are recognized. Tick the languages this library uses to avoid mix-ups.</value></data>
+  <data name="NamingLanguagesHint" xml:space="preserve"><value>Only these languages' number words (Band, Tome, Vol.) and spellings are recognized when names are read from files without ComicInfo.xml.</value></data>
+  <data name="NamingLanguage_de" xml:space="preserve"><value>German</value></data>
+  <data name="NamingLanguage_en" xml:space="preserve"><value>English</value></data>
+  <data name="NamingLanguage_fr" xml:space="preserve"><value>French</value></data>
+  <data name="NamingLanguage_nl" xml:space="preserve"><value>Dutch</value></data>
+  <data name="Unavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="Version" xml:space="preserve"><value>Version</value></data>
+  <data name="ServerFeatures" xml:space="preserve"><value>StripWolf features</value></data>
+  <data name="KomgaApi" xml:space="preserve"><value>Komga-compatible API</value></data>
+  <data name="ServerProcess" xml:space="preserve"><value>Server</value></data>
+  <data name="ServerMemory" xml:space="preserve"><value>Memory (RAM)</value></data>
+  <data name="ServerStorage" xml:space="preserve"><value>Data folder</value></data>
+  <data name="ServerRefresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="ServerTrim" xml:space="preserve"><value>Free memory now</value></data>
+  <data name="ServerTrimmed" xml:space="preserve"><value>Memory given back.</value></data>
+  <data name="ServerIntro" xml:space="preserve"><value>What the server uses right now. Looking at this page does not slow a scan down.</value></data>
+  <data name="Uptime" xml:space="preserve"><value>Running for</value></data>
+  <data name="Runtime" xml:space="preserve"><value>Runtime</value></data>
+  <data name="Processor" xml:space="preserve"><value>Processor</value></data>
+  <data name="WorkingSet" xml:space="preserve"><value>In use</value></data>
+  <data name="WorkingSetHint" xml:space="preserve"><value>RAM the server process occupies now (resident set: .NET heap, native memory, code)</value></data>
+  <data name="PeakWorkingSet" xml:space="preserve"><value>Highest so far</value></data>
+  <data name="ManagedHeap" xml:space="preserve"><value>.NET heap</value></data>
+  <data name="ManagedHeapHint" xml:space="preserve"><value>Live objects, and in brackets what the garbage collector holds from the system</value></data>
+  <data name="SqliteMemory" xml:space="preserve"><value>Database cache</value></data>
+  <data name="SqliteMemoryHint" xml:space="preserve"><value>Memory SQLite holds for its page caches</value></data>
+  <data name="MemoryAvailable" xml:space="preserve"><value>Available to the server</value></data>
+  <data name="MemoryAvailableHint" xml:space="preserve"><value>The container's memory limit, else the machine's RAM</value></data>
+  <data name="AfterTrim" xml:space="preserve"><value>After giving memory back</value></data>
+  <data name="AfterTrimHint" xml:space="preserve"><value>The working set right after the server last gave memory back: what it needs when idle</value></data>
+  <data name="Threads" xml:space="preserve"><value>Threads</value></data>
+  <data name="DataFolder" xml:space="preserve"><value>Location</value></data>
+  <data name="DatabaseFile" xml:space="preserve"><value>Database</value></data>
+  <data name="DatabaseWalHint" xml:space="preserve"><value>The database file; in brackets its write-ahead log, which is written back into it regularly</value></data>
+  <data name="ThumbnailsFolder" xml:space="preserve"><value>Covers</value></data>
+  <data name="PageCacheFolder" xml:space="preserve"><value>Rendered PDF pages</value></data>
+  <data name="ConvertedCacheFolder" xml:space="preserve"><value>Converted CBZs</value></data>
+  <data name="UploadsFolder" xml:space="preserve"><value>Uploads in progress</value></data>
+  <data name="DiskFree" xml:space="preserve"><value>Free on this disk</value></data>
+  <data name="WithWal_1" xml:space="preserve"><value>{0} (+ {1} log)</value></data>
+  <data name="HeapAndCommitted_1" xml:space="preserve"><value>{0} ({1} held)</value></data>
+  <data name="CoversSize_1" xml:space="preserve"><value>{0} · {1} files</value></data>
+  <data name="FreeOf_1" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="FreeOf_2" xml:space="preserve"><value>unknown</value></data>
+  <data name="CpuUse_1" xml:space="preserve"><value>{0} cores · {1} on average</value></data>
+  <data name="CpuUse_2" xml:space="preserve"><value> · {0} over the last {1}</value></data>
+  <data name="RunningSince_1" xml:space="preserve"><value>{0} (since {1})</value></data>
+  <data name="TrimmedAt_1" xml:space="preserve"><value>{0} ({1}, {2}× so far)</value></data>
+  <data name="NotTrimmedYet" xml:space="preserve"><value>not yet</value></data>
+  <data name="IdleTrimEvery_1" xml:space="preserve"><value>The server gives memory back after {0} without work.</value></data>
+  <data name="IdleTrimEvery_2" xml:space="preserve"><value>Giving memory back when idle is off (StripWolf:IdleTrimSeconds).</value></data>
+  <data name="SizesMeasured_1" xml:space="preserve"><value>Folder sizes measured {0}; they are kept for a minute.</value></data>
+  <data name="Interval_DISABLED" xml:space="preserve"><value>Manual only</value></data>
+  <data name="Interval_HOURLY" xml:space="preserve"><value>Every hour</value></data>
+  <data name="Interval_EVERY_12H" xml:space="preserve"><value>Every 12 hours</value></data>
+  <data name="Interval_DAILY" xml:space="preserve"><value>Daily</value></data>
+  <data name="Interval_WEEKLY" xml:space="preserve"><value>Weekly</value></data>
+  <data name="Interval_Other" xml:space="preserve"><value>Every 6 hours</value></data>
+  <data name="Cover_FIRST_UNREAD_OR_FIRST" xml:space="preserve"><value>First unread, else first</value></data>
+  <data name="Cover_FIRST_UNREAD_OR_LAST" xml:space="preserve"><value>First unread, else last</value></data>
+  <data name="Cover_LAST" xml:space="preserve"><value>Last book</value></data>
+  <data name="Cover_Other" xml:space="preserve"><value>First book</value></data>
+  <data name="Writable" xml:space="preserve"><value>Root is writable</value></data>
+  <data name="WritableHint" xml:space="preserve"><value>StripWolf may change files in the root folder itself: without a write folder, uploads and converted CBZ files go into the root, and the Duplicates page may delete copies there. Leave it off for folders it must never change; the server then only reads them.</value></data>
+  <data name="WritePath" xml:space="preserve"><value>Write folder</value></data>
+  <data name="WritePathPlaceholder" xml:space="preserve"><value>/library-extra/comics (optional)</value></data>
+  <data name="WritePathHint" xml:space="preserve"><value>An extension of this library outside its root, for read-only libraries: uploads and the CBZ files the server converts are stored here, and the root is never touched. Uploaded books appear in this library (a folder with the same path as a series folder joins that series); converted CBZ files stay hidden in .stripwolf-converted and are used for the book they were made from. The server must be able to write there (in Docker, a writable volume).</value></data>
+  <data name="ReadOnly" xml:space="preserve"><value>Read-only</value></data>
+  <data name="ReadOnlyHint" xml:space="preserve"><value>StripWolf never changes files in this library</value></data>
+  <data name="WritableBadge" xml:space="preserve"><value>Writable</value></data>
+  <data name="ConvertLegend" xml:space="preserve"><value>PDF, EPUB and solid archives</value></data>
+  <data name="ConvertToCbz" xml:space="preserve"><value>Convert PDFs and comic EPUBs to CBZ</value></data>
+  <data name="ConvertToCbzHint" xml:space="preserve"><value>After each scan the server converts them, one at a time in the background, and stores each CBZ in the write folder. The book stays the same book in its series (same read progress, metadata and collections); its pages and CBZ downloads then come from the CBZ. Originals are never changed or deleted.</value></data>
+  <data name="ConvertPlace_1" xml:space="preserve"><value>The CBZ files are stored in {0}/.stripwolf-converted.</value></data>
+  <data name="ConvertPlace_2" xml:space="preserve"><value>The CBZ files are stored in the root, in its hidden .stripwolf-converted folder.</value></data>
+  <data name="ConvertPlace_3" xml:space="preserve"><value>Set a write folder above to store the CBZ files. Without one the server converts only into its conversion cache (when a book is read, or after each scan when it converts on scan).</value></data>
+  <data name="ConvertTextBooks" xml:space="preserve"><value>Convert text PDFs too</value></data>
+  <data name="ConvertTextBooksHint" xml:space="preserve"><value>PDFs that are mostly text become images of their pages. Text EPUBs are never converted.</value></data>
+  <data name="ConvertSolidArchives" xml:space="preserve"><value>Convert solid CBR and CB7 archives to CBZ</value></data>
+  <data name="ConvertSolidArchivesHint" xml:space="preserve"><value>Solid RAR and 7z archives must be unpacked from the start for every page, which is slow; the server converts them once in the background (in the write folder with the option above, otherwise in its conversion cache). Originals are never changed.</value></data>
+  <data name="ConvertNeedsTarget" xml:space="preserve"><value>Converting to CBZ needs a place for the CBZ files: set a write folder, or make the root writable.</value></data>
+  <data name="Upload" xml:space="preserve"><value>Upload</value></data>
+  <data name="UploadTitle" xml:space="preserve"><value>Upload comics</value></data>
+  <data name="UploadIntro" xml:space="preserve"><value>Add CBZ, CBR, CB7, CBT, PDF or EPUB files to a library. They are stored in its write folder (or its root, when that is writable). Uploads keep running while you browse; do not close the tab until they are done.</value></data>
+  <data name="UploadNoLibrary" xml:space="preserve"><value>There is no library you can upload to. An administrator can give a library a write folder in Manage libraries.</value></data>
+  <data name="UploadNotAllowed" xml:space="preserve"><value>Uploading needs the Upload role. Ask an administrator.</value></data>
+  <data name="UploadLibrary" xml:space="preserve"><value>Library</value></data>
+  <data name="UploadSeries" xml:space="preserve"><value>Series folder</value></data>
+  <data name="UploadSeriesHint" xml:space="preserve"><value>An existing folder or a new name. Empty: the files become one-shots.</value></data>
+  <data name="UploadSeriesKeep" xml:space="preserve"><value>Empty: the series folder of the original</value></data>
+  <data name="UploadDrop" xml:space="preserve"><value>Drop comic files here</value></data>
+  <data name="UploadPick" xml:space="preserve"><value>Choose files…</value></data>
+  <data name="UploadPickOne" xml:space="preserve"><value>Choose the new file…</value></data>
+  <data name="QueueHeading" xml:space="preserve"><value>Queue</value></data>
+  <data name="UploadQueueEmpty" xml:space="preserve"><value>No uploads yet.</value></data>
+  <data name="ClearFinished" xml:space="preserve"><value>Clear finished</value></data>
+  <data name="Pause" xml:space="preserve"><value>Pause</value></data>
+  <data name="Resume" xml:space="preserve"><value>Resume</value></data>
+  <data name="UploadStateName_Queued" xml:space="preserve"><value>Waiting</value></data>
+  <data name="UploadStateName_Uploading" xml:space="preserve"><value>Uploading</value></data>
+  <data name="UploadStateName_Paused" xml:space="preserve"><value>Paused</value></data>
+  <data name="UploadStateName_Verifying" xml:space="preserve"><value>Checking the file…</value></data>
+  <data name="UploadStateName_Done" xml:space="preserve"><value>Done</value></data>
+  <data name="UploadStateName_Other" xml:space="preserve"><value>Failed</value></data>
+  <data name="UploadProgress_1" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="OpenBook" xml:space="preserve"><value>Open book</value></data>
+  <data name="UploadUnsupported" xml:space="preserve"><value>Unsupported format: only CBZ, CBR, CB7, CBT, PDF and EPUB files can be uploaded.</value></data>
+  <data name="UploadEmpty" xml:space="preserve"><value>The file is empty.</value></data>
+  <data name="UploadLimit_1" xml:space="preserve"><value>Up to {0} per file.</value></data>
+  <data name="UploadTooLarge_1" xml:space="preserve"><value>Too large: files are limited to {0}.</value></data>
+  <data name="UploadFileGone" xml:space="preserve"><value>The file is no longer available in this tab (the page was reloaded). Choose it again.</value></data>
+  <data name="UploadExpired" xml:space="preserve"><value>The upload expired on the server. Retry starts it again.</value></data>
+  <data name="UploadLeaving" xml:space="preserve"><value>Uploads are still running.</value></data>
+  <data name="UploadError_400" xml:space="preserve"><value>The request was refused</value></data>
+  <data name="UploadError_401" xml:space="preserve"><value>You are signed out</value></data>
+  <data name="UploadError_403" xml:space="preserve"><value>Not allowed</value></data>
+  <data name="UploadError_404" xml:space="preserve"><value>Not found (the library, book or upload no longer exists)</value></data>
+  <data name="UploadError_409" xml:space="preserve"><value>Conflict</value></data>
+  <data name="UploadError_411_or_413" xml:space="preserve"><value>Too large</value></data>
+  <data name="UploadError_415" xml:space="preserve"><value>Unsupported format</value></data>
+  <data name="UploadError_422" xml:space="preserve"><value>The file is damaged or unsafe</value></data>
+  <data name="UploadError_429" xml:space="preserve"><value>Too many uploads at once; retry when one is done</value></data>
+  <data name="UploadError_507" xml:space="preserve"><value>Not enough free space on the server</value></data>
+  <data name="UploadError_500" xml:space="preserve"><value>Server error</value></data>
+  <data name="UploadError_Other" xml:space="preserve"><value>Refused</value></data>
+  <data name="ReplaceFile" xml:space="preserve"><value>Replace with another file…</value></data>
+  <data name="DeleteFile" xml:space="preserve"><value>Delete file</value></data>
+  <data name="DeleteFileTitle" xml:space="preserve"><value>Delete this file?</value></data>
+  <data name="DeleteFileMessage_1" xml:space="preserve"><value>{0} is deleted from the server's disk, with its read progress. This cannot be undone.</value></data>
+  <data name="FileDeleted" xml:space="preserve"><value>File deleted.</value></data>
+  <data name="ReplaceTitle" xml:space="preserve"><value>Replace with another file?</value></data>
+  <data name="ReplaceExplained" xml:space="preserve"><value>The original file is never changed or deleted: it is only hidden, and the new file takes its place in the series with its details and read progress. Deleting the new file brings the original back.</value></data>
+  <data name="ReplaceMessage_1" xml:space="preserve"><value>{0} takes the place of “{1}”. {2}</value></data>
+  <data name="ReplaceConfirm" xml:space="preserve"><value>Replace</value></data>
+  <data name="Replacing_1" xml:space="preserve"><value>Replacing “{0}” with another file</value></data>
+  <data name="SupersedesNote" xml:space="preserve"><value>Replaces</value></data>
+  <data name="SupersedesHiddenNote" xml:space="preserve"><value>which is hidden while this book exists; its file is unchanged.</value></data>
+  <data name="ShowOriginal" xml:space="preserve"><value>Show the original</value></data>
+  <data name="SupersededNote" xml:space="preserve"><value>This book is hidden: it was replaced by</value></data>
+  <data name="SupersededFileNote" xml:space="preserve"><value>Its file is unchanged.</value></data>
+  <data name="ShowReplacement" xml:space="preserve"><value>Show the replacement</value></data>
+  <data name="UploadedOn" xml:space="preserve"><value>Uploaded</value></data>
+  <data name="ConnectApp" xml:space="preserve"><value>Connect the StripWolf app</value></data>
+  <data name="ConnectAppIntro" xml:space="preserve"><value>Scan the QR code with the StripWolf app, or type the short code in the app. The app gets its own API key for this account; you can revoke it below at any time.</value></data>
+  <data name="ServerAddress" xml:space="preserve"><value>Server address for the app</value></data>
+  <data name="ServerAddressHint" xml:space="preserve"><value>The address your phone uses to reach this server. Change it if the app connects from elsewhere, e.g. through a VPN or a domain.</value></data>
+  <data name="DeviceNameOptional" xml:space="preserve"><value>Device name (optional)</value></data>
+  <data name="DeviceNamePlaceholder" xml:space="preserve"><value>e.g. Pixel 9</value></data>
+  <data name="ShowQrCode" xml:space="preserve"><value>Show QR code</value></data>
+  <data name="NewCode" xml:space="preserve"><value>New code</value></data>
+  <data name="QrCodeLabel" xml:space="preserve"><value>QR code for the StripWolf app</value></data>
+  <data name="ScanWithApp" xml:space="preserve"><value>Scan this code with your phone's camera to open the StripWolf app.</value></data>
+  <data name="OrTypeCode" xml:space="preserve"><value>Or type this code in the app:</value></data>
+  <data name="PairingFor_1" xml:space="preserve"><value>Connects to {0}</value></data>
+  <data name="ExpiresIn_1" xml:space="preserve"><value>Expired</value></data>
+  <data name="ExpiresIn_2" xml:space="preserve"><value>Expires in {0}:{1}</value></data>
+  <data name="CodeExpired" xml:space="preserve"><value>This code has expired or was replaced. Make a new one.</value></data>
+  <data name="Connected_1" xml:space="preserve"><value>Connected: StripWolf on your device</value></data>
+  <data name="Connected_2" xml:space="preserve"><value>Connected: StripWolf on {0}</value></data>
+  <data name="PairingWarning_LOCALHOST" xml:space="preserve"><value>This address only works on this computer. Enter the address your phone uses.</value></data>
+  <data name="PairingWarning_PRIVATE_NETWORK" xml:space="preserve"><value>A home-network address: the app connects only from that network or through your VPN.</value></data>
+  <data name="PairingWarning_PLAIN_HTTP" xml:space="preserve"><value>Not encrypted (http): the app's key would travel in clear text. Prefer https.</value></data>
+  <data name="SignInOtherDevice" xml:space="preserve"><value>Sign in on another device</value></data>
+  <data name="SignInOtherDeviceIntro" xml:space="preserve"><value>Sign in a tablet or another computer in its browser without typing your password: show a QR code here and scan it with the other device's camera, or type the short code there. The code works once and only for a few minutes.</value></data>
+  <data name="OtherDeviceAddress" xml:space="preserve"><value>Server address for the other device</value></data>
+  <data name="OtherDeviceAddressHint" xml:space="preserve"><value>The address the other device uses to reach this server, as it would type it in its browser.</value></data>
+  <data name="OtherDevicePlaceholder" xml:space="preserve"><value>e.g. Living-room tablet</value></data>
+  <data name="SignInQrCodeLabel" xml:space="preserve"><value>QR code to sign in on another device</value></data>
+  <data name="ScanWithCamera" xml:space="preserve"><value>Scan this code with the other device's camera and open the link.</value></data>
+  <data name="OrOpenAndType_1" xml:space="preserve"><value>Or open {0}/{1} there and type:</value></data>
+  <data name="SignedInOn_1" xml:space="preserve"><value>Signed in on the other device</value></data>
+  <data name="SignedInOn_2" xml:space="preserve"><value>Signed in on {0}</value></data>
+  <data name="SignOutOtherDeviceHint" xml:space="preserve"><value>To sign that device out again, use "Sign out everywhere" below or change your password.</value></data>
+  <data name="BrowserPairingWarning_LOCALHOST" xml:space="preserve"><value>This address only works on this computer. Enter the address the other device uses.</value></data>
+  <data name="BrowserPairingWarning_PRIVATE_NETWORK" xml:space="preserve"><value>A home-network address: the other device signs in only from that network or through your VPN.</value></data>
+  <data name="BrowserPairingWarning_PLAIN_HTTP" xml:space="preserve"><value>Not encrypted (http): the sign-in and everything you read travel in clear text. Fine at home, prefer https elsewhere.</value></data>
+  <data name="SignOutEverywhere" xml:space="preserve"><value>Sign out everywhere</value></data>
+  <data name="SignOutEverywhereIntro" xml:space="preserve"><value>Ends every browser session of your account, on this and every other device, and cancels unused sign-in codes. API keys (the StripWolf app) keep working; revoke them above.</value></data>
+  <data name="SignOutEverywhereConfirm" xml:space="preserve"><value>Sign out of every browser and device, this one included?</value></data>
+  <data name="SignInWithCode" xml:space="preserve"><value>Sign in with a code</value></data>
+  <data name="SignInWithCodeIntro" xml:space="preserve"><value>On a device where you are signed in, open Account › "Sign in on another device" and show a code. Scan its QR code with this device's camera, or type the short code here.</value></data>
+  <data name="SignInWithCodeLink" xml:space="preserve"><value>Sign in with a code from another device</value></data>
+  <data name="CodeFromQr" xml:space="preserve"><value>Code from the QR code</value></data>
+  <data name="ShortCodeLabel" xml:space="preserve"><value>Code</value></data>
+  <data name="ShortCodePlaceholder" xml:space="preserve"><value>XXXX-XXXX</value></data>
+  <data name="KeepSignedIn" xml:space="preserve"><value>Keep me signed in on this device</value></data>
+  <data name="InvalidSignInCode" xml:space="preserve"><value>This code is wrong, was already used or has expired. Show a new one on the other device.</value></data>
+  <data name="SignInWithPassword" xml:space="preserve"><value>Sign in with email and password</value></data>
+  <data name="LastUsed" xml:space="preserve"><value>Last used</value></data>
+  <data name="Never" xml:space="preserve"><value>never</value></data>
+  <data name="Conversions" xml:space="preserve"><value>Conversions</value></data>
+  <data name="ConversionsIntro" xml:space="preserve"><value>PDFs, comic EPUBs and solid RAR and 7z archives are converted to CBZ in the background, one at a time, after each scan: into the library's write folder when it has one, otherwise ahead of time into the server's conversion cache. Readers always come first.</value></data>
+  <data name="ConvertOnScanOff" xml:space="preserve"><value>Conversion after scans is off (StripWolf:ConvertOnScan); books are converted when they are first read or downloaded as CBZ.</value></data>
+  <data name="NotPreConverted_1" xml:space="preserve"><value>1 book</value></data>
+  <data name="NotPreConverted_2" xml:space="preserve"><value>{0} books</value></data>
+  <data name="NotPreConverted_3" xml:space="preserve"><value> not pre-converted: the conversion cache is full; raise ConvertedCacheMaxBytes or give the library a write folder. They are converted when first read.</value></data>
+  <data name="ConversionsPaused_1" xml:space="preserve"><value>Conversions are paused: not enough free disk space in {0} ({1} free, the next book needs {2} including the reserve, StripWolf:ConversionReserveBytes). Nothing fails meanwhile; they go on by themselves once there is room again.</value></data>
+  <data name="PauseBackground" xml:space="preserve"><value>Pause scans and conversions</value></data>
+  <data name="PauseBackgroundHint" xml:space="preserve"><value>Stops library scans, imports (hashing, barcodes, OCR, ISBN lookups) and conversions to CBZ before their next book, until you resume them, also across restarts. Reading is not paused.</value></data>
+  <data name="ResumeBackground" xml:space="preserve"><value>Resume</value></data>
+  <data name="BackgroundPausedToast" xml:space="preserve"><value>Scans, imports and conversions are paused.</value></data>
+  <data name="BackgroundResumedToast" xml:space="preserve"><value>Scans, imports and conversions go on.</value></data>
+  <data name="BackgroundPaused_1" xml:space="preserve"><value>Scans, imports and conversions are paused since {0}. New work waits in the queue and everything goes on where it stopped once you resume; reading is not affected.</value></data>
+  <data name="ConversionNow" xml:space="preserve"><value>Now</value></data>
+  <data name="ConversionIdle" xml:space="preserve"><value>Nothing to convert right now.</value></data>
+  <data name="ConversionWaiting_1" xml:space="preserve"><value>No book is waiting.</value></data>
+  <data name="ConversionWaiting_2" xml:space="preserve"><value>1 book is waiting.</value></data>
+  <data name="ConversionWaiting_3" xml:space="preserve"><value>{0} books are waiting.</value></data>
+  <data name="PagesOf_1" xml:space="preserve"><value>{0} of {1} pages</value></data>
+  <data name="ConvertedCache" xml:space="preserve"><value>Conversion cache</value></data>
+  <data name="ConvertedAhead" xml:space="preserve"><value>Converted ahead of time</value></data>
+  <data name="ConvertedCacheHint" xml:space="preserve"><value>CBZs made for reading PDFs, EPUBs and solid RAR/7z archives of libraries without a write folder (StripWolf:ConvertedCacheMaxBytes; the least recently used go first). CBZs stored in a library's write folder are not in it</value></data>
+  <data name="ConvertedAheadHint" xml:space="preserve"><value>The part of the cache made right after a scan (StripWolf:ConvertOnScan): kept until the book changes, at most this share of the cache</value></data>
+  <data name="BytesOf_1" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="ConversionNext" xml:space="preserve"><value>Up next</value></data>
+  <data name="ConvertNow" xml:space="preserve"><value>Convert now</value></data>
+  <data name="ConversionFailures" xml:space="preserve"><value>Failed conversions</value></data>
+  <data name="ConversionNoFailures" xml:space="preserve"><value>No conversion failed.</value></data>
+  <data name="UnknownBook" xml:space="preserve"><value>(book gone)</value></data>
+  <data name="ConversionQueuedToast_1" xml:space="preserve"><value>{0} is converted next</value></data>
+  <data name="ConversionSource_SOLID_RAR" xml:space="preserve"><value>Solid RAR</value></data>
+  <data name="ConversionSource_SOLID_7Z" xml:space="preserve"><value>Solid 7z</value></data>
+  <data name="ConversionSource_ACBF" xml:space="preserve"><value>ACBF</value></data>
+  <data name="ConversionKind_LIBRARY" xml:space="preserve"><value>Into the library</value></data>
+  <data name="ConversionKind_AHEAD_OF_TIME" xml:space="preserve"><value>Ahead of time</value></data>
+  <data name="ConversionKind_ON_DEMAND" xml:space="preserve"><value>On request</value></data>
+  <data name="ConversionHistory" xml:space="preserve"><value>History</value></data>
+  <data name="ConversionHistoryEmpty" xml:space="preserve"><value>No book was converted yet.</value></data>
+  <data name="ConversionHistoryHint" xml:space="preserve"><value>The latest 2,000 finished conversions: what was converted, why, where the CBZ went and how long it took</value></data>
+  <data name="ConversionReason_SCAN" xml:space="preserve"><value>After a scan</value></data>
+  <data name="ConversionReason_READER" xml:space="preserve"><value>Opened in the reader</value></data>
+  <data name="ConversionReason_REQUESTED" xml:space="preserve"><value>Requested</value></data>
+  <data name="ConversionDestination_LIBRARY" xml:space="preserve"><value>Stored in the write folder</value></data>
+  <data name="ConversionDestination_CACHE_PINNED" xml:space="preserve"><value>Conversion cache, kept until the book changes</value></data>
+  <data name="ConversionDestination_CACHE" xml:space="preserve"><value>Conversion cache, removed first when it is full</value></data>
+  <data name="ConversionDestination_Other" xml:space="preserve"><value>Not stored</value></data>
+  <data name="ConversionTook_1" xml:space="preserve"><value>took {0} · {1}</value></data>
+  <data name="ScanKind_DEEP_SCAN" xml:space="preserve"><value>Deep scan</value></data>
+  <data name="ScanKind_ANALYZE" xml:space="preserve"><value>Analysis</value></data>
+  <data name="ScanKind_CHANGES" xml:space="preserve"><value>Scan of changed folders</value></data>
+  <data name="ScanKind_BARCODES" xml:space="preserve"><value>Reading barcodes</value></data>
+  <data name="ScanKind_Other" xml:space="preserve"><value>Scan</value></data>
+  <data name="ScanPhase_DISCOVERING" xml:space="preserve"><value>Looking for files</value></data>
+  <data name="ScanPhase_COMPARING" xml:space="preserve"><value>Comparing with the database</value></data>
+  <data name="ScanPhase_ANALYZING" xml:space="preserve"><value>Analyzing books and making covers</value></data>
+  <data name="ScanPhase_FINISHING" xml:space="preserve"><value>Finishing</value></data>
+  <data name="ScanPhase_DONE" xml:space="preserve"><value>Done</value></data>
+  <data name="ScanPhase_FAILED" xml:space="preserve"><value>Failed</value></data>
+  <data name="ScanPhase_CANCELLED" xml:space="preserve"><value>Stopped</value></data>
+  <data name="FilesFound_1" xml:space="preserve"><value>1 file found</value></data>
+  <data name="FilesFound_2" xml:space="preserve"><value>{0} files found</value></data>
+  <data name="FilesCompared_1" xml:space="preserve"><value>{0} of {1} files compared</value></data>
+  <data name="BooksOf_1" xml:space="preserve"><value>{0} of {1} books</value></data>
+  <data name="BooksAnalyzed_1" xml:space="preserve"><value>1 book analyzed</value></data>
+  <data name="BooksAnalyzed_2" xml:space="preserve"><value>{0} books analyzed</value></data>
+  <data name="TotalUnknown" xml:space="preserve"><value>total not known yet</value></data>
+  <data name="Speed_1" xml:space="preserve"><value>measuring speed…</value></data>
+  <data name="Speed_2" xml:space="preserve"><value> books/s</value></data>
+  <data name="Duration_1" xml:space="preserve"><value>under a second</value></data>
+  <data name="TimeLeft_1" xml:space="preserve"><value>almost done</value></data>
+  <data name="TimeLeft_2" xml:space="preserve"><value>about {0} left</value></data>
+  <data name="Elapsed_1" xml:space="preserve"><value>running for {0}</value></data>
+  <data name="FinishedIn_1" xml:space="preserve"><value>{0} in {1}</value></data>
+  <data name="ScanThrottled" xml:space="preserve"><value>Slowed down while someone reads</value></data>
+  <data name="ScanThrottledHint" xml:space="preserve"><value>Someone is reading, so the scan analyzes one book at a time; it speeds up again when they pause.</value></data>
+  <data name="ScanAdded_1" xml:space="preserve"><value>{0} new</value></data>
+  <data name="ScanChanged_1" xml:space="preserve"><value>{0} changed</value></data>
+  <data name="ScanRemoved_1" xml:space="preserve"><value>{0} removed</value></data>
+  <data name="ScanSeriesRemoved_1" xml:space="preserve"><value>1 series removed</value></data>
+  <data name="ScanSeriesRemoved_2" xml:space="preserve"><value>{0} series removed</value></data>
+  <data name="ScanErrors_1" xml:space="preserve"><value>1 error</value></data>
+  <data name="ScanErrors_2" xml:space="preserve"><value>{0} errors</value></data>
+  <data name="ConversionsPending_1" xml:space="preserve"><value>1 book is being converted to CBZ.</value></data>
+  <data name="ConversionsPending_var_n" xml:space="preserve"><value>{0} books are converted to CBZ, one at a time.</value></data>
+  <data name="LastScan" xml:space="preserve"><value>Last scan</value></data>
+  <data name="ScanningNow" xml:space="preserve"><value>Scanning now</value></data>
+  <data name="LibraryLocation" xml:space="preserve"><value>Location</value></data>
+  <data name="LibraryFiles" xml:space="preserve"><value>Files</value></data>
+  <data name="WritableHintShort" xml:space="preserve"><value>StripWolf may change files in the root</value></data>
+  <data name="WriteFolderBadge" xml:space="preserve"><value>Write folder</value></data>
+  <data name="WriteFolderHintShort_1" xml:space="preserve"><value>uploads and converted CBZ files go to {0}</value></data>
+  <data name="WriteFolderHintShort_2" xml:space="preserve"><value>uploads and converted CBZ files go to its write folder</value></data>
+  <data name="ReadOnlyHintShort" xml:space="preserve"><value>StripWolf never changes files here</value></data>
+  <data name="ScanSchedule" xml:space="preserve"><value>Scan schedule</value></data>
+  <data name="WatchingForChanges" xml:space="preserve"><value>Watching for changes</value></data>
+  <data name="LibraryFormats" xml:space="preserve"><value>Formats</value></data>
+  <data name="LibraryMetadata" xml:space="preserve"><value>Metadata import</value></data>
+  <data name="ConversionToCbz" xml:space="preserve"><value>Conversion to CBZ</value></data>
+  <data name="ExcludedFolders" xml:space="preserve"><value>Excluded folders</value></data>
+  <data name="YourReading" xml:space="preserve"><value>Your reading</value></data>
+  <data name="NeedsAttention" xml:space="preserve"><value>Needs attention</value></data>
+  <data name="StatSeries" xml:space="preserve"><value>Series</value></data>
+  <data name="StatBooks" xml:space="preserve"><value>Books</value></data>
+  <data name="StatPages" xml:space="preserve"><value>Pages</value></data>
+  <data name="StatOnDisk" xml:space="preserve"><value>On disk</value></data>
+  <data name="StatSize" xml:space="preserve"><value>Size</value></data>
+  <data name="StatOnDiskHint" xml:space="preserve"><value>All files of this library the server knows, from the last scan (also ignored files and originals hidden by a replacement)</value></data>
+  <data name="LibraryStatistics" xml:space="preserve"><value>Statistics</value></data>
+  <data name="TrashHint" xml:space="preserve"><value>Books whose file is gone; Empty trash removes them</value></data>
+  <data name="ScanIgnored_1" xml:space="preserve"><value>{0} ignored</value></data>
+  <data name="ScanIgnoredHint" xml:space="preserve"><value>Books this scan kept out of the catalogue (text books); see the ignored files list</value></data>
+  <data name="ScanConversions_1" xml:space="preserve"><value>{0} of {1} converted to CBZ</value></data>
+  <data name="ConversionCurrent_1" xml:space="preserve"><value>Converting</value></data>
+  <data name="ConversionCurrent_2" xml:space="preserve"><value>Converting {0}</value></data>
+  <data name="ConversionCurrent_3" xml:space="preserve"><value>: page {0} of {1}</value></data>
+  <data name="ConversionsTook_1" xml:space="preserve"><value>took {0}</value></data>
+  <data name="ConversionsTook_2" xml:space="preserve"><value> · {0} per book</value></data>
+  <data name="ConversionsRunningFor_1" xml:space="preserve"><value>converting for {0}</value></data>
+  <data name="ConversionsRunningFor_2" xml:space="preserve"><value> · {0} per book</value></data>
+  <data name="ReadingBarcodes_1" xml:space="preserve"><value>Reading barcodes: {0} of {1}</value></data>
+  <data name="BarcodesRead_1" xml:space="preserve"><value>1 back cover read</value></data>
+  <data name="BarcodesRead_2" xml:space="preserve"><value>{0} back covers read</value></data>
+  <data name="ReadingImprints_1" xml:space="preserve"><value>Reading imprint pages (OCR): {0} of {1} books</value></data>
+  <data name="ImprintsRead_1" xml:space="preserve"><value>imprint pages of 1 book read</value></data>
+  <data name="ImprintsRead_2" xml:space="preserve"><value>imprint pages of {0} books read</value></data>
+  <data name="OcrHint" xml:space="preserve"><value>Books still without an ISBN after the barcode search: the first and last pages that hold only text (the imprint, with publisher, credits and ISBN) are read by text recognition, at the lowest priority.</value></data>
+  <data name="BarcodesFound_1" xml:space="preserve"><value>1 ISBN found</value></data>
+  <data name="BarcodesFound_2" xml:space="preserve"><value>{0} ISBNs found</value></data>
+  <data name="BarcodesHint" xml:space="preserve"><value>The last pages of books without an ISBN are searched for the barcode printed on the back cover, after the scan and its conversions</value></data>
+  <data name="LibraryIsbn" xml:space="preserve"><value>ISBN</value></data>
+  <data name="IsbnCountsHint" xml:space="preserve"><value>Where the ISBNs of this library's books come from: the file's ComicInfo.xml (or EPUB metadata), the barcode on the last page, or an edit</value></data>
+  <data name="ScanConversionsHint" xml:space="preserve"><value>Conversions to CBZ queued after this scan (and those still waiting from before)</value></data>
+  <data name="ConversionsWaiting_1" xml:space="preserve"><value>{0} waiting</value></data>
+  <data name="ConversionRunning" xml:space="preserve"><value>1 converting</value></data>
+  <data name="ConversionsFailed_1" xml:space="preserve"><value>{0} failed</value></data>
+  <data name="LibraryConversions" xml:space="preserve"><value>CBZ conversions</value></data>
+  <data name="LibraryConverted_1" xml:space="preserve"><value>{0} of {1} books converted</value></data>
+  <data name="LibraryConvertedHint" xml:space="preserve"><value>Comic PDFs and EPUBs and solid RAR/7z archives of this library that the server converts to CBZ, and how many of them have a CBZ of their current file</value></data>
+  <data name="ConversionsStartAfter_1" xml:space="preserve"><value>starts after file hashing</value></data>
+  <data name="ConversionsStartAfter_2" xml:space="preserve"><value>starts after the tasks ahead</value></data>
+  <data name="ConversionsStartAfterHint" xml:space="preserve"><value>The conversions are queued automatically once the scan's other work is done: hashing the files (it reads every file in full) and other tasks come first</value></data>
+  <data name="LibraryNotPreConverted_1" xml:space="preserve"><value>{0} not pre-converted (cache full)</value></data>
+  <data name="LibraryIgnored_1" xml:space="preserve"><value>{0} kept out of the catalogue</value></data>
+  <data name="LibraryNeedsALook_1" xml:space="preserve"><value>1 needs a look</value></data>
+  <data name="LibraryNeedsALook_2" xml:space="preserve"><value>{0} need a look</value></data>
+  <data name="LibraryUnreadable_1" xml:space="preserve"><value>{0} unreadable or unsupported</value></data>
+  <data name="Duplicates" xml:space="preserve"><value>Duplicates</value></data>
+  <data name="DuplicatesIntro" xml:space="preserve"><value>Books that are the same comic: identical files (the same file hash), or different files with the same ISBN or the same other barcode number (EAN or UPC, for example a CBZ and a PDF of one album, or a copy in two libraries). Pick the copy you keep in each group, then download the list of the other copies to clean them up.</value></data>
+  <data name="DuplicatesWhatHappens" xml:space="preserve"><value>What the server does with duplicates: nothing by itself. Every copy stays in its series and in the apps, and your choice of the copy to keep is only remembered for the cleanup list. A CBZ the server converted from a PDF, EPUB or solid archive replaces its source and is never listed here; the source file stays where it is.</value></data>
+  <data name="DuplicateWhy_1" xml:space="preserve"><value>from ComicInfo.xml and back-cover barcodes</value></data>
+  <data name="DuplicateWhy_2" xml:space="preserve"><value>read from the back-cover barcodes</value></data>
+  <data name="DuplicateWhy_3" xml:space="preserve"><value>from ComicInfo.xml</value></data>
+  <data name="DuplicateWhy_4" xml:space="preserve"><value>Why: the books carry the same barcode number {0} ({1}). It is not an ISBN but a shop code (EAN or UPC) of one edition, and the files differ: compare pages and quality before you choose.</value></data>
+  <data name="DuplicateWhy_5" xml:space="preserve"><value> Codes that every issue of a magazine or US comic series shares are never grouped; if two different albums ended up here anyway, their publisher reused the code.</value></data>
+  <data name="DuplicateWhy_6" xml:space="preserve"><value>Why: the files have the same content hash, so they are byte for byte the same file under another name or in another folder or library. Keeping any one of them loses nothing.</value></data>
+  <data name="DuplicateWhy_7" xml:space="preserve"><value>Why: the books have the same ISBN {0}, but the files differ: the same edition in another scan, size or format. Compare pages and quality before you choose.</value></data>
+  <data name="DuplicateWhy_8" xml:space="preserve"><value> At least one ISBN was read from a back-cover barcode; if two different albums ended up here, correct the ISBN on the book page.</value></data>
+  <data name="DuplicateWhy_9" xml:space="preserve"><value> At least one ISBN was read by text recognition from an imprint page; check it on the book page if the albums differ.</value></data>
+  <data name="DuplicatesDecided" xml:space="preserve"><value>Decided</value></data>
+  <data name="DuplicatesUndecided" xml:space="preserve"><value>Not decided</value></data>
+  <data name="DuplicateKeep" xml:space="preserve"><value>Keep</value></data>
+  <data name="DuplicateKeepColumn" xml:space="preserve"><value>Keep</value></data>
+  <data name="DuplicateKeepThis_1" xml:space="preserve"><value>Keep {0}</value></data>
+  <data name="DuplicateKept" xml:space="preserve"><value>kept</value></data>
+  <data name="DuplicateToCleanUp" xml:space="preserve"><value>to clean up</value></data>
+  <data name="DuplicateGroupState_1" xml:space="preserve"><value>Keeping one · 1 copy to clean up</value></data>
+  <data name="DuplicateGroupState_2" xml:space="preserve"><value>Keeping one · {0} copies to clean up</value></data>
+  <data name="DuplicateChooseHint" xml:space="preserve"><value>Choose the copy to keep</value></data>
+  <data name="DuplicateUndo" xml:space="preserve"><value>Undo choice</value></data>
+  <data name="DuplicateChoiceSaved" xml:space="preserve"><value>Choice saved.</value></data>
+  <data name="DuplicateConverted" xml:space="preserve"><value>CBZ stored in the write folder</value></data>
+  <data name="DuplicateWritable" xml:space="preserve"><value>can be deleted</value></data>
+  <data name="DuplicateReadOnly" xml:space="preserve"><value>read-only</value></data>
+  <data name="DuplicateDeleteOthers" xml:space="preserve"><value>Delete the other copies</value></data>
+  <data name="DuplicateDeleteOthersTitle" xml:space="preserve"><value>Delete the other copies?</value></data>
+  <data name="DuplicateDeleteOthersMessage_1" xml:space="preserve"><value>These files are deleted from the server's disk, with their read progress: {0}. This cannot be undone.</value></data>
+  <data name="DuplicatesDeleted_1" xml:space="preserve"><value>1 file deleted.</value></data>
+  <data name="DuplicatesDeleted_2" xml:space="preserve"><value>{0} files deleted.</value></data>
+  <data name="DuplicatesCleanupList" xml:space="preserve"><value>Cleanup list</value></data>
+  <data name="DuplicatesCleanupCsv" xml:space="preserve"><value>Download CSV</value></data>
+  <data name="DuplicatesCleanupText" xml:space="preserve"><value>Download paths (text)</value></data>
+  <data name="DuplicatesCleanupHint" xml:space="preserve"><value>The copies of decided groups that you do not keep, with their full paths as the server sees them (in Docker: the paths inside the container). Read-only libraries are never changed by the server: delete or move those files yourself, then scan the library.</value></data>
+  <data name="DuplicatesNone" xml:space="preserve"><value>No duplicates: every book is a different file and no ISBN or barcode number appears twice.</value></data>
+  <data name="DuplicatesHashHint" xml:space="preserve"><value>Identical files are found by their hash; libraries with "Hash files" turned off are not compared.</value></data>
+  <data name="DuplicateReasonName_FILE" xml:space="preserve"><value>Identical files</value></data>
+  <data name="DuplicateReasonName_ISBN" xml:space="preserve"><value>Same ISBN</value></data>
+  <data name="DuplicateReasonName_GTIN" xml:space="preserve"><value>Same barcode</value></data>
+  <data name="DuplicateGroupTitle_ISBN" xml:space="preserve"><value>ISBN {0} · {1} books</value></data>
+  <data name="DuplicateGroupTitle_GTIN" xml:space="preserve"><value>Barcode {0} · {1} books</value></data>
+  <data name="DuplicateGroupTitle_Other" xml:space="preserve"><value>{0} identical files</value></data>
+  <data name="GtinFromShort_BARCODE" xml:space="preserve"><value>from barcode</value></data>
+  <data name="GtinFromShort_COMICINFO" xml:space="preserve"><value>from ComicInfo</value></data>
+  <data name="AllDuplicates" xml:space="preserve"><value>All</value></data>
+  <data name="DuplicatesCount_1" xml:space="preserve"><value>1 group</value></data>
+  <data name="DuplicatesCount_2" xml:space="preserve"><value>{0} groups</value></data>
+  <data name="ReadState" xml:space="preserve"><value>Read</value></data>
+  <data name="StateRead" xml:space="preserve"><value>Read</value></data>
+  <data name="StateUnread" xml:space="preserve"><value>Unread</value></data>
+  <data name="StateAtPage_1" xml:space="preserve"><value>At page {0}</value></data>
+  <data name="IsbnFromShort_COMICINFO" xml:space="preserve"><value>from ComicInfo</value></data>
+  <data name="IsbnFromShort_BARCODE" xml:space="preserve"><value>from barcode</value></data>
+  <data name="IsbnFromShort_OCR" xml:space="preserve"><value>from imprint (OCR)</value></data>
+  <data name="IsbnFromShort_USER" xml:space="preserve"><value>edited</value></data>
+  <data name="IsbnFrom_COMICINFO" xml:space="preserve"><value>from ComicInfo</value></data>
+  <data name="IsbnFrom_BARCODE" xml:space="preserve"><value>from the barcode on the back cover</value></data>
+  <data name="IsbnFrom_OCR" xml:space="preserve"><value>read by text recognition on the imprint page</value></data>
+  <data name="IsbnFrom_USER" xml:space="preserve"><value>edited</value></data>
+  <data name="Book" xml:space="preserve"><value>Book</value></data>
+  <data name="IgnoredFiles" xml:space="preserve"><value>Ignored files</value></data>
+  <data name="TasksRunning_1" xml:space="preserve"><value>1 background task (scan, analysis) queued or running</value></data>
+  <data name="TasksRunning_2" xml:space="preserve"><value>{0} background tasks (scan, analysis) queued or running</value></data>
+  <data name="IgnoredAttention_1" xml:space="preserve"><value>1 file needs a look</value></data>
+  <data name="IgnoredAttention_2" xml:space="preserve"><value>{0} files need a look</value></data>
+  <data name="IgnoredIntro" xml:space="preserve"><value>Files the server keeps out of the comic catalogue (text books, files an admin ignored), and files that need a decision: PDFs it could not classify and files it could not read. Readers never see the ignored ones.</value></data>
+  <data name="Library" xml:space="preserve"><value>Library</value></data>
+  <data name="SearchByName" xml:space="preserve"><value>Search by name or path</value></data>
+  <data name="IgnoredSearchPlaceholder" xml:space="preserve"><value>File name or folder</value></data>
+  <data name="IgnoredReason" xml:space="preserve"><value>Reason</value></data>
+  <data name="AllReasons" xml:space="preserve"><value>All</value></data>
+  <data name="IgnoredNone" xml:space="preserve"><value>No ignored files: everything the scanner found is in the catalogue.</value></data>
+  <data name="NothingFound" xml:space="preserve"><value>Nothing matches these filters.</value></data>
+  <data name="Seen" xml:space="preserve"><value>Seen</value></data>
+  <data name="Actions" xml:space="preserve"><value>Actions</value></data>
+  <data name="Include" xml:space="preserve"><value>Treat as comic</value></data>
+  <data name="Keep" xml:space="preserve"><value>Keep</value></data>
+  <data name="KeepHint" xml:space="preserve"><value>Keep it in the catalogue as it is and stop asking</value></data>
+  <data name="IgnoreFile" xml:space="preserve"><value>Ignore</value></data>
+  <data name="UndoDecision" xml:space="preserve"><value>Undo</value></data>
+  <data name="UndoDecisionHint" xml:space="preserve"><value>Forget the decision for this file: the server classifies it again</value></data>
+  <data name="CheckAgain" xml:space="preserve"><value>Check again</value></data>
+  <data name="CheckAgainHint" xml:space="preserve"><value>Read this file again, e.g. after you repaired or replaced it (a scan only does that when its size or date changed)</value></data>
+  <data name="Checking" xml:space="preserve"><value>Checking…</value></data>
+  <data name="CheckAgainToast_1" xml:space="preserve"><value>Reading {0} again; the list updates when it is done.</value></data>
+  <data name="Previous" xml:space="preserve"><value>Previous</value></data>
+  <data name="Next" xml:space="preserve"><value>Next</value></data>
+  <data name="PageOf_1" xml:space="preserve"><value>Page {0} of {1}</value></data>
+  <data name="IncludedToast_1" xml:space="preserve"><value>{0} is now part of the catalogue.</value></data>
+  <data name="IgnoredToast_1" xml:space="preserve"><value>{0} is now on the ignored files list.</value></data>
+  <data name="UndoneToast_1" xml:space="preserve"><value>The decision for {0} was undone.</value></data>
+  <data name="IgnoreThisFile" xml:space="preserve"><value>Ignore this file</value></data>
+  <data name="IgnoreThisFileHint" xml:space="preserve"><value>Keep this file out of the catalogue (Administration, Ignored files can bring it back).</value></data>
+  <data name="IgnoredReasonName_TEXT_BOOK" xml:space="preserve"><value>Text book</value></data>
+  <data name="IgnoredReasonName_IGNORED_BY_ADMIN" xml:space="preserve"><value>Ignored by an admin</value></data>
+  <data name="IgnoredReasonName_NEEDS_A_LOOK" xml:space="preserve"><value>Needs a look</value></data>
+  <data name="IgnoredReasonName_UNREADABLE" xml:space="preserve"><value>Unreadable</value></data>
+  <data name="IgnoredReasonName_ENCRYPTED" xml:space="preserve"><value>Encrypted</value></data>
+  <data name="IgnoredReasonName_UNSUPPORTED" xml:space="preserve"><value>Unsupported</value></data>
+  <data name="IgnoredReasonName_INCLUDED" xml:space="preserve"><value>Treated as comic</value></data>
+  <data name="IncludeTextBooks" xml:space="preserve"><value>List text books</value></data>
+  <data name="IncludeTextBooksHint" xml:space="preserve"><value>Text PDFs and EPUBs (novels, manuals) are kept out of the comic catalogue and shown under Administration, Ignored files. Turn this on to list them here as "Book (text)", for download only.</value></data>
+  <data name="ConvertTextBooksNeedsInclude" xml:space="preserve"><value>Needs "List text books": text books that are not listed are never converted.</value></data>
+  <data name="FindBooks" xml:space="preserve"><value>Find books</value></data>
+  <data name="CoverColumn" xml:space="preserve"><value>Cover</value></data>
+  <data name="FindBooksIntro" xml:space="preserve"><value>Combine any of these filters: a book is listed when it matches all of them. The address of this page keeps the search, so you can bookmark or share it.</value></data>
+  <data name="SearchAction" xml:space="preserve"><value>Search</value></data>
+  <data name="Any" xml:space="preserve"><value>Any</value></data>
+  <data name="FilterTextGroup" xml:space="preserve"><value>Names and text</value></data>
+  <data name="FilterMetadataGroup" xml:space="preserve"><value>Metadata and ISBN</value></data>
+  <data name="FilterFileGroup" xml:space="preserve"><value>File</value></data>
+  <data name="FilterPagesGroup" xml:space="preserve"><value>Pages</value></data>
+  <data name="FullTextField" xml:space="preserve"><value>Words (title, series, authors…)</value></data>
+  <data name="TitleContains" xml:space="preserve"><value>Title contains</value></data>
+  <data name="FileNameContains" xml:space="preserve"><value>File name contains</value></data>
+  <data name="PathContains" xml:space="preserve"><value>Folder or path contains</value></data>
+  <data name="AuthorContains" xml:space="preserve"><value>Author contains</value></data>
+  <data name="HasIsbn" xml:space="preserve"><value>Has an ISBN</value></data>
+  <data name="IsbnSourceField" xml:space="preserve"><value>ISBN from</value></data>
+  <data name="BarcodeField" xml:space="preserve"><value>Barcode search</value></data>
+  <data name="HasComicInfo" xml:space="preserve"><value>Has ComicInfo.xml</value></data>
+  <data name="FileFormatField" xml:space="preserve"><value>Format</value></data>
+  <data name="MediaStatusField" xml:space="preserve"><value>File status</value></data>
+  <data name="SolidField" xml:space="preserve"><value>Solid RAR/7z archive</value></data>
+  <data name="ConvertedField" xml:space="preserve"><value>Converted by the server</value></data>
+  <data name="UploadedField" xml:space="preserve"><value>Uploaded</value></data>
+  <data name="DoublePageField" xml:space="preserve"><value>Has double pages</value></data>
+  <data name="InTrashField" xml:space="preserve"><value>In the trash</value></data>
+  <data name="PageCountField" xml:space="preserve"><value>Number of pages</value></data>
+  <data name="PageHeightField" xml:space="preserve"><value>Height of the largest page (px)</value></data>
+  <data name="PageWidthField" xml:space="preserve"><value>Width of the largest page (px)</value></data>
+  <data name="FileSizeField" xml:space="preserve"><value>File size (MB)</value></data>
+  <data name="AtLeast" xml:space="preserve"><value>at least</value></data>
+  <data name="AtMost" xml:space="preserve"><value>at most</value></data>
+  <data name="PresetNoIsbn" xml:space="preserve"><value>Without ISBN</value></data>
+  <data name="PresetNoComicInfo" xml:space="preserve"><value>Without ComicInfo.xml</value></data>
+  <data name="PresetLowResolution" xml:space="preserve"><value>Low resolution (under 1200 px)</value></data>
+  <data name="PresetErrors" xml:space="preserve"><value>Unreadable files</value></data>
+  <data name="PresetBarcodeNone" xml:space="preserve"><value>No ISBN, barcode not found</value></data>
+  <data name="Presets" xml:space="preserve"><value>Quick searches</value></data>
+  <data name="ResultFile" xml:space="preserve"><value>File</value></data>
+  <data name="ResultIsbn" xml:space="preserve"><value>ISBN</value></data>
+  <data name="ResultAdded" xml:space="preserve"><value>Added</value></data>
+  <data name="NoIsbn" xml:space="preserve"><value>none</value></data>
+  <data name="SortedAscending" xml:space="preserve"><value>sorted ascending</value></data>
+  <data name="SortedDescending" xml:space="preserve"><value>sorted descending</value></data>
+  <data name="BooksFound_1" xml:space="preserve"><value>1 book</value></data>
+  <data name="BooksFound_2" xml:space="preserve"><value>{0} books</value></data>
+  <data name="FilterValueName_COMICINFO" xml:space="preserve"><value>ComicInfo.xml</value></data>
+  <data name="FilterValueName_BARCODE" xml:space="preserve"><value>Barcode</value></data>
+  <data name="FilterValueName_OCR" xml:space="preserve"><value>Imprint page (OCR)</value></data>
+  <data name="FilterValueName_USER" xml:space="preserve"><value>Edited</value></data>
+  <data name="FilterValueName_FOUND" xml:space="preserve"><value>Found an ISBN</value></data>
+  <data name="FilterValueName_NONE" xml:space="preserve"><value>Found nothing</value></data>
+  <data name="FilterValueName_FAILED" xml:space="preserve"><value>Failed</value></data>
+  <data name="FilterValueName_NOT_SCANNED" xml:space="preserve"><value>Not run</value></data>
+  <data name="FilterValueName_READY" xml:space="preserve"><value>Readable</value></data>
+  <data name="FilterValueName_ERROR" xml:space="preserve"><value>Error</value></data>
+  <data name="FilterValueName_UNSUPPORTED" xml:space="preserve"><value>Unsupported</value></data>
+  <data name="FilterValueName_UNKNOWN" xml:space="preserve"><value>Not analyzed yet</value></data>
+  <data name="FilterValueName_OUTDATED" xml:space="preserve"><value>Changed, analysis pending</value></data>
+  <data name="Sync" xml:space="preserve"><value>Sync</value></data>
+  <data name="SyncTitle" xml:space="preserve"><value>Sync from other servers</value></data>
+  <data name="SyncIntro" xml:space="preserve"><value>Copy the comics another Komga or StripWolf Server has and this one lacks. Map each of its libraries to one of yours (Dutch to Dutch, English to English); every series is synced by default, new ones too, so exclude only what you don't want. Books this server already has in any library (the same file, the same ISBN, or copied before) are never copied again.</value></data>
+  <data name="SyncAddServer" xml:space="preserve"><value>Add server</value></data>
+  <data name="SyncNoRemotes" xml:space="preserve"><value>No server added yet.</value></data>
+  <data name="SyncRemoteName" xml:space="preserve"><value>Name</value></data>
+  <data name="SyncRemoteNameHint" xml:space="preserve"><value>For you, e.g. "Tom's comics".</value></data>
+  <data name="SyncKind" xml:space="preserve"><value>Server type</value></data>
+  <data name="SyncKindKomga" xml:space="preserve"><value>Komga</value></data>
+  <data name="SyncKindStripWolf" xml:space="preserve"><value>StripWolf Server</value></data>
+  <data name="SyncKindKomgaHint" xml:space="preserve"><value>The API key's user needs the "File download" role on the Komga server.</value></data>
+  <data name="SyncKindStripWolfHint" xml:space="preserve"><value>The API key's user needs the "Sync to other servers" role there, and its admin shares the libraries on their Sync page.</value></data>
+  <data name="SyncUrl" xml:space="preserve"><value>Address</value></data>
+  <data name="SyncUrlHint" xml:space="preserve"><value>The address you open the server with, e.g. https://comics.example.org</value></data>
+  <data name="SyncApiKey" xml:space="preserve"><value>API key</value></data>
+  <data name="SyncApiKeyHint" xml:space="preserve"><value>An API key of a user on that server (created on its Account page).</value></data>
+  <data name="SyncApiKeyKeep_1" xml:space="preserve"><value>Leave empty to keep the stored key (…{0}).</value></data>
+  <data name="SyncApiKeyKeep_2" xml:space="preserve"><value>Leave empty to keep the stored key.</value></data>
+  <data name="SyncTargetLibrary" xml:space="preserve"><value>Copy into</value></data>
+  <data name="SyncTargetLibraryHint" xml:space="preserve"><value>Copied comics go into the write folder of the library each remote library is mapped to.</value></data>
+  <data name="SyncMapping" xml:space="preserve"><value>Where each library goes</value></data>
+  <data name="SyncMappingHint" xml:space="preserve"><value>Choose one of your libraries for each library on that server (suggested by name or language), or "Don't sync".</value></data>
+  <data name="SyncMappingTestFirst" xml:space="preserve"><value>Test the connection to see the server's libraries.</value></data>
+  <data name="SyncDontSync" xml:space="preserve"><value>Don't sync</value></data>
+  <data name="SyncNewLibraries" xml:space="preserve"><value>Libraries the server adds later</value></data>
+  <data name="SyncNewLibrariesSkip" xml:space="preserve"><value>Don't sync until I map them</value></data>
+  <data name="SyncNewLibrariesInto_1" xml:space="preserve"><value>Copy into {0}</value></data>
+  <data name="SyncNewLibrariesHint" xml:space="preserve"><value>A run lists new libraries on its report; map them here when you want them.</value></data>
+  <data name="SyncNewLibrary" xml:space="preserve"><value>new</value></data>
+  <data name="SyncSuggested" xml:space="preserve"><value>suggested</value></data>
+  <data name="SyncPlacementOptions" xml:space="preserve"><value>Series</value></data>
+  <data name="SyncKeepInTarget" xml:space="preserve"><value>Keep everything in the mapped library</value></data>
+  <data name="SyncKeepInTargetHint" xml:space="preserve"><value>Copied books never join a series in your other libraries and no series waits for a decision because of one: for a separate library like "From Tom". Books you have in any library are still never copied.</value></data>
+  <data name="SyncReviewAll" xml:space="preserve"><value>Ask me about every new series</value></data>
+  <data name="SyncReviewAllHint" xml:space="preserve"><value>Otherwise only unclear series wait for you: a series you have in another library, or several series of that name.</value></data>
+  <data name="SyncLabels" xml:space="preserve"><value>Labels</value></data>
+  <data name="SyncSkipLabels" xml:space="preserve"><value>Skip their series with these labels</value></data>
+  <data name="SyncSkipLabelsHint" xml:space="preserve"><value>Comma separated. Series with one of these labels on that server are not synced (for example its kids shelf).</value></data>
+  <data name="SyncTagLabel" xml:space="preserve"><value>Label new series with</value></data>
+  <data name="SyncTagLabelHint" xml:space="preserve"><value>Series a sync creates here get this label, so a shelf can show or hide them. Empty: none.</value></data>
+  <data name="SyncMappedTo_1" xml:space="preserve"><value>nothing mapped</value></data>
+  <data name="SyncWaiting_1" xml:space="preserve"><value>1 series needs a decision</value></data>
+  <data name="SyncWaiting_2" xml:space="preserve"><value>{0} series need a decision</value></data>
+  <data name="SyncNewOnRemote_1" xml:space="preserve"><value>New library on the server, not synced until mapped: {0}</value></data>
+  <data name="SyncNewOnRemote_2" xml:space="preserve"><value>New libraries on the server, not synced until mapped: {0}</value></data>
+  <data name="SyncReviewTitle" xml:space="preserve"><value>Needs a decision</value></data>
+  <data name="SyncReviewHint" xml:space="preserve"><value>These series could join a series you already have elsewhere, or several fit. Their books wait until you decide; your choice is remembered. Everything else syncs by itself.</value></data>
+  <data name="SyncReviewEmpty" xml:space="preserve"><value>Nothing waits for a decision.</value></data>
+  <data name="SyncReviewReason_OtherLibrary" xml:space="preserve"><value>You have a series of that name in another library</value></data>
+  <data name="SyncReviewReason_Several" xml:space="preserve"><value>Several of your series have that name</value></data>
+  <data name="SyncReviewReason_Other" xml:space="preserve"><value>New series</value></data>
+  <data name="SyncApprove" xml:space="preserve"><value>Approve</value></data>
+  <data name="SyncApproveAll" xml:space="preserve"><value>Approve all suggestions</value></data>
+  <data name="SyncIgnore" xml:space="preserve"><value>Ignore</value></data>
+  <data name="SyncJoin_1" xml:space="preserve"><value>Add to {0} ({1})</value></data>
+  <data name="SyncNewSeriesIn_1" xml:space="preserve"><value>New series in {0}</value></data>
+  <data name="SyncDecided" xml:space="preserve"><value>Saved. The next sync copies these books.</value></data>
+  <data name="SyncPlacements" xml:space="preserve"><value>Remembered places</value></data>
+  <data name="SyncPlacementsHint" xml:space="preserve"><value>Where the books of a series go, chosen by you or remembered from the first copy. Forget one to place the series again on the next sync.</value></data>
+  <data name="SyncPlacementsEmpty" xml:space="preserve"><value>Nothing remembered yet.</value></data>
+  <data name="SyncForget" xml:space="preserve"><value>Forget</value></data>
+  <data name="SyncChosen" xml:space="preserve"><value>your choice</value></data>
+  <data name="SyncAutomatic" xml:space="preserve"><value>first copy</value></data>
+  <data name="SyncWaitingCount" xml:space="preserve"><value>Waiting</value></data>
+  <data name="SyncNoTargetLibrary" xml:space="preserve"><value>No library can take copies yet: give a library a write folder on Manage libraries first.</value></data>
+  <data name="SyncSchedule" xml:space="preserve"><value>Sync automatically</value></data>
+  <data name="SyncScheduleName_0" xml:space="preserve"><value>Never (only by hand)</value></data>
+  <data name="SyncScheduleName_1" xml:space="preserve"><value>Every hour</value></data>
+  <data name="SyncScheduleName_6" xml:space="preserve"><value>Every 6 hours</value></data>
+  <data name="SyncScheduleName_12" xml:space="preserve"><value>Every 12 hours</value></data>
+  <data name="SyncScheduleName_24" xml:space="preserve"><value>Every day</value></data>
+  <data name="SyncScheduleName_168" xml:space="preserve"><value>Every week</value></data>
+  <data name="SyncScheduleName_Other" xml:space="preserve"><value>Every {0} hours</value></data>
+  <data name="SyncTest" xml:space="preserve"><value>Test connection</value></data>
+  <data name="SyncTestOk_1" xml:space="preserve"><value>Connected: 1 library is offered.</value></data>
+  <data name="SyncTestOk_2" xml:space="preserve"><value>Connected: {0} libraries are offered.</value></data>
+  <data name="SyncTestOkNone" xml:space="preserve"><value>Connected, but no library is offered: on a StripWolf Server its admin has to share libraries on the Sync page.</value></data>
+  <data name="SyncError_UNREACHABLE" xml:space="preserve"><value>The server cannot be reached: check the address. </value></data>
+  <data name="SyncError_UNAUTHORIZED" xml:space="preserve"><value>The server refused the API key.</value></data>
+  <data name="SyncError_FORBIDDEN" xml:space="preserve"><value>The API key's user lacks the permission (Komga: File download; StripWolf: Sync to other servers).</value></data>
+  <data name="SyncError_NOT_STRIPWOLF" xml:space="preserve"><value>This is not a StripWolf Server (or an older one without sync). Choose Komga if it is a Komga server.</value></data>
+  <data name="SyncError_IS_STRIPWOLF" xml:space="preserve"><value>This is a StripWolf Server: choose "StripWolf Server", so its sharing settings and permissions apply.</value></data>
+  <data name="SyncError_1" xml:space="preserve"><value>The server answered something unexpected.</value></data>
+  <data name="SyncNow" xml:space="preserve"><value>Sync now</value></data>
+  <data name="SyncCheckOnly" xml:space="preserve"><value>Check only</value></data>
+  <data name="SyncCheckOnlyHint" xml:space="preserve"><value>Compare without copying: the report lists what a sync would copy.</value></data>
+  <data name="SyncCancel" xml:space="preserve"><value>Stop</value></data>
+  <data name="SyncStarted_1" xml:space="preserve"><value>Sync of {0} started.</value></data>
+  <data name="SyncCheckStarted_1" xml:space="preserve"><value>Checking {0}…</value></data>
+  <data name="SyncStopped" xml:space="preserve"><value>The sync stops after the current request.</value></data>
+  <data name="SyncLastRun" xml:space="preserve"><value>Last run</value></data>
+  <data name="SyncNextRun" xml:space="preserve"><value>Next run</value></data>
+  <data name="SyncNever" xml:space="preserve"><value>Not run yet</value></data>
+  <data name="SyncRunState_Queued" xml:space="preserve"><value>Waiting</value></data>
+  <data name="SyncRunState_Running" xml:space="preserve"><value>Running</value></data>
+  <data name="SyncRunState_Done" xml:space="preserve"><value>Done</value></data>
+  <data name="SyncRunState_Partial" xml:space="preserve"><value>Done with failures</value></data>
+  <data name="SyncRunState_Failed" xml:space="preserve"><value>Failed</value></data>
+  <data name="SyncRunState_Cancelled" xml:space="preserve"><value>Stopped</value></data>
+  <data name="SyncRunSummary_ToCopy" xml:space="preserve"><value>{0} to copy, {1} already here, {2} excluded</value></data>
+  <data name="SyncRunSummary_Copied" xml:space="preserve"><value>{0} copied ({1})</value></data>
+  <data name="SyncRunSummary_1" xml:space="preserve"><value>, {0} failed</value></data>
+  <data name="SyncRunSummary_Present" xml:space="preserve"><value>, {0} already here</value></data>
+  <data name="SyncRunSummary_Excluded" xml:space="preserve"><value>, {0} excluded</value></data>
+  <data name="SyncRunSummary_Waiting" xml:space="preserve"><value>, {0} waiting for a decision</value></data>
+  <data name="SyncRunProgress_1" xml:space="preserve"><value>Waiting for another sync to end</value></data>
+  <data name="SyncRunProgress_Comparing" xml:space="preserve"><value>Comparing: {0} seen</value></data>
+  <data name="SyncRunProgress_Copying" xml:space="preserve"><value>{0} of {1} copied ({2} of {3})</value></data>
+  <data name="BookCount_1" xml:space="preserve"><value>1 book</value></data>
+  <data name="BookCount_2" xml:space="preserve"><value>{0} books</value></data>
+  <data name="SyncCheckRun" xml:space="preserve"><value>Check</value></data>
+  <data name="SyncTriggerScheduled" xml:space="preserve"><value>scheduled</value></data>
+  <data name="SyncTriggerManual" xml:space="preserve"><value>by hand</value></data>
+  <data name="SyncReports" xml:space="preserve"><value>Reports</value></data>
+  <data name="SyncReportsHint" xml:space="preserve"><value>Every sync and check: how long it took and what it copied (the latest 500).</value></data>
+  <data name="SyncNoReports" xml:space="preserve"><value>No sync has run yet.</value></data>
+  <data name="SyncStartedAt" xml:space="preserve"><value>Started</value></data>
+  <data name="SyncServer" xml:space="preserve"><value>Server</value></data>
+  <data name="SyncResult" xml:space="preserve"><value>Result</value></data>
+  <data name="SyncTook" xml:space="preserve"><value>Took</value></data>
+  <data name="SyncSettings" xml:space="preserve"><value>Settings</value></data>
+  <data name="SyncDownloadLimit" xml:space="preserve"><value>Download speed limit (KB/s)</value></data>
+  <data name="SyncDownloadLimitHint" xml:space="preserve"><value>How fast syncs of this server may download, all together. 0: no limit. Keeps a sync from filling your internet connection.</value></data>
+  <data name="SyncUploadLimit" xml:space="preserve"><value>Upload speed limit (KB/s)</value></data>
+  <data name="SyncUploadLimitHint" xml:space="preserve"><value>How fast other servers may copy from this one, all together. 0: no limit.</value></data>
+  <data name="SyncShared" xml:space="preserve"><value>Libraries other servers may copy from</value></data>
+  <data name="SyncSharedHint" xml:space="preserve"><value>Another StripWolf Server copies with the API key of a user who has the role "Sync to other servers", and only from these libraries, as far as that user can see them. None by default.</value></data>
+  <data name="SyncSettingsSaved" xml:space="preserve"><value>Sync settings saved.</value></data>
+  <data name="SyncSeriesExclusions" xml:space="preserve"><value>Excluded series</value></data>
+  <data name="SyncSeriesExclusionsHint" xml:space="preserve"><value>Find series you don't want and exclude them; the choice is remembered for every future sync.</value></data>
+  <data name="SyncNoExclusions" xml:space="preserve"><value>Nothing is excluded: every series is synced.</value></data>
+  <data name="SyncFindSeries" xml:space="preserve"><value>Find a series on the server</value></data>
+  <data name="SyncExclude" xml:space="preserve"><value>Exclude</value></data>
+  <data name="SyncInclude" xml:space="preserve"><value>Include again</value></data>
+  <data name="SyncExcluded" xml:space="preserve"><value>excluded</value></data>
+  <data name="SyncRemoteLoadFailed" xml:space="preserve"><value>The server's libraries could not be read.</value></data>
+  <data name="SyncBack" xml:space="preserve"><value>Back to Sync</value></data>
+  <data name="SyncRunTitle" xml:space="preserve"><value>Sync report</value></data>
+  <data name="SyncRunBooks" xml:space="preserve"><value>Books</value></data>
+  <data name="SyncRunBooksHint" xml:space="preserve"><value>Copied and failed books (for a check: the books a sync would copy).</value></data>
+  <data name="SyncRunNoBooks" xml:space="preserve"><value>No book was copied.</value></data>
+  <data name="SyncBookResult_Copied" xml:space="preserve"><value>Copied</value></data>
+  <data name="SyncBookResult_Missing" xml:space="preserve"><value>To copy</value></data>
+  <data name="SyncBookResult_Failed" xml:space="preserve"><value>Failed</value></data>
+  <data name="SyncSeen" xml:space="preserve"><value>Offered</value></data>
+  <data name="SyncPresent" xml:space="preserve"><value>Already here</value></data>
+  <data name="SyncExcludedCount" xml:space="preserve"><value>Excluded</value></data>
+  <data name="SyncMissing" xml:space="preserve"><value>Missing</value></data>
+  <data name="SyncCopied" xml:space="preserve"><value>Copied</value></data>
+  <data name="SyncFailed" xml:space="preserve"><value>Failed</value></data>
+  <data name="SyncRemoteDeleted" xml:space="preserve"><value>Server removed.</value></data>
+  <data name="SyncSaved" xml:space="preserve"><value>Server saved.</value></data>
+  <data name="SyncDeleteRemote" xml:space="preserve"><value>Remove this server? Copied comics stay, the reports too.</value></data>
+  <data name="SyncDownloading_1" xml:space="preserve"><value>{0}: {1} of {2}</value></data>
+  <data name="SyncExclusionCount_1" xml:space="preserve"><value>everything</value></data>
+  <data name="SyncExclusionCount_2" xml:space="preserve"><value>all but 1 series</value></data>
+  <data name="SyncExclusionCount_3" xml:space="preserve"><value>all but {0} series</value></data>
+  <data name="LibraryCard_Schedule_Disabled" xml:space="preserve"><value>Manual only</value></data>
+  <data name="LibraryCard_Schedule_Hourly" xml:space="preserve"><value>Every hour</value></data>
+  <data name="LibraryCard_Schedule_Every6H" xml:space="preserve"><value>Every 6 hours</value></data>
+  <data name="LibraryCard_Schedule_Every12H" xml:space="preserve"><value>Every 12 hours</value></data>
+  <data name="LibraryCard_Schedule_Daily" xml:space="preserve"><value>Daily</value></data>
+  <data name="LibraryCard_Schedule_Weekly" xml:space="preserve"><value>Weekly</value></data>
+  <data name="LibraryCard_Schedule_1" xml:space="preserve"><value>At server start only</value></data>
+  <data name="LibraryCard_Schedule_2" xml:space="preserve"><value>, and at server start</value></data>
+  <data name="LibraryCard_Seconds_3600" xml:space="preserve"><value>{0} min</value></data>
+  <data name="LibraryCard_Seconds_36002" xml:space="preserve"><value>{0} min {1} s</value></data>
+  <data name="LibraryCard_Seconds_Other" xml:space="preserve"><value>{0} h {1} min</value></data>
+  <data name="LibraryCard_Watching_1" xml:space="preserve"><value>On, imports changes after {0} of quiet</value></data>
+  <data name="LibraryCard_Watching_2" xml:space="preserve"><value>Off</value></data>
+  <data name="LibraryCard_Formats_2" xml:space="preserve"><value>PDF</value></data>
+  <data name="LibraryCard_Formats_3" xml:space="preserve"><value>EPUB</value></data>
+  <data name="LibraryCard_Formats_4" xml:space="preserve"><value>None</value></data>
+  <data name="LibraryCard_Formats_5" xml:space="preserve"><value>; text books listed</value></data>
+  <data name="LibraryCard_Formats_6" xml:space="preserve"><value>; text books kept out</value></data>
+  <data name="LibraryCard_Conversion_1" xml:space="preserve"><value>PDFs</value></data>
+  <data name="LibraryCard_Conversion_2" xml:space="preserve"><value>comic EPUBs</value></data>
+  <data name="LibraryCard_Conversion_3" xml:space="preserve"><value>ACBF files</value></data>
+  <data name="LibraryCard_Conversion_4" xml:space="preserve"><value>solid CBR/CB7</value></data>
+  <data name="LibraryCard_Conversion_5" xml:space="preserve"><value>text PDFs</value></data>
+  <data name="LibraryCard_Conversion_6" xml:space="preserve"><value>{0} and {1}</value></data>
+  <data name="LibraryCard_Conversion_7" xml:space="preserve"><value> and </value></data>
+  <data name="LibraryCard_Conversion_8" xml:space="preserve"><value>the write folder</value></data>
+  <data name="LibraryCard_Conversion_9" xml:space="preserve"><value>the root</value></data>
+  <data name="LibraryCard_Conversion_10" xml:space="preserve"><value>{0} to CBZ, stored in {1} for the same books</value></data>
+  <data name="LibraryCard_Conversion_11" xml:space="preserve"><value>{0} to CBZ in the server's cache only (no write folder)</value></data>
+  <data name="LibraryCard_Conversion_12" xml:space="preserve"><value>{0} to CBZ in the server's cache only</value></data>
+  <data name="LibraryCard_Metadata_1" xml:space="preserve"><value>ComicInfo</value></data>
+  <data name="LibraryCard_Metadata_2" xml:space="preserve"><value>EPUB</value></data>
+  <data name="LibraryCard_Metadata_3" xml:space="preserve"><value>local artwork</value></data>
+  <data name="LibraryCard_Metadata_4" xml:space="preserve"><value>barcode ISBN</value></data>
+  <data name="LibraryCard_Metadata_5" xml:space="preserve"><value>imprint ISBN (OCR)</value></data>
+  <data name="LibraryCard_Metadata_6" xml:space="preserve"><value>ISBN lookup</value></data>
+  <data name="LibraryCard_Metadata_7" xml:space="preserve"><value>None</value></data>
+  <data name="LibraryCard_Isbns_1" xml:space="preserve"><value>{0} from ComicInfo, {1} from barcode</value></data>
+  <data name="LibraryCard_Isbns_2" xml:space="preserve"><value>, {0} from imprint (OCR)</value></data>
+  <data name="LibraryCard_Isbns_3" xml:space="preserve"><value>, {0} edited</value></data>
+  <data name="LibraryCard_Isbns_4" xml:space="preserve"><value>, {0} without</value></data>
+  <data name="LibraryCard_Isbns_5" xml:space="preserve"><value> (1 back cover still to read)</value></data>
+  <data name="LibraryCard_Isbns_6" xml:space="preserve"><value> ({0} back covers still to read)</value></data>
+  <data name="LibraryCard_Isbns_7" xml:space="preserve"><value> (1 imprint still to read)</value></data>
+  <data name="LibraryCard_Isbns_8" xml:space="preserve"><value> ({0} imprints still to read)</value></data>
+  <data name="LibraryCard_Isbns_9" xml:space="preserve"><value> (1 ISBN still to look up)</value></data>
+  <data name="LibraryCard_Isbns_10" xml:space="preserve"><value> ({0} ISBNs still to look up)</value></data>
+  <data name="LibraryCard_Ago_60" xml:space="preserve"><value>just now</value></data>
+  <data name="LibraryCard_Ago_3600" xml:space="preserve"><value>{0} min ago</value></data>
+  <data name="LibraryCard_Ago_86400" xml:space="preserve"><value>{0} h ago</value></data>
+  <data name="LibraryCard_Ago_172800" xml:space="preserve"><value>yesterday</value></data>
+  <data name="LibraryCard_Ago_Other" xml:space="preserve"><value>{0} days ago</value></data>
+  <data name="LibraryCard_LastScan_1" xml:space="preserve"><value>Never</value></data>
+  <data name="LibraryCard_Reading_1" xml:space="preserve"><value>{0} read · {1} in progress · {2} unread</value></data>
+  <data name="LibraryCard_Count_2" xml:space="preserve"><value>{0} not analyzed yet</value></data>
+  <data name="LibraryCard_Count_4" xml:space="preserve"><value>1 cannot be shown</value></data>
+  <data name="LibraryCard_Count_5" xml:space="preserve"><value>{0} cannot be shown</value></data>
+  <data name="LibraryCard_Count_7" xml:space="preserve"><value>{0} in the trash (file gone)</value></data>
+  <data name="LibraryCard_Count_9" xml:space="preserve"><value>1 group of duplicates</value></data>
+  <data name="LibraryCard_Count_10" xml:space="preserve"><value>{0} groups of duplicates</value></data>
+  <data name="UiLanguage" xml:space="preserve"><value>Language</value></data>
+  <data name="UiLanguageHint" xml:space="preserve"><value>The language of StripWolf in this browser. The texts of your comics stay as they are.</value></data>
+  <data name="UiLanguageBrowser" xml:space="preserve"><value>Browser language</value></data>
+  <data name="Role_writer" xml:space="preserve"><value>Writer</value></data>
+  <data name="Role_penciller" xml:space="preserve"><value>Penciller</value></data>
+  <data name="Role_inker" xml:space="preserve"><value>Inker</value></data>
+  <data name="Role_colorist" xml:space="preserve"><value>Colorist</value></data>
+  <data name="Role_letterer" xml:space="preserve"><value>Letterer</value></data>
+  <data name="Role_cover" xml:space="preserve"><value>Cover</value></data>
+  <data name="Role_editor" xml:space="preserve"><value>Editor</value></data>
+  <data name="Role_translator" xml:space="preserve"><value>Translator</value></data>
+  <data name="AdminSettings" xml:space="preserve"><value>Settings</value></data>
+  <data name="ScanDiskReads" xml:space="preserve"><value>Books read from disk at once</value></data>
+  <data name="ScanDiskReadsHint" xml:space="preserve"><value>How many books a scan reads from the disk at the same time (0 to 16). 0 uses the server setting, which reads as many as the scan analyzes. Spinning disks can be faster with fewer: try 2 or 1 for a two-disk mirror, and compare the MB/s while a scan runs.</value></data>
+  <data name="ScanDiskReadsRange" xml:space="preserve"><value>Books read from disk at once must be 0 to 16.</value></data>
+  <data name="HashPages" xml:space="preserve"><value>Find repeated pages</value></data>
+  <data name="HashPagesHint" xml:space="preserve"><value>Finds pages that recur in many books, such as a scanner's credit page or a publisher's advert, from the checksums the archives store (no extra reading). On the Repeated pages page you mark one once and readers skip it in every book. Files are never changed.</value></data>
+  <data name="RepeatedPages" xml:space="preserve"><value>Repeated pages</value></data>
+  <data name="RepeatedPagesIntro" xml:space="preserve"><value>Pages whose image is in several books, such as a scanner's credit page or a publisher's advert. Skip one and the browser reader and the StripWolf app leave it out of every book that has it, also books added later. Files are never changed: the page keeps its number and Undo brings it back.</value></data>
+  <data name="RepeatedPagesNoLibrary" xml:space="preserve"><value>No library looks for repeated pages yet. Turn on "Find repeated pages" in a library's settings (Manage libraries, Edit, Scan).</value></data>
+  <data name="RepeatedPagesHowFound" xml:space="preserve"><value>Found from the checksums that CBZ, CBR, CB7 and EPUB files store for every page; such pages are read once to confirm they are the same image. PDF pages are not compared.</value></data>
+  <data name="RepeatedPagesToDecide" xml:space="preserve"><value>To decide</value></data>
+  <data name="RepeatedPagesSkipped" xml:space="preserve"><value>Skipped</value></data>
+  <data name="RepeatedPagesKept" xml:space="preserve"><value>Kept</value></data>
+  <data name="RepeatedPagesNone" xml:space="preserve"><value>No repeated pages found yet. They appear after a scan of a library with "Find repeated pages" once the background work is done.</value></data>
+  <data name="RepeatedPagesNoneDecided" xml:space="preserve"><value>Nothing here yet.</value></data>
+  <data name="RepeatedPageSkip" xml:space="preserve"><value>Skip everywhere</value></data>
+  <data name="RepeatedPageKeep" xml:space="preserve"><value>Keep</value></data>
+  <data name="RepeatedPageUndo" xml:space="preserve"><value>Undo</value></data>
+  <data name="RepeatedPageBooks" xml:space="preserve"><value>Show books</value></data>
+  <data name="RepeatedPageHideBooks" xml:space="preserve"><value>Hide books</value></data>
+  <data name="RepeatedPageSkippedToast" xml:space="preserve"><value>Readers now skip this page.</value></data>
+  <data name="RepeatedPageKeptToast" xml:space="preserve"><value>The page stays and leaves the list.</value></data>
+  <data name="RepeatedPageUndoneToast" xml:space="preserve"><value>Decision undone.</value></data>
+  <data name="SettingsIntro" xml:space="preserve"><value>Settings of the whole server. The container's configuration is the starting point; a value saved here wins over it until you reset it. Where the data lives, the first admin, the allowed library folders, the network address and other security settings stay in the container's configuration.</value></data>
+  <data name="SettingsRestartNeeded" xml:space="preserve"><value>Some saved values take effect only after a restart. Restart the container (or the server) when it suits you.</value></data>
+  <data name="SettingsSave" xml:space="preserve"><value>Save changes</value></data>
+  <data name="SettingsSaved" xml:space="preserve"><value>Settings saved</value></data>
+  <data name="SettingsNoChanges" xml:space="preserve"><value>Nothing changed</value></data>
+  <data name="SettingsReset" xml:space="preserve"><value>Use the container's value</value></data>
+  <data name="SettingsWasReset" xml:space="preserve"><value>Back to the container's value</value></data>
+  <data name="SettingsAfterRestart" xml:space="preserve"><value>after a restart</value></data>
+  <data name="SettingsAfterRestartHint" xml:space="preserve"><value>This value is used to set something up when the server starts, so a change waits for the next start.</value></data>
+  <data name="SettingsSourceDefault" xml:space="preserve"><value>Built-in default</value></data>
+  <data name="SettingsSourceContainer" xml:space="preserve"><value>From the container</value></data>
+  <data name="SettingsSourceOverride" xml:space="preserve"><value>Saved here</value></data>
+  <data name="SettingsSecretSet" xml:space="preserve"><value>A key is saved (it is never shown again). Type a new one to replace it.</value></data>
+  <data name="SettingsSecretUnset" xml:space="preserve"><value>No key saved.</value></data>
+  <data name="SettingsSecretClear" xml:space="preserve"><value>Remove the key</value></data>
+  <data name="SettingsMiB" xml:space="preserve"><value>MiB</value></data>
+  <data name="Import" xml:space="preserve"><value>Import</value></data>
+  <data name="ImportTitle" xml:space="preserve"><value>Import folders</value></data>
+  <data name="ImportIntro" xml:space="preserve"><value>Put new comics (a Humble Bundle download, a new album) into a library's import folder. The server checks each file, finds out which series it belongs to (ComicInfo.xml, file and folder name, the ISBN of its barcode and the online catalogues, when the library allows them) and places it into the library's write folder, under the series' naming. When it is not sure, the file waits here for you. The original stays in the import folder's hidden .imported folder for a while, so a placement can be undone.</value></data>
+  <data name="ImportCheckNow" xml:space="preserve"><value>Look now</value></data>
+  <data name="ImportLooking" xml:space="preserve"><value>Looking at the import folders.</value></data>
+  <data name="ImportFolders" xml:space="preserve"><value>Folders</value></data>
+  <data name="ImportAddFolder" xml:space="preserve"><value>Add an import folder</value></data>
+  <data name="ImportNoFolders" xml:space="preserve"><value>No library has an import folder yet.</value></data>
+  <data name="ImportFolder" xml:space="preserve"><value>Import folder</value></data>
+  <data name="ImportFolderPlaceholder" xml:space="preserve"><value>/import/comics</value></data>
+  <data name="ImportFolderHint" xml:space="preserve"><value>A folder outside every library and write folder; the server needs write access there (it moves the originals aside). Files go into the library's write folder.</value></data>
+  <data name="ImportMode" xml:space="preserve"><value>When the server is sure</value></data>
+  <data name="ImportModeWhenSure" xml:space="preserve"><value>Place the file right away</value></data>
+  <data name="ImportModeAsk" xml:space="preserve"><value>Ask me first</value></data>
+  <data name="ImportFolderSaved" xml:space="preserve"><value>Import folder saved.</value></data>
+  <data name="ImportFolderRemoved" xml:space="preserve"><value>Import folder removed. Its files stay where they are.</value></data>
+  <data name="ImportRemoveFolder" xml:space="preserve"><value>Remove this import folder? Its files stay where they are; the list and history are forgotten.</value></data>
+  <data name="ImportDeleteOriginals" xml:space="preserve"><value>Delete originals now</value></data>
+  <data name="ImportDeleteOriginalsConfirm" xml:space="preserve"><value>Delete the kept originals of placed files now? Placements can still be undone afterwards (the placed file goes back).</value></data>
+  <data name="ImportTabDecide" xml:space="preserve"><value>Needs a decision</value></data>
+  <data name="ImportTabWaiting" xml:space="preserve"><value>Arriving</value></data>
+  <data name="ImportTabPlaced" xml:space="preserve"><value>Placed</value></data>
+  <data name="ImportTabDiscarded" xml:space="preserve"><value>Set aside</value></data>
+  <data name="ImportNothing" xml:space="preserve"><value>Nothing here.</value></data>
+  <data name="ImportGoesTo" xml:space="preserve"><value>Goes to</value></data>
+  <data name="ImportNewSeries" xml:space="preserve"><value>new series</value></data>
+  <data name="ImportAccept" xml:space="preserve"><value>Place</value></data>
+  <data name="ImportChoose" xml:space="preserve"><value>Choose…</value></data>
+  <data name="ImportDiscard" xml:space="preserve"><value>Set aside</value></data>
+  <data name="ImportCheckAgain" xml:space="preserve"><value>Check again</value></data>
+  <data name="ImportUndo" xml:space="preserve"><value>Undo</value></data>
+  <data name="ImportUndoConfirm" xml:space="preserve"><value>Undo this placement? The book is removed from the library and the file goes back into the import folder, where it waits for you.</value></data>
+  <data name="ImportPlaced" xml:space="preserve"><value>Placed.</value></data>
+  <data name="ImportDiscarded" xml:space="preserve"><value>Set aside in the folder's .rejected folder.</value></data>
+  <data name="ImportUndone" xml:space="preserve"><value>Placement undone; the file is back in the import folder.</value></data>
+  <data name="ImportSeriesSearch" xml:space="preserve"><value>Existing series</value></data>
+  <data name="ImportSeriesSearchPlaceholder" xml:space="preserve"><value>Type to search the library's series</value></data>
+  <data name="ImportOrNewSeries" xml:space="preserve"><value>or a new series</value></data>
+  <data name="ImportNumber" xml:space="preserve"><value>Number</value></data>
+  <data name="ImportBookTitle" xml:space="preserve"><value>Title</value></data>
+  <data name="ImportShowBook" xml:space="preserve"><value>Show the book</value></data>
+  <data name="ImportDuplicateOf" xml:space="preserve"><value>Show the copy in the library</value></data>
+  <data name="Select" xml:space="preserve"><value>Select</value></data>
+  <data name="SelectHint" xml:space="preserve"><value>Select (Shift: everything since the last one)</value></data>
+  <data name="SelectionBar" xml:space="preserve"><value>Selection</value></data>
+  <data name="ExitSelection" xml:space="preserve"><value>Leave selection</value></data>
+  <data name="SelectAllShown" xml:space="preserve"><value>Select all</value></data>
+  <data name="SelectNone" xml:space="preserve"><value>Select none</value></data>
+  <data name="SelectLoading" xml:space="preserve"><value>Selecting…</value></data>
+  <data name="MoreActions" xml:space="preserve"><value>More</value></data>
+  <data name="ConfirmUnreadTitle" xml:space="preserve"><value>Mark as unread?</value></data>
+  <data name="BulkEditSeriesTitle" xml:space="preserve"><value>Edit selected series</value></data>
+  <data name="BulkEditBooksTitle" xml:space="preserve"><value>Edit selected books</value></data>
+  <data name="AddTags" xml:space="preserve"><value>Add tags</value></data>
+  <data name="RemoveTags" xml:space="preserve"><value>Remove tags</value></data>
+  <data name="AddGenres" xml:space="preserve"><value>Add genres</value></data>
+  <data name="RemoveGenres" xml:space="preserve"><value>Remove genres</value></data>
+  <data name="AddLabels" xml:space="preserve"><value>Add labels</value></data>
+  <data name="RemoveLabels" xml:space="preserve"><value>Remove labels</value></data>
+  <data name="CommaSeparated" xml:space="preserve"><value>Separate several with commas</value></data>
+  <data name="KeepValue" xml:space="preserve"><value>Keep as is</value></data>
+  <data name="AddAuthor" xml:space="preserve"><value>Add author</value></data>
+  <data name="RemoveAuthor" xml:space="preserve"><value>Remove author</value></data>
+  <data name="AuthorName" xml:space="preserve"><value>Name</value></data>
+  <data name="AuthorRole" xml:space="preserve"><value>Role</value></data>
+  <data name="ShiftNumbers" xml:space="preserve"><value>Shift numbers by</value></data>
+  <data name="ShiftNumbersHint" xml:space="preserve"><value>1 turns 3 into 4, -1 turns it into 2. Numbers like 3a keep their text; only their order moves.</value></data>
+  <data name="Apply" xml:space="preserve"><value>Apply</value></data>
+  <data name="BulkEditNothing" xml:space="preserve"><value>Fill in at least one change.</value></data>
+  <data name="BulkShelvesTitle" xml:space="preserve"><value>Shelves for the selected series</value></data>
+  <data name="BulkShelvesHint" xml:space="preserve"><value>Put on adds the shelf's label to every selected series; Take off removes the shelf's labels.</value></data>
+  <data name="PutOnShelf" xml:space="preserve"><value>Put on</value></data>
+  <data name="TakeOffShelves" xml:space="preserve"><value>Take off</value></data>
+  <data name="NoShelvesYet" xml:space="preserve"><value>No shelves yet: create one on the Shelves page.</value></data>
+  <data name="RepeatedPageMatches_1" xml:space="preserve"><value>1 page</value></data>
+  <data name="RepeatedPageMatches_2" xml:space="preserve"><value>{0} pages</value></data>
+  <data name="RepeatedPageAt_1" xml:space="preserve"><value>page {0}</value></data>
+  <data name="RepeatedPagesMoreBooks_1" xml:space="preserve"><value>and 1 more</value></data>
+  <data name="RepeatedPagesMoreBooks_2" xml:space="preserve"><value>and {0} more</value></data>
+  <data name="SyncRunProgress_LocalWork" xml:space="preserve"><value>Waiting for this server's scans, hashing, conversions and ISBN searches to finish</value></data>
+  <data name="SyncRunProgress_Paused" xml:space="preserve"><value>Waiting: background work is paused</value></data>
+  <data name="SettingsGroup_scanning" xml:space="preserve"><value>Scanning</value></data>
+  <data name="SettingsGroup_conversions" xml:space="preserve"><value>Conversions to CBZ</value></data>
+  <data name="SettingsGroup_reading" xml:space="preserve"><value>Reading and PDFs</value></data>
+  <data name="SettingsGroup_uploads" xml:space="preserve"><value>Uploads</value></data>
+  <data name="SettingsGroup_accounts" xml:space="preserve"><value>Sign-in and passwords</value></data>
+  <data name="SettingsGroup_apps" xml:space="preserve"><value>Apps and pairing</value></data>
+  <data name="SettingsGroup_memory" xml:space="preserve"><value>Memory</value></data>
+  <data name="SettingsGroup_isbnLookup" xml:space="preserve"><value>ISBN lookup</value></data>
+  <data name="SettingsGroup_ocr" xml:space="preserve"><value>Text recognition (OCR)</value></data>
+  <data name="SettingLabel_ScanOnStartup" xml:space="preserve"><value>Scan all libraries when the server starts</value></data>
+  <data name="SettingLabel_ScanWorkers" xml:space="preserve"><value>Books analyzed at the same time</value></data>
+  <data name="SettingLabel_ScanDiskReads" xml:space="preserve"><value>Books read from disk at the same time</value></data>
+  <data name="SettingLabel_ImageWorkers" xml:space="preserve"><value>Images decoded at the same time</value></data>
+  <data name="SettingLabel_AnalysisTimeoutMinutes" xml:space="preserve"><value>Longest analysis of one book (minutes)</value></data>
+  <data name="SettingLabel_InteractiveQuietMilliseconds" xml:space="preserve"><value>Make way for readers (milliseconds)</value></data>
+  <data name="SettingLabel_ConvertOnScan" xml:space="preserve"><value>Convert PDFs and EPUBs right after a scan</value></data>
+  <data name="SettingLabel_ConversionReserveBytes" xml:space="preserve"><value>Free space to keep while converting</value></data>
+  <data name="SettingLabel_ConversionQueueMax" xml:space="preserve"><value>Conversions readers may wait for</value></data>
+  <data name="SettingLabel_ConvertedCacheMaxBytes" xml:space="preserve"><value>Size of the converted-books cache</value></data>
+  <data name="SettingLabel_OpenArchives" xml:space="preserve"><value>Archives kept open</value></data>
+  <data name="SettingLabel_ArchiveIdleSeconds" xml:space="preserve"><value>Close an unused archive after (seconds)</value></data>
+  <data name="SettingLabel_PdfRenderLongEdge" xml:space="preserve"><value>Long edge of a rendered PDF page (pixels)</value></data>
+  <data name="SettingLabel_PdfJpegQuality" xml:space="preserve"><value>JPEG quality of PDF pages</value></data>
+  <data name="SettingLabel_PdfMaxPages" xml:space="preserve"><value>Most pages of a PDF</value></data>
+  <data name="SettingLabel_PdfRenderTimeoutSeconds" xml:space="preserve"><value>Longest rendering of a PDF page (seconds)</value></data>
+  <data name="SettingLabel_PageCacheMaxBytes" xml:space="preserve"><value>Size of the PDF page cache</value></data>
+  <data name="SettingLabel_UploadMaxBytes" xml:space="preserve"><value>Largest uploaded file</value></data>
+  <data name="SettingLabel_UploadReserveBytes" xml:space="preserve"><value>Free space to keep after an upload</value></data>
+  <data name="SettingLabel_UploadSessionsPerUser" xml:space="preserve"><value>Uploads per user at a time</value></data>
+  <data name="SettingLabel_UploadSessionsTotal" xml:space="preserve"><value>Uploads on the server at a time</value></data>
+  <data name="SettingLabel_UploadWorkers" xml:space="preserve"><value>Uploads checked at the same time</value></data>
+  <data name="SettingLabel_SessionHours" xml:space="preserve"><value>Browser sign-in lasts (hours)</value></data>
+  <data name="SettingLabel_RememberMeDays" xml:space="preserve"><value>"Remember me" lasts (days)</value></data>
+  <data name="SettingLabel_MinPasswordLength" xml:space="preserve"><value>Shortest new password</value></data>
+  <data name="SettingLabel_PublicUrl" xml:space="preserve"><value>Public address of the server</value></data>
+  <data name="SettingLabel_ServerName" xml:space="preserve"><value>Server name shown in apps</value></data>
+  <data name="SettingLabel_PairingMinutes" xml:space="preserve"><value>Pairing codes work for (minutes)</value></data>
+  <data name="SettingLabel_IdleTrimSeconds" xml:space="preserve"><value>Give memory back after idle (seconds)</value></data>
+  <data name="SettingLabel_IsbnLookup_Sources" xml:space="preserve"><value>Catalogues for other ISBNs</value></data>
+  <data name="SettingLabel_IsbnLookup_SourcesByGroup" xml:space="preserve"><value>Catalogues per ISBN group</value></data>
+  <data name="SettingLabel_IsbnLookup_GoogleBooksApiKey" xml:space="preserve"><value>Google Books API key</value></data>
+  <data name="SettingLabel_IsbnLookup_ContactEmail" xml:space="preserve"><value>Contact address for catalogues</value></data>
+  <data name="SettingLabel_IsbnLookup_RequestIntervalMilliseconds" xml:space="preserve"><value>Pause between requests to one catalogue (milliseconds)</value></data>
+  <data name="SettingLabel_IsbnLookup_TimeoutSeconds" xml:space="preserve"><value>Longest request (seconds)</value></data>
+  <data name="SettingLabel_IsbnLookup_NotFoundRetryDays" xml:space="preserve"><value>Ask again about unknown ISBNs after (days)</value></data>
+  <data name="SettingLabel_IsbnLookup_FailedRetryHours" xml:space="preserve"><value>Retry failed lookups after (hours)</value></data>
+  <data name="SettingLabel_Ocr_MaxTextPages" xml:space="preserve"><value>Text pages read per book</value></data>
+  <data name="SettingLabel_Ocr_Threads" xml:space="preserve"><value>Threads per page</value></data>
+  <data name="SettingLabel_Ocr_DetectionSide" xml:space="preserve"><value>Page size for finding lines (pixels)</value></data>
+  <data name="SettingHint_ScanWorkers" xml:space="preserve"><value>0: the number of processors, at most 4. Fewer keep a small NAS responsive during a scan.</value></data>
+  <data name="SettingHint_ScanDiskReads" xml:space="preserve"><value>0: no limit. 1 or 2 can help spinning disks; on SSDs and most NAS volumes a limit makes scans slower.</value></data>
+  <data name="SettingHint_ImageWorkers" xml:space="preserve"><value>Covers, thumbnails and page conversions. Each one needs memory for a whole page.</value></data>
+  <data name="SettingHint_AnalysisTimeoutMinutes" xml:space="preserve"><value>Guards against a stalled network share. 0: no limit.</value></data>
+  <data name="SettingHint_InteractiveQuietMilliseconds" xml:space="preserve"><value>After a page is read, scans slow down for this long so reading stays fast. 0: off.</value></data>
+  <data name="SettingHint_ConvertOnScan" xml:space="preserve"><value>Off: PDFs and EPUBs are converted only when first read, and new libraries do not convert by default.</value></data>
+  <data name="SettingHint_ConversionReserveBytes" xml:space="preserve"><value>Below this, conversions pause instead of failing.</value></data>
+  <data name="SettingHint_ConversionQueueMax" xml:space="preserve"><value>More requests are refused until some are done (background conversions do not count).</value></data>
+  <data name="SettingHint_OpenArchives" xml:space="preserve"><value>Comic files kept open so turning pages is fast.</value></data>
+  <data name="SettingHint_PdfJpegQuality" xml:space="preserve"><value>1 to 100.</value></data>
+  <data name="SettingHint_UploadReserveBytes" xml:space="preserve"><value>Uploads are refused when less space would be left.</value></data>
+  <data name="SettingHint_SessionHours" xml:space="preserve"><value>Without "remember me".</value></data>
+  <data name="SettingHint_MinPasswordLength" xml:space="preserve"><value>Only for new passwords.</value></data>
+  <data name="SettingHint_PublicUrl" xml:space="preserve"><value>The address apps should use, e.g. https://comics.example.org. Empty: the address the browser used.</value></data>
+  <data name="SettingHint_IdleTrimSeconds" xml:space="preserve"><value>Without requests or background work for this long, the server frees caches and memory. 0: off.</value></data>
+  <data name="SettingHint_IsbnLookup_Sources" xml:space="preserve"><value>Comma separated, in order: DNB, BNF, KB, LOC, OPENLIBRARY, GOOGLEBOOKS. Empty: OPENLIBRARY, GOOGLEBOOKS.</value></data>
+  <data name="SettingHint_IsbnLookup_SourcesByGroup" xml:space="preserve"><value>One line per ISBN prefix, e.g. 978-90: KB, OPENLIBRARY. Replaces the built-in list of that prefix; NONE asks nobody.</value></data>
+  <data name="SettingHint_IsbnLookup_GoogleBooksApiKey" xml:space="preserve"><value>Without a key, Google's small anonymous daily quota applies.</value></data>
+  <data name="SettingHint_IsbnLookup_ContactEmail" xml:space="preserve"><value>Sent along so Open Library allows more requests.</value></data>
+  <data name="SettingHint_Ocr_Threads" xml:space="preserve"><value>1 keeps the work on one low-priority thread; more read a page faster at normal priority.</value></data>
+  <data name="SettingHint_Ocr_DetectionSide" xml:space="preserve"><value>Memory grows with its square; small print may need more, a small NAS may want less.</value></data>
+  <data name="ImportOriginals_1" xml:space="preserve"><value>No originals kept (kept {0} days)</value></data>
+  <data name="ImportOriginals_2" xml:space="preserve"><value>{0} originals kept ({1}), each for {2} days</value></data>
+  <data name="ImportOriginalsDeleted_1" xml:space="preserve"><value>1 original deleted.</value></data>
+  <data name="ImportOriginalsDeleted_2" xml:space="preserve"><value>{0} originals deleted.</value></data>
+  <data name="ImportStateName_Waiting" xml:space="preserve"><value>Arriving</value></data>
+  <data name="ImportStateName_NeedsDecision" xml:space="preserve"><value>Needs a decision</value></data>
+  <data name="ImportStateName_Ready" xml:space="preserve"><value>Ready to place</value></data>
+  <data name="ImportStateName_Duplicate" xml:space="preserve"><value>Already in the library</value></data>
+  <data name="ImportStateName_Failed" xml:space="preserve"><value>Cannot be read</value></data>
+  <data name="ImportStateName_Placed" xml:space="preserve"><value>Placed</value></data>
+  <data name="ImportStateName_Discarded" xml:space="preserve"><value>Set aside</value></data>
+  <data name="ImportReasonText_NO_SERIES" xml:space="preserve"><value>No series name was found.</value></data>
+  <data name="ImportReasonText_SEVERAL_SERIES" xml:space="preserve"><value>The names found point at more than one series.</value></data>
+  <data name="ImportReasonText_ONE_SOURCE" xml:space="preserve"><value>A new series, but only one source names it.</value></data>
+  <data name="ImportReasonText_NO_NUMBER" xml:space="preserve"><value>The book's number is unknown.</value></data>
+  <data name="ImportReasonText_NUMBER_TAKEN" xml:space="preserve"><value>The series has a book with this number already.</value></data>
+  <data name="ImportReasonText_NAME_TAKEN" xml:space="preserve"><value>The series folder has a file with this name already.</value></data>
+  <data name="ImportReasonText_SAME_FILE" xml:space="preserve"><value>The library has this very file already.</value></data>
+  <data name="ImportReasonText_SAME_ISBN" xml:space="preserve"><value>The library has a book with this ISBN already.</value></data>
+  <data name="ImportReasonText_NO_FOLDER" xml:space="preserve"><value>The series' folder has a name the server cannot write next to.</value></data>
+  <data name="ImportReasonText_NO_WRITE_FOLDER" xml:space="preserve"><value>The library has no write folder.</value></data>
+  <data name="ImportReasonText_ASK_MODE" xml:space="preserve"><value>Waiting for your OK.</value></data>
+  <data name="ImportReasonText_HELD" xml:space="preserve"><value>You undid its placement.</value></data>
+  <data name="ImportReasonText_NOT_A_BOOK" xml:space="preserve"><value>Not a comic file the server can read.</value></data>
+  <data name="ImportReasonText_UNREADABLE" xml:space="preserve"><value>The file cannot be read.</value></data>
+  <data name="ImportReasonText_PLACE_FAILED" xml:space="preserve"><value>Placing it failed.</value></data>
+  <data name="ImportSourceName_COMICINFO" xml:space="preserve"><value>ComicInfo.xml</value></data>
+  <data name="ImportSourceName_EPUB" xml:space="preserve"><value>EPUB</value></data>
+  <data name="ImportSourceName_FILE_NAME" xml:space="preserve"><value>File name</value></data>
+  <data name="ImportSourceName_FOLDER" xml:space="preserve"><value>Folder</value></data>
+  <data name="ImportSourceName_BARCODE" xml:space="preserve"><value>Barcode</value></data>
+  <data name="ImportSourceName_CATALOGUE" xml:space="preserve"><value>Catalogue</value></data>
+  <data name="ImportPlacedAt_1" xml:space="preserve"><value>Placed as {0}</value></data>
+  <data name="SelectedCount_1" xml:space="preserve"><value>Tap covers to select</value></data>
+  <data name="SelectedCount_2" xml:space="preserve"><value>{0} selected</value></data>
+  <data name="SelectAllCount_1" xml:space="preserve"><value>Select all {0}</value></data>
+  <data name="ConfirmUnreadSeries_1" xml:space="preserve"><value>The reading progress of every book in {0} is removed.</value></data>
+  <data name="ConfirmUnreadBooks_1" xml:space="preserve"><value>The reading progress of {0} is removed.</value></data>
+  <data name="AddedSeriesTo_1" xml:space="preserve"><value>{0} added to {1}.</value></data>
+  <data name="AddedBooksTo_1" xml:space="preserve"><value>{0} added to {1}.</value></data>
+  <data name="AllAlreadyIn_1" xml:space="preserve"><value>Everything selected is already in {0}.</value></data>
+  <data name="SomeAlreadyIn_1" xml:space="preserve"><value>{0} of {1} already in it</value></data>
+  <data name="BulkEditFor_1" xml:space="preserve"><value>Changes apply to {0}. Empty fields change nothing; values not listed stay as they are.</value></data>
+  <data name="PutOn_1" xml:space="preserve"><value>{0} put on {1}.</value></data>
+  <data name="TakenOff_1" xml:space="preserve"><value>{0} taken off {1}.</value></data>
+  <data name="RepeatedPageCounts" xml:space="preserve"><value>{0} in {1}</value></data>
+  <data name="SettingsContainerValue" xml:space="preserve"><value>Container: {0}</value></data>
+  <data name="SettingsRunning" xml:space="preserve"><value>Running with {0}; {1} after a restart</value></data>
+  <data name="SettingsNone" xml:space="preserve"><value>(none)</value></data>
+  <data name="SelectItem" xml:space="preserve"><value>Select {0}</value></data>
+  <data name="MarkedRead" xml:space="preserve"><value>{0} marked as read.</value></data>
+  <data name="MarkedUnread" xml:space="preserve"><value>{0} marked as unread.</value></data>
+  <data name="BulkEdited_NothingBooks" xml:space="preserve"><value>Nothing to change: every selected book has these values already.</value></data>
+  <data name="BulkEdited_NothingSeries" xml:space="preserve"><value>Nothing to change: every selected series has these values already.</value></data>
+  <data name="BulkEdited_Changed" xml:space="preserve"><value>{0} changed.</value></data>
+  <data name="BulkEdited_Partly" xml:space="preserve"><value>{0} changed, {1} had these values already.</value></data>
+</root>
