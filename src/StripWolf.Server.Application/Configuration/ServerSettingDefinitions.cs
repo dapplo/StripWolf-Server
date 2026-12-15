@@ -196,6 +196,7 @@ public static class ServerSettingDefinitions
     public const string Memory = "memory";
     public const string IsbnLookup = "isbnLookup";
     public const string Ocr = "ocr";
+    public const string Backups = "backups";
 
     private const long GiB = 1024L * 1024 * 1024;
     private const long MiB = 1024L * 1024;
@@ -294,6 +295,16 @@ public static class ServerSettingDefinitions
         Integer("Ocr:MaxTextPages", Ocr, ServerSettingApply.Live, 1, 20, o => o.Ocr.MaxTextPages, (o, v) => o.Ocr.MaxTextPages = v),
         Integer("Ocr:Threads", Ocr, ServerSettingApply.Restart, 1, 16, o => o.Ocr.Threads, (o, v) => o.Ocr.Threads = v),
         Integer("Ocr:DetectionSide", Ocr, ServerSettingApply.Restart, 320, ITextRecognition.MaxDetectionSide * 2, o => o.Ocr.DetectionSide, (o, v) => o.Ocr.DetectionSide = v),
+
+        // backups (docs/backup.md; the folder, the check at start and the restore without asking are container-only: they act before
+        // the database, and with it these settings, is opened)
+        Flag("Backup:Enabled", Backups, o => o.Backup.Enabled, (o, v) => o.Backup.Enabled = v),
+        Integer("Backup:IntervalHours", Backups, ServerSettingApply.Live, 1, 24, o => o.Backup.IntervalHours, (o, v) => o.Backup.IntervalHours = v),
+        Integer("Backup:KeepHours", Backups, ServerSettingApply.Live, 0, 24 * 30, o => o.Backup.KeepHours, (o, v) => o.Backup.KeepHours = v),
+        Integer("Backup:KeepDays", Backups, ServerSettingApply.Live, 0, 365, o => o.Backup.KeepDays, (o, v) => o.Backup.KeepDays = v),
+        Integer("Backup:KeepWeeks", Backups, ServerSettingApply.Live, 0, 520, o => o.Backup.KeepWeeks, (o, v) => o.Backup.KeepWeeks = v),
+        Integer("Backup:KeepMonths", Backups, ServerSettingApply.Live, 0, 240, o => o.Backup.KeepMonths, (o, v) => o.Backup.KeepMonths = v),
+        Integer("Backup:KeepUpgrades", Backups, ServerSettingApply.Live, 0, 100, o => o.Backup.KeepUpgrades, (o, v) => o.Backup.KeepUpgrades = v),
     ];
 
     /// <summary>The definition of <paramref name="key"/> (case ignored), or null</summary>

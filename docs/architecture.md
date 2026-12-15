@@ -138,7 +138,8 @@ Admins can change many of these settings on the page **Settings** (`/admin/setti
 key `setting:option:<key>`) and wins over the container's until an admin resets it ("Use the container's value"). The list is
 `ServerSettingDefinitions` (Application): scanning workers and limits, conversions, reading and PDF limits, uploads, session lifetimes
 and the shortest password, `PublicUrl`, `ServerName`, `PairingMinutes`, `IdleTrimSeconds`, the ISBN lookup (catalogue lists, Google
-Books API key, contact address, intervals) and OCR. Deliberately **container-only**: `DataPath`, `AdminEmail`/`AdminPassword`,
+Books API key, contact address, intervals), OCR and the backup schedule and retention. Deliberately **container-only**: `DataPath`,
+`Backup:Path`, `Backup:CheckOnStart` and `Backup:RestoreFrom` (they act before the database with the stored settings is open), `AdminEmail`/`AdminPassword`,
 `LibraryRoots` (which folders a library may use is a decision of whoever runs the container), `PasswordIterations`,
 `MaxRequestBodyBytes`, `ThumbnailUploadMaxBytes`, `UploadChunkBytes`, `MaxImagePixels`, `ThumbnailWidth`/`Height`,
 `EventStreams*`, `ForwardedHeaders`, `Ocr:ModelPath`, and the listening address, ports and HTTPS (Kestrel): security guards and what
@@ -254,7 +255,10 @@ media type always agree; `?rendition=original` still sends the original. See "PD
 - **Brute force**: failed logins are rate limited per client address (IPv6 per /64) and per account, in memory and bounded: 5 free attempts, then an exponential delay (at most 15 minutes per address, 1 minute per account). A blocked client gets 429 with `Retry-After` and its credentials are not checked. Unknown emails cost the same PBKDF2 work as wrong passwords.
 - **Access log**: requests without a signed-in user (sign-in page, wrong passwords and API keys, scanners) are noted per address and day by `AccessLogMiddleware` right after the authentication, counted in memory and written once a minute, bounded in rows, paths and days; signed-in requests only mark their address. Admin page **Access attempts**, off with `AccessLog:Enabled=false` (docs/access-log.md).
 - **CSRF**: cookie-authenticated unsafe methods must carry the header `X-Requested-With: XMLHttpRequest`; API-key and Basic requests are not affected.
-- **Public endpoints** (everything else needs an authenticated user): `/health`, `/alive`, the static client files, `GET` and `POST /api/stripwolf/v1/claim` and Komga's `GET` and `POST /api/v1/claim` (`POST` only while no user exists), `POST /api/stripwolf/v1/pairing/redeem` and `POST /api/stripwolf/v1/pairing/sign-in` (a one-time pairing code; rate limited, see "Pairing" above).
+- **Public endpoints** (everything else needs an authenticated user): `/health`, `/alive`, the static client files, `GET` and `POST /api/stripwolf/v1/claim` and Komga's `GET` and `POST /api/v1/claim` (`POST` only while no user exists), `POST /api/stripwolf/v1/pairing/redeem` and `POST /api/stripwolf/v1/pairing/sign-in` (a one-time pairing code; rate limited, see "Pairing" above). While the database is
+  missing or damaged at start, a separate recovery server runs instead (docs/backup.md, "Recovery page"): its page and
+  `GET /api/stripwolf/v1/recovery/status` are public, its other calls need the recovery code or the container's admin, every other API
+  path answers 503.
 - **Headers**: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy: same-origin` (only over HTTPS or to localhost/loopback, where browsers honour it), and a Content-Security-Policy that allows only same-origin scripts (plus `wasm-unsafe-eval` for Blazor), images from `self`/`blob:`/`data:`.
 - **Untrusted input**: library roots are canonicalized; a book path must stay under its library root; archive entry names are never used as file-system paths; entry counts, entry sizes and image dimensions are bounded. Uploaded file and series names are reduced to one sanitized path component (`Domain/Naming/FileNameSanitizer.cs`); the stored extension comes from the detected content, never from the client.
 

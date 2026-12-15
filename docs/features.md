@@ -670,7 +670,8 @@ native binary, runs as a non-root user (uid 1654) and listens on port **25600**.
 
 | Path | Use |
 |---|---|
-| `/data` | Database, thumbnails, caches, upload temp files and `secret.key`. Back it up; losing `secret.key` invalidates every API key and session |
+| `/data` | Database, thumbnails, caches, upload temp files and `secret.key`. The server backs up the database and the secret itself (below) |
+| `/backups` | Optional: the backup folder on another disk or share (`StripWolf__Backup__Path=/backups`), writable by uid 1654 |
 | `/library` | Optional write folders of your libraries (uploads, replacements, stored conversions), for example `/library/comics`; must be writable by uid 1654 |
 | `/comics` (any path you choose) | Your collection, mounted read-only |
 
@@ -700,6 +701,15 @@ volumes:
   stripwolf-data:
   stripwolf-library:
 ```
+
+**Backups** (docs/backup.md): the server backs up its database with the server secret every 6 hours when something changed, before
+every upgrade, before a library is deleted and before a restore; each copy is checked, and old ones are thinned out to about 20 (the
+last day, a week of days, five weeks, six months), never letting an emptied database push out the last normal backup. The Backups page
+(Administration) lists them with what they hold, downloads, uploads and restores them in one click (the server restarts on the backup,
+apps load everything again, the libraries are rescanned for newer files) and warns while the backup folder is on the same disk as the
+database. When the database is missing or damaged at start, the server opens a recovery page with the newest backup already
+recommended instead of starting empty; without a browser, drop a backup into the data folder as `restore.zip` or set
+`StripWolf__Backup__RestoreFrom=latest`.
 
 **Stopping** (`docker stop`, or Ctrl+C in the window of the standalone server) is safe at any time: scans, analysis,
 hashing, conversions, barcode reading and ISBN lookups that were interrupted continue after the next start, and an app resumes an

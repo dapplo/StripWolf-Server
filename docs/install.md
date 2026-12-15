@@ -111,7 +111,7 @@ libraries and the data folder; in Docker mount it read-write, for example `-v /v
 |---|---|
 | Default | `data/` **next to the executable** (a "portable" install: everything stays in the unpacked folder, delete the folder and nothing is left behind) |
 | Change it | `--StripWolf:DataPath=/path/to/data`, the environment variable `StripWolf__DataPath`, or `"DataPath"` in `appsettings.json`; a relative path is relative to the executable's folder |
-| Back up | the whole folder, at least `stripwolf.db` and `secret.key` (losing `secret.key` invalidates every API key and sign-in) |
+| Back up | the server backs up `stripwolf.db` with `secret.key` itself, every 6 hours into `backups/` (docs/backup.md); point `StripWolf__Backup__Path` at a folder on another disk. A missing or damaged database at start opens a recovery page instead of an empty server |
 
 The folder must be writable by the user running the server: on Windows, unpack it somewhere you own (not `C:\Program Files`), or
 point `DataPath` to a writable folder such as `%LOCALAPPDATA%\StripWolf`. The startup log names the data folder in use.
@@ -244,7 +244,7 @@ true, loaded with `launchctl load`; or simply start it in Terminal when needed.
 ## Updating
 
 Stop the server, replace the executable folder's contents with the new version (keep `data/` and your `appsettings.json`
-changes), and start it again; the database is migrated at startup. With a `DataPath` outside the folder, unpack the new version
+changes), and start it again; the database is migrated at startup, after a backup of it (reason `upgrade`, docs/backup.md). With a `DataPath` outside the folder, unpack the new version
 anywhere and point it at the same data folder.
 
 ## Development with Aspire

@@ -2,6 +2,7 @@ using StripWolf.Server.Application.Persistence;
 using System.Collections.Concurrent;
 using Microsoft.Data.Sqlite;
 using StripWolf.Server.Persistence.Migrations;
+using StripWolf.Server.Persistence.Sql;
 
 namespace StripWolf.Server.Persistence;
 
@@ -35,7 +36,7 @@ public sealed record DatabaseOptions
 /// pool of read-only connections (WAL lets them read while the writer writes). Migrations run when it opens.
 /// Repositories take this in their constructor; register one instance as a singleton.
 /// </summary>
-public sealed class Database : IDatabaseMaintenance, IAsyncDisposable, IDisposable
+public sealed class Database : IDatabaseMaintenance, IDatabaseBackups, IAsyncDisposable, IDisposable
 {
     private readonly SemaphoreSlim _writeLock = new(1, 1);
     private readonly SemaphoreSlim _readSlots;
@@ -121,6 +122,13 @@ public sealed class Database : IDatabaseMaintenance, IAsyncDisposable, IDisposab
             }
             database.ConfigureConnection(writer, readOnly: false);
             database.SchemaVersion = MigrationRunner.Apply(database._writer);
+            // which server version last opened the file: a different one at the next start means an upgrade (docs/backup.md)
+            database._writer.InTransaction(session =>
+            {
+                session.Command("INSERT INTO meta (key, value) VALUES ($k, $v) ON CONFLICT (key) DO UPDATE SET value = excluded.value")
+                    .P("$k", DatabaseFiles.ServerVersionKey).P("$v", StripWolf.Server.Application.ServerVersion.Current).ExecuteNonQuery();
+                return true;
+            });
             database._writer.Exec("PRAGMA optimize=0x10002;");
         }
         catch
@@ -180,6 +188,10 @@ public sealed class Database : IDatabaseMaintenance, IAsyncDisposable, IDisposab
             }
             return work(session);
         }
+        catch (SqliteException exception) when (NoteDamage(exception))
+        {
+            throw;
+        }
         finally
         {
             if (session is not null)
@@ -207,6 +219,10 @@ public sealed class Database : IDatabaseMaintenance, IAsyncDisposable, IDisposab
         {
             cancellationToken.ThrowIfCancellationRequested();
             result = _writer.InTransaction(work);
+        }
+        catch (SqliteException exception) when (NoteDamage(exception))
+        {
+            throw;
         }
         finally
         {
@@ -249,6 +265,91 @@ public sealed class Database : IDatabaseMaintenance, IAsyncDisposable, IDisposab
             _writeLock.Release();
         }
     }
+
+    /// <inheritdoc />
+    public DatabaseDamage? Damage { get; private set; }
+
+    /// <summary>
+    /// Raised once when the database is first found damaged (SQLite reported it corrupt or not a database), on the thread that found it
+    /// </summary>
+    public event Action<DatabaseDamage>? Damaged;
+
+    /// <summary>Notes a corrupt-database error (never handles the exception: always false, for use in an exception filter)</summary>
+    private bool NoteDamage(SqliteException exception)
+    {
+        // primary result codes: SQLITE_CORRUPT 11, SQLITE_NOTADB 26 (extended codes carry them in the low byte)
+        if ((exception.SqliteErrorCode & 0xFF) is 11 or 26 && Damage is null)
+        {
+            var damage = new DatabaseDamage(Clock.GetUtcNow(), exception.Message);
+            Damage = damage;
+            Damaged?.Invoke(damage);
+        }
+        return false;
+    }
+
+    /// <inheritdoc />
+    public async Task<DatabaseInspection> SnapshotAsync(string targetFile, CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (FilePath is not { } source)
+        {
+            throw new InvalidOperationException("An in-memory database cannot be backed up");
+        }
+        // a read slot, so a backup counts against the readers like any long read
+        await _readSlots.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await Task.Run(() => DatabaseFiles.Snapshot(source, targetFile, _options.BusyTimeout), cancellationToken).ConfigureAwait(false);
+        }
+        catch (SqliteException exception) when (NoteDamage(exception))
+        {
+            throw;
+        }
+        finally
+        {
+            _readSlots.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<string?> QuickCheckAsync(CancellationToken cancellationToken = default) =>
+        ReadAsync(session =>
+        {
+            var problem = DatabaseFiles.CheckStructure(session.Connection, full: false);
+            if (problem is not null && Damage is null)
+            {
+                Damage = new DatabaseDamage(Clock.GetUtcNow(), problem);
+                Damaged?.Invoke(Damage);
+            }
+            return problem;
+        }, cancellationToken);
+
+    /// <inheritdoc />
+    public DatabaseInspection InspectFile(string file) => DatabaseFiles.Inspect(file, full: true);
+
+    /// <inheritdoc />
+    public int LatestSchemaVersion => DatabaseFiles.LatestSchemaVersion;
+
+    /// <inheritdoc />
+    public Task<RestoreRecord?> LastRestoreAsync(CancellationToken cancellationToken = default) =>
+        ReadAsync(session =>
+        {
+            string? Meta(string key) => session.Command("SELECT value FROM meta WHERE key = $k").P("$k", key).ScalarString();
+            var name = Meta(DatabaseFiles.RestoredFromKey);
+            if (name is null
+                || !DateTimeOffset.TryParse(Meta(DatabaseFiles.RestoredBackupDateKey), System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.AssumeUniversal, out var created)
+                || !DateTimeOffset.TryParse(Meta(DatabaseFiles.RestoredDateKey), System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.AssumeUniversal, out var restored))
+            {
+                return null;
+            }
+            return new RestoreRecord(name, created, restored);
+        }, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<long> ChangeMarkerAsync(CancellationToken cancellationToken = default) =>
+        ReadAsync(session => session.Command("SELECT COALESCE(MAX(seq), 0) FROM change_log").ScalarLong(), cancellationToken);
 
     /// <summary>The size the WAL file is cut back to after a checkpoint (<c>PRAGMA journal_size_limit</c>)</summary>
     public const long WalSizeLimit = 64L * 1024 * 1024;
