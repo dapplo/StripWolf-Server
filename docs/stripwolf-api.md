@@ -1482,6 +1482,21 @@ Body `{"seriesIds": ["..."], "label": "mila"}`. `POST` puts the series on the sh
 first when absent, else **400**) to each; `DELETE` takes them off by removing all of its `labelsAny`. Unknown series ids are
 ignored. **204**. A series with a `labelsNone` label stays off the shelf.
 
+### GET shelves/{id}/gone, DELETE gone-series/{id} (admins)
+
+"Gone from disk": a series with labels that is deleted for good (its trash emptied, its library removed, its last uploaded book
+deleted) leaves a record of its title, library name, labels and the file hashes of its books. `GET shelves/{id}/gone` lists the
+records that were on the shelf (by its `labelsAny`/`labelsNone`; the library limit is ignored), newest first:
+
+```json
+[{ "id": "0SG6...", "title": "Paper Kites", "libraryName": "Comics", "labels": ["bedtime"], "bookCount": 6,
+   "goneDate": "2026-12-15T10:00:00Z" }]
+```
+
+When a book whose file hash is in a record is hashed again (the same file back on disk, anywhere), its series gets the record's
+labels back and the record goes. `bookCount` 0 means no book had a hash yet, so the series cannot come back by itself.
+`DELETE gone-series/{id}` forgets a record (**204**, **404** when unknown).
+
 ### GET series/{id}/shelves (admins)
 
 The shelves a series is on, sorted by name.

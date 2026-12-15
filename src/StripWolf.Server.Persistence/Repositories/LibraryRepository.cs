@@ -184,6 +184,7 @@ public sealed class LibraryRepository(Database database) : ILibraryRepository
                 SELECT file_name FROM thumbnail WHERE (owner_kind = 'series' AND owner_id IN (SELECT id FROM series WHERE library_id = $id))
                    OR (owner_kind = 'book' AND owner_id IN (SELECT id FROM book WHERE library_id = $id))
                 """, libraryId);
+            GoneSeriesSql.Remember(session, "SELECT id FROM series WHERE library_id = $p", libraryId);
             var delete = session.Command("DELETE FROM library WHERE id = $id");
             delete.P("$id", libraryId);
             delete.ExecuteNonQuery();

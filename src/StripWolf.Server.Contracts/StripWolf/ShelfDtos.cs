@@ -35,3 +35,11 @@ public sealed record ShelfSeriesDto(IReadOnlyList<string> SeriesIds, string? Lab
 /// the user's labelsAllow and labelsExclude with the shelves' labels.
 /// </summary>
 public sealed record UserShelvesDto(IReadOnlyList<string> ShelfIds);
+
+/// <summary>
+/// A series of the shelf that left the disk for good (<c>GET /api/stripwolf/v1/shelves/{id}/gone</c>): when a book with one of its
+/// files' hashes is scanned again, the series it lands in gets <see cref="Labels"/> back and the record goes
+/// </summary>
+/// <param name="LibraryName">The library it was in (that library may be gone too)</param>
+/// <param name="BookCount">How many of its books are known by hash (0: it cannot come back by itself)</param>
+public sealed record GoneSeriesDto(string Id, string Title, string LibraryName, IReadOnlyList<string> Labels, int BookCount, DateTime GoneDate);

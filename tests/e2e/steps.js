@@ -1332,6 +1332,13 @@ step('shelves', async (state) => {
   await page.locator('.card-title', { hasText: 'Paper Kites' }).waitFor();
   await waitFor(() => imagesLoaded(page, '#main img'), 'shelf covers');
   await shot(page, 'shelves');
+  // the shelf's own page; nothing of it is gone from disk
+  await page.getByRole('link', { name: 'Show all 1' }).click();
+  await page.getByRole('heading', { name: 'Bedtime', level: 1 }).waitFor();
+  await page.locator('.grid .card-title', { hasText: 'Paper Kites' }).waitFor();
+  const gone = (await api(page, 'GET', `/api/stripwolf/v1/shelves/${page.url().split('/').pop()}/gone`)).json;
+  assert.deepEqual(gone, []);
+  assert.equal(await page.getByTestId('gone-list').count(), 0);
 
   // a user who sees only that shelf, in every library
   await page.goto('/admin/users');

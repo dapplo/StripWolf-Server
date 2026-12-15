@@ -272,6 +272,11 @@ public static class Text
     public const string NoShelvesAdmin = "No shelves yet. A shelf shows series by their labels; give it to users to limit what they see.";
     public const string TakeOffShelf = "Take off the shelf";
     public const string EmptyShelfAdmin = "Nothing on this shelf yet. Put series on it from their page, or give series one of its labels.";
+    public const string GoneFromDisk = "Gone from disk";
+    public const string GoneFromDiskHint = "Series of this shelf that were deleted for good. When one of their files is back on disk and hashed, the series gets its labels again by itself.";
+    public const string Forget = "Forget";
+    public static string GoneLine(string library, int books, DateTime gone) =>
+        (library.Length > 0 ? library + " · " : "") + (books == 0 ? "no file known by hash, cannot come back by itself" : books == 1 ? "1 file known" : $"{books} files known") + " · gone " + Date(gone);
     public static string ShowAllSeries(int count) => $"Show all {count}";
     public static string ShelfGivenTo(int users) => users switch
     {

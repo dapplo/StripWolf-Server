@@ -72,3 +72,25 @@ public static class ShelfRules
         return null;
     }
 }
+
+/// <summary>
+/// A labelled series that left the disk for good (its trash was emptied, its library removed or its last upload deleted): its title,
+/// labels and the file hashes of its books are kept so that shelves can list it as "gone from disk", and so that a book with one of
+/// those hashes brings the labels back to whatever series it lands in.
+/// </summary>
+public sealed record GoneSeries
+{
+    public string Id { get; init; } = "";
+    public string Title { get; init; } = "";
+    /// <summary>The library it was in, by name (the library may be gone too)</summary>
+    public string LibraryName { get; init; } = "";
+    public IReadOnlyList<string> Labels { get; init; } = [];
+    /// <summary>How many of its books had a file hash (0: it cannot come back by itself)</summary>
+    public int BookCount { get; init; }
+    public DateTime GoneDate { get; init; }
+
+    /// <summary>Whether it would be on the shelf now (the shelf's library limit is ignored: the library may be gone)</summary>
+    public bool WasOn(Shelf shelf) =>
+        shelf.LabelsAny.Any(label => Labels.Contains(label, StringComparer.OrdinalIgnoreCase))
+        && !shelf.LabelsNone.Any(label => Labels.Contains(label, StringComparer.OrdinalIgnoreCase));
+}

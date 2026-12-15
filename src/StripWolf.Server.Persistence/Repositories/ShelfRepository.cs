@@ -249,6 +249,20 @@ public sealed class ShelfRepository(Database database) : IShelfRepository
         insert.ExecuteNonQuery();
     }
 
+    public Task<List<GoneSeries>?> ListGoneAsync(string shelfId, CancellationToken cancellationToken = default) =>
+        database.ReadAsync(session => Get(session, shelfId) is { } shelf ? GoneSeriesSql.All(session).Where(g => g.WasOn(shelf)).ToList() : null,
+            cancellationToken);
+
+    public Task<bool> DismissGoneAsync(string goneId, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var delete = session.Command("DELETE FROM gone_series WHERE id = $id");
+            delete.P("$id", goneId);
+            return delete.ExecuteNonQuery() > 0;
+        }, cancellationToken);
+    }
+
     private static void SeriesChanged(DbSession session, string seriesId)
     {
         var touch = session.Command("UPDATE series_metadata SET last_modified_date = $now WHERE series_id = $s");

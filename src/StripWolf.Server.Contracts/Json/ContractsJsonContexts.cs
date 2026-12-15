@@ -155,6 +155,7 @@ public sealed partial class KomgaJsonContext : JsonSerializerContext;
 [JsonSerializable(typeof(KomgaErrorDto))]
 [JsonSerializable(typeof(ShelfDto))]
 [JsonSerializable(typeof(List<ShelfDto>))]
+[JsonSerializable(typeof(List<GoneSeriesDto>))]
 [JsonSerializable(typeof(ShelfCreationDto))]
 [JsonSerializable(typeof(ShelfUpdateDto))]
 [JsonSerializable(typeof(ShelfSeriesDto))]

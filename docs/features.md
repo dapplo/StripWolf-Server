@@ -407,6 +407,11 @@ shelves are left out of their library list. This is how a child gets a hand-pick
 children, and there is no separate age setting. Changing a shelf or its series takes effect at once, also in the app's next sync.
 Under the hood a shelf user gets Komga's label rules (`labelsAllow`, `labelsExclude`), so a Komga client sees the same.
 
+**Gone from disk.** When a series with labels is deleted for good (its trash emptied, its library removed), the server keeps a
+small record of it: title, library, labels and the file hashes of its books. The shelf's page lists these under "Gone from disk".
+When one of those files turns up again, anywhere and under any name, the series it lands in gets the labels back once the file is
+hashed (library option "Hash files"), so the pick returns by itself. An admin can also forget a record.
+
 ![The Shelves page with the shelf "Bedtime" holding the series Paper Kites](images/shelves.png)
 *The Shelves page.*
 

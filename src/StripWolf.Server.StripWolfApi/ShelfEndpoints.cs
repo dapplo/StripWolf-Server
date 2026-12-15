@@ -90,6 +90,17 @@ public static class ShelfEndpoints
             return Results.NoContent();
         });
 
+        // labelled series of this shelf that were deleted for good; they come back by themselves when their files return
+        admin.MapGet("/{id}/gone", async (string id, HttpContext context, IShelfRepository shelves) =>
+        {
+            var gone = await shelves.ListGoneAsync(id, context.RequestAborted) ?? throw ServiceException.NotFound();
+            return TypedResults.Ok(gone.Select(g => new GoneSeriesDto(g.Id, g.Title, g.LibraryName, g.Labels, g.BookCount, g.GoneDate)).ToList());
+        });
+
+        app.MapDelete("/api/stripwolf/v1/gone-series/{id}", async (string id, HttpContext context, IShelfRepository shelves) =>
+            await shelves.DismissGoneAsync(id, context.RequestAborted) ? Results.NoContent() : throw ServiceException.NotFound())
+            .RequireAuthorization(Policies.Admin);
+
         // the shelves a series is on (admins: for the series page's shelf picker)
         app.MapGet("/api/stripwolf/v1/series/{id}/shelves", async (string id, HttpContext context, IShelfRepository shelves, ISeriesRepository series) =>
         {

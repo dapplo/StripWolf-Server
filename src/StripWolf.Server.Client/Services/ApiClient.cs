@@ -344,6 +344,11 @@ public sealed class ApiClient(HttpClient http)
     public Task UpdateShelfAsync(string id, StripWolf.Server.Contracts.StripWolf.ShelfUpdateDto body) =>
         SendAsync(HttpMethod.Patch, $"api/stripwolf/v1/shelves/{Esc(id)}", body, StripWolfJsonContext.Default.ShelfUpdateDto);
 
+    public Task<List<StripWolf.Server.Contracts.StripWolf.GoneSeriesDto>> ShelfGoneAsync(string id, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/shelves/{Esc(id)}/gone", StripWolfJsonContext.Default.ListGoneSeriesDto, ct);
+
+    public Task DismissGoneAsync(string goneId) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/gone-series/{Esc(goneId)}");
+
     public Task DeleteShelfAsync(string id) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/shelves/{Esc(id)}");
 
     public Task AddToShelfAsync(string id, IReadOnlyList<string> seriesIds, string? label = null) =>

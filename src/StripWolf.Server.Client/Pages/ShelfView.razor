@@ -53,6 +53,22 @@ else
             }
         </div>
     }
+    @if (_gone is { Count: > 0 })
+    {
+        <section class="gone" aria-labelledby="gone-head">
+            <h2 id="gone-head">@Text.GoneFromDisk</h2>
+            <p class="hint">@Text.GoneFromDiskHint</p>
+            <ul class="member-list" data-testid="gone-list">
+                @foreach (var g in _gone)
+                {
+                    <li @key="g.Id">
+                        <span class="grow"><span class="ellipsis">@g.Title</span> <span class="muted small">@Text.GoneLine(g.LibraryName, g.BookCount, g.GoneDate)</span></span>
+                        <button type="button" class="btn small" @onclick="() => ForgetAsync(g)"><Icon Name="delete" /> @Text.Forget</button>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
 }
 
 @if (_editing && _shelf is not null)
@@ -65,6 +81,7 @@ else
 
     private ShelfDto? _shelf;
     private List<SeriesDto>? _series;
+    private List<GoneSeriesDto>? _gone;
     private bool _notFound, _editing, _managing;
 
     protected override Task OnParametersSetAsync() => LoadAsync();
@@ -77,7 +94,16 @@ else
             _shelf = await Api.ShelfAsync(Id, token);
             _notFound = _shelf is null;
             _series = _shelf is null ? [] : [.. (await Api.ShelfSeriesAsync(Id, 0, 2000, token)).Content];
+            _gone = _shelf is not null && Session.IsAdmin ? await Api.ShelfGoneAsync(Id, token) : null;
         });
+    }
+
+    private async Task ForgetAsync(GoneSeriesDto gone)
+    {
+        if (await TryAsync(() => Api.DismissGoneAsync(gone.Id), Text.Removed))
+        {
+            await LoadAsync();
+        }
     }
 
     private async Task TakeOffAsync(SeriesDto series)

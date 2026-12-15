@@ -359,6 +359,13 @@ public sealed class UploadRepository(Database database) : IUploadRepository
             relink.P("$o", original).P("$b", bookId);
             relink.ExecuteNonQuery();
             var files = LibraryRepository.ThumbnailFiles(session, "SELECT file_name FROM thumbnail WHERE owner_kind = 'book' AND owner_id = $id", bookId);
+            // the series' last book: a labelled series leaves a "gone from disk" record (before the book's hash goes)
+            var others = session.Command("SELECT COUNT(*) FROM book WHERE series_id = $s AND id <> $b");
+            others.P("$s", seriesId).P("$b", bookId);
+            if (others.ScalarLong() == 0)
+            {
+                GoneSeriesSql.Remember(session, "SELECT $p", seriesId);
+            }
             var delete = session.Command("DELETE FROM book WHERE id = $b");
             delete.P("$b", bookId);
             delete.ExecuteNonQuery();

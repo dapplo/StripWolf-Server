@@ -915,6 +915,25 @@ internal static class M0001Initial
             PRIMARY KEY (user_id, shelf_id)
         ) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS ix_user_shelf_shelf ON user_shelf (shelf_id);
+        -- labelled series that left the disk for good (GoneSeriesSql in Persistence): no foreign keys, the record outlives the series and
+        -- its library; a book hashed later with one of the hashes gives the labels back to its series and removes the record
+        CREATE TABLE IF NOT EXISTS gone_series (
+            id TEXT PRIMARY KEY NOT NULL,
+            title TEXT NOT NULL,
+            library_name TEXT NOT NULL,
+            gone_date TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS gone_series_label (
+            gone_id TEXT NOT NULL REFERENCES gone_series (id) ON DELETE CASCADE,
+            label TEXT NOT NULL COLLATE NOCASE,
+            PRIMARY KEY (gone_id, label)
+        ) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS gone_series_book (
+            file_hash TEXT NOT NULL,
+            gone_id TEXT NOT NULL REFERENCES gone_series (id) ON DELETE CASCADE,
+            PRIMARY KEY (file_hash, gone_id)
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS ix_gone_series_book_gone ON gone_series_book (gone_id);
 
         """;
 

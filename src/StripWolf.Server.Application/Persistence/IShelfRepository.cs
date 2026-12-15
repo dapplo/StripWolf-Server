@@ -49,4 +49,13 @@ public interface IShelfRepository
     /// id (a typo must never mean "everything").
     /// </summary>
     Task<bool> SetForUserAsync(string userId, IReadOnlyCollection<string> shelfIds, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The "gone from disk" records that were on this shelf (labelled series deleted for good), newest first; null when the shelf
+    /// is unknown
+    /// </summary>
+    Task<List<GoneSeries>?> ListGoneAsync(string shelfId, CancellationToken cancellationToken = default);
+
+    /// <summary>Forgets a "gone from disk" record (its labels will not come back); false when unknown</summary>
+    Task<bool> DismissGoneAsync(string goneId, CancellationToken cancellationToken = default);
 }

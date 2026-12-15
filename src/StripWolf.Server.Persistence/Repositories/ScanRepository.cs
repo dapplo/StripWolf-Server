@@ -496,6 +496,8 @@ public sealed class ScanRepository(Database database) : IScanRepository
                     touched.Add(reader.GetString(0));
                 }
             }
+            // labelled series leave a "gone from disk" record (with their books' hashes, so before the books go)
+            GoneSeriesSql.Remember(session, "SELECT id FROM series WHERE ($p IS NULL OR library_id = $p) AND deleted_date IS NOT NULL", libraryId);
             var deleteBooks = session.Command("DELETE FROM book WHERE ($l IS NULL OR library_id = $l) AND deleted_date IS NOT NULL");
             deleteBooks.P("$l", libraryId);
             deleteBooks.ExecuteNonQuery();
@@ -702,7 +704,10 @@ public sealed class ScanRepository(Database database) : IScanRepository
         return command.ExecuteScalar() is long number ? (int)number : 1;
     }
 
-    /// <summary>Stores the file hash (XXH128 hex) of a book</summary>
+    /// <summary>
+    /// Stores the file hash (XXH128 hex) of a book; when a "gone from disk" record holds that hash, the book's series gets the
+    /// record's labels back and the record goes
+    /// </summary>
     public Task<bool> SetFileHashAsync(string bookId, string fileHash, CancellationToken cancellationToken = default)
     {
         return database.WriteAsync(session =>
@@ -713,6 +718,8 @@ public sealed class ScanRepository(Database database) : IScanRepository
             if (changed)
             {
                 Writes.Log(session, ChangeKind.Book, bookId);
+                // a file of a labelled series that was deleted for good is back: its labels (shelf picks) come back with it
+                GoneSeriesSql.Restore(session, bookId, fileHash);
             }
             return changed;
         }, cancellationToken);
