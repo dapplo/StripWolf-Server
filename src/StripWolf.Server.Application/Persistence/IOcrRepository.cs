@@ -19,6 +19,9 @@ public interface IOcrRepository
     Task<IsbnSearchCounts> CountAsync(string libraryId, int readerVersion, int barcodeVersion, CancellationToken cancellationToken = default);
 
     /// <summary>The stored search of a book, null when it was never searched</summary>
+    /// <summary>Where the library's ISBNs were found by OCR: per found page and page count of its book, how many books</summary>
+    Task<List<(int Page, int PageCount, int Count)>> FoundPagesAsync(string libraryId, CancellationToken cancellationToken = default);
+
     Task<OcrScanState?> GetAsync(string bookId, CancellationToken cancellationToken = default);
 
     /// <summary>

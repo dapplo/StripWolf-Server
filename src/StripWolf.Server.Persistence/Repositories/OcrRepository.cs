@@ -99,6 +99,29 @@ public sealed class OcrRepository(Database database) : IOcrRepository
         }, cancellationToken);
     }
 
+    public Task<List<(int Page, int PageCount, int Count)>> FoundPagesAsync(string libraryId, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command("""
+                SELECT o.page, md.page_count, COUNT(*)
+                FROM book_ocr o
+                JOIN book b ON b.id = o.book_id
+                JOIN media md ON md.book_id = o.book_id
+                WHERE b.library_id = $l AND b.deleted_date IS NULL AND o.result = $found AND o.page IS NOT NULL AND md.page_count > 0
+                GROUP BY o.page, md.page_count
+                """);
+            command.P("$l", libraryId).P("$found", OcrResults.Found);
+            using var reader = command.ExecuteReader();
+            var found = new List<(int Page, int PageCount, int Count)>();
+            while (reader.Read())
+            {
+                found.Add((reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2)));
+            }
+            return found;
+        }, cancellationToken);
+    }
+
     /// <summary>The stored search of a book, null when it was never searched</summary>
     public Task<OcrScanState?> GetAsync(string bookId, CancellationToken cancellationToken = default)
     {

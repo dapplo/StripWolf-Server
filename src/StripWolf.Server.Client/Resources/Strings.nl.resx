@@ -444,6 +444,17 @@
   <data name="CatalogueName_GOOGLEBOOKS" xml:space="preserve"><value>Google Books</value></data>
   <data name="OnlineCatalogues" xml:space="preserve"><value>Onlinecatalogi (ISBN-opzoeking)</value></data>
   <data name="OnlineCataloguesHint" xml:space="preserve"><value>Hoe elke catalogus heeft geantwoord sinds de server gestart is. Een catalogus die steeds faalt of onleesbare antwoorden geeft, heeft misschien zijn interface gewijzigd: zie docs/isbn-lookup.md.</value></data>
+  <data name="OcrPageOrder" xml:space="preserve"><value>Waar de OCR ISBN's vindt</value></data>
+  <data name="OcrPageOrderHint_1" xml:space="preserve"><value>Per bibliotheek de pagina's waarop de OCR het ISBN vond. Vanaf {0} vondsten leest ze de meest waarschijnlijke pagina's van die bibliotheek eerst: dezelfde pagina's, alleen eerder.</value></data>
+  <data name="OcrFinds" xml:space="preserve"><value>Vondsten</value></data>
+  <data name="OcrOrder" xml:space="preserve"><value>Volgorde</value></data>
+  <data name="OcrWhere" xml:space="preserve"><value>Waar</value></data>
+  <data name="OcrLearned" xml:space="preserve"><value>Waarschijnlijke pagina's eerst</value></data>
+  <data name="OcrFixedOrder_1" xml:space="preserve"><value>Vaste volgorde (nog {0} vondsten nodig)</value></data>
+  <data name="OcrSlotFront_1" xml:space="preserve"><value>pagina {0}</value></data>
+  <data name="OcrSlotLastInner" xml:space="preserve"><value>laatste binnenpagina</value></data>
+  <data name="OcrSlotBack_1" xml:space="preserve"><value>{0} pagina's voor het einde</value></data>
+  <data name="OcrSlotBackCover" xml:space="preserve"><value>achterkant</value></data>
   <data name="Catalogue" xml:space="preserve"><value>Catalogus</value></data>
   <data name="IsbnPrefixes" xml:space="preserve"><value>ISBN's</value></data>
   <data name="Answers" xml:space="preserve"><value>Antwoorden</value></data>

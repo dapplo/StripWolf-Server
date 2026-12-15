@@ -115,6 +115,30 @@
             </div>
         </section>
     }
+    @if (_ocrPages is { Count: > 0 })
+    {
+        <section class="panel" data-testid="ocr-page-order">
+            <h2>@Text.OcrPageOrder</h2>
+            <p class="muted small">@Text.OcrPageOrderHint(_ocrPages[0].MinFinds)</p>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>@Text.Library</th><th>@Text.OcrFinds</th><th>@Text.OcrOrder</th><th>@Text.OcrWhere</th></tr></thead>
+                    <tbody>
+                        @foreach (var o in _ocrPages)
+                        {
+                            var total = Math.Max(1, o.Slots.Sum(s => s.Count));
+                            <tr data-testid="@($"ocr-page-order-{o.LibraryId}")">
+                                <td>@o.LibraryName</td>
+                                <td>@o.Finds</td>
+                                <td class="small">@Text.OcrOrderName(o)</td>
+                                <td class="small">@string.Join(" · ", o.Slots.Take(5).Select(s => $"{Text.OcrSlot(s)} {Math.Round(100.0 * s.Count / total)} %"))</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
 </AdminOnly>
 
 @code {
@@ -123,6 +147,7 @@
     private ServerStatusDto? _status;
     private bool _busy;
     private List<IsbnCatalogueDto>? _catalogues;
+    private List<OcrPageOrderDto>? _ocrPages;
 
     protected override async Task OnInitializedAsync()
     {
@@ -161,6 +186,14 @@
             {
                 // an older server without the catalogue health
                 _catalogues = null;
+            }
+            try
+            {
+                _ocrPages = await Api.OcrPageOrderAsync(Token);
+            }
+            catch (Exception e) when (e is ApiException or HttpRequestException)
+            {
+                _ocrPages = null;
             }
         }
         finally

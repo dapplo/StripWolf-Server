@@ -86,3 +86,17 @@ public sealed record LibraryStatsDto(
     /// </summary>
     public int BooksOcrPendingCount { get; init; }
 }
+
+/// <summary>
+/// <c>GET /api/stripwolf/v1/admin/ocr/page-order</c>: per library, where the OCR found its ISBNs and the order it tries the imprint
+/// page candidates in (docs/ocr.md, "Which pages")
+/// </summary>
+/// <param name="Finds">ISBNs found on candidate pages (the back cover not counted)</param>
+/// <param name="Learned">True when the pages are tried most likely first; false: the fixed order, until <paramref name="MinFinds"/> finds</param>
+/// <param name="Slots">Where the ISBNs were found, most often first (the back cover included)</param>
+public sealed record OcrPageOrderDto(string LibraryId, string LibraryName, int Finds, bool Learned, int MinFinds, IReadOnlyList<OcrPageSlotDto> Slots);
+
+/// <summary>Where ISBNs were found</summary>
+/// <param name="Side"><c>FRONT</c>: page <paramref name="Offset"/>; <c>BACK</c>: <paramref name="Offset"/> pages before the end (1: the last inner page, 0: the back cover)</param>
+/// <param name="Count">Books whose ISBN was found there</param>
+public sealed record OcrPageSlotDto(string Side, int Offset, int Count);

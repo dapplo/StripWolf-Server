@@ -598,6 +598,20 @@ public static class Text
 
     public static string OnlineCatalogues => L("OnlineCatalogues");
     public static string OnlineCataloguesHint => L("OnlineCataloguesHint");
+    public static string OcrPageOrder => L("OcrPageOrder");
+    public static string OcrPageOrderHint(int minFinds) => F("OcrPageOrderHint_1", minFinds);
+    public static string OcrFinds => L("OcrFinds");
+    public static string OcrOrder => L("OcrOrder");
+    public static string OcrWhere => L("OcrWhere");
+    public static string OcrOrderName(OcrPageOrderDto order) =>
+        order.Learned ? L("OcrLearned") : F("OcrFixedOrder_1", Math.Max(0, order.MinFinds - order.Finds));
+    public static string OcrSlot(OcrPageSlotDto slot) => slot switch
+    {
+        { Side: "BACK", Offset: 0 } => L("OcrSlotBackCover"),
+        { Side: "BACK", Offset: 1 } => L("OcrSlotLastInner"),
+        { Side: "BACK" } => F("OcrSlotBack_1", slot.Offset),
+        _ => F("OcrSlotFront_1", slot.Offset),
+    };
     public static string Catalogue => L("Catalogue");
     public static string IsbnPrefixes => L("IsbnPrefixes");
     public static string Answers => L("Answers");

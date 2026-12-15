@@ -21,6 +21,15 @@ it to C# (Greenshot, `Greenshot.Plugin.RapidOcr`, GPL-3.0 like this project; Rap
    had an ISBN: it is read as a whole, without the text page test (it is a picture), for the numbers printed under a barcode that
    the barcode search could not read (search version 2, `ImprintPages.Version`). It costs one OCR run of the whole page: about
    0.85 s for a 1517 × 1600 scan on the 4-core VM, against about 0.05 s for the barcode search of the same page.
+
+   **Learned order** (`ImprintPageOrder`): every find stores its page, so each library learns where its ISBNs are. A find is
+   counted as a slot: from the front (page 2, 3 …, for the front candidates) or from the back (1: the last inner page, 0: the back
+   cover). Once a library has `ImprintPageOrder.MinFinds` (50) finds on candidate pages, its candidates are tried by how often
+   their slot held the ISBN, most often first (ties keep the fixed order above); a library of French albums then reads the last
+   inner page first, a Dutch one page 4. The same pages are read as before, only in another order, so the order never finds less;
+   it saves OCR runs on the books that have an ISBN (and the `MaxTextPages` limit then spends its pages on the likely ones). The
+   back cover stays last. The order is worked out at the start of each run from the stored finds; the Server page shows it per
+   library ("Where the OCR finds ISBNs", `GET admin/ocr/page-order`).
 2. **Text pages only.** `TextPage.Measure` decodes each page small (longer edge at least 400 px, a JPEG through the scaled IDCT)
    and looks at it in 16 × 16 px tiles: a page of text only is at least 80 % plain paper, at most 15 % ink, at most 6 % of its tiles
    are mostly ink or grey (a small logo or vignette is fine, a panel is not), and at least 4 tiles have some ink (not a blank page).

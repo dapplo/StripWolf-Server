@@ -763,6 +763,9 @@ public sealed class ApiClient(HttpClient http)
     }
 
     /// <summary>How each online catalogue of the ISBN lookup has answered since the server started (admins)</summary>
+    public Task<List<OcrPageOrderDto>> OcrPageOrderAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/admin/ocr/page-order", AdminJsonContext.Default.ListOcrPageOrderDto, ct);
+
     public Task<List<IsbnCatalogueDto>> IsbnCataloguesAsync(CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/admin/isbn-lookup/catalogues", AdminJsonContext.Default.ListIsbnCatalogueDto, ct);
 

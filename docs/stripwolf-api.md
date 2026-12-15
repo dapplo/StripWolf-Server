@@ -358,6 +358,18 @@ page shows it as "From catalogues".
 
 `unavailable` as in the POST answer, as things are now (a rate limit that has passed is no longer listed).
 
+### GET admin/ocr/page-order
+
+Admins only. Per library that searches with OCR (or has finds), where the OCR found its ISBNs and whether it tries the likely pages
+first (`docs/ocr.md`, "Learned order"): `finds` (on candidate pages; the back cover not counted), `learned` (`false` until
+`minFinds`), and `slots` most often first, each `side` `FRONT` (page `offset`) or `BACK` (`offset` pages before the end: 1 the last
+inner page, 0 the back cover) with its `count`:
+
+```json
+[ { "libraryId": "…", "libraryName": "Bandes dessinées", "finds": 212, "learned": true, "minFinds": 50,
+    "slots": [ { "side": "BACK", "offset": 1, "count": 150 }, { "side": "FRONT", "offset": 2, "count": 41 }, { "side": "BACK", "offset": 0, "count": 9 } ] } ]
+```
+
 ### GET admin/isbn-lookup/catalogues
 
 Admins only. How each catalogue in use has answered since the server started (memory only), for the Server page:
