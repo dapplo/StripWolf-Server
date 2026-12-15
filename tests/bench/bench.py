@@ -234,7 +234,9 @@ class StripWolf(Server):
             ready = db.execute("SELECT count(*) FROM book b JOIN media m ON m.book_id = b.id WHERE b.deleted_date IS NULL AND m.status = 'READY'").fetchone()[0]
             thumbs = db.execute("SELECT count(DISTINCT t.owner_id) FROM thumbnail t JOIN book b ON b.id = t.owner_id JOIN media m ON m.book_id = b.id WHERE t.owner_kind = 'book' AND b.deleted_date IS NULL AND m.status = 'READY'").fetchone()[0]
         state = {"books": books, "pending": pending, "unhashed": unhashed, "ready": ready, "thumbs": thumbs}
-        done = books == expected and pending == 0 and unhashed == 0 and thumbs == ready and ready >= expected - self.args.text_books
+        # with hashFiles=false no hash is expected
+        hashed = unhashed == 0 or "hashFiles=false" in self.args.library_option
+        done = books == expected and pending == 0 and hashed and thumbs == ready and ready >= expected - self.args.text_books
         # the conversion state is a request: asked only once the database says the scan is done, so the polling does not count as
         # someone using the server (which slows a scan down, see "Readers before background work" in docs/architecture.md)
         if self.args.convert and convertible and done:
@@ -400,12 +402,14 @@ class Bench:
     def wait_done(self, phase, expected, marker_before=None, timeout=4 * 3600):
         """Polls until the server's done condition holds; with marker_before, first waits for a new scan log line"""
         deadline = time.time() + timeout
+        started = time.time()
         if marker_before is not None:
             while self.server.log_count(self.log_path) <= marker_before:
                 if time.time() > deadline or self.proc.poll() is not None:
                     raise RuntimeError("no scan log line")
                 time.sleep(0.1)
         last = None
+        readable = None
         while time.time() < deadline:
             if self.proc.poll() is not None:
                 raise RuntimeError(f"server exited, see {self.log_path}")
@@ -416,8 +420,14 @@ class Bench:
             if state != last:
                 print(f"    {time.strftime('%H:%M:%S')} {state}", flush=True)
                 last = state
+            if readable is None and state.get("books") == expected and state.get("pending") == 0 \
+                    and state.get("thumbs", -1) >= state.get("ready", 0) > 0:
+                # every book is in, analyzed and has its cover: what a reader sees; hashing and the rest may still run
+                readable = round(time.time() - started, 2)
+                print(f"    readable after {readable} s", flush=True)
             if done:
                 self.results["states"][phase] = state
+                self.results.setdefault("readable_s", {})[phase] = readable
                 return
             time.sleep(0.5)
         raise RuntimeError("timeout")

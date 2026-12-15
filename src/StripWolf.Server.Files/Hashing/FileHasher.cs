@@ -6,7 +6,13 @@ namespace StripWolf.Server.Files.Hashing;
 /// <summary>File hashes as Komga computes them: XXH3 128-bit, seed 0, as lowercase hex of the canonical (big-endian) digest.</summary>
 public static class FileHasher
 {
-    private const int BufferSize = 128 * 1024;
+    /// <summary>
+    /// Bytes per read. Large on purpose: a NAS disk serves a scan's parallel file reads one request at a time, and every switch
+    /// between files costs a seek, so few large requests beat many small ones. On a disk limited in requests per second (the NAS
+    /// model in docs/benchmarks.md, "Scanning from a slow disk") the first scan of 1,000 books took 75 s with 128 KiB and 44 s with
+    /// 1 MiB at the same memory; 4 MiB gained one more second for 40 MiB more resident memory.
+    /// </summary>
+    public const int ReadSize = 1024 * 1024;
 
     /// <summary>Hashes a file, streaming it (constant memory).</summary>
     public static async Task<string> ComputeXxh128Async(string path, CancellationToken cancellationToken = default)
@@ -34,11 +40,11 @@ public static class FileHasher
             Options = FileOptions.SequentialScan,
         });
         var hash = new XxHash128();
-        var buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
+        var buffer = ArrayPool<byte>.Shared.Rent(ReadSize);
         try
         {
             int read;
-            while ((read = stream.Read(buffer, 0, BufferSize)) > 0)
+            while ((read = stream.Read(buffer, 0, ReadSize)) > 0)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 hash.Append(buffer.AsSpan(0, read));
@@ -56,12 +62,12 @@ public static class FileHasher
     {
         ArgumentNullException.ThrowIfNull(stream);
         var hash = new XxHash128();
-        // pooled: a fresh 128 KiB array per file would land on the large object heap
-        var buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
+        // pooled: a fresh array per file would land on the large object heap
+        var buffer = ArrayPool<byte>.Shared.Rent(ReadSize);
         try
         {
             int read;
-            while ((read = await stream.ReadAsync(buffer.AsMemory(0, BufferSize), cancellationToken).ConfigureAwait(false)) > 0)
+            while ((read = await stream.ReadAsync(buffer.AsMemory(0, ReadSize), cancellationToken).ConfigureAwait(false)) > 0)
             {
                 hash.Append(buffer.AsSpan(0, read));
             }
@@ -72,6 +78,39 @@ public static class FileHasher
         }
 
         return Convert.ToHexStringLower(hash.GetCurrentHash());
+    }
+
+    /// <summary>
+    /// Reads a file once from start to end in <see cref="ReadSize"/> reads without hashing it, so the work that follows (the
+    /// analysis and the cover of a scan) finds it in the operating system's cache instead of asking the disk for every page.
+    /// Returns the bytes read.
+    /// </summary>
+    public static long ReadThrough(string path, CancellationToken cancellationToken = default)
+    {
+        using var stream = new FileStream(path, new FileStreamOptions
+        {
+            Mode = FileMode.Open,
+            Access = FileAccess.Read,
+            Share = FileShare.Read,
+            BufferSize = 0,
+            Options = FileOptions.SequentialScan,
+        });
+        var buffer = ArrayPool<byte>.Shared.Rent(ReadSize);
+        try
+        {
+            long total = 0;
+            int read;
+            while ((read = stream.Read(buffer, 0, ReadSize)) > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                total += read;
+            }
+            return total;
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
     }
 
     /// <summary>Hashes bytes in memory (same format as the file hash).</summary>

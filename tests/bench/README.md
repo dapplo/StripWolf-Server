@@ -60,6 +60,11 @@ group of mappings: the binary's code and its data, the GC heap, the native heap 
 
 ## Done
 
+Besides "done", a run prints and records (`readable_s`) the time until every book is in, analyzed and has its cover: what a reader
+sees, while hashing and the rest may still run. With `--library-option hashFiles=false` StripWolf Server's done state expects no
+hashes. To imitate a NAS disk, run the script in a block I/O control group with a request limit (see "Scanning from a slow disk"
+in `docs/benchmarks.md`).
+
 Polled every 0.5 s from the servers' own SQLite files, opened read-only:
 
 - **StripWolf Server**: every book file is in the database and not deleted; no book has media status `UNKNOWN` or `OUTDATED`

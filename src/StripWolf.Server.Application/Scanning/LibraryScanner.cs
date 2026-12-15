@@ -734,7 +734,8 @@ public sealed class LibraryScanner(
     /// <summary>
     /// Analyzes books, <see cref="StripWolfOptions.EffectiveScanWorkers"/> at a time (file reading overlaps with image work and
     /// database writes; covers still share the image worker slots, writes the single writer), hashing each file right before its
-    /// analysis when the library hashes files, so the file is read from disk once. While someone uses the server
+    /// analysis when the library hashes files (else reading it through the same way), so the file is read from disk once, in large
+    /// sequential reads. While someone uses the server
     /// (<see cref="ServerActivity.IsInteractive"/>) only one book is analyzed at a time (<see cref="BackgroundThrottle"/>).
     /// </summary>
     private async Task<int> AnalyzeBooksAsync(Library library, IReadOnlyList<string> bookIds, CancellationToken cancellationToken, ScanProgress? tracked = null)
@@ -760,7 +761,7 @@ public sealed class LibraryScanner(
                 BookProcessResult result;
                 try
                 {
-                    result = await processor.ProcessAsync(info, library, token, hash: library.HashFiles);
+                    result = await processor.ProcessAsync(info, library, token, hash: library.HashFiles, readThrough: true);
                 }
                 catch (Exception exception) when (!token.IsCancellationRequested)
                 {
