@@ -31,7 +31,9 @@ More, with screenshots: [docs/features.md](docs/features.md).
 
 - [Features](docs/features.md): what the server does, for people running it and for readers.
 - [Scan speed](docs/scan-speed.md): scan history, test runs that measure the fastest scan settings for a library's disks.
-- [Install without Docker](docs/install.md): standalone downloads for Windows, macOS and Linux, data folder, listening address, pairing the app, running as a service.
+- [Installation](docs/install.md): the folders (`/data`, `/comics`, `/library`, `/import`, `/backups`) and what each is for, Docker and
+  Synology step by step, Tailscale Serve and Funnel, backups, updating, troubleshooting; standalone downloads for Windows, macOS and
+  Linux, running as a service.
 - [Architecture](docs/architecture.md): projects (ports and adapters), configuration settings, storage, scanning, reading, conversions, security.
 - [Komga compatibility](docs/komga-compatibility.md): the Komga API (`/api/v1`): which Komga endpoints are implemented, and the deliberate differences.
 - [StripWolf API](docs/stripwolf-api.md): the `/api/stripwolf/v1` endpoints (Komga's mirrored plus the StripWolf extras) with wire formats and examples.
@@ -82,6 +84,8 @@ port 25600 on every network interface (so the StripWolf app can connect) and kee
 See [docs/install.md](docs/install.md) (also for Gatekeeper and SmartScreen, the firewall and running it as a service).
 
 ## Docker
+
+Step by step, with a full compose file, Synology, Tailscale and backups: [docs/install.md](docs/install.md).
 
 ```bash
 docker run -d --stop-timeout 30 -p 25600:25600 -v stripwolf-data:/data -v /path/to/comics:/comics:ro -v stripwolf-library:/library \

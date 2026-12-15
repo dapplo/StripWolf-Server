@@ -654,7 +654,8 @@ clients what changed, with Komga's event names and payloads, filtered by what ea
 
 ## Running it
 
-Without Docker: standalone downloads for Windows, macOS and Linux, see [install.md](install.md).
+The full installation guide (the folders and what each is for, Synology, Tailscale, backups, standalone downloads for Windows,
+macOS and Linux): [install.md](install.md).
 
 The image is `ghcr.io/dapplo/stripwolf-server`, for x64 and arm64. Tags: `latest` and `main` are the newest build of `main`, each
 of those builds also has its pre-release version (`0.2.0-ci.137`, as the GitHub pre-release); a release has its version (`1.2.0`,
