@@ -118,11 +118,13 @@ public static class LibraryEndpoints
         });
 
         admin.MapDelete("/{id}", async (string id, HttpContext context, ILibraryRepository libraries, ThumbnailFiles files, EventHub events, ScanProgressTracker progress,
-            LibraryWatcher watcher) =>
+            LibraryWatcher watcher, TaskQueue queue) =>
         {
             var removed = await libraries.DeleteAsync(id, context.RequestAborted) ?? throw ServiceException.NotFound();
             watcher.Refresh();
             files.Delete(removed);
+            // gives the freed database pages back to the disk (when they are worth it) instead of waiting for the daily run
+            queue.Enqueue(new MaintenanceTask());
             progress.Remove(id);
             events.PublishLibrary(SseEventNames.LibraryDeleted, id);
             return TypedResults.NoContent();
