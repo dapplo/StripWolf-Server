@@ -763,8 +763,8 @@
   <data name="ScanPhase_CANCELLED" xml:space="preserve"><value>Angehalten</value></data>
   <data name="FilesFound_1" xml:space="preserve"><value>1 Datei gefunden</value></data>
   <data name="FilesFound_2" xml:space="preserve"><value>{0} Dateien gefunden</value></data>
-  <data name="FilesCompared_1" xml:space="preserve"><value>{0} von {1} Dateien verglichen</value></data>
-  <data name="BooksOf_1" xml:space="preserve"><value>{0} von {1} Büchern</value></data>
+  <data name="FilesCompared_1" xml:space="preserve"><value>noch {0} von {1} Dateien zu vergleichen</value></data>
+  <data name="BooksOf_1" xml:space="preserve"><value>noch {0} von {1} Büchern</value></data>
   <data name="BooksAnalyzed_1" xml:space="preserve"><value>1 Buch analysiert</value></data>
   <data name="BooksAnalyzed_2" xml:space="preserve"><value>{0} Bücher analysiert</value></data>
   <data name="TotalUnknown" xml:space="preserve"><value>Gesamtzahl noch unbekannt</value></data>
@@ -819,7 +819,8 @@
   <data name="TrashHint" xml:space="preserve"><value>Bücher, deren Datei fehlt; „Papierkorb leeren“ entfernt sie</value></data>
   <data name="ScanIgnored_1" xml:space="preserve"><value>{0} ignoriert</value></data>
   <data name="ScanIgnoredHint" xml:space="preserve"><value>Bücher, die dieser Scan aus dem Katalog herausgehalten hat (Textbücher); siehe die Liste der ignorierten Dateien</value></data>
-  <data name="ScanConversions_1" xml:space="preserve"><value>{0} von {1} in CBZ umgewandelt</value></data>
+  <data name="ScanConversions_1" xml:space="preserve"><value>noch {0} von {1} in CBZ umzuwandeln</value></data>
+  <data name="ScanConversions_2" xml:space="preserve"><value>{0} in CBZ umgewandelt</value></data>
   <data name="ConversionCurrent_1" xml:space="preserve"><value>Umwandlung läuft</value></data>
   <data name="ConversionCurrent_2" xml:space="preserve"><value>{0} wird umgewandelt</value></data>
   <data name="ConversionCurrent_3" xml:space="preserve"><value>: Seite {0} von {1}</value></data>
@@ -827,10 +828,10 @@
   <data name="ConversionsTook_2" xml:space="preserve"><value> · {0} pro Buch</value></data>
   <data name="ConversionsRunningFor_1" xml:space="preserve"><value>wandelt seit {0} um</value></data>
   <data name="ConversionsRunningFor_2" xml:space="preserve"><value> · {0} pro Buch</value></data>
-  <data name="ReadingBarcodes_1" xml:space="preserve"><value>Strichcodes lesen: {0} von {1}</value></data>
+  <data name="ReadingBarcodes_1" xml:space="preserve"><value>Strichcodes lesen: noch {0} von {1}</value></data>
   <data name="BarcodesRead_1" xml:space="preserve"><value>1 Rückseite gelesen</value></data>
   <data name="BarcodesRead_2" xml:space="preserve"><value>{0} Rückseiten gelesen</value></data>
-  <data name="ReadingImprints_1" xml:space="preserve"><value>Impressumsseiten lesen (OCR): {0} von {1} Büchern</value></data>
+  <data name="ReadingImprints_1" xml:space="preserve"><value>Impressumsseiten lesen (OCR): noch {0} von {1} Büchern</value></data>
   <data name="ImprintsRead_1" xml:space="preserve"><value>Impressumsseiten von 1 Buch gelesen</value></data>
   <data name="ImprintsRead_2" xml:space="preserve"><value>Impressumsseiten von {0} Büchern gelesen</value></data>
   <data name="OcrHint" xml:space="preserve"><value>Bücher, die nach der Strichcode-Suche noch keine ISBN haben: Die ersten und letzten Seiten, die nur Text enthalten (das Impressum mit Verlag, Mitwirkenden und ISBN), werden per Texterkennung gelesen, mit niedrigster Priorität.</value></data>
@@ -844,7 +845,8 @@
   <data name="ConversionRunning" xml:space="preserve"><value>1 wird umgewandelt</value></data>
   <data name="ConversionsFailed_1" xml:space="preserve"><value>{0} fehlgeschlagen</value></data>
   <data name="LibraryConversions" xml:space="preserve"><value>CBZ-Umwandlungen</value></data>
-  <data name="LibraryConverted_1" xml:space="preserve"><value>{0} von {1} Büchern umgewandelt</value></data>
+  <data name="LibraryConverted_1" xml:space="preserve"><value>noch {0} von {1} Büchern umzuwandeln</value></data>
+  <data name="LibraryConverted_2" xml:space="preserve"><value>{0} umgewandelt, keine übrig</value></data>
   <data name="LibraryConvertedHint" xml:space="preserve"><value>Comic-PDFs und -EPUBs und solide RAR/7z-Archive dieser Bibliothek, die der Server in CBZ umwandelt, und wie viele davon ein CBZ ihrer aktuellen Datei haben</value></data>
   <data name="ConversionsStartAfter_1" xml:space="preserve"><value>beginnt nach dem Berechnen der Datei-Hashes</value></data>
   <data name="ConversionsStartAfter_2" xml:space="preserve"><value>beginnt nach den vorherigen Aufgaben</value></data>

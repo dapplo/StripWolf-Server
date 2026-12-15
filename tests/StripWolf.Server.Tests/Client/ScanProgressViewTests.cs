@@ -44,7 +44,10 @@ public class ScanProgressViewTests
         Assert.Equal("1 h 01 min", Text.Duration(3660));
         Assert.Equal("about 3 min 20 s left", Text.TimeLeft(200));
         Assert.Equal("almost done", Text.TimeLeft(2));
-        Assert.Equal("1,234 of 5,000 books", Text.BooksOf(1234, 5000));
+        Assert.Equal("3,766 of 5,000 books left", Text.BooksOf(1234, 5000));
+        Assert.Equal("0 of 5,000 books left", Text.BooksOf(5001, 5000));
+        Assert.Equal("40 of 100 files left to compare", Text.FilesCompared(60, 100));
+        Assert.Equal("Reading barcodes: 7 of 10 left", Text.ReadingBarcodes(3, 10));
     }
 
     [Fact]
@@ -53,7 +56,8 @@ public class ScanProgressViewTests
         var scan = Scan(ScanPhases.Done) with { ConversionsWaiting = 3, ConversionsRunning = 1, ConversionsDone = 5, ConversionsFailed = 1, BooksIgnored = 2 };
         Assert.Equal(10, ScanProgressView.ConversionsTotal(scan));
         Assert.Equal(0, ScanProgressView.ConversionsTotal(Scan(ScanPhases.Done)));
-        Assert.Equal("5 of 10 converted to CBZ", Text.ScanConversions(scan.ConversionsDone, ScanProgressView.ConversionsTotal(scan)));
+        Assert.Equal("4 of 10 left to convert to CBZ", Text.ScanConversions(scan.ConversionsWaiting + scan.ConversionsRunning, ScanProgressView.ConversionsTotal(scan), scan.ConversionsDone));
+        Assert.Equal("5 converted to CBZ", Text.ScanConversions(0, 6, 5));
         Assert.Equal("2 ignored", Text.ScanIgnored(scan.BooksIgnored));
         Assert.Equal("Converting Alpha 001: page 12 of 48", Text.ConversionCurrent("Alpha 001", 12, 48));
         Assert.Equal("Converting", Text.ConversionCurrent(null, 0, 0));
@@ -68,7 +72,8 @@ public class ScanProgressViewTests
         Assert.True(ScanProgressView.Converting(idle with { ConversionsStartAfter = ConversionStartsAfter.Hashing }));
         Assert.Equal("starts after file hashing", Text.ConversionsStartAfter(ConversionStartsAfter.Hashing));
         Assert.Equal("starts after the tasks ahead", Text.ConversionsStartAfter(ConversionStartsAfter.Tasks));
-        Assert.Equal("38 of 40 books converted", Text.LibraryConverted(idle.Converted, idle.Convertible));
+        Assert.Equal("2 of 40 books left to convert", Text.LibraryConverted(idle.Converted, idle.Convertible));
+        Assert.Equal("40 converted, none left", Text.LibraryConverted(40, 40));
         Assert.Equal("1 needs a look", Text.LibraryNeedsALook(1));
         Assert.Equal("1,234 kept out of the catalogue", Text.LibraryIgnored(1234));
     }

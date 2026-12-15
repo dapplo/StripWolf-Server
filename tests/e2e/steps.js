@@ -2142,10 +2142,10 @@ step('scan-progress', async (state) => {
   await waitFor(async () => (await page.getByTestId('scan-badge').count()) === 0, 'the navigation badge gone');
   // the two text books the scan kept out of the catalogue, and the conversions it queued, live until all four are done
   await panel.getByTestId('scan-ignored').getByText('2 ignored').waitFor();
-  await panel.getByTestId('scan-converted').getByText('4 of 4 converted to CBZ').waitFor({ timeout: 120000 });
+  await panel.getByTestId('scan-converted').getByText('4 converted to CBZ').waitFor({ timeout: 120000 });
   // the library's totals, kept when no scan runs, link to the Conversions page and the ignored files list
   const section = page.locator('section', { has: page.getByRole('link', { name: 'Bulk' }) });
-  await section.getByTestId('library-converted').getByText('4 of 4 books converted').waitFor({ timeout: 15000 });
+  await section.getByTestId('library-converted').getByText('4 converted, none left').waitFor({ timeout: 15000 });
   await section.getByTestId('library-ignored-count').getByText('2 kept out of the catalogue').waitFor();
   // the totals leave the ignored text books out
   await section.getByTestId('stat-books').getByText((all - 2).toLocaleString('en-US'), { exact: true }).waitFor({ timeout: 15000 });

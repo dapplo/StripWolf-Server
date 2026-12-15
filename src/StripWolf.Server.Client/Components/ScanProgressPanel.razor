@@ -4,6 +4,7 @@
 
 @* The progress of one library scan or analysis (running, or the last one finished), from LiveUpdates.Scans; shown in the
    "Last scan" / "Scanning now" row of a library card, which names it *@
+@* Counts show what is left (Robin, 2026-12-15): "3,766 of 5,000 books left"; the bar still fills up *@
 <div class="scan-progress @(Scan.Running ? "running" : "ended")" data-testid="scan-progress" data-phase="@Scan.Phase">
     <div class="scan-progress-head">
         <strong data-testid="scan-kind">@Text.ScanKind(Scan.Kind)</strong>
@@ -46,7 +47,7 @@
                     <span data-testid="scan-count"><strong>@Text.ReadingImprints(Scan.OcrDone, Scan.OcrTotal ?? 0)</strong></span>
                     break;
                 case ScanPhases.Analyzing:
-                    <span data-testid="scan-count"><strong>@Text.BooksOf(Scan.BooksDone, Scan.BooksTotal ?? 0)</strong>@if (ScanProgressView.Percent(Scan) is { } percent) { <span class="muted"> (@percent%)</span> }</span>
+                    <span data-testid="scan-count"><strong>@Text.BooksOf(Scan.BooksDone, Scan.BooksTotal ?? 0)</strong></span>
                     <span data-testid="scan-speed">@Text.Speed(Scan.BooksPerSecond, Scan.BytesPerSecond)</span>
                     @if (Scan.EtaSeconds is { } eta)
                     {
@@ -87,7 +88,7 @@
     {
         <ul class="chips scan-conversions" data-testid="scan-conversions" title="@Text.ScanConversionsHint">
             <li class="chip @(Scan.ConversionsWaiting + Scan.ConversionsRunning == 0 && Scan.ConversionsFailed == 0 ? "tag-ok" : "")" data-testid="scan-converted">
-                <a href="admin/conversions">@Text.ScanConversions(Scan.ConversionsDone, total)</a>
+                <a href="admin/conversions">@Text.ScanConversions(Scan.ConversionsWaiting + Scan.ConversionsRunning, total, Scan.ConversionsDone)</a>
             </li>
             @if (Scan.ConversionsRunning > 0)
             {
