@@ -123,8 +123,12 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
                 }
                 using var png = new MemoryStream();
                 image.Save(png, new PngEncoder());
-                using var entry = zip.CreateEntry($"{page:000}.png", CompressionLevel.NoCompression).Open();
-                entry.Write(png.ToArray());
+                var entry = zip.CreateEntry($"{page:000}.png", CompressionLevel.NoCompression);
+                // a fixed time: the same pages and seed always give the same bytes (the tests compare files built at different
+                // moments, and ZIP stores the time in 2 s steps)
+                entry.LastWriteTime = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+                using var stream = entry.Open();
+                stream.Write(png.ToArray());
             }
         }
         return buffer.ToArray();

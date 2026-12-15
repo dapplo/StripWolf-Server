@@ -29,7 +29,9 @@ with hyphens, the library card's "1 from ComicInfo, 2 from barcode, 1 without", 
 "2 groups of duplicates", the "Duplicates" page with its identical-files and same-ISBN groups, reason chips and links; the card
 and the page are also shot at device scale 2), cover and page caching (after
 library, home and library again, and after leaving a reader page and coming back, no cover or page that was shown before reaches the
-server again, counted with the DevTools protocol), with
+server again, counted with the DevTools protocol), "Check again" on the ignored files list (a damaged CBZ in the library
+`/tmp/e2e-lib/repair`, repaired in place with the same size and modification time: a scan leaves it unreadable, "Check again"
+reads it and the row goes), with
 screenshots at 1280x800 and 390x844.
 
 Every step fails on a console error, a CSP violation, a failed request or an HTTP error that the step did not provoke on
@@ -58,4 +60,4 @@ node tests/e2e/e2e.js http://127.0.0.1:5280 /tmp/e2e-lib/comics /tmp/e2e-lib/kid
 state from earlier ones, so keep the prefix they need). The exit code is 0 only when every step passed and no problem
 was recorded; a failing step leaves `/tmp/e2e-fail-<step>.png`.
 
-The run claims the server and creates `/tmp/e2e-lib/uploads` and `/tmp/e2e-lib/docs-write`, so start each run with an empty data directory and without those folders.
+The run claims the server and creates `/tmp/e2e-lib/uploads`, `/tmp/e2e-lib/docs-write` and `/tmp/e2e-lib/repair`, so start each run with an empty data directory and without those folders.
