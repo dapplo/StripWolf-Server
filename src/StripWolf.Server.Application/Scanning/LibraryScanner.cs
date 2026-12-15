@@ -43,7 +43,7 @@ public sealed class LibraryScanner(
             return;
         }
         _lastScan[libraryId] = clock.GetUtcNow();
-        var progress = progressTracker.Start(libraryId, deep ? ScanKinds.DeepScan : ScanKinds.Scan, options.EffectiveScanWorkers);
+        var progress = progressTracker.Start(libraryId, deep ? ScanKinds.DeepScan : ScanKinds.Scan, options.EffectiveScanWorkers, barcodes: library.ImportBarcodeIsbn, ocr: library.ImportOcrIsbn);
         await TrackAsync(progress, () => ScanAsync(library, deep, progress, cancellationToken));
     }
 
@@ -144,7 +144,7 @@ public sealed class LibraryScanner(
             await ScanAsync(libraryId, deep: false, cancellationToken);
             return;
         }
-        var progress = progressTracker.Start(libraryId, ScanKinds.Changes, options.EffectiveScanWorkers);
+        var progress = progressTracker.Start(libraryId, ScanKinds.Changes, options.EffectiveScanWorkers, barcodes: library.ImportBarcodeIsbn, ocr: library.ImportOcrIsbn);
         await TrackAsync(progress, () => ScanChangesAsync(library, root, scopes, progress, cancellationToken));
     }
 
@@ -449,6 +449,16 @@ public sealed class LibraryScanner(
             // low priority: after the covers of every queued analysis, alongside hashing
             queue.Enqueue(new ConvertLibraryTask(libraryId));
         }
+        // also when nothing was analyzed: deleted books leave the counts of the ISBN searches, which the searches check again (the
+        // books searched before keep their result, moved ones included: it belongs to the book id)
+        if (library.ImportBarcodeIsbn)
+        {
+            queue.Enqueue(new ReadBarcodesTask(libraryId));
+        }
+        if (library.ImportOcrIsbn)
+        {
+            queue.Enqueue(new ReadIsbnTextTask(libraryId));
+        }
         return analyzed;
     }
 
@@ -600,7 +610,7 @@ public sealed class LibraryScanner(
         if (seriesId is null && bookId is null)
         {
             // a whole library: tracked like a scan (single series and books are quick)
-            var progress = progressTracker.Start(libraryId, ScanKinds.Analyze, options.EffectiveScanWorkers, ScanPhases.Analyzing);
+            var progress = progressTracker.Start(libraryId, ScanKinds.Analyze, options.EffectiveScanWorkers, ScanPhases.Analyzing, library.ImportBarcodeIsbn, library.ImportOcrIsbn);
             await TrackAsync(progress, () => AnalyzeBooksAsync(library, ids, cancellationToken, progress));
         }
         else
@@ -626,7 +636,7 @@ public sealed class LibraryScanner(
             return;
         }
         logger.LogInformation("Analyzing {Count} books of library {Library} that were not analyzed yet", ids.Count, library.Name);
-        var progress = progressTracker.Start(libraryId, ScanKinds.Analyze, options.EffectiveScanWorkers, ScanPhases.Analyzing);
+        var progress = progressTracker.Start(libraryId, ScanKinds.Analyze, options.EffectiveScanWorkers, ScanPhases.Analyzing, library.ImportBarcodeIsbn, library.ImportOcrIsbn);
         await TrackAsync(progress, () => AnalyzeBooksAsync(library, ids, cancellationToken, progress));
     }
 

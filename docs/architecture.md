@@ -499,7 +499,10 @@ on their back cover, read from the **last page only** (`Barcodes/BarcodeService.
   each side instead of the whole row. At 1.6 to 1.7 px per module the thin bars come out grey, and a row across the page is mostly
   picture, whose histogram puts the threshold above them (a real album, `Fixtures/small-barcode.png`).
 - **Progress**: counted with the library's last tracked task (like its conversions, also after it ended), else a task of its own of
-  kind `BARCODES`: `barcodesTotal`, `barcodesDone`, `barcodesFound` in `ScanProgressDto`. The library stats count books per ISBN
+  kind `BARCODES`: `barcodesTotal`, `barcodesDone`, `barcodesFound` in `ScanProgressDto`. They count the library's whole search
+  from the stored results (`IBarcodeRepository.CountAsync`), not one run: a result belongs to the book id, which a move or rename
+  keeps, so a rescan changes them only by books added or deleted. Every scan queues the search, also with nothing to read, so the
+  counts follow deletions; a new task takes the counts of the library's last one over until then. The library stats count books per ISBN
   source and, for admins, the books still pending.
 
 ### ISBNs from imprint pages (OCR)

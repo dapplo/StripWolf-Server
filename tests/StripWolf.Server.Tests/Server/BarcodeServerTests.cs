@@ -235,6 +235,67 @@ public class BarcodeServerTests
     }
 
     [Fact]
+    public async Task A_rescan_keeps_the_barcode_counts_of_moved_books_and_follows_added_and_deleted_ones()
+    {
+        using var server = new TestServer();
+        var saga = Path.Combine(server.LibraryPath, "Saga");
+        WriteComic(Path.Combine(saga, "Saga 1.cbz"), BackCover(IsbnA));
+        WriteComic(Path.Combine(saga, "Saga 2.cbz"), BackCover(null, seed: 2), color: 20);
+        WriteComic(Path.Combine(saga, "Saga 3.cbz"), BackCover(IsbnB, seed: 3), color: 40);
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        var libraryId = await LibraryAsync(admin, "Comics", server.LibraryPath, barcodes: true);
+        await DocumentTests.SettleAsync(server);
+
+        async Task<(int Total, int Done, int Found)> CountsAsync()
+        {
+            var scan = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/tasks/progress", Ct)))["scans"]!.AsArray()
+                .Single(scan => scan!["libraryId"]!.GetValue<string>() == libraryId)!;
+            return (scan["barcodesTotal"]!.GetValue<int>(), scan["barcodesDone"]!.GetValue<int>(), scan["barcodesFound"]!.GetValue<int>());
+        }
+        Assert.Equal((3, 3, 2), await CountsAsync());
+        var before = await BooksAsync(admin);
+
+        // moved into another series folder and renamed: the same books, nothing is read again, the counts stay
+        var moved = Path.Combine(server.LibraryPath, "Saga (c)");
+        Directory.Move(saga, moved);
+        File.Move(Path.Combine(moved, "Saga 2.cbz"), Path.Combine(moved, "Saga 02.cbz"));
+        var scanned = await RowsAsync();
+        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(server);
+        var books = await BooksAsync(admin);
+        Assert.Equal(before["Saga 2"]["id"]!.GetValue<string>(), books["Saga 02"]["id"]!.GetValue<string>());
+        Assert.Equal((IsbnA, "BARCODE", false), Isbn(books["Saga 1"]));
+        Assert.Equal(scanned, await RowsAsync());
+        Assert.Equal((3, 3, 2), await CountsAsync());
+
+        // one deleted, one added: the deleted one leaves the counts, the added one is read and joins them
+        File.Delete(Path.Combine(moved, "Saga 3.cbz"));
+        WriteComic(Path.Combine(moved, "Saga 4.cbz"), BackCover(IsbnC, seed: 4), color: 60);
+        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(server);
+        Assert.Equal((IsbnC, "BARCODE", false), Isbn((await BooksAsync(admin))["Saga 4"]));
+        Assert.Equal((3, 3, 2), await CountsAsync());
+
+        // only deleted: nothing to read, still counted again
+        File.Delete(Path.Combine(moved, "Saga 4.cbz"));
+        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(server);
+        Assert.Equal((2, 2, 1), await CountsAsync());
+
+        async Task<List<(string, string)>> RowsAsync() => await server.Services.GetRequiredService<Database>().ReadAsync(session =>
+        {
+            var command = session.Command("SELECT book_id, scanned_date FROM book_barcode ORDER BY book_id");
+            using var reader = command.ExecuteReader();
+            var list = new List<(string, string)>();
+            while (reader.Read())
+            {
+                list.Add((reader.GetString(0), reader.GetString(1)));
+            }
+            return list;
+        }, Ct);
+    }
+
+    [Fact]
     public async Task Reading_barcodes_resumes_after_a_cancel_and_gives_way_to_other_tasks()
     {
         using var server = new TestServer();

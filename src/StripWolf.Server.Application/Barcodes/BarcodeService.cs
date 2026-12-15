@@ -62,15 +62,17 @@ public sealed class BarcodeService(
             return;
         }
         var pending = await barcodes.ListPendingAsync(libraryId, barcodeReader.Version, cancellationToken);
+        // counted with the library's last task (like its conversions, also after it ended), else as a task of its own; the counts
+        // are the library's whole stored search, so books searched before (moved ones too) stay counted and deleted ones leave
+        var current = progressTracker.Find(libraryId);
         if (pending.Count == 0)
         {
+            current?.BarcodesStarted(await barcodes.CountAsync(libraryId, barcodeReader.Version, cancellationToken));
             return;
         }
-        // counted with the library's last task (like its conversions, also after it ended), else as a task of its own
-        var current = progressTracker.Find(libraryId);
         var own = current is null;
         var progress = current ?? progressTracker.Start(libraryId, ScanKinds.Barcodes, 1, ScanPhases.Analyzing);
-        progress.BarcodesStarted(pending.Count);
+        progress.BarcodesStarted(await barcodes.CountAsync(libraryId, barcodeReader.Version, cancellationToken));
         logger.LogInformation("Reading the barcodes of {Count} books of library {Library}", pending.Count, library.Name);
         var lookupBatch = new IsbnLookupBatch();
         var watch = Stopwatch.StartNew();
