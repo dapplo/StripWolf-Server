@@ -48,6 +48,7 @@ public static class StripWolfEndpoints
                 features.Add(StripWolfFeatures.OcrIsbn);
             }
             features.Add(StripWolfFeatures.ServerSync);
+            features.Add(StripWolfFeatures.Imports);
             return TypedResults.Ok(new CapabilitiesDto(
                 "StripWolf",
                 ServerVersion.Current,

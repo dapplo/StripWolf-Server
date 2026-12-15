@@ -35,6 +35,8 @@ internal static class M0001Initial
             -- 1: books without an ISBN after the barcode search get the one on their imprint page, read by OCR (docs/ocr.md); off by
             -- default: it costs processor time and memory
             import_ocr_isbn INTEGER NOT NULL DEFAULT 0,
+            -- books a scan reads from disk at the same time (the whole-file read per book); 0: the server setting ScanDiskReads
+            scan_disk_reads INTEGER NOT NULL DEFAULT 0,
             scan_force_modified_time INTEGER NOT NULL DEFAULT 0,
             scan_interval TEXT NOT NULL DEFAULT 'EVERY_6H',
             scan_on_startup INTEGER NOT NULL DEFAULT 0,
@@ -601,7 +603,7 @@ internal static class M0001Initial
 
         """ + ConversionHistorySql + PendingTaskSql + """
 
-        """ + DuplicateChoiceSql + BookOcrSql + RemoteSyncSql + ShelfSql + BookPdfMetadataSql + """
+        """ + DuplicateChoiceSql + BookOcrSql + RemoteSyncSql + ShelfSql + BookPdfMetadataSql + ImportSql + """
 
         -- monotonic log of changes for the StripWolf sync endpoint (user_id null: visible to everyone with access);
         -- hard deletions of series and books record their library_id, so /sync lists a deleted id only to users who could see it
@@ -673,6 +675,10 @@ internal static class M0001Initial
         if (!HasColumn(session, "library", "import_ocr_isbn"))
         {
             session.Exec("ALTER TABLE library ADD COLUMN import_ocr_isbn INTEGER NOT NULL DEFAULT 0;");
+        }
+        if (!HasColumn(session, "library", "scan_disk_reads"))
+        {
+            session.Exec("ALTER TABLE library ADD COLUMN scan_disk_reads INTEGER NOT NULL DEFAULT 0;");
         }
         PatchSyncRemote(session);
         if (!HasColumn(session, "sync_run", "books_waiting"))
@@ -1012,6 +1018,60 @@ internal static class M0001Initial
         CREATE TABLE IF NOT EXISTS sync_share (
             library_id TEXT PRIMARY KEY NOT NULL REFERENCES library (id) ON DELETE CASCADE
         ) WITHOUT ROWID;
+        """;
+
+    /// <summary>
+    /// Import folders (docs/imports.md; added in place before the first release, run on every open like
+    /// <see cref="ConversionHistorySql"/>, so it must stay idempotent)
+    /// </summary>
+    internal const string ImportSql = """
+        -- the import folder (inbox) of a library; mode WHEN_SURE or ASK
+        CREATE TABLE IF NOT EXISTS import_folder (
+            library_id TEXT PRIMARY KEY NOT NULL REFERENCES library (id) ON DELETE CASCADE,
+            path TEXT NOT NULL,
+            mode TEXT NOT NULL DEFAULT 'WHEN_SURE',
+            created_date TEXT NOT NULL,
+            last_modified_date TEXT NOT NULL
+        );
+        -- a file found in an import folder: path relative to it; clues and target as JSON (ImportClue[], ImportTarget);
+        -- placed_path: the book file it became; original_path: the original kept in .imported (or .rejected), null once deleted
+        CREATE TABLE IF NOT EXISTS import_item (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            library_id TEXT NOT NULL REFERENCES import_folder (library_id) ON DELETE CASCADE,
+            path TEXT NOT NULL,
+            file_size INTEGER NOT NULL,
+            file_last_modified TEXT NOT NULL,
+            file_hash TEXT NOT NULL DEFAULT '',
+            format TEXT NULL,
+            pages INTEGER NOT NULL DEFAULT 0,
+            state TEXT NOT NULL,
+            reason TEXT NULL,
+            detail TEXT NULL,
+            clues TEXT NOT NULL DEFAULT '[]',
+            target TEXT NULL,
+            duplicate_book_id TEXT NULL,
+            held INTEGER NOT NULL DEFAULT 0,
+            book_id TEXT NULL,
+            placed_path TEXT NULL,
+            original_path TEXT NULL,
+            original_size INTEGER NOT NULL DEFAULT 0,
+            placed_date TEXT NULL,
+            created_date TEXT NOT NULL,
+            last_modified_date TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_import_item_library ON import_item (library_id, state, last_modified_date);
+        -- the journal: every file operation of an import item, so a placement can be undone
+        CREATE TABLE IF NOT EXISTS import_operation (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            item_id INTEGER NOT NULL REFERENCES import_item (id) ON DELETE CASCADE,
+            kind TEXT NOT NULL,
+            source TEXT NOT NULL,
+            destination TEXT NULL,
+            hash TEXT NULL,
+            date TEXT NOT NULL,
+            undone_date TEXT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_import_operation_item ON import_operation (item_id, id);
         """;
 
     internal const string ShelfSql = """

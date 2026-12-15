@@ -118,6 +118,12 @@ public sealed class StripWolfOptions
     /// <summary>Uploads verified and stored at the same time (hashing and analyzing the file); more wait</summary>
     public int UploadWorkers { get; set; } = 2;
 
+    /// <summary>Days the originals of placed imports are kept in the import folder's <c>.imported</c> folder (docs/imports.md); 0 deletes them right away</summary>
+    public int ImportKeepOriginalsDays { get; set; } = 10;
+
+    /// <summary>Seconds a file in an import folder must stay unchanged (size and time) before it is imported: a copy or download is done</summary>
+    public int ImportSettleSeconds { get; set; } = 60;
+
     /// <summary>Long edge (pixels) of a rendered PDF page; capped by <see cref="MaxImagePixels"/></summary>
     public int PdfRenderLongEdge { get; set; } = 2000;
 
