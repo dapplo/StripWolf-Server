@@ -763,8 +763,8 @@
   <data name="ScanPhase_CANCELLED" xml:space="preserve"><value>Gestopt</value></data>
   <data name="FilesFound_1" xml:space="preserve"><value>1 bestand gevonden</value></data>
   <data name="FilesFound_2" xml:space="preserve"><value>{0} bestanden gevonden</value></data>
-  <data name="FilesCompared_1" xml:space="preserve"><value>{0} van {1} bestanden vergeleken</value></data>
-  <data name="BooksOf_1" xml:space="preserve"><value>{0} van {1} boeken</value></data>
+  <data name="FilesCompared_1" xml:space="preserve"><value>nog {0} van {1} bestanden te vergelijken</value></data>
+  <data name="BooksOf_1" xml:space="preserve"><value>nog {0} van {1} boeken</value></data>
   <data name="BooksAnalyzed_1" xml:space="preserve"><value>1 boek geanalyseerd</value></data>
   <data name="BooksAnalyzed_2" xml:space="preserve"><value>{0} boeken geanalyseerd</value></data>
   <data name="TotalUnknown" xml:space="preserve"><value>totaal nog onbekend</value></data>
@@ -819,7 +819,8 @@
   <data name="TrashHint" xml:space="preserve"><value>Boeken waarvan het bestand verdwenen is; Prullenbak legen haalt ze weg</value></data>
   <data name="ScanIgnored_1" xml:space="preserve"><value>{0} genegeerd</value></data>
   <data name="ScanIgnoredHint" xml:space="preserve"><value>Boeken die deze scan buiten de catalogus hield (tekstboeken); zie de lijst met genegeerde bestanden</value></data>
-  <data name="ScanConversions_1" xml:space="preserve"><value>{0} van {1} omgezet naar CBZ</value></data>
+  <data name="ScanConversions_1" xml:space="preserve"><value>nog {0} van {1} om te zetten naar CBZ</value></data>
+  <data name="ScanConversions_2" xml:space="preserve"><value>{0} omgezet naar CBZ</value></data>
   <data name="ConversionCurrent_1" xml:space="preserve"><value>Bezig met omzetten</value></data>
   <data name="ConversionCurrent_2" xml:space="preserve"><value>{0} wordt omgezet</value></data>
   <data name="ConversionCurrent_3" xml:space="preserve"><value>: pagina {0} van {1}</value></data>
@@ -827,10 +828,10 @@
   <data name="ConversionsTook_2" xml:space="preserve"><value> · {0} per boek</value></data>
   <data name="ConversionsRunningFor_1" xml:space="preserve"><value>zet al {0} om</value></data>
   <data name="ConversionsRunningFor_2" xml:space="preserve"><value> · {0} per boek</value></data>
-  <data name="ReadingBarcodes_1" xml:space="preserve"><value>Streepjescodes lezen: {0} van {1}</value></data>
+  <data name="ReadingBarcodes_1" xml:space="preserve"><value>Streepjescodes lezen: nog {0} van {1}</value></data>
   <data name="BarcodesRead_1" xml:space="preserve"><value>1 achterkant gelezen</value></data>
   <data name="BarcodesRead_2" xml:space="preserve"><value>{0} achterkanten gelezen</value></data>
-  <data name="ReadingImprints_1" xml:space="preserve"><value>Colofonpagina's lezen (OCR): {0} van {1} boeken</value></data>
+  <data name="ReadingImprints_1" xml:space="preserve"><value>Colofonpagina's lezen (OCR): nog {0} van {1} boeken</value></data>
   <data name="ImprintsRead_1" xml:space="preserve"><value>colofonpagina's van 1 boek gelezen</value></data>
   <data name="ImprintsRead_2" xml:space="preserve"><value>colofonpagina's van {0} boeken gelezen</value></data>
   <data name="OcrHint" xml:space="preserve"><value>Boeken die na het zoeken naar streepjescodes nog geen ISBN hebben: de eerste en laatste pagina's met alleen tekst (het colofon, met uitgever, makers en ISBN) worden met tekstherkenning gelezen, met de laagste prioriteit.</value></data>
@@ -844,7 +845,8 @@
   <data name="ConversionRunning" xml:space="preserve"><value>1 wordt omgezet</value></data>
   <data name="ConversionsFailed_1" xml:space="preserve"><value>{0} mislukt</value></data>
   <data name="LibraryConversions" xml:space="preserve"><value>CBZ-omzettingen</value></data>
-  <data name="LibraryConverted_1" xml:space="preserve"><value>{0} van {1} boeken omgezet</value></data>
+  <data name="LibraryConverted_1" xml:space="preserve"><value>nog {0} van {1} boeken om te zetten</value></data>
+  <data name="LibraryConverted_2" xml:space="preserve"><value>{0} omgezet, geen meer over</value></data>
   <data name="LibraryConvertedHint" xml:space="preserve"><value>Strip-pdf's en -EPUB's en solide RAR/7z-archieven van deze bibliotheek die de server naar CBZ omzet, en hoeveel daarvan een CBZ van hun huidige bestand hebben</value></data>
   <data name="ConversionsStartAfter_1" xml:space="preserve"><value>begint na het hashen van de bestanden</value></data>
   <data name="ConversionsStartAfter_2" xml:space="preserve"><value>begint na de taken ervoor</value></data>

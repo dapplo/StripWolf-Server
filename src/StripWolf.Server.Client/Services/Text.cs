@@ -1026,8 +1026,13 @@ public static class Text
     };
     private static string N(long n) => n.ToString("N0", CultureInfo.CurrentCulture);
     public static string FilesFound(int n) => n == 1 ? L("FilesFound_1") : F("FilesFound_2", N(n));
-    public static string FilesCompared(int done, int total) => F("FilesCompared_1", N(done), N(total));
-    public static string BooksOf(int done, int total) => F("BooksOf_1", N(done), N(total));
+    /// <summary>Counts down: the files still to compare of all found</summary>
+    public static string FilesCompared(int done, int total) => F("FilesCompared_1", N(Left(done, total)), N(total));
+    /// <summary>Counts down: the books still to analyze of all</summary>
+    public static string BooksOf(int done, int total) => F("BooksOf_1", N(Left(done, total)), N(total));
+
+    /// <summary>What is left of a count that runs up to a total, never below zero</summary>
+    private static int Left(int done, int total) => Math.Max(0, total - done);
     public static string BooksAnalyzed(int n) => n == 1 ? L("BooksAnalyzed_1") : F("BooksAnalyzed_2", N(n));
     public static string TotalUnknown => L("TotalUnknown");
     public static string Speed(double? booksPerSecond, double? bytesPerSecond) => booksPerSecond is not { } books
@@ -1106,16 +1111,17 @@ public static class Text
     public static string TrashHint => L("TrashHint");
     public static string ScanIgnored(int n) => F("ScanIgnored_1", N(n));
     public static string ScanIgnoredHint => L("ScanIgnoredHint");
-    public static string ScanConversions(int done, int total) => F("ScanConversions_1", N(done), N(total));
+    /// <summary>Counts down while conversions wait or run, then names how many were converted</summary>
+    public static string ScanConversions(int left, int total, int done) => left > 0 ? F("ScanConversions_1", N(left), N(total)) : F("ScanConversions_2", N(done));
     public static string ConversionCurrent(string? name, int pagesDone, int pagesTotal) =>
         (string.IsNullOrEmpty(name) ? L("ConversionCurrent_1") : F("ConversionCurrent_2", name)) + (pagesTotal > 0 ? F("ConversionCurrent_3", N(pagesDone), N(pagesTotal)) : "");
     public static string ConversionsTook(double seconds, double? perBook) =>
         F("ConversionsTook_1", Duration(seconds)) + (perBook is { } average ? F("ConversionsTook_2", Duration(average)) : "");
     public static string ConversionsRunningFor(double seconds, double? perBook) =>
         F("ConversionsRunningFor_1", Duration(seconds)) + (perBook is { } average ? F("ConversionsRunningFor_2", Duration(average)) : "");
-    public static string ReadingBarcodes(int done, int total) => F("ReadingBarcodes_1", N(done), N(total));
+    public static string ReadingBarcodes(int done, int total) => F("ReadingBarcodes_1", N(Left(done, total)), N(total));
     public static string BarcodesRead(int done) => done == 1 ? L("BarcodesRead_1") : F("BarcodesRead_2", N(done));
-    public static string ReadingImprints(int done, int total) => F("ReadingImprints_1", N(done), N(total));
+    public static string ReadingImprints(int done, int total) => F("ReadingImprints_1", N(Left(done, total)), N(total));
     public static string ImprintsRead(int done) => done == 1 ? L("ImprintsRead_1") : F("ImprintsRead_2", N(done));
     public static string OcrHint => L("OcrHint");
     public static string BarcodesFound(int n) => n == 1 ? L("BarcodesFound_1") : F("BarcodesFound_2", N(n));
@@ -1127,7 +1133,9 @@ public static class Text
     public static string ConversionRunning => L("ConversionRunning");
     public static string ConversionsFailed(int n) => F("ConversionsFailed_1", N(n));
     public static string LibraryConversions => L("LibraryConversions");
-    public static string LibraryConverted(int converted, int convertible) => F("LibraryConverted_1", N(converted), N(convertible));
+    /// <summary>Counts down the books still to convert, then says none are left</summary>
+    public static string LibraryConverted(int converted, int convertible) =>
+        converted < convertible ? F("LibraryConverted_1", N(convertible - converted), N(convertible)) : F("LibraryConverted_2", N(convertible));
     public static string LibraryConvertedHint => L("LibraryConvertedHint");
     public static string ConversionsStartAfter(string after) => after == ConversionStartsAfter.Hashing
         ? L("ConversionsStartAfter_1") : L("ConversionsStartAfter_2");
