@@ -84,6 +84,15 @@ public sealed class ConversionService(
     /// <summary>Background jobs (library and ahead of time) waiting at most; a library pass beyond it is picked up by the next scan</summary>
     private const int BackgroundJobsMax = 100_000;
 
+    /// <summary>
+    /// The end of the hidden name a CBZ has while it is written into the write folder (<c>.{id}.stripwolf-converting</c>, next to
+    /// where it will be stored): on the same volume, so the finished file is renamed, not copied
+    /// </summary>
+    internal const string WritingSuffix = ".stripwolf-converting";
+
+    /// <summary>A half-written CBZ in a write folder that old was left by a server that was killed, and is deleted</summary>
+    internal static readonly TimeSpan WritingLeftoverAge = TimeSpan.FromDays(1);
+
     /// <summary>Failures kept for the admin view</summary>
     private const int FailureLogMax = 200;
 
@@ -524,7 +533,8 @@ public sealed class ConversionService(
     /// <summary>
     /// Deletes the CBZs in the library's <see cref="LibraryRoots.ConvertedFolderName"/> folder whose original is gone (no file
     /// <c>name</c> for <c>name.cbz</c> at the same place under the root or in the write folder). Decided by the files alone, so a CBZ
-    /// that the database does not know yet (a reset database) stays and is used by the next conversion pass. Never throws.
+    /// that the database does not know yet (a reset database) stays and is used by the next conversion pass. Half-written CBZs
+    /// (<see cref="WritingSuffix"/>) older than <see cref="WritingLeftoverAge"/> go too. Never throws.
     /// </summary>
     private void PruneStored(Library library)
     {
@@ -556,6 +566,15 @@ public sealed class ConversionService(
             if (removed > 0)
             {
                 logger.LogInformation("Library {Library}: {Count} stored CBZs of books that are gone were deleted", library.Name, removed);
+            }
+            // half-written CBZs of a server that was killed (a conversion deletes its own; one being written now is younger)
+            var oldest = DateTime.UtcNow - WritingLeftoverAge;
+            foreach (var file in new DirectoryInfo(top).EnumerateFiles("*" + WritingSuffix, new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+            {
+                if (file.LastWriteTimeUtc < oldest)
+                {
+                    file.Delete();
+                }
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -1262,7 +1281,9 @@ public sealed class ConversionService(
             return false;
         }
 
-        var temp = Path.Join(paths.ConversionTempPath, Guid.NewGuid().ToString("N") + ".cbz");
+        // written next to where it will be stored, under a hidden name: the write folder is often on another volume than DataPath,
+        // and a temp file there would be copied to this one once it is finished (every CBZ written twice)
+        var temp = Path.Join(Path.GetDirectoryName(destination) ?? throw new IOException("Invalid target"), "." + Guid.NewGuid().ToString("N") + WritingSuffix);
         try
         {
             if (pdfPages.ConvertedFile(book.Info) is { } cached)
@@ -1280,7 +1301,7 @@ public sealed class ConversionService(
         finally
         {
             File.Delete(temp);
-            // a move to another volume copies the CBZ: the copy must not stay in the operating system's cache either
+            // the CBZ must not stay in the operating system's cache under its final name either
             comicFiles.ForgetCachedFile(destination);
         }
 

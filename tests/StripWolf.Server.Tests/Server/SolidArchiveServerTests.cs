@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.IO.Compression;
 using System.Net;
 using System.Text.Json.Nodes;
@@ -224,9 +225,21 @@ public class SolidArchiveServerTests
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/books/{original}/read-progress", new { page = 3 }, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/books/{original}/metadata", new { title = "Edited Title", titleLock = true, isbn = "9780306406157", isbnLock = true }, Ct)).StatusCode);
 
+        // a half-written CBZ left by a killed server goes with the next pass; a young one may be a conversion in progress
+        var leftovers = Directory.CreateDirectory(Path.Combine(writePath, ".stripwolf-converted", "Solid")).FullName;
+        var oldLeftover = Path.Combine(leftovers, ".old" + ConversionService.WritingSuffix);
+        var youngLeftover = Path.Combine(leftovers, ".young" + ConversionService.WritingSuffix);
+        File.WriteAllText(oldLeftover, "half");
+        File.WriteAllText(youngLeftover, "half");
+        File.SetLastWriteTimeUtc(oldLeftover, DateTime.UtcNow - ConversionService.WritingLeftoverAge - TimeSpan.FromHours(1));
+
         (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{source}", new { convertSolidArchives = true }, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
 
+        // each CBZ was written next to where it is stored and renamed (nothing left of it under its hidden name, nothing in DataPath's
+        // temp folder, which may be on another volume)
+        Assert.Equal([youngLeftover], Directory.GetFiles(writePath, "*" + ConversionService.WritingSuffix, SearchOption.AllDirectories));
+        Assert.Empty(Directory.GetFiles(server.Services.GetRequiredService<ServerPaths>().ConversionTempPath));
         var stored = Path.Combine(writePath, ".stripwolf-converted", "Solid");
         Assert.Equal(["Solid 7z.cb7.cbz", "Solid RAR.cbr.cbz"], Directory.GetFiles(writePath, "*.cbz", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
         Assert.Empty(CachedCbzs(server)); // stored in the write folder, not in the cache

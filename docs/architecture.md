@@ -737,7 +737,7 @@ every queued analysis and its covers, alongside hashing) queues every READY comi
 
 The conversion worker runs one job at a time in priority order: requested (`?rendition=cbz`, "convert now"), a reader who opened the
 book, library conversions, conversions ahead of time; PDF rendering for it uses PDFium's lowest priority, so readers always come
-first. It stops with the server (the half-written temp file is deleted; the conversion temp folder is emptied at startup). Jobs are in memory; at startup the scheduler queues every
+first. It stops with the server (the half-written temp file is deleted; the conversion temp folder is emptied at startup). A CBZ for the write folder is written there, next to where it is stored, under a hidden name (`.<id>.stripwolf-converting`) and renamed when it is complete, so a write folder on another volume than `DataPath` gets each CBZ written once, not written to `DataPath/cache/tmp` and then copied; such a file left by a killed server is deleted after a day by the library's next conversion pass. Jobs are in memory; at startup the scheduler queues every
 library again, and books with a current CBZ are skipped, so a restart resumes without converting anything twice. While a comic EPUB
 waits, it is read from the EPUB as before. Admins see the queue, the running book with its progress and source (PDF, EPUB, solid RAR,
 solid 7z), recent failures (the latest 200, in memory) with "retry", and the cache in the "Conversions" view (`/api/stripwolf/v1/admin/conversions`). Both caches are bounded LRUs (`Reading/DiskCache.cs`): names are made by the server and
