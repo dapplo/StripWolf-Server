@@ -4,7 +4,7 @@
 // Rendering stays in Blazor; this module only reports actions to .NET (DotNetObjectReference).
 
 const FORWARDED_KEYS = new Set(['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', ' ', 'PageDown', 'PageUp', 'Home', 'End',
-    'f', 'F', 'm', 'M', 'Escape', 'd', 'D', 'c', 'C', 'r', 'R', 'w', 'W', 'g', 'G', 'b', 'B', '?', 'h', 'H']);
+    'f', 'F', 'm', 'M', 'Escape', 'd', 'D', 'c', 'C', 'r', 'R', 'w', 'W', 'g', 'G', 'b', 'B', 'p', 'P', '?', 'h', 'H']);
 const SCROLL_DOWN_KEYS = new Set([' ', 'PageDown', 'ArrowDown']);
 const SCROLL_UP_KEYS = new Set(['PageUp', 'ArrowUp']);
 const MAX_PRELOADED = 6;
@@ -18,6 +18,9 @@ const DOUBLE_TAP_ZOOM = 2.5;
 const DOUBLE_TAP_MS = 250;
 const DOUBLE_TAP_SLOP = 40;
 const SWIPE_MIN = 60;
+// panel by panel (docs/panels.md): the panel fills the screen but this much, and is never magnified more than this
+const PANEL_MARGIN = 0.04;
+const PANEL_ZOOM_MAX = 8;
 
 export function createReader(root, dotnet) {
     const state = {
@@ -45,6 +48,8 @@ export function createReader(root, dotnet) {
         suppressClick: false,
         tap: null,
         tapTimer: 0,
+        // panel by panel: the panel on screen { page, x, y, w, h } (normalized to its page image), null when not reading by panels
+        panel: null,
     };
     const viewport = () => root.querySelector('.viewport');
     const call = (method, ...args) => { if (!state.disposed) dotnet.invokeMethodAsync(method, ...args).catch(() => { }); };
@@ -202,6 +207,45 @@ export function createReader(root, dotnet) {
         reportZoom();
     };
 
+    // ---------- panel by panel (docs/panels.md): the panel is zoomed to fill the screen, the rest of the page is dimmed ----------
+    const panelMode = () => state.panel !== null;
+
+    const removeMask = () => { for (const mask of root.querySelectorAll('.panel-mask')) mask.remove(); };
+
+    /** Frames the current panel; false while its page image has no size yet (onLoad tries again) */
+    const applyPanel = animated => {
+        const p = state.panel;
+        const vp = viewport();
+        if (!p || !vp || state.continuous) return true;
+        const page = vp.querySelector(`.spread .page[data-page="${p.page}"]`);
+        const img = page && page.querySelector('.page-img');
+        if (!img || img.offsetWidth <= 0 || img.offsetHeight <= 0 || !img.complete) return false;
+        removeMask();
+        const mask = document.createElement('div');
+        mask.className = 'panel-mask';
+        mask.setAttribute('aria-hidden', 'true');
+        // CSSOM: the CSP forbids style attributes
+        mask.style.setProperty('left', `${img.offsetLeft + p.x * img.offsetWidth}px`);
+        mask.style.setProperty('top', `${img.offsetTop + p.y * img.offsetHeight}px`);
+        mask.style.setProperty('width', `${p.w * img.offsetWidth}px`);
+        mask.style.setProperty('height', `${p.h * img.offsetHeight}px`);
+        page.appendChild(mask);
+        const z = beginZoom();
+        if (!z) return true;
+        const uw = Math.max(1, p.w * img.offsetWidth), uh = Math.max(1, p.h * img.offsetHeight);
+        const cx = page.offsetLeft + img.offsetLeft + (p.x + p.w / 2) * img.offsetWidth;
+        const cy = page.offsetTop + img.offsetTop + (p.y + p.h / 2) * img.offsetHeight;
+        const s = Math.min(vp.clientWidth * (1 - 2 * PANEL_MARGIN) / uw, vp.clientHeight * (1 - 2 * PANEL_MARGIN) / uh);
+        z.s = Math.min(PANEL_ZOOM_MAX, Math.max(1, s));
+        z.width = vp.clientWidth;
+        z.tx = vp.clientWidth / 2 - z.sx - z.s * (cx - z.sx);
+        z.ty = vp.clientHeight / 2 - z.sy - z.s * (cy - z.sy);
+        clampZoom(z);
+        if (animated) animate();
+        applyZoom(z);
+        return true;
+    };
+
     const wheelPixels = (e, delta) => delta * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? viewport().clientHeight : 1);
 
     // ---------- keyboard ----------
@@ -217,7 +261,7 @@ export function createReader(root, dotnet) {
             if (e.key === '0') { e.preventDefault(); if (zoomActive()) { endZoom(false); reportZoom(); } return; }
         }
         if (!FORWARDED_KEYS.has(e.key)) return;
-        if (!state.continuous && zoomActive()) {
+        if (!state.continuous && zoomActive() && !panelMode()) {
             // zoomed: the vertical keys move through the page first, then turn it
             const free = room(state.zoom);
             const step = vp.clientHeight * 0.8;
@@ -269,7 +313,7 @@ export function createReader(root, dotnet) {
             return;
         }
         // zoomed in, a tap only shows or hides the toolbar (the page turns with keys or a swipe past its edge)
-        const zone = zoomActive() ? 'center' : zoneAt(vp, e.clientX, e.clientY);
+        const zone = zoomActive() && !panelMode() ? 'center' : zoneAt(vp, e.clientX, e.clientY);
         clearTimeout(state.tapTimer);
         state.tap = { x: e.clientX, y: e.clientY, t: Date.now() };
         state.tapTimer = setTimeout(() => { state.tap = null; call('OnZone', zone); }, DOUBLE_TAP_MS);
@@ -299,7 +343,7 @@ export function createReader(root, dotnet) {
             startPinch(e);
             return;
         }
-        if (paged && e.touches.length === 1 && zoomActive()) {
+        if (paged && e.touches.length === 1 && zoomActive() && !panelMode()) {
             state.touch = null;
             startPan(e.touches[0]);
             return;
@@ -413,6 +457,7 @@ export function createReader(root, dotnet) {
 
     // a narrower or wider window lays the page out anew: the zoom starts over
     const onResize = () => {
+        if (panelMode()) { applyPanel(false); return; }
         if (zoomActive() && Math.abs(viewport().clientWidth - state.zoom.width) > 1) { endZoom(false); reportZoom(); }
     };
     window.addEventListener('resize', onResize);
@@ -429,6 +474,16 @@ export function createReader(root, dotnet) {
             zoomTo(s * Math.pow(2, -dy / 200), e.clientX, e.clientY, null, false);
             clearTimeout(state.wheelZoomTimer);
             state.wheelZoomTimer = setTimeout(reportZoom, 150);
+            return;
+        }
+        if (panelMode()) {
+            // panel by panel: the wheel goes to the next or previous panel
+            e.preventDefault();
+            if (Math.abs(e.deltaY) < 4) return;
+            const now = Date.now();
+            if (now - state.wheelAt < 400) return;
+            state.wheelAt = now;
+            call('OnWheel', e.deltaY > 0 ? 1 : -1);
             return;
         }
         if (zoomActive()) {
@@ -468,6 +523,7 @@ export function createReader(root, dotnet) {
         if (!(img instanceof HTMLImageElement) || !img.classList.contains('page-img')) return;
         const page = img.closest('.page');
         if (page) { page.classList.add('loaded'); page.classList.remove('failed'); }
+        if (state.panel && page && Number(page.dataset.page) === state.panel.page) applyPanel(false);
         firstShown();
     };
     const onError = e => {
@@ -624,6 +680,22 @@ export function createReader(root, dotnet) {
                 const pos = Math.min(1, Math.max(0, Number(mark.dataset.pos) || 0));
                 mark.style.setProperty('--pos', String(pos));
             }
+        },
+
+        /** Panel by panel: frames this panel of the page on screen (normalized to its image), animated unless it is a new page */
+        showPanel(page, x, y, w, h, animated) {
+            state.panel = { page: Number(page), x: Number(x), y: Number(y), w: Number(w), h: Number(h) };
+            root.dataset.panel = 'on';
+            applyPanel(!!animated);
+        },
+
+        /** The whole page (a page without panels, or panel by panel off) */
+        hidePanel() {
+            const was = state.panel !== null;
+            state.panel = null;
+            delete root.dataset.panel;
+            removeMask();
+            if (was && state.zoom) endZoom(false);
         },
 
         /** Back to the whole page (the zoom badge) */

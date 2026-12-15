@@ -54,7 +54,8 @@ keywords, page titles) are taken in that language, else the one without a langua
 | the cover page | `Pages`: `Type="FrontCover"` on its page |
 | a page's `title` | `Pages`: `Bookmark` of its page |
 
-`document-info`, `references`, `styles`, frames and text layers are not mapped (frames are kept for readers, below).
+`document-info`, `references`, `styles`, frames and text layers are not mapped to ComicInfo (frames are kept for readers, below,
+and stored as the panels of the pages, `docs/panels.md`).
 
 ## Page order
 
@@ -90,6 +91,7 @@ their new names in the same way.
 
 ## Not done yet
 
-- The browser reader does not use the frames (panel-by-panel reading) or the text layers (switching the language of speech bubbles).
+- The browser reader does not use the text layers (switching the language of speech bubbles). Frames are the panels of the
+  reader's panel-by-panel mode (`docs/panels.md`).
 - `zip:` hrefs (pages in another archive) and external URLs are not followed.
 - An archive with a ComicInfo.xml **and** an `.acbf` uses neither the ACBF metadata to fill gaps nor its page order.

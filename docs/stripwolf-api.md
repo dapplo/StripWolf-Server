@@ -497,6 +497,24 @@ Komga's:
 - `POST admin/page-hashes/{hash}/delete-all`: as the Komga API, marks the image `DELETE_MANUAL` (202); `POST admin/page-hashes/{hash}/delete-match`
   answers 202 and changes nothing.
 
+## Panels
+
+The panels of a book's pages (`docs/panels.md`): from the comic's ACBF frames, later also drawn in the browser or detected.
+
+### GET books/{id}/panels
+
+```json
+{"bookId": "0SG4XXGXSPHTY", "pages": [
+  {"number": 2, "source": "ACBF", "reviewed": true, "panels": [
+    {"x": 0, "y": 0, "width": 0.5, "height": 1, "points": null},
+    {"x": 0.5, "y": 0, "width": 0.5, "height": 1, "points": [{"x": 0.5, "y": 0}, {"x": 1, "y": 0}, {"x": 1, "y": 1}, {"x": 0.6, "y": 1}]}]}]}
+```
+
+Only pages with panels are listed, by page number. Coordinates are 0..1 of the page, x to the right, y down; panels in reading
+order. `points` is the outline of a panel that is no axis-aligned rectangle (else `null`); `x`, `y`, `width`, `height` are always its
+bounding box. `source` is `ACBF`, `EDITED` or `DETECTED`; `reviewed` is false only for detected panels nobody checked. A book
+without panels answers `"pages": []`; hidden and unknown books are **404**. Book search: condition `panels` (`docs/book-search.md`).
+
 ## GET series/{seriesId}/book-rows
 
 Every book of a series as compact rows, for a fast series screen: the books and the order of `GET series/{id}/books`

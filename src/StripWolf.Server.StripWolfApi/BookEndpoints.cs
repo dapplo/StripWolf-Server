@@ -92,6 +92,13 @@ public static class BookEndpoints
             return list is null ? ApiErrorResult.NotFound() : TypedResults.Ok(list.ToDto(page => page.ToDto()));
         });
 
+        group.MapGet("/{id}/panels", async Task<IResult> (string id, HttpContext context, StripWolf.Server.Application.Panels.PanelService panels) =>
+        {
+            // the panels of the pages that have them (docs/panels.md); the reader asks before it knows whether there are any
+            var list = await panels.GetBookPanelsAsync(id, context.CurrentUser().Access, context.RequestAborted);
+            return list is null ? ApiErrorResult.NotFound() : TypedResults.Ok(list.ToDto(id));
+        });
+
         group.MapGet("/{id}/pages/{number}", async (string id, string number, HttpContext context, PageService pages) =>
         {
             var user = context.CurrentUser();

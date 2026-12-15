@@ -31,7 +31,9 @@ and the page are also shot at device scale 2), cover and page caching (after
 library, home and library again, and after leaving a reader page and coming back, no cover or page that was shown before reaches the
 server again, counted with the DevTools protocol), "Check again" on the ignored files list (a damaged CBZ in the library
 `/tmp/e2e-lib/repair`, repaired in place with the same size and modification time: a scan leaves it unreadable; "Check again" while the background work is paused shows "Queued" with the pause as the reason and keeps the button disabled, after resuming "Checked again …: still failing"; after the repair "Check again"
-reads it, the row goes and a note says it can be read now), with
+reads it, the row goes and a note says it can be read now), panel by panel (a CBZ with an ACBF document in the library
+`/tmp/e2e-lib/panels`: its panels from `GET books/{id}/panels` and the `panels` search, key P zooming to each panel with the
+rest dimmed, a page without panels shown whole, back to the last panel of the previous page, a click zone, the button turning it off), with
 screenshots at 1280x800 and 390x844.
 
 Every step fails on a console error, a CSP violation, a failed request or an HTTP error that the step did not provoke on
@@ -44,7 +46,8 @@ It is not part of `dotnet test`: it needs a published server, a generated librar
 ```sh
 # 1. a library: 4 generated series (19 CBZ with ComicInfo, a manga, spreads, one book with a ComicInfo <Pages> list), the CBR/CB7 fixtures, a PDF without pages, and a kids library (with a cover.jpg);
 #    plus /tmp/e2e-lib/upload-src (files for the upload step), /tmp/e2e-lib/docs (PDFs and EPUBs, written with tests/Shared/TestDocuments.cs)
-#    /tmp/e2e-lib/solid (the solid CB7 and CBR fixtures) and /tmp/e2e-lib/barcodes (back covers with an ISBN barcode).
+#    /tmp/e2e-lib/solid (the solid CB7 and CBR fixtures), /tmp/e2e-lib/barcodes (back covers with an ISBN barcode) and
+#    /tmp/e2e-lib/panels (a CBZ with ACBF panel frames).
 #    The run creates the writable library /tmp/e2e-lib/uploads and the write folder /tmp/e2e-lib/docs-write itself.
 dotnet run --project tests/e2e/libgen -c Release -- /tmp/e2e-lib/comics /tmp/e2e-lib/kids tests/StripWolf.Server.Tests/Core/Fixtures
 

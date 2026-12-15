@@ -188,6 +188,19 @@ internal sealed class ConditionSql(SearchTarget target, SqlParams p, DateTime no
                     : $"EXISTS (SELECT 1 FROM book_barcode x WHERE x.book_id = b.id AND x.result = {p.Add(value)})";
                 return op == SearchOperator.Is ? match : "NOT " + match;
             }
+            case SearchField.Panels when !IsSeries:
+            {
+                // docs/panels.md; COMPLETE: as many reviewed pages as the book has pages
+                var match = value switch
+                {
+                    "ACBF" => "EXISTS (SELECT 1 FROM page_panel x WHERE x.book_id = b.id AND x.source = 'ACBF')",
+                    "REVIEWED" => "EXISTS (SELECT 1 FROM page_panel x WHERE x.book_id = b.id AND x.reviewed = 1)",
+                    "COMPLETE" => "(SELECT COUNT(*) FROM page_panel x WHERE x.book_id = b.id AND x.reviewed = 1) >= (SELECT MAX(md.page_count, 1) FROM media md WHERE md.book_id = b.id)",
+                    "DETECTED" => "(EXISTS (SELECT 1 FROM page_panel x WHERE x.book_id = b.id) AND NOT EXISTS (SELECT 1 FROM page_panel x WHERE x.book_id = b.id AND x.reviewed = 1))",
+                    _ => "NOT EXISTS (SELECT 1 FROM page_panel x WHERE x.book_id = b.id)",
+                };
+                return op == SearchOperator.Is ? match : "NOT " + match;
+            }
             case SearchField.IsbnLookup when !IsSeries:
             {
                 // book_isbn_lookup.fields lists the filled fields ("title:KB,links:KB"), each field once; it filled something unless the

@@ -1631,6 +1631,18 @@
   <data name="PillPlaceholder" xml:space="preserve"><value>Kies of typ…</value></data>
   <data name="PillRemove_1" xml:space="preserve"><value>{0} verwijderen</value></data>
   <data name="PillCreate_1" xml:space="preserve"><value>“{0}” als nieuwe toevoegen</value></data>
+  <data name="PanelsFilter" xml:space="preserve"><value>Panelen</value></data>
+  <data name="PanelsValue_ACBF" xml:space="preserve"><value>Uit de ACBF van het stripboek</value></data>
+  <data name="PanelsValue_REVIEWED" xml:space="preserve"><value>Op sommige pagina's gecontroleerd</value></data>
+  <data name="PanelsValue_COMPLETE" xml:space="preserve"><value>Op elke pagina gecontroleerd</value></data>
+  <data name="PanelsValue_DETECTED" xml:space="preserve"><value>Alleen herkend</value></data>
+  <data name="PanelsValue_NONE" xml:space="preserve"><value>Geen</value></data>
+  <data name="PresetPanels" xml:space="preserve"><value>Met panelen</value></data>
+  <data name="PresetPanelsHint" xml:space="preserve"><value>Boeken waarvan de panelen bekend zijn: uit hun ACBF-document of door iemand gecontroleerd</value></data>
+  <data name="PanelView" xml:space="preserve"><value>Paneel voor paneel</value></data>
+  <data name="PanelViewHint" xml:space="preserve"><value>Toont één paneel tegelijk; pagina's zonder panelen worden helemaal getoond</value></data>
+  <data name="PanelOf_2" xml:space="preserve"><value>Paneel {0} van {1}</value></data>
+  <data name="Shortcut_25" xml:space="preserve"><value>Paneel voor paneel aan/uit (boeken met panelen)</value></data>
   <data name="FileLocations" xml:space="preserve"><value>Opslaglocaties</value></data>
   <data name="ShowFileLocations" xml:space="preserve"><value>Tonen waar series en boeken zijn opgeslagen</value></data>
   <data name="ShowFileLocationsHint" xml:space="preserve"><value>Toont de map van een serie en het bestand van een boek op de server. Wordt in deze browser voor je account bewaard.</value></data>

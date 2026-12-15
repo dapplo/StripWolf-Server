@@ -490,6 +490,9 @@ table.table { width: 100%; border-collapse: collapse; }
 .reader[data-zoom][data-drag] .viewport { cursor: grabbing; }
 .reader[data-zoom] .spread { transform-origin: 0 0; }
 .reader[data-zoom-anim] .spread { transition: transform .2s ease-out; }
+/* panel by panel (docs/panels.md): the panel is zoomed to the screen, the rest of the page dimmed; taps and keys go to the next panel */
+.reader[data-panel] .viewport { cursor: default; }
+.panel-mask { position: absolute; pointer-events: none; border-radius: 2px; box-shadow: 0 0 0 200vmax rgba(0, 0, 0, .72); }
 .zoom-badge {
     position: absolute; z-index: 3; right: 12px; top: calc(64px + env(safe-area-inset-top)); display: inline-flex; align-items: center;
     gap: 6px; min-height: 36px; padding: 4px 10px 4px 14px; border: 0; border-radius: 18px; color: #f2f2f2; background: rgb(14 14 18 / 80%);

@@ -62,6 +62,7 @@ public enum SearchField
     Converted,
     Uploaded,
     DoublePage,
+    Panels,
 }
 
 /// <summary>Komga's <c>SearchOperator</c>s (JSON names in <see cref="SearchFields"/>)</summary>
@@ -185,6 +186,7 @@ public static class SearchFields
         SearchField.Converted => "converted",
         SearchField.Uploaded => "uploaded",
         SearchField.DoublePage => "doublePage",
+        SearchField.Panels => "panels",
         _ => throw new ArgumentOutOfRangeException(nameof(field)),
     };
 
@@ -264,6 +266,13 @@ public static class BookSearchValues
     /// knew it; <c>FAILED</c>: the catalogues could not be asked; <c>NOT_LOOKED_UP</c>: never looked up. Every book has exactly one.
     /// </summary>
     public static IReadOnlyList<string> IsbnLookupResults { get; } = ["FILLED", "NOTHING_FILLED", "NONE", "FAILED", "NOT_LOOKED_UP"];
+
+    /// <summary>
+    /// <c>panels</c> (docs/panels.md): <c>ACBF</c>: pages with panels from the comic's ACBF document; <c>REVIEWED</c>: at least one page
+    /// with reviewed panels; <c>COMPLETE</c>: every page has reviewed panels; <c>DETECTED</c>: panels, none of them reviewed;
+    /// <c>NONE</c>: no panels at all
+    /// </summary>
+    public static IReadOnlyList<string> PanelStates { get; } = ["ACBF", "REVIEWED", "COMPLETE", "DETECTED", "NONE"];
 
     /// <summary>The media types of a <c>fileFormat</c> value</summary>
     public static IReadOnlyList<string> MediaTypesOf(string fileFormat) => fileFormat switch

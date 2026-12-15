@@ -393,6 +393,7 @@ public static class Text
         ("W", L("Shortcut_20")),
         ("G", L("Shortcut_21")),
         ("B", L("Shortcut_22")),
+        ("P", L("Shortcut_25")),
         (L("Shortcut_23"), L("Shortcut_24")),
     ];
 
@@ -1414,6 +1415,23 @@ public static class Text
         _ => value,
     };
     public static string IsbnLookupFilter => L("IsbnLookupFilter");
+    public static string PanelsFilter => L("PanelsFilter");
+    public static string PresetPanels => L("PresetPanels");
+    public static string PresetPanelsHint => L("PresetPanelsHint");
+    public static string PanelView => L("PanelView");
+    public static string PanelViewHint => L("PanelViewHint");
+    public static string PanelOf(int panel, int count) => F("PanelOf_2", panel, count);
+
+    /// <summary>The values of the <c>panels</c> filter (docs/panels.md)</summary>
+    public static string PanelsValueName(string value) => value switch
+    {
+        "ACBF" => L("PanelsValue_ACBF"),
+        "REVIEWED" => L("PanelsValue_REVIEWED"),
+        "COMPLETE" => L("PanelsValue_COMPLETE"),
+        "DETECTED" => L("PanelsValue_DETECTED"),
+        "NONE" => L("PanelsValue_NONE"),
+        _ => value,
+    };
     public static string PresetIsbnLookupFilled => L("PresetIsbnLookupFilled");
     public static string PresetIsbnLookupFilledHint => L("PresetIsbnLookupFilledHint");
 

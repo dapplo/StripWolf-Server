@@ -10,6 +10,9 @@ public sealed class ComicFiles : IComicFiles
 
     public ComicInfo? ReadMetadata(IBookArchive archive, BookAnalysisOptions? options = null) => BookAnalyzer.ReadMetadata(archive, options);
 
+    public IReadOnlyList<IReadOnlyList<AcbfFrame>>? ReadPageFrames(IBookArchive archive, IReadOnlyList<BookPage> pages, BookAnalysisOptions? options = null) =>
+        BookAnalyzer.ReadPageFrames(archive, pages, options);
+
     public DetectedBookFormat? DetectFormat(string path) => BookFormatDetector.Detect(path);
 
     public string? SniffMediaType(ReadOnlySpan<byte> header) => PageSniffer.Sniff(header);

@@ -2498,6 +2498,60 @@ step('check-again', async (state) => {
   assert.equal(books[0].media.status, 'READY', JSON.stringify(books[0].media));
 });
 
+const panelsRoot = path.join(path.dirname(path.resolve(libraryRoot)), 'panels');
+
+step('reader-panels', async (state) => {
+  const page = state.page;
+  // a comic with an ACBF document: its frames are the panels of pages 1 (two) and 3 (one), page 2 has none
+  const created = await api(page, 'POST', '/api/stripwolf/v1/admin/libraries', { name: 'Panels', root: panelsRoot, convertToCbz: false });
+  assert.equal(created.status, 200);
+  const library = created.json.id;
+  const book = await waitFor(async () => {
+    const list = (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${library}&unpaged=true`)).json?.content ?? [];
+    return list.length === 1 && list[0].media.status === 'READY' && list[0];
+  }, 'the panels library scan', 30000);
+  const panels = (await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}/panels`)).json;
+  assert.deepEqual(panels.pages.map((p) => [p.number, p.source, p.panels.length]), [[1, 'ACBF', 2], [3, 'ACBF', 1]]);
+  const found = (await api(page, 'POST', '/api/stripwolf/v1/books/list?unpaged=true', { condition: { panels: { operator: 'is', value: 'REVIEWED' } } })).json;
+  assert.deepEqual(found.content.map((b) => b.id), [book.id]);
+
+  const panelState = () => page.evaluate(() => ({
+    on: document.querySelector('.reader[data-panel]') !== null,
+    masks: document.querySelectorAll('.panel-mask').length,
+    label: document.querySelector('.page-no')?.textContent?.replace(/\s+/g, ' ').trim(),
+  }));
+  await page.goto(`/book/${book.id}/read`);
+  await waitFor(async () => (await readerState(page)).label?.startsWith('1 / 3'), 'reader on page 1');
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'page 1 image');
+  await page.getByTestId('panel-view').waitFor();
+  assert.equal((await panelState()).on, false, 'panel by panel is off until chosen');
+  await page.keyboard.press('p');
+  await waitFor(async () => { const s = await panelState(); return s.on && s.masks === 1 && s.label === '1 / 3 · 1/2'; }, 'the first panel');
+  await waitFor(async () => (await zoomState(page)).s > 1.5, 'zoomed onto the first panel');
+  await page.waitForTimeout(400);
+  await shot(page, 'reader-panels');
+  // the next panel, then the next page without panels (whole, not zoomed), then the panel of page 3
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => (await panelState()).label === '1 / 3 · 2/2', 'the second panel');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => { const s = await panelState(); return s.label === '2 / 3' && s.masks === 0; }, 'page 2 whole');
+  await waitFor(async () => (await zoomState(page)).s === 1, 'page 2 not zoomed');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => { const s = await panelState(); return s.label === '3 / 3 · 1/1' && s.masks === 1; }, 'the panel of page 3');
+  // back: page 2, then the last panel of page 1; a click in the left third goes back too
+  await page.keyboard.press('ArrowLeft');
+  await waitFor(async () => (await panelState()).label === '2 / 3', 'back to page 2');
+  await page.keyboard.press('ArrowLeft');
+  await waitFor(async () => (await panelState()).label === '1 / 3 · 2/2', 'back to the last panel of page 1');
+  const box = await page.locator('.viewport').boundingBox();
+  await page.mouse.click(box.x + box.width * 0.1, box.y + box.height / 2);
+  await waitFor(async () => (await panelState()).label === '1 / 3 · 1/2', 'a click in the left third');
+  // off again: the whole page
+  await page.getByTestId('panel-view').click();
+  await waitFor(async () => { const s = await panelState(); return !s.on && s.masks === 0 && s.label === '1 / 3'; }, 'panel by panel off');
+  await waitFor(async () => !(await zoomState(page)).zoomed, 'the whole page again');
+});
+
 step('sign-out', async (state) => {
   const page = state.page;
   await page.goto('/');
