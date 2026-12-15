@@ -79,7 +79,7 @@ public sealed class BarcodeService(
         {
             foreach (var bookId in pending)
             {
-                if (queue.HasWaitingAboveSearch || !await WaitForConversionsAsync(cancellationToken))
+                if (queue.HasWaitingAhead(Self) || !await WaitForConversionsAsync(cancellationToken))
                 {
                     logger.LogInformation("Reading barcodes of library {Library} paused after {Done} books: other work is queued", library.Name, done);
                     Yield(libraryId);
@@ -210,6 +210,9 @@ public sealed class BarcodeService(
         }
     }
 
+    /// <summary>This search as a task, for <see cref="Scanning.TaskQueue.HasWaitingAhead"/> (its order is the same for every library)</summary>
+    private static readonly ReadBarcodesTask Self = new(string.Empty);
+
     /// <summary>Queues the task again (it runs when nothing else waits)</summary>
     private void Yield(string libraryId) => queue.Enqueue(new ReadBarcodesTask(libraryId));
 
@@ -218,7 +221,7 @@ public sealed class BarcodeService(
     {
         while (conversions.Busy)
         {
-            if (queue.HasWaitingAboveSearch)
+            if (queue.HasWaitingAhead(Self))
             {
                 return false;
             }
@@ -236,7 +239,7 @@ public sealed class BarcodeService(
         var start = clock.GetTimestamp();
         while (activity.IsInteractive && clock.GetElapsedTime(start) < MaxReaderPause)
         {
-            if (queue.HasWaitingAboveSearch)
+            if (queue.HasWaitingAhead(Self))
             {
                 return false;
             }
@@ -244,6 +247,6 @@ public sealed class BarcodeService(
             await Task.Delay(wait < TimeSpan.FromMilliseconds(50) ? TimeSpan.FromMilliseconds(50) : wait > TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : wait,
                 clock, cancellationToken);
         }
-        return !queue.HasWaitingAboveSearch;
+        return !queue.HasWaitingAhead(Self);
     }
 }

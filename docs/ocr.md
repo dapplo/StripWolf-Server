@@ -58,7 +58,9 @@ took.
   book is read again only when its file changes, or when nothing was found and `ImprintPages.Version` grew.
 - **When**: a `ReadIsbnTextTask` per library, queued after each analysis that analyzed books, after the barcode search, when the
   option is switched on, and at startup. It is the queue's lowest tier, like the barcode search and the ISBN lookup: it waits while
-  conversions run, gives way as soon as another task is queued (and continues later), and pauses while someone reads. A found ISBN
+  conversions run, gives way as soon as another task is queued (and continues later), and pauses while someone reads. Within that
+  tier it comes last: it starts only when no barcode search of any library waits and gives way to one queued meanwhile, so all
+  barcodes are read first (about 0.05 s a book against 0.85 s for OCR). A found ISBN
   queues the ISBN lookup when the library has it on.
 - **Threads**: the decoding goes through the background image slots (readers first); the OCR itself runs on one background thread of
   low priority (nice 10). `StripWolf:Ocr:Threads` gives ONNX Runtime more threads for one page: faster, but those threads run at

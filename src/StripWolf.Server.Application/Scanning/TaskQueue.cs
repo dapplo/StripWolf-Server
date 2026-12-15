@@ -12,10 +12,12 @@ public abstract record ServerTask
     public virtual bool Lowest => false;
 
     /// <summary>
-    /// The ISBN lookup: a lowest task that goes ahead of the other lowest ones (it is network only and cheap per book, and the barcode
-    /// and OCR searches can take hours; their ISBNs should not wait for them to end)
+    /// The order within the lowest tier (<see cref="Lowest"/>), smaller first: the ISBN lookup (it is network only and cheap per book,
+    /// and the searches can take hours; their ISBNs should not wait for them to end), then the barcode search of every library, then
+    /// the OCR (17 times slower per book than a barcode and finds fewer ISBNs, so it reads only what all barcode searches left).
+    /// A lowest task gives way to one of a smaller order (<see cref="TaskQueue.HasWaitingAhead"/>).
     /// </summary>
-    public virtual bool AheadOfLowest => false;
+    public virtual int LowestOrder => 0;
 }
 
 /// <summary>Scan a library folder (deep: re-analyze every book)</summary>
@@ -97,6 +99,8 @@ public sealed record ReadBarcodesTask(string LibraryId) : ServerTask
     public override string Key => "barcodes:" + LibraryId;
 
     public override bool Lowest => true;
+
+    public override int LowestOrder => 1;
 }
 
 /// <summary>
@@ -108,6 +112,8 @@ public sealed record ReadIsbnTextTask(string LibraryId) : ServerTask
     public override string Key => "ocr:" + LibraryId;
 
     public override bool Lowest => true;
+
+    public override int LowestOrder => 2;
 }
 
 /// <summary>
@@ -119,8 +125,6 @@ public sealed record LookupIsbnTask(string LibraryId) : ServerTask
     public override string Key => "isbn-lookup:" + LibraryId;
 
     public override bool Lowest => true;
-
-    public override bool AheadOfLowest => true;
 }
 
 /// <summary>Daily database maintenance (change log pruning, SQLite optimize)</summary>
@@ -184,21 +188,19 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
     }
 
     /// <summary>
-    /// For the barcode and OCR searches: <see cref="HasWaitingAbove"/>, or an ISBN lookup waits (it goes ahead of them, so the ISBNs
-    /// they found are looked up without waiting for the whole search)
+    /// For the barcode and OCR searches: <see cref="HasWaitingAbove"/>, or a lowest task of a smaller
+    /// <see cref="ServerTask.LowestOrder"/> than <paramref name="running"/> waits: an ISBN lookup (so the ISBNs found are looked up
+    /// without waiting for the whole search), and for the OCR also a barcode search (of any library)
     /// </summary>
-    public bool HasWaitingAboveSearch
+    public bool HasWaitingAhead(ServerTask running)
     {
-        get
+        if (pause?.IsPaused == true)
         {
-            if (pause?.IsPaused == true)
-            {
-                return true;
-            }
-            lock (_lock)
-            {
-                return _normal.Count + _low.Count > 0 || _lowest.Any(t => t.AheadOfLowest);
-            }
+            return true;
+        }
+        lock (_lock)
+        {
+            return _normal.Count + _low.Count > 0 || (_lowest.First is { } first && first.Value.LowestOrder < running.LowestOrder);
         }
     }
 
@@ -263,11 +265,12 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
                 return false;
             }
             _queuedKeys.Add(task.Key);
-            if (task.AheadOfLowest)
+            if (task.Lowest)
             {
-                // after the other lookups, before the barcode and OCR searches
+                // after the lowest tasks of the same or a smaller order (a search that gives way queues itself again behind the lookup,
+                // but ahead of the searches of a later order: all barcodes are read before the OCR starts)
                 var before = _lowest.First;
-                while (before is not null && before.Value.AheadOfLowest)
+                while (before is not null && before.Value.LowestOrder <= task.LowestOrder)
                 {
                     before = before.Next;
                 }
@@ -282,7 +285,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
             }
             else
             {
-                (task.Lowest ? _lowest : task.LowPriority ? _low : _normal).AddLast(task);
+                (task.LowPriority ? _low : _normal).AddLast(task);
             }
             if (_idle.Task.IsCompleted)
             {

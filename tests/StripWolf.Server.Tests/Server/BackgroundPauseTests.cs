@@ -82,7 +82,7 @@ public sealed class BackgroundPauseTests
         Assert.False(queue.HasWaitingAbove);
         await pause.PauseAsync(Ct);
         Assert.True(queue.HasWaitingAbove);
-        Assert.True(queue.HasWaitingAboveSearch);
+        Assert.True(queue.HasWaitingAhead(new ReadBarcodesTask("a")));
     }
 
     [Fact]
