@@ -1277,7 +1277,18 @@ public static class Text
     public static string UndoDecisionHint => L("UndoDecisionHint");
     public static string CheckAgain => L("CheckAgain");
     public static string CheckAgainHint => L("CheckAgainHint");
-    public static string Checking => L("Checking");
+    public static string CheckStateName(string check) => check switch
+    {
+        Contracts.Admin.IgnoredFileChecks.Running => L("CheckState_RUNNING"),
+        Contracts.Admin.IgnoredFileChecks.Paused => L("CheckState_PAUSED"),
+        _ => L("CheckState_QUEUED"),
+    };
+    public static string CheckQueuedHint => L("CheckQueuedHint");
+    public static string CheckPausedHint => L("CheckPausedHint");
+    public static string CheckAlreadyQueued => L("CheckAlreadyQueued");
+    public static string CheckedStillFailing(string time) => F("CheckedStillFailing_1", time);
+    public static string LastRead(string time) => F("LastRead_1", time);
+    public static string CheckFixedToast(string name) => F("CheckFixedToast_1", name);
     public static string CheckAgainToast(string name) => F("CheckAgainToast_1", name);
     public static string Previous => L("Previous");
     public static string Next => L("Next");

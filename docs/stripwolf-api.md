@@ -1629,13 +1629,19 @@ Komga page (`Cache-Control: no-store`) of:
   "id": "0SG4XXGXSPHTY", "libraryId": "0SG4X9P7Q1AB2", "libraryName": "Comics", "path": "Novels/Night Train.epub",
   "name": "Night Train", "size": 412337, "format": "EPUB", "mediaStatus": "UNSUPPORTED", "reason": "TEXT_BOOK",
   "detail": null, "contentKind": "TEXT", "override": null,
-  "firstSeen": "2026-12-01T08:15:30Z", "lastSeen": "2026-12-10T03:00:12Z", "inCatalogue": false
+  "firstSeen": "2026-12-01T08:15:30Z", "lastSeen": "2026-12-10T03:00:12Z", "inCatalogue": false,
+  "lastRead": "2026-12-01T08:15:41Z", "check": null
 }
 ```
 
 `id` is the book id (download with `GET /api/stripwolf/v1/books/{id}/file`); `detail` explains a failure in words (Komga's comment codes such
 as `ERR_1002` translated), followed by what exactly went wrong where the analysis knows it: the exception and the archive entry the
 reader was at, or the pages that could not be read and why (stored in `media.comment_detail`, never part of the Komga API); `override` is `INCLUDE`, `IGNORE` or `null`; `lastSeen` is the end of the library's last scan.
+`lastRead` is when the file was last read (analyzed), so after a "Check again" it says when that check ran. `check` is the state of
+a requested re-read (`POST admin/books/{id}/analyze`): `QUEUED` (waits behind other background work), `RUNNING`, `PAUSED` (waits
+because an admin paused the background work), or `null` when none waits or runs. Pressing "Check again" again while one waits or
+runs queues nothing more. The browser keeps showing that state on the row until the check ran, then "Checked again …: still
+failing" when the file is still broken, or a note that it can be read now when it left the list.
 
 ### GET admin/ignored/summary
 

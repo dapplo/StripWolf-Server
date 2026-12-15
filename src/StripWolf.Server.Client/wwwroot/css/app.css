@@ -655,6 +655,9 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
 .ignored-table .file-name { display: block; font-weight: 600; overflow-wrap: anywhere; }
 .ignored-table .file-path { display: block; overflow-wrap: anywhere; }
 .ignored-table .detail { display: block; margin-top: 4px; max-width: 40ch; }
+.ignored-table .check-state, .ignored-table .last-read { display: block; margin-top: 6px; max-width: 40ch; }
+.ignored-table .check-state .chip { margin-right: 6px; }
+.ignored-table .check-state.still-failing { color: var(--danger); font-weight: 600; }
 .ignored-table td.actions { display: table-cell; white-space: nowrap; text-align: right; }
 .ignored-table td.nowrap { white-space: nowrap; }
 .ignored-table td.actions .btn { margin-left: 4px; vertical-align: middle; }

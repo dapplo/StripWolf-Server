@@ -556,7 +556,7 @@ books, files an admin ignored) and files that need a decision (PDFs the server c
 unsupported files), with library, path, size, format, reason and dates. Per file: "Treat as comic" (include it), "Keep", "Ignore",
 "Undo", and a download link. Unreadable, encrypted and unsupported files also get "Check again", which reads just that file
 again (`POST admin/books/{id}/analyze`), for a file that was repaired or replaced: a normal scan already re-reads a file whose size or
-modification time changed, but not one whose repair kept both. Decisions are stored by library and path, so they survive rescans. Admins can also take any book out
+modification time changed, but not one whose repair kept both. The row shows that the check is queued (or waits for a paused background work) or running until it ran, then "Checked again …: still failing" with the time when the file is still broken; a fixed file leaves the list with a note. Pressing it again meanwhile queues nothing more. Decisions are stored by library and path, so they survive rescans. Admins can also take any book out
 of the catalogue with "Ignore this file" on its book page.
 
 ![The Ignored files page: filters by library and reason, and rows for an unreadable PDF and two text books](images/ignored-files.png)

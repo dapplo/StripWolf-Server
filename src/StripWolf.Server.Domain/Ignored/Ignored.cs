@@ -85,6 +85,8 @@ public static class IgnoredReasons
 /// <param name="FirstSeen">When the scanner first found the file</param>
 /// <param name="LastSeen">When a scan last saw it</param>
 /// <param name="InCatalogue">True when the file is still a book of the catalogue (listed only: needs a look, failed, included)</param>
+/// <param name="LastRead">When the file was last read (analyzed); the time of the last "Check again" that ran</param>
+/// <param name="Check">The state of a requested re-read: one of <see cref="IgnoredFileChecks"/> (QUEUED, RUNNING, PAUSED), or null when none waits or runs</param>
 public sealed record IgnoredFile(
     string Id,
     string LibraryId,
@@ -100,7 +102,22 @@ public sealed record IgnoredFile(
     string? Override,
     DateTime FirstSeen,
     DateTime LastSeen,
-    bool InCatalogue);
+    bool InCatalogue,
+    DateTime LastRead,
+    string? Check);
+
+/// <summary>The states of a requested re-read of a file on the ignored files list (<c>check</c>)</summary>
+public static class IgnoredFileChecks
+{
+    /// <summary>Waits in the task queue behind other work</summary>
+    public const string Queued = "QUEUED";
+
+    /// <summary>The file is being read now</summary>
+    public const string Running = "RUNNING";
+
+    /// <summary>Waits in the task queue while an admin paused the background work</summary>
+    public const string Paused = "PAUSED";
+}
 
 /// <summary>Counts for the admin navigation (<c>GET /api/stripwolf/v1/ignored/summary</c>)</summary>
 /// <param name="Ignored">Files kept out of the catalogue</param>
