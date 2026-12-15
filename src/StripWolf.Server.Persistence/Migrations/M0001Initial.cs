@@ -230,8 +230,9 @@ internal static class M0001Initial
         CREATE INDEX ix_book_last_modified ON book (last_modified_date);
         -- identical files (duplicates): covers the grouping by hash of the books not in the trash
         CREATE INDEX ix_book_file_hash ON book (file_hash, deleted_date) WHERE file_hash <> '';
-        -- a new path whose file has the size and time of a book whose file is gone is that book, moved or renamed (ScanSeriesAsync)
-        CREATE INDEX ix_book_library_size ON book (library_id, file_size);
+        -- a new path whose file has the size and time of a book whose file is gone is that book, moved or renamed, also from
+        -- another library (ScanSeriesAsync)
+        CREATE INDEX ix_book_size_time ON book (file_size, file_last_modified);
 
         CREATE TABLE book_metadata (
             book_id TEXT PRIMARY KEY NOT NULL REFERENCES book (id) ON DELETE CASCADE,
@@ -658,6 +659,8 @@ internal static class M0001Initial
     internal static void PatchPreRelease(DbSession session)
     {
         WidenDuplicateChoiceReasons(session);
+        // moves between libraries look books up by size and time in every library
+        session.Exec("DROP INDEX IF EXISTS ix_book_library_size; CREATE INDEX IF NOT EXISTS ix_book_size_time ON book (file_size, file_last_modified);");
         AddBookGtin(session);
         if (!HasColumn(session, "library", "write_path"))
         {

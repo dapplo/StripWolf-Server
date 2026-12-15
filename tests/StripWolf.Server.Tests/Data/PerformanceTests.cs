@@ -197,7 +197,9 @@ public sealed class PerformanceTests(ITestOutputHelper output)
             }, Ct);
             output.WriteLine(string.Join("\n", plan));
             // one pass over the books (driven by book or by series_metadata), every other table by key
-            static bool Driving(string line) => line is "SCAN b" or "SCAN sm" || line.StartsWith("SCAN b ", StringComparison.Ordinal) || line.StartsWith("SCAN sm ", StringComparison.Ordinal);
+            // (a caller limited to libraries may be driven by the book's library index instead of a scan)
+            static bool Driving(string line) => line is "SCAN b" or "SCAN sm" || line.StartsWith("SCAN b ", StringComparison.Ordinal) || line.StartsWith("SCAN sm ", StringComparison.Ordinal)
+                || line.StartsWith("SEARCH b USING INDEX ux_book_library_url (library_id=?)", StringComparison.Ordinal);
             Assert.Single(plan, Driving);
             Assert.DoesNotContain(plan, line => line.StartsWith("SCAN ", StringComparison.Ordinal) && !Driving(line) && line != "SCAN x"
                 && !line.Contains("json_each", StringComparison.Ordinal));

@@ -26,10 +26,20 @@ public interface IScanRepository
     /// path; soft-deleted or not yet noticed). That book takes the new path (same id, so read progress, metadata, thumbnails and list
     /// memberships stay; restored when it was soft-deleted) instead of a new book being added. A move keeps size and time (a rename
     /// in the same file system always does). Several candidates: the one with the same file name, else the one whose file vanished
-    /// last.
+    /// last. With <paramref name="folderExists"/>, books of other libraries are candidates too (a move between libraries; the book
+    /// takes this library), but only from a library that is available and whose root <paramref name="folderExists"/> confirms, so an
+    /// unmounted share never hands its books to copies elsewhere.
+    /// </para>
+    /// <para>
+    /// Series follow their books: a folder the library does not know whose books are all such known books takes over the series that
+    /// held most of them when that series has no other live book (same id; path, library and name follow the folder), so labels,
+    /// collections, edited metadata and covers stay. Labels also follow books into an existing or new series: a series left without
+    /// live books hands its labels to the series its books went to, and a new series made only of moved books (a split) gets the
+    /// labels of the series they came from.
     /// </para>
     /// </summary>
-    Task<SeriesScanResult> ScanSeriesAsync(string libraryId, ScannedSeries series, IReadOnlyList<ScannedBook> books, CancellationToken cancellationToken = default, Func<string, bool>? fileGone = null);
+    Task<SeriesScanResult> ScanSeriesAsync(string libraryId, ScannedSeries series, IReadOnlyList<ScannedBook> books, CancellationToken cancellationToken = default,
+        Func<string, bool>? fileGone = null, Func<string, bool>? folderExists = null);
 
     /// <summary>Soft-deletes the library's series (and their books) whose path is not in <paramref name="presentSeriesUrls"/>; returns their ids</summary>
     Task<List<string>> SoftDeleteMissingSeriesAsync(string libraryId, IReadOnlyCollection<string> presentSeriesUrls, CancellationToken cancellationToken = default);
@@ -71,6 +81,13 @@ public interface IScanRepository
 
     /// <summary>Stores the file hash (XXH128 hex) of a book</summary>
     Task<bool> SetFileHashAsync(string bookId, string fileHash, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// A new book whose file hash equals the hash of a book in the trash, with no other live copy and no state of its own yet: the
+    /// trashed book takes over its file and is restored (same id, progress, metadata, lists); the new row is removed. Labels of a
+    /// series left empty follow, as in a scan. Null when nothing was taken over.
+    /// </summary>
+    Task<HashTakeOver?> TakeOverTrashedTwinAsync(string bookId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Applies metadata read from the book file, field by field unless locked. An imported number/numberSort is kept on later

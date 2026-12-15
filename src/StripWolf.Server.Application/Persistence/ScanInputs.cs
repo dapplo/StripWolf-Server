@@ -44,6 +44,10 @@ public sealed record SeriesScanResult(
     IReadOnlyList<string>? BooksMoved = null);
 
 
+/// <summary>A trashed book that took over a new book's file by hash (<c>TakeOverTrashedTwinAsync</c>); the removed row's thumbnail files to delete</summary>
+public sealed record HashTakeOver(string KeptBookId, IReadOnlyList<string> RemovedThumbnailFiles);
+
+
 /// <summary>What storing an analysis left: the book's ignored reason (null: it is part of the catalogue; see IgnoreSql)</summary>
 public sealed record SavedAnalysis(string? IgnoredReason);
 
