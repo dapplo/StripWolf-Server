@@ -68,6 +68,7 @@ public sealed class ConversionService(
     BackgroundThreads background,
     ScanProgressTracker scanProgress,
     DiskSpace disk,
+    BackgroundPause adminPause,
     ILogger<ConversionService> logger) : BackgroundService
 {
     public const string StateNone = "none";
@@ -573,6 +574,7 @@ public sealed class ConversionService(
         {
             TargetProblems = targetProblems,
             Paused = paused,
+            BackgroundPausedSince = adminPause.PausedSince,
         };
     }
 
@@ -705,6 +707,15 @@ public sealed class ConversionService(
         {
             logger.LogWarning("Pruning the converted cache failed: {Reason}", exception.Message);
         }
+        try
+        {
+            await adminPause.LoadAsync(stoppingToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        adminPause.Changed += OnPauseChanged;
         while (!stoppingToken.IsCancellationRequested)
         {
             try
@@ -716,9 +727,12 @@ public sealed class ConversionService(
                 break;
             }
             Job? job;
+            // while an admin paused the background work only the conversions someone asked for or reads run; the others wait for
+            // the resume, which signals once per job (OnPauseChanged)
+            var onlyForPeople = adminPause.IsPaused;
             lock (_lock)
             {
-                job = _jobs.Values.Where(candidate => !candidate.Running).OrderBy(candidate => candidate.Priority).ThenBy(candidate => candidate.Sequence).FirstOrDefault();
+                job = _jobs.Values.Where(candidate => !candidate.Running && (!onlyForPeople || candidate.Priority <= ConversionPriority.Reading)).OrderBy(candidate => candidate.Priority).ThenBy(candidate => candidate.Sequence).FirstOrDefault();
                 if (job is null)
                 {
                     continue;
@@ -943,6 +957,24 @@ public sealed class ConversionService(
     }
 
     /// <summary>Waits before the space is checked again; false when the server stops</summary>
+    /// <summary>After an admin resumed the background work: wakes the worker for each job the pause held back</summary>
+    private void OnPauseChanged()
+    {
+        if (adminPause.IsPaused)
+        {
+            return;
+        }
+        int count;
+        lock (_lock)
+        {
+            count = _jobs.Count;
+        }
+        if (count > 0)
+        {
+            _signal.Release(count);
+        }
+    }
+
     private async Task<bool> WaitForSpaceAsync(CancellationToken stoppingToken)
     {
         try

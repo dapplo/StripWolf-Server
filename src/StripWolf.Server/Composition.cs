@@ -62,6 +62,7 @@ public static class Composition
         services.AddSingleton<IConversionRepository, ConversionRepository>();
         services.AddSingleton<IConversionHistoryRepository, ConversionHistoryRepository>();
         services.AddSingleton<IPendingTaskRepository, PendingTaskRepository>();
+        services.AddSingleton<IServerSettingRepository, ServerSettingRepository>();
         services.AddSingleton<IIgnoredFileRepository, IgnoredFileRepository>();
         services.AddSingleton<IBarcodeRepository, BarcodeRepository>();
         services.AddSingleton<IOcrRepository, OcrRepository>();
@@ -73,6 +74,7 @@ public static class Composition
         // Core
         // What the server is doing (requests, background work) and the low-priority threads background work computes on
         services.AddSingleton<ServerActivity>();
+        services.AddSingleton<BackgroundPause>();
         services.AddSingleton(_ => new BackgroundThreads(options.EffectiveScanWorkers + Math.Clamp(options.ImageWorkers, 1, 16) + 1));
         services.AddSingleton<IImageProcessor>(provider => new ImageService(new ImageServiceOptions
         {

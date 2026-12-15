@@ -1038,7 +1038,8 @@ Admins (**403** otherwise), `Cache-Control: no-store`:
   "cacheBytes": 363417, "cacheMaxBytes": 5368709120, "pinnedBytes": 363417, "pinnedMaxBytes": 4294967296,
   "targetProblems": [{"libraryId": "0SG4X9P7Q1AB2", "libraryName": "Documents",
                       "reason": "No CBZ is stored: its write folder /volume1/comics-converted does not exist. Its PDFs, EPUBs and solid archives are converted into the conversion cache after each scan instead. Set a write folder in the library settings."}],
-  "paused": {"folder": "/volume1/comics/Extra", "freeBytes": 524288000, "neededBytes": 1180000000, "since": "2026-12-15T06:00:00Z"}
+  "paused": {"folder": "/volume1/comics/Extra", "freeBytes": 524288000, "neededBytes": 1180000000, "since": "2026-12-15T06:00:00Z"},
+  "backgroundPausedSince": null
 }
 ```
 
@@ -1060,6 +1061,9 @@ a PDF at least 1 MiB per page) plus `ConversionReserveBytes` (1 GiB). If one has
 `freeBytes`, the `neededBytes` and `since` when. The space is checked again every minute and the conversions go on by themselves.
 A book that ran out of space is expected to need twice as much the next time; the third time it fails like any other conversion.
 Barcode and OCR reading, which otherwise wait for the conversions, do not wait for paused ones.
+
+`backgroundPausedSince` is set while an admin paused the scans, imports and conversions (`POST tasks/pause`, see "Task progress"):
+only conversions someone asked for (`POST conversions/{bookId}`) or reads (`ON_DEMAND`) run meanwhile; the rest wait in the queue.
 
 ### POST conversions/{bookId}
 
@@ -1172,7 +1176,8 @@ Admins (**403** otherwise), `Cache-Control: no-store`:
   "tasksPending": 3,
   "conversionsWaiting": 12,
   "conversionRunning": true,
-  "libraries": null
+  "libraries": null,
+  "backgroundPausedSince": null
 }
 ```
 
@@ -1249,10 +1254,31 @@ search when no other task of the library is tracked (`BARCODES`); analyses of si
     the library's files are hashed or wait to be (`hashFiles`; it reads every file in full, so on a large library it takes the
     longest), `TASKS` for any other task ahead; `null` when no such task waits.
 
+- `backgroundPausedSince` (after `libraries`): when an admin paused the background work (`POST tasks/pause` below), `null` while it
+  runs.
+
 The same `ScanProgressDto` is pushed on the event stream as **`StripWolfScanProgress`** (`GET /api/stripwolf/v1/events`), to admins who can
 see the library: when an admin connects (running scans), about once a second while a scan runs (at most once per flush of the
 event hub), once when it ends, and again whenever the conversion counts of a finished task change. Nothing is computed while no admin listens. Komga clients ignore the event (see
 `docs/komga-compatibility.md`, "Server-sent events").
+
+### POST tasks/pause, POST tasks/resume
+
+Admins (**403** otherwise); **204** with no body, also when nothing changes (pausing twice keeps the first time). Pausing stops the
+server's own background work without cancelling or forgetting any of it, for whatever reason an admin has (the NAS is busy with a
+backup, the disks should sleep, a big copy into a library is not finished yet):
+
+- the task worker takes no new task: scans (also the scheduled ones, those at startup and those of the file watcher), analyses,
+  metadata refreshes, hashing, emptying the trash, the barcode and OCR searches and the ISBN lookup wait in the queue (`tasksPending`);
+- a running scan or analysis stops before its next book (the books being analyzed finish), hashing before its next file; the barcode
+  and OCR searches and the ISBN lookup stop before their next book and queue themselves again, as when other work comes first;
+- the conversion worker starts no library or ahead-of-time conversion (the running one finishes); conversions someone asked for or
+  reads still run.
+
+Reading, browsing, downloads, uploads (stored and listed at once, analyzed after the resume) and the StripWolf app's sync are not paused. The
+pause is saved in the database and survives a restart: the startup work is queued but waits. `POST tasks/resume`
+lets everything go on where it stopped. `GET tasks/progress` and `GET conversions` say since when the work is paused
+(`backgroundPausedSince`); the browser shows it on Manage libraries and Conversions, with the buttons to pause and resume.
 
 ## Ignored files
 

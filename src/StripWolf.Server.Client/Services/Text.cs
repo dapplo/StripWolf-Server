@@ -846,6 +846,14 @@ public static class Text
     public static string NotPreConverted(int n) => (n == 1 ? "1 book" : $"{n} books") + " not pre-converted: the conversion cache is full; raise ConvertedCacheMaxBytes or give the library a write folder. They are converted when first read.";
     public static string ConversionsPaused(string folder, long free, long needed) =>
         $"Conversions are paused: not enough free disk space in {folder} ({Bytes(free)} free, the next book needs {Bytes(needed)} including the reserve, StripWolf:ConversionReserveBytes). Nothing fails meanwhile; they go on by themselves once there is room again.";
+    // pausing the background work (administration)
+    public const string PauseBackground = "Pause scans and conversions";
+    public const string PauseBackgroundHint = "Stops library scans, imports (hashing, barcodes, OCR, ISBN lookups) and conversions to CBZ before their next book, until you resume them, also across restarts. Reading is not paused.";
+    public const string ResumeBackground = "Resume";
+    public const string BackgroundPausedToast = "Scans, imports and conversions are paused.";
+    public const string BackgroundResumedToast = "Scans, imports and conversions go on.";
+    public static string BackgroundPaused(DateTime since) =>
+        $"Scans, imports and conversions are paused since {DateAndTime(since)}. New work waits in the queue and everything goes on where it stopped once you resume; reading is not affected.";
     public const string ConversionNow = "Now";
     public const string ConversionIdle = "Nothing to convert right now.";
     public static string ConversionWaiting(int n) => n switch { 0 => "No book is waiting.", 1 => "1 book is waiting.", _ => $"{n} books are waiting." };

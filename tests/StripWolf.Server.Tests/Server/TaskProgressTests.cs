@@ -25,6 +25,20 @@ public sealed class TaskProgressTests(ScannedServer server) : IClassFixture<Scan
     }
 
     [Fact]
+    public async Task Only_admins_pause_and_resume()
+    {
+        using var reader = server.Reader();
+        foreach (var action in new[] { "pause", "resume" })
+        {
+            using var response = await reader.PostAsync($"/api/stripwolf/v1/tasks/{action}", null, Ct);
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        }
+        using var admin = server.Admin();
+        var progress = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/tasks/progress", Ct));
+        Assert.Null(progress["backgroundPausedSince"]);
+    }
+
+    [Fact]
     public async Task A_finished_deep_scan_reports_its_counts()
     {
         using var admin = server.Admin();

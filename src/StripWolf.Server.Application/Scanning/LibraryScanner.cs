@@ -25,6 +25,7 @@ public sealed class LibraryScanner(
     ServerActivity activity,
     BackgroundThreads background,
     ScanProgressTracker progressTracker,
+    BackgroundPause pause,
     TimeProvider clock,
     ILogger<LibraryScanner> logger)
 {
@@ -724,6 +725,7 @@ public sealed class LibraryScanner(
         foreach (var row in pending)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            await pause.WaitAsync(cancellationToken);
             if (await books.GetFileInfoAsync(row.Id, LibraryAccess.System, cancellationToken) is { } info)
             {
                 await processor.HashAsync(info, library, cancellationToken);
@@ -744,7 +746,7 @@ public sealed class LibraryScanner(
         var series = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
         var progress = Stopwatch.StartNew();
         var done = 0;
-        var throttle = new BackgroundThrottle(activity, clock, options.EffectiveScanWorkers);
+        var throttle = new BackgroundThrottle(activity, clock, options.EffectiveScanWorkers, pause);
         var parallel = new ParallelOptions { MaxDegreeOfParallelism = throttle.Workers, CancellationToken = cancellationToken };
         tracked?.StartAnalysis(bookIds.Count, throttle);
         try

@@ -419,6 +419,12 @@ priority of the background threads is fixed. In the browser the reader adds its 
 priority together with the pages list, and the thumbnail strip and the preloads wait until it is on screen (at most 2 s;
 `Reader.razor`, `reader.js`).
 
+An admin can also stop the background work altogether for a while (`Infrastructure/BackgroundPause.cs`, the "Pause scans and
+conversions" button on Manage libraries and Conversions, `POST tasks/pause` in `docs/stripwolf-api.md`): the task worker takes no
+task, `BackgroundThrottle` gives no turn (a running scan stops before its next book), hashing stops before its next file, the
+lowest tasks give way as if other work were queued (`TaskQueue.HasWaitingAbove`), and the conversion worker runs only conversions a
+person asked for or reads. Nothing is cancelled; the pause is kept in the `meta` table (`setting:background_paused_since`) across restarts until an admin resumes.
+
 Database: SQLite in WAL mode lets the pooled read connections read while the scan writes (readers never wait for the writer); each
 scan write is one short transaction per book step, so a request write (read progress) waits for at most one of them (p99 below
 10 ms during a scan on two cores), and the writer needs no priority of its own. The WAL is checkpointed automatically (SQLite's

@@ -134,9 +134,10 @@ public sealed record MaintenanceTask : ServerTask
 /// <summary>
 /// The bounded, de-duplicating queue of the single background worker: normal tasks first, then low-priority ones, then the lowest
 /// (<see cref="ServerTask.Lowest"/>: they check <see cref="HasWaitingAbove"/> between steps and give way).
-/// <see cref="WaitForIdleAsync"/> completes when nothing is queued or running (used by tests and the shutdown log).
+/// <see cref="WaitForIdleAsync"/> completes when nothing is queued or running (used by tests and the shutdown log). While an admin
+/// paused the background work (<paramref name="pause"/>) the lowest tasks give way too, and the worker takes nothing.
 /// </summary>
-public sealed class TaskQueue(ILogger<TaskQueue> logger)
+public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause = null)
 {
     /// <summary>More queued tasks are refused (they are cheap to request again)</summary>
     public const int Capacity = 1000;
@@ -163,11 +164,18 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger)
         }
     }
 
-    /// <summary>A normal or low-priority task waits (a task of the lowest priority then stops and queues itself again)</summary>
+    /// <summary>
+    /// A normal or low-priority task waits, or the background work is paused (a task of the lowest priority then stops and queues
+    /// itself again)
+    /// </summary>
     public bool HasWaitingAbove
     {
         get
         {
+            if (pause?.IsPaused == true)
+            {
+                return true;
+            }
             lock (_lock)
             {
                 return _normal.Count + _low.Count > 0;
@@ -183,6 +191,10 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger)
     {
         get
         {
+            if (pause?.IsPaused == true)
+            {
+                return true;
+            }
             lock (_lock)
             {
                 return _normal.Count + _low.Count > 0 || _lowest.Any(t => t.AheadOfLowest);

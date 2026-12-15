@@ -7,13 +7,15 @@ namespace StripWolf.Server.StripWolfApi;
 /// last finished one per library the admin can see, plus the task and conversion queues (docs/stripwolf-api.md, "Task progress").
 /// The same progress is pushed as the event <c>StripWolfScanProgress</c>. With <c>?libraries=true</c> it adds each library's conversion
 /// and ignored-file counts (a few queries per library, computed only when asked; the library list of the browser asks).
+/// <c>POST tasks/pause</c> and <c>POST tasks/resume</c> (admins): pause and resume the scans, imports and conversions
+/// (<see cref="BackgroundPause"/>); the progress says since when they are paused.
 /// </summary>
 public static class TaskProgressEndpoints
 {
     public static void Map(IEndpointRouteBuilder app)
     {
         app.MapGet("/api/stripwolf/v1/tasks/progress", async (HttpContext context, ScanProgressTracker tracker, TaskQueue queue, ConversionService conversions,
-            ILibraryRepository libraries, IIgnoredFileRepository ignored) =>
+            ILibraryRepository libraries, IIgnoredFileRepository ignored, BackgroundPause pause) =>
         {
             var access = context.CurrentUser().Access;
             var list = await libraries.ListAsync(access, context.RequestAborted);
@@ -34,7 +36,20 @@ public static class TaskProgressEndpoints
                 }).ToList();
             }
             context.Response.Headers.CacheControl = "no-store";
-            return TypedResults.Ok(new TasksProgress(scans, queue.Pending, waiting, running, counts).ToDto());
+            await pause.LoadAsync(context.RequestAborted);
+            return TypedResults.Ok(new TasksProgress(scans, queue.Pending, waiting, running, counts) { BackgroundPausedSince = pause.PausedSince }.ToDto());
+        }).RequireAuthorization(Policies.Admin);
+
+        app.MapPost("/api/stripwolf/v1/tasks/pause", async (HttpContext context, BackgroundPause pause) =>
+        {
+            await pause.PauseAsync(context.RequestAborted);
+            return TypedResults.NoContent();
+        }).RequireAuthorization(Policies.Admin);
+
+        app.MapPost("/api/stripwolf/v1/tasks/resume", async (HttpContext context, BackgroundPause pause) =>
+        {
+            await pause.ResumeAsync(context.RequestAborted);
+            return TypedResults.NoContent();
         }).RequireAuthorization(Policies.Admin);
     }
 }

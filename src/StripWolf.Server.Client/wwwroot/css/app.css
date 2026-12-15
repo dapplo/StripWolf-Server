@@ -685,6 +685,8 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
 /* ---------- conversions (administration) ---------- */
 .notice { border-left: 4px solid var(--accent); background: var(--bg-raised); border-radius: var(--radius); padding: 10px 14px; margin: 0 0 16px; max-width: 75ch; }
 .notice.warn { border-left-color: var(--danger); }
+.pause-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.pause-notice > span { flex: 1 1 32ch; }
 .conv-current { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 240px) auto; gap: 8px 16px; align-items: center; }
 .conv-current progress { width: 100%; }
 .conv-book { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }

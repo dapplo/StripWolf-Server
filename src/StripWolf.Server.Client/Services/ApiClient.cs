@@ -466,6 +466,20 @@ public sealed class ApiClient(HttpClient http)
     public Task<StripWolf.Server.Contracts.StripWolf.TasksProgressDto> TasksProgressAsync(bool libraries = false, CancellationToken ct = default) =>
         GetAsync(libraries ? "api/stripwolf/v1/tasks/progress?libraries=true" : "api/stripwolf/v1/tasks/progress", Sw.TasksProgressDto, ct);
 
+    /// <summary>Pauses the scans, imports and conversions (admins) until <see cref="ResumeBackgroundAsync"/></summary>
+    public async Task PauseBackgroundAsync(CancellationToken ct = default)
+    {
+        using var response = await http.PostAsync("api/stripwolf/v1/tasks/pause", null, ct);
+        await EnsureSuccessAsync(response, ct);
+    }
+
+    /// <summary>Lets the paused scans, imports and conversions go on (admins)</summary>
+    public async Task ResumeBackgroundAsync(CancellationToken ct = default)
+    {
+        using var response = await http.PostAsync("api/stripwolf/v1/tasks/resume", null, ct);
+        await EnsureSuccessAsync(response, ct);
+    }
+
     /// <summary>"Convert now" / "Retry" (admins): puts the book at the front of the conversion queue</summary>
     public async Task<StripWolf.Server.Contracts.StripWolf.ConversionStatusDto> ConvertNowAsync(string bookId, CancellationToken ct = default)
     {

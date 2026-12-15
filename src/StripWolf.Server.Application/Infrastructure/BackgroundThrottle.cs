@@ -4,7 +4,8 @@ namespace StripWolf.Server.Application.Infrastructure;
 /// The parallelism of one background job (a scan analyzing books with several workers): each worker takes a turn per item with
 /// <see cref="EnterAsync"/>. While <see cref="ServerActivity.IsInteractive"/> only one turn runs at a time, otherwise up to
 /// <see cref="Workers"/>; the other workers wait until the item ahead of them is done or the server is quiet again. One worker always
-/// keeps going, so background work is slowed down by readers but never stopped, however often a client polls.
+/// keeps going, so background work is slowed down by readers but never stopped, however often a client polls. Only an admin's
+/// <see cref="BackgroundPause"/> stops it: then no turn starts until the work is resumed.
 /// </summary>
 public sealed class BackgroundThrottle
 {
@@ -13,14 +14,16 @@ public sealed class BackgroundThrottle
 
     private readonly ServerActivity _activity;
     private readonly TimeProvider _clock;
+    private readonly BackgroundPause? _pause;
     private readonly object _lock = new();
     private TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _running;
 
-    public BackgroundThrottle(ServerActivity activity, TimeProvider clock, int workers)
+    public BackgroundThrottle(ServerActivity activity, TimeProvider clock, int workers, BackgroundPause? pause = null)
     {
         _activity = activity;
         _clock = clock;
+        _pause = pause;
         Workers = Math.Max(1, workers);
     }
 
@@ -42,11 +45,15 @@ public sealed class BackgroundThrottle
     /// <summary>Turns allowed now: one while the server is interactive, else <see cref="Workers"/></summary>
     public int Allowed => _activity.IsInteractive ? 1 : Workers;
 
-    /// <summary>Waits for a turn; dispose the result when the item is done</summary>
+    /// <summary>Waits for a turn (and while the background work is paused); dispose the result when the item is done</summary>
     public async ValueTask<Turn> EnterAsync(CancellationToken cancellationToken)
     {
         while (true)
         {
+            if (_pause is not null)
+            {
+                await _pause.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
             Task released;
             lock (_lock)
             {

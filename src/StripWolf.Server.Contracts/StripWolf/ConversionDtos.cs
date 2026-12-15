@@ -83,6 +83,12 @@ public sealed record ConversionOverviewDto(
 
     /// <summary>Set while the conversions wait for free disk space (nothing fails meanwhile); null when they run</summary>
     public ConversionPauseDto? Paused { get; init; }
+
+    /// <summary>
+    /// Set while an admin paused the scans, imports and conversions (<c>POST tasks/pause</c>): when they paused; only conversions
+    /// someone asked for or reads run meanwhile. Null while they run.
+    /// </summary>
+    public DateTime? BackgroundPausedSince { get; init; }
 }
 
 /// <summary>
