@@ -164,6 +164,12 @@ file costs one database lookup and is not opened, so a rescan of an unchanged li
 cover thumbnail (a JPEG of at most 300 × 300 pixels, Komga's default size; a JPEG cover is decoded at reduced size). Several books are analyzed in parallel (`ScanWorkers`, by default the
 number of processors, at most 4), while image work is limited by `ImageWorkers`. A **deep scan** analyzes every book again.
 
+**Scan speed.** Each library's "Scan speed" page (Manage libraries) lists its finished scans with their duration, books, MB/s,
+processor time and the settings they ran with, and has a **test run**: a sample of the library's books (100 by default) is read
+and analyzed like a scan, once per setting tried and with the file cache dropped before every run, without changing anything. It
+tries 1, 2, 4, 8 books read at once, then more workers, then larger or smaller reads, and goes on only while a step is at least
+5 % faster; the fastest settings can then be applied to the library with one click. Details: [scan-speed.md](scan-speed.md).
+
 **Hashing.** With the library option "Hash files" (on by default) each new or changed file gets an XXH128 hash, as in Komga.
 The hash is what finds [identical files](#duplicates).
 

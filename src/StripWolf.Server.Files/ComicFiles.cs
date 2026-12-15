@@ -16,11 +16,11 @@ public sealed class ComicFiles : IComicFiles
 
     public int SniffHeaderSize => PageMediaTypes.SniffHeaderSize;
 
-    public string ComputeHash(string path, CancellationToken cancellationToken = default) => FileHasher.ComputeXxh128(path, cancellationToken);
+    public string ComputeHash(string path, CancellationToken cancellationToken = default, int readSize = 0) => FileHasher.ComputeXxh128(path, cancellationToken, readSize);
 
     public Task<string> ComputeHashAsync(string path, CancellationToken cancellationToken = default) => FileHasher.ComputeXxh128Async(path, cancellationToken);
 
-    public long ReadThrough(string path, CancellationToken cancellationToken = default) => FileHasher.ReadThrough(path, cancellationToken);
+    public long ReadThrough(string path, CancellationToken cancellationToken = default, int readSize = 0) => FileHasher.ReadThrough(path, cancellationToken, readSize);
 
     public bool ForgetCachedFile(string path) => Caching.FileCache.Forget(path);
 

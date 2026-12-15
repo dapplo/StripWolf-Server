@@ -1567,6 +1567,7 @@ public static class Text
         "ScanOnStartup" => L("SettingLabel_ScanOnStartup"),
         "ScanWorkers" => L("SettingLabel_ScanWorkers"),
         "ScanDiskReads" => L("SettingLabel_ScanDiskReads"),
+        "ScanReadKilobytes" => L("SettingLabel_ScanReadKilobytes"),
         "ImageWorkers" => L("SettingLabel_ImageWorkers"),
         "AnalysisTimeoutMinutes" => L("SettingLabel_AnalysisTimeoutMinutes"),
         "InteractiveQuietMilliseconds" => L("SettingLabel_InteractiveQuietMilliseconds"),
@@ -1611,6 +1612,7 @@ public static class Text
     {
         "ScanWorkers" => L("SettingHint_ScanWorkers"),
         "ScanDiskReads" => L("SettingHint_ScanDiskReads"),
+        "ScanReadKilobytes" => L("SettingHint_ScanReadKilobytes"),
         "ImageWorkers" => L("SettingHint_ImageWorkers"),
         "AnalysisTimeoutMinutes" => L("SettingHint_AnalysisTimeoutMinutes"),
         "InteractiveQuietMilliseconds" => L("SettingHint_InteractiveQuietMilliseconds"),
@@ -1775,4 +1777,80 @@ public static class Text
     public static string PutOn(int n, string shelf) => F("PutOn_1", SeriesCount(n), shelf);
     public static string TakenOff(int n, string shelf) => F("TakenOff_1", SeriesCount(n), shelf);
     public static string NoShelvesYet => L("NoShelvesYet");
+    // scan speed (admin/libraries/{id}/scan-speed)
+    public static string ScanSpeed => L("ScanSpeed");
+    public static string ScanSpeedIntro => L("ScanSpeedIntro");
+    public static string ScanSettingsNow => L("ScanSettingsNow");
+    public static string ScanSettingsLine(int workers, int diskReads, int readKilobytes) =>
+        F("ScanSettingsLine_1", N(workers), N(diskReads > 0 ? diskReads : workers), ReadSize(readKilobytes));
+    public static string ScanSettingsShort(int workers, int diskReads, int readKilobytes) =>
+        F("ScanSettingsShort_1", N(workers), N(diskReads > 0 ? diskReads : workers), ReadSize(readKilobytes));
+    public static string ReadSize(int kilobytes) => Bytes(kilobytes * 1024L);
+    public static string ScanSettingsWhere => L("ScanSettingsWhere");
+    public static string ScanTest => L("ScanTest");
+    public static string ScanTestIntro => L("ScanTestIntro");
+    public static string ScanTestQueued => L("ScanTestQueued");
+    public static string ScanTestPreparing => L("ScanTestPreparing");
+    public static string ScanTestMeasuring(string step, string settings, int done, int total) => F("ScanTestMeasuring_1", step, settings, N(done), N(total));
+    public static string ScanTestStep(string step) => step switch
+    {
+        ScanTestSteps.DiskReads => L("ScanTestStep_DiskReads"),
+        ScanTestSteps.Workers => L("ScanTestStep_Workers"),
+        ScanTestSteps.ReadSize => L("ScanTestStep_ReadSize"),
+        _ => L("ScanTestStep_Current"),
+    };
+    public static string ScanTestBooks => L("ScanTestBooks");
+    public static string ScanTestBooksHint => L("ScanTestBooksHint");
+    public static string ScanTestStart => L("ScanTestStart");
+    public static string ScanTestKeep => L("ScanTestKeep");
+    public static string ScanTestRecommended(string settings, double gainPercent) =>
+        F("ScanTestRecommended_1", settings, gainPercent.ToString("0.#", CultureInfo.CurrentCulture));
+    public static string ScanTestApply(string library) => F("ScanTestApply_1", library);
+    public static string ScanTestApplied => L("ScanTestApplied");
+    public static string ScanTestFailed(string? problem) => problem switch
+    {
+        ScanTestProblems.NoBooks => L("ScanTestFailed_NoBooks"),
+        ScanTestProblems.Unavailable => L("ScanTestFailed_Unavailable"),
+        _ => L("ScanTestFailed_Other"),
+    };
+    public static string ScanTestCancelled => L("ScanTestCancelled");
+    public static string ScanTestCacheNotDropped => L("ScanTestCacheNotDropped");
+    public static string ScanTestSample(int books, long bytes) => F("ScanTestSample_1", N(books), Bytes(bytes));
+    public static string ScanTestTried => L("ScanTestTried");
+    public static string ScanColumnSettings => L("ScanColumnSettings");
+    public static string ScanColumnTime => L("ScanColumnTime");
+    public static string ScanColumnSpeed => L("ScanColumnSpeed");
+    public static string ScanColumnCpu => L("ScanColumnCpu");
+    public static string ScanColumnWhen => L("ScanColumnWhen");
+    public static string ScanColumnKind => L("ScanColumnKind");
+    public static string ScanColumnBooks => L("ScanColumnBooks");
+    public static string ScanTestReused => L("ScanTestReused");
+    public static string ScanTestReusedHint => L("ScanTestReusedHint");
+    public static string ScanSlowed => L("ScanSlowed");
+    public static string ScanSlowedHint => L("ScanSlowedHint");
+
+    /// <summary>Megabytes (10^6 bytes, as disks and NAS monitors count them) per second</summary>
+    public static string MegabytesPerSecond(double? bytesPerSecond) => bytesPerSecond is { } rate and > 0
+        ? F("MegabytesPerSecond_1", (rate / 1_000_000).ToString(rate >= 10_000_000 ? "0" : "0.#", CultureInfo.CurrentCulture))
+        : L("MegabytesPerSecond_None");
+    public static string ScanHistory => L("ScanHistory");
+    public static string ScanHistoryEmpty => L("ScanHistoryEmpty");
+    public static string ScanHistoryKind(string kind, string? step) => kind switch
+    {
+        ScanKinds.DeepScan => L("ScanHistoryKind_DeepScan"),
+        ScanKinds.Analyze => L("ScanHistoryKind_Analyze"),
+        ScanKinds.Changes => L("ScanHistoryKind_Changes"),
+        ScanKinds.Test => F("ScanHistoryKind_Test_1", ScanTestStep(step ?? "")),
+        _ => L("ScanHistoryKind_Scan"),
+    };
+    public static string ScanOutcome(string outcome) => outcome == ScanOutcomes.Cancelled ? L("ScanOutcome_Cancelled") : L("ScanOutcome_Failed");
+    public static string ScanHistoryBooks(int books, long bytes, int errors) =>
+        F("ScanHistoryBooks_1", N(books), Bytes(bytes)) + (errors > 0 ? " · " + F("ScanHistoryErrors_1", N(errors)) : "");
+    public static string ScanAnalysisTook(double seconds) => F("ScanAnalysisTook_1", Duration(seconds));
+    public static string ScanWorkersLabel => L("ScanWorkersLabel");
+    public static string ScanWorkersHint => L("ScanWorkersHint");
+    public static string ScanWorkersRange => L("ScanWorkersRange");
+    public static string ScanReadKilobytesLabel => L("ScanReadKilobytesLabel");
+    public static string ScanReadKilobytesHint => L("ScanReadKilobytesHint");
+    public static string ScanReadKilobytesRange => L("ScanReadKilobytesRange");
 }

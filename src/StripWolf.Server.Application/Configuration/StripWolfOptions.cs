@@ -53,6 +53,14 @@ public sealed class StripWolfOptions
     public int ScanDiskReads { get; set; }
 
     /// <summary>
+    /// Size in KiB of each read of a scan's whole-file read of a book (the read that hashes it or reads it through), 64 to 16,384.
+    /// Larger reads mean fewer requests to the disk; 1,024 (the default) took a request-limited disk from 75 to 44 s per 1,000 books
+    /// compared with 128 (docs/benchmarks.md). A library may set its own (<c>scanReadKilobytes</c>); a test run measures it
+    /// (docs/scan-speed.md).
+    /// </summary>
+    public int ScanReadKilobytes { get; set; } = 1024;
+
+    /// <summary>
     /// A page image counts as repeated (a scanner's credit page, a publisher's advert) when it is in at least this many different
     /// books (identical files count once) of the libraries with the option <c>hashPages</c>; only such pages are hashed and listed
     /// (docs/architecture.md, "Repeated pages"). Default 3, at least 2.

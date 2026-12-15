@@ -26,10 +26,13 @@ public interface IComicFiles
     /// <summary>How many leading bytes <see cref="SniffMediaType"/> needs at most</summary>
     int SniffHeaderSize { get; }
 
-    /// <summary>The XXH128 hash of a file as 32 lowercase hex characters</summary>
-    string ComputeHash(string path, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// The XXH128 hash of a file as 32 lowercase hex characters, read in reads of <paramref name="readSize"/> bytes (0: the
+    /// default, 1 MiB)
+    /// </summary>
+    string ComputeHash(string path, CancellationToken cancellationToken = default, int readSize = 0);
 
-    /// <inheritdoc cref="ComputeHash"/>
+    /// <summary>The XXH128 hash of a file as 32 lowercase hex characters (asynchronous reads of 1 MiB)</summary>
     Task<string> ComputeHashAsync(string path, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -37,7 +40,7 @@ public interface IComicFiles
     /// analysis and the cover that follow find it in the operating system's cache: on a NAS disk one sequential read is much cheaper
     /// than a small read per page. Returns the bytes read.
     /// </summary>
-    long ReadThrough(string path, CancellationToken cancellationToken = default);
+    long ReadThrough(string path, CancellationToken cancellationToken = default, int readSize = 0);
 
     /// <summary>
     /// Tells the operating system that the server is done with a file, so it drops the file's pages from its cache (Linux; elsewhere

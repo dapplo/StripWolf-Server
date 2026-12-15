@@ -15,6 +15,9 @@ public static class ScanKinds
     /// <summary>A scan of the folders the file watcher saw change (no full walk), then analysis of new and changed books</summary>
     public const string Changes = "CHANGES";
 
+    /// <summary>A run of a scan test (docs/scan-speed.md): a sample of books read and analyzed without changing the library</summary>
+    public const string Test = "TEST";
+
     /// <summary>
     /// Reading barcodes only (<see cref="ScanProgressDto.BarcodesTotal"/>): books left from before, when no scan of the library was
     /// tracked since the server started; otherwise the barcodes count for the library's last scan

@@ -26,6 +26,7 @@ public sealed class LibraryScanner(
     BackgroundThreads background,
     ScanProgressTracker progressTracker,
     BackgroundPause pause,
+    IScanHistoryRepository history,
     TimeProvider clock,
     ILogger<LibraryScanner> logger)
 {
@@ -43,13 +44,17 @@ public sealed class LibraryScanner(
             return;
         }
         _lastScan[libraryId] = clock.GetUtcNow();
-        var progress = progressTracker.Start(libraryId, deep ? ScanKinds.DeepScan : ScanKinds.Scan, options.EffectiveScanWorkers, barcodes: library.ImportBarcodeIsbn, ocr: library.ImportOcrIsbn);
-        await TrackAsync(progress, () => ScanAsync(library, deep, progress, cancellationToken));
+        var progress = progressTracker.Start(libraryId, deep ? ScanKinds.DeepScan : ScanKinds.Scan, ScanSettings.For(library, options).Workers, barcodes: library.ImportBarcodeIsbn, ocr: library.ImportOcrIsbn);
+        await TrackAsync(progress, library, () => ScanAsync(library, deep, progress, cancellationToken));
     }
 
-    /// <summary>Runs a tracked task and ends its progress: done, failed, or cancelled by shutdown</summary>
-    private static async Task TrackAsync(ScanProgress progress, Func<Task> work)
+    /// <summary>
+    /// Runs a tracked task and ends its progress: done, failed, or cancelled by shutdown; then adds it to the library's scan history
+    /// (docs/scan-speed.md)
+    /// </summary>
+    private async Task TrackAsync(ScanProgress progress, Library library, Func<Task> work)
     {
+        var cpu = Environment.CpuUsage.TotalTime;
         try
         {
             await work();
@@ -64,6 +69,36 @@ public sealed class LibraryScanner(
         {
             progress.End(ScanPhases.Failed);
             throw;
+        }
+        finally
+        {
+            await RecordAsync(progress, library, (Environment.CpuUsage.TotalTime - cpu).TotalSeconds);
+        }
+    }
+
+    /// <summary>Adds a finished task to the scan history; a scan of watched changes only when it analyzed books (there are many small ones)</summary>
+    private async Task RecordAsync(ScanProgress progress, Library library, double cpuSeconds)
+    {
+        var info = progress.Snapshot();
+        if (info.Kind == ScanKinds.Changes && info.BooksDone == 0)
+        {
+            return;
+        }
+        var settings = ScanSettings.For(library, options);
+        try
+        {
+            await history.AddAsync(new ScanHistoryEntry(0, library.Id, info.Kind, info.Phase switch
+                {
+                    ScanPhases.Cancelled => ScanOutcomes.Cancelled,
+                    ScanPhases.Failed => ScanOutcomes.Failed,
+                    _ => ScanOutcomes.Done,
+                }, info.StartedAt, info.ElapsedSeconds, info.FilesFound, info.BooksDone, info.BytesDone, info.Errors, progress.AnalysisSeconds,
+                cpuSeconds, settings.Workers, settings.DiskReads, settings.ReadKilobytes, library.HashFiles, progress.Slowed), CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            // the history must never fail a scan
+            logger.LogWarning(exception, "The scan of library {Library} could not be added to its history", library.Name);
         }
     }
 
@@ -144,8 +179,8 @@ public sealed class LibraryScanner(
             await ScanAsync(libraryId, deep: false, cancellationToken);
             return;
         }
-        var progress = progressTracker.Start(libraryId, ScanKinds.Changes, options.EffectiveScanWorkers, barcodes: library.ImportBarcodeIsbn, ocr: library.ImportOcrIsbn);
-        await TrackAsync(progress, () => ScanChangesAsync(library, root, scopes, progress, cancellationToken));
+        var progress = progressTracker.Start(libraryId, ScanKinds.Changes, ScanSettings.For(library, options).Workers, barcodes: library.ImportBarcodeIsbn, ocr: library.ImportOcrIsbn);
+        await TrackAsync(progress, library, () => ScanChangesAsync(library, root, scopes, progress, cancellationToken));
     }
 
     private async Task ScanChangesAsync(Library library, string root, IReadOnlyList<ChangeScope> scopes, ScanProgress progress, CancellationToken cancellationToken)
@@ -615,8 +650,8 @@ public sealed class LibraryScanner(
         if (seriesId is null && bookId is null)
         {
             // a whole library: tracked like a scan (single series and books are quick)
-            var progress = progressTracker.Start(libraryId, ScanKinds.Analyze, options.EffectiveScanWorkers, ScanPhases.Analyzing, library.ImportBarcodeIsbn, library.ImportOcrIsbn);
-            await TrackAsync(progress, () => AnalyzeBooksAsync(library, ids, cancellationToken, progress));
+            var progress = progressTracker.Start(libraryId, ScanKinds.Analyze, ScanSettings.For(library, options).Workers, ScanPhases.Analyzing, library.ImportBarcodeIsbn, library.ImportOcrIsbn);
+            await TrackAsync(progress, library, () => AnalyzeBooksAsync(library, ids, cancellationToken, progress));
         }
         else
         {
@@ -641,8 +676,8 @@ public sealed class LibraryScanner(
             return;
         }
         logger.LogInformation("Analyzing {Count} books of library {Library} that were not analyzed yet", ids.Count, library.Name);
-        var progress = progressTracker.Start(libraryId, ScanKinds.Analyze, options.EffectiveScanWorkers, ScanPhases.Analyzing, library.ImportBarcodeIsbn, library.ImportOcrIsbn);
-        await TrackAsync(progress, () => AnalyzeBooksAsync(library, ids, cancellationToken, progress));
+        var progress = progressTracker.Start(libraryId, ScanKinds.Analyze, ScanSettings.For(library, options).Workers, ScanPhases.Analyzing, library.ImportBarcodeIsbn, library.ImportOcrIsbn);
+        await TrackAsync(progress, library, () => AnalyzeBooksAsync(library, ids, cancellationToken, progress));
     }
 
     /// <summary>Re-reads ComicInfo.xml of every book (of the library, one series or one book) and refreshes the series (Komga's metadata refresh)</summary>
@@ -750,7 +785,7 @@ public sealed class LibraryScanner(
     }
 
     /// <summary>
-    /// Analyzes books, <see cref="StripWolfOptions.EffectiveScanWorkers"/> at a time (file reading overlaps with image work and
+    /// Analyzes books, the library's <see cref="ScanSettings.Workers"/> at a time (file reading overlaps with image work and
     /// database writes; covers still share the image worker slots, writes the single writer), hashing each file right before its
     /// analysis when the library hashes files (else reading it through the same way), so the file is read from disk once, in large
     /// sequential reads. While someone uses the server
@@ -762,9 +797,10 @@ public sealed class LibraryScanner(
         var series = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
         var progress = Stopwatch.StartNew();
         var done = 0;
-        var throttle = new BackgroundThrottle(activity, clock, options.EffectiveScanWorkers, pause);
+        var settings = ScanSettings.For(library, options);
+        var throttle = new BackgroundThrottle(activity, clock, settings.Workers, pause);
         var parallel = new ParallelOptions { MaxDegreeOfParallelism = throttle.Workers, CancellationToken = cancellationToken };
-        using var diskReads = processor.CreateDiskReadLimit(library);
+        using var diskReads = BookProcessor.CreateDiskReadLimit(settings);
         tracked?.StartAnalysis(bookIds.Count, throttle);
         try
         {
@@ -780,7 +816,7 @@ public sealed class LibraryScanner(
                 BookProcessResult result;
                 try
                 {
-                    result = await processor.ProcessAsync(info, library, token, hash: library.HashFiles, readThrough: true, diskReads: diskReads);
+                    result = await processor.ProcessAsync(info, library, token, hash: library.HashFiles, readThrough: true, diskReads: diskReads, readSize: settings.ReadBytes);
                 }
                 catch (Exception exception) when (!token.IsCancellationRequested)
                 {

@@ -64,6 +64,7 @@ public static class Composition
         services.AddSingleton<IUploadRepository, UploadRepository>();
         services.AddSingleton<IConversionRepository, ConversionRepository>();
         services.AddSingleton<IConversionHistoryRepository, ConversionHistoryRepository>();
+        services.AddSingleton<IScanHistoryRepository, ScanHistoryRepository>();
         services.AddSingleton<IPendingTaskRepository, PendingTaskRepository>();
         services.AddSingleton<IServerSettingRepository, ServerSettingRepository>();
         services.AddSingleton<IIgnoredFileRepository, IgnoredFileRepository>();
@@ -84,7 +85,8 @@ public static class Composition
         services.AddSingleton<BackgroundPause>();
         // the admins' values from the browser on top of the container's (loaded first in InitializeStripWolfAsync)
         services.AddSingleton<ServerSettings>();
-        services.AddSingleton(_ => new BackgroundThreads(options.EffectiveScanWorkers + Math.Clamp(options.ImageWorkers, 1, 16) + 1));
+        // room for the most scan workers a library may set (threads start only when work waits and end after a minute without)
+        services.AddSingleton(_ => new BackgroundThreads(ScanSettings.MaxWorkers + Math.Clamp(options.ImageWorkers, 1, 16) + 1));
         services.AddSingleton<IImageProcessor>(provider => new ImageService(new ImageServiceOptions
         {
             MaxImagePixels = Math.Max(1, options.MaxImagePixels),
@@ -147,6 +149,7 @@ public static class Composition
         services.AddSingleton<PageReader>();
         services.AddSingleton<PageService>();
         services.AddSingleton<BarcodeService>();
+        services.AddSingleton<ScanTestService>();
         services.AddSingleton<PageHashService>();
         services.AddSingleton<OcrService>();
         services.AddSingleton<IsbnLookupService>();

@@ -45,6 +45,12 @@
             <div class="field"><label for="lib-disk-reads">@Text.ScanDiskReads</label>
                 <input id="lib-disk-reads" type="number" min="0" max="16" step="1" @bind="_diskReads" aria-describedby="lib-disk-reads-hint" data-testid="scan-disk-reads" />
                 <span id="lib-disk-reads-hint" class="hint">@Text.ScanDiskReadsHint</span></div>
+            <div class="field"><label for="lib-scan-workers">@Text.ScanWorkersLabel</label>
+                <input id="lib-scan-workers" type="number" min="0" max="16" step="1" @bind="_scanWorkers" aria-describedby="lib-scan-workers-hint" data-testid="scan-workers" />
+                <span id="lib-scan-workers-hint" class="hint">@Text.ScanWorkersHint</span></div>
+            <div class="field"><label for="lib-read-kb">@Text.ScanReadKilobytesLabel</label>
+                <input id="lib-read-kb" type="number" min="0" max="16384" step="64" @bind="_readKb" aria-describedby="lib-read-kb-hint" data-testid="scan-read-kb" />
+                <span id="lib-read-kb-hint" class="hint">@Text.ScanReadKilobytesHint</span></div>
             <div class="field write-path">
                 <label for="lib-write-path">@Text.WritePath</label>
                 <div class="path-input"><input id="lib-write-path" @bind="_writePath" @bind:event="oninput" @bind:after="FollowPlace" maxlength="1000" placeholder="@Text.WritePathPlaceholder" aria-describedby="lib-write-path-hint" data-testid="write-path" />
@@ -129,6 +135,8 @@
         _watch = true;
     private int _settle = 60;
     private int _diskReads;
+    private int _scanWorkers;
+    private int _readKb;
     private readonly HashSet<string> _languages = new(StringComparer.Ordinal);
 
     private void ToggleLanguage(string code, bool on)
@@ -243,6 +251,8 @@
         _watch = l.WatchForChanges;
         _settle = l.WatchSettleSeconds;
         _diskReads = l.ScanDiskReads;
+        _scanWorkers = l.ScanWorkers;
+        _readKb = l.ScanReadKilobytes;
         _languages.Clear();
         _languages.UnionWith(l.NamingLanguages);
     }
@@ -258,6 +268,16 @@
         if (_diskReads is < 0 or > 16)
         {
             _error = Text.ScanDiskReadsRange;
+            return;
+        }
+        if (_scanWorkers is < 0 or > 16)
+        {
+            _error = Text.ScanWorkersRange;
+            return;
+        }
+        if (_readKb != 0 && _readKb is < 64 or > 16384)
+        {
+            _error = Text.ScanReadKilobytesRange;
             return;
         }
         if (_watch && _settle is < 2 or > 3600)
@@ -285,7 +305,7 @@
                 ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries, ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList,
                 ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook, ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, ImportBarcodeIsbn = _barcode, ImportOcrIsbn = _ocr, LookupIsbnMetadata = _isbnLookup, Writable = _writable,
                 ConvertToCbz = _convert, WritePath = writePath, ConvertTextBooks = _convertText, IncludeTextBooks = _includeText,
-                ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _settle, ScanDiskReads = _diskReads, NamingLanguages = Languages(),
+                ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _settle, ScanDiskReads = _diskReads, ScanWorkers = _scanWorkers, ScanReadKilobytes = _readKb, NamingLanguages = Languages(),
             };
             ok = await TryAsync(() => Api.CreateLibraryAsync(body), Text.Saved);
         }
@@ -299,7 +319,7 @@
                 AnalyzeDimensions = _dimensions, ScanCbx = _cbx, ScanPdf = _pdf, ScanEpub = _epub, ImportComicInfoBook = _ciBook, ImportComicInfoSeries = _ciSeries,
                 ImportComicInfoCollection = _ciCollection, ImportComicInfoReadList = _ciReadList, ImportComicInfoSeriesAppendVolume = _ciAppendVolume, ImportEpubBook = _epubBook,
                 ImportEpubSeries = _epubSeries, ImportLocalArtwork = _artwork, ImportBarcodeIsbn = _barcode, ImportOcrIsbn = _ocr, LookupIsbnMetadata = _isbnLookup, Writable = _writable, ConvertToCbz = _convert, WritePath = new Optional<string?>(writePath), ConvertTextBooks = _convertText,
-                IncludeTextBooks = _includeText, ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _watch ? _settle : null, ScanDiskReads = _diskReads,
+                IncludeTextBooks = _includeText, ConvertSolidArchives = _convertSolid, WatchForChanges = _watch, WatchSettleSeconds = _watch ? _settle : null, ScanDiskReads = _diskReads, ScanWorkers = _scanWorkers, ScanReadKilobytes = _readKb,
                 NamingLanguages = Languages(),
             };
             ok = await TryAsync(() => Api.UpdateLibraryAsync(Library.Id, body), Text.Saved);

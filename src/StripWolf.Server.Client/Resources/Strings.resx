@@ -1462,4 +1462,66 @@
   <data name="BulkEdited_NothingSeries" xml:space="preserve"><value>Nothing to change: every selected series has these values already.</value></data>
   <data name="BulkEdited_Changed" xml:space="preserve"><value>{0} changed.</value></data>
   <data name="BulkEdited_Partly" xml:space="preserve"><value>{0} changed, {1} had these values already.</value></data>
+  <data name="ScanSpeed" xml:space="preserve"><value>Scan speed</value></data>
+  <data name="ScanSpeedIntro" xml:space="preserve"><value>How fast scans of this library read and analyze books, and a test run that measures which settings are fastest for its disks.</value></data>
+  <data name="ScanSettingsNow" xml:space="preserve"><value>Settings in use</value></data>
+  <data name="ScanSettingsLine_1" xml:space="preserve"><value>{0} books analyzed at once, {1} of them read from disk at once, reads of {2}</value></data>
+  <data name="ScanSettingsShort_1" xml:space="preserve"><value>{0} at once · {1} reading · {2}</value></data>
+  <data name="ScanSettingsWhere" xml:space="preserve"><value>Change them in the library editor (they override the server settings for this library) or apply what a test run recommends.</value></data>
+  <data name="ScanTest" xml:space="preserve"><value>Test run</value></data>
+  <data name="ScanTestIntro" xml:space="preserve"><value>Reads and analyzes a sample of this library's books like a scan, once per setting, without changing anything. Each book is dropped from the file cache before every run, so every run reads from the disk. It starts with the current settings, then tries 1, 2, 4, 8 books read at once, then more workers, then larger or smaller reads, and goes on only while a step is at least 5 % faster.</value></data>
+  <data name="ScanTestQueued" xml:space="preserve"><value>Waiting for the background tasks ahead of it…</value></data>
+  <data name="ScanTestPreparing" xml:space="preserve"><value>Choosing the sample…</value></data>
+  <data name="ScanTestMeasuring_1" xml:space="preserve"><value>Measuring {0}: {1}. {2} of {3} books.</value></data>
+  <data name="ScanTestStep_Current" xml:space="preserve"><value>current settings</value></data>
+  <data name="ScanTestStep_DiskReads" xml:space="preserve"><value>books read at once</value></data>
+  <data name="ScanTestStep_Workers" xml:space="preserve"><value>more workers</value></data>
+  <data name="ScanTestStep_ReadSize" xml:space="preserve"><value>read size</value></data>
+  <data name="ScanTestBooks" xml:space="preserve"><value>Books per run</value></data>
+  <data name="ScanTestBooksHint" xml:space="preserve"><value>5 to 1,000. More books give steadier numbers but take longer: every run reads them all.</value></data>
+  <data name="ScanTestStart" xml:space="preserve"><value>Start test run</value></data>
+  <data name="ScanTestKeep" xml:space="preserve"><value>The current settings were as fast as anything tried: nothing to change.</value></data>
+  <data name="ScanTestRecommended_1" xml:space="preserve"><value>Recommended: {0}. That read the sample {1} % faster than the current settings.</value></data>
+  <data name="ScanTestApply_1" xml:space="preserve"><value>Use these settings for {0}</value></data>
+  <data name="ScanTestApplied" xml:space="preserve"><value>Saved: the next scans of this library use them.</value></data>
+  <data name="ScanTestFailed_NoBooks" xml:space="preserve"><value>The test could not run: the library has no analyzed books yet. Scan it first.</value></data>
+  <data name="ScanTestFailed_Unavailable" xml:space="preserve"><value>The test could not run: the library's folder is not there.</value></data>
+  <data name="ScanTestFailed_Other" xml:space="preserve"><value>The test failed. The server's log says why.</value></data>
+  <data name="ScanTestCancelled" xml:space="preserve"><value>The test was cancelled.</value></data>
+  <data name="ScanTestCacheNotDropped" xml:space="preserve"><value>This server cannot drop books from the file cache (it does only on Linux): later runs may read books from memory and look faster than they are.</value></data>
+  <data name="ScanTestSample_1" xml:space="preserve"><value>Sample: {0} books, {1}, spread over the library's folders.</value></data>
+  <data name="ScanTestTried" xml:space="preserve"><value>Tried</value></data>
+  <data name="ScanColumnSettings" xml:space="preserve"><value>Settings</value></data>
+  <data name="ScanColumnTime" xml:space="preserve"><value>Time</value></data>
+  <data name="ScanColumnSpeed" xml:space="preserve"><value>Speed</value></data>
+  <data name="ScanColumnCpu" xml:space="preserve"><value>Processor time</value></data>
+  <data name="ScanColumnWhen" xml:space="preserve"><value>Started</value></data>
+  <data name="ScanColumnKind" xml:space="preserve"><value>What</value></data>
+  <data name="ScanColumnBooks" xml:space="preserve"><value>Books</value></data>
+  <data name="ScanTestReused" xml:space="preserve"><value>measured before</value></data>
+  <data name="ScanTestReusedHint" xml:space="preserve"><value>These settings were measured earlier in this test; the result is shown again instead of reading the sample once more.</value></data>
+  <data name="ScanSlowed" xml:space="preserve"><value>slowed down</value></data>
+  <data name="ScanSlowedHint" xml:space="preserve"><value>Someone read on the server, a conversion ran or the background work was paused meanwhile, so this speed says less.</value></data>
+  <data name="MegabytesPerSecond_1" xml:space="preserve"><value>{0} MB/s</value></data>
+  <data name="MegabytesPerSecond_None" xml:space="preserve"><value>–</value></data>
+  <data name="ScanHistory" xml:space="preserve"><value>Scan history</value></data>
+  <data name="ScanHistoryEmpty" xml:space="preserve"><value>No scan has finished since this was added. Every scan, analysis and test run is listed here with its speed and settings.</value></data>
+  <data name="ScanHistoryKind_Scan" xml:space="preserve"><value>Scan</value></data>
+  <data name="ScanHistoryKind_DeepScan" xml:space="preserve"><value>Deep scan</value></data>
+  <data name="ScanHistoryKind_Analyze" xml:space="preserve"><value>Analysis</value></data>
+  <data name="ScanHistoryKind_Changes" xml:space="preserve"><value>Changes</value></data>
+  <data name="ScanHistoryKind_Test_1" xml:space="preserve"><value>Test run: {0}</value></data>
+  <data name="ScanOutcome_Cancelled" xml:space="preserve"><value>cancelled</value></data>
+  <data name="ScanOutcome_Failed" xml:space="preserve"><value>failed</value></data>
+  <data name="ScanHistoryBooks_1" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="ScanHistoryErrors_1" xml:space="preserve"><value>{0} errors</value></data>
+  <data name="ScanAnalysisTook_1" xml:space="preserve"><value>reading {0}</value></data>
+  <data name="ScanWorkersLabel" xml:space="preserve"><value>Books analyzed at once</value></data>
+  <data name="ScanWorkersHint" xml:space="preserve"><value>How many books a scan of this library analyzes at the same time (0 to 16). 0 uses the server setting. A test run on the Scan speed page measures the best value.</value></data>
+  <data name="ScanWorkersRange" xml:space="preserve"><value>Books analyzed at once must be 0 to 16.</value></data>
+  <data name="ScanReadKilobytesLabel" xml:space="preserve"><value>Read size (KiB)</value></data>
+  <data name="ScanReadKilobytesHint" xml:space="preserve"><value>How much a scan asks the disk for in one read when it reads a book, 64 to 16384 KiB. 0 uses the server setting (1024).</value></data>
+  <data name="ScanReadKilobytesRange" xml:space="preserve"><value>The read size must be 0 or 64 to 16384 KiB.</value></data>
+  <data name="SettingLabel_ScanReadKilobytes" xml:space="preserve"><value>Scan read size (KiB)</value></data>
+  <data name="SettingHint_ScanReadKilobytes" xml:space="preserve"><value>How much a scan reads from a book in one request. Larger reads mean fewer requests to the disk. A library can set its own; a test run measures it.</value></data>
 </root>

@@ -231,6 +231,7 @@ public static class ServerSettingDefinitions
         Flag("ScanOnStartup", Scanning, o => o.ScanOnStartup, (o, v) => o.ScanOnStartup = v),
         Integer("ScanWorkers", Scanning, ServerSettingApply.Restart, 0, 16, o => o.ScanWorkers, (o, v) => o.ScanWorkers = v),
         Integer("ScanDiskReads", Scanning, ServerSettingApply.Restart, 0, 16, o => o.ScanDiskReads, (o, v) => o.ScanDiskReads = v),
+        Integer("ScanReadKilobytes", Scanning, ServerSettingApply.Live, 64, 16 * 1024, o => o.ScanReadKilobytes, (o, v) => o.ScanReadKilobytes = v),
         Integer("ImageWorkers", Scanning, ServerSettingApply.Restart, 1, 16, o => o.ImageWorkers, (o, v) => o.ImageWorkers = v),
         Integer("AnalysisTimeoutMinutes", Scanning, ServerSettingApply.Live, 0, 24 * 60, o => o.AnalysisTimeoutMinutes, (o, v) => o.AnalysisTimeoutMinutes = v),
         Integer("InteractiveQuietMilliseconds", Scanning, ServerSettingApply.Live, 0, 60_000, o => o.InteractiveQuietMilliseconds, (o, v) => o.InteractiveQuietMilliseconds = v),

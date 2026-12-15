@@ -18,6 +18,8 @@ public sealed class BackgroundThrottle
     private readonly object _lock = new();
     private TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _running;
+    private int _slowed;
+    private int _paused;
 
     public BackgroundThrottle(ServerActivity activity, TimeProvider clock, int workers, BackgroundPause? pause = null)
     {
@@ -45,6 +47,12 @@ public sealed class BackgroundThrottle
     /// <summary>Turns allowed now: one while the server is interactive, else <see cref="Workers"/></summary>
     public int Allowed => _activity.IsInteractive ? 1 : Workers;
 
+    /// <summary>A turn had to wait because someone used the server (fewer turns than <see cref="Workers"/> were allowed)</summary>
+    public bool Slowed => Volatile.Read(ref _slowed) != 0;
+
+    /// <summary>A turn had to wait for an admin's pause</summary>
+    public bool Paused => Volatile.Read(ref _paused) != 0;
+
     /// <summary>Who made the latest request that slows background work down now, null while nobody does</summary>
     public InteractiveSource? Reader => _activity.LastInteractive;
 
@@ -55,15 +63,24 @@ public sealed class BackgroundThrottle
         {
             if (_pause is not null)
             {
+                if (_pause.IsPaused)
+                {
+                    Volatile.Write(ref _paused, 1);
+                }
                 await _pause.WaitAsync(cancellationToken).ConfigureAwait(false);
             }
             Task released;
             lock (_lock)
             {
-                if (_running < Allowed)
+                var allowed = Allowed;
+                if (_running < allowed)
                 {
                     _running++;
                     return new Turn(this);
+                }
+                if (allowed < Workers)
+                {
+                    _slowed = 1;
                 }
                 released = _released.Task;
             }

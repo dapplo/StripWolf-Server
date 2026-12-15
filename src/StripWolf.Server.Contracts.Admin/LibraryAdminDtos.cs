@@ -115,6 +115,19 @@ public sealed record AdminLibraryDto
     /// fastest with 2 or 1. 0 (the default): the server setting <c>ScanDiskReads</c> (itself 0: no limit). At most 16.
     /// </summary>
     public int ScanDiskReads { get; init; }
+
+    /// <summary>
+    /// StripWolf addition: books of this library a scan analyzes at the same time (reading, hashing, ComicInfo, cover). 0 (the
+    /// default): the server setting <c>ScanWorkers</c> (itself 0: the number of processors, at most 4). At most 16. A test run
+    /// (docs/scan-speed.md) measures which value is fastest for the disks of the library.
+    /// </summary>
+    public int ScanWorkers { get; init; }
+
+    /// <summary>
+    /// StripWolf addition: the size in KiB of each read of a scan's whole-file read of a book (64 to 16,384). 0 (the default): the
+    /// server setting <c>ScanReadKilobytes</c> (itself 1,024).
+    /// </summary>
+    public int ScanReadKilobytes { get; init; }
 }
 
 /// <summary>Body of <c>POST /api/v1/libraries</c>; omitted fields take Komga's defaults</summary>
@@ -141,7 +154,7 @@ public sealed record LibraryCreationDto
     public IReadOnlyList<string> ScanDirectoryExclusions { get; init; } = [];
     public bool RepairExtensions { get; init; }
     /// <summary>
-    /// Komga's flag (see <see cref="LibraryDto.ConvertToCbz"/>). Absent (null): true when the server converts on scan
+    /// Komga's flag (see <see cref="AdminLibraryDto.ConvertToCbz"/>). Absent (null): true when the server converts on scan
     /// (StripWolf:ConvertOnScan) and a writable place for the CBZs exists (<see cref="WritePath"/> or
     /// <see cref="Writable"/>), else false.
     /// </summary>
@@ -154,38 +167,44 @@ public sealed record LibraryCreationDto
     public bool AnalyzeDimensions { get; init; } = true;
     public string? OneshotsDirectory { get; init; }
 
-    /// <summary>StripWolf addition: see <see cref="LibraryDto.Writable"/> (default false)</summary>
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.Writable"/> (default false)</summary>
     public bool Writable { get; init; }
 
-    /// <summary>StripWolf addition: see <see cref="LibraryDto.WritePath"/></summary>
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.WritePath"/></summary>
     public string? WritePath { get; init; }
 
-    /// <summary>StripWolf addition: see <see cref="LibraryDto.ConvertTextBooks"/> (default false)</summary>
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.ConvertTextBooks"/> (default false)</summary>
     public bool ConvertTextBooks { get; init; }
 
-    /// <summary>StripWolf addition: see <see cref="LibraryDto.IncludeTextBooks"/> (default false)</summary>
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.IncludeTextBooks"/> (default false)</summary>
     public bool IncludeTextBooks { get; init; }
 
-    /// <summary>StripWolf addition: see <see cref="LibraryDto.ConvertSolidArchives"/> (default true)</summary>
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.ConvertSolidArchives"/> (default true)</summary>
     public bool ConvertSolidArchives { get; init; } = true;
 
-    /// <summary>StripWolf addition: see <see cref="LibraryDto.WatchForChanges"/> (default true)</summary>
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.WatchForChanges"/> (default true)</summary>
     public bool WatchForChanges { get; init; } = true;
 
-    /// <summary>StripWolf addition: see <see cref="LibraryDto.WatchSettleSeconds"/> (default 60)</summary>
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.WatchSettleSeconds"/> (default 60)</summary>
     public int WatchSettleSeconds { get; init; } = 60;
 
-    /// <summary>StripWolf addition: see <see cref="LibraryDto.NamingLanguages"/> (default empty: "fits most")</summary>
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.NamingLanguages"/> (default empty: "fits most")</summary>
     public IReadOnlyList<string> NamingLanguages { get; init; } = [];
 
-    /// <summary>StripWolf addition: see <see cref="LibraryDto.LookupIsbnMetadata"/> (default false)</summary>
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.LookupIsbnMetadata"/> (default false)</summary>
     public bool LookupIsbnMetadata { get; init; }
 
-    /// <summary>StripWolf addition: see <see cref="LibraryDto.ImportOcrIsbn"/> (default false)</summary>
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.ImportOcrIsbn"/> (default false)</summary>
     public bool ImportOcrIsbn { get; init; }
 
-    /// <summary>StripWolf addition: see <see cref="LibraryDto.ScanDiskReads"/> (default 0: the server setting)</summary>
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.ScanDiskReads"/> (default 0: the server setting)</summary>
     public int ScanDiskReads { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.ScanWorkers"/> (default 0: the server setting)</summary>
+    public int ScanWorkers { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.ScanReadKilobytes"/> (default 0: the server setting)</summary>
+    public int ScanReadKilobytes { get; init; }
 }
 
 /// <summary>
@@ -230,38 +249,44 @@ public sealed record LibraryUpdateDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public Optional<string?> OneshotsDirectory { get; init; }
 
-    /// <summary>StripWolf addition: see <see cref="LibraryDto.Writable"/></summary>
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.Writable"/></summary>
     public bool? Writable { get; init; }
 
-    /// <summary>StripWolf addition: see <see cref="LibraryDto.WritePath"/>; absent keeps it, null (or "") clears it</summary>
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.WritePath"/>; absent keeps it, null (or "") clears it</summary>
     [JsonConverter(typeof(OptionalConverter<string?>))]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public Optional<string?> WritePath { get; init; }
 
-    /// <summary>StripWolf addition: see <see cref="LibraryDto.ConvertTextBooks"/></summary>
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.ConvertTextBooks"/></summary>
     public bool? ConvertTextBooks { get; init; }
 
-    /// <summary>StripWolf addition: see <see cref="LibraryDto.IncludeTextBooks"/></summary>
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.IncludeTextBooks"/></summary>
     public bool? IncludeTextBooks { get; init; }
 
-    /// <summary>StripWolf addition: see <see cref="LibraryDto.ConvertSolidArchives"/></summary>
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.ConvertSolidArchives"/></summary>
     public bool? ConvertSolidArchives { get; init; }
 
-    /// <summary>StripWolf addition: see <see cref="LibraryDto.WatchForChanges"/></summary>
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.WatchForChanges"/></summary>
     public bool? WatchForChanges { get; init; }
 
-    /// <summary>StripWolf addition: see <see cref="LibraryDto.WatchSettleSeconds"/></summary>
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.WatchSettleSeconds"/></summary>
     public int? WatchSettleSeconds { get; init; }
 
-    /// <summary>StripWolf addition: see <see cref="LibraryDto.NamingLanguages"/>; absent or null keeps them, empty means "fits most"</summary>
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.NamingLanguages"/>; absent or null keeps them, empty means "fits most"</summary>
     public IReadOnlyList<string>? NamingLanguages { get; init; }
 
-    /// <summary>StripWolf addition: see <see cref="LibraryDto.LookupIsbnMetadata"/></summary>
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.LookupIsbnMetadata"/></summary>
     public bool? LookupIsbnMetadata { get; init; }
 
-    /// <summary>StripWolf addition: see <see cref="LibraryDto.ImportOcrIsbn"/></summary>
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.ImportOcrIsbn"/></summary>
     public bool? ImportOcrIsbn { get; init; }
 
-    /// <summary>StripWolf addition: see <see cref="LibraryDto.ScanDiskReads"/></summary>
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.ScanDiskReads"/></summary>
     public int? ScanDiskReads { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.ScanWorkers"/></summary>
+    public int? ScanWorkers { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="AdminLibraryDto.ScanReadKilobytes"/></summary>
+    public int? ScanReadKilobytes { get; init; }
 }

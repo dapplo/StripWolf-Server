@@ -16,5 +16,7 @@ global using PairingWarnings = StripWolf.Server.Domain.PairingWarnings;
 global using ReadProgressBatchStatus = StripWolf.Server.Domain.ReadProgressBatchStatus;
 global using ScanKinds = StripWolf.Server.Domain.ScanKinds;
 global using ScanPhases = StripWolf.Server.Domain.ScanPhases;
+global using ScanTestStates = StripWolf.Server.Domain.ScanTestStates;
+global using ScanTestSteps = StripWolf.Server.Domain.ScanTestSteps;
 global using StripWolfFeatures = StripWolf.Server.Domain.StripWolfFeatures;
 global using UserRoles = StripWolf.Server.Domain.UserRoles;

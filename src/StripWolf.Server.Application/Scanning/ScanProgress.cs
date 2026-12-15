@@ -67,6 +67,7 @@ public sealed class ScanProgress
     private long _bytesDone;
     private int _version;
     private volatile BackgroundThrottle? _throttle;
+    private volatile BackgroundThrottle? _analysisThrottle;
 
     internal ScanProgress(ScanProgressTracker tracker, TimeProvider clock, string libraryId, string kind, int workers, string phase)
     {
@@ -98,6 +99,25 @@ public sealed class ScanProgress
     public int Version => Volatile.Read(ref _version);
 
     internal long EndTimestamp => Volatile.Read(ref _endTimestamp);
+
+    /// <summary>The analysis had fewer workers for a while because someone used the server, or waited for an admin's pause</summary>
+    public bool Slowed => _analysisThrottle is { } throttle && (throttle.Slowed || throttle.Paused);
+
+    /// <summary>Seconds the analysis of books took (0 when no book was analyzed)</summary>
+    public double AnalysisSeconds
+    {
+        get
+        {
+            var from = Interlocked.Read(ref _analysisStart);
+            if (from == 0)
+            {
+                return 0;
+            }
+            var to = Interlocked.Read(ref _analysisEnd);
+            var end = EndTimestamp;
+            return _clock.GetElapsedTime(from, to != 0 ? to : end != 0 ? end : _clock.GetTimestamp()).TotalSeconds;
+        }
+    }
 
     /// <summary>Book files found by the walk (adds up)</summary>
     public void FilesFound(int count)
@@ -139,6 +159,7 @@ public sealed class ScanProgress
     public void StartAnalysis(int total, BackgroundThrottle? throttle)
     {
         _throttle = throttle;
+        _analysisThrottle = throttle;
         Volatile.Write(ref _booksTotal, total);
         lock (_sampleLock)
         {
