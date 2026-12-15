@@ -161,6 +161,13 @@ public sealed class BookProcessor(
                 seriesPatch = ComicInfoMapping.ToSeriesPatch(fromEpub, appendVolume: false);
             }
         }
+        else if (analysis.Pdf is { } pdfInfo && PdfMetadataFallback.From(pdfInfo.Metadata, book.Name) is { } fromPdf)
+        {
+            // a PDF's own title, author, subject and keywords fill only what is still empty (docs/architecture.md, "PDF metadata");
+            // the title replaces the one made from a file name without a title of its own, as for catalogue lookups
+            var parsed = BookNameParser.Parse(book.Name, NamingRules.For(library.NamingLanguages));
+            await scans.ApplyPdfMetadataAsync(book.Id, fromPdf, parsed.Title is null ? parsed.CleanName : null, cancellationToken, refreshSeries: false);
+        }
         if (analysis.ComicInfo is null || !library.ImportComicInfoBook)
         {
             await scans.SaveComicInfoAsync(book.Id, null, cancellationToken);

@@ -27,7 +27,7 @@ public sealed class DocumentServer : TestServer, IAsyncLifetime
 
     public static byte[] ComicPdf() => TestPdf.Images(
         [(FirstJpeg, 600, 900), (CoreTestFiles.Jpeg(600, 900, new Rgba32(40, 220, 40)), 600, 900), (CoreTestFiles.Jpeg(600, 900, new Rgba32(40, 40, 220)), 600, 900)],
-        "The PDF Title", "Pat Painter", [new TestOutline("Opening", 0), new TestOutline("Finale", 2)]);
+        "The PDF Title", "Pat Painter", [new TestOutline("Opening", 0), new TestOutline("Finale", 2)], "An album about colours", "western, colours");
 
     public static byte[] ComicEpub() => TestEpub.Comic([CoreTestFiles.Jpeg(60, 90), CoreTestFiles.Jpeg(60, 90), CoreTestFiles.Jpeg(60, 90)], fixedLayout: true,
         title: "Epub Volume", series: "Epub Saga", seriesIndex: "4");
@@ -128,6 +128,19 @@ public class DocumentTests(DocumentServer server) : IClassFixture<DocumentServer
         using var page = await admin.GetAsync($"/api/stripwolf/v1/books/{epub["id"]!.GetValue<string>()}/pages/2", Ct);
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
         Assert.Equal("image/jpeg", page.Content.Headers.ContentType!.MediaType);
+    }
+
+    [Fact]
+    public async Task A_pdf_fills_its_book_details_from_its_document_information()
+    {
+        using var admin = server.Admin();
+        var comic = await BookAsync(admin, "comic");
+        var metadata = comic["metadata"]!;
+        Assert.Equal(("The PDF Title", "An album about colours"), (metadata["title"]!.GetValue<string>(), metadata["summary"]!.GetValue<string>()));
+        Assert.Equal(("Pat Painter", "writer"), (metadata["authors"]![0]!["name"]!.GetValue<string>(), metadata["authors"]![0]!["role"]!.GetValue<string>()));
+        Assert.Equal(["colours", "western"], metadata["tags"]!.AsArray().Select(tag => tag!.GetValue<string>()).Order(StringComparer.Ordinal));
+        // the name stays the file's
+        Assert.Equal("comic", comic["name"]!.GetValue<string>());
     }
 
     [Fact]
