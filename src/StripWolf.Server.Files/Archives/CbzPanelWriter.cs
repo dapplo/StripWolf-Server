@@ -1,6 +1,8 @@
 using System.Buffers;
 using System.IO.Compression;
+using StripWolf.Formats.Images;
 using StripWolf.Formats.Metadata;
+using StripWolf.Server.Domain.Panels;
 using StripWolf.Server.Files.Analysis;
 
 namespace StripWolf.Server.Files.Archives;
@@ -50,18 +52,19 @@ public static class CbzPanelWriter
                 .OrderBy(entry => Depth(entry.FullName))
                 .FirstOrDefault();
 
+            var frames = Frames(source, pages, limits);
             byte[] document;
             string documentName;
             int written;
             if (documentEntry is null)
             {
                 documentName = CbzRepacker.StandaloneAcbfName;
-                (document, written) = NewDocument(pages);
+                (document, written) = NewDocument(pages, frames);
             }
             else
             {
                 documentName = documentEntry.FullName;
-                (document, written) = ReplacedDocument(documentEntry, pages, maxAcbfBytes);
+                (document, written) = ReplacedDocument(documentEntry, pages, frames, maxAcbfBytes);
             }
 
             var buffer = ArrayPool<byte>.Shared.Rent(81920);
@@ -128,6 +131,53 @@ public static class CbzPanelWriter
         }
     }
 
+    /// <summary>
+    /// The frames of each page in pixels (null: keep the document's): the size from the image's header in the archive, else the stored
+    /// size; null for a page whose size is unknown
+    /// </summary>
+    private static IReadOnlyList<AcbfFrame>?[] Frames(ZipArchive source, IReadOnlyList<PanelFilePage> pages, ArchiveLimits limits)
+    {
+        var byName = new Dictionary<string, ZipArchiveEntry>(StringComparer.Ordinal);
+        foreach (var entry in source.Entries)
+        {
+            byName.TryAdd(entry.FullName, entry);
+        }
+        var result = new IReadOnlyList<AcbfFrame>?[pages.Count];
+        var header = ArrayPool<byte>.Shared.Rent(HeaderBytes);
+        try
+        {
+            for (var i = 0; i < pages.Count; i++)
+            {
+                if (pages[i].Panels is not { } panels)
+                {
+                    continue;
+                }
+                var (width, height) = (pages[i].Width ?? 0, pages[i].Height ?? 0);
+                if (byName.TryGetValue(pages[i].EntryName, out var entry) && entry.Length <= limits.MaxEntrySize && !entry.IsEncrypted)
+                {
+                    using var stream = OpenEntry(entry);
+                    var length = stream.ReadAtLeast(header.AsSpan(0, HeaderBytes), HeaderBytes, throwOnEndOfStream: false);
+                    if (ImageHeaders.Read(header.AsSpan(0, length)) is { Status: ImageHeaderStatus.Found } found)
+                    {
+                        (width, height) = (found.Width, found.Height);
+                    }
+                }
+                if (width > 0 && height > 0)
+                {
+                    result[i] = AcbfPanels.ToFrames(panels, width, height);
+                }
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(header);
+        }
+        return result;
+    }
+
+    /// <summary>How much of a page is read for its size (a JPEG whose frame header comes later falls back to the stored size)</summary>
+    private const int HeaderBytes = 64 * 1024;
+
     private static Stream OpenEntry(ZipArchiveEntry entry)
     {
         try
@@ -149,19 +199,20 @@ public static class CbzPanelWriter
     }
 
     /// <summary>A new document of only pages and frames: every page in book order, the first one as the cover page</summary>
-    private static (byte[] Document, int Pages) NewDocument(IReadOnlyList<PanelFilePage> pages)
+    private static (byte[] Document, int Pages) NewDocument(IReadOnlyList<PanelFilePage> pages, IReadOnlyList<AcbfFrame>?[] frames)
     {
         if (pages.Count == 0)
         {
             throw new ArchiveException("The book has no pages.");
         }
         using var stream = new MemoryStream();
-        AcbfWriter.Write(stream, pages.Select((page, index) => new AcbfPage(Href(page.EntryName, ""), page.Frames ?? [], index == 0)).ToList());
-        return (stream.ToArray(), pages.Count(page => page.Frames is not null));
+        AcbfWriter.Write(stream, pages.Select((page, index) => new AcbfPage(Href(page.EntryName, ""), frames[index] ?? [], index == 0)).ToList());
+        return (stream.ToArray(), frames.Count(page => page is not null));
     }
 
     /// <summary>The book's document with the frames of the given pages replaced; pages it does not list are added to its body</summary>
-    private static (byte[] Document, int Pages) ReplacedDocument(ZipArchiveEntry entry, IReadOnlyList<PanelFilePage> pages, int maxAcbfBytes)
+    private static (byte[] Document, int Pages) ReplacedDocument(ZipArchiveEntry entry, IReadOnlyList<PanelFilePage> pages, IReadOnlyList<AcbfFrame>?[] frames,
+        int maxAcbfBytes)
     {
         if (entry.Length > maxAcbfBytes)
         {
@@ -211,8 +262,8 @@ public static class CbzPanelWriter
             if (!listed[i])
             {
                 // every page it does not list, in book order, so the order a reader makes of the document stays the book's
-                added.Add(new AcbfPage(Href(pages[i].EntryName, folder), pages[i].Frames ?? []));
-                if (pages[i].Frames is not null)
+                added.Add(new AcbfPage(Href(pages[i].EntryName, folder), frames[i] ?? []));
+                if (frames[i] is not null)
                 {
                     written.Add(i);
                 }
@@ -226,10 +277,10 @@ public static class CbzPanelWriter
         using var source = new MemoryStream(original, writable: false);
         var document = AcbfRewriter.ReplaceFrames(source, href =>
         {
-            if (resolve(href) is { } index && pages[index].Frames is { } frames)
+            if (resolve(href) is { } index && frames[index] is { } pageFrames)
             {
                 written.Add(index);
-                return frames;
+                return pageFrames;
             }
             return null;
         }, added, maxAcbfBytes * 2) ?? throw new ArchiveException("The book's ACBF document cannot be rewritten.");

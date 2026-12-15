@@ -59,13 +59,23 @@ public static class PanelFileStates
     /// <summary>The file is not there (or its library is unavailable)</summary>
     public const string Missing = "MISSING";
 
+    /// <summary>Not a CBZ, but its library keeps a CBZ of it in the write folder: the panels go into that CBZ, the original stays</summary>
+    public const string Converted = "CONVERTED";
+
+    /// <summary>Like <see cref="Converted"/>, but that CBZ is not made yet: saving converts the book first, then writes the panels</summary>
+    public const string Convert = "CONVERT";
+
+    /// <summary>The book is being converted to that CBZ; the panels go into it when it is done</summary>
+    public const string Converting = "CONVERTING";
+
     /// <summary>No page is checked yet, so there is nothing to save</summary>
     public const string NothingReviewed = "NOTHING_REVIEWED";
 }
 
 /// <summary>
 /// <c>GET /api/stripwolf/v1/books/{id}/panels/file</c>: whether the panels can be saved into the book's file; and the answer of
-/// <c>POST</c> on the same path, which saves the checked pages' panels into the CBZ's ACBF document
+/// <c>POST</c> on the same path, which saves the checked pages' panels into the CBZ's ACBF document (for another format: into the CBZ
+/// its library keeps in the write folder, after converting the book when there is none yet: then <c>CONVERTING</c>)
 /// </summary>
 /// <param name="State">One of <see cref="PanelFileStates"/></param>
 /// <param name="Document">After a save: the entry name of the ACBF document in the CBZ</param>

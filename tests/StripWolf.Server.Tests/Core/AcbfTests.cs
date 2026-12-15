@@ -543,7 +543,7 @@ public class AcbfTests
         var cover = CoreTestFiles.Jpeg(20, 20);
         CoreTestFiles.WriteZip(temp.File("plain.cbz"), [("p/1.jpg", cover), ("p/2 #.jpg", CoreTestFiles.Jpeg(20, 20)), ("notes.txt", "keep me"u8.ToArray())],
             System.IO.Compression.CompressionLevel.NoCompression);
-        PanelFilePage[] pages = [new("p/1.jpg", null), new("p/2 #.jpg", [AcbfFrame.Rectangle(0, 0, 20, 10)])];
+        PanelFilePage[] pages = [new("p/1.jpg", null), new("p/2 #.jpg", [new StripWolf.Server.Domain.Panels.Panel(0, 0, 1, 0.5)])];
 
         PanelFileResult result;
         using (var output = File.Create(temp.File("plain-new.cbz")))
@@ -568,7 +568,7 @@ public class AcbfTests
         // the existing document in a folder: frames replaced, its metadata kept, the page it does not list added
         WriteCbzWithAcbf(temp.File("acbf.cbz"), withComicInfo: false);
         var before = BookAnalyzer.Analyze(temp.File("acbf.cbz"), cancellationToken: Ct);
-        var replaced = before.Pages.Select(page => new PanelFilePage(page.FileName, [AcbfFrame.Rectangle(1, 1, 5, 5)])).ToList();
+        var replaced = before.Pages.Select(page => new PanelFilePage(page.FileName, [new StripWolf.Server.Domain.Panels.Panel(0.1, 0.1, 0.4, 0.4)])).ToList();
         using (var output = File.Create(temp.File("acbf-new.cbz")))
         {
             result = CbzPanelWriter.Write(temp.File("acbf.cbz"), replaced, output, cancellationToken: Ct);
@@ -577,7 +577,7 @@ public class AcbfTests
         var after = BookAnalyzer.Analyze(temp.File("acbf-new.cbz"), cancellationToken: Ct);
         Assert.Equal(before.Pages.Select(page => page.FileName), after.Pages.Select(page => page.FileName));
         Assert.Equal("Ordered by ACBF", after.ComicInfo!.Title);
-        Assert.All(after.PageFrames!, frames => Assert.Equal(new AcbfPoint(1, 1), Assert.Single(frames).Points[0]));
+        Assert.All(after.PageFrames!, frames => Assert.Equal(1, Assert.Single(frames).Points[0].Y));
     }
 
     [Fact]

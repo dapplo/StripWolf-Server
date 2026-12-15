@@ -1787,7 +1787,11 @@
   <data name="PanelFileConfirm_1" xml:space="preserve"><value>Hiermee verandert het bestand van het boek in de bibliotheek: de panelen van {0} gecontroleerde pagina's worden in het ACBF-document geschreven. De pagina's en al het andere in het bestand blijven zoals ze zijn.</value></data>
   <data name="PanelFileSaved_2" xml:space="preserve"><value>De panelen van {0} pagina's zijn opgeslagen in {1}.</value></data>
   <data name="PanelFileReadOnly" xml:space="preserve"><value>De bibliotheek is alleen-lezen: de panelen blijven op de server.</value></data>
-  <data name="PanelFileFormat" xml:space="preserve"><value>Alleen CBZ-bestanden kunnen panelen bevatten: de panelen van dit boek blijven op de server.</value></data>
+  <data name="PanelFileFormat" xml:space="preserve"><value>Alleen CBZ-bestanden kunnen panelen bevatten, of de CBZ-kopie van een bibliotheek die met een schrijfmap naar CBZ omzet: de panelen van dit boek blijven op de server.</value></data>
   <data name="PanelFileMissing" xml:space="preserve"><value>Het bestand van het boek is er niet.</value></data>
   <data name="PanelFileNothing" xml:space="preserve"><value>Controleer eerst pagina's: alleen gecontroleerde pagina's worden in het bestand geschreven.</value></data>
+  <data name="PanelFileConfirmConverted_1" xml:space="preserve"><value>De panelen van {0} gecontroleerde pagina's worden geschreven in de CBZ-kopie die de server van dit boek in de schrijfmap van de bibliotheek bewaart. Het originele bestand blijft zoals het is.</value></data>
+  <data name="PanelFileConfirmConvert_1" xml:space="preserve"><value>Dit boek is geen CBZ. Het wordt eerst omgezet naar een CBZ-kopie in de schrijfmap van de bibliotheek (dat kan even duren), en de panelen van {0} gecontroleerde pagina's gaan in die kopie. Het originele bestand blijft zoals het is.</value></data>
+  <data name="PanelFileConverting" xml:space="preserve"><value>Het boek wordt omgezet naar een CBZ; de panelen gaan erin zodra dat klaar is.</value></data>
+  <data name="PanelFileCopyNote" xml:space="preserve"><value>De panelen gaan in de CBZ-kopie in de schrijfmap; het origineel blijft zoals het is.</value></data>
 </root>

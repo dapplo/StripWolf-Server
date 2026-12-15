@@ -125,8 +125,12 @@ public static class BookEndpoints
             var written = await panels.WriteFileAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
             return written.State switch
             {
-                StripWolf.Server.Application.Panels.PanelFileState.Writable => TypedResults.Ok(new PanelFileDto(written.State.ToDto(), written.DocumentName, written.Created, written.Pages)),
-                StripWolf.Server.Application.Panels.PanelFileState.Format => throw new ServiceException(ServiceError.Conflict, "Only a CBZ gets panels written into it"),
+                StripWolf.Server.Application.Panels.PanelFileState.Writable or StripWolf.Server.Application.Panels.PanelFileState.Converted =>
+                    TypedResults.Ok(new PanelFileDto(written.State.ToDto(), written.DocumentName, written.Created, written.Pages)),
+                // the conversion to the stored CBZ was started; it writes the panels when it is done
+                StripWolf.Server.Application.Panels.PanelFileState.Converting => TypedResults.Accepted((string?)null, new PanelFileDto(written.State.ToDto())),
+                StripWolf.Server.Application.Panels.PanelFileState.Format => throw new ServiceException(ServiceError.Conflict,
+                    "Only a CBZ gets panels written into it (or the CBZ a library that converts to CBZ keeps in its write folder)"),
                 StripWolf.Server.Application.Panels.PanelFileState.ReadOnly => throw new ServiceException(ServiceError.Conflict, "The library is read-only"),
                 StripWolf.Server.Application.Panels.PanelFileState.Missing => throw new ServiceException(ServiceError.Conflict, "The book's file is not there"),
                 _ => throw new ServiceException(ServiceError.Conflict, "No page is checked, there is nothing to save"),

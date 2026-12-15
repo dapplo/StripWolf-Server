@@ -1787,7 +1787,11 @@
   <data name="PanelFileConfirm_1" xml:space="preserve"><value>Damit ändert sich die Datei des Buchs in der Bibliothek: Die Panels von {0} geprüften Seiten werden in ihr ACBF-Dokument geschrieben. Die Seiten und alles andere in der Datei bleiben, wie sie sind.</value></data>
   <data name="PanelFileSaved_2" xml:space="preserve"><value>Die Panels von {0} Seiten wurden in {1} gespeichert.</value></data>
   <data name="PanelFileReadOnly" xml:space="preserve"><value>Die Bibliothek ist schreibgeschützt: Die Panels bleiben auf dem Server.</value></data>
-  <data name="PanelFileFormat" xml:space="preserve"><value>Nur CBZ-Dateien können Panels aufnehmen: Die Panels dieses Buchs bleiben auf dem Server.</value></data>
+  <data name="PanelFileFormat" xml:space="preserve"><value>Nur CBZ-Dateien können Panels aufnehmen, oder die CBZ-Kopie einer Bibliothek, die mit Schreibordner in CBZ umwandelt: Die Panels dieses Buchs bleiben auf dem Server.</value></data>
   <data name="PanelFileMissing" xml:space="preserve"><value>Die Datei des Buchs ist nicht da.</value></data>
   <data name="PanelFileNothing" xml:space="preserve"><value>Prüfe zuerst Seiten: Nur geprüfte Seiten werden in die Datei geschrieben.</value></data>
+  <data name="PanelFileConfirmConverted_1" xml:space="preserve"><value>Die Panels von {0} geprüften Seiten werden in die CBZ-Kopie geschrieben, die der Server von diesem Buch im Schreibordner der Bibliothek ablegt. Die Originaldatei bleibt, wie sie ist.</value></data>
+  <data name="PanelFileConfirmConvert_1" xml:space="preserve"><value>Dieses Buch ist kein CBZ. Es wird zuerst in eine CBZ-Kopie im Schreibordner der Bibliothek umgewandelt (das kann dauern), und die Panels von {0} geprüften Seiten kommen in diese Kopie. Die Originaldatei bleibt, wie sie ist.</value></data>
+  <data name="PanelFileConverting" xml:space="preserve"><value>Das Buch wird in ein CBZ umgewandelt; die Panels kommen hinein, sobald das fertig ist.</value></data>
+  <data name="PanelFileCopyNote" xml:space="preserve"><value>Die Panels kommen in die CBZ-Kopie im Schreibordner; das Original bleibt, wie es ist.</value></data>
 </root>

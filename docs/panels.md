@@ -65,6 +65,13 @@ as checked. Outlines that came from ACBF are drawn and kept; moving keeps them, 
 writable, or a book in the library's write folder (`LibraryFiles.Replace`, the same rule as deleting); otherwise the side bar says why
 (read-only library, not a CBZ). A confirmation comes first.
 
+A book in another format (PDF, comic EPUB, CBR, CB7, standalone ACBF) gets the panels in the CBZ its library keeps of it in the write
+folder (`.stripwolf-converted`, library option "convert to CBZ" with a write folder, `docs/architecture.md`); the original file is
+never changed. Downloads serve that CBZ by default, so the app gets the panels. When there is no current CBZ yet, saving starts the
+book's conversion at the front of the queue (state `CONVERTING`) and the conversion writes the panels. Every library conversion
+writes the book's checked panels that are not from its file into the CBZ it stores, so a new conversion (after the original
+changed) keeps them. Without "convert to CBZ" and a write folder such a book keeps its panels on the server only.
+
 - The CBZ's ACBF document (the one the analysis reads: the shallowest `.acbf`) keeps everything (metadata, text layers, jumps,
   embedded data); only the `frame` elements of the checked pages are replaced, at the place of the old ones. Pages it does not list
   are added to the end of its `body` in book order, so its page order does not change.

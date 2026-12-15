@@ -71,10 +71,14 @@
                 @if (_fileState is not null)
                 {
                     <div class="pe-file" data-testid="pe-file">
-                        @if (_fileState == PanelFileStates.Writable)
+                        @if (_fileState is PanelFileStates.Writable or PanelFileStates.Converted or PanelFileStates.Convert)
                         {
                             <button type="button" class="btn" data-testid="pe-write-file" title="@Text.PanelFileHint" disabled="@_writingFile"
                                     @onclick="() => _confirmFile = true"><Icon Name="save" /> @Text.PanelFileSave</button>
+                            @if (_fileState != PanelFileStates.Writable)
+                            {
+                                <p class="small muted" data-testid="pe-file-copy">@Text.PanelFileCopyNote</p>
+                            }
                         }
                         else
                         {
@@ -98,7 +102,7 @@
 
 @if (_confirmFile)
 {
-    <ConfirmDialog Title="@Text.PanelFileConfirmTitle" Message="@Text.PanelFileConfirm(_pages.Count(p => p.Reviewed))"
+    <ConfirmDialog Title="@Text.PanelFileConfirmTitle" Message="@ConfirmText(_pages.Count(p => p.Reviewed))"
                    ConfirmLabel="@Text.PanelFileSave" OnCancel="() => _confirmFile = false" OnConfirm="WriteFileAsync" />
 }
 
@@ -393,7 +397,15 @@
         PanelFileStates.ReadOnly => Text.PanelFileReadOnly,
         PanelFileStates.Format => Text.PanelFileFormat,
         PanelFileStates.Missing => Text.PanelFileMissing,
+        PanelFileStates.Converting => Text.PanelFileConverting,
         _ => Text.PanelFileNothing,
+    };
+
+    private string ConfirmText(int pages) => _fileState switch
+    {
+        PanelFileStates.Converted => Text.PanelFileConfirmConverted(pages),
+        PanelFileStates.Convert => Text.PanelFileConfirmConvert(pages),
+        _ => Text.PanelFileConfirm(pages),
     };
 
     /// <summary>Saves the open page first, then writes the checked pages' panels into the CBZ (the server analyzes it again)</summary>
@@ -414,7 +426,8 @@
         try
         {
             var written = await Api.WritePanelFileAsync(Id);
-            _status = Text.PanelFileSaved(written.Pages, written.Document ?? "");
+            _fileState = written.State;
+            _status = written.State == PanelFileStates.Converting ? Text.PanelFileConverting : Text.PanelFileSaved(written.Pages, written.Document ?? "");
         }
         catch (Exception e) when (e is ApiException or HttpRequestException)
         {

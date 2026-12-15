@@ -18,6 +18,9 @@ public static class PanelMapping
         StripWolf.Server.Application.Panels.PanelFileState.Format => PanelFileStates.Format,
         StripWolf.Server.Application.Panels.PanelFileState.ReadOnly => PanelFileStates.ReadOnly,
         StripWolf.Server.Application.Panels.PanelFileState.Missing => PanelFileStates.Missing,
+        StripWolf.Server.Application.Panels.PanelFileState.Converted => PanelFileStates.Converted,
+        StripWolf.Server.Application.Panels.PanelFileState.Convert => PanelFileStates.Convert,
+        StripWolf.Server.Application.Panels.PanelFileState.Converting => PanelFileStates.Converting,
         _ => PanelFileStates.NothingReviewed,
     };
 

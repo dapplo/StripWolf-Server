@@ -497,6 +497,10 @@ public static class Text
     public static string PanelFileFormat => L("PanelFileFormat");
     public static string PanelFileMissing => L("PanelFileMissing");
     public static string PanelFileNothing => L("PanelFileNothing");
+    public static string PanelFileConfirmConverted(int pages) => F("PanelFileConfirmConverted_1", pages);
+    public static string PanelFileConfirmConvert(int pages) => F("PanelFileConfirmConvert_1", pages);
+    public static string PanelFileConverting => L("PanelFileConverting");
+    public static string PanelFileCopyNote => L("PanelFileCopyNote");
 
     /// <summary>The display name of a Komga role; unknown roles are shown as sent.</summary>
     public static string RoleName(string role) => role switch

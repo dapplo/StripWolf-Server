@@ -69,6 +69,7 @@ public sealed class ConversionService(
     ScanProgressTracker scanProgress,
     DiskSpace disk,
     BackgroundPause adminPause,
+    IPanelRepository panels,
     ILogger<ConversionService> logger) : BackgroundService
 {
     public const string StateNone = "none";
@@ -373,6 +374,90 @@ public sealed class ConversionService(
             return GetStatus(info);
         }
         return Request(info, ConversionPriority.Requested, options.ConvertOnScan ? ConversionKinds.AheadOfTime : ConversionKinds.OnDemand);
+    }
+
+    /// <summary>
+    /// True when a library conversion of the book would store a CBZ in its library's write folder: the library converts to CBZ, can
+    /// store CBZs, and converts this kind of book (docs/panels.md: panels of other formats go into that CBZ)
+    /// </summary>
+    public async Task<bool> StoresCbzAsync(BookFileInfo info, CancellationToken cancellationToken)
+    {
+        if (!CanConvert(info) || await libraries.GetAsync(info.LibraryId, LibraryAccess.All, cancellationToken) is not { ConvertToCbz: true } library)
+        {
+            return false;
+        }
+        return (info.ContentKind != BookContentKinds.Text || (library.ConvertTextBooks && PdfPages.IsPdf(info)))
+            && (!IsSolidArchive(info) || library.ConvertSolidArchives)
+            && await TargetLibraryAsync(library, cancellationToken) is not null;
+    }
+
+    /// <summary>The book's CBZ in its library's write folder when it is there and made from the file as it is now, else null</summary>
+    public async Task<string?> CurrentStoredCbzAsync(BookFileInfo info, CancellationToken cancellationToken)
+    {
+        var stored = await conversions.GetStoredAsync(info.Id, cancellationToken);
+        return stored is not null && File.Exists(stored.File) && stored.Stamp == await conversions.GetStampAsync(info.Id, cancellationToken)
+            ? stored.File
+            : null;
+    }
+
+    /// <summary>Records the size of a stored CBZ that was rewritten in place (with new panels), keeping its stamp</summary>
+    public async Task RecordStoredSizeAsync(BookFileInfo info, string file, CancellationToken cancellationToken)
+    {
+        if (await conversions.GetStoredAsync(info.Id, cancellationToken) is { Stamp: { } stamp } stored && stored.File == file)
+        {
+            await conversions.RecordAsync(info.Id, file, stamp, new FileInfo(file).Length, cancellationToken);
+        }
+        comicFiles.ForgetCachedFile(file);
+    }
+
+    /// <summary>True while a conversion of the book waits or runs</summary>
+    public bool IsConverting(string bookId)
+    {
+        lock (_lock)
+        {
+            return _jobs.ContainsKey(LibraryKey(bookId)) || _jobs.ContainsKey(CacheKey(bookId));
+        }
+    }
+
+    /// <summary>The entry name of page <paramref name="number"/> in a CBZ made by a conversion (PDF pages are rendered as JPEG)</summary>
+    public static string ConvertedEntryName(BookFileInfo info, int number, string mediaType) =>
+        PdfPages.IsPdf(info) ? PdfPages.PdfEntryName(number) : PageEntryName(number, mediaType);
+
+    /// <summary>
+    /// Writes the book's checked panels that are not from its file into a CBZ just made for the write folder (docs/panels.md), so a
+    /// stored CBZ carries them and a new conversion keeps them. Nothing happens without such panels; a failure only costs the panels.
+    /// </summary>
+    private async Task AddPanelsAsync(BookFileInfo info, string cbz, CancellationToken cancellationToken)
+    {
+        var stored = await panels.GetBookPanelsAsync(info.Id, cancellationToken);
+        if (!stored.Any(page => page.Reviewed && page.Source != StripWolf.Server.Domain.Panels.PanelSources.Acbf))
+        {
+            return;
+        }
+        var pages = await books.GetPageInfosAsync(info.Id, LibraryAccess.System, cancellationToken) ?? [];
+        var filePages = Panels.PanelFilePages.Of(pages, stored, page => ConvertedEntryName(info, page.Number, page.MediaType));
+        var withPanels = cbz + ".panels";
+        try
+        {
+            await background.Run(() =>
+            {
+                using (var output = new FileStream(withPanels, FileMode.Create, FileAccess.Write, FileShare.None, 64 * 1024))
+                {
+                    comicFiles.WritePanels(cbz, filePages, output, cancellationToken);
+                    output.Flush(flushToDisk: true);
+                }
+                File.Move(withPanels, cbz, overwrite: true);
+            }, cancellationToken);
+            logger.LogInformation("Book {BookId}: its checked panels are in its CBZ", info.Id);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning("Book {BookId}: the panels could not be written into its CBZ: {Reason}", info.Id, exception.Message);
+        }
+        finally
+        {
+            File.Delete(withPanels);
+        }
     }
 
     /// <summary>
@@ -1184,6 +1269,7 @@ public sealed class ConversionService(
             {
                 await WriteCbzAsync(book, temp, job, cancellationToken);
             }
+            await AddPanelsAsync(book.Info, temp, cancellationToken);
             LibraryFiles.MoveInto(source, temp, destination, overwrite: true);
         }
         finally
