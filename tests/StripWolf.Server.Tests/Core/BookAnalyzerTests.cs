@@ -233,6 +233,37 @@ public class BookAnalyzerTests
     }
 
     [Fact]
+    public void An_entry_that_cannot_be_decompressed_costs_that_page_not_the_book()
+    {
+        using var temp = new TempFolder();
+        var path = temp.File("method.cbz");
+        CoreTestFiles.WriteZip(path, [("001.png", CoreTestFiles.Png(3, 3)), ("002.png", CoreTestFiles.Png(4, 4)), ("003.png", CoreTestFiles.Png(5, 5))],
+            System.IO.Compression.CompressionLevel.NoCompression);
+        // 002.png claims LZMA (method 14), which System.IO.Compression cannot decompress: opening that entry throws
+        var bytes = File.ReadAllBytes(path);
+        var name = "002.png"u8.ToArray();
+        for (var i = 0; i + 46 < bytes.Length; i++)
+        {
+            if (bytes[i] == 0x50 && bytes[i + 1] == 0x4B && bytes[i + 2] == 0x03 && bytes[i + 3] == 0x04 && bytes.AsSpan(i + 30, name.Length).SequenceEqual(name))
+            {
+                bytes[i + 8] = 14;
+            }
+            if (bytes[i] == 0x50 && bytes[i + 1] == 0x4B && bytes[i + 2] == 0x01 && bytes[i + 3] == 0x02 && bytes.AsSpan(i + 46, name.Length).SequenceEqual(name))
+            {
+                bytes[i + 10] = 14;
+            }
+        }
+        File.WriteAllBytes(path, bytes);
+
+        var analysis = BookAnalyzer.Analyze(path, cancellationToken: Token);
+
+        Assert.Equal(MediaStatus.Ready, analysis.Status);
+        Assert.Equal(["001.png", "003.png"], analysis.Pages.Select(p => p.FileName));
+        Assert.Equal("ERR_1007 [002.png]", analysis.Comment);
+        Assert.StartsWith("Pages that could not be read: 002.png (InvalidDataException: ", analysis.Detail);
+    }
+
+    [Fact]
     public void Explanations_name_the_exception_and_its_root_cause()
     {
         Assert.Equal("IOException: disk gone", BookAnalyzer.Explain(new IOException("disk gone")));

@@ -99,8 +99,21 @@ internal sealed class ZipBookArchive : IBookArchive
                 continue;
             }
 
-            using var stream = OpenEntry(entry);
-            visitor(entry, stream);
+            Stream stream;
+            try
+            {
+                stream = OpenEntry(entry);
+            }
+            catch (InvalidDataException exception)
+            {
+                // an entry that cannot be decompressed (an unsupported compression method, a damaged local header) costs that entry,
+                // not the visit: the visitor's first read throws (FailedEntryStream)
+                stream = new FailedEntryStream(exception);
+            }
+            using (stream)
+            {
+                visitor(entry, stream);
+            }
         }
     }
 
