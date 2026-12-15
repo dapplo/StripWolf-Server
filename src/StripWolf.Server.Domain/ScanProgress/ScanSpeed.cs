@@ -114,7 +114,12 @@ public sealed record ScanSettingValues(int Workers, int DiskReads, int ReadKilob
 /// <param name="CpuSeconds">Processor time the server used meanwhile</param>
 /// <param name="Slowed">Readers used the server, an admin paused the background work, or a conversion ran meanwhile: the result says less</param>
 /// <param name="Reused">Not run again: the same settings were measured earlier in this test (the current settings, for example)</param>
-public sealed record ScanTestRun(string Step, ScanSettingValues Settings, double Seconds, int Books, long Bytes, double CpuSeconds, bool Slowed, bool Reused = false)
+/// <param name="KernelSeconds">The part of <paramref name="CpuSeconds"/> spent in the operating system (reading files, the file system) and not in the server's own code</param>
+/// <param name="ReadSeconds">Time the books' whole-file reads took, added up over all books (with several workers more than <paramref name="Seconds"/>)</param>
+/// <param name="AnalysisSeconds">Time the analyses took, added up over all books</param>
+/// <param name="CoverSeconds">Time the covers took, added up over all books (reading the page, waiting for an image slot, decoding, encoding)</param>
+public sealed record ScanTestRun(string Step, ScanSettingValues Settings, double Seconds, int Books, long Bytes, double CpuSeconds, bool Slowed, bool Reused = false,
+    double KernelSeconds = 0, double ReadSeconds = 0, double AnalysisSeconds = 0, double CoverSeconds = 0)
 {
     /// <summary>Bytes per second, null when nothing was read</summary>
     public double? BytesPerSecond => Seconds > 0 && Bytes > 0 ? Math.Round(Bytes / Seconds) : null;

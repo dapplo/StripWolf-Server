@@ -157,6 +157,13 @@ public class ScanSpeedTests
         Assert.All(runs, run => Assert.Equal(6, run!["books"]!.GetValue<int>()));
         Assert.Contains(runs, run => run!["step"]!.GetValue<string>() == "DISK_READS" && run["settings"]!["diskReads"]!.GetValue<int>() == 1);
         Assert.Contains(runs, run => run!["step"]!.GetValue<string>() == "READ_SIZE");
+        // where the time went: the whole-file reads, the analyses and the covers of all books, and the processor time in the system
+        Assert.All(runs, run =>
+        {
+            Assert.True(run!["readSeconds"]!.GetValue<double>() >= 0);
+            Assert.True(run["readSeconds"]!.GetValue<double>() + run["analysisSeconds"]!.GetValue<double>() + run["coverSeconds"]!.GetValue<double>() > 0);
+            Assert.InRange(run["kernelSeconds"]!.GetValue<double>(), 0, run["cpuSeconds"]!.GetValue<double>() + 0.01);
+        });
         var recommended = test["recommended"]!;
         Assert.InRange(recommended["workers"]!.GetValue<int>(), 1, 16);
         Assert.Equal(OperatingSystem.IsLinux(), test["cacheDropped"]!.GetValue<bool>());

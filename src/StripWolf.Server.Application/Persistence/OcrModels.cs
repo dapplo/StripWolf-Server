@@ -22,4 +22,11 @@ public sealed record OcrScan(string Result, string? Isbn, int? Page, string? Lin
 
 
 /// <summary>The stored OCR search of a book</summary>
+/// <summary>What a library's stored OCR searches with one result cost (<see cref="IOcrRepository.TimesAsync"/>)</summary>
+/// <param name="Result">One of <see cref="OcrResults"/></param>
+/// <param name="Books">Books searched with this result</param>
+/// <param name="TextPages">Text pages of those books read by OCR (the back cover, read as a whole, is not counted)</param>
+/// <param name="Seconds">How long those searches took in all: reading the pages, the text page tests and the OCR</param>
+public sealed record OcrTimes(string Result, int Books, int TextPages, double Seconds);
+
 public sealed record OcrScanState(string Result, string? Isbn, int? Page, string? Line, int Pages, double Seconds, DateTime ScannedDate);

@@ -113,6 +113,7 @@
                                     <th scope="col">@Text.ScanColumnTime</th>
                                     <th scope="col">@Text.ScanColumnSpeed</th>
                                     <th scope="col">@Text.ScanColumnCpu</th>
+                                    <th scope="col">@Text.ScanColumnPhases</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -126,12 +127,14 @@
                                             <progress class="speed-bar" max="1000" value="@((int)(Share(run.BytesPerSecond, fastest) * 1000))" aria-hidden="true"></progress>
                                             @Text.MegabytesPerSecond(run.BytesPerSecond)
                                         </td>
-                                        <td>@Text.Duration(run.CpuSeconds)</td>
+                                        <td>@Text.ScanCpu(run)</td>
+                                        <td data-testid="scan-test-phases">@Text.ScanPhases(run)</td>
                                     </tr>
                                 }
                             </tbody>
                         </table>
                     </div>
+                    <p class="muted small">@Text.ScanPhasesHint</p>
                 }
             }
         </section>

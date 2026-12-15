@@ -156,8 +156,9 @@ public sealed class ScanTestService(
             cancellationToken.ThrowIfCancellationRequested();
             if (search.TryReuse(settings) is { } earlier)
             {
-                state.AddRun(new ScanTestRun(step, ToValues(settings), state.SecondsOf(earlier.Settings), state.Sample.Books, state.Sample.Bytes,
-                    state.CpuOf(earlier.Settings), state.SlowedOf(earlier.Settings), Reused: true));
+                state.AddRun(state.MeasuredWith(earlier.Settings) is { } measured
+                    ? measured with { Step = step, Settings = ToValues(settings), Reused = true }
+                    : new ScanTestRun(step, ToValues(settings), 0, state.Sample.Books, state.Sample.Bytes, 0, false, Reused: true));
                 search.Record(settings, earlier.BytesPerSecond);
                 continue;
             }
@@ -212,9 +213,11 @@ public sealed class ScanTestService(
         using var diskReads = BookProcessor.CreateDiskReadLimit(settings);
         var conversions = services.GetService<Conversion.ConversionService>();
         var converting = 0;
-        long bytes = 0;
+        long bytes = 0, readTicks = 0, analysisTicks = 0, coverTicks = 0;
         var done = 0;
-        var cpu = Environment.CpuUsage.TotalTime;
+        var usage = Environment.CpuUsage;
+        var cpu = usage.TotalTime;
+        var kernel = usage.PrivilegedTime;
         var watch = Stopwatch.StartNew();
         await Parallel.ForEachAsync(sample, new ParallelOptions { MaxDegreeOfParallelism = settings.Workers, CancellationToken = cancellationToken },
             async (book, token) =>
@@ -227,7 +230,11 @@ public sealed class ScanTestService(
                 long read;
                 try
                 {
-                    read = await processor.MeasureAsync(book, library, settings, diskReads, token);
+                    var measure = await processor.MeasureAsync(book, library, settings, diskReads, token);
+                    read = measure.Bytes;
+                    Interlocked.Add(ref readTicks, measure.Read.Ticks);
+                    Interlocked.Add(ref analysisTicks, measure.Analysis.Ticks);
+                    Interlocked.Add(ref coverTicks, measure.Cover.Ticks);
                 }
                 catch (Exception exception) when (!token.IsCancellationRequested)
                 {
@@ -239,9 +246,15 @@ public sealed class ScanTestService(
                 state.BookDone(Interlocked.Increment(ref done));
             });
         watch.Stop();
-        var cpuSeconds = (Environment.CpuUsage.TotalTime - cpu).TotalSeconds;
+        usage = Environment.CpuUsage;
+        var cpuSeconds = (usage.TotalTime - cpu).TotalSeconds;
+        var kernelSeconds = (usage.PrivilegedTime - kernel).TotalSeconds;
         var slowed = throttle.Slowed || throttle.Paused || Volatile.Read(ref converting) != 0;
-        return new ScanTestRun(step, ToValues(settings), Math.Round(watch.Elapsed.TotalSeconds, 2), done, Interlocked.Read(ref bytes), Math.Round(cpuSeconds, 2), slowed);
+        return new ScanTestRun(step, ToValues(settings), Math.Round(watch.Elapsed.TotalSeconds, 2), done, Interlocked.Read(ref bytes), Math.Round(cpuSeconds, 2), slowed,
+            KernelSeconds: Math.Round(kernelSeconds, 2),
+            ReadSeconds: Math.Round(TimeSpan.FromTicks(Interlocked.Read(ref readTicks)).TotalSeconds, 2),
+            AnalysisSeconds: Math.Round(TimeSpan.FromTicks(Interlocked.Read(ref analysisTicks)).TotalSeconds, 2),
+            CoverSeconds: Math.Round(TimeSpan.FromTicks(Interlocked.Read(ref coverTicks)).TotalSeconds, 2));
     }
 
     private async Task RecordAsync(Library library, State state, ScanTestRun run, ScanSettings settings)
@@ -348,9 +361,8 @@ public sealed class ScanTestService(
             }
         }
 
-        public double SecondsOf(ScanSettings settings) => Find(settings)?.Seconds ?? 0;
-        public double CpuOf(ScanSettings settings) => Find(settings)?.CpuSeconds ?? 0;
-        public bool SlowedOf(ScanSettings settings) => Find(settings)?.Slowed ?? false;
+        /// <summary>The run that measured <paramref name="settings"/> earlier in this test</summary>
+        public ScanTestRun? MeasuredWith(ScanSettings settings) => Find(settings);
 
         public void Recommend(ScanSettingValues settings, double gain)
         {

@@ -665,6 +665,27 @@ public static class Text
     public static string OcrFinds => L("OcrFinds");
     public static string OcrOrder => L("OcrOrder");
     public static string OcrWhere => L("OcrWhere");
+    public static string OcrTimes => L("OcrTimes");
+    public static string OcrTimesHint => L("OcrTimesHint");
+    public static string OcrResult => L("OcrResult");
+    public static string OcrTextPages => L("OcrTextPages");
+    public static string OcrTime => L("OcrTime");
+    public static string OcrPerBook => L("OcrPerBook");
+    public static string OcrResultName(string result) => result switch
+    {
+        "FOUND" => L("OcrResult_FOUND"),
+        "NONE" => L("OcrResult_NONE"),
+        "NO_TEXT_PAGE" => L("OcrResult_NO_TEXT_PAGE"),
+        "FAILED" => L("OcrResult_FAILED"),
+        _ => result,
+    };
+    /// <summary>A short time with its fraction: "0.85 s", "12.4 s", from a minute on like <see cref="Duration"/></summary>
+    public static string ShortTime(double seconds) => seconds switch
+    {
+        < 10 => seconds.ToString("0.00", CultureInfo.CurrentCulture) + " s",
+        < 60 => seconds.ToString("0.0", CultureInfo.CurrentCulture) + " s",
+        _ => Duration(seconds),
+    };
     public static string OcrOrderName(OcrPageOrderDto order) =>
         order.Learned ? L("OcrLearned") : F("OcrFixedOrder_1", Math.Max(0, order.MinFinds - order.Finds));
     public static string OcrSlot(OcrPageSlotDto slot) => slot switch
@@ -2130,6 +2151,16 @@ public static class Text
     public static string ScanColumnTime => L("ScanColumnTime");
     public static string ScanColumnSpeed => L("ScanColumnSpeed");
     public static string ScanColumnCpu => L("ScanColumnCpu");
+    public static string ScanColumnPhases => L("ScanColumnPhases");
+    public static string ScanPhasesHint => L("ScanPhasesHint");
+    /// <summary>The mean time per book of a test run's whole-file read, analysis and cover; empty from a server that does not measure them</summary>
+    public static string ScanPhases(ScanTestRunDto run) => run.Books <= 0 || run.ReadSeconds + run.AnalysisSeconds + run.CoverSeconds <= 0
+        ? ""
+        : $"{ShortTime(run.ReadSeconds / run.Books)} · {ShortTime(run.AnalysisSeconds / run.Books)} · {ShortTime(run.CoverSeconds / run.Books)}";
+    /// <summary>A test run's processor time, with the share spent in the operating system when the server reports it</summary>
+    public static string ScanCpu(ScanTestRunDto run) => run.KernelSeconds > 0 && run.CpuSeconds > 0
+        ? Duration(run.CpuSeconds) + " " + F("ScanCpuKernel_1", Math.Round(100 * run.KernelSeconds / run.CpuSeconds).ToString(CultureInfo.InvariantCulture))
+        : Duration(run.CpuSeconds);
     public static string ScanColumnWhen => L("ScanColumnWhen");
     public static string ScanColumnKind => L("ScanColumnKind");
     public static string ScanColumnBooks => L("ScanColumnBooks");

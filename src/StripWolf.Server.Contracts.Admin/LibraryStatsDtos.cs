@@ -94,7 +94,16 @@ public sealed record LibraryStatsDto(
 /// <param name="Finds">ISBNs found on candidate pages (the back cover not counted)</param>
 /// <param name="Learned">True when the pages are tried most likely first; false: the fixed order, until <paramref name="MinFinds"/> finds</param>
 /// <param name="Slots">Where the ISBNs were found, most often first (the back cover included)</param>
-public sealed record OcrPageOrderDto(string LibraryId, string LibraryName, int Finds, bool Learned, int MinFinds, IReadOnlyList<OcrPageSlotDto> Slots);
+/// <param name="Times">What the library's searches cost so far, per result (absent from an older server)</param>
+public sealed record OcrPageOrderDto(string LibraryId, string LibraryName, int Finds, bool Learned, int MinFinds, IReadOnlyList<OcrPageSlotDto> Slots,
+    IReadOnlyList<OcrTimeDto>? Times = null);
+
+/// <summary>What a library's OCR searches with one result cost (docs/ocr.md, "What it costs")</summary>
+/// <param name="Result"><c>FOUND</c>, <c>NONE</c> (text pages read, no ISBN), <c>NO_TEXT_PAGE</c> (only the back cover was read) or <c>FAILED</c></param>
+/// <param name="Books">Books searched with this result</param>
+/// <param name="TextPages">Text pages of those books read by OCR (the back cover, read as a whole, is not counted)</param>
+/// <param name="Seconds">How long those searches took in all: reading the pages, the text page tests and the OCR</param>
+public sealed record OcrTimeDto(string Result, int Books, int TextPages, double Seconds);
 
 /// <summary>Where ISBNs were found</summary>
 /// <param name="Side"><c>FRONT</c>: page <paramref name="Offset"/>; <c>BACK</c>: <paramref name="Offset"/> pages before the end (1: the last inner page, 0: the back cover)</param>
