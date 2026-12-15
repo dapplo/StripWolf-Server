@@ -36,11 +36,11 @@ public sealed class TaskQueueTests
     }
 
     [Fact]
-    public async Task File_work_counts_queued_and_running_tasks_but_not_the_lowest_searches()
+    public async Task File_work_counts_queued_and_running_tasks_but_not_the_isbn_lookup()
     {
         var queue = new TaskQueue(NullLogger<TaskQueue>.Instance);
         Assert.False(queue.HasFileWork);
-        queue.Enqueue(new ReadBarcodesTask("lib"));
+        queue.Enqueue(new LookupIsbnTask("lib"));
         Assert.False(queue.HasFileWork);
         queue.Enqueue(new HashLibraryTask("lib"));
         Assert.True(queue.HasFileWork);
@@ -52,9 +52,17 @@ public sealed class TaskQueueTests
         queue.Done(hash);
         Assert.False(queue.HasFileWork);
 
+        // the barcode search finds ISBNs: it counts, queued and running
+        queue.Enqueue(new ReadBarcodesTask("lib"));
+        Assert.True(queue.HasFileWork);
+        var lookup = await queue.DequeueAsync(Ct);
+        Assert.IsType<LookupIsbnTask>(lookup);
+        queue.Done(lookup);
         var barcodes = await queue.DequeueAsync(Ct);
-        Assert.False(queue.HasFileWork);
+        Assert.IsType<ReadBarcodesTask>(barcodes);
+        Assert.True(queue.HasFileWork);
         queue.Done(barcodes);
+        Assert.False(queue.HasFileWork);
     }
 
     [Fact]

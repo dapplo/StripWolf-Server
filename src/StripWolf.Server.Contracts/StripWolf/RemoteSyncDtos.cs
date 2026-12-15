@@ -39,7 +39,7 @@ public static class SyncBookResults
 /// <summary>What a queued run waits for before it starts (<see cref="SyncRunDto.WaitingFor"/>)</summary>
 public static class SyncWaitReasons
 {
-    /// <summary>A scan, analysis, file hashing, conversion or metadata refresh is queued or running here</summary>
+    /// <summary>A scan, analysis, file hashing, conversion, metadata refresh or barcode or OCR search is queued or running here</summary>
     public const string LocalWork = "LOCAL_WORK";
 
     /// <summary>An admin paused the background work</summary>

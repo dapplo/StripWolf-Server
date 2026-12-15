@@ -10,8 +10,8 @@ namespace StripWolf.Server.Application.RemoteSync;
 /// remote), places each remaining series (a remembered placement, the local series of that name in the mapped library, or a new
 /// series there; unclear ones wait for an admin's decision), then downloads the books one at a time into the write folders, at most
 /// at the download speed limit, checks each file like an upload and adds it to the catalogue. One run at a time for the whole
-/// server; remotes with a schedule run by themselves. A run starts only once this server's own scans, analysis, file hashing and
-/// conversions are done and the background work is not paused, so it never downloads what a running scan is about to find. Every
+/// server; remotes with a schedule run by themselves. A run starts only once this server's own scans, analysis, file hashing,
+/// conversions and barcode and OCR searches are done and the background work is not paused, so it never downloads what a running scan is about to find. Every
 /// run leaves a report.
 /// </summary>
 public sealed class RemoteSyncService(
@@ -719,9 +719,9 @@ public sealed class RemoteSyncService(
     }
 
     /// <summary>
-    /// Waits while this server scans, analyses, hashes or converts (tasks above the lowest priority; the barcode, OCR and ISBN
-    /// searches can run for days and are not waited for) or the background work is paused: a run during a scan would miss the books
-    /// the scan has not found or hashed yet and download them again
+    /// Waits while this server scans, analyses, hashes, converts or searches pages for ISBNs (barcodes, OCR), or the background work is
+    /// paused: a run during that work would miss the books a scan has not found, hashed or read the ISBN of yet and download them
+    /// again (the ISBN catalogue lookup is not waited for: it finds no ISBNs)
     /// </summary>
     private async Task WaitForLocalWorkAsync(LiveRun live, CancellationToken cancellationToken)
     {
