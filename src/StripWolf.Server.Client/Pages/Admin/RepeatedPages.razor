@@ -39,8 +39,10 @@
                 <section class="panel rp-card" @key="item.Hash" data-testid="rp-card" data-hash="@item.Hash">
                     @if (item.BookId is { } bookId)
                     {
-                        <img class="rp-thumb" loading="lazy" alt="@Text.RepeatedPageAt(item.PageNumber)"
-                             src="@($"api/stripwolf/v1/books/{Uri.EscapeDataString(bookId)}/pages/{item.PageNumber}/thumbnail?{XhrHeaderHandler.AdminImageQuery}")" />
+                        <button type="button" class="rp-thumb-btn" title="@Text.RepeatedPageEnlarge" aria-label="@Text.RepeatedPageEnlarge" data-testid="rp-enlarge" @onclick="() => _enlarged = item">
+                            <img class="rp-thumb" loading="lazy" alt="@Text.RepeatedPageAt(item.PageNumber)"
+                                 src="@($"api/stripwolf/v1/books/{Uri.EscapeDataString(bookId)}/pages/{item.PageNumber}/thumbnail?{XhrHeaderHandler.AdminImageQuery}")" />
+                        </button>
                     }
                     <div class="rp-info">
                         <span class="small">@(item.BookCount is { } books ? Text.RepeatedPageCounts(books, item.SeriesCount) : Text.RepeatedPageMatches(item.MatchCount))</span>
@@ -94,6 +96,14 @@
         }
     }
     <p class="muted small">@Text.RepeatedPagesHowFound</p>
+    @if (_enlarged is { BookId: { } enlargedBook } enlarged)
+    {
+        @* the full page, marked as an admin image so it does not count as someone reading (scans keep their speed) *@
+        <ImageViewer Src="@($"api/stripwolf/v1/books/{Uri.EscapeDataString(enlargedBook)}/pages/{enlarged.PageNumber}?{XhrHeaderHandler.AdminImageQuery}")"
+                     Label="@Text.RepeatedPageAt(enlarged.PageNumber)" OnClose="() => _enlarged = null">
+            <Caption>@Text.Bytes(enlarged.Size ?? 0)@(enlarged.Width is { } w && enlarged.Height is { } h ? $" · {w}×{h}" : "")</Caption>
+        </ImageViewer>
+    }
 </AdminOnly>
 
 @code {
@@ -105,6 +115,7 @@
     private sealed record Item(string Hash, long? Size, int MatchCount, int? BookCount, int SeriesCount, string? BookId, int PageNumber, int? Width, int? Height);
 
     private string _tab = ToDecide;
+    private Item? _enlarged;
     private List<Item>? _items;
     private long? _total;
     private int _pageNumber, _pages;
@@ -129,6 +140,7 @@
     {
         var token = RestartToken();
         _open.Clear();
+        _enlarged = null;
         await TryAsync(async () =>
         {
             if (_tab == ToDecide)
@@ -167,6 +179,10 @@
     private void Remove(Item item)
     {
         _items?.Remove(item);
+        if (_enlarged == item)
+        {
+            _enlarged = null;
+        }
         _open.Remove(item.Hash);
         _total = _total is > 0 ? _total - 1 : _total;
     }
