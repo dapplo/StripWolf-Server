@@ -362,6 +362,20 @@
   <data name="SeeAllResults" xml:space="preserve"><value>Alle Ergebnisse anzeigen</value></data>
   <data name="ChangePassword" xml:space="preserve"><value>Passwort ändern</value></data>
   <data name="PasswordChanged" xml:space="preserve"><value>Passwort geändert.</value></data>
+  <data name="LostPasswordLink" xml:space="preserve"><value>Passwort vergessen?</value></data>
+  <data name="LostPassword" xml:space="preserve"><value>Passwort vergessen</value></data>
+  <data name="LostPasswordUser" xml:space="preserve"><value>Frage einen Administrator dieses Servers: Er kann dir unter Benutzer ein neues Passwort setzen.</value></data>
+  <data name="LostPasswordAdmin" xml:space="preserve"><value>Wenn du der Administrator bist und das niemand sonst kann, füge dem Server diese Einstellung hinzu (bei Docker: unter environment) und starte ihn neu:</value></data>
+  <data name="LostPasswordAdminThen" xml:space="preserve"><value>Der Server schreibt dann einen Einmalcode in sein Protokoll und in die Datei password-reset-code.txt in seinem Datenordner. Komm auf diese Seite zurück, um ihn einzugeben.</value></data>
+  <data name="ResetIntro" xml:space="preserve"><value>Gib den Einmalcode aus dem Serverprotokoll oder aus der Datei password-reset-code.txt im Datenordner ein und wähle ein neues Passwort für den Administrator.</value></data>
+  <data name="ResetCode" xml:space="preserve"><value>Rücksetzcode</value></data>
+  <data name="ResetEmail" xml:space="preserve"><value>E-Mail-Adresse des Administrators</value></data>
+  <data name="ResetEmailHint" xml:space="preserve"><value>Nur nötig, wenn es mehrere Administratoren gibt. Sie stehen in der Datei neben dem Code.</value></data>
+  <data name="ResetSetPassword" xml:space="preserve"><value>Neues Passwort setzen</value></data>
+  <data name="ResetCodeWrong" xml:space="preserve"><value>Der Rücksetzcode ist falsch.</value></data>
+  <data name="ResetAccountUnclear" xml:space="preserve"><value>Prüfe die E-Mail-Adresse (sie muss einem Administrator gehören; bei mehreren Administratoren ist sie nötig) und das Passwort (mindestens 8 Zeichen).</value></data>
+  <data name="ResetDone" xml:space="preserve"><value>Das Passwort von {0} ist geändert.</value></data>
+  <data name="ResetRemoveSetting" xml:space="preserve"><value>Entferne jetzt StripWolf__ResetAdminPassword aus den Servereinstellungen. Solange es gesetzt ist, erzeugt jeder Neustart einen neuen Code.</value></data>
   <data name="CurrentPassword" xml:space="preserve"><value>Aktuelles Passwort</value></data>
   <data name="CurrentPasswordWrong" xml:space="preserve"><value>Das aktuelle Passwort ist falsch.</value></data>
   <data name="YourPassword" xml:space="preserve"><value>Dein eigenes Passwort</value></data>

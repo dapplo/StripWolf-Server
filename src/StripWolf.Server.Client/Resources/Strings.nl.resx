@@ -362,6 +362,20 @@
   <data name="SeeAllResults" xml:space="preserve"><value>Alle resultaten tonen</value></data>
   <data name="ChangePassword" xml:space="preserve"><value>Wachtwoord wijzigen</value></data>
   <data name="PasswordChanged" xml:space="preserve"><value>Wachtwoord gewijzigd.</value></data>
+  <data name="LostPasswordLink" xml:space="preserve"><value>Wachtwoord vergeten?</value></data>
+  <data name="LostPassword" xml:space="preserve"><value>Wachtwoord vergeten</value></data>
+  <data name="LostPasswordUser" xml:space="preserve"><value>Vraag een beheerder van deze server: die kan onder Gebruikers een nieuw wachtwoord voor je instellen.</value></data>
+  <data name="LostPasswordAdmin" xml:space="preserve"><value>Ben je de beheerder en kan niemand anders dat doen, voeg dan deze instelling toe aan de server (bij Docker: onder environment) en start hem opnieuw:</value></data>
+  <data name="LostPasswordAdminThen" xml:space="preserve"><value>De server schrijft dan een eenmalige code in zijn logboek en in het bestand password-reset-code.txt in zijn gegevensmap. Kom terug naar deze pagina om de code in te voeren.</value></data>
+  <data name="ResetIntro" xml:space="preserve"><value>Voer de eenmalige code uit het serverlogboek of uit het bestand password-reset-code.txt in de gegevensmap in en kies een nieuw wachtwoord voor de beheerder.</value></data>
+  <data name="ResetCode" xml:space="preserve"><value>Herstelcode</value></data>
+  <data name="ResetEmail" xml:space="preserve"><value>E-mailadres van de beheerder</value></data>
+  <data name="ResetEmailHint" xml:space="preserve"><value>Alleen nodig als er meerdere beheerders zijn. Ze staan in het bestand naast de code.</value></data>
+  <data name="ResetSetPassword" xml:space="preserve"><value>Nieuw wachtwoord instellen</value></data>
+  <data name="ResetCodeWrong" xml:space="preserve"><value>De herstelcode is onjuist.</value></data>
+  <data name="ResetAccountUnclear" xml:space="preserve"><value>Controleer het e-mailadres (het moet van een beheerder zijn; bij meerdere beheerders is het verplicht) en het wachtwoord (minstens 8 tekens).</value></data>
+  <data name="ResetDone" xml:space="preserve"><value>Het wachtwoord van {0} is gewijzigd.</value></data>
+  <data name="ResetRemoveSetting" xml:space="preserve"><value>Verwijder nu StripWolf__ResetAdminPassword uit de serverinstellingen. Zolang het is ingesteld, maakt elke herstart een nieuwe code.</value></data>
   <data name="CurrentPassword" xml:space="preserve"><value>Huidig wachtwoord</value></data>
   <data name="CurrentPasswordWrong" xml:space="preserve"><value>Het huidige wachtwoord is onjuist.</value></data>
   <data name="YourPassword" xml:space="preserve"><value>Je eigen wachtwoord</value></data>

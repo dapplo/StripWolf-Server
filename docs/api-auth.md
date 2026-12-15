@@ -114,6 +114,29 @@ answer is **403** (`The current password is missing or wrong`), and the attempt 
 
 **204**. Every other session of the user ends; when the request came with the cookie, a fresh cookie for this browser is in the response, so the user stays signed in here. Basic credentials cached by the server for the old password are dropped at once. Admins set another user's password with `PATCH /api/stripwolf/v1/admin/users/{id}/password` (same body).
 
+## A lost admin password
+
+Another admin sets a new password with `PATCH admin/users/{id}/password`. When no admin can sign in, whoever runs the server sets
+`StripWolf__ResetAdminPassword=true` and restarts it: the start writes a one-time code (12 letters and digits) to the log and to
+`password-reset-code.txt` in the data folder (mode 600, with the admins' email addresses). Then, without signing in:
+
+```http
+GET /api/stripwolf/v1/password-reset          ->  {"available":true}
+
+POST /api/stripwolf/v1/password-reset
+Content-Type: application/json
+
+{"code":"ABCD-EFGH-JKMN","password":"the-new-password","email":"admin@example.com"}
+```
+
+**200** `{"email":"admin@example.com"}`: the password is set, every session of that admin ends, the code and its file are gone.
+`email` may be left out when there is exactly one admin; only admin accounts can be reset. **403** for a wrong code (counted like
+a failed sign-in for the address, and at most 20 wrong codes in 10 minutes from all addresses together, then **429**), **400**
+when the account is unclear or the password too short, **404** when no reset is possible (the setting is off, or the code of this
+start was used). The browser's sign-in page links to it ("Lost your password?"). The code takes access to the server itself, the
+same trust as the recovery code (`docs/backup.md`); the setting is container-only and is to be removed afterwards, because every
+start with it makes a new code.
+
 ## API keys
 
 Create (any authenticated user, for themselves):

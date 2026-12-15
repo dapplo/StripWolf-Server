@@ -26,7 +26,7 @@ follow-up change to call `/api/stripwolf/v1` for them (for example whenever `GET
 Common rules:
 
 - **Authentication** as for every API call (`docs/api-auth.md`): `X-API-Key`, Basic, or the browser cookie. Anonymous requests get
-  401, except `claim`, `pairing/redeem` and `pairing/sign-in`.
+  401, except `claim`, `pairing/redeem`, `pairing/sign-in` and `password-reset` (a lost admin password, `docs/api-auth.md`).
 - **Access**: a user restricted to some libraries (or by age rating / sharing labels) never receives anything outside their access
   from these endpoints, not even ids. An item they cannot see behaves exactly like an item that does not exist.
 - **JSON** uses the Komga conventions: camelCase, nulls written, timestamps `yyyy-MM-ddTHH:mm:ssZ` (UTC), Spring's `Page` shape,

@@ -161,6 +161,14 @@ public sealed class ApiClient(HttpClient http)
 
     public Task<ClaimStatusDto> ClaimStatusAsync(CancellationToken ct = default) => GetAsync("api/stripwolf/v1/claim", Json.ClaimStatusDto, ct);
 
+    /// <summary>Whether the server accepts a reset code for a lost admin password now</summary>
+    public Task<PasswordResetStatusDto> PasswordResetStatusAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/password-reset", AdminJsonContext.Default.PasswordResetStatusDto, ct);
+
+    /// <summary>Sets a new admin password with the server's one-time code: 403 wrong code, 400 unclear account or weak password, 404 not possible now</summary>
+    public Task<PasswordResetResultDto> ResetPasswordAsync(PasswordResetRequestDto body, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, "api/stripwolf/v1/password-reset", body, AdminJsonContext.Default.PasswordResetRequestDto, AdminJsonContext.Default.PasswordResetResultDto, ct);
+
     public async Task<UserDto> ClaimAsync(string email, string password, CancellationToken ct = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "api/stripwolf/v1/claim");

@@ -464,6 +464,21 @@ public static class Text
     public static string UiLanguageBrowser => L("UiLanguageBrowser");
     public static string ChangePassword => L("ChangePassword");
     public static string PasswordChanged => L("PasswordChanged");
+    // a lost admin password (/lost-password)
+    public static string LostPasswordLink => L("LostPasswordLink");
+    public static string LostPassword => L("LostPassword");
+    public static string LostPasswordUser => L("LostPasswordUser");
+    public static string LostPasswordAdmin => L("LostPasswordAdmin");
+    public static string LostPasswordAdminThen => L("LostPasswordAdminThen");
+    public static string ResetIntro => L("ResetIntro");
+    public static string ResetCode => L("ResetCode");
+    public static string ResetEmail => L("ResetEmail");
+    public static string ResetEmailHint => L("ResetEmailHint");
+    public static string ResetSetPassword => L("ResetSetPassword");
+    public static string ResetCodeWrong => L("ResetCodeWrong");
+    public static string ResetAccountUnclear => L("ResetAccountUnclear");
+    public static string ResetDone(string email) => F("ResetDone", email);
+    public static string ResetRemoveSetting => L("ResetRemoveSetting");
     public static string CurrentPassword => L("CurrentPassword");
     public static string CurrentPasswordWrong => L("CurrentPasswordWrong");
     public static string YourPassword => L("YourPassword");
