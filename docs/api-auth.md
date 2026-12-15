@@ -176,7 +176,7 @@ that sends `roles` keeps the StripWolf roles the user already has. A user create
 |---|---|---|
 | `USER` | implicit, always reported; every authenticated user: browse and search the libraries they may see, read progress, own API keys and pairing | - |
 | `ADMIN` | (Komga) libraries, users, scans and other tasks, metadata edits, collections and read lists, thumbnails uploads, the ignored files list and conversions view; implies `UPLOAD` and `BOOK_REPLACE` | - |
-| `FILE_DOWNLOAD` | (Komga) `GET .../books/{id}/file` (both APIs), the CBZ download (`/api/stripwolf/v1/books/{id}/file?format=cbz`) and `POST .../conversion` | **not** implied, as in Komga |
+| `FILE_DOWNLOAD` | (Komga) `GET .../books/{id}/file` (both APIs), every rendition (`/api/stripwolf/v1/books/{id}/file?rendition=original|cbz`, `?format=cbz`) and `POST .../conversion` | **not** implied, as in Komga |
 | `PAGE_STREAMING` | (Komga) `GET .../books/{id}/pages/{n}` (both APIs): reading pages in any client | **not** implied, as in Komga |
 | `KOBO_SYNC`, `KOREADER_SYNC` | (Komga) stored and reported only; this server has no Kobo or KOReader sync | - |
 | `UPLOAD` | (StripWolf) uploads of new books into writable libraries; deleting one's own uploads | always allowed |

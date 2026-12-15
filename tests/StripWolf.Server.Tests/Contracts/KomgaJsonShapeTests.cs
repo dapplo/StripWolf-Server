@@ -56,7 +56,7 @@ public class KomgaJsonShapeTests
             ["id", "seriesId", "seriesTitle", "libraryId", "name", "url", "number", "created", "lastModified", "fileLastModified", "sizeBytes", "size",
              "media", "metadata", "readProgress", "deleted", "fileHash", "oneshot",
              // StripWolf addition after Komga's fields
-             "thumbnailId"],
+             "thumbnailId", "original"],
             Keys(json));
         Assert.Equal(
             ["status", "mediaType", "pagesCount", "comment", "epubDivinaCompatible", "epubIsKepub", "mediaProfile", "contentKind", "solid"],

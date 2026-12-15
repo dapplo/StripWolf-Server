@@ -14,4 +14,5 @@ public sealed record ConvertibleBook(string BookId, long FileSize, DateTime File
 
 
 /// <summary>The CBZ a library conversion stored for a book (<c>book.converted_file</c>) and the file state it was made from</summary>
-public sealed record StoredConversion(string File, string? Stamp);
+/// <param name="BookId">The book, where a list of them needs it</param>
+public sealed record StoredConversion(string File, string? Stamp, string BookId = "");

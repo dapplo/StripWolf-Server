@@ -157,6 +157,8 @@
   <data name="TextPdfNote" xml:space="preserve"><value>Deze pdf bestaat vooral uit tekst. De pagina's worden als afbeeldingen getoond, wat beter bij strips past dan bij tekst.</value></data>
   <data name="DownloadCbz" xml:space="preserve"><value>Downloaden als CBZ</value></data>
   <data name="PrepareCbz" xml:space="preserve"><value>CBZ-download voorbereiden</value></data>
+  <data name="DownloadOriginal" xml:space="preserve"><value>Origineel downloaden ({0})</value></data>
+  <data name="ConvertedFrom" xml:space="preserve"><value>CBZ, omgezet uit {0}</value></data>
   <data name="CbzFailed" xml:space="preserve"><value>De omzetting naar CBZ is mislukt.</value></data>
   <data name="ConvertedNote" xml:space="preserve"><value>De server heeft dit boek omgezet naar CBZ en opgeslagen in de schrijfmap van de bibliotheek: pagina's en CBZ-downloads komen daarvandaan. Het originele bestand is ongewijzigd.</value></data>
   <data name="SolidState_ready" xml:space="preserve"><value>omgezet</value></data>

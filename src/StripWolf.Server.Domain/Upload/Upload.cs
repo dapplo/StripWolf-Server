@@ -88,7 +88,7 @@ public sealed record BookFileStateInfo
 
     /// <summary>
     /// The server stored a CBZ made from this book's current file in its library's write folder (library option <c>convertToCbz</c>):
-    /// pages are read from it and <c>GET books/{id}/file?format=cbz</c> sends it
+    /// pages are read from it and it is the default download of <c>GET books/{id}/file</c> (<c>?rendition=original</c> sends the original)
     /// </summary>
     public bool Converted { get; init; }
 }

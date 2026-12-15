@@ -1,4 +1,5 @@
 using StripWolf.Formats.Metadata;
+using StripWolf.Server.Domain.Formats;
 namespace StripWolf.Server.Domain;
 
 /// <summary>Komga's <c>Book</c> (field order as Komga)</summary>
@@ -30,7 +31,29 @@ public sealed record Book
     /// none. A client that adds it as <c>?v=</c> to the cover URL gets the cover as cacheable for a year (it changes with the id).
     /// </summary>
     public string? ThumbnailId { get; init; }
+
+    /// <summary>
+    /// StripWolf addition (after Komga's fields): the book's own file when the server stored a CBZ made from it (library option
+    /// <c>convertToCbz</c>). Such a book is presented as that CBZ: <see cref="Media"/> and <see cref="SizeBytes"/> describe the CBZ, which
+    /// is also what <c>GET books/{id}/file</c> sends by default. Null when the book is served as its own file.
+    /// </summary>
+    public BookOriginal? Original { get; init; }
+
+    /// <summary>The book presented as the CBZ of <paramref name="cbzSize"/> bytes the server stored for its current file</summary>
+    public Book AsStoredCbz(long cbzSize) => this with
+    {
+        SizeBytes = cbzSize,
+        Size = ByteSize.Format(cbzSize),
+        Media = Media with { MediaType = BookFormats.ZipMediaType, MediaProfile = MediaProfiles.Divina, Solid = false },
+        Original = new BookOriginal(Media.MediaType, SizeBytes, Media.Solid),
+    };
 }
+
+/// <summary>A book's own file, when the server serves a CBZ made from it (<see cref="Book.Original"/>)</summary>
+/// <param name="MediaType">The file's media type (PDF, EPUB, RAR, ...)</param>
+/// <param name="SizeBytes">The file's size</param>
+/// <param name="Solid">True for a solid RAR or 7z archive</param>
+public sealed record BookOriginal(string MediaType, long SizeBytes, bool Solid);
 
 /// <summary>Komga's <c>Media</c>, including the computed <c>mediaProfile</c></summary>
 public sealed record Media
