@@ -495,9 +495,11 @@ The **reader**:
 ## Uploads, replacing and deleting
 
 **Uploading** (users with the "Upload comics" right, and admins): the "Upload" page takes CBZ, CBR, CB7, CBT, PDF, EPUB and ACBF files
-by drag and drop or a file picker, into a library and a series folder (an existing one or a new name). Left empty, each file still gets a series folder, never the write folder's root: the
-library's one-shots folder when it names one, else the series its ComicInfo.xml or its file name gives ("Asterix 05.cbz" joins
-Asterix), else a folder named after the book. The file name is kept. The file goes into the library's write folder (or its root when that is writable); a series that already
+by drag and drop or a file picker, into a library, and asks where the books go: **Detect automatically** (the default) places each file like the
+[import folder](#import-folders) does: into the series its ComicInfo.xml or file name points to ("Asterix 05.cbz" joins Asterix),
+renamed to "Series 05 - Title", and as a one-shot when that is not clear. **Into a series** takes a series folder (an existing one
+or a new name, autocompleted) and keeps the file names. **As one-shots** puts the files into the library's one-shots folder (a
+folder per book when it has none). Nothing lands in the write folder's root. The file goes into the library's write folder (or its root when that is writable); a series that already
 exists in the library is joined, even when its files are in the read-only root. Files are sent in chunks: large files work, uploads can be paused and resumed (also after a lost connection),
 and they continue while you browse. The server checks each file again: size (`UploadMaxBytes`, 2 GiB), format by content, the
 archive must have pages, not be encrypted and not be a zip bomb, and enough free disk space must remain. A name that already exists

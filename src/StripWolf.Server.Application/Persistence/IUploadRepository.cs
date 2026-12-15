@@ -4,7 +4,7 @@ namespace StripWolf.Server.Application.Persistence;
 public interface IUploadRepository
 {
     /// <summary>Creates a session unless the user or the server already has the maximum number of sessions (checked in the same transaction)</summary>
-    Task<(UploadCreateResult Result, UploadSessionRow? Row)> CreateAsync(string userId, string libraryId, string? series, string fileName, long size, string? xxh128, string? replacesBookId, int maxPerUser, int maxTotal, CancellationToken cancellationToken = default);
+    Task<(UploadCreateResult Result, UploadSessionRow? Row)> CreateAsync(string userId, string libraryId, string? series, string fileName, long size, string? xxh128, string? replacesBookId, string? placement, int maxPerUser, int maxTotal, CancellationToken cancellationToken = default);
 
     /// <summary>A session, null when unknown</summary>
     Task<UploadSessionRow?> GetAsync(string id, CancellationToken cancellationToken = default);

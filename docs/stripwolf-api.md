@@ -712,13 +712,25 @@ limit open sessions (**429**).
    Upload-Offset: 0
 
    {"id": "0SG4XXGKMF6FR", "libraryId": "0SG4XH6QNT3RJ", "series": "Moonlit Blade", "fileName": "Moonlit Blade 007",
-    "size": 31647068, "offset": 0, "chunkSize": 8388608, "expires": "2026-12-11T16:52:10Z", "replacesBookId": null}
+    "size": 31647068, "offset": 0, "chunkSize": 8388608, "expires": "2026-12-11T16:52:10Z", "replacesBookId": null,
+    "placement": "SERIES"}
    ```
 
    `series` and `fileName` come back sanitized (see "Names" below); `fileName` loses its extension, which the server takes from
-   the detected content. `series` empty or `null`: the book goes into the library's one-shots folder when it has one, else into a series
-   folder chosen when the file is stored (the series of its ComicInfo.xml, else the series its file name starts with, else the
-   book's own name; an existing series of that name is joined), never directly into the root. The checks that need no bytes run here already: **413** too large, **404** unknown or invisible
+   the detected content. `placement` says where the book goes; nothing lands directly in the write folder's root:
+
+   - `AUTO` (the default without `series`): placed like a file of an import folder (`docs/imports.md`) when the file is stored.
+     Its ComicInfo.xml, EPUB metadata and file name are the clues (`ImportPlanner`; the barcode and the online catalogues come
+     later, from the background work). An existing series it clearly belongs to takes it, also when its number is taken or
+     unknown; a new series only when two clues agree. The file is then named after the series (`Saga 03 - The Return`, a taken
+     name gets ` (2)`). Otherwise it is a one-shot, as with `ONESHOT`.
+   - `SERIES` (the default with `series`): into `series` (an existing series of that folder name is joined, also in a
+     sub-folder), with the file's own name. **400** without `series`.
+   - `ONESHOT`: into the library's one-shots folder, with the file's own name; a library without one gives each book a folder
+     named after it.
+
+   A replacement (`replacesBookId`) ignores `placement`: it goes where its original's series is. Another value is **400**. The
+   multipart form of `POST libraries/{id}/books` takes the same `placement` field. The checks that need no bytes run here already: **413** too large, **404** unknown or invisible
    library, **409** read-only or unavailable library, **507** not enough free disk space (`UploadReserveBytes`, 1 GiB, always stays
    free), **429** too many sessions.
 
@@ -781,7 +793,7 @@ limit open sessions (**429**).
 
 ### Direct upload (one request)
 
-For small files and simple clients, `multipart/form-data` with a `file` part and optional `series`, `replacesBookId` and `xxh128`
+For small files and simple clients, `multipart/form-data` with a `file` part and optional `series`, `placement`, `replacesBookId` and `xxh128`
 fields. The request body may be up to `maxFileBytes`; `Content-Length` is required (**411**). It is streamed to a temporary file,
 never buffered, and then checked and stored exactly like `complete`. At most `UploadSessionsPerUser` direct uploads per user
 run at the same time (counted apart from sessions, **429**).

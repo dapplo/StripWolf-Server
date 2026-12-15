@@ -25,6 +25,9 @@ public sealed class UploadItem
     public required string LibraryId { get; init; }
     public string? Series { get; init; }
     public string? ReplacesBookId { get; init; }
+
+    /// <summary>Where the book goes (<see cref="UploadPlacements"/>; null for a replacement)</summary>
+    public string? Placement { get; init; }
     public UploadState State { get; internal set; } = UploadState.Queued;
     public long Sent { get; internal set; }
     public string? Error { get; internal set; }
@@ -92,14 +95,15 @@ public sealed class UploadQueue(ApiClient api, Interop interop) : IAsyncDisposab
     }
 
     /// <summary>Adds picked files; files the server would refuse anyway fail at once with a clear reason</summary>
-    public void Add(IEnumerable<PickedFile> files, string libraryId, string? series, string? replacesBookId)
+    public void Add(IEnumerable<PickedFile> files, string libraryId, string? series, string? replacesBookId, string? placement = null)
     {
         foreach (var file in files)
         {
             var item = new UploadItem
             {
                 Key = file.Key, FileName = file.Name, Size = file.Size, LibraryId = libraryId,
-                Series = string.IsNullOrWhiteSpace(series) ? null : series.Trim(), ReplacesBookId = replacesBookId,
+                Series = string.IsNullOrWhiteSpace(series) || placement is UploadPlacements.Auto or UploadPlacements.Oneshot ? null : series.Trim(),
+                ReplacesBookId = replacesBookId, Placement = replacesBookId is null ? placement : null,
             };
             if (!Extensions.Any(e => file.Name.EndsWith(e, StringComparison.OrdinalIgnoreCase)))
             {
@@ -365,7 +369,7 @@ public sealed class UploadQueue(ApiClient api, Interop interop) : IAsyncDisposab
         {
             var created = await api.CreateUploadAsync(new UploadCreateDto
             {
-                LibraryId = item.LibraryId, Series = item.Series, FileName = item.FileName, Size = item.Size, ReplacesBookId = item.ReplacesBookId,
+                LibraryId = item.LibraryId, Series = item.Series, FileName = item.FileName, Size = item.Size, ReplacesBookId = item.ReplacesBookId, Placement = item.Placement,
             });
             item.SessionId = created.Id;
             return created;

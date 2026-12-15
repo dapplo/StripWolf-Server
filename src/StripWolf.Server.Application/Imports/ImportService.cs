@@ -28,9 +28,8 @@ public sealed class ImportService(
     IUploadRepository uploadRepository,
     IConversionRepository conversions,
     ThumbnailFiles thumbnails,
-    IBarcodeReader barcodeReader,
+    BookIdentifier identifier,
     IImageProcessor images,
-    IBookCatalogues catalogues,
     BackgroundPause pause,
     ServerActivity activity,
     ServerPaths paths,
@@ -205,7 +204,7 @@ public sealed class ImportService(
             }
             var (folder, library) = await ContextAsync(item.LibraryId, cancellationToken);
             var rules = NamingRules.For(library.NamingLanguages);
-            var baseName = BaseName(item.Path);
+            var baseName = BookIdentifier.BaseName(item.Path);
             ImportTarget target;
             if (!string.IsNullOrEmpty(decision.SeriesId))
             {
@@ -674,13 +673,13 @@ public sealed class ImportService(
 
         var rules = NamingRules.For(library.NamingLanguages);
         // a source that said nothing (a file name without series or number) is no clue
-        var clues = (await CluesAsync(library, path, item.Path, format, analysis, rules, cancellationToken))
+        var clues = (await identifier.CluesAsync(library, path, item.Path, format, analysis, rules, isbnSources: true, cancellationToken))
             .Where(clue => !string.IsNullOrWhiteSpace(clue.Series) || clue.Number is not null || clue.Title is not null || clue.Isbn is not null)
             .ToList();
         var isbn = clues.Select(clue => clue.Isbn).FirstOrDefault(value => value is not null);
         item = item with { Clues = clues };
 
-        var plan = await PlanAsync(library, clues, BaseName(item.Path), rules, cancellationToken);
+        var plan = await identifier.PlanAsync(library, clues, BookIdentifier.BaseName(item.Path), rules, cancellationToken);
         item = item with { Target = plan.Target };
         if (await repository.FindDuplicateAsync(library.Id, hash, isbn, cancellationToken) is { } duplicate)
         {
@@ -705,99 +704,6 @@ public sealed class ImportService(
             return await repository.UpdateItemAsync(item with { State = ImportStates.Ready, Reason = ImportReasons.AskMode }, cancellationToken);
         }
         return await PlaceFileAsync(folder, library, item, cancellationToken);
-    }
-
-    /// <summary>What the file says about itself, and what its ISBN says (barcode and catalogues, when the library allows them)</summary>
-    private async Task<List<ImportClue>> CluesAsync(Library library, string path, string relativePath, BookFormat format, BookAnalysis analysis, NamingRules rules,
-        CancellationToken cancellationToken)
-    {
-        var clues = new List<ImportClue>();
-        if (analysis.ComicInfo is { } comicInfo)
-        {
-            clues.Add(new ImportClue(ImportSources.ComicInfo, Clean(comicInfo.Series), Clean(comicInfo.Number), Clean(comicInfo.Title), Isbn.Normalize(comicInfo.GTIN)));
-        }
-        if (analysis.Epub?.Metadata is { } metadata)
-        {
-            var fromEpub = comicFiles.ToComicInfo(metadata);
-            clues.Add(new ImportClue(ImportSources.Epub, Clean(fromEpub.Series), Clean(fromEpub.Number), Clean(fromEpub.Title),
-                Isbn.Normalize(metadata.Isbn) ?? Isbn.Normalize(fromEpub.GTIN)));
-        }
-        var baseName = BaseName(relativePath);
-        var parsed = BookNameParser.Parse(baseName, rules);
-        clues.Add(new ImportClue(ImportSources.FileName, parsed.Series, parsed.Number, parsed.Title));
-        var parent = relativePath.Contains('/') ? relativePath[..relativePath.LastIndexOf('/')] : null;
-        if (parent is not null)
-        {
-            var folderName = parent.Contains('/') ? parent[(parent.LastIndexOf('/') + 1)..] : parent;
-            clues.Add(new ImportClue(ImportSources.Folder, SeriesNameChooser.Choose(folderName, [parsed.Series], rules)));
-        }
-
-        var isbn = clues.Select(clue => clue.Isbn).FirstOrDefault(value => value is not null);
-        if (isbn is null && library.ImportBarcodeIsbn && !analysis.IsSolid && analysis.Pages.Count > 0 && format is not (BookFormat.Pdf or BookFormat.Acbf))
-        {
-            isbn = await ReadBarcodeAsync(path, format, analysis.Pages[^1].FileName, cancellationToken);
-            if (isbn is not null)
-            {
-                clues.Add(new ImportClue(ImportSources.Barcode, Isbn: isbn));
-            }
-        }
-        if (isbn is not null && library.LookupIsbnMetadata)
-        {
-            foreach (var source in catalogues.SourcesFor(isbn))
-            {
-                if (catalogues.BlockedUntil(source) is not null)
-                {
-                    continue;
-                }
-                var answer = await catalogues.LookupAsync(source, isbn, cancellationToken);
-                if (answer is { Outcome: CatalogueOutcome.Found, Record: { } record } && (record.Series is not null || record.Title is not null))
-                {
-                    clues.Add(new ImportClue(ImportSources.Catalogue, Clean(record.Series), Clean(record.Number), Clean(record.Title), isbn, source));
-                    if (record.Series is not null)
-                    {
-                        break;
-                    }
-                }
-            }
-        }
-        return clues;
-    }
-
-    private async Task<string?> ReadBarcodeAsync(string path, BookFormat format, string lastPage, CancellationToken cancellationToken)
-    {
-        try
-        {
-            using var archive = comicFiles.Open(path, format: format);
-            if (archive.FindEntry(lastPage) is not { } entry)
-            {
-                return null;
-            }
-            await using var page = archive.OpenEntry(entry);
-            var result = await images.ReadLuminanceAsync(page, barcodeReader.MinLongEdge, barcodeReader.Find, cancellationToken, WorkPriority.Background);
-            return result?.Isbn;
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            logger.LogDebug(exception, "The barcode of {Path} could not be read", path);
-            return null;
-        }
-    }
-
-    private async Task<ImportPlan> PlanAsync(Library library, IReadOnlyList<ImportClue> clues, string baseName, NamingRules rules, CancellationToken cancellationToken)
-    {
-        var series = (await repository.SeriesAsync(library.Id, cancellationToken))
-            .Select(entry => entry.Candidate with { Folder = UploadService.RelativeSeriesFolder(library, entry.Url) })
-            .ToList();
-        // only the series the plan points at needs its numbers: planned once without, then again with them
-        var numbers = new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal);
-        var plan = ImportPlanner.Plan(clues, series, id => numbers.TryGetValue(id, out var set) ? set : new HashSet<string>(), baseName, rules);
-        if (plan.Target?.SeriesId is { } seriesId)
-        {
-            var taken = (await repository.NumbersAsync(seriesId, cancellationToken)).Select(ImportPlanner.NormalizeNumber).OfType<string>().ToHashSet(StringComparer.Ordinal);
-            numbers[seriesId] = taken;
-            plan = ImportPlanner.Plan(clues, series, id => numbers.TryGetValue(id, out var set) ? set : new HashSet<string>(), baseName, rules);
-        }
-        return plan;
     }
 
     /// <summary>Copies the file into the library (checked against its hash), then moves the original to <c>.imported</c> (the caller holds the lock)</summary>
@@ -1017,17 +923,6 @@ public sealed class ImportService(
             await Task.Delay(step, clock, cancellationToken);
             waited += step;
         }
-    }
-
-    /// <summary>The file name without folder and book extension</summary>
-    private static string BaseName(string relative)
-    {
-        var name = relative.Contains('/') ? relative[(relative.LastIndexOf('/') + 1)..] : relative;
-        while (BookFormats.IsBookFile(name))
-        {
-            name = name[..^Path.GetExtension(name).Length];
-        }
-        return name;
     }
 
     /// <summary>Times are compared at the millisecond the database keeps</summary>

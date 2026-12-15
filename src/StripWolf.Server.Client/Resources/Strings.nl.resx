@@ -571,7 +571,14 @@
   <data name="UploadNotAllowed" xml:space="preserve"><value>Uploaden vereist de rol Strips uploaden. Vraag het een beheerder.</value></data>
   <data name="UploadLibrary" xml:space="preserve"><value>Bibliotheek</value></data>
   <data name="UploadSeries" xml:space="preserve"><value>Seriemap</value></data>
-  <data name="UploadSeriesHint" xml:space="preserve"><value>Een bestaande map of een nieuwe naam. Leeg: de bestanden worden one-shots.</value></data>
+  <data name="UploadSeriesHint" xml:space="preserve"><value>Een bestaande reeksmap of een nieuwe naam. De bestandsnamen blijven.</value></data>
+  <data name="UploadPlacement" xml:space="preserve"><value>Waar de boeken heen gaan</value></data>
+  <data name="UploadPlacementAuto" xml:space="preserve"><value>Automatisch herkennen</value></data>
+  <data name="UploadPlacementAutoHint" xml:space="preserve"><value>Zoals de importmap: in de reeks waar een boek bij hoort (ComicInfo.xml, bestandsnaam), met de naam "Reeks 05 - Titel". Als dat niet duidelijk is: een one-shot.</value></data>
+  <data name="UploadPlacementSeries" xml:space="preserve"><value>In een reeks</value></data>
+  <data name="UploadPlacementOneshot" xml:space="preserve"><value>Als one-shots</value></data>
+  <data name="UploadPlacementOneshotHint" xml:space="preserve"><value>In de one-shotmap van de bibliotheek (een eigen map per boek als de bibliotheek er geen heeft).</value></data>
+  <data name="UploadSeriesMissing" xml:space="preserve"><value>Geef eerst de reeks op en kies de bestanden dan opnieuw.</value></data>
   <data name="UploadSeriesKeep" xml:space="preserve"><value>Leeg: de seriemap van het origineel</value></data>
   <data name="UploadDrop" xml:space="preserve"><value>Sleep stripbestanden hierheen</value></data>
   <data name="UploadPick" xml:space="preserve"><value>Bestanden kiezen…</value></data>

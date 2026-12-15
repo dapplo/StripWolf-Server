@@ -12,7 +12,9 @@ public sealed record UploadCreateDto
     /// <summary>The writable library to store the book in (may be omitted for a replacement of a book of a writable library: then its library)</summary>
     public string? LibraryId { get; init; }
 
-    /// <summary>Series folder name; null or empty stores a one-shot directly in the library root (or its one-shots folder)</summary>
+    /// <summary>
+    /// Series folder name, for <see cref="Placement"/> <c>SERIES</c> (and a replacement); empty with <c>AUTO</c> and <c>ONESHOT</c>
+    /// </summary>
     public string? Series { get; init; }
 
     /// <summary>The client's file name (its extension is ignored)</summary>
@@ -26,6 +28,28 @@ public sealed record UploadCreateDto
 
     /// <summary>Optional: the book this upload replaces. The upload becomes a new book and that book is hidden; no file is overwritten or deleted.</summary>
     public string? ReplacesBookId { get; init; }
+
+    /// <summary>
+    /// Where the book goes (<see cref="UploadPlacements"/>): <c>AUTO</c> (identified like a file of an import folder: into the series it
+    /// belongs to, else the one-shots folder), <c>SERIES</c> (into <see cref="Series"/>) or <c>ONESHOT</c>. Null: <c>SERIES</c> when
+    /// <see cref="Series"/> is given, else <c>AUTO</c>. Ignored for a replacement, which goes where its original's series is.
+    /// </summary>
+    public string? Placement { get; init; }
+}
+
+/// <summary>Values of <see cref="UploadCreateDto.Placement"/></summary>
+public static class UploadPlacements
+{
+    /// <summary>Identified like a file of an import folder: into the series it belongs to, else the one-shots folder</summary>
+    public const string Auto = "AUTO";
+
+    /// <summary>Into the series the client names</summary>
+    public const string Series = "SERIES";
+
+    /// <summary>A one-shot: into the library's one-shots folder (a folder of its own when the library has none)</summary>
+    public const string Oneshot = "ONESHOT";
+
+    public static readonly IReadOnlyList<string> All = [Auto, Series, Oneshot];
 }
 
 /// <summary>State of an upload session (<c>POST</c>, <c>GET</c> and <c>DELETE /api/stripwolf/v1/uploads/{id}</c>)</summary>
@@ -50,6 +74,9 @@ public sealed record UploadSessionDto
     /// <summary>When the session expires if nothing more is received</summary>
     public DateTime Expires { get; init; }
     public string? ReplacesBookId { get; init; }
+
+    /// <summary>Where the book goes (<see cref="UploadPlacements"/>), as resolved when the session started</summary>
+    public string Placement { get; init; } = UploadPlacements.Auto;
 }
 
 /// <summary>Upload capabilities of the caller (part of <see cref="CapabilitiesDto"/>)</summary>

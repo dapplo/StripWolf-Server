@@ -519,7 +519,8 @@ internal static class M0001Initial
             replaces_book_id TEXT NULL,
             received INTEGER NOT NULL DEFAULT 0,
             created_date TEXT NOT NULL,
-            last_modified_date TEXT NOT NULL
+            last_modified_date TEXT NOT NULL,
+            placement TEXT NULL
         );
         CREATE INDEX ix_upload_user ON upload (user_id);
         CREATE INDEX ix_upload_modified ON upload (last_modified_date);
@@ -679,6 +680,11 @@ internal static class M0001Initial
         // moves between libraries look books up by size and time in every library
         session.Exec("DROP INDEX IF EXISTS ix_book_library_size; CREATE INDEX IF NOT EXISTS ix_book_size_time ON book (file_size, file_last_modified);");
         AddBookGtin(session);
+        if (!HasColumn(session, "upload", "placement"))
+        {
+            // where an upload goes: AUTO, SERIES or ONESHOT (UploadPlacements); null for the sessions started before
+            session.Exec("ALTER TABLE upload ADD COLUMN placement TEXT NULL;");
+        }
         if (!HasColumn(session, "library", "write_path"))
         {
             session.Exec("ALTER TABLE library ADD COLUMN write_path TEXT NULL;");

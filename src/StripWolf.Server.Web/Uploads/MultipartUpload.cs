@@ -24,7 +24,7 @@ public static class MultipartUpload
             throw new ServiceException(ServiceError.UnsupportedMediaType, "Expected multipart/form-data");
         }
         var reader = new MultipartReader(boundary, context.Request.Body) { HeadersCountLimit = 16, HeadersLengthLimit = 8 * 1024 };
-        string? series = null, fileName = null, replaces = null, hash = null;
+        string? series = null, fileName = null, replaces = null, hash = null, placement = null;
         long size = -1;
         var sections = 0;
         while (await reader.ReadNextSectionAsync(cancellationToken) is { } section)
@@ -53,6 +53,9 @@ public static class MultipartUpload
                 case "xxh128":
                     hash = await FieldAsync(section, cancellationToken);
                     break;
+                case "placement":
+                    placement = await FieldAsync(section, cancellationToken);
+                    break;
             }
         }
         if (size <= 0)
@@ -67,7 +70,8 @@ public static class MultipartUpload
         {
             throw ServiceException.BadRequest("xxh128 must be 32 lowercase hex characters");
         }
-        return new MultipartUploadForm(series, fileName, string.IsNullOrWhiteSpace(replaces) ? null : replaces.Trim(), hash, size);
+        return new MultipartUploadForm(series, fileName, string.IsNullOrWhiteSpace(replaces) ? null : replaces.Trim(), hash, size,
+            string.IsNullOrWhiteSpace(placement) ? null : placement.Trim());
     }
 
     private static async Task<long> CopyAsync(Stream source, string path, long maxBytes, Func<string, FileStream> create, CancellationToken cancellationToken)
