@@ -96,6 +96,18 @@ public interface IScanRepository
     /// </summary>
     Task<bool> ApplyBookMetadataAsync(string bookId, BookMetadataInput input, CancellationToken cancellationToken = default, bool refreshSeries = true);
 
+    /// <summary>
+    /// Fills empty book fields from a PDF's document information (<see cref="Pdf.PdfMetadataFallback"/>; docs/architecture.md, "PDF
+    /// metadata"), never a locked field: the title only while it is the plain file name the scanner set (<c>book.name</c>, or
+    /// <paramref name="placeholderTitle"/>: the readable file name when the name holds no title of its own), the summary only while
+    /// empty, writers and tags only while the book has no authors or tags. A field that still holds what the PDF filled before
+    /// counts as empty, so a changed PDF updates it; a value from ComicInfo.xml, a catalogue or an edit is never replaced. Filled
+    /// fields are remembered, so a later ISBN lookup may replace them. Returns the filled fields (title, summary, authors, tags), or
+    /// null when the book does not exist.
+    /// </summary>
+    Task<List<string>?> ApplyPdfMetadataAsync(string bookId, BookMetadataInput input, string? placeholderTitle, CancellationToken cancellationToken = default,
+        bool refreshSeries = true);
+
     /// <summary>Applies series metadata read from files, field by field unless locked; false when the series does not exist</summary>
     Task<bool> ApplySeriesMetadataAsync(string seriesId, SeriesMetadataInput input, CancellationToken cancellationToken = default);
 

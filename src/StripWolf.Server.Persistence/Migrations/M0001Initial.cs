@@ -601,7 +601,7 @@ internal static class M0001Initial
 
         """ + ConversionHistorySql + PendingTaskSql + """
 
-        """ + DuplicateChoiceSql + BookOcrSql + RemoteSyncSql + ShelfSql + """
+        """ + DuplicateChoiceSql + BookOcrSql + RemoteSyncSql + ShelfSql + BookPdfMetadataSql + """
 
         -- monotonic log of changes for the StripWolf sync endpoint (user_id null: visible to everyone with access);
         -- hard deletions of series and books record their library_id, so /sync lists a deleted id only to users who could see it
@@ -842,6 +842,25 @@ internal static class M0001Initial
             return true;
         });
     }
+
+    /// <summary>
+    /// The PDF metadata a book was filled with (added in place before the first release; <see cref="MigrationRunner"/> also runs it
+    /// on databases made before it existed, so it must stay idempotent)
+    /// </summary>
+    internal const string BookPdfMetadataSql = """
+        -- the values a PDF's document information (/Title, /Subject, /Author, /Keywords) filled into empty book fields, docs/architecture.md,
+        -- "PDF metadata": a field still holding its value counts as empty for a catalogue lookup and for the next analysis of the file,
+        -- a changed value (an edit, ComicInfo.xml, a catalogue) is never touched. null: the field was not filled from the PDF.
+        -- authors and tags: the names, one per line
+        CREATE TABLE IF NOT EXISTS book_pdf_metadata (
+            book_id TEXT PRIMARY KEY NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            title TEXT NULL,
+            summary TEXT NULL,
+            authors TEXT NULL,
+            tags TEXT NULL
+        ) WITHOUT ROWID;
+
+        """;
 
     /// <summary>
     /// The OCR search of imprint pages (added in place before the first release; <see cref="MigrationRunner"/> also runs it on

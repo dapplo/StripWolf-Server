@@ -54,6 +54,10 @@ text; a reflowable EPUB is text.
 - **Unknown** PDFs stay in the catalogue and are also listed on Ignored files for a decision; they are converted only when
   someone opens them.
 
+A PDF's own document information fills the book details that are still empty: its title (unless it is only a placeholder such as
+"Untitled", "Scan 0012" or a program's name), its author as writer, its subject as summary and its keywords as tags. ComicInfo.xml,
+your edits and locked fields always win, and an ISBN lookup replaces what came from the PDF.
+
 ![A comic PDF open in the browser reader, with the page slider and thumbnail strip](images/reader-pdf.png)
 *A comic PDF in the browser reader: pages look and behave like those of a CBZ.*
 

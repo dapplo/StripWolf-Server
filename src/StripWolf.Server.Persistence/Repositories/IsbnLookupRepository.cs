@@ -182,9 +182,13 @@ public sealed class IsbnLookupRepository(Database database) : IIsbnLookupReposit
 
             var now = session.Now();
             var filled = new List<string>();
-            var newTitle = !titleLock && (title == name || (placeholderTitle is not null && title == placeholderTitle)) && !string.IsNullOrWhiteSpace(input.Title) && input.Title.Trim() != title ? input.Title.Trim() : null;
+            // what a PDF's document information filled counts as empty: a catalogue knows better (docs/architecture.md, "PDF metadata")
+            var fromPdf = PdfMetadataSql.Get(session, bookId);
+            var titleFromPdf = fromPdf?.Title is { } pdfTitle && title == pdfTitle;
+            var newTitle = !titleLock && (title == name || (placeholderTitle is not null && title == placeholderTitle) || titleFromPdf) && !string.IsNullOrWhiteSpace(input.Title) && input.Title.Trim() != title ? input.Title.Trim() : null;
             if (newTitle is not null) filled.Add(IsbnLookupFields.Title);
-            var newSummary = !summaryLock && summary.Length == 0 && !string.IsNullOrWhiteSpace(input.Summary) ? input.Summary.Trim() : null;
+            var summaryFromPdf = fromPdf?.Summary is { } pdfSummary && summary == pdfSummary;
+            var newSummary = !summaryLock && (summary.Length == 0 || summaryFromPdf) && !string.IsNullOrWhiteSpace(input.Summary) && input.Summary.Trim() != summary ? input.Summary.Trim() : null;
             if (newSummary is not null) filled.Add(IsbnLookupFields.Summary);
             var newRelease = !releaseLock && !releaseSet ? input.ReleaseDate : null;
             if (newRelease is not null) filled.Add(IsbnLookupFields.ReleaseDate);
@@ -215,11 +219,17 @@ public sealed class IsbnLookupRepository(Database database) : IIsbnLookupReposit
                 update.ExecuteNonQuery();
             }
 
-            if (!authorsLock && !hasAuthors && input.Authors.Count > 0)
+            var authorsFromPdf = hasAuthors && PdfMetadataSql.AuthorsFromPdf(session, bookId, fromPdf);
+            if (!authorsLock && (!hasAuthors || authorsFromPdf) && input.Authors.Count > 0)
             {
                 MetadataWrites.ReplaceBookAuthors(session, bookId, input.Authors);
                 filled.Add(IsbnLookupFields.Authors);
             }
+            var replaced = new List<PdfMetadataSql.Field>();
+            if (titleFromPdf && newTitle is not null) replaced.Add(PdfMetadataSql.Field.Title);
+            if (summaryFromPdf && newSummary is not null) replaced.Add(PdfMetadataSql.Field.Summary);
+            if (authorsFromPdf && filled.Contains(IsbnLookupFields.Authors)) replaced.Add(PdfMetadataSql.Field.Authors);
+            PdfMetadataSql.Forget(session, bookId, replaced);
             if (!linksLock && input.Links.Count > 0 && AddLinks(session, bookId, input.Links))
             {
                 filled.Add(IsbnLookupFields.Links);

@@ -91,7 +91,7 @@ public static class TestPdf
     /// be passed through; with an optional information dictionary and outline
     /// </summary>
     public static byte[] Images(IReadOnlyList<(byte[] Jpeg, int Width, int Height)> pages, string? title = null, string? author = null,
-        IReadOnlyList<TestOutline>? outline = null)
+        IReadOnlyList<TestOutline>? outline = null, string? subject = null, string? keywords = null)
     {
         var pdf = new TestPdfWriter();
         var catalog = pdf.Reserve();
@@ -103,7 +103,7 @@ public static class TestPdf
             var content = pdf.Add("<< >>", Encoding.ASCII.GetBytes($"q {width} 0 0 {height} 0 0 cm /Im0 Do Q"));
             pageNumbers.Add(pdf.Add($"<< /Type /Page /Parent {pagesNode} 0 R /MediaBox [0 0 {width} {height}] /Resources << /XObject << /Im0 {image} 0 R >> >> /Contents {content} 0 R >>"));
         }
-        return Finish(pdf, catalog, pagesNode, pageNumbers, title, author, outline);
+        return Finish(pdf, catalog, pagesNode, pageNumbers, title, author, outline, subject, keywords);
     }
 
     /// <summary>Text pages (A4-ish, Helvetica, <paramref name="linesPerPage"/> lines of prose each)</summary>
@@ -204,15 +204,17 @@ public static class TestPdf
         return pdf.Build(catalog, $"/Encrypt {encrypt} 0 R /ID [<00112233445566778899AABBCCDDEEFF> <00112233445566778899AABBCCDDEEFF>]");
     }
 
-    private static byte[] Finish(TestPdfWriter pdf, int catalog, int pagesNode, List<int> pages, string? title, string? author, IReadOnlyList<TestOutline>? outline)
+    private static byte[] Finish(TestPdfWriter pdf, int catalog, int pagesNode, List<int> pages, string? title, string? author, IReadOnlyList<TestOutline>? outline,
+        string? subject = null, string? keywords = null)
     {
         var outlineRef = outline is { Count: > 0 } ? $" /Outlines {WriteOutline(pdf, outline, pages)} 0 R /PageMode /UseOutlines" : "";
         pdf.Set(catalog, $"<< /Type /Catalog /Pages {pagesNode} 0 R{outlineRef} >>");
         pdf.Set(pagesNode, $"<< /Type /Pages /Kids [{string.Join(' ', pages.Select(p => p + " 0 R"))}] /Count {pages.Count} >>");
         var info = "";
-        if (title is not null || author is not null)
+        if (title is not null || author is not null || subject is not null || keywords is not null)
         {
-            var entries = (title is null ? "" : " /Title " + TestPdfWriter.Text(title)) + (author is null ? "" : " /Author " + TestPdfWriter.Text(author));
+            var entries = (title is null ? "" : " /Title " + TestPdfWriter.Text(title)) + (author is null ? "" : " /Author " + TestPdfWriter.Text(author))
+                + (subject is null ? "" : " /Subject " + TestPdfWriter.Text(subject)) + (keywords is null ? "" : " /Keywords " + TestPdfWriter.Text(keywords));
             info = $"/Info {pdf.Add("<<" + entries + " /Producer (StripWolf tests) >>")} 0 R";
         }
         return pdf.Build(catalog, info);
