@@ -128,6 +128,26 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `IsbnLookup:SourcesByGroup:<prefix>` | per registration group (978-3 DNB, 978-2 BnF, 978-90/94 KB, 978-0/1 LoC, ...) | The catalogues asked for the ISBNs of one group, in order, see `docs/isbn-lookup.md` |
 | `Ocr:ModelPath`, `Threads`, `MaxTextPages`, `DetectionSide` | `ocr` next to the binary; 1; 3; 1280 | The text recognition of imprint pages (library option `importOcrIsbn`), see `docs/ocr.md` |
 
+### Settings in the browser
+
+Admins can change many of these settings on the page **Settings** (`/admin/settings`, API `GET`/`PUT settings` of
+`docs/stripwolf-api.md`). The container's configuration stays the base; a value saved there is stored in the database (table `meta`,
+key `setting:option:<key>`) and wins over the container's until an admin resets it ("Use the container's value"). The list is
+`ServerSettingDefinitions` (Application): scanning workers and limits, conversions, reading and PDF limits, uploads, session lifetimes
+and the shortest password, `PublicUrl`, `ServerName`, `PairingMinutes`, `IdleTrimSeconds`, the ISBN lookup (catalogue lists, Google
+Books API key, contact address, intervals) and OCR. Deliberately **container-only**: `DataPath`, `AdminEmail`/`AdminPassword`,
+`LibraryRoots` (which folders a library may use is a decision of whoever runs the container), `PasswordIterations`,
+`MaxRequestBodyBytes`, `ThumbnailUploadMaxBytes`, `UploadChunkBytes`, `MaxImagePixels`, `ThumbnailWidth`/`Height`,
+`EventStreams*`, `ForwardedHeaders`, `Ocr:ModelPath`, and the listening address, ports and HTTPS (Kestrel): security guards and what
+the server needs before it can read its database.
+
+`ServerSettings.LoadAsync` writes the saved values into the one `StripWolfOptions` instance first thing in `InitializeStripWolfAsync`,
+before any other service is made, so the rest of the server sees them as if the container had set them. A change of a **live** setting
+is written into the options at once: the services read those values every time (the catalogue client notices a replaced catalogue list
+by its reference). A change of a **restart** setting (one that sizes something made once: worker pools, caches, the idle timer, the
+OCR engine, the PDF renderer) is only saved, and the page says it waits for a restart; it is never half applied. A saved value that a
+newer server no longer accepts is logged and left out. The Google Books API key is never sent back, only whether one is set.
+
 Libraries are created through the API/UI (a name and a root folder inside the container, e.g. `/comics`), as in Komga.
 
 ### Read-only libraries, write folders and writable roots

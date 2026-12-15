@@ -1,0 +1,50 @@
+using StripWolf.Server.Contracts.StripWolf;
+
+namespace StripWolf.Server.StripWolfApi;
+
+/// <summary>
+/// Server-wide settings in the browser for admins (docs/stripwolf-api.md, "Server settings"): <c>GET settings</c> lists them with
+/// their values and origin, <c>PUT settings</c> saves values (they win over the container's) and resets others. Secrets (the Google
+/// Books API key) are never sent back, only whether one is set.
+/// </summary>
+public static class SettingsEndpoints
+{
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/stripwolf/v1/settings").RequireAuthorization(Policies.Admin);
+
+        group.MapGet("", async (HttpContext context, ServerSettings settings) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(ToDto(await settings.ListAsync(context.RequestAborted)));
+        });
+
+        group.MapPut("", async (HttpContext context, ServerSettings settings) =>
+        {
+            var body = await Http.ReadJsonAsync<ServerSettingsUpdateDto>(context);
+            var states = await settings.UpdateAsync(body.Values ?? [], body.Reset ?? [], context.RequestAborted);
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(ToDto(states));
+        });
+    }
+
+    private static ServerSettingsDto ToDto(IReadOnlyList<ServerSettingState> states) =>
+        new(states.Select(ToDto).ToList(), states.Any(state => state.RestartNeeded));
+
+    private static ServerSettingDto ToDto(ServerSettingState state) => new(
+        state.Definition.Key,
+        state.Definition.Group,
+        Camel(state.Definition.Kind.ToString()),
+        Camel(state.Definition.Apply.ToString()),
+        state.Definition.Min,
+        state.Definition.Max,
+        state.Value,
+        Camel(state.Source.ToString()),
+        state.ContainerValue,
+        state.ContainerSet,
+        state.RunningValue,
+        state.ValueSet,
+        state.RestartNeeded);
+
+    private static string Camel(string name) => char.ToLowerInvariant(name[0]) + name[1..];
+}

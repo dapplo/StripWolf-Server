@@ -1233,6 +1233,51 @@ on "Refresh"; it does not poll.
 "Free memory now": gives memory back at once, exactly like the idle trim (`docs/architecture.md`, "Memory"), and answers the status
 afterwards. Safe at any time; while a scan runs it frees less and the scan takes it back.
 
+## Server settings
+
+Server-wide settings admins change in the browser, on top of the container's configuration (`docs/architecture.md`, "Settings in the
+browser"). Admins only (**403** otherwise), `Cache-Control: no-store`.
+
+### GET settings
+
+```json
+{
+  "settings": [{
+    "key": "ScanWorkers", "group": "scanning", "kind": "integer", "apply": "restart", "min": 0, "max": 16,
+    "value": "3", "source": "override", "containerValue": "0", "containerSet": false,
+    "runningValue": "0", "valueSet": true, "restartNeeded": true
+  }, {
+    "key": "IsbnLookup:GoogleBooksApiKey", "group": "isbnLookup", "kind": "secret", "apply": "live", "min": 0, "max": 200,
+    "value": "", "source": "container", "containerValue": "", "containerSet": true,
+    "runningValue": "", "valueSet": true, "restartNeeded": false
+  }],
+  "restartNeeded": true
+}
+```
+
+- `key`: the configuration key below `StripWolf:` (environment variable `StripWolf__` + the key with `:` as `__`).
+- `group`: `scanning`, `conversions`, `reading`, `uploads`, `accounts`, `apps`, `memory`, `isbnLookup`, `ocr`.
+- `kind`: `integer` and `bytes` (whole numbers from `min` to `max`), `boolean` (`true`/`false`), `text`, `url` (absolute http(s),
+  no user, query or fragment), `secret` (never sent back), `sourceList` (comma separated catalogues: `DNB`, `BNF`, `KB`, `LOC`,
+  `OPENLIBRARY`, `GOOGLEBOOKS`), `sourceMap` (lines `978-90: KB, OPENLIBRARY`; `NONE` asks nobody). `max` is the longest text for
+  texts.
+- `apply`: `live` (in effect at once) or `restart` (at the next start).
+- `value`: the value now, as text; `source`: `default` (built in), `container` (the container's configuration) or `override`
+  (saved here); `containerValue`: the value without an override.
+- `runningValue`: what the running server uses; `restartNeeded`: it differs from `value` until a restart.
+- For a secret, `value`, `containerValue` and `runningValue` are always empty; `valueSet` and `containerSet` tell whether there is one.
+
+### PUT settings
+
+```json
+{ "values": { "ScanWorkers": "3", "UploadMaxBytes": "4294967296", "IsbnLookup:GoogleBooksApiKey": "AIza..." }, "reset": ["SessionHours"] }
+```
+
+Saves `values` (they win over the container's) and removes the saved values of `reset` (the container's apply again); keys are
+matched ignoring case. All or nothing: an unknown key, an invalid value or a key in both lists changes nothing and answers **400**
+with the reason. An empty text clears a `text`, `url` or `secret` setting (a saved empty value, so a key the container sets is not
+used either; reset to use it again). A value equal to the container's is saved too. Answers like `GET settings`.
+
 ## Task progress
 
 How far a library scan or analysis is, for admins (who start them). The scanner counts as it goes (no cost per book beyond a few

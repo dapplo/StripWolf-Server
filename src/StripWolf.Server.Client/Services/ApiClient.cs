@@ -533,6 +533,14 @@ public sealed class ApiClient(HttpClient http)
         return (await response.Content.ReadFromJsonAsync(Sw.ServerStatusDto, ct))!;
     }
 
+    /// <summary>The server-wide settings with their values and origin (admins)</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.ServerSettingsDto> ServerSettingsAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/settings", Sw.ServerSettingsDto, ct);
+
+    /// <summary>Saves setting values and resets others to the container's (admins); all or nothing</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.ServerSettingsDto> SaveServerSettingsAsync(StripWolf.Server.Contracts.StripWolf.ServerSettingsUpdateDto body, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Put, "api/stripwolf/v1/settings", body, Sw.ServerSettingsUpdateDto, Sw.ServerSettingsDto, ct);
+
     /// <summary>The conversion worker at a glance (admins)</summary>
     public Task<StripWolf.Server.Contracts.StripWolf.ConversionOverviewDto> ConversionsAsync(CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/conversions", Sw.ConversionOverviewDto, ct);

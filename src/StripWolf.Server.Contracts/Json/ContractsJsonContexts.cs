@@ -144,6 +144,8 @@ public sealed partial class KomgaJsonContext : JsonSerializerContext;
 [JsonSerializable(typeof(BookIsbnLookupDto))]
 [JsonSerializable(typeof(List<IsbnCatalogueDto>))]
 [JsonSerializable(typeof(ServerStatusDto))]
+[JsonSerializable(typeof(ServerSettingsDto))]
+[JsonSerializable(typeof(ServerSettingsUpdateDto))]
 [JsonSerializable(typeof(List<SyncRemoteDto>))]
 [JsonSerializable(typeof(SyncRemoteDto))]
 [JsonSerializable(typeof(SyncRemoteRequestDto))]

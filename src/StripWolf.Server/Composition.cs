@@ -82,6 +82,8 @@ public static class Composition
         // What the server is doing (requests, background work) and the low-priority threads background work computes on
         services.AddSingleton<ServerActivity>();
         services.AddSingleton<BackgroundPause>();
+        // the admins' values from the browser on top of the container's (loaded first in InitializeStripWolfAsync)
+        services.AddSingleton<ServerSettings>();
         services.AddSingleton(_ => new BackgroundThreads(options.EffectiveScanWorkers + Math.Clamp(options.ImageWorkers, 1, 16) + 1));
         services.AddSingleton<IImageProcessor>(provider => new ImageService(new ImageServiceOptions
         {
@@ -228,6 +230,8 @@ public static class Composition
     {
         var services = app.Services;
         _ = services.GetRequiredService<Database>();
+        // before any other service is made: the stored settings change the options every service reads
+        await services.GetRequiredService<ServerSettings>().LoadAsync(app.Lifetime.ApplicationStopping);
         _ = services.GetRequiredService<ServerSecret>();
         app.Logger.LogInformation("StripWolf Server {Version}, data folder {DataPath}", ServerVersion.Current, services.GetRequiredService<ServerPaths>().DataPath);
         await services.GetRequiredService<UserAdministration>().CreateConfiguredAdminAsync(app.Lifetime.ApplicationStopping);

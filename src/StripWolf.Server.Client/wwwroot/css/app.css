@@ -826,6 +826,13 @@ section.gone { margin-top: 2rem; }
 .sync-review li { flex-wrap: wrap; gap: .4rem; }
 .sync-review select { max-width: 22rem; }
 .chip.warn { background: color-mix(in srgb, var(--warn, #c77700) 18%, transparent); color: inherit; }
+
+/* server settings (/admin/settings) */
+.setting { max-width: 75ch; }
+.setting .setting-origin { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.setting .setting-origin code { font-size: .75rem; overflow-wrap: anywhere; }
+.setting .field-row .btn { flex: none; }
+.settings-actions { position: sticky; bottom: 0; padding: 12px 0; background: var(--bg); display: flex; gap: 8px; }
 /* import folders (Pages/Admin/Import.razor) */
 .import-item { display: flex; gap: 16px; align-items: flex-start; }
 .import-cover { width: 96px; height: 144px; object-fit: contain; border-radius: 6px; background: var(--bg-hover); flex: none; }

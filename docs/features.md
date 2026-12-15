@@ -727,6 +727,16 @@ and looking at it does not count as activity, so it neither slows a scan down no
 
 ![The Server page: version, uptime, runtime and processor use; memory in use (80.5 MB), after giving memory back, .NET heap and database cache; and the data folder with the database, covers, caches and free disk space](images/server-status.png)
 
+### Settings in the browser
+
+The admin page **Settings** changes server-wide settings without touching the container: how many books a scan analyzes and reads
+at once, converting PDFs and EPUBs after a scan, free space to keep, cache sizes, upload limits, how long a sign-in lasts, the public
+address and name apps see, when memory is given back, the ISBN catalogues (with the Google Books API key) and OCR. Every setting shows
+where its value comes from (built-in default, the container, or saved here), the container's value next to a saved one, and a button
+to go back to the container's value. Most changes work at once; those that size something made at start-up (worker pools, caches)
+say "after a restart" and the page reminds you while one waits. The API key is never shown again once saved. Security and start-up
+settings stay in the container's configuration.
+
 ## Not there yet
 
 - **OPDS** is not implemented.

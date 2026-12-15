@@ -25,14 +25,17 @@ public sealed class ServerActivity
     public ServerActivity(StripWolfOptions options, TimeProvider clock)
     {
         _clock = clock;
-        InteractiveQuiet = TimeSpan.FromMilliseconds(Math.Clamp(options.InteractiveQuietMilliseconds, 0, 60_000));
+        _options = options;
         _lastActivityTicks = clock.GetUtcNow().UtcTicks;
         _lastBackgroundTicks = _lastActivityTicks;
         _lastInteractiveTicks = long.MinValue / 2;
     }
 
     /// <summary>How long after the last interactive request background work stays slowed down; zero turns yielding off</summary>
-    public TimeSpan InteractiveQuiet { get; }
+    public TimeSpan InteractiveQuiet => TimeSpan.FromMilliseconds(Math.Clamp(_options.InteractiveQuietMilliseconds, 0, 60_000));
+
+    // read every time: an admin may change the setting while the server runs (ServerSettings)
+    private readonly StripWolfOptions _options;
 
     /// <summary>Marks the start of background work (or of a request that is not interactive); dispose the result when it is done</summary>
     public Work Begin()
