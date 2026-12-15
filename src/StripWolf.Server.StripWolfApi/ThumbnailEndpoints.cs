@@ -33,6 +33,7 @@ public static class Thumbnails
     /// <summary>
     /// Komga's read list and collection poster when none is selected: a mosaic of the first four members' covers (repeated when
     /// fewer), cached on disk under a name derived from the owner id and the cover ids, so it is rebuilt only when a cover changes.
+    /// Unlike Komga, 404 when no member has a cover (an empty list), instead of an all-black mosaic.
     /// </summary>
     public static async Task<IResult> MosaicAsync(HttpContext context, string prefix, string ownerId, ThumbnailOwner memberKind, IReadOnlyList<string> memberIds)
     {
@@ -50,6 +51,11 @@ public static class Thumbnails
             ids.AddRange(memberIds.Take(4 - ids.Count));
         }
         var covers = await thumbnails.GetCoversAsync(memberKind, ids.Distinct().ToList(), user.Id, user.Access, context.RequestAborted);
+        if (covers.Count == 0)
+        {
+            // an empty list (or one whose members have no cover yet) has no poster: a black mosaic would look like broken books
+            return ApiErrorResult.NotFound();
+        }
         var height = Math.Clamp(options.ThumbnailHeight, 50, 2000);
         var width = (int)Math.Round(height * 0.7066666667);
         var key = string.Join('|', ids.Select(id => covers.TryGetValue(id, out var cover) ? cover.Id : "-")) + $"|{width}x{height}";

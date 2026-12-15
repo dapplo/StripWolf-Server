@@ -375,7 +375,9 @@ the collection containing it) are not used: they would need every page of every 
 - A **read list** is an ordered list of books across series (for example a crossover event). ComicInfo's `StoryArc` with
   `StoryArcNumber`, and `AlternateSeries` with `AlternateNumber`, create and fill read lists.
 
-Both can be switched off per library (the "import ComicInfo" options). Admins also create and edit collections and read lists by
+Both can be switched off per library (the "import ComicInfo" options). A library made in the browser starts with the read list
+import off: these fields come from whoever tagged the file, not from the reader, so read lists stay the reader's own unless the
+admin ticks the option. A read list or collection with no covers to show has no poster (no black square). Admins also create and edit collections and read lists by
 hand ("Add to collection" on a series, "Add to read list" on a book). Reading from a read list moves to the next book of that list.
 
 ![A series page on a phone: cover, actions, metadata and the start of the book list](images/series-phone.png)

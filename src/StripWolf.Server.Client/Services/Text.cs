@@ -436,7 +436,7 @@ public static class Text
     public const string ImportComicInfoBook = "ComicInfo: book metadata";
     public const string ImportComicInfoSeries = "ComicInfo: series metadata";
     public const string ImportComicInfoCollection = "ComicInfo: collections (SeriesGroup)";
-    public const string ImportComicInfoReadList = "ComicInfo: read lists (StoryArc)";
+    public const string ImportComicInfoReadList = "ComicInfo: read lists (StoryArc, AlternateSeries)";
     public const string ImportComicInfoSeriesAppendVolume = "ComicInfo: append volume to series title";
     public const string ImportLocalArtwork = "Local artwork (cover files)";
     public const string ImportBarcodeIsbn = "ISBN from the barcode on the back cover";

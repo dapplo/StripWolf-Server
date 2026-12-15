@@ -42,7 +42,7 @@ relative to `/api/stripwolf/v1/`.
 | Books | `GET books`, `POST books/list`, `GET books/latest`, `/ondeck`, `GET books/{id}`, `/previous`, `/next`, `/readlists`, `GET books/{id}/pages`, `/pages/{n}`, `/pages/{n}/thumbnail`, `GET books/{id}/file` (and `/file/{name}`), `PATCH`/`DELETE books/{id}/read-progress`, `PATCH books/{id}/metadata`, `POST books/{id}/analyze`, `/metadata/refresh` |
 | Read lists | `GET`/`POST readlists`, `GET`/`PATCH`/`DELETE readlists/{id}`, `GET readlists/{id}/books`, `GET readlists/{id}/books/{bookId}/previous`, `/next` |
 | Collections | `GET`/`POST collections`, `GET`/`PATCH`/`DELETE collections/{id}`, `GET collections/{id}/series` |
-| Thumbnails | for `books/{id}`, `series/{id}`, `readlists/{id}` and `collections/{id}`: `GET .../thumbnail`, `GET`/`POST .../thumbnails`, `GET`/`DELETE .../thumbnails/{thumbnailId}`, `PUT .../thumbnails/{thumbnailId}/selected` |
+| Thumbnails | for `books/{id}`, `series/{id}`, `readlists/{id}` and `collections/{id}`: `GET .../thumbnail`, `GET`/`POST .../thumbnails`, `GET`/`DELETE .../thumbnails/{thumbnailId}`, `PUT .../thumbnails/{thumbnailId}/selected`; `GET readlists/{id}/thumbnail` and `collections/{id}/thumbnail` answer 404 when no poster is selected and no member has a cover (Komga sends an all-black mosaic) |
 | Referential values | `GET genres`, `tags`, `tags/series`, `tags/book`, `sharing-labels`, `publishers`, `languages`, `age-ratings`, `series/release-dates`, `authors`, `authors/names`, `authors/roles` |
 | Events | `GET events`: Komga's server-sent events plus `StripWolfScanProgress` (`docs/komga-compatibility.md`, "Server-sent events") |
 

@@ -101,6 +101,26 @@ public class ThumbnailManagementTests(ScannedServer server) : IClassFixture<Scan
     }
 
     [Fact]
+    public async Task Empty_read_list_has_no_poster_but_Komga_keeps_its_mosaic()
+    {
+        using var admin = server.Admin();
+        var created = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/readlists", new { name = "Nothing left", bookIds = Array.Empty<string>() }, Ct));
+        var id = created["id"]!.GetValue<string>();
+        try
+        {
+            // a black mosaic would look like broken books; the browser shows its empty tile instead
+            Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/stripwolf/v1/readlists/{id}/thumbnail", Ct)).StatusCode);
+            using var komga = await admin.GetAsync($"/api/v1/readlists/{id}/thumbnail", Ct);
+            Assert.Equal(HttpStatusCode.OK, komga.StatusCode);
+            Assert.Equal("image/jpeg", komga.Content.Headers.ContentType!.MediaType);
+        }
+        finally
+        {
+            await admin.DeleteAsync($"/api/stripwolf/v1/readlists/{id}", Ct);
+        }
+    }
+
+    [Fact]
     public async Task Book_read_list_and_collection_posters()
     {
         using var admin = server.Admin();
