@@ -14,6 +14,13 @@ public static class LibraryEndpoints
         {
             var user = context.CurrentUser();
             var list = await libraries.ListAsync(user.Access, context.RequestAborted);
+            if (user.Access.Restrictions.IsRestricted)
+            {
+                // a user who sees by labels (shelves) or age gets only the libraries holding something for them (Komga lists all)
+                var stats = await libraries.StatsAsync(user.Id, user.Access, withDiskSize: false, context.RequestAborted);
+                var filled = stats.Where(stat => stat.SeriesCount > 0).Select(stat => stat.LibraryId).ToHashSet(StringComparer.Ordinal);
+                list = list.Where(library => filled.Contains(library.Id)).ToList();
+            }
             return TypedResults.Ok(list.Select(library => Http.Restrict(library, user)).ToList());
         });
 

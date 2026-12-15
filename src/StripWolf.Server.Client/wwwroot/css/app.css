@@ -819,3 +819,4 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
 .sync-counts dt { font-size: .8rem; color: var(--text-muted); }
 .sync-counts dd { margin: 0; font-size: 1.2rem; font-weight: 600; }
 .sync-test { margin: 8px 0 0; }
+section.gone { margin-top: 2rem; }

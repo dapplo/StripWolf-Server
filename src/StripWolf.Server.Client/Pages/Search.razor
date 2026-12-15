@@ -51,13 +51,13 @@ else
     @if (_collections.Count > 0)
     {
         <section class="section"><h2>@Text.Collections</h2>
-            <div class="grid">@foreach (var c in _collections) { <ListCard Href="@($"collections/{Uri.EscapeDataString(c.Id)}")" Thumbnail="@($"api/stripwolf/v1/collections/{Uri.EscapeDataString(c.Id)}/thumbnail")" Title="@c.Name" Sub="@Text.SeriesCount(c.SeriesIds.Count)" @key="c.Id" /> }</div>
+            <div class="grid">@foreach (var c in _collections) { <ListCard Href="@($"collections/{Uri.EscapeDataString(c.Id)}")" Thumbnail="@(c.SeriesIds.Count == 0 ? null : $"api/stripwolf/v1/collections/{Uri.EscapeDataString(c.Id)}/thumbnail")" Title="@c.Name" Sub="@Text.SeriesCount(c.SeriesIds.Count)" @key="c.Id" /> }</div>
         </section>
     }
     @if (_readLists.Count > 0)
     {
         <section class="section"><h2>@Text.ReadLists</h2>
-            <div class="grid">@foreach (var r in _readLists) { <ListCard Href="@($"readlists/{Uri.EscapeDataString(r.Id)}")" Thumbnail="@($"api/stripwolf/v1/readlists/{Uri.EscapeDataString(r.Id)}/thumbnail")" Title="@r.Name" Sub="@Text.BooksCount(r.BookIds.Count)" @key="r.Id" /> }</div>
+            <div class="grid">@foreach (var r in _readLists) { <ListCard Href="@($"readlists/{Uri.EscapeDataString(r.Id)}")" Thumbnail="@(r.BookIds.Count == 0 ? null : $"api/stripwolf/v1/readlists/{Uri.EscapeDataString(r.Id)}/thumbnail")" Title="@r.Name" Sub="@Text.BooksCount(r.BookIds.Count)" @key="r.Id" /> }</div>
         </section>
     }
 }

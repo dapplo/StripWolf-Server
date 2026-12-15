@@ -327,6 +327,51 @@ public sealed class ApiClient(HttpClient http)
     public Task<StripWolf.Server.Contracts.StripWolf.CapabilitiesDto?> CapabilitiesAsync(CancellationToken ct = default) =>
         GetOrNullAsync("api/stripwolf/v1/capabilities", StripWolfJsonContext.Default.CapabilitiesDto, ct);
 
+    // ---------- shelves (StripWolf extension, docs/stripwolf-api.md "Shelves") ----------
+
+    public Task<List<StripWolf.Server.Contracts.StripWolf.ShelfDto>> ShelvesAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/shelves", StripWolfJsonContext.Default.ListShelfDto, ct);
+
+    public Task<StripWolf.Server.Contracts.StripWolf.ShelfDto?> ShelfAsync(string id, CancellationToken ct = default) =>
+        GetOrNullAsync($"api/stripwolf/v1/shelves/{Esc(id)}", StripWolfJsonContext.Default.ShelfDto, ct);
+
+    public Task<KomgaPage<SeriesDto>> ShelfSeriesAsync(string id, int page, int size, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/shelves/{Esc(id)}/series?page={page}&size={size}", Json.KomgaPageSeriesDto, ct);
+
+    public Task<StripWolf.Server.Contracts.StripWolf.ShelfDto> CreateShelfAsync(StripWolf.Server.Contracts.StripWolf.ShelfCreationDto body) =>
+        SendAsync(HttpMethod.Post, "api/stripwolf/v1/shelves", body, StripWolfJsonContext.Default.ShelfCreationDto, StripWolfJsonContext.Default.ShelfDto);
+
+    public Task UpdateShelfAsync(string id, StripWolf.Server.Contracts.StripWolf.ShelfUpdateDto body) =>
+        SendAsync(HttpMethod.Patch, $"api/stripwolf/v1/shelves/{Esc(id)}", body, StripWolfJsonContext.Default.ShelfUpdateDto);
+
+    public Task<List<StripWolf.Server.Contracts.StripWolf.GoneSeriesDto>> ShelfGoneAsync(string id, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/shelves/{Esc(id)}/gone", StripWolfJsonContext.Default.ListGoneSeriesDto, ct);
+
+    public Task DismissGoneAsync(string goneId) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/gone-series/{Esc(goneId)}");
+
+    public Task DeleteShelfAsync(string id) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/shelves/{Esc(id)}");
+
+    public Task AddToShelfAsync(string id, IReadOnlyList<string> seriesIds, string? label = null) =>
+        SendAsync(HttpMethod.Post, $"api/stripwolf/v1/shelves/{Esc(id)}/series", new StripWolf.Server.Contracts.StripWolf.ShelfSeriesDto(seriesIds, label),
+            StripWolfJsonContext.Default.ShelfSeriesDto);
+
+    public Task RemoveFromShelfAsync(string id, IReadOnlyList<string> seriesIds) =>
+        SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/shelves/{Esc(id)}/series", new StripWolf.Server.Contracts.StripWolf.ShelfSeriesDto(seriesIds),
+            StripWolfJsonContext.Default.ShelfSeriesDto);
+
+    public Task<List<StripWolf.Server.Contracts.StripWolf.ShelfDto>> SeriesShelvesAsync(string seriesId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/series/{Esc(seriesId)}/shelves", StripWolfJsonContext.Default.ListShelfDto, ct);
+
+    public Task<StripWolf.Server.Contracts.StripWolf.UserShelvesDto> UserShelvesAsync(string userId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/users/{Esc(userId)}/shelves", StripWolfJsonContext.Default.UserShelvesDto, ct);
+
+    public Task SetUserShelvesAsync(string userId, IReadOnlyList<string> shelfIds) =>
+        SendAsync(HttpMethod.Put, $"api/stripwolf/v1/users/{Esc(userId)}/shelves", new StripWolf.Server.Contracts.StripWolf.UserShelvesDto(shelfIds),
+            StripWolfJsonContext.Default.UserShelvesDto);
+
+    /// <summary>Every label in use on series (Komga's sharing labels)</summary>
+    public Task<List<string>> LabelsAsync(CancellationToken ct = default) => GetAsync("api/stripwolf/v1/sharing-labels", Json.ListString, ct);
+
     // ---------- uploads (StripWolf extension, docs/stripwolf-api.md "Uploads") ----------
 
     private static StripWolfJsonContext Sw => StripWolfJsonContext.Default;

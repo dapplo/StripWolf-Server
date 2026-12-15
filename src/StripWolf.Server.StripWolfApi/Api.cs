@@ -34,6 +34,7 @@ public static class Api
         BookEndpoints.Map(app);
         ReadListEndpoints.Map(app);
         CollectionEndpoints.Map(app);
+        ShelfEndpoints.Map(app);
         ReferentialEndpoints.Map(app);
         ThumbnailEndpoints.Map(app);
         StripWolfEndpoints.Map(app);

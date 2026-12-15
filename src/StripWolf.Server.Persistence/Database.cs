@@ -370,6 +370,10 @@ public sealed class Database : IDatabaseMaintenance, IAsyncDisposable, IDisposab
             return;
         }
         _disposed = true;
+        // a write still running on another thread (a background task during shutdown) must finish before its connection is
+        // closed: closing it under an open transaction throws from SqliteTransaction.Complete. Bounded, so a stuck write cannot
+        // hold up the shutdown; the lock is never released again (it is disposed below).
+        _writeLock.Wait(TimeSpan.FromSeconds(10));
         while (_readers.TryTake(out var reader))
         {
             reader.Dispose();

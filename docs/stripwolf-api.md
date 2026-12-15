@@ -37,7 +37,7 @@ relative to `/api/stripwolf/v1/`.
 | Group | Endpoints |
 |---|---|
 | Server and users | `GET`/`POST claim` (anonymous), `GET actuator/info` (admins), `GET users/me` (signs the browser in, `docs/api-auth.md`), `POST logout`, `POST users/logout`, `POST users/me/logout-everywhere`, `PATCH users/me/password`, `GET`/`POST users/me/api-keys`, `DELETE users/me/api-keys/{keyId}`, `GET`/`POST users`, `PATCH`/`DELETE users/{id}`, `PATCH users/{id}/password` |
-| Libraries | `GET`/`POST libraries`, `GET`/`PATCH`/`DELETE libraries/{id}`, `POST libraries/{id}/scan`, `/analyze`, `/metadata/refresh` (and `/refresh-metadata`), `/empty-trash`, `POST filesystem` (admins: the folder picker) |
+| Libraries | `GET`/`POST libraries` (for a user with content restrictions, only the libraries holding a series they see; Komga lists all),  `GET`/`PATCH`/`DELETE libraries/{id}`, `POST libraries/{id}/scan`, `/analyze`, `/metadata/refresh` (and `/refresh-metadata`), `/empty-trash`, `POST filesystem` (admins: the folder picker) |
 | Series | `GET series`, `POST series/list`, `POST series/list/alphabetical-groups`, `GET series/latest`, `/new`, `/updated`, `GET series/{id}`, `GET series/{id}/books`, `GET series/{id}/collections`, `PATCH series/{id}/metadata`, `POST`/`DELETE series/{id}/read-progress`, `POST series/{id}/analyze`, `/metadata/refresh` |
 | Books | `GET books`, `POST books/list`, `GET books/latest`, `/ondeck`, `GET books/{id}`, `/previous`, `/next`, `/readlists`, `GET books/{id}/pages`, `/pages/{n}`, `/pages/{n}/thumbnail`, `GET books/{id}/file` (and `/file/{name}`), `PATCH`/`DELETE books/{id}/read-progress`, `PATCH books/{id}/metadata`, `POST books/{id}/analyze`, `/metadata/refresh` |
 | Read lists | `GET`/`POST readlists`, `GET`/`PATCH`/`DELETE readlists/{id}`, `GET readlists/{id}/books`, `GET readlists/{id}/books/{bookId}/previous`, `/next` |
@@ -122,7 +122,7 @@ fields of `GET libraries/stats` and `GET tasks/progress`). `isbnLookup`: the lib
 (empty book details filled from online catalogues by ISBN, `booksIsbnLookupPendingCount` in `GET libraries/stats`) and
 `POST books/{id}/isbn-lookup` exists (see "ISBN lookup"). `ocrIsbn`: the library option `importOcrIsbn` has an effect (ISBNs read
 from imprint pages by text recognition, `metadata.isbnSource` `OCR`, the OCR fields of `GET libraries/stats` and `GET tasks/progress`);
-only listed when this server can run OCR (`docs/ocr.md`, "Models and platforms").
+only listed when this server can run OCR (`docs/ocr.md`, "Models and platforms"). `shelves`: the endpoints of "Shelves" below.
 
 ## GET sync
 
@@ -187,7 +187,9 @@ GET /api/stripwolf/v1/sync?since=18342&limit=500
 - Each changed entity appears **once** with its **current** state (several changes are merged). Apply them as upserts.
 - `deleted.*` are ids to remove locally: hard-deleted series and books (after "empty trash"; soft deletions arrive as updates with
   `deleted: true`), deleted read lists and collections, and `deleted.readProgress` holds **book ids** whose progress was removed
-  (marked unread). Deletions in libraries the user cannot see are never listed.
+  (marked unread). Deletions in libraries the user cannot see are never listed. For a user with content restrictions (shelves,
+  labels, age), a series or book of a library they see that changed and is now hidden (taken off a shelf, a label or age rating
+  changed) is listed here too.
 - `readProgress` contains only the caller's own progress; another user's reading never appears.
 - `series` changes also carry the caller's read counters (`booksReadCount`, ...), so progress changes update them.
 - With `hasMore: true` call again immediately with `since` = the returned `cursor`. With `hasMore: false` store `cursor` and poll
@@ -1436,3 +1438,70 @@ Query: `libraryId` (repeatable, optional), `after`, `size` (default and at most 
 
 The file (`application/octet-stream`, `Content-Disposition: attachment`), sent at most at the upload speed limit. `Range:
 bytes=N-` resumes (**206** with `Content-Range`; **416** past the end). Other range forms are ignored (whole file).
+
+## Shelves
+
+A shelf is a named rule over series labels (Komga's `sharingLabels`, set per series by admins, never by scans or ComicInfo): a
+series is on it when it has at least one of `labelsAny`, none of `labelsNone`, and lies in one of `libraryIds` (empty: every
+library). A shelf holds no list of series, so a pick follows its series wherever its folder moves (`docs/features.md`, "Series
+follow their books"). Labels are stored trimmed and in lower case. Komga has no shelves; the Komga API only shows their effect
+(the users' `labelsAllow`/`labelsExclude`).
+
+A user can be limited to shelves: they then see only the series of those shelves, everywhere (lists, search, sync, the Komga
+API). Their `labelsAllow` becomes every `labelsAny` of their shelves and their `labelsExclude` every `labelsNone` (Komga's rule
+is per user, so a left-out label of one shelf applies to their other shelves too). The library limit of a shelf is for browsing
+only. A user's shared libraries still apply on top.
+
+### GET shelves, GET shelves/{id}
+
+Every user: admins and users without shelves get every shelf, a user limited to shelves only theirs (another id is **404**).
+
+```json
+{ "id": "0SG5A1B2C3D4E", "name": "Mila", "labelsAny": ["kids", "mila"], "labelsNone": ["scary"], "libraryIds": [],
+  "userIds": ["0SG4X..."], "seriesCount": 14, "createdDate": "2026-12-15T08:00:00Z", "lastModifiedDate": "2026-12-15T08:00:00Z" }
+```
+
+`seriesCount` counts the series the caller can see; `userIds` (the users limited to this shelf) is empty for non-admins.
+
+### GET shelves/{id}/series
+
+The shelf's series the caller can see, as a Komga page of `SeriesDto`, with the filters and paging of `GET series` (sorted by
+title unless `sort` is given).
+
+### POST shelves, PATCH shelves/{id}, DELETE shelves/{id} (admins)
+
+`POST` body `{"name": "Mila", "labelsAny": ["kids"], "labelsNone": [], "libraryIds": []}` answers **201** with the shelf. `PATCH`
+takes the same fields, each optional; changed labels apply at once to the users limited to the shelf (their clients get a resync).
+A shelf needs a name (1 to 255 characters, unique ignoring case) and at least one `labelsAny`; a label cannot be in both lists
+(**400** otherwise). `DELETE` answers **204**, or **400** while users are limited to the shelf (taking it away could show them
+everything).
+
+### POST shelves/{id}/series, DELETE shelves/{id}/series (admins)
+
+Body `{"seriesIds": ["..."], "label": "mila"}`. `POST` puts the series on the shelf by adding `label` (one of its `labelsAny`, the
+first when absent, else **400**) to each; `DELETE` takes them off by removing all of its `labelsAny`. Unknown series ids are
+ignored. **204**. A series with a `labelsNone` label stays off the shelf.
+
+### GET shelves/{id}/gone, DELETE gone-series/{id} (admins)
+
+"Gone from disk": a series with labels that is deleted for good (its trash emptied, its library removed, its last uploaded book
+deleted) leaves a record of its title, library name, labels and the file hashes of its books. `GET shelves/{id}/gone` lists the
+records that were on the shelf (by its `labelsAny`/`labelsNone`; the library limit is ignored), newest first:
+
+```json
+[{ "id": "0SG6...", "title": "Paper Kites", "libraryName": "Comics", "labels": ["bedtime"], "bookCount": 6,
+   "goneDate": "2026-12-15T10:00:00Z" }]
+```
+
+When a book whose file hash is in a record is hashed again (the same file back on disk, anywhere), its series gets the record's
+labels back and the record goes. `bookCount` 0 means no book had a hash yet, so the series cannot come back by itself.
+`DELETE gone-series/{id}` forgets a record (**204**, **404** when unknown).
+
+### GET series/{id}/shelves (admins)
+
+The shelves a series is on, sorted by name.
+
+### GET users/{id}/shelves, PUT users/{id}/shelves (admins)
+
+`{"shelfIds": ["..."]}`: the only shelves the user sees; empty: everything. `PUT` replaces them (an unknown shelf id is **400**),
+derives the user's labels again (an empty list clears them) and makes the user's clients resync. **204**.

@@ -244,6 +244,48 @@ public static class Text
     public const string Remove = "Remove";
     public const string NewCollection = "New collection";
     public const string NewReadList = "New read list";
+    // Shelves and labels
+    public const string Shelves = "Shelves";
+    public const string ShelvesButton = "Shelves";
+    public const string NewShelf = "New shelf";
+    public const string NewShelfHint = "A new shelf shows every series with the shelf's name as a label.";
+    public const string ShelfPickHint = "Put this series on a shelf. It gets the shelf's first label.";
+    public const string ShelfLeftOut = "The series has a label this shelf leaves out, so it is still not on the shelf.";
+    public const string Removed = "Removed.";
+    public const string Deleted = "Deleted.";
+    public const string Labels = "Labels";
+    public const string LabelsHint = "One label per line or separated by commas. Shelves show series by their labels; labels also work in search filters.";
+    public const string UserSees = "Sees";
+    public const string SeesEverything = "Everything in the libraries above";
+    public const string SeesOnlyShelves = "Only these shelves";
+    public const string SeesOnlyShelvesHint = "The user sees only series on the ticked shelves, in the libraries above, also in the StripWolf app.";
+    public const string NoShelvesYetHint = "No shelves yet. Make one on the Shelves page.";
+    public const string PickAShelf = "Tick at least one shelf, or let the user see everything.";
+    public const string ShelfLabelsAny = "Shows series with any of these labels";
+    public const string ShelfLabelsAnyHint = "One label per line or separated by commas. Putting a series on the shelf gives it the first one.";
+    public const string ShelfLabelsNone = "But not with these labels";
+    public const string ShelfLabelsNoneHint = "Optional. A series with one of these labels stays off the shelf.";
+    public const string ShelfLibrariesHint = "Only from these libraries. Tick none for all libraries.";
+    public const string ShelfNeedsLabel = "A shelf needs at least one label to show.";
+    public const string ShelfLabelBoth = "A label cannot be both shown and left out.";
+    public const string NoShelves = "No shelves for you yet.";
+    public const string NoShelvesAdmin = "No shelves yet. A shelf shows series by their labels; give it to users to limit what they see.";
+    public const string TakeOffShelf = "Take off the shelf";
+    public const string EmptyShelfAdmin = "Nothing on this shelf yet. Put series on it from their page, or give series one of its labels.";
+    public const string GoneFromDisk = "Gone from disk";
+    public const string GoneFromDiskHint = "Series of this shelf that were deleted for good. When one of their files is back on disk and hashed, the series gets its labels again by itself.";
+    public const string Forget = "Forget";
+    public static string GoneLine(string library, int books, DateTime gone) =>
+        (library.Length > 0 ? library + " · " : "") + (books == 0 ? "no file known by hash, cannot come back by itself" : books == 1 ? "1 file known" : $"{books} files known") + " · gone " + Date(gone);
+    public static string ShowAllSeries(int count) => $"Show all {count}";
+    public static string ShelfGivenTo(int users) => users switch
+    {
+        0 => "Not given to any user.",
+        1 => "Given to 1 user.",
+        _ => $"Given to {users} users.",
+    };
+    public static string ShelfRule(IReadOnlyList<string> any, IReadOnlyList<string> none) =>
+        none.Count == 0 ? $"Labels: {string.Join(", ", any)}." : $"Labels: {string.Join(", ", any)}, but not {string.Join(", ", none)}.";
     public const string NoCollections = "No collections yet. Add series from their page.";
     public const string NoReadLists = "No read lists yet. Add books from their page.";
     public const string Added = "Added.";

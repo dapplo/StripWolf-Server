@@ -153,4 +153,11 @@ public sealed partial class KomgaJsonContext : JsonSerializerContext;
 [JsonSerializable(typeof(SyncSourcePageDto<SyncSourceSeriesDto>))]
 [JsonSerializable(typeof(SyncSourcePageDto<SyncSourceBookDto>))]
 [JsonSerializable(typeof(KomgaErrorDto))]
+[JsonSerializable(typeof(ShelfDto))]
+[JsonSerializable(typeof(List<ShelfDto>))]
+[JsonSerializable(typeof(List<GoneSeriesDto>))]
+[JsonSerializable(typeof(ShelfCreationDto))]
+[JsonSerializable(typeof(ShelfUpdateDto))]
+[JsonSerializable(typeof(ShelfSeriesDto))]
+[JsonSerializable(typeof(UserShelvesDto))]
 public sealed partial class StripWolfJsonContext : JsonSerializerContext;

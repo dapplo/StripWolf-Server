@@ -71,6 +71,9 @@ public static class StripWolfFeatures
     /// <c>metadata.isbnSource</c> <c>OCR</c>; only listed when this server can run OCR (models and ONNX Runtime for its platform)
     /// </summary>
     public const string OcrIsbn = "ocrIsbn";
+
+    /// <summary>Shelves (<c>GET shelves</c>, <c>users/{id}/shelves</c>): named rules over series labels that users can be limited to</summary>
+    public const string Shelves = "shelves";
 }
 
 /// <summary>

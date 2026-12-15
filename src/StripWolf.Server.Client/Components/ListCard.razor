@@ -1,6 +1,7 @@
 <div class="card">
     <a class="card-link" href="@Href">
-        <span class="cover"><img src="@Thumbnail" alt="@Text.CoverOf(Title)" width="200" height="300" loading="lazy" decoding="async" /></span>
+        @* an empty list has no poster (the server answers 404), so none is asked for *@
+        <span class="cover">@if (Thumbnail is not null) { <img src="@Thumbnail" alt="@Text.CoverOf(Title)" width="200" height="300" loading="lazy" decoding="async" /> }</span>
         <span class="card-title">@Title</span>
     </a>
     <div class="card-sub">@Sub</div>
@@ -8,7 +9,7 @@
 
 @code {
     [Parameter, EditorRequired] public string Href { get; set; } = "";
-    [Parameter, EditorRequired] public string Thumbnail { get; set; } = "";
+    [Parameter, EditorRequired] public string? Thumbnail { get; set; }
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter] public string Sub { get; set; } = "";
 }

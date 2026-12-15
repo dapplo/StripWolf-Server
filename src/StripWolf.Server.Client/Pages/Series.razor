@@ -37,6 +37,7 @@ else
                 @if (Session.IsAdmin)
                 {
                     <button type="button" class="btn" @onclick="() => _addToCollection = true"><Icon Name="collections" /> @Text.AddToCollection</button>
+                    <button type="button" class="btn" @onclick="() => _shelves = true"><Icon Name="shelf" /> @Text.ShelvesButton</button>
                     <button type="button" class="btn" @onclick="() => _editing = true"><Icon Name="edit" /> @Text.EditMetadata</button>
                 }
             </div>
@@ -71,6 +72,11 @@ else
                 {
                     <dt>@Text.Tags</dt>
                     <dd><ul class="chips">@foreach (var t in m.Tags) { <li><a class="chip" href="@BrowseHref("tag", t)">@t</a></li> }</ul></dd>
+                }
+                @if (Session.IsAdmin && m.SharingLabels.Count > 0)
+                {
+                    <dt>@Text.Labels</dt>
+                    <dd><ul class="chips">@foreach (var l in m.SharingLabels) { <li><a class="chip" href="@BrowseHref("label", l)">@l</a></li> }</ul></dd>
                 }
                 @foreach (var group in _series.BooksMetadata.Authors.GroupBy(a => a.Role))
                 {
@@ -156,6 +162,10 @@ else
     {
         <SeriesMetadataEditor Series="_series" OnClose="() => _editing = false" OnSaved="ReloadAsync" />
     }
+    @if (_shelves)
+    {
+        <AddToShelfDialog SeriesId="@_series.Id" OnClose="() => _shelves = false" OnChanged="ReloadAsync" />
+    }
     @if (_addToCollection)
     {
         <AddToCollectionDialog SeriesId="@_series.Id" OnClose="() => _addToCollection = false" OnAdded="LoadCollectionsAsync" />
@@ -171,6 +181,7 @@ else
     private bool _notFound;
     private bool _editing;
     private bool _addToCollection;
+    private bool _shelves;
     private bool _listView;
     private bool _summaryOpen;
     private string? _loadedId;

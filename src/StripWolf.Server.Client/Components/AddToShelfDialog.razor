@@ -1,0 +1,100 @@
+@inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
+@* The series page's shelf picker: tick a shelf to put the series on it (adds the shelf's first label), untick to take it off *@
+
+<Modal Title="@Text.ShelvesButton" OnClose="OnClose">
+    @if (_shelves is null)
+    {
+        <div class="spinner"></div>
+    }
+    else
+    {
+        @if (_shelves.Count > 0)
+        {
+            <ul class="member-list">
+                @foreach (var shelf in _shelves)
+                {
+                    var on = _on.Contains(shelf.Id);
+                    <li @key="shelf.Id">
+                        <label class="check grow">
+                            <input type="checkbox" checked="@on" disabled="@_busy" @onchange="() => ToggleAsync(shelf, !on)" />
+                            @shelf.Name <span class="muted small">· @string.Join(", ", shelf.LabelsAny)</span>
+                        </label>
+                    </li>
+                }
+            </ul>
+            <p class="hint">@Text.ShelfPickHint</p>
+        }
+        <form class="field" @onsubmit="CreateAsync" @onsubmit:preventDefault>
+            <label for="new-shelf">@Text.NewShelf</label>
+            <div class="field-row">
+                <input id="new-shelf" @bind="_name" @bind:event="oninput" maxlength="200" />
+                <button type="submit" class="btn primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_name))">@Text.CreateAndAdd</button>
+            </div>
+            <span class="hint">@Text.NewShelfHint</span>
+        </form>
+    }
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public string SeriesId { get; set; } = "";
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private List<ShelfDto>? _shelves;
+    private HashSet<string> _on = [];
+    private string _name = "";
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await TryAsync(async () =>
+        {
+            var all = Api.ShelvesAsync(Token);
+            var on = Api.SeriesShelvesAsync(SeriesId, Token);
+            _shelves = await all;
+            _on = (await on).Select(shelf => shelf.Id).ToHashSet(StringComparer.Ordinal);
+        });
+        _shelves ??= [];
+    }
+
+    private async Task ToggleAsync(ShelfDto shelf, bool put)
+    {
+        _busy = true;
+        if (await TryAsync(() => put ? Api.AddToShelfAsync(shelf.Id, [SeriesId]) : Api.RemoveFromShelfAsync(shelf.Id, [SeriesId]), put ? Text.Added : Text.Removed))
+        {
+            await LoadAsync();
+            if (put && !_on.Contains(shelf.Id))
+            {
+                // one of the shelf's left-out labels keeps the series off it
+                Toaster.Info(Text.ShelfLeftOut);
+            }
+            await OnChanged.InvokeAsync();
+        }
+        _busy = false;
+    }
+
+    /// <summary>A new shelf named like its label (the name in lower case), with this series on it</summary>
+    private async Task CreateAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_name))
+        {
+            return;
+        }
+        _busy = true;
+        var name = _name.Trim();
+        if (await TryAsync(async () =>
+        {
+            var created = await Api.CreateShelfAsync(new ShelfCreationDto(name, [name.ToLowerInvariant()]));
+            await Api.AddToShelfAsync(created.Id, [SeriesId]);
+        }, Text.Added))
+        {
+            _name = "";
+            await LoadAsync();
+            await OnChanged.InvokeAsync();
+        }
+        _busy = false;
+    }
+}

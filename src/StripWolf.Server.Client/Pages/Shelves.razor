@@ -1,0 +1,74 @@
+@page "/shelves"
+@inherits AppComponent
+@using StripWolf.Server.Contracts.StripWolf
+
+<PageTitle>@Text.Shelves · @Text.AppName</PageTitle>
+
+<div class="page-head">
+    <h1 tabindex="-1">@Text.Shelves</h1>
+    @if (Session.IsAdmin)
+    {
+        <button type="button" class="btn primary" @onclick="() => _creating = true"><Icon Name="plus" /> @Text.NewShelf</button>
+    }
+</div>
+
+@if (_shelves is null)
+{
+    <div class="grid"><SkeletonCards Count="8" /></div>
+}
+else if (_shelves.Count == 0)
+{
+    <div class="empty">@(Session.IsAdmin ? Text.NoShelvesAdmin : Text.NoShelves)</div>
+}
+else
+{
+    @foreach (var shelf in _shelves)
+    {
+        var series = _series.GetValueOrDefault(shelf.Id);
+        <Shelf Title="@shelf.Name" @key="shelf.Id">
+            @if (series is null)
+            {
+                <SkeletonCards Count="6" />
+            }
+            else
+            {
+                @foreach (var s in series)
+                {
+                    <SeriesCard Series="s" @key="s.Id" />
+                }
+            }
+        </Shelf>
+        <p class="muted small"><a href="@($"shelves/{Uri.EscapeDataString(shelf.Id)}")">@Text.ShowAllSeries(shelf.SeriesCount)</a></p>
+    }
+}
+
+@if (_creating)
+{
+    <ShelfEditor OnClose="() => _creating = false" OnSaved="CreatedAsync" />
+}
+
+@code {
+    private const int RowSize = 20;
+    private List<ShelfDto>? _shelves;
+    private readonly Dictionary<string, List<SeriesDto>> _series = new(StringComparer.Ordinal);
+    private bool _creating;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await TryAsync(async () => _shelves = await Api.ShelvesAsync(Token));
+        _shelves ??= [];
+        foreach (var shelf in _shelves)
+        {
+            await TryAsync(async () => _series[shelf.Id] = [.. (await Api.ShelfSeriesAsync(shelf.Id, 0, RowSize, Token)).Content]);
+        }
+    }
+
+    private Task CreatedAsync(ShelfDto? created)
+    {
+        if (created is not null)
+        {
+            Nav.NavigateTo($"shelves/{Uri.EscapeDataString(created.Id)}");
+        }
+        return Task.CompletedTask;
+    }
+}

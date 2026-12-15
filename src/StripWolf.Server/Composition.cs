@@ -56,6 +56,7 @@ public static class Composition
         services.AddSingleton<IReferentialRepository, ReferentialRepository>();
         services.AddSingleton<IUserRepository, UserRepository>();
         services.AddSingleton<ICollectionRepository, CollectionRepository>();
+        services.AddSingleton<IShelfRepository, ShelfRepository>();
         services.AddSingleton<IReadListRepository, ReadListRepository>();
         services.AddSingleton<IThumbnailRepository, ThumbnailRepository>();
         services.AddSingleton<ISyncRepository, SyncRepository>();
