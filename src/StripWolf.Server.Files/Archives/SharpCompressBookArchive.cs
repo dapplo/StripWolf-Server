@@ -267,7 +267,7 @@ internal sealed class SharpCompressBookArchive : IBookArchive
         catch (Exception exception) when (onlySharpCompress && exception is IndexOutOfRangeException or ArgumentOutOfRangeException or NullReferenceException)
         {
             // A decompressor crash inside SharpCompress on bytes it does not expect (seen: RAR 2.9 filter code at the end of its
-            // 32 KiB input buffer, in files unrar reads fine). The entry cannot be read by this server; the archive is not ours to fix
+            // 32 KiB input buffer, in files unrar reads fine, https://github.com/adamhathcock/sharpcompress/issues/1536). The entry cannot be read by this server
             throw new ArchiveException($"SharpCompress failed to decompress the entry ({exception.GetType().Name}: {exception.Message})", exception);
         }
     }
