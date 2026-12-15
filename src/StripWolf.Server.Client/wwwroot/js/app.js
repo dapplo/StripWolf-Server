@@ -194,3 +194,114 @@ export function installSelection(dotnet) {
         }
     };
 }
+
+// ---------- scroll memory (back to where you were) and the floating scroll buttons ----------
+
+const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Where the window was scrolled when the user last left each page (path + query), the newest 100 pages */
+const leftAt = new Map();
+let currentKey = location.pathname + location.search;
+let currentY = window.scrollY;
+
+/**
+ * Notes a page change: the position on the page that is left is remembered. Called on every scroll and by the app on every
+ * location change, before the new page is drawn (the window still shows the old page then).
+ */
+export function notePage() {
+    const key = location.pathname + location.search;
+    if (key !== currentKey) {
+        leftAt.delete(currentKey);
+        leftAt.set(currentKey, currentY);
+        if (leftAt.size > 100) leftAt.delete(leftAt.keys().next().value);
+        currentKey = key;
+    }
+    currentY = window.scrollY;
+}
+window.addEventListener('scroll', notePage, { passive: true });
+window.addEventListener('popstate', notePage);
+
+/**
+ * Puts the window back where it was when the user left this page (a return with the back button or a back link). Called once
+ * the page has drawn its content; cards use content-visibility:auto, so the position is set again a few times as their real
+ * heights become known, unless the user scrolls first.
+ */
+export function restoreScroll() {
+    const y = leftAt.get(location.pathname + location.search);
+    if (!y) return;
+    let stopped = false;
+    const stop = () => { stopped = true; };
+    const input = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+    input.forEach(e => window.addEventListener(e, stop, { once: true, passive: true }));
+    let n = 0;
+    const go = () => {
+        if (stopped) return;
+        window.scrollTo({ top: y, behavior: 'instant' });
+        if (++n < 5) setTimeout(go, 100);
+        else input.forEach(e => window.removeEventListener(e, stop));
+    };
+    go();
+}
+
+/**
+ * The floating buttons (ScrollButtons): sets data-up on the element once the window is scrolled down a screen (to the top, back),
+ * data-down while more than a screen is left below (to the bottom).
+ */
+export function installScrollButtons(el) {
+    let frame = 0;
+    const update = () => {
+        frame = 0;
+        const screen = window.innerHeight;
+        const below = document.documentElement.scrollHeight - window.scrollY - screen;
+        el.toggleAttribute('data-up', window.scrollY > screen * 0.8);
+        el.toggleAttribute('data-down', below > screen * 0.8);
+    };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    const observer = new ResizeObserver(schedule);
+    observer.observe(document.body);
+    update();
+    return {
+        dispose() {
+            window.removeEventListener('scroll', schedule);
+            window.removeEventListener('resize', schedule);
+            observer.disconnect();
+            if (frame) cancelAnimationFrame(frame);
+        }
+    };
+}
+
+export function scrollToTop() {
+    window.scrollTo({ top: 0, behavior: reduceMotion() ? 'instant' : 'smooth' });
+}
+
+/**
+ * Scrolls to the end of the page. A list that renders more as it scrolls (a series' books, a library) grows when its end comes
+ * into view, so the window follows that growth for a moment (at most two seconds, stopped by any user input).
+ */
+export function scrollToBottom() {
+    const until = Date.now() + 2000;
+    let stopped = false;
+    const stop = () => { stopped = true; };
+    const input = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+    // the click on the button itself is over: listen from the next turn on
+    setTimeout(() => input.forEach(e => window.addEventListener(e, stop, { once: true, passive: true })), 0);
+    let height = 0;
+    const follow = () => {
+        const now = document.documentElement.scrollHeight;
+        if (stopped || Date.now() > until) {
+            input.forEach(e => window.removeEventListener(e, stop));
+            return;
+        }
+        if (now !== height) {
+            height = now;
+            window.scrollTo({ top: now, behavior: 'instant' });
+        }
+        setTimeout(follow, 100);
+    };
+    follow();
+}
+
+export function goBack() {
+    history.back();
+}

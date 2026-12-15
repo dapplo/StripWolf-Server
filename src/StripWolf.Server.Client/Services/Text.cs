@@ -319,6 +319,8 @@ public static class Text
     public static string Reader => L("Reader");
     public static string BackToSeries => L("BackToSeries");
     public static string Back => L("Back");
+    public static string ScrollToTop => L("ScrollToTop");
+    public static string ScrollToBottom => L("ScrollToBottom");
     public static string Settings => L("Settings");
     public static string ReadingMode => L("ReadingMode");
     public static string ModeSingle => L("ModeSingle");

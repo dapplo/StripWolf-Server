@@ -25,5 +25,11 @@ public sealed class NavHistory : IDisposable
     /// <summary>The newest earlier page (base-relative) that <paramref name="skip"/> does not reject, or null when there is none</summary>
     public string? Previous(Func<string, bool> skip) => _pages.Previous(skip);
 
+    /// <summary>True when the current page was reached by going back to it (<see cref="VisitedPages.CameBack"/>)</summary>
+    public bool CameBack => _pages.CameBack;
+
+    /// <summary>True when there is a page of this app to go back to</summary>
+    public bool CanGoBack => _pages.Pages.Count > 1;
+
     public void Dispose() => _nav.LocationChanged -= OnLocationChanged;
 }

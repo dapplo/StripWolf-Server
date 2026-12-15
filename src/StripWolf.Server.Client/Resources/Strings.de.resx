@@ -248,6 +248,8 @@
   <data name="Reader" xml:space="preserve"><value>Reader</value></data>
   <data name="BackToSeries" xml:space="preserve"><value>Zurück</value></data>
   <data name="Back" xml:space="preserve"><value>Zurück</value></data>
+  <data name="ScrollToTop" xml:space="preserve"><value>Nach oben</value></data>
+  <data name="ScrollToBottom" xml:space="preserve"><value>Nach unten</value></data>
   <data name="Settings" xml:space="preserve"><value>Einstellungen</value></data>
   <data name="ReadingMode" xml:space="preserve"><value>Lesemodus</value></data>
   <data name="ModeSingle" xml:space="preserve"><value>Einzelseite</value></data>

@@ -107,6 +107,7 @@
         </main>
     </div>
 </div>
+<ScrollButtons />
 <ToastHost />
 
 @code {
@@ -204,6 +205,8 @@
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
+        // remember where the page that is left was scrolled to, while the window still shows it (for the back button)
+        _ = Interop.CallAsync("notePage");
         _boundary?.Recover();
         if (_drawerOpen || _accountOpen)
         {
