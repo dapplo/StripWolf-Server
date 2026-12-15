@@ -586,6 +586,33 @@ public sealed class ApiClient(HttpClient http)
     public Task ClearAccessAttemptsAsync(string? address, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Delete, address is null ? "api/stripwolf/v1/admin/access-attempts" : $"api/stripwolf/v1/admin/access-attempts?address={Uri.EscapeDataString(address)}", ct);
 
+    /// <summary>The backups of the database and their state (admins)</summary>
+    public Task<BackupOverviewDto> BackupsAsync(CancellationToken ct = default) =>
+        GetAsync("api/stripwolf/v1/admin/backups", AdminJsonContext.Default.BackupOverviewDto, ct);
+
+    /// <summary>Starts a backup now (admins)</summary>
+    public Task StartBackupAsync() => SendAsync(HttpMethod.Post, "api/stripwolf/v1/admin/backups");
+
+    /// <summary>Checks the database file now (admins)</summary>
+    public async Task<DatabaseCheckDto> CheckDatabaseAsync()
+    {
+        using var response = await http.PostAsync("api/stripwolf/v1/admin/backups/check", null);
+        await EnsureSuccessAsync(response, default);
+        return (await response.Content.ReadFromJsonAsync(AdminJsonContext.Default.DatabaseCheckDto))!;
+    }
+
+    /// <summary>Deletes a backup (admins)</summary>
+    public Task DeleteBackupAsync(string name) => SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/admin/backups/{Esc(name)}");
+
+    /// <summary>Restores a backup: the server restarts on it (admins)</summary>
+    public Task RestoreBackupAsync(string name) => SendAsync(HttpMethod.Post, $"api/stripwolf/v1/admin/backups/{Esc(name)}/restore");
+
+    /// <summary>The download link of a backup</summary>
+    public static string BackupDownloadUrl(string name) => $"api/stripwolf/v1/admin/backups/{Esc(name)}/download";
+
+    /// <summary>Where a backup file is uploaded to</summary>
+    public const string BackupUploadUrl = "api/stripwolf/v1/admin/backups/upload";
+
     /// <summary>The server-wide settings with their values and origin (admins)</summary>
     public Task<ServerSettingsDto> ServerSettingsAsync(CancellationToken ct = default) =>
         GetAsync("api/stripwolf/v1/admin/settings", AdminJsonContext.Default.ServerSettingsDto, ct);

@@ -215,6 +215,49 @@ public sealed class StripWolfOptions
 
     /// <summary>Text recognition of imprint pages (library option importOcrIsbn, docs/ocr.md)</summary>
     public OcrSettings Ocr { get; set; } = new();
+
+    /// <summary>Backups of the database (docs/backup.md)</summary>
+    public BackupSettings Backup { get; set; } = new();
+}
+
+/// <summary>Settings of the database backups (section <c>StripWolf:Backup</c>, docs/backup.md)</summary>
+public sealed class BackupSettings
+{
+    /// <summary>
+    /// Folder of the backups; empty: <c>backups</c> in the data folder. Best on another disk or share than the data folder (a backup
+    /// on the same disk does not survive that disk). A relative path is relative to the data folder.
+    /// </summary>
+    public string? Path { get; set; }
+
+    /// <summary>Back up on a schedule (backups before upgrades and on request are made either way)</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>Hours between scheduled backups (1 to 24); a backup is skipped while nothing changed, but one is made at least once a day</summary>
+    public int IntervalHours { get; set; } = 6;
+
+    /// <summary>Every backup of the last this many hours is kept</summary>
+    public int KeepHours { get; set; } = 24;
+
+    /// <summary>Then the newest backup of each of the last this many days</summary>
+    public int KeepDays { get; set; } = 7;
+
+    /// <summary>Then the newest backup of each of the last this many weeks</summary>
+    public int KeepWeeks { get; set; } = 5;
+
+    /// <summary>Then the newest backup of each of the last this many months</summary>
+    public int KeepMonths { get; set; } = 6;
+
+    /// <summary>The backups made before upgrades (a new server version) are kept apart: this many of the newest</summary>
+    public int KeepUpgrades { get; set; } = 3;
+
+    /// <summary>Check the database file before the server opens it (<c>PRAGMA quick_check</c>; seconds for a large database)</summary>
+    public bool CheckOnStart { get; set; } = true;
+
+    /// <summary>
+    /// Restore without asking when the database is missing or damaged at start: <c>latest</c> (the newest good backup) or the file
+    /// name of a backup. Empty (the default): the server waits on its recovery page for an admin to choose.
+    /// </summary>
+    public string? RestoreFrom { get; set; }
 }
 
 /// <summary><c>StripWolf:Ocr</c></summary>
