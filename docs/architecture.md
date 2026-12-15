@@ -94,6 +94,7 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `MaxImagePixels` | 100 000 000 | Larger pages are refused for decoding (decompression-bomb guard) |
 | `ImageWorkers` | 2 | Concurrent image decode/encode operations of background work (covers of a scan, conversions); requests may use one slot more and go first (see "Readers before background work") |
 | `ScanWorkers` | 0 | Books a scan analyzes at the same time (0: the number of processors, at most 4); their covers still share the `ImageWorkers` slots; one book at a time while someone uses the server |
+| `ScanDiskReads` | 0 | Of those, books read from disk at the same time (the whole-file read that hashes a book or reads it through); 0: no limit. For spinning disks to try: 1 per disk of a mirror (a limit made the scan much slower on a disk that answers requests in parallel, see benchmarks.md) |
 | `InteractiveQuietMilliseconds` | 2000 | How long after the last read request (GET, HEAD) background work stays slowed down (see "Readers before background work"); 0 turns that off |
 | `LibraryRoots` | empty | When set (`StripWolf__LibraryRoots__0=/comics`), library roots must be inside one of these folders |
 | `OpenArchives`, `ArchiveIdleSeconds` | 4, 120 | Archives kept open for page streaming, and when an unused one is closed |

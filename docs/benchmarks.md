@@ -387,6 +387,13 @@ What changed:
   request each, plus the cover: only 887 MB of the 4.8 GB, but in so many requests that it took longer than reading everything.
   Now a book of up to 512 MiB is read through first in the same large reads, without hashing it
   (`BookProcessor.ReadThroughMaxBytes`; above that, as with a large PDF, the analysis reads only what it needs).
+- **A limit on disk reads** (`ScanDiskReads`, added afterwards, default 0 = no limit): only that many scan workers read a file
+  from disk at once; the others analyze books already read. Meant for spinning disks: a two-disk mirror (Synology RAID 1 or SHR
+  with two disks) reads one file per disk at full speed, while four reads at once may make both disks seek between files. On a
+  DS923+ mirror one scan showed 133 MB/s with four readers while a conversion reached 300 MB/s. On the request-limited disk above
+  a limit of 2 made the first scan much slower (170 s instead of 45 s, runs `nas-dr2` and `nas-dr0`; without a limit on the local
+  SSD 9.5 s, with 2 10.7 s, run `ssd-dr2`), because that disk answers several requests at once. So it stays off by default; try 2
+  and 1 on the NAS itself.
 - Tried and not kept: hashing after the analysis instead of before it (in the low priority hashing task, run `nas-hash-after`). Books were not readable
   any sooner (the analysis alone took 105 s, for the reason above) and the scan with hashing took 181 s instead of 75 s.
 

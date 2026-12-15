@@ -622,6 +622,7 @@ want uploads and stored CBZ conversions). For HTTPS put a reverse proxy in front
 | `PublicUrl` | unset | Address apps use to reach the server (pairing codes) |
 | `ScanOnStartup` | `true` | Scan every library when the server starts |
 | `ScanWorkers` | 0 (processors, at most 4) | Books analyzed at the same time during a scan |
+| `ScanDiskReads` | 0 (no limit) | Books read from disk at the same time during a scan; for spinning disks try 1 per disk of a mirror |
 | `ImageWorkers` | 2 | Concurrent image decode/encode operations |
 | `MaxImagePixels` | 100 000 000 | Larger images are not decoded |
 | `LibraryRoots` | empty | When set (`StripWolf__LibraryRoots__0=/comics`), library folders must be inside these |

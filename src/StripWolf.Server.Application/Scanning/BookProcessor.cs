@@ -31,6 +31,9 @@ public sealed class BookProcessor(
     /// </summary>
     public const long ReadThroughMaxBytes = 512L * 1024 * 1024;
 
+    /// <summary>The scan's whole-file reads in flight at once (<see cref="StripWolfOptions.ScanDiskReads"/>); null: no limit</summary>
+    private readonly SemaphoreSlim? _diskReads = options.ScanDiskReads > 0 ? new SemaphoreSlim(Math.Min(options.ScanDiskReads, 16)) : null;
+
     /// <summary>
     /// Analyzes a book and stores everything derived from it. With <paramref name="hash"/> the file is hashed first: one
     /// sequential read in large pieces that leaves the file in the page cache for the analysis and the cover, instead of a second
@@ -75,13 +78,28 @@ public sealed class BookProcessor(
             }
             try
             {
-                if (hash)
+                if (hash || (readThrough && book.FileSize <= ReadThroughMaxBytes))
                 {
-                    await HashAsync(book, path, limit.Token);
-                }
-                else if (readThrough && book.FileSize <= ReadThroughMaxBytes)
-                {
-                    await ReadThroughAsync(path, limit.Token);
+                    // the disk streams this file alone or with few others (ScanDiskReads); the other workers analyze books already read
+                    if (_diskReads is not null)
+                    {
+                        await _diskReads.WaitAsync(limit.Token);
+                    }
+                    try
+                    {
+                        if (hash)
+                        {
+                            await HashAsync(book, path, limit.Token);
+                        }
+                        else
+                        {
+                            await ReadThroughAsync(path, limit.Token);
+                        }
+                    }
+                    finally
+                    {
+                        _diskReads?.Release();
+                    }
                 }
                 var analysisOptions = new BookAnalysisOptions { AnalyzeDimensions = library.AnalyzeDimensions, Pdf = pdf };
                 analysis = await background.Run(() => comicFiles.Analyze(path, analysisOptions, limit.Token), limit.Token);

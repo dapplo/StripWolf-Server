@@ -18,12 +18,16 @@ public class ParallelScanTests
         """);
 
     [Theory]
-    [InlineData(1)]
-    [InlineData(3)]
-    public async Task Every_book_is_analyzed_hashed_and_covered_and_the_series_aggregates_are_complete(int workers)
+    [InlineData(1, 2)]
+    [InlineData(3, 2)]
+    [InlineData(3, 1)]
+    [InlineData(3, 0)]
+    public async Task Every_book_is_analyzed_hashed_and_covered_and_the_series_aggregates_are_complete(int workers, int diskReads)
     {
         using var server = new TestServer();
         server.Settings["StripWolf:ScanWorkers"] = workers.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        // fewer disk reads than workers (or no limit) must neither lose a book nor a hash
+        server.Settings["StripWolf:ScanDiskReads"] = diskReads.ToString(System.Globalization.CultureInfo.InvariantCulture);
         foreach (var series in new[] { "Alpha", "Beta", "Gamma" })
         {
             Directory.CreateDirectory(Path.Combine(server.LibraryPath, series));
@@ -64,6 +68,9 @@ public class ParallelScanTests
             Assert.Equal("Book 1", item["booksMetadata"]!["summary"]!.GetValue<string>());
         }
     }
+
+    [Fact]
+    public void Disk_reads_are_not_limited_by_default() => Assert.Equal(0, new StripWolfOptions().ScanDiskReads);
 
     [Theory]
     [InlineData(0, 1, 1)]
