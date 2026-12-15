@@ -633,8 +633,9 @@ limit open sessions (**429**).
    ```
 
    `series` and `fileName` come back sanitized (see "Names" below); `fileName` loses its extension, which the server takes from
-   the detected content. `series` empty or `null`: the book becomes a one-shot (in the library's one-shots folder when it has one,
-   else directly in the root). The checks that need no bytes run here already: **413** too large, **404** unknown or invisible
+   the detected content. `series` empty or `null`: the book goes into the library's one-shots folder when it has one, else into a series
+   folder chosen when the file is stored (the series of its ComicInfo.xml, else the series its file name starts with, else the
+   book's own name; an existing series of that name is joined), never directly into the root. The checks that need no bytes run here already: **413** too large, **404** unknown or invisible
    library, **409** read-only or unavailable library, **507** not enough free disk space (`UploadReserveBytes`, 1 GiB, always stays
    free), **429** too many sessions.
 
