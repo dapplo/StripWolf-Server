@@ -102,6 +102,7 @@ img { max-width: 100%; }
 .error-text { color: var(--danger); }
 .ok-text { color: var(--ok); }
 .mono { font-family: var(--mono); }
+.path { overflow-wrap: anywhere; }
 .spacer { flex: 1; }
 .hidden { display: none !important; }
 
@@ -292,24 +293,39 @@ a.chip:hover { text-decoration: none; background: var(--border); }
 .shelf-track .card { content-visibility: visible; }
 .card-link { display: block; color: var(--text); }
 .card-link:hover { text-decoration: none; }
-.card-link:hover .cover img { filter: brightness(1.08); }
-/* Covers are fitted, never cropped: the server scales them into a box keeping their shape (a page is about 2:3), so the tile
-   has that shape and the image is contained in it, sitting on the bottom edge (next to the title); a wider or narrower cover
-   (a spread, a square poster) leaves a neutral band. The tile's size never depends on the image, so grids don't jump. */
+.card-link:hover .cover-art > img { filter: brightness(1.08); }
+/* Covers are fitted, never cropped, and never get a band: the tile has the shape of a page (2:3), so grids line up and never jump,
+   and the cover (.cover-art) has the image's own shape, sitting on the tile's bottom edge next to the title. A wider cover (a
+   Franco-Belgian album is about 3:4) leaves empty space above it, not a dark band; a taller one is fitted into the tile's height.
+   The tile is a size container so the image can be capped at its height (100cqh). Before the image is loaded, and without one,
+   the cover is a dark 2:3 sheet (the img's width/height attributes). */
 .cover {
-    position: relative; display: block; aspect-ratio: 2 / 3; border-radius: var(--radius-sm); overflow: hidden;
+    position: relative; display: flex; flex-direction: column; justify-content: flex-end; aspect-ratio: 2 / 3;
+    container-type: size;
+}
+.cover-art {
+    position: relative; display: block; width: 100%; border-radius: var(--radius-sm);
     background: var(--bg-sunken); box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
 }
-.cover img { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; display: block; }
+.cover-art > img {
+    position: relative; display: block; width: 100%; height: auto; max-height: 100cqh; object-fit: contain; object-position: center bottom;
+    border-radius: inherit;
+}
+.cover-art:has(> img:not(.img-missing)) { background: transparent; }
+.cover-art:not(:has(> img)) { aspect-ratio: 2 / 3; }
 img.img-missing { visibility: hidden; }
-/* The StripWolf app's series stack (CoverStack): the front cover and the layers behind it share one grid cell, so they have the
-   same size; the padding leaves room for the tilted layers, also when there are none, so every card's cover has the same size.
-   Cards have content-visibility (paint containment), so the layers must stay inside the box. */
-.cover-stack { display: grid; padding: 9% 8% 0; }
-.cover-stack > * { grid-area: 1 / 1; min-width: 0; }
-.cover-stack > .stack-layer { background: var(--bg-hover); border: 1px solid var(--border); box-shadow: 0 1px 4px rgb(0 0 0 / 30%); }
-.cover-stack > .stack-2 { transform: translate(-3%, -4.5%) rotate(-5deg); opacity: .7; }
-.cover-stack > .stack-1 { transform: translate(3%, -2%) rotate(5deg); opacity: .85; }
+/* The StripWolf app's series stack (CoverStack): the layers sit behind the front image inside its .cover-art, so they have the
+   cover's own shape; the padding leaves room for the tilted layers, also when there are none, so every card's tile has the same
+   size. Cards have content-visibility (paint containment), so the layers must stay inside the box. */
+.cover-stack { display: block; padding: 9% 8% 0; }
+.stack-layer {
+    position: absolute; inset: 0; border-radius: inherit; overflow: hidden;
+    background: var(--bg-hover); border: 1px solid var(--border); box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
+}
+.stack-layer img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.stack-2 { transform: translate(-3%, -4.5%) rotate(-5deg); opacity: .7; }
+.stack-1 { transform: translate(3%, -2%) rotate(5deg); opacity: .85; }
+.card-number { color: var(--text-muted); margin-right: .3em; font-variant-numeric: tabular-nums; }
 .card-title { margin: 6px 0 0; font-size: .875rem; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .card-sub { font-size: .8rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .badge {
@@ -318,7 +334,7 @@ img.img-missing { visibility: hidden; }
     box-shadow: 0 1px 4px rgb(0 0 0 / 40%);
 }
 .badge.read { background: var(--ok); color: #08160e; }
-.cover progress { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 4px; }
+.cover-art progress { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 4px; }
 
 progress {
     appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 6px; border: 0; border-radius: 3px;
@@ -341,7 +357,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 
 /* skeletons */
 .skeleton { background: linear-gradient(90deg, var(--bg-sunken) 0%, var(--bg-hover) 50%, var(--bg-sunken) 100%); background-size: 200% 100%; animation: shimmer 1.3s infinite linear; border-radius: var(--radius-sm); }
-.skeleton.cover { box-shadow: none; }
+.skeleton.cover { box-shadow: none; container-type: normal; }
 .skeleton.line { height: 12px; margin-top: 8px; width: 80%; }
 .skeleton.line.short { width: 50%; }
 .skeleton.block { height: 160px; }
@@ -377,7 +393,10 @@ progress::-moz-progress-bar { background: var(--accent); }
 
 /* ---------- detail pages (series, book) ---------- */
 .detail { display: grid; grid-template-columns: minmax(150px, 240px) 1fr; gap: 24px; align-items: start; margin-bottom: 28px; }
-.detail .cover:not(.stack-layer) { box-shadow: var(--shadow); }
+.detail .cover-art { box-shadow: var(--shadow); }
+/* the detail pages show the cover in its own shape, as tall as it is: no tile around it */
+.detail .cover:not(.skeleton) { aspect-ratio: auto; container-type: normal; }
+.detail .cover-art > img { max-height: 80vh; }
 .detail h1 { margin-bottom: 4px; overflow-wrap: anywhere; }
 .detail .subtitle { color: var(--text-muted); margin-bottom: 12px; }
 @media (max-width: 640px) {
@@ -471,6 +490,9 @@ table.table { width: 100%; border-collapse: collapse; }
 .reader[data-zoom][data-drag] .viewport { cursor: grabbing; }
 .reader[data-zoom] .spread { transform-origin: 0 0; }
 .reader[data-zoom-anim] .spread { transition: transform .2s ease-out; }
+/* panel by panel (docs/panels.md): the panel is zoomed to the screen, the rest of the page dimmed; taps and keys go to the next panel */
+.reader[data-panel] .viewport { cursor: default; }
+.panel-mask { position: absolute; pointer-events: none; border-radius: 2px; box-shadow: 0 0 0 200vmax rgba(0, 0, 0, .72); }
 .zoom-badge {
     position: absolute; z-index: 3; right: 12px; top: calc(64px + env(safe-area-inset-top)); display: inline-flex; align-items: center;
     gap: 6px; min-height: 36px; padding: 4px 10px 4px 14px; border: 0; border-radius: 18px; color: #f2f2f2; background: rgb(14 14 18 / 80%);
@@ -662,6 +684,9 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
 .ignored-table .file-name { display: block; font-weight: 600; overflow-wrap: anywhere; }
 .ignored-table .file-path { display: block; overflow-wrap: anywhere; }
 .ignored-table .detail { display: block; margin-top: 4px; max-width: 40ch; }
+.ignored-table .check-state, .ignored-table .last-read { display: block; margin-top: 6px; max-width: 40ch; }
+.ignored-table .check-state .chip { margin-right: 6px; }
+.ignored-table .check-state.still-failing { color: var(--danger); font-weight: 600; }
 .ignored-table td.actions { display: table-cell; white-space: nowrap; text-align: right; }
 .ignored-table td.nowrap { white-space: nowrap; }
 .ignored-table td.actions .btn { margin-left: 4px; vertical-align: middle; }
@@ -897,8 +922,8 @@ section.gone { margin-top: 2rem; }
 .selecting [data-select-id] { user-select: none; -webkit-user-select: none; }
 .selecting .card-link { cursor: pointer; }
 /* a border drawn inside the cover: the card's content-visibility clips anything drawn outside it */
-.card.selected .cover::after { content: ""; position: absolute; inset: 0; border: 4px solid var(--accent); border-radius: inherit; pointer-events: none; }
-.card.selected .cover img { filter: brightness(.82); }
+.card.selected .cover-art::after { content: ""; position: absolute; inset: 0; border: 4px solid var(--accent); border-radius: inherit; pointer-events: none; }
+.card.selected .cover-art > img { filter: brightness(.82); }
 .book-list li { position: relative; }
 .book-list li .select-tick { top: 50%; left: 16px; transform: translateY(-50%); }
 .book-list li.selected .book-row { background: color-mix(in srgb, var(--accent) 16%, transparent); }
@@ -920,6 +945,20 @@ section.gone { margin-top: 2rem; }
 .selection-actions { display: flex; gap: 6px; margin-left: auto; overflow-x: auto; scrollbar-width: none; }
 .selection-actions .btn { flex: none; white-space: nowrap; }
 .selection-spacer { height: 120px; }
+/* floating back / top / bottom buttons (ScrollButtons) */
+.scroll-fab {
+    position: fixed; right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 34;
+    display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+}
+.fab-btn {
+    pointer-events: auto; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+    border: 1px solid var(--border); color: var(--text); background: color-mix(in srgb, var(--bg-raised) 88%, transparent);
+    backdrop-filter: blur(8px); box-shadow: 0 2px 10px rgb(0 0 0 / 35%);
+}
+.fab-btn:hover { background: var(--bg-hover); }
+.fab-btn svg { width: 22px; height: 22px; }
+.scroll-fab:not([data-up]) :is(.fab-back, .fab-up), .scroll-fab:not([data-down]) .fab-down { display: none; }
+body:has(.selection-bar) .scroll-fab { bottom: calc(96px + env(safe-area-inset-bottom)); }
 body:has(.selection-bar) .toasts { bottom: calc(96px + env(safe-area-inset-bottom)); }
 @media (max-width: 900px) {
     .selection-bar { left: 0; padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); }

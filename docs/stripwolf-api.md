@@ -497,6 +497,24 @@ Komga's:
 - `POST admin/page-hashes/{hash}/delete-all`: as the Komga API, marks the image `DELETE_MANUAL` (202); `POST admin/page-hashes/{hash}/delete-match`
   answers 202 and changes nothing.
 
+## Panels
+
+The panels of a book's pages (`docs/panels.md`): from the comic's ACBF frames, later also drawn in the browser or detected.
+
+### GET books/{id}/panels
+
+```json
+{"bookId": "0SG4XXGXSPHTY", "pages": [
+  {"number": 2, "source": "ACBF", "reviewed": true, "panels": [
+    {"x": 0, "y": 0, "width": 0.5, "height": 1, "points": null},
+    {"x": 0.5, "y": 0, "width": 0.5, "height": 1, "points": [{"x": 0.5, "y": 0}, {"x": 1, "y": 0}, {"x": 1, "y": 1}, {"x": 0.6, "y": 1}]}]}]}
+```
+
+Only pages with panels are listed, by page number. Coordinates are 0..1 of the page, x to the right, y down; panels in reading
+order. `points` is the outline of a panel that is no axis-aligned rectangle (else `null`); `x`, `y`, `width`, `height` are always its
+bounding box. `source` is `ACBF`, `EDITED` or `DETECTED`; `reviewed` is false only for detected panels nobody checked. A book
+without panels answers `"pages": []`; hidden and unknown books are **404**. Book search: condition `panels` (`docs/book-search.md`).
+
 ## GET series/{seriesId}/book-rows
 
 Every book of a series as compact rows, for a fast series screen: the books and the order of `GET series/{id}/books`
@@ -1694,13 +1712,19 @@ Komga page (`Cache-Control: no-store`) of:
   "id": "0SG4XXGXSPHTY", "libraryId": "0SG4X9P7Q1AB2", "libraryName": "Comics", "path": "Novels/Night Train.epub",
   "name": "Night Train", "size": 412337, "format": "EPUB", "mediaStatus": "UNSUPPORTED", "reason": "TEXT_BOOK",
   "detail": null, "contentKind": "TEXT", "override": null,
-  "firstSeen": "2026-12-01T08:15:30Z", "lastSeen": "2026-12-10T03:00:12Z", "inCatalogue": false
+  "firstSeen": "2026-12-01T08:15:30Z", "lastSeen": "2026-12-10T03:00:12Z", "inCatalogue": false,
+  "lastRead": "2026-12-01T08:15:41Z", "check": null
 }
 ```
 
 `id` is the book id (download with `GET /api/stripwolf/v1/books/{id}/file`); `detail` explains a failure in words (Komga's comment codes such
 as `ERR_1002` translated), followed by what exactly went wrong where the analysis knows it: the exception and the archive entry the
 reader was at, or the pages that could not be read and why (stored in `media.comment_detail`, never part of the Komga API); `override` is `INCLUDE`, `IGNORE` or `null`; `lastSeen` is the end of the library's last scan.
+`lastRead` is when the file was last read (analyzed), so after a "Check again" it says when that check ran. `check` is the state of
+a requested re-read (`POST admin/books/{id}/analyze`): `QUEUED` (waits behind other background work), `RUNNING`, `PAUSED` (waits
+because an admin paused the background work), or `null` when none waits or runs. Pressing "Check again" again while one waits or
+runs queues nothing more. The browser keeps showing that state on the row until the check ran, then "Checked again …: still
+failing" when the file is still broken, or a note that it can be read now when it left the list.
 
 ### GET admin/ignored/summary
 

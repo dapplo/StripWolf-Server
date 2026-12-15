@@ -215,7 +215,7 @@
   <data name="SeesOnlyShelvesHint" xml:space="preserve"><value>Der Benutzer sieht nur Serien in den angehakten Regalen, in den Bibliotheken oben, auch in der StripWolf-App.</value></data>
   <data name="NoShelvesYetHint" xml:space="preserve"><value>Noch keine Regale. Lege eins auf der Seite Regale an.</value></data>
   <data name="PickAShelf" xml:space="preserve"><value>Hake mindestens ein Regal an oder lass den Benutzer alles sehen.</value></data>
-  <data name="ShelfLabelsAnyHint" xml:space="preserve"><value>Durch Kommas getrennt. Eine Serie, die von Hand ins Regal gestellt wird, bekommt das erste Label; ein Regal ohne Labels füllt sich nur aus Genres und Tags.</value></data>
+  <data name="ShelfLabelsAnyHint" xml:space="preserve"><value>Eine Serie, die von Hand ins Regal gestellt wird, bekommt das erste Label. Ein Regal ohne Labels füllt sich nur aus Genres und Tags.</value></data>
   <data name="ShelfLibrariesHint" xml:space="preserve"><value>Nur aus diesen Bibliotheken. Keine angehakt: alle Bibliotheken.</value></data>
   <data name="ShelfNeedsLabel" xml:space="preserve"><value>Ein Regal braucht mindestens ein Label, Genre oder Tag, das es zeigt.</value></data>
   <data name="ShelfLabelBoth" xml:space="preserve"><value>Dasselbe Label, Genre oder Tag kann nicht zugleich gezeigt und ausgeschlossen werden.</value></data>
@@ -254,6 +254,8 @@
   <data name="Reader" xml:space="preserve"><value>Reader</value></data>
   <data name="BackToSeries" xml:space="preserve"><value>Zurück</value></data>
   <data name="Back" xml:space="preserve"><value>Zurück</value></data>
+  <data name="ScrollToTop" xml:space="preserve"><value>Nach oben</value></data>
+  <data name="ScrollToBottom" xml:space="preserve"><value>Nach unten</value></data>
   <data name="Settings" xml:space="preserve"><value>Einstellungen</value></data>
   <data name="ReadingMode" xml:space="preserve"><value>Lesemodus</value></data>
   <data name="ModeSingle" xml:space="preserve"><value>Einzelseite</value></data>
@@ -946,8 +948,16 @@
   <data name="UndoDecisionHint" xml:space="preserve"><value>Die Entscheidung für diese Datei vergessen: Der Server ordnet sie neu ein</value></data>
   <data name="CheckAgain" xml:space="preserve"><value>Erneut prüfen</value></data>
   <data name="CheckAgainHint" xml:space="preserve"><value>Diese Datei erneut lesen, z. B. nachdem du sie repariert oder ersetzt hast (ein Scan tut das nur, wenn sich Größe oder Datum geändert haben)</value></data>
-  <data name="Checking" xml:space="preserve"><value>Wird erkannt und eingeordnet…</value></data>
   <data name="CheckAgainToast_1" xml:space="preserve"><value>{0} wird erneut gelesen; die Liste aktualisiert sich, wenn es fertig ist.</value></data>
+  <data name="CheckState_QUEUED" xml:space="preserve"><value>In der Warteschlange</value></data>
+  <data name="CheckState_RUNNING" xml:space="preserve"><value>Wird jetzt geprüft…</value></data>
+  <data name="CheckState_PAUSED" xml:space="preserve"><value>In der Warteschlange</value></data>
+  <data name="CheckQueuedHint" xml:space="preserve"><value>wartet hinter anderer Hintergrundarbeit; diese Zeile aktualisiert sich, wenn es gelaufen ist</value></data>
+  <data name="CheckPausedHint" xml:space="preserve"><value>die Hintergrundarbeit ist pausiert; es läuft, sobald du sie fortsetzt</value></data>
+  <data name="CheckAlreadyQueued" xml:space="preserve"><value>Diese Datei wartet bereits darauf, erneut gelesen zu werden</value></data>
+  <data name="CheckedStillFailing_1" xml:space="preserve"><value>Erneut geprüft {0}: weiterhin fehlerhaft</value></data>
+  <data name="LastRead_1" xml:space="preserve"><value>Zuletzt gelesen {0}</value></data>
+  <data name="CheckFixedToast_1" xml:space="preserve"><value>{0} ist jetzt lesbar und wieder im Katalog.</value></data>
   <data name="Previous" xml:space="preserve"><value>Zurück</value></data>
   <data name="Next" xml:space="preserve"><value>Weiter</value></data>
   <data name="PageOf_1" xml:space="preserve"><value>Seite {0} von {1}</value></data>
@@ -1019,6 +1029,14 @@
   <data name="FilterValueName_NONE" xml:space="preserve"><value>Nichts gefunden</value></data>
   <data name="FilterValueName_FAILED" xml:space="preserve"><value>Fehlgeschlagen</value></data>
   <data name="FilterValueName_NOT_SCANNED" xml:space="preserve"><value>Nicht gelaufen</value></data>
+  <data name="IsbnLookupFilter" xml:space="preserve"><value>Katalogabfrage</value></data>
+  <data name="PresetIsbnLookupFilled" xml:space="preserve"><value>Aus Katalogen ergänzt</value></data>
+  <data name="PresetIsbnLookupFilledHint" xml:space="preserve"><value>Bücher, deren Angaben die ISBN-Abfrage ergänzt hat; die Buchseite zeigt, welches Feld aus welchem Katalog kam</value></data>
+  <data name="IsbnLookupValue_FILLED" xml:space="preserve"><value>Angaben ergänzt</value></data>
+  <data name="IsbnLookupValue_NOTHING_FILLED" xml:space="preserve"><value>Gefunden, nichts Neues</value></data>
+  <data name="IsbnLookupValue_NONE" xml:space="preserve"><value>In keinem Katalog</value></data>
+  <data name="IsbnLookupValue_FAILED" xml:space="preserve"><value>Fehlgeschlagen</value></data>
+  <data name="IsbnLookupValue_NOT_LOOKED_UP" xml:space="preserve"><value>Noch nicht abgefragt</value></data>
   <data name="FilterValueName_READY" xml:space="preserve"><value>Lesbar</value></data>
   <data name="FilterValueName_ERROR" xml:space="preserve"><value>Fehler</value></data>
   <data name="FilterValueName_UNSUPPORTED" xml:space="preserve"><value>Nicht unterstützt</value></data>
@@ -1680,4 +1698,20 @@
   <data name="SettingHint_Backup_IntervalHours" xml:space="preserve"><value>Wird übersprungen, solange sich nichts ändert, aber mindestens eine Sicherung am Tag.</value></data>
   <data name="SettingHint_Backup_KeepHours" xml:space="preserve"><value>Ordner und Wiederherstellung ohne Nachfrage werden im Container eingestellt (StripWolf__Backup__Path, StripWolf__Backup__RestoreFrom).</value></data>
   <data name="SettingHint_Backup_KeepUpgrades" xml:space="preserve"><value>Bei jedem Start einer neuen Serverversion entsteht eine.</value></data>
+  <data name="PanelsFilter" xml:space="preserve"><value>Panels</value></data>
+  <data name="PanelsValue_ACBF" xml:space="preserve"><value>Aus dem ACBF des Comics</value></data>
+  <data name="PanelsValue_REVIEWED" xml:space="preserve"><value>Auf manchen Seiten geprüft</value></data>
+  <data name="PanelsValue_COMPLETE" xml:space="preserve"><value>Auf allen Seiten geprüft</value></data>
+  <data name="PanelsValue_DETECTED" xml:space="preserve"><value>Nur erkannt</value></data>
+  <data name="PanelsValue_NONE" xml:space="preserve"><value>Keine</value></data>
+  <data name="PresetPanels" xml:space="preserve"><value>Mit Panels</value></data>
+  <data name="PresetPanelsHint" xml:space="preserve"><value>Bücher, deren Panels bekannt sind: aus ihrem ACBF-Dokument oder von jemandem geprüft</value></data>
+  <data name="PanelView" xml:space="preserve"><value>Panel für Panel</value></data>
+  <data name="PanelViewHint" xml:space="preserve"><value>Zeigt ein Panel nach dem anderen; Seiten ohne Panels werden ganz gezeigt</value></data>
+  <data name="PanelOf_2" xml:space="preserve"><value>Panel {0} von {1}</value></data>
+  <data name="Shortcut_25" xml:space="preserve"><value>Panel für Panel an/aus (Bücher mit Panels)</value></data>
+  <data name="FileLocations" xml:space="preserve"><value>Speicherorte</value></data>
+  <data name="ShowFileLocations" xml:space="preserve"><value>Zeigen, wo Serien und Bücher gespeichert sind</value></data>
+  <data name="ShowFileLocationsHint" xml:space="preserve"><value>Zeigt den Ordner einer Serie und die Datei eines Buchs auf dem Server. Wird in diesem Browser für dein Konto gespeichert.</value></data>
+  <data name="Folder" xml:space="preserve"><value>Ordner</value></data>
 </root>

@@ -18,6 +18,12 @@ public sealed class VisitedPages
     /// <summary>The pages, oldest first; the last one is the current page</summary>
     public IReadOnlyList<string> Pages => _pages;
 
+    /// <summary>
+    /// True when the last arrival was a return to the page before (the back button, or a back link): the page may then put the
+    /// user back where they were (app.js restoreScroll) instead of at the top
+    /// </summary>
+    public bool CameBack { get; private set; }
+
     /// <summary>Records arriving at <paramref name="path"/></summary>
     public void Arrive(string path)
     {
@@ -32,8 +38,10 @@ public sealed class VisitedPages
         {
             _pages.RemoveAt(_pages.Count - 1); // back
             _pages[^1] = path;
+            CameBack = true;
             return;
         }
+        CameBack = false;
         _pages.Add(path);
         if (_pages.Count > MaxEntries)
         {

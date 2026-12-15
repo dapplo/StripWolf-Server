@@ -2,7 +2,7 @@
 @inject LiveUpdates Live
 <div class="card @(Selected ? "selected" : "")" data-select-id="@(Selection is null ? null : Book.Id)">
     <a class="card-link" href="@Href" @onclick="Click" @onclick:preventDefault="@(Selection?.Active == true)">
-        <span class="cover">
+        <span class="cover"><span class="cover-art">
             <CoverImg Src="@Live.Cover("books", Book.Id, Book.ThumbnailId)" alt="@Text.CoverOf(Book.Metadata.Title)" width="200" height="300" loading="lazy" decoding="async" />
             @if (Book.ReadProgress is { Completed: true })
             {
@@ -12,8 +12,8 @@
             {
                 <progress max="@Book.Media.PagesCount" value="@progress.Page" aria-label="@Text.ProgressText(progress.Page, Book.Media.PagesCount)"></progress>
             }
-        </span>
-        <span class="card-title">@Book.Metadata.Title</span>
+        </span></span>
+        <span class="card-title">@if (BookNumber.Shown(Book.Metadata.Number, Book.Metadata.Title) is { } number) { <span class="card-number">@number</span> }@Book.Metadata.Title</span>
     </a>
     <div class="card-sub">@(ShowSeries ? Book.SeriesTitle : Text.PagesCount(Book.Media.PagesCount))</div>
     @if (Selection is not null)

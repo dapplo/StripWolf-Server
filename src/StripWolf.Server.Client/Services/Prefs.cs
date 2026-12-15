@@ -1,14 +1,40 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using StripWolf.Server.Client.Logic;
+using StripWolf.Server.Contracts.Komga;
 
 namespace StripWolf.Server.Client.Services;
 
-/// <summary>Reader preferences in localStorage (nothing sensitive): the global default and one entry per series</summary>
+/// <summary>
+/// Preferences in localStorage (nothing sensitive): the reader's global default and one entry per series, and per signed-in user
+/// whether series folders and book files are shown
+/// </summary>
 public sealed class Prefs(Interop interop)
 {
     private const string DefaultsKey = "sw.reader.defaults";
     private const string SeriesPrefix = "sw.reader.series.";
+    private const string FileLocationsPrefix = "sw.fileLocations.";
+
+    /// <summary>
+    /// Whether this user sees where series and books are stored (the series folder and the book file on the server). Saved per
+    /// user in this browser; until the user chooses, on for admins and off for everyone else.
+    /// </summary>
+    public async Task<bool> ShowFileLocationsAsync(UserDto? user)
+    {
+        if (user is null)
+        {
+            return false;
+        }
+        return await interop.GetItemAsync(FileLocationsPrefix + user.Id) switch
+        {
+            "1" => true,
+            "0" => false,
+            _ => Capabilities.IsAdmin(user.Roles),
+        };
+    }
+
+    /// <summary>Saves the user's choice for <see cref="ShowFileLocationsAsync"/> in this browser</summary>
+    public Task SetShowFileLocationsAsync(UserDto user, bool show) => interop.SetItemAsync(FileLocationsPrefix + user.Id, show ? "1" : "0");
 
     /// <summary>The settings for a series: its own, else the defaults with the series' reading direction</summary>
     public async Task<ReaderSettings> ReaderSettingsAsync(string seriesId, string seriesReadingDirection)

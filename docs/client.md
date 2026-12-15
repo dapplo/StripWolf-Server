@@ -9,7 +9,7 @@ source-generated `KomgaJsonContext` / `StripWolfJsonContext`, and for the admin 
 
 | Folder | Content |
 |---|---|
-| `Services/` | `ApiClient` (one typed method per route), `Session` (current user, sign-in redirects), `UploadQueue` (uploads, see below), `Toaster`, `Interop` (all JS calls, guarded), `Prefs` (reader preferences in `localStorage`), `SearchBody` (Komga search JSON), `Text` (every UI string) |
+| `Services/` | `ApiClient` (one typed method per route), `Session` (current user, sign-in redirects), `UploadQueue` (uploads, see below), `Toaster`, `Interop` (all JS calls, guarded), `Prefs` (reader preferences and the file-locations choice in `localStorage`), `SearchBody` (Komga search JSON), `Text` (every UI string) |
 | `Logic/` | Pure, unit-tested logic: reader spreads, input zones, page URLs, safe links, browse URL state, metadata edit diffing, password strength, `Capabilities` (what the user may do, exactly the server's policies: ADMIN does not imply FILE_DOWNLOAD or PAGE_STREAMING, as in Komga) |
 | `Components/` | Reusable parts: cards, shelves, dialogs, editors, infinite-scroll sentinel |
 | `Layout/` | `MainLayout` (app bar and drawer), `BareLayout` (sign-in, claim), `ReaderLayout` |
@@ -30,7 +30,8 @@ Tests live in `tests/StripWolf.Server.Tests/Client/`.
   goes to `returnUrl` only when it is a plain relative path of the app (`Logic/ReturnPath.cs`: no scheme, host, leading slash,
   whitespace or control character), so a sign-in link cannot send the user to another site.
 - Sign-out is `POST /api/stripwolf/v1/logout`.
-- `localStorage` only holds the theme and reader preferences (`sw.theme`, `sw.reader.defaults`, `sw.reader.series.{id}`).
+- `localStorage` only holds the theme, reader preferences and whether file locations are shown (`sw.theme`, `sw.reader.defaults`,
+  `sw.reader.series.{id}`, `sw.fileLocations.{userId}`).
 
 ## Plain HTTP on a host name
 
@@ -108,7 +109,7 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   "Solid RAR", "Solid 7z"), and names each library in `targetProblems` (its CBZ target is no longer writable) with the reason.
 - The ignored files list (`docs/stripwolf-api.md`, "Ignored files"): the admin page `/admin/ignored` (filters by library,
   reason chips and a name search; "Treat as comic", "Keep", "Ignore" and "Undo" per file; "Check again" for unreadable, encrypted
-  and unsupported files (`books/{id}/analyze`; the row updates on the book's live change, or after 10 s); a download link; a card layout on
+  and unsupported files (`books/{id}/analyze`; the row then shows "Queued", "Checking now…" or "Queued, background work is paused" from the list's `check` until the check ran, polling every 3 s besides the book's live change, then "Checked again …: still failing", or a toast that the file can be read now; the button stays disabled while a check waits; other failed rows show when they were last read); a download link; a card layout on
   phones), a count badge next to "Ignored files" in the admin navigation (`ignored/summary`: `needsALook` + `failed`), the
   library editor's "Include text books" switch (`includeTextBooks`; "Convert text books too" is disabled while it is off) and
   "Ignore this file" on the book page for admins. Against a server without the list the badge stays hidden.
@@ -158,10 +159,19 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   number and title, "Check again" reads the file once more, "Set aside" moves it to `.rejected`, and "Undo" (placed files,
   with a confirmation) puts the original back. It refreshes every 5 s.
 - Covers and thumbnails are always shown whole, never cropped: the server fits them into 300 × 300 keeping their shape (a page
-  is about 2:3), and every place that shows one (cards, detail pages, list rows, member lists, search suggestions, the reader's
-  thumbnail strip and end card) uses a box of a fixed 2:3 shape with `object-fit: contain` on a neutral background, so a
-  landscape spread or a square poster shows whole with a band and grids don't jump while images load. Cards align the image to
-  the bottom (next to the title). The e2e run checks this (`assertCoversWhole`).
+  is about 2:3). Cards keep a tile of a fixed 2:3 shape, so grids line up and don't jump while images load, but the cover inside
+  it (`.cover-art`) has the image's own shape and sits on the tile's bottom edge (next to the title): a Franco-Belgian album
+  (about 3:4) or a spread leaves empty space above it, never a dark band; a taller image is fitted into the tile (`100cqh`, the
+  tile is a size container). The book and series pages show the cover in its own shape with no tile. The series stack
+  (`CoverStack`) puts its tilted layers inside `.cover-art`, so they have the front cover's shape. List rows, member lists, search
+  suggestions and the reader keep their fixed boxes with `object-fit: contain`. The e2e run checks this (`assertCoversWhole`).
+- A book card shows the book's number before its title ("12 De mysterieuze mijn") unless the title already starts with it
+  (`Logic/BookNumber.cs`).
+- Scrolling: going back to a series page (browser back, or the book page's back arrow) puts the window where it was (`app.js`
+  remembers each page's scroll position when it is left, `NavHistory.CameBack` tells the page it was a return; the series page
+  then draws all its books first). Every page of the main layout has floating buttons at the bottom right (`ScrollButtons`):
+  back and to the top once scrolled down a screen, to the bottom while more than a screen is left (it follows a list that renders
+  more as it scrolls, for at most two seconds).
 - A missing cover (`thumbnail` answers 404, as Komga does for a book without pages, e.g. an unsupported PDF) is hidden by
   `js/theme.js` (`img.img-missing`), so the card shows its empty placeholder instead of a broken image
 
@@ -175,7 +185,11 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
   labels every page that is not a plain story page. Reaching the last shown page completes the book.
 - The book page shows `metadata.comicInfo` in a collapsed "Details" block; characters, teams and locations link to
   `/search?character=…`, `?team=…`, `?location=…`, which lists the books found with the StripWolf search conditions.
-- Pure logic: `ReaderPages` and `Spreads` in `Logic/ReaderLogic.cs` (tested in `tests/StripWolf.Server.Tests/Client/`).
+- Panel by panel (`docs/panels.md`): the reader loads `GET /api/stripwolf/v1/books/{id}/panels` next to the pages; `ReaderPanels`
+  keeps the reviewed pages, `Reader.razor` steps through the panels before turning a page, and `reader.js` (`showPanel`,
+  `hidePanel`) zooms the page onto the panel with its pan and zoom code and lays a `.panel-mask` over the rest (placed through
+  CSSOM). In panel mode one-finger moves are swipes and the wheel turns panels.
+- Pure logic: `ReaderPages`, `ReaderPanels` and `Spreads` in `Logic/ReaderLogic.cs` (tested in `tests/StripWolf.Server.Tests/Client/`).
 
 ## Selecting many
 

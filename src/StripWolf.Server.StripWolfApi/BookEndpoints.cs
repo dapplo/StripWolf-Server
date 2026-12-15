@@ -92,6 +92,13 @@ public static class BookEndpoints
             return list is null ? ApiErrorResult.NotFound() : TypedResults.Ok(list.ToDto(page => page.ToDto()));
         });
 
+        group.MapGet("/{id}/panels", async Task<IResult> (string id, HttpContext context, StripWolf.Server.Application.Panels.PanelService panels) =>
+        {
+            // the panels of the pages that have them (docs/panels.md); the reader asks before it knows whether there are any
+            var list = await panels.GetBookPanelsAsync(id, context.CurrentUser().Access, context.RequestAborted);
+            return list is null ? ApiErrorResult.NotFound() : TypedResults.Ok(list.ToDto(id));
+        });
+
         group.MapGet("/{id}/pages/{number}", async (string id, string number, HttpContext context, PageService pages) =>
         {
             var user = context.CurrentUser();
@@ -162,7 +169,12 @@ public static class BookEndpoints
         admin.MapPost("/{id}/analyze", async (string id, HttpContext context, IBookRepository books, TaskQueue queue) =>
         {
             var info = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
-            queue.Enqueue(new AnalyzeSeriesTask(info.LibraryId, info.SeriesId, info.Id));
+            // a second press while the book's analysis waits or runs (or is held by a pause) queues nothing: the one under way reads
+            // the file as it is now
+            if (!queue.IsRunning(AnalyzeSeriesTask.BookKey(info.Id)))
+            {
+                queue.Enqueue(new AnalyzeSeriesTask(info.LibraryId, info.SeriesId, info.Id));
+            }
             return Results.Accepted();
         }).RequireAuthorization(Policies.Admin);
 

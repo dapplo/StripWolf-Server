@@ -69,6 +69,27 @@
                                 {
                                     <span class="muted small detail">@detail</span>
                                 }
+                                @if (Failed(file.Reason))
+                                {
+                                    @if (CheckOf(file) is { } check)
+                                    {
+                                        <span class="check-state small" data-testid="check-state" data-state="@check" role="status">
+                                            <span class="chip @(check == IgnoredFileChecks.Running ? "accent" : "")">@Text.CheckStateName(check)</span>
+                                            @if (check != IgnoredFileChecks.Running)
+                                            {
+                                                <span class="muted">@(check == IgnoredFileChecks.Paused ? Text.CheckPausedHint : Text.CheckQueuedHint)</span>
+                                            }
+                                        </span>
+                                    }
+                                    else if (_stillFailing.Contains(file.Id))
+                                    {
+                                        <span class="check-state small still-failing" data-testid="check-state" data-state="STILL_FAILING" role="status">@Text.CheckedStillFailing(Text.DateAndTime(file.LastRead))</span>
+                                    }
+                                    else if (file.LastRead != default)
+                                    {
+                                        <span class="muted small last-read" data-testid="last-read">@Text.LastRead(Text.DateAndTime(file.LastRead))</span>
+                                    }
+                                }
                             </td>
                             <td class="small nowrap"><span class="label-sm">@Text.Format: </span>@file.Format · @Text.Bytes(file.Size)</td>
                             <td class="small nowrap"><span class="label-sm">@Text.Seen: </span>@Seen(file)</td>
@@ -91,8 +112,8 @@
                                 }
                                 @if (Failed(file.Reason))
                                 {
-                                    var checking = _checking.Contains(file.Id);
-                                    <button type="button" class="btn small" data-testid="check-again" disabled="@(_busy || checking)" title="@Text.CheckAgainHint" @onclick="() => CheckAgainAsync(file)"><Icon Name="refresh" /> @(checking ? Text.Checking : Text.CheckAgain)</button>
+                                    var waiting = CheckOf(file) is not null;
+                                    <button type="button" class="btn small" data-testid="check-again" disabled="@(_busy || waiting)" title="@(waiting ? Text.CheckAlreadyQueued : Text.CheckAgainHint)" @onclick="() => CheckAgainAsync(file)"><Icon Name="refresh" /> @Text.CheckAgain</button>
                                 }
                                 <a class="btn small" href="@ApiClient.FileUrl(file.Id)" download="@System.IO.Path.GetFileName(file.Path)" aria-label="@($"{Text.Download}: {file.Name}")" title="@Text.Download"><Icon Name="download" /></a>
                             </td>
@@ -133,19 +154,23 @@
     /// <summary>Preselects a library (the links of "Manage libraries")</summary>
     [SupplyParameterFromQuery(Name = "library")] public string? LibraryParameter { get; set; }
 
-    protected override Task OnInitializedAsync()
+    protected override async Task OnInitializedAsync()
     {
         _libraryId = LibraryParameter ?? "";
         // a file that is read again changes its book: show the new state as soon as the server reports it
         OnLiveChange(async change =>
         {
-            if (_checking.Count > 0 && (change.All || _checking.Overlaps(change.Books)))
+            if (_requested.Count > 0 && (change.All || _requested.Keys.Any(change.Books.Contains)))
             {
-                if (change.All) { _checking.Clear(); } else { _checking.ExceptWith(change.Books); }
-                await LoadAsync();
+                await RefreshChecksAsync();
             }
         });
-        return Session.IsAdmin ? ReloadAsync() : Task.CompletedTask;
+        // a check queued earlier (another tab, before a reload) shows its state too
+        await (Session.IsAdmin ? ReloadAsync() : Task.CompletedTask);
+        if (_page?.Content.Any(file => file.Check is not null) == true)
+        {
+            StartPolling();
+        }
     }
 
     private async Task ReloadAsync()
@@ -197,25 +222,132 @@
     private static bool Failed(string reason) =>
         reason is IgnoredReasons.Unreadable or IgnoredReasons.Encrypted or IgnoredReasons.Unsupported;
 
-    /// <summary>Files read again whose result has not arrived yet</summary>
-    private readonly HashSet<string> _checking = new(StringComparer.Ordinal);
+    /// <summary>
+    /// Files this page asked to read again, with when they were last read before: once the server reports no check for one, a later
+    /// read time on the list means it ran and the file is still broken; a file gone from the list can be read now
+    /// </summary>
+    private readonly Dictionary<string, DateTime> _requested = new(StringComparer.Ordinal);
+
+    /// <summary>Files read again on request that are still unreadable (shown with the time of that check)</summary>
+    private readonly HashSet<string> _stillFailing = new(StringComparer.Ordinal);
+
+    private CancellationTokenSource? _poll;
+
+    /// <summary>The filters and page the files in <see cref="_requested"/> were asked from</summary>
+    private string _requestedView = "";
+
+    private string View => string.Join('\n', _libraryId, _reason, _search, _pageNumber);
+
+    /// <summary>The state of a re-read: the server's, or queued right after the press until the list says otherwise</summary>
+    private string? CheckOf(IgnoredFileDto file) =>
+        file.Check ?? (_requested.TryGetValue(file.Id, out var before) && file.LastRead <= before ? IgnoredFileChecks.Queued : null);
 
     private async Task CheckAgainAsync(IgnoredFileDto file)
     {
+        if (CheckOf(file) is not null)
+        {
+            return;
+        }
         if (!await TryAsync(() => Api.AnalyzeBookAsync(file.Id), Text.CheckAgainToast(file.Name)))
         {
             return;
         }
-        _checking.Add(file.Id);
-        // without live updates (or when the file is still broken and nothing changes) the list is reloaded once a little later
-        await Task.Delay(CheckAgainFallback);
-        if (!IsDisposed && _checking.Remove(file.Id))
+        if (_requested.Count == 0 || _requestedView != View)
         {
-            await LoadAsync();
+            _requested.Clear();
+            _requestedView = View;
+        }
+        _requested[file.Id] = file.LastRead;
+        _knownNames[file.Id] = file.Name;
+        _seenWaiting.Remove(file.Id);
+        _idlePolls[file.Id] = 0;
+        _stillFailing.Remove(file.Id);
+        await RefreshChecksAsync();
+    }
+
+    /// <summary>
+    /// Reloads the list and settles the files read again: still listed with a newer read time and no check waiting means still
+    /// broken; no longer listed means readable. Keeps polling while a check waits or runs (a still broken file may change nothing
+    /// the live updates report, and a queued check can wait behind a long scan).
+    /// </summary>
+    private async Task RefreshChecksAsync()
+    {
+        await LoadAsync();
+        if (_page is null)
+        {
+            return;
+        }
+        var shown = _page.Content.ToDictionary(file => file.Id, StringComparer.Ordinal);
+        // a file missing from another filter or page says nothing about its check
+        var view = View;
+        foreach (var (id, before) in _requested.ToList())
+        {
+            if (shown.TryGetValue(id, out var file))
+            {
+                if (file.Check is not null)
+                {
+                    _seenWaiting.Add(id);
+                }
+                // times come to the second: a check that ran in the same second as the read before shows no newer time, but it was
+                // seen waiting, or the server has reported none for a while
+                else if (file.LastRead > before || _seenWaiting.Contains(id) || ++_idlePolls[id] >= 2)
+                {
+                    _seenWaiting.Remove(id);
+                    _idlePolls.Remove(id);
+                    _requested.Remove(id);
+                    if (Failed(file.Reason))
+                    {
+                        _stillFailing.Add(id);
+                    }
+                }
+            }
+            else if (_requested.Remove(id) && view == _requestedView && _knownNames.Remove(id, out var name))
+            {
+                Toaster.Info(Text.CheckFixedToast(name));
+            }
+        }
+        if (_requested.Count > 0 || _page.Content.Any(file => file.Check is not null))
+        {
+            StartPolling();
         }
     }
 
-    private static readonly TimeSpan CheckAgainFallback = TimeSpan.FromSeconds(10);
+    /// <summary>The names of the requested files, for the note once one left the list</summary>
+    private readonly Dictionary<string, string> _knownNames = new(StringComparer.Ordinal);
+
+    /// <summary>Requested files the server reported waiting or running at least once</summary>
+    private readonly HashSet<string> _seenWaiting = new(StringComparer.Ordinal);
+
+    /// <summary>Per requested file, the refreshes in a row that reported no check and no newer read time</summary>
+    private readonly Dictionary<string, int> _idlePolls = new(StringComparer.Ordinal);
+
+    private void StartPolling()
+    {
+        if (_poll is not null)
+        {
+            return;
+        }
+        var poll = _poll = new CancellationTokenSource();
+        _ = InvokeAsync(async () =>
+        {
+            try
+            {
+                await Task.Delay(CheckPollInterval, poll.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            _poll = null;
+            if (!IsDisposed)
+            {
+                await RefreshChecksAsync();
+                StateHasChanged();
+            }
+        });
+    }
+
+    private static readonly TimeSpan CheckPollInterval = TimeSpan.FromSeconds(3);
 
     private Task IncludeAsync(IgnoredFileDto file) => ChangeAsync(() => Api.IncludeFileAsync(file.Id), Text.IncludedToast(file.Name));
 
@@ -244,6 +376,7 @@
     public override void Dispose()
     {
         _debounce?.Cancel();
+        _poll?.Cancel();
         base.Dispose();
     }
 }

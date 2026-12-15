@@ -74,6 +74,8 @@ public class BookSearchQueryTests
         Assert.Equal(BookSearchValues.FileFormats, BookSearchQuery.Filters.Single(f => f.Key == "format").Values);
         Assert.Equal(BookSearchValues.IsbnSources, BookSearchQuery.Filters.Single(f => f.Key == "isbnSource").Values);
         Assert.Equal(BookSearchValues.BarcodeResults, BookSearchQuery.Filters.Single(f => f.Key == "barcode").Values);
+        Assert.Equal(BookSearchValues.IsbnLookupResults, BookSearchQuery.Filters.Single(f => f.Key == "isbnLookup").Values);
+        Assert.Equal(BookSearchValues.PanelStates, BookSearchQuery.Filters.Single(f => f.Key == "panels").Values);
     }
 
     [Fact]

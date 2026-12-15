@@ -545,7 +545,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
             var now = session.Now();
             var media = session.Command("""
                 UPDATE media SET status = $status, media_type = $type, page_count = $count, comment = $comment, comment_detail = $detail,
-                    epub_divina_compatible = $divina, epub_is_kepub = $kepub, content_kind = $kind, solid = $solid, page_crcs = 1, last_modified_date = $now
+                    epub_divina_compatible = $divina, epub_is_kepub = $kepub, content_kind = $kind, solid = $solid, page_crcs = 1, panels_read = 1, last_modified_date = $now
                 WHERE book_id = $b AND (NOT $pending OR status IN ('UNKNOWN', 'OUTDATED'))
                 """);
             media.P("$pending", onlyIfPending).P("$status", analysis.Status).P("$type", analysis.MediaType).P("$count", analysis.Pages.Count).P("$comment", analysis.Comment)
@@ -567,6 +567,8 @@ public sealed class ScanRepository(Database database) : IScanRepository
                     hashes.TryAdd((reader.GetInt64(0), reader.GetInt64(1)), reader.GetString(2));
                 }
             }
+            // panels a person or the detection made stay with their page, found again by checksum or name (docs/panels.md)
+            var keptPanels = PagePanelWrites.TakeKept(session, bookId);
             var delete = session.Command("DELETE FROM media_page WHERE book_id = $b");
             delete.P("$b", bookId);
             delete.ExecuteNonQuery();
@@ -584,6 +586,7 @@ public sealed class ScanRepository(Database database) : IScanRepository
                     .P("$double", page.DoublePage).P("$bookmark", page.Bookmark);
                 insert.ExecuteNonQuery();
             }
+            PagePanelWrites.Restore(session, bookId, analysis.Pages, keptPanels, now);
             Touch(session, bookId, now);
             // a text book, an unreadable or encrypted file leaves the catalogue (or comes back after a fix)
             var refreshed = IgnoreSql.Refresh(session, "b.id = $b", command => command.P("$b", bookId));

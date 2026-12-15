@@ -215,7 +215,7 @@
   <data name="SeesOnlyShelvesHint" xml:space="preserve"><value>De gebruiker ziet alleen series op de aangevinkte planken, in de bibliotheken hierboven, ook in de StripWolf-app.</value></data>
   <data name="NoShelvesYetHint" xml:space="preserve"><value>Nog geen planken. Maak er een op de pagina Planken.</value></data>
   <data name="PickAShelf" xml:space="preserve"><value>Vink minstens één plank aan, of laat de gebruiker alles zien.</value></data>
-  <data name="ShelfLabelsAnyHint" xml:space="preserve"><value>Gescheiden door komma's. Een serie die met de hand op de plank wordt gezet, krijgt het eerste label; een plank zonder labels vult zich alleen uit genres en tags.</value></data>
+  <data name="ShelfLabelsAnyHint" xml:space="preserve"><value>Een serie die met de hand op de plank wordt gezet, krijgt het eerste label. Een plank zonder labels vult zich alleen uit genres en tags.</value></data>
   <data name="ShelfLibrariesHint" xml:space="preserve"><value>Alleen uit deze bibliotheken. Niets aangevinkt: alle bibliotheken.</value></data>
   <data name="ShelfNeedsLabel" xml:space="preserve"><value>Een plank heeft minstens één label, genre of tag nodig om te tonen.</value></data>
   <data name="ShelfLabelBoth" xml:space="preserve"><value>Hetzelfde label, genre of tag kan niet tegelijk getoond en uitgesloten worden.</value></data>
@@ -254,6 +254,8 @@
   <data name="Reader" xml:space="preserve"><value>Lezer</value></data>
   <data name="BackToSeries" xml:space="preserve"><value>Terug</value></data>
   <data name="Back" xml:space="preserve"><value>Terug</value></data>
+  <data name="ScrollToTop" xml:space="preserve"><value>Naar boven</value></data>
+  <data name="ScrollToBottom" xml:space="preserve"><value>Naar beneden</value></data>
   <data name="Settings" xml:space="preserve"><value>Instellingen</value></data>
   <data name="ReadingMode" xml:space="preserve"><value>Leesmodus</value></data>
   <data name="ModeSingle" xml:space="preserve"><value>Enkele pagina</value></data>
@@ -946,8 +948,16 @@
   <data name="UndoDecisionHint" xml:space="preserve"><value>De beslissing voor dit bestand vergeten: de server deelt het opnieuw in</value></data>
   <data name="CheckAgain" xml:space="preserve"><value>Opnieuw controleren</value></data>
   <data name="CheckAgainHint" xml:space="preserve"><value>Dit bestand opnieuw lezen, bijv. nadat je het gerepareerd of vervangen hebt (een scan doet dat alleen als grootte of datum veranderd is)</value></data>
-  <data name="Checking" xml:space="preserve"><value>Wordt herkend en ingedeeld…</value></data>
   <data name="CheckAgainToast_1" xml:space="preserve"><value>{0} wordt opnieuw gelezen; de lijst wordt bijgewerkt als het klaar is.</value></data>
+  <data name="CheckState_QUEUED" xml:space="preserve"><value>In de wachtrij</value></data>
+  <data name="CheckState_RUNNING" xml:space="preserve"><value>Wordt nu gecontroleerd…</value></data>
+  <data name="CheckState_PAUSED" xml:space="preserve"><value>In de wachtrij</value></data>
+  <data name="CheckQueuedHint" xml:space="preserve"><value>wacht achter ander achtergrondwerk; deze rij wordt bijgewerkt als het gedaan is</value></data>
+  <data name="CheckPausedHint" xml:space="preserve"><value>het achtergrondwerk is gepauzeerd; het loopt zodra je het hervat</value></data>
+  <data name="CheckAlreadyQueued" xml:space="preserve"><value>Dit bestand staat al in de wachtrij om opnieuw gelezen te worden</value></data>
+  <data name="CheckedStillFailing_1" xml:space="preserve"><value>Opnieuw gecontroleerd {0}: nog steeds mislukt</value></data>
+  <data name="LastRead_1" xml:space="preserve"><value>Laatst gelezen {0}</value></data>
+  <data name="CheckFixedToast_1" xml:space="preserve"><value>{0} is nu leesbaar en weer in de catalogus.</value></data>
   <data name="Previous" xml:space="preserve"><value>Vorige</value></data>
   <data name="Next" xml:space="preserve"><value>Volgende</value></data>
   <data name="PageOf_1" xml:space="preserve"><value>Pagina {0} van {1}</value></data>
@@ -1019,6 +1029,14 @@
   <data name="FilterValueName_NONE" xml:space="preserve"><value>Niets gevonden</value></data>
   <data name="FilterValueName_FAILED" xml:space="preserve"><value>Mislukt</value></data>
   <data name="FilterValueName_NOT_SCANNED" xml:space="preserve"><value>Niet uitgevoerd</value></data>
+  <data name="IsbnLookupFilter" xml:space="preserve"><value>Catalogusopvraging</value></data>
+  <data name="PresetIsbnLookupFilled" xml:space="preserve"><value>Aangevuld uit catalogi</value></data>
+  <data name="PresetIsbnLookupFilledHint" xml:space="preserve"><value>Boeken waarvan de ISBN-opvraging gegevens heeft aangevuld; de boekpagina toont welk veld uit welke catalogus kwam</value></data>
+  <data name="IsbnLookupValue_FILLED" xml:space="preserve"><value>Gegevens aangevuld</value></data>
+  <data name="IsbnLookupValue_NOTHING_FILLED" xml:space="preserve"><value>Gevonden, niets nieuws</value></data>
+  <data name="IsbnLookupValue_NONE" xml:space="preserve"><value>In geen enkele catalogus</value></data>
+  <data name="IsbnLookupValue_FAILED" xml:space="preserve"><value>Mislukt</value></data>
+  <data name="IsbnLookupValue_NOT_LOOKED_UP" xml:space="preserve"><value>Nog niet opgevraagd</value></data>
   <data name="FilterValueName_READY" xml:space="preserve"><value>Leesbaar</value></data>
   <data name="FilterValueName_ERROR" xml:space="preserve"><value>Fout</value></data>
   <data name="FilterValueName_UNSUPPORTED" xml:space="preserve"><value>Niet ondersteund</value></data>
@@ -1680,4 +1698,20 @@
   <data name="SettingHint_Backup_IntervalHours" xml:space="preserve"><value>Overgeslagen zolang er niets verandert, maar minstens één back-up per dag.</value></data>
   <data name="SettingHint_Backup_KeepHours" xml:space="preserve"><value>De map en het terugzetten zonder te vragen stel je in de container in (StripWolf__Backup__Path, StripWolf__Backup__RestoreFrom).</value></data>
   <data name="SettingHint_Backup_KeepUpgrades" xml:space="preserve"><value>Er wordt er een gemaakt telkens als een nieuwe serverversie start.</value></data>
+  <data name="PanelsFilter" xml:space="preserve"><value>Panelen</value></data>
+  <data name="PanelsValue_ACBF" xml:space="preserve"><value>Uit de ACBF van het stripboek</value></data>
+  <data name="PanelsValue_REVIEWED" xml:space="preserve"><value>Op sommige pagina's gecontroleerd</value></data>
+  <data name="PanelsValue_COMPLETE" xml:space="preserve"><value>Op elke pagina gecontroleerd</value></data>
+  <data name="PanelsValue_DETECTED" xml:space="preserve"><value>Alleen herkend</value></data>
+  <data name="PanelsValue_NONE" xml:space="preserve"><value>Geen</value></data>
+  <data name="PresetPanels" xml:space="preserve"><value>Met panelen</value></data>
+  <data name="PresetPanelsHint" xml:space="preserve"><value>Boeken waarvan de panelen bekend zijn: uit hun ACBF-document of door iemand gecontroleerd</value></data>
+  <data name="PanelView" xml:space="preserve"><value>Paneel voor paneel</value></data>
+  <data name="PanelViewHint" xml:space="preserve"><value>Toont één paneel tegelijk; pagina's zonder panelen worden helemaal getoond</value></data>
+  <data name="PanelOf_2" xml:space="preserve"><value>Paneel {0} van {1}</value></data>
+  <data name="Shortcut_25" xml:space="preserve"><value>Paneel voor paneel aan/uit (boeken met panelen)</value></data>
+  <data name="FileLocations" xml:space="preserve"><value>Opslaglocaties</value></data>
+  <data name="ShowFileLocations" xml:space="preserve"><value>Tonen waar series en boeken zijn opgeslagen</value></data>
+  <data name="ShowFileLocationsHint" xml:space="preserve"><value>Toont de map van een serie en het bestand van een boek op de server. Wordt in deze browser voor je account bewaard.</value></data>
+  <data name="Folder" xml:space="preserve"><value>Map</value></data>
 </root>

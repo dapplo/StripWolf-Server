@@ -304,6 +304,10 @@ public sealed class ApiClient(HttpClient http)
 
     public Task<List<PageDto>> PagesAsync(string id, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/books/{Esc(id)}/pages", Json.ListPageDto, ct);
 
+    /// <summary>The pages of a book that have panels (docs/panels.md); empty when it has none</summary>
+    public Task<StripWolf.Server.Contracts.StripWolf.BookPanelsDto> PanelsAsync(string id, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/books/{Esc(id)}/panels", StripWolfJsonContext.Default.BookPanelsDto, ct);
+
     public Task<List<ReadListDto>> BookReadListsAsync(string id, CancellationToken ct = default) => GetAsync($"api/stripwolf/v1/books/{Esc(id)}/readlists", Json.ListReadListDto, ct);
 
     public Task MarkBookReadAsync(string id) => SendAsync(HttpMethod.Patch, $"api/stripwolf/v1/books/{Esc(id)}/read-progress", new ReadProgressUpdateDto(null, true), Json.ReadProgressUpdateDto);

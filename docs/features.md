@@ -470,6 +470,9 @@ The **reader**:
 - **Page types**: pages typed `Deleted` are always skipped; advertisements are skipped with "Skip advertisements" (off by default).
   Page numbers never change, so progress stays the same on every device.
 - **Bookmarks** from ComicInfo: a list in the toolbar (key B) and marks on the page slider.
+- **Panel by panel** for comics with panels (the frames of an ACBF document, `docs/panels.md`): the panels button in the top bar
+  or key P zooms to one panel at a time and darkens the rest; turning goes to the next panel, then to the next page. Single page
+  mode only. The book search finds such comics ("With panels").
 - **Thumbnail strip** under the page slider, with labels for special pages (cover, ad, letters, back cover, …); it can be hidden.
 - **Pan and zoom** in single and double page mode: pinch, double tap (or double click) where to zoom in, Ctrl+wheel or a
   touchpad pinch, and + / − on the keyboard; up to 500 %. A zoomed page moves with a finger, by dragging with the mouse, with the
@@ -479,7 +482,7 @@ The **reader**:
 - **Navigation**: keyboard, tap or click zones (left and right third turn pages, the centre shows the toolbar; in the paged modes a tap waits a quarter of a second for a possible double tap), swipes, mouse
   wheel, the slider and "go to page". At the end of a book it offers the next book of the series (or read list).
 - **Keyboard**: arrows (they follow the reading direction), Space / Shift+Space, Page Up / Page Down, Home / End, F (fullscreen),
-  D (double page), C (continuous), R (direction), W (fit), G (go to page), B (bookmarks), M (toolbar), + / − / 0 (zoom), ? or H (help), Esc (close).
+  D (double page), C (continuous), R (direction), W (fit), G (go to page), B (bookmarks), P (panel by panel), M (toolbar), + / − / 0 (zoom), ? or H (help), Esc (close).
 - **Progress** is saved while reading (also when the tab closes) and shared with the StripWolf app through the server. Reaching the
   last page marks the book read.
 - The next pages are preloaded. Settings are remembered per series in the browser.
@@ -559,7 +562,7 @@ books, files an admin ignored) and files that need a decision (PDFs the server c
 unsupported files), with library, path, size, format, reason and dates. Per file: "Treat as comic" (include it), "Keep", "Ignore",
 "Undo", and a download link. Unreadable, encrypted and unsupported files also get "Check again", which reads just that file
 again (`POST admin/books/{id}/analyze`), for a file that was repaired or replaced: a normal scan already re-reads a file whose size or
-modification time changed, but not one whose repair kept both. Decisions are stored by library and path, so they survive rescans. Admins can also take any book out
+modification time changed, but not one whose repair kept both. The row shows that the check is queued (or waits for a paused background work) or running until it ran, then "Checked again …: still failing" with the time when the file is still broken; a fixed file leaves the list with a note. Pressing it again meanwhile queues nothing more. Decisions are stored by library and path, so they survive rescans. Admins can also take any book out
 of the catalogue with "Ignore this file" on its book page.
 
 ![The Ignored files page: filters by library and reason, and rows for an unreadable PDF and two text books](images/ignored-files.png)
@@ -593,6 +596,10 @@ collection/read list") need "Administrator", upload and replace follow "Upload c
 
 **Passwords** are stored as salted PBKDF2 hashes; failed sign-ins are slowed down per address and per account. Browser sessions
 last 12 hours, or 30 days with "remember me".
+
+**File locations** (Account page, "File locations"): the series page shows the series' folder and the book page the book's file
+on the server. On by default for admins, off for everyone else; each user can switch it in their browser (saved per user, in
+`localStorage`). It only changes what the browser shows: the Komga API returns `url` to every user, as Komga does.
 
 **API keys** (Account page): for the StripWolf app and scripts. A key is shown once; the server stores only a keyed hash. The
 list shows when each key was last used, and a key can be revoked at any time.

@@ -47,6 +47,8 @@ public sealed class BookSearchQuery
         new("isbn", Kind.YesNo, "isbn", YesNo),
         new("isbnSource", Kind.Is, "isbnSource", ["COMICINFO", "BARCODE", "OCR", "USER"]),
         new("barcode", Kind.Is, "barcode", ["FOUND", "NONE", "FAILED", "NOT_SCANNED"]),
+        new("isbnLookup", Kind.Is, "isbnLookup", ["FILLED", "NOTHING_FILLED", "NONE", "FAILED", "NOT_LOOKED_UP"]),
+        new("panels", Kind.Is, "panels", ["ACBF", "REVIEWED", "COMPLETE", "DETECTED", "NONE"]),
         new("comicInfo", Kind.YesNo, "comicInfo", YesNo),
         new("manga", Kind.YesNo, "manga", YesNo),
         new("bw", Kind.YesNo, "blackAndWhite", YesNo),

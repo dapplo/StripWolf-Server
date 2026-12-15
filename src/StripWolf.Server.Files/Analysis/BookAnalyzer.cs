@@ -383,6 +383,9 @@ public static class BookAnalyzer
             }
             var errorSummary = failed.Count > 0 ? $"{MediaComments.SomeEntriesFailed} [{string.Join(", ", failed.Distinct())}]" : null;
             var comicInfo = document.ToComicInfo(acbfPages);
+            IReadOnlyList<IReadOnlyList<AcbfFrame>>? pageFrames = acbfPages.Exists(page => page is { Frames.Count: > 0 })
+                ? acbfPages.ConvertAll(page => page?.Frames ?? (IReadOnlyList<AcbfFrame>)[])
+                : null;
             if (pages.Count == 0)
             {
                 return new BookAnalysis
@@ -410,6 +413,7 @@ public static class BookAnalyzer
                 Files = files,
                 ComicInfo = comicInfo,
                 Acbf = document,
+                PageFrames = pageFrames,
             };
         }
     }
@@ -659,6 +663,8 @@ public static class BookAnalyzer
             {
                 bookPages.Add(new BookPage(bookPages.Count + 1, entry.Name, mediaType, width, height, entry.Size, entry.Crc32));
             }
+            // the panel frames, also when a ComicInfo.xml gives the metadata (docs/panels.md)
+            var pageFrames = acbf is not null && acbfEntry is not null ? PageFrames(acbf, acbfEntry.Name, bookPages) : null;
 
             files.Sort((x, y) => NaturalPathComparer.Instance.Compare(x.FileName, y.FileName));
             failed.Sort(NaturalPathComparer.Instance);
@@ -699,8 +705,96 @@ public static class BookAnalyzer
                 ComicInfoEntryName = comicInfo is null || usedAcbf is not null ? null : comicInfoEntry?.Name,
                 Acbf = usedAcbf,
                 AcbfEntryName = usedAcbf is null ? null : acbfEntry?.Name,
+                PageFrames = pageFrames,
             };
         }
+    }
+
+    /// <summary>
+    /// The panel frames of an open book's ACBF document for its stored pages (the books analyzed before frames were kept, docs/panels.md):
+    /// the shallowest <c>.acbf</c> of an archive, or the document of a standalone ACBF. Null when it has none, it cannot be read or it
+    /// has no frames.
+    /// </summary>
+    /// <exception cref="ArchiveException">The archive cannot be read.</exception>
+    public static IReadOnlyList<IReadOnlyList<AcbfFrame>>? ReadPageFrames(IBookArchive archive, IReadOnlyList<BookPage> pages, BookAnalysisOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(archive);
+        options ??= BookAnalysisOptions.Default;
+        if (archive is AcbfBookArchive standalone)
+        {
+            var index = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (var i = 0; i < pages.Count; i++)
+            {
+                index.TryAdd(pages[i].FileName, i);
+            }
+            var result = new IReadOnlyList<AcbfFrame>[pages.Count];
+            var any = false;
+            foreach (var page in standalone.Document.Pages)
+            {
+                if (page.Frames.Count > 0 && AcbfPages.EmbeddedId(page.ImageHref) is { } id && standalone.FindEntry(id) is { } entry
+                    && index.TryGetValue(entry.Name, out var at) && result[at] is null)
+                {
+                    result[at] = page.Frames;
+                    any = true;
+                }
+            }
+            if (!any)
+            {
+                return null;
+            }
+            for (var i = 0; i < result.Length; i++)
+            {
+                result[i] ??= [];
+            }
+            return result;
+        }
+
+        var acbfEntry = archive.Entries
+            .Where(entry => AcbfParser.IsAcbfFileName(entry.Name) && !IsJunkEntry(entry.Name))
+            .OrderBy(entry => Depth(entry.Name))
+            .FirstOrDefault();
+        if (acbfEntry is null || acbfEntry.Size > options.MaxAcbfBytes)
+        {
+            return null;
+        }
+        AcbfDocument? document;
+        using (var stream = archive.OpenEntry(acbfEntry))
+        {
+            document = AcbfParser.Parse(stream, options.MaxAcbfBytes);
+        }
+        return document is null ? null : PageFrames(document, acbfEntry.Name, pages);
+    }
+
+    /// <summary>
+    /// The frames of each page (by the document's hrefs, as the page order is matched); null when no listed page has frames. A page the
+    /// document lists twice takes the frames of its first listing.
+    /// </summary>
+    internal static IReadOnlyList<IReadOnlyList<AcbfFrame>>? PageFrames(AcbfDocument document, string documentEntryName, IReadOnlyList<BookPage> pages)
+    {
+        if (!document.HasFrames)
+        {
+            return null;
+        }
+        var resolve = AcbfPages.Resolver(documentEntryName, pages.Select(page => page.FileName).ToList());
+        var result = new IReadOnlyList<AcbfFrame>[pages.Count];
+        var any = false;
+        foreach (var page in document.Pages)
+        {
+            if (page.Frames.Count > 0 && resolve(page.ImageHref) is { } index && result[index] is null)
+            {
+                result[index] = page.Frames;
+                any = true;
+            }
+        }
+        if (!any)
+        {
+            return null;
+        }
+        for (var i = 0; i < result.Length; i++)
+        {
+            result[i] ??= [];
+        }
+        return result;
     }
 
     /// <summary>Sniffs the media type and (optionally) reads the dimensions of one entry; null when it is not an image.</summary>

@@ -69,7 +69,7 @@ function makeBook(s, number, opts = {}) {
     const b = {
         id: newId('B'), seriesId: s.id, libraryId: s.libraryId, name: `${s.title} ${String(number).padStart(3, '0')}`,
         number, title: opts.bookTitles?.[number - 1] || `Volume ${number}`, summary: number === 1 ? 'Where it all begins. A quiet town, a strange letter and a door that should not be there.' : '',
-        releaseDate: `20${10 + number}-0${1 + (number % 9)}-15`, created: daysAgo(Math.floor(rnd() * 200)), lastModified: daysAgo(Math.floor(rnd() * 20)),
+        releaseDate: `20${10 + (number % 15)}-0${1 + (number % 9)}-15`, created: daysAgo(Math.floor(rnd() * 200)), lastModified: daysAgo(Math.floor(rnd() * 20)),
         sizeBytes: 20_000_000 + Math.floor(rnd() * 80_000_000), mediaType: opts.mediaType || 'application/zip', status: opts.status || 'READY',
         pagesCount: opts.mediaType === 'application/pdf' ? 0 : pageCount, isbn: '', tags: [],
         authors: [{ name: 'Ada Ink', role: 'writer' }, { name: 'Ben Brush', role: 'penciller' }, { name: 'Cleo Color', role: 'colorist' }, { name: 'Ada Ink', role: 'cover' }],
@@ -94,6 +94,8 @@ makeSeries('LIBCOMICS0001', 'The Copper Lantern', {
 makeSeries('LIBCOMICS0001', 'Skyline Couriers', { books: 4, age: 3, genres: ['Science Fiction', 'Action'], tiff: true });
 makeSeries('LIBCOMICS0001', 'Moonlit Harbor', { books: 3, age: 2, genres: ['Drama'] });
 makeSeries('LIBCOMICS0001', 'Paper Wolves', { books: 2, age: 10 });
+// a long series, for scrolling (back to the same place, the floating top/bottom buttons)
+makeSeries('LIBCOMICS0001', 'Long Run', { books: 90, pages: 8 });
 const oddities = makeSeries('LIBCOMICS0001', 'Odd Formats', { books: 0, genres: ['Humor'] });
 makeBook(oddities, 1, { mediaType: 'application/pdf' });
 makeBook(oddities, 2, { status: 'ERROR', pages: 0 });

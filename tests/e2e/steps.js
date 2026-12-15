@@ -322,6 +322,38 @@ step('book-page', async (state) => {
   await shot(page, 'book');
 });
 
+step('file-locations', async (state) => {
+  // admins see where a series and a book are stored until they switch it off under Account (saved per user in the browser)
+  const page = state.page;
+  const book = state.longBooks[2];
+  await page.goto(`/series/${state.longSeries.id}`);
+  const folder = page.getByTestId('series-folder');
+  await folder.waitFor();
+  assert.equal((await folder.textContent()).trim(), state.longSeries.url);
+  await shot(page, 'series-folder');
+  await page.goto(`/book/${book.id}`);
+  const file = page.getByTestId('book-file');
+  await file.waitFor();
+  assert.ok((await file.textContent()).includes(book.url), await file.textContent());
+  await page.goto('/account');
+  const toggle = page.getByTestId('show-file-locations');
+  await toggle.waitFor();
+  assert.ok(await toggle.isChecked(), 'on by default for an admin');
+  await page.getByTestId('file-locations').scrollIntoViewIfNeeded();
+  await shot(page, 'account-file-locations');
+  await toggle.uncheck();
+  await page.goto(`/book/${book.id}`);
+  await page.getByRole('heading', { name: /Extraordinarily Long Chapter Title/ }).waitFor();
+  await page.getByTestId('format').waitFor();
+  assert.equal(await page.getByTestId('book-file').count(), 0, 'book file hidden once switched off');
+  await page.goto(`/series/${state.longSeries.id}`);
+  await page.getByRole('heading', { name: LONG }).waitFor();
+  await page.locator('dl.meta').waitFor();
+  assert.equal(await page.getByTestId('series-folder').count(), 0, 'series folder hidden once switched off');
+  await page.goto('/account');
+  await page.getByTestId('show-file-locations').check();
+});
+
 step('book-back', async (state) => {
   const page = state.page;
   // a book opened from the home page: the back arrow goes home again, the series has its own link
@@ -1021,7 +1053,16 @@ step('metadata-edit', async (state) => {
   await dialog.getByRole('button', { name: 'Remove noir' }).waitFor();
   assert.equal(await genres.inputValue(), 'pulp');
   await genres.fill('');
-  await dialog.getByRole('button', { name: 'Remove noir' }).click();
+  // a pasted "pulp," leaves an empty box behind
+  await genres.fill('pulp,');
+  await dialog.getByRole('button', { name: 'Remove pulp' }).waitFor();
+  await waitFor(async () => (await genres.inputValue()) === '', 'the box is empty after "pulp,"');
+  await dialog.getByRole('button', { name: 'Remove pulp' }).click();
+  // the x pressed with the keyboard leaves the focus in the box, inside the dialog
+  await dialog.getByRole('button', { name: 'Remove noir' }).focus();
+  await page.keyboard.press('Enter');
+  await waitFor(async () => (await dialog.getByRole('button', { name: 'Remove noir' }).count()) === 0, 'noir removed');
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'se-genres');
   // Escape closes the list, not the dialog
   await genres.press('ArrowDown');
   await options.waitFor();
@@ -1374,6 +1415,7 @@ step('restricted-user', async (state) => {
   await kidPage.goto(`/book/${little[0].id}`);
   await kidPage.locator('.btn-row a.btn.primary').first().waitFor();
   assert.equal(await kidPage.getByRole('link', { name: 'Download', exact: true }).count(), 0, 'no download link without FILE_DOWNLOAD');
+  assert.equal(await kidPage.getByTestId('book-file').count(), 0, 'file locations are off by default for a non-admin');
   await kidPage.goto(`/book/${little[0].id}/read?page=1`);
   await kidPage.locator('.viewport .page-img').first().waitFor();
   await waitFor(() => imagesLoaded(kidPage, '.viewport .page-img'), 'kid reader page');
@@ -1416,8 +1458,18 @@ step('shelves', async (state) => {
   await page.getByRole('button', { name: 'New shelf' }).click();
   const shelfEditor = page.getByRole('dialog');
   await shelfEditor.locator('#sh-name').fill('Adventures');
-  await shelfEditor.locator('#sh-genres-any').fill('Adventure, fantasy');
-  await shelfEditor.locator('#sh-genres-none').fill('action');
+  // genres as pills: picked from the genres in use, a comma adds what was typed
+  const genresAny = shelfEditor.locator('#sh-genres-any');
+  await genresAny.click();
+  await page.getByRole('listbox', { name: 'Genres' }).getByRole('option', { name: 'adventure' }).click();
+  await genresAny.pressSequentially('fantasy,');
+  await shelfEditor.getByRole('button', { name: 'Remove fantasy' }).waitFor();
+  const genresNone = shelfEditor.locator('#sh-genres-none');
+  await genresNone.pressSequentially('action');
+  await page.getByRole('listbox', { name: 'Genres' }).getByRole('option', { name: 'action' }).waitFor();
+  await genresNone.press('Enter');
+  await shelfEditor.getByRole('button', { name: 'Remove action' }).waitFor();
+  assert.ok(await shelfEditor.isVisible(), 'Enter in a pill list picks, it does not save the shelf');
   await shotElement(shelfEditor, 'shelf-editor-genres');
   await shelfEditor.getByRole('button', { name: 'Create' }).click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
@@ -2404,6 +2456,28 @@ step('check-again', async (state) => {
   const listed = async () => (await api(page, 'GET', `/api/stripwolf/v1/admin/ignored?library_id=${library}`)).json?.content ?? [];
   await waitFor(async () => (await listed()).some((f) => f.reason === 'UNREADABLE'), 'the damaged file on the ignored files list', 30000);
 
+  // "Check again" on the still damaged file while the background work is paused: the row says it is queued and why, and the
+  // button stays disabled; once resumed the check runs and the row says so with its time
+  await page.goto(`/admin/ignored?library=${library}`);
+  const row = page.getByTestId('ignored-table').locator('tr[data-path="Repair Me/Repair Me 01.cbz"]');
+  await row.getByText('Unreadable').waitFor();
+  await row.getByTestId('last-read').waitFor();
+  assert.equal((await api(page, 'POST', '/api/stripwolf/v1/admin/tasks/pause')).status, 204);
+  try {
+    await row.getByTestId('check-again').click();
+    await row.locator('[data-testid="check-state"][data-state="PAUSED"]').waitFor({ timeout: 10000 });
+    assert.ok(await row.getByTestId('check-again').isDisabled(), 'a queued check cannot be queued again');
+    await shot(page, 'ignored-check-queued');
+    const waiting = (await listed()).find((f) => f.path === 'Repair Me/Repair Me 01.cbz');
+    assert.equal(waiting.check, 'PAUSED');
+  } finally {
+    assert.equal((await api(page, 'POST', '/api/stripwolf/v1/admin/tasks/resume')).status, 204);
+  }
+  await row.locator('[data-testid="check-state"][data-state="STILL_FAILING"]').waitFor({ timeout: 20000 });
+  assert.match(await row.getByTestId('check-state').innerText(), /^Checked again \d{4}-\d\d-\d\d \d\d:\d\d: still failing$/);
+  assert.ok(!(await row.getByTestId('check-again').isDisabled()), 'the button is back once the check ran');
+  await shot(page, 'ignored-check-still-failing');
+
   // the repair keeps size and time: a scan leaves the file as it is
   fs.writeFileSync(file, good);
   fs.utimesSync(file, time, time);
@@ -2411,17 +2485,71 @@ step('check-again', async (state) => {
   await waitFor(async () => (await api(page, 'GET', '/api/stripwolf/v1/admin/tasks/progress')).json.tasksPending === 0, 'the scan of the repaired file', 30000);
   assert.equal((await listed())[0]?.reason, 'UNREADABLE', 'a scan does not read a file with the same size and time again');
 
-  // "Check again" reads it again: the row goes, and the book is readable
+  // "Check again" reads it again: the row goes with a note, and the book is readable
   await page.goto(`/admin/ignored?library=${library}`);
-  const row = page.getByTestId('ignored-table').locator('tr[data-path="Repair Me/Repair Me 01.cbz"]');
   await row.getByText('Unreadable').waitFor();
   await shot(page, 'ignored-check-again');
   await row.getByTestId('check-again').click();
   await row.waitFor({ state: 'detached', timeout: 20000 });
+  await page.getByText('Repair Me 01 can be read now and is back in the catalogue.').waitFor({ timeout: 10000 });
   await page.getByText('No ignored files').or(page.getByText('Nothing matches these filters.')).first().waitFor();
   const books = (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${library}&unpaged=true`)).json.content;
   assert.equal(books.length, 1);
   assert.equal(books[0].media.status, 'READY', JSON.stringify(books[0].media));
+});
+
+const panelsRoot = path.join(path.dirname(path.resolve(libraryRoot)), 'panels');
+
+step('reader-panels', async (state) => {
+  const page = state.page;
+  // a comic with an ACBF document: its frames are the panels of pages 1 (two) and 3 (one), page 2 has none
+  const created = await api(page, 'POST', '/api/stripwolf/v1/admin/libraries', { name: 'Panels', root: panelsRoot, convertToCbz: false });
+  assert.equal(created.status, 200);
+  const library = created.json.id;
+  const book = await waitFor(async () => {
+    const list = (await api(page, 'GET', `/api/stripwolf/v1/books?library_id=${library}&unpaged=true`)).json?.content ?? [];
+    return list.length === 1 && list[0].media.status === 'READY' && list[0];
+  }, 'the panels library scan', 30000);
+  const panels = (await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}/panels`)).json;
+  assert.deepEqual(panels.pages.map((p) => [p.number, p.source, p.panels.length]), [[1, 'ACBF', 2], [3, 'ACBF', 1]]);
+  const found = (await api(page, 'POST', '/api/stripwolf/v1/books/list?unpaged=true', { condition: { panels: { operator: 'is', value: 'REVIEWED' } } })).json;
+  assert.deepEqual(found.content.map((b) => b.id), [book.id]);
+
+  const panelState = () => page.evaluate(() => ({
+    on: document.querySelector('.reader[data-panel]') !== null,
+    masks: document.querySelectorAll('.panel-mask').length,
+    label: document.querySelector('.page-no')?.textContent?.replace(/\s+/g, ' ').trim(),
+  }));
+  await page.goto(`/book/${book.id}/read`);
+  await waitFor(async () => (await readerState(page)).label?.startsWith('1 / 3'), 'reader on page 1');
+  await waitFor(() => imagesLoaded(page, '.viewport .page-img'), 'page 1 image');
+  await page.getByTestId('panel-view').waitFor();
+  assert.equal((await panelState()).on, false, 'panel by panel is off until chosen');
+  await page.keyboard.press('p');
+  await waitFor(async () => { const s = await panelState(); return s.on && s.masks === 1 && s.label === '1 / 3 · 1/2'; }, 'the first panel');
+  await waitFor(async () => (await zoomState(page)).s > 1.5, 'zoomed onto the first panel');
+  await page.waitForTimeout(400);
+  await shot(page, 'reader-panels');
+  // the next panel, then the next page without panels (whole, not zoomed), then the panel of page 3
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => (await panelState()).label === '1 / 3 · 2/2', 'the second panel');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => { const s = await panelState(); return s.label === '2 / 3' && s.masks === 0; }, 'page 2 whole');
+  await waitFor(async () => (await zoomState(page)).s === 1, 'page 2 not zoomed');
+  await page.keyboard.press('ArrowRight');
+  await waitFor(async () => { const s = await panelState(); return s.label === '3 / 3 · 1/1' && s.masks === 1; }, 'the panel of page 3');
+  // back: page 2, then the last panel of page 1; a click in the left third goes back too
+  await page.keyboard.press('ArrowLeft');
+  await waitFor(async () => (await panelState()).label === '2 / 3', 'back to page 2');
+  await page.keyboard.press('ArrowLeft');
+  await waitFor(async () => (await panelState()).label === '1 / 3 · 2/2', 'back to the last panel of page 1');
+  const box = await page.locator('.viewport').boundingBox();
+  await page.mouse.click(box.x + box.width * 0.1, box.y + box.height / 2);
+  await waitFor(async () => (await panelState()).label === '1 / 3 · 1/2', 'a click in the left third');
+  // off again: the whole page
+  await page.getByTestId('panel-view').click();
+  await waitFor(async () => { const s = await panelState(); return !s.on && s.masks === 0 && s.label === '1 / 3'; }, 'panel by panel off');
+  await waitFor(async () => !(await zoomState(page)).zoomed, 'the whole page again');
 });
 
 step('backups', async (state) => {

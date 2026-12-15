@@ -337,6 +337,8 @@ public static class Text
     public static string Reader => L("Reader");
     public static string BackToSeries => L("BackToSeries");
     public static string Back => L("Back");
+    public static string ScrollToTop => L("ScrollToTop");
+    public static string ScrollToBottom => L("ScrollToBottom");
     public static string Settings => L("Settings");
     public static string ReadingMode => L("ReadingMode");
     public static string ModeSingle => L("ModeSingle");
@@ -391,6 +393,7 @@ public static class Text
         ("W", L("Shortcut_20")),
         ("G", L("Shortcut_21")),
         ("B", L("Shortcut_22")),
+        ("P", L("Shortcut_25")),
         (L("Shortcut_23"), L("Shortcut_24")),
     ];
 
@@ -454,6 +457,10 @@ public static class Text
     // account and admin
     public static string UiLanguage => L("UiLanguage");
     public static string UiLanguageHint => L("UiLanguageHint");
+    public static string FileLocations => L("FileLocations");
+    public static string ShowFileLocations => L("ShowFileLocations");
+    public static string ShowFileLocationsHint => L("ShowFileLocationsHint");
+    public static string Folder => L("Folder");
     public static string UiLanguageBrowser => L("UiLanguageBrowser");
     public static string ChangePassword => L("ChangePassword");
     public static string PasswordChanged => L("PasswordChanged");
@@ -1304,7 +1311,18 @@ public static class Text
     public static string UndoDecisionHint => L("UndoDecisionHint");
     public static string CheckAgain => L("CheckAgain");
     public static string CheckAgainHint => L("CheckAgainHint");
-    public static string Checking => L("Checking");
+    public static string CheckStateName(string check) => check switch
+    {
+        Contracts.Admin.IgnoredFileChecks.Running => L("CheckState_RUNNING"),
+        Contracts.Admin.IgnoredFileChecks.Paused => L("CheckState_PAUSED"),
+        _ => L("CheckState_QUEUED"),
+    };
+    public static string CheckQueuedHint => L("CheckQueuedHint");
+    public static string CheckPausedHint => L("CheckPausedHint");
+    public static string CheckAlreadyQueued => L("CheckAlreadyQueued");
+    public static string CheckedStillFailing(string time) => F("CheckedStillFailing_1", time);
+    public static string LastRead(string time) => F("LastRead_1", time);
+    public static string CheckFixedToast(string name) => F("CheckFixedToast_1", name);
     public static string CheckAgainToast(string name) => F("CheckAgainToast_1", name);
     public static string Previous => L("Previous");
     public static string Next => L("Next");
@@ -1394,6 +1412,37 @@ public static class Text
         "UNREAD" => Unread,
         "IN_PROGRESS" => InProgress,
         "READ" => Read,
+        _ => value,
+    };
+    public static string IsbnLookupFilter => L("IsbnLookupFilter");
+    public static string PanelsFilter => L("PanelsFilter");
+    public static string PresetPanels => L("PresetPanels");
+    public static string PresetPanelsHint => L("PresetPanelsHint");
+    public static string PanelView => L("PanelView");
+    public static string PanelViewHint => L("PanelViewHint");
+    public static string PanelOf(int panel, int count) => F("PanelOf_2", panel, count);
+
+    /// <summary>The values of the <c>panels</c> filter (docs/panels.md)</summary>
+    public static string PanelsValueName(string value) => value switch
+    {
+        "ACBF" => L("PanelsValue_ACBF"),
+        "REVIEWED" => L("PanelsValue_REVIEWED"),
+        "COMPLETE" => L("PanelsValue_COMPLETE"),
+        "DETECTED" => L("PanelsValue_DETECTED"),
+        "NONE" => L("PanelsValue_NONE"),
+        _ => value,
+    };
+    public static string PresetIsbnLookupFilled => L("PresetIsbnLookupFilled");
+    public static string PresetIsbnLookupFilledHint => L("PresetIsbnLookupFilledHint");
+
+    /// <summary>The values of the <c>isbnLookup</c> filter: the book's last catalogue lookup</summary>
+    public static string IsbnLookupValueName(string value) => value switch
+    {
+        "FILLED" => L("IsbnLookupValue_FILLED"),
+        "NOTHING_FILLED" => L("IsbnLookupValue_NOTHING_FILLED"),
+        "NONE" => L("IsbnLookupValue_NONE"),
+        "FAILED" => L("IsbnLookupValue_FAILED"),
+        "NOT_LOOKED_UP" => L("IsbnLookupValue_NOT_LOOKED_UP"),
         _ => value,
     };
     public static string SortColumnName(string key) => key switch

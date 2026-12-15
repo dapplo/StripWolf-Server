@@ -612,6 +612,13 @@ sends it as the page field `skip`; the browser reader skips it like a ComicInfo 
 still served, and read progress counts it as before. Turning the option off stops the skipping and the hashing; the stored hashes
 stay. Endpoints: `docs/stripwolf-api.md`, "Repeated pages", and Komga's `/api/v1/page-hashes`.
 
+### Panels
+
+The frames of a comic's ACBF document are stored as the panels of its pages (`page_panel`, `PagePanelWrites`, `PanelRepository`):
+written by the analysis (`BookAnalysis.PageFrames` → `MediaPageInput.AcbfPanels`, normalized by `Domain/Panels/AcbfPanels`), kept
+across re-analysis when a person drew them, and read for older books by `ReadPanelsTask` (`Application/Panels/PanelService.cs`,
+lowest priority, `LowestOrder` 1). Files are never changed. Details: `docs/panels.md`.
+
 ## Reading
 
 `GET /api/stripwolf/v1/books/{id}/pages` lists the pages with ComicInfo's page type, double-page flag and bookmark and the repeated-page `skip` flag (Komga's `GET /api/v1/books/{id}/pages` without them); page numbers always follow the archive (a page typed `Deleted` or marked `skip` is listed and served; the browser reader skips it). `GET .../books/{id}/pages/{n}` streams one page straight from the archive entry (1-based, `zero_based=true` supported). `convert=jpeg|png` and the `Accept` header trigger conversion only when needed (e.g. TIFF for a browser). A small LRU keeps the last few archives open so consecutive pages do not reopen the file. Page thumbnails and book files (`/file`, with `Range`, `ETag`, `If-Range`) are streamed, never buffered whole.

@@ -86,4 +86,20 @@ public class VisitedPagesTests
         Assert.Equal(VisitedPages.MaxEntries, pages.Pages.Count);
         Assert.Equal("book/10", pages.Pages[0]);
     }
+
+    [Fact]
+    public void CameBackOnlyWhenReturningToThePageBefore()
+    {
+        var pages = new VisitedPages();
+        pages.Arrive("series/3");
+        Assert.False(pages.CameBack);
+        pages.Arrive("book/12");
+        Assert.False(pages.CameBack);
+        pages.Arrive("series/3"); // the back button or the book page's back link
+        Assert.True(pages.CameBack);
+        pages.Arrive("series/3?tab=2"); // the same page with another query keeps it
+        Assert.True(pages.CameBack);
+        pages.Arrive("book/13");
+        Assert.False(pages.CameBack);
+    }
 }

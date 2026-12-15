@@ -1,6 +1,7 @@
 @page "/book/{Id}"
 @inherits AppComponent
 @inject NavHistory History
+@inject Prefs Prefs
 
 <PageTitle>@(_book?.Metadata.Title ?? Text.Books) · @Text.AppName</PageTitle>
 
@@ -24,13 +25,13 @@ else
         <a class="btn ghost @(_next is null ? "hidden" : "")" href="@(_next is null ? null : BookHref(_next))" aria-label="@Text.NextBook"><span class="nowrap">@Text.NextBook</span> <Icon Name="chevron-right" /></a>
     </nav>
     <div class="detail">
-        <div class="cover">
+        <div class="cover"><div class="cover-art">
             <CoverImg Src="@Live.Cover("books", _book.Id, _book.ThumbnailId)" alt="@Text.CoverOf(m.Title)" width="200" height="300" decoding="async" />
             @if (_book.ReadProgress is { Completed: false } rp && pages > 0)
             {
                 <progress max="@pages" value="@rp.Page" aria-label="@Text.ProgressText(rp.Page, pages)"></progress>
             }
-        </div>
+        </div></div>
         <div>
             <h1 tabindex="-1">@m.Title</h1>
             <div class="subtitle">#@m.Number · @Text.PagesCount(pages)@(_book.ReadProgress is { Completed: false } p ? " · " + Text.ProgressText(p.Page, pages) : _book.ReadProgress is { Completed: true } ? " · " + Text.Read : "")</div>
@@ -148,7 +149,10 @@ else
                 <dt>@Text.Pages</dt><dd>@pages</dd>
                 <dt>@Text.Size</dt><dd>@_book.Size</dd>
                 <dt>@Text.Format</dt><dd data-testid="format">@(_book.Original is { } converted ? Text.ConvertedFrom(converted.MediaType) : Text.FormatName(_book.Media))@(IsTextEpub ? "" : IsSolid && Readable ? $" ({Text.SolidState(_conversion?.State)})" : $" ({Text.MediaStatus(_book.Media.Status)})")</dd>
-                <dt>@Text.File</dt><dd class="small mono">@if (_file is { Writable: false }) { <span class="lock-note" title="@Text.ReadOnlyHint"><Icon Name="lock" /></span> }@_book.Url</dd>
+                @if (_showLocations)
+                {
+                    <dt>@Text.File</dt><dd class="small mono path" data-testid="book-file">@if (_file is { Writable: false }) { <span class="lock-note" title="@Text.ReadOnlyHint"><Icon Name="lock" /></span> }@_book.Url</dd>
+                }
                 @if (_file?.UploadedDate is { } uploaded)
                 {
                     <dt>@Text.UploadedOn</dt><dd>@Text.Date(uploaded)</dd>
@@ -324,6 +328,8 @@ else
         });
     }
 
+    private bool _showLocations;
+
     protected override async Task OnParametersSetAsync()
     {
         var key = Id + "|" + ReadListId;
@@ -332,6 +338,7 @@ else
             return;
         }
         _loadedKey = key;
+        _showLocations = await Prefs.ShowFileLocationsAsync(Session.User);
         _book = null;
         _notFound = false;
         RestartToken();

@@ -41,6 +41,8 @@ Until the first release the schema is a single migration, `M0001Initial`, edited
 - `read_progress_series` keeps per-user read and in-progress counts per series. Every progress change updates it, so series lists, read-status filters and on-deck never aggregate `read_progress` at query time. No row means unread.
 - Notable entities are not stored. DTOs return `[]`, the `notableEntity` condition matches nothing for `is` and is neutral for `isNot`, and patch values are accepted and ignored.
 - ComicInfo values beyond Komga's (`docs/comicinfo.md`): `book_comicinfo` (one row per book whose file has a ComicInfo.xml; no row means `metadata.comicInfo = null`), `book_character`, `book_team`, `book_location` (ordered, case-insensitive names; filterable), and `media_page.page_type` (canonical ComicInfo page types separated by single spaces), `double_page`, `bookmark`. They are read-only (no lock columns): `ScanRepository.SaveComicInfoAsync` replaces the whole block, `SaveAnalysisAsync` and `ApplyPageMetadataAsync` the page data.
+- Panels: `page_panel` (`docs/panels.md`), one row per page with panels, normalized text (`PanelCodec`), with the page's file name,
+  CRC-32 and size so a person's panels survive a new analysis; `media.panels_read` marks books whose ACBF panels were read.
 - Conversion history: `conversion_history` (`ConversionHistoryRepository`), one row per converted or failed book with copies of its id,
   name, library, source format, reason, destination (and for library conversions the CBZ's path relative to the write folder; `target_library_id` and `target_book_id` stay `NULL`), pages, bytes
   and seconds; no foreign keys, the newest 2,000 rows are kept. Added to `M0001Initial` before the first release as

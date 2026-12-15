@@ -1,7 +1,7 @@
 <div class="card">
     <a class="card-link" href="@Href">
         @* an empty list has no poster (the server answers 404), so none is asked for *@
-        <CoverStack Depth="@CoverStack.DepthFor(Count)"><span class="cover">@if (Thumbnail is not null) { <img src="@Thumbnail" alt="@Text.CoverOf(Title)" width="200" height="300" loading="lazy" decoding="async" /> }</span></CoverStack>
+        <CoverStack Depth="@CoverStack.DepthFor(Count)">@if (Thumbnail is not null) { <img src="@Thumbnail" alt="@Text.CoverOf(Title)" width="200" height="300" loading="lazy" decoding="async" /> }</CoverStack>
         <span class="card-title">@Title</span>
     </a>
     <div class="card-sub">@Sub</div>

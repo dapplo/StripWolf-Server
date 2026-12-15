@@ -154,6 +154,13 @@ public sealed class BookAnalysis
     /// <summary>The entry name of the ACBF document inside the archive; null for a standalone .acbf and without ACBF.</summary>
     public string? AcbfEntryName { get; init; }
 
+    /// <summary>
+    /// The panel frames of an ACBF document (inside the archive, with or without a ComicInfo.xml, or a standalone .acbf), one entry per
+    /// page of <see cref="Pages"/> (empty for a page the document gives no frames); null when the book has no ACBF document with frames.
+    /// In pixels of the page image, in the document's order (docs/panels.md).
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<AcbfFrame>>? PageFrames { get; init; }
+
     /// <summary>For PDF and EPUB: comic (image pages), text book or unknown; null for comic archives</summary>
     public BookContentKind? ContentKind { get; init; }
 

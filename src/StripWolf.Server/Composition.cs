@@ -77,6 +77,7 @@ public static class Composition
         services.AddSingleton<IIsbnLookupRepository, IsbnLookupRepository>();
         services.AddSingleton<IDuplicateRepository, DuplicateRepository>();
         services.AddSingleton<IPageHashRepository, PageHashRepository>();
+        services.AddSingleton<IPanelRepository, PanelRepository>();
         services.AddSingleton<IPairingRepository, PairingRepository>();
         services.AddSingleton<IChangeFeedRepository, ChangeFeedRepository>();
         services.AddSingleton<IRemoteSyncRepository, RemoteSyncRepository>();
@@ -158,6 +159,7 @@ public static class Composition
         services.AddSingleton<BarcodeService>();
         services.AddSingleton<ScanTestService>();
         services.AddSingleton<PageHashService>();
+        services.AddSingleton<StripWolf.Server.Application.Panels.PanelService>();
         services.AddSingleton<OcrService>();
         services.AddSingleton<IsbnLookupService>();
         services.AddHostedService<TaskWorker>();
