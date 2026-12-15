@@ -117,8 +117,13 @@ public sealed record ScanSettingValuesDto(int Workers, int DiskReads, int ReadKi
 /// <param name="Reused">Not run again: the same settings were measured earlier in this test</param>
 /// <param name="BytesPerSecond">Bytes per second</param>
 /// <param name="BooksPerSecond">Books per second</param>
+/// <param name="KernelSeconds">The part of <paramref name="CpuSeconds"/> spent in the operating system (reading files, the file system), not in the server's own code</param>
+/// <param name="ReadSeconds">Time the books' whole-file reads took, added up over all books (with several workers more than <paramref name="Seconds"/>)</param>
+/// <param name="AnalysisSeconds">Time the analyses took, added up over all books</param>
+/// <param name="CoverSeconds">Time the covers took, added up over all books</param>
 public sealed record ScanTestRunDto(string Step, ScanSettingValuesDto Settings, double Seconds, int Books, long Bytes, double CpuSeconds, bool Slowed,
-    bool Reused, double? BytesPerSecond, double? BooksPerSecond);
+    bool Reused, double? BytesPerSecond, double? BooksPerSecond, double KernelSeconds = 0, double ReadSeconds = 0, double AnalysisSeconds = 0,
+    double CoverSeconds = 0);
 
 /// <summary>
 /// A scan test of a library (<c>GET</c>, <c>POST</c> and <c>DELETE /api/stripwolf/v1/libraries/{id}/scan-test</c>, docs/scan-speed.md)

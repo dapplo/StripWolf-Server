@@ -363,11 +363,14 @@ page shows it as "From catalogues".
 Admins only. Per library that searches with OCR (or has finds), where the OCR found its ISBNs and whether it tries the likely pages
 first (`docs/ocr.md`, "Learned order"): `finds` (the back cover included), `learned` (`false` until
 `minFinds`), and `slots` most often first, each `side` `FRONT` (page `offset`) or `BACK` (`offset` pages before the end: 1 the last
-inner page, 0 the back cover) with its `count`:
+inner page, 0 the back cover) with its `count`. `times` says what the library's searches cost so far (`docs/ocr.md`, "What it
+costs"), one entry per `result` (`FOUND`, `NONE`, `NO_TEXT_PAGE`, `FAILED`): the `books` searched, the `textPages` read by OCR
+(the back cover is not counted) and the `seconds` the searches took in all:
 
 ```json
 [ { "libraryId": "…", "libraryName": "Bandes dessinées", "finds": 212, "learned": true, "minFinds": 50,
-    "slots": [ { "side": "BACK", "offset": 1, "count": 150 }, { "side": "FRONT", "offset": 2, "count": 41 }, { "side": "BACK", "offset": 0, "count": 9 } ] } ]
+    "slots": [ { "side": "BACK", "offset": 1, "count": 150 }, { "side": "FRONT", "offset": 2, "count": 41 }, { "side": "BACK", "offset": 0, "count": 9 } ],
+    "times": [ { "result": "FOUND", "books": 212, "textPages": 260, "seconds": 410.5 }, { "result": "NO_TEXT_PAGE", "books": 340, "textPages": 0, "seconds": 520.1 } ] } ]
 ```
 
 ### GET admin/isbn-lookup/catalogues
@@ -1688,7 +1691,9 @@ the background work meanwhile: the speed says less), `bytesPerSecond` and `books
 `ScanTestDto`: `state` (`QUEUED`, `RUNNING`, `DONE`, `CANCELLED`, `FAILED` with `problem` `NO_BOOKS`, `UNAVAILABLE`,
 `LIBRARY_GONE` or `ERROR`), `sampleSize`, `books` and `sampleBytes` of the sample, `current` (the settings in use when it was
 queued), `runs` (`step` `CURRENT`, `DISK_READS`, `WORKERS` or `READ_SIZE`, `settings`, `seconds`, `books`, `bytes`,
-`cpuSeconds`, `slowed`, `reused`: the same settings were measured before in this test, `bytesPerSecond`, `booksPerSecond`),
+`cpuSeconds`, `slowed`, `reused`: the same settings were measured before in this test, `bytesPerSecond`, `booksPerSecond`;
+`kernelSeconds`: the part of `cpuSeconds` spent in the operating system; `readSeconds`, `analysisSeconds` and `coverSeconds`: how
+long the whole-file reads, the analyses and the covers took, each added up over all books, so with several workers more than `seconds`),
 `running`, `runningStep` and `runningBooksDone` while a run goes, `recommended` and `gainPercent` once done (`recommended`
 equals `current` when nothing was at least 5 % faster), `cacheDropped` (false where the server cannot drop files from the file
 cache: not Linux). To apply a recommendation, `PATCH admin/libraries/{id}` with `scanWorkers`, `scanDiskReads` and `scanReadKilobytes`.

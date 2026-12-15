@@ -22,6 +22,12 @@ public interface IOcrRepository
     /// <summary>Where the library's ISBNs were found by OCR: per found page and page count of its book, how many books</summary>
     Task<List<(int Page, int PageCount, int Count)>> FoundPagesAsync(string libraryId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// What the library's stored searches cost, per result (<see cref="OcrResults"/>): the books, the text pages read by OCR and the
+    /// seconds the searches took in all (page reads, text page tests and OCR)
+    /// </summary>
+    Task<List<OcrTimes>> TimesAsync(string libraryId, CancellationToken cancellationToken = default);
+
     Task<OcrScanState?> GetAsync(string bookId, CancellationToken cancellationToken = default);
 
     /// <summary>

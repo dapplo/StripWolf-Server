@@ -163,13 +163,15 @@ public static class StripWolfEndpoints
             foreach (var library in await libraries.ListAsync(LibraryAccess.All, context.RequestAborted))
             {
                 var order = await ocr.PageOrderAsync(library.Id, context.RequestAborted);
-                if (!library.ImportOcrIsbn && order.Hits.Count == 0)
+                var times = await ocr.TimesAsync(library.Id, context.RequestAborted);
+                if (!library.ImportOcrIsbn && order.Hits.Count == 0 && times.Count == 0)
                 {
                     continue;
                 }
                 var slots = order.Hits.OrderByDescending(hit => hit.Value).ThenBy(hit => hit.Key.FromBack).ThenBy(hit => hit.Key.Offset)
                     .Select(hit => new OcrPageSlotDto(hit.Key.FromBack ? "BACK" : "FRONT", hit.Key.Offset, hit.Value)).ToList();
-                result.Add(new OcrPageOrderDto(library.Id, library.Name, order.Finds, order.Learned, ImprintPageOrder.MinFinds, slots));
+                result.Add(new OcrPageOrderDto(library.Id, library.Name, order.Finds, order.Learned, ImprintPageOrder.MinFinds, slots,
+                    times.Select(time => new OcrTimeDto(time.Result, time.Books, time.TextPages, Math.Round(time.Seconds, 1))).ToList()));
             }
             context.Response.Headers.CacheControl = "no-store";
             return TypedResults.Ok(result);

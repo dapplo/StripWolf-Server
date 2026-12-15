@@ -137,6 +137,32 @@
                     </tbody>
                 </table>
             </div>
+            @if (_ocrPages.Any(o => o.Times is { Count: > 0 }))
+            {
+                <h3>@Text.OcrTimes</h3>
+                <p class="muted small">@Text.OcrTimesHint</p>
+                <div class="table-wrap">
+                    <table class="table" data-testid="ocr-times">
+                        <thead><tr><th>@Text.Library</th><th>@Text.OcrResult</th><th>@Text.Books</th><th>@Text.OcrTextPages</th><th>@Text.OcrTime</th><th>@Text.OcrPerBook</th></tr></thead>
+                        <tbody>
+                            @foreach (var o in _ocrPages)
+                            {
+                                @foreach (var t in o.Times ?? [])
+                                {
+                                    <tr data-testid="@($"ocr-times-{o.LibraryId}-{t.Result}")">
+                                        <td>@o.LibraryName</td>
+                                        <td>@Text.OcrResultName(t.Result)</td>
+                                        <td>@t.Books.ToString("N0")</td>
+                                        <td>@t.TextPages.ToString("N0")</td>
+                                        <td>@Text.Duration(t.Seconds)</td>
+                                        <td>@(t.Books > 0 ? Text.ShortTime(t.Seconds / t.Books) : "")</td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
         </section>
     }
 </AdminOnly>
