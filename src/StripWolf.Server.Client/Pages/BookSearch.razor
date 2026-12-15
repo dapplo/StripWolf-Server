@@ -132,7 +132,7 @@ else
                             <span class="file-name">@FileName(book.Url)</span>
                             <span class="muted small mono file-path">@Session.LibraryName(book.LibraryId)</span>
                         </td>
-                        <td class="small nowrap"><span class="label-sm">@Text.Pages: </span>@book.Media.PagesCount · @FormatOf(book.Media.MediaType)@(book.Media.Status != "READY" ? $" · {Text.FilterValueName(book.Media.Status)}" : "")</td>
+                        <td class="small nowrap"><span class="label-sm">@Text.Pages: </span>@book.Media.PagesCount · @Text.FileFormat(book.Media.MediaType)@(book.Media.Status != "READY" ? $" · {Text.FilterValueName(book.Media.Status)}" : "")</td>
                         <td class="small nowrap">
                             <span class="label-sm">@Text.ResultIsbn: </span>
                             @if (book.Metadata.Isbn.Length > 0)
@@ -313,17 +313,6 @@ else
         return slash < 0 ? url : url[(slash + 1)..];
     }
 
-    private static string FormatOf(string mediaType)
-    {
-        foreach (var format in BookSearchValues.FileFormats)
-        {
-            if (BookSearchValues.MediaTypesOf(format).Contains(mediaType))
-            {
-                return format;
-            }
-        }
-        return mediaType;
-    }
 
     private RenderFragment TextField(string key, string label, string type = "text") => __builder =>
     {

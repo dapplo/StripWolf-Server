@@ -63,7 +63,9 @@ What these endpoints add to Komga's:
 - **Search conditions** of `POST books/list`: `character`, `team`, `location`, `pageType` and the advanced book search
   (`docs/book-search.md`).
 - `GET books?superseded=true` (admins): the books hidden by a replacement (see "Replacing a file").
-- `GET books/{id}/file?format=cbz`: the book as CBZ (see "CBZ from PDF and EPUB"); without `format` the original file.
+- `GET books/{id}/file`: the CBZ the server stored for the book when there is one, else its own file; `?rendition=original` its own
+  file, `?rendition=cbz` (or `?format=cbz`) the book as CBZ; `GET books/{id}/renditions` lists them, and `BookDto.original` describes
+  the own file of a book that is presented as its stored CBZ (see "Downloads and renditions").
 - A library created here without `convertToCbz` gets `true` when the server option `StripWolf:ConvertOnScan` is on (default) and
   the CBZs have a place (`writePath` or `writable: true`), else `false`.
 
@@ -839,7 +841,7 @@ an admin or the uploader):
 
 `supersedes`/`supersededBy` are only filled when the caller can see the other book. `converted` is true for a book whose
 current CBZ the library option `convertToCbz` stored in the library's write folder (see below); it is the same book, not a copy.
-`GET books/{id}/file` downloads the original file, and with `?format=cbz` the book as CBZ (next section).
+`GET books/{id}/file` downloads the book (its stored CBZ when there is one), see "Downloads and renditions".
 
 ### Deleting a file
 
@@ -858,6 +860,49 @@ afterwards becomes `Book` (file) or `Uploads` (series). Series folders must be p
 symbolic link is refused, **409**). Files are written under a hidden temporary name in the target folder and renamed into place,
 never overwriting an existing file.
 
+## Downloads and renditions
+
+A book can be downloaded as its own file (the `original` rendition: the PDF, EPUB, CBR, ... the scanner found) and, for PDFs, comic
+EPUBs, solid archives and ACBF files, as a CBZ the server makes from it (the `cbz` rendition, see the next section). **The CBZ is
+the default whenever the server stored one** (a library conversion, `convertToCbz`): such a book is presented as that CBZ in every
+`BookDto`, in both APIs and in `sync`, so a client that names the downloaded file after `media.mediaType` gets it right:
+
+- `media.mediaType` is `application/zip`, `mediaProfile` `DIVINA`, `solid` `false`; `sizeBytes` and `size` are the CBZ's. `url`,
+  `fileHash`, `fileLastModified`, `contentKind` and the pages stay those of the book (the pages are the same).
+- `original` (a StripWolf addition after `thumbnailId`, `null` for every other book) describes the book's own file:
+
+  ```json
+  "original": {"mediaType": "application/pdf", "sizeBytes": 48211980, "solid": false}
+  ```
+
+A CBZ in the conversion cache only (one made on demand or ahead of time) does not change the default: it can be evicted at any time,
+so the book stays its own file and the CBZ is asked for explicitly. Search conditions (`mediaProfile`, `fileFormat`, `solid`) match the
+book's own file. The Komga API (`GET /api/v1/books/{id}/file`) sends the default download and has no way to ask for another one.
+
+### GET books/{id}/file
+
+`?rendition=`: none sends the default download, `original` the book's own file (with its own media type and file name), `cbz` the
+book as CBZ (see `GET books/{id}/file?rendition=cbz` below: a CBZ not made yet answers **202** while it is made). Another value is
+**400**. `GET books/{id}/file/{name}` takes the same parameter. Needs `FILE_DOWNLOAD` (**403**). Every answer has `ETag`,
+`Last-Modified`, `Range` support and `Content-Disposition` with the file name (`<book name>.cbz` for a CBZ). A stored CBZ that has
+gone missing is not sent: the default download is then the book's own file until the next conversion pass makes it again.
+
+### GET books/{id}/renditions
+
+The ways to download a book, the default first (`Cache-Control: no-store`; nothing is converted or read):
+
+```json
+{"bookId": "0SG4XXGXSPHTY", "renditions": [
+  {"rendition": "cbz", "mediaType": "application/zip", "fileName": "Saga 1.cbz", "sizeBytes": 51234816, "state": "ready", "default": true,
+   "url": "api/stripwolf/v1/books/0SG4XXGXSPHTY/file?rendition=cbz"},
+  {"rendition": "original", "mediaType": "application/pdf", "fileName": "Saga 1.pdf", "sizeBytes": 48211980, "state": "ready", "default": false,
+   "url": "api/stripwolf/v1/books/0SG4XXGXSPHTY/file?rendition=original"}]}
+```
+
+A CBZ book, a non-solid CBR/CB7/CBT and a text EPUB have only `original`. For a book that can be converted, `cbz` is listed with
+the conversion's `state` (`none`, `queued`, `running`, `ready` or `failed`, see `GET books/{id}/conversion`); `sizeBytes` is `null`
+until it is `ready`. `url` is relative to the server's base address. Hidden books are **404** like every book request.
+
 ## CBZ from PDF and EPUB (and solid archives)
 
 The server reads PDFs (with PDFium) and EPUBs itself. At scan time it classifies each one without rendering it, in
@@ -873,7 +918,8 @@ The server reads PDFs (with PDFium) and EPUBs itself. At scan time it classifies
 
 `mediaProfile` stays Komga's `PDF`/`EPUB`. `GET books/{id}/pages` lists the pages; for a PDF the `width`/`height` are the
 page box scaled to the server's render size (a passed-through JPEG has the same aspect, possibly another size), `fileName` is `""`.
-`GET books/{id}/file` without `format` (and Komga's `GET /api/v1/books/{id}/file`) always sends the **original** file (Komga behaviour).
+A book with a CBZ that a library conversion stored is presented and downloaded as that CBZ, every other book as its own file (see
+"Downloads and renditions").
 
 **Solid archives.** In a solid RAR (CBR, RAR4 or RAR5) or 7z archive (CB7; 7-Zip makes archives solid by default) all files are
 compressed as one stream, so reading page *n* decompresses every page before it: slow and CPU-heavy on a NAS, worse the later the
@@ -890,17 +936,17 @@ damaged archive fails with the reason (see "Conversions") and keeps being read f
 it is in the conversion cache, `GET books/{id}/pages/{n}` (and page thumbnails, in both APIs) read the page from the CBZ. Reading a page of
 a not yet converted solid archive queues its conversion (like opening a PDF), unless the library's `convertSolidArchives` is off.
 The library field `convertSolidArchives` (StripWolf addition, default `true`) decides whether solid archives are converted after
-scans at all; explicit requests (`?format=cbz`, `POST .../conversion`, "convert now") convert them regardless.
+scans at all; explicit requests (`?rendition=cbz`, `POST .../conversion`, "convert now") convert them regardless.
 
-### GET books/{id}/file?format=cbz
+### GET books/{id}/file?rendition=cbz
 
-The book as a CBZ: page images in order, stored uncompressed (`0001.jpg` …), plus a `ComicInfo.xml` made from the book's metadata
+`?format=cbz` is the older name and does the same. The book as a CBZ: page images in order, stored uncompressed (`0001.jpg` …), plus a `ComicInfo.xml` made from the book's metadata
 (for PDFs: the PDF's title, author, subject and keywords where the book has none, and the outline as page `Bookmark`s; for solid
 archives the archive's own one, see above). Needs `FILE_DOWNLOAD` (**403**).
 
 - **200** `application/zip`, `Content-Disposition: attachment; filename="<book name>.cbz"`, with `ETag`, `Last-Modified` and
-  `Range` support. A CBZ book is sent as it is. A PDF, comic EPUB or solid archive that a library conversion turned into a CBZ book (see below)
-  sends that book's file when the caller can see it.
+  `Range` support. A CBZ book is sent as it is. A PDF, comic EPUB or solid archive sends the CBZ a library conversion stored for
+  it (see below), else the one in the conversion cache.
 - **202** while the CBZ is being made (the request starts the conversion or moves it to the front), with `Retry-After: 2`,
   `Location: /api/stripwolf/v1/books/{id}/conversion`, `Cache-Control: no-store` and the state:
 
@@ -908,7 +954,7 @@ archives the archive's own one, see above). Needs `FILE_DOWNLOAD` (**403**).
   {"bookId": "0SG4XXGXSPHTY", "state": "running", "pagesDone": 37, "pagesTotal": 120, "size": null, "error": null}
   ```
 - **409** for a book that cannot be converted (a text EPUB, a non-solid CBR/CB7/CBT, an unreadable book), **422** when the conversion failed (the message
-  says why; asking again retries), **503** when too many conversions are waiting, **400** for another `format`.
+  says why; asking again retries), **503** when too many conversions are waiting, **400** for another `format` or `rendition`.
 
 ### GET / POST books/{id}/conversion
 
@@ -927,7 +973,8 @@ The app currently converts PDFs to CBZ on the device. Against this server (featu
 1. `GET /api/stripwolf/v1/books/{id}` and look at `media`: `READY` with `mediaProfile` `PDF` or `EPUB` can be read page by page with
    `GET /api/stripwolf/v1/books/{id}/pages/{n}` like any comic, with no conversion at all. `UNSUPPORTED` with `contentKind` `TEXT` is a text
    book: offer the original download (`GET /api/stripwolf/v1/books/{id}/file`) and hand it to an EPUB reader.
-2. For an offline copy, request `GET /api/stripwolf/v1/books/{id}/file?format=cbz`. On **202** wait `Retry-After` seconds
+2. A book with `original` set already is a CBZ to the app (`media.mediaType` `application/zip`): `GET .../file` sends it. For an
+   offline copy of any other PDF, EPUB or solid archive, request `GET /api/stripwolf/v1/books/{id}/file?rendition=cbz`. On **202** wait `Retry-After` seconds
    (or poll `GET .../conversion` to show `pagesDone`/`pagesTotal`) and request it again; on **200** store the CBZ like any other.
    The result is a plain CBZ with a ComicInfo.xml, so the app's existing CBZ code reads it; no PDF code is needed on the device.
 3. Keep the device conversion as the fallback for servers without the feature (Komga, an older StripWolf Server).
@@ -946,8 +993,9 @@ priority, and stores each CBZ **for the same book**:
   as books. Creating or updating a library with `convertToCbz` and no such place is **400**, as is a `writePath` inside a library
   or that cannot be written. A `PATCH` checks this only when it sends `convertToCbz`, `writable`, `writePath` or `root`.
 - No book is created and nothing is superseded: the book keeps its id, series, metadata, read progress, collections and read
-  lists. Its pages, thumbnails and `GET books/{id}/file?format=cbz` come from the stored CBZ; `GET books/{id}/file` without
-  `format` still sends the original file. `GET books/{id}/file-state` says `converted: true`.
+  lists. Its pages, thumbnails and downloads come from the stored CBZ, and its `BookDto` (in both APIs) presents it as that CBZ
+  (see "Downloads and renditions"); `GET books/{id}/file?rendition=original` sends the original. `GET books/{id}/file-state` says
+  `converted: true`.
 - The source's file state (size and modification time) is recorded: rescans never convert a book twice, and a changed source is
   converted again, replacing the earlier CBZ. A source that an upload already supersedes is not converted. A CBZ whose original
   is gone is deleted after the next scan (never while the root or the write folder is missing). A database that lost its
@@ -1099,7 +1147,7 @@ page that makes the code warns about it. The code still works only once and only
 
 With the server option `StripWolf:ConvertOnScan` (default on), every comic PDF, comic EPUB and solid archive (with the library's
 `convertSolidArchives`, default on) is converted to CBZ right after a scan: into the library's write folder (`convertToCbz`, above), or, for a library without one, **ahead of time** into the
-server's conversion cache, so `GET books/{id}/file?format=cbz` usually answers 200 at once. The CBZs converted ahead of time use at
+server's conversion cache, so `GET books/{id}/file?rendition=cbz` usually answers 200 at once. The CBZs converted ahead of time use at
 most 80 % of `ConvertedCacheMaxBytes` and are never evicted for other cache files; when that share is full, the remaining books are
 converted on first use instead (and counted below). A client sees no difference except that `GET`/`POST books/{id}/conversion`
 answers `ready` more often.
@@ -1127,7 +1175,7 @@ Admins (**403** otherwise), `Cache-Control: no-store`:
 }
 ```
 
-`kind` is `ON_DEMAND` (a reader or `?format=cbz`), `AHEAD_OF_TIME` (into the cache after a scan) or `LIBRARY` (`convertToCbz`).
+`kind` is `ON_DEMAND` (a reader or `?rendition=cbz`), `AHEAD_OF_TIME` (into the cache after a scan) or `LIBRARY` (`convertToCbz`).
 `source` is what is converted: `PDF`, `EPUB`, `SOLID_RAR`, `SOLID_7Z` or `ACBF` (`""` when the book is gone).
 `waiting` counts every waiting job; `next` lists the first ten in the order they run (requested, reading, library, ahead of
 time), and `current` the running one. `failures` holds the latest 200 failures, newest first (in memory: a restart forgets them,

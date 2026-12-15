@@ -94,7 +94,9 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
 - `media.contentKind` and the routes of `docs/stripwolf-api.md`, "CBZ from PDF and EPUB": the book page names the format
   ("PDF (comic)", "PDF (text)", "EPUB (comic)", "Book (text)"), opens READY PDFs and EPUBs in the reader like archives, says
   that a text EPUB is for download only, and offers "Download as CBZ" (`POST .../conversion`, then polling `GET .../conversion`
-  every 2 s until `ready`, then a plain link to `file?format=cbz`); the library editor sets `convertToCbz`, the write folder
+  every 2 s until `ready`, then a plain link to `file?rendition=cbz`, next to "Download original (PDF)" with `file?rendition=original`;
+  a book the server stored a CBZ for offers "Download as CBZ" (the default `file`) and the original, and its format line says
+  "CBZ, converted from PDF"); the library editor sets `convertToCbz`, the write folder
   `writePath` (a text field under the root, cleared with an empty value), "Root is writable" (`writable`), a line saying where
   the CBZs will be stored (`Text.ConvertPlace`: the write folder, the root, or the server's cache only),
 `convertTextBooks` and `convertSolidArchives`. The library card shows a "Write folder" chip and the same place in its conversion line. When the fields are

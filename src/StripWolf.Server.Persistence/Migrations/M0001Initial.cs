@@ -218,9 +218,11 @@ internal static class M0001Initial
             supersedes_book_id TEXT NULL REFERENCES book (id) ON DELETE SET NULL,
             -- the CBZ the server made from this PDF/EPUB/solid archive (library option convertToCbz), stored in the library's
             -- .stripwolf-converted folder and served for this book, and the file state it was made from (size:modification time),
-            -- so a rescan converts again only when the file changed
+            -- so a rescan converts again only when the file changed; its size in bytes (what clients see as the book's size and the
+            -- default download while it is the CBZ of the current file)
             converted_file TEXT NULL,
             converted_source_stamp TEXT NULL,
+            converted_file_size INTEGER NULL,
             -- not NULL: the file is not part of the catalogue (an ignored file): TEXT_BOOK (a text PDF/EPUB) or
             -- IGNORED_BY_ADMIN; maintained by Sql/IgnoreSql.cs from the media, the library and file_override
             ignored_reason TEXT NULL,
@@ -684,6 +686,11 @@ internal static class M0001Initial
         if (!HasColumn(session, "book", "converted_file"))
         {
             session.Exec("ALTER TABLE book ADD COLUMN converted_file TEXT NULL;");
+        }
+        if (!HasColumn(session, "book", "converted_file_size"))
+        {
+            // filled by ConversionService on start for the CBZs stored before
+            session.Exec("ALTER TABLE book ADD COLUMN converted_file_size INTEGER NULL;");
         }
         if (!HasColumn(session, "media_page", "crc32"))
         {

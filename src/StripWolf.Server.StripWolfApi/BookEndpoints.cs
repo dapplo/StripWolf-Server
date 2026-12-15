@@ -115,12 +115,13 @@ public static class BookEndpoints
             return Results.Empty;
         });
 
-        // the original file; ?format=cbz: the CBZ of a PDF, EPUB or solid archive (docs/stripwolf-api.md, "GET books/{id}/file?format=cbz")
-        group.MapGet("/{id}/file", (string id, HttpContext context, PageService pages) =>
-                context.Request.Query.ContainsKey("format") ? ConversionEndpoints.CbzAsync(id, context) : File(id, context, pages))
+        // the stored CBZ when there is one, else the book's own file; ?rendition=original: the book's own file; ?rendition=cbz or
+        // ?format=cbz: the CBZ of a PDF, EPUB or solid archive (docs/stripwolf-api.md, "Downloads and renditions")
+        group.MapGet("/{id}/file", (string id, HttpContext context, PageService pages) => File(id, context, pages))
             .RequireAuthorization(Policies.FileDownload);
         group.MapGet("/{id}/file/{*name}", (string id, HttpContext context, PageService pages) => File(id, context, pages))
             .RequireAuthorization(Policies.FileDownload);
+        group.MapGet("/{id}/renditions", (string id, HttpContext context) => ConversionEndpoints.RenditionsAsync(id, context));
 
         group.MapMethods("/{id}/read-progress", [HttpMethods.Patch], async (string id, HttpContext context, IReadProgressRepository progress) =>
         {
@@ -206,17 +207,37 @@ public static class BookEndpoints
         }).RequireAuthorization(Policies.Admin);
     }
 
-    /// <summary>Streams the book file: Range/If-Range/If-None-Match handled by the file result, strong ETag from size and modification time</summary>
+    /// <summary>
+    /// Streams a rendition of the book (<c>?rendition=</c>, see <see cref="BookRenditions"/>; <c>?format=cbz</c> is the older name of
+    /// <c>?rendition=cbz</c>): by default the CBZ the server stored for it, else its own file (<see cref="BookDownloads"/>)
+    /// </summary>
     private static async Task<IResult> File(string id, HttpContext context, PageService pages)
     {
+        var query = context.Request.Query;
+        var rendition = query["rendition"].ToString();
+        if (query.ContainsKey("format"))
+        {
+            if (!string.Equals(query["format"].ToString(), "cbz", StringComparison.OrdinalIgnoreCase))
+            {
+                throw ServiceException.BadRequest("Unknown format; only format=cbz is supported");
+            }
+            if (rendition.Length > 0 && !string.Equals(rendition, BookRenditions.Cbz, StringComparison.OrdinalIgnoreCase))
+            {
+                throw ServiceException.BadRequest("format=cbz and rendition=" + rendition + " contradict each other");
+            }
+            rendition = BookRenditions.Cbz;
+        }
+        if (string.Equals(rendition, BookRenditions.Cbz, StringComparison.OrdinalIgnoreCase))
+        {
+            return await ConversionEndpoints.CbzAsync(id, context);
+        }
+        if (rendition.Length > 0 && !string.Equals(rendition, BookRenditions.Original, StringComparison.OrdinalIgnoreCase))
+        {
+            throw ServiceException.BadRequest("Unknown rendition; use rendition=original or rendition=cbz");
+        }
         var user = context.CurrentUser();
         var book = await pages.ResolveAsync(id, Http.ById(user), context.RequestAborted);
-        var file = new FileInfo(book.Path);
-        var etag = "\"" + file.Length.ToString("x", CultureInfo.InvariantCulture) + "-" + file.LastWriteTimeUtc.Ticks.ToString("x", CultureInfo.InvariantCulture) + "\"";
-        var contentType = string.IsNullOrEmpty(book.Info.MediaType) ? "application/octet-stream" : book.Info.MediaType;
-        context.Response.Headers.CacheControl = PageService.CacheControl;
-        return TypedResults.PhysicalFile(book.Path, contentType, Path.GetFileName(book.Path),
-            lastModified: file.LastWriteTimeUtc, entityTag: new EntityTagHeaderValue(etag), enableRangeProcessing: true);
+        return rendition.Length > 0 ? BookDownloads.Original(context, book) : BookDownloads.Default(context, book);
     }
 
     private static async Task<IResult> Sibling(string id, bool next, HttpContext context, IBookRepository books)

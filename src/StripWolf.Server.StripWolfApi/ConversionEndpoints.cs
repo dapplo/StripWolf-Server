@@ -1,4 +1,5 @@
 using StripWolf.Server.Contracts.Komga;
+using StripWolf.Server.Contracts.StripWolf;
 using System.Globalization;
 using Microsoft.Net.Http.Headers;
 using StripWolf.Server.Domain.Formats;
@@ -56,10 +57,6 @@ public static class ConversionEndpoints
         var pages = services.GetRequiredService<PageService>();
         var conversions = services.GetRequiredService<ConversionService>();
         var user = context.CurrentUser();
-        if (!string.Equals(context.Request.Query["format"].ToString(), "cbz", StringComparison.OrdinalIgnoreCase))
-        {
-            throw ServiceException.BadRequest("Unknown format; only format=cbz is supported");
-        }
         var book = await pages.ResolveAsync(id, user.Access, context.RequestAborted);
         if (!context.User.IsInRole(UserRoles.FileDownload))
         {
@@ -67,11 +64,11 @@ public static class ConversionEndpoints
         }
         if (BookFormats.FromMediaType(book.Info.MediaType) == BookFormat.Cbz)
         {
-            return Send(context, book.Path, book.Info.Name);
+            return BookDownloads.Cbz(context, book.Path, book.Info.Name);
         }
         if (PdfPages.StoredFile(book.Info) is { } stored)
         {
-            return Send(context, stored, book.Info.Name);
+            return BookDownloads.Cbz(context, stored, book.Info.Name);
         }
         if (!ConversionService.CanConvert(book.Info))
         {
@@ -81,7 +78,7 @@ public static class ConversionEndpoints
         }
         if (services.GetRequiredService<PdfPages>().ConvertedFile(book.Info) is { } file)
         {
-            return Send(context, file, book.Info.Name);
+            return BookDownloads.Cbz(context, file, book.Info.Name);
         }
         var status = conversions.Request(book.Info, ConversionPriority.Requested);
         if (status.State == ConversionService.StateFailed)
@@ -93,12 +90,34 @@ public static class ConversionEndpoints
         return TypedResults.Accepted($"/api/stripwolf/v1/books/{book.Info.Id}/conversion", status.ToDto());
     }
 
-    private static IResult Send(HttpContext context, string path, string name)
+    /// <summary>
+    /// <c>GET books/{id}/renditions</c>: the ways to download the book, the default first. A CBZ book has only its own file; a PDF,
+    /// comic EPUB, solid archive or ACBF file also has its CBZ (the one the server stored, or the one in the conversion cache, or one
+    /// still to be made, with its conversion state). Nothing is converted or read here.
+    /// </summary>
+    public static async Task<IResult> RenditionsAsync(string id, HttpContext context)
     {
-        var file = new FileInfo(path);
-        var etag = "\"" + file.Length.ToString("x", CultureInfo.InvariantCulture) + "-" + file.LastWriteTimeUtc.Ticks.ToString("x", CultureInfo.InvariantCulture) + "\"";
-        context.Response.Headers.CacheControl = PageService.CacheControl;
-        return TypedResults.PhysicalFile(path, "application/zip", name + ".cbz", lastModified: file.LastWriteTimeUtc,
-            entityTag: new EntityTagHeaderValue(etag), enableRangeProcessing: true);
+        var services = context.RequestServices;
+        var pages = services.GetRequiredService<PageService>();
+        var conversions = services.GetRequiredService<ConversionService>();
+        var user = context.CurrentUser();
+        var book = await pages.ResolveAsync(id, user.Access, context.RequestAborted);
+        var info = book.Info;
+        var file = $"api/stripwolf/v1/books/{Uri.EscapeDataString(info.Id)}/file";
+        var mediaType = string.IsNullOrEmpty(info.MediaType) ? "application/octet-stream" : info.MediaType;
+        var stored = PdfPages.StoredFile(info) is not null;
+        var original = new RenditionDto(BookRenditions.Original, mediaType, Path.GetFileName(book.Path), info.FileSize, ConversionService.StateReady,
+            !stored, file + "?rendition=" + BookRenditions.Original);
+        var list = new List<RenditionDto>();
+        if (stored || ConversionService.CanConvert(info))
+        {
+            var status = conversions.GetStatus(info);
+            var state = status.State == ConversionService.StateUnsupported ? ConversionService.StateNone : status.State;
+            list.Add(new RenditionDto(BookRenditions.Cbz, BookFormats.ZipMediaType, info.Name + ".cbz",
+                state == ConversionService.StateReady ? status.Size : null, state, stored, file + "?rendition=" + BookRenditions.Cbz));
+        }
+        list.Insert(stored ? 1 : 0, original);
+        context.Response.Headers.CacheControl = "no-store";
+        return TypedResults.Ok(new BookRenditionsDto(info.Id, list));
     }
 }

@@ -18,7 +18,8 @@ internal static class BookSql
         bc.book_id, bc.series, bc.volume, bc.count, bc.alternate_series, bc.alternate_number, bc.alternate_count, bc.story_arc, bc.story_arc_number,
         bc.series_group, bc.imprint, bc.format, bc.notes, bc.scan_information, bc.review, bc.community_rating, bc.black_and_white, bc.manga,
         bc.age_rating, bc.language_iso, bc.gtin, bc.main_character_or_team, bc.page_count, md.content_kind, md.solid,
-        (SELECT t.id FROM thumbnail t WHERE t.owner_kind = 'book' AND t.owner_id = b.id AND t.selected = 1 LIMIT 1), bm.isbn_source
+        (SELECT t.id FROM thumbnail t WHERE t.owner_kind = 'book' AND t.owner_id = b.id AND t.selected = 1 LIMIT 1), bm.isbn_source,
+        CASE WHEN b.converted_source_stamp = b.file_size || ':' || b.file_last_modified THEN b.converted_file_size END
         """;
 
     /// <summary>
@@ -34,7 +35,17 @@ internal static class BookSql
         LEFT JOIN book_comicinfo bc ON bc.book_id = b.id
         """;
 
+    /// <summary>
+    /// The book of the row; one with a CBZ the server stored for its current file (library option <c>convertToCbz</c>) is presented as
+    /// that CBZ (<see cref="Book.AsStoredCbz"/>)
+    /// </summary>
     public static Book Map(SqliteDataReader r)
+    {
+        var book = MapOwn(r);
+        return r.IsDBNull(71) ? book : book.AsStoredCbz(r.GetInt64(71));
+    }
+
+    private static Book MapOwn(SqliteDataReader r)
     {
         var mediaType = r.GetString(15);
         var size = r.Long(10);

@@ -67,7 +67,11 @@ Behaviour that differs from Komga although the Komga API sends no field Komga do
 - `convertToCbz` keeps Komga's name but means: store a CBZ of every PDF and comic EPUB (and, with the StripWolf library option
   `convertSolidArchives`, every solid RAR/7z archive) of the library in its write folder, for the same book (Komga converts other
   archive formats to CBZ in place). The original is never replaced or deleted; the book keeps its id, series, metadata and read
-  progress, its pages come from the CBZ, and `GET /api/v1/books/{id}/file` still sends the original. The write folder is set
+  progress, its pages come from the CBZ, and the book is then presented as that CBZ: `media.mediaType` `application/zip`,
+  `mediaProfile` `DIVINA` and `sizeBytes`/`size` of the CBZ, which `GET /api/v1/books/{id}/file` sends (as `<name>.cbz`), so
+  clients that open a `PDF` profile book's file with a PDF reader never get a CBZ under a PDF label. The original stays reachable
+  through the StripWolf API only (`?rendition=original`, `docs/stripwolf-api.md`, "Downloads and renditions"); search conditions
+  such as `mediaProfile` still match the original. The write folder is set
   through the StripWolf API (`writePath`, `writable`), so `convertToCbz: true` for a library without a write folder or writable
   root is a 400. A `PATCH` checks this only when it sends `convertToCbz`, so a write folder that went missing later does not block
   other changes (the library then converts into the cache, `docs/stripwolf-api.md`, "Library conversions").
@@ -168,7 +172,7 @@ the number in the file name instead of the position. Locked fields and ComicInfo
 | `GET /api/v1/books/{id}/previous`, `/next` | `SiblingInSeriesAsync` | done | |
 | `GET /api/v1/books/{id}/pages` | `PageDto`, `GetPagesAsync` | done | `width`, `height`, `sizeBytes` `null` when unknown |
 | `GET /api/v1/books/{id}/pages/{n}`, `/thumbnail` | `GetPageInfosAsync`, `GetFileInfoAsync` | done | `PageService` (Web) reads the archive through `IComicFiles`; page thumbnails are JPEGs with a 300-pixel longest edge, as Komga's; `Cache-Control: private, max-age=0, must-revalidate` with a strong ETag (304), immutable with the current `?v=` (see "Deliberate deviations") |
-| `GET /api/v1/books/{id}/file`, `GET /api/v1/books/{id}/file/{name}` | `GetFileInfoAsync` | done | streamed with Range; the trailing name is ignored (Komga's download URL with a file name) |
+| `GET /api/v1/books/{id}/file`, `GET /api/v1/books/{id}/file/{name}` | `GetFileInfoAsync` | done | streamed with Range; the trailing name is ignored (Komga's download URL with a file name); a book with a CBZ stored by `convertToCbz` sends that CBZ (see "Deliberate deviations") |
 | `GET /api/v1/books/{id}/thumbnail`, `GET/POST .../thumbnails`, `GET/DELETE .../thumbnails/{tid}`, `PUT .../thumbnails/{tid}/selected` | `ThumbnailRepository` | done | as for series |
 | `POST /api/v1/books/{id}/analyze`, `/metadata/refresh` | `AnalyzeSeriesTask`, `RefreshSeriesMetadataTask` | done | admin, 202 |
 | `DELETE /api/v1/books/{id}/file`, `DELETE /api/v1/series/{id}/file` | - | not planned | destructive file deletion is deliberately not offered |

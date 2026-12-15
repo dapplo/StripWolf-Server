@@ -157,6 +157,8 @@
   <data name="TextPdfNote" xml:space="preserve"><value>This PDF is mostly text. Its pages are shown as images, which suits comics better than text.</value></data>
   <data name="DownloadCbz" xml:space="preserve"><value>Download as CBZ</value></data>
   <data name="PrepareCbz" xml:space="preserve"><value>Prepare CBZ download</value></data>
+  <data name="DownloadOriginal" xml:space="preserve"><value>Download original ({0})</value></data>
+  <data name="ConvertedFrom" xml:space="preserve"><value>CBZ, converted from {0}</value></data>
   <data name="CbzFailed" xml:space="preserve"><value>The conversion to CBZ failed.</value></data>
   <data name="ConvertedNote" xml:space="preserve"><value>The server converted this book to CBZ and stored it in the library's write folder: pages and CBZ downloads come from it. The original file is unchanged.</value></data>
   <data name="SolidState_ready" xml:space="preserve"><value>converted</value></data>

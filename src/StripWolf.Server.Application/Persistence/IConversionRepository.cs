@@ -28,7 +28,16 @@ public interface IConversionRepository
     /// state <paramref name="stamp"/>; from now on the book's pages and its <c>?format=cbz</c> download come from it. False when the
     /// book is gone.
     /// </summary>
-    Task<bool> RecordAsync(string bookId, string file, string stamp, CancellationToken cancellationToken = default);
+    Task<bool> RecordAsync(string bookId, string file, string stamp, long size, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The books after <paramref name="after"/> (by id) with a recorded CBZ whose size is not known yet (stored before the size was
+    /// recorded), at most <paramref name="limit"/>
+    /// </summary>
+    Task<List<StoredConversion>> ListWithoutSizeAsync(string after, int limit, CancellationToken cancellationToken = default);
+
+    /// <summary>Records the size of a book's CBZ, if <paramref name="file"/> is still the recorded one</summary>
+    Task SetSizeAsync(string bookId, string file, long size, CancellationToken cancellationToken = default);
 
     /// <summary>Forgets the CBZ recorded for a book (its file was deleted)</summary>
     Task ClearAsync(string bookId, CancellationToken cancellationToken = default);
