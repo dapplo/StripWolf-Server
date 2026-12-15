@@ -320,6 +320,9 @@ public sealed class ApiClient(HttpClient http)
     public Task<StripWolf.Server.Contracts.StripWolf.PagePanelsDto> SavePagePanelsAsync(string id, int number, StripWolf.Server.Contracts.StripWolf.PagePanelsUpdateDto body) =>
         SendAsync(HttpMethod.Put, $"api/stripwolf/v1/books/{Esc(id)}/panels/{number}", body, StripWolfJsonContext.Default.PagePanelsUpdateDto, StripWolfJsonContext.Default.PagePanelsDto);
 
+    public Task SetPageTypeAsync(string id, int number, StripWolf.Server.Contracts.StripWolf.PageTypeUpdateDto body) =>
+        SendAsync(HttpMethod.Put, $"api/stripwolf/v1/books/{Esc(id)}/pages/{number}/type", body, StripWolfJsonContext.Default.PageTypeUpdateDto);
+
     public Task<StripWolf.Server.Contracts.StripWolf.PanelFileDto> PanelFileAsync(string id, CancellationToken ct = default) =>
         GetAsync($"api/stripwolf/v1/books/{Esc(id)}/panels/file", StripWolfJsonContext.Default.PanelFileDto, ct);
 

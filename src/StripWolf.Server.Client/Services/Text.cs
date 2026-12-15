@@ -522,6 +522,11 @@ public static class Text
     public static string PanelFileConfirmConvert(int pages) => F("PanelFileConfirmConvert_1", pages);
     public static string PanelFileConverting => L("PanelFileConverting");
     public static string PanelFileCopyNote => L("PanelFileCopyNote");
+    public static string PanelPageType => L("PanelPageType");
+    public static string PanelPageTypeNone => L("PanelPageTypeNone");
+    public static string PanelDoublePage => L("PanelDoublePage");
+    public static string PanelPageTypeHint => L("PanelPageTypeHint");
+    public static string PanelFileSavedTypes(int pages) => F("PanelFileSavedTypes_1", pages);
 
     /// <summary>The display name of a Komga role; unknown roles are shown as sent.</summary>
     public static string RoleName(string role) => role switch

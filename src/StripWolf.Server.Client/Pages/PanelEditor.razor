@@ -68,6 +68,18 @@
                                     title="@Text.PageOf(number, _pages.Count) · @Text.PanelCount(p.Panels.Count)" @onclick="() => GoAsync(number)">@number</button></li>
                     }
                 </ol>
+                <div class="pe-type" title="@Text.PanelPageTypeHint">
+                    <label for="pe-type" class="small">@Text.PanelPageType</label>
+                    <select id="pe-type" data-testid="pe-page-type" value="@(PageInfo(cur.Number)?.Type ?? "")" @onchange="e => SetPageTypeAsync(e.Value?.ToString(), null)">
+                        <option value="">@Text.PanelPageTypeNone</option>
+                        @foreach (var type in PageTypes)
+                        {
+                            <option value="@type">@Text.PageType(type)</option>
+                        }
+                    </select>
+                    <label class="check small"><input type="checkbox" data-testid="pe-double-page" checked="@(PageInfo(cur.Number)?.DoublePage == true)"
+                                                      @onchange="e => SetPageTypeAsync(null, e.Value is true)" /> @Text.PanelDoublePage</label>
+                </div>
                 @if (_fileState is not null)
                 {
                     <div class="pe-file" data-testid="pe-file">
@@ -390,6 +402,36 @@
         }
     }
 
+    // ---------- page types ----------
+
+    private static readonly string[] PageTypes =
+        ["FrontCover", "InnerCover", "Roundup", "Story", "Advertisement", "Editorial", "Letters", "Preview", "BackCover", "Other", "Deleted"];
+
+    private PageDto? PageInfo(int number) => number >= 1 && number <= _pageInfo.Count ? _pageInfo[number - 1] : null;
+
+    /// <summary>Sets the open page's type (null: keep it) or double-page flag (null: keep it); saved at once</summary>
+    private async Task SetPageTypeAsync(string? type, bool? doublePage)
+    {
+        if (Current is not { } page || PageInfo(page.Number) is not { } info)
+        {
+            return;
+        }
+        // a page with several ComicInfo types shows (and keeps) only its first when the double-page flag changes
+        var newType = type is null ? info.Type?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() : type.Length == 0 ? null : type;
+        var newDouble = doublePage ?? info.DoublePage;
+        _status = Text.PanelSaving;
+        try
+        {
+            await Api.SetPageTypeAsync(Id, page.Number, new PageTypeUpdateDto(newType, newDouble));
+            _pageInfo[page.Number - 1] = info with { Type = newType, DoublePage = newDouble };
+            _status = Text.Saved;
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            _status = Text.PanelNotSaved(e.Message);
+        }
+    }
+
     // ---------- saving into the book's file ----------
 
     private static string FileStateText(string? state) => state switch
@@ -416,18 +458,16 @@
         {
             await SaveAsync(page);
         }
-        if (!_pages.Exists(p => p.Reviewed))
-        {
-            _status = Text.PanelFileNothing;
-            return;
-        }
         _writingFile = true;
         _status = Text.PanelSaving;
         try
         {
             var written = await Api.WritePanelFileAsync(Id);
             _fileState = written.State;
-            _status = written.State == PanelFileStates.Converting ? Text.PanelFileConverting : Text.PanelFileSaved(written.Pages, written.Document ?? "");
+            _status = written.State == PanelFileStates.Converting ? Text.PanelFileConverting
+                : written.Document is null ? Text.PanelFileSavedTypes(written.PageTypes)
+                : written.PageTypes > 0 ? Text.PanelFileSaved(written.Pages, written.Document) + " " + Text.PanelFileSavedTypes(written.PageTypes)
+                : Text.PanelFileSaved(written.Pages, written.Document);
         }
         catch (Exception e) when (e is ApiException or HttpRequestException)
         {

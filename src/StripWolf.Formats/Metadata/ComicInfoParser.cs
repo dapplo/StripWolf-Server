@@ -72,7 +72,7 @@ public static class ComicInfoParser
     /// ComicInfo files declaring windows-1252 or iso-8859-1 are common. The XmlReader then reads from a TextReader, which
     /// ignores the encoding declaration.
     /// </summary>
-    private static string Decode(ReadOnlySpan<byte> data)
+    internal static string Decode(ReadOnlySpan<byte> data)
     {
         if (data.StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]))
         {

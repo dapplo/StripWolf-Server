@@ -112,6 +112,19 @@ public static class BookEndpoints
             return saved is null ? ApiErrorResult.NotFound() : TypedResults.Ok(saved.ToDto());
         }).RequireAuthorization(Policies.PanelEdit);
 
+        group.MapPut("/{id}/pages/{number:int}/type", async Task<IResult> (string id, int number, HttpContext context, StripWolf.Server.Application.Panels.PanelService panels) =>
+        {
+            // the panel editor sets a page's type (docs/panels.md); 404 for a book the user cannot see or a page it does not have
+            var body = await Http.ReadJsonAsync<PageTypeUpdateDto>(context);
+            if (body.Type is { Length: > 0 } type && StripWolf.Formats.Metadata.ComicPageTypes.Canonical(type) is null)
+            {
+                throw ServiceException.BadRequest("type must be one of " + string.Join(", ", StripWolf.Formats.Metadata.ComicPageTypes.All));
+            }
+            return await panels.SavePageTypeAsync(id, number, body.Type is { Length: > 0 } ? body.Type : null, body.DoublePage, context.CurrentUser().Access, context.RequestAborted)
+                ? Results.NoContent()
+                : ApiErrorResult.NotFound();
+        }).RequireAuthorization(Policies.PanelEdit);
+
         group.MapGet("/{id}/panels/file", async Task<IResult> (string id, HttpContext context, StripWolf.Server.Application.Panels.PanelService panels) =>
         {
             // whether the panel editor offers "Save panels into the file" (docs/panels.md)
@@ -126,7 +139,7 @@ public static class BookEndpoints
             return written.State switch
             {
                 StripWolf.Server.Application.Panels.PanelFileState.Writable or StripWolf.Server.Application.Panels.PanelFileState.Converted =>
-                    TypedResults.Ok(new PanelFileDto(written.State.ToDto(), written.DocumentName, written.Created, written.Pages)),
+                    TypedResults.Ok(new PanelFileDto(written.State.ToDto(), written.DocumentName, written.Created, written.Pages, written.PageTypes)),
                 // the conversion to the stored CBZ was started; it writes the panels when it is done
                 StripWolf.Server.Application.Panels.PanelFileState.Converting => TypedResults.Accepted((string?)null, new PanelFileDto(written.State.ToDto())),
                 StripWolf.Server.Application.Panels.PanelFileState.Format => throw new ServiceException(ServiceError.Conflict,

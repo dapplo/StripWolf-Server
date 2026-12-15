@@ -53,18 +53,55 @@ public static class CbzPanelWriter
                 .FirstOrDefault();
 
             var frames = Frames(source, pages, limits);
-            byte[] document;
-            string documentName;
-            int written;
-            if (documentEntry is null)
+            byte[]? document = null;
+            string? documentName = null;
+            var written = 0;
+            if (frames.Any(page => page is not null))
             {
-                documentName = CbzRepacker.StandaloneAcbfName;
-                (document, written) = NewDocument(pages, frames);
+                if (documentEntry is null)
+                {
+                    documentName = CbzRepacker.StandaloneAcbfName;
+                    (document, written) = NewDocument(pages, frames);
+                }
+                else
+                {
+                    documentName = documentEntry.FullName;
+                    (document, written) = ReplacedDocument(documentEntry, pages, frames, maxAcbfBytes);
+                }
             }
             else
             {
-                documentName = documentEntry.FullName;
-                (document, written) = ReplacedDocument(documentEntry, pages, frames, maxAcbfBytes);
+                documentEntry = null;
+            }
+
+            // the page types a person set go into the ComicInfo.xml the analysis reads (its Image indexes the natural page order, which
+            // is the book's order when it has one); a CBZ without one keeps its types on the server
+            var comicInfoEntry = source.Entries
+                .Where(entry => entry.Name.Length > 0 && ComicInfoParser.IsComicInfoFileName(entry.FullName) && !BookAnalyzer.IsJunkEntry(entry.FullName))
+                .OrderBy(entry => Depth(entry.FullName))
+                .FirstOrDefault();
+            var types = new Dictionary<int, ComicInfoPageType>();
+            for (var i = 0; i < pages.Count; i++)
+            {
+                if (pages[i].Type is { } type)
+                {
+                    types[i] = type;
+                }
+            }
+            byte[]? comicInfo = null;
+            if (comicInfoEntry is not null && types.Count > 0)
+            {
+                comicInfo = ComicInfoRewriter.SetPageTypes(ReadSmall(comicInfoEntry, ComicInfoLimits.DefaultMaxBytes), types)
+                    ?? throw new ArchiveException("The book's ComicInfo.xml cannot be read.");
+            }
+            else
+            {
+                comicInfoEntry = null;
+                types.Clear();
+            }
+            if (document is null && comicInfo is null)
+            {
+                throw new NothingToWriteException();
             }
 
             var buffer = ArrayPool<byte>.Shared.Rent(81920);
@@ -80,12 +117,17 @@ public static class CbzPanelWriter
                     {
                         throw new ArchiveEncryptedException("The archive is encrypted.");
                     }
-                    if (entry == documentEntry || (documentEntry is null && entry.FullName == documentName))
+                    if (entry == comicInfoEntry)
+                    {
+                        WriteDocument(target, entry.FullName, comicInfo!, entry.LastWriteTime);
+                        continue;
+                    }
+                    if (document is not null && (entry == documentEntry || (documentEntry is null && entry.FullName == documentName)))
                     {
                         // the new document takes the old one's place (or that of a junk entry of the same name)
                         if (!replacedName)
                         {
-                            WriteDocument(target, documentName, document, entry.LastWriteTime);
+                            WriteDocument(target, documentName!, document, entry.LastWriteTime);
                             replacedName = true;
                         }
                         continue;
@@ -118,16 +160,16 @@ public static class CbzPanelWriter
                         stream.Write(buffer, 0, read);
                     }
                 }
-                if (!replacedName)
+                if (document is not null && !replacedName)
                 {
-                    WriteDocument(target, documentName, document, DateTimeOffset.Now);
+                    WriteDocument(target, documentName!, document, DateTimeOffset.Now);
                 }
             }
             finally
             {
                 ArrayPool<byte>.Shared.Return(buffer);
             }
-            return new PanelFileResult(documentName, documentEntry is null, written);
+            return new PanelFileResult(documentName, document is not null && documentEntry is null, written, types.Count);
         }
     }
 
@@ -178,6 +220,28 @@ public static class CbzPanelWriter
     /// <summary>How much of a page is read for its size (a JPEG whose frame header comes later falls back to the stored size)</summary>
     private const int HeaderBytes = 64 * 1024;
 
+    /// <summary>A metadata entry as bytes, at most <paramref name="maxBytes"/> (a lying header is caught while reading)</summary>
+    private static byte[] ReadSmall(ZipArchiveEntry entry, int maxBytes)
+    {
+        if (entry.Length > maxBytes)
+        {
+            throw new ArchiveLimitExceededException($"{entry.FullName} is larger than the limit.");
+        }
+        using var input = OpenEntry(entry);
+        using var copy = new MemoryStream();
+        var buffer = new byte[81920];
+        int read;
+        while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            if (copy.Length + read > maxBytes)
+            {
+                throw new ArchiveLimitExceededException($"{entry.FullName} is larger than the limit.");
+            }
+            copy.Write(buffer, 0, read);
+        }
+        return copy.ToArray();
+    }
+
     private static Stream OpenEntry(ZipArchiveEntry entry)
     {
         try
@@ -218,22 +282,7 @@ public static class CbzPanelWriter
         {
             throw new ArchiveLimitExceededException("The book's ACBF document is larger than the limit.");
         }
-        byte[] original;
-        using (var input = OpenEntry(entry))
-        using (var copy = new MemoryStream())
-        {
-            var buffer = new byte[81920];
-            int read;
-            while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
-            {
-                if (copy.Length + read > maxAcbfBytes)
-                {
-                    throw new ArchiveLimitExceededException("The book's ACBF document is larger than the limit.");
-                }
-                copy.Write(buffer, 0, read);
-            }
-            original = copy.ToArray();
-        }
+        var original = ReadSmall(entry, maxAcbfBytes);
         AcbfDocument? parsed;
         using (var stream = new MemoryStream(original, writable: false))
         {

@@ -258,6 +258,16 @@ public sealed class BookProcessor(
         }
     }
 
+    /// <summary>Makes the cover of a book from page <paramref name="coverPage"/> again (a person changed which page is the front cover)</summary>
+    public async Task RegenerateCoverAsync(BookFileInfo info, Library library, int coverPage, CancellationToken cancellationToken)
+    {
+        if (LibraryRoots.ResolveBookPath(info.Url, library) is { } path
+            && await books.GetPageInfosAsync(info.Id, LibraryAccess.System, cancellationToken) is { } pages && coverPage >= 1 && coverPage <= pages.Count)
+        {
+            await GenerateCoverAsync(info.Id, path, null, pages[coverPage - 1].FileName, cancellationToken);
+        }
+    }
+
     /// <summary>
     /// Reads the metadata of a book without a full analysis (metadata refresh, series aggregation): its ComicInfo.xml, else its ACBF
     /// document mapped to ComicInfo (docs/acbf.md); null when absent or unreadable

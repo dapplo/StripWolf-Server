@@ -351,6 +351,63 @@ public class PanelServerTests
         Assert.Equal("CONVERTED", await FileStateAsync(admin, epub));
     }
 
+    private static async Task<JsonArray> PageListAsync(HttpClient client, string bookId) =>
+        (await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/books/{bookId}/pages", Ct))).AsArray();
+
+    [Fact]
+    public async Task Page_types_set_in_the_editor_win_over_comicinfo_and_go_into_the_file()
+    {
+        var (server, admin, books) = await StartAsync(writable: true);
+        using (server)
+        using (admin)
+        {
+            var framed = books["Framed"];
+            using var reader = server.WithApiKey(await DocumentTests.UserAsync(server, admin, "reader@example.com", ["PAGE_STREAMING"], null));
+            using (var forbidden = await reader.PutAsJsonAsync($"/api/stripwolf/v1/books/{framed}/pages/3/type", new { type = "BackCover", doublePage = false }, Ct))
+            {
+                Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+            }
+            using (var invalid = await admin.PutAsJsonAsync($"/api/stripwolf/v1/books/{framed}/pages/3/type", new { type = "Cover", doublePage = false }, Ct))
+            {
+                Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+            }
+            using (var noPage = await admin.PutAsJsonAsync($"/api/stripwolf/v1/books/{framed}/pages/9/type", new { type = "Story", doublePage = false }, Ct))
+            {
+                Assert.Equal(HttpStatusCode.NotFound, noPage.StatusCode);
+            }
+            using (var saved = await admin.PutAsJsonAsync($"/api/stripwolf/v1/books/{framed}/pages/3/type", new { type = "backcover", doublePage = true }, Ct))
+            {
+                Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
+            }
+            var page = (await PageListAsync(admin, framed))[2]!;
+            Assert.Equal(("BackCover", true), (page["type"]!.GetValue<string>(), page["doublePage"]!.GetValue<bool>()));
+
+            // a new analysis reads ComicInfo again; the person's type stays
+            (await admin.PostAsync($"/api/stripwolf/v1/admin/books/{framed}/analyze", null, Ct)).EnsureSuccessStatusCode();
+            await DocumentTests.SettleAsync(server);
+            Assert.Equal("BackCover", (await PageListAsync(admin, framed))[2]!["type"]!.GetValue<string>());
+
+            // saving into the file writes it into ComicInfo.xml (Image 2), next to the ACBF panels
+            using (var written = await admin.PostAsync($"/api/stripwolf/v1/books/{framed}/panels/file", null, Ct))
+            {
+                Assert.Equal(HttpStatusCode.OK, written.StatusCode);
+                Assert.Equal(1, (await TestServer.JsonAsync(written))["pageTypes"]!.GetValue<int>());
+            }
+            using (var zip = System.IO.Compression.ZipFile.OpenRead(Path.Combine(server.LibraryPath, "Series", "Framed.cbz")))
+            using (var stream = zip.GetEntry("ComicInfo.xml")!.Open())
+            {
+                var info = StripWolf.Formats.Metadata.ComicInfoParser.Parse(stream)!;
+                Assert.Equal("From ComicInfo", info.Title);
+                Assert.Equal((2, "BackCover", true), (info.Pages.Single().Image!.Value, info.Pages.Single().Type, info.Pages.Single().DoublePage));
+            }
+            await DocumentTests.SettleAsync(server);
+
+            // none again
+            (await admin.PutAsJsonAsync($"/api/stripwolf/v1/books/{framed}/pages/3/type", new { type = (string?)null, doublePage = false }, Ct)).EnsureSuccessStatusCode();
+            Assert.Null((await PageListAsync(admin, framed))[2]!["type"]?.GetValue<string>());
+        }
+    }
+
     [Theory]
     [InlineData("""{"reviewed":true,"panels":[{"x":0.5,"y":0.5,"width":0.001,"height":0.5}]}""")]
     [InlineData("""{"reviewed":true,"panels":[{"x":1.5,"y":0,"width":0.2,"height":0.5}]}""")]

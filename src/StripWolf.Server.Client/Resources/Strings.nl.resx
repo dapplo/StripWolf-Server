@@ -1814,4 +1814,9 @@
   <data name="PanelFileConfirmConvert_1" xml:space="preserve"><value>Dit boek is geen CBZ. Het wordt eerst omgezet naar een CBZ-kopie in de schrijfmap van de bibliotheek (dat kan even duren), en de panelen van {0} gecontroleerde pagina's gaan in die kopie. Het originele bestand blijft zoals het is.</value></data>
   <data name="PanelFileConverting" xml:space="preserve"><value>Het boek wordt omgezet naar een CBZ; de panelen gaan erin zodra dat klaar is.</value></data>
   <data name="PanelFileCopyNote" xml:space="preserve"><value>De panelen gaan in de CBZ-kopie in de schrijfmap; het origineel blijft zoals het is.</value></data>
+  <data name="PanelPageType" xml:space="preserve"><value>Paginatype</value></data>
+  <data name="PanelPageTypeNone" xml:space="preserve"><value>Niet ingesteld</value></data>
+  <data name="PanelDoublePage" xml:space="preserve"><value>Dubbele pagina</value></data>
+  <data name="PanelPageTypeHint" xml:space="preserve"><value>Gaat voor ComicInfo.xml en wordt erin geschreven wanneer de panelen in het bestand worden opgeslagen.</value></data>
+  <data name="PanelFileSavedTypes_1" xml:space="preserve"><value>Paginatypes van {0} pagina's in ComicInfo.xml geschreven.</value></data>
 </root>

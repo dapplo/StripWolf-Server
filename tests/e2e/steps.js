@@ -2614,6 +2614,11 @@ step('panel-editor', async (state) => {
   await waitFor(async () => (await page.getByTestId('panel-no').textContent()).trim() === '· 1/2', 'the first drawn panel');
   await page.getByTestId('panel-view').click();
 
+  // page 3 is the back cover, set in the side bar and saved at once
+  await page.goto(`/book/${book.id}/panels?page=3`);
+  await page.getByTestId('pe-page-type').selectOption('BackCover');
+  await waitFor(async () => (await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}/pages`)).json[2].type === 'BackCover', 'the page type saved');
+
   // saving into the file: the library is read-only, so the editor only says so; once writable, the checked pages go into the CBZ
   await page.goto(`/book/${book.id}/panels`);
   await page.getByTestId('pe-file-state').waitFor();

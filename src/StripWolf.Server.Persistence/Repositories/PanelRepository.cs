@@ -61,4 +61,22 @@ public sealed class PanelRepository(Database database) : IPanelRepository
     {
         return database.WriteAsync(session => PagePanelWrites.SaveAcbf(session, bookId, panelsByPage, session.Now()), cancellationToken);
     }
+
+    public Task<PageMetadataResult> SavePageTypeAsync(string bookId, int number, string? pageType, bool doublePage, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var before = ScanRepository.CoverPage(session, bookId);
+            if (!PageEditWrites.Save(session, bookId, number, pageType, doublePage, session.Now()))
+            {
+                return new PageMetadataResult(false, before, before);
+            }
+            return new PageMetadataResult(true, before, ScanRepository.CoverPage(session, bookId));
+        }, cancellationToken);
+    }
+
+    public Task<IReadOnlyDictionary<int, (string? PageType, bool DoublePage)>> GetPageEditsAsync(string bookId, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync<IReadOnlyDictionary<int, (string? PageType, bool DoublePage)>>(session => PageEditWrites.List(session, bookId), cancellationToken);
+    }
 }

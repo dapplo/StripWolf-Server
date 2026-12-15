@@ -430,12 +430,13 @@ public sealed class ConversionService(
     private async Task AddPanelsAsync(BookFileInfo info, string cbz, CancellationToken cancellationToken)
     {
         var stored = await panels.GetBookPanelsAsync(info.Id, cancellationToken);
-        if (!stored.Any(page => page.Reviewed && page.Source != StripWolf.Server.Domain.Panels.PanelSources.Acbf))
+        var edits = await panels.GetPageEditsAsync(info.Id, cancellationToken);
+        if (!stored.Any(page => page.Reviewed && page.Source != StripWolf.Server.Domain.Panels.PanelSources.Acbf) && edits.Count == 0)
         {
             return;
         }
         var pages = await books.GetPageInfosAsync(info.Id, LibraryAccess.System, cancellationToken) ?? [];
-        var filePages = Panels.PanelFilePages.Of(pages, stored, page => ConvertedEntryName(info, page.Number, page.MediaType));
+        var filePages = Panels.PanelFilePages.Of(pages, stored, edits, page => ConvertedEntryName(info, page.Number, page.MediaType));
         var withPanels = cbz + ".panels";
         try
         {
@@ -448,7 +449,11 @@ public sealed class ConversionService(
                 }
                 File.Move(withPanels, cbz, overwrite: true);
             }, cancellationToken);
-            logger.LogInformation("Book {BookId}: its checked panels are in its CBZ", info.Id);
+            logger.LogInformation("Book {BookId}: its checked panels and page types are in its CBZ", info.Id);
+        }
+        catch (NothingToWriteException)
+        {
+            // only page types, which its ComicInfo.xml has from the conversion already
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
