@@ -143,6 +143,7 @@ services:
       - StripWolf__LibraryRoots__0=/comics                             # optional: the folder picker shows only these
       - StripWolf__LibraryRoots__1=/library
       - StripWolf__LibraryRoots__2=/import
+      - StripWolf__Backup__Path=/backups                               # backups on another volume, see "Backups"
     ports:
       - "8342:25600"                 # host port 8342 -> the server's 25600 (for the home network)
     volumes:
@@ -251,7 +252,7 @@ the browser, which then wins over the container ([Settings](#settings)); these s
 | `StripWolf__ForwardedHeaders__KnownNetworks__0` | none | The networks the proxy's requests come from; for a proxy in Docker `172.16.0.0/12` (Docker's default networks). Only these are believed |
 | `StripWolf__ForwardedHeaders__KnownProxies__0` | none | Or the proxy's exact address |
 | `StripWolf__LibraryRoots__0`, `__1`, ... | empty | Limit libraries, write and import folders (and the folder picker) to these folders |
-| `StripWolf__BackupPath` | `/data/backups` | Where the [built-in backups](#built-in-backups) go (with the backup feature) |
+| `StripWolf__Backup__Path` | `/data/backups` | Where the [built-in backups](#built-in-backups) go; `/backups` on another disk is better |
 | `ASPNETCORE_HTTP_PORTS` | `25600` | The port inside the container; change the left side of `ports:` instead |
 
 The rest (scan workers, disk reads, conversions, cache sizes, upload limits, session lengths, ISBN catalogues, OCR): the Settings
@@ -344,37 +345,38 @@ Thumbnails and caches are rebuilt by themselves.
 
 ### Built-in backups
 
-> The built-in backup is being built (design: database backup and recovery). Until it is in your version, use the
-> [manual backup](#manual-backup-works-today) below. Names and defaults here follow the design and are confirmed when the feature
-> is released.
+> The built-in backup is being built. Until it is in your version, use the [manual backup](#manual-backup-works-today) below.
 
-The server writes a **checked backup** of the database together with `secret.key` into one zip file
-(`stripwolf-backup-<time>.zip`, with a `manifest.json` of version and counts):
+The server writes a **checked backup** of the database together with `secret.key` into one zip file (with a `manifest.json`):
+every 6 hours **if something changed** (`StripWolf__Backup__IntervalHours`), before an upgrade changes the database, and with
+**Back up now** on the admin page **Backups** (`/admin/backups`). Each copy is made consistently while the server runs and checked
+before it is kept; older backups are thinned out by themselves.
 
-- every 6 hours, **only if something changed**, plus before an upgrade changes the database, before big deletions (a library,
-  the trash, duplicates), and with **Back up now** on the **Backups** admin page;
-- consistently while the server runs (SQLite's `VACUUM INTO`), and each copy is checked (`integrity_check`) before it is kept;
-- old backups thinned out: every backup of the last 24 hours, one a day for a week, one a week for 5 weeks, one a month for
-  6 months. A backup that suddenly lacks most books or users never pushes the last normal one out.
+**Where.** `StripWolf__Backup__Path`, by default `/data/backups`. That protects against a damaged database, but not against the
+disk dying. Mount a folder on **another volume or share** as `/backups`, writable by the container's user, and set
+`StripWolf__Backup__Path=/backups`. Then copy that folder off the NAS with Hyper Backup, Snapshot Replication or rsync. The zips
+contain `secret.key` and password hashes: keep them where only you can read them.
 
-**Where.** `StripWolf__BackupPath`, by default `/data/backups`. That protects against a damaged database, but not against the
-disk dying. Mount a folder on **another volume or share** as `/backups` and set `StripWolf__BackupPath=/backups`; the Backups page
-warns while backups are on the same disk as the database. Then copy that folder off the NAS with Hyper Backup, Snapshot
-Replication or rsync. The zips contain `secret.key` and password hashes: keep them where only you can read them.
+| Setting | Default | What |
+|---|---|---|
+| `StripWolf__Backup__Enabled` | `true` | Scheduled backups on or off |
+| `StripWolf__Backup__Path` | `/data/backups` | The backup folder; better `/backups` on another disk |
+| `StripWolf__Backup__IntervalHours` | 6 | Hours between backups, taken only if something changed |
+| `StripWolf__Backup__CheckOnStart` | `true` | Check the database at start; a missing or damaged one opens recovery instead of an empty server |
+| `StripWolf__Backup__RestoreFrom` | unset | `latest` or a backup file name: restore it at start, only when the database is missing or damaged |
 
-**Recovering.** When `stripwolf.db` is missing or damaged and backups exist, the server does **not** start over with an empty
-database (which would look like a working, empty server). It starts in **recovery mode**: the apps see "unavailable", and the
-browser shows a **Recovery** page (sign in with the container's admin credentials) with the newest good backup selected:
+**Recovering.** When `stripwolf.db` is missing or damaged, the server does **not** quietly start over with an empty database
+(which would look like a working, empty server). It shows a **Recovery** page instead of the library, where you pick a backup to
+restore. Sign in there with the admin email and password from the container's settings (`StripWolf__AdminEmail`,
+`StripWolf__AdminPassword`), or with the **recovery code** the server prints in its log and saves as `/data/recovery-code.txt`.
 
-1. **Restore this backup** (one click), or upload a backup zip from elsewhere, or start empty (confirmed by typing).
-2. The damaged files are moved aside into `/data/damaged-<time>/`, never deleted.
-3. After the restore the server scans every library (fast: unchanged files are skipped), rebuilds missing covers, and tells the
-   apps to sync completely once, so nothing done after the backup is lost on the files' side. Read progress and edits made after
-   the backup are lost.
+Other ways to restore:
 
-Without the browser: put a backup zip into the data folder as **`restore.zip`** (File Station is enough) and restart the
-container, or set `StripWolf__RestoreFrom=latest` (or a file name) for one start. The standalone server also takes
-`--restore <file|latest>`. The server restores before it opens the database and renames the file to `restore.done.zip`.
+- the **Backups** page, while the server runs normally;
+- put a backup zip into the data folder as **`/data/restore.zip`** (File Station is enough) before starting the container;
+- set `StripWolf__Backup__RestoreFrom=latest` for a start, used only when the database is missing or damaged.
+
+Read progress and edits made after the backup are lost; books added since then are found again by the next scan.
 
 ### Manual backup (works today)
 
