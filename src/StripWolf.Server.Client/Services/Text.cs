@@ -1398,6 +1398,20 @@ public static class Text
         "READ" => Read,
         _ => value,
     };
+    public static string IsbnLookupFilter => L("IsbnLookupFilter");
+    public static string PresetIsbnLookupFilled => L("PresetIsbnLookupFilled");
+    public static string PresetIsbnLookupFilledHint => L("PresetIsbnLookupFilledHint");
+
+    /// <summary>The values of the <c>isbnLookup</c> filter: the book's last catalogue lookup</summary>
+    public static string IsbnLookupValueName(string value) => value switch
+    {
+        "FILLED" => L("IsbnLookupValue_FILLED"),
+        "NOTHING_FILLED" => L("IsbnLookupValue_NOTHING_FILLED"),
+        "NONE" => L("IsbnLookupValue_NONE"),
+        "FAILED" => L("IsbnLookupValue_FAILED"),
+        "NOT_LOOKED_UP" => L("IsbnLookupValue_NOT_LOOKED_UP"),
+        _ => value,
+    };
     public static string SortColumnName(string key) => key switch
     {
         "series" => Series,

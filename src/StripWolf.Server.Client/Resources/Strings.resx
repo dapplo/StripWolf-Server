@@ -1021,6 +1021,14 @@
   <data name="FilterValueName_NONE" xml:space="preserve"><value>Found nothing</value></data>
   <data name="FilterValueName_FAILED" xml:space="preserve"><value>Failed</value></data>
   <data name="FilterValueName_NOT_SCANNED" xml:space="preserve"><value>Not run</value></data>
+  <data name="IsbnLookupFilter" xml:space="preserve"><value>Catalogue lookup</value></data>
+  <data name="PresetIsbnLookupFilled" xml:space="preserve"><value>Filled in from catalogues</value></data>
+  <data name="PresetIsbnLookupFilledHint" xml:space="preserve"><value>Books whose details were filled in by the ISBN lookup; the book page says which fields came from which catalogue</value></data>
+  <data name="IsbnLookupValue_FILLED" xml:space="preserve"><value>Filled in details</value></data>
+  <data name="IsbnLookupValue_NOTHING_FILLED" xml:space="preserve"><value>Found, nothing new</value></data>
+  <data name="IsbnLookupValue_NONE" xml:space="preserve"><value>Not in any catalogue</value></data>
+  <data name="IsbnLookupValue_FAILED" xml:space="preserve"><value>Failed</value></data>
+  <data name="IsbnLookupValue_NOT_LOOKED_UP" xml:space="preserve"><value>Not looked up yet</value></data>
   <data name="FilterValueName_READY" xml:space="preserve"><value>Readable</value></data>
   <data name="FilterValueName_ERROR" xml:space="preserve"><value>Error</value></data>
   <data name="FilterValueName_UNSUPPORTED" xml:space="preserve"><value>Unsupported</value></data>

@@ -17,6 +17,7 @@
 <div class="chips preset-chips" role="group" aria-label="@Text.Presets">
     <button type="button" class="chip @(IsPreset(NoIsbn) ? "accent" : "")" data-testid="preset-no-isbn" @onclick="() => Go(_query.Cleared().With(NoIsbn))">@Text.PresetNoIsbn</button>
     <button type="button" class="chip @(IsPreset(BarcodeNone) ? "accent" : "")" @onclick="() => Go(_query.Cleared().With(BarcodeNone))">@Text.PresetBarcodeNone</button>
+    <button type="button" class="chip @(IsPreset(IsbnLookupFilled) ? "accent" : "")" title="@Text.PresetIsbnLookupFilledHint" data-testid="preset-isbn-lookup-filled" @onclick="() => Go(_query.Cleared().With(IsbnLookupFilled))">@Text.PresetIsbnLookupFilled</button>
     <button type="button" class="chip @(IsPreset(NoComicInfo) ? "accent" : "")" @onclick="() => Go(_query.Cleared().With(NoComicInfo))">@Text.PresetNoComicInfo</button>
     <button type="button" class="chip @(IsPreset(LowResolution) ? "accent" : "")" @onclick="() => Go(_query.Cleared().With(LowResolution))">@Text.PresetLowResolution</button>
     <button type="button" class="chip @(IsPreset(Errors) ? "accent" : "")" @onclick="() => Go(_query.Cleared().With(Errors))">@Text.PresetErrors</button>
@@ -53,6 +54,7 @@
             @YesNoField("isbn", Text.HasIsbn)
             @ChoiceField("isbnSource", Text.IsbnSourceField)
             @ChoiceField("barcode", Text.BarcodeField)
+            @ChoiceField("isbnLookup", Text.IsbnLookupFilter)
             @YesNoField("comicInfo", Text.HasComicInfo)
             @YesNoField("manga", Text.Manga)
             @YesNoField("bw", Text.BlackAndWhite)
@@ -168,6 +170,7 @@ else
 
     private static readonly (string, string?)[] NoIsbn = [("isbn", "no")];
     private static readonly (string, string?)[] BarcodeNone = [("isbn", "no"), ("barcode", "NONE")];
+    private static readonly (string, string?)[] IsbnLookupFilled = [("isbnLookup", "FILLED")];
     private static readonly (string, string?)[] NoComicInfo = [("comicInfo", "no")];
     private static readonly (string, string?)[] LowResolution = [("heightMax", "1199")];
     private static readonly (string, string?)[] Errors = [("status", "ERROR")];
@@ -336,7 +339,7 @@ else
         <div class="field"><label for="@($"bs-{key}")">@label</label>
             <select id="@($"bs-{key}")" value="@Draft(key)" data-testid="@($"bs-{key}")" @onchange="e => SelectChanged(key, e)">
                 <option value="">@Text.Any</option>
-                @foreach (var value in filter.Values!) { <option value="@value">@(key == "format" ? value : Text.FilterValueName(value))</option> }
+                @foreach (var value in filter.Values!) { <option value="@value">@(key switch { "format" => value, "isbnLookup" => Text.IsbnLookupValueName(value), _ => Text.FilterValueName(value) })</option> }
             </select></div>
     };
 

@@ -1021,6 +1021,14 @@
   <data name="FilterValueName_NONE" xml:space="preserve"><value>Niets gevonden</value></data>
   <data name="FilterValueName_FAILED" xml:space="preserve"><value>Mislukt</value></data>
   <data name="FilterValueName_NOT_SCANNED" xml:space="preserve"><value>Niet uitgevoerd</value></data>
+  <data name="IsbnLookupFilter" xml:space="preserve"><value>Catalogusopvraging</value></data>
+  <data name="PresetIsbnLookupFilled" xml:space="preserve"><value>Aangevuld uit catalogi</value></data>
+  <data name="PresetIsbnLookupFilledHint" xml:space="preserve"><value>Boeken waarvan de ISBN-opvraging gegevens heeft aangevuld; de boekpagina toont welk veld uit welke catalogus kwam</value></data>
+  <data name="IsbnLookupValue_FILLED" xml:space="preserve"><value>Gegevens aangevuld</value></data>
+  <data name="IsbnLookupValue_NOTHING_FILLED" xml:space="preserve"><value>Gevonden, niets nieuws</value></data>
+  <data name="IsbnLookupValue_NONE" xml:space="preserve"><value>In geen enkele catalogus</value></data>
+  <data name="IsbnLookupValue_FAILED" xml:space="preserve"><value>Mislukt</value></data>
+  <data name="IsbnLookupValue_NOT_LOOKED_UP" xml:space="preserve"><value>Nog niet opgevraagd</value></data>
   <data name="FilterValueName_READY" xml:space="preserve"><value>Leesbaar</value></data>
   <data name="FilterValueName_ERROR" xml:space="preserve"><value>Fout</value></data>
   <data name="FilterValueName_UNSUPPORTED" xml:space="preserve"><value>Niet ondersteund</value></data>

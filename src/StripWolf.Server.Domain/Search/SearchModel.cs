@@ -50,6 +50,7 @@ public enum SearchField
     Isbn,
     IsbnSource,
     Barcode,
+    IsbnLookup,
     PageCount,
     PageWidth,
     PageHeight,
@@ -107,7 +108,7 @@ public sealed record AnyOfCondition(IReadOnlyList<SearchCondition> Conditions) :
 /// mediaStatus, seriesStatus, mediaProfile (value normalized to upper case and validated). StripWolf extensions for books:
 /// character/team/location (like tag) and pageType (is/isNot, value normalized to the ComicInfo spelling, e.g. <c>FrontCover</c>);
 /// fileName/filePath/authorName (all string operators), isbn (all string operators plus isNull/isNotNull), and the enum-valued
-/// isbnSource, barcode and fileFormat.
+/// isbnSource, barcode, isbnLookup and fileFormat.
 /// </summary>
 public sealed record StringCondition(SearchField Field, SearchOperator Operator, string? Value) : SearchCondition;
 
@@ -172,6 +173,7 @@ public static class SearchFields
         SearchField.Isbn => "isbn",
         SearchField.IsbnSource => "isbnSource",
         SearchField.Barcode => "barcode",
+        SearchField.IsbnLookup => "isbnLookup",
         SearchField.PageCount => "pageCount",
         SearchField.PageWidth => "pageWidth",
         SearchField.PageHeight => "pageHeight",
@@ -244,7 +246,7 @@ public static class PageTypeNames
     }
 }
 
-/// <summary>The values of the StripWolf book conditions <c>fileFormat</c>, <c>isbnSource</c> and <c>barcode</c></summary>
+/// <summary>The values of the StripWolf book conditions <c>fileFormat</c>, <c>isbnSource</c>, <c>barcode</c> and <c>isbnLookup</c></summary>
 public static class BookSearchValues
 {
     /// <summary><c>fileFormat</c>: the format of the book file, by its detected media type</summary>
@@ -255,6 +257,13 @@ public static class BookSearchValues
 
     /// <summary><c>barcode</c>: the result of the barcode search on the last page; NOT_SCANNED when it has not run</summary>
     public static IReadOnlyList<string> BarcodeResults { get; } = ["FOUND", "NONE", "FAILED", "NOT_SCANNED"];
+
+    /// <summary>
+    /// <c>isbnLookup</c>: the book's last catalogue lookup by ISBN. <c>FILLED</c>: it filled at least one field (catalogue links alone
+    /// do not count); <c>NOTHING_FILLED</c>: a catalogue knew the ISBN but the details were already there; <c>NONE</c>: no catalogue
+    /// knew it; <c>FAILED</c>: the catalogues could not be asked; <c>NOT_LOOKED_UP</c>: never looked up. Every book has exactly one.
+    /// </summary>
+    public static IReadOnlyList<string> IsbnLookupResults { get; } = ["FILLED", "NOTHING_FILLED", "NONE", "FAILED", "NOT_LOOKED_UP"];
 
     /// <summary>The media types of a <c>fileFormat</c> value</summary>
     public static IReadOnlyList<string> MediaTypesOf(string fileFormat) => fileFormat switch
