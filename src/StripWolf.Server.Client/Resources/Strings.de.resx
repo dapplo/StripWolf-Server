@@ -888,8 +888,7 @@
   <data name="IsbnFrom_USER" xml:space="preserve"><value>bearbeitet</value></data>
   <data name="Book" xml:space="preserve"><value>Buch</value></data>
   <data name="IgnoredFiles" xml:space="preserve"><value>Ignorierte Dateien</value></data>
-  <data name="TasksRunning_1" xml:space="preserve"><value>1 Hintergrundaufgabe (Scan, Analyse) eingereiht oder aktiv</value></data>
-  <data name="TasksRunning_2" xml:space="preserve"><value>{0} Hintergrundaufgaben (Scan, Analyse) eingereiht oder aktiv</value></data>
+  <data name="BackgroundWorkRunning" xml:space="preserve"><value>Hintergrundarbeit läuft (Scans, Dateiprüfungen, Suchen, Umwandlungen)</value></data>
   <data name="IgnoredAttention_1" xml:space="preserve"><value>1 Datei braucht einen Blick</value></data>
   <data name="IgnoredAttention_2" xml:space="preserve"><value>{0} Dateien brauchen einen Blick</value></data>
   <data name="IgnoredIntro" xml:space="preserve"><value>Dateien, die der Server aus dem Comic-Katalog heraushält (Textbücher, von einem Administrator ignorierte Dateien), und Dateien, die eine Entscheidung brauchen: PDFs, die er nicht einordnen konnte, und Dateien, die er nicht lesen konnte. Leser sehen die ignorierten nie.</value></data>

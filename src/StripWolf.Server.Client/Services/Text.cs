@@ -1220,7 +1220,7 @@ public static class Text
 
     // ignored files (administration)
     public static string IgnoredFiles => L("IgnoredFiles");
-    public static string TasksRunning(int n) => n == 1 ? L("TasksRunning_1") : F("TasksRunning_2", n);
+    public static string BackgroundWorkRunning => L("BackgroundWorkRunning");
     public static string IgnoredAttention(int n) => n == 1 ? L("IgnoredAttention_1") : F("IgnoredAttention_2", n);
     public static string IgnoredIntro => L("IgnoredIntro");
     public static string Library => L("Library");
