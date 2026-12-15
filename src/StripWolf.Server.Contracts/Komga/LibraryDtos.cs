@@ -135,6 +135,19 @@ public sealed record LibraryDto
     /// fastest with 2 or 1. 0 (the default): the server setting <c>ScanDiskReads</c> (itself 0: no limit). At most 16.
     /// </summary>
     public int ScanDiskReads { get; init; }
+
+    /// <summary>
+    /// StripWolf addition: books of this library a scan analyzes at the same time (reading, hashing, ComicInfo, cover). 0 (the
+    /// default): the server setting <c>ScanWorkers</c> (itself 0: the number of processors, at most 4). At most 16. A test run
+    /// (docs/scan-speed.md) measures which value is fastest for the disks of the library.
+    /// </summary>
+    public int ScanWorkers { get; init; }
+
+    /// <summary>
+    /// StripWolf addition: the size in KiB of each read of a scan's whole-file read of a book (64 to 16,384). 0 (the default): the
+    /// server setting <c>ScanReadKilobytes</c> (itself 1,024).
+    /// </summary>
+    public int ScanReadKilobytes { get; init; }
 }
 
 /// <summary>Body of <c>POST /api/v1/libraries</c>; omitted fields take Komga's defaults</summary>
@@ -206,6 +219,12 @@ public sealed record LibraryCreationDto
 
     /// <summary>StripWolf addition: see <see cref="LibraryDto.ScanDiskReads"/> (default 0: the server setting)</summary>
     public int ScanDiskReads { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.ScanWorkers"/> (default 0: the server setting)</summary>
+    public int ScanWorkers { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.ScanReadKilobytes"/> (default 0: the server setting)</summary>
+    public int ScanReadKilobytes { get; init; }
 }
 
 /// <summary>
@@ -284,4 +303,10 @@ public sealed record LibraryUpdateDto
 
     /// <summary>StripWolf addition: see <see cref="LibraryDto.ScanDiskReads"/></summary>
     public int? ScanDiskReads { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.ScanWorkers"/></summary>
+    public int? ScanWorkers { get; init; }
+
+    /// <summary>StripWolf addition: see <see cref="LibraryDto.ScanReadKilobytes"/></summary>
+    public int? ScanReadKilobytes { get; init; }
 }

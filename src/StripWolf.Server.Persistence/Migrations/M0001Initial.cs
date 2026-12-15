@@ -37,6 +37,10 @@ internal static class M0001Initial
             import_ocr_isbn INTEGER NOT NULL DEFAULT 0,
             -- books a scan reads from disk at the same time (the whole-file read per book); 0: the server setting ScanDiskReads
             scan_disk_reads INTEGER NOT NULL DEFAULT 0,
+            -- books a scan analyzes at the same time; 0: the server setting ScanWorkers
+            scan_workers INTEGER NOT NULL DEFAULT 0,
+            -- size of each read of a scan's whole-file read in KiB; 0: the server setting ScanReadKilobytes
+            scan_read_kilobytes INTEGER NOT NULL DEFAULT 0,
             scan_force_modified_time INTEGER NOT NULL DEFAULT 0,
             scan_interval TEXT NOT NULL DEFAULT 'EVERY_6H',
             scan_on_startup INTEGER NOT NULL DEFAULT 0,
@@ -708,6 +712,10 @@ internal static class M0001Initial
         {
             session.Exec("ALTER TABLE library ADD COLUMN scan_disk_reads INTEGER NOT NULL DEFAULT 0;");
         }
+        if (!HasColumn(session, "library", "scan_workers"))
+        {
+            session.Exec("ALTER TABLE library ADD COLUMN scan_workers INTEGER NOT NULL DEFAULT 0; ALTER TABLE library ADD COLUMN scan_read_kilobytes INTEGER NOT NULL DEFAULT 0;");
+        }
         PatchSyncRemote(session);
         if (!HasColumn(session, "sync_run", "books_waiting"))
         {
@@ -1168,6 +1176,38 @@ internal static class M0001Initial
         ) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS ix_gone_series_book_gone ON gone_series_book (gone_id);
 
+        """;
+
+    /// <summary>
+    /// The finished scans and scan test runs per library with their settings (added in place before the first release;
+    /// <see cref="MigrationRunner"/> also runs it on databases made before it existed, so it must stay idempotent)
+    /// </summary>
+    internal const string ScanHistorySql = """
+        -- finished scans, analyses and scan test runs (docs/scan-speed.md), the newest 100 per library (ScanHistoryRepository)
+        CREATE TABLE IF NOT EXISTS scan_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            library_id TEXT NOT NULL REFERENCES library (id) ON DELETE CASCADE,
+            kind TEXT NOT NULL,
+            outcome TEXT NOT NULL,
+            started_date TEXT NOT NULL,
+            seconds REAL NOT NULL,
+            files_found INTEGER NOT NULL,
+            books_analyzed INTEGER NOT NULL,
+            bytes_read INTEGER NOT NULL,
+            errors INTEGER NOT NULL,
+            analysis_seconds REAL NOT NULL,
+            cpu_seconds REAL NOT NULL,
+            workers INTEGER NOT NULL,
+            -- 0: no limit
+            disk_reads INTEGER NOT NULL,
+            read_kilobytes INTEGER NOT NULL,
+            hash_files INTEGER NOT NULL,
+            -- readers or an admin's pause slowed it down
+            slowed INTEGER NOT NULL,
+            test_id TEXT NULL,
+            test_step TEXT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_scan_history_library ON scan_history (library_id, id);
         """;
 
     internal const string ConversionHistorySql = """

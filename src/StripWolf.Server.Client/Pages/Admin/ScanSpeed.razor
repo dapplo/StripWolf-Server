@@ -1,0 +1,299 @@
+@page "/admin/libraries/{LibraryId}/scan-speed"
+@inherits AppComponent
+@using StripWolf.Server.Contracts.Komga
+@using StripWolf.Server.Contracts.StripWolf
+
+<PageTitle>@Text.ScanSpeed · @Text.AppName</PageTitle>
+
+<AdminOnly>
+    <div class="page-head">
+        <h1 tabindex="-1">@Text.ScanSpeed@(_library is { } named ? ": " + named.Name : "")</h1>
+        <div class="actions"><a class="btn small" href="admin/libraries"><Icon Name="back" /> @Text.AdminLibraries</a></div>
+    </div>
+    <p class="muted page-intro">@Text.ScanSpeedIntro</p>
+
+    @if (_library is null)
+    {
+        <div class="empty">@Text.Loading</div>
+    }
+    else
+    {
+        <section class="panel" data-testid="scan-settings-now">
+            <h2>@Text.ScanSettingsNow</h2>
+            @if (_settings is { } settings)
+            {
+                <p>@Text.ScanSettingsLine(settings.Workers, settings.DiskReads, settings.ReadKilobytes)</p>
+            }
+            <p class="muted small">@Text.ScanSettingsWhere</p>
+        </section>
+
+        <section class="panel" data-testid="scan-test">
+            <h2>@Text.ScanTest</h2>
+            <p class="muted small">@Text.ScanTestIntro</p>
+            @if (_test is { State: ScanTestStates.Queued or ScanTestStates.Running } active)
+            {
+                <p role="status" data-testid="scan-test-state">
+                    @if (active.State == ScanTestStates.Queued)
+                    {
+                        @Text.ScanTestQueued
+                    }
+                    else if (active.Running is { } running)
+                    {
+                        @Text.ScanTestMeasuring(Text.ScanTestStep(active.RunningStep ?? ""), Text.ScanSettingsLine(running.Workers, running.DiskReads, running.ReadKilobytes), active.RunningBooksDone, active.Books)
+                    }
+                    else
+                    {
+                        @Text.ScanTestPreparing
+                    }
+                </p>
+                @if (active.Running is not null && active.Books > 0)
+                {
+                    <progress max="@active.Books" value="@active.RunningBooksDone" aria-label="@Text.PagesOf(active.RunningBooksDone, active.Books)"></progress>
+                }
+                <div class="btn-row"><button type="button" class="btn small danger" disabled="@_busy" data-testid="scan-test-cancel" @onclick="CancelAsync">@Text.Cancel</button></div>
+            }
+            else
+            {
+                <div class="field inline">
+                    <label for="scan-test-books">@Text.ScanTestBooks</label>
+                    <input id="scan-test-books" type="number" min="5" max="1000" step="5" @bind="_sampleSize" aria-describedby="scan-test-books-hint" data-testid="scan-test-books" />
+                    <span id="scan-test-books-hint" class="hint">@Text.ScanTestBooksHint</span>
+                </div>
+                <div class="btn-row"><button type="button" class="btn primary small" disabled="@_busy" data-testid="scan-test-start" @onclick="StartAsync"><Icon Name="refresh" /> @Text.ScanTestStart</button></div>
+            }
+
+            @if (_test is { } test)
+            {
+                @if (test.State == ScanTestStates.Done && test.Recommended is { } recommended)
+                {
+                    @if (Same(recommended, test.Current))
+                    {
+                        <p class="notice" role="status" data-testid="scan-test-keep">@Text.ScanTestKeep</p>
+                    }
+                    else
+                    {
+                        <div class="notice ok" role="status" data-testid="scan-test-recommended">
+                            <p>@Text.ScanTestRecommended(Text.ScanSettingsLine(recommended.Workers, recommended.DiskReads, recommended.ReadKilobytes), test.GainPercent)</p>
+                            @if (_applied)
+                            {
+                                <p data-testid="scan-test-applied">@Text.ScanTestApplied</p>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn primary small" disabled="@_busy" data-testid="scan-test-apply" @onclick="() => ApplyAsync(recommended)">@Text.ScanTestApply(_library.Name)</button>
+                            }
+                        </div>
+                    }
+                }
+                else if (test.State == ScanTestStates.Failed)
+                {
+                    <p class="notice warn" role="status" data-testid="scan-test-failed">@Text.ScanTestFailed(test.Problem)</p>
+                }
+                else if (test.State == ScanTestStates.Cancelled)
+                {
+                    <p class="notice" role="status">@Text.ScanTestCancelled</p>
+                }
+                @if (!test.CacheDropped)
+                {
+                    <p class="notice warn small" data-testid="scan-test-cache">@Text.ScanTestCacheNotDropped</p>
+                }
+                @if (test.Books > 0)
+                {
+                    <p class="muted small" data-testid="scan-test-sample">@Text.ScanTestSample(test.Books, test.SampleBytes)</p>
+                }
+                @if (test.Runs.Count > 0)
+                {
+                    var fastest = test.Runs.Max(run => run.BytesPerSecond ?? 0);
+                    <div class="table-wrap">
+                        <table class="table scan-runs" data-testid="scan-test-runs">
+                            <thead>
+                                <tr>
+                                    <th scope="col">@Text.ScanTestTried</th>
+                                    <th scope="col">@Text.ScanColumnSettings</th>
+                                    <th scope="col">@Text.ScanColumnTime</th>
+                                    <th scope="col">@Text.ScanColumnSpeed</th>
+                                    <th scope="col">@Text.ScanColumnCpu</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var run in test.Runs)
+                                {
+                                    <tr data-testid="scan-test-run">
+                                        <td>@Text.ScanTestStep(run.Step)@if (run.Reused) { <span class="chip small" title="@Text.ScanTestReusedHint">@Text.ScanTestReused</span> }@if (run.Slowed) { <span class="chip warn small" title="@Text.ScanSlowedHint">@Text.ScanSlowed</span> }</td>
+                                        <td>@Text.ScanSettingsShort(run.Settings.Workers, run.Settings.DiskReads, run.Settings.ReadKilobytes)</td>
+                                        <td>@Text.Duration(run.Seconds)</td>
+                                        <td>
+                                            <progress class="speed-bar" max="1000" value="@((int)(Share(run.BytesPerSecond, fastest) * 1000))" aria-hidden="true"></progress>
+                                            @Text.MegabytesPerSecond(run.BytesPerSecond)
+                                        </td>
+                                        <td>@Text.Duration(run.CpuSeconds)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            }
+        </section>
+
+        <section class="panel" data-testid="scan-history">
+            <h2>@Text.ScanHistory</h2>
+            @if (_history.Count == 0)
+            {
+                <p class="muted">@Text.ScanHistoryEmpty</p>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="table scan-runs" data-testid="scan-history-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">@Text.ScanColumnWhen</th>
+                                <th scope="col">@Text.ScanColumnKind</th>
+                                <th scope="col">@Text.ScanColumnBooks</th>
+                                <th scope="col">@Text.ScanColumnTime</th>
+                                <th scope="col">@Text.ScanColumnSpeed</th>
+                                <th scope="col">@Text.ScanColumnSettings</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var entry in _history)
+                            {
+                                <tr @key="entry.Id" data-testid="scan-history-row">
+                                    <td>@Text.DateAndTime(entry.StartedAt)</td>
+                                    <td>@Text.ScanHistoryKind(entry.Kind, entry.TestStep)@if (entry.Outcome != ScanOutcomes.Done) { <span class="chip warn small">@Text.ScanOutcome(entry.Outcome)</span> }@if (entry.Slowed) { <span class="chip warn small" title="@Text.ScanSlowedHint">@Text.ScanSlowed</span> }</td>
+                                    <td>@Text.ScanHistoryBooks(entry.BooksAnalyzed, entry.BytesRead, entry.Errors)</td>
+                                    <td>@Text.Duration(entry.Seconds)@if (entry.BooksAnalyzed > 0 && entry.AnalysisSeconds < entry.Seconds - 1) { <span class="muted small"> (@Text.ScanAnalysisTook(entry.AnalysisSeconds))</span> }</td>
+                                    <td>@Text.MegabytesPerSecond(entry.BytesPerSecond)</td>
+                                    <td>@Text.ScanSettingsShort(entry.Workers, entry.DiskReads == 0 ? entry.Workers : entry.DiskReads, entry.ReadKilobytes)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+</AdminOnly>
+
+@code {
+    [Parameter] public string LibraryId { get; set; } = "";
+
+    private LibraryDto? _library;
+    private ScanSettingValuesDto? _settings;
+    private ScanTestDto? _test;
+    private List<ScanHistoryEntryDto> _history = [];
+    private int _sampleSize = 100;
+    private bool _busy;
+    private bool _applied;
+    private bool _polling;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Session.IsAdmin)
+        {
+            return;
+        }
+        var token = RestartToken();
+        _applied = false;
+        await TryAsync(async () =>
+        {
+            _library = (await Api.LibrariesAsync(token)).FirstOrDefault(library => library.Id == LibraryId);
+            await LoadAsync(token);
+        });
+        if (_test is { State: ScanTestStates.Queued or ScanTestStates.Running })
+        {
+            _ = PollAsync(token);
+        }
+    }
+
+    private async Task LoadAsync(CancellationToken token)
+    {
+        _settings = await Api.ScanSettingsAsync(LibraryId, token);
+        _test = await Api.ScanTestAsync(LibraryId, token);
+        _history = await Api.ScanHistoryAsync(LibraryId, token);
+        if (_test is { } test)
+        {
+            _sampleSize = test.SampleSize;
+        }
+    }
+
+    private async Task StartAsync()
+    {
+        _busy = true;
+        _applied = false;
+        if (await TryAsync(async () => _test = await Api.StartScanTestAsync(LibraryId, Math.Clamp(_sampleSize, 5, 1000), Token)))
+        {
+            _ = PollAsync(Token);
+        }
+        _busy = false;
+    }
+
+    private async Task CancelAsync()
+    {
+        _busy = true;
+        await TryAsync(async () =>
+        {
+            await Api.CancelScanTestAsync(LibraryId, Token);
+            _test = await Api.ScanTestAsync(LibraryId, Token);
+        });
+        _busy = false;
+    }
+
+    /// <summary>Writes the recommended settings into the library (its next scans use them)</summary>
+    private async Task ApplyAsync(ScanSettingValuesDto recommended)
+    {
+        _busy = true;
+        if (await TryAsync(() => Api.UpdateLibraryAsync(LibraryId, new LibraryUpdateDto
+            {
+                ScanWorkers = recommended.Workers,
+                ScanDiskReads = recommended.DiskReads,
+                ScanReadKilobytes = recommended.ReadKilobytes,
+            }), Text.ScanTestApplied))
+        {
+            _applied = true;
+            await TryAsync(async () => _settings = await Api.ScanSettingsAsync(LibraryId, Token));
+        }
+        _busy = false;
+    }
+
+    /// <summary>Refreshes every two seconds while a test is queued or running (one small request)</summary>
+    private async Task PollAsync(CancellationToken token)
+    {
+        if (_polling)
+        {
+            return;
+        }
+        _polling = true;
+        try
+        {
+            while (!token.IsCancellationRequested && _test is { State: ScanTestStates.Queued or ScanTestStates.Running })
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), token);
+                var runs = _test.Runs.Count;
+                _test = await Api.ScanTestAsync(LibraryId, token);
+                if (_test is null || _test.Runs.Count != runs || _test.State is not (ScanTestStates.Queued or ScanTestStates.Running))
+                {
+                    _history = await Api.ScanHistoryAsync(LibraryId, token);
+                }
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception e) when (e is ApiException or HttpRequestException)
+        {
+            // the next visit loads it again
+        }
+        finally
+        {
+            _polling = false;
+        }
+    }
+
+    private static bool Same(ScanSettingValuesDto a, ScanSettingValuesDto b) =>
+        a.Workers == b.Workers && a.DiskReads == b.DiskReads && a.ReadKilobytes == b.ReadKilobytes;
+
+    private static double Share(double? rate, double fastest) => fastest > 0 && rate is { } r ? Math.Round(r / fastest, 3) : 0;
+}

@@ -32,30 +32,30 @@ public sealed class BookProcessor(
     public const long ReadThroughMaxBytes = 512L * 1024 * 1024;
 
     /// <summary>
-    /// The limit on a scan's whole-file reads in flight at once: the library's <see cref="Library.ScanDiskReads"/>, else the
-    /// server's <see cref="StripWolfOptions.ScanDiskReads"/>; null: no limit. One per scan, shared by its workers.
+    /// The limit on a scan's whole-file reads in flight at once (<see cref="ScanSettings.DiskReads"/>: the library's
+    /// <see cref="Library.ScanDiskReads"/>, else the server's <see cref="StripWolfOptions.ScanDiskReads"/>); null: no limit, also when
+    /// the limit is not below the workers. One per scan, shared by its workers.
     /// </summary>
-    public SemaphoreSlim? CreateDiskReadLimit(Library library)
-    {
-        var reads = library.ScanDiskReads > 0 ? library.ScanDiskReads : options.ScanDiskReads;
-        return reads > 0 ? new SemaphoreSlim(Math.Min(reads, 16)) : null;
-    }
+    public static SemaphoreSlim? CreateDiskReadLimit(ScanSettings settings) =>
+        settings.DiskReads > 0 && settings.DiskReads < settings.Workers ? new SemaphoreSlim(settings.DiskReads) : null;
 
     /// <summary>
     /// Analyzes a book and stores everything derived from it. With <paramref name="hash"/> the file is hashed first: one
     /// sequential read in large pieces that leaves the file in the page cache for the analysis and the cover, instead of a second
     /// pass over the library later. With <paramref name="readThrough"/> and no hash the file is read the same way without hashing
     /// (up to <see cref="ReadThroughMaxBytes"/>): on a NAS disk one sequential read costs less than a small read for every page.
-    /// That read waits for a place in <paramref name="diskReads"/> (<see cref="CreateDiskReadLimit"/>).
+    /// That read waits for a place in <paramref name="diskReads"/> (<see cref="CreateDiskReadLimit"/>) and reads
+    /// <paramref name="readSize"/> bytes at a time (0: the library's <see cref="ScanSettings.ReadKilobytes"/>).
     /// The series aggregates are not refreshed; the caller does that once per series.
     /// </summary>
     public async Task<BookProcessResult> ProcessAsync(BookFileInfo book, Library library, CancellationToken cancellationToken, bool hash = false,
-        bool readThrough = false, SemaphoreSlim? diskReads = null)
+        bool readThrough = false, SemaphoreSlim? diskReads = null, int readSize = 0)
     {
         var path = LibraryRoots.ResolveBookPath(book.Url, library);
+        readSize = readSize > 0 ? readSize : ScanSettings.For(library, options).ReadBytes;
         try
         {
-            return await ProcessAsync(book, library, path, hash, readThrough, diskReads, cancellationToken);
+            return await ProcessAsync(book, library, path, hash, readThrough, diskReads, readSize, cancellationToken);
         }
         finally
         {
@@ -69,7 +69,7 @@ public sealed class BookProcessor(
     }
 
     private async Task<BookProcessResult> ProcessAsync(BookFileInfo book, Library library, string? path, bool hash, bool readThrough,
-        SemaphoreSlim? diskReads, CancellationToken cancellationToken)
+        SemaphoreSlim? diskReads, int readSize, CancellationToken cancellationToken)
     {
         BookAnalysis analysis;
         if (path is null)
@@ -97,11 +97,11 @@ public sealed class BookProcessor(
                     {
                         if (hash)
                         {
-                            await HashAsync(book, path, limit.Token);
+                            await HashAsync(book, path, readSize, limit.Token);
                         }
                         else
                         {
-                            await ReadThroughAsync(path, limit.Token);
+                            await ReadThroughAsync(path, readSize, limit.Token);
                         }
                     }
                     finally
@@ -278,7 +278,7 @@ public sealed class BookProcessor(
         {
             try
             {
-                await HashAsync(book, path, cancellationToken);
+                await HashAsync(book, path, ScanSettings.For(library, options).ReadBytes, cancellationToken);
             }
             finally
             {
@@ -287,12 +287,12 @@ public sealed class BookProcessor(
         }
     }
 
-    private async Task HashAsync(BookFileInfo book, string path, CancellationToken cancellationToken)
+    private async Task HashAsync(BookFileInfo book, string path, int readSize, CancellationToken cancellationToken)
     {
         try
         {
             // a sequential read on a background thread, not async reads that each hold a pool thread while the disk answers
-            var hash = await background.Run(() => comicFiles.ComputeHash(path, cancellationToken), cancellationToken);
+            var hash = await background.Run(() => comicFiles.ComputeHash(path, cancellationToken, readSize), cancellationToken);
             if (await scans.SetFileHashAsync(book.Id, hash, cancellationToken)
                 && await scans.TakeOverTrashedTwinAsync(book.Id, cancellationToken) is { } takeOver)
             {
@@ -307,11 +307,11 @@ public sealed class BookProcessor(
         }
     }
 
-    private async Task ReadThroughAsync(string path, CancellationToken cancellationToken)
+    private async Task ReadThroughAsync(string path, int readSize, CancellationToken cancellationToken)
     {
         try
         {
-            await background.Run(() => comicFiles.ReadThrough(path, cancellationToken), cancellationToken);
+            await background.Run(() => comicFiles.ReadThrough(path, cancellationToken, readSize), cancellationToken);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -324,14 +324,8 @@ public sealed class BookProcessor(
     {
         try
         {
-            var thumbnail = await thumbnailFiles.WriteAsync("b", bookId, ThumbnailType.Generated, async destination =>
-            {
-                await using var page = new PooledBufferStream();
-                // Rendered at twice the cover box (enough for a sharp thumbnail; a page's own JPEG is used as it is)
-                await pdf.WritePageJpegAsync(path, pageIndex, Math.Max(options.ThumbnailWidth, options.ThumbnailHeight) * 2, 90, PdfPriority.Background, page, cancellationToken);
-                page.Position = 0;
-                return await images.CreateThumbnailAsync(page, destination, options.ThumbnailWidth, options.ThumbnailHeight, cancellationToken, WorkPriority.Background);
-            }, cancellationToken);
+            var thumbnail = await thumbnailFiles.WriteAsync("b", bookId, ThumbnailType.Generated,
+                destination => WritePdfCoverAsync(path, pageIndex, destination, cancellationToken), cancellationToken);
             var added = await thumbnails.AddAsync(ThumbnailOwner.Book, bookId, thumbnail, select: false, replaceSameType: true, cancellationToken);
             thumbnailFiles.Delete(added.RemovedFiles);
         }
@@ -345,31 +339,118 @@ public sealed class BookProcessor(
     {
         try
         {
-            var thumbnail = await thumbnailFiles.WriteAsync("b", bookId, ThumbnailType.Generated, async destination =>
-            {
-                // opened and read on a background thread (the archive directory and the entry are file reads), decoded at background priority
-                await using var source = await background.Run(() =>
-                {
-                    using var archive = comicFiles.Open(path, null, format);
-                    var entry = archive.FindEntry(entryName) ?? throw new InvalidDataException("The cover page is gone");
-                    if (entry.Size > images.MaxSourceBytes)
-                    {
-                        throw new ImageTooLargeException($"The cover page is larger than the limit of {images.MaxSourceBytes} bytes.");
-                    }
-                    using var stream = archive.OpenEntry(entry);
-                    var buffer = new PooledBufferStream();
-                    stream.CopyTo(buffer);
-                    buffer.Position = 0;
-                    return buffer;
-                }, cancellationToken);
-                return await images.CreateThumbnailAsync(source, destination, options.ThumbnailWidth, options.ThumbnailHeight, cancellationToken, WorkPriority.Background);
-            }, cancellationToken);
+            var thumbnail = await thumbnailFiles.WriteAsync("b", bookId, ThumbnailType.Generated,
+                destination => WriteCoverAsync(path, format, entryName, destination, cancellationToken), cancellationToken);
             var added = await thumbnails.AddAsync(ThumbnailOwner.Book, bookId, thumbnail, select: false, replaceSameType: true, cancellationToken);
             thumbnailFiles.Delete(added.RemovedFiles);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger.LogWarning("No cover for book {BookId}: {Reason}", bookId, exception.Message);
+        }
+    }
+
+    private async Task<ImageDetails> WritePdfCoverAsync(string path, int pageIndex, Stream destination, CancellationToken cancellationToken)
+    {
+        await using var page = new PooledBufferStream();
+        // Rendered at twice the cover box (enough for a sharp thumbnail; a page's own JPEG is used as it is)
+        await pdf.WritePageJpegAsync(path, pageIndex, Math.Max(options.ThumbnailWidth, options.ThumbnailHeight) * 2, 90, PdfPriority.Background, page, cancellationToken);
+        page.Position = 0;
+        return await images.CreateThumbnailAsync(page, destination, options.ThumbnailWidth, options.ThumbnailHeight, cancellationToken, WorkPriority.Background);
+    }
+
+    private async Task<ImageDetails> WriteCoverAsync(string path, BookFormat? format, string entryName, Stream destination, CancellationToken cancellationToken)
+    {
+        // opened and read on a background thread (the archive directory and the entry are file reads), decoded at background priority
+        await using var source = await background.Run(() =>
+        {
+            using var archive = comicFiles.Open(path, null, format);
+            var entry = archive.FindEntry(entryName) ?? throw new InvalidDataException("The cover page is gone");
+            if (entry.Size > images.MaxSourceBytes)
+            {
+                throw new ImageTooLargeException($"The cover page is larger than the limit of {images.MaxSourceBytes} bytes.");
+            }
+            using var stream = archive.OpenEntry(entry);
+            var buffer = new PooledBufferStream();
+            stream.CopyTo(buffer);
+            buffer.Position = 0;
+            return buffer;
+        }, cancellationToken);
+        return await images.CreateThumbnailAsync(source, destination, options.ThumbnailWidth, options.ThumbnailHeight, cancellationToken, WorkPriority.Background);
+    }
+
+    /// <summary>
+    /// The file work of <see cref="ProcessAsync(BookFileInfo, Library, CancellationToken, bool, bool, SemaphoreSlim?, int)"/> on one
+    /// book with <paramref name="settings"/>, storing nothing (a scan test run, <see cref="ScanTestService"/>): the whole-file read
+    /// (hashing it when the library hashes files, the hash is thrown away), the analysis and the cover (encoded, then thrown away).
+    /// The file is dropped from the operating system's cache before and after, so every run reads it from the disk. Returns the
+    /// bytes the file has; a book that cannot be read counts like in a scan (its failure is part of the time).
+    /// </summary>
+    public async Task<long> MeasureAsync(BookFileInfo book, Library library, ScanSettings settings, SemaphoreSlim? diskReads, CancellationToken cancellationToken)
+    {
+        if (LibraryRoots.ResolveBookPath(book.Url, library) is not { } path)
+        {
+            return 0;
+        }
+        comicFiles.ForgetCachedFile(path);
+        try
+        {
+            if (library.HashFiles || book.FileSize <= ReadThroughMaxBytes)
+            {
+                if (diskReads is not null)
+                {
+                    await diskReads.WaitAsync(cancellationToken);
+                }
+                try
+                {
+                    await background.Run(() =>
+                    {
+                        if (library.HashFiles)
+                        {
+                            comicFiles.ComputeHash(path, cancellationToken, settings.ReadBytes);
+                        }
+                        else
+                        {
+                            comicFiles.ReadThrough(path, cancellationToken, settings.ReadBytes);
+                        }
+                    }, cancellationToken);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    // as in a scan: the analysis reports what is wrong with the file
+                }
+                finally
+                {
+                    diskReads?.Release();
+                }
+            }
+            var analysisOptions = new BookAnalysisOptions { AnalyzeDimensions = library.AnalyzeDimensions, Pdf = pdf };
+            var analysis = await background.Run(() => comicFiles.Analyze(path, analysisOptions, cancellationToken), cancellationToken);
+            if (analysis.Status == MediaStatus.Ready && analysis.Pages.Count > 0 && analysis.Format is { } format)
+            {
+                var pageData = ComicInfoPages.Map(analysis.Pages.Count, library.ImportComicInfoBook ? analysis.ComicInfo : null);
+                var cover = ComicInfoPages.CoverPage(pageData.Select(data => data.Type).ToList());
+                try
+                {
+                    if (format is BookFormat.Pdf)
+                    {
+                        await WritePdfCoverAsync(path, cover - 1, Stream.Null, cancellationToken);
+                    }
+                    else
+                    {
+                        await WriteCoverAsync(path, format, analysis.Pages[cover - 1].FileName, Stream.Null, cancellationToken);
+                    }
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    // a scan goes on without a cover too
+                }
+            }
+            return book.FileSize;
+        }
+        finally
+        {
+            comicFiles.ForgetCachedFile(path);
         }
     }
 }

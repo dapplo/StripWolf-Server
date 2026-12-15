@@ -52,7 +52,9 @@ What these endpoints add to Komga's:
   `metadata.comicInfo` and `metadata.isbnSource` (`docs/comicinfo.md`, "ISBN lookup" and "Uploads" below); the page fields
   `type`, `doublePage`, `bookmark`, `skip` (see "Repeated pages"); the library fields `writable`, `writePath`, `convertTextBooks`, `includeTextBooks`,
   `convertSolidArchives`, `watchForChanges`, `watchSettleSeconds`, `namingLanguages`, `lookupIsbnMetadata`, `importOcrIsbn`,
-  `scanDiskReads` (books a scan reads from disk at the same time, 0 to 16; 0: the server setting `ScanDiskReads`); the API key's `lastUsedDate` (recorded at most hourly, `null` when never used); `readable` of each `POST filesystem` entry (`false`:
+  `scanDiskReads` (books a scan reads from disk at the same time, 0 to 16; 0: the server setting `ScanDiskReads`), `scanWorkers`
+  (books a scan analyzes at the same time, 0 to 16; 0: the server setting `ScanWorkers`), `scanReadKilobytes` (size of each read
+  of a scan's whole-file read, 0 or 64 to 16384 KiB; 0: the server setting `ScanReadKilobytes`; see "Scan speed"); the API key's `lastUsedDate` (recorded at most hourly, `null` when never used); `readable` of each `POST filesystem` entry (`false`:
   the server is not allowed to list that folder or open that file, a permission problem such as a Synology shared folder the
   server's user may not read; such a folder cannot be opened) and `truncated` of the listing (more than 2,000 entries, the rest
   left out). Their meaning: `docs/architecture.md` and the
@@ -1462,6 +1464,33 @@ Reading, browsing, downloads, uploads (stored and listed at once, analyzed after
 pause is saved in the database and survives a restart: the startup work is queued but waits. `POST tasks/resume`
 lets everything go on where it stopped. `GET tasks/progress` and `GET conversions` say since when the work is paused
 (`backgroundPausedSince`); the browser shows it on Manage libraries and Conversions, with the buttons to pause and resume.
+
+## Scan speed
+
+Admins only. How fast scans of a library read and analyze books, and a test that measures which settings are fastest for its
+disks (the browser's "Scan speed" page per library; how the test works: `docs/scan-speed.md`).
+
+| Request | Answer |
+|---|---|
+| `GET libraries/{id}/scan-settings` | **200** `{"workers": 4, "diskReads": 4, "readKilobytes": 1024}`: what the library's scans use now, each from the library field (`scanWorkers`, `scanDiskReads`, `scanReadKilobytes`) or else the server setting; `diskReads` is spelled out (no limit = as many as `workers`) |
+| `GET libraries/{id}/scan-history?size=50` | **200** `[ScanHistoryEntryDto]`, newest first (at most 100 are kept per library): every finished scan, deep scan, analysis, scan of watched changes that analyzed books, and every measured run of a scan test (`kind` `TEST`, with `testId` and `testStep`) |
+| `GET libraries/{id}/scan-test` | **200** `ScanTestDto`: the library's latest test (queued, running or ended); **204** when none ran since the server started |
+| `POST libraries/{id}/scan-test` (optional JSON `{"sampleSize": 100}`, 5 to 1000) | **202** `ScanTestDto` (state `QUEUED`); **409** when a test of any library is queued or running (two would share the disks) |
+| `DELETE libraries/{id}/scan-test` | **204**: the queued or running test is cancelled; **404** when there is none |
+
+`ScanHistoryEntryDto`: `kind` (`SCAN`, `DEEP_SCAN`, `ANALYZE`, `CHANGES`, `TEST`), `outcome` (`DONE`, `CANCELLED`, `FAILED`),
+`startedAt`, `seconds` (the whole task), `analysisSeconds` (the part that read and analyzed books: what the settings change),
+`filesFound`, `booksAnalyzed`, `bytesRead`, `errors`, `cpuSeconds` (processor time of the whole server meanwhile), `workers`,
+`diskReads` (0: no limit), `readKilobytes`, `hashFiles`, `slowed` (readers used the server, a conversion ran or an admin paused
+the background work meanwhile: the speed says less), `bytesPerSecond` and `booksPerSecond` of the analysis.
+
+`ScanTestDto`: `state` (`QUEUED`, `RUNNING`, `DONE`, `CANCELLED`, `FAILED` with `problem` `NO_BOOKS`, `UNAVAILABLE`,
+`LIBRARY_GONE` or `ERROR`), `sampleSize`, `books` and `sampleBytes` of the sample, `current` (the settings in use when it was
+queued), `runs` (`step` `CURRENT`, `DISK_READS`, `WORKERS` or `READ_SIZE`, `settings`, `seconds`, `books`, `bytes`,
+`cpuSeconds`, `slowed`, `reused`: the same settings were measured before in this test, `bytesPerSecond`, `booksPerSecond`),
+`running`, `runningStep` and `runningBooksDone` while a run goes, `recommended` and `gainPercent` once done (`recommended`
+equals `current` when nothing was at least 5 % faster), `cacheDropped` (false where the server cannot drop files from the file
+cache: not Linux). To apply a recommendation, `PATCH libraries/{id}` with `scanWorkers`, `scanDiskReads` and `scanReadKilobytes`.
 
 ## Ignored files
 

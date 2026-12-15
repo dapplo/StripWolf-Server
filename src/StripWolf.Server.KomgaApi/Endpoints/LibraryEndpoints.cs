@@ -30,7 +30,7 @@ public static class LibraryEndpoints
             var creation = (await Http.ReadJsonAsync<LibraryCreationDto>(context)).ToDomain();
             ValidateName(creation.Name);
             ValidateSettle(creation.WatchSettleSeconds);
-            ValidateDiskReads(creation.ScanDiskReads);
+            ValidateScanSettings(creation.ScanDiskReads, creation.ScanWorkers, creation.ScanReadKilobytes);
             var root = await roots.ValidateAsync(creation.Root, null, context.RequestAborted, creation.Writable);
             var writePath = string.IsNullOrWhiteSpace(creation.WritePath) ? null : await roots.ValidateWritePathAsync(creation.WritePath, root, null, context.RequestAborted);
             // absent convertToCbz: on when the server converts on scan and the CBZs have a place (checked below)
@@ -58,10 +58,7 @@ public static class LibraryEndpoints
             {
                 ValidateSettle(settle);
             }
-            if (update.ScanDiskReads is { } diskReads)
-            {
-                ValidateDiskReads(diskReads);
-            }
+            ValidateScanSettings(update.ScanDiskReads, update.ScanWorkers, update.ScanReadKilobytes);
             if (update.NamingLanguages is { } languages)
             {
                 update = update with { NamingLanguages = ValidateLanguages(languages) };
@@ -180,11 +177,11 @@ public static class LibraryEndpoints
         return known;
     }
 
-    private static void ValidateDiskReads(int reads)
+    private static void ValidateScanSettings(int? diskReads, int? workers, int? readKilobytes)
     {
-        if (reads is < 0 or > 16)
+        if (ScanSettings.ProblemWithLibraryValues(diskReads, workers, readKilobytes) is { } problem)
         {
-            throw ServiceException.BadRequest("scanDiskReads must be 0 (the server setting) to 16");
+            throw ServiceException.BadRequest(problem);
         }
     }
 

@@ -135,6 +135,9 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
             case LookupIsbnTask lookup:
                 await services.GetRequiredService<IsbnLookup.IsbnLookupService>().RunAsync(lookup.LibraryId, cancellationToken);
                 break;
+            case ScanTestTask test:
+                await services.GetRequiredService<ScanTestService>().RunAsync(test.LibraryId, cancellationToken);
+                break;
             case MaintenanceTask:
                 await services.GetRequiredService<Conversion.ConversionService>().PruneAheadOfTimeAsync(cancellationToken);
                 var pruned = await sync.PruneAsync(TimeSpan.FromDays(30), cancellationToken: cancellationToken);

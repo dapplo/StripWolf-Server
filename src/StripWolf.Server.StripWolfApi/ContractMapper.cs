@@ -81,6 +81,10 @@ public static partial class ContractMapper
     public static partial ReadProgressBatchResultDto ToDto(this ReadProgressBatchResult source);
     public static partial ReadProgressUpdateDto ToDto(this ReadProgressRequest source);
     public static partial ScanProgressDto ToDto(this ScanProgressInfo source);
+    public static partial ScanHistoryEntryDto ToDto(this ScanHistoryEntry source);
+    public static partial ScanSettingValuesDto ToDto(this ScanSettingValues source);
+    public static partial ScanTestRunDto ToDto(this ScanTestRun source);
+    public static partial ScanTestDto ToDto(this ScanTest source);
     public static partial SeriesDto ToDto(this Series source);
     public static partial SeriesBookListDto ToDto(this SeriesBookList source);
     public static partial SeriesBookRowDto ToDto(this SeriesBookRow source);

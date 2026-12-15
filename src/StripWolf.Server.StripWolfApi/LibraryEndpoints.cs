@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using StripWolf.Server.Contracts.StripWolf;
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Formats.Naming;
 
@@ -38,7 +40,7 @@ public static class LibraryEndpoints
             var creation = (await Http.ReadJsonAsync<LibraryCreationDto>(context)).ToDomain();
             ValidateName(creation.Name);
             ValidateSettle(creation.WatchSettleSeconds);
-            ValidateDiskReads(creation.ScanDiskReads);
+            ValidateScanSettings(creation.ScanDiskReads, creation.ScanWorkers, creation.ScanReadKilobytes);
             var root = await roots.ValidateAsync(creation.Root, null, context.RequestAborted, creation.Writable);
             var writePath = string.IsNullOrWhiteSpace(creation.WritePath) ? null : await roots.ValidateWritePathAsync(creation.WritePath, root, null, context.RequestAborted);
             // absent convertToCbz: on when the server converts on scan and the CBZs have a place (checked below)
@@ -66,10 +68,7 @@ public static class LibraryEndpoints
             {
                 ValidateSettle(settle);
             }
-            if (update.ScanDiskReads is { } diskReads)
-            {
-                ValidateDiskReads(diskReads);
-            }
+            ValidateScanSettings(update.ScanDiskReads, update.ScanWorkers, update.ScanReadKilobytes);
             if (update.NamingLanguages is { } languages)
             {
                 update = update with { NamingLanguages = ValidateLanguages(languages) };
@@ -129,9 +128,52 @@ public static class LibraryEndpoints
             return TypedResults.NoContent();
         });
 
-        admin.MapDelete("/{id}", async (string id, HttpContext context, ILibraryRepository libraries, ThumbnailFiles files, EventHub events, ScanProgressTracker progress,
-            LibraryWatcher watcher, TaskQueue queue) =>
+        // scan speed (docs/scan-speed.md): the history of finished scans and test runs, and the scan test
+        admin.MapGet("/{id}/scan-history", async (string id, int? size, HttpContext context, ILibraryRepository libraries, IScanHistoryRepository history) =>
         {
+            _ = await libraries.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            context.Response.Headers.CacheControl = "no-store";
+            var list = await history.ListAsync(id, size ?? 50, context.RequestAborted);
+            return TypedResults.Ok(list.Select(entry => entry.ToDto()).ToList());
+        });
+
+        admin.MapGet("/{id}/scan-settings", async (string id, HttpContext context, ILibraryRepository libraries, StripWolfOptions options) =>
+        {
+            var library = await libraries.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            var settings = ScanSettings.For(library, options);
+            return TypedResults.Ok(new ScanSettingValuesDto(settings.Workers, settings.EffectiveDiskReads, settings.ReadKilobytes));
+        });
+
+        admin.MapGet("/{id}/scan-test", async Task<Results<Ok<ScanTestDto>, NoContent>> (string id, HttpContext context, ILibraryRepository libraries, ScanTestService tests) =>
+        {
+            _ = await libraries.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            context.Response.Headers.CacheControl = "no-store";
+            return tests.Get(id) is { } test ? TypedResults.Ok(test.ToDto()) : TypedResults.NoContent();
+        });
+
+        admin.MapPost("/{id}/scan-test", async (string id, HttpContext context, ILibraryRepository libraries, ScanTestService tests) =>
+        {
+            var library = await libraries.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            var request = context.Request.ContentLength is > 0 ? await Http.ReadJsonAsync<ScanTestRequestDto>(context) : new ScanTestRequestDto();
+            var size = request.SampleSize ?? ScanTestService.DefaultSampleSize;
+            if (size is < ScanTestService.MinSampleSize or > ScanTestService.MaxSampleSize)
+            {
+                throw ServiceException.BadRequest($"sampleSize must be {ScanTestService.MinSampleSize} to {ScanTestService.MaxSampleSize}");
+            }
+            var test = tests.Start(library, size) ?? throw new ServiceException(ServiceError.Conflict, "A scan test is queued or running already");
+            return TypedResults.Accepted($"/api/stripwolf/v1/libraries/{id}/scan-test", test.ToDto());
+        });
+
+        admin.MapDelete("/{id}/scan-test", async (string id, HttpContext context, ILibraryRepository libraries, ScanTestService tests) =>
+        {
+            _ = await libraries.GetAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            return tests.Cancel(id) ? Results.NoContent() : Results.NotFound();
+        });
+
+        admin.MapDelete("/{id}", async (string id, HttpContext context, ILibraryRepository libraries, ThumbnailFiles files, EventHub events, ScanProgressTracker progress,
+            LibraryWatcher watcher, TaskQueue queue, ScanTestService tests) =>
+        {
+            tests.Remove(id);
             var removed = await libraries.DeleteAsync(id, context.RequestAborted) ?? throw ServiceException.NotFound();
             watcher.Refresh();
             files.Delete(removed);
@@ -188,11 +230,11 @@ public static class LibraryEndpoints
         return known;
     }
 
-    private static void ValidateDiskReads(int reads)
+    private static void ValidateScanSettings(int? diskReads, int? workers, int? readKilobytes)
     {
-        if (reads is < 0 or > 16)
+        if (ScanSettings.ProblemWithLibraryValues(diskReads, workers, readKilobytes) is { } problem)
         {
-            throw ServiceException.BadRequest("scanDiskReads must be 0 (the server setting) to 16");
+            throw ServiceException.BadRequest(problem);
         }
     }
 
