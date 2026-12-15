@@ -188,6 +188,22 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
     }
 
     /// <summary>
+    /// A task above the lowest priority is queued or running: a scan, analysis, file hashing, conversion or metadata refresh (the
+    /// barcode, OCR and ISBN searches of the lowest priority are not counted: they can run for days). A remote sync waits for these,
+    /// so it compares with a catalogue that has every file and its hash
+    /// </summary>
+    public bool HasFileWork
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _normal.Count + _low.Count > 0 || _runningTasks.Any(task => !task.Lowest);
+            }
+        }
+    }
+
+    /// <summary>
     /// For the barcode and OCR searches: <see cref="HasWaitingAbove"/>, or a lowest task of a smaller
     /// <see cref="ServerTask.LowestOrder"/> than <paramref name="running"/> waits: an ISBN lookup (so the ISBNs found are looked up
     /// without waiting for the whole search), and for the OCR also a barcode search (of any library)

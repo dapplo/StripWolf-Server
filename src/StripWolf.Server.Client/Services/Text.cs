@@ -1409,7 +1409,12 @@ public static class Text
           + $", {Count(run.BooksPresent, "book")} already here" + (run.BooksExcluded > 0 ? $", {Count(run.BooksExcluded, "book")} excluded" : "")
           + (run.BooksWaiting > 0 ? $", {Count(run.BooksWaiting, "book")} waiting for a decision" : "");
     public static string SyncRunProgress(SyncRunDto run) => run.State == SyncRunStates.Queued
-        ? "Waiting for another sync to end"
+        ? run.WaitingFor switch
+        {
+            SyncWaitReasons.LocalWork => "Waiting for this server's scans, hashing and conversions to finish",
+            SyncWaitReasons.Paused => "Waiting: background work is paused",
+            _ => "Waiting for another sync to end",
+        }
         : run.BooksMissing == 0 && run.Current is null
             ? $"Comparing: {Count(run.BooksSeen, "book")} seen"
             : $"{run.BooksCopied.ToString(CultureInfo.InvariantCulture)} of {Count(run.BooksMissing, "book")} copied ({Bytes(run.BytesCopied)} of {Bytes(run.BytesMissing)})";

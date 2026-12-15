@@ -24,6 +24,7 @@ global using SyncBookResults = StripWolf.Server.Domain.SyncBookResults;
 global using SyncRunStates = StripWolf.Server.Domain.SyncRunStates;
 global using SyncReviewReasons = StripWolf.Server.Domain.SyncReviewReasons;
 global using SyncReviewActions = StripWolf.Server.Domain.SyncReviewActions;
+global using SyncWaitReasons = StripWolf.Server.Domain.SyncWaitReasons;
 global using SyncTriggers = StripWolf.Server.Domain.SyncTriggers;
 global using UserRoles = StripWolf.Server.Domain.UserRoles;
 global using SseEventNames = StripWolf.Server.Web.Events.SseEventNames;
