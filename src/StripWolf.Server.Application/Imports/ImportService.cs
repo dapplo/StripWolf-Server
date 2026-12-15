@@ -17,6 +17,10 @@ public sealed record ImportDecision(string? SeriesId, string? NewSeries, string?
 /// folder, where it stays <see cref="StripWolfOptions.ImportKeepOriginalsDays"/> days. Every other file waits for an admin.
 /// Every file operation is recorded, so a placement can be undone. The server never deletes a file of the import folder except
 /// the kept originals; it never writes into a library's root (unless the library is writable and has no write folder).
+/// A file the library would convert (a PDF, comic EPUB, solid RAR/7z or ACBF, <see cref="ConversionService.ConvertsBeforePlacing"/>)
+/// is converted to CBZ first, into <c>DataPath/imports</c>: its barcode and imprint pages are read there, and that CBZ is placed. A
+/// placed CBZ gets the series, number, title and ISBN the import found in its ComicInfo.xml where that has none
+/// (<see cref="PlacedComicInfo"/>).
 /// One file at a time; the work waits while someone reads and stops while background work is paused.
 /// </summary>
 public sealed class ImportService(
@@ -29,6 +33,7 @@ public sealed class ImportService(
     IConversionRepository conversions,
     ThumbnailFiles thumbnails,
     BookIdentifier identifier,
+    BookPreparer preparer,
     IImageProcessor images,
     BackgroundPause pause,
     ServerActivity activity,
@@ -49,6 +54,9 @@ public sealed class ImportService(
 
     /// <summary>Prefix of the copies in <c>DataPath/uploads</c> while a file is placed</summary>
     public const string TempPrefix = "import-";
+
+    /// <summary>The folder under the data path that holds the CBZs files are converted to before they are placed</summary>
+    public const string WorkFolderName = "imports";
 
     /// <summary>Files looked at per walk of one folder; more are found by later walks once these are done</summary>
     public const int MaxFilesPerWalk = 2_000;
@@ -283,6 +291,7 @@ public sealed class ImportService(
                 throw ServiceException.NotFound("The file is gone from the import folder");
             }
             var aside = MoveAside(folder, item.Path, RejectedFolderName);
+            DeleteWorkFile(item.Id);
             await repository.AddOperationAsync(item.Id, ImportOperationKinds.Move, source, aside, null, cancellationToken);
             logger.LogInformation("Import {Item}: {Path} set aside", item.Id, item.Path);
             return await repository.UpdateItemAsync(item with
@@ -309,6 +318,7 @@ public sealed class ImportService(
             {
                 throw new ServiceException(ServiceError.Conflict, "Only files still in the import folder can be checked again");
             }
+            DeleteWorkFile(item.Id);
             var updated = await repository.UpdateItemAsync(item with
             {
                 State = ImportStates.Waiting,
@@ -318,6 +328,7 @@ public sealed class ImportService(
                 Target = null,
                 DuplicateBookId = null,
                 FileHash = "",
+                Converted = false,
             }, cancellationToken);
             Wake();
             return updated;
@@ -350,7 +361,8 @@ public sealed class ImportService(
                 throw new ServiceException(ServiceError.Conflict, "A file with this name is in the import folder again");
             }
             var placedExists = item.PlacedPath is not null && File.Exists(item.PlacedPath);
-            if (placedExists && await comicFiles.ComputeHashAsync(item.PlacedPath!, cancellationToken) != item.FileHash)
+            var placedHash = item.PlacedHash ?? item.FileHash;
+            if (placedExists && await comicFiles.ComputeHashAsync(item.PlacedPath!, cancellationToken) != placedHash)
             {
                 throw new ServiceException(ServiceError.Conflict, "The placed file was changed since it was imported; it is left as it is");
             }
@@ -358,6 +370,18 @@ public sealed class ImportService(
             if (!originalExists && !placedExists)
             {
                 throw new ServiceException(ServiceError.Conflict, "Neither the placed file nor the original exists any more");
+            }
+            var relative = item.Path;
+            if (!originalExists && item.Converted)
+            {
+                // the original is deleted already: the placed CBZ comes back, under its own extension
+                var slash = item.Path.LastIndexOf('/');
+                relative = $"{(slash >= 0 ? item.Path[..(slash + 1)] : "")}{BookIdentifier.BaseName(item.Path)}.cbz";
+                back = FullPath(folder, relative);
+                if (File.Exists(back) || Directory.Exists(back))
+                {
+                    throw new ServiceException(ServiceError.Conflict, "A file with this name is in the import folder again");
+                }
             }
             Directory.CreateDirectory(Path.GetDirectoryName(back)!);
             if (originalExists)
@@ -368,14 +392,14 @@ public sealed class ImportService(
             else
             {
                 File.Copy(item.PlacedPath!, back);
-                await repository.AddOperationAsync(item.Id, ImportOperationKinds.Copy, item.PlacedPath!, back, item.FileHash, cancellationToken);
+                await repository.AddOperationAsync(item.Id, ImportOperationKinds.Copy, item.PlacedPath!, back, placedHash, cancellationToken);
             }
             if (placedExists)
             {
                 try
                 {
                     LibraryFiles.Delete(library, item.PlacedPath!);
-                    await repository.AddOperationAsync(item.Id, ImportOperationKinds.Delete, item.PlacedPath!, null, item.FileHash, cancellationToken);
+                    await repository.AddOperationAsync(item.Id, ImportOperationKinds.Delete, item.PlacedPath!, null, placedHash, cancellationToken);
                 }
                 catch (LibraryWriteException exception)
                 {
@@ -406,6 +430,7 @@ public sealed class ImportService(
             logger.LogInformation("Import {Item}: placement of {Path} undone", item.Id, item.Path);
             return await repository.UpdateItemAsync(item with
             {
+                Path = relative,
                 State = ImportStates.NeedsDecision,
                 Reason = ImportReasons.Held,
                 Detail = null,
@@ -414,8 +439,12 @@ public sealed class ImportService(
                 PlacedPath = null,
                 OriginalPath = null,
                 PlacedDate = null,
+                PlacedHash = null,
+                // the original back: converted again when it is placed; the CBZ back: it is the file now
+                Converted = originalExists && item.Converted,
+                FileHash = originalExists ? item.FileHash : placedHash,
                 FileSize = info.Length,
-                FileLastModified = info.LastWriteTimeUtc,
+                FileLastModified = Truncate(info.LastWriteTimeUtc),
             }, cancellationToken);
         }
         finally
@@ -478,6 +507,10 @@ public sealed class ImportService(
         var item = await ItemAsync(id, cancellationToken);
         var folder = await repository.GetFolderAsync(item.LibraryId, cancellationToken) ?? throw ServiceException.NotFound();
         var path = ImportStates.Open.Contains(item.State) ? FullPath(folder, item.Path) : item.OriginalPath ?? item.PlacedPath;
+        if (ImportStates.Open.Contains(item.State) && item.Converted && File.Exists(WorkFile(item.Id)))
+        {
+            path = WorkFile(item.Id);
+        }
         if (path is null || !File.Exists(path) || comicFiles.DetectFormat(path)?.Format is not { } format || format is BookFormat.Pdf or BookFormat.Acbf)
         {
             return false;
@@ -487,7 +520,7 @@ public sealed class ImportService(
         {
             return false;
         }
-        var analysis = await Task.Run(() => comicFiles.Analyze(path, new BookAnalysisOptions { AnalyzeDimensions = false }, cancellationToken), cancellationToken);
+        var analysis = await preparer.AnalyzeAsync(path, cancellationToken);
         var entryName = analysis.Pages.Count > 0 ? analysis.Pages[0].FileName : analysis.CoverEntryName;
         if (entryName is null || archive.FindEntry(entryName) is not { } entry)
         {
@@ -562,6 +595,7 @@ public sealed class ImportService(
             {
                 await DeleteOriginalsAsync(null, now.UtcDateTime.AddDays(-Math.Max(0, options.ImportKeepOriginalsDays)), cancellationToken);
                 await repository.PruneAsync(now.UtcDateTime - HistoryKept, cancellationToken);
+                await DeleteStaleWorkFilesAsync(cancellationToken);
             }
             finally
             {
@@ -579,6 +613,10 @@ public sealed class ImportService(
         if (gone.Count > 0)
         {
             await repository.DeleteItemsAsync(gone, cancellationToken);
+            foreach (var id in gone)
+            {
+                DeleteWorkFile(id);
+            }
         }
         var settle = TimeSpan.FromSeconds(Math.Max(0, options.ImportSettleSeconds));
         foreach (var (path, info) in found)
@@ -603,6 +641,7 @@ public sealed class ImportService(
             else if (item.FileSize != info.Length || item.FileLastModified != modified)
             {
                 // changed while it waited (still being copied, or replaced): it is looked at again once it settles
+                DeleteWorkFile(item.Id);
                 item = await repository.UpdateItemAsync(item with
                 {
                     FileSize = info.Length,
@@ -614,6 +653,7 @@ public sealed class ImportService(
                     Target = null,
                     DuplicateBookId = null,
                     FileHash = "",
+                    Converted = false,
                 }, cancellationToken);
             }
             if (item.State != ImportStates.Waiting || clock.GetUtcNow().UtcDateTime - modified < settle)
@@ -662,7 +702,7 @@ public sealed class ImportService(
                 Detail = "Not a supported book format (CBZ, CBR, CB7, CBT, PDF, EPUB, ACBF)",
             }, cancellationToken);
         }
-        var analysis = await Task.Run(() => comicFiles.Analyze(path, new BookAnalysisOptions { AnalyzeDimensions = false }, cancellationToken), cancellationToken);
+        var analysis = await preparer.AnalyzeAsync(path, cancellationToken);
         item = item with { Format = format.ToString().ToUpperInvariant(), Pages = analysis.Pages.Count };
         if (UploadService.Problem(analysis, format, info.Length) is { } problem)
         {
@@ -670,10 +710,29 @@ public sealed class ImportService(
         }
         var hash = await comicFiles.ComputeHashAsync(path, cancellationToken);
         item = item with { FileHash = hash };
+        if (await repository.FindDuplicateAsync(library.Id, hash, null, cancellationToken) is { } same)
+        {
+            // the same file: not worth converting
+            logger.LogInformation("Import {Item}: {Path} is in the library already ({Reason})", item.Id, item.Path, same.Reason);
+            return await repository.UpdateItemAsync(item with { State = ImportStates.Duplicate, Reason = same.Reason, DuplicateBookId = same.BookId },
+                cancellationToken);
+        }
+
+        // converted first (when the library converts it), so the barcode and OCR read the CBZ's pages, and the CBZ is placed
+        IsbnScanFile? scanFile = null;
+        if (LibraryRoots.WriteFolder(library) is not null)
+        {
+            scanFile = await ConvertAsync(library, item, path, format, analysis, cancellationToken);
+        }
+        if (scanFile is null)
+        {
+            DeleteWorkFile(item.Id);
+        }
+        item = item with { Converted = scanFile is not null };
 
         var rules = NamingRules.For(library.NamingLanguages);
         // a source that said nothing (a file name without series or number) is no clue
-        var clues = (await identifier.CluesAsync(library, path, item.Path, format, analysis, rules, isbnSources: true, cancellationToken))
+        var clues = (await identifier.CluesAsync(library, path, item.Path, format, analysis, rules, isbnSources: true, cancellationToken, scanFile))
             .Where(clue => !string.IsNullOrWhiteSpace(clue.Series) || clue.Number is not null || clue.Title is not null || clue.Isbn is not null)
             .ToList();
         var isbn = clues.Select(clue => clue.Isbn).FirstOrDefault(value => value is not null);
@@ -706,18 +765,30 @@ public sealed class ImportService(
         return await PlaceFileAsync(folder, library, item, cancellationToken);
     }
 
-    /// <summary>Copies the file into the library (checked against its hash), then moves the original to <c>.imported</c> (the caller holds the lock)</summary>
+    /// <summary>
+    /// Copies the file (or the CBZ it was converted to) into the library, with the gaps of its ComicInfo.xml filled when it is a CBZ,
+    /// checked against its hash, then moves the original to <c>.imported</c> (the caller holds the lock)
+    /// </summary>
     private async Task<ImportItem> PlaceFileAsync(ImportFolder folder, Library library, ImportItem item, CancellationToken cancellationToken)
     {
         var target = item.Target ?? throw new InvalidOperationException("No target");
-        var source = FullPath(folder, item.Path);
-        var info = new FileInfo(source);
+        var original = FullPath(folder, item.Path);
+        var info = new FileInfo(original);
         if (!info.Exists || info.Length != item.FileSize || Truncate(info.LastWriteTimeUtc) != item.FileLastModified)
         {
             // changed since it was checked: checked again
-            return await repository.UpdateItemAsync(item with { State = ImportStates.Waiting, FileHash = "" }, cancellationToken);
+            DeleteWorkFile(item.Id);
+            return await repository.UpdateItemAsync(item with { State = ImportStates.Waiting, FileHash = "", Converted = false }, cancellationToken);
         }
-        var needed = item.FileSize + Math.Max(0, options.UploadReserveBytes);
+        var source = original;
+        if (item.Converted)
+        {
+            // the CBZ (made again when it was cleaned up meanwhile); the original when it cannot be made
+            source = await WorkFileAsync(library, item, original, cancellationToken) ?? original;
+            item = item with { Converted = source != original };
+        }
+        var sourceSize = new FileInfo(source).Length;
+        var needed = sourceSize + Math.Max(0, options.UploadReserveBytes);
         if (disk.Available(paths.UploadsPath) < needed || disk.Available(LibraryRoots.WriteFolder(library)!) < needed)
         {
             return await repository.UpdateItemAsync(item with
@@ -731,20 +802,18 @@ public sealed class ImportService(
         var temp = Path.Join(paths.UploadsPath, $"{TempPrefix}{item.Id}-{Guid.NewGuid():N}.part");
         try
         {
-            await using (var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.Asynchronous | FileOptions.SequentialScan))
-            await using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.Asynchronous))
-            {
-                await input.CopyToAsync(output, 1024 * 1024, cancellationToken);
-                await output.FlushAsync(cancellationToken);
-                output.Flush(flushToDisk: true);
-            }
+            var gaps = new ComicInfoGaps(target.Series, target.Number, target.Title,
+                item.Clues.Select(clue => clue.Isbn).FirstOrDefault(value => value is not null), item.Pages);
+            var filled = await preparer.WriteForPlacingAsync(source, gaps, temp, cancellationToken);
             // the import folder's file was read once and is not needed again soon (the copy is dropped once it is placed)
             comicFiles.ForgetCachedFile(source);
+            var placedSize = new FileInfo(temp).Length;
+            var placedHash = filled || item.Converted ? await comicFiles.ComputeHashAsync(temp, cancellationToken) : item.FileHash;
             string bookId;
             string placed;
             try
             {
-                (bookId, placed) = await uploads.StoreImportedAsync(library, target.Folder, target.FileName, temp, item.FileSize, item.FileHash, cancellationToken);
+                (bookId, placed) = await uploads.StoreImportedAsync(library, target.Folder, target.FileName, temp, placedSize, placedHash, cancellationToken);
             }
             catch (ServiceException exception)
             {
@@ -757,19 +826,21 @@ public sealed class ImportService(
                     Detail = taken ? null : exception.Message,
                 }, cancellationToken);
             }
-            await repository.AddOperationAsync(item.Id, ImportOperationKinds.Copy, source, placed, item.FileHash, cancellationToken);
-            string? original = null;
+            await repository.AddOperationAsync(item.Id, ImportOperationKinds.Copy, source, placed, placedHash, cancellationToken);
+            DeleteWorkFile(item.Id);
+            string? kept = null;
             try
             {
-                original = MoveAside(folder, item.Path, ImportedFolderName);
-                await repository.AddOperationAsync(item.Id, ImportOperationKinds.Move, source, original, item.FileHash, cancellationToken);
+                kept = MoveAside(folder, item.Path, ImportedFolderName);
+                await repository.AddOperationAsync(item.Id, ImportOperationKinds.Move, original, kept, item.FileHash, cancellationToken);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 // the book is in the library; the original stays where it was (an admin can delete it)
                 logger.LogWarning("Import {Item}: the original {Path} could not be moved aside: {Reason}", item.Id, item.Path, exception.Message);
             }
-            logger.LogInformation("Import {Item}: {Path} placed as {Placed} (book {Book})", item.Id, item.Path, placed, bookId);
+            logger.LogInformation("Import {Item}: {Path} placed as {Placed} (book {Book}{Converted}{Filled})", item.Id, item.Path, placed, bookId,
+                item.Converted ? ", converted to CBZ" : "", filled ? ", ComicInfo.xml filled in" : "");
             var done = await repository.UpdateItemAsync(item with
             {
                 State = ImportStates.Placed,
@@ -777,10 +848,11 @@ public sealed class ImportService(
                 Detail = null,
                 BookId = bookId,
                 PlacedPath = placed,
-                OriginalPath = original,
+                OriginalPath = kept,
                 PlacedDate = clock.GetUtcNow().UtcDateTime,
+                PlacedHash = placedHash == item.FileHash ? null : placedHash,
             }, cancellationToken);
-            if (options.ImportKeepOriginalsDays <= 0 && original is not null)
+            if (options.ImportKeepOriginalsDays <= 0 && kept is not null)
             {
                 await DeleteOriginalsAsync(library.Id, null, cancellationToken);
                 done = await ItemAsync(done.Id, cancellationToken);
@@ -792,6 +864,60 @@ public sealed class ImportService(
             if (File.Exists(temp))
             {
                 File.Delete(temp);
+            }
+        }
+    }
+
+    // ----- conversion before placing -----
+
+    private string WorkFile(long id) => Path.Join(paths.DataPath, WorkFolderName, $"{id.ToString(System.Globalization.CultureInfo.InvariantCulture)}.cbz");
+
+    private void DeleteWorkFile(long id) => preparer.Delete(WorkFile(id));
+
+    /// <summary>Converts a file of an import folder into its CBZ in <c>DataPath/imports</c> when the library converts it (<see cref="BookPreparer.ConvertAsync"/>)</summary>
+    private Task<IsbnScanFile?> ConvertAsync(Library library, ImportItem item, string path, BookFormat format, BookAnalysis analysis, CancellationToken cancellationToken) =>
+        preparer.ConvertAsync(library, path, format, analysis, WorkFile(item.Id), $"Import {item.Id} ({item.Path})", cancellationToken);
+
+    /// <summary>The CBZ of a converted item, converted again when it is gone; null when that fails</summary>
+    private async Task<string?> WorkFileAsync(Library library, ImportItem item, string original, CancellationToken cancellationToken)
+    {
+        var work = WorkFile(item.Id);
+        if (File.Exists(work))
+        {
+            return work;
+        }
+        if (comicFiles.DetectFormat(original)?.Format is not { } format)
+        {
+            return null;
+        }
+        var analysis = await preparer.AnalyzeAsync(original, cancellationToken);
+        return (await ConvertAsync(library, item, original, format, analysis, cancellationToken))?.Path;
+    }
+
+    /// <summary>Deletes the converted files of items that no longer wait (a crash between placing and cleaning up)</summary>
+    private async Task DeleteStaleWorkFilesAsync(CancellationToken cancellationToken)
+    {
+        var folder = Path.Join(paths.DataPath, WorkFolderName);
+        if (!Directory.Exists(folder))
+        {
+            return;
+        }
+        foreach (var file in Directory.EnumerateFiles(folder))
+        {
+            var name = Path.GetFileName(file);
+            var stem = name.EndsWith(".cbz", StringComparison.Ordinal) ? name[..^4] : null;
+            if (stem is not null && long.TryParse(stem, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id)
+                && await repository.GetItemAsync(id, cancellationToken) is { Converted: true } item && ImportStates.Open.Contains(item.State))
+            {
+                continue;
+            }
+            try
+            {
+                File.Delete(file);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                logger.LogDebug("{File} could not be deleted: {Reason}", file, exception.Message);
             }
         }
     }

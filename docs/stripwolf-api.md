@@ -713,6 +713,7 @@ the server never creates, changes or deletes anything under a read-only library 
 | `GET` or `HEAD uploads/{id}` | **200** `UploadSessionDto`, `Upload-Offset` |
 | `DELETE uploads/{id}` | **204**; the received bytes are deleted |
 | `POST uploads/{id}/complete` | **201** `BookDto`: always a new book, a replacement too |
+| `POST uploads/{id}/complete?background=true` | **202** `UploadSessionDto` with `state` `CHECKING`; `GET uploads/{id}` tells how it ended |
 | `POST libraries/{id}/books` (`multipart/form-data`) | the same as `complete`, in one request |
 | `GET libraries/{id}/folders` | **200** `{"libraryId": "...", "folders": ["Series A", ...]}`: series folders, for autocompletion |
 | `GET books/{id}/file-state` | **200** `BookFileStateDto`: where the file lives and what the caller may do |
@@ -746,11 +747,14 @@ limit open sessions (**429**).
    `series` and `fileName` come back sanitized (see "Names" below); `fileName` loses its extension, which the server takes from
    the detected content. `placement` says where the book goes; nothing lands directly in the write folder's root:
 
-   - `AUTO` (the default without `series`): placed like a file of an import folder (`docs/imports.md`) when the file is stored.
-     Its ComicInfo.xml, EPUB metadata and file name are the clues (`ImportPlanner`; the barcode and the online catalogues come
-     later, from the background work). An existing series it clearly belongs to takes it, also when its number is taken or
-     unknown; a new series only when two clues agree. The file is then named after the series (`Saga 03 - The Return`, a taken
-     name gets ` (2)`). Otherwise it is a one-shot, as with `ONESHOT`.
+   - `AUTO` (the default without `series`): the steps of a file of an import folder (`docs/imports.md`) when the file is
+     stored: converted to CBZ first when the library converts it (a comic PDF, comic EPUB, solid RAR/7z or ACBF; then only the
+     CBZ is stored), then identified by its ComicInfo.xml, EPUB metadata, file name, barcode, imprint-page OCR and the online
+     catalogues (as far as the library allows them; barcode and OCR read the CBZ). An existing series it clearly belongs to takes
+     it, also when its number is taken or unknown; a new series only when two clues agree. The file is then named after the series
+     (`Saga 03 - The Return`, a taken name gets ` (2)`), and a CBZ's ComicInfo.xml gets the series, number, title, ISBN and page
+     count where it has none. Otherwise it is a one-shot, as with `ONESHOT`. This can take a while (a conversion, the OCR):
+     complete such an upload with `?background=true` (step 4).
    - `SERIES` (the default with `series`): into `series` (an existing series of that folder name is joined, also in a
      sub-folder), with the file's own name. **400** without `series`.
    - `ONESHOT`: into the library's one-shots folder, with the file's own name; a library without one gives each book a folder
@@ -817,6 +821,14 @@ limit open sessions (**429**).
    | 422 | size or `xxh128` mismatch; damaged archive; encrypted archive; no pages; a decompression bomb (unpacks to far more than its size) | ended |
    | 403 / 404 | the role or the access to the library or the replaced book was lost meanwhile | ended |
    | 429, 5xx | try again later | kept |
+
+   With `?background=true` the server answers at once with **202** and the session in `state` `CHECKING` (after the checks
+   that need no work: **404**, **409** with `Upload-Offset` while incomplete), and checks and stores the file in the background.
+   `GET uploads/{id}` then answers the session with `state` `CHECKING`, `STORED` (with `bookId`) or `FAILED` (with `error`, the
+   message the table above would give), for an hour after it ended. Completing again while it runs answers the same; after
+   `FAILED` a kept session (see the table) can be completed again. Sessions that wait for bytes have `state` `UPLOADING`. A
+   server restart while checking forgets the background state: the session is `UPLOADING` again and can be completed again. The
+   browser client completes `AUTO` uploads this way.
 
 ### Direct upload (one request)
 
@@ -1754,11 +1766,11 @@ import folder setting (**204**); the files in it and the import history stay unt
 
 `GET admin/imports?libraryId=&state=NEEDS_DECISION,READY&size=` (`state` comma separated, size default 200, at most 1000) answers
 `[ImportItemDto]`, most recently changed first. An item carries the file (`path` relative to the import folder, `fileSize`, `fileLastModified`,
-`fileHash`, `format`, `pages`), `state` (`WAITING`, `NEEDS_DECISION`, `READY`, `DUPLICATE`, `FAILED`, `PLACED`, `DISCARDED`),
+`fileHash`, `format`, `pages`, `converted`: converted to CBZ before placing, `docs/imports.md`), `state` (`WAITING`, `NEEDS_DECISION`, `READY`, `DUPLICATE`, `FAILED`, `PLACED`, `DISCARDED`),
 `reason` (`NO_SERIES`, `SEVERAL_SERIES`, `ONE_SOURCE`, `NO_NUMBER`, `NUMBER_TAKEN`, `NAME_TAKEN`, `SAME_FILE`, `SAME_ISBN`,
 `NO_FOLDER`, `NO_WRITE_FOLDER`, `ASK_MODE`, `HELD`, `NOT_A_BOOK`, `UNREADABLE`, `PLACE_FAILED`), `detail`, the `clues` found
 (`{"source", "series", "number", "title", "isbn", "detail"}` with source `COMICINFO`, `EPUB`, `FILE_NAME`, `FOLDER`, `BARCODE`,
-`CATALOGUE`, `ADMIN`), the proposed or used `target` (`{"seriesId", "series", "folder", "fileName", "number", "title"}`),
+`OCR`, `CATALOGUE`, `ADMIN`), the proposed or used `target` (`{"seriesId", "series", "folder", "fileName", "number", "title"}`),
 `duplicateBookId`, `held` (set aside), and after placing `bookId`, `placedPath` (the placed file on the server), `originalKept`,
 `placedDate`. `GET admin/imports/{id}` answers one item, **404** for an unknown id.
 

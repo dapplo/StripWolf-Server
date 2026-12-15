@@ -128,7 +128,7 @@
                 }
                 <div class="import-body">
                     <h2 class="import-name">@item.Path</h2>
-                    <div class="muted small">@Session.LibraryName(item.LibraryId)@(item.Format is { } format ? $" · {format}" : "")@(item.Pages > 0 ? $" · {item.Pages} p." : "") · @Text.Bytes(item.FileSize)</div>
+                    <div class="muted small">@Session.LibraryName(item.LibraryId)@(item.Format is { } format ? $" · {format}" : "")@(item.Pages > 0 ? $" · {item.Pages} p." : "") · @Text.Bytes(item.FileSize)@if (item.Converted) { <span data-testid="import-converted"> · @Text.ImportConverted</span> }</div>
                     <div class="import-state">
                         <span class="chip @StateClass(item.State)" data-testid="import-state">@Text.ImportStateName(item.State)</span>
                         @if (Text.ImportReasonText(item.Reason) is { Length: > 0 } reason) { <span class="small" data-testid="import-reason" data-reason="@item.Reason">@reason</span> }
@@ -231,9 +231,9 @@
     /// <summary>Items without a cover (PDF, solid archives, placed files): an empty box instead of a broken image</summary>
     private readonly HashSet<long> _noCover = [];
 
-    /// <summary>The server makes covers only of files still in the import folder, and not of PDFs or ACBF files</summary>
+    /// <summary>The server makes covers only of files still in the import folder, and not of PDFs or ACBF files (unless converted to CBZ)</summary>
     private static bool HasCover(ImportItemDto item) =>
-        item.State is not (ImportStates.Placed or ImportStates.Discarded) && item.Format is not ("PDF" or "ACBF") && item.Pages > 0;
+        item.State is not (ImportStates.Placed or ImportStates.Discarded) && (item.Converted || item.Format is not ("PDF" or "ACBF")) && item.Pages > 0;
 
     private const string ActionCheckAgain = "check-again", ActionDiscard = "discard";
 

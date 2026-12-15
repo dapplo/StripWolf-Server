@@ -77,6 +77,27 @@ public sealed record UploadSessionDto
 
     /// <summary>Where the book goes (<see cref="UploadPlacements"/>), as resolved when the session started</summary>
     public string Placement { get; init; } = UploadPlacements.Auto;
+
+    /// <summary>
+    /// <c>UPLOADING</c> while bytes are expected, <c>CHECKING</c> after <c>POST uploads/{id}/complete?background=true</c> while the
+    /// server converts, identifies and stores the file, then <c>STORED</c> (<see cref="BookId"/>) or <c>FAILED</c> (<see cref="Error"/>)
+    /// </summary>
+    public string State { get; init; } = UploadStates.Uploading;
+
+    /// <summary>The stored book (state <c>STORED</c>)</summary>
+    public string? BookId { get; init; }
+
+    /// <summary>Why the file was not stored (state <c>FAILED</c>)</summary>
+    public string? Error { get; init; }
+}
+
+/// <summary>Values of the upload session's <c>State</c></summary>
+public static class UploadStates
+{
+    public const string Uploading = "UPLOADING";
+    public const string Checking = "CHECKING";
+    public const string Stored = "STORED";
+    public const string Failed = "FAILED";
 }
 
 /// <summary>Upload capabilities of the caller (part of <see cref="CapabilitiesDto"/>)</summary>

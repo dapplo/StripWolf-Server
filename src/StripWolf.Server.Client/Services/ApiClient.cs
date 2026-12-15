@@ -433,6 +433,15 @@ public sealed class ApiClient(HttpClient http)
     }
 
     /// <summary>Completes an upload: the stored book (201 new, 200 replaced)</summary>
+    public async Task<StripWolf.Server.Contracts.StripWolf.UploadSessionDto> CompleteUploadInBackgroundAsync(string id, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"api/stripwolf/v1/uploads/{Esc(id)}/complete?background=true");
+        using var response = await http.SendAsync(request, ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(Sw.UploadSessionDto, ct))!;
+    }
+
+    /// <summary>Completes an upload: the stored book (201 new, 200 replaced)</summary>
     public async Task<BookDto> CompleteUploadAsync(string id, CancellationToken ct = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, $"api/stripwolf/v1/uploads/{Esc(id)}/complete");

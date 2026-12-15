@@ -810,6 +810,7 @@ public static class Text
         Services.UploadState.Uploading => L("UploadStateName_Uploading"),
         Services.UploadState.Paused => L("UploadStateName_Paused"),
         Services.UploadState.Verifying => L("UploadStateName_Verifying"),
+        Services.UploadState.Checking => L("UploadStateName_Checking"),
         Services.UploadState.Done => L("UploadStateName_Done"),
         _ => L("UploadStateName_Other"),
     };
@@ -1734,10 +1735,12 @@ public static class Text
         "FILE_NAME" => L("ImportSourceName_FILE_NAME"),
         "FOLDER" => L("ImportSourceName_FOLDER"),
         "BARCODE" => L("ImportSourceName_BARCODE"),
+        "OCR" => L("ImportSourceName_OCR"),
         "CATALOGUE" => L("ImportSourceName_CATALOGUE"),
         _ => source,
     };
     public static string ImportGoesTo => L("ImportGoesTo");
+    public static string ImportConverted => L("ImportConverted");
     public static string ImportNewSeries => L("ImportNewSeries");
     public static string ImportAccept => L("ImportAccept");
     public static string ImportChoose => L("ImportChoose");
