@@ -1391,6 +1391,82 @@ public sealed class ConversionService(
         }, cancellationToken);
     }
 
+    /// <summary>
+    /// True when a file that is no book yet (a file of an import folder) is converted to CBZ before it is placed, as the library's
+    /// conversions would convert it as a book: a PDF, a comic EPUB, a solid RAR or 7z (when the library converts those) and a standalone
+    /// ACBF, in a library that converts to CBZ
+    /// </summary>
+    public static bool ConvertsBeforePlacing(Library library, BookFormat format, BookAnalysis analysis) =>
+        library.ConvertToCbz && analysis.Pages.Count > 0 && format switch
+        {
+            BookFormat.Pdf => analysis.ContentKind == BookContentKind.Comic || (analysis.ContentKind == BookContentKind.Text && library.ConvertTextBooks),
+            BookFormat.Epub => analysis.ContentKind == BookContentKind.Comic,
+            BookFormat.Cbr or BookFormat.Cb7 => analysis.IsSolid && library.ConvertSolidArchives,
+            BookFormat.Acbf => true,
+            _ => false,
+        };
+
+    /// <summary>
+    /// Converts a file that is no book (yet: a file of an import folder, docs/imports.md) into a CBZ at <paramref name="destination"/>,
+    /// the way a book is converted: PDF pages rendered as JPEG, EPUB and archive pages copied byte for byte as <c>0001.jpg</c> … in
+    /// page order (stored, not deflated), then <paramref name="comicInfo"/> as ComicInfo.xml (a solid archive's or ACBF's own
+    /// ComicInfo.xml is kept, <paramref name="comicInfo"/> only when it has none). Written straight to the file, nothing buffered.
+    /// </summary>
+    public async Task ConvertFileAsync(string source, BookFormat format, BookAnalysis analysis, ComicInfo comicInfo, string destination,
+        CancellationToken cancellationToken)
+    {
+        var size = new FileInfo(source).Length;
+        if (format is BookFormat.Cbr or BookFormat.Cb7 or BookFormat.Acbf)
+        {
+            var repackPages = analysis.Pages.Select(page => new RepackPage(page.FileName, PageEntryName(page.Number, page.MediaType))).ToList();
+            var repackOptions = new RepackOptions
+            {
+                MaxTotalBytes = (size * 20) + (64L * 1024 * 1024),
+                SpillDirectory = paths.ConversionTempPath,
+                FallbackComicInfo = comicFiles.WriteComicInfo(comicInfo),
+            };
+            Directory.CreateDirectory(paths.ConversionTempPath);
+            await background.Run(() =>
+            {
+                using var archive = comicFiles.Open(source, null, format);
+                using var file = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None, 64 * 1024);
+                comicFiles.Repack(archive, repackPages, file, repackOptions, null, cancellationToken);
+                file.Flush(flushToDisk: true);
+            }, cancellationToken);
+            return;
+        }
+        if (format is not (BookFormat.Pdf or BookFormat.Epub))
+        {
+            throw new ArgumentException($"A {format} file is not converted", nameof(format));
+        }
+        await using var output = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None, 64 * 1024, FileOptions.Asynchronous);
+        using (var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            using var epub = format == BookFormat.Epub ? comicFiles.Open(source, null, BookFormat.Epub) : null;
+            foreach (var page in analysis.Pages)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (epub is null)
+                {
+                    await using var entry = await zip.CreateEntry(PdfPages.PdfEntryName(page.Number), CompressionLevel.NoCompression).OpenAsync(cancellationToken);
+                    await pdfPages.WriteFileForConversionAsync(source, page.Number, entry, cancellationToken);
+                }
+                else
+                {
+                    var found = epub.FindEntry(page.FileName) ?? throw new IOException("A page of the EPUB is missing");
+                    await using var input = epub.OpenEntry(found);
+                    await using var entry = await zip.CreateEntry(PageEntryName(page.Number, page.MediaType), CompressionLevel.NoCompression).OpenAsync(cancellationToken);
+                    await input.CopyToAsync(entry, cancellationToken);
+                }
+            }
+            comicInfo.PageCount ??= analysis.Pages.Count;
+            await using var xml = await zip.CreateEntry("ComicInfo.xml", CompressionLevel.Optimal).OpenAsync(cancellationToken);
+            await xml.WriteAsync(comicFiles.WriteComicInfo(comicInfo), cancellationToken);
+        }
+        await output.FlushAsync(cancellationToken);
+        output.Flush(flushToDisk: true);
+    }
+
     /// <summary>Deletes what a conversion stopped by a crash left in the conversion temp folder (no job runs yet)</summary>
     private void SweepTempFolder()
     {

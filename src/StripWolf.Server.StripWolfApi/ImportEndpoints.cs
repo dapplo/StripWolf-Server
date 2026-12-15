@@ -131,5 +131,5 @@ public static class ImportEndpoints
         item.OriginalPath is not null,
         item.PlacedDate,
         item.CreatedDate,
-        item.LastModifiedDate);
+        item.LastModifiedDate) { Converted = item.Converted };
 }

@@ -123,7 +123,7 @@ else
                             <progress max="@item.Size" value="@(item.State == UploadState.Done ? item.Size : item.Sent)" aria-label="@item.FileName"></progress>
                         }
                         <div class="upload-row">
-                            <span class="muted small">@(item.State == UploadState.Failed && item.Sent == 0 ? Text.Bytes(item.Size) : Text.UploadProgress(item.State == UploadState.Done ? item.Size : item.Sent, item.Size)) · @LibraryName(item.LibraryId)@(item.Series is null ? "" : " / " + item.Series)</span>
+                            <span class="muted small">@(item.State == UploadState.Failed && item.Sent == 0 ? Text.Bytes(item.Size) : Text.UploadProgress(item.State == UploadState.Done ? item.Size : item.Sent, item.Size)) · @LibraryName(item.LibraryId)@(item.Book is { } stored ? " / " + stored.SeriesTitle : item.Series is null ? "" : " / " + item.Series)</span>
                             <span class="spacer"></span>
                             @switch (item.State)
                             {
@@ -144,7 +144,7 @@ else
                             {
                                 <button type="button" class="btn small" @onclick="() => Queue.CancelAsync(item)"><Icon Name="close" /> @Text.Remove</button>
                             }
-                            else if (item.State is not UploadState.Done and not UploadState.Verifying)
+                            else if (item.State is not UploadState.Done and not UploadState.Verifying and not UploadState.Checking)
                             {
                                 <button type="button" class="btn small danger" @onclick="() => Queue.CancelAsync(item)"><Icon Name="close" /> @Text.Cancel</button>
                             }

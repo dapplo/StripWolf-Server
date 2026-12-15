@@ -42,6 +42,7 @@ public sealed class UploadService(
     IBookRepository books,
     LibraryScanner scanner,
     BookIdentifier identifier,
+    BookPreparer preparer,
     TaskQueue queue,
     TimeProvider clock,
     ILogger<UploadService> logger)
@@ -51,6 +52,11 @@ public sealed class UploadService(
 
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _sessionLocks = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, int> _directUploads = new(StringComparer.Ordinal);
+
+    /// <summary>Uploads completed in the background (<see cref="CompleteInBackgroundAsync"/>): checking, or how it ended (kept an hour)</summary>
+    private readonly ConcurrentDictionary<string, BackgroundOutcome> _outcomes = new(StringComparer.Ordinal);
+
+    private sealed record BackgroundOutcome(string UserId, UploadSession Session, DateTime? Finished);
     private readonly SemaphoreSlim _workers = new(Math.Clamp(options.UploadWorkers, 1, 8));
 
     public long MaxBytes => Math.Max(1, options.UploadMaxBytes);
@@ -287,6 +293,66 @@ public sealed class UploadService(
     }
 
     /// <summary>
+    /// <c>GET /uploads/{id}</c>: the session, or how its completion in the background went (an hour after it ended, or while the
+    /// session lives)
+    /// </summary>
+    public async Task<UploadSession> StatusAsync(AuthenticatedUser user, string id, CancellationToken cancellationToken)
+    {
+        if (_outcomes.TryGetValue(id, out var outcome) && outcome.UserId == user.Id)
+        {
+            return outcome.Session;
+        }
+        return Describe(await GetOwnAsync(user, id, cancellationToken));
+    }
+
+    /// <summary>
+    /// <c>POST /uploads/{id}/complete?background=true</c>: like <see cref="CompleteAsync"/>, but answers at once with the session in
+    /// state <c>CHECKING</c>; the file is converted, identified and stored in the background (with placement <c>AUTO</c> that can take
+    /// a while: a conversion, the barcode, the OCR, the catalogues), and <c>GET /uploads/{id}</c> tells how it ended. Asking again
+    /// while it runs answers the same.
+    /// </summary>
+    public async Task<UploadSession> CompleteInBackgroundAsync(AuthenticatedUser user, string id, CancellationToken cancellationToken)
+    {
+        if (_outcomes.TryGetValue(id, out var running) && running.UserId == user.Id && running.Finished is null)
+        {
+            return running.Session;
+        }
+        var row = await GetOwnAsync(user, id, cancellationToken);
+        if (row.Received != row.Size)
+        {
+            throw Conflict($"The upload is incomplete: {row.Received} of {row.Size} bytes received", row.Received);
+        }
+        var checking = Describe(row) with { State = UploadStates.Checking };
+        if (!_outcomes.TryAdd(id, new BackgroundOutcome(user.Id, checking, null)))
+        {
+            if (_outcomes.TryGetValue(id, out var other) && other.UserId == user.Id && other.Finished is null)
+            {
+                return other.Session;
+            }
+            _outcomes[id] = new BackgroundOutcome(user.Id, checking, null);
+        }
+        _ = Task.Run(async () =>
+        {
+            UploadSession ended;
+            try
+            {
+                var book = await CompleteAsync(user, id, CancellationToken.None);
+                ended = checking with { State = UploadStates.Stored, BookId = book.Id, Offset = checking.Size };
+            }
+            catch (Exception exception)
+            {
+                if (exception is not ServiceException)
+                {
+                    logger.LogError(exception, "Upload {Id} could not be stored", id);
+                }
+                ended = checking with { State = UploadStates.Failed, Error = exception is ServiceException ? exception.Message : "The file could not be stored" };
+            }
+            _outcomes[id] = new BackgroundOutcome(user.Id, ended, clock.GetUtcNow().UtcDateTime);
+        }, CancellationToken.None);
+        return checking;
+    }
+
+    /// <summary>
     /// <c>POST /uploads/{id}/complete</c>: verifies and stores the file. The session ends either way, except when the upload is
     /// incomplete (409), busy (409) or the server failed (5xx), so the client can retry.
     /// </summary>
@@ -396,6 +462,13 @@ public sealed class UploadService(
     public async Task SweepAsync(bool startup, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow().UtcDateTime;
+        foreach (var (id, outcome) in _outcomes)
+        {
+            if (outcome.Finished is { } finished && now - finished > TimeSpan.FromHours(1))
+            {
+                _outcomes.TryRemove(id, out _);
+            }
+        }
         foreach (var expired in await uploads.DeleteExpiredAsync(now - Idle, cancellationToken))
         {
             TryDelete(TempFile(expired));
@@ -426,38 +499,91 @@ public sealed class UploadService(
         try
         {
             var (format, analysis) = await CheckFileAsync(target.Library, path, size, hash, cancellationToken);
+            if (target.Placement == UploadPlacements.Auto)
+            {
+                return await StoreDetectedAsync(user, target, path, format, analysis, cancellationToken);
+            }
             // Never over an existing file. A replacement whose name is taken (e.g. by the original it replaces, in the same
             // folder) gets a free name ("Name (2)"); a plain upload with a taken name is refused.
             var library = target.Library;
-            // SERIES (and a replacement): the series named; AUTO: the series the book belongs to, named like the import folder names
-            // its books, else a one-shot; ONESHOT: the one-shots folder. Never the write folder's root, except for a replacement of a
-            // one-shot there
+            // SERIES (and a replacement): the series named; ONESHOT: the one-shots folder (AUTO: StoreDetectedAsync). Never the write
+            // folder's root, except for a replacement of a one-shot there
             var (folder, baseName, numbered) = target.Placement switch
             {
                 UploadPlacements.Series => (SeriesFolder(target), target.BaseName, target.Replaces is not null),
-                UploadPlacements.Auto => await AutoPlaceAsync(library, analysis, format, path, target.BaseName, cancellationToken)
-                    ?? (OneshotFolder(library, target.BaseName), target.BaseName, false),
                 _ => (OneshotFolder(library, target.BaseName), target.BaseName, false),
             };
             var destination = Place(library, folder, baseName, FileNameSanitizer.ExtensionOf(format), path, numbered);
 
-            // From here the file is in the library; the database follows (a crash now is repaired by the next scan)
-            var registered = await scanner.ScanFileAsync(library, destination, CancellationToken.None)
-                ?? throw new InvalidOperationException("The stored file was not registered");
-            // A replacement supersedes the original: hidden while this book lives, its place, edited metadata, read progress and
-            // read list memberships carried over (IUploadRepository.RecordUploadAsync)
-            await uploads.RecordUploadAsync(registered.BookId, user.Id, target.Replaces?.BookId, analysis.Pages.Count, CancellationToken.None);
-            QueueFollowUps(library, registered);
-            logger.LogInformation("Upload by {User} stored as book {Book} in library {Library} ({Format}, {Pages} pages)",
-                user.Id, registered.BookId, library.Name, format, analysis.Pages.Count);
-            var book = await books.GetAsync(registered.BookId, user.Id, user.Access, CancellationToken.None)
-                ?? await books.GetAsync(registered.BookId, user.Id, LibraryAccess.System, CancellationToken.None)
-                ?? throw new InvalidOperationException("The stored book is gone");
-            return book;
+            return await RegisterAsync(user, target, destination, format, analysis.Pages.Count);
         }
         finally
         {
             _workers.Release();
+        }
+    }
+
+    /// <summary>Registers a stored upload as a book of its library (the file is in the library already)</summary>
+    private async Task<Book> RegisterAsync(AuthenticatedUser user, UploadTarget target, string destination, BookFormat format, int pages)
+    {
+        var library = target.Library;
+        // From here the file is in the library; the database follows (a crash now is repaired by the next scan)
+        var registered = await scanner.ScanFileAsync(library, destination, CancellationToken.None)
+            ?? throw new InvalidOperationException("The stored file was not registered");
+        // A replacement supersedes the original: hidden while this book lives, its place, edited metadata, read progress and
+        // read list memberships carried over (IUploadRepository.RecordUploadAsync)
+        await uploads.RecordUploadAsync(registered.BookId, user.Id, target.Replaces?.BookId, pages, CancellationToken.None);
+        QueueFollowUps(library, registered);
+        logger.LogInformation("Upload by {User} stored as book {Book} in library {Library} ({Format}, {Pages} pages)",
+            user.Id, registered.BookId, library.Name, format, pages);
+        return await books.GetAsync(registered.BookId, user.Id, user.Access, CancellationToken.None)
+            ?? await books.GetAsync(registered.BookId, user.Id, LibraryAccess.System, CancellationToken.None)
+            ?? throw new InvalidOperationException("The stored book is gone");
+    }
+
+    /// <summary>
+    /// Placement <c>AUTO</c>, the steps of a file of an import folder (docs/imports.md): converted to CBZ first when the library
+    /// converts it (then only the CBZ is stored), its series worked out from ComicInfo.xml, EPUB metadata, the file name, the barcode,
+    /// the imprint-page OCR and the catalogues (as far as the library allows them; barcode and OCR read the CBZ), the gaps of its
+    /// ComicInfo.xml filled, then stored. An existing series it clearly belongs to takes it (also when its number is taken or unknown:
+    /// the user chose to upload it), a new series only when two sources agree; the file is then named after the series
+    /// ("Series 05 - Title", a taken name gets a free one). Anything else is a one-shot. The caller holds a worker slot.
+    /// </summary>
+    private async Task<Book> StoreDetectedAsync(AuthenticatedUser user, UploadTarget target, string path, BookFormat format, BookAnalysis analysis,
+        CancellationToken cancellationToken)
+    {
+        var library = target.Library;
+        var work = Path.Join(paths.UploadsPath, $"convert-{Guid.NewGuid():N}.cbz");
+        var filled = Path.Join(paths.UploadsPath, $"place-{Guid.NewGuid():N}.part");
+        try
+        {
+            var scan = LibraryRoots.WriteFolder(library) is not null || library.Writable
+                ? await preparer.ConvertAsync(library, path, format, analysis, work, $"Upload {target.BaseName}", cancellationToken)
+                : null;
+            var rules = NamingRules.For(library.NamingLanguages);
+            var clues = (await identifier.CluesAsync(library, path, target.BaseName, format, analysis, rules, isbnSources: true, cancellationToken, scan))
+                .Where(clue => !string.IsNullOrWhiteSpace(clue.Series) || clue.Number is not null || clue.Title is not null || clue.Isbn is not null)
+                .ToList();
+            var plan = await identifier.PlanAsync(library, clues, target.BaseName, rules, cancellationToken);
+            var isbn = clues.Select(clue => clue.Isbn).FirstOrDefault(value => value is not null);
+            var place = plan.Target is { } planned
+                && (plan.Sure || (planned.SeriesId is not null && plan.Reason is ImportReasons.NumberTaken or ImportReasons.NoNumber))
+                ? planned
+                : null;
+            var (folder, baseName, numbered) = place is not null
+                ? (place.Folder, FileNameSanitizer.Sanitize(place.FileName, "Book"), true)
+                : (OneshotFolder(library, target.BaseName), target.BaseName, false);
+            var gaps = new ComicInfoGaps(place?.Series, place?.Number, place?.Title, isbn, analysis.Pages.Count);
+            var source = scan?.Path ?? path;
+            var from = await preparer.TryWriteFilledAsync(source, gaps, filled, cancellationToken) ? filled : source;
+            var storedFormat = scan is null ? format : BookFormat.Cbz;
+            var destination = Place(library, folder, baseName, FileNameSanitizer.ExtensionOf(storedFormat), from, numbered);
+            return await RegisterAsync(user, target, destination, storedFormat, analysis.Pages.Count);
+        }
+        finally
+        {
+            TryDelete(work);
+            TryDelete(filled);
         }
     }
 
@@ -555,7 +681,8 @@ public sealed class UploadService(
         var format = comicFiles.DetectFormat(path)?.Format
             ?? throw new ServiceException(ServiceError.UnsupportedMediaType, "Not a supported book format (CBZ, CBR, CB7, CBT, PDF, EPUB, ACBF)");
         CheckAccepted(library, format);
-        var analysis = await Task.Run(() => comicFiles.Analyze(path, new BookAnalysisOptions { AnalyzeDimensions = false }, cancellationToken), cancellationToken);
+        // a PDF through PDFium: its pages and content kind (a comic PDF is converted before it is placed)
+        var analysis = await preparer.AnalyzeAsync(path, cancellationToken);
         Verify(analysis, format, size);
         return (format, analysis);
     }
@@ -685,33 +812,6 @@ public sealed class UploadService(
         return await uploads.FindSeriesUrlAsync(library.Id, folder, cancellationToken) is { } url && RelativeSeriesFolder(library, url) is { } relative
             ? relative
             : folder;
-    }
-
-    /// <summary>
-    /// Where an upload with placement <c>AUTO</c> goes when the server can tell its series, as for a file of an import folder
-    /// (docs/imports.md): its ComicInfo.xml, EPUB metadata and file name are the clues (the barcode and the online catalogues are
-    /// left to the background work after it is stored). An existing series it clearly belongs to takes it (also when its number is
-    /// taken or unknown: the user chose to upload it), a new series only when two sources agree. The file is then named after the
-    /// series ("Series 05 - Title"), a taken name gets a free one. Null when the series is not clear: a one-shot then.
-    /// </summary>
-    private async Task<(string? Folder, string BaseName, bool Numbered)?> AutoPlaceAsync(Library library, BookAnalysis analysis, BookFormat format, string path,
-        string baseName, CancellationToken cancellationToken)
-    {
-        var rules = NamingRules.For(library.NamingLanguages);
-        var clues = (await identifier.CluesAsync(library, path, baseName, format, analysis, rules, isbnSources: false, cancellationToken))
-            .Where(clue => !string.IsNullOrWhiteSpace(clue.Series) || clue.Number is not null || clue.Title is not null || clue.Isbn is not null)
-            .ToList();
-        var plan = await identifier.PlanAsync(library, clues, baseName, rules, cancellationToken);
-        if (plan.Target is not { } target)
-        {
-            return null;
-        }
-        var joins = target.SeriesId is not null && (plan.Sure || plan.Reason is ImportReasons.NumberTaken or ImportReasons.NoNumber);
-        if (!plan.Sure && !joins)
-        {
-            return null;
-        }
-        return (target.Folder, FileNameSanitizer.Sanitize(target.FileName, "Book"), true);
     }
 
     /// <summary>The folder of a one-shot upload: the library's one-shots folder, else a folder named after the book (never the root)</summary>

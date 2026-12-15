@@ -161,6 +161,7 @@ public static class Composition
         // Uploads into writable libraries
         services.AddSingleton<DiskSpace>();
         services.AddSingleton<BookIdentifier>();
+        services.AddSingleton<BookPreparer>();
         services.AddSingleton<UploadService>();
         services.AddHostedService<UploadSweeper>();
         // Syncs from other servers (docs/remote-sync.md): one run at a time, schedules checked every minute

@@ -120,6 +120,9 @@ public static class ImportSources
     /// <summary>The ISBN read from the barcode on the back cover</summary>
     public const string Barcode = "BARCODE";
 
+    /// <summary>The ISBN read by OCR from an imprint page or the back cover (when the library searches with OCR)</summary>
+    public const string Ocr = "OCR";
+
     /// <summary>An online catalogue, asked about the ISBN (<see cref="ImportClue.Detail"/> names it)</summary>
     public const string Catalogue = "CATALOGUE";
 
@@ -194,6 +197,12 @@ public sealed record ImportItem
     public DateTime CreatedDate { get; init; }
 
     public DateTime LastModifiedDate { get; init; }
+
+    /// <summary>The file is converted to CBZ (a PDF, comic EPUB, solid archive or ACBF of a library that converts): the CBZ is placed</summary>
+    public bool Converted { get; init; }
+
+    /// <summary>XXH3 of the placed file (a CBZ with filled-in ComicInfo.xml differs from the original); null: the same as <see cref="FileHash"/></summary>
+    public string? PlacedHash { get; init; }
 }
 
 /// <summary>Kinds of the file operations an import records (<see cref="ImportOperation.Kind"/>), so it can be undone</summary>

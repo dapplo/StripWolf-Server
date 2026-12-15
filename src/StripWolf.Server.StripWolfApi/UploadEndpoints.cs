@@ -26,9 +26,9 @@ public static class UploadEndpoints
 
         upload.MapMethods("/uploads/{id}", [HttpMethods.Get, HttpMethods.Head], async (string id, HttpContext context, UploadService uploads) =>
         {
-            var row = await uploads.GetOwnAsync(context.CurrentUser(), id, context.RequestAborted);
-            NoStore(context, row.Received);
-            return TypedResults.Ok(uploads.Describe(row).ToDto());
+            var session = await uploads.StatusAsync(context.CurrentUser(), id, context.RequestAborted);
+            NoStore(context, session.Offset);
+            return TypedResults.Ok(session.ToDto());
         });
 
         upload.MapPatch("/uploads/{id}", async (string id, HttpContext context, UploadService uploads) =>
@@ -53,9 +53,15 @@ public static class UploadEndpoints
             return TypedResults.NoContent();
         });
 
-        upload.MapPost("/uploads/{id}/complete", async (string id, HttpContext context, UploadService uploads) =>
+        upload.MapPost("/uploads/{id}/complete", async Task<IResult> (string id, HttpContext context, UploadService uploads) =>
         {
             var user = context.CurrentUser();
+            if (context.Request.Query["background"].ToString() is "true" or "1")
+            {
+                var session = await uploads.CompleteInBackgroundAsync(user, id, context.RequestAborted);
+                context.Response.Headers.CacheControl = "no-store";
+                return TypedResults.Accepted($"/api/stripwolf/v1/uploads/{id}", session.ToDto());
+            }
             return Stored(context, user, await uploads.CompleteAsync(user, id, context.RequestAborted));
         });
 

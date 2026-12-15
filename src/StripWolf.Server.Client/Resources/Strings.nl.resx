@@ -584,7 +584,7 @@
   <data name="UploadSeriesHint" xml:space="preserve"><value>Een bestaande reeksmap of een nieuwe naam. De bestandsnamen blijven.</value></data>
   <data name="UploadPlacement" xml:space="preserve"><value>Waar de boeken heen gaan</value></data>
   <data name="UploadPlacementAuto" xml:space="preserve"><value>Automatisch herkennen</value></data>
-  <data name="UploadPlacementAutoHint" xml:space="preserve"><value>Zoals de importmap: in de reeks waar een boek bij hoort (ComicInfo.xml, bestandsnaam), met de naam "Reeks 05 - Titel". Als dat niet duidelijk is: een one-shot.</value></data>
+  <data name="UploadPlacementAutoHint" xml:space="preserve"><value>Zoals de importmap: in de reeks waar een boek bij hoort (ComicInfo.xml, bestandsnaam, streepjescode; eerst omgezet naar CBZ als de bibliotheek omzet), met de naam "Reeks 05 - Titel". Als dat niet duidelijk is: een one-shot.</value></data>
   <data name="UploadPlacementSeries" xml:space="preserve"><value>In een reeks</value></data>
   <data name="UploadPlacementOneshot" xml:space="preserve"><value>Als one-shots</value></data>
   <data name="UploadPlacementOneshotHint" xml:space="preserve"><value>In de one-shotmap van de bibliotheek (een eigen map per boek als de bibliotheek er geen heeft).</value></data>
@@ -602,6 +602,7 @@
   <data name="UploadStateName_Uploading" xml:space="preserve"><value>Wordt geüpload</value></data>
   <data name="UploadStateName_Paused" xml:space="preserve"><value>Gepauzeerd</value></data>
   <data name="UploadStateName_Verifying" xml:space="preserve"><value>Bestand wordt gecontroleerd…</value></data>
+  <data name="UploadStateName_Checking" xml:space="preserve"><value>Wordt herkend en ingedeeld…</value></data>
   <data name="UploadStateName_Done" xml:space="preserve"><value>Klaar</value></data>
   <data name="UploadStateName_Other" xml:space="preserve"><value>Mislukt</value></data>
   <data name="UploadProgress_1" xml:space="preserve"><value>{0} van {1}</value></data>
@@ -926,7 +927,7 @@
   <data name="UndoDecisionHint" xml:space="preserve"><value>De beslissing voor dit bestand vergeten: de server deelt het opnieuw in</value></data>
   <data name="CheckAgain" xml:space="preserve"><value>Opnieuw controleren</value></data>
   <data name="CheckAgainHint" xml:space="preserve"><value>Dit bestand opnieuw lezen, bijv. nadat je het gerepareerd of vervangen hebt (een scan doet dat alleen als grootte of datum veranderd is)</value></data>
-  <data name="Checking" xml:space="preserve"><value>Wordt gecontroleerd…</value></data>
+  <data name="Checking" xml:space="preserve"><value>Wordt herkend en ingedeeld…</value></data>
   <data name="CheckAgainToast_1" xml:space="preserve"><value>{0} wordt opnieuw gelezen; de lijst wordt bijgewerkt als het klaar is.</value></data>
   <data name="Previous" xml:space="preserve"><value>Vorige</value></data>
   <data name="Next" xml:space="preserve"><value>Volgende</value></data>
@@ -1453,6 +1454,8 @@
   <data name="ImportSourceName_FILE_NAME" xml:space="preserve"><value>Bestandsnaam</value></data>
   <data name="ImportSourceName_FOLDER" xml:space="preserve"><value>Map</value></data>
   <data name="ImportSourceName_BARCODE" xml:space="preserve"><value>Streepjescode</value></data>
+  <data name="ImportSourceName_OCR" xml:space="preserve"><value>Tekst op de pagina's (OCR)</value></data>
+  <data name="ImportConverted" xml:space="preserve"><value>Omgezet naar CBZ</value></data>
   <data name="ImportSourceName_CATALOGUE" xml:space="preserve"><value>Catalogus</value></data>
   <data name="ImportPlacedAt_1" xml:space="preserve"><value>Geplaatst als {0}</value></data>
   <data name="SelectedCount_1" xml:space="preserve"><value>Tik op covers om ze te selecteren</value></data>

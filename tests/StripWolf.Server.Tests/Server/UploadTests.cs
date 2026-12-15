@@ -1174,6 +1174,57 @@ public class UploadLifecycleTests
     }
 
     [Fact]
+    public async Task A_detected_upload_is_converted_identified_and_filed_in_the_background()
+    {
+        using var server = new TestServer();
+        UploadServer.ConfigureUploads(server);
+        var nested = Path.Combine(server.LibraryPath, "Saga");
+        Directory.CreateDirectory(nested);
+        CoreTestFiles.WriteZip(Path.Combine(nested, "Saga 1.cbz"), [("01.jpg", CoreTestFiles.Jpeg(300, 450))]);
+        var key = await UploadServer.ClaimAndKeyAsync(server);
+        using var admin = server.WithApiKey(key);
+        var writePath = Path.Combine(server.Root, "extra");
+        var libraryId = (await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath, writePath, convertToCbz = true }, Ct)))["id"]!
+            .GetValue<string>();
+        await server.WaitForIdleAsync();
+
+        var pdf = StripWolf.Server.Tests.Core.PdfServiceTests.ComicPdf(3);
+        var session = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/uploads", new { libraryId, fileName = "saga 2.pdf", size = pdf.Length }, Ct));
+        var id = session["id"]!.GetValue<string>();
+        Assert.Equal("UPLOADING", session["state"]!.GetValue<string>());
+        (await PatchAsync(admin, id, 0, pdf)).EnsureSuccessStatusCode();
+
+        using var complete = await admin.PostAsync($"/api/stripwolf/v1/uploads/{id}/complete?background=true", null, Ct);
+        Assert.Equal(HttpStatusCode.Accepted, complete.StatusCode);
+        Assert.Equal("CHECKING", JsonNode.Parse(await complete.Content.ReadAsStringAsync(Ct))!["state"]!.GetValue<string>());
+        JsonNode status;
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        do
+        {
+            await Task.Delay(100, Ct);
+            status = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/uploads/{id}", Ct));
+        }
+        while (status["state"]!.GetValue<string>() == "CHECKING" && waited.Elapsed < TimeSpan.FromSeconds(30));
+
+        Assert.True(status["state"]!.GetValue<string>() == "STORED", status.ToJsonString());
+        // only the CBZ is stored, in the series it belongs to, named like an import, with what was found in its ComicInfo.xml
+        var placed = Path.Combine(writePath, "Saga", "Saga 02.cbz");
+        Assert.True(File.Exists(placed), string.Join(", ", Directory.GetFiles(writePath, "*", SearchOption.AllDirectories)));
+        Assert.False(File.Exists(Path.Combine(writePath, "Saga", "Saga 02.pdf")));
+        using (var zip = System.IO.Compression.ZipFile.OpenRead(placed))
+        using (var reader = new StreamReader(zip.GetEntry("ComicInfo.xml")!.Open()))
+        {
+            var comicInfo = await reader.ReadToEndAsync(Ct);
+            Assert.Contains("<Series>Saga</Series>", comicInfo, StringComparison.Ordinal);
+            Assert.Contains("<Number>2</Number>", comicInfo, StringComparison.Ordinal);
+            Assert.Contains("<PageCount>3</PageCount>", comicInfo, StringComparison.Ordinal);
+        }
+        var book = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{status["bookId"]!.GetValue<string>()}", Ct));
+        Assert.Equal("Saga", book["seriesTitle"]!.GetValue<string>());
+        Assert.Empty(Directory.GetFiles(Path.Combine(server.DataPath, "uploads")));
+    }
+
+    [Fact]
     public async Task A_session_survives_a_restart()
     {
         var data = UploadTests.Cbz(3, seed: 100);

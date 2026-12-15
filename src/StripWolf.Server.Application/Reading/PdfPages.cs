@@ -222,6 +222,23 @@ public sealed class PdfPages(IPdfRenderer pdf, IImageProcessor images, CacheFold
         }
     }
 
+    /// <summary>
+    /// Writes page <paramref name="number"/> of a PDF that is no book (yet: a file of an import folder) for its conversion into
+    /// <paramref name="destination"/>, rendered like a book's pages and not cached
+    /// </summary>
+    public async Task WriteFileForConversionAsync(string path, int number, Stream destination, CancellationToken cancellationToken)
+    {
+        await _slots.WaitAsync(cancellationToken);
+        try
+        {
+            await pdf.WritePageJpegAsync(path, number - 1, LongEdge, Quality, PdfPriority.Bulk, destination, cancellationToken);
+        }
+        finally
+        {
+            _slots.Release();
+        }
+    }
+
     private string Stamp(BookFileInfo info) => Stamp(info.Id, info.FileSize, info.FileLastModified);
 
     private string Stamp(string bookId, long fileSize, DateTime fileLastModified)
