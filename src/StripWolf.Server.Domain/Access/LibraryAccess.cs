@@ -14,7 +14,8 @@ public sealed record LibraryAccess
             user.AgeRestriction?.Age,
             user.AgeRestriction?.Restriction == "ALLOW_ONLY",
             user.LabelsAllow,
-            user.LabelsExclude);
+            user.LabelsExclude,
+            user.Shelves);
         if (user.SharedAllLibraries)
         {
             return restrictions.IsRestricted ? LibraryAccess.AllRestricted(restrictions) : LibraryAccess.All;
@@ -72,7 +73,7 @@ public sealed record LibraryAccess
         var libraries = LibraryIds is null ? "*" : string.Join(',', LibraryIds.Order(StringComparer.Ordinal));
         var r = Restrictions;
         return string.Create(global::System.Globalization.CultureInfo.InvariantCulture,
-            $"{(IncludeIgnored ? "+" : "")}{libraries}|{r.AgeRestriction}|{r.AgeAllowOnly}|{string.Join(',', r.LabelsAllow.Order(StringComparer.Ordinal))}|{string.Join(',', r.LabelsExclude.Order(StringComparer.Ordinal))}");
+            $"{(IncludeIgnored ? "+" : "")}{libraries}|{r.AgeRestriction}|{r.AgeAllowOnly}|{string.Join(',', r.LabelsAllow.Order(StringComparer.Ordinal))}|{string.Join(',', r.LabelsExclude.Order(StringComparer.Ordinal))}|{string.Join(';', r.Shelves.Select(shelf => shelf.RuleText()).Order(StringComparer.Ordinal))}");
     }
 
     /// <summary>The intersection of this access with a library filter (e.g. <c>library_id</c> query parameters)</summary>
@@ -96,9 +97,17 @@ public sealed record LibraryAccess
 /// <param name="AgeAllowOnly">true: ALLOW_ONLY (only series rated at most the age); false: EXCLUDE (hide series rated the age or more)</param>
 /// <param name="LabelsAllow">Only series with one of these sharing labels (empty: no such rule)</param>
 /// <param name="LabelsExclude">Hide series with one of these sharing labels</param>
-public sealed record ContentRestrictions(int? AgeRestriction, bool AgeAllowOnly, IReadOnlyList<string> LabelsAllow, IReadOnlyList<string> LabelsExclude)
+/// <param name="ShelfRules">
+/// StripWolf: only series on one of these shelves (by that shelf's own labels, genres, tags and libraries); when set, it replaces
+/// <paramref name="LabelsAllow"/> and <paramref name="LabelsExclude"/> (derived from the shelves for Komga clients). Null or empty: no such rule.
+/// </param>
+public sealed record ContentRestrictions(int? AgeRestriction, bool AgeAllowOnly, IReadOnlyList<string> LabelsAllow, IReadOnlyList<string> LabelsExclude,
+    IReadOnlyList<Shelf>? ShelfRules = null)
 {
     public static ContentRestrictions None { get; } = new(null, false, [], []);
 
-    public bool IsRestricted => AgeRestriction is not null || LabelsAllow.Count > 0 || LabelsExclude.Count > 0;
+    /// <summary>The shelves the caller is limited to (empty: none)</summary>
+    public IReadOnlyList<Shelf> Shelves => ShelfRules ?? [];
+
+    public bool IsRestricted => AgeRestriction is not null || LabelsAllow.Count > 0 || LabelsExclude.Count > 0 || Shelves.Count > 0;
 }

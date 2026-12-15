@@ -207,20 +207,20 @@ values and the tiles form two columns. The totals come from `GET /api/stripwolf/
 `docs/stripwolf-api.md`) when the page opens, when a scan ends, and every few seconds while a scan or conversions run.
 
 **Scan progress.** While a scan runs, its library card shows it in the row "Scanning now": what it does (looking for files, comparing
-with the database, analyzing books and making covers, finishing), a progress bar, "212 of 640 books", the speed (books and MB per
+with the database, analyzing books and making covers, finishing), a progress bar, the books still to go ("428 of 640 books left"; every count on the card counts down what is left), the speed (books and MB per
 second over the last half minute), the time left, how long it has been running, and what it found (files, new, changed, removed,
 errors). Until the walk is over the total is not known, so the bar moves without a number. When someone reads, the scan takes one
 book at a time so the reader stays fast; the page then says "Slowed down while someone reads". After the end the row is "Last scan"
 and keeps the result ("Done in 2 min 05 s", how long ago, the counts and the average speed of the analysis), the books it ignored (text books), and the
-conversions to CBZ it queued as they go on ("3 of 4 converted to CBZ", waiting, converting, failed). Every library also shows,
-when no scan runs, its **CBZ conversions** ("227 of 240 books converted", waiting, converting, failed, not pre-converted
+conversions to CBZ it queued as they go on ("1 of 4 left to convert to CBZ", then "4 converted to CBZ"; waiting, converting, failed). Every library also shows,
+when no scan runs, its **CBZ conversions** ("13 of 240 books left to convert", waiting, converting, failed, not pre-converted
 because the cache is full) and its **ignored files** (kept out of the catalogue, need a look, unreadable), linking to the
 "Conversions" page and to the ignored files list of that library. In the
 navigation, "Manage libraries" carries the percentage of the running analysis (with a pause sign while slowed down; its tooltip
 names the library, the books and the time left) instead of the task count. The numbers come live from the server's event stream
 (`StripWolfScanProgress`), and from `GET /api/stripwolf/v1/admin/tasks/progress` when the page opens.
 
-![The "Manage libraries" page: the card of "Comics" with its totals (96 series, 2,400 books, 9,318 pages, 850.5 MB on disk), its labelled settings (location, read-only, every 6 hours, watching for changes) and a scan in progress in the row "Scanning now" (906 of 2,400 books, the speed, the time left, "Slowed down while someone reads"; the navigation shows 37 %), and below it the card of "Graphic novels" after its scan](images/scan-progress.png)
+![The "Manage libraries" page: the card of "Comics" with its totals (96 series, 2,400 books, 9,318 pages, 850.5 MB on disk), its labelled settings (location, read-only, every 6 hours, watching for changes) and a scan in progress in the row "Scanning now" (1,494 of 2,400 books left, the speed, the time left, "Slowed down while someone reads"; the navigation shows 37 %), and below it the card of "Graphic novels" after its scan](images/scan-progress.png)
 
 ![The card of "Graphic novels" on a phone: the totals as two rows of tiles, then each setting with its label above the value](images/library-card-phone.png)
 
@@ -337,7 +337,7 @@ library option **"ISBN from the imprint page (text recognition)"** (off by defau
   on a small NAS) and about 200 MB of memory while it runs, in the background once the barcodes of all libraries are read, with the lowest priority.
 - Every book is read **once** (again only when its file changes), and an interrupted run continues where it stopped.
 
-The library card shows "Reading imprint pages (OCR): 12 of 40 books" while it runs, and the ISBN row counts the books "from imprint
+The library card shows "Reading imprint pages (OCR): 28 of 40 books left" while it runs, and the ISBN row counts the books "from imprint
 (OCR)". How it works, the models and its limits: [ocr.md](ocr.md).
 
 ### Book details from online catalogues (by ISBN)
@@ -420,8 +420,10 @@ the series on a shelf. Labels show on the series page (for admins) and are a fil
 series, not to a library, and follow its books when folders are renamed or moved, split or merged (see above); a scan never
 removes one.
 
-A **shelf** is a named view over labels: it shows every series with *any* of its labels, except series that have one of its
-*left-out* labels, optionally only from some libraries. A shelf can mix series from several libraries. Admins make shelves on
+A **shelf** is a named view over labels, genres and tags: it shows every series with *any* of its wanted labels, genres or
+tags, except series that have one of its *left-out* labels, genres or tags (leaving out always wins), optionally only from some
+libraries. For example "genre science fiction, but never the label nudity". Tags count the series' own and its books' tags. A
+shelf of only genres and tags fills itself from the metadata; to put series on a shelf by hand it needs a label. A shelf can mix series from several libraries. Admins make shelves on
 the "Shelves" page or straight from a series page ("Shelves", then "Create and add"), and put a series on or take it off a shelf
 from the series page or the shelf's own page; putting a series on a shelf gives it the shelf's first label.
 
@@ -429,7 +431,8 @@ A user can be limited to shelves (user editor, "Sees": "Only these shelves"): th
 the libraries they may use, everywhere, also in the StripWolf app and through the Komga API. Libraries without anything on their
 shelves are left out of their library list. This is how a child gets a hand-picked library; the shelves are not only for
 children, and there is no separate age setting. Changing a shelf or its series takes effect at once, also in the app's next sync.
-Under the hood a shelf user gets Komga's label rules (`labelsAllow`, `labelsExclude`), so a Komga client sees the same.
+Each shelf counts by its own rule, so what one shelf leaves out does not hide the series of another. A Komga client sees the
+same series; the user's Komga label rules (`labelsAllow`, `labelsExclude`) show the shelves' labels.
 
 **Gone from disk.** When a series with labels is deleted for good (its trash emptied, its library removed), the server keeps a
 small record of it: title, library, labels and the file hashes of its books. The shelf's page lists these under "Gone from disk".

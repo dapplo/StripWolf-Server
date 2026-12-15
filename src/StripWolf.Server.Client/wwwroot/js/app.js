@@ -76,6 +76,12 @@ export function scrollIntoView(selector) {
     setTimeout(again, 60);
 }
 
+/** Scrolls an option of a list (pill input) into view inside its list, without moving the focus */
+export function scrollOptionIntoView(id) {
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ block: 'nearest' });
+}
+
 /** Scrolls a horizontal shelf by most of its width */
 export function scrollShelf(el, direction) {
     if (el) el.scrollBy({ left: direction * el.clientWidth * 0.85, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
@@ -104,6 +110,7 @@ export function trapFocus(el, dotnet) {
     if (first) first.focus();
     const onKey = e => {
         if (e.key === 'Escape') {
+            if (e.defaultPrevented) return; // a control inside used it, such as an open pill list
             e.preventDefault();
             dotnet.invokeMethodAsync('Close').catch(() => { });
             return;
@@ -304,4 +311,21 @@ export function scrollToBottom() {
 
 export function goBack() {
     history.back();
+}
+
+/**
+ * Keys of a pill input that Blazor cannot cancel by itself: Enter adds the typed value instead of saving the form, Escape and the
+ * arrow keys work the open list instead of closing the dialog or moving the caret. Enter in an empty input still saves the form.
+ */
+export function installPillInput(input) {
+    const onKey = e => {
+        // a key that confirms an IME composition (Japanese, Chinese ...) belongs to the composition: Blazor must not see it as a shortcut
+        if (e.isComposing || e.keyCode === 229) { e.stopPropagation(); return; }
+        const open = input.getAttribute('aria-expanded') === 'true';
+        if (e.key === 'Enter' && (input.value.trim() !== '' || (open && input.getAttribute('aria-activedescendant')))) e.preventDefault();
+        else if (open && (e.key === 'Escape' || e.key === 'ArrowDown' || e.key === 'ArrowUp')) e.preventDefault();
+        else if (e.key === ',' && input.value.trim() === '') e.preventDefault();
+    };
+    input.addEventListener('keydown', onKey);
+    return { dispose() { input.removeEventListener('keydown', onKey); } };
 }

@@ -993,8 +993,41 @@ step('metadata-edit', async (state) => {
   await page.goto(`/series/${harbor.id}`);
   await page.getByRole('button', { name: 'Edit metadata' }).click();
   await page.fill('#se-publisher', 'Harbor House');
-  await page.fill('#se-genres', 'drama\nmystery');
   await page.selectOption('#se-status', 'ENDED');
+  // genres as pills: the genres in use on other series are offered, the series' own "drama" is not offered again
+  const dialog = page.getByRole('dialog');
+  const genres = page.locator('#se-genres');
+  await genres.click();
+  const options = page.getByRole('listbox', { name: 'Genres' });
+  await options.getByRole('option', { name: 'science fiction' }).waitFor();
+  assert.equal(await options.getByRole('option', { name: 'drama', exact: true }).count(), 0);
+  await dialog.getByRole('listitem').filter({ hasText: 'drama' }).getByRole('button', { name: 'Remove drama' }).waitFor();
+  // typing narrows the list; Enter picks the first match instead of saving the form
+  await genres.pressSequentially('adv');
+  await options.getByRole('option', { name: 'adventure' }).waitFor();
+  await shot(page, 'series-edit-genre-picker');
+  await genres.press('Enter');
+  await dialog.getByRole('button', { name: 'Remove adventure' }).click();
+  // a new genre: offered as new, added with Enter; a comma adds too, Backspace in the empty box takes the last pill away
+  await genres.pressSequentially('mystery');
+  await options.getByRole('option', { name: 'Add “mystery” as new' }).waitFor();
+  await genres.press('Enter');
+  await genres.pressSequentially('kids,');
+  await dialog.getByRole('button', { name: 'Remove kids' }).waitFor();
+  await genres.press('Backspace');
+  await waitFor(async () => (await dialog.getByRole('button', { name: 'Remove kids' }).count()) === 0, 'Backspace removed the last pill');
+  // a pasted "noir, pulp" adds "noir" and keeps "pulp" in the box, still being typed
+  await genres.fill('noir, pulp');
+  await dialog.getByRole('button', { name: 'Remove noir' }).waitFor();
+  assert.equal(await genres.inputValue(), 'pulp');
+  await genres.fill('');
+  await dialog.getByRole('button', { name: 'Remove noir' }).click();
+  // Escape closes the list, not the dialog
+  await genres.press('ArrowDown');
+  await options.waitFor();
+  await genres.press('Escape');
+  await options.waitFor({ state: 'detached' });
+  assert.ok(await dialog.isVisible(), 'Escape in the pill list keeps the dialog open');
   await shot(page, 'series-edit');
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
@@ -1010,6 +1043,9 @@ step('metadata-edit', async (state) => {
   await page.getByRole('button', { name: 'Edit details' }).click();
   await page.fill('#be-title', 'Harbor Lights');
   await page.fill('#be-authors', 'Mira Writer | writer\nOtto Inker | inker');
+  await page.locator('#be-tags').pressSequentially('signed edition');
+  await page.locator('#be-tags').press('Enter');
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove signed edition' }).waitFor();
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
   await page.getByRole('heading', { name: 'Harbor Lights' }).waitFor();
@@ -1017,6 +1053,8 @@ step('metadata-edit', async (state) => {
   assert.equal(meta.title, 'Harbor Lights');
   assert.equal(meta.titleLock, true);
   assert.deepEqual(meta.authors.map((a) => `${a.name}/${a.role}`).sort(), ['Mira Writer/writer', 'Otto Inker/inker']);
+  assert.ok(meta.tags.includes('signed edition'), `book tags: ${meta.tags}`);
+  assert.equal(meta.tagsLock, true);
 });
 
 step('account', async (state) => {
@@ -1372,6 +1410,28 @@ step('shelves', async (state) => {
   const gone = (await api(page, 'GET', `/api/stripwolf/v1/admin/shelves/${page.url().split('/').pop()}/gone`)).json;
   assert.deepEqual(gone, []);
   assert.equal(await page.getByTestId('gone-list').count(), 0);
+
+  // a shelf filled by genres: any of adventure or fantasy, but never action (leaving out wins, so Moonlit Blade stays off)
+  await page.locator('#nav').getByRole('link', { name: 'Shelves' }).click();
+  await page.getByRole('button', { name: 'New shelf' }).click();
+  const shelfEditor = page.getByRole('dialog');
+  await shelfEditor.locator('#sh-name').fill('Adventures');
+  await shelfEditor.locator('#sh-genres-any').fill('Adventure, fantasy');
+  await shelfEditor.locator('#sh-genres-none').fill('action');
+  await shotElement(shelfEditor, 'shelf-editor-genres');
+  await shelfEditor.getByRole('button', { name: 'Create' }).click();
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  const adventures = (await api(page, 'GET', '/api/stripwolf/v1/shelves')).json.find((x) => x.name === 'Adventures');
+  assert.deepEqual([adventures.labelsAny, adventures.genresAny, adventures.genresNone], [[], ['adventure', 'fantasy'], ['action']]);
+  const onAdventures = (await api(page, 'GET', `/api/stripwolf/v1/shelves/${adventures.id}/series?unpaged=true`)).json.content.map((x) => x.metadata.title);
+  assert.deepEqual(onAdventures, ['The Long Voyage of the Starship Wolfhound - Collected Edition']);
+  await page.goto(`/shelves/${adventures.id}`);
+  await page.getByRole('heading', { name: 'Adventures', level: 1 }).waitFor();
+  await page.getByText('Shows genres adventure, fantasy, but never genres action.').waitFor();
+  await page.locator('.grid .card-title', { hasText: 'Starship Wolfhound' }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Take off the shelf' }).count(), 0, 'nothing to take off a shelf without labels');
+  await waitFor(() => imagesLoaded(page, '#main img'), 'genre shelf covers');
+  await shot(page, 'shelf-genres');
 
   // a user who sees only that shelf, in every library
   await page.goto('/admin/users');
@@ -2142,10 +2202,10 @@ step('scan-progress', async (state) => {
   await waitFor(async () => (await page.getByTestId('scan-badge').count()) === 0, 'the navigation badge gone');
   // the two text books the scan kept out of the catalogue, and the conversions it queued, live until all four are done
   await panel.getByTestId('scan-ignored').getByText('2 ignored').waitFor();
-  await panel.getByTestId('scan-converted').getByText('4 of 4 converted to CBZ').waitFor({ timeout: 120000 });
+  await panel.getByTestId('scan-converted').getByText('4 converted to CBZ').waitFor({ timeout: 120000 });
   // the library's totals, kept when no scan runs, link to the Conversions page and the ignored files list
   const section = page.locator('section', { has: page.getByRole('link', { name: 'Bulk' }) });
-  await section.getByTestId('library-converted').getByText('4 of 4 books converted').waitFor({ timeout: 15000 });
+  await section.getByTestId('library-converted').getByText('4 converted, none left').waitFor({ timeout: 15000 });
   await section.getByTestId('library-ignored-count').getByText('2 kept out of the catalogue').waitFor();
   // the totals leave the ignored text books out
   await section.getByTestId('stat-books').getByText((all - 2).toLocaleString('en-US'), { exact: true }).waitFor({ timeout: 15000 });

@@ -208,24 +208,21 @@
   <data name="Removed" xml:space="preserve"><value>Entfernt.</value></data>
   <data name="Deleted" xml:space="preserve"><value>Gelöscht.</value></data>
   <data name="Labels" xml:space="preserve"><value>Labels</value></data>
-  <data name="LabelsHint" xml:space="preserve"><value>Ein Label pro Zeile oder durch Kommas getrennt. Regale zeigen Serien anhand ihrer Labels; Labels funktionieren auch in Suchfiltern.</value></data>
+  <data name="LabelsHint" xml:space="preserve"><value>Regale zeigen Serien anhand ihrer Labels; Labels funktionieren auch in Suchfiltern.</value></data>
   <data name="UserSees" xml:space="preserve"><value>Sieht</value></data>
   <data name="SeesEverything" xml:space="preserve"><value>Alles in den Bibliotheken oben</value></data>
   <data name="SeesOnlyShelves" xml:space="preserve"><value>Nur diese Regale</value></data>
   <data name="SeesOnlyShelvesHint" xml:space="preserve"><value>Der Benutzer sieht nur Serien in den angehakten Regalen, in den Bibliotheken oben, auch in der StripWolf-App.</value></data>
   <data name="NoShelvesYetHint" xml:space="preserve"><value>Noch keine Regale. Lege eins auf der Seite Regale an.</value></data>
   <data name="PickAShelf" xml:space="preserve"><value>Hake mindestens ein Regal an oder lass den Benutzer alles sehen.</value></data>
-  <data name="ShelfLabelsAny" xml:space="preserve"><value>Zeigt Serien mit einem dieser Labels</value></data>
-  <data name="ShelfLabelsAnyHint" xml:space="preserve"><value>Ein Label pro Zeile oder durch Kommas getrennt. Eine Serie, die ins Regal gestellt wird, bekommt das erste.</value></data>
-  <data name="ShelfLabelsNone" xml:space="preserve"><value>Aber nicht mit diesen Labels</value></data>
-  <data name="ShelfLabelsNoneHint" xml:space="preserve"><value>Optional. Eine Serie mit einem dieser Labels bleibt aus dem Regal.</value></data>
+  <data name="ShelfLabelsAnyHint" xml:space="preserve"><value>Durch Kommas getrennt. Eine Serie, die von Hand ins Regal gestellt wird, bekommt das erste Label; ein Regal ohne Labels füllt sich nur aus Genres und Tags.</value></data>
   <data name="ShelfLibrariesHint" xml:space="preserve"><value>Nur aus diesen Bibliotheken. Keine angehakt: alle Bibliotheken.</value></data>
-  <data name="ShelfNeedsLabel" xml:space="preserve"><value>Ein Regal braucht mindestens ein Label, das es zeigt.</value></data>
-  <data name="ShelfLabelBoth" xml:space="preserve"><value>Ein Label kann nicht zugleich gezeigt und ausgeschlossen werden.</value></data>
+  <data name="ShelfNeedsLabel" xml:space="preserve"><value>Ein Regal braucht mindestens ein Label, Genre oder Tag, das es zeigt.</value></data>
+  <data name="ShelfLabelBoth" xml:space="preserve"><value>Dasselbe Label, Genre oder Tag kann nicht zugleich gezeigt und ausgeschlossen werden.</value></data>
   <data name="NoShelves" xml:space="preserve"><value>Noch keine Regale für dich.</value></data>
-  <data name="NoShelvesAdmin" xml:space="preserve"><value>Noch keine Regale. Ein Regal zeigt Serien anhand ihrer Labels; gib es Benutzern, um einzuschränken, was sie sehen.</value></data>
+  <data name="NoShelvesAdmin" xml:space="preserve"><value>Noch keine Regale. Ein Regal zeigt Serien anhand ihrer Labels, Genres und Tags; gib es Benutzern, um einzuschränken, was sie sehen.</value></data>
   <data name="TakeOffShelf" xml:space="preserve"><value>Aus dem Regal nehmen</value></data>
-  <data name="EmptyShelfAdmin" xml:space="preserve"><value>In diesem Regal steht noch nichts. Stelle Serien von ihrer Seite aus hinein oder gib Serien eines seiner Labels.</value></data>
+  <data name="EmptyShelfAdmin" xml:space="preserve"><value>In diesem Regal steht noch nichts. Stelle Serien von ihrer Seite aus hinein oder gib Serien eines seiner Labels, Genres oder Tags.</value></data>
   <data name="GoneFromDisk" xml:space="preserve"><value>Nicht mehr auf der Festplatte</value></data>
   <data name="GoneFromDiskHint" xml:space="preserve"><value>Serien dieses Regals, die endgültig gelöscht wurden. Sobald eine ihrer Dateien wieder auf der Festplatte ist und ihr Hash berechnet wurde, bekommt die Serie ihre Labels von selbst zurück.</value></data>
   <data name="Forget" xml:space="preserve"><value>Vergessen</value></data>
@@ -237,8 +234,17 @@
   <data name="ShelfGivenTo_0" xml:space="preserve"><value>Keinem Benutzer zugewiesen.</value></data>
   <data name="ShelfGivenTo_1" xml:space="preserve"><value>1 Benutzer zugewiesen.</value></data>
   <data name="ShelfGivenTo_Other" xml:space="preserve"><value>{0} Benutzern zugewiesen.</value></data>
-  <data name="ShelfRule_1" xml:space="preserve"><value>Labels: {0}.</value></data>
-  <data name="ShelfRule_2" xml:space="preserve"><value>Labels: {0}, aber nicht {1}.</value></data>
+  <data name="ShelfRule_1" xml:space="preserve"><value>Zeigt {0}.</value></data>
+  <data name="ShelfTermLabels" xml:space="preserve"><value>Labels {0}</value></data>
+  <data name="ShelfTermGenres" xml:space="preserve"><value>Genres {0}</value></data>
+  <data name="ShelfTermTags" xml:space="preserve"><value>Tags {0}</value></data>
+  <data name="ShelfTermOr" xml:space="preserve"><value> oder </value></data>
+  <data name="ShelfShow" xml:space="preserve"><value>Serien mit einem davon zeigen</value></data>
+  <data name="ShelfShowHint" xml:space="preserve"><value>Eine Serie braucht nur einen Treffer, aus einem der drei Felder.</value></data>
+  <data name="ShelfHide" xml:space="preserve"><value>Aber nie Serien mit einem davon</value></data>
+  <data name="ShelfHideHint" xml:space="preserve"><value>Optional. Ausschließen gewinnt immer: Eine Serie mit einem davon bleibt aus dem Regal, auch wenn sie oben passt.</value></data>
+  <data name="ShelfByRuleOnly" xml:space="preserve"><value>Füllt sich aus Genres und Tags</value></data>
+  <data name="ShelfRule_2" xml:space="preserve"><value>Zeigt {0}, aber nie {1}.</value></data>
   <data name="NoCollections" xml:space="preserve"><value>Noch keine Sammlungen. Füge Serien von ihrer Seite aus hinzu.</value></data>
   <data name="NoReadLists" xml:space="preserve"><value>Noch keine Leselisten. Füge Bücher von ihrer Seite aus hinzu.</value></data>
   <data name="Added" xml:space="preserve"><value>Hinzugefügt.</value></data>
@@ -765,8 +771,8 @@
   <data name="ScanPhase_CANCELLED" xml:space="preserve"><value>Angehalten</value></data>
   <data name="FilesFound_1" xml:space="preserve"><value>1 Datei gefunden</value></data>
   <data name="FilesFound_2" xml:space="preserve"><value>{0} Dateien gefunden</value></data>
-  <data name="FilesCompared_1" xml:space="preserve"><value>{0} von {1} Dateien verglichen</value></data>
-  <data name="BooksOf_1" xml:space="preserve"><value>{0} von {1} Büchern</value></data>
+  <data name="FilesCompared_1" xml:space="preserve"><value>noch {0} von {1} Dateien zu vergleichen</value></data>
+  <data name="BooksOf_1" xml:space="preserve"><value>noch {0} von {1} Büchern</value></data>
   <data name="BooksAnalyzed_1" xml:space="preserve"><value>1 Buch analysiert</value></data>
   <data name="BooksAnalyzed_2" xml:space="preserve"><value>{0} Bücher analysiert</value></data>
   <data name="TotalUnknown" xml:space="preserve"><value>Gesamtzahl noch unbekannt</value></data>
@@ -821,7 +827,8 @@
   <data name="TrashHint" xml:space="preserve"><value>Bücher, deren Datei fehlt; „Papierkorb leeren“ entfernt sie</value></data>
   <data name="ScanIgnored_1" xml:space="preserve"><value>{0} ignoriert</value></data>
   <data name="ScanIgnoredHint" xml:space="preserve"><value>Bücher, die dieser Scan aus dem Katalog herausgehalten hat (Textbücher); siehe die Liste der ignorierten Dateien</value></data>
-  <data name="ScanConversions_1" xml:space="preserve"><value>{0} von {1} in CBZ umgewandelt</value></data>
+  <data name="ScanConversions_1" xml:space="preserve"><value>noch {0} von {1} in CBZ umzuwandeln</value></data>
+  <data name="ScanConversions_2" xml:space="preserve"><value>{0} in CBZ umgewandelt</value></data>
   <data name="ConversionCurrent_1" xml:space="preserve"><value>Umwandlung läuft</value></data>
   <data name="ConversionCurrent_2" xml:space="preserve"><value>{0} wird umgewandelt</value></data>
   <data name="ConversionCurrent_3" xml:space="preserve"><value>: Seite {0} von {1}</value></data>
@@ -829,10 +836,10 @@
   <data name="ConversionsTook_2" xml:space="preserve"><value> · {0} pro Buch</value></data>
   <data name="ConversionsRunningFor_1" xml:space="preserve"><value>wandelt seit {0} um</value></data>
   <data name="ConversionsRunningFor_2" xml:space="preserve"><value> · {0} pro Buch</value></data>
-  <data name="ReadingBarcodes_1" xml:space="preserve"><value>Strichcodes lesen: {0} von {1}</value></data>
+  <data name="ReadingBarcodes_1" xml:space="preserve"><value>Strichcodes lesen: noch {0} von {1}</value></data>
   <data name="BarcodesRead_1" xml:space="preserve"><value>1 Rückseite gelesen</value></data>
   <data name="BarcodesRead_2" xml:space="preserve"><value>{0} Rückseiten gelesen</value></data>
-  <data name="ReadingImprints_1" xml:space="preserve"><value>Impressumsseiten lesen (OCR): {0} von {1} Büchern</value></data>
+  <data name="ReadingImprints_1" xml:space="preserve"><value>Impressumsseiten lesen (OCR): noch {0} von {1} Büchern</value></data>
   <data name="ImprintsRead_1" xml:space="preserve"><value>Impressumsseiten von 1 Buch gelesen</value></data>
   <data name="ImprintsRead_2" xml:space="preserve"><value>Impressumsseiten von {0} Büchern gelesen</value></data>
   <data name="OcrHint" xml:space="preserve"><value>Bücher, die nach der Strichcode-Suche noch keine ISBN haben: Die ersten und letzten Seiten, die nur Text enthalten (das Impressum mit Verlag, Mitwirkenden und ISBN), werden per Texterkennung gelesen, mit niedrigster Priorität.</value></data>
@@ -846,7 +853,8 @@
   <data name="ConversionRunning" xml:space="preserve"><value>1 wird umgewandelt</value></data>
   <data name="ConversionsFailed_1" xml:space="preserve"><value>{0} fehlgeschlagen</value></data>
   <data name="LibraryConversions" xml:space="preserve"><value>CBZ-Umwandlungen</value></data>
-  <data name="LibraryConverted_1" xml:space="preserve"><value>{0} von {1} Büchern umgewandelt</value></data>
+  <data name="LibraryConverted_1" xml:space="preserve"><value>noch {0} von {1} Büchern umzuwandeln</value></data>
+  <data name="LibraryConverted_2" xml:space="preserve"><value>{0} umgewandelt, keine übrig</value></data>
   <data name="LibraryConvertedHint" xml:space="preserve"><value>Comic-PDFs und -EPUBs und solide RAR/7z-Archive dieser Bibliothek, die der Server in CBZ umwandelt, und wie viele davon ein CBZ ihrer aktuellen Datei haben</value></data>
   <data name="ConversionsStartAfter_1" xml:space="preserve"><value>beginnt nach dem Berechnen der Datei-Hashes</value></data>
   <data name="ConversionsStartAfter_2" xml:space="preserve"><value>beginnt nach den vorherigen Aufgaben</value></data>
@@ -1269,6 +1277,7 @@
   <data name="RepeatedPageSkippedToast" xml:space="preserve"><value>Leser überspringen diese Seite jetzt.</value></data>
   <data name="RepeatedPageKeptToast" xml:space="preserve"><value>Die Seite bleibt und verlässt die Liste.</value></data>
   <data name="RepeatedPageUndoneToast" xml:space="preserve"><value>Entscheidung rückgängig gemacht.</value></data>
+  <data name="RepeatedPageEnlarge" xml:space="preserve"><value>Seite groß anzeigen</value></data>
   <data name="SettingsIntro" xml:space="preserve"><value>Einstellungen des ganzen Servers. Ausgangspunkt ist die Konfiguration des Containers; ein hier gespeicherter Wert hat Vorrang, bis du ihn zurücksetzt. Wo die Daten liegen, der erste Admin, die erlaubten Bibliotheksordner, die Netzwerkadresse und andere Sicherheitseinstellungen bleiben in der Konfiguration des Containers.</value></data>
   <data name="SettingsRestartNeeded" xml:space="preserve"><value>Einige gespeicherte Werte wirken erst nach einem Neustart. Starte den Container (oder den Server) neu, wenn es dir passt.</value></data>
   <data name="SettingsSave" xml:space="preserve"><value>Änderungen speichern</value></data>
@@ -1344,7 +1353,6 @@
   <data name="RemoveGenres" xml:space="preserve"><value>Genres entfernen</value></data>
   <data name="AddLabels" xml:space="preserve"><value>Labels hinzufügen</value></data>
   <data name="RemoveLabels" xml:space="preserve"><value>Labels entfernen</value></data>
-  <data name="CommaSeparated" xml:space="preserve"><value>Mehrere mit Kommas trennen</value></data>
   <data name="KeepValue" xml:space="preserve"><value>Unverändert lassen</value></data>
   <data name="AddAuthor" xml:space="preserve"><value>Autor hinzufügen</value></data>
   <data name="RemoveAuthor" xml:space="preserve"><value>Autor entfernen</value></data>
@@ -1604,4 +1612,7 @@
   <data name="SettingLabel_AccessLog_RetentionDays" xml:space="preserve"><value>Zugriffsversuche aufbewahren (Tage)</value></data>
   <data name="SettingHint_AccessLog_Enabled" xml:space="preserve"><value>Anfragen ohne Anmeldung, eine Zeile pro Adresse und Tag (Seite Zugriffsversuche).</value></data>
   <data name="SettingHint_AccessLog_RetentionDays" xml:space="preserve"><value>Ältere Tage werden gelöscht.</value></data>
+  <data name="PillPlaceholder" xml:space="preserve"><value>Auswählen oder eintippen…</value></data>
+  <data name="PillRemove_1" xml:space="preserve"><value>{0} entfernen</value></data>
+  <data name="PillCreate_1" xml:space="preserve"><value>„{0}“ neu anlegen</value></data>
 </root>

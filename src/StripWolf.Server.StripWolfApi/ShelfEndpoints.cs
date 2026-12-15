@@ -4,7 +4,7 @@ using StripWolf.Server.Contracts.StripWolf;
 namespace StripWolf.Server.StripWolfApi;
 
 /// <summary>
-/// <c>/api/stripwolf/v1/shelves</c> (StripWolf only, docs/stripwolf-api.md "Shelves"): named rules over series labels, browsable by
+/// <c>/api/stripwolf/v1/shelves</c> (StripWolf only, docs/stripwolf-api.md "Shelves"): named rules over series labels, genres and tags, browsable by
 /// everyone; managed by admins under <c>/api/stripwolf/v1/admin/shelves</c>, with the shelves a user is limited to
 /// (<c>admin/users/{id}/shelves</c>)
 /// </summary>
@@ -60,6 +60,10 @@ public static class ShelfEndpoints
                 Name = body.Name ?? "",
                 LabelsAny = body.LabelsAny ?? [],
                 LabelsNone = body.LabelsNone ?? [],
+                GenresAny = body.GenresAny ?? [],
+                GenresNone = body.GenresNone ?? [],
+                TagsAny = body.TagsAny ?? [],
+                TagsNone = body.TagsNone ?? [],
                 LibraryIds = body.LibraryIds ?? [],
             }, context.RequestAborted);
             return TypedResults.Created($"/api/stripwolf/v1/admin/shelves/{shelf.Id}", await ToDtoAsync(shelf, context.CurrentUser(), series, context.RequestAborted));
@@ -68,7 +72,8 @@ public static class ShelfEndpoints
         admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, IShelfRepository shelves, ISyncRepository sync, EventHub events) =>
         {
             var body = await Http.ReadJsonAsync<ShelfUpdateDto>(context);
-            var users = await shelves.UpdateAsync(id, new ShelfUpdate(body.Name, body.LabelsAny, body.LabelsNone, body.LibraryIds), context.RequestAborted)
+            var users = await shelves.UpdateAsync(id, new ShelfUpdate(body.Name, body.LabelsAny, body.LabelsNone, body.LibraryIds,
+                body.GenresAny, body.GenresNone, body.TagsAny, body.TagsNone), context.RequestAborted)
                 ?? throw ServiceException.NotFound();
             await AccessChangedAsync(users, sync, events, context.RequestAborted);
             return Results.NoContent();
@@ -135,14 +140,22 @@ public static class ShelfEndpoints
         });
     }
 
-    /// <summary>The search condition of a shelf: one of its labels, none of the left-out ones, in its libraries</summary>
+    /// <summary>
+    /// The search condition of a shelf: one of its wanted labels, genres or tags, none of the left-out ones, in its libraries (the
+    /// same rule as <c>AccessSql.ShelfPredicate</c> for users limited to shelves)
+    /// </summary>
     public static SearchCondition Condition(Shelf shelf)
     {
+        static IEnumerable<SearchCondition> Each(SearchField field, SearchOperator op, IReadOnlyList<string> values) =>
+            values.Select(value => (SearchCondition)new StringCondition(field, op, value));
         var parts = new List<SearchCondition>
         {
-            new AnyOfCondition(shelf.LabelsAny.Select(label => (SearchCondition)new StringCondition(SearchField.SharingLabel, SearchOperator.Is, label)).ToList()),
+            new AnyOfCondition([.. Each(SearchField.SharingLabel, SearchOperator.Is, shelf.LabelsAny), .. Each(SearchField.Genre, SearchOperator.Is, shelf.GenresAny),
+                .. Each(SearchField.Tag, SearchOperator.Is, shelf.TagsAny)]),
         };
-        parts.AddRange(shelf.LabelsNone.Select(label => new StringCondition(SearchField.SharingLabel, SearchOperator.IsNot, label)));
+        parts.AddRange(Each(SearchField.SharingLabel, SearchOperator.IsNot, shelf.LabelsNone));
+        parts.AddRange(Each(SearchField.Genre, SearchOperator.IsNot, shelf.GenresNone));
+        parts.AddRange(Each(SearchField.Tag, SearchOperator.IsNot, shelf.TagsNone));
         if (shelf.LibraryIds.Count > 0)
         {
             parts.Add(new AnyOfCondition(shelf.LibraryIds.Select(libraryId => (SearchCondition)new StringCondition(SearchField.LibraryId, SearchOperator.Is, libraryId)).ToList()));
@@ -168,7 +181,13 @@ public static class ShelfEndpoints
     {
         var count = await series.SearchAsync(new SearchRequest(Condition(shelf), null), user.Id, user.Access, PageRequest.Of(0, 1), cancellationToken);
         return new ShelfDto(shelf.Id, shelf.Name, shelf.LabelsAny, shelf.LabelsNone, shelf.LibraryIds, user.IsAdmin ? shelf.UserIds : [],
-            (int)count.TotalElements, shelf.CreatedDate, shelf.LastModifiedDate);
+            (int)count.TotalElements, shelf.CreatedDate, shelf.LastModifiedDate)
+        {
+            GenresAny = shelf.GenresAny,
+            GenresNone = shelf.GenresNone,
+            TagsAny = shelf.TagsAny,
+            TagsNone = shelf.TagsNone,
+        };
     }
 
     private static async Task AccessChangedAsync(IReadOnlyCollection<string> userIds, ISyncRepository sync, EventHub events, CancellationToken cancellationToken)

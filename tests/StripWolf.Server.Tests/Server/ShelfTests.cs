@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 
 namespace StripWolf.Server.Tests.Server;
 
-/// <summary>Shelves: named rules over series labels, and users who see only their shelves</summary>
+/// <summary>Shelves: named rules over series labels, genres and tags, and users who see only their shelves</summary>
 public class ShelfTests(ScannedServer server) : IClassFixture<ScannedServer>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -109,5 +109,69 @@ public class ShelfTests(ScannedServer server) : IClassFixture<ScannedServer>
         }
         Assert.Equal(0, (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/shelves/{id}", Ct)))["seriesCount"]!.GetValue<int>());
         (await admin.DeleteAsync($"/api/stripwolf/v1/admin/shelves/{id}", Ct)).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task A_shelf_shows_series_by_genres_and_tags_and_leaving_out_always_wins()
+    {
+        using var admin = server.Admin();
+        var alpha = (await server.SeriesAsync("Alpha Saga"))["id"]!.GetValue<string>();
+        var beta = (await server.SeriesAsync("Beta"))["id"]!.GetValue<string>();
+        var gamma = (await server.SeriesAsync("Gamma"))["id"]!.GetValue<string>();
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/series/{alpha}/metadata", new { genres = new[] { "Science Fiction" } }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/series/{beta}/metadata", new { genres = new[] { "science fiction" }, sharingLabels = new[] { "nudity" } }, Ct))
+            .EnsureSuccessStatusCode();
+        // a tag on one of Gamma's books counts for the series, as Komga's tag filter
+        var gammaBook = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/series/{gamma}/books?unpaged=true", Ct)))["content"]![0]!["id"]!.GetValue<string>();
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/books/{gammaBook}/metadata", new { tags = new[] { "space" } }, Ct)).EnsureSuccessStatusCode();
+
+        // the same value cannot be both shown and left out; a shelf needs something to show
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/shelves",
+            new { name = "Odd", genresAny = new[] { "x" }, genresNone = new[] { "X" } }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/shelves", new { name = "Nothing", tagsNone = new[] { "x" } }, Ct)).StatusCode);
+
+        // genre Science Fiction, but never the label nudity
+        var sf = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/shelves",
+            new { name = "Science fiction", genresAny = new[] { " Science Fiction " }, labelsNone = new[] { "nudity" } }, Ct));
+        var sfId = sf["id"]!.GetValue<string>();
+        Assert.Equal(["science fiction"], sf["genresAny"]!.AsArray().Select(g => g!.GetValue<string>()));
+        Assert.Empty(sf["labelsAny"]!.AsArray());
+        Assert.Equal(["Alpha Saga"], Titles(await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/shelves/{sfId}/series", Ct))));
+        Assert.Equal(["Science fiction"], Strings(await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/series/{alpha}/shelves", Ct)), "name"));
+        Assert.Empty((await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/series/{beta}/shelves", Ct))).AsArray());
+        // without a label there is nothing to give a series picked by hand
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync($"/api/stripwolf/v1/admin/shelves/{sfId}/series", new { seriesIds = new[] { gamma } }, Ct)).StatusCode);
+
+        // tag space, but never science fiction
+        var space = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/shelves",
+            new { name = "Space", tagsAny = new[] { "space" }, genresNone = new[] { "science fiction" } }, Ct));
+        var spaceId = space["id"]!.GetValue<string>();
+        Assert.Equal(["Gamma"], Titles(await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/shelves/{spaceId}/series", Ct))));
+
+        // a user given both sees each shelf by its own rule: Space leaving out science fiction does not hide Alpha
+        var reader = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/users",
+            new { email = "sf@example.com", password = "sf-password-12", roles = new[] { "PAGE_STREAMING" } }, Ct));
+        var readerId = reader["id"]!.GetValue<string>();
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync($"/api/stripwolf/v1/admin/users/{readerId}/shelves", new { shelfIds = new[] { sfId, spaceId } }, Ct)).StatusCode);
+        using var basic = server.WithBasic("sf@example.com", "sf-password-12");
+        Assert.Equal(["Alpha Saga", "Gamma"], Titles(await TestServer.JsonAsync(await basic.GetAsync("/api/stripwolf/v1/series?unpaged=true&sort=metadata.titleSort,asc", Ct))));
+        Assert.Equal(["Alpha Saga", "Gamma"], Titles(await TestServer.JsonAsync(await basic.GetAsync("/api/v1/series?unpaged=true&sort=metadata.titleSort,asc", Ct))));
+        Assert.Equal(HttpStatusCode.NotFound, (await basic.GetAsync($"/api/v1/series/{beta}", Ct)).StatusCode);
+
+        // metadata decides at once: Beta loses the label, Alpha gets it
+        await admin.PatchAsJsonAsync($"/api/stripwolf/v1/series/{beta}/metadata", new { sharingLabels = Array.Empty<string>() }, Ct);
+        await admin.PatchAsJsonAsync($"/api/stripwolf/v1/series/{alpha}/metadata", new { sharingLabels = new[] { "nudity" } }, Ct);
+        Assert.Equal(["Beta", "Gamma"], Titles(await TestServer.JsonAsync(await basic.GetAsync("/api/stripwolf/v1/series?unpaged=true&sort=metadata.titleSort,asc", Ct))));
+
+        // changing a given shelf's rule changes what the user sees
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/shelves/{sfId}", new { genresAny = new[] { "western" } }, Ct)).StatusCode);
+        Assert.Equal(["Gamma"], Titles(await TestServer.JsonAsync(await basic.GetAsync("/api/stripwolf/v1/series?unpaged=true", Ct))));
+
+        // clean up for the other tests of this class
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync($"/api/stripwolf/v1/admin/users/{readerId}/shelves", new { shelfIds = Array.Empty<string>() }, Ct)).StatusCode);
+        await admin.PatchAsJsonAsync($"/api/stripwolf/v1/series/{alpha}/metadata", new { sharingLabels = Array.Empty<string>(), genres = Array.Empty<string>() }, Ct);
+        await admin.PatchAsJsonAsync($"/api/stripwolf/v1/series/{beta}/metadata", new { genres = Array.Empty<string>() }, Ct);
+        (await admin.DeleteAsync($"/api/stripwolf/v1/admin/shelves/{sfId}", Ct)).EnsureSuccessStatusCode();
+        (await admin.DeleteAsync($"/api/stripwolf/v1/admin/shelves/{spaceId}", Ct)).EnsureSuccessStatusCode();
     }
 }

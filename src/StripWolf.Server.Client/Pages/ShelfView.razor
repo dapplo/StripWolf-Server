@@ -21,12 +21,16 @@ else
         @if (Session.IsAdmin)
         {
             <button type="button" class="btn" @onclick="() => _editing = true"><Icon Name="edit" /> @Text.Edit</button>
-            <button type="button" class="btn" @onclick="() => _managing = !_managing" aria-pressed="@(_managing ? "true" : "false")"><Icon Name="close" /> @Text.TakeOffShelf</button>
+            @* a shelf of only genres and tags holds series by their metadata: nothing to take off by hand *@
+            @if (_shelf.LabelsAny.Count > 0)
+            {
+                <button type="button" class="btn" @onclick="() => _managing = !_managing" aria-pressed="@(_managing ? "true" : "false")"><Icon Name="close" /> @Text.TakeOffShelf</button>
+            }
         }
     </div>
     @if (Session.IsAdmin)
     {
-        <p class="muted small">@Text.ShelfRule(_shelf.LabelsAny, _shelf.LabelsNone)@(_shelf.LibraryIds.Count > 0 ? " · " + string.Join(", ", _shelf.LibraryIds.Select(Session.LibraryName)) : "")@(_shelf.UserIds.Count > 0 ? " · " + Text.ShelfGivenTo(_shelf.UserIds.Count) : "")</p>
+        <p class="muted small">@Text.ShelfRule(_shelf)@(_shelf.LibraryIds.Count > 0 ? " · " + string.Join(", ", _shelf.LibraryIds.Select(Session.LibraryName)) : "")@(_shelf.UserIds.Count > 0 ? " · " + Text.ShelfGivenTo(_shelf.UserIds.Count) : "")</p>
     }
     @if (_series.Count == 0)
     {

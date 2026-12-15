@@ -208,24 +208,21 @@
   <data name="Removed" xml:space="preserve"><value>Weggehaald.</value></data>
   <data name="Deleted" xml:space="preserve"><value>Verwijderd.</value></data>
   <data name="Labels" xml:space="preserve"><value>Labels</value></data>
-  <data name="LabelsHint" xml:space="preserve"><value>Eén label per regel of gescheiden door komma's. Planken tonen series op hun labels; labels werken ook in zoekfilters.</value></data>
+  <data name="LabelsHint" xml:space="preserve"><value>Planken tonen series op hun labels; labels werken ook in zoekfilters.</value></data>
   <data name="UserSees" xml:space="preserve"><value>Ziet</value></data>
   <data name="SeesEverything" xml:space="preserve"><value>Alles in de bibliotheken hierboven</value></data>
   <data name="SeesOnlyShelves" xml:space="preserve"><value>Alleen deze planken</value></data>
   <data name="SeesOnlyShelvesHint" xml:space="preserve"><value>De gebruiker ziet alleen series op de aangevinkte planken, in de bibliotheken hierboven, ook in de StripWolf-app.</value></data>
   <data name="NoShelvesYetHint" xml:space="preserve"><value>Nog geen planken. Maak er een op de pagina Planken.</value></data>
   <data name="PickAShelf" xml:space="preserve"><value>Vink minstens één plank aan, of laat de gebruiker alles zien.</value></data>
-  <data name="ShelfLabelsAny" xml:space="preserve"><value>Toont series met een van deze labels</value></data>
-  <data name="ShelfLabelsAnyHint" xml:space="preserve"><value>Eén label per regel of gescheiden door komma's. Een serie die op de plank wordt gezet, krijgt het eerste.</value></data>
-  <data name="ShelfLabelsNone" xml:space="preserve"><value>Maar niet met deze labels</value></data>
-  <data name="ShelfLabelsNoneHint" xml:space="preserve"><value>Optioneel. Een serie met een van deze labels blijft van de plank.</value></data>
+  <data name="ShelfLabelsAnyHint" xml:space="preserve"><value>Gescheiden door komma's. Een serie die met de hand op de plank wordt gezet, krijgt het eerste label; een plank zonder labels vult zich alleen uit genres en tags.</value></data>
   <data name="ShelfLibrariesHint" xml:space="preserve"><value>Alleen uit deze bibliotheken. Niets aangevinkt: alle bibliotheken.</value></data>
-  <data name="ShelfNeedsLabel" xml:space="preserve"><value>Een plank heeft minstens één label nodig om te tonen.</value></data>
-  <data name="ShelfLabelBoth" xml:space="preserve"><value>Een label kan niet tegelijk getoond en uitgesloten worden.</value></data>
+  <data name="ShelfNeedsLabel" xml:space="preserve"><value>Een plank heeft minstens één label, genre of tag nodig om te tonen.</value></data>
+  <data name="ShelfLabelBoth" xml:space="preserve"><value>Hetzelfde label, genre of tag kan niet tegelijk getoond en uitgesloten worden.</value></data>
   <data name="NoShelves" xml:space="preserve"><value>Nog geen planken voor jou.</value></data>
-  <data name="NoShelvesAdmin" xml:space="preserve"><value>Nog geen planken. Een plank toont series op hun labels; geef hem aan gebruikers om te beperken wat ze zien.</value></data>
+  <data name="NoShelvesAdmin" xml:space="preserve"><value>Nog geen planken. Een plank toont series op hun labels, genres en tags; geef hem aan gebruikers om te beperken wat ze zien.</value></data>
   <data name="TakeOffShelf" xml:space="preserve"><value>Van de plank halen</value></data>
-  <data name="EmptyShelfAdmin" xml:space="preserve"><value>Er staat nog niets op deze plank. Zet series erop vanaf hun pagina, of geef series een van haar labels.</value></data>
+  <data name="EmptyShelfAdmin" xml:space="preserve"><value>Er staat nog niets op deze plank. Zet series erop vanaf hun pagina, of geef series een van haar labels, genres of tags.</value></data>
   <data name="GoneFromDisk" xml:space="preserve"><value>Niet meer op schijf</value></data>
   <data name="GoneFromDiskHint" xml:space="preserve"><value>Series van deze plank die definitief verwijderd zijn. Zodra een van hun bestanden weer op schijf staat en gehasht is, krijgt de serie haar labels vanzelf terug.</value></data>
   <data name="Forget" xml:space="preserve"><value>Vergeten</value></data>
@@ -237,8 +234,17 @@
   <data name="ShelfGivenTo_0" xml:space="preserve"><value>Aan geen enkele gebruiker gegeven.</value></data>
   <data name="ShelfGivenTo_1" xml:space="preserve"><value>Aan 1 gebruiker gegeven.</value></data>
   <data name="ShelfGivenTo_Other" xml:space="preserve"><value>Aan {0} gebruikers gegeven.</value></data>
-  <data name="ShelfRule_1" xml:space="preserve"><value>Labels: {0}.</value></data>
-  <data name="ShelfRule_2" xml:space="preserve"><value>Labels: {0}, maar niet {1}.</value></data>
+  <data name="ShelfRule_1" xml:space="preserve"><value>Toont {0}.</value></data>
+  <data name="ShelfTermLabels" xml:space="preserve"><value>labels {0}</value></data>
+  <data name="ShelfTermGenres" xml:space="preserve"><value>genres {0}</value></data>
+  <data name="ShelfTermTags" xml:space="preserve"><value>tags {0}</value></data>
+  <data name="ShelfTermOr" xml:space="preserve"><value> of </value></data>
+  <data name="ShelfShow" xml:space="preserve"><value>Series met een van deze tonen</value></data>
+  <data name="ShelfShowHint" xml:space="preserve"><value>Een serie heeft maar één treffer nodig, uit een van de drie velden.</value></data>
+  <data name="ShelfHide" xml:space="preserve"><value>Maar nooit series met een van deze</value></data>
+  <data name="ShelfHideHint" xml:space="preserve"><value>Optioneel. Uitsluiten wint altijd: een serie met een van deze blijft van de plank, ook als ze hierboven past.</value></data>
+  <data name="ShelfByRuleOnly" xml:space="preserve"><value>Vult zich uit genres en tags</value></data>
+  <data name="ShelfRule_2" xml:space="preserve"><value>Toont {0}, maar nooit {1}.</value></data>
   <data name="NoCollections" xml:space="preserve"><value>Nog geen collecties. Voeg series toe vanaf hun pagina.</value></data>
   <data name="NoReadLists" xml:space="preserve"><value>Nog geen leeslijsten. Voeg boeken toe vanaf hun pagina.</value></data>
   <data name="Added" xml:space="preserve"><value>Toegevoegd.</value></data>
@@ -765,8 +771,8 @@
   <data name="ScanPhase_CANCELLED" xml:space="preserve"><value>Gestopt</value></data>
   <data name="FilesFound_1" xml:space="preserve"><value>1 bestand gevonden</value></data>
   <data name="FilesFound_2" xml:space="preserve"><value>{0} bestanden gevonden</value></data>
-  <data name="FilesCompared_1" xml:space="preserve"><value>{0} van {1} bestanden vergeleken</value></data>
-  <data name="BooksOf_1" xml:space="preserve"><value>{0} van {1} boeken</value></data>
+  <data name="FilesCompared_1" xml:space="preserve"><value>nog {0} van {1} bestanden te vergelijken</value></data>
+  <data name="BooksOf_1" xml:space="preserve"><value>nog {0} van {1} boeken</value></data>
   <data name="BooksAnalyzed_1" xml:space="preserve"><value>1 boek geanalyseerd</value></data>
   <data name="BooksAnalyzed_2" xml:space="preserve"><value>{0} boeken geanalyseerd</value></data>
   <data name="TotalUnknown" xml:space="preserve"><value>totaal nog onbekend</value></data>
@@ -821,7 +827,8 @@
   <data name="TrashHint" xml:space="preserve"><value>Boeken waarvan het bestand verdwenen is; Prullenbak legen haalt ze weg</value></data>
   <data name="ScanIgnored_1" xml:space="preserve"><value>{0} genegeerd</value></data>
   <data name="ScanIgnoredHint" xml:space="preserve"><value>Boeken die deze scan buiten de catalogus hield (tekstboeken); zie de lijst met genegeerde bestanden</value></data>
-  <data name="ScanConversions_1" xml:space="preserve"><value>{0} van {1} omgezet naar CBZ</value></data>
+  <data name="ScanConversions_1" xml:space="preserve"><value>nog {0} van {1} om te zetten naar CBZ</value></data>
+  <data name="ScanConversions_2" xml:space="preserve"><value>{0} omgezet naar CBZ</value></data>
   <data name="ConversionCurrent_1" xml:space="preserve"><value>Bezig met omzetten</value></data>
   <data name="ConversionCurrent_2" xml:space="preserve"><value>{0} wordt omgezet</value></data>
   <data name="ConversionCurrent_3" xml:space="preserve"><value>: pagina {0} van {1}</value></data>
@@ -829,10 +836,10 @@
   <data name="ConversionsTook_2" xml:space="preserve"><value> · {0} per boek</value></data>
   <data name="ConversionsRunningFor_1" xml:space="preserve"><value>zet al {0} om</value></data>
   <data name="ConversionsRunningFor_2" xml:space="preserve"><value> · {0} per boek</value></data>
-  <data name="ReadingBarcodes_1" xml:space="preserve"><value>Streepjescodes lezen: {0} van {1}</value></data>
+  <data name="ReadingBarcodes_1" xml:space="preserve"><value>Streepjescodes lezen: nog {0} van {1}</value></data>
   <data name="BarcodesRead_1" xml:space="preserve"><value>1 achterkant gelezen</value></data>
   <data name="BarcodesRead_2" xml:space="preserve"><value>{0} achterkanten gelezen</value></data>
-  <data name="ReadingImprints_1" xml:space="preserve"><value>Colofonpagina's lezen (OCR): {0} van {1} boeken</value></data>
+  <data name="ReadingImprints_1" xml:space="preserve"><value>Colofonpagina's lezen (OCR): nog {0} van {1} boeken</value></data>
   <data name="ImprintsRead_1" xml:space="preserve"><value>colofonpagina's van 1 boek gelezen</value></data>
   <data name="ImprintsRead_2" xml:space="preserve"><value>colofonpagina's van {0} boeken gelezen</value></data>
   <data name="OcrHint" xml:space="preserve"><value>Boeken die na het zoeken naar streepjescodes nog geen ISBN hebben: de eerste en laatste pagina's met alleen tekst (het colofon, met uitgever, makers en ISBN) worden met tekstherkenning gelezen, met de laagste prioriteit.</value></data>
@@ -846,7 +853,8 @@
   <data name="ConversionRunning" xml:space="preserve"><value>1 wordt omgezet</value></data>
   <data name="ConversionsFailed_1" xml:space="preserve"><value>{0} mislukt</value></data>
   <data name="LibraryConversions" xml:space="preserve"><value>CBZ-omzettingen</value></data>
-  <data name="LibraryConverted_1" xml:space="preserve"><value>{0} van {1} boeken omgezet</value></data>
+  <data name="LibraryConverted_1" xml:space="preserve"><value>nog {0} van {1} boeken om te zetten</value></data>
+  <data name="LibraryConverted_2" xml:space="preserve"><value>{0} omgezet, geen meer over</value></data>
   <data name="LibraryConvertedHint" xml:space="preserve"><value>Strip-pdf's en -EPUB's en solide RAR/7z-archieven van deze bibliotheek die de server naar CBZ omzet, en hoeveel daarvan een CBZ van hun huidige bestand hebben</value></data>
   <data name="ConversionsStartAfter_1" xml:space="preserve"><value>begint na het hashen van de bestanden</value></data>
   <data name="ConversionsStartAfter_2" xml:space="preserve"><value>begint na de taken ervoor</value></data>
@@ -1269,6 +1277,7 @@
   <data name="RepeatedPageSkippedToast" xml:space="preserve"><value>Lezers slaan deze pagina nu over.</value></data>
   <data name="RepeatedPageKeptToast" xml:space="preserve"><value>De pagina blijft en verdwijnt van de lijst.</value></data>
   <data name="RepeatedPageUndoneToast" xml:space="preserve"><value>Beslissing ongedaan gemaakt.</value></data>
+  <data name="RepeatedPageEnlarge" xml:space="preserve"><value>Pagina groot tonen</value></data>
   <data name="SettingsIntro" xml:space="preserve"><value>Instellingen van de hele server. De configuratie van de container is het uitgangspunt; een hier opgeslagen waarde gaat daarvoor, tot je hem terugzet. Waar de gegevens staan, de eerste beheerder, de toegestane bibliotheekmappen, het netwerkadres en andere beveiligingsinstellingen blijven in de configuratie van de container.</value></data>
   <data name="SettingsRestartNeeded" xml:space="preserve"><value>Sommige opgeslagen waarden werken pas na een herstart. Herstart de container (of de server) wanneer het je uitkomt.</value></data>
   <data name="SettingsSave" xml:space="preserve"><value>Wijzigingen opslaan</value></data>
@@ -1344,7 +1353,6 @@
   <data name="RemoveGenres" xml:space="preserve"><value>Genres verwijderen</value></data>
   <data name="AddLabels" xml:space="preserve"><value>Labels toevoegen</value></data>
   <data name="RemoveLabels" xml:space="preserve"><value>Labels verwijderen</value></data>
-  <data name="CommaSeparated" xml:space="preserve"><value>Scheid meerdere met komma's</value></data>
   <data name="KeepValue" xml:space="preserve"><value>Laten zoals het is</value></data>
   <data name="AddAuthor" xml:space="preserve"><value>Auteur toevoegen</value></data>
   <data name="RemoveAuthor" xml:space="preserve"><value>Auteur verwijderen</value></data>
@@ -1604,4 +1612,7 @@
   <data name="SettingLabel_AccessLog_RetentionDays" xml:space="preserve"><value>Toegangspogingen bewaren (dagen)</value></data>
   <data name="SettingHint_AccessLog_Enabled" xml:space="preserve"><value>Verzoeken zonder aanmelding, één regel per adres en dag (pagina Toegangspogingen).</value></data>
   <data name="SettingHint_AccessLog_RetentionDays" xml:space="preserve"><value>Oudere dagen worden verwijderd.</value></data>
+  <data name="PillPlaceholder" xml:space="preserve"><value>Kies of typ…</value></data>
+  <data name="PillRemove_1" xml:space="preserve"><value>{0} verwijderen</value></data>
+  <data name="PillCreate_1" xml:space="preserve"><value>“{0}” als nieuwe toevoegen</value></data>
 </root>

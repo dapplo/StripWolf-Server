@@ -256,6 +256,9 @@ public static class Text
     public static string LockField => L("LockField");
     public static string Saved => L("Saved");
     public static string OnePerLine => L("OnePerLine");
+    public static string PillPlaceholder => L("PillPlaceholder");
+    public static string PillRemove(string value) => F("PillRemove_1", value);
+    public static string PillCreate(string value) => F("PillCreate_1", value);
     public static string LinksHint => L("LinksHint");
     public static string AlternateTitlesHint => L("AlternateTitlesHint");
     public static string AuthorsHint => L("AuthorsHint");
@@ -283,10 +286,7 @@ public static class Text
     public static string SeesOnlyShelvesHint => L("SeesOnlyShelvesHint");
     public static string NoShelvesYetHint => L("NoShelvesYetHint");
     public static string PickAShelf => L("PickAShelf");
-    public static string ShelfLabelsAny => L("ShelfLabelsAny");
     public static string ShelfLabelsAnyHint => L("ShelfLabelsAnyHint");
-    public static string ShelfLabelsNone => L("ShelfLabelsNone");
-    public static string ShelfLabelsNoneHint => L("ShelfLabelsNoneHint");
     public static string ShelfLibrariesHint => L("ShelfLibrariesHint");
     public static string ShelfNeedsLabel => L("ShelfNeedsLabel");
     public static string ShelfLabelBoth => L("ShelfLabelBoth");
@@ -306,8 +306,26 @@ public static class Text
         1 => L("ShelfGivenTo_1"),
         _ => F("ShelfGivenTo_Other", users),
     };
-    public static string ShelfRule(IReadOnlyList<string> any, IReadOnlyList<string> none) =>
-        none.Count == 0 ? F("ShelfRule_1", string.Join(", ", any)) : F("ShelfRule_2", string.Join(", ", any), string.Join(", ", none));
+    /// <summary>A shelf's rule in a line: "Shows genres x or labels y, but never labels z."</summary>
+    public static string ShelfRule(StripWolf.Server.Contracts.StripWolf.ShelfDto shelf)
+    {
+        static string Terms(IReadOnlyList<string> labels, IReadOnlyList<string> genres, IReadOnlyList<string> tags)
+        {
+            var parts = new List<string>();
+            if (labels.Count > 0) { parts.Add(F("ShelfTermLabels", string.Join(", ", labels))); }
+            if (genres.Count > 0) { parts.Add(F("ShelfTermGenres", string.Join(", ", genres))); }
+            if (tags.Count > 0) { parts.Add(F("ShelfTermTags", string.Join(", ", tags))); }
+            return string.Join(L("ShelfTermOr"), parts);
+        }
+        var show = Terms(shelf.LabelsAny, shelf.GenresAny, shelf.TagsAny);
+        var hide = Terms(shelf.LabelsNone, shelf.GenresNone, shelf.TagsNone);
+        return hide.Length == 0 ? F("ShelfRule_1", show) : F("ShelfRule_2", show, hide);
+    }
+    public static string ShelfShow => L("ShelfShow");
+    public static string ShelfShowHint => L("ShelfShowHint");
+    public static string ShelfHide => L("ShelfHide");
+    public static string ShelfHideHint => L("ShelfHideHint");
+    public static string ShelfByRuleOnly => L("ShelfByRuleOnly");
     public static string NoCollections => L("NoCollections");
     public static string NoReadLists => L("NoReadLists");
     public static string Added => L("Added");
@@ -1028,8 +1046,13 @@ public static class Text
     };
     private static string N(long n) => n.ToString("N0", CultureInfo.CurrentCulture);
     public static string FilesFound(int n) => n == 1 ? L("FilesFound_1") : F("FilesFound_2", N(n));
-    public static string FilesCompared(int done, int total) => F("FilesCompared_1", N(done), N(total));
-    public static string BooksOf(int done, int total) => F("BooksOf_1", N(done), N(total));
+    /// <summary>Counts down: the files still to compare of all found</summary>
+    public static string FilesCompared(int done, int total) => F("FilesCompared_1", N(Left(done, total)), N(total));
+    /// <summary>Counts down: the books still to analyze of all</summary>
+    public static string BooksOf(int done, int total) => F("BooksOf_1", N(Left(done, total)), N(total));
+
+    /// <summary>What is left of a count that runs up to a total, never below zero</summary>
+    private static int Left(int done, int total) => Math.Max(0, total - done);
     public static string BooksAnalyzed(int n) => n == 1 ? L("BooksAnalyzed_1") : F("BooksAnalyzed_2", N(n));
     public static string TotalUnknown => L("TotalUnknown");
     public static string Speed(double? booksPerSecond, double? bytesPerSecond) => booksPerSecond is not { } books
@@ -1108,16 +1131,17 @@ public static class Text
     public static string TrashHint => L("TrashHint");
     public static string ScanIgnored(int n) => F("ScanIgnored_1", N(n));
     public static string ScanIgnoredHint => L("ScanIgnoredHint");
-    public static string ScanConversions(int done, int total) => F("ScanConversions_1", N(done), N(total));
+    /// <summary>Counts down while conversions wait or run, then names how many were converted</summary>
+    public static string ScanConversions(int left, int total, int done) => left > 0 ? F("ScanConversions_1", N(left), N(total)) : F("ScanConversions_2", N(done));
     public static string ConversionCurrent(string? name, int pagesDone, int pagesTotal) =>
         (string.IsNullOrEmpty(name) ? L("ConversionCurrent_1") : F("ConversionCurrent_2", name)) + (pagesTotal > 0 ? F("ConversionCurrent_3", N(pagesDone), N(pagesTotal)) : "");
     public static string ConversionsTook(double seconds, double? perBook) =>
         F("ConversionsTook_1", Duration(seconds)) + (perBook is { } average ? F("ConversionsTook_2", Duration(average)) : "");
     public static string ConversionsRunningFor(double seconds, double? perBook) =>
         F("ConversionsRunningFor_1", Duration(seconds)) + (perBook is { } average ? F("ConversionsRunningFor_2", Duration(average)) : "");
-    public static string ReadingBarcodes(int done, int total) => F("ReadingBarcodes_1", N(done), N(total));
+    public static string ReadingBarcodes(int done, int total) => F("ReadingBarcodes_1", N(Left(done, total)), N(total));
     public static string BarcodesRead(int done) => done == 1 ? L("BarcodesRead_1") : F("BarcodesRead_2", N(done));
-    public static string ReadingImprints(int done, int total) => F("ReadingImprints_1", N(done), N(total));
+    public static string ReadingImprints(int done, int total) => F("ReadingImprints_1", N(Left(done, total)), N(total));
     public static string ImprintsRead(int done) => done == 1 ? L("ImprintsRead_1") : F("ImprintsRead_2", N(done));
     public static string OcrHint => L("OcrHint");
     public static string BarcodesFound(int n) => n == 1 ? L("BarcodesFound_1") : F("BarcodesFound_2", N(n));
@@ -1129,7 +1153,9 @@ public static class Text
     public static string ConversionRunning => L("ConversionRunning");
     public static string ConversionsFailed(int n) => F("ConversionsFailed_1", N(n));
     public static string LibraryConversions => L("LibraryConversions");
-    public static string LibraryConverted(int converted, int convertible) => F("LibraryConverted_1", N(converted), N(convertible));
+    /// <summary>Counts down the books still to convert, then says none are left</summary>
+    public static string LibraryConverted(int converted, int convertible) =>
+        converted < convertible ? F("LibraryConverted_1", N(convertible - converted), N(convertible)) : F("LibraryConverted_2", N(convertible));
     public static string LibraryConvertedHint => L("LibraryConvertedHint");
     public static string ConversionsStartAfter(string after) => after == ConversionStartsAfter.Hashing
         ? L("ConversionsStartAfter_1") : L("ConversionsStartAfter_2");
@@ -1158,6 +1184,7 @@ public static class Text
     public static string RepeatedPageSkippedToast => L("RepeatedPageSkippedToast");
     public static string RepeatedPageKeptToast => L("RepeatedPageKeptToast");
     public static string RepeatedPageUndoneToast => L("RepeatedPageUndoneToast");
+    public static string RepeatedPageEnlarge => L("RepeatedPageEnlarge");
     public static string RepeatedPageCounts(int books, int series) =>
         F("RepeatedPageCounts", BooksCount(books), SeriesCount(series));
     public static string RepeatedPageMatches(int pages) => pages == 1 ? L("RepeatedPageMatches_1") : F("RepeatedPageMatches_2", N(pages));
@@ -1852,7 +1879,6 @@ public static class Text
     public static string RemoveGenres => L("RemoveGenres");
     public static string AddLabels => L("AddLabels");
     public static string RemoveLabels => L("RemoveLabels");
-    public static string CommaSeparated => L("CommaSeparated");
     public static string KeepValue => L("KeepValue");
     public static string AddAuthor => L("AddAuthor");
     public static string RemoveAuthor => L("RemoveAuthor");

@@ -31,6 +31,7 @@ public static partial class KomgaMapper
     public static partial SeriesDto ToDto(this Series source);
     public static partial SeriesMetadataDto ToDto(this SeriesMetadata source);
     public static partial ThumbnailSeriesDto ToDto(this SeriesThumbnail source);
+    [MapperIgnoreSource(nameof(User.Shelves))]
     public static partial UserDto ToDto(this User source);
     public static partial WebLinkDto ToDto(this WebLink source);
 

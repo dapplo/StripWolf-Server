@@ -1,23 +1,29 @@
 @inherits AppComponent
 @using StripWolf.Server.Contracts.StripWolf
-@* Creates or edits a shelf: its name, the labels a series needs (any of them), the labels that keep a series off, and its libraries *@
+@* Creates or edits a shelf: its name, the labels, genres and tags that show a series (any of them), those that keep a series off (always wins), and its libraries *@
 
 <Modal Title="@(Shelf is null ? Text.NewShelf : Shelf.Name)" OnClose="OnClose">
     <ChildContent>
         <form id="shelf-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
             @if (_error is not null) { <p class="form-error" role="alert">@_error</p> }
             <div class="field"><label for="sh-name">@Text.Name</label><input id="sh-name" @bind="_name" @bind:event="oninput" maxlength="255" required autofocus /></div>
-            <div class="field">
-                <label for="sh-any">@Text.ShelfLabelsAny</label>
-                <input id="sh-any" list="sh-labels" @bind="_any" @bind:event="oninput" aria-describedby="sh-any-hint" />
-                <span id="sh-any-hint" class="hint">@Text.ShelfLabelsAnyHint</span>
-            </div>
-            <div class="field">
-                <label for="sh-none">@Text.ShelfLabelsNone</label>
-                <input id="sh-none" list="sh-labels" @bind="_none" @bind:event="oninput" aria-describedby="sh-none-hint" />
-                <span id="sh-none-hint" class="hint">@Text.ShelfLabelsNoneHint</span>
-            </div>
+            <fieldset>
+                <legend>@Text.ShelfShow</legend>
+                <span class="hint">@Text.ShelfShowHint</span>
+                <div class="field"><label for="sh-any">@Text.Labels</label><input id="sh-any" list="sh-labels" @bind="_any" @bind:event="oninput" aria-describedby="sh-any-hint" /><span id="sh-any-hint" class="hint">@Text.ShelfLabelsAnyHint</span></div>
+                <div class="field"><label for="sh-genres-any">@Text.Genres</label><input id="sh-genres-any" list="sh-genres" @bind="_genresAny" @bind:event="oninput" /></div>
+                <div class="field"><label for="sh-tags-any">@Text.Tags</label><input id="sh-tags-any" list="sh-tags" @bind="_tagsAny" @bind:event="oninput" /></div>
+            </fieldset>
+            <fieldset>
+                <legend>@Text.ShelfHide</legend>
+                <span class="hint">@Text.ShelfHideHint</span>
+                <div class="field"><label for="sh-none">@Text.Labels</label><input id="sh-none" list="sh-labels" @bind="_none" @bind:event="oninput" /></div>
+                <div class="field"><label for="sh-genres-none">@Text.Genres</label><input id="sh-genres-none" list="sh-genres" @bind="_genresNone" @bind:event="oninput" /></div>
+                <div class="field"><label for="sh-tags-none">@Text.Tags</label><input id="sh-tags-none" list="sh-tags" @bind="_tagsNone" @bind:event="oninput" /></div>
+            </fieldset>
             <datalist id="sh-labels">@foreach (var label in _labels) { <option value="@label"></option> }</datalist>
+            <datalist id="sh-genres">@foreach (var genre in _genres) { <option value="@genre"></option> }</datalist>
+            <datalist id="sh-tags">@foreach (var tag in _tags) { <option value="@tag"></option> }</datalist>
             <fieldset>
                 <legend>@Text.Libraries</legend>
                 <label class="check"><input type="checkbox" checked="@(_libraries.Count == 0)" @onchange="() => _libraries.Clear()" /> @Text.AllLibrariesAccess</label>
@@ -47,9 +53,9 @@
     [Parameter] public EventCallback<ShelfDto?> OnSaved { get; set; }
     [Parameter] public EventCallback OnDeleted { get; set; }
 
-    private string _name = "", _any = "", _none = "";
+    private string _name = "", _any = "", _none = "", _genresAny = "", _genresNone = "", _tagsAny = "", _tagsNone = "";
     private HashSet<string> _libraries = [];
-    private List<string> _labels = [];
+    private List<string> _labels = [], _genres = [], _tags = [];
     private string? _error;
     private bool _busy;
 
@@ -60,12 +66,21 @@
             _name = shelf.Name;
             _any = string.Join(", ", shelf.LabelsAny);
             _none = string.Join(", ", shelf.LabelsNone);
+            _genresAny = string.Join(", ", shelf.GenresAny);
+            _genresNone = string.Join(", ", shelf.GenresNone);
+            _tagsAny = string.Join(", ", shelf.TagsAny);
+            _tagsNone = string.Join(", ", shelf.TagsNone);
             _libraries = [.. shelf.LibraryIds];
         }
-        await TryAsync(async () => _labels = [.. (await Api.LabelsAsync(Token)).Order(StringComparer.OrdinalIgnoreCase)]);
+        await TryAsync(async () =>
+        {
+            _labels = [.. (await Api.LabelsAsync(Token)).Order(StringComparer.OrdinalIgnoreCase)];
+            _genres = [.. (await Api.ReferentialAsync("genres", null, Token)).Order(StringComparer.OrdinalIgnoreCase)];
+            _tags = [.. (await Api.ReferentialAsync("tags", null, Token)).Order(StringComparer.OrdinalIgnoreCase)];
+        });
     }
 
-    /// <summary>Comma separated labels as the server stores them: trimmed, lower case, no duplicates</summary>
+    /// <summary>Comma separated labels (genres, tags) as the server stores them: trimmed, lower case, no duplicates</summary>
     public static List<string> Split(string text) =>
         text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(label => label.ToLowerInvariant()).Distinct().ToList();
 
@@ -80,15 +95,19 @@
     private async Task SaveAsync()
     {
         _error = null;
-        // a new shelf without labels gets its name as its label
-        var any = Split(_any.Length == 0 && Shelf is null ? _name : _any);
+        var genresAny = Split(_genresAny);
+        var genresNone = Split(_genresNone);
+        var tagsAny = Split(_tagsAny);
+        var tagsNone = Split(_tagsNone);
+        // a new shelf that shows nothing yet gets its name as its label
+        var any = Split(_any.Length == 0 && Shelf is null && genresAny.Count == 0 && tagsAny.Count == 0 ? _name : _any);
         var none = Split(_none);
-        if (any.Count == 0)
+        if (any.Count == 0 && genresAny.Count == 0 && tagsAny.Count == 0)
         {
             _error = Text.ShelfNeedsLabel;
             return;
         }
-        if (any.Intersect(none).Any())
+        if (any.Intersect(none).Any() || genresAny.Intersect(genresNone).Any() || tagsAny.Intersect(tagsNone).Any())
         {
             _error = Text.ShelfLabelBoth;
             return;
@@ -96,8 +115,10 @@
         _busy = true;
         ShelfDto? saved = null;
         var ok = Shelf is null
-            ? await TryAsync(async () => saved = await Api.CreateShelfAsync(new ShelfCreationDto(_name.Trim(), any, none, [.. _libraries])), Text.Saved)
-            : await TryAsync(() => Api.UpdateShelfAsync(Shelf.Id, new ShelfUpdateDto(_name.Trim(), any, none, [.. _libraries])), Text.Saved);
+            ? await TryAsync(async () => saved = await Api.CreateShelfAsync(
+                new ShelfCreationDto(_name.Trim(), any, none, [.. _libraries], genresAny, genresNone, tagsAny, tagsNone)), Text.Saved)
+            : await TryAsync(() => Api.UpdateShelfAsync(Shelf.Id,
+                new ShelfUpdateDto(_name.Trim(), any, none, [.. _libraries], genresAny, genresNone, tagsAny, tagsNone)), Text.Saved);
         _busy = false;
         if (ok)
         {
