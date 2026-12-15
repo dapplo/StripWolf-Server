@@ -134,19 +134,38 @@ public sealed class CatalogueClient(CatalogueTransport transport, StripWolfOptio
         }
     }
 
-    private IsbnSourceGroups? _groups;
+    // one object, so a reader on another thread never sees the lists of one configuration with the groups of another
+    private sealed record CachedGroups(List<string> Sources, Dictionary<string, List<string>> ByGroup, IsbnSourceGroups Groups);
 
-    /// <summary>The configured catalogue lists by ISBN registration group (unknown names left out, logged once)</summary>
-    public IsbnSourceGroups Groups => _groups ??= Configured();
+    private CachedGroups? _groups;
+
+    /// <summary>
+    /// The configured catalogue lists by ISBN registration group (unknown names left out, logged once per configuration). Made again
+    /// when an admin replaces a list in the browser (ServerSettings puts new list instances into the settings, never changes one).
+    /// </summary>
+    public IsbnSourceGroups Groups
+    {
+        get
+        {
+            var (sources, byGroup) = (_settings.Sources, _settings.SourcesByGroup);
+            if (Volatile.Read(ref _groups) is { } cached && ReferenceEquals(cached.Sources, sources) && ReferenceEquals(cached.ByGroup, byGroup))
+            {
+                return cached.Groups;
+            }
+            var groups = Configured(sources, byGroup);
+            Volatile.Write(ref _groups, new CachedGroups(sources, byGroup, groups));
+            return groups;
+        }
+    }
 
     /// <summary>The catalogues to ask about <paramref name="isbn"/>, in order</summary>
     public IReadOnlyList<string> SourcesFor(string isbn) => Groups.For(isbn);
 
-    private IsbnSourceGroups Configured()
+    private IsbnSourceGroups Configured(List<string> configuredSources, Dictionary<string, List<string>> byGroup)
     {
-        var fallback = _settings.Sources.Count == 0 ? LookupSources.Default : Known(_settings.Sources, "Sources");
+        var fallback = configuredSources.Count == 0 ? LookupSources.Default : Known(configuredSources, "Sources");
         var overrides = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
-        foreach (var (prefix, sources) in _settings.SourcesByGroup)
+        foreach (var (prefix, sources) in byGroup)
         {
             if (IsbnSourceGroups.NormalizePrefix(prefix) is null)
             {

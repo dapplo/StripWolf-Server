@@ -45,6 +45,7 @@ public static class Api
         TaskProgressEndpoints.Map(app);
         PairingEndpoints.Map(app);
         ServerEndpoints.Map(app);
+        SettingsEndpoints.Map(app);
         FileSystemEndpoints.Map(app);
         RemoteSyncEndpoints.Map(app);
         SyncSourceEndpoints.Map(app);

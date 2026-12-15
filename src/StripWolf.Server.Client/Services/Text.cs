@@ -23,6 +23,7 @@ public static class Text
     public const string AdminLibraries = "Manage libraries";
     public const string AdminUsers = "Users";
     public const string AdminServer = "Server";
+    public const string AdminSettings = "Settings";
     public const string SignOut = "Sign out";
     public const string Menu = "Menu";
     public const string CloseMenu = "Close menu";
@@ -1459,4 +1460,110 @@ public static class Text
     public const string SyncDeleteRemote = "Remove this server? Copied comics stay, the reports too.";
     public static string SyncDownloading(string name, long bytes, long size) => $"{name}: {Bytes(bytes)} of {Bytes(size)}";
     public static string SyncExclusionCount(int n) => n == 0 ? "everything" : n == 1 ? "all but 1 series" : $"all but {n.ToString(CultureInfo.InvariantCulture)} series";
+
+    // server settings (admin page /admin/settings)
+    public const string SettingsIntro = "Settings of the whole server. The container's configuration is the starting point; a value saved here wins over it until you reset it. Where the data lives, the first admin, the allowed library folders, the network address and other security settings stay in the container's configuration.";
+    public const string SettingsRestartNeeded = "Some saved values take effect only after a restart. Restart the container (or the server) when it suits you.";
+    public const string SettingsSave = "Save changes";
+    public const string SettingsSaved = "Settings saved";
+    public const string SettingsNoChanges = "Nothing changed";
+    public const string SettingsReset = "Use the container's value";
+    public const string SettingsWasReset = "Back to the container's value";
+    public const string SettingsAfterRestart = "after a restart";
+    public const string SettingsAfterRestartHint = "This value is used to set something up when the server starts, so a change waits for the next start.";
+    public const string SettingsSourceDefault = "Built-in default";
+    public const string SettingsSourceContainer = "From the container";
+    public const string SettingsSourceOverride = "Saved here";
+    public const string SettingsSecretSet = "A key is saved (it is never shown again). Type a new one to replace it.";
+    public const string SettingsSecretUnset = "No key saved.";
+    public const string SettingsSecretClear = "Remove the key";
+    public const string SettingsMiB = "MiB";
+    public static string SettingsContainerValue(string value) => $"Container: {(value.Length == 0 ? "(none)" : value)}";
+    public static string SettingsRunning(string running, string saved) => $"Running with {(running.Length == 0 ? "(none)" : running)}; {(saved.Length == 0 ? "(none)" : saved)} after a restart";
+    public static string SettingsEnvironment(string key) => "StripWolf__" + key.Replace(":", "__", StringComparison.Ordinal);
+
+    public static string SettingsGroup(string group) => group switch
+    {
+        "scanning" => "Scanning",
+        "conversions" => "Conversions to CBZ",
+        "reading" => "Reading and PDFs",
+        "uploads" => "Uploads",
+        "accounts" => "Sign-in and passwords",
+        "apps" => "Apps and pairing",
+        "memory" => "Memory",
+        "isbnLookup" => "ISBN lookup",
+        "ocr" => "Text recognition (OCR)",
+        _ => group,
+    };
+
+    public static string SettingLabel(string key) => key switch
+    {
+        "ScanOnStartup" => "Scan all libraries when the server starts",
+        "ScanWorkers" => "Books analyzed at the same time",
+        "ScanDiskReads" => "Books read from disk at the same time",
+        "ImageWorkers" => "Images decoded at the same time",
+        "AnalysisTimeoutMinutes" => "Longest analysis of one book (minutes)",
+        "InteractiveQuietMilliseconds" => "Make way for readers (milliseconds)",
+        "ConvertOnScan" => "Convert PDFs and EPUBs right after a scan",
+        "ConversionReserveBytes" => "Free space to keep while converting",
+        "ConversionQueueMax" => "Conversions readers may wait for",
+        "ConvertedCacheMaxBytes" => "Size of the converted-books cache",
+        "OpenArchives" => "Archives kept open",
+        "ArchiveIdleSeconds" => "Close an unused archive after (seconds)",
+        "PdfRenderLongEdge" => "Long edge of a rendered PDF page (pixels)",
+        "PdfJpegQuality" => "JPEG quality of PDF pages",
+        "PdfMaxPages" => "Most pages of a PDF",
+        "PdfRenderTimeoutSeconds" => "Longest rendering of a PDF page (seconds)",
+        "PageCacheMaxBytes" => "Size of the PDF page cache",
+        "UploadMaxBytes" => "Largest uploaded file",
+        "UploadReserveBytes" => "Free space to keep after an upload",
+        "UploadSessionsPerUser" => "Uploads per user at a time",
+        "UploadSessionsTotal" => "Uploads on the server at a time",
+        "UploadWorkers" => "Uploads checked at the same time",
+        "SessionHours" => "Browser sign-in lasts (hours)",
+        "RememberMeDays" => "\"Remember me\" lasts (days)",
+        "MinPasswordLength" => "Shortest new password",
+        "PublicUrl" => "Public address of the server",
+        "ServerName" => "Server name shown in apps",
+        "PairingMinutes" => "Pairing codes work for (minutes)",
+        "IdleTrimSeconds" => "Give memory back after idle (seconds)",
+        "IsbnLookup:Sources" => "Catalogues for other ISBNs",
+        "IsbnLookup:SourcesByGroup" => "Catalogues per ISBN group",
+        "IsbnLookup:GoogleBooksApiKey" => "Google Books API key",
+        "IsbnLookup:ContactEmail" => "Contact address for catalogues",
+        "IsbnLookup:RequestIntervalMilliseconds" => "Pause between requests to one catalogue (milliseconds)",
+        "IsbnLookup:TimeoutSeconds" => "Longest request (seconds)",
+        "IsbnLookup:NotFoundRetryDays" => "Ask again about unknown ISBNs after (days)",
+        "IsbnLookup:FailedRetryHours" => "Retry failed lookups after (hours)",
+        "Ocr:MaxTextPages" => "Text pages read per book",
+        "Ocr:Threads" => "Threads per page",
+        "Ocr:DetectionSide" => "Page size for finding lines (pixels)",
+        _ => key,
+    };
+
+    public static string SettingHint(string key) => key switch
+    {
+        "ScanWorkers" => "0: the number of processors, at most 4. Fewer keep a small NAS responsive during a scan.",
+        "ScanDiskReads" => "0: no limit. 1 or 2 can help spinning disks; on SSDs and most NAS volumes a limit makes scans slower.",
+        "ImageWorkers" => "Covers, thumbnails and page conversions. Each one needs memory for a whole page.",
+        "AnalysisTimeoutMinutes" => "Guards against a stalled network share. 0: no limit.",
+        "InteractiveQuietMilliseconds" => "After a page is read, scans slow down for this long so reading stays fast. 0: off.",
+        "ConvertOnScan" => "Off: PDFs and EPUBs are converted only when first read, and new libraries do not convert by default.",
+        "ConversionReserveBytes" => "Below this, conversions pause instead of failing.",
+        "ConversionQueueMax" => "More requests are refused until some are done (background conversions do not count).",
+        "OpenArchives" => "Comic files kept open so turning pages is fast.",
+        "PdfJpegQuality" => "1 to 100.",
+        "UploadReserveBytes" => "Uploads are refused when less space would be left.",
+        "SessionHours" => "Without \"remember me\".",
+        "MinPasswordLength" => "Only for new passwords.",
+        "PublicUrl" => "The address apps should use, e.g. https://comics.example.org. Empty: the address the browser used.",
+        "IdleTrimSeconds" => "Without requests or background work for this long, the server frees caches and memory. 0: off.",
+        "IsbnLookup:Sources" => "Comma separated, in order: DNB, BNF, KB, LOC, OPENLIBRARY, GOOGLEBOOKS. Empty: OPENLIBRARY, GOOGLEBOOKS.",
+        "IsbnLookup:SourcesByGroup" => "One line per ISBN prefix, e.g. 978-90: KB, OPENLIBRARY. Replaces the built-in list of that prefix; NONE asks nobody.",
+        "IsbnLookup:GoogleBooksApiKey" => "Without a key, Google's small anonymous daily quota applies.",
+        "IsbnLookup:ContactEmail" => "Sent along so Open Library allows more requests.",
+        "Ocr:Threads" => "1 keeps the work on one low-priority thread; more read a page faster at normal priority.",
+        "Ocr:DetectionSide" => "Memory grows with its square; small print may need more, a small NAS may want less.",
+        _ => "",
+    };
 }

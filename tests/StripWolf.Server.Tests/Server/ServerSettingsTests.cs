@@ -1,0 +1,226 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using StripWolf.Server.Catalogues;
+
+namespace StripWolf.Server.Tests.Server;
+
+/// <summary>Server settings admins change in the browser on top of the container's (<c>GET/PUT /api/stripwolf/v1/settings</c>)</summary>
+public sealed class ServerSettingsTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private sealed class MemorySettings : IServerSettingRepository
+    {
+        public Dictionary<string, string> Values { get; } = new(StringComparer.Ordinal);
+
+        public Task<string?> GetAsync(string name, CancellationToken cancellationToken = default) => Task.FromResult(Values.GetValueOrDefault(name));
+
+        public Task SetAsync(string name, string? value, CancellationToken cancellationToken = default)
+        {
+            if (value is null)
+            {
+                Values.Remove(name);
+            }
+            else
+            {
+                Values[name] = value;
+            }
+            return Task.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task A_live_value_wins_over_the_container_at_once_and_a_reset_brings_the_container_back()
+    {
+        var options = new StripWolfOptions { SessionHours = 6 };
+        var store = new MemorySettings();
+        var settings = new ServerSettings(options, store, NullLogger<ServerSettings>.Instance);
+
+        var before = (await settings.ListAsync(Ct)).Single(state => state.Definition.Key == "SessionHours");
+        Assert.Equal(ServerSettingSource.Container, before.Source);
+        Assert.Equal("6", before.Value);
+        Assert.Equal(ServerSettingSource.Default, (await settings.ListAsync(Ct)).Single(state => state.Definition.Key == "RememberMeDays").Source);
+
+        var after = (await settings.UpdateAsync(new Dictionary<string, string?> { ["sessionhours"] = " 2 " }, [], Ct)).Single(state => state.Definition.Key == "SessionHours");
+        Assert.Equal(2, options.SessionHours);
+        Assert.Equal(ServerSettingSource.Override, after.Source);
+        Assert.Equal("6", after.ContainerValue);
+        Assert.False(after.RestartNeeded);
+        Assert.Equal("2", store.Values["option:SessionHours"]);
+
+        await settings.UpdateAsync(new Dictionary<string, string?>(), ["SessionHours"], Ct);
+        Assert.Equal(6, options.SessionHours);
+        Assert.Empty(store.Values);
+    }
+
+    [Fact]
+    public async Task A_restart_value_waits_for_the_next_start()
+    {
+        var store = new MemorySettings();
+        var options = new StripWolfOptions();
+        var settings = new ServerSettings(options, store, NullLogger<ServerSettings>.Instance);
+        var state = (await settings.UpdateAsync(new Dictionary<string, string?> { ["ScanWorkers"] = "3" }, [], Ct)).Single(s => s.Definition.Key == "ScanWorkers");
+        Assert.Equal(0, options.ScanWorkers);
+        Assert.True(state.RestartNeeded);
+        Assert.Equal("0", state.RunningValue);
+        Assert.Equal("3", state.Value);
+        Assert.True(await settings.RestartNeededAsync(Ct));
+
+        // the next start
+        var restarted = new StripWolfOptions();
+        var next = new ServerSettings(restarted, store, NullLogger<ServerSettings>.Instance);
+        await next.LoadAsync(Ct);
+        Assert.Equal(3, restarted.ScanWorkers);
+        Assert.False(await next.RestartNeededAsync(Ct));
+    }
+
+    [Fact]
+    public async Task An_invalid_value_changes_nothing()
+    {
+        var store = new MemorySettings();
+        var options = new StripWolfOptions();
+        var settings = new ServerSettings(options, store, NullLogger<ServerSettings>.Instance);
+        foreach (var (key, value) in new[] { ("SessionHours", "0"), ("ImageWorkers", "many"), ("PublicUrl", "ftp://x"), ("IsbnLookup:Sources", "DNB, AMAZON"),
+            ("IsbnLookup:SourcesByGroup", "abc: KB"), ("ConvertOnScan", "yes"), ("DataPath", "/tmp"), ("ServerName", "a\nb") })
+        {
+            var error = await Assert.ThrowsAsync<ServiceException>(() => settings.UpdateAsync(new Dictionary<string, string?> { ["RememberMeDays"] = "7", [key] = value }, [], Ct));
+            Assert.Equal(ServiceError.BadRequest, error.Error);
+        }
+        Assert.Empty(store.Values);
+        Assert.Equal(30, options.RememberMeDays);
+    }
+
+    [Fact]
+    public async Task A_stored_value_that_is_no_longer_valid_is_left_out()
+    {
+        var store = new MemorySettings();
+        store.Values["option:PairingMinutes"] = "999";
+        var options = new StripWolfOptions();
+        await new ServerSettings(options, store, NullLogger<ServerSettings>.Instance).LoadAsync(Ct);
+        Assert.Equal(5, options.PairingMinutes);
+    }
+
+    [Theory]
+    [InlineData("IsbnLookup:Sources", " dnb ,kb, DNB ", "DNB, KB")]
+    [InlineData("IsbnLookup:Sources", "", "")]
+    [InlineData("IsbnLookup:SourcesByGroup", "978-90: kb , openlibrary\n978-3=NONE", "9783: NONE\n97890: KB, OPENLIBRARY")]
+    [InlineData("PublicUrl", " https://comics.example.org/ ", "https://comics.example.org")]
+    [InlineData("PublicUrl", "", "")]
+    [InlineData("ConvertOnScan", "TRUE", "true")]
+    [InlineData("UploadMaxBytes", "1048576", "1048576")]
+    public void Values_are_normalized(string key, string value, string expected)
+    {
+        var definition = ServerSettingDefinitions.Find(key)!;
+        Assert.Equal(expected, definition.Normalize(value, out var error));
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public void Every_key_is_unique_and_round_trips_through_the_options()
+    {
+        Assert.Equal(ServerSettingDefinitions.All.Count, ServerSettingDefinitions.All.Select(d => d.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        var defaults = new StripWolfOptions();
+        foreach (var definition in ServerSettingDefinitions.All)
+        {
+            var value = definition.Read(defaults);
+            var options = new StripWolfOptions();
+            definition.Write(options, definition.Normalize(value, out _) ?? value);
+            Assert.Equal(value, definition.Read(options));
+        }
+    }
+
+    private static async Task<JsonObject> SettingAsync(HttpClient client, string key)
+    {
+        var all = await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/settings", Ct));
+        return all["settings"]!.AsArray().Single(setting => setting!["key"]!.GetValue<string>() == key)!.AsObject();
+    }
+
+    [Fact]
+    public async Task Admins_change_settings_in_the_browser_and_they_survive_a_restart()
+    {
+        var server = new TestServer();
+        server.Settings["StripWolf:IsbnLookup:GoogleBooksApiKey"] = "container-key";
+        try
+        {
+            var key = await UploadServer.ClaimAndKeyAsync(server);
+            using (var admin = server.WithApiKey(key))
+            {
+                using (var anonymous = server.Anonymous())
+                {
+                    Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/stripwolf/v1/settings", Ct)).StatusCode);
+                }
+                using (var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/users", new { email = "reader@example.com", password = "reader-password-1", roles = new[] { "PAGE_STREAMING" } }, Ct))
+                {
+                    created.EnsureSuccessStatusCode();
+                }
+                using (var reader = server.WithBasic("reader@example.com", "reader-password-1"))
+                {
+                    Assert.Equal(HttpStatusCode.Forbidden, (await reader.GetAsync("/api/stripwolf/v1/settings", Ct)).StatusCode);
+                    Assert.Equal(HttpStatusCode.Forbidden, (await reader.PutAsJsonAsync("/api/stripwolf/v1/settings", new { values = new { SessionHours = "1" } }, Ct)).StatusCode);
+                }
+
+                // the test server's container sets ImageWorkers=1
+                var workers = await SettingAsync(admin, "ImageWorkers");
+                Assert.Equal("container", workers["source"]!.GetValue<string>());
+                Assert.Equal("restart", workers["apply"]!.GetValue<string>());
+                var secret = await SettingAsync(admin, "IsbnLookup:GoogleBooksApiKey");
+                Assert.Equal("", secret["value"]!.GetValue<string>());
+                Assert.True(secret["valueSet"]!.GetValue<bool>());
+
+                using (var bad = await admin.PutAsJsonAsync("/api/stripwolf/v1/settings", new { values = new Dictionary<string, string> { ["SessionHours"] = "2", ["ScanWorkers"] = "99" } }, Ct))
+                {
+                    Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+                }
+
+                using var saved = await admin.PutAsJsonAsync("/api/stripwolf/v1/settings", new
+                {
+                    values = new Dictionary<string, string>
+                    {
+                        ["SessionHours"] = "2",
+                        ["ScanWorkers"] = "3",
+                        ["IsbnLookup:GoogleBooksApiKey"] = "browser-key",
+                        ["IsbnLookup:SourcesByGroup"] = "978-90: OPENLIBRARY",
+                    },
+                }, Ct);
+                var body = await saved.Content.ReadAsStringAsync(Ct);
+                Assert.True(saved.IsSuccessStatusCode, body);
+                Assert.DoesNotContain("browser-key", body, StringComparison.Ordinal);
+                Assert.DoesNotContain("container-key", body, StringComparison.Ordinal);
+                Assert.True(JsonNode.Parse(body)!["restartNeeded"]!.GetValue<bool>());
+
+                var options = server.Services.GetRequiredService<StripWolfOptions>();
+                Assert.Equal(2, options.SessionHours);
+                Assert.Equal(0, options.ScanWorkers);
+                Assert.Equal("browser-key", options.IsbnLookup.GoogleBooksApiKey);
+                // the catalogue client takes the new list at once
+                var catalogues = (CatalogueClient)server.Services.GetRequiredService<IBookCatalogues>();
+                Assert.Equal([StripWolf.Server.Domain.Lookup.LookupSources.OpenLibrary], catalogues.SourcesFor("9789012345678"));
+            }
+
+            server = await server.RestartAsync();
+            using (var admin = server.WithApiKey(key))
+            {
+                var options = server.Services.GetRequiredService<StripWolfOptions>();
+                Assert.Equal(2, options.SessionHours);
+                Assert.Equal(3, options.ScanWorkers);
+                Assert.Equal("browser-key", options.IsbnLookup.GoogleBooksApiKey);
+                var all = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/settings", Ct));
+                Assert.False(all["restartNeeded"]!.GetValue<bool>());
+                Assert.Equal("override", (await SettingAsync(admin, "ScanWorkers"))["source"]!.GetValue<string>());
+
+                using var reset = await admin.PutAsJsonAsync("/api/stripwolf/v1/settings", new { reset = new[] { "SessionHours", "IsbnLookup:GoogleBooksApiKey" } }, Ct);
+                reset.EnsureSuccessStatusCode();
+                Assert.Equal(12, options.SessionHours);
+                Assert.Equal("container-key", options.IsbnLookup.GoogleBooksApiKey);
+                Assert.Equal("container", (await SettingAsync(admin, "IsbnLookup:GoogleBooksApiKey"))["source"]!.GetValue<string>());
+            }
+        }
+        finally
+        {
+            await server.DisposeAsync();
+        }
+    }
+}
