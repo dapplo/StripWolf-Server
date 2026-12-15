@@ -148,7 +148,8 @@ public sealed class BookProcessor(
             analysis.Pages.Select((page, i) => new MediaPageInput(page.FileName, page.MediaType, page.Width ?? pageData[i].Width, page.Height ?? pageData[i].Height,
                 page.Size, PageType: pageData[i].Type, DoublePage: pageData[i].DoublePage, Bookmark: pageData[i].Bookmark ?? outline.GetValueOrDefault(i), Crc32: page.Crc32)).ToList(),
             EpubDivinaCompatible: analysis.Format == BookFormat.Epub && analysis.Status == MediaStatus.Ready,
-            ContentKind: analysis.ContentKind?.ToApiName(), Solid: analysis.IsSolid), cancellationToken);
+            ContentKind: analysis.ContentKind?.ToApiName(), Solid: analysis.IsSolid, Detail: analysis.Status == MediaStatus.Ready && analysis.Comment is null ? null : analysis.Detail),
+            cancellationToken);
 
         SeriesPatch? seriesPatch = null;
         if (analysis.ComicInfo is { } comicInfo)
@@ -214,8 +215,8 @@ public sealed class BookProcessor(
     public async Task<BookProcessResult> RecordFailureAsync(BookFileInfo book, Exception exception, CancellationToken cancellationToken)
     {
         logger.LogError(exception, "Analyzing book {BookId} ({Name}) failed", book.Id, book.Name);
-        var saved = await scans.SaveAnalysisAsync(book.Id, new MediaAnalysis(MediaStatus.Error.ToKomgaName(), "", MediaComments.UnknownError, []),
-            cancellationToken, onlyIfPending: true);
+        var saved = await scans.SaveAnalysisAsync(book.Id, new MediaAnalysis(MediaStatus.Error.ToKomgaName(), "", MediaComments.UnknownError, [],
+            Detail: $"{exception.GetType().Name}: {exception.Message}"), cancellationToken, onlyIfPending: true);
         return new BookProcessResult(false, null, Problem: true, Ignored: saved?.IgnoredReason is not null);
     }
 

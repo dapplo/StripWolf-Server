@@ -1,4 +1,5 @@
 using System.Text;
+using StripWolf.Server.Application.ComicFiles;
 using StripWolf.Server.Files.Analysis;
 using StripWolf.Server.Domain.Formats;
 
@@ -199,6 +200,7 @@ public class BookAnalyzerTests
         Assert.Equal(MediaStatus.Ready, tooBig.Status);
         Assert.Equal(["1.jpg"], tooBig.Pages.Select(p => p.FileName));
         Assert.Equal("ERR_1007 [2.png]", tooBig.Comment);
+        Assert.Equal("Pages that could not be read: 2.png (5,000 bytes, over the page limit of 2,000)", tooBig.Detail);
     }
 
     [Fact]
@@ -213,7 +215,32 @@ public class BookAnalyzerTests
         Assert.Equal(["001"], analysis.Pages.Select(p => p.FileName));
         Assert.Equal("image/png", analysis.Pages[0].MediaType);
         Assert.Equal("ERR_1007 [002.jpg]", analysis.Comment);
+        Assert.Equal("Pages that could not be read: 002.jpg (not an image)", analysis.Detail);
         Assert.Contains(analysis.Files, f => f.FileName == "LICENSE");
+    }
+
+    [Fact]
+    public void A_book_without_readable_pages_says_which_pages_failed_and_why()
+    {
+        using var temp = new TempFolder();
+        var path = temp.File("fake.cbz");
+        CoreTestFiles.WriteZip(path, [("002.jpg", "not really"u8.ToArray()), ("001.png", "nope"u8.ToArray())]);
+
+        var analysis = BookAnalyzer.Analyze(path, cancellationToken: Token);
+
+        Assert.Equal((MediaStatus.Error, MediaComments.NoPages), (analysis.Status, analysis.Comment));
+        Assert.Equal("Pages that could not be read: 001.png (not an image); 002.jpg (not an image)", analysis.Detail);
+    }
+
+    [Fact]
+    public void Explanations_name_the_exception_and_its_root_cause()
+    {
+        Assert.Equal("IOException: disk gone", BookAnalyzer.Explain(new IOException("disk gone")));
+        Assert.Equal("ArchiveException: Reading the archive failed (InvalidDataException: CRC mismatch)",
+            BookAnalyzer.Explain(new ArchiveException("Reading the archive failed", new InvalidOperationException("wrapper", new InvalidDataException("CRC mismatch")))));
+        // a cause already in the message is not repeated
+        Assert.Equal("ArchiveException: bad: CRC", BookAnalyzer.Explain(new ArchiveException("bad: CRC", new InvalidDataException("CRC"))));
+        Assert.EndsWith("…", BookAnalyzer.Explain(new IOException(new string('x', 2000))));
     }
 
     [Fact]

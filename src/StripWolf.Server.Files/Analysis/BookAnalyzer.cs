@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Buffers;
 using StripWolf.Server.Files.Archives;
 using StripWolf.Formats.Epub;
@@ -114,9 +115,34 @@ public static class BookAnalyzer
         }
         catch (Exception exception)
         {
-            return Failure(format, MediaStatus.Error, MediaComments.UnknownError, exception.GetType().Name + ": " + exception.Message);
+            return Failure(format, MediaStatus.Error, MediaComments.UnknownError, Explain(exception));
         }
     }
+
+    /// <summary>
+    /// What went wrong, for an admin: the exception's type and message, and the innermost cause when it adds something (archive
+    /// readers wrap the real problem, such as a CRC error, in a generic exception)
+    /// </summary>
+    internal static string Explain(Exception exception)
+    {
+        var text = $"{exception.GetType().Name}: {exception.Message}";
+        var inner = exception.GetBaseException();
+        if (!ReferenceEquals(inner, exception) && !string.IsNullOrWhiteSpace(inner.Message) && !text.Contains(inner.Message, StringComparison.Ordinal))
+        {
+            text += $" ({inner.GetType().Name}: {inner.Message})";
+        }
+        return text.Length > MaxExplanationLength ? text[..MaxExplanationLength] + "…" : text;
+    }
+
+    /// <summary><see cref="Explain"/> with the archive entry the reader was at (or had read last), when it got to one</summary>
+    private static string While(string? entry, bool finished, Exception exception) => entry switch
+    {
+        null => Explain(exception),
+        _ when finished => $"After \"{entry}\": {Explain(exception)}",
+        _ => $"While reading \"{entry}\": {Explain(exception)}",
+    };
+
+    private const int MaxExplanationLength = 500;
 
     private static BookAnalysis AnalyzePdf(string path, DetectedBookFormat format, BookAnalysisOptions options, CancellationToken cancellationToken)
     {
@@ -494,6 +520,8 @@ public static class BookAnalyzer
             BookArchiveEntry? acbfEntry = null;
             var candidates = new HashSet<int>();
             var failed = new List<string>();
+            // why each failed entry failed, for the detail an admin sees on the ignored files list
+            var reasons = new Dictionary<string, string>(StringComparer.Ordinal);
             var files = new List<BookMediaFile>();
             foreach (var entry in archive.Entries)
             {
@@ -525,6 +553,7 @@ public static class BookAnalyzer
                     if (entry.Size > options.Limits.MaxEntrySize)
                     {
                         failed.Add(entry.Name);
+                        reasons[entry.Name] = string.Create(CultureInfo.InvariantCulture, $"{entry.Size:N0} bytes, over the page limit of {options.Limits.MaxEntrySize:N0}");
                     }
                     else
                     {
@@ -540,6 +569,9 @@ public static class BookAnalyzer
             var pages = new List<(BookArchiveEntry Entry, string MediaType, int? Width, int? Height)>();
             ComicInfo? comicInfo = null;
             AcbfDocument? acbf = null;
+            // the entry being read, or the last one read: a reader failure between entries names where it happened
+            string? reading = null;
+            var finished = false;
             try
             {
                 archive.ReadEntries(
@@ -547,15 +579,19 @@ public static class BookAnalyzer
                     (entry, stream) =>
                     {
                         cancellationToken.ThrowIfCancellationRequested();
+                        reading = entry.Name;
+                        finished = false;
                         if (entry == comicInfoEntry)
                         {
                             comicInfo = entry.Size <= options.MaxComicInfoBytes ? ComicInfoParser.Parse(stream, options.MaxComicInfoBytes) : null;
+                            finished = true;
                             return;
                         }
 
                         if (entry == acbfEntry)
                         {
                             acbf = entry.Size <= options.MaxAcbfBytes ? AcbfParser.Parse(stream, options.MaxAcbfBytes) : null;
+                            finished = true;
                             return;
                         }
 
@@ -570,16 +606,21 @@ public static class BookAnalyzer
                             {
                                 // An image by name but not by content; entries without extension that are no images are just files
                                 failed.Add(entry.Name);
+                                reasons[entry.Name] = "not an image";
                             }
                             else
                             {
                                 files.Add(new BookMediaFile(entry.Name, null, entry.Size));
                             }
                         }
-                        catch (Exception exception) when (exception is ArchiveLimitExceededException or InvalidDataException)
+                        catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
                         {
+                            // One damaged page (a CRC error, a broken deflate stream, a decoder failure on its header) costs that page,
+                            // not the book: it is listed with its reason and the other pages stay readable
                             failed.Add(entry.Name);
+                            reasons[entry.Name] = Explain(exception);
                         }
+                        finished = true;
                     },
                     cancellationToken);
             }
@@ -589,7 +630,12 @@ public static class BookAnalyzer
             }
             catch (Exception exception) when (exception is InvalidDataException or IOException or NotSupportedException)
             {
-                return Failure(format, MediaStatus.Error, MediaComments.EntriesError, exception.Message);
+                return Failure(format, MediaStatus.Error, MediaComments.EntriesError, While(reading, finished, exception));
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                // the archive reader failed between entries: name the entry it was at, an "unknown error" alone helps nobody
+                return Failure(format, MediaStatus.Error, MediaComments.UnknownError, While(reading, finished, exception));
             }
 
             pages.Sort((x, y) => NaturalPathComparer.Instance.Compare(x.Entry.Name, y.Entry.Name));
@@ -617,6 +663,9 @@ public static class BookAnalyzer
             files.Sort((x, y) => NaturalPathComparer.Instance.Compare(x.FileName, y.FileName));
             failed.Sort(NaturalPathComparer.Instance);
             var errorSummary = failed.Count > 0 ? $"{MediaComments.SomeEntriesFailed} [{string.Join(", ", failed)}]" : null;
+            var failedDetail = failed.Count > 0
+                ? "Pages that could not be read: " + string.Join("; ", failed.Select(name => reasons.TryGetValue(name, out var why) ? $"{name} ({why})" : name))
+                : null;
 
             if (bookPages.Count == 0)
             {
@@ -626,7 +675,7 @@ public static class BookAnalyzer
                     MediaType = format.MediaType,
                     Status = MediaStatus.Error,
                     Comment = MediaComments.NoPages,
-                    Detail = errorSummary ?? "The archive contains no images.",
+                    Detail = failedDetail ?? "The archive contains no images.",
                     IsSolid = archive.IsSolid,
                     Files = files,
                     ComicInfo = comicInfo,
@@ -642,7 +691,7 @@ public static class BookAnalyzer
                 MediaType = format.MediaType,
                 Status = MediaStatus.Ready,
                 Comment = errorSummary,
-                Detail = errorSummary,
+                Detail = failedDetail,
                 Pages = bookPages,
                 IsSolid = archive.IsSolid,
                 Files = files,
