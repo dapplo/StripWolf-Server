@@ -40,7 +40,7 @@ public static class LibraryCardView
     public static string Watching(bool watch, int settleSeconds) => watch ? F("LibraryCard_Watching_1", Seconds(settleSeconds)) : L("LibraryCard_Watching_2");
 
     /// <summary>Which files the scan takes: comic archives, PDF, EPUB, and whether text books are listed</summary>
-    public static string Formats(LibraryDto library)
+    public static string Formats(AdminLibraryDto library)
     {
         var formats = new List<string>();
         if (library.ScanCbx)
@@ -67,7 +67,7 @@ public static class LibraryCardView
     /// What is converted to CBZ and where it goes: the library's write folder (<c>convertToCbz</c>; its root when writable and there is
     /// none), or the server's cache (read faster, nothing stored in the library)
     /// </summary>
-    public static string Conversion(LibraryDto library)
+    public static string Conversion(AdminLibraryDto library)
     {
         var what = new List<string> { L("LibraryCard_Conversion_1"), L("LibraryCard_Conversion_2"), L("LibraryCard_Conversion_3") };
         if (library.ConvertSolidArchives)
@@ -92,7 +92,7 @@ public static class LibraryCardView
     }
 
     /// <summary>The metadata a scan imports, as a short list ("ComicInfo, EPUB, local artwork"), or "None"</summary>
-    public static string Metadata(LibraryDto library)
+    public static string Metadata(AdminLibraryDto library)
     {
         var parts = new List<string>();
         if (library.ImportComicInfoBook || library.ImportComicInfoSeries || library.ImportComicInfoCollection || library.ImportComicInfoReadList)

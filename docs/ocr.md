@@ -77,7 +77,7 @@ took.
 Progress: counted with the library's last tracked task, else a task of its own of kind `OCR` (`ocrTotal`, `ocrDone`, `ocrFound` in
 `ScanProgressDto`), for the whole library from the stored results like the barcodes, so a rescan or a moved file keeps them; the
 library card says "Reading imprint pages (OCR): 12 of 40 books", and its ISBN row counts the books "from
-imprint (OCR)" and those still to read (`booksIsbnOcrCount`, `booksOcrPendingCount` in `GET libraries/stats`). "Find books" can
+imprint (OCR)" and those still to read (`booksIsbnOcrCount`, `booksOcrPendingCount` in `GET admin/libraries/stats`). "Find books" can
 list the books by ISBN source `OCR`. The capability `ocrIsbn` is listed only when this server can run OCR.
 
 ## Models and platforms

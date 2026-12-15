@@ -8,7 +8,7 @@ namespace StripWolf.Server.Tests.Server;
 /// <summary>
 /// Conversion right after the scan (StripWolf:ConvertOnScan, docs/architecture.md "PDF and EPUB"): ahead of time into the converted
 /// cache for libraries without a conversion target, the convertToCbz default, the pinned share of the cache, restart resume and the
-/// admin view (<c>/api/stripwolf/v1/conversions</c>).
+/// admin view (<c>/api/stripwolf/v1/admin/conversions</c>).
 /// </summary>
 public class ConvertOnScanTests
 {
@@ -31,7 +31,7 @@ public class ConvertOnScanTests
 
     private static async Task<JsonNode> LibraryAsync(HttpClient admin, object body)
     {
-        using var response = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", body, Ct);
+        using var response = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", body, Ct);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await TestServer.JsonAsync(response);
     }
@@ -41,7 +41,7 @@ public class ConvertOnScanTests
             .ToDictionary(book => book!["name"]!.GetValue<string>(), book => book!["id"]!.GetValue<string>());
 
     private static async Task<JsonNode> OverviewAsync(HttpClient admin) =>
-        await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/conversions", Ct));
+        await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/conversions", Ct));
 
     private static async Task WaitUntilAsync(Func<Task<bool>> condition, string what)
     {
@@ -98,7 +98,7 @@ public class ConvertOnScanTests
         Assert.Equal(overview["cacheMaxBytes"]!.GetValue<long>() / 5 * 4, overview["pinnedMaxBytes"]!.GetValue<long>());
 
         // the history: both books, after the scan, into the kept part of the cache
-        var history = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/conversions/history", Ct)))["content"]!.AsArray();
+        var history = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/conversions/history", Ct)))["content"]!.AsArray();
         Assert.Equal(["Saga 1", "Saga 2"], history.Select(entry => entry!["bookName"]!.GetValue<string>()).Order());
         Assert.All(history, entry =>
         {
@@ -112,31 +112,31 @@ public class ConvertOnScanTests
         Assert.Contains(history, entry => entry!["source"]!.GetValue<string>() == "PDF");
         Assert.Contains(history, entry => entry!["source"]!.GetValue<string>() == "EPUB");
         // paging: newest first, the cursor leads to the older one
-        var first = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/conversions/history?size=1", Ct));
+        var first = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/conversions/history?size=1", Ct));
         Assert.Single(first["content"]!.AsArray());
         var before = first["nextBefore"]!.GetValue<long>();
-        var second = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/conversions/history?size=1&before={before}", Ct));
+        var second = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/conversions/history?size=1&before={before}", Ct));
         Assert.True(second["content"]![0]!["id"]!.GetValue<long>() < before);
         Assert.Null(second["nextBefore"]);
 
         // a rescan converts nothing twice
         var times = Pinned(server).ToDictionary(name => name, name => File.GetLastWriteTimeUtc(Path.Combine(ConvertedFolder(server), name)));
-        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan?deep=true", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/scan?deep=true", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         Assert.Equal(times, Pinned(server).ToDictionary(name => name, name => File.GetLastWriteTimeUtc(Path.Combine(ConvertedFolder(server), name))));
 
         // the admin view is for admins only
         var readerKey = await DocumentTests.UserAsync(server, admin, "reader@example.com", ["PAGE_STREAMING", "FILE_DOWNLOAD"], null);
         using var reader = server.WithApiKey(readerKey);
-        using (var forbidden = await reader.GetAsync("/api/stripwolf/v1/conversions", Ct))
+        using (var forbidden = await reader.GetAsync("/api/stripwolf/v1/admin/conversions", Ct))
         {
             Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
         }
-        using (var forbidden = await reader.PostAsync($"/api/stripwolf/v1/conversions/{books["Saga 1"]}", null, Ct))
+        using (var forbidden = await reader.PostAsync($"/api/stripwolf/v1/admin/conversions/{books["Saga 1"]}", null, Ct))
         {
             Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
         }
-        using (var unknown = await admin.PostAsync("/api/stripwolf/v1/conversions/0000000000000", null, Ct))
+        using (var unknown = await admin.PostAsync("/api/stripwolf/v1/admin/conversions/0000000000000", null, Ct))
         {
             Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
         }
@@ -186,7 +186,7 @@ public class ConvertOnScanTests
         }
 
         // the history says where each CBZ landed
-        var history = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/conversions/history", Ct)))["content"]!.AsArray();
+        var history = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/conversions/history", Ct)))["content"]!.AsArray();
         Assert.Equal(2, history.Count);
         Assert.All(history, entry =>
         {
@@ -196,9 +196,9 @@ public class ConvertOnScanTests
         });
 
         // a rescan converts nothing again, and finds no new books in the write folder
-        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{sourceId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{sourceId}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
-        Assert.Equal(2, (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/conversions/history", Ct)))["content"]!.AsArray().Count);
+        Assert.Equal(2, (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/conversions/history", Ct)))["content"]!.AsArray().Count);
         Assert.Equal(books, await BookIdsAsync(admin, sourceId));
     }
 
@@ -215,12 +215,12 @@ public class ConvertOnScanTests
         var time = File.GetLastWriteTimeUtc(cbz);
 
         // the library is added again (a new database would do the same): the CBZs already there are used, nothing is converted twice
-        (await admin.DeleteAsync($"/api/stripwolf/v1/libraries/{first}", Ct)).EnsureSuccessStatusCode();
+        (await admin.DeleteAsync($"/api/stripwolf/v1/admin/libraries/{first}", Ct)).EnsureSuccessStatusCode();
         var second = (await LibraryAsync(admin, new { name = "Source", root = server.LibraryPath, writePath }))["id"]!.GetValue<string>();
         await DocumentTests.SettleAsync(server);
         Assert.Equal(time, File.GetLastWriteTimeUtc(cbz));
         // (the history lists the libraries that exist: the first library's two conversions are gone with it, and none is new)
-        Assert.Empty((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/conversions/history", Ct)))["content"]!.AsArray());
+        Assert.Empty((await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/conversions/history", Ct)))["content"]!.AsArray());
         var books = await BookIdsAsync(admin, second);
         Assert.True((await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{books["Saga 1"]}/file-state", Ct)))["converted"]!.GetValue<bool>());
     }
@@ -316,7 +316,7 @@ public class ConvertOnScanTests
         var firstTime = File.GetLastWriteTimeUtc(Path.Combine(ConvertedFolder(server), firstName));
         for (var scan = 0; scan < 2; scan++)
         {
-            (await admin2.PostAsync($"/api/stripwolf/v1/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+            (await admin2.PostAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
             await DocumentTests.SettleAsync(server);
             Assert.Equal([firstName], Pinned(server));
             Assert.Equal(firstTime, File.GetLastWriteTimeUtc(Path.Combine(ConvertedFolder(server), firstName)));
@@ -326,7 +326,7 @@ public class ConvertOnScanTests
 
         // "convert now": the book is converted (unpinned, the share is full) without evicting the pinned CBZ
         var books = await BookIdsAsync(admin2, libraryId);
-        using (var now = await admin2.PostAsync($"/api/stripwolf/v1/conversions/{books["Saga 2"]}", null, Ct))
+        using (var now = await admin2.PostAsync($"/api/stripwolf/v1/admin/conversions/{books["Saga 2"]}", null, Ct))
         {
             Assert.Equal(HttpStatusCode.Accepted, now.StatusCode);
             // the worker may pick the task up before the answer is written
@@ -352,7 +352,7 @@ public class ConvertOnScanTests
         // the write folder goes away (an unmounted share): the library keeps its settings
         Directory.Delete(writePath, recursive: true);
         WriteSaga(server);
-        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{source}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{source}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
 
         // nothing is written; the comic PDF and EPUB are converted into the cache instead
@@ -367,11 +367,11 @@ public class ConvertOnScanTests
         Assert.Empty((await OverviewAsync(admin))["failures"]!.AsArray());
 
         // other changes still work; removing the write folder of a read-only library that converts is refused
-        using (var rename = await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{source}", new { name = "Documents" }, Ct))
+        using (var rename = await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{source}", new { name = "Documents" }, Ct))
         {
             Assert.Equal(HttpStatusCode.NoContent, rename.StatusCode);
         }
-        using (var remove = await admin.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{source}", new { writePath = (string?)null }, Ct))
+        using (var remove = await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{source}", new { writePath = (string?)null }, Ct))
         {
             Assert.Equal(HttpStatusCode.BadRequest, remove.StatusCode);
             Assert.Contains("read-only", JsonNode.Parse(await remove.Content.ReadAsStringAsync(Ct))!["message"]!.GetValue<string>(), StringComparison.Ordinal);
@@ -380,7 +380,7 @@ public class ConvertOnScanTests
         // back again: the problem is gone and the next scan stores the CBZs there
         Directory.CreateDirectory(writePath);
         Assert.Empty((await OverviewAsync(admin))["targetProblems"]!.AsArray());
-        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{source}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{source}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         Assert.Equal(["Saga 1.pdf.cbz", "Saga 2.epub.cbz"], Directory.GetFiles(writePath, "*.cbz", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
     }

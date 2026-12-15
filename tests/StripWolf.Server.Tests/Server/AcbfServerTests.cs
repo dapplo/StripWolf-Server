@@ -40,7 +40,7 @@ public class AcbfServerTests
         Directory.CreateDirectory(Path.Combine(server.LibraryPath, "Wolf"));
         File.WriteAllText(Path.Combine(server.LibraryPath, "Wolf", "Wolf 7.acbf"), AcbfTests.Standalone(cover, page1, page2));
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        using var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct);
+        using var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath }, Ct);
         var libraryId = (await TestServer.JsonAsync(created))["id"]!.GetValue<string>();
         await DocumentTests.SettleAsync(server);
 
@@ -93,7 +93,7 @@ public class AcbfServerTests
         File.WriteAllText(Path.Combine(server.LibraryPath, "Wolf", "Wolf 7.acbf"), AcbfTests.Standalone(CoreTestFiles.Jpeg(30, 45), page1, CoreTestFiles.Png(30, 40)));
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
         var writePath = Path.Combine(server.Root, "extra");
-        using var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath, writePath }, Ct);
+        using var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath, writePath }, Ct);
         var libraryId = (await TestServer.JsonAsync(created))["id"]!.GetValue<string>();
         await DocumentTests.SettleAsync(server);
 
@@ -129,7 +129,7 @@ public class AcbfServerTests
             ("book.acbf", Encoding.UTF8.GetBytes(acbf)),
         ]);
         using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        using var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct);
+        using var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath }, Ct);
         var libraryId = (await TestServer.JsonAsync(created))["id"]!.GetValue<string>();
         await DocumentTests.SettleAsync(server);
 
@@ -140,7 +140,7 @@ public class AcbfServerTests
         Assert.Equal(["z.jpg", "a.jpg"], pages.Select(page => page!["fileName"]!.GetValue<string>()));
 
         // a metadata refresh reads it again
-        using var refresh = await admin.PostAsync($"/api/stripwolf/v1/books/{bookId}/metadata/refresh", null, Ct);
+        using var refresh = await admin.PostAsync($"/api/stripwolf/v1/admin/books/{bookId}/metadata/refresh", null, Ct);
         Assert.True(refresh.IsSuccessStatusCode, refresh.StatusCode.ToString());
         await DocumentTests.SettleAsync(server);
         var again = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{bookId}", Ct));

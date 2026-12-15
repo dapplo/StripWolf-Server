@@ -20,10 +20,10 @@ public class ShelfTests(ScannedServer server) : IClassFixture<ScannedServer>
         var beta = (await server.SeriesAsync("Beta"))["id"]!.GetValue<string>();
 
         // a shelf needs a label; labels are stored trimmed and in lower case
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/stripwolf/v1/shelves", new { name = "Empty", labelsAny = Array.Empty<string>() }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/shelves", new { name = "Empty", labelsAny = Array.Empty<string>() }, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,
-            (await admin.PostAsJsonAsync("/api/stripwolf/v1/shelves", new { name = "Both", labelsAny = new[] { "a" }, labelsNone = new[] { "A" } }, Ct)).StatusCode);
-        var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/shelves", new { name = "Mila", labelsAny = new[] { " Kids ", "mila" }, labelsNone = new[] { "scary" } }, Ct);
+            (await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/shelves", new { name = "Both", labelsAny = new[] { "a" }, labelsNone = new[] { "A" } }, Ct)).StatusCode);
+        var created = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/shelves", new { name = "Mila", labelsAny = new[] { " Kids ", "mila" }, labelsNone = new[] { "scary" } }, Ct);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var shelf = await TestServer.JsonAsync(created);
         var id = shelf["id"]!.GetValue<string>();
@@ -31,20 +31,20 @@ public class ShelfTests(ScannedServer server) : IClassFixture<ScannedServer>
         Assert.Equal(0, shelf["seriesCount"]!.GetValue<int>());
 
         // picking puts the shelf's first label on the series; a second label of the shelf counts too, a left-out one wins
-        (await admin.PostAsJsonAsync($"/api/stripwolf/v1/shelves/{id}/series", new { seriesIds = new[] { alpha } }, Ct)).EnsureSuccessStatusCode();
-        (await admin.PostAsJsonAsync($"/api/stripwolf/v1/shelves/{id}/series", new { seriesIds = new[] { beta }, label = "mila" }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync($"/api/stripwolf/v1/admin/shelves/{id}/series", new { seriesIds = new[] { alpha } }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync($"/api/stripwolf/v1/admin/shelves/{id}/series", new { seriesIds = new[] { beta }, label = "mila" }, Ct)).EnsureSuccessStatusCode();
         Assert.Equal(["Alpha Saga", "Beta"], Titles(await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/shelves/{id}/series", Ct))));
         var alphaMetadata = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/series/{alpha}", Ct));
         Assert.Contains("kids", alphaMetadata["metadata"]!["sharingLabels"]!.AsArray().Select(l => l!.GetValue<string>()));
-        Assert.Equal(["Mila"], Strings(await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/series/{alpha}/shelves", Ct)), "name"));
+        Assert.Equal(["Mila"], Strings(await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/series/{alpha}/shelves", Ct)), "name"));
 
         // a user who sees only this shelf
-        var kid = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/users",
+        var kid = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/users",
             new { email = "mila@example.com", password = "mila-password-1", roles = new[] { "PAGE_STREAMING" } }, Ct));
         var kidId = kid["id"]!.GetValue<string>();
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync($"/api/stripwolf/v1/users/{kidId}/shelves", new { shelfIds = new[] { "nope" } }, Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync($"/api/stripwolf/v1/users/{kidId}/shelves", new { shelfIds = new[] { id } }, Ct)).StatusCode);
-        var given = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/users/{kidId}/shelves", Ct));
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync($"/api/stripwolf/v1/admin/users/{kidId}/shelves", new { shelfIds = new[] { "nope" } }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync($"/api/stripwolf/v1/admin/users/{kidId}/shelves", new { shelfIds = new[] { id } }, Ct)).StatusCode);
+        var given = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/admin/users/{kidId}/shelves", Ct));
         Assert.Equal([id], given["shelfIds"]!.AsArray().Select(s => s!.GetValue<string>()));
         // the Komga view of the user: labels derived from the shelf
         var komgaUser = (await TestServer.JsonAsync(await admin.GetAsync("/api/v2/users", Ct))).AsArray().Single(u => u!["id"]!.GetValue<string>() == kidId)!;
@@ -60,11 +60,11 @@ public class ShelfTests(ScannedServer server) : IClassFixture<ScannedServer>
         Assert.True((await TestServer.JsonAsync(await reader.GetAsync("/api/v1/libraries", Ct))).AsArray().Count > 1);
         var readerShelves = await TestServer.JsonAsync(await reader.GetAsync("/api/stripwolf/v1/shelves", Ct));
         Assert.Equal((id, 2, 0), (readerShelves[0]!["id"]!.GetValue<string>(), readerShelves[0]!["seriesCount"]!.GetValue<int>(), readerShelves[0]!["userIds"]!.AsArray().Count));
-        Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsJsonAsync("/api/stripwolf/v1/shelves", new { name = "Mine", labelsAny = new[] { "x" } }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsJsonAsync("/api/stripwolf/v1/admin/shelves", new { name = "Mine", labelsAny = new[] { "x" } }, Ct)).StatusCode);
 
         // taking Beta off the shelf: the next sync lists it as deleted for the user
         var cursor = (await TestServer.JsonAsync(await reader.GetAsync("/api/stripwolf/v1/sync?limit=5000", Ct)))["cursor"]!.GetValue<long>();
-        using (var take = new HttpRequestMessage(HttpMethod.Delete, $"/api/stripwolf/v1/shelves/{id}/series") { Content = JsonContent.Create(new { seriesIds = new[] { beta } }) })
+        using (var take = new HttpRequestMessage(HttpMethod.Delete, $"/api/stripwolf/v1/admin/shelves/{id}/series") { Content = JsonContent.Create(new { seriesIds = new[] { beta } }) })
         {
             Assert.Equal(HttpStatusCode.NoContent, (await admin.SendAsync(take, Ct)).StatusCode);
         }
@@ -73,16 +73,16 @@ public class ShelfTests(ScannedServer server) : IClassFixture<ScannedServer>
         Assert.Equal(["Alpha Saga"], Titles(await TestServer.JsonAsync(await reader.GetAsync("/api/stripwolf/v1/series?unpaged=true", Ct))));
 
         // a left-out label wins over a wanted one
-        (await admin.PostAsJsonAsync($"/api/stripwolf/v1/shelves/{id}/series", new { seriesIds = new[] { beta } }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync($"/api/stripwolf/v1/admin/shelves/{id}/series", new { seriesIds = new[] { beta } }, Ct)).EnsureSuccessStatusCode();
         await admin.PatchAsJsonAsync($"/api/stripwolf/v1/series/{beta}/metadata", new { sharingLabels = new[] { "kids", "scary" } }, Ct);
         Assert.Equal(["Alpha Saga"], Titles(await TestServer.JsonAsync(await reader.GetAsync("/api/stripwolf/v1/series?unpaged=true", Ct))));
 
         // a shelf given to a user cannot be deleted; giving the user everything again clears the derived labels
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.DeleteAsync($"/api/stripwolf/v1/shelves/{id}", Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync($"/api/stripwolf/v1/users/{kidId}/shelves", new { shelfIds = Array.Empty<string>() }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.DeleteAsync($"/api/stripwolf/v1/admin/shelves/{id}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync($"/api/stripwolf/v1/admin/users/{kidId}/shelves", new { shelfIds = Array.Empty<string>() }, Ct)).StatusCode);
         Assert.Equal(Titles(await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/series?unpaged=true", Ct))).Count,
             Titles(await TestServer.JsonAsync(await reader.GetAsync("/api/stripwolf/v1/series?unpaged=true", Ct))).Count);
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/stripwolf/v1/shelves/{id}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/stripwolf/v1/admin/shelves/{id}", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/stripwolf/v1/shelves/{id}", Ct)).StatusCode);
     }
 
@@ -90,24 +90,24 @@ public class ShelfTests(ScannedServer server) : IClassFixture<ScannedServer>
     public async Task A_shelf_can_be_limited_to_libraries_and_renamed()
     {
         using var admin = server.Admin();
-        var shelf = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/shelves",
+        var shelf = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/shelves",
             new { name = "Comics only", labelsAny = new[] { "fav" }, libraryIds = new[] { server.LibraryId } }, Ct));
         var id = shelf["id"]!.GetValue<string>();
         var all = await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/series?unpaged=true", Ct));
         var ids = all["content"]!.AsArray().Select(s => s!["id"]!.GetValue<string>()).ToList();
-        (await admin.PostAsJsonAsync($"/api/stripwolf/v1/shelves/{id}/series", new { seriesIds = ids }, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync($"/api/stripwolf/v1/admin/shelves/{id}/series", new { seriesIds = ids }, Ct)).EnsureSuccessStatusCode();
         var onShelf = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/shelves/{id}/series?unpaged=true", Ct));
         Assert.All(onShelf["content"]!.AsArray(), s => Assert.Equal(server.LibraryId, s!["libraryId"]!.GetValue<string>()));
         Assert.True(onShelf["content"]!.AsArray().Count < ids.Count);
 
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/shelves/{id}", new { name = "Everything", libraryIds = Array.Empty<string>() }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/shelves/{id}", new { name = "Everything", libraryIds = Array.Empty<string>() }, Ct)).StatusCode);
         var renamed = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/shelves/{id}", Ct));
         Assert.Equal(("Everything", ids.Count), (renamed["name"]!.GetValue<string>(), renamed["seriesCount"]!.GetValue<int>()));
-        using (var take = new HttpRequestMessage(HttpMethod.Delete, $"/api/stripwolf/v1/shelves/{id}/series") { Content = JsonContent.Create(new { seriesIds = ids }) })
+        using (var take = new HttpRequestMessage(HttpMethod.Delete, $"/api/stripwolf/v1/admin/shelves/{id}/series") { Content = JsonContent.Create(new { seriesIds = ids }) })
         {
             (await admin.SendAsync(take, Ct)).EnsureSuccessStatusCode();
         }
         Assert.Equal(0, (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/shelves/{id}", Ct)))["seriesCount"]!.GetValue<int>());
-        (await admin.DeleteAsync($"/api/stripwolf/v1/shelves/{id}", Ct)).EnsureSuccessStatusCode();
+        (await admin.DeleteAsync($"/api/stripwolf/v1/admin/shelves/{id}", Ct)).EnsureSuccessStatusCode();
     }
 }

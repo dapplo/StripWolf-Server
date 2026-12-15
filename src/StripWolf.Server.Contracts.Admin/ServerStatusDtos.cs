@@ -1,4 +1,4 @@
-namespace StripWolf.Server.Contracts.StripWolf;
+namespace StripWolf.Server.Contracts.Admin;
 
 /// <summary>
 /// <c>GET /api/stripwolf/v1/server</c> (admins): what the server process uses right now. Cheap to compute (no database query, the

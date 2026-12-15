@@ -156,7 +156,7 @@
     /// <summary>The target chosen per waiting series: "s:&lt;local series id&gt;" or "l:&lt;local library id&gt;"</summary>
     private readonly Dictionary<string, string> _choices = new(StringComparer.Ordinal);
 
-    private List<LibraryDto> Targets => Session.Libraries.Where(l => l.WritePath is not null || l.Writable).ToList();
+    private List<LibraryDto> Targets => Session.Libraries.Where(l => l.AcceptsUploads).ToList();
 
     /// <summary>The chosen target of a waiting series, by default its suggestion</summary>
     private string Choice(SyncReviewDto review) =>

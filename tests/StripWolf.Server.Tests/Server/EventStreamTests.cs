@@ -89,7 +89,7 @@ public sealed class EventStreamTests(ScannedServer server) : IClassFixture<Scann
 
         // a new book in "Comics" (which the reader cannot see)
         CoreTestFiles.WriteZip(Path.Combine(server.LibraryPath, "Alpha", "Alpha 003.cbz"), [("1.jpg", CoreTestFiles.Jpeg(300, 450))]);
-        (await adminClient.PostAsync($"/api/stripwolf/v1/libraries/{server.LibraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await adminClient.PostAsync($"/api/stripwolf/v1/admin/libraries/{server.LibraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
         var added = await admin.WaitForAsync("BookAdded", data => data["libraryId"]!.GetValue<string>() == server.LibraryId);
         var book = await TestServer.JsonAsync(await adminClient.GetAsync($"/api/stripwolf/v1/books/{added["bookId"]!.GetValue<string>()}", Ct));
         Assert.Equal("Alpha 003", book["name"]!.GetValue<string>());
@@ -116,7 +116,7 @@ public sealed class EventStreamTests(ScannedServer server) : IClassFixture<Scann
         using var reader = await OpenAsync(readerClient);
         using var adminClient = server.Admin();
         // an admin edit of the user (here: unchanged roles) expires their streams
-        using (var update = await adminClient.PatchAsJsonAsync($"/api/stripwolf/v1/users/{server.ReaderId}", new { roles = new[] { "PAGE_STREAMING" } }, Ct))
+        using (var update = await adminClient.PatchAsJsonAsync($"/api/stripwolf/v1/admin/users/{server.ReaderId}", new { roles = new[] { "PAGE_STREAMING" } }, Ct))
         {
             Assert.Equal(HttpStatusCode.NoContent, update.StatusCode);
         }

@@ -8,7 +8,7 @@ namespace StripWolf.Server.Tests.Server;
 
 /// <summary>
 /// Choosing the copy to keep of a group of duplicates and the cleanup list of the other copies (<c>PUT/DELETE
-/// /api/stripwolf/v1/duplicates/choice</c>, <c>GET /api/stripwolf/v1/duplicates/cleanup</c>)
+/// /api/stripwolf/v1/admin/duplicates/choice</c>, <c>GET /api/stripwolf/v1/admin/duplicates/cleanup</c>)
 /// </summary>
 public class DuplicateChoiceTests
 {
@@ -33,16 +33,16 @@ public class DuplicateChoiceTests
 
     private static async Task<string> LibraryAsync(HttpClient admin, string name, string root)
     {
-        using var response = await admin.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name, root, importBarcodeIsbn = false }, Ct);
+        using var response = await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name, root, importBarcodeIsbn = false }, Ct);
         return (await TestServer.JsonAsync(response))["id"]!.GetValue<string>();
     }
 
     private static async Task<JsonArray> GroupsAsync(HttpClient client, string query = "") =>
-        (await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/duplicates?unpaged=true" + query, Ct)))["content"]!.AsArray();
+        (await TestServer.JsonAsync(await client.GetAsync("/api/stripwolf/v1/admin/duplicates?unpaged=true" + query, Ct)))["content"]!.AsArray();
 
     private static async Task<string> CleanupAsync(HttpClient client, string query = "")
     {
-        using var response = await client.GetAsync("/api/stripwolf/v1/duplicates/cleanup" + query, Ct);
+        using var response = await client.GetAsync("/api/stripwolf/v1/admin/duplicates/cleanup" + query, Ct);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await response.Content.ReadAsStringAsync(Ct);
     }
@@ -51,7 +51,7 @@ public class DuplicateChoiceTests
         csv.TrimStart('\uFEFF').Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Skip(1).Select(line => line[1..line.IndexOf("\",", StringComparison.Ordinal)]).ToList();
 
     private static Task<HttpResponseMessage> ChooseAsync(HttpClient client, string reason, string key, string bookId) =>
-        client.PutAsJsonAsync("/api/stripwolf/v1/duplicates/choice", new { reason, key, keptBookId = bookId }, Ct);
+        client.PutAsJsonAsync("/api/stripwolf/v1/admin/duplicates/choice", new { reason, key, keptBookId = bookId }, Ct);
 
     [Fact]
     public async Task The_kept_copy_is_remembered_and_the_other_copies_are_listed_for_cleanup()
@@ -85,10 +85,10 @@ public class DuplicateChoiceTests
         Assert.All(file["books"]!.AsArray(), b => Assert.False(b!["converted"]!.GetValue<bool>()));
         Assert.Equal(2, (await GroupsAsync(admin, "&decided=false")).Count);
         Assert.Empty(await GroupsAsync(admin, "&decided=true"));
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync("/api/stripwolf/v1/duplicates?decided=maybe", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync("/api/stripwolf/v1/admin/duplicates?decided=maybe", Ct)).StatusCode);
 
         // nothing decided: an empty list (the CSV has its header)
-        using (var response = await admin.GetAsync("/api/stripwolf/v1/duplicates/cleanup", Ct))
+        using (var response = await admin.GetAsync("/api/stripwolf/v1/admin/duplicates/cleanup", Ct))
         {
             Assert.Equal("text/csv", response.Content.Headers.ContentType!.MediaType);
             Assert.Equal("duplicates-to-clean-up.csv", response.Content.Headers.ContentDisposition!.FileName);
@@ -102,7 +102,7 @@ public class DuplicateChoiceTests
         Assert.Equal(HttpStatusCode.NotFound, (await ChooseAsync(admin, "FILE", "nohash", firstId)).StatusCode);
         using var reader = server.WithApiKey(await DocumentTests.UserAsync(server, admin, "reader@example.com", ["PAGE_STREAMING"], [comics, other]));
         Assert.Equal(HttpStatusCode.Forbidden, (await ChooseAsync(reader, "FILE", file["key"]!.GetValue<string>(), firstId)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await reader.GetAsync("/api/stripwolf/v1/duplicates/cleanup", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.GetAsync("/api/stripwolf/v1/admin/duplicates/cleanup", Ct)).StatusCode);
 
         // keep the first file: its two identical copies are to be cleaned up, with their full paths
         Assert.Equal(HttpStatusCode.NoContent, (await ChooseAsync(admin, "FILE", file["key"]!.GetValue<string>(), firstId)).StatusCode);
@@ -118,20 +118,20 @@ public class DuplicateChoiceTests
         var text = await CleanupAsync(admin, "?format=txt");
         Assert.Equal([copy, again], text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Where(line => !line.StartsWith('#')));
         Assert.Equal([again], CsvPaths((await CleanupAsync(admin, $"?library_id={other}"))));
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync("/api/stripwolf/v1/duplicates/cleanup?format=xlsx", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync("/api/stripwolf/v1/admin/duplicates/cleanup?format=xlsx", Ct)).StatusCode);
 
         // keeping the other scan of the ISBN never lists the file kept by its own group
         Assert.Equal(HttpStatusCode.NoContent, (await ChooseAsync(admin, "ISBN", Isbn, scanId)).StatusCode);
         Assert.Equal([copy, again], CsvPaths((await CleanupAsync(admin))));
         // a choice can be changed and undone
-        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/stripwolf/v1/duplicates/choice?reason=FILE&key={file["key"]}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/stripwolf/v1/admin/duplicates/choice?reason=FILE&key={file["key"]}", Ct)).StatusCode);
         Assert.Equal([copy, first, again], CsvPaths(await CleanupAsync(admin)));
         Assert.Equal(HttpStatusCode.NoContent, (await ChooseAsync(admin, "ISBN", Isbn, firstId)).StatusCode);
         Assert.Equal([copy, scan, again], CsvPaths(await CleanupAsync(admin)));
 
         // the kept file is gone: the group is undecided again and nothing is listed
         File.Delete(first);
-        (await admin.PostAsync($"/api/stripwolf/v1/libraries/{comics}/scan", null, Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsync($"/api/stripwolf/v1/admin/libraries/{comics}/scan", null, Ct)).EnsureSuccessStatusCode();
         await DocumentTests.SettleAsync(server);
         Assert.Empty(CsvPaths((await CleanupAsync(admin))));
         Assert.All(await GroupsAsync(admin), g => Assert.Null(g!["keptBookId"]?.GetValue<string>()));

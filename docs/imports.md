@@ -12,7 +12,7 @@ Code: `Application/Imports/ImportService.cs` (the work), `Domain/Imports/ImportP
 
 ## Setting one up
 
-One import folder per library, set on the Import page or with `PUT /api/stripwolf/v1/imports/folders/{libraryId}`. The folder is
+One import folder per library, set on the Import page or with `PUT /api/stripwolf/v1/admin/imports/folders/{libraryId}`. The folder is
 checked like a write folder: an absolute path, created when its parent exists, inside `LibraryRoots` when that is set, outside the
 data folder, and the server must be able to create and delete a file there (it moves the originals aside). It may not overlap any
 library's root or write folder, its own included, nor another library's import folder. Docker: mount it read-write, for example
@@ -82,7 +82,7 @@ Everything else waits, with a proposal where there is one: `NO_SERIES`, `SEVERAL
 - The converted CBZ in `DataPath/imports` is deleted once the file is placed, set aside, changed or gone (and hourly, for any an
   item no longer waits for); one that is missing when an admin places the file is made again.
 - **Journal**: every file operation is recorded in `import_operation` (`COPY` original to book file, `MOVE` original to
-  `.imported`, `DELETE`), with the file hash; `GET imports/{id}/operations` lists them.
+  `.imported`, `DELETE`), with the file hash; `GET admin/imports/{id}/operations` lists them.
 
 ## Undo, set aside, delete originals
 
@@ -93,7 +93,7 @@ Everything else waits, with a proposal where there is one: `NO_SERIES`, `SEVERAL
 - **Set aside** (`discard`): the file moves to the import folder's `.rejected` folder (`DISCARDED`) and is never looked at again.
   The server never deletes it.
 - **Originals**: kept in `.imported` for `ImportKeepOriginalsDays` (10) days after placing, then deleted (checked hourly).
-  "Delete originals now" on the Import page (`POST imports/originals/delete`) deletes them at once. Only files inside
+  "Delete originals now" on the Import page (`POST admin/imports/originals/delete`) deletes them at once. Only files inside
   `.imported` are deleted, never through a link. Placed entries whose original is gone are listed 90 days.
 - **Check again**: a waiting or failed file is identified again (after ComicInfo was added, a catalogue answered, a series was
   created).

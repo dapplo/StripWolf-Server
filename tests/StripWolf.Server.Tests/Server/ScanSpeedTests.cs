@@ -110,16 +110,16 @@ public class ScanSpeedTests
             }
         }
         using var client = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        using var invalid = await client.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath, scanWorkers = 17 }, Ct);
+        using var invalid = await client.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath, scanWorkers = 17 }, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
-        var library = await TestServer.JsonAsync(await client.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct));
+        var library = await TestServer.JsonAsync(await client.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath }, Ct));
         var id = library["id"]!.GetValue<string>();
         Assert.Equal(0, library["scanWorkers"]!.GetValue<int>());
         Assert.Equal(0, library["scanReadKilobytes"]!.GetValue<int>());
         await server.WaitForIdleAsync();
 
         // the first scan is in the history with its settings
-        var history = (await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/libraries/{id}/scan-history", Ct))).AsArray();
+        var history = (await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/admin/libraries/{id}/scan-history", Ct))).AsArray();
         var scan = Assert.Single(history)!;
         Assert.Equal("SCAN", scan["kind"]!.GetValue<string>());
         Assert.Equal("DONE", scan["outcome"]!.GetValue<string>());
@@ -129,27 +129,27 @@ public class ScanSpeedTests
         Assert.Equal(1024, scan["readKilobytes"]!.GetValue<int>());
         Assert.True(scan["bytesPerSecond"]!.GetValue<double>() > 0);
 
-        var settings = await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/libraries/{id}/scan-settings", Ct));
+        var settings = await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/admin/libraries/{id}/scan-settings", Ct));
         Assert.Equal(2, settings["workers"]!.GetValue<int>());
         Assert.Equal(2, settings["diskReads"]!.GetValue<int>());
         Assert.Equal(1024, settings["readKilobytes"]!.GetValue<int>());
 
-        using (var none = await client.GetAsync($"/api/stripwolf/v1/libraries/{id}/scan-test", Ct))
+        using (var none = await client.GetAsync($"/api/stripwolf/v1/admin/libraries/{id}/scan-test", Ct))
         {
             Assert.Equal(HttpStatusCode.NoContent, none.StatusCode);
         }
-        using (var tooFew = await client.PostAsJsonAsync($"/api/stripwolf/v1/libraries/{id}/scan-test", new { sampleSize = 2 }, Ct))
+        using (var tooFew = await client.PostAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{id}/scan-test", new { sampleSize = 2 }, Ct))
         {
             Assert.Equal(HttpStatusCode.BadRequest, tooFew.StatusCode);
         }
         var booksBefore = await (await client.GetAsync("/api/stripwolf/v1/books?unpaged=true", Ct)).Content.ReadAsStringAsync(Ct);
 
-        using (var started = await client.PostAsJsonAsync($"/api/stripwolf/v1/libraries/{id}/scan-test", new { sampleSize = 6 }, Ct))
+        using (var started = await client.PostAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{id}/scan-test", new { sampleSize = 6 }, Ct))
         {
             Assert.Equal(HttpStatusCode.Accepted, started.StatusCode);
         }
         await server.WaitForIdleAsync();
-        var test = await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/libraries/{id}/scan-test", Ct));
+        var test = await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/admin/libraries/{id}/scan-test", Ct));
         Assert.Equal("DONE", test["state"]!.GetValue<string>());
         Assert.Equal(6, test["books"]!.GetValue<int>());
         var runs = test["runs"]!.AsArray();
@@ -164,25 +164,25 @@ public class ScanSpeedTests
         // nothing about the books changed
         Assert.Equal(booksBefore, await (await client.GetAsync("/api/stripwolf/v1/books?unpaged=true", Ct)).Content.ReadAsStringAsync(Ct));
         // every measured run is in the history, newest first, above the scan
-        history = (await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/libraries/{id}/scan-history", Ct))).AsArray();
+        history = (await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/admin/libraries/{id}/scan-history", Ct))).AsArray();
         var testRuns = history.Where(entry => entry!["kind"]!.GetValue<string>() == "TEST").ToList();
         Assert.Equal(runs.Count(run => !run!["reused"]!.GetValue<bool>()), testRuns.Count);
         Assert.All(testRuns, entry => Assert.Equal(test["id"]!.GetValue<string>(), entry!["testId"]!.GetValue<string>()));
         Assert.Equal("SCAN", history[^1]!["kind"]!.GetValue<string>());
 
         // one click: the library takes the values
-        (await client.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{id}", new { scanWorkers = 3, scanDiskReads = 1, scanReadKilobytes = 4096 }, Ct)).EnsureSuccessStatusCode();
-        using (var bad = await client.PatchAsJsonAsync($"/api/stripwolf/v1/libraries/{id}", new { scanReadKilobytes = 10 }, Ct))
+        (await client.PatchAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{id}", new { scanWorkers = 3, scanDiskReads = 1, scanReadKilobytes = 4096 }, Ct)).EnsureSuccessStatusCode();
+        using (var bad = await client.PatchAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{id}", new { scanReadKilobytes = 10 }, Ct))
         {
             Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
         }
-        settings = await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/libraries/{id}/scan-settings", Ct));
+        settings = await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/admin/libraries/{id}/scan-settings", Ct));
         Assert.Equal(3, settings["workers"]!.GetValue<int>());
         Assert.Equal(1, settings["diskReads"]!.GetValue<int>());
         Assert.Equal(4096, settings["readKilobytes"]!.GetValue<int>());
         await server.WaitForIdleAsync();
         // the scan the change started used them (an unchanged library analyzes nothing, so its scan is recorded as a scan)
-        history = (await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/libraries/{id}/scan-history?size=1", Ct))).AsArray();
+        history = (await TestServer.JsonAsync(await client.GetAsync($"/api/stripwolf/v1/admin/libraries/{id}/scan-history?size=1", Ct))).AsArray();
         var latest = Assert.Single(history)!;
         Assert.Equal("SCAN", latest["kind"]!.GetValue<string>());
         Assert.Equal(3, latest["workers"]!.GetValue<int>());
@@ -196,24 +196,24 @@ public class ScanSpeedTests
         using var server = new TestServer();
         CoreTestFiles.WriteZip(Path.Combine(server.LibraryPath, "One.cbz"), [("001.jpg", CoreTestFiles.Jpeg(100, 150))]);
         using var client = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
-        var id = (await TestServer.JsonAsync(await client.PostAsJsonAsync("/api/stripwolf/v1/libraries", new { name = "Comics", root = server.LibraryPath }, Ct)))["id"]!.GetValue<string>();
+        var id = (await TestServer.JsonAsync(await client.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Comics", root = server.LibraryPath }, Ct)))["id"]!.GetValue<string>();
         await server.WaitForIdleAsync();
 
         var tests = server.Services.GetRequiredService<ScanTestService>();
         var pause = server.Services.GetRequiredService<BackgroundPause>();
         // paused: the test stays queued
         await pause.PauseAsync(Ct);
-        using (var started = await client.PostAsync($"/api/stripwolf/v1/libraries/{id}/scan-test", null, Ct))
+        using (var started = await client.PostAsync($"/api/stripwolf/v1/admin/libraries/{id}/scan-test", null, Ct))
         {
             Assert.Equal(HttpStatusCode.Accepted, started.StatusCode);
             var body = await TestServer.JsonAsync(started);
             Assert.Equal(100, body["sampleSize"]!.GetValue<int>());
         }
-        using (var second = await client.PostAsync($"/api/stripwolf/v1/libraries/{id}/scan-test", null, Ct))
+        using (var second = await client.PostAsync($"/api/stripwolf/v1/admin/libraries/{id}/scan-test", null, Ct))
         {
             Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
         }
-        using (var cancelled = await client.DeleteAsync($"/api/stripwolf/v1/libraries/{id}/scan-test", Ct))
+        using (var cancelled = await client.DeleteAsync($"/api/stripwolf/v1/admin/libraries/{id}/scan-test", Ct))
         {
             Assert.Equal(HttpStatusCode.NoContent, cancelled.StatusCode);
         }

@@ -5,7 +5,10 @@ using StripWolf.Formats.Naming;
 
 namespace StripWolf.Server.StripWolfApi;
 
-/// <summary><c>/api/stripwolf/v1/libraries</c>: listing for everyone (within their access), changes and tasks for admins</summary>
+/// <summary>
+/// <c>/api/stripwolf/v1/libraries</c>: listing for everyone (within their access); <c>/api/stripwolf/v1/admin/libraries</c>: the
+/// libraries with all their settings, changes and tasks, for admins
+/// </summary>
 public static class LibraryEndpoints
 {
     public static void Map(IEndpointRouteBuilder app)
@@ -33,7 +36,13 @@ public static class LibraryEndpoints
             return TypedResults.Ok(Http.Restrict(library, user));
         });
 
-        var admin = group.MapGroup("").RequireAuthorization(Policies.Admin);
+        var admin = app.MapGroup(Api.AdminPrefix + "/libraries").RequireAuthorization(Policies.Admin);
+
+        admin.MapGet("", async (HttpContext context, ILibraryRepository libraries) =>
+            TypedResults.Ok((await libraries.ListAsync(LibraryAccess.All, context.RequestAborted)).Select(library => library.ToAdminDto()).ToList()));
+
+        admin.MapGet("/{id}", async (string id, HttpContext context, ILibraryRepository libraries) =>
+            TypedResults.Ok((await libraries.GetAsync(id, LibraryAccess.All, context.RequestAborted) ?? throw ServiceException.NotFound()).ToAdminDto()));
 
         admin.MapPost("", async (HttpContext context, ILibraryRepository libraries, LibraryRoots roots, TaskQueue queue, StripWolfOptions options, EventHub events, LibraryWatcher watcher) =>
         {
@@ -58,7 +67,7 @@ public static class LibraryEndpoints
             events.PublishLibrary(SseEventNames.LibraryAdded, library.Id);
             queue.Enqueue(new ScanLibraryTask(library.Id));
             watcher.Refresh();
-            return TypedResults.Ok(library.ToDto());
+            return TypedResults.Ok(library.ToAdminDto());
         });
 
         admin.MapMethods("/{id}", [HttpMethods.Patch], async (string id, HttpContext context, ILibraryRepository libraries, LibraryRoots roots, TaskQueue queue, EventHub events, LibraryWatcher watcher) =>

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using StripWolf.Server.Contracts.Admin;
 using StripWolf.Server.Contracts.Json;
 using StripWolf.Server.Contracts.Komga;
 
@@ -241,26 +242,31 @@ public class KomgaJsonShapeTests
         Assert.Equal("EVERY_12H", library["scanInterval"]!.GetValue<string>());
         Assert.Equal("FIRST_UNREAD_OR_LAST", library["seriesCover"]!.GetValue<string>());
         Assert.True(library.ContainsKey("oneshotsDirectory"));
-        // StripWolf additions after Komga's fields
-        Assert.Equal(["writable", "writePath", "convertTextBooks", "includeTextBooks", "convertSolidArchives", "watchForChanges", "watchSettleSeconds",
-            "namingLanguages", "lookupIsbnMetadata", "importOcrIsbn", "scanDiskReads", "scanWorkers", "scanReadKilobytes"], Keys(library)[^13..]);
+        // StripWolf additions after Komga's fields; the library settings are only in the admin API's AdminLibraryDto
+        Assert.Equal(["unavailable", "writable", "acceptsUploads"], Keys(library)[^3..]);
         Assert.False(library["writable"]!.GetValue<bool>());
-        Assert.True(library["watchForChanges"]!.GetValue<bool>());
-        Assert.Equal(60, library["watchSettleSeconds"]!.GetValue<int>());
-        Assert.False(library["lookupIsbnMetadata"]!.GetValue<bool>());
+
+        var settings = ToJson(new AdminLibraryDto { Id = "L" }, AdminJsonContext.Default.AdminLibraryDto);
+        Assert.Equal(["unavailable", "writable", "writePath", "convertTextBooks", "includeTextBooks", "convertSolidArchives", "watchForChanges",
+            "watchSettleSeconds", "namingLanguages", "lookupIsbnMetadata", "importOcrIsbn", "scanDiskReads", "scanWorkers", "scanReadKilobytes"],
+            Keys(settings)[^14..]);
+        Assert.Equal(Keys(library)[..^1], Keys(settings)[..(Keys(library).Length - 1)]);
+        Assert.True(settings["watchForChanges"]!.GetValue<bool>());
+        Assert.Equal(60, settings["watchSettleSeconds"]!.GetValue<int>());
+        Assert.False(settings["lookupIsbnMetadata"]!.GetValue<bool>());
 
         var user = ToJson(new UserDto { Id = "U", Email = "a@b.c", Roles = ["ADMIN", "USER"] }, KomgaJsonContext.Default.UserDto);
         Assert.False(user.ContainsKey("ageRestriction"));
         var restricted = ToJson(new UserDto { Id = "U", AgeRestriction = new AgeRestrictionDto(12, "ALLOW_ONLY") }, KomgaJsonContext.Default.UserDto);
         Assert.Equal(12, restricted["ageRestriction"]!["age"]!.GetValue<int>());
 
-        var parsed = JsonSerializer.Deserialize("""{"name":"x","root":"/r","scanInterval":"weekly","seriesCover":"last"}""", KomgaJsonContext.Default.LibraryCreationDto)!;
+        var parsed = JsonSerializer.Deserialize("""{"name":"x","root":"/r","scanInterval":"weekly","seriesCover":"last"}""", AdminJsonContext.Default.LibraryCreationDto)!;
         Assert.Equal(ScanInterval.Weekly, parsed.ScanInterval);
         Assert.Equal(SeriesCover.Last, parsed.SeriesCover);
         Assert.True(parsed.ImportComicInfoBook);
         Assert.False(parsed.Writable);
-        Assert.True(JsonSerializer.Deserialize("""{"name":"x","root":"/r","writable":true}""", KomgaJsonContext.Default.LibraryCreationDto)!.Writable);
-        Assert.Null(JsonSerializer.Deserialize("""{"name":"x"}""", KomgaJsonContext.Default.LibraryUpdateDto)!.Writable);
+        Assert.True(JsonSerializer.Deserialize("""{"name":"x","root":"/r","writable":true}""", AdminJsonContext.Default.LibraryCreationDto)!.Writable);
+        Assert.Null(JsonSerializer.Deserialize("""{"name":"x"}""", AdminJsonContext.Default.LibraryUpdateDto)!.Writable);
     }
 
     [Fact]

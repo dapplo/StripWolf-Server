@@ -31,3 +31,4 @@ global using StripWolf.Server.Web.Reading;
 global using StripWolf.Server.Web.Search;
 global using StripWolf.Server.Web.Security;
 global using StripWolf.Server.Web.Uploads;
+global using StripWolf.Server.Contracts.Admin;

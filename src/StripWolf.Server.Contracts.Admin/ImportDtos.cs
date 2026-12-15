@@ -1,4 +1,4 @@
-namespace StripWolf.Server.Contracts.StripWolf;
+namespace StripWolf.Server.Contracts.Admin;
 
 /// <summary>How an import folder places what it identifies (<see cref="ImportFolderDto.Mode"/>)</summary>
 public static class ImportModes
