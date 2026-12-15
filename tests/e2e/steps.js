@@ -1416,8 +1416,18 @@ step('shelves', async (state) => {
   await page.getByRole('button', { name: 'New shelf' }).click();
   const shelfEditor = page.getByRole('dialog');
   await shelfEditor.locator('#sh-name').fill('Adventures');
-  await shelfEditor.locator('#sh-genres-any').fill('Adventure, fantasy');
-  await shelfEditor.locator('#sh-genres-none').fill('action');
+  // genres as pills: picked from the genres in use, a comma adds what was typed
+  const genresAny = shelfEditor.locator('#sh-genres-any');
+  await genresAny.click();
+  await page.getByRole('listbox', { name: 'Genres' }).getByRole('option', { name: 'adventure' }).click();
+  await genresAny.pressSequentially('fantasy,');
+  await shelfEditor.getByRole('button', { name: 'Remove fantasy' }).waitFor();
+  const genresNone = shelfEditor.locator('#sh-genres-none');
+  await genresNone.pressSequentially('action');
+  await page.getByRole('listbox', { name: 'Genres' }).getByRole('option', { name: 'action' }).waitFor();
+  await genresNone.press('Enter');
+  await shelfEditor.getByRole('button', { name: 'Remove action' }).waitFor();
+  assert.ok(await shelfEditor.isVisible(), 'Enter in a pill list picks, it does not save the shelf');
   await shotElement(shelfEditor, 'shelf-editor-genres');
   await shelfEditor.getByRole('button', { name: 'Create' }).click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
