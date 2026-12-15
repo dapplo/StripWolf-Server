@@ -1,42 +1,43 @@
 using System.Globalization;
 using StripWolf.Server.Contracts.Komga;
 using StripWolf.Server.Contracts.StripWolf;
+using static StripWolf.Server.Client.Services.Localized;
 
 namespace StripWolf.Server.Client.Logic;
 
 /// <summary>The wording of a library card on "Manage libraries": its settings and totals as short labelled values</summary>
 public static class LibraryCardView
 {
-    private static string N(long n) => n.ToString("N0", CultureInfo.InvariantCulture);
+    private static string N(long n) => n.ToString("N0", CultureInfo.CurrentCulture);
 
     /// <summary>When the library is scanned on its own: the interval (Komga's <c>scanInterval</c>) and the scan at server start</summary>
     public static string Schedule(ScanInterval interval, bool onStartup)
     {
         var text = interval switch
         {
-            ScanInterval.Disabled => "Manual only",
-            ScanInterval.Hourly => "Every hour",
-            ScanInterval.Every6H => "Every 6 hours",
-            ScanInterval.Every12H => "Every 12 hours",
-            ScanInterval.Daily => "Daily",
-            ScanInterval.Weekly => "Weekly",
+            ScanInterval.Disabled => L("LibraryCard_Schedule_Disabled"),
+            ScanInterval.Hourly => L("LibraryCard_Schedule_Hourly"),
+            ScanInterval.Every6H => L("LibraryCard_Schedule_Every6H"),
+            ScanInterval.Every12H => L("LibraryCard_Schedule_Every12H"),
+            ScanInterval.Daily => L("LibraryCard_Schedule_Daily"),
+            ScanInterval.Weekly => L("LibraryCard_Schedule_Weekly"),
             _ => interval.ToString(),
         };
-        return !onStartup ? text : interval == ScanInterval.Disabled ? "At server start only" : text + ", and at server start";
+        return !onStartup ? text : interval == ScanInterval.Disabled ? L("LibraryCard_Schedule_1") : text + L("LibraryCard_Schedule_2");
     }
 
     /// <summary>A settle time in words: "45 s", "1 min", "1 min 30 s", "1 h"</summary>
     public static string Seconds(int seconds) => seconds switch
     {
         < 60 => $"{seconds} s",
-        < 3600 when seconds % 60 == 0 => $"{seconds / 60} min",
-        < 3600 => $"{seconds / 60} min {seconds % 60} s",
+        < 3600 when seconds % 60 == 0 => F("LibraryCard_Seconds_3600", seconds / 60),
+        < 3600 => F("LibraryCard_Seconds_36002", seconds / 60, seconds % 60),
         _ when seconds % 3600 == 0 => $"{seconds / 3600} h",
-        _ => $"{seconds / 3600} h {seconds % 3600 / 60} min",
+        _ => F("LibraryCard_Seconds_Other", seconds / 3600, seconds % 3600 / 60),
     };
 
     /// <summary>The file watcher: off, or on with the time a folder must be quiet before its changes are imported</summary>
-    public static string Watching(bool watch, int settleSeconds) => watch ? $"On, imports changes after {Seconds(settleSeconds)} of quiet" : "Off";
+    public static string Watching(bool watch, int settleSeconds) => watch ? F("LibraryCard_Watching_1", Seconds(settleSeconds)) : L("LibraryCard_Watching_2");
 
     /// <summary>Which files the scan takes: comic archives, PDF, EPUB, and whether text books are listed</summary>
     public static string Formats(LibraryDto library)
@@ -48,18 +49,18 @@ public static class LibraryCardView
         }
         if (library.ScanPdf)
         {
-            formats.Add("PDF");
+            formats.Add(L("LibraryCard_Formats_2"));
         }
         if (library.ScanEpub)
         {
-            formats.Add("EPUB");
+            formats.Add(L("LibraryCard_Formats_3"));
         }
         if (formats.Count == 0)
         {
-            return "None";
+            return L("LibraryCard_Formats_4");
         }
         var text = string.Join(", ", formats);
-        return library.ScanPdf || library.ScanEpub ? text + (library.IncludeTextBooks ? "; text books listed" : "; text books kept out") : text;
+        return library.ScanPdf || library.ScanEpub ? text + (library.IncludeTextBooks ? L("LibraryCard_Formats_5") : L("LibraryCard_Formats_6")) : text;
     }
 
     /// <summary>
@@ -68,26 +69,26 @@ public static class LibraryCardView
     /// </summary>
     public static string Conversion(LibraryDto library)
     {
-        var what = new List<string> { "PDFs", "comic EPUBs", "ACBF files" };
+        var what = new List<string> { L("LibraryCard_Conversion_1"), L("LibraryCard_Conversion_2"), L("LibraryCard_Conversion_3") };
         if (library.ConvertSolidArchives)
         {
-            what.Add("solid CBR/CB7");
+            what.Add(L("LibraryCard_Conversion_4"));
         }
         if (library.ConvertToCbz && library.ConvertTextBooks && library.IncludeTextBooks)
         {
-            what.Add("text PDFs");
+            what.Add(L("LibraryCard_Conversion_5"));
         }
-        var list = what.Count == 2 ? $"{what[0]} and {what[1]}" : string.Join(", ", what[..^1]) + " and " + what[^1];
+        var list = what.Count == 2 ? F("LibraryCard_Conversion_6", what[0], what[1]) : string.Join(", ", what[..^1]) + L("LibraryCard_Conversion_7") + what[^1];
         if (library.ConvertToCbz && (library.WritePath is not null || library.Writable))
         {
-            var place = library.WritePath is { Length: > 0 } path ? path : library.WritePath is not null ? "the write folder" : "the root";
-            return $"{list} to CBZ, stored in {place} for the same books";
+            var place = library.WritePath is { Length: > 0 } path ? path : library.WritePath is not null ? L("LibraryCard_Conversion_8") : L("LibraryCard_Conversion_9");
+            return F("LibraryCard_Conversion_10", list, place);
         }
         if (library.ConvertToCbz)
         {
-            return $"{list} to CBZ in the server's cache only (no write folder)";
+            return F("LibraryCard_Conversion_11", list);
         }
-        return $"{list} to CBZ in the server's cache only";
+        return F("LibraryCard_Conversion_12", list);
     }
 
     /// <summary>The metadata a scan imports, as a short list ("ComicInfo, EPUB, local artwork"), or "None"</summary>
@@ -96,29 +97,29 @@ public static class LibraryCardView
         var parts = new List<string>();
         if (library.ImportComicInfoBook || library.ImportComicInfoSeries || library.ImportComicInfoCollection || library.ImportComicInfoReadList)
         {
-            parts.Add("ComicInfo");
+            parts.Add(L("LibraryCard_Metadata_1"));
         }
         if (library.ImportEpubBook || library.ImportEpubSeries)
         {
-            parts.Add("EPUB");
+            parts.Add(L("LibraryCard_Metadata_2"));
         }
         if (library.ImportLocalArtwork)
         {
-            parts.Add("local artwork");
+            parts.Add(L("LibraryCard_Metadata_3"));
         }
         if (library.ImportBarcodeIsbn)
         {
-            parts.Add("barcode ISBN");
+            parts.Add(L("LibraryCard_Metadata_4"));
         }
         if (library.ImportOcrIsbn)
         {
-            parts.Add("imprint ISBN (OCR)");
+            parts.Add(L("LibraryCard_Metadata_5"));
         }
         if (library.LookupIsbnMetadata)
         {
-            parts.Add("ISBN lookup");
+            parts.Add(L("LibraryCard_Metadata_6"));
         }
-        return parts.Count == 0 ? "None" : string.Join(", ", parts);
+        return parts.Count == 0 ? L("LibraryCard_Metadata_7") : string.Join(", ", parts);
     }
 
     /// <summary>
@@ -131,21 +132,21 @@ public static class LibraryCardView
         {
             return null;
         }
-        var text = $"{N(stats.BooksIsbnComicInfoCount)} from ComicInfo, {N(stats.BooksIsbnBarcodeCount)} from barcode"
-            + (stats.BooksIsbnOcrCount > 0 ? $", {N(stats.BooksIsbnOcrCount)} from imprint (OCR)" : "")
-            + (stats.BooksIsbnUserCount > 0 ? $", {N(stats.BooksIsbnUserCount)} edited" : "")
-            + $", {N(stats.BooksWithoutIsbnCount)} without";
+        var text = F("LibraryCard_Isbns_1", N(stats.BooksIsbnComicInfoCount), N(stats.BooksIsbnBarcodeCount))
+            + (stats.BooksIsbnOcrCount > 0 ? F("LibraryCard_Isbns_2", N(stats.BooksIsbnOcrCount)) : "")
+            + (stats.BooksIsbnUserCount > 0 ? F("LibraryCard_Isbns_3", N(stats.BooksIsbnUserCount)) : "")
+            + F("LibraryCard_Isbns_4", N(stats.BooksWithoutIsbnCount));
         if (stats.BooksBarcodePendingCount > 0)
         {
-            text += stats.BooksBarcodePendingCount == 1 ? " (1 back cover still to read)" : $" ({N(stats.BooksBarcodePendingCount)} back covers still to read)";
+            text += stats.BooksBarcodePendingCount == 1 ? L("LibraryCard_Isbns_5") : F("LibraryCard_Isbns_6", N(stats.BooksBarcodePendingCount));
         }
         if (stats.BooksOcrPendingCount > 0)
         {
-            text += stats.BooksOcrPendingCount == 1 ? " (1 imprint still to read)" : $" ({N(stats.BooksOcrPendingCount)} imprints still to read)";
+            text += stats.BooksOcrPendingCount == 1 ? L("LibraryCard_Isbns_7") : F("LibraryCard_Isbns_8", N(stats.BooksOcrPendingCount));
         }
         if (stats.BooksIsbnLookupPendingCount > 0)
         {
-            text += stats.BooksIsbnLookupPendingCount == 1 ? " (1 ISBN still to look up)" : $" ({N(stats.BooksIsbnLookupPendingCount)} ISBNs still to look up)";
+            text += stats.BooksIsbnLookupPendingCount == 1 ? L("LibraryCard_Isbns_9") : F("LibraryCard_Isbns_10", N(stats.BooksIsbnLookupPendingCount));
         }
         return text;
     }
@@ -159,23 +160,23 @@ public static class LibraryCardView
         var span = now.ToUniversalTime() - when.ToUniversalTime();
         return span.TotalSeconds switch
         {
-            < 60 => "just now",
-            < 3600 => $"{(int)span.TotalMinutes} min ago",
-            < 86400 => $"{(int)span.TotalHours} h ago",
-            < 172800 => "yesterday",
-            _ => $"{(int)span.TotalDays} days ago",
+            < 60 => L("LibraryCard_Ago_60"),
+            < 3600 => F("LibraryCard_Ago_3600", (int)span.TotalMinutes),
+            < 86400 => F("LibraryCard_Ago_86400", (int)span.TotalHours),
+            < 172800 => L("LibraryCard_Ago_172800"),
+            _ => F("LibraryCard_Ago_Other", (int)span.TotalDays),
         };
     }
 
     /// <summary>The last complete scan from the database (when no scan of this server run is known): local time and how long ago</summary>
     public static string LastScan(DateTime? when, DateTime now) => when is { } date
         ? date.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " (" + Ago(date, now) + ")"
-        : "Never";
+        : L("LibraryCard_LastScan_1");
 
     /// <summary>The caller's reading of the library's books, or null for an empty library</summary>
     public static string? Reading(LibraryStatsDto stats) => stats.BooksCount == 0
         ? null
-        : $"{N(stats.BooksReadCount)} read · {N(stats.BooksInProgressCount)} in progress · {N(stats.BooksUnreadCount)} unread";
+        : F("LibraryCard_Reading_1", N(stats.BooksReadCount), N(stats.BooksInProgressCount), N(stats.BooksUnreadCount));
 
     /// <summary>The size of the library: on disk (admins) or of the books the caller sees</summary>
     public static long Size(LibraryStatsDto stats) => stats.FileSizeOnDisk ?? stats.FileSize;
@@ -189,19 +190,19 @@ public static class LibraryCardView
         var list = new List<(string, string)>();
         if (stats.BooksNotAnalyzedCount > 0)
         {
-            list.Add(("not-analyzed", $"{N(stats.BooksNotAnalyzedCount)} not analyzed yet"));
+            list.Add(("not-analyzed", F("LibraryCard_Count_2", N(stats.BooksNotAnalyzedCount))));
         }
         if (stats.BooksErrorCount > 0)
         {
-            list.Add(("errors", stats.BooksErrorCount == 1 ? "1 cannot be shown" : $"{N(stats.BooksErrorCount)} cannot be shown"));
+            list.Add(("errors", stats.BooksErrorCount == 1 ? L("LibraryCard_Count_4") : F("LibraryCard_Count_5", N(stats.BooksErrorCount))));
         }
         if (stats.BooksInTrashCount > 0)
         {
-            list.Add(("trash", $"{N(stats.BooksInTrashCount)} in the trash (file gone)"));
+            list.Add(("trash", F("LibraryCard_Count_7", N(stats.BooksInTrashCount))));
         }
         if (stats.DuplicateGroupsCount > 0)
         {
-            list.Add(("duplicates", stats.DuplicateGroupsCount == 1 ? "1 group of duplicates" : $"{N(stats.DuplicateGroupsCount)} groups of duplicates"));
+            list.Add(("duplicates", stats.DuplicateGroupsCount == 1 ? L("LibraryCard_Count_9") : F("LibraryCard_Count_10", N(stats.DuplicateGroupsCount))));
         }
         return list;
     }

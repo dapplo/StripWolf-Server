@@ -1,0 +1,1211 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Home" xml:space="preserve"><value>Start</value></data>
+  <data name="Libraries" xml:space="preserve"><value>Bibliotheken</value></data>
+  <data name="AllLibraries" xml:space="preserve"><value>Alle bibliotheken</value></data>
+  <data name="Collections" xml:space="preserve"><value>Collecties</value></data>
+  <data name="ReadLists" xml:space="preserve"><value>Leeslijsten</value></data>
+  <data name="Account" xml:space="preserve"><value>Account</value></data>
+  <data name="Administration" xml:space="preserve"><value>Beheer</value></data>
+  <data name="AdminLibraries" xml:space="preserve"><value>Bibliotheken beheren</value></data>
+  <data name="AdminUsers" xml:space="preserve"><value>Gebruikers</value></data>
+  <data name="AdminServer" xml:space="preserve"><value>Server</value></data>
+  <data name="SignOut" xml:space="preserve"><value>Uitloggen</value></data>
+  <data name="Menu" xml:space="preserve"><value>Menu</value></data>
+  <data name="CloseMenu" xml:space="preserve"><value>Menu sluiten</value></data>
+  <data name="SearchPlaceholder" xml:space="preserve"><value>Zoek series, boeken, lijsten</value></data>
+  <data name="Search" xml:space="preserve"><value>Zoeken</value></data>
+  <data name="ThemeToggle" xml:space="preserve"><value>Licht/donker thema wisselen</value></data>
+  <data name="SkipToContent" xml:space="preserve"><value>Naar inhoud springen</value></data>
+  <data name="Dismiss" xml:space="preserve"><value>Sluiten</value></data>
+  <data name="Loading" xml:space="preserve"><value>Laden…</value></data>
+  <data name="NotFoundTitle" xml:space="preserve"><value>Niet gevonden</value></data>
+  <data name="NotFoundText" xml:space="preserve"><value>Deze pagina of dit item bestaat niet, of je hebt er geen toegang toe.</value></data>
+  <data name="BackHome" xml:space="preserve"><value>Terug naar start</value></data>
+  <data name="SomethingWrong" xml:space="preserve"><value>Er ging iets mis bij het tonen van deze pagina.</value></data>
+  <data name="Retry" xml:space="preserve"><value>Opnieuw proberen</value></data>
+  <data name="NoLibraries" xml:space="preserve"><value>Nog geen bibliotheken.</value></data>
+  <data name="NoLibrariesAdmin" xml:space="preserve"><value>Voeg een bibliotheek toe om te beginnen met lezen.</value></data>
+  <data name="ErrorForbidden" xml:space="preserve"><value>Dat mag je niet doen.</value></data>
+  <data name="ErrorNetwork" xml:space="preserve"><value>De server is niet bereikbaar. Controleer je verbinding.</value></data>
+  <data name="ErrorUnexpected" xml:space="preserve"><value>Er ging iets onverwachts mis.</value></data>
+  <data name="ErrorRequest_1" xml:space="preserve"><value>Verzoek mislukt: </value></data>
+  <data name="SignIn" xml:space="preserve"><value>Inloggen</value></data>
+  <data name="Email" xml:space="preserve"><value>E-mail</value></data>
+  <data name="Password" xml:space="preserve"><value>Wachtwoord</value></data>
+  <data name="PasswordRepeat" xml:space="preserve"><value>Herhaal wachtwoord</value></data>
+  <data name="NewPassword" xml:space="preserve"><value>Nieuw wachtwoord</value></data>
+  <data name="WrongCredentials" xml:space="preserve"><value>Verkeerd e-mailadres of wachtwoord.</value></data>
+  <data name="InsecureConnection" xml:space="preserve"><value>Deze verbinding is niet versleuteld (gewoon HTTP): je wachtwoord en alles wat je leest zijn leesbaar voor iedereen op het netwerk. Thuis prima; gebruik HTTPS voor toegang van buitenaf.</value></data>
+  <data name="Throttled_1" xml:space="preserve"><value>Te veel pogingen. Probeer het over {0} seconden opnieuw.</value></data>
+  <data name="Throttled_2" xml:space="preserve"><value>Te veel pogingen. Probeer het zo opnieuw.</value></data>
+  <data name="SetupTitle" xml:space="preserve"><value>Welkom bij StripWolf</value></data>
+  <data name="SetupIntro" xml:space="preserve"><value>Maak het beheerdersaccount aan. Meer gebruikers en je bibliotheken kun je daarna toevoegen.</value></data>
+  <data name="CreateAdmin" xml:space="preserve"><value>Beheerder aanmaken</value></data>
+  <data name="AlreadyClaimed" xml:space="preserve"><value>Deze server heeft al een beheerder. Log in plaats daarvan in.</value></data>
+  <data name="PasswordTooShort" xml:space="preserve"><value>Gebruik minstens 8 tekens.</value></data>
+  <data name="PasswordsDiffer" xml:space="preserve"><value>De wachtwoorden komen niet overeen.</value></data>
+  <data name="EmailInvalid" xml:space="preserve"><value>Voer een geldig e-mailadres in.</value></data>
+  <data name="Strength_1" xml:space="preserve"><value>Zwak wachtwoord</value></data>
+  <data name="Strength_2" xml:space="preserve"><value>Redelijk wachtwoord</value></data>
+  <data name="Strength_3" xml:space="preserve"><value>Goed wachtwoord</value></data>
+  <data name="Strength_Other" xml:space="preserve"><value>Sterk wachtwoord</value></data>
+  <data name="KeepReading" xml:space="preserve"><value>Verder lezen</value></data>
+  <data name="OnDeck" xml:space="preserve"><value>Hierna</value></data>
+  <data name="RecentlyAddedBooks" xml:space="preserve"><value>Recent toegevoegde boeken</value></data>
+  <data name="RecentlyAddedSeries" xml:space="preserve"><value>Recent toegevoegde series</value></data>
+  <data name="RecentlyUpdatedSeries" xml:space="preserve"><value>Recent bijgewerkte series</value></data>
+  <data name="NothingHereYet" xml:space="preserve"><value>Hier is nog niets. Zodra een bibliotheek gescand is, verschijnen je strips hier.</value></data>
+  <data name="ScrollLeft" xml:space="preserve"><value>Naar links scrollen</value></data>
+  <data name="ScrollRight" xml:space="preserve"><value>Naar rechts scrollen</value></data>
+  <data name="Series" xml:space="preserve"><value>Series</value></data>
+  <data name="Books" xml:space="preserve"><value>Boeken</value></data>
+  <data name="Sort" xml:space="preserve"><value>Sorteren</value></data>
+  <data name="Filter" xml:space="preserve"><value>Filter</value></data>
+  <data name="Filters" xml:space="preserve"><value>Filters</value></data>
+  <data name="ClearFilters" xml:space="preserve"><value>Filters wissen</value></data>
+  <data name="Ascending" xml:space="preserve"><value>Oplopend</value></data>
+  <data name="Descending" xml:space="preserve"><value>Aflopend</value></data>
+  <data name="SortTitle" xml:space="preserve"><value>Titel</value></data>
+  <data name="SortDateAdded" xml:space="preserve"><value>Datum toegevoegd</value></data>
+  <data name="SortDateUpdated" xml:space="preserve"><value>Datum bijgewerkt</value></data>
+  <data name="SortReleaseDate" xml:space="preserve"><value>Verschijningsdatum</value></data>
+  <data name="SortBooksCount" xml:space="preserve"><value>Aantal boeken</value></data>
+  <data name="ReadStatus" xml:space="preserve"><value>Leesstatus</value></data>
+  <data name="Unread" xml:space="preserve"><value>Ongelezen</value></data>
+  <data name="InProgress" xml:space="preserve"><value>Bezig</value></data>
+  <data name="Read" xml:space="preserve"><value>Gelezen</value></data>
+  <data name="Genre" xml:space="preserve"><value>Genre</value></data>
+  <data name="Genres" xml:space="preserve"><value>Genres</value></data>
+  <data name="Tag" xml:space="preserve"><value>Tag</value></data>
+  <data name="Tags" xml:space="preserve"><value>Tags</value></data>
+  <data name="Publisher" xml:space="preserve"><value>Uitgever</value></data>
+  <data name="Language" xml:space="preserve"><value>Taal</value></data>
+  <data name="AgeRating" xml:space="preserve"><value>Leeftijdsclassificatie</value></data>
+  <data name="NoResults" xml:space="preserve"><value>Geen resultaten.</value></data>
+  <data name="LoadMore" xml:space="preserve"><value>Meer laden</value></data>
+  <data name="LoadEarlier" xml:space="preserve"><value>Eerdere series tonen</value></data>
+  <data name="JumpTo" xml:space="preserve"><value>Naar letter springen</value></data>
+  <data name="SeriesCount_1" xml:space="preserve"><value>1 serie</value></data>
+  <data name="SeriesCount_2" xml:space="preserve"><value>{0} series</value></data>
+  <data name="BooksCount_1" xml:space="preserve"><value>1 boek</value></data>
+  <data name="BooksCount_2" xml:space="preserve"><value>{0} boeken</value></data>
+  <data name="UnreadBadge_1" xml:space="preserve"><value>{0} ongelezen</value></data>
+  <data name="PagesCount_1" xml:space="preserve"><value>1 pagina</value></data>
+  <data name="PagesCount_2" xml:space="preserve"><value>{0} pagina's</value></data>
+  <data name="CoverOf_1" xml:space="preserve"><value>Omslag van </value></data>
+  <data name="SeriesOf_1" xml:space="preserve"><value>Serie: </value></data>
+  <data name="Status" xml:space="preserve"><value>Status</value></data>
+  <data name="Summary" xml:space="preserve"><value>Samenvatting</value></data>
+  <data name="Links" xml:space="preserve"><value>Links</value></data>
+  <data name="AlternateTitles" xml:space="preserve"><value>Alternatieve titels</value></data>
+  <data name="Authors" xml:space="preserve"><value>Makers</value></data>
+  <data name="ReleaseDate" xml:space="preserve"><value>Verschijningsdatum</value></data>
+  <data name="ReadingDirection" xml:space="preserve"><value>Leesrichting</value></data>
+  <data name="StartReading" xml:space="preserve"><value>Lezen</value></data>
+  <data name="Continue" xml:space="preserve"><value>Verder lezen</value></data>
+  <data name="ReadAgain" xml:space="preserve"><value>Opnieuw lezen</value></data>
+  <data name="ReadFromStart" xml:space="preserve"><value>Vanaf het begin lezen</value></data>
+  <data name="MarkRead" xml:space="preserve"><value>Markeren als gelezen</value></data>
+  <data name="MarkUnread" xml:space="preserve"><value>Markeren als ongelezen</value></data>
+  <data name="EditMetadata" xml:space="preserve"><value>Metadata bewerken</value></data>
+  <data name="EditDetails" xml:space="preserve"><value>Details bewerken</value></data>
+  <data name="AddToCollection" xml:space="preserve"><value>Aan collectie toevoegen</value></data>
+  <data name="AddToReadList" xml:space="preserve"><value>Aan leeslijst toevoegen</value></data>
+  <data name="Download" xml:space="preserve"><value>Downloaden</value></data>
+  <data name="PreviousBook" xml:space="preserve"><value>Vorig boek</value></data>
+  <data name="NextBook" xml:space="preserve"><value>Volgend boek</value></data>
+  <data name="InCollections" xml:space="preserve"><value>In collecties</value></data>
+  <data name="InReadLists" xml:space="preserve"><value>In leeslijsten</value></data>
+  <data name="Pages" xml:space="preserve"><value>Pagina's</value></data>
+  <data name="Size" xml:space="preserve"><value>Grootte</value></data>
+  <data name="Format" xml:space="preserve"><value>Formaat</value></data>
+  <data name="File" xml:space="preserve"><value>Bestand</value></data>
+  <data name="Number" xml:space="preserve"><value>Nummer</value></data>
+  <data name="Progress" xml:space="preserve"><value>Voortgang</value></data>
+  <data name="Isbn" xml:space="preserve"><value>ISBN</value></data>
+  <data name="TotalBooks" xml:space="preserve"><value>Totaal aantal boeken</value></data>
+  <data name="Title" xml:space="preserve"><value>Titel</value></data>
+  <data name="SortTitleField" xml:space="preserve"><value>Sorteertitel</value></data>
+  <data name="GridView" xml:space="preserve"><value>Rasterweergave</value></data>
+  <data name="ListView" xml:space="preserve"><value>Lijstweergave</value></data>
+  <data name="ProgressText_1" xml:space="preserve"><value>Pagina {0} van {1}</value></data>
+  <data name="ReadOf_1" xml:space="preserve"><value>{0} van {1} gelezen</value></data>
+  <data name="MediaStatus_READY" xml:space="preserve"><value>Klaar</value></data>
+  <data name="MediaStatus_ERROR" xml:space="preserve"><value>Fout</value></data>
+  <data name="MediaStatus_UNSUPPORTED" xml:space="preserve"><value>Niet ondersteund</value></data>
+  <data name="MediaStatus_OUTDATED" xml:space="preserve"><value>Verouderd</value></data>
+  <data name="MediaStatus_Other" xml:space="preserve"><value>Nog niet geanalyseerd</value></data>
+  <data name="SeriesStatus_ENDED" xml:space="preserve"><value>Afgerond</value></data>
+  <data name="SeriesStatus_ABANDONED" xml:space="preserve"><value>Gestopt</value></data>
+  <data name="SeriesStatus_HIATUS" xml:space="preserve"><value>Gepauzeerd</value></data>
+  <data name="SeriesStatus_Other" xml:space="preserve"><value>Lopend</value></data>
+  <data name="Direction_LEFT_TO_RIGHT" xml:space="preserve"><value>Links naar rechts</value></data>
+  <data name="Direction_RIGHT_TO_LEFT" xml:space="preserve"><value>Rechts naar links (manga)</value></data>
+  <data name="Direction_VERTICAL" xml:space="preserve"><value>Verticaal</value></data>
+  <data name="Direction_WEBTOON" xml:space="preserve"><value>Webtoon</value></data>
+  <data name="Direction_Other" xml:space="preserve"><value>Niet ingesteld</value></data>
+  <data name="NotReadable" xml:space="preserve"><value>Dit boek kan nog niet in de browser gelezen worden.</value></data>
+  <data name="NoPageStreaming" xml:space="preserve"><value>Je account mag geen pagina's lezen (de rol Pagina's streamen ontbreekt); vraag het een beheerder.</value></data>
+  <data name="NotReadableReason_1" xml:space="preserve"><value>Mediastatus: {0}.</value></data>
+  <data name="NotReadableReason_2" xml:space="preserve"><value>Het boek heeft geen pagina's.</value></data>
+  <data name="TextBookNote" xml:space="preserve"><value>Dit is een tekstboek; download het om te lezen.</value></data>
+  <data name="TextPdfNote" xml:space="preserve"><value>Deze pdf bestaat vooral uit tekst. De pagina's worden als afbeeldingen getoond, wat beter bij strips past dan bij tekst.</value></data>
+  <data name="DownloadCbz" xml:space="preserve"><value>Downloaden als CBZ</value></data>
+  <data name="PrepareCbz" xml:space="preserve"><value>CBZ-download voorbereiden</value></data>
+  <data name="CbzFailed" xml:space="preserve"><value>De omzetting naar CBZ is mislukt.</value></data>
+  <data name="ConvertedNote" xml:space="preserve"><value>De server heeft dit boek omgezet naar CBZ en opgeslagen in de schrijfmap van de bibliotheek: pagina's en CBZ-downloads komen daarvandaan. Het originele bestand is ongewijzigd.</value></data>
+  <data name="SolidState_ready" xml:space="preserve"><value>omgezet</value></data>
+  <data name="SolidState_queued" xml:space="preserve"><value>wacht op omzetting</value></data>
+  <data name="SolidState_running" xml:space="preserve"><value>wordt omgezet</value></data>
+  <data name="SolidState_failed" xml:space="preserve"><value>omzetting mislukt, wordt uit het origineel gelezen</value></data>
+  <data name="SolidState_Other" xml:space="preserve"><value>niet omgezet</value></data>
+  <data name="Converting_1" xml:space="preserve"><value>Omzetten naar CBZ: {0} van {1} pagina's…</value></data>
+  <data name="Converting_2" xml:space="preserve"><value>Omzetten naar CBZ…</value></data>
+  <data name="FormatName_DIVINA" xml:space="preserve"><value>ACBF</value></data>
+  <data name="FormatName_DIVINA2" xml:space="preserve"><value>Solide archief</value></data>
+  <data name="FormatName_DIVINA3" xml:space="preserve"><value>Striparchief</value></data>
+  <data name="FormatName_PDF_COMIC" xml:space="preserve"><value>PDF (strip)</value></data>
+  <data name="FormatName_PDF_TEXT" xml:space="preserve"><value>PDF (tekst)</value></data>
+  <data name="FormatName_PDF" xml:space="preserve"><value>PDF</value></data>
+  <data name="FormatName_EPUB_TEXT" xml:space="preserve"><value>Boek (tekst)</value></data>
+  <data name="FormatName_EPUB_COMIC" xml:space="preserve"><value>EPUB (strip)</value></data>
+  <data name="FormatName_EPUB" xml:space="preserve"><value>EPUB</value></data>
+  <data name="Save" xml:space="preserve"><value>Opslaan</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Annuleren</value></data>
+  <data name="Close" xml:space="preserve"><value>Sluiten</value></data>
+  <data name="Delete" xml:space="preserve"><value>Verwijderen</value></data>
+  <data name="Create" xml:space="preserve"><value>Aanmaken</value></data>
+  <data name="Edit" xml:space="preserve"><value>Bewerken</value></data>
+  <data name="Rename" xml:space="preserve"><value>Hernoemen</value></data>
+  <data name="Name" xml:space="preserve"><value>Naam</value></data>
+  <data name="Locked" xml:space="preserve"><value>Vergrendeld (behouden bij opnieuw scannen)</value></data>
+  <data name="LockField" xml:space="preserve"><value>Vergrendelen</value></data>
+  <data name="Saved" xml:space="preserve"><value>Opgeslagen.</value></data>
+  <data name="OnePerLine" xml:space="preserve"><value>Eén per regel</value></data>
+  <data name="LinksHint" xml:space="preserve"><value>Eén per regel: label | https://…</value></data>
+  <data name="AlternateTitlesHint" xml:space="preserve"><value>Eén per regel: label | titel</value></data>
+  <data name="AuthorsHint" xml:space="preserve"><value>Eén per regel: naam | rol (writer, penciller, inker, colorist, letterer, cover, editor, translator)</value></data>
+  <data name="ConfirmDelete" xml:space="preserve"><value>Definitief verwijderen?</value></data>
+  <data name="Ordered" xml:space="preserve"><value>Eigen volgorde</value></data>
+  <data name="MoveUp" xml:space="preserve"><value>Omhoog</value></data>
+  <data name="MoveDown" xml:space="preserve"><value>Omlaag</value></data>
+  <data name="Remove" xml:space="preserve"><value>Weghalen</value></data>
+  <data name="NewCollection" xml:space="preserve"><value>Nieuwe collectie</value></data>
+  <data name="NewReadList" xml:space="preserve"><value>Nieuwe leeslijst</value></data>
+  <data name="Shelves" xml:space="preserve"><value>Planken</value></data>
+  <data name="ShelvesButton" xml:space="preserve"><value>Planken</value></data>
+  <data name="NewShelf" xml:space="preserve"><value>Nieuwe plank</value></data>
+  <data name="NewShelfHint" xml:space="preserve"><value>Een nieuwe plank toont elke serie met de naam van de plank als label.</value></data>
+  <data name="ShelfPickHint" xml:space="preserve"><value>Zet deze serie op een plank. Ze krijgt het eerste label van de plank.</value></data>
+  <data name="ShelfLeftOut" xml:space="preserve"><value>De serie heeft een label dat deze plank uitsluit, dus ze staat nog steeds niet op de plank.</value></data>
+  <data name="Removed" xml:space="preserve"><value>Weggehaald.</value></data>
+  <data name="Deleted" xml:space="preserve"><value>Verwijderd.</value></data>
+  <data name="Labels" xml:space="preserve"><value>Labels</value></data>
+  <data name="LabelsHint" xml:space="preserve"><value>Eén label per regel of gescheiden door komma's. Planken tonen series op hun labels; labels werken ook in zoekfilters.</value></data>
+  <data name="UserSees" xml:space="preserve"><value>Ziet</value></data>
+  <data name="SeesEverything" xml:space="preserve"><value>Alles in de bibliotheken hierboven</value></data>
+  <data name="SeesOnlyShelves" xml:space="preserve"><value>Alleen deze planken</value></data>
+  <data name="SeesOnlyShelvesHint" xml:space="preserve"><value>De gebruiker ziet alleen series op de aangevinkte planken, in de bibliotheken hierboven, ook in de StripWolf-app.</value></data>
+  <data name="NoShelvesYetHint" xml:space="preserve"><value>Nog geen planken. Maak er een op de pagina Planken.</value></data>
+  <data name="PickAShelf" xml:space="preserve"><value>Vink minstens één plank aan, of laat de gebruiker alles zien.</value></data>
+  <data name="ShelfLabelsAny" xml:space="preserve"><value>Toont series met een van deze labels</value></data>
+  <data name="ShelfLabelsAnyHint" xml:space="preserve"><value>Eén label per regel of gescheiden door komma's. Een serie die op de plank wordt gezet, krijgt het eerste.</value></data>
+  <data name="ShelfLabelsNone" xml:space="preserve"><value>Maar niet met deze labels</value></data>
+  <data name="ShelfLabelsNoneHint" xml:space="preserve"><value>Optioneel. Een serie met een van deze labels blijft van de plank.</value></data>
+  <data name="ShelfLibrariesHint" xml:space="preserve"><value>Alleen uit deze bibliotheken. Niets aangevinkt: alle bibliotheken.</value></data>
+  <data name="ShelfNeedsLabel" xml:space="preserve"><value>Een plank heeft minstens één label nodig om te tonen.</value></data>
+  <data name="ShelfLabelBoth" xml:space="preserve"><value>Een label kan niet tegelijk getoond en uitgesloten worden.</value></data>
+  <data name="NoShelves" xml:space="preserve"><value>Nog geen planken voor jou.</value></data>
+  <data name="NoShelvesAdmin" xml:space="preserve"><value>Nog geen planken. Een plank toont series op hun labels; geef hem aan gebruikers om te beperken wat ze zien.</value></data>
+  <data name="TakeOffShelf" xml:space="preserve"><value>Van de plank halen</value></data>
+  <data name="EmptyShelfAdmin" xml:space="preserve"><value>Er staat nog niets op deze plank. Zet series erop vanaf hun pagina, of geef series een van haar labels.</value></data>
+  <data name="GoneFromDisk" xml:space="preserve"><value>Niet meer op schijf</value></data>
+  <data name="GoneFromDiskHint" xml:space="preserve"><value>Series van deze plank die definitief verwijderd zijn. Zodra een van hun bestanden weer op schijf staat en gehasht is, krijgt de serie haar labels vanzelf terug.</value></data>
+  <data name="Forget" xml:space="preserve"><value>Vergeten</value></data>
+  <data name="GoneLine_1" xml:space="preserve"><value>geen bestand bekend via hash, kan niet vanzelf terugkomen</value></data>
+  <data name="GoneLine_2" xml:space="preserve"><value>1 bestand bekend</value></data>
+  <data name="GoneLine_3" xml:space="preserve"><value>{0} bestanden bekend</value></data>
+  <data name="GoneLine_4" xml:space="preserve"><value> · verdwenen op </value></data>
+  <data name="ShowAllSeries_1" xml:space="preserve"><value>Alle {0} tonen</value></data>
+  <data name="ShelfGivenTo_0" xml:space="preserve"><value>Aan geen enkele gebruiker gegeven.</value></data>
+  <data name="ShelfGivenTo_1" xml:space="preserve"><value>Aan 1 gebruiker gegeven.</value></data>
+  <data name="ShelfGivenTo_Other" xml:space="preserve"><value>Aan {0} gebruikers gegeven.</value></data>
+  <data name="ShelfRule_1" xml:space="preserve"><value>Labels: {0}.</value></data>
+  <data name="ShelfRule_2" xml:space="preserve"><value>Labels: {0}, maar niet {1}.</value></data>
+  <data name="NoCollections" xml:space="preserve"><value>Nog geen collecties. Voeg series toe vanaf hun pagina.</value></data>
+  <data name="NoReadLists" xml:space="preserve"><value>Nog geen leeslijsten. Voeg boeken toe vanaf hun pagina.</value></data>
+  <data name="Added" xml:space="preserve"><value>Toegevoegd.</value></data>
+  <data name="CreateAndAdd" xml:space="preserve"><value>Aanmaken en toevoegen</value></data>
+  <data name="OrPickExisting" xml:space="preserve"><value>Of voeg toe aan een bestaande:</value></data>
+  <data name="AlreadyContains" xml:space="preserve"><value>bevat het al</value></data>
+  <data name="Reader" xml:space="preserve"><value>Lezer</value></data>
+  <data name="BackToSeries" xml:space="preserve"><value>Terug</value></data>
+  <data name="Back" xml:space="preserve"><value>Terug</value></data>
+  <data name="Settings" xml:space="preserve"><value>Instellingen</value></data>
+  <data name="ReadingMode" xml:space="preserve"><value>Leesmodus</value></data>
+  <data name="ModeSingle" xml:space="preserve"><value>Enkele pagina</value></data>
+  <data name="ModeDouble" xml:space="preserve"><value>Dubbele pagina</value></data>
+  <data name="ModeContinuous" xml:space="preserve"><value>Doorlopend (webtoon)</value></data>
+  <data name="Direction_" xml:space="preserve"><value>Richting</value></data>
+  <data name="DirLtr" xml:space="preserve"><value>Links naar rechts</value></data>
+  <data name="DirRtl" xml:space="preserve"><value>Rechts naar links</value></data>
+  <data name="DirVertical" xml:space="preserve"><value>Verticaal</value></data>
+  <data name="Fit" xml:space="preserve"><value>Passend maken</value></data>
+  <data name="FitScreen" xml:space="preserve"><value>Scherm</value></data>
+  <data name="FitWidth" xml:space="preserve"><value>Breedte</value></data>
+  <data name="FitHeight" xml:space="preserve"><value>Hoogte</value></data>
+  <data name="FitOriginal" xml:space="preserve"><value>Origineel</value></data>
+  <data name="Background" xml:space="preserve"><value>Achtergrond</value></data>
+  <data name="BgBlack" xml:space="preserve"><value>Zwart</value></data>
+  <data name="BgGray" xml:space="preserve"><value>Grijs</value></data>
+  <data name="BgWhite" xml:space="preserve"><value>Wit</value></data>
+  <data name="CoverAlone" xml:space="preserve"><value>Omslag apart tonen</value></data>
+  <data name="SkipAds" xml:space="preserve"><value>Advertenties overslaan</value></data>
+  <data name="Bookmarks" xml:space="preserve"><value>Bladwijzers</value></data>
+  <data name="ShowThumbnails" xml:space="preserve"><value>Paginaminiaturen tonen</value></data>
+  <data name="Fullscreen" xml:space="preserve"><value>Volledig scherm</value></data>
+  <data name="GoToPage" xml:space="preserve"><value>Ga naar pagina</value></data>
+  <data name="Go" xml:space="preserve"><value>Ga</value></data>
+  <data name="PageSlider" xml:space="preserve"><value>Pagina</value></data>
+  <data name="Shortcuts" xml:space="preserve"><value>Sneltoetsen</value></data>
+  <data name="ResetZoom_1" xml:space="preserve"><value>Ingezoomd op {0} %: hele pagina tonen</value></data>
+  <data name="EndOfBook" xml:space="preserve"><value>Je hebt dit boek uitgelezen.</value></data>
+  <data name="StartOfBook" xml:space="preserve"><value>Dit is de eerste pagina.</value></data>
+  <data name="NoNextBook" xml:space="preserve"><value>Dit was het laatste boek.</value></data>
+  <data name="NoPreviousBook" xml:space="preserve"><value>Er is geen vorig boek.</value></data>
+  <data name="ReadNext" xml:space="preserve"><value>Volgende lezen</value></data>
+  <data name="ReadPrevious" xml:space="preserve"><value>Vorige lezen</value></data>
+  <data name="ImageFailed" xml:space="preserve"><value>Deze pagina kon niet geladen worden.</value></data>
+  <data name="PageAlt_1" xml:space="preserve"><value>Pagina {0}</value></data>
+  <data name="PageThumb_1" xml:space="preserve"><value>Ga naar pagina {0}</value></data>
+  <data name="Shortcut_1" xml:space="preserve"><value>→ ← / Spatie, Shift+Spatie / PgDn, PgUp</value></data>
+  <data name="Shortcut_2" xml:space="preserve"><value>Volgende / vorige pagina (de pijlen volgen de leesrichting)</value></data>
+  <data name="Shortcut_3" xml:space="preserve"><value>Home / End</value></data>
+  <data name="Shortcut_4" xml:space="preserve"><value>Eerste / laatste pagina</value></data>
+  <data name="Shortcut_5" xml:space="preserve"><value>Linker / rechter derde aantikken of aanklikken</value></data>
+  <data name="Shortcut_6" xml:space="preserve"><value>Vorige / volgende pagina</value></data>
+  <data name="Shortcut_7" xml:space="preserve"><value>Midden aantikken of aanklikken, M</value></data>
+  <data name="Shortcut_8" xml:space="preserve"><value>Werkbalk tonen of verbergen</value></data>
+  <data name="Shortcut_9" xml:space="preserve"><value>Dubbeltikken of dubbelklikken</value></data>
+  <data name="Shortcut_10" xml:space="preserve"><value>Daar inzoomen / terug naar de hele pagina</value></data>
+  <data name="Shortcut_11" xml:space="preserve"><value>Knijpen, Ctrl+scrollwiel, + / −</value></data>
+  <data name="Shortcut_12" xml:space="preserve"><value>In- of uitzoomen (enkele en dubbele pagina)</value></data>
+  <data name="Shortcut_13" xml:space="preserve"><value>Slepen, scrollwiel, ↓ ↑ / Spatie tijdens zoomen</value></data>
+  <data name="Shortcut_14" xml:space="preserve"><value>Over de pagina bewegen (vegen aan de rand slaat om)</value></data>
+  <data name="Shortcut_15" xml:space="preserve"><value>Weer de hele pagina</value></data>
+  <data name="Shortcut_16" xml:space="preserve"><value>Volledig scherm</value></data>
+  <data name="Shortcut_17" xml:space="preserve"><value>Enkele / dubbele pagina</value></data>
+  <data name="Shortcut_18" xml:space="preserve"><value>Doorlopend scrollen aan/uit</value></data>
+  <data name="Shortcut_19" xml:space="preserve"><value>Leesrichting wijzigen</value></data>
+  <data name="Shortcut_20" xml:space="preserve"><value>Passend maken wijzigen</value></data>
+  <data name="Shortcut_21" xml:space="preserve"><value>Ga naar pagina</value></data>
+  <data name="Shortcut_22" xml:space="preserve"><value>Bladwijzers</value></data>
+  <data name="Shortcut_23" xml:space="preserve"><value>Esc</value></data>
+  <data name="Shortcut_24" xml:space="preserve"><value>Lezer sluiten</value></data>
+  <data name="PageType_FrontCover" xml:space="preserve"><value>Omslag</value></data>
+  <data name="PageType_InnerCover" xml:space="preserve"><value>Binnenomslag</value></data>
+  <data name="PageType_Roundup" xml:space="preserve"><value>Samenvatting</value></data>
+  <data name="PageType_Story" xml:space="preserve"><value>Verhaal</value></data>
+  <data name="PageType_Advertisement" xml:space="preserve"><value>Advertentie</value></data>
+  <data name="PageType_Editorial" xml:space="preserve"><value>Redactioneel</value></data>
+  <data name="PageType_Letters" xml:space="preserve"><value>Lezersbrieven</value></data>
+  <data name="PageType_Preview" xml:space="preserve"><value>Voorproefje</value></data>
+  <data name="PageType_BackCover" xml:space="preserve"><value>Achterkant</value></data>
+  <data name="PageType_Deleted" xml:space="preserve"><value>Verwijderd</value></data>
+  <data name="PageType_Other" xml:space="preserve"><value>Overig</value></data>
+  <data name="Details" xml:space="preserve"><value>Details</value></data>
+  <data name="Characters" xml:space="preserve"><value>Personages</value></data>
+  <data name="Teams" xml:space="preserve"><value>Teams</value></data>
+  <data name="Locations" xml:space="preserve"><value>Locaties</value></data>
+  <data name="MainCharacterOrTeam" xml:space="preserve"><value>Hoofdpersonage of team</value></data>
+  <data name="Imprint" xml:space="preserve"><value>Imprint</value></data>
+  <data name="BookFormat" xml:space="preserve"><value>Formaat (ComicInfo)</value></data>
+  <data name="StoryArc" xml:space="preserve"><value>Verhaallijn</value></data>
+  <data name="SeriesGroup" xml:space="preserve"><value>Seriegroep</value></data>
+  <data name="AlternateSeries" xml:space="preserve"><value>Alternatieve serie</value></data>
+  <data name="Volume" xml:space="preserve"><value>Deel</value></data>
+  <data name="IssueCount" xml:space="preserve"><value>Delen in de serie</value></data>
+  <data name="CommunityRating" xml:space="preserve"><value>Communitybeoordeling</value></data>
+  <data name="BlackAndWhite" xml:space="preserve"><value>Zwart-wit</value></data>
+  <data name="Manga" xml:space="preserve"><value>Manga</value></data>
+  <data name="Yes" xml:space="preserve"><value>Ja</value></data>
+  <data name="YesNo_Yes" xml:space="preserve"><value>Ja</value></data>
+  <data name="No" xml:space="preserve"><value>Nee</value></data>
+  <data name="YesNo_No" xml:space="preserve"><value>Nee</value></data>
+  <data name="YesNo_YesAndRightToLeft" xml:space="preserve"><value>Ja, van rechts naar links</value></data>
+  <data name="YesNo_Other" xml:space="preserve"><value>Onbekend</value></data>
+  <data name="Notes" xml:space="preserve"><value>Notities</value></data>
+  <data name="Review" xml:space="preserve"><value>Recensie</value></data>
+  <data name="ScanInformation" xml:space="preserve"><value>Scaninformatie</value></data>
+  <data name="DeclaredPages" xml:space="preserve"><value>Pagina's (ComicInfo)</value></data>
+  <data name="Gtin" xml:space="preserve"><value>GTIN</value></data>
+  <data name="BooksWith_character" xml:space="preserve"><value>Boeken met het personage ‘{0}’</value></data>
+  <data name="BooksWith_team" xml:space="preserve"><value>Boeken met het team ‘{0}’</value></data>
+  <data name="BooksWith_Other" xml:space="preserve"><value>Boeken die zich afspelen in ‘{0}’</value></data>
+  <data name="SearchResults_1" xml:space="preserve"><value>Resultaten voor ‘{0}’</value></data>
+  <data name="SearchHint" xml:space="preserve"><value>Typ minstens twee tekens.</value></data>
+  <data name="SeeAllResults" xml:space="preserve"><value>Alle resultaten tonen</value></data>
+  <data name="ChangePassword" xml:space="preserve"><value>Wachtwoord wijzigen</value></data>
+  <data name="PasswordChanged" xml:space="preserve"><value>Wachtwoord gewijzigd.</value></data>
+  <data name="ApiKeys" xml:space="preserve"><value>API-sleutels</value></data>
+  <data name="ApiKeysIntro" xml:space="preserve"><value>Met API-sleutels loggen apps zoals de StripWolf-client in zonder je wachtwoord. Plak de sleutel in de serverinstellingen van StripWolf.</value></data>
+  <data name="ApiKeyComment" xml:space="preserve"><value>Naam (bijv. het apparaat)</value></data>
+  <data name="CreateApiKey" xml:space="preserve"><value>API-sleutel aanmaken</value></data>
+  <data name="NewApiKey" xml:space="preserve"><value>Je nieuwe API-sleutel</value></data>
+  <data name="NewApiKeyHint" xml:space="preserve"><value>Kopieer hem nu: hij wordt maar één keer getoond. StripWolf stuurt hem als X-API-Key.</value></data>
+  <data name="Copy" xml:space="preserve"><value>Kopiëren</value></data>
+  <data name="Copied" xml:space="preserve"><value>Gekopieerd.</value></data>
+  <data name="CopyFailed" xml:space="preserve"><value>Kopiëren mislukt; selecteer de sleutel en kopieer hem handmatig.</value></data>
+  <data name="NoApiKeys" xml:space="preserve"><value>Nog geen API-sleutels.</value></data>
+  <data name="Created" xml:space="preserve"><value>Aangemaakt</value></data>
+  <data name="Roles" xml:space="preserve"><value>Rollen</value></data>
+  <data name="RoleAdmin" xml:space="preserve"><value>Beheerder</value></data>
+  <data name="RoleDownload" xml:space="preserve"><value>Bestanden downloaden</value></data>
+  <data name="RoleStreaming" xml:space="preserve"><value>Pagina's streamen</value></data>
+  <data name="RoleKoboSync" xml:space="preserve"><value>Kobo-sync</value></data>
+  <data name="RoleKoreaderSync" xml:space="preserve"><value>KOReader-sync</value></data>
+  <data name="RoleUpload" xml:space="preserve"><value>Strips uploaden</value></data>
+  <data name="RoleBookReplace" xml:space="preserve"><value>Boeken vervangen</value></data>
+  <data name="RoleBookReplaceHint" xml:space="preserve"><value>Een bestand uploaden dat de plaats van een bestaand boek inneemt. Het origineel wordt nooit gewijzigd of verwijderd, alleen verborgen. Vereist Strips uploaden.</value></data>
+  <data name="RoleServerSync" xml:space="preserve"><value>Synchroniseren naar andere servers</value></data>
+  <data name="RoleServerSyncHint" xml:space="preserve"><value>Een andere StripWolf Server mag met de API-sleutel van deze gebruiker boekbestanden kopiëren uit de bibliotheken die deze gebruiker ziet, maar alleen uit bibliotheken die op de pagina Synchroniseren gedeeld zijn.</value></data>
+  <data name="LibraryAccess" xml:space="preserve"><value>Toegang tot bibliotheken</value></data>
+  <data name="AllLibrariesAccess" xml:space="preserve"><value>Alle bibliotheken (ook toekomstige)</value></data>
+  <data name="NewUser" xml:space="preserve"><value>Nieuwe gebruiker</value></data>
+  <data name="ResetPassword" xml:space="preserve"><value>Wachtwoord resetten</value></data>
+  <data name="You" xml:space="preserve"><value>jij</value></data>
+  <data name="NewLibrary" xml:space="preserve"><value>Nieuwe bibliotheek</value></data>
+  <data name="Root" xml:space="preserve"><value>Hoofdmap</value></data>
+  <data name="RootHint" xml:space="preserve"><value>Een map in de servercontainer, bijv. /comics</value></data>
+  <data name="BrowseFolders" xml:space="preserve"><value>Bladeren</value></data>
+  <data name="BrowseFoldersLabel" xml:space="preserve"><value>Kies de map op de server</value></data>
+  <data name="FolderPickerTop" xml:space="preserve"><value>Bovenste niveau</value></data>
+  <data name="FolderPickerUp" xml:space="preserve"><value>Eén map omhoog</value></data>
+  <data name="FolderPickerUse" xml:space="preserve"><value>Deze map gebruiken</value></data>
+  <data name="FolderPickerEmpty" xml:space="preserve"><value>Hier zijn geen mappen.</value></data>
+  <data name="FolderPickerLoading" xml:space="preserve"><value>Mappen laden…</value></data>
+  <data name="FolderPickerNoPermission" xml:space="preserve"><value>geen toegang</value></data>
+  <data name="FolderPickerNoPermissionHint" xml:space="preserve"><value>De server mag deze map niet lezen: geef de gebruiker waaronder de server draait leestoegang (op een Synology: in de rechten van de gedeelde map).</value></data>
+  <data name="FolderPickerTruncated" xml:space="preserve"><value>Alleen de eerste 2.000 items worden getoond.</value></data>
+  <data name="FolderPickerTitle_1" xml:space="preserve"><value>Kies: </value></data>
+  <data name="Scan" xml:space="preserve"><value>Scannen</value></data>
+  <data name="ScanDeep" xml:space="preserve"><value>Diepe scan</value></data>
+  <data name="Analyze" xml:space="preserve"><value>Analyseren</value></data>
+  <data name="RefreshMetadata" xml:space="preserve"><value>Metadata vernieuwen</value></data>
+  <data name="EmptyTrash" xml:space="preserve"><value>Prullenbak legen</value></data>
+  <data name="TaskQueued" xml:space="preserve"><value>Taak in de wachtrij gezet.</value></data>
+  <data name="ScanInterval" xml:space="preserve"><value>Scaninterval</value></data>
+  <data name="ScanOnStartup" xml:space="preserve"><value>Scannen bij opstarten</value></data>
+  <data name="ScanFormats" xml:space="preserve"><value>Formaten</value></data>
+  <data name="ImportOptions" xml:space="preserve"><value>Metadata-import</value></data>
+  <data name="ImportComicInfoBook" xml:space="preserve"><value>ComicInfo: boekmetadata</value></data>
+  <data name="ImportComicInfoSeries" xml:space="preserve"><value>ComicInfo: seriemetadata</value></data>
+  <data name="ImportComicInfoCollection" xml:space="preserve"><value>ComicInfo: collecties (SeriesGroup)</value></data>
+  <data name="ImportComicInfoReadList" xml:space="preserve"><value>ComicInfo: leeslijsten (StoryArc, AlternateSeries)</value></data>
+  <data name="ImportComicInfoSeriesAppendVolume" xml:space="preserve"><value>ComicInfo: deel aan de serietitel toevoegen</value></data>
+  <data name="ImportLocalArtwork" xml:space="preserve"><value>Lokale afbeeldingen (omslagbestanden)</value></data>
+  <data name="ImportBarcodeIsbn" xml:space="preserve"><value>ISBN uit de streepjescode op de achterkant</value></data>
+  <data name="ImportBarcodeIsbnHint" xml:space="preserve"><value>Boeken zonder ISBN in hun ComicInfo.xml krijgen het ISBN dat als streepjescode op hun laatste pagina staat. Draait na scans en omzettingen op de achtergrond, één boek tegelijk.</value></data>
+  <data name="ImportOcrIsbn" xml:space="preserve"><value>ISBN uit de colofonpagina (tekstherkenning)</value></data>
+  <data name="ImportOcrIsbnHint" xml:space="preserve"><value>Boeken die na het zoeken naar streepjescodes nog geen ISBN hebben: de eerste pagina's na de omslag en de laatste vóór de achterkant die alleen tekst bevatten (het colofon, met uitgever, makers en ISBN) worden op de server met tekstherkenning (OCR) gelezen. Er wordt niets verstuurd. Duurt ongeveer een seconde per tekstpagina (langer op een kleine NAS) en gebruikt intussen ongeveer 200 MB geheugen, op de achtergrond met de laagste prioriteit.</value></data>
+  <data name="LookupIsbnMetadata" xml:space="preserve"><value>Boekdetails aanvullen via ISBN (online)</value></data>
+  <data name="LookupIsbnMetadataHint" xml:space="preserve"><value>Boeken met een ISBN krijgen hun lege details (titel, samenvatting, nummer, datum, makers, uitgever en taal van de serie) van de nationale bibliotheek van het land van het ISBN (Duitsland, Frankrijk, Nederland, de VS), Open Library en Google Books. Alleen de ISBN's worden verstuurd; details uit ComicInfo.xml en je eigen wijzigingen gaan altijd voor. Draait op de achtergrond.</value></data>
+  <data name="LookupIsbn" xml:space="preserve"><value>Aanvullen via ISBN</value></data>
+  <data name="LookupIsbnHint" xml:space="preserve"><value>Vul de lege details van dit boek aan via het ISBN, bij de nationale bibliotheek van zijn land (Duitsland, Frankrijk, Nederland, de VS), Open Library en Google Books. Details die er al zijn blijven staan.</value></data>
+  <data name="IsbnLookupResult_Filled" xml:space="preserve"><value>Aangevuld: {0}</value></data>
+  <data name="IsbnLookupResult_AlreadyFilled" xml:space="preserve"><value>Gevonden, maar alles wat bekend is, is al ingevuld</value></data>
+  <data name="IsbnLookupResult_Unknown" xml:space="preserve"><value>Geen catalogus kent dit ISBN</value></data>
+  <data name="IsbnLookupResult_NoIsbn" xml:space="preserve"><value>Dit boek heeft geen ISBN</value></data>
+  <data name="IsbnLookupResult_Unreachable" xml:space="preserve"><value>Een catalogus was niet bereikbaar; het wordt later opnieuw geprobeerd</value></data>
+  <data name="FromCatalogues" xml:space="preserve"><value>Uit catalogi</value></data>
+  <data name="FromCataloguesHint" xml:space="preserve"><value>Uit welke onlinecatalogus elk detail komt, op basis van het ISBN van het boek</value></data>
+  <data name="IsbnLookupOrigin_NONE" xml:space="preserve"><value>Geen catalogus kent dit ISBN</value></data>
+  <data name="IsbnLookupOrigin_FAILED" xml:space="preserve"><value>Een catalogus was niet bereikbaar; wordt later opnieuw geprobeerd</value></data>
+  <data name="IsbnLookupOrigin_Other" xml:space="preserve"><value>Niets aangevuld (de details waren er al)</value></data>
+  <data name="IsbnLookupOrigin_1" xml:space="preserve"><value> · een catalogus was niet bereikbaar; wordt later opnieuw geprobeerd</value></data>
+  <data name="IsbnUnavailable_1" xml:space="preserve"><value> heeft zijn dagquotum opgebruikt (een API-sleutel verhoogt het, zie docs/isbn-lookup.md); opnieuw gevraagd</value></data>
+  <data name="IsbnUnavailable_2" xml:space="preserve"><value> vroeg om te wachten; opnieuw gevraagd</value></data>
+  <data name="IsbnUnavailable_3" xml:space="preserve"><value> was niet bereikbaar</value></data>
+  <data name="IsbnUnavailable_4" xml:space="preserve"><value>; wordt later opnieuw geprobeerd</value></data>
+  <data name="After_1" xml:space="preserve"><value> na </value></data>
+  <data name="After_2" xml:space="preserve"><value> later</value></data>
+  <data name="CatalogueName_DNB" xml:space="preserve"><value>Deutsche Nationalbibliothek</value></data>
+  <data name="CatalogueName_BNF" xml:space="preserve"><value>Bibliothèque nationale de France</value></data>
+  <data name="CatalogueName_KB" xml:space="preserve"><value>KB (Nederland)</value></data>
+  <data name="CatalogueName_LOC" xml:space="preserve"><value>Library of Congress</value></data>
+  <data name="CatalogueName_OPENLIBRARY" xml:space="preserve"><value>Open Library</value></data>
+  <data name="CatalogueName_GOOGLEBOOKS" xml:space="preserve"><value>Google Books</value></data>
+  <data name="OnlineCatalogues" xml:space="preserve"><value>Onlinecatalogi (ISBN-opzoeking)</value></data>
+  <data name="OnlineCataloguesHint" xml:space="preserve"><value>Hoe elke catalogus heeft geantwoord sinds de server gestart is. Een catalogus die steeds faalt of onleesbare antwoorden geeft, heeft misschien zijn interface gewijzigd: zie docs/isbn-lookup.md.</value></data>
+  <data name="Catalogue" xml:space="preserve"><value>Catalogus</value></data>
+  <data name="IsbnPrefixes" xml:space="preserve"><value>ISBN's</value></data>
+  <data name="Answers" xml:space="preserve"><value>Antwoorden</value></data>
+  <data name="LastFound" xml:space="preserve"><value>Laatst gevonden</value></data>
+  <data name="LastProblem" xml:space="preserve"><value>Laatste probleem</value></data>
+  <data name="CatalogueStatus_OK" xml:space="preserve"><value>OK</value></data>
+  <data name="CatalogueStatus_NOT_ASKED" xml:space="preserve"><value>Nog niet gevraagd</value></data>
+  <data name="CatalogueStatus_RATE_LIMITED" xml:space="preserve"><value>Vroeg ons te wachten</value></data>
+  <data name="CatalogueStatus_1" xml:space="preserve"><value> tot </value></data>
+  <data name="CatalogueStatus_FAILING" xml:space="preserve"><value>Faalt</value></data>
+  <data name="CatalogueStatus_UNREADABLE" xml:space="preserve"><value>Onleesbare antwoorden: interface gewijzigd?</value></data>
+  <data name="CatalogueStatus_NOTHING_FOUND" xml:space="preserve"><value>Nooit iets gevonden: het bekijken waard</value></data>
+  <data name="CatalogueAnswers_1" xml:space="preserve"><value>{0} gevraagd: {1} gevonden, {2} onbekend, {3} mislukt{4}, {5} afgeremd</value></data>
+  <data name="CatalogueAnswers_2" xml:space="preserve"><value> ({0} onleesbaar)</value></data>
+  <data name="IsbnPrefixList_1" xml:space="preserve"><value>overige</value></data>
+  <data name="IsbnLookupField_title" xml:space="preserve"><value>titel</value></data>
+  <data name="IsbnLookupField_summary" xml:space="preserve"><value>samenvatting</value></data>
+  <data name="IsbnLookupField_number" xml:space="preserve"><value>nummer</value></data>
+  <data name="IsbnLookupField_releaseDate" xml:space="preserve"><value>verschijningsdatum</value></data>
+  <data name="IsbnLookupField_authors" xml:space="preserve"><value>makers</value></data>
+  <data name="IsbnLookupField_links" xml:space="preserve"><value>links</value></data>
+  <data name="IsbnLookupField_seriesPublisher" xml:space="preserve"><value>uitgever van de serie</value></data>
+  <data name="IsbnLookupField_seriesLanguage" xml:space="preserve"><value>taal van de serie</value></data>
+  <data name="ImportEpubBook" xml:space="preserve"><value>EPUB: boekmetadata</value></data>
+  <data name="ImportEpubSeries" xml:space="preserve"><value>EPUB: seriemetadata</value></data>
+  <data name="EmptyTrashAfterScan" xml:space="preserve"><value>Prullenbak legen na scan</value></data>
+  <data name="WatchForChanges" xml:space="preserve"><value>Op wijzigingen letten</value></data>
+  <data name="WatchForChangesHint" xml:space="preserve"><value>Nieuwe, gewijzigde, verplaatste en verwijderde bestanden worden vanzelf opgepikt, zonder volledige scan. Wijzigingen wachten tot het in de map de rusttijd lang stil is geweest, zodat lopende kopieer- en hernoemacties niet half geïmporteerd worden. Houd een scaninterval aan als vangnet: wijzigingen die een andere computer via een netwerkshare maakt, worden mogelijk niet opgemerkt.</value></data>
+  <data name="WatchSettleSeconds" xml:space="preserve"><value>Rusttijd (seconden)</value></data>
+  <data name="WatchSettleSecondsHint" xml:space="preserve"><value>Hoe lang er in een map niets mag veranderen voordat de wijzigingen geïmporteerd worden (2 tot 3600).</value></data>
+  <data name="WatchSettleSecondsRange" xml:space="preserve"><value>De rusttijd moet 2 tot 3600 seconden zijn.</value></data>
+  <data name="ScanForceModifiedTime" xml:space="preserve"><value>Serietijd van het nieuwste bestand</value></data>
+  <data name="SeriesCover" xml:space="preserve"><value>Omslag van de serie</value></data>
+  <data name="HashFiles" xml:space="preserve"><value>Bestanden hashen</value></data>
+  <data name="AnalyzeDimensions" xml:space="preserve"><value>Paginaformaten analyseren</value></data>
+  <data name="Exclusions" xml:space="preserve"><value>Uitgesloten mapnamen</value></data>
+  <data name="OneshotsDirectory" xml:space="preserve"><value>Map voor one-shots</value></data>
+  <data name="NamingLanguages" xml:space="preserve"><value>Talen van de bestandsnamen</value></data>
+  <data name="NamingLanguagesFitsMost" xml:space="preserve"><value>Niets aangevinkt: past meestal. Namen, nummers (Band, Tome, Vol.) en spellingen (ue voor ü) van elke taal worden herkend. Vink de talen aan die deze bibliotheek gebruikt om verwarring te voorkomen.</value></data>
+  <data name="NamingLanguagesHint" xml:space="preserve"><value>Alleen de nummerwoorden (Band, Tome, Vol.) en spellingen van deze talen worden herkend als namen gelezen worden uit bestanden zonder ComicInfo.xml.</value></data>
+  <data name="NamingLanguage_de" xml:space="preserve"><value>Duits</value></data>
+  <data name="NamingLanguage_en" xml:space="preserve"><value>Engels</value></data>
+  <data name="NamingLanguage_fr" xml:space="preserve"><value>Frans</value></data>
+  <data name="NamingLanguage_nl" xml:space="preserve"><value>Nederlands</value></data>
+  <data name="Unavailable" xml:space="preserve"><value>Niet beschikbaar</value></data>
+  <data name="Version" xml:space="preserve"><value>Versie</value></data>
+  <data name="ServerFeatures" xml:space="preserve"><value>StripWolf-functies</value></data>
+  <data name="KomgaApi" xml:space="preserve"><value>Komga-compatibele API</value></data>
+  <data name="ServerProcess" xml:space="preserve"><value>Server</value></data>
+  <data name="ServerMemory" xml:space="preserve"><value>Geheugen (RAM)</value></data>
+  <data name="ServerStorage" xml:space="preserve"><value>Datamap</value></data>
+  <data name="ServerRefresh" xml:space="preserve"><value>Vernieuwen</value></data>
+  <data name="ServerTrim" xml:space="preserve"><value>Nu geheugen vrijgeven</value></data>
+  <data name="ServerTrimmed" xml:space="preserve"><value>Geheugen vrijgegeven.</value></data>
+  <data name="ServerIntro" xml:space="preserve"><value>Wat de server op dit moment gebruikt. Deze pagina bekijken vertraagt geen scan.</value></data>
+  <data name="Uptime" xml:space="preserve"><value>Draait al</value></data>
+  <data name="Runtime" xml:space="preserve"><value>Runtime</value></data>
+  <data name="Processor" xml:space="preserve"><value>Processor</value></data>
+  <data name="WorkingSet" xml:space="preserve"><value>In gebruik</value></data>
+  <data name="WorkingSetHint" xml:space="preserve"><value>RAM die het serverproces nu inneemt (resident set: .NET-heap, native geheugen, code)</value></data>
+  <data name="PeakWorkingSet" xml:space="preserve"><value>Hoogste tot nu toe</value></data>
+  <data name="ManagedHeap" xml:space="preserve"><value>.NET-heap</value></data>
+  <data name="ManagedHeapHint" xml:space="preserve"><value>Levende objecten, en tussen haakjes wat de garbage collector van het systeem vasthoudt</value></data>
+  <data name="SqliteMemory" xml:space="preserve"><value>Databasecache</value></data>
+  <data name="SqliteMemoryHint" xml:space="preserve"><value>Geheugen dat SQLite vasthoudt voor zijn paginacaches</value></data>
+  <data name="MemoryAvailable" xml:space="preserve"><value>Beschikbaar voor de server</value></data>
+  <data name="MemoryAvailableHint" xml:space="preserve"><value>De geheugenlimiet van de container, anders het RAM van de machine</value></data>
+  <data name="AfterTrim" xml:space="preserve"><value>Na het vrijgeven van geheugen</value></data>
+  <data name="AfterTrimHint" xml:space="preserve"><value>De working set direct nadat de server voor het laatst geheugen vrijgaf: wat hij nodig heeft als hij niets doet</value></data>
+  <data name="Threads" xml:space="preserve"><value>Threads</value></data>
+  <data name="DataFolder" xml:space="preserve"><value>Locatie</value></data>
+  <data name="DatabaseFile" xml:space="preserve"><value>Database</value></data>
+  <data name="DatabaseWalHint" xml:space="preserve"><value>Het databasebestand; tussen haakjes de write-ahead-log, die regelmatig erin teruggeschreven wordt</value></data>
+  <data name="ThumbnailsFolder" xml:space="preserve"><value>Omslagen</value></data>
+  <data name="PageCacheFolder" xml:space="preserve"><value>Gerenderde pdf-pagina's</value></data>
+  <data name="ConvertedCacheFolder" xml:space="preserve"><value>Omgezette CBZ's</value></data>
+  <data name="UploadsFolder" xml:space="preserve"><value>Lopende uploads</value></data>
+  <data name="DiskFree" xml:space="preserve"><value>Vrij op deze schijf</value></data>
+  <data name="WithWal_1" xml:space="preserve"><value>{0} (+ {1} log)</value></data>
+  <data name="HeapAndCommitted_1" xml:space="preserve"><value>{0} ({1} vastgehouden)</value></data>
+  <data name="CoversSize_1" xml:space="preserve"><value>{0} · {1} bestanden</value></data>
+  <data name="FreeOf_1" xml:space="preserve"><value>{0} van {1}</value></data>
+  <data name="FreeOf_2" xml:space="preserve"><value>onbekend</value></data>
+  <data name="CpuUse_1" xml:space="preserve"><value>{0} kernen · gemiddeld {1}</value></data>
+  <data name="CpuUse_2" xml:space="preserve"><value> · {0} in de laatste {1}</value></data>
+  <data name="RunningSince_1" xml:space="preserve"><value>{0} (sinds {1})</value></data>
+  <data name="TrimmedAt_1" xml:space="preserve"><value>{0} ({1}, tot nu toe {2}×)</value></data>
+  <data name="NotTrimmedYet" xml:space="preserve"><value>nog niet</value></data>
+  <data name="IdleTrimEvery_1" xml:space="preserve"><value>De server geeft geheugen vrij na {0} zonder werk.</value></data>
+  <data name="IdleTrimEvery_2" xml:space="preserve"><value>Geheugen vrijgeven bij inactiviteit staat uit (StripWolf:IdleTrimSeconds).</value></data>
+  <data name="SizesMeasured_1" xml:space="preserve"><value>Mapgroottes gemeten {0}; ze worden een minuut bewaard.</value></data>
+  <data name="Interval_DISABLED" xml:space="preserve"><value>Alleen handmatig</value></data>
+  <data name="Interval_HOURLY" xml:space="preserve"><value>Elk uur</value></data>
+  <data name="Interval_EVERY_12H" xml:space="preserve"><value>Elke 12 uur</value></data>
+  <data name="Interval_DAILY" xml:space="preserve"><value>Dagelijks</value></data>
+  <data name="Interval_WEEKLY" xml:space="preserve"><value>Wekelijks</value></data>
+  <data name="Interval_Other" xml:space="preserve"><value>Elke 6 uur</value></data>
+  <data name="Cover_FIRST_UNREAD_OR_FIRST" xml:space="preserve"><value>Eerste ongelezen, anders eerste</value></data>
+  <data name="Cover_FIRST_UNREAD_OR_LAST" xml:space="preserve"><value>Eerste ongelezen, anders laatste</value></data>
+  <data name="Cover_LAST" xml:space="preserve"><value>Laatste boek</value></data>
+  <data name="Cover_Other" xml:space="preserve"><value>Eerste boek</value></data>
+  <data name="Writable" xml:space="preserve"><value>Hoofdmap is beschrijfbaar</value></data>
+  <data name="WritableHint" xml:space="preserve"><value>StripWolf mag bestanden in de hoofdmap zelf wijzigen: zonder schrijfmap komen uploads en omgezette CBZ-bestanden in de hoofdmap, en de pagina Duplicaten mag daar kopieën verwijderen. Laat het uit voor mappen die nooit gewijzigd mogen worden; de server leest ze dan alleen.</value></data>
+  <data name="WritePath" xml:space="preserve"><value>Schrijfmap</value></data>
+  <data name="WritePathPlaceholder" xml:space="preserve"><value>/library-extra/comics (optioneel)</value></data>
+  <data name="WritePathHint" xml:space="preserve"><value>Een uitbreiding van deze bibliotheek buiten haar hoofdmap, voor alleen-lezen bibliotheken: uploads en de CBZ-bestanden die de server omzet worden hier opgeslagen, en de hoofdmap wordt nooit aangeraakt. Geüploade boeken verschijnen in deze bibliotheek (een map met hetzelfde pad als een seriemap hoort bij die serie); omgezette CBZ-bestanden blijven verborgen in .stripwolf-converted en worden gebruikt voor het boek waaruit ze gemaakt zijn. De server moet daar kunnen schrijven (in Docker: een beschrijfbaar volume).</value></data>
+  <data name="ReadOnly" xml:space="preserve"><value>Alleen-lezen</value></data>
+  <data name="ReadOnlyHint" xml:space="preserve"><value>StripWolf wijzigt nooit bestanden in deze bibliotheek</value></data>
+  <data name="WritableBadge" xml:space="preserve"><value>Beschrijfbaar</value></data>
+  <data name="ConvertLegend" xml:space="preserve"><value>PDF, EPUB en solide archieven</value></data>
+  <data name="ConvertToCbz" xml:space="preserve"><value>Pdf's en strip-EPUB's omzetten naar CBZ</value></data>
+  <data name="ConvertToCbzHint" xml:space="preserve"><value>Na elke scan zet de server ze op de achtergrond om, één tegelijk, en slaat elke CBZ op in de schrijfmap. Het boek blijft hetzelfde boek in zijn serie (zelfde leesvoortgang, metadata en collecties); zijn pagina's en CBZ-downloads komen dan uit de CBZ. Originelen worden nooit gewijzigd of verwijderd.</value></data>
+  <data name="ConvertPlace_1" xml:space="preserve"><value>De CBZ-bestanden worden opgeslagen in {0}/.stripwolf-converted.</value></data>
+  <data name="ConvertPlace_2" xml:space="preserve"><value>De CBZ-bestanden worden opgeslagen in de hoofdmap, in de verborgen map .stripwolf-converted.</value></data>
+  <data name="ConvertPlace_3" xml:space="preserve"><value>Stel hierboven een schrijfmap in om de CBZ-bestanden op te slaan. Zonder schrijfmap zet de server alleen om naar zijn omzettingscache (als een boek gelezen wordt, of na elke scan als hij bij het scannen omzet).</value></data>
+  <data name="ConvertTextBooks" xml:space="preserve"><value>Ook tekst-pdf's omzetten</value></data>
+  <data name="ConvertTextBooksHint" xml:space="preserve"><value>Pdf's die vooral tekst bevatten, worden afbeeldingen van hun pagina's. Tekst-EPUB's worden nooit omgezet.</value></data>
+  <data name="ConvertSolidArchives" xml:space="preserve"><value>Solide CBR- en CB7-archieven omzetten naar CBZ</value></data>
+  <data name="ConvertSolidArchivesHint" xml:space="preserve"><value>Solide RAR- en 7z-archieven moeten voor elke pagina vanaf het begin uitgepakt worden, wat traag is; de server zet ze één keer op de achtergrond om (met de optie hierboven in de schrijfmap, anders in zijn omzettingscache). Originelen worden nooit gewijzigd.</value></data>
+  <data name="ConvertNeedsTarget" xml:space="preserve"><value>Omzetten naar CBZ heeft een plek nodig voor de CBZ-bestanden: stel een schrijfmap in, of maak de hoofdmap beschrijfbaar.</value></data>
+  <data name="Upload" xml:space="preserve"><value>Uploaden</value></data>
+  <data name="UploadTitle" xml:space="preserve"><value>Strips uploaden</value></data>
+  <data name="UploadIntro" xml:space="preserve"><value>Voeg CBZ-, CBR-, CB7-, CBT-, PDF- of EPUB-bestanden toe aan een bibliotheek. Ze worden opgeslagen in haar schrijfmap (of in haar hoofdmap, als die beschrijfbaar is). Uploads lopen door terwijl je bladert; sluit het tabblad niet voordat ze klaar zijn.</value></data>
+  <data name="UploadNoLibrary" xml:space="preserve"><value>Er is geen bibliotheek waarnaar je kunt uploaden. Een beheerder kan een bibliotheek een schrijfmap geven onder Bibliotheken beheren.</value></data>
+  <data name="UploadNotAllowed" xml:space="preserve"><value>Uploaden vereist de rol Strips uploaden. Vraag het een beheerder.</value></data>
+  <data name="UploadLibrary" xml:space="preserve"><value>Bibliotheek</value></data>
+  <data name="UploadSeries" xml:space="preserve"><value>Seriemap</value></data>
+  <data name="UploadSeriesHint" xml:space="preserve"><value>Een bestaande map of een nieuwe naam. Leeg: de bestanden worden one-shots.</value></data>
+  <data name="UploadSeriesKeep" xml:space="preserve"><value>Leeg: de seriemap van het origineel</value></data>
+  <data name="UploadDrop" xml:space="preserve"><value>Sleep stripbestanden hierheen</value></data>
+  <data name="UploadPick" xml:space="preserve"><value>Bestanden kiezen…</value></data>
+  <data name="UploadPickOne" xml:space="preserve"><value>Het nieuwe bestand kiezen…</value></data>
+  <data name="QueueHeading" xml:space="preserve"><value>Wachtrij</value></data>
+  <data name="UploadQueueEmpty" xml:space="preserve"><value>Nog geen uploads.</value></data>
+  <data name="ClearFinished" xml:space="preserve"><value>Voltooide wissen</value></data>
+  <data name="Pause" xml:space="preserve"><value>Pauzeren</value></data>
+  <data name="Resume" xml:space="preserve"><value>Hervatten</value></data>
+  <data name="UploadStateName_Queued" xml:space="preserve"><value>Wacht</value></data>
+  <data name="UploadStateName_Uploading" xml:space="preserve"><value>Wordt geüpload</value></data>
+  <data name="UploadStateName_Paused" xml:space="preserve"><value>Gepauzeerd</value></data>
+  <data name="UploadStateName_Verifying" xml:space="preserve"><value>Bestand wordt gecontroleerd…</value></data>
+  <data name="UploadStateName_Done" xml:space="preserve"><value>Klaar</value></data>
+  <data name="UploadStateName_Other" xml:space="preserve"><value>Mislukt</value></data>
+  <data name="UploadProgress_1" xml:space="preserve"><value>{0} van {1}</value></data>
+  <data name="OpenBook" xml:space="preserve"><value>Boek openen</value></data>
+  <data name="UploadUnsupported" xml:space="preserve"><value>Niet-ondersteund formaat: alleen CBZ-, CBR-, CB7-, CBT-, PDF- en EPUB-bestanden kunnen geüpload worden.</value></data>
+  <data name="UploadEmpty" xml:space="preserve"><value>Het bestand is leeg.</value></data>
+  <data name="UploadLimit_1" xml:space="preserve"><value>Tot {0} per bestand.</value></data>
+  <data name="UploadTooLarge_1" xml:space="preserve"><value>Te groot: bestanden mogen maximaal {0} zijn.</value></data>
+  <data name="UploadFileGone" xml:space="preserve"><value>Het bestand is niet meer beschikbaar in dit tabblad (de pagina is opnieuw geladen). Kies het opnieuw.</value></data>
+  <data name="UploadExpired" xml:space="preserve"><value>De upload is op de server verlopen. Opnieuw proberen start hem opnieuw.</value></data>
+  <data name="UploadLeaving" xml:space="preserve"><value>Er lopen nog uploads.</value></data>
+  <data name="UploadError_400" xml:space="preserve"><value>Het verzoek is geweigerd</value></data>
+  <data name="UploadError_401" xml:space="preserve"><value>Je bent uitgelogd</value></data>
+  <data name="UploadError_403" xml:space="preserve"><value>Niet toegestaan</value></data>
+  <data name="UploadError_404" xml:space="preserve"><value>Niet gevonden (de bibliotheek, het boek of de upload bestaat niet meer)</value></data>
+  <data name="UploadError_409" xml:space="preserve"><value>Conflict</value></data>
+  <data name="UploadError_411_or_413" xml:space="preserve"><value>Te groot</value></data>
+  <data name="UploadError_415" xml:space="preserve"><value>Niet-ondersteund formaat</value></data>
+  <data name="UploadError_422" xml:space="preserve"><value>Het bestand is beschadigd of onveilig</value></data>
+  <data name="UploadError_429" xml:space="preserve"><value>Te veel uploads tegelijk; probeer opnieuw als er een klaar is</value></data>
+  <data name="UploadError_507" xml:space="preserve"><value>Niet genoeg vrije ruimte op de server</value></data>
+  <data name="UploadError_500" xml:space="preserve"><value>Serverfout</value></data>
+  <data name="UploadError_Other" xml:space="preserve"><value>Geweigerd</value></data>
+  <data name="ReplaceFile" xml:space="preserve"><value>Vervangen door een ander bestand…</value></data>
+  <data name="DeleteFile" xml:space="preserve"><value>Bestand verwijderen</value></data>
+  <data name="DeleteFileTitle" xml:space="preserve"><value>Dit bestand verwijderen?</value></data>
+  <data name="DeleteFileMessage_1" xml:space="preserve"><value>{0} wordt samen met de leesvoortgang van de schijf van de server verwijderd. Dit kan niet ongedaan worden gemaakt.</value></data>
+  <data name="FileDeleted" xml:space="preserve"><value>Bestand verwijderd.</value></data>
+  <data name="ReplaceTitle" xml:space="preserve"><value>Vervangen door een ander bestand?</value></data>
+  <data name="ReplaceExplained" xml:space="preserve"><value>Het originele bestand wordt nooit gewijzigd of verwijderd: het wordt alleen verborgen, en het nieuwe bestand neemt zijn plaats in de serie in, met zijn details en leesvoortgang. Wordt het nieuwe bestand verwijderd, dan komt het origineel terug.</value></data>
+  <data name="ReplaceMessage_1" xml:space="preserve"><value>{0} neemt de plaats in van ‘{1}’. {2}</value></data>
+  <data name="ReplaceConfirm" xml:space="preserve"><value>Vervangen</value></data>
+  <data name="Replacing_1" xml:space="preserve"><value>‘{0}’ vervangen door een ander bestand</value></data>
+  <data name="SupersedesNote" xml:space="preserve"><value>Vervangt</value></data>
+  <data name="SupersedesHiddenNote" xml:space="preserve"><value>dat verborgen is zolang dit boek bestaat; het bestand is ongewijzigd.</value></data>
+  <data name="ShowOriginal" xml:space="preserve"><value>Origineel tonen</value></data>
+  <data name="SupersededNote" xml:space="preserve"><value>Dit boek is verborgen: het is vervangen door</value></data>
+  <data name="SupersededFileNote" xml:space="preserve"><value>Het bestand is ongewijzigd.</value></data>
+  <data name="ShowReplacement" xml:space="preserve"><value>Vervanging tonen</value></data>
+  <data name="UploadedOn" xml:space="preserve"><value>Geüpload</value></data>
+  <data name="ConnectApp" xml:space="preserve"><value>De StripWolf-app koppelen</value></data>
+  <data name="ConnectAppIntro" xml:space="preserve"><value>Scan de QR-code met de StripWolf-app, of typ de korte code in de app. De app krijgt een eigen API-sleutel voor dit account; die kun je hieronder altijd intrekken.</value></data>
+  <data name="ServerAddress" xml:space="preserve"><value>Serveradres voor de app</value></data>
+  <data name="ServerAddressHint" xml:space="preserve"><value>Het adres waarmee je telefoon deze server bereikt. Wijzig het als de app van elders verbinding maakt, bijv. via een VPN of een domein.</value></data>
+  <data name="DeviceNameOptional" xml:space="preserve"><value>Apparaatnaam (optioneel)</value></data>
+  <data name="DeviceNamePlaceholder" xml:space="preserve"><value>bijv. Pixel 9</value></data>
+  <data name="ShowQrCode" xml:space="preserve"><value>QR-code tonen</value></data>
+  <data name="NewCode" xml:space="preserve"><value>Nieuwe code</value></data>
+  <data name="QrCodeLabel" xml:space="preserve"><value>QR-code voor de StripWolf-app</value></data>
+  <data name="ScanWithApp" xml:space="preserve"><value>Scan deze code met de camera van je telefoon om de StripWolf-app te openen.</value></data>
+  <data name="OrTypeCode" xml:space="preserve"><value>Of typ deze code in de app:</value></data>
+  <data name="PairingFor_1" xml:space="preserve"><value>Verbindt met {0}</value></data>
+  <data name="ExpiresIn_1" xml:space="preserve"><value>Verlopen</value></data>
+  <data name="ExpiresIn_2" xml:space="preserve"><value>Verloopt over {0}:{1}</value></data>
+  <data name="CodeExpired" xml:space="preserve"><value>Deze code is verlopen of vervangen. Maak een nieuwe.</value></data>
+  <data name="Connected_1" xml:space="preserve"><value>Gekoppeld: StripWolf op je apparaat</value></data>
+  <data name="Connected_2" xml:space="preserve"><value>Gekoppeld: StripWolf op {0}</value></data>
+  <data name="PairingWarning_LOCALHOST" xml:space="preserve"><value>Dit adres werkt alleen op deze computer. Voer het adres in dat je telefoon gebruikt.</value></data>
+  <data name="PairingWarning_PRIVATE_NETWORK" xml:space="preserve"><value>Een adres in het thuisnetwerk: de app maakt alleen verbinding vanuit dat netwerk of via je VPN.</value></data>
+  <data name="PairingWarning_PLAIN_HTTP" xml:space="preserve"><value>Niet versleuteld (http): de sleutel van de app zou leesbaar verstuurd worden. Gebruik liever https.</value></data>
+  <data name="SignInOtherDevice" xml:space="preserve"><value>Inloggen op een ander apparaat</value></data>
+  <data name="SignInOtherDeviceIntro" xml:space="preserve"><value>Log een tablet of een andere computer in de browser in zonder je wachtwoord te typen: toon hier een QR-code en scan die met de camera van het andere apparaat, of typ daar de korte code. De code werkt één keer en maar een paar minuten.</value></data>
+  <data name="OtherDeviceAddress" xml:space="preserve"><value>Serveradres voor het andere apparaat</value></data>
+  <data name="OtherDeviceAddressHint" xml:space="preserve"><value>Het adres waarmee het andere apparaat deze server bereikt, zoals het in de browser getypt zou worden.</value></data>
+  <data name="OtherDevicePlaceholder" xml:space="preserve"><value>bijv. Tablet in de woonkamer</value></data>
+  <data name="SignInQrCodeLabel" xml:space="preserve"><value>QR-code om in te loggen op een ander apparaat</value></data>
+  <data name="ScanWithCamera" xml:space="preserve"><value>Scan deze code met de camera van het andere apparaat en open de link.</value></data>
+  <data name="OrOpenAndType_1" xml:space="preserve"><value>Of open daar {0}/{1} en typ:</value></data>
+  <data name="SignedInOn_1" xml:space="preserve"><value>Ingelogd op het andere apparaat</value></data>
+  <data name="SignedInOn_2" xml:space="preserve"><value>Ingelogd op {0}</value></data>
+  <data name="SignOutOtherDeviceHint" xml:space="preserve"><value>Gebruik hieronder ‘Overal uitloggen’ of wijzig je wachtwoord om dat apparaat weer uit te loggen.</value></data>
+  <data name="BrowserPairingWarning_LOCALHOST" xml:space="preserve"><value>Dit adres werkt alleen op deze computer. Voer het adres in dat het andere apparaat gebruikt.</value></data>
+  <data name="BrowserPairingWarning_PRIVATE_NETWORK" xml:space="preserve"><value>Een adres in het thuisnetwerk: het andere apparaat logt alleen in vanuit dat netwerk of via je VPN.</value></data>
+  <data name="BrowserPairingWarning_PLAIN_HTTP" xml:space="preserve"><value>Niet versleuteld (http): het inloggen en alles wat je leest worden leesbaar verstuurd. Thuis prima, elders liever https.</value></data>
+  <data name="SignOutEverywhere" xml:space="preserve"><value>Overal uitloggen</value></data>
+  <data name="SignOutEverywhereIntro" xml:space="preserve"><value>Beëindigt elke browsersessie van je account, op dit en elk ander apparaat, en annuleert ongebruikte inlogcodes. API-sleutels (de StripWolf-app) blijven werken; trek ze hierboven in.</value></data>
+  <data name="SignOutEverywhereConfirm" xml:space="preserve"><value>Uitloggen in elke browser en op elk apparaat, ook dit?</value></data>
+  <data name="SignInWithCode" xml:space="preserve"><value>Inloggen met een code</value></data>
+  <data name="SignInWithCodeIntro" xml:space="preserve"><value>Open op een apparaat waar je ingelogd bent Account › ‘Inloggen op een ander apparaat’ en toon een code. Scan de QR-code met de camera van dit apparaat, of typ de korte code hier.</value></data>
+  <data name="SignInWithCodeLink" xml:space="preserve"><value>Inloggen met een code van een ander apparaat</value></data>
+  <data name="CodeFromQr" xml:space="preserve"><value>Code uit de QR-code</value></data>
+  <data name="ShortCodeLabel" xml:space="preserve"><value>Code</value></data>
+  <data name="ShortCodePlaceholder" xml:space="preserve"><value>XXXX-XXXX</value></data>
+  <data name="KeepSignedIn" xml:space="preserve"><value>Ingelogd blijven op dit apparaat</value></data>
+  <data name="InvalidSignInCode" xml:space="preserve"><value>Deze code is onjuist, al gebruikt of verlopen. Toon een nieuwe op het andere apparaat.</value></data>
+  <data name="SignInWithPassword" xml:space="preserve"><value>Inloggen met e-mail en wachtwoord</value></data>
+  <data name="LastUsed" xml:space="preserve"><value>Laatst gebruikt</value></data>
+  <data name="Never" xml:space="preserve"><value>nooit</value></data>
+  <data name="Conversions" xml:space="preserve"><value>Omzettingen</value></data>
+  <data name="ConversionsIntro" xml:space="preserve"><value>Pdf's, strip-EPUB's en solide RAR- en 7z-archieven worden na elke scan op de achtergrond naar CBZ omgezet, één tegelijk: naar de schrijfmap van de bibliotheek als ze die heeft, anders vooraf naar de omzettingscache van de server. Lezers gaan altijd voor.</value></data>
+  <data name="ConvertOnScanOff" xml:space="preserve"><value>Omzetten na scans staat uit (StripWolf:ConvertOnScan); boeken worden omgezet als ze voor het eerst gelezen of als CBZ gedownload worden.</value></data>
+  <data name="NotPreConverted_1" xml:space="preserve"><value>1 boek</value></data>
+  <data name="NotPreConverted_2" xml:space="preserve"><value>{0} boeken</value></data>
+  <data name="NotPreConverted_3" xml:space="preserve"><value> niet vooraf omgezet: de omzettingscache is vol; verhoog ConvertedCacheMaxBytes of geef de bibliotheek een schrijfmap. Ze worden omgezet als ze voor het eerst gelezen worden.</value></data>
+  <data name="ConversionsPaused_1" xml:space="preserve"><value>Omzettingen zijn gepauzeerd: niet genoeg vrije schijfruimte in {0} ({1} vrij, het volgende boek heeft {2} nodig inclusief de reserve, StripWolf:ConversionReserveBytes). Intussen mislukt er niets; ze gaan vanzelf verder zodra er weer ruimte is.</value></data>
+  <data name="PauseBackground" xml:space="preserve"><value>Scans en omzettingen pauzeren</value></data>
+  <data name="PauseBackgroundHint" xml:space="preserve"><value>Stopt bibliotheekscans, imports (hashen, streepjescodes, OCR, ISBN-opzoekingen) en omzettingen naar CBZ vóór hun volgende boek, tot je ze hervat, ook na een herstart. Lezen wordt niet gepauzeerd.</value></data>
+  <data name="ResumeBackground" xml:space="preserve"><value>Hervatten</value></data>
+  <data name="BackgroundPausedToast" xml:space="preserve"><value>Scans, imports en omzettingen zijn gepauzeerd.</value></data>
+  <data name="BackgroundResumedToast" xml:space="preserve"><value>Scans, imports en omzettingen gaan verder.</value></data>
+  <data name="BackgroundPaused_1" xml:space="preserve"><value>Scans, imports en omzettingen zijn gepauzeerd sinds {0}. Nieuw werk wacht in de wachtrij en alles gaat verder waar het gebleven was zodra je hervat; lezen wordt niet beïnvloed.</value></data>
+  <data name="ConversionNow" xml:space="preserve"><value>Nu</value></data>
+  <data name="ConversionIdle" xml:space="preserve"><value>Er is nu niets om te zetten.</value></data>
+  <data name="ConversionWaiting_1" xml:space="preserve"><value>Er wacht geen boek.</value></data>
+  <data name="ConversionWaiting_2" xml:space="preserve"><value>Er wacht 1 boek.</value></data>
+  <data name="ConversionWaiting_3" xml:space="preserve"><value>Er wachten {0} boeken.</value></data>
+  <data name="PagesOf_1" xml:space="preserve"><value>{0} van {1} pagina's</value></data>
+  <data name="ConvertedCache" xml:space="preserve"><value>Omzettingscache</value></data>
+  <data name="ConvertedAhead" xml:space="preserve"><value>Vooraf omgezet</value></data>
+  <data name="ConvertedCacheHint" xml:space="preserve"><value>CBZ's die gemaakt zijn om pdf's, EPUB's en solide RAR/7z-archieven te lezen uit bibliotheken zonder schrijfmap (StripWolf:ConvertedCacheMaxBytes; de langst niet gebruikte gaan eerst weg). CBZ's in de schrijfmap van een bibliotheek zitten er niet in</value></data>
+  <data name="ConvertedAheadHint" xml:space="preserve"><value>Het deel van de cache dat direct na een scan gemaakt is (StripWolf:ConvertOnScan): blijft tot het boek verandert, hoogstens dit deel van de cache</value></data>
+  <data name="BytesOf_1" xml:space="preserve"><value>{0} van {1}</value></data>
+  <data name="ConversionNext" xml:space="preserve"><value>Hierna</value></data>
+  <data name="ConvertNow" xml:space="preserve"><value>Nu omzetten</value></data>
+  <data name="ConversionFailures" xml:space="preserve"><value>Mislukte omzettingen</value></data>
+  <data name="ConversionNoFailures" xml:space="preserve"><value>Geen omzetting mislukt.</value></data>
+  <data name="UnknownBook" xml:space="preserve"><value>(boek verdwenen)</value></data>
+  <data name="ConversionQueuedToast_1" xml:space="preserve"><value>{0} wordt hierna omgezet</value></data>
+  <data name="ConversionSource_SOLID_RAR" xml:space="preserve"><value>Solide RAR</value></data>
+  <data name="ConversionSource_SOLID_7Z" xml:space="preserve"><value>Solide 7z</value></data>
+  <data name="ConversionSource_ACBF" xml:space="preserve"><value>ACBF</value></data>
+  <data name="ConversionKind_LIBRARY" xml:space="preserve"><value>Naar de bibliotheek</value></data>
+  <data name="ConversionKind_AHEAD_OF_TIME" xml:space="preserve"><value>Vooraf</value></data>
+  <data name="ConversionKind_ON_DEMAND" xml:space="preserve"><value>Op verzoek</value></data>
+  <data name="ConversionHistory" xml:space="preserve"><value>Geschiedenis</value></data>
+  <data name="ConversionHistoryEmpty" xml:space="preserve"><value>Er is nog geen boek omgezet.</value></data>
+  <data name="ConversionHistoryHint" xml:space="preserve"><value>De laatste 2.000 voltooide omzettingen: wat er omgezet is, waarom, waar de CBZ naartoe ging en hoe lang het duurde</value></data>
+  <data name="ConversionReason_SCAN" xml:space="preserve"><value>Na een scan</value></data>
+  <data name="ConversionReason_READER" xml:space="preserve"><value>Geopend in de lezer</value></data>
+  <data name="ConversionReason_REQUESTED" xml:space="preserve"><value>Aangevraagd</value></data>
+  <data name="ConversionDestination_LIBRARY" xml:space="preserve"><value>Opgeslagen in de schrijfmap</value></data>
+  <data name="ConversionDestination_CACHE_PINNED" xml:space="preserve"><value>Omzettingscache, blijft tot het boek verandert</value></data>
+  <data name="ConversionDestination_CACHE" xml:space="preserve"><value>Omzettingscache, gaat als eerste weg als de cache vol is</value></data>
+  <data name="ConversionDestination_Other" xml:space="preserve"><value>Niet opgeslagen</value></data>
+  <data name="ConversionTook_1" xml:space="preserve"><value>duurde {0} · {1}</value></data>
+  <data name="ScanKind_DEEP_SCAN" xml:space="preserve"><value>Diepe scan</value></data>
+  <data name="ScanKind_ANALYZE" xml:space="preserve"><value>Analyse</value></data>
+  <data name="ScanKind_CHANGES" xml:space="preserve"><value>Scan van gewijzigde mappen</value></data>
+  <data name="ScanKind_BARCODES" xml:space="preserve"><value>Streepjescodes lezen</value></data>
+  <data name="ScanKind_Other" xml:space="preserve"><value>Scan</value></data>
+  <data name="ScanPhase_DISCOVERING" xml:space="preserve"><value>Bestanden zoeken</value></data>
+  <data name="ScanPhase_COMPARING" xml:space="preserve"><value>Vergelijken met de database</value></data>
+  <data name="ScanPhase_ANALYZING" xml:space="preserve"><value>Boeken analyseren en omslagen maken</value></data>
+  <data name="ScanPhase_FINISHING" xml:space="preserve"><value>Afronden</value></data>
+  <data name="ScanPhase_DONE" xml:space="preserve"><value>Klaar</value></data>
+  <data name="ScanPhase_FAILED" xml:space="preserve"><value>Mislukt</value></data>
+  <data name="ScanPhase_CANCELLED" xml:space="preserve"><value>Gestopt</value></data>
+  <data name="FilesFound_1" xml:space="preserve"><value>1 bestand gevonden</value></data>
+  <data name="FilesFound_2" xml:space="preserve"><value>{0} bestanden gevonden</value></data>
+  <data name="FilesCompared_1" xml:space="preserve"><value>{0} van {1} bestanden vergeleken</value></data>
+  <data name="BooksOf_1" xml:space="preserve"><value>{0} van {1} boeken</value></data>
+  <data name="BooksAnalyzed_1" xml:space="preserve"><value>1 boek geanalyseerd</value></data>
+  <data name="BooksAnalyzed_2" xml:space="preserve"><value>{0} boeken geanalyseerd</value></data>
+  <data name="TotalUnknown" xml:space="preserve"><value>totaal nog onbekend</value></data>
+  <data name="Speed_1" xml:space="preserve"><value>snelheid meten…</value></data>
+  <data name="Speed_2" xml:space="preserve"><value> boeken/s</value></data>
+  <data name="Duration_1" xml:space="preserve"><value>minder dan een seconde</value></data>
+  <data name="TimeLeft_1" xml:space="preserve"><value>bijna klaar</value></data>
+  <data name="TimeLeft_2" xml:space="preserve"><value>nog ongeveer {0}</value></data>
+  <data name="Elapsed_1" xml:space="preserve"><value>bezig sinds {0}</value></data>
+  <data name="FinishedIn_1" xml:space="preserve"><value>{0} in {1}</value></data>
+  <data name="ScanThrottled" xml:space="preserve"><value>Vertraagd terwijl iemand leest</value></data>
+  <data name="ScanThrottledHint" xml:space="preserve"><value>Iemand is aan het lezen, dus de scan analyseert één boek tegelijk; hij versnelt weer als diegene pauzeert.</value></data>
+  <data name="ScanAdded_1" xml:space="preserve"><value>{0} nieuw</value></data>
+  <data name="ScanChanged_1" xml:space="preserve"><value>{0} gewijzigd</value></data>
+  <data name="ScanRemoved_1" xml:space="preserve"><value>{0} verwijderd</value></data>
+  <data name="ScanSeriesRemoved_1" xml:space="preserve"><value>1 serie verwijderd</value></data>
+  <data name="ScanSeriesRemoved_2" xml:space="preserve"><value>{0} series verwijderd</value></data>
+  <data name="ScanErrors_1" xml:space="preserve"><value>1 fout</value></data>
+  <data name="ScanErrors_2" xml:space="preserve"><value>{0} fouten</value></data>
+  <data name="ConversionsPending_1" xml:space="preserve"><value>1 boek wordt naar CBZ omgezet.</value></data>
+  <data name="ConversionsPending_var_n" xml:space="preserve"><value>{0} boeken worden naar CBZ omgezet, één tegelijk.</value></data>
+  <data name="LastScan" xml:space="preserve"><value>Laatste scan</value></data>
+  <data name="ScanningNow" xml:space="preserve"><value>Nu aan het scannen</value></data>
+  <data name="LibraryLocation" xml:space="preserve"><value>Locatie</value></data>
+  <data name="LibraryFiles" xml:space="preserve"><value>Bestanden</value></data>
+  <data name="WritableHintShort" xml:space="preserve"><value>StripWolf mag bestanden in de hoofdmap wijzigen</value></data>
+  <data name="WriteFolderBadge" xml:space="preserve"><value>Schrijfmap</value></data>
+  <data name="WriteFolderHintShort_1" xml:space="preserve"><value>uploads en omgezette CBZ-bestanden gaan naar {0}</value></data>
+  <data name="WriteFolderHintShort_2" xml:space="preserve"><value>uploads en omgezette CBZ-bestanden gaan naar haar schrijfmap</value></data>
+  <data name="ReadOnlyHintShort" xml:space="preserve"><value>StripWolf wijzigt hier nooit bestanden</value></data>
+  <data name="ScanSchedule" xml:space="preserve"><value>Scanschema</value></data>
+  <data name="WatchingForChanges" xml:space="preserve"><value>Let op wijzigingen</value></data>
+  <data name="LibraryFormats" xml:space="preserve"><value>Formaten</value></data>
+  <data name="LibraryMetadata" xml:space="preserve"><value>Metadata-import</value></data>
+  <data name="ConversionToCbz" xml:space="preserve"><value>Omzetting naar CBZ</value></data>
+  <data name="ExcludedFolders" xml:space="preserve"><value>Uitgesloten mappen</value></data>
+  <data name="YourReading" xml:space="preserve"><value>Jouw lezen</value></data>
+  <data name="NeedsAttention" xml:space="preserve"><value>Vraagt aandacht</value></data>
+  <data name="StatSeries" xml:space="preserve"><value>Series</value></data>
+  <data name="StatBooks" xml:space="preserve"><value>Boeken</value></data>
+  <data name="StatPages" xml:space="preserve"><value>Pagina's</value></data>
+  <data name="StatOnDisk" xml:space="preserve"><value>Op schijf</value></data>
+  <data name="StatSize" xml:space="preserve"><value>Grootte</value></data>
+  <data name="StatOnDiskHint" xml:space="preserve"><value>Alle bestanden van deze bibliotheek die de server kent, van de laatste scan (ook genegeerde bestanden en originelen die door een vervanging verborgen zijn)</value></data>
+  <data name="LibraryStatistics" xml:space="preserve"><value>Statistieken</value></data>
+  <data name="TrashHint" xml:space="preserve"><value>Boeken waarvan het bestand verdwenen is; Prullenbak legen haalt ze weg</value></data>
+  <data name="ScanIgnored_1" xml:space="preserve"><value>{0} genegeerd</value></data>
+  <data name="ScanIgnoredHint" xml:space="preserve"><value>Boeken die deze scan buiten de catalogus hield (tekstboeken); zie de lijst met genegeerde bestanden</value></data>
+  <data name="ScanConversions_1" xml:space="preserve"><value>{0} van {1} omgezet naar CBZ</value></data>
+  <data name="ConversionCurrent_1" xml:space="preserve"><value>Bezig met omzetten</value></data>
+  <data name="ConversionCurrent_2" xml:space="preserve"><value>{0} wordt omgezet</value></data>
+  <data name="ConversionCurrent_3" xml:space="preserve"><value>: pagina {0} van {1}</value></data>
+  <data name="ConversionsTook_1" xml:space="preserve"><value>duurde {0}</value></data>
+  <data name="ConversionsTook_2" xml:space="preserve"><value> · {0} per boek</value></data>
+  <data name="ConversionsRunningFor_1" xml:space="preserve"><value>zet al {0} om</value></data>
+  <data name="ConversionsRunningFor_2" xml:space="preserve"><value> · {0} per boek</value></data>
+  <data name="ReadingBarcodes_1" xml:space="preserve"><value>Streepjescodes lezen: {0} van {1}</value></data>
+  <data name="BarcodesRead_1" xml:space="preserve"><value>1 achterkant gelezen</value></data>
+  <data name="BarcodesRead_2" xml:space="preserve"><value>{0} achterkanten gelezen</value></data>
+  <data name="ReadingImprints_1" xml:space="preserve"><value>Colofonpagina's lezen (OCR): {0} van {1} boeken</value></data>
+  <data name="ImprintsRead_1" xml:space="preserve"><value>colofonpagina's van 1 boek gelezen</value></data>
+  <data name="ImprintsRead_2" xml:space="preserve"><value>colofonpagina's van {0} boeken gelezen</value></data>
+  <data name="OcrHint" xml:space="preserve"><value>Boeken die na het zoeken naar streepjescodes nog geen ISBN hebben: de eerste en laatste pagina's met alleen tekst (het colofon, met uitgever, makers en ISBN) worden met tekstherkenning gelezen, met de laagste prioriteit.</value></data>
+  <data name="BarcodesFound_1" xml:space="preserve"><value>1 ISBN gevonden</value></data>
+  <data name="BarcodesFound_2" xml:space="preserve"><value>{0} ISBN's gevonden</value></data>
+  <data name="BarcodesHint" xml:space="preserve"><value>De laatste pagina's van boeken zonder ISBN worden doorzocht op de streepjescode op de achterkant, na de scan en zijn omzettingen</value></data>
+  <data name="LibraryIsbn" xml:space="preserve"><value>ISBN</value></data>
+  <data name="IsbnCountsHint" xml:space="preserve"><value>Waar de ISBN's van de boeken in deze bibliotheek vandaan komen: de ComicInfo.xml van het bestand (of EPUB-metadata), de streepjescode op de laatste pagina, of een bewerking</value></data>
+  <data name="ScanConversionsHint" xml:space="preserve"><value>Omzettingen naar CBZ die na deze scan in de wachtrij zijn gezet (en die nog van eerder wachten)</value></data>
+  <data name="ConversionsWaiting_1" xml:space="preserve"><value>{0} wachtend</value></data>
+  <data name="ConversionRunning" xml:space="preserve"><value>1 wordt omgezet</value></data>
+  <data name="ConversionsFailed_1" xml:space="preserve"><value>{0} mislukt</value></data>
+  <data name="LibraryConversions" xml:space="preserve"><value>CBZ-omzettingen</value></data>
+  <data name="LibraryConverted_1" xml:space="preserve"><value>{0} van {1} boeken omgezet</value></data>
+  <data name="LibraryConvertedHint" xml:space="preserve"><value>Strip-pdf's en -EPUB's en solide RAR/7z-archieven van deze bibliotheek die de server naar CBZ omzet, en hoeveel daarvan een CBZ van hun huidige bestand hebben</value></data>
+  <data name="ConversionsStartAfter_1" xml:space="preserve"><value>begint na het hashen van de bestanden</value></data>
+  <data name="ConversionsStartAfter_2" xml:space="preserve"><value>begint na de taken ervoor</value></data>
+  <data name="ConversionsStartAfterHint" xml:space="preserve"><value>De omzettingen worden automatisch in de wachtrij gezet zodra het andere werk van de scan klaar is: het hashen van de bestanden (dat elk bestand volledig leest) en andere taken gaan voor</value></data>
+  <data name="LibraryNotPreConverted_1" xml:space="preserve"><value>{0} niet vooraf omgezet (cache vol)</value></data>
+  <data name="LibraryIgnored_1" xml:space="preserve"><value>{0} buiten de catalogus gehouden</value></data>
+  <data name="LibraryNeedsALook_1" xml:space="preserve"><value>1 vraagt om een blik</value></data>
+  <data name="LibraryNeedsALook_2" xml:space="preserve"><value>{0} vragen om een blik</value></data>
+  <data name="LibraryUnreadable_1" xml:space="preserve"><value>{0} onleesbaar of niet ondersteund</value></data>
+  <data name="Duplicates" xml:space="preserve"><value>Duplicaten</value></data>
+  <data name="DuplicatesIntro" xml:space="preserve"><value>Boeken die dezelfde strip zijn: identieke bestanden (dezelfde bestandshash), of verschillende bestanden met hetzelfde ISBN of hetzelfde andere streepjescodenummer (EAN of UPC, bijvoorbeeld een CBZ en een pdf van één album, of een kopie in twee bibliotheken). Kies in elke groep de kopie die je houdt en download dan de lijst met de andere kopieën om ze op te ruimen.</value></data>
+  <data name="DuplicatesWhatHappens" xml:space="preserve"><value>Wat de server met duplicaten doet: uit zichzelf niets. Elke kopie blijft in haar serie en in de apps, en je keuze van de kopie die je houdt wordt alleen onthouden voor de opruimlijst. Een CBZ die de server uit een pdf, EPUB of solide archief heeft omgezet, vervangt zijn bron en staat hier nooit; het bronbestand blijft waar het is.</value></data>
+  <data name="DuplicateWhy_1" xml:space="preserve"><value>uit ComicInfo.xml en streepjescodes op de achterkant</value></data>
+  <data name="DuplicateWhy_2" xml:space="preserve"><value>gelezen van de streepjescodes op de achterkant</value></data>
+  <data name="DuplicateWhy_3" xml:space="preserve"><value>uit ComicInfo.xml</value></data>
+  <data name="DuplicateWhy_4" xml:space="preserve"><value>Waarom: de boeken hebben hetzelfde streepjescodenummer {0} ({1}). Dat is geen ISBN maar een winkelcode (EAN of UPC) van één editie, en de bestanden verschillen: vergelijk pagina's en kwaliteit voordat je kiest.</value></data>
+  <data name="DuplicateWhy_5" xml:space="preserve"><value> Codes die alle nummers van een tijdschrift of Amerikaanse stripserie delen, worden nooit gegroepeerd; als hier toch twee verschillende albums terechtkwamen, heeft hun uitgever de code hergebruikt.</value></data>
+  <data name="DuplicateWhy_6" xml:space="preserve"><value>Waarom: de bestanden hebben dezelfde inhoudshash, dus ze zijn byte voor byte hetzelfde bestand onder een andere naam of in een andere map of bibliotheek. Welke je ook houdt, er gaat niets verloren.</value></data>
+  <data name="DuplicateWhy_7" xml:space="preserve"><value>Waarom: de boeken hebben hetzelfde ISBN {0}, maar de bestanden verschillen: dezelfde editie in een andere scan, grootte of formaat. Vergelijk pagina's en kwaliteit voordat je kiest.</value></data>
+  <data name="DuplicateWhy_8" xml:space="preserve"><value> Minstens één ISBN is gelezen van een streepjescode op de achterkant; als hier twee verschillende albums terechtkwamen, corrigeer dan het ISBN op de boekpagina.</value></data>
+  <data name="DuplicateWhy_9" xml:space="preserve"><value> Minstens één ISBN is met tekstherkenning van een colofonpagina gelezen; controleer het op de boekpagina als de albums verschillen.</value></data>
+  <data name="DuplicatesDecided" xml:space="preserve"><value>Beslist</value></data>
+  <data name="DuplicatesUndecided" xml:space="preserve"><value>Niet beslist</value></data>
+  <data name="DuplicateKeep" xml:space="preserve"><value>Houden</value></data>
+  <data name="DuplicateKeepColumn" xml:space="preserve"><value>Houden</value></data>
+  <data name="DuplicateKeepThis_1" xml:space="preserve"><value>{0} houden</value></data>
+  <data name="DuplicateKept" xml:space="preserve"><value>gehouden</value></data>
+  <data name="DuplicateToCleanUp" xml:space="preserve"><value>op te ruimen</value></data>
+  <data name="DuplicateGroupState_1" xml:space="preserve"><value>Eén wordt gehouden · 1 kopie op te ruimen</value></data>
+  <data name="DuplicateGroupState_2" xml:space="preserve"><value>Eén wordt gehouden · {0} kopieën op te ruimen</value></data>
+  <data name="DuplicateChooseHint" xml:space="preserve"><value>Kies de kopie die je houdt</value></data>
+  <data name="DuplicateUndo" xml:space="preserve"><value>Keuze ongedaan maken</value></data>
+  <data name="DuplicateChoiceSaved" xml:space="preserve"><value>Keuze opgeslagen.</value></data>
+  <data name="DuplicateConverted" xml:space="preserve"><value>CBZ opgeslagen in de schrijfmap</value></data>
+  <data name="DuplicateWritable" xml:space="preserve"><value>kan verwijderd worden</value></data>
+  <data name="DuplicateReadOnly" xml:space="preserve"><value>alleen-lezen</value></data>
+  <data name="DuplicateDeleteOthers" xml:space="preserve"><value>De andere kopieën verwijderen</value></data>
+  <data name="DuplicateDeleteOthersTitle" xml:space="preserve"><value>De andere kopieën verwijderen?</value></data>
+  <data name="DuplicateDeleteOthersMessage_1" xml:space="preserve"><value>Deze bestanden worden samen met hun leesvoortgang van de schijf van de server verwijderd: {0}. Dit kan niet ongedaan worden gemaakt.</value></data>
+  <data name="DuplicatesDeleted_1" xml:space="preserve"><value>1 bestand verwijderd.</value></data>
+  <data name="DuplicatesDeleted_2" xml:space="preserve"><value>{0} bestanden verwijderd.</value></data>
+  <data name="DuplicatesCleanupList" xml:space="preserve"><value>Opruimlijst</value></data>
+  <data name="DuplicatesCleanupCsv" xml:space="preserve"><value>CSV downloaden</value></data>
+  <data name="DuplicatesCleanupText" xml:space="preserve"><value>Paden downloaden (tekst)</value></data>
+  <data name="DuplicatesCleanupHint" xml:space="preserve"><value>De kopieën van besliste groepen die je niet houdt, met hun volledige paden zoals de server ze ziet (in Docker: de paden in de container). Alleen-lezen bibliotheken wijzigt de server nooit: verwijder of verplaats die bestanden zelf en scan daarna de bibliotheek.</value></data>
+  <data name="DuplicatesNone" xml:space="preserve"><value>Geen duplicaten: elk boek is een ander bestand en geen ISBN of streepjescodenummer komt twee keer voor.</value></data>
+  <data name="DuplicatesHashHint" xml:space="preserve"><value>Identieke bestanden worden gevonden via hun hash; bibliotheken waar ‘Bestanden hashen’ uit staat, worden niet vergeleken.</value></data>
+  <data name="DuplicateReasonName_FILE" xml:space="preserve"><value>Identieke bestanden</value></data>
+  <data name="DuplicateReasonName_ISBN" xml:space="preserve"><value>Zelfde ISBN</value></data>
+  <data name="DuplicateReasonName_GTIN" xml:space="preserve"><value>Zelfde streepjescode</value></data>
+  <data name="DuplicateGroupTitle_ISBN" xml:space="preserve"><value>ISBN {0} · {1} boeken</value></data>
+  <data name="DuplicateGroupTitle_GTIN" xml:space="preserve"><value>Streepjescode {0} · {1} boeken</value></data>
+  <data name="DuplicateGroupTitle_Other" xml:space="preserve"><value>{0} identieke bestanden</value></data>
+  <data name="GtinFromShort_BARCODE" xml:space="preserve"><value>van streepjescode</value></data>
+  <data name="GtinFromShort_COMICINFO" xml:space="preserve"><value>uit ComicInfo</value></data>
+  <data name="AllDuplicates" xml:space="preserve"><value>Alle</value></data>
+  <data name="DuplicatesCount_1" xml:space="preserve"><value>1 groep</value></data>
+  <data name="DuplicatesCount_2" xml:space="preserve"><value>{0} groepen</value></data>
+  <data name="ReadState" xml:space="preserve"><value>Gelezen</value></data>
+  <data name="StateRead" xml:space="preserve"><value>Gelezen</value></data>
+  <data name="StateUnread" xml:space="preserve"><value>Ongelezen</value></data>
+  <data name="StateAtPage_1" xml:space="preserve"><value>Bij pagina {0}</value></data>
+  <data name="IsbnFromShort_COMICINFO" xml:space="preserve"><value>uit ComicInfo</value></data>
+  <data name="IsbnFromShort_BARCODE" xml:space="preserve"><value>van streepjescode</value></data>
+  <data name="IsbnFromShort_OCR" xml:space="preserve"><value>uit colofon (OCR)</value></data>
+  <data name="IsbnFromShort_USER" xml:space="preserve"><value>bewerkt</value></data>
+  <data name="IsbnFrom_COMICINFO" xml:space="preserve"><value>uit ComicInfo</value></data>
+  <data name="IsbnFrom_BARCODE" xml:space="preserve"><value>van de streepjescode op de achterkant</value></data>
+  <data name="IsbnFrom_OCR" xml:space="preserve"><value>met tekstherkenning gelezen op de colofonpagina</value></data>
+  <data name="IsbnFrom_USER" xml:space="preserve"><value>bewerkt</value></data>
+  <data name="Book" xml:space="preserve"><value>Boek</value></data>
+  <data name="IgnoredFiles" xml:space="preserve"><value>Genegeerde bestanden</value></data>
+  <data name="TasksRunning_1" xml:space="preserve"><value>1 achtergrondtaak (scan, analyse) in de wachtrij of bezig</value></data>
+  <data name="TasksRunning_2" xml:space="preserve"><value>{0} achtergrondtaken (scan, analyse) in de wachtrij of bezig</value></data>
+  <data name="IgnoredAttention_1" xml:space="preserve"><value>1 bestand vraagt om een blik</value></data>
+  <data name="IgnoredAttention_2" xml:space="preserve"><value>{0} bestanden vragen om een blik</value></data>
+  <data name="IgnoredIntro" xml:space="preserve"><value>Bestanden die de server buiten de stripcatalogus houdt (tekstboeken, bestanden die een beheerder negeerde), en bestanden die een beslissing nodig hebben: pdf's die hij niet kon indelen en bestanden die hij niet kon lezen. Lezers zien de genegeerde nooit.</value></data>
+  <data name="Library" xml:space="preserve"><value>Bibliotheek</value></data>
+  <data name="SearchByName" xml:space="preserve"><value>Zoeken op naam of pad</value></data>
+  <data name="IgnoredSearchPlaceholder" xml:space="preserve"><value>Bestandsnaam of map</value></data>
+  <data name="IgnoredReason" xml:space="preserve"><value>Reden</value></data>
+  <data name="AllReasons" xml:space="preserve"><value>Alle</value></data>
+  <data name="IgnoredNone" xml:space="preserve"><value>Geen genegeerde bestanden: alles wat de scanner vond, staat in de catalogus.</value></data>
+  <data name="NothingFound" xml:space="preserve"><value>Niets past bij deze filters.</value></data>
+  <data name="Seen" xml:space="preserve"><value>Gezien</value></data>
+  <data name="Actions" xml:space="preserve"><value>Acties</value></data>
+  <data name="Include" xml:space="preserve"><value>Als strip behandelen</value></data>
+  <data name="Keep" xml:space="preserve"><value>Houden</value></data>
+  <data name="KeepHint" xml:space="preserve"><value>Zo in de catalogus houden en niet meer vragen</value></data>
+  <data name="IgnoreFile" xml:space="preserve"><value>Negeren</value></data>
+  <data name="UndoDecision" xml:space="preserve"><value>Ongedaan maken</value></data>
+  <data name="UndoDecisionHint" xml:space="preserve"><value>De beslissing voor dit bestand vergeten: de server deelt het opnieuw in</value></data>
+  <data name="CheckAgain" xml:space="preserve"><value>Opnieuw controleren</value></data>
+  <data name="CheckAgainHint" xml:space="preserve"><value>Dit bestand opnieuw lezen, bijv. nadat je het gerepareerd of vervangen hebt (een scan doet dat alleen als grootte of datum veranderd is)</value></data>
+  <data name="Checking" xml:space="preserve"><value>Wordt gecontroleerd…</value></data>
+  <data name="CheckAgainToast_1" xml:space="preserve"><value>{0} wordt opnieuw gelezen; de lijst wordt bijgewerkt als het klaar is.</value></data>
+  <data name="Previous" xml:space="preserve"><value>Vorige</value></data>
+  <data name="Next" xml:space="preserve"><value>Volgende</value></data>
+  <data name="PageOf_1" xml:space="preserve"><value>Pagina {0} van {1}</value></data>
+  <data name="IncludedToast_1" xml:space="preserve"><value>{0} hoort nu bij de catalogus.</value></data>
+  <data name="IgnoredToast_1" xml:space="preserve"><value>{0} staat nu op de lijst met genegeerde bestanden.</value></data>
+  <data name="UndoneToast_1" xml:space="preserve"><value>De beslissing voor {0} is ongedaan gemaakt.</value></data>
+  <data name="IgnoreThisFile" xml:space="preserve"><value>Dit bestand negeren</value></data>
+  <data name="IgnoreThisFileHint" xml:space="preserve"><value>Dit bestand buiten de catalogus houden (via Beheer, Genegeerde bestanden kan het terugkomen).</value></data>
+  <data name="IgnoredReasonName_TEXT_BOOK" xml:space="preserve"><value>Tekstboek</value></data>
+  <data name="IgnoredReasonName_IGNORED_BY_ADMIN" xml:space="preserve"><value>Genegeerd door een beheerder</value></data>
+  <data name="IgnoredReasonName_NEEDS_A_LOOK" xml:space="preserve"><value>Vraagt om een blik</value></data>
+  <data name="IgnoredReasonName_UNREADABLE" xml:space="preserve"><value>Onleesbaar</value></data>
+  <data name="IgnoredReasonName_ENCRYPTED" xml:space="preserve"><value>Versleuteld</value></data>
+  <data name="IgnoredReasonName_UNSUPPORTED" xml:space="preserve"><value>Niet ondersteund</value></data>
+  <data name="IgnoredReasonName_INCLUDED" xml:space="preserve"><value>Als strip behandeld</value></data>
+  <data name="IncludeTextBooks" xml:space="preserve"><value>Tekstboeken tonen</value></data>
+  <data name="IncludeTextBooksHint" xml:space="preserve"><value>Tekst-pdf's en -EPUB's (romans, handleidingen) worden buiten de stripcatalogus gehouden en getoond onder Beheer, Genegeerde bestanden. Zet dit aan om ze hier te tonen als ‘Boek (tekst)’, alleen om te downloaden.</value></data>
+  <data name="ConvertTextBooksNeedsInclude" xml:space="preserve"><value>Vereist ‘Tekstboeken tonen’: tekstboeken die niet getoond worden, worden nooit omgezet.</value></data>
+  <data name="FindBooks" xml:space="preserve"><value>Boeken zoeken</value></data>
+  <data name="CoverColumn" xml:space="preserve"><value>Omslag</value></data>
+  <data name="FindBooksIntro" xml:space="preserve"><value>Combineer willekeurige filters: een boek wordt getoond als het aan alle voldoet. Het adres van deze pagina bewaart de zoekopdracht, dus je kunt het als bladwijzer opslaan of delen.</value></data>
+  <data name="SearchAction" xml:space="preserve"><value>Zoeken</value></data>
+  <data name="Any" xml:space="preserve"><value>Maakt niet uit</value></data>
+  <data name="FilterTextGroup" xml:space="preserve"><value>Namen en tekst</value></data>
+  <data name="FilterMetadataGroup" xml:space="preserve"><value>Metadata en ISBN</value></data>
+  <data name="FilterFileGroup" xml:space="preserve"><value>Bestand</value></data>
+  <data name="FilterPagesGroup" xml:space="preserve"><value>Pagina's</value></data>
+  <data name="FullTextField" xml:space="preserve"><value>Woorden (titel, serie, makers…)</value></data>
+  <data name="TitleContains" xml:space="preserve"><value>Titel bevat</value></data>
+  <data name="FileNameContains" xml:space="preserve"><value>Bestandsnaam bevat</value></data>
+  <data name="PathContains" xml:space="preserve"><value>Map of pad bevat</value></data>
+  <data name="AuthorContains" xml:space="preserve"><value>Maker bevat</value></data>
+  <data name="HasIsbn" xml:space="preserve"><value>Heeft een ISBN</value></data>
+  <data name="IsbnSourceField" xml:space="preserve"><value>ISBN uit</value></data>
+  <data name="BarcodeField" xml:space="preserve"><value>Zoeken naar streepjescode</value></data>
+  <data name="HasComicInfo" xml:space="preserve"><value>Heeft ComicInfo.xml</value></data>
+  <data name="FileFormatField" xml:space="preserve"><value>Formaat</value></data>
+  <data name="MediaStatusField" xml:space="preserve"><value>Bestandsstatus</value></data>
+  <data name="SolidField" xml:space="preserve"><value>Solide RAR/7z-archief</value></data>
+  <data name="ConvertedField" xml:space="preserve"><value>Omgezet door de server</value></data>
+  <data name="UploadedField" xml:space="preserve"><value>Geüpload</value></data>
+  <data name="DoublePageField" xml:space="preserve"><value>Heeft dubbele pagina's</value></data>
+  <data name="InTrashField" xml:space="preserve"><value>In de prullenbak</value></data>
+  <data name="PageCountField" xml:space="preserve"><value>Aantal pagina's</value></data>
+  <data name="PageHeightField" xml:space="preserve"><value>Hoogte van de grootste pagina (px)</value></data>
+  <data name="PageWidthField" xml:space="preserve"><value>Breedte van de grootste pagina (px)</value></data>
+  <data name="FileSizeField" xml:space="preserve"><value>Bestandsgrootte (MB)</value></data>
+  <data name="AtLeast" xml:space="preserve"><value>minstens</value></data>
+  <data name="AtMost" xml:space="preserve"><value>hoogstens</value></data>
+  <data name="PresetNoIsbn" xml:space="preserve"><value>Zonder ISBN</value></data>
+  <data name="PresetNoComicInfo" xml:space="preserve"><value>Zonder ComicInfo.xml</value></data>
+  <data name="PresetLowResolution" xml:space="preserve"><value>Lage resolutie (onder 1200 px)</value></data>
+  <data name="PresetErrors" xml:space="preserve"><value>Onleesbare bestanden</value></data>
+  <data name="PresetBarcodeNone" xml:space="preserve"><value>Geen ISBN, streepjescode niet gevonden</value></data>
+  <data name="Presets" xml:space="preserve"><value>Snelle zoekopdrachten</value></data>
+  <data name="ResultFile" xml:space="preserve"><value>Bestand</value></data>
+  <data name="ResultIsbn" xml:space="preserve"><value>ISBN</value></data>
+  <data name="ResultAdded" xml:space="preserve"><value>Toegevoegd</value></data>
+  <data name="NoIsbn" xml:space="preserve"><value>geen</value></data>
+  <data name="SortedAscending" xml:space="preserve"><value>oplopend gesorteerd</value></data>
+  <data name="SortedDescending" xml:space="preserve"><value>aflopend gesorteerd</value></data>
+  <data name="BooksFound_1" xml:space="preserve"><value>1 boek</value></data>
+  <data name="BooksFound_2" xml:space="preserve"><value>{0} boeken</value></data>
+  <data name="FilterValueName_COMICINFO" xml:space="preserve"><value>ComicInfo.xml</value></data>
+  <data name="FilterValueName_BARCODE" xml:space="preserve"><value>Streepjescode</value></data>
+  <data name="FilterValueName_OCR" xml:space="preserve"><value>Colofonpagina (OCR)</value></data>
+  <data name="FilterValueName_USER" xml:space="preserve"><value>Bewerkt</value></data>
+  <data name="FilterValueName_FOUND" xml:space="preserve"><value>ISBN gevonden</value></data>
+  <data name="FilterValueName_NONE" xml:space="preserve"><value>Niets gevonden</value></data>
+  <data name="FilterValueName_FAILED" xml:space="preserve"><value>Mislukt</value></data>
+  <data name="FilterValueName_NOT_SCANNED" xml:space="preserve"><value>Niet uitgevoerd</value></data>
+  <data name="FilterValueName_READY" xml:space="preserve"><value>Leesbaar</value></data>
+  <data name="FilterValueName_ERROR" xml:space="preserve"><value>Fout</value></data>
+  <data name="FilterValueName_UNSUPPORTED" xml:space="preserve"><value>Niet ondersteund</value></data>
+  <data name="FilterValueName_UNKNOWN" xml:space="preserve"><value>Nog niet geanalyseerd</value></data>
+  <data name="FilterValueName_OUTDATED" xml:space="preserve"><value>Gewijzigd, analyse volgt</value></data>
+  <data name="Sync" xml:space="preserve"><value>Synchroniseren</value></data>
+  <data name="SyncTitle" xml:space="preserve"><value>Synchroniseren van andere servers</value></data>
+  <data name="SyncIntro" xml:space="preserve"><value>Kopieer de strips die een andere Komga- of StripWolf-server heeft en deze niet. Koppel elk van zijn bibliotheken aan een van de jouwe (Nederlands aan Nederlands, Engels aan Engels); elke serie wordt standaard gesynchroniseerd, nieuwe ook, dus sluit alleen uit wat je niet wilt. Boeken die deze server al in een bibliotheek heeft (hetzelfde bestand, hetzelfde ISBN, of eerder gekopieerd) worden nooit opnieuw gekopieerd.</value></data>
+  <data name="SyncAddServer" xml:space="preserve"><value>Server toevoegen</value></data>
+  <data name="SyncNoRemotes" xml:space="preserve"><value>Nog geen server toegevoegd.</value></data>
+  <data name="SyncRemoteName" xml:space="preserve"><value>Naam</value></data>
+  <data name="SyncRemoteNameHint" xml:space="preserve"><value>Voor jezelf, bijv. ‘Toms strips’.</value></data>
+  <data name="SyncKind" xml:space="preserve"><value>Servertype</value></data>
+  <data name="SyncKindKomga" xml:space="preserve"><value>Komga</value></data>
+  <data name="SyncKindStripWolf" xml:space="preserve"><value>StripWolf Server</value></data>
+  <data name="SyncKindKomgaHint" xml:space="preserve"><value>De gebruiker van de API-sleutel heeft op de Komga-server de rol ‘File download’ nodig.</value></data>
+  <data name="SyncKindStripWolfHint" xml:space="preserve"><value>De gebruiker van de API-sleutel heeft daar de rol ‘Synchroniseren naar andere servers’ nodig, en de beheerder deelt de bibliotheken op zijn pagina Synchroniseren.</value></data>
+  <data name="SyncUrl" xml:space="preserve"><value>Adres</value></data>
+  <data name="SyncUrlHint" xml:space="preserve"><value>Het adres waarmee je de server opent, bijv. https://comics.example.org</value></data>
+  <data name="SyncApiKey" xml:space="preserve"><value>API-sleutel</value></data>
+  <data name="SyncApiKeyHint" xml:space="preserve"><value>Een API-sleutel van een gebruiker op die server (aangemaakt op zijn Account-pagina).</value></data>
+  <data name="SyncApiKeyKeep_1" xml:space="preserve"><value>Laat leeg om de opgeslagen sleutel te houden (…{0}).</value></data>
+  <data name="SyncApiKeyKeep_2" xml:space="preserve"><value>Laat leeg om de opgeslagen sleutel te houden.</value></data>
+  <data name="SyncTargetLibrary" xml:space="preserve"><value>Kopiëren naar</value></data>
+  <data name="SyncTargetLibraryHint" xml:space="preserve"><value>Gekopieerde strips gaan naar de schrijfmap van de bibliotheek waaraan elke externe bibliotheek gekoppeld is.</value></data>
+  <data name="SyncMapping" xml:space="preserve"><value>Waar elke bibliotheek heen gaat</value></data>
+  <data name="SyncMappingHint" xml:space="preserve"><value>Kies voor elke bibliotheek op die server een van jouw bibliotheken (voorgesteld op naam of taal), of ‘Niet synchroniseren’.</value></data>
+  <data name="SyncMappingTestFirst" xml:space="preserve"><value>Test de verbinding om de bibliotheken van de server te zien.</value></data>
+  <data name="SyncDontSync" xml:space="preserve"><value>Niet synchroniseren</value></data>
+  <data name="SyncNewLibraries" xml:space="preserve"><value>Bibliotheken die de server later toevoegt</value></data>
+  <data name="SyncNewLibrariesSkip" xml:space="preserve"><value>Niet synchroniseren tot ik ze koppel</value></data>
+  <data name="SyncNewLibrariesInto_1" xml:space="preserve"><value>Kopiëren naar {0}</value></data>
+  <data name="SyncNewLibrariesHint" xml:space="preserve"><value>Een run vermeldt nieuwe bibliotheken in zijn rapport; koppel ze hier als je ze wilt.</value></data>
+  <data name="SyncNewLibrary" xml:space="preserve"><value>nieuw</value></data>
+  <data name="SyncSuggested" xml:space="preserve"><value>voorgesteld</value></data>
+  <data name="SyncPlacementOptions" xml:space="preserve"><value>Series</value></data>
+  <data name="SyncKeepInTarget" xml:space="preserve"><value>Alles in de gekoppelde bibliotheek houden</value></data>
+  <data name="SyncKeepInTargetHint" xml:space="preserve"><value>Gekopieerde boeken gaan nooit bij een serie in je andere bibliotheken horen, en daardoor wacht geen enkele serie op een beslissing: voor een aparte bibliotheek zoals ‘Van Tom’. Boeken die je in een bibliotheek hebt, worden nog steeds nooit gekopieerd.</value></data>
+  <data name="SyncReviewAll" xml:space="preserve"><value>Vraag het me bij elke nieuwe serie</value></data>
+  <data name="SyncReviewAllHint" xml:space="preserve"><value>Anders wachten alleen onduidelijke series op je: een serie die je in een andere bibliotheek hebt, of meerdere series met die naam.</value></data>
+  <data name="SyncLabels" xml:space="preserve"><value>Labels</value></data>
+  <data name="SyncSkipLabels" xml:space="preserve"><value>Hun series met deze labels overslaan</value></data>
+  <data name="SyncSkipLabelsHint" xml:space="preserve"><value>Gescheiden door komma's. Series met een van deze labels op die server worden niet gesynchroniseerd (bijvoorbeeld de kinderplank).</value></data>
+  <data name="SyncTagLabel" xml:space="preserve"><value>Nieuwe series labelen met</value></data>
+  <data name="SyncTagLabelHint" xml:space="preserve"><value>Series die een synchronisatie hier aanmaakt, krijgen dit label, zodat een plank ze kan tonen of verbergen. Leeg: geen.</value></data>
+  <data name="SyncMappedTo_1" xml:space="preserve"><value>niets gekoppeld</value></data>
+  <data name="SyncWaiting_1" xml:space="preserve"><value>1 serie wacht op een beslissing</value></data>
+  <data name="SyncWaiting_2" xml:space="preserve"><value>{0} series wachten op een beslissing</value></data>
+  <data name="SyncNewOnRemote_1" xml:space="preserve"><value>Nieuwe bibliotheek op de server, niet gesynchroniseerd tot ze gekoppeld is: {0}</value></data>
+  <data name="SyncNewOnRemote_2" xml:space="preserve"><value>Nieuwe bibliotheken op de server, niet gesynchroniseerd tot ze gekoppeld zijn: {0}</value></data>
+  <data name="SyncReviewTitle" xml:space="preserve"><value>Wacht op een beslissing</value></data>
+  <data name="SyncReviewHint" xml:space="preserve"><value>Deze series zouden bij een serie kunnen horen die je al elders hebt, of er passen er meerdere. Hun boeken wachten tot je beslist; je keuze wordt onthouden. Al het andere synchroniseert vanzelf.</value></data>
+  <data name="SyncReviewEmpty" xml:space="preserve"><value>Niets wacht op een beslissing.</value></data>
+  <data name="SyncReviewReason_OtherLibrary" xml:space="preserve"><value>Je hebt een serie met die naam in een andere bibliotheek</value></data>
+  <data name="SyncReviewReason_Several" xml:space="preserve"><value>Meerdere van je series hebben die naam</value></data>
+  <data name="SyncReviewReason_Other" xml:space="preserve"><value>Nieuwe serie</value></data>
+  <data name="SyncApprove" xml:space="preserve"><value>Goedkeuren</value></data>
+  <data name="SyncApproveAll" xml:space="preserve"><value>Alle voorstellen goedkeuren</value></data>
+  <data name="SyncIgnore" xml:space="preserve"><value>Negeren</value></data>
+  <data name="SyncJoin_1" xml:space="preserve"><value>Toevoegen aan {0} ({1})</value></data>
+  <data name="SyncNewSeriesIn_1" xml:space="preserve"><value>Nieuwe serie in {0}</value></data>
+  <data name="SyncDecided" xml:space="preserve"><value>Opgeslagen. De volgende synchronisatie kopieert deze boeken.</value></data>
+  <data name="SyncPlacements" xml:space="preserve"><value>Onthouden plaatsen</value></data>
+  <data name="SyncPlacementsHint" xml:space="preserve"><value>Waar de boeken van een serie naartoe gaan, door jou gekozen of onthouden van de eerste kopie. Vergeet er een om de serie bij de volgende synchronisatie opnieuw te plaatsen.</value></data>
+  <data name="SyncPlacementsEmpty" xml:space="preserve"><value>Nog niets onthouden.</value></data>
+  <data name="SyncForget" xml:space="preserve"><value>Vergeten</value></data>
+  <data name="SyncChosen" xml:space="preserve"><value>jouw keuze</value></data>
+  <data name="SyncAutomatic" xml:space="preserve"><value>eerste kopie</value></data>
+  <data name="SyncWaitingCount" xml:space="preserve"><value>Wachtend</value></data>
+  <data name="SyncNoTargetLibrary" xml:space="preserve"><value>Nog geen bibliotheek kan kopieën ontvangen: geef eerst een bibliotheek een schrijfmap onder Bibliotheken beheren.</value></data>
+  <data name="SyncSchedule" xml:space="preserve"><value>Automatisch synchroniseren</value></data>
+  <data name="SyncScheduleName_0" xml:space="preserve"><value>Nooit (alleen handmatig)</value></data>
+  <data name="SyncScheduleName_1" xml:space="preserve"><value>Elk uur</value></data>
+  <data name="SyncScheduleName_6" xml:space="preserve"><value>Elke 6 uur</value></data>
+  <data name="SyncScheduleName_12" xml:space="preserve"><value>Elke 12 uur</value></data>
+  <data name="SyncScheduleName_24" xml:space="preserve"><value>Elke dag</value></data>
+  <data name="SyncScheduleName_168" xml:space="preserve"><value>Elke week</value></data>
+  <data name="SyncScheduleName_Other" xml:space="preserve"><value>Elke {0} uur</value></data>
+  <data name="SyncTest" xml:space="preserve"><value>Verbinding testen</value></data>
+  <data name="SyncTestOk_1" xml:space="preserve"><value>Verbonden: 1 bibliotheek wordt aangeboden.</value></data>
+  <data name="SyncTestOk_2" xml:space="preserve"><value>Verbonden: {0} bibliotheken worden aangeboden.</value></data>
+  <data name="SyncTestOkNone" xml:space="preserve"><value>Verbonden, maar er wordt geen bibliotheek aangeboden: op een StripWolf Server moet de beheerder bibliotheken delen op de pagina Synchroniseren.</value></data>
+  <data name="SyncError_UNREACHABLE" xml:space="preserve"><value>De server is niet bereikbaar: controleer het adres. </value></data>
+  <data name="SyncError_UNAUTHORIZED" xml:space="preserve"><value>De server weigerde de API-sleutel.</value></data>
+  <data name="SyncError_FORBIDDEN" xml:space="preserve"><value>De gebruiker van de API-sleutel heeft niet de juiste rechten (Komga: File download; StripWolf: Synchroniseren naar andere servers).</value></data>
+  <data name="SyncError_NOT_STRIPWOLF" xml:space="preserve"><value>Dit is geen StripWolf Server (of een oudere zonder synchronisatie). Kies Komga als het een Komga-server is.</value></data>
+  <data name="SyncError_IS_STRIPWOLF" xml:space="preserve"><value>Dit is een StripWolf Server: kies ‘StripWolf Server’, zodat zijn deelinstellingen en rechten gelden.</value></data>
+  <data name="SyncError_1" xml:space="preserve"><value>De server gaf een onverwacht antwoord.</value></data>
+  <data name="SyncNow" xml:space="preserve"><value>Nu synchroniseren</value></data>
+  <data name="SyncCheckOnly" xml:space="preserve"><value>Alleen controleren</value></data>
+  <data name="SyncCheckOnlyHint" xml:space="preserve"><value>Vergelijken zonder te kopiëren: het rapport toont wat een synchronisatie zou kopiëren.</value></data>
+  <data name="SyncCancel" xml:space="preserve"><value>Stoppen</value></data>
+  <data name="SyncStarted_1" xml:space="preserve"><value>Synchronisatie van {0} gestart.</value></data>
+  <data name="SyncCheckStarted_1" xml:space="preserve"><value>{0} wordt gecontroleerd…</value></data>
+  <data name="SyncStopped" xml:space="preserve"><value>De synchronisatie stopt na het huidige verzoek.</value></data>
+  <data name="SyncLastRun" xml:space="preserve"><value>Laatste run</value></data>
+  <data name="SyncNextRun" xml:space="preserve"><value>Volgende run</value></data>
+  <data name="SyncNever" xml:space="preserve"><value>Nog niet uitgevoerd</value></data>
+  <data name="SyncRunState_Queued" xml:space="preserve"><value>Wacht</value></data>
+  <data name="SyncRunState_Running" xml:space="preserve"><value>Bezig</value></data>
+  <data name="SyncRunState_Done" xml:space="preserve"><value>Klaar</value></data>
+  <data name="SyncRunState_Partial" xml:space="preserve"><value>Klaar met fouten</value></data>
+  <data name="SyncRunState_Failed" xml:space="preserve"><value>Mislukt</value></data>
+  <data name="SyncRunState_Cancelled" xml:space="preserve"><value>Gestopt</value></data>
+  <data name="SyncRunSummary_ToCopy" xml:space="preserve"><value>{0} te kopiëren, {1} al hier, {2} uitgesloten</value></data>
+  <data name="SyncRunSummary_Copied" xml:space="preserve"><value>{0} gekopieerd ({1})</value></data>
+  <data name="SyncRunSummary_1" xml:space="preserve"><value>, {0} mislukt</value></data>
+  <data name="SyncRunSummary_Present" xml:space="preserve"><value>, {0} al hier</value></data>
+  <data name="SyncRunSummary_Excluded" xml:space="preserve"><value>, {0} uitgesloten</value></data>
+  <data name="SyncRunSummary_Waiting" xml:space="preserve"><value>, {0} wachten op een beslissing</value></data>
+  <data name="SyncRunProgress_1" xml:space="preserve"><value>Wacht tot een andere synchronisatie klaar is</value></data>
+  <data name="SyncRunProgress_Comparing" xml:space="preserve"><value>Vergelijken: {0} gezien</value></data>
+  <data name="SyncRunProgress_Copying" xml:space="preserve"><value>{0} van {1} gekopieerd ({2} van {3})</value></data>
+  <data name="BookCount_1" xml:space="preserve"><value>1 boek</value></data>
+  <data name="BookCount_2" xml:space="preserve"><value>{0} boeken</value></data>
+  <data name="SyncCheckRun" xml:space="preserve"><value>Controle</value></data>
+  <data name="SyncTriggerScheduled" xml:space="preserve"><value>gepland</value></data>
+  <data name="SyncTriggerManual" xml:space="preserve"><value>handmatig</value></data>
+  <data name="SyncReports" xml:space="preserve"><value>Rapporten</value></data>
+  <data name="SyncReportsHint" xml:space="preserve"><value>Elke synchronisatie en controle: hoe lang ze duurde en wat ze kopieerde (de laatste 500).</value></data>
+  <data name="SyncNoReports" xml:space="preserve"><value>Er heeft nog geen synchronisatie gedraaid.</value></data>
+  <data name="SyncStartedAt" xml:space="preserve"><value>Gestart</value></data>
+  <data name="SyncServer" xml:space="preserve"><value>Server</value></data>
+  <data name="SyncResult" xml:space="preserve"><value>Resultaat</value></data>
+  <data name="SyncTook" xml:space="preserve"><value>Duur</value></data>
+  <data name="SyncSettings" xml:space="preserve"><value>Instellingen</value></data>
+  <data name="SyncDownloadLimit" xml:space="preserve"><value>Downloadlimiet (KB/s)</value></data>
+  <data name="SyncDownloadLimitHint" xml:space="preserve"><value>Hoe snel synchronisaties van deze server samen mogen downloaden. 0: geen limiet. Voorkomt dat een synchronisatie je internetverbinding volledig gebruikt.</value></data>
+  <data name="SyncUploadLimit" xml:space="preserve"><value>Uploadlimiet (KB/s)</value></data>
+  <data name="SyncUploadLimitHint" xml:space="preserve"><value>Hoe snel andere servers samen van deze mogen kopiëren. 0: geen limiet.</value></data>
+  <data name="SyncShared" xml:space="preserve"><value>Bibliotheken waaruit andere servers mogen kopiëren</value></data>
+  <data name="SyncSharedHint" xml:space="preserve"><value>Een andere StripWolf Server kopieert met de API-sleutel van een gebruiker met de rol ‘Synchroniseren naar andere servers’, en alleen uit deze bibliotheken, voor zover die gebruiker ze ziet. Standaard geen.</value></data>
+  <data name="SyncSettingsSaved" xml:space="preserve"><value>Synchronisatie-instellingen opgeslagen.</value></data>
+  <data name="SyncSeriesExclusions" xml:space="preserve"><value>Uitgesloten series</value></data>
+  <data name="SyncSeriesExclusionsHint" xml:space="preserve"><value>Zoek series die je niet wilt en sluit ze uit; de keuze wordt onthouden voor elke toekomstige synchronisatie.</value></data>
+  <data name="SyncNoExclusions" xml:space="preserve"><value>Niets is uitgesloten: elke serie wordt gesynchroniseerd.</value></data>
+  <data name="SyncFindSeries" xml:space="preserve"><value>Een serie op de server zoeken</value></data>
+  <data name="SyncExclude" xml:space="preserve"><value>Uitsluiten</value></data>
+  <data name="SyncInclude" xml:space="preserve"><value>Weer opnemen</value></data>
+  <data name="SyncExcluded" xml:space="preserve"><value>uitgesloten</value></data>
+  <data name="SyncRemoteLoadFailed" xml:space="preserve"><value>De bibliotheken van de server konden niet gelezen worden.</value></data>
+  <data name="SyncBack" xml:space="preserve"><value>Terug naar Synchroniseren</value></data>
+  <data name="SyncRunTitle" xml:space="preserve"><value>Synchronisatierapport</value></data>
+  <data name="SyncRunBooks" xml:space="preserve"><value>Boeken</value></data>
+  <data name="SyncRunBooksHint" xml:space="preserve"><value>Gekopieerde en mislukte boeken (bij een controle: de boeken die een synchronisatie zou kopiëren).</value></data>
+  <data name="SyncRunNoBooks" xml:space="preserve"><value>Er is geen boek gekopieerd.</value></data>
+  <data name="SyncBookResult_Copied" xml:space="preserve"><value>Gekopieerd</value></data>
+  <data name="SyncBookResult_Missing" xml:space="preserve"><value>Te kopiëren</value></data>
+  <data name="SyncBookResult_Failed" xml:space="preserve"><value>Mislukt</value></data>
+  <data name="SyncSeen" xml:space="preserve"><value>Aangeboden</value></data>
+  <data name="SyncPresent" xml:space="preserve"><value>Al hier</value></data>
+  <data name="SyncExcludedCount" xml:space="preserve"><value>Uitgesloten</value></data>
+  <data name="SyncMissing" xml:space="preserve"><value>Ontbreekt</value></data>
+  <data name="SyncCopied" xml:space="preserve"><value>Gekopieerd</value></data>
+  <data name="SyncFailed" xml:space="preserve"><value>Mislukt</value></data>
+  <data name="SyncRemoteDeleted" xml:space="preserve"><value>Server verwijderd.</value></data>
+  <data name="SyncSaved" xml:space="preserve"><value>Server opgeslagen.</value></data>
+  <data name="SyncDeleteRemote" xml:space="preserve"><value>Deze server verwijderen? Gekopieerde strips blijven, de rapporten ook.</value></data>
+  <data name="SyncDownloading_1" xml:space="preserve"><value>{0}: {1} van {2}</value></data>
+  <data name="SyncExclusionCount_1" xml:space="preserve"><value>alles</value></data>
+  <data name="SyncExclusionCount_2" xml:space="preserve"><value>alles behalve 1 serie</value></data>
+  <data name="SyncExclusionCount_3" xml:space="preserve"><value>alles behalve {0} series</value></data>
+  <data name="LibraryCard_Schedule_Disabled" xml:space="preserve"><value>Alleen handmatig</value></data>
+  <data name="LibraryCard_Schedule_Hourly" xml:space="preserve"><value>Elk uur</value></data>
+  <data name="LibraryCard_Schedule_Every6H" xml:space="preserve"><value>Elke 6 uur</value></data>
+  <data name="LibraryCard_Schedule_Every12H" xml:space="preserve"><value>Elke 12 uur</value></data>
+  <data name="LibraryCard_Schedule_Daily" xml:space="preserve"><value>Dagelijks</value></data>
+  <data name="LibraryCard_Schedule_Weekly" xml:space="preserve"><value>Wekelijks</value></data>
+  <data name="LibraryCard_Schedule_1" xml:space="preserve"><value>Alleen bij het starten van de server</value></data>
+  <data name="LibraryCard_Schedule_2" xml:space="preserve"><value>, en bij het starten van de server</value></data>
+  <data name="LibraryCard_Seconds_3600" xml:space="preserve"><value>{0} min</value></data>
+  <data name="LibraryCard_Seconds_36002" xml:space="preserve"><value>{0} min {1} s</value></data>
+  <data name="LibraryCard_Seconds_Other" xml:space="preserve"><value>{0} u {1} min</value></data>
+  <data name="LibraryCard_Watching_1" xml:space="preserve"><value>Aan, importeert wijzigingen na {0} rust</value></data>
+  <data name="LibraryCard_Watching_2" xml:space="preserve"><value>Uit</value></data>
+  <data name="LibraryCard_Formats_2" xml:space="preserve"><value>PDF</value></data>
+  <data name="LibraryCard_Formats_3" xml:space="preserve"><value>EPUB</value></data>
+  <data name="LibraryCard_Formats_4" xml:space="preserve"><value>Geen</value></data>
+  <data name="LibraryCard_Formats_5" xml:space="preserve"><value>; tekstboeken getoond</value></data>
+  <data name="LibraryCard_Formats_6" xml:space="preserve"><value>; tekstboeken buiten gehouden</value></data>
+  <data name="LibraryCard_Conversion_1" xml:space="preserve"><value>pdf's</value></data>
+  <data name="LibraryCard_Conversion_2" xml:space="preserve"><value>strip-EPUB's</value></data>
+  <data name="LibraryCard_Conversion_3" xml:space="preserve"><value>ACBF-bestanden</value></data>
+  <data name="LibraryCard_Conversion_4" xml:space="preserve"><value>solide CBR/CB7</value></data>
+  <data name="LibraryCard_Conversion_5" xml:space="preserve"><value>tekst-pdf's</value></data>
+  <data name="LibraryCard_Conversion_6" xml:space="preserve"><value>{0} en {1}</value></data>
+  <data name="LibraryCard_Conversion_7" xml:space="preserve"><value> en </value></data>
+  <data name="LibraryCard_Conversion_8" xml:space="preserve"><value>de schrijfmap</value></data>
+  <data name="LibraryCard_Conversion_9" xml:space="preserve"><value>de hoofdmap</value></data>
+  <data name="LibraryCard_Conversion_10" xml:space="preserve"><value>{0} naar CBZ, opgeslagen in {1} voor dezelfde boeken</value></data>
+  <data name="LibraryCard_Conversion_11" xml:space="preserve"><value>{0} naar CBZ, alleen in de cache van de server (geen schrijfmap)</value></data>
+  <data name="LibraryCard_Conversion_12" xml:space="preserve"><value>{0} naar CBZ, alleen in de cache van de server</value></data>
+  <data name="LibraryCard_Metadata_1" xml:space="preserve"><value>ComicInfo</value></data>
+  <data name="LibraryCard_Metadata_2" xml:space="preserve"><value>EPUB</value></data>
+  <data name="LibraryCard_Metadata_3" xml:space="preserve"><value>lokale afbeeldingen</value></data>
+  <data name="LibraryCard_Metadata_4" xml:space="preserve"><value>ISBN van streepjescode</value></data>
+  <data name="LibraryCard_Metadata_5" xml:space="preserve"><value>ISBN uit colofon (OCR)</value></data>
+  <data name="LibraryCard_Metadata_6" xml:space="preserve"><value>ISBN-opzoeking</value></data>
+  <data name="LibraryCard_Metadata_7" xml:space="preserve"><value>Geen</value></data>
+  <data name="LibraryCard_Isbns_1" xml:space="preserve"><value>{0} uit ComicInfo, {1} van streepjescode</value></data>
+  <data name="LibraryCard_Isbns_2" xml:space="preserve"><value>, {0} uit colofon (OCR)</value></data>
+  <data name="LibraryCard_Isbns_3" xml:space="preserve"><value>, {0} bewerkt</value></data>
+  <data name="LibraryCard_Isbns_4" xml:space="preserve"><value>, {0} zonder</value></data>
+  <data name="LibraryCard_Isbns_5" xml:space="preserve"><value> (nog 1 achterkant te lezen)</value></data>
+  <data name="LibraryCard_Isbns_6" xml:space="preserve"><value> (nog {0} achterkanten te lezen)</value></data>
+  <data name="LibraryCard_Isbns_7" xml:space="preserve"><value> (nog 1 colofon te lezen)</value></data>
+  <data name="LibraryCard_Isbns_8" xml:space="preserve"><value> (nog {0} colofons te lezen)</value></data>
+  <data name="LibraryCard_Isbns_9" xml:space="preserve"><value> (nog 1 ISBN op te zoeken)</value></data>
+  <data name="LibraryCard_Isbns_10" xml:space="preserve"><value> (nog {0} ISBN's op te zoeken)</value></data>
+  <data name="LibraryCard_Ago_60" xml:space="preserve"><value>zojuist</value></data>
+  <data name="LibraryCard_Ago_3600" xml:space="preserve"><value>{0} min geleden</value></data>
+  <data name="LibraryCard_Ago_86400" xml:space="preserve"><value>{0} u geleden</value></data>
+  <data name="LibraryCard_Ago_172800" xml:space="preserve"><value>gisteren</value></data>
+  <data name="LibraryCard_Ago_Other" xml:space="preserve"><value>{0} dagen geleden</value></data>
+  <data name="LibraryCard_LastScan_1" xml:space="preserve"><value>Nooit</value></data>
+  <data name="LibraryCard_Reading_1" xml:space="preserve"><value>{0} gelezen · {1} bezig · {2} ongelezen</value></data>
+  <data name="LibraryCard_Count_2" xml:space="preserve"><value>{0} nog niet geanalyseerd</value></data>
+  <data name="LibraryCard_Count_4" xml:space="preserve"><value>1 kan niet getoond worden</value></data>
+  <data name="LibraryCard_Count_5" xml:space="preserve"><value>{0} kunnen niet getoond worden</value></data>
+  <data name="LibraryCard_Count_7" xml:space="preserve"><value>{0} in de prullenbak (bestand verdwenen)</value></data>
+  <data name="LibraryCard_Count_9" xml:space="preserve"><value>1 groep duplicaten</value></data>
+  <data name="LibraryCard_Count_10" xml:space="preserve"><value>{0} groepen duplicaten</value></data>
+  <data name="UiLanguage" xml:space="preserve"><value>Taal</value></data>
+  <data name="UiLanguageHint" xml:space="preserve"><value>De taal van StripWolf in deze browser. De teksten van je strips blijven zoals ze zijn.</value></data>
+  <data name="UiLanguageBrowser" xml:space="preserve"><value>Taal van de browser</value></data>
+  <data name="Role_writer" xml:space="preserve"><value>Schrijver</value></data>
+  <data name="Role_penciller" xml:space="preserve"><value>Tekenaar</value></data>
+  <data name="Role_inker" xml:space="preserve"><value>Inkter</value></data>
+  <data name="Role_colorist" xml:space="preserve"><value>Inkleurder</value></data>
+  <data name="Role_letterer" xml:space="preserve"><value>Letteraar</value></data>
+  <data name="Role_cover" xml:space="preserve"><value>Omslag</value></data>
+  <data name="Role_editor" xml:space="preserve"><value>Redacteur</value></data>
+  <data name="Role_translator" xml:space="preserve"><value>Vertaler</value></data>
+</root>

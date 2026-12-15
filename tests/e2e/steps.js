@@ -1049,6 +1049,36 @@ step('account', async (state) => {
   await signIn(page, admin);
 });
 
+step('ui-language', async (state) => {
+  // a browser that prefers German gets the German UI (Blazor's applicationCulture from js/language.js), numbers included
+  const page = await newPage(state.browser, 'german', { width: 1280, height: 800 }, { locale: 'de-DE' });
+  await signIn(page, admin);
+  await page.goto('/');
+  assert.equal(await page.locator('html').getAttribute('lang'), 'de');
+  await page.locator('#nav').waitFor();
+  assert.equal(await page.locator('#nav').getAttribute('aria-label'), 'Bibliotheken');
+  await page.goto('/admin/libraries');
+  await page.locator('#main h1', { hasText: 'Bibliotheken' }).waitFor();
+  await shot(page, 'ui-language-de-libraries');
+  // Account › Sprache: Dutch for this browser, kept across reloads; back to the browser's language
+  await page.goto('/account');
+  const select = page.getByTestId('ui-language-select');
+  await select.waitFor();
+  await shot(page, 'ui-language-de-account');
+  await Promise.all([page.waitForEvent('load'), select.selectOption('nl')]);
+  await page.getByRole('heading', { name: 'Wachtwoord wijzigen' }).waitFor();
+  assert.equal(await page.locator('html').getAttribute('lang'), 'nl');
+  await page.reload();
+  await page.getByRole('heading', { name: 'Taal' }).waitFor();
+  await shot(page, 'ui-language-nl-account');
+  await page.goto('/admin/libraries');
+  await page.locator('#main h1', { hasText: 'Bibliotheken' }).waitFor();
+  await shot(page, 'ui-language-nl-libraries');
+  await Promise.all([page.waitForEvent('load'), page.goto('/account').then(() => page.getByTestId('ui-language-select').selectOption(''))]);
+  await page.getByRole('heading', { name: 'Passwort ändern' }).waitFor();
+  await page.context().close();
+});
+
 /** Reads the pairing QR code the page shows (SVG path) and decodes it */
 async function readPairingQr(page, testId = 'pairing-qr') {
   const svg = page.getByTestId(testId);

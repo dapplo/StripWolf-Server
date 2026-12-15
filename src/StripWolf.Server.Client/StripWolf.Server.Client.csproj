@@ -4,6 +4,11 @@
 
   <PropertyGroup>
     <BlazorWebAssemblyLoadAllGlobalizationData>false</BlazorWebAssemblyLoadAllGlobalizationData>
+    <!-- The UI languages besides English (Resources/Strings.*.resx); js/language.js starts Blazor in one of them -->
+    <SatelliteResourceLanguages>de;nl</SatelliteResourceLanguages>
+    <!-- Invariant globalization stays (no ICU download), but the UI cultures must exist by name: Blazor starts in one and
+         loads its satellite assemblies. Their number format is set in LanguageChoice.UseNumberFormat. -->
+    <PredefinedCulturesOnly>false</PredefinedCulturesOnly>
     <!-- index.html names its files directly: the SDK fills #[.{fingerprint}] placeholders only in the client's own build and
          publish output, not in the publish output of the server that hosts it (the server served the placeholder verbatim) -->
     <OverrideHtmlAssetPlaceholders>false</OverrideHtmlAssetPlaceholders>
