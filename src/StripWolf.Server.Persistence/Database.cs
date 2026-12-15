@@ -112,7 +112,12 @@ public sealed class Database : IDatabaseMaintenance, IAsyncDisposable, IDisposab
         {
             if (options.InMemoryName is null)
             {
+                // only takes effect on a new, empty file (before the migration creates the tables); an older file is switched by the
+                // first CompactAsync that rebuilds it
+                database._writer.Exec("PRAGMA auto_vacuum=INCREMENTAL;");
                 database._writer.Exec("PRAGMA journal_mode=WAL;");
+                // a checkpoint that resets the WAL cuts it back to this size, so one big write (a scan, a VACUUM) does not keep it large
+                database._writer.Exec($"PRAGMA journal_size_limit={WalSizeLimit};");
             }
             database.ConfigureConnection(writer, readOnly: false);
             database.SchemaVersion = MigrationRunner.Apply(database._writer);
@@ -244,6 +249,76 @@ public sealed class Database : IDatabaseMaintenance, IAsyncDisposable, IDisposab
             _writeLock.Release();
         }
     }
+
+    /// <summary>The size the WAL file is cut back to after a checkpoint (<c>PRAGMA journal_size_limit</c>)</summary>
+    public const long WalSizeLimit = 64L * 1024 * 1024;
+
+    /// <inheritdoc />
+    public async Task<DatabaseCompaction> CompactAsync(Func<string, long> availableBytes, double minFreeShare = 0.25, long minFreeBytes = 8 * 1024 * 1024,
+        CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (IsInMemory)
+        {
+            return new DatabaseCompaction(DatabaseCompactionOutcome.NotNeeded, 0, 0, 0);
+        }
+        await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var pageSize = Pragma("page_size");
+            var pages = Pragma("page_count");
+            var free = Pragma("freelist_count");
+            var before = pages * pageSize;
+            var freeBytes = free * pageSize;
+            if (freeBytes < minFreeBytes || freeBytes < before * minFreeShare)
+            {
+                return new DatabaseCompaction(DatabaseCompactionOutcome.NotNeeded, before, before, freeBytes);
+            }
+            DatabaseCompactionOutcome outcome;
+            if (Pragma("auto_vacuum") == 2)
+            {
+                // moves pages from the end into the free ones and truncates the file; needs no copy and no extra disk space
+                _writer.Exec("PRAGMA incremental_vacuum;");
+                outcome = DatabaseCompactionOutcome.Incremental;
+            }
+            else
+            {
+                // VACUUM writes a copy of the live pages to a temp file, then the whole database through the WAL: both need room for it
+                var needed = (pages - free) * pageSize + WalSizeLimit;
+                if (availableBytes(Path.GetDirectoryName(FilePath)!) < needed || availableBytes(Path.GetTempPath()) < needed)
+                {
+                    return new DatabaseCompaction(DatabaseCompactionOutcome.NoDiskSpace, before, before, freeBytes);
+                }
+                _writer.Exec("PRAGMA auto_vacuum=INCREMENTAL;");
+                // the copy goes to a temp file, not into memory (temp_store=MEMORY would hold the whole database in RAM)
+                _writer.Exec("PRAGMA temp_store=FILE;");
+                try
+                {
+                    _writer.Exec("VACUUM;");
+                }
+                finally
+                {
+                    _writer.Exec("PRAGMA temp_store=MEMORY;");
+                }
+                outcome = DatabaseCompactionOutcome.Rebuilt;
+            }
+            Checkpoint("TRUNCATE");
+            return new DatabaseCompaction(outcome, before, Pragma("page_count") * pageSize, freeBytes);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    private long Pragma(string name)
+    {
+        using var command = _writer.NewCommand($"PRAGMA {name};");
+        return Convert.ToInt64(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>A WAL checkpoint; a busy result (a reader still uses old pages) is fine, the next one catches up</summary>
+    private void Checkpoint(string mode) => _writer.Exec($"PRAGMA wal_checkpoint({mode});");
 
     /// <summary>
     /// Gives memory back while the server is idle: closes the idle read connections but one and empties the page cache of that one

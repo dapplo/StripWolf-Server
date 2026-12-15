@@ -126,6 +126,18 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
                 var pruned = await sync.PruneAsync(TimeSpan.FromDays(30), cancellationToken: cancellationToken);
                 await database.OptimizeAsync(cancellationToken);
                 logger.LogInformation("Maintenance: pruned {Count} change log rows", pruned);
+                var disk = services.GetRequiredService<Uploads.DiskSpace>();
+                var compaction = await database.CompactAsync(disk.Available, cancellationToken: cancellationToken);
+                if (compaction.Outcome == DatabaseCompactionOutcome.NoDiskSpace)
+                {
+                    logger.LogWarning("Maintenance: the database has {Free} free bytes to give back, but the disk has no room for the copy that VACUUM needs",
+                        compaction.FreeBytesBefore);
+                }
+                else if (compaction.Outcome != DatabaseCompactionOutcome.NotNeeded)
+                {
+                    logger.LogInformation("Maintenance: database compacted ({Outcome}) from {Before} to {After} bytes", compaction.Outcome,
+                        compaction.BytesBefore, compaction.BytesAfter);
+                }
                 break;
         }
     }

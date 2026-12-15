@@ -38,7 +38,7 @@ The use cases reach everything outside through interfaces declared in `StripWolf
 | Port | Purpose | Implemented in |
 |---|---|---|
 | `I*Repository` (`Persistence/`: `ILibraryRepository`, `ISeriesRepository`, `IBookRepository`, `IReadProgressRepository`, `IUserRepository`, `IThumbnailRepository`, `ISyncRepository`, `IUploadRepository`, `IConversionRepository`, `IBarcodeRepository`, `IOcrRepository`, `IIsbnLookupRepository`, `IDuplicateRepository`, `IPairingRepository`, `IChangeFeedRepository`, ...) | storage | Persistence (`Repositories/`) |
-| `IDatabaseMaintenance` | shrink memory, checkpoints, sizes | Persistence (`Database`) |
+| `IDatabaseMaintenance` | shrink memory, checkpoints, compaction (giving free pages back to the disk), sizes | Persistence (`Database`) |
 | `IComicFiles` (with `IBookArchive`) | open, analyze, hash, repack and write comic files, walk library folders | Files (`ComicFiles`) |
 | `IPdfRenderer` | PDF page count, page sizes, rendering | Files (`Pdf/PdfService.cs`, PDFium) |
 | `IImageProcessor` | decode, convert, thumbnails, mosaics, luminance | Imaging (`ImageService`, ImageSharp) |
