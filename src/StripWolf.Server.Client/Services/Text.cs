@@ -765,6 +765,13 @@ public static class Text
     public static string UploadSeries => L("UploadSeries");
     public static string UploadSeriesHint => L("UploadSeriesHint");
     public static string UploadSeriesKeep => L("UploadSeriesKeep");
+    public static string UploadPlacement => L("UploadPlacement");
+    public static string UploadSeriesMissing => L("UploadSeriesMissing");
+    public static string UploadPlacementAuto => L("UploadPlacementAuto");
+    public static string UploadPlacementAutoHint => L("UploadPlacementAutoHint");
+    public static string UploadPlacementSeries => L("UploadPlacementSeries");
+    public static string UploadPlacementOneshot => L("UploadPlacementOneshot");
+    public static string UploadPlacementOneshotHint => L("UploadPlacementOneshotHint");
     public static string UploadDrop => L("UploadDrop");
     public static string UploadPick => L("UploadPick");
     public static string UploadPickOne => L("UploadPickOne");

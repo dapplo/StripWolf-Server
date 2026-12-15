@@ -24,7 +24,8 @@ public class DiskSpace
 /// <param name="Series">Sanitized series folder name, null for a one-shot</param>
 /// <param name="BaseName">Sanitized file name without extension</param>
 /// <param name="Replaces">The book the upload replaces: it is superseded (hidden), its file is never changed or deleted</param>
-public sealed record UploadTarget(Library Library, string? Series, string BaseName, BookFileState? Replaces);
+/// <param name="Placement">Where the book goes (<see cref="UploadPlacements"/>); <c>SERIES</c> for a replacement</param>
+public sealed record UploadTarget(Library Library, string? Series, string BaseName, BookFileState? Replaces, string Placement = UploadPlacements.Series);
 
 /// <summary>
 /// Uploads of book files (docs/stripwolf-api.md, "Uploads"): resumable sessions whose bytes are streamed to
@@ -40,6 +41,7 @@ public sealed class UploadService(
     ILibraryRepository libraries,
     IBookRepository books,
     LibraryScanner scanner,
+    BookIdentifier identifier,
     TaskQueue queue,
     TimeProvider clock,
     ILogger<UploadService> logger)
@@ -89,6 +91,7 @@ public sealed class UploadService(
         ChunkSize = ChunkBytes,
         Expires = row.LastModified + Idle,
         ReplacesBookId = row.ReplacesBookId,
+        Placement = row.Placement ?? (row.Series is null && row.ReplacesBookId is null ? UploadPlacements.Auto : UploadPlacements.Series),
     };
 
     /// <summary><c>POST /uploads</c>: validates everything that can be checked before the bytes arrive and creates the session and its empty temp file</summary>
@@ -111,7 +114,7 @@ public sealed class UploadService(
         {
             throw ServiceException.BadRequest("xxh128 must be 32 lowercase hex characters");
         }
-        var target = await ResolveTargetAsync(user, request.LibraryId, request.Series, request.FileName, request.ReplacesBookId, cancellationToken);
+        var target = await ResolveTargetAsync(user, request.LibraryId, request.Series, request.FileName, request.ReplacesBookId, request.Placement, cancellationToken);
         if (BookFormats.FromExtension(request.FileName) is { } guess)
         {
             CheckAccepted(target.Library, guess);
@@ -120,7 +123,7 @@ public sealed class UploadService(
         }
         CheckSpace(target.Library, size);
 
-        var (result, row) = await uploads.CreateAsync(user.Id, target.Library.Id, target.Series, target.BaseName, size, hash, target.Replaces?.BookId,
+        var (result, row) = await uploads.CreateAsync(user.Id, target.Library.Id, target.Series, target.BaseName, size, hash, target.Replaces?.BookId, target.Placement,
             Math.Max(1, options.UploadSessionsPerUser), Math.Max(1, options.UploadSessionsTotal), cancellationToken);
         if (result != UploadCreateResult.Created || row is null)
         {
@@ -307,7 +310,8 @@ public sealed class UploadService(
             try
             {
                 // Everything is checked again: access, roles and the library may have changed since the session started
-                var target = await ResolveTargetAsync(user, row.LibraryId, row.Series, row.FileName, row.ReplacesBookId, cancellationToken, sanitized: true);
+                var target = await ResolveTargetAsync(user, row.LibraryId, row.Series, row.FileName, row.ReplacesBookId,
+                    row.Placement ?? (row.Series is null ? UploadPlacements.Auto : UploadPlacements.Series), cancellationToken, sanitized: true);
                 var result = await StoreAsync(user, target, path, row.Size, row.Xxh128, cancellationToken);
                 finished = true;
                 return result;
@@ -362,7 +366,7 @@ public sealed class UploadService(
         try
         {
             var form = await body.ReadFormAsync(path, MaxBytes, CreateTempFile);
-            var target = await ResolveTargetAsync(user, libraryId, form.Series, form.FileName ?? "", form.ReplacesBookId, cancellationToken);
+            var target = await ResolveTargetAsync(user, libraryId, form.Series, form.FileName ?? "", form.ReplacesBookId, form.Placement, cancellationToken);
             return await StoreAsync(user, target, path, form.Size, form.Xxh128, cancellationToken);
         }
         finally
@@ -425,11 +429,17 @@ public sealed class UploadService(
             // Never over an existing file. A replacement whose name is taken (e.g. by the original it replaces, in the same
             // folder) gets a free name ("Name (2)"); a plain upload with a taken name is refused.
             var library = target.Library;
-            // a new book without a series still gets a series folder (never the write folder's root); a replacement stays where
-            // its original's series is, a one-shot replacement in the root included
-            var folder = SeriesFolder(target)
-                ?? (target.Replaces is null ? await FolderWithoutSeriesAsync(library, analysis, target.BaseName, cancellationToken) : null);
-            var destination = Place(library, folder, target.BaseName, FileNameSanitizer.ExtensionOf(format), path, numbered: target.Replaces is not null);
+            // SERIES (and a replacement): the series named; AUTO: the series the book belongs to, named like the import folder names
+            // its books, else a one-shot; ONESHOT: the one-shots folder. Never the write folder's root, except for a replacement of a
+            // one-shot there
+            var (folder, baseName, numbered) = target.Placement switch
+            {
+                UploadPlacements.Series => (SeriesFolder(target), target.BaseName, target.Replaces is not null),
+                UploadPlacements.Auto => await AutoPlaceAsync(library, analysis, format, path, target.BaseName, cancellationToken)
+                    ?? (OneshotFolder(library, target.BaseName), target.BaseName, false),
+                _ => (OneshotFolder(library, target.BaseName), target.BaseName, false),
+            };
+            var destination = Place(library, folder, baseName, FileNameSanitizer.ExtensionOf(format), path, numbered);
 
             // From here the file is in the library; the database follows (a crash now is repaired by the next scan)
             var registered = await scanner.ScanFileAsync(library, destination, CancellationToken.None)
@@ -672,7 +682,40 @@ public sealed class UploadService(
             : folder;
     }
 
-    /// <summary>The folder (in the write folder) an upload goes to: its series, else the library's one-shots folder, else null (see <see cref="FolderWithoutSeriesAsync"/>)</summary>
+    /// <summary>
+    /// Where an upload with placement <c>AUTO</c> goes when the server can tell its series, as for a file of an import folder
+    /// (docs/imports.md): its ComicInfo.xml, EPUB metadata and file name are the clues (the barcode and the online catalogues are
+    /// left to the background work after it is stored). An existing series it clearly belongs to takes it (also when its number is
+    /// taken or unknown: the user chose to upload it), a new series only when two sources agree. The file is then named after the
+    /// series ("Series 05 - Title"), a taken name gets a free one. Null when the series is not clear: a one-shot then.
+    /// </summary>
+    private async Task<(string? Folder, string BaseName, bool Numbered)?> AutoPlaceAsync(Library library, BookAnalysis analysis, BookFormat format, string path,
+        string baseName, CancellationToken cancellationToken)
+    {
+        var rules = NamingRules.For(library.NamingLanguages);
+        var clues = (await identifier.CluesAsync(library, path, baseName, format, analysis, rules, isbnSources: false, cancellationToken))
+            .Where(clue => !string.IsNullOrWhiteSpace(clue.Series) || clue.Number is not null || clue.Title is not null || clue.Isbn is not null)
+            .ToList();
+        var plan = await identifier.PlanAsync(library, clues, baseName, rules, cancellationToken);
+        if (plan.Target is not { } target)
+        {
+            return null;
+        }
+        var joins = target.SeriesId is not null && (plan.Sure || plan.Reason is ImportReasons.NumberTaken or ImportReasons.NoNumber);
+        if (!plan.Sure && !joins)
+        {
+            return null;
+        }
+        return (target.Folder, FileNameSanitizer.Sanitize(target.FileName, "Book"), true);
+    }
+
+    /// <summary>The folder of a one-shot upload: the library's one-shots folder, else a folder named after the book (never the root)</summary>
+    private static string OneshotFolder(Library library, string baseName) =>
+        string.IsNullOrEmpty(library.OneshotsDirectory)
+            ? FileNameSanitizer.Sanitize(baseName, "Book")
+            : FileNameSanitizer.Sanitize(library.OneshotsDirectory, "_oneshots");
+
+    /// <summary>The folder (in the write folder) an upload with placement <c>SERIES</c> goes to: its series (a replacement of a one-shot: the one-shots folder or the root)</summary>
     private static string? SeriesFolder(UploadTarget target) =>
         target.Series ?? (string.IsNullOrEmpty(target.Library.OneshotsDirectory) ? null : FileNameSanitizer.Sanitize(target.Library.OneshotsDirectory, "_oneshots"));
 
@@ -701,7 +744,7 @@ public sealed class UploadService(
 
     private void CheckFreeName(UploadTarget target, BookFormat format)
     {
-        if (target.Replaces is not null)
+        if (target.Replaces is not null || target.Placement != UploadPlacements.Series)
         {
             // a replacement takes a free name when its name is taken
             return;
@@ -774,8 +817,12 @@ public sealed class UploadService(
     /// by a file name. Names are sanitized here unless already <paramref name="sanitized"/> (stored sessions).
     /// </summary>
     private async Task<UploadTarget> ResolveTargetAsync(AuthenticatedUser user, string? libraryId, string? series, string fileName, string? replacesBookId,
-        CancellationToken cancellationToken, bool sanitized = false)
+        string? placement, CancellationToken cancellationToken, bool sanitized = false)
     {
+        if (placement is not null && !UploadPlacements.All.Contains(placement))
+        {
+            throw ServiceException.BadRequest($"placement must be one of {string.Join(", ", UploadPlacements.All)}");
+        }
         if (!MayUpload(user))
         {
             throw ServiceException.Forbidden();
@@ -809,6 +856,17 @@ public sealed class UploadService(
             }
         }
         var library = await WritableLibraryAsync(user, libraryId, cancellationToken);
+        // a replacement goes where its original's series is; otherwise a named series is SERIES and no series is AUTO by default
+        placement = replaces is not null ? UploadPlacements.Series
+            : placement ?? (string.IsNullOrWhiteSpace(series) ? UploadPlacements.Auto : UploadPlacements.Series);
+        if (placement == UploadPlacements.Series && replaces is null && string.IsNullOrWhiteSpace(series))
+        {
+            throw ServiceException.BadRequest("series is required for placement SERIES");
+        }
+        if (placement != UploadPlacements.Series)
+        {
+            series = null;
+        }
         string? folder;
         string baseName;
         if (sanitized)
@@ -827,7 +885,7 @@ public sealed class UploadService(
                 folder = relative;
             }
         }
-        return new UploadTarget(library, folder, baseName, replaces);
+        return new UploadTarget(library, folder, baseName, replaces, placement);
     }
 
     private SemaphoreSlim Lock(string id) => _sessionLocks.GetOrAdd(id, _ => new SemaphoreSlim(1, 1));

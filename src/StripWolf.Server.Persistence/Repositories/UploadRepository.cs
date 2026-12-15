@@ -11,11 +11,11 @@ namespace StripWolf.Server.Persistence.Repositories;
 /// </summary>
 public sealed class UploadRepository(Database database) : IUploadRepository
 {
-    private const string SessionColumns = "id, user_id, library_id, series, file_name, size, xxh128, replaces_book_id, received, created_date, last_modified_date";
+    private const string SessionColumns = "id, user_id, library_id, series, file_name, size, xxh128, replaces_book_id, received, created_date, last_modified_date, placement";
 
     /// <summary>Creates a session unless the user or the server already has the maximum number of sessions (checked in the same transaction)</summary>
     public Task<(UploadCreateResult Result, UploadSessionRow? Row)> CreateAsync(string userId, string libraryId, string? series, string fileName, long size,
-        string? xxh128, string? replacesBookId, int maxPerUser, int maxTotal, CancellationToken cancellationToken = default)
+        string? xxh128, string? replacesBookId, string? placement, int maxPerUser, int maxTotal, CancellationToken cancellationToken = default)
     {
         return database.WriteAsync(session =>
         {
@@ -39,11 +39,11 @@ public sealed class UploadRepository(Database database) : IUploadRepository
             var id = Tsid.New();
             var now = session.Now();
             var insert = session.Command("""
-                INSERT INTO upload (id, user_id, library_id, series, file_name, size, xxh128, replaces_book_id, received, created_date, last_modified_date)
-                VALUES ($id, $u, $l, $s, $f, $size, $hash, $replaces, 0, $now, $now)
+                INSERT INTO upload (id, user_id, library_id, series, file_name, size, xxh128, replaces_book_id, received, created_date, last_modified_date, placement)
+                VALUES ($id, $u, $l, $s, $f, $size, $hash, $replaces, 0, $now, $now, $placement)
                 """);
             insert.P("$id", id).P("$u", userId).P("$l", libraryId).P("$s", series).P("$f", fileName).P("$size", size).P("$hash", xxh128)
-                .P("$replaces", replacesBookId).P("$now", now);
+                .P("$replaces", replacesBookId).P("$now", now).P("$placement", placement);
             insert.ExecuteNonQuery();
             return (UploadCreateResult.Created, Get(session, id));
         }, cancellationToken);
@@ -401,7 +401,7 @@ public sealed class UploadRepository(Database database) : IUploadRepository
         using var reader = command.ExecuteReader();
         return reader.Read()
             ? new UploadSessionRow(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.StrOrNull(3), reader.GetString(4), reader.GetInt64(5),
-                reader.StrOrNull(6), reader.StrOrNull(7), reader.GetInt64(8), reader.Time(9), reader.Time(10))
+                reader.StrOrNull(6), reader.StrOrNull(7), reader.GetInt64(8), reader.Time(9), reader.Time(10), reader.StrOrNull(11))
             : null;
     }
 }

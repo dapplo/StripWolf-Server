@@ -856,7 +856,7 @@ section.gone { margin-top: 2rem; }
   .import-folders td { border: none; padding: 4px 0; }
   .import-folders tr { border-bottom: 1px solid var(--border); padding: 8px 0; }
   .import-folders td.actions { display: flex; flex-wrap: wrap; gap: 6px; }
-
+}
 
 /* selecting many series or books (SelectionBar, SelectTick): a tick on each card, a bar at the bottom with the actions */
 [data-select-id] { -webkit-touch-callout: none; }
@@ -924,3 +924,10 @@ body:has(.selection-bar) .toasts { bottom: calc(96px + env(safe-area-inset-botto
 .scan-runs td { white-space: nowrap; }
 .speed-bar { vertical-align: middle; width: 80px; height: 8px; margin-right: 8px; accent-color: var(--accent); }
 [data-testid=scan-test] .notice { margin-top: 16px; }
+/* upload page: where the books go */
+.upload-placement { border: none; padding: 0; margin: 0 0 14px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.upload-placement legend { padding: 0; margin-bottom: 4px; font-size: .875rem; color: var(--text-muted); font-weight: 500; }
+.upload-placement label { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; margin: 0; font-weight: normal; }
+.upload-placement input[type="radio"] { width: 18px; flex: none; margin: 0; }
+.upload-placement .hint { margin-top: 2px; }
+#upload-series:disabled { opacity: .55; cursor: not-allowed; }

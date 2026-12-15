@@ -1,7 +1,7 @@
 namespace StripWolf.Server.Application.Uploads;
 
 /// <summary>The fields of a one-request (multipart) upload; the file itself is already in the temp file</summary>
-public sealed record MultipartUploadForm(string? Series, string? FileName, string? ReplacesBookId, string? Xxh128, long Size);
+public sealed record MultipartUploadForm(string? Series, string? FileName, string? ReplacesBookId, string? Xxh128, long Size, string? Placement = null);
 
 /// <summary>
 /// The body of an upload request as the use case sees it; implemented by the HTTP adapter over the request stream, so the upload

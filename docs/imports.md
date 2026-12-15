@@ -101,3 +101,12 @@ These are planned (the proposal "Import folder for new comics", phases 2 to 5): 
 converting PDFs and EPUBs on import; "Find ISBN" by series and title for waiting files; improved copies of existing books
 (ComicInfo, CBZ) in the write folder that supersede the originals; reorganizing a writable library by approved, undoable plans.
 File names like `saga_v01` (a `v` glued to the number) are not read as a number yet.
+
+## Browser uploads
+
+The upload page's default, "Detect automatically" (`placement` `AUTO`, `docs/stripwolf-api.md` "Uploads"), places an uploaded file
+with the same planner (`BookIdentifier`, `ImportPlanner`): ComicInfo.xml, EPUB metadata and the file name are the clues, an existing
+series it clearly belongs to takes it (also when its number is taken: the user chose to upload it), a new series needs two
+agreeing clues, and the file is named like an import. An upload never waits on the Import page: what the server cannot place
+becomes a one-shot (the library's one-shots folder, or a folder of its own). The barcode and the catalogues are not asked while
+the upload request waits; the usual background work reads them after the book is stored.
