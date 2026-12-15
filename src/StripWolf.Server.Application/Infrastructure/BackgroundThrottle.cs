@@ -45,6 +45,9 @@ public sealed class BackgroundThrottle
     /// <summary>Turns allowed now: one while the server is interactive, else <see cref="Workers"/></summary>
     public int Allowed => _activity.IsInteractive ? 1 : Workers;
 
+    /// <summary>Who made the latest request that slows background work down now, null while nobody does</summary>
+    public InteractiveSource? Reader => _activity.LastInteractive;
+
     /// <summary>Waits for a turn (and while the background work is paused); dispose the result when the item is done</summary>
     public async ValueTask<Turn> EnterAsync(CancellationToken cancellationToken)
     {

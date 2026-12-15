@@ -405,6 +405,8 @@ public sealed class ScanProgress
             }
         }
         var throttle = _throttle;
+        var throttled = running && throttle is not null && throttle.Workers > 1 && throttle.Allowed < throttle.Workers;
+        var reader = throttled ? throttle!.Reader : null;
         var elapsed = _clock.GetElapsedTime(_startTimestamp, end != 0 ? end : now);
         return new ScanProgressInfo(
             LibraryId, Kind, phase, running,
@@ -413,7 +415,7 @@ public sealed class ScanProgress
             Volatile.Read(ref _added), Volatile.Read(ref _changed), Volatile.Read(ref _deleted), Volatile.Read(ref _seriesDeleted), Volatile.Read(ref _errors),
             bytes, StartedAt, end != 0 ? StartedAt + elapsed : null, Math.Round(elapsed.TotalSeconds, 1),
             Round(booksPerSecond), Round(bytesPerSecond), eta is { } e ? Math.Round(e) : null,
-            running && throttle is not null && throttle.Workers > 1 && throttle.Allowed < throttle.Workers,
+            throttled,
             Workers,
             Volatile.Read(ref _booksIgnored),
             Math.Max(0, Volatile.Read(ref _conversionsQueued) - Volatile.Read(ref _conversionsRunning)),
@@ -433,6 +435,10 @@ public sealed class ScanProgress
             OcrTotal = Volatile.Read(ref _ocrTotal) is >= 0 and var ocr ? ocr : null,
             OcrDone = Volatile.Read(ref _ocrDone),
             OcrFound = Volatile.Read(ref _ocrFound),
+            ThrottledByClient = reader?.Client,
+            ThrottledByUser = reader?.User,
+            ThrottledByAgent = reader?.Agent,
+            ThrottledByRequest = reader?.Request,
         };
     }
 

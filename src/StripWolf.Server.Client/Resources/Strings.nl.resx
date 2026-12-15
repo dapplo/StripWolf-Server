@@ -746,6 +746,12 @@
   <data name="FinishedIn_1" xml:space="preserve"><value>{0} in {1}</value></data>
   <data name="ScanThrottled" xml:space="preserve"><value>Vertraagd terwijl iemand leest</value></data>
   <data name="ScanThrottledHint" xml:space="preserve"><value>Iemand is aan het lezen, dus de scan analyseert één boek tegelijk; hij versnelt weer als diegene pauzeert.</value></data>
+  <data name="ScanThrottledBy_3" xml:space="preserve"><value>Laatste lezer: {0}, {1}: {2}</value></data>
+  <data name="ThrottledBySomeone" xml:space="preserve"><value>iemand die niet is aangemeld</value></data>
+  <data name="ThrottledByBrowser" xml:space="preserve"><value>in een browser</value></data>
+  <data name="ThrottledByApiKey" xml:space="preserve"><value>in een app met een API-sleutel</value></data>
+  <data name="ThrottledByBasic" xml:space="preserve"><value>in een app aangemeld met een wachtwoord</value></data>
+  <data name="ThrottledByAgent_2" xml:space="preserve"><value>{0} ({1})</value></data>
   <data name="ScanAdded_1" xml:space="preserve"><value>{0} nieuw</value></data>
   <data name="ScanChanged_1" xml:space="preserve"><value>{0} gewijzigd</value></data>
   <data name="ScanRemoved_1" xml:space="preserve"><value>{0} verwijderd</value></data>

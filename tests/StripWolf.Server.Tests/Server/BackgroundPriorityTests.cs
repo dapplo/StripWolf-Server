@@ -217,6 +217,8 @@ public sealed class BackgroundPriorityTests
     [InlineData("/api/stripwolf/v1/conversions")]
     [InlineData("/api/stripwolf/v1/books/0A/conversion")]
     [InlineData("/api/stripwolf/v1/pairing/0P")]
+    [InlineData("/api/stripwolf/v1/imports/folders")]
+    [InlineData("/api/stripwolf/v1/imports/7/cover")]
     public async Task Watching_a_scan_does_not_slow_it_down(string path)
     {
         var clock = new ManualClock();
@@ -234,6 +236,61 @@ public sealed class BackgroundPriorityTests
         Assert.False(activity.IsInteractive);
         Assert.True(activity.HasPending);
         Assert.Equal(4, new BackgroundThrottle(activity, clock, 4).Allowed);
+    }
+
+    [Fact]
+    public async Task The_admin_pages_do_not_slow_a_scan_down()
+    {
+        var clock = new ManualClock();
+        var activity = Activity(clock);
+        var middleware = new ActivityMiddleware(_ => Task.CompletedTask, activity);
+
+        // everything the browser asks for on an admin page carries the header, its images the query parameter
+        var page = new DefaultHttpContext { Request = { Method = "GET", Path = "/api/stripwolf/v1/duplicates" } };
+        page.Request.Headers["X-StripWolf-Refresh"] = "admin";
+        await middleware.InvokeAsync(page);
+        Assert.False(activity.IsInteractive);
+        await middleware.InvokeAsync(new DefaultHttpContext
+        {
+            Request = { Method = "GET", Path = "/api/stripwolf/v1/books/0A/pages/3/thumbnail", QueryString = new("?refresh=admin") },
+        });
+        Assert.False(activity.IsInteractive);
+        Assert.Null(activity.LastInteractive);
+
+        // the Komga API keeps Komga's query parameters: there a "refresh" is a reader's request like any other
+        await middleware.InvokeAsync(new DefaultHttpContext
+        {
+            Request = { Method = "GET", Path = "/api/v1/books/0A/pages/3", QueryString = new("?refresh=admin") },
+        });
+        Assert.True(activity.IsInteractive);
+    }
+
+    [Fact]
+    public async Task A_slowed_down_scan_names_its_latest_reader_until_the_quiet_period_ends()
+    {
+        var clock = new ManualClock();
+        var activity = Activity(clock);
+        var throttle = new BackgroundThrottle(activity, clock, 4);
+        var middleware = new ActivityMiddleware(_ => Task.CompletedTask, activity);
+        Assert.Null(throttle.Reader);
+
+        var app = new DefaultHttpContext { Request = { Method = "GET", Path = "/api/v1/books/0A/pages/3", QueryString = new("?zero_based=true") } };
+        app.Request.Headers.UserAgent = "Mihon/0.17 (Android 15)";
+        await middleware.InvokeAsync(app);
+        Assert.Equal(new InteractiveSource("anonymous", null, "Mihon/0.17", "GET /api/v1/books/0A/pages/3"), throttle.Reader);
+
+        // browsers all claim to be Mozilla: no agent
+        var browser = new DefaultHttpContext { Request = { Method = "GET", Path = "/api/stripwolf/v1/series/0S" } };
+        browser.Request.Headers.UserAgent = "Mozilla/5.0 (X11; Linux x86_64)";
+        await middleware.InvokeAsync(browser);
+        Assert.Equal(new InteractiveSource("anonymous", null, null, "GET /api/stripwolf/v1/series/0S"), activity.LastInteractive);
+
+        // a long path is shortened
+        await middleware.InvokeAsync(new DefaultHttpContext { Request = { Method = "GET", Path = "/" + new string('a', 400) } });
+        Assert.Equal(160, activity.LastInteractive!.Request.Length);
+
+        clock.Advance(TimeSpan.FromMilliseconds(2100));
+        Assert.Null(throttle.Reader);
     }
 
     [Theory]

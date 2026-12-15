@@ -726,6 +726,7 @@ button.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
 .scan-progress { margin: 0 0 12px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-sunken); display: grid; gap: 8px; }
 .scan-progress.running { border-left: 3px solid var(--accent); }
 .scan-progress-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.scan-throttled-by { font-size: .85em; overflow-wrap: anywhere; margin-top: 2px; }
 .scan-progress progress { height: 8px; background: var(--bg-hover); }
 .scan-progress progress::-webkit-progress-bar { background: var(--bg-hover); }
 .scan-progress progress:indeterminate { background: linear-gradient(90deg, var(--bg-hover) 0%, color-mix(in srgb, var(--accent) 55%, var(--bg-hover)) 50%, var(--bg-hover) 100%) 0 0 / 200% 100%; animation: scan-sweep 1.6s linear infinite; }

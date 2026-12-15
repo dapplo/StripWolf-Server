@@ -40,7 +40,7 @@
                     @if (item.BookId is { } bookId)
                     {
                         <img class="rp-thumb" loading="lazy" alt="@Text.RepeatedPageAt(item.PageNumber)"
-                             src="@($"api/stripwolf/v1/books/{Uri.EscapeDataString(bookId)}/pages/{item.PageNumber}/thumbnail")" />
+                             src="@($"api/stripwolf/v1/books/{Uri.EscapeDataString(bookId)}/pages/{item.PageNumber}/thumbnail?{XhrHeaderHandler.AdminImageQuery}")" />
                     }
                     <div class="rp-info">
                         <span class="small">@(item.BookCount is { } books ? Text.RepeatedPageCounts(books, item.SeriesCount) : Text.RepeatedPageMatches(item.MatchCount))</span>

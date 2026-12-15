@@ -1006,6 +1006,22 @@ public static class Text
     public static string FinishedIn(string phase, double seconds) => F("FinishedIn_1", ScanPhase(phase), Duration(seconds));
     public static string ScanThrottled => L("ScanThrottled");
     public static string ScanThrottledHint => L("ScanThrottledHint");
+    /// <summary>Who slows a scan down: the latest reader's e-mail (null: not signed in), how they signed in, their app and request</summary>
+    public static string ScanThrottledBy(string? user, string? client, string? agent, string request)
+    {
+        var how = client switch
+        {
+            "browser" => L("ThrottledByBrowser"),
+            "apiKey" => L("ThrottledByApiKey"),
+            "basic" => L("ThrottledByBasic"),
+            _ => null,
+        };
+        if (how is not null && !string.IsNullOrEmpty(agent))
+        {
+            how = F("ThrottledByAgent_2", how, agent);
+        }
+        return F("ScanThrottledBy_3", user ?? L("ThrottledBySomeone"), how ?? agent ?? "?", request);
+    }
     public static string ScanAdded(int n) => F("ScanAdded_1", N(n));
     public static string ScanChanged(int n) => F("ScanChanged_1", N(n));
     public static string ScanRemoved(int n) => F("ScanRemoved_1", N(n));

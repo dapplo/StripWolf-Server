@@ -8,8 +8,12 @@ using StripWolf.Server.Contracts.Komga;
 
 namespace StripWolf.Server.Client.Services;
 
-/// <summary>Adds <c>X-Requested-With: XMLHttpRequest</c> to every request (required by the server for cookie-authenticated writes)</summary>
-public sealed class XhrHeaderHandler : DelegatingHandler
+/// <summary>
+/// Adds <c>X-Requested-With: XMLHttpRequest</c> to every request (required by the server for cookie-authenticated writes), and
+/// <c>X-StripWolf-Refresh</c> to the requests nobody reads from: live reloads (<c>live</c>) and everything the admin pages ask for
+/// (<c>admin</c>), so working in the admin section never slows a scan down
+/// </summary>
+public sealed class XhrHeaderHandler(Func<string>? currentPage = null) : DelegatingHandler
 {
     /// <summary>
     /// True while a page reloads itself after a live update: its requests carry <c>X-StripWolf-Refresh: live</c>, so the server does
@@ -24,8 +28,25 @@ public sealed class XhrHeaderHandler : DelegatingHandler
         {
             request.Headers.TryAddWithoutValidation("X-StripWolf-Refresh", "live");
         }
+        else if (currentPage is not null && IsAdminPage(currentPage()))
+        {
+            request.Headers.TryAddWithoutValidation("X-StripWolf-Refresh", "admin");
+        }
         return base.SendAsync(request, cancellationToken);
     }
+
+    /// <summary>A page of the admin section, from its path relative to the base address (<c>admin/libraries?x=1</c>)</summary>
+    public static bool IsAdminPage(string relativePath) =>
+        relativePath.Equals("admin", StringComparison.OrdinalIgnoreCase)
+        || relativePath.StartsWith("admin/", StringComparison.OrdinalIgnoreCase)
+        || relativePath.StartsWith("admin?", StringComparison.OrdinalIgnoreCase)
+        || relativePath.StartsWith("admin#", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Appended to the address of an image an admin page shows (images carry no headers of their own), so the server does not count
+    /// it as someone reading
+    /// </summary>
+    public const string AdminImageQuery = "refresh=admin";
 }
 
 /// <summary>A non-success answer of the API</summary>
