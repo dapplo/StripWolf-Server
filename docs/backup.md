@@ -32,8 +32,11 @@ Backups page shows why).
   and not while the database is damaged. After a failure the next try waits an hour. Off with `StripWolf:Backup:Enabled=false`.
 - **Before an upgrade**: when a server version starts on a database a different version opened last (`meta.server_version`; every
   image is a new version, pre-releases included), it backs up first (reason `upgrade`, before migrations run). To keep the start short,
-  the start only copies the database (`VACUUM INTO`, a few seconds for a few hundred MB) to `.pending-upgrade-<time>.db` in the backup
-  folder; once the server runs, the backup schedule zips it with the secret and applies the retention, like any other backup. A copy
+  the start only copies the database to `.pending-upgrade-<time>.db` in the backup folder: a copy-on-write clone (Linux `FICLONE`,
+  like `cp --reflink`) when the last stop closed it cleanly and the file system can (btrfs, Synology's default; XFS), which takes a
+  moment whatever the size, otherwise `VACUUM INTO` after reading the file ahead. On btrfs a database that changes all day ends up in
+  thousands of pieces (copy-on-write), so reading it through can take minutes on spinning disks (530 MB: 126 s on Robin's NAS);
+  `btrfs filesystem defragment` on the stopped database file fixes that (docs/install.md); once the server runs, the backup schedule zips it with the secret and applies the retention, like any other backup. A copy
   left by a stop is finished at the next start; one that cannot be read is deleted and the failure shows on the Backups page. While an admin paused the background work, the copy waits on disk and is finished after the resume. The checksum
   and the zip run on a thread of their own at the background priority (nice 10), as every backup's do.
 - **Before a library is deleted** (`before-delete`), unless a backup was made in the last 10 minutes and nothing changed since. A

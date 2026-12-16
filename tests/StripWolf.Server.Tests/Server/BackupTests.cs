@@ -373,6 +373,39 @@ public class BackupTests
     }
 
     [Fact]
+    public void A_file_counts_as_fragmented_when_its_pieces_average_under_a_megabyte()
+    {
+        Assert.False(FileLayout.IsFragmented(32L * 1024 * 1024, 10_000));
+        Assert.False(FileLayout.IsFragmented(530L * 1024 * 1024, 40));
+        Assert.True(FileLayout.IsFragmented(530L * 1024 * 1024, 10_628));
+        using var folder = new Core.TempFolder();
+        var file = folder.File("new.db");
+        // ext4 and tmpfs have no copy-on-write setting: the empty file is made anyway
+        FileLayout.CreateEmptyNoCow(file);
+        Assert.Equal(0, new FileInfo(file).Length);
+    }
+
+    [Fact]
+    public void A_clone_is_identical_or_not_made_at_all()
+    {
+        using var folder = new Core.TempFolder();
+        var source = folder.File("source.bin");
+        var bytes = new byte[256 * 1024];
+        new Random(3).NextBytes(bytes);
+        File.WriteAllBytes(source, bytes);
+        var target = folder.File("clone.bin");
+        // ext4 and tmpfs refuse a clone, btrfs and XFS make one: either way no half-made file is left
+        if (FileClone.TryClone(source, target))
+        {
+            Assert.Equal(bytes, File.ReadAllBytes(target));
+        }
+        else
+        {
+            Assert.False(File.Exists(target));
+        }
+    }
+
+    [Fact]
     public async Task The_start_checks_the_database_only_after_a_stop_that_did_not_close_it()
     {
         using var folder = new Core.TempFolder();

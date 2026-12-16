@@ -61,7 +61,54 @@ public sealed class DatabaseStartup(StripWolfOptions options, ServerPaths paths,
             return true;
         }
         await BackupBeforeUpgradeAsync(cancellationToken);
+        PrepareLayout();
         return true;
+    }
+
+    /// <summary>
+    /// A new database is created with copy-on-write off, so it never fragments on btrfs; an existing one that did fragment gets a
+    /// hint in the log, with the fix (docs/install.md, "Troubleshooting")
+    /// </summary>
+    private void PrepareLayout()
+    {
+        var file = _restore.DatabaseFile;
+        try
+        {
+            if (!File.Exists(file))
+            {
+                Directory.CreateDirectory(paths.DataPath);
+                if (FileLayout.CreateEmptyNoCow(file))
+                {
+                    logger.LogInformation("New database created with copy-on-write off (keeps it in one piece on btrfs)");
+                }
+                return;
+            }
+            if (FileLayout.Inspect(file) is not ({ } extents, var noCow))
+            {
+                return;
+            }
+            var bytes = new FileInfo(file).Length;
+            if (!FileLayout.IsFragmented(bytes, extents))
+            {
+                return;
+            }
+            if (noCow == true)
+            {
+                logger.LogWarning("The database file ({Megabytes} MB) lies in {Extents} pieces on disk, so reading it is slow. With the server " +
+                    "stopped, run 'btrfs filesystem defragment' on stripwolf.db in the data folder (docs/install.md, Troubleshooting)",
+                    bytes / (1024 * 1024), extents);
+            }
+            else
+            {
+                logger.LogWarning("The database file ({Megabytes} MB) lies in {Extents} pieces on disk, so reading it is slow: copy-on-write " +
+                    "(btrfs) scatters every change. With the server stopped, in the data folder: 'chattr +C .', then copy stripwolf.db to a " +
+                    "new file and move it back (docs/install.md, Troubleshooting)", bytes / (1024 * 1024), extents);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // only a help: SQLite creates the file itself, and the hint is skipped
+        }
     }
 
     /// <summary><see cref="Inspect"/> with the step shown on the starting page and its time in the log</summary>
@@ -270,12 +317,22 @@ public sealed class DatabaseStartup(StripWolfOptions options, ServerPaths paths,
         logger.LogInformation("Copying the database ({Megabytes} MB) for the backup before the upgrade from {Previous} to {Current}",
             inspection.Bytes / (1024 * 1024), previous, ServerVersion.Current);
         var started = clock.GetTimestamp();
-        Prefetch(file);
         var pending = Path.Combine(BackupFolder, BackupService.PendingUpgradePrefix + DatabaseRestore.Stamp(clock.GetUtcNow()) + ".db");
         try
         {
             Directory.CreateDirectory(BackupFolder);
-            DatabaseFiles.Copy(file, pending, BusyTimeout);
+            // a cleanly closed file holds everything (no write-ahead log): a copy-on-write clone takes a moment on btrfs, where a
+            // database that grew over months is so fragmented that reading it through takes minutes
+            if (ClosedCleanly(file) && FileClone.TryClone(file, pending))
+            {
+                DatabaseFiles.MakeStandalone(pending, BusyTimeout);
+                logger.LogInformation("Database cloned (copy-on-write)");
+            }
+            else
+            {
+                Prefetch(file);
+                DatabaseFiles.Copy(file, pending, BusyTimeout);
+            }
             if (!OperatingSystem.IsWindows())
             {
                 // like the backups: the copy holds the password hashes
