@@ -6,13 +6,13 @@ public sealed class ArchiveLease : IDisposable
 {
     private ArchiveCache.Entry? _entry;
 
-    internal ArchiveLease(ArchiveCache.Entry entry, IBookArchive archive)
+    internal ArchiveLease(ArchiveCache.Entry entry, IComicArchive archive)
     {
         _entry = entry;
         Archive = archive;
     }
 
-    public IBookArchive Archive { get; }
+    public IComicArchive Archive { get; }
 
     public void Dispose()
     {
@@ -40,7 +40,7 @@ public sealed class ArchiveCache : IDisposable
         public readonly string Path = path;
         public readonly BookFormat? Format = format;
         public readonly SemaphoreSlim Lock = new(1, 1);
-        public IBookArchive? Archive;
+        public IComicArchive? Archive;
         public bool Evicted;
         public long LastUsed = Environment.TickCount64;
     }

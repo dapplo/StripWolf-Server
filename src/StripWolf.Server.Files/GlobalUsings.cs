@@ -20,3 +20,4 @@ global using StripWolf.Server.Files.Library;
 global using StripWolf.Server.Files.Pdf;
 global using StripWolf.Formats.Metadata;
 global using StripWolf.Formats.Images;
+global using StripWolf.Formats.Archives;

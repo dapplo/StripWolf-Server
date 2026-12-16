@@ -11,11 +11,12 @@ Dependencies point inwards only; `tests/StripWolf.Server.Tests/ArchitectureTests
 
 | Project | Role | May reference (of ours) |
 |---|---|---|
-| `StripWolf.Formats` | The comic file formats, shared with the StripWolf app as the NuGet package `Dapplo.StripWolf.Formats` ([packages.md](packages.md)): ComicInfo.xml (model, bounded parser, writer, page types), ACBF (parser with panel frames, model and ComicInfo mapping, page matching, rewriter, writer), the EPUB picture-book check and metadata (`Epub/`), natural page order (`Sorting/`), image types and sizes from file headers without ImageSharp (`Images/`). A dependency-free kernel every server layer may use | nothing (BCL only) |
+| `StripWolf.Formats` | The comic file formats, shared with the StripWolf app as the NuGet package `Dapplo.StripWolf.Formats` ([packages.md](packages.md)): ComicInfo.xml (model, bounded parser, writer, page types), ACBF (parser with panel frames, model and ComicInfo mapping, page matching, rewriter, writer), the EPUB picture-book check and metadata (`Epub/`), natural page order (`Sorting/`), image types and sizes from file headers without ImageSharp (`Images/`), the archive types (`Archives/`: `IComicArchive`, `ComicArchiveEntry`, `ArchiveLimits`, the `ArchiveException`s, the bounded entry stream). A dependency-free kernel every server layer may use | nothing (BCL only) |
+| `StripWolf.Archives` | The archive readers, shared with the StripWolf app as the NuGet package `Dapplo.StripWolf.Archives` ([packages.md](packages.md)): ZIP (System.IO.Compression), RAR, 7-Zip and TAR (SharpCompress), with the workarounds for damaged and old files (one broken entry costs that entry, cut-off RARs keep their complete entries, RAR 2.x main-header comments). Used only by the Files adapter | Formats (plus SharpCompress) |
 | `StripWolf.Server.Domain` | Read models, enums, constants and rules of the catalogue: books, series, libraries, users, lists, search conditions, file-name rules (`Naming/`), local artwork rules (`Artwork/`) | Formats (otherwise BCL only) |
 | `StripWolf.Server.Application` | Use cases and policies: scanning and the task worker (`Scanning/`), conversion, barcodes, ISBN lookup, OCR orchestration, reading and the page and converted caches (`Reading/`), security (API keys, sessions, pairing, passwords), uploads, configuration (`StripWolfOptions`), `ServiceException` (with `ServiceError`, the HTTP status codes the adapters answer with), `ServerVersion`. Also declares the ports (below). No ASP.NET Core, no SQLite, no third-party library | Domain (plus `System.IO.Hashing`) |
 | `StripWolf.Server.Persistence` | Driven adapter: SQLite through `Microsoft.Data.Sqlite`, migrations, hand-written SQL, the repositories, search conditions to SQL, ids | Application, Domain |
-| `StripWolf.Server.Files` | Driven adapter: comic files. Archive readers (ZIP, RAR, 7z, TAR with SharpCompress; ACBF), the CBZ repacker, the ACBF archive and rewrite around the Formats parsers, EPUB, PDF (`Pdf/`, PDFium), format detection (with ImageSharp's detectors behind the Formats signatures, `Images/PageSniffer.cs`), hashing, the library walker | Application, Domain |
+| `StripWolf.Server.Files` | Driven adapter: comic files. Archives (`Archives/BookArchive.cs` opens ZIP, RAR, 7z and TAR through `StripWolf.Archives`, a standalone ACBF itself), the CBZ repacker, the ACBF archive and rewrite around the Formats parsers, EPUB, PDF (`Pdf/`, PDFium), format detection (with ImageSharp's detectors behind the Formats signatures, `Images/PageSniffer.cs`), hashing, the library walker | Application, Domain (and the Archives package project) |
 | `StripWolf.Server.Imaging` | Driven adapter: image decoding, conversion and thumbnails (ImageSharp), the back-cover barcode reader (ZXing.Net) | Application, Domain |
 | `StripWolf.Server.Ocr` | Driven adapter: the ONNX Runtime text recognition (RapidOCR models), `docs/ocr.md` | Application, Domain |
 | `StripWolf.Server.Catalogues` | Driven adapter: the HTTP clients and parsers of the online ISBN catalogues, `docs/isbn-lookup.md` | Application, Domain |
@@ -41,7 +42,7 @@ The use cases reach everything outside through interfaces declared in `StripWolf
 |---|---|---|
 | `I*Repository` (`Persistence/`: `ILibraryRepository`, `ISeriesRepository`, `IBookRepository`, `IReadProgressRepository`, `IUserRepository`, `IThumbnailRepository`, `ISyncRepository`, `IUploadRepository`, `IConversionRepository`, `IBarcodeRepository`, `IOcrRepository`, `IIsbnLookupRepository`, `IDuplicateRepository`, `IPairingRepository`, `IChangeFeedRepository`, `IRemoteSyncRepository`, `ISyncSourceRepository`, `IImportRepository`, ...) | storage | Persistence (`Repositories/`) |
 | `IDatabaseMaintenance` | shrink memory, checkpoints, compaction (giving free pages back to the disk), sizes | Persistence (`Database`) |
-| `IComicFiles` (with `IBookArchive`) | open, analyze, hash, repack and write comic files, walk library folders | Files (`ComicFiles`) |
+| `IComicFiles` (with `IComicArchive`) | open, analyze, hash, repack and write comic files, walk library folders | Files (`ComicFiles`) |
 | `IPdfRenderer` | PDF page count, page sizes, rendering | Files (`Pdf/PdfService.cs`, PDFium) |
 | `IImageProcessor` | decode, convert, thumbnails, mosaics, luminance | Imaging (`ImageService`, ImageSharp) |
 | `IBarcodeReader` | EAN-13 (with its add-on) on a cover or an indicia page | Imaging (`BarcodeReader`, `BackCoverBarcode.cs`, ZXing.Net) |
@@ -636,7 +637,7 @@ Scanner credit pages, publisher adverts and other images that recur in many book
 every CBZ, which reads those pages of every book. This server reads nothing extra to find candidates:
 
 - ZIP (`ZipArchiveEntry.Crc32`), RAR and 7-Zip (SharpCompress' `Crc`) declare a CRC-32 per entry in the entry list the analysis
-  reads anyway; `BookArchiveEntry.Crc32` carries it and the analysis stores it in `media_page.crc32` (NULL when the format has none:
+  reads anyway; `ComicArchiveEntry.Crc32` carries it and the analysis stores it in `media_page.crc32` (NULL when the format has none:
   TAR, ACBF, PDF, RAR5 entries with another checksum). `media.page_crcs` says the CRCs were read; books analyzed before (older
   pre-release databases) get them from their archive's entry list (no page decompressed) the first time the option runs.
 - A CRC and size pair in at least `StripWolf:RepeatedPageMinBooks` (default 3) different books of libraries with `hash_pages`
@@ -679,7 +680,7 @@ same: the library's write folder (`convertToCbz`), else the converted cache (ahe
 the cache, `PageService` reads pages and page thumbnails from it (the entry `0001.jpg` … of the page; same bytes, so ETags and
 media types do not change). Until then, and when the conversion fails, pages come from the solid archive as before.
 
-`Files/Archives/CbzRepacker.cs` writes the CBZ in **one sequential pass** (`IBookArchive.ReadEntries`, never random access): each page
+`Files/Archives/CbzRepacker.cs` writes the CBZ in **one sequential pass** (`IComicArchive.ReadEntries`, never random access): each page
 entry is copied byte for byte into a stored (not deflated) ZIP entry named by its page number, in page order. A page that comes
 earlier in the archive's physical order than its turn is spilled to a temporary file (in `DataPath/cache/tmp`, deleted at once and
 swept at startup) and written when its turn comes, so memory stays at one copy buffer plus the small metadata files. The

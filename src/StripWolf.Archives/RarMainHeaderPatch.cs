@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Hashing;
 
-namespace StripWolf.Server.Files.Archives;
+namespace StripWolf.Archives;
 
 /// <summary>
 /// Old RAR 4 archives with an archive comment stored inside the main header (flag <c>MHD_COMMENT</c>, written by RAR 2.x) check
@@ -18,7 +18,7 @@ internal static class RarMainHeaderPatch
     private const int ShortMainHeader = 13;
 
     /// <summary><paramref name="file"/> itself, or a read-only view of it with the main header CRC replaced</summary>
-    public static Stream Open(FileStream file)
+    public static Stream Open(Stream file)
     {
         Span<byte> start = stackalloc byte[SignatureLength + ShortMainHeader];
         file.Position = 0;

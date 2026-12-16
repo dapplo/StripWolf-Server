@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The comic archive readers shared by the server and the StripWolf app, published as the NuGet package Dapplo.StripWolf.Archives
+    (docs/packages.md): ZIP through System.IO.Compression, RAR, 7-Zip and TAR through SharpCompress, with the server's workarounds for
+    damaged and old files. Kept out of Dapplo.StripWolf.Formats so that package stays without dependencies; the types a caller uses
+    (IComicArchive, ComicArchiveEntry, ArchiveLimits, the exceptions) are in Formats (StripWolf.Formats.Archives). AOT and trimming
+    safe. Archive content is untrusted: every read is bounded by ArchiveLimits.
+  -->
+
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsTrimmable>true</IsTrimmable>
+    <IsPackable>true</IsPackable>
+    <!-- The package version: raise it in every pull request that changes the package; main publishes it (docs/packages.md) -->
+    <Version>1.0.0</Version>
+    <PackageId>Dapplo.StripWolf.Archives</PackageId>
+    <Description>Comic archive reading of StripWolf: CBZ, CBR (RAR 4 and 5), CB7 and CBT, the format taken from the content, zip-bomb limits, solid archives read in one pass, and damaged files read as far as they go (a broken page costs that page, cut-off RARs keep their complete pages, RAR 2.x archives with a header comment open). Through SharpCompress; AOT and trimming safe.</Description>
+    <PackageTags>stripwolf;comics;cbz;cbr;cb7;cbt;rar;archive</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SharpCompress" />
+    <PackageReference Include="System.IO.Hashing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StripWolf.Formats\StripWolf.Formats.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="StripWolf.Server.Tests" />
+    <None Include="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+</Project>

@@ -1,7 +1,7 @@
-namespace StripWolf.Server.Application.ComicFiles;
+namespace StripWolf.Formats.Archives;
 
 /// <summary>
-/// A file entry of a book archive. <see cref="Name"/> is untrusted text from the archive: it is an identifier for lookups and
+/// A file entry of a comic archive. <see cref="Name"/> is untrusted text from the archive: it is an identifier for lookups and
 /// display only and must never be used as a file-system path.
 /// </summary>
 /// <param name="Index">Position among the file entries, in archive (physical) order; identifies the entry even when names repeat.</param>
@@ -10,9 +10,9 @@ namespace StripWolf.Server.Application.ComicFiles;
 /// <param name="Crc32">
 /// The CRC-32 of the uncompressed content as the archive header declares it (ZIP, RAR, 7-Zip; untrusted), null when the format
 /// stores none (TAR, ACBF, RAR5 entries with another checksum). Free to read: it comes with the entry list, so repeated pages can be
-/// found without reading them (docs/architecture.md, "Repeated pages").
+/// found without reading them.
 /// </param>
-public sealed record BookArchiveEntry(int Index, string Name, long Size, uint? Crc32 = null);
+public sealed record ComicArchiveEntry(int Index, string Name, long Size, uint? Crc32 = null);
 
 /// <summary>Bounds applied when opening and reading archives (zip-bomb guards).</summary>
 public sealed class ArchiveLimits

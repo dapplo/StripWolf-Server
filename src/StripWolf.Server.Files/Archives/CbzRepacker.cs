@@ -12,7 +12,7 @@ namespace StripWolf.Server.Files.Archives;
 
 /// <summary>
 /// Repacks a comic archive (meant for solid RAR and 7-Zip) into a CBZ with <b>one sequential pass</b> over the source
-/// (<see cref="IBookArchive.ReadEntries"/>, never random access): the pages are stored (not deflated: images are compressed already)
+/// (<see cref="IComicArchive.ReadEntries"/>, never random access): the pages are stored (not deflated: images are compressed already)
 /// byte for byte under the caller's names in the given order, followed by ComicInfo.xml (the source's shallowest one, unchanged) and
 /// the other small metadata files (<c>.xml .txt .nfo .json .acbf</c>, final path component only, sanitized). Pages that come before
 /// their turn in the source's physical order are spilled to temporary files and written when their turn comes, so the CBZ's entries
@@ -35,7 +35,7 @@ public static class CbzRepacker
     /// <summary>Repacks <paramref name="archive"/> into <paramref name="output"/> (a new, empty, writable stream).</summary>
     /// <param name="progress">Called with the number of pages written so far.</param>
     /// <exception cref="ArchiveException">A page is missing, the archive is damaged or encrypted, or a limit was exceeded.</exception>
-    public static RepackResult Repack(IBookArchive archive, IReadOnlyList<RepackPage> pages, Stream output, RepackOptions options,
+    public static RepackResult Repack(IComicArchive archive, IReadOnlyList<RepackPage> pages, Stream output, RepackOptions options,
         Action<int>? progress = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(archive);
@@ -211,10 +211,10 @@ public static class CbzRepacker
     /// The metadata files to keep, by source entry index, in CBZ order: the shallowest ComicInfo.xml (as <c>ComicInfo.xml</c>), then
     /// other small text metadata files under their sanitized final name component; never a page, junk or a name taken twice
     /// </summary>
-    private static Dictionary<int, string> SelectMetadata(IBookArchive archive, Dictionary<int, List<int>> pages, RepackOptions options)
+    private static Dictionary<int, string> SelectMetadata(IComicArchive archive, Dictionary<int, List<int>> pages, RepackOptions options)
     {
-        BookArchiveEntry? comicInfo = null;
-        var others = new List<BookArchiveEntry>();
+        ComicArchiveEntry? comicInfo = null;
+        var others = new List<ComicArchiveEntry>();
         foreach (var entry in archive.Entries)
         {
             var limit = AcbfParser.IsAcbfFileName(entry.Name) ? options.MaxAcbfBytes : options.MaxMetadataFileBytes;

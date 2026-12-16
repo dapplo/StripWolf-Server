@@ -81,7 +81,7 @@ public static class MediaComments
 /// <param name="Width">Width in pixels, when dimensions were analyzed and could be read.</param>
 /// <param name="Height">Height in pixels, when dimensions were analyzed and could be read.</param>
 /// <param name="Size">Uncompressed size in bytes, as declared by the archive.</param>
-/// <param name="Crc32">The CRC-32 the archive declares for the entry (<see cref="BookArchiveEntry.Crc32"/>), null when unknown.</param>
+/// <param name="Crc32">The CRC-32 the archive declares for the entry (<see cref="ComicArchiveEntry.Crc32"/>), null when unknown.</param>
 public sealed record BookPage(int Number, string FileName, string MediaType, int? Width, int? Height, long Size, uint? Crc32 = null);
 
 /// <summary>A non-page file inside a book (Komga's <c>MediaFile</c>), e.g. ComicInfo.xml.</summary>
@@ -175,7 +175,7 @@ public sealed class BookAnalysis
 
     /// <summary>
     /// True for solid RAR (RAR4 and RAR5) and solid 7-Zip archives, and for standalone ACBF documents: a page can only be read after
-    /// everything before it, so such books are converted to CBZ (see <see cref="IBookArchive.IsSolid"/>). False for every other format.
+    /// everything before it, so such books are converted to CBZ (see <see cref="IComicArchive.IsSolid"/>). False for every other format.
     /// </summary>
     public bool IsSolid { get; init; }
 }

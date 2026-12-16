@@ -16,6 +16,7 @@ on:
     paths:
       - "src/StripWolf.Server.Contracts/**"
       - "src/StripWolf.Formats/**"
+      - "src/StripWolf.Archives/**"
       - "build/package-icon.png"
       - "Directory.Build.props"
       - "Directory.Packages.props"
@@ -25,6 +26,7 @@ on:
     paths:
       - "src/StripWolf.Server.Contracts/**"
       - "src/StripWolf.Formats/**"
+      - "src/StripWolf.Archives/**"
       - "build/package-icon.png"
       - "Directory.Build.props"
       - "Directory.Packages.props"
@@ -38,7 +40,7 @@ permissions:
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
   DOTNET_NOLOGO: "1"
-  PACKAGE_PROJECTS: "src/StripWolf.Server.Contracts src/StripWolf.Formats"
+  PACKAGE_PROJECTS: "src/StripWolf.Server.Contracts src/StripWolf.Formats src/StripWolf.Archives"
 
 jobs:
   pack:

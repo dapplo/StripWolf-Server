@@ -9,19 +9,19 @@ namespace StripWolf.Server.Application.ComicFiles;
 public interface IComicFiles
 {
     /// <summary>Opens a book archive (CBZ, CBR, CB7, CBT, EPUB, standalone ACBF); <paramref name="format"/> skips the detection</summary>
-    IBookArchive Open(string path, ArchiveLimits? limits = null, BookFormat? format = null);
+    IComicArchive Open(string path, ArchiveLimits? limits = null, BookFormat? format = null);
 
     /// <summary>Reads the pages, their media types and sizes and the metadata of a book</summary>
     BookAnalysis Analyze(string path, BookAnalysisOptions? options = null, CancellationToken cancellationToken = default);
 
     /// <summary>Only the metadata (ComicInfo.xml or ACBF) of an opened archive</summary>
-    ComicInfo? ReadMetadata(IBookArchive archive, BookAnalysisOptions? options = null);
+    ComicInfo? ReadMetadata(IComicArchive archive, BookAnalysisOptions? options = null);
 
     /// <summary>
     /// The panel frames of an open book's ACBF document for its stored pages (by file name), one entry per page; null when it has no
     /// ACBF document with frames (docs/panels.md).
     /// </summary>
-    IReadOnlyList<IReadOnlyList<AcbfFrame>>? ReadPageFrames(IBookArchive archive, IReadOnlyList<BookPage> pages, BookAnalysisOptions? options = null);
+    IReadOnlyList<IReadOnlyList<AcbfFrame>>? ReadPageFrames(IComicArchive archive, IReadOnlyList<BookPage> pages, BookAnalysisOptions? options = null);
 
     /// <summary>The format of a file by its first bytes, null when it is no book</summary>
     DetectedBookFormat? DetectFormat(string path);
@@ -71,7 +71,7 @@ public interface IComicFiles
     IReadOnlyList<ScannedArtwork>? ListArtwork(string directory, string root);
 
     /// <summary>Copies the pages of a solid archive into a CBZ in one sequential pass</summary>
-    RepackResult Repack(IBookArchive archive, IReadOnlyList<RepackPage> pages, Stream output, RepackOptions options, Action<int>? progress,
+    RepackResult Repack(IComicArchive archive, IReadOnlyList<RepackPage> pages, Stream output, RepackOptions options, Action<int>? progress,
         CancellationToken cancellationToken = default);
 
     /// <summary>
