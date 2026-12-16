@@ -28,6 +28,12 @@ public interface IBookArchive : IDisposable
     /// <summary>The file entries (folders excluded), in archive (physical) order.</summary>
     IReadOnlyList<BookArchiveEntry> Entries { get; }
 
+    /// <summary>
+    /// Why the listing stopped before the end of the archive (a file cut off during a download or copy: its last entries are
+    /// missing), or null when the whole archive was listed. <see cref="Entries"/> then holds only the complete entries before it.
+    /// </summary>
+    string? Incomplete => null;
+
     /// <summary>Finds the first file entry with exactly this name (ordinal comparison), or null.</summary>
     BookArchiveEntry? FindEntry(string name);
 

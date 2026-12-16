@@ -41,8 +41,26 @@ internal sealed class SharpCompressBookArchive : IBookArchive
 
                 IsSolid = _archive.IsSolid;
                 var count = 0;
-                foreach (var archiveEntry in _archive.Entries)
+                using var listing = _archive.Entries.GetEnumerator();
+                while (true)
                 {
+                    IArchiveEntry archiveEntry;
+                    try
+                    {
+                        if (!listing.MoveNext())
+                        {
+                            break;
+                        }
+                        archiveEntry = listing.Current;
+                    }
+                    catch (Exception exception) when (_entries.Count > 0 && IsCutOff(exception))
+                    {
+                        // A RAR cut off at the end (an interrupted download or copy): SharpCompress lists an entry only once it found the
+                        // next header, so every entry listed so far is whole. Keep them; the missing tail costs only what was in it
+                        Incomplete = "The file ends early, the archive is cut off after " + _entries[^1].Name + " (" + exception.Message + ")";
+                        break;
+                    }
+
                     if (++count > limits.MaxEntries)
                     {
                         throw new ArchiveLimitExceededException($"The archive has more than {limits.MaxEntries} entries.");
@@ -81,6 +99,8 @@ internal sealed class SharpCompressBookArchive : IBookArchive
     public BookFormat Format { get; }
 
     public bool IsSolid { get; private set; }
+
+    public string? Incomplete { get; private set; }
 
     public IReadOnlyList<BookArchiveEntry> Entries => _entries;
 
@@ -167,7 +187,8 @@ internal sealed class SharpCompressBookArchive : IBookArchive
         {
             using var reader = _archive.ExtractAllEntries();
             var position = -1;
-            while (reader.MoveToNextEntry())
+            // past the last listed entry a cut-off archive has only the broken tail left
+            while (position < _entries.Count - 1 && reader.MoveToNextEntry())
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (reader.Entry.IsDirectory || string.IsNullOrEmpty(reader.Entry.Key) || reader.Entry.Key.Length > _limits.MaxEntryNameLength)
@@ -229,6 +250,15 @@ internal sealed class SharpCompressBookArchive : IBookArchive
 
         return _archiveEntries[entry.Index];
     }
+
+    /// <summary>
+    /// True for the reader errors of an archive whose file ends too early (SharpCompress seeks to the next header past the end), not
+    /// for encryption or multi-volume archives, which stay errors of the whole archive
+    /// </summary>
+    private static bool IsCutOff(Exception exception) =>
+        exception is EndOfStreamException
+        || exception is SharpCompressException and not CryptographicException and not MultiVolumeExtractionException
+            and not MultipartStreamRequiredException;
 
     private static IArchive Open(FileStream file, BookFormat format)
     {

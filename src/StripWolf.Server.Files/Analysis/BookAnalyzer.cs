@@ -673,6 +673,11 @@ public static class BookAnalyzer
             var failedDetail = failed.Count > 0
                 ? "Pages that could not be read: " + string.Join("; ", failed.Select(name => reasons.TryGetValue(name, out var why) ? $"{name} ({why})" : name))
                 : null;
+            if (archive.Incomplete is { } incomplete)
+            {
+                // the pages before the cut are fine: the book stays readable, the detail says the file is damaged
+                failedDetail = failedDetail is null ? incomplete : failedDetail + ". " + incomplete;
+            }
 
             if (bookPages.Count == 0)
             {

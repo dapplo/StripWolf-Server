@@ -102,7 +102,8 @@ Files and archive contents are treated as untrusted:
   They stay in the catalogue with that status (as in Komga), can be downloaded, appear on the Ignored files list for a look, and are
   never converted. Multi-volume RAR sets are UNSUPPORTED as well.
 - **Damaged files** get the status **ERROR** with a reason; the book stays visible and is listed on Ignored files. An archive with
-  some unreadable images keeps its readable pages and notes the failed entries.
+  some unreadable images keeps its readable pages and notes the failed entries. A RAR cut off at the end (an interrupted download
+  or copy) keeps every whole entry before the cut; only what was in the missing tail is lost.
 
 ## Libraries and scanning
 
