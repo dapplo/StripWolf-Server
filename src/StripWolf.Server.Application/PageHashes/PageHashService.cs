@@ -26,6 +26,7 @@ public sealed class PageHashService(
     PageReader pages,
     ArchiveCache archives,
     TaskQueue queue,
+    ScanProgressTracker progressTracker,
     ServerActivity activity,
     StripWolfOptions options,
     TimeProvider clock,
@@ -52,9 +53,27 @@ public sealed class PageHashService(
         }
         var watch = Stopwatch.StartNew();
         int crcBooks = 0, hashed = 0;
+        // shown on the library's progress (the last task's, else one of its own) while it runs: it can take hours on a large library
+        ScanProgress? progress = null;
+        var own = false;
+        void Show(string task, int total)
+        {
+            if (progress is null)
+            {
+                progress = progressTracker.Find(libraryId);
+                own = progress is null;
+                progress ??= progressTracker.Start(libraryId, ScanKinds.Maintenance, 1, ScanPhases.Analyzing);
+                logger.LogInformation("Repeated pages of library {Library}: {Task} of {Count} books", library.Name, task, total);
+            }
+            progress.MaintenanceStarted(task, total);
+        }
         try
         {
             // 1. CRCs of books analyzed before they were stored (the entry list only)
+            if (await pageHashes.CountBooksWithoutCrcsAsync(libraryId, cancellationToken) is > 0 and var withoutCrcs)
+            {
+                Show(MaintenanceTasks.PageChecksums, withoutCrcs);
+            }
             while (true)
             {
                 var pending = await pageHashes.ListBooksWithoutCrcsAsync(libraryId, CrcBatch, cancellationToken);
@@ -71,12 +90,18 @@ public sealed class PageHashService(
                     }
                     await ReadCrcsAsync(library, bookId, cancellationToken);
                     crcBooks++;
+                    progress?.MaintenanceBookDone();
                 }
             }
 
             // 2. hash the pages whose CRC and size repeat in other books
             var toHash = await pageHashes.ListPagesToHashAsync(libraryId, MinBooks, cancellationToken);
-            foreach (var book in toHash.GroupBy(page => page.BookId, StringComparer.Ordinal))
+            var byBook = toHash.GroupBy(page => page.BookId, StringComparer.Ordinal).ToList();
+            if (byBook.Count > 0)
+            {
+                Show(MaintenanceTasks.PageHashes, byBook.Count);
+            }
+            foreach (var book in byBook)
             {
                 if (!await MayGoOnAsync(cancellationToken))
                 {
@@ -84,10 +109,19 @@ public sealed class PageHashService(
                     return;
                 }
                 hashed += await HashPagesAsync(library, book.Key, book.Select(page => page.Number).ToList(), cancellationToken);
+                progress?.MaintenanceBookDone();
             }
         }
         finally
         {
+            if (progress is not null)
+            {
+                progress.MaintenanceEnded();
+                if (own)
+                {
+                    progress.End(cancellationToken.IsCancellationRequested ? ScanPhases.Cancelled : ScanPhases.Done);
+                }
+            }
             if (crcBooks > 0 || hashed > 0)
             {
                 logger.LogInformation("Repeated pages of library {Library}: read the page checksums of {Books} books and hashed {Pages} pages in {Seconds:0.0} s",

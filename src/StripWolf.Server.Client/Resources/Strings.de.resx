@@ -1845,4 +1845,10 @@
   <data name="PanelDoublePage" xml:space="preserve"><value>Doppelseite</value></data>
   <data name="PanelPageTypeHint" xml:space="preserve"><value>Gilt vor ComicInfo.xml und wird hineingeschrieben, wenn die Panels in die Datei gespeichert werden.</value></data>
   <data name="PanelFileSavedTypes_1" xml:space="preserve"><value>Seitentypen von {0} Seiten in ComicInfo.xml geschrieben.</value></data>
+  <data name="ScanKind_MAINTENANCE" xml:space="preserve"><value>Nachholen</value></data>
+  <data name="Maintenance_PAGE_CHECKSUMS" xml:space="preserve"><value>Seitenprüfsummen für wiederholte Seiten lesen: noch {0} von {1} Büchern</value></data>
+  <data name="Maintenance_PAGE_HASHES" xml:space="preserve"><value>Wiederholte Seiten hashen: noch {0} von {1} Büchern</value></data>
+  <data name="Maintenance_PANELS" xml:space="preserve"><value>ACBF-Panels lesen: noch {0} von {1} Büchern</value></data>
+  <data name="Maintenance_Other" xml:space="preserve"><value>Nachholen: noch {0} von {1} Büchern</value></data>
+  <data name="MaintenanceHint" xml:space="preserve"><value>Bücher, die analysiert wurden, bevor der Server dies speicherte, werden einmal im Hintergrund gelesen, mit niedrigster Priorität, nach den Strichcodes und vor der OCR. Neue Bücher bekommen es beim Scan.</value></data>
 </root>

@@ -1603,7 +1603,8 @@ Query: `libraries=true` adds `libraries`, one entry per library the admin can se
 `scans` holds the running scan or analysis of each library and otherwise its last finished one (for a day, in memory: a restart
 forgets them), running first, only libraries the admin can see. Tracked are scans (`kind` `SCAN`, `DEEP_SCAN`), scans of the folders the file
 watcher saw change (`CHANGES`, `docs/architecture.md`, "Watching libraries"), "Analyze" of a whole library (`ANALYZE`) and the barcode
-search when no other task of the library is tracked (`BARCODES`); analyses of single series or books, metadata refreshes and hashing are not (they count in
+search, the OCR search and the catch-up tasks (repeated pages, ACBF panels) when no other task of the library is tracked (`BARCODES`,
+`OCR`, `MAINTENANCE`); analyses of single series or books, metadata refreshes and hashing are not (they count in
 `tasksPending`, the number of `TaskQueueStatus`).
 
 - `phase`, in order: `DISCOVERING` (walking the folder: `filesFound` grows, `booksTotal` is `null` because the work ahead is not
@@ -1645,7 +1646,13 @@ search when no other task of the library is tracked (`BARCODES`); analyses of si
   other task, so it can stop and be continued later.
 - `ocrTotal`, `ocrDone`, `ocrFound` (after `conversionsEtaSeconds`): the same for the OCR search of imprint pages (library option
   `importOcrIsbn`, `docs/ocr.md`), which runs after the barcode search; a task of its own has `kind` `OCR`.
-- `throttledByClient`, `throttledByUser`, `throttledByAgent`, `throttledByRequest`, `throttledByAddress` (after `ocrFound`): while
+- `maintenance`, `maintenanceDone`, `maintenanceTotal` (after `ocrFound`): the catch-up task of the library that runs now,
+  `PAGE_CHECKSUMS` (page checksums from the archives' entry lists, for the repeated pages), `PAGE_HASHES` (hashing the repeated
+  pages, counted in books) or `PANELS` (ACBF panels), with the books it has to go through and has done; `null`, 0, `null` when
+  none runs. They read books analyzed before the server stored this (a scan stores it for new books) and can take hours on a
+  large library, so they are shown. A task of its own has `kind` `MAINTENANCE`. They run after the barcode search and before the
+  OCR (`docs/architecture.md`, "Barcodes").
+- `throttledByClient`, `throttledByUser`, `throttledByAgent`, `throttledByRequest`, `throttledByAddress` (after `maintenanceTotal`): while
   `throttled`, the latest request that slows the analysis down: how it signed in (`browser`, `apiKey`, `basic` or `anonymous`), the
   user's e-mail (`null` when not signed in), the first product of its `User-Agent` (`null` for browsers) and its method and path
   without the query (at most 160 characters) and its IP address; all `null` when not throttled. The libraries page shows them under the "slowed down"

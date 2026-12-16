@@ -508,7 +508,9 @@ on their back cover, read from the **last page only** (`Barcodes/BarcodeService.
   conversions run or wait (polling once a second, giving way if a task is queued meanwhile), and pauses while someone reads
   (`ServerActivity.IsInteractive`, at most 10 s per book, so a client that polls without pause slows it down but never stops it).
   One book at a time. Within the lowest tier the tasks keep an order (`ServerTask.LowestOrder`): ISBN lookups, then the barcode
-  searches of all libraries, then the OCR. A search that gives way to a lookup queues itself again behind it but ahead of the OCR,
+  searches of all libraries, then the repeated pages (`HashPagesTask`) and ACBF panels (`ReadPanelsTask`), then the OCR. Tasks of
+  one order do not take turns, so the repeated pages and panels, which can run for hours on a large new library and show no
+  progress, come after the barcodes: a barcode search that gave way while conversions ran used to wait behind them. A search that gives way to a lookup queues itself again behind it but ahead of the OCR,
   and the OCR gives way to a barcode search queued meanwhile, so every barcode is read before the slower OCR starts (it used to
   take turns with the barcode search after each lookup).
 - **Reading the page**: archive and EPUB pages through `PageService.ReadPageAsync` (a solid archive's converted CBZ when there is
@@ -602,7 +604,8 @@ every CBZ, which reads those pages of every book. This server reads nothing extr
   (identical files count once: `book.file_hash`, else the book) makes a candidate (`ix_media_page_crc`). Only candidate pages are
   read (`PageReader`, a solid archive's page from its converted CBZ) and hashed: XXH3-128 of the bytes into `media_page.file_hash`,
   Komga's page hash, which confirms the candidates. A new analysis keeps the hash of a page with the same CRC and size.
-- `HashPagesTask` (lowest priority, after scans of a library with the option and at startup) does both, gives way to any other
+- `HashPagesTask` (lowest priority, `LowestOrder` 2: after the barcode searches, before the OCR; after scans of a library with the
+  option and at startup) does both, gives way to any other
   task and pauses while someone reads, like the barcode search; archives it opened only for itself are closed and dropped from
   the file cache.
 
@@ -619,7 +622,7 @@ stay. Endpoints: `docs/stripwolf-api.md`, "Repeated pages", and Komga's `/api/v1
 The frames of a comic's ACBF document are stored as the panels of its pages (`page_panel`, `PagePanelWrites`, `PanelRepository`):
 written by the analysis (`BookAnalysis.PageFrames` → `MediaPageInput.AcbfPanels`, normalized by `Domain/Panels/AcbfPanels`), kept
 across re-analysis when a person drew them, and read for older books by `ReadPanelsTask` (`Application/Panels/PanelService.cs`,
-lowest priority, `LowestOrder` 1). Files are never changed. Details: `docs/panels.md`.
+lowest priority, `LowestOrder` 2, after the barcode searches). Files are never changed. Details: `docs/panels.md`.
 
 ## Reading
 

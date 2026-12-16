@@ -1099,6 +1099,7 @@ public static class Text
         "ANALYZE" => L("ScanKind_ANALYZE"),
         "CHANGES" => L("ScanKind_CHANGES"),
         "BARCODES" => L("ScanKind_BARCODES"),
+        "MAINTENANCE" => L("ScanKind_MAINTENANCE"),
         _ => L("ScanKind_Other"),
     };
     public static string ScanPhase(string phase) => phase switch
@@ -1212,6 +1213,15 @@ public static class Text
     public static string ReadingImprints(int done, int total) => F("ReadingImprints_1", N(Left(done, total)), N(total));
     public static string ImprintsRead(int done) => done == 1 ? L("ImprintsRead_1") : F("ImprintsRead_2", N(done));
     public static string OcrHint => L("OcrHint");
+    /// <summary>A catch-up task (MaintenanceTasks) with the books it still has to go through</summary>
+    public static string Maintenance(string task, int done, int total) => task switch
+    {
+        "PAGE_CHECKSUMS" => F("Maintenance_PAGE_CHECKSUMS", N(Left(done, total)), N(total)),
+        "PAGE_HASHES" => F("Maintenance_PAGE_HASHES", N(Left(done, total)), N(total)),
+        "PANELS" => F("Maintenance_PANELS", N(Left(done, total)), N(total)),
+        _ => F("Maintenance_Other", N(Left(done, total)), N(total)),
+    };
+    public static string MaintenanceHint => L("MaintenanceHint");
     public static string BarcodesFound(int n) => n == 1 ? L("BarcodesFound_1") : F("BarcodesFound_2", N(n));
     public static string BarcodesHint => L("BarcodesHint");
     public static string LibraryIsbn => L("LibraryIsbn");

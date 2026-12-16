@@ -1845,4 +1845,10 @@
   <data name="PanelDoublePage" xml:space="preserve"><value>Double page</value></data>
   <data name="PanelPageTypeHint" xml:space="preserve"><value>Kept over ComicInfo.xml and written into it when the panels are saved into the file.</value></data>
   <data name="PanelFileSavedTypes_1" xml:space="preserve"><value>Page types of {0} pages written into ComicInfo.xml.</value></data>
+  <data name="ScanKind_MAINTENANCE" xml:space="preserve"><value>Catching up</value></data>
+  <data name="Maintenance_PAGE_CHECKSUMS" xml:space="preserve"><value>Reading page checksums for repeated pages: {0} of {1} books left</value></data>
+  <data name="Maintenance_PAGE_HASHES" xml:space="preserve"><value>Hashing repeated pages: {0} of {1} books left</value></data>
+  <data name="Maintenance_PANELS" xml:space="preserve"><value>Reading ACBF panels: {0} of {1} books left</value></data>
+  <data name="Maintenance_Other" xml:space="preserve"><value>Catching up: {0} of {1} books left</value></data>
+  <data name="MaintenanceHint" xml:space="preserve"><value>Books analyzed before the server stored this are read once in the background, at the lowest priority, after the barcodes and before the OCR. New books get it from their scan.</value></data>
 </root>

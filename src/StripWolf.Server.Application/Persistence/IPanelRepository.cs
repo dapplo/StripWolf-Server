@@ -17,6 +17,9 @@ public interface IPanelRepository
     /// </summary>
     Task<List<string>> ListBooksWithoutPanelsAsync(string libraryId, int limit, CancellationToken cancellationToken = default);
 
+    /// <summary>How many books <see cref="ListBooksWithoutPanelsAsync"/> would list without a limit (for the progress)</summary>
+    Task<int> CountBooksWithoutPanelsAsync(string libraryId, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// A person's panels for one page (source EDITED, replacing what the page had); no panels and not reviewed removes the page's
     /// panels. Null when the book has no such page.

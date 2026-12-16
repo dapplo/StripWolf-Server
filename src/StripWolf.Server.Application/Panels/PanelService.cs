@@ -20,6 +20,7 @@ public sealed class PanelService(
     ConversionService conversions,
     BookProcessor processor,
     TaskQueue queue,
+    ScanProgressTracker progressTracker,
     ServerActivity activity,
     TimeProvider clock,
     ILogger<PanelService> logger)
@@ -213,6 +214,17 @@ public sealed class PanelService(
         {
             return;
         }
+        var total = await panels.CountBooksWithoutPanelsAsync(libraryId, cancellationToken);
+        if (total == 0)
+        {
+            return;
+        }
+        // shown on the library's progress (the last task's, else one of its own) while it runs: it can take hours on a large library
+        var progress = progressTracker.Find(libraryId);
+        var own = progress is null;
+        progress ??= progressTracker.Start(libraryId, ScanKinds.Maintenance, 1, ScanPhases.Analyzing);
+        progress.MaintenanceStarted(MaintenanceTasks.Panels, total);
+        logger.LogInformation("Reading the ACBF panels of {Count} books of library {Library}", total, library.Name);
         var watch = Stopwatch.StartNew();
         int read = 0, withPanels = 0;
         try
@@ -236,11 +248,17 @@ public sealed class PanelService(
                         withPanels++;
                     }
                     read++;
+                    progress.MaintenanceBookDone();
                 }
             }
         }
         finally
         {
+            progress.MaintenanceEnded();
+            if (own)
+            {
+                progress.End(cancellationToken.IsCancellationRequested ? ScanPhases.Cancelled : ScanPhases.Done);
+            }
             if (withPanels > 0)
             {
                 logger.LogInformation("Panels of library {Library}: read the ACBF panels of {Books} of {Read} books in {Seconds:0.0} s",

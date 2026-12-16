@@ -12,6 +12,19 @@ namespace StripWolf.Server.Persistence.Repositories;
 /// </summary>
 public sealed class PageHashRepository(Database database) : IPageHashRepository
 {
+    public Task<int> CountBooksWithoutCrcsAsync(string libraryId, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command("""
+                SELECT COUNT(*) FROM book b JOIN media md ON md.book_id = b.id
+                WHERE b.library_id = $l AND b.deleted_date IS NULL AND md.status = 'READY' AND md.page_crcs = 0
+                """);
+            command.P("$l", libraryId);
+            return Convert.ToInt32(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
+        }, cancellationToken);
+    }
+
     public Task<List<string>> ListBooksWithoutCrcsAsync(string libraryId, int limit, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
