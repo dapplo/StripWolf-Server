@@ -10,6 +10,7 @@ WORKDIR /src
 COPY global.json Directory.Build.props Directory.Packages.props sixlabors.lic ./
 COPY src/StripWolf.Formats/StripWolf.Formats.csproj src/StripWolf.Formats/
 COPY src/StripWolf.Archives/StripWolf.Archives.csproj src/StripWolf.Archives/
+COPY src/StripWolf.Barcodes/StripWolf.Barcodes.csproj src/StripWolf.Barcodes/
 COPY src/StripWolf.Server.Domain/StripWolf.Server.Domain.csproj src/StripWolf.Server.Domain/
 COPY src/StripWolf.Server.Application/StripWolf.Server.Application.csproj src/StripWolf.Server.Application/
 COPY src/StripWolf.Server.Contracts/StripWolf.Server.Contracts.csproj src/StripWolf.Server.Contracts/
