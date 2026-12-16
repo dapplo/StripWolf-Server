@@ -1787,7 +1787,9 @@ cache: not Linux). To apply a recommendation, `PATCH admin/libraries/{id}` with 
 The catalogue is for comics. Text books (`contentKind` `TEXT`) are kept out of it unless their library has `includeTextBooks`
 (`docs/komga-compatibility.md`): they are absent from every list, search, count, read list, collection and from `sync` (a book
 that becomes ignored arrives in `deleted.books`, a series that only holds ignored books in `deleted.series`; both come back as
-changes when included). By id only admins reach them. Admins see these files, and the ones that need a look, on a list and can
+changes when included). By id only admins reach them: the book, its cover, its page list, pages and page thumbnails, its panels,
+its read lists and its read progress (so the browser's book page and reader open them from the list below; the Komga API keeps
+them out for everyone). Admins see these files, and the ones that need a look, on a list and can
 override the decision per file. All endpoints below need the `ADMIN` role (**403** otherwise) and see only the libraries the
 admin's own access covers (an id outside it is **404**).
 
@@ -1817,7 +1819,7 @@ Komga page (`Cache-Control: no-store`) of:
   "name": "Night Train", "size": 412337, "format": "EPUB", "mediaStatus": "UNSUPPORTED", "reason": "TEXT_BOOK",
   "detail": null, "contentKind": "TEXT", "override": null,
   "firstSeen": "2026-12-01T08:15:30Z", "lastSeen": "2026-12-10T03:00:12Z", "inCatalogue": false,
-  "lastRead": "2026-12-01T08:15:41Z", "check": null
+  "lastRead": "2026-12-01T08:15:41Z", "check": null, "pagesCount": 0, "thumbnailId": null
 }
 ```
 
@@ -1827,7 +1829,9 @@ reader was at, or the pages that could not be read and why (stored in `media.com
 `lastRead` is when the file was last read (analyzed), so after a "Check again" it says when that check ran. `check` is the state of
 a requested re-read (`POST admin/books/{id}/analyze`): `QUEUED` (waits behind other background work), `RUNNING`, `PAUSED` (waits
 because an admin paused the background work), or `null` when none waits or runs. Pressing "Check again" again while one waits or
-runs queues nothing more. The browser keeps showing that state on the row until the check ran, then "Checked again …: still
+runs queues nothing more. `pagesCount` is the number of pages the analysis found (0 for an unreadable file or a text EPUB
+without pages); `thumbnailId` is the book's selected cover (`GET books/{id}/thumbnail?v=<thumbnailId>`), or `null` while it has
+none. The browser keeps showing that state on the row until the check ran, then "Checked again …: still
 failing" when the file is still broken, or a note that it can be read now when it left the list.
 
 ### GET admin/ignored/summary

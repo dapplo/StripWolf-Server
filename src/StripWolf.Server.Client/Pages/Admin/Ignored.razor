@@ -60,8 +60,32 @@
                     {
                         <tr @key="file.Id" data-path="@file.Path">
                             <td class="file-cell">
-                                <span class="file-name">@file.Name</span>
-                                <span class="muted small mono file-path">@file.LibraryName: @file.Path</span>
+                                <div class="file-look">
+                                    @if (Viewable(file))
+                                    {
+                                        <a class="file-thumb" href="@BookHref(file)" tabindex="-1" aria-hidden="true">
+                                            @if (LiveUpdates.CoverUrl("books", file.Id, file.ThumbnailId) is { } cover)
+                                            {
+                                                <img src="@cover" alt="" loading="lazy" decoding="async" />
+                                            }
+                                            else
+                                            {
+                                                <Icon Name="book" />
+                                            }
+                                        </a>
+                                    }
+                                    <div class="file-text">
+                                        @if (Viewable(file))
+                                        {
+                                            <a class="file-name" href="@BookHref(file)" data-testid="open-book" title="@Text.IgnoredOpenBookHint">@file.Name</a>
+                                        }
+                                        else
+                                        {
+                                            <span class="file-name">@file.Name</span>
+                                        }
+                                        <span class="muted small mono file-path">@file.LibraryName: @file.Path</span>
+                                    </div>
+                                </div>
                             </td>
                             <td>
                                 <span class="chip @ReasonClass(file.Reason)">@Text.IgnoredReasonName(file.Reason)</span>
@@ -94,6 +118,10 @@
                             <td class="small nowrap"><span class="label-sm">@Text.Format: </span>@file.Format · @Text.Bytes(file.Size)</td>
                             <td class="small nowrap"><span class="label-sm">@Text.Seen: </span>@Seen(file)</td>
                             <td class="actions">
+                                @if (Viewable(file))
+                                {
+                                    <a class="btn small @(file.Reason == IgnoredReasons.NeedsALook ? "primary" : "")" href="@ReaderHref(file)" data-testid="look" title="@Text.IgnoredLookHint"><Icon Name="play" /> @Text.IgnoredLook</a>
+                                }
                                 @if (file.Override is null && file.Reason != IgnoredReasons.Included)
                                 {
                                     @if (!file.InCatalogue)
@@ -134,6 +162,16 @@
 </AdminOnly>
 
 @code {
+    /// <summary>
+    /// True when the file has pages to look at: the book page and the reader open it (admins reach books kept out of the
+    /// catalogue by id, so a text book or a file they ignored opens too)
+    /// </summary>
+    private static bool Viewable(IgnoredFileDto file) => file.PagesCount > 0;
+
+    private static string BookHref(IgnoredFileDto file) => $"book/{Uri.EscapeDataString(file.Id)}";
+
+    private static string ReaderHref(IgnoredFileDto file) => $"book/{Uri.EscapeDataString(file.Id)}/read";
+
     private static string Seen(IgnoredFileDto file)
     {
         var first = Text.Date(file.FirstSeen);

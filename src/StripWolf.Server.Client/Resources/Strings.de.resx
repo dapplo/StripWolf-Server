@@ -979,6 +979,9 @@
   <data name="UndoDecisionHint" xml:space="preserve"><value>Die Entscheidung für diese Datei vergessen: Der Server ordnet sie neu ein</value></data>
   <data name="CheckAgain" xml:space="preserve"><value>Erneut prüfen</value></data>
   <data name="CheckAgainHint" xml:space="preserve"><value>Diese Datei erneut lesen, z. B. nachdem du sie repariert oder ersetzt hast (ein Scan tut das nur, wenn sich Größe oder Datum geändert haben)</value></data>
+  <data name="IgnoredLook" xml:space="preserve"><value>Ansehen</value></data>
+  <data name="IgnoredLookHint" xml:space="preserve"><value>Die Datei im Leser durchblättern, um zu entscheiden, was sie ist</value></data>
+  <data name="IgnoredOpenBookHint" xml:space="preserve"><value>Die Buchseite öffnen (Details, Herunterladen, Lesen)</value></data>
   <data name="CheckAgainToast_1" xml:space="preserve"><value>{0} wird erneut gelesen; die Liste aktualisiert sich, wenn es fertig ist.</value></data>
   <data name="CheckState_QUEUED" xml:space="preserve"><value>In der Warteschlange</value></data>
   <data name="CheckState_RUNNING" xml:space="preserve"><value>Wird jetzt geprüft…</value></data>

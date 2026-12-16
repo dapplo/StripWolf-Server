@@ -1388,6 +1388,9 @@ public static class Text
     public static string UndoDecisionHint => L("UndoDecisionHint");
     public static string CheckAgain => L("CheckAgain");
     public static string CheckAgainHint => L("CheckAgainHint");
+    public static string IgnoredLook => L("IgnoredLook");
+    public static string IgnoredLookHint => L("IgnoredLookHint");
+    public static string IgnoredOpenBookHint => L("IgnoredOpenBookHint");
     public static string CheckStateName(string check) => check switch
     {
         Contracts.Admin.IgnoredFileChecks.Running => L("CheckState_RUNNING"),

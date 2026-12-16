@@ -1859,6 +1859,24 @@ step('documents', async (state) => {
   await shot(tablet, 'ignored-files');
   await assertNoOverflow(tablet, 'ignored files on a tablet');
   await tablet.context().close();
+  // a file with pages can be looked at right from the list: a cover, its name linking to the book page, "Look" opening the reader
+  // (the text PDF is kept out of the catalogue, so is its series of text books only: the reader's series lookup is a 404)
+  const listedGuide = (await api(page, 'GET', `/api/stripwolf/v1/admin/ignored?library_id=${library}&search=Field`)).json.content[0];
+  assert.ok(listedGuide.pagesCount > 0, 'the text PDF has pages');
+  await guideRow.locator('.file-thumb img').waitFor();
+  assert.equal(await guideRow.getByTestId('open-book').getAttribute('href'), `book/${listedGuide.id}`);
+  const novelPages = (await api(page, 'GET', `/api/stripwolf/v1/admin/ignored?library_id=${library}&search=Night`)).json.content[0].pagesCount;
+  assert.equal(await novelRow.getByTestId('look').count(), novelPages > 0 ? 1 : 0, 'only files with pages get a Look button');
+  const listedGuideBook = (await api(page, 'GET', `/api/stripwolf/v1/books/${listedGuide.id}`)).json;
+  const undoSeries404 = allow(404, new RegExp(`^/api/stripwolf/v1/series/${listedGuideBook.seriesId}$`));
+  await guideRow.getByTestId('look').click();
+  await page.waitForURL(new RegExp(`/book/${listedGuide.id}/read`));
+  await page.locator('img.page-img[data-page="1"]').waitFor();
+  await waitFor(() => page.locator('img.page-img[data-page="1"]').evaluate((img) => img.complete && img.naturalWidth > 0), 'the first page of the text PDF');
+  await shot(page, 'ignored-look-reader');
+  await page.goBack();
+  await guideRow.waitFor();
+  undoSeries404();
   // the download link of an ignored file works for admins
   const novelId = (await api(page, 'GET', `/api/stripwolf/v1/admin/ignored?library_id=${library}&search=Night`)).json.content[0].id;
   const href = await novelRow.getByRole('link', { name: /Download/ }).getAttribute('href');
