@@ -440,8 +440,8 @@
   <data name="ImportComicInfoReadList" xml:space="preserve"><value>ComicInfo: Leselisten (StoryArc, AlternateSeries)</value></data>
   <data name="ImportComicInfoSeriesAppendVolume" xml:space="preserve"><value>ComicInfo: Band an den Serientitel anhängen</value></data>
   <data name="ImportLocalArtwork" xml:space="preserve"><value>Lokale Bilder (Titelbild-Dateien)</value></data>
-  <data name="ImportBarcodeIsbn" xml:space="preserve"><value>ISBN aus dem Strichcode auf der Rückseite</value></data>
-  <data name="ImportBarcodeIsbnHint" xml:space="preserve"><value>Bücher ohne ISBN in ihrer ComicInfo.xml bekommen die, die als Strichcode auf ihrer letzten Seite gedruckt ist. Läuft nach Scans und Umwandlungen im Hintergrund, ein Buch nach dem anderen.</value></data>
+  <data name="ImportBarcodeIsbn" xml:space="preserve"><value>ISBN aus dem Strichcode auf den Umschlägen</value></data>
+  <data name="ImportBarcodeIsbnHint" xml:space="preserve"><value>Bücher ohne ISBN in ihrer ComicInfo.xml bekommen die, die als Strichcode gedruckt ist: auf der Rückseite, sonst auf dem Titelbild oder den Seiten 2 und 3 (wo US-Comics ihren UPC drucken). Läuft nach Scans und Umwandlungen im Hintergrund, ein Buch nach dem anderen.</value></data>
   <data name="ImportOcrIsbn" xml:space="preserve"><value>ISBN aus der Impressumsseite (Texterkennung)</value></data>
   <data name="ImportOcrIsbnHint" xml:space="preserve"><value>Bücher, die nach der Strichcode-Suche noch keine ISBN haben: Die ersten Seiten nach dem Titelbild und die letzten vor der Rückseite, die nur Text enthalten (das Impressum mit Verlag, Mitwirkenden und ISBN), werden auf dem Server per Texterkennung (OCR) gelesen. Es wird nichts verschickt. Dauert etwa eine Sekunde pro Textseite (auf einem kleinen NAS länger) und braucht dabei etwa 200 MB Speicher, im Hintergrund mit niedrigster Priorität.</value></data>
   <data name="LookupIsbnMetadata" xml:space="preserve"><value>Buchdetails per ISBN ergänzen (online)</value></data>
@@ -868,17 +868,17 @@
   <data name="ConversionsRunningFor_1" xml:space="preserve"><value>wandelt seit {0} um</value></data>
   <data name="ConversionsRunningFor_2" xml:space="preserve"><value> · {0} pro Buch</value></data>
   <data name="ReadingBarcodes_1" xml:space="preserve"><value>Strichcodes lesen: noch {0} von {1}</value></data>
-  <data name="BarcodesRead_1" xml:space="preserve"><value>1 Rückseite gelesen</value></data>
-  <data name="BarcodesRead_2" xml:space="preserve"><value>{0} Rückseiten gelesen</value></data>
+  <data name="BarcodesRead_1" xml:space="preserve"><value>1 Buch gelesen</value></data>
+  <data name="BarcodesRead_2" xml:space="preserve"><value>{0} Bücher gelesen</value></data>
   <data name="ReadingImprints_1" xml:space="preserve"><value>Impressumsseiten lesen (OCR): noch {0} von {1} Büchern</value></data>
   <data name="ImprintsRead_1" xml:space="preserve"><value>Impressumsseiten von 1 Buch gelesen</value></data>
   <data name="ImprintsRead_2" xml:space="preserve"><value>Impressumsseiten von {0} Büchern gelesen</value></data>
   <data name="OcrHint" xml:space="preserve"><value>Bücher, die nach der Strichcode-Suche noch keine ISBN haben: Die ersten und letzten Seiten, die nur Text enthalten (das Impressum mit Verlag, Mitwirkenden und ISBN), werden per Texterkennung gelesen, mit niedrigster Priorität.</value></data>
   <data name="BarcodesFound_1" xml:space="preserve"><value>1 ISBN gefunden</value></data>
   <data name="BarcodesFound_2" xml:space="preserve"><value>{0} ISBNs gefunden</value></data>
-  <data name="BarcodesHint" xml:space="preserve"><value>Die letzten Seiten von Büchern ohne ISBN werden nach dem Strichcode auf der Rückseite durchsucht, nach dem Scan und seinen Umwandlungen</value></data>
+  <data name="BarcodesHint" xml:space="preserve"><value>Bücher ohne ISBN werden nach einem gedruckten Strichcode durchsucht, auf der Rückseite, dann dem Titelbild und den Seiten 2 und 3, nach dem Scan und seinen Umwandlungen</value></data>
   <data name="LibraryIsbn" xml:space="preserve"><value>ISBN</value></data>
-  <data name="IsbnCountsHint" xml:space="preserve"><value>Woher die ISBNs der Bücher dieser Bibliothek stammen: aus der ComicInfo.xml der Datei (oder den EPUB-Metadaten), dem Strichcode auf der letzten Seite oder einer Bearbeitung</value></data>
+  <data name="IsbnCountsHint" xml:space="preserve"><value>Woher die ISBNs der Bücher dieser Bibliothek stammen: aus der ComicInfo.xml der Datei (oder den EPUB-Metadaten), einem gedruckten Strichcode oder einer Bearbeitung</value></data>
   <data name="ScanConversionsHint" xml:space="preserve"><value>Umwandlungen in CBZ, die nach diesem Scan eingereiht wurden (und die, die noch von vorher warten)</value></data>
   <data name="ConversionsWaiting_1" xml:space="preserve"><value>{0} wartend</value></data>
   <data name="ConversionRunning" xml:space="preserve"><value>1 wird umgewandelt</value></data>
@@ -898,14 +898,14 @@
   <data name="Duplicates" xml:space="preserve"><value>Duplikate</value></data>
   <data name="DuplicatesIntro" xml:space="preserve"><value>Bücher, die derselbe Comic sind: identische Dateien (derselbe Datei-Hash) oder verschiedene Dateien mit derselben ISBN oder derselben anderen Strichcode-Nummer (EAN oder UPC, zum Beispiel ein CBZ und ein PDF desselben Albums oder eine Kopie in zwei Bibliotheken). Wähle in jeder Gruppe die Kopie, die du behältst, und lade dann die Liste der anderen Kopien herunter, um sie aufzuräumen.</value></data>
   <data name="DuplicatesWhatHappens" xml:space="preserve"><value>Was der Server mit Duplikaten macht: von selbst nichts. Jede Kopie bleibt in ihrer Serie und in den Apps, und deine Wahl der Kopie, die du behältst, wird nur für die Aufräumliste gemerkt. Ein CBZ, das der Server aus einem PDF, EPUB oder soliden Archiv umgewandelt hat, ersetzt seine Quelle und steht nie hier; die Quelldatei bleibt, wo sie ist.</value></data>
-  <data name="DuplicateWhy_1" xml:space="preserve"><value>aus der ComicInfo.xml und den Strichcodes auf der Rückseite</value></data>
-  <data name="DuplicateWhy_2" xml:space="preserve"><value>von den Strichcodes auf der Rückseite gelesen</value></data>
+  <data name="DuplicateWhy_1" xml:space="preserve"><value>aus der ComicInfo.xml und gedruckten Strichcodes</value></data>
+  <data name="DuplicateWhy_2" xml:space="preserve"><value>von den gedruckten Strichcodes gelesen</value></data>
   <data name="DuplicateWhy_3" xml:space="preserve"><value>aus der ComicInfo.xml</value></data>
   <data name="DuplicateWhy_4" xml:space="preserve"><value>Warum: Die Bücher tragen dieselbe Strichcode-Nummer {0} ({1}). Das ist keine ISBN, sondern ein Handelscode (EAN oder UPC) einer Ausgabe, und die Dateien unterscheiden sich: Vergleiche Seiten und Qualität, bevor du wählst.</value></data>
   <data name="DuplicateWhy_5" xml:space="preserve"><value> Codes, die alle Ausgaben einer Zeitschrift oder US-Comicserie teilen, werden nie gruppiert; wenn trotzdem zwei verschiedene Alben hier gelandet sind, hat ihr Verlag den Code wiederverwendet.</value></data>
   <data name="DuplicateWhy_6" xml:space="preserve"><value>Warum: Die Dateien haben denselben Inhalts-Hash, sie sind also Byte für Byte dieselbe Datei unter anderem Namen oder in einem anderen Ordner oder einer anderen Bibliothek. Egal welche du behältst, es geht nichts verloren.</value></data>
   <data name="DuplicateWhy_7" xml:space="preserve"><value>Warum: Die Bücher haben dieselbe ISBN {0}, aber die Dateien unterscheiden sich: dieselbe Ausgabe in einem anderen Scan, einer anderen Größe oder einem anderen Format. Vergleiche Seiten und Qualität, bevor du wählst.</value></data>
-  <data name="DuplicateWhy_8" xml:space="preserve"><value> Mindestens eine ISBN wurde von einem Strichcode auf der Rückseite gelesen; wenn zwei verschiedene Alben hier gelandet sind, korrigiere die ISBN auf der Buchseite.</value></data>
+  <data name="DuplicateWhy_8" xml:space="preserve"><value> Mindestens eine ISBN wurde von einem gedruckten Strichcode gelesen; wenn zwei verschiedene Alben hier gelandet sind, korrigiere die ISBN auf der Buchseite.</value></data>
   <data name="DuplicateWhy_9" xml:space="preserve"><value> Mindestens eine ISBN wurde per Texterkennung von einer Impressumsseite gelesen; prüfe sie auf der Buchseite, wenn sich die Alben unterscheiden.</value></data>
   <data name="DuplicatesDecided" xml:space="preserve"><value>Entschieden</value></data>
   <data name="DuplicatesUndecided" xml:space="preserve"><value>Nicht entschieden</value></data>
@@ -953,7 +953,7 @@
   <data name="IsbnFromShort_OCR" xml:space="preserve"><value>aus dem Impressum (OCR)</value></data>
   <data name="IsbnFromShort_USER" xml:space="preserve"><value>bearbeitet</value></data>
   <data name="IsbnFrom_COMICINFO" xml:space="preserve"><value>aus ComicInfo</value></data>
-  <data name="IsbnFrom_BARCODE" xml:space="preserve"><value>vom Strichcode auf der Rückseite</value></data>
+  <data name="IsbnFrom_BARCODE" xml:space="preserve"><value>von einem gedruckten Strichcode</value></data>
   <data name="IsbnFrom_OCR" xml:space="preserve"><value>per Texterkennung auf der Impressumsseite gelesen</value></data>
   <data name="IsbnFrom_USER" xml:space="preserve"><value>bearbeitet</value></data>
   <data name="Book" xml:space="preserve"><value>Buch</value></data>

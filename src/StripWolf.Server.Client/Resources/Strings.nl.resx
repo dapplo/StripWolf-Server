@@ -440,8 +440,8 @@
   <data name="ImportComicInfoReadList" xml:space="preserve"><value>ComicInfo: leeslijsten (StoryArc, AlternateSeries)</value></data>
   <data name="ImportComicInfoSeriesAppendVolume" xml:space="preserve"><value>ComicInfo: deel aan de serietitel toevoegen</value></data>
   <data name="ImportLocalArtwork" xml:space="preserve"><value>Lokale afbeeldingen (omslagbestanden)</value></data>
-  <data name="ImportBarcodeIsbn" xml:space="preserve"><value>ISBN uit de streepjescode op de achterkant</value></data>
-  <data name="ImportBarcodeIsbnHint" xml:space="preserve"><value>Boeken zonder ISBN in hun ComicInfo.xml krijgen het ISBN dat als streepjescode op hun laatste pagina staat. Draait na scans en omzettingen op de achtergrond, één boek tegelijk.</value></data>
+  <data name="ImportBarcodeIsbn" xml:space="preserve"><value>ISBN uit de streepjescode op de omslagen</value></data>
+  <data name="ImportBarcodeIsbnHint" xml:space="preserve"><value>Boeken zonder ISBN in hun ComicInfo.xml krijgen het ISBN dat als streepjescode gedrukt staat: op de achterkant, anders op de voorkant of pagina 2 en 3 (waar Amerikaanse comics hun UPC drukken). Draait na scans en omzettingen op de achtergrond, één boek tegelijk.</value></data>
   <data name="ImportOcrIsbn" xml:space="preserve"><value>ISBN uit de colofonpagina (tekstherkenning)</value></data>
   <data name="ImportOcrIsbnHint" xml:space="preserve"><value>Boeken die na het zoeken naar streepjescodes nog geen ISBN hebben: de eerste pagina's na de omslag en de laatste vóór de achterkant die alleen tekst bevatten (het colofon, met uitgever, makers en ISBN) worden op de server met tekstherkenning (OCR) gelezen. Er wordt niets verstuurd. Duurt ongeveer een seconde per tekstpagina (langer op een kleine NAS) en gebruikt intussen ongeveer 200 MB geheugen, op de achtergrond met de laagste prioriteit.</value></data>
   <data name="LookupIsbnMetadata" xml:space="preserve"><value>Boekdetails aanvullen via ISBN (online)</value></data>
@@ -868,17 +868,17 @@
   <data name="ConversionsRunningFor_1" xml:space="preserve"><value>zet al {0} om</value></data>
   <data name="ConversionsRunningFor_2" xml:space="preserve"><value> · {0} per boek</value></data>
   <data name="ReadingBarcodes_1" xml:space="preserve"><value>Streepjescodes lezen: nog {0} van {1}</value></data>
-  <data name="BarcodesRead_1" xml:space="preserve"><value>1 achterkant gelezen</value></data>
-  <data name="BarcodesRead_2" xml:space="preserve"><value>{0} achterkanten gelezen</value></data>
+  <data name="BarcodesRead_1" xml:space="preserve"><value>1 boek gelezen</value></data>
+  <data name="BarcodesRead_2" xml:space="preserve"><value>{0} boeken gelezen</value></data>
   <data name="ReadingImprints_1" xml:space="preserve"><value>Colofonpagina's lezen (OCR): nog {0} van {1} boeken</value></data>
   <data name="ImprintsRead_1" xml:space="preserve"><value>colofonpagina's van 1 boek gelezen</value></data>
   <data name="ImprintsRead_2" xml:space="preserve"><value>colofonpagina's van {0} boeken gelezen</value></data>
   <data name="OcrHint" xml:space="preserve"><value>Boeken die na het zoeken naar streepjescodes nog geen ISBN hebben: de eerste en laatste pagina's met alleen tekst (het colofon, met uitgever, makers en ISBN) worden met tekstherkenning gelezen, met de laagste prioriteit.</value></data>
   <data name="BarcodesFound_1" xml:space="preserve"><value>1 ISBN gevonden</value></data>
   <data name="BarcodesFound_2" xml:space="preserve"><value>{0} ISBN's gevonden</value></data>
-  <data name="BarcodesHint" xml:space="preserve"><value>De laatste pagina's van boeken zonder ISBN worden doorzocht op de streepjescode op de achterkant, na de scan en zijn omzettingen</value></data>
+  <data name="BarcodesHint" xml:space="preserve"><value>Boeken zonder ISBN worden doorzocht op een gedrukte streepjescode, op de achterkant, dan de voorkant en pagina 2 en 3, na de scan en zijn omzettingen</value></data>
   <data name="LibraryIsbn" xml:space="preserve"><value>ISBN</value></data>
-  <data name="IsbnCountsHint" xml:space="preserve"><value>Waar de ISBN's van de boeken in deze bibliotheek vandaan komen: de ComicInfo.xml van het bestand (of EPUB-metadata), de streepjescode op de laatste pagina, of een bewerking</value></data>
+  <data name="IsbnCountsHint" xml:space="preserve"><value>Waar de ISBN's van de boeken in deze bibliotheek vandaan komen: de ComicInfo.xml van het bestand (of EPUB-metadata), een gedrukte streepjescode, of een bewerking</value></data>
   <data name="ScanConversionsHint" xml:space="preserve"><value>Omzettingen naar CBZ die na deze scan in de wachtrij zijn gezet (en die nog van eerder wachten)</value></data>
   <data name="ConversionsWaiting_1" xml:space="preserve"><value>{0} wachtend</value></data>
   <data name="ConversionRunning" xml:space="preserve"><value>1 wordt omgezet</value></data>
@@ -898,14 +898,14 @@
   <data name="Duplicates" xml:space="preserve"><value>Duplicaten</value></data>
   <data name="DuplicatesIntro" xml:space="preserve"><value>Boeken die dezelfde strip zijn: identieke bestanden (dezelfde bestandshash), of verschillende bestanden met hetzelfde ISBN of hetzelfde andere streepjescodenummer (EAN of UPC, bijvoorbeeld een CBZ en een pdf van één album, of een kopie in twee bibliotheken). Kies in elke groep de kopie die je houdt en download dan de lijst met de andere kopieën om ze op te ruimen.</value></data>
   <data name="DuplicatesWhatHappens" xml:space="preserve"><value>Wat de server met duplicaten doet: uit zichzelf niets. Elke kopie blijft in haar serie en in de apps, en je keuze van de kopie die je houdt wordt alleen onthouden voor de opruimlijst. Een CBZ die de server uit een pdf, EPUB of solide archief heeft omgezet, vervangt zijn bron en staat hier nooit; het bronbestand blijft waar het is.</value></data>
-  <data name="DuplicateWhy_1" xml:space="preserve"><value>uit ComicInfo.xml en streepjescodes op de achterkant</value></data>
-  <data name="DuplicateWhy_2" xml:space="preserve"><value>gelezen van de streepjescodes op de achterkant</value></data>
+  <data name="DuplicateWhy_1" xml:space="preserve"><value>uit ComicInfo.xml en gedrukte streepjescodes</value></data>
+  <data name="DuplicateWhy_2" xml:space="preserve"><value>gelezen van de gedrukte streepjescodes</value></data>
   <data name="DuplicateWhy_3" xml:space="preserve"><value>uit ComicInfo.xml</value></data>
   <data name="DuplicateWhy_4" xml:space="preserve"><value>Waarom: de boeken hebben hetzelfde streepjescodenummer {0} ({1}). Dat is geen ISBN maar een winkelcode (EAN of UPC) van één editie, en de bestanden verschillen: vergelijk pagina's en kwaliteit voordat je kiest.</value></data>
   <data name="DuplicateWhy_5" xml:space="preserve"><value> Codes die alle nummers van een tijdschrift of Amerikaanse stripserie delen, worden nooit gegroepeerd; als hier toch twee verschillende albums terechtkwamen, heeft hun uitgever de code hergebruikt.</value></data>
   <data name="DuplicateWhy_6" xml:space="preserve"><value>Waarom: de bestanden hebben dezelfde inhoudshash, dus ze zijn byte voor byte hetzelfde bestand onder een andere naam of in een andere map of bibliotheek. Welke je ook houdt, er gaat niets verloren.</value></data>
   <data name="DuplicateWhy_7" xml:space="preserve"><value>Waarom: de boeken hebben hetzelfde ISBN {0}, maar de bestanden verschillen: dezelfde editie in een andere scan, grootte of formaat. Vergelijk pagina's en kwaliteit voordat je kiest.</value></data>
-  <data name="DuplicateWhy_8" xml:space="preserve"><value> Minstens één ISBN is gelezen van een streepjescode op de achterkant; als hier twee verschillende albums terechtkwamen, corrigeer dan het ISBN op de boekpagina.</value></data>
+  <data name="DuplicateWhy_8" xml:space="preserve"><value> Minstens één ISBN is gelezen van een gedrukte streepjescode; als hier twee verschillende albums terechtkwamen, corrigeer dan het ISBN op de boekpagina.</value></data>
   <data name="DuplicateWhy_9" xml:space="preserve"><value> Minstens één ISBN is met tekstherkenning van een colofonpagina gelezen; controleer het op de boekpagina als de albums verschillen.</value></data>
   <data name="DuplicatesDecided" xml:space="preserve"><value>Beslist</value></data>
   <data name="DuplicatesUndecided" xml:space="preserve"><value>Niet beslist</value></data>
@@ -953,7 +953,7 @@
   <data name="IsbnFromShort_OCR" xml:space="preserve"><value>uit colofon (OCR)</value></data>
   <data name="IsbnFromShort_USER" xml:space="preserve"><value>bewerkt</value></data>
   <data name="IsbnFrom_COMICINFO" xml:space="preserve"><value>uit ComicInfo</value></data>
-  <data name="IsbnFrom_BARCODE" xml:space="preserve"><value>van de streepjescode op de achterkant</value></data>
+  <data name="IsbnFrom_BARCODE" xml:space="preserve"><value>van een gedrukte streepjescode</value></data>
   <data name="IsbnFrom_OCR" xml:space="preserve"><value>met tekstherkenning gelezen op de colofonpagina</value></data>
   <data name="IsbnFrom_USER" xml:space="preserve"><value>bewerkt</value></data>
   <data name="Book" xml:space="preserve"><value>Boek</value></data>

@@ -44,7 +44,7 @@ The use cases reach everything outside through interfaces declared in `StripWolf
 | `IComicFiles` (with `IBookArchive`) | open, analyze, hash, repack and write comic files, walk library folders | Files (`ComicFiles`) |
 | `IPdfRenderer` | PDF page count, page sizes, rendering | Files (`Pdf/PdfService.cs`, PDFium) |
 | `IImageProcessor` | decode, convert, thumbnails, mosaics, luminance | Imaging (`ImageService`, ImageSharp) |
-| `IBarcodeReader` | EAN-13 on a back cover | Imaging (`BarcodeReader`, `BackCoverBarcode.cs`, ZXing.Net) |
+| `IBarcodeReader` | EAN-13 (with its add-on) on a cover or an indicia page | Imaging (`BarcodeReader`, `BackCoverBarcode.cs`, ZXing.Net) |
 | `ITextRecognition`, `ITextReader` | text lines of a page image | Ocr (`OcrEngine`, `PageTextReader`, ONNX Runtime) |
 | `IBookCatalogues` | book records by ISBN from online catalogues | Catalogues (`CatalogueClient`) |
 | `IRemoteServers` | libraries, series, books and files of a remote Komga or StripWolf Server | Remotes (`RemoteServerClient`) |
@@ -517,7 +517,20 @@ and last seen; the admin navigation shows the number of entries that need a deci
 ### Barcodes
 
 Library option `importBarcodeIsbn` (Komga's name and default: on). Books without an ISBN get the one printed as an EAN-13 barcode
-on their back cover, read from the **last page only** (`Barcodes/BarcodeService.cs`, decoder `Imaging/BackCoverBarcode.cs`).
+(`Barcodes/BarcodeService.cs`, decoder `Imaging/BackCoverBarcode.cs`).
+
+- **Which pages** (`BarcodePages`, reader version 3): the back cover (the last page: albums, trade paperbacks and manga print the
+  ISBN there), then the front cover (US comics of the 1980s to 2000s print their UPC in a box in its lower left corner, often
+  sideways), then pages 2 and 3 (the indicia of later US comics, with the UPC). The search stops at the first page with a barcode,
+  so a book costs one page when its back cover has one and four when no page has. `book_barcode.page` is the page it was found on
+  (the last page when none). A book whose stored result is `NONE` by reader version 2 (back cover only) at its current file state
+  reads only the three front pages: version 3 reads back covers as version 2 did (`BarcodePages.BackCoverDone`).
+- **Add-on** (reader version 3): the 2- or 5-digit add-on right of the code is read with it (ZXing's `UPC_EAN_EXTENSION`). On a US
+  comic's UPC the 5 digits are the issue (and the variant), on a book the price. Once three rows agree on the code, the rows go on
+  into the barcode (on its side of the page) until two rows read the same add-on or three rows in a row no longer read the code;
+  a 5-digit add-on wins over a 2-digit one (a row that misses the 5 digits can read the first two as a 2-digit add-on).
+  `book_barcode.code` is then `<13 digits> <add-on>`, which `Gtin.DuplicateKey` turns into `main+addon`: issues of one US series
+  have one UPC and are told apart by the add-on (see "Duplicates").
 
 - **Which books**: READY, not deleted, ignored or superseded, with pages, `book_metadata.isbn = ''` and `isbn_lock = 0`, and no
   `GTIN` in their ComicInfo. A book with an ISBN from anywhere (ComicInfo, EPUB, an edit) is never searched, and an ISBN found is

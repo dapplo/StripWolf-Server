@@ -1,3 +1,4 @@
+using StripWolf.Server.Application.Barcodes;
 using StripWolf.Server.Application.Ocr;
 
 namespace StripWolf.Server.Application.Imports;
@@ -60,7 +61,7 @@ public sealed class BookIdentifier(
         var searchable = !scan.Analysis.IsSolid && scan.Analysis.Pages.Count > 0 && scan.Format is not (BookFormat.Pdf or BookFormat.Acbf);
         if (isbn is null && library.ImportBarcodeIsbn && searchable)
         {
-            isbn = await ReadBarcodeAsync(scan.Path, scan.Format, scan.Analysis.Pages[^1].FileName, cancellationToken);
+            isbn = await ReadBarcodeAsync(scan.Path, scan.Format, scan.Analysis.Pages, cancellationToken);
             if (isbn is not null)
             {
                 clues.Add(new ImportClue(ImportSources.Barcode, Isbn: isbn));
@@ -98,18 +99,26 @@ public sealed class BookIdentifier(
         return clues;
     }
 
-    private async Task<string?> ReadBarcodeAsync(string path, BookFormat format, string lastPage, CancellationToken cancellationToken)
+    /// <summary>The ISBN of the first barcode on the pages the library's search reads (<see cref="BarcodePages"/>), if that is one</summary>
+    private async Task<string?> ReadBarcodeAsync(string path, BookFormat format, IReadOnlyList<BookPage> pages, CancellationToken cancellationToken)
     {
         try
         {
             using var archive = comicFiles.Open(path, format: format);
-            if (archive.FindEntry(lastPage) is not { } entry)
+            foreach (var number in BarcodePages.Candidates(pages.Count))
             {
-                return null;
+                if (archive.FindEntry(pages[number - 1].FileName) is not { } entry)
+                {
+                    continue;
+                }
+                await using var page = archive.OpenEntry(entry);
+                if (await images.ReadLuminanceAsync(page, barcodeReader.MinLongEdge, barcodeReader.Find, cancellationToken, WorkPriority.Background) is { } result)
+                {
+                    // the first barcode is the book's: a UPC on the front cover is not an ISBN, and no other page holds one then
+                    return result.Isbn;
+                }
             }
-            await using var page = archive.OpenEntry(entry);
-            var result = await images.ReadLuminanceAsync(page, barcodeReader.MinLongEdge, barcodeReader.Find, cancellationToken, WorkPriority.Background);
-            return result?.Isbn;
+            return null;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

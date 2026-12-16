@@ -101,6 +101,20 @@ public sealed class BarcodeRepository(Database database) : IBarcodeRepository
         }, cancellationToken);
     }
 
+    /// <inheritdoc />
+    public Task<int?> NoneByVersionAsync(string bookId, long fileSize, DateTime fileLastModified, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command($"""
+                SELECT reader_version FROM book_barcode
+                WHERE book_id = $b AND result = '{BarcodeResults.None}' AND file_size = $size AND file_last_modified = $mod
+                """);
+            command.P("$b", bookId).P("$size", fileSize).P("$mod", fileLastModified);
+            return command.ExecuteScalar() is long version ? (int?)version : null;
+        }, cancellationToken);
+    }
+
     /// <summary>
     /// Stores the result of a scan of the file state <paramref name="fileSize"/>/<paramref name="fileLastModified"/> (nothing is stored
     /// when the file changed meanwhile: the book is scanned again). With an <paramref name="isbn"/> the book's ISBN is set with the

@@ -5,14 +5,16 @@ using ZXing.OneD;
 namespace StripWolf.Server.Imaging;
 
 /// <summary>
-/// Finds the EAN-13 barcode on a back cover (the last page of a book), with ZXing's one-dimensional EAN-13 reader on a greyscale
+/// Finds the EAN-13 barcode on a page (the back cover, the front cover or an inner page with the indicia; which pages is
+/// <c>BarcodePages</c>), with ZXing's one-dimensional EAN-13 reader on a greyscale
 /// image (<see cref="LuminanceImage"/>, reduced by the caller while its longest edge stays at least <see cref="MinLongEdge"/> pixels). Only EAN-13 (which
 /// includes UPC-A, read with a leading 0): ISBNs are printed as EAN-13 ("Bookland", 978/979). Search order, likeliest first: the
 /// lower half of the page (where back cover barcodes almost always are) with ZXing's "try harder" row scan (rows from the middle
 /// outwards, each read both ways, so upside down works too), then the upper half, then the whole page turned by 90° (a barcode
 /// printed sideways); when all three fail, the same three for small barcodes on low-resolution scans (stretched rows, a local
 /// threshold: <see cref="StretchedSource"/>, <see cref="LocalHistogramBinarizer"/>). A result must have a valid check digit (ZXing checks it, and so
-/// does <see cref="Isbn.IsValidEan13"/>). Allocation: a few hundred KiB per page (ZXing's rows, its binarizer and reader); the page itself is
+/// does <see cref="Isbn.IsValidEan13"/>). A 2- or 5-digit add-on right of the code (the issue number of a US comic's UPC) is
+/// read with it when rows agree on it (reader version 3). Allocation: a few hundred KiB per page (ZXing's rows, its binarizer and reader); the page itself is
 /// never copied, also not to turn it. Thread-safe:
 /// no shared state.
 /// </summary>
@@ -22,7 +24,7 @@ public static class BackCoverBarcode
     /// The version of this reader. Stored with every result, so a book scanned without success by an older version is scanned once more
     /// by a better one; raise it when detection improves.
     /// </summary>
-    public const int Version = 2;
+    public const int Version = 3;
 
     /// <summary>
     /// The page is reduced by halves only while its longest edge stays at least this long (<c>ImageService.ReadLuminanceAsync</c>;
@@ -102,6 +104,10 @@ public static class BackCoverBarcode
         var middle = height / 2;
         var row = new BitArray(width);
         var seen = new Dictionary<string, int>(StringComparer.Ordinal);
+        // add-ons read next to a code (code + " " + add-on), and the code the rows agreed on with the rows read since
+        Dictionary<string, int>? addOns = null;
+        string? agreed = null;
+        int agreedSide = 0, misses = 0;
         for (var x = 0; ; x++)
         {
             var offset = (x + 1) / 2 * step;
@@ -110,6 +116,12 @@ public static class BackCoverBarcode
             {
                 break;
             }
+            if (agreed is not null && x % 2 != agreedSide)
+            {
+                // once the code is agreed on, only the rows further into the barcode (away from the middle, on its side) are read
+                continue;
+            }
+            var read = false;
             row = binarizer.getBlackRow(y, row);
             if (row is null)
             {
@@ -123,19 +135,95 @@ public static class BackCoverBarcode
                     row.reverse();
                 }
                 var result = reader.decodeRow(y, row, Hints);
-                if (result?.Text is { } text && Isbn.IsValidEan13(text))
+                if (result?.Text is not { } text || !Isbn.IsValidEan13(text) || (agreed is not null && text != agreed))
+                {
+                    continue;
+                }
+                read = true;
+                if (AddOn(result) is { } addOn)
+                {
+                    addOns ??= new Dictionary<string, int>(StringComparer.Ordinal);
+                    var key = text + " " + addOn;
+                    addOns[key] = addOns.GetValueOrDefault(key) + 1;
+                }
+                if (agreed is null)
                 {
                     var count = seen.GetValueOrDefault(text) + 1;
+                    seen[text] = count;
                     if (count >= Agreeing)
                     {
-                        return new BarcodeResult(text, Isbn.IsIsbn13(text) ? text : null);
+                        agreed = text;
+                        agreedSide = x % 2;
                     }
-                    seen[text] = count;
+                }
+            }
+            if (agreed is not null)
+            {
+                // the add-on's bars are shorter than the code's (its digits are printed above them) and small: the rows go on into
+                // the barcode until rows agree on an add-on or the barcode ends (rows that no longer read it)
+                misses = read ? 0 : misses + 1;
+                if (AgreedAddOn(agreed, addOns, final: false) is not null || misses >= EndOfBarcode)
+                {
+                    break;
                 }
             }
         }
-        return null;
+        return agreed is null ? null : new BarcodeResult(agreed, Isbn.IsIsbn13(agreed) ? agreed : null, AgreedAddOn(agreed, addOns, final: true));
     }
+
+    /// <summary>The 2- or 5-digit add-on ZXing read right of a code (the issue of a periodical, the price on a book), if any</summary>
+    private static string? AddOn(Result result) =>
+        result.ResultMetadata is { } metadata && metadata.TryGetValue(ResultMetadataType.UPC_EAN_EXTENSION, out var value)
+            && value is string { Length: 2 or 5 } addOn && addOn.All(char.IsAsciiDigit)
+            ? addOn
+            : null;
+
+    /// <summary>
+    /// The add-on that <see cref="AddOnAgreeing"/> rows read with <paramref name="code"/>, if any. A 5-digit add-on wins; a 2-digit one
+    /// counts only when no row read 5 digits (ZXing tries 5 digits first, and a row that misses them can still read the first two
+    /// as a 2-digit add-on), and only once the search is <paramref name="final"/> (a later row may still read the 5).
+    /// </summary>
+    private static string? AgreedAddOn(string code, Dictionary<string, int>? addOns, bool final)
+    {
+        if (addOns is null)
+        {
+            return null;
+        }
+        string? five = null, two = null;
+        int fiveCount = 0, twoCount = 0;
+        var anyFive = false;
+        foreach (var (key, count) in addOns)
+        {
+            if (key.Length <= code.Length + 1 || !key.StartsWith(code, StringComparison.Ordinal) || key[code.Length] != ' ')
+            {
+                continue;
+            }
+            var addOn = key[(code.Length + 1)..];
+            if (addOn.Length == 5)
+            {
+                anyFive = true;
+                if (count > fiveCount)
+                {
+                    (five, fiveCount) = (addOn, count);
+                }
+            }
+            else if (count > twoCount)
+            {
+                (two, twoCount) = (addOn, count);
+            }
+        }
+        if (fiveCount >= AddOnAgreeing)
+        {
+            return five;
+        }
+        return final && !anyFive && twoCount >= AddOnAgreeing ? two : null;
+    }
+
+    /// <summary>Rows that must read the same add-on (it has a check of its own: the parity pattern of its digits)</summary>
+    private const int AddOnAgreeing = 2;
+
+    /// <summary>Rows in a row that no longer read the agreed code: the barcode ended</summary>
+    private const int EndOfBarcode = 3;
 
     /// <summary>Rows that must read the same code</summary>
     private const int Agreeing = 3;

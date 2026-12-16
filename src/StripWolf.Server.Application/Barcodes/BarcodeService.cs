@@ -3,7 +3,7 @@ using System.Diagnostics;
 namespace StripWolf.Server.Application.Barcodes;
 
 /// <summary>
-/// Reads the EAN-13 barcode on the last page of books without an ISBN (library option <c>importBarcodeIsbn</c>, Komga's name) and
+/// Reads the EAN-13 barcode on the back cover, else the front cover or the indicia pages (<see cref="BarcodePages"/>) of books without an ISBN (library option <c>importBarcodeIsbn</c>, Komga's name) and
 /// stores a valid ISBN found there as the book's ISBN with the source <c>BARCODE</c> (docs/architecture.md, "Barcodes").
 /// <para>
 /// Cheap and last: it runs as a task of the lowest priority (<see cref="ReadBarcodesTask"/>), queued when an analysis of the library
@@ -46,7 +46,7 @@ public sealed class BarcodeService(
     private const int PdfRenderLongEdge = 1600;
 
     /// <summary>
-    /// Searches the last pages of the library's books that need it, one book at a time. Returns early (and queues the task again)
+    /// Searches the covers of the library's books that need it, one book at a time. Returns early (and queues the task again)
     /// when other work is queued; the books done so far keep their result.
     /// </summary>
     public async Task RunAsync(string libraryId, CancellationToken cancellationToken)
@@ -131,7 +131,10 @@ public sealed class BarcodeService(
         }
     }
 
-    /// <summary>Searches one book's last page and stores the result; true when the book got an ISBN</summary>
+    /// <summary>
+    /// Searches one book's pages (<see cref="BarcodePages"/>: back cover, front cover, the indicia pages) until one has a barcode,
+    /// and stores the result; true when the book got an ISBN
+    /// </summary>
     internal async Task<bool> ScanAsync(Library library, string bookId, CancellationToken cancellationToken)
     {
         if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, cancellationToken) is not { MediaStatus: "READY", PageCount: > 0 } info
@@ -141,30 +144,52 @@ public sealed class BarcodeService(
             // gone or changed meanwhile: the next scan sees it
             return false;
         }
-        var page = pageList[^1];
+        var candidates = BarcodePages.Candidates(pageList.Count);
+        if (BarcodePages.BackCoverDone(await barcodes.NoneByVersionAsync(bookId, info.FileSize, info.FileLastModified, cancellationToken), barcodeReader.Version))
+        {
+            candidates = candidates.Skip(1).ToList();
+        }
         var book = new ReadableBook(info, path);
         var cached = archives.Contains(path);
-        string result;
         BarcodeResult? barcode = null;
+        var page = pageList[^1];
+        var failed = 0;
         try
         {
-            barcode = await ReadAsync(book, page, cancellationToken);
-            result = barcode is null ? BarcodeResults.None : BarcodeResults.Found;
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            logger.LogDebug("The last page of book {BookId} could not be searched for a barcode: {Reason}", bookId, exception.Message);
-            result = BarcodeResults.Failed;
+            foreach (var number in candidates)
+            {
+                var candidate = pageList[number - 1];
+                try
+                {
+                    barcode = await ReadAsync(book, candidate, cancellationToken);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    logger.LogDebug("Page {Page} of book {BookId} could not be searched for a barcode: {Reason}", candidate.Number, bookId, exception.Message);
+                    failed++;
+                    continue;
+                }
+                if (barcode is not null)
+                {
+                    page = candidate;
+                    break;
+                }
+            }
         }
         finally
         {
             if (!cached)
             {
-                // nobody reads the book: its file leaves the operating system's cache (a run over the library would fill it)
+                // an archive opened only for these pages is closed again (it would push out a reader's archive and keep the file
+                // open for nothing), and nobody reads the book: its file leaves the operating system's cache (a run over the library
+                // would fill it)
                 archives.ReleaseAfterBackgroundWork(path);
             }
         }
-        return await barcodes.SaveAsync(bookId, info.FileSize, info.FileLastModified, barcodeReader.Version, result, barcode?.Code, page.Number, barcode?.Isbn,
+        var result = barcode is not null ? BarcodeResults.Found
+            : failed > 0 && failed == candidates.Count ? BarcodeResults.Failed
+            : BarcodeResults.None;
+        return await barcodes.SaveAsync(bookId, info.FileSize, info.FileLastModified, barcodeReader.Version, result, barcode?.Stored, page.Number, barcode?.Isbn,
             cancellationToken);
     }
 
@@ -191,22 +216,8 @@ public sealed class BarcodeService(
             }
             return await background.Run(() => barcodeReader.FindInPixels(image.Pixels.Span, image.Width, image.Height, image.BytesPerPixel), cancellationToken);
         }
-        // The archive cache is for readers: an archive opened only for this page is closed again right away (it would push out
-        // a reader's archive and keep the file open for nothing)
-        var cached = archives.Contains(book.Path);
-        PooledBufferStream bytes;
-        try
-        {
-            bytes = await pages.ReadPageAsync(book, page, cancellationToken);
-        }
-        finally
-        {
-            if (!cached)
-            {
-                archives.Invalidate(book.Path);
-            }
-        }
-        await using (bytes)
+        // an archive opened for this is closed by the caller once the book's pages are searched
+        await using (var bytes = await pages.ReadPageAsync(book, page, cancellationToken))
         {
             return await images.ReadLuminanceAsync(bytes, barcodeReader.MinLongEdge, barcodeReader.Find, cancellationToken, WorkPriority.Background);
         }
