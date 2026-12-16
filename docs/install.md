@@ -367,7 +367,7 @@ zips contain `secret.key` and password hashes (mode 600): keep them where only y
 | `StripWolf__Backup__Path` | `backups` in the data folder | The backup folder (container only); better `/backups` on another disk |
 | `StripWolf__Backup__Enabled` | `true` | Scheduled backups on or off |
 | `StripWolf__Backup__IntervalHours` | 6 | Hours between backups (1 to 24), taken only if something changed |
-| `StripWolf__Backup__CheckOnStart` | `true` | Check the database at start (seconds) |
+| `StripWolf__Backup__CheckOnStart` | `true` | Check the database at start when the last stop did not close it cleanly (a crash, a kill, a power cut) |
 | `StripWolf__Backup__RestoreFrom` | unset | `latest` or a backup's file name: restore it at start, only when the database is missing or damaged |
 
 **Recovering.** When `stripwolf.db` is missing or damaged at start, the server does **not** quietly start over with an empty
