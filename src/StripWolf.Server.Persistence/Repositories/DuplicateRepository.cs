@@ -274,4 +274,49 @@ public sealed class DuplicateRepository(Database database) : IDuplicateRepositor
             return counts;
         }, cancellationToken);
     }
+
+    public Task<List<DuplicateMatch>> MatchesAsync(LibraryAccess access, string? fileHash, string? isbn, string? gtin, int limit,
+        CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var p = new SqlParams();
+            var visible = $"b.deleted_date IS NULL AND {AccessSql.Books(access, p)} AND {SupersedeSql.ListedFor(access, p)}";
+            var parts = new List<string>();
+            if (!string.IsNullOrEmpty(fileHash))
+            {
+                parts.Add($"""
+                    SELECT '{DuplicateReasons.File}' AS reason, b.id AS id FROM book b JOIN series_metadata sm ON sm.series_id = b.series_id
+                    WHERE b.file_hash = {p.Add(fileHash)} AND {visible}
+                    """);
+            }
+            if (!string.IsNullOrEmpty(isbn))
+            {
+                parts.Add($"""
+                    SELECT '{DuplicateReasons.Isbn}' AS reason, b.id AS id FROM book_metadata bm JOIN book b ON b.id = bm.book_id JOIN series_metadata sm ON sm.series_id = b.series_id
+                    WHERE bm.isbn = {p.Add(isbn)} AND {visible}
+                    """);
+            }
+            if (!string.IsNullOrEmpty(gtin))
+            {
+                parts.Add($"""
+                    SELECT DISTINCT '{DuplicateReasons.Gtin}' AS reason, b.id AS id FROM book_gtin bg JOIN book b ON b.id = bg.book_id JOIN series_metadata sm ON sm.series_id = b.series_id
+                    WHERE bg.gtin = {p.Add(gtin)} AND {visible}
+                    """);
+            }
+            var matches = new List<DuplicateMatch>();
+            if (parts.Count == 0)
+            {
+                return matches;
+            }
+            using var command = session.NewCommand($"SELECT reason, id FROM ({string.Join(" UNION ALL ", parts)}) LIMIT {p.Add(Math.Max(1, limit))}");
+            p.ApplyTo(command);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                matches.Add(new DuplicateMatch(reader.GetString(0), reader.GetString(1)));
+            }
+            return matches;
+        }, cancellationToken);
+    }
 }

@@ -80,3 +80,6 @@ public sealed record DuplicateBook(
     bool Writable = false,
     bool Converted = false,
     string? GtinSource = null);
+
+/// <summary><c>POST /api/stripwolf/v1/uploads/check</c>: a book the upload would duplicate, and why (one of <see cref="DuplicateReasons"/>)</summary>
+public sealed record DuplicateMatch(string Reason, string BookId);

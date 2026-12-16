@@ -110,7 +110,7 @@ X-API-Key: 4f0c...
   "server": "StripWolf",
   "version": "0.1.0",
   "api": 1,
-  "features": ["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn", "isbnLookup", "repeatedPages"],
+  "features": ["sync", "librarySeries", "seriesBooks", "thumbnailBatch", "readProgressBatch", "uploads", "pdfPages", "cbzConversion", "pairing", "libraryStats", "duplicates", "barcodeIsbn", "isbnLookup", "repeatedPages", "uploadCheck"],
   "limits": {
     "syncDefaultLimit": 500,
     "syncMaxLimit": 5000,
@@ -143,7 +143,8 @@ fields of `GET admin/libraries/stats` and `GET admin/tasks/progress`). `isbnLook
 `POST books/{id}/isbn-lookup` exists (see "ISBN lookup"). `ocrIsbn`: the library option `importOcrIsbn` has an effect (ISBNs read
 from imprint pages by text recognition, `metadata.isbnSource` `OCR`, the OCR fields of `GET admin/libraries/stats` and `GET admin/tasks/progress`);
 only listed when this server can run OCR (`docs/ocr.md`, "Models and platforms"). `shelves`: the endpoints of "Shelves" below. `serverSync`: "Sync source" below. `imports`: "Import folders" below.
-`repeatedPages`: pages carry `skip` and `page-hashes` exists (see "Repeated pages").
+`repeatedPages`: pages carry `skip` and `page-hashes` exists (see "Repeated pages"). `uploadCheck`: `POST uploads/check` exists (see
+"Checking for duplicates before an upload").
 
 ## GET sync
 
@@ -785,6 +786,7 @@ the server never creates, changes or deletes anything under a read-only library 
 | `DELETE uploads/{id}` | **204**; the received bytes are deleted |
 | `POST uploads/{id}/complete` | **201** `BookDto`: always a new book, a replacement too |
 | `POST uploads/{id}/complete?background=true` | **202** `UploadSessionDto` with `state` `CHECKING`; `GET uploads/{id}` tells how it ended |
+| `POST uploads/check` (JSON `UploadCheckDto`) | **200** `UploadCheckResultDto`: the books the caller sees that the file would duplicate |
 | `POST libraries/{id}/books` (`multipart/form-data`) | the same as `complete`, in one request |
 | `GET libraries/{id}/folders` | **200** `{"libraryId": "...", "folders": ["Series A", ...]}`: series folders, for autocompletion |
 | `GET books/{id}/file-state` | **200** `BookFileStateDto`: where the file lives and what the caller may do |
@@ -794,6 +796,36 @@ A session belongs to the user who created it; other users (admins included) get 
 Sessions are kept in the database and survive a server restart; one without a new chunk for `UploadIdleHours` (24 h) expires
 and its bytes are deleted (also on startup and every 10 minutes). `UploadSessionsPerUser` (3) and `UploadSessionsTotal` (20)
 limit open sessions (**429**).
+
+### Checking for duplicates before an upload
+
+A client that does not want to upload a comic the server has already asks first, before it sends any bytes. Nothing is stored
+or refused here: the client decides (the StripWolf app shows what it found and uploads only when the user says "Upload anyway").
+
+```http
+POST /api/stripwolf/v1/uploads/check
+Content-Type: application/json
+
+{"xxh128": "5e1b4c0a3f2d9e8b7c6a5f4e3d2c1b0a", "isbn": "978-3-16-148410-0", "gtin": null}
+```
+```http
+HTTP/1.1 200 OK
+Cache-Control: no-store
+
+{"duplicates": [{"reasons": ["FILE", "ISBN"], "book": {"id": "0SG4XXGXSPHTY", "seriesTitle": "Moonlit Blade", "name": "Moonlit Blade 007", ...}}]}
+```
+
+- `xxh128`: XXH3-128 of the whole file (32 hex characters, as in `POST uploads`); `FILE` matches books with that file hash. Only
+  books of libraries that hash files (`hashFiles`, on by default) and that were hashed already have one: a book added a moment
+  ago may still be missing.
+- `isbn`: an ISBN-10 or ISBN-13 (hyphens and spaces allowed), e.g. the ComicInfo.xml `GTIN`; `ISBN` matches books with that ISBN,
+  wherever it came from (ComicInfo.xml, EPUB metadata, barcode, OCR, an edit).
+- `gtin`: another barcode number (EAN-13, UPC-A, EAN-8, with an add-on); `GTIN` matches by the same rules as the duplicates
+  (`GET admin/duplicates`: periodical codes without an issue add-on never match). An ISBN in `gtin` counts as `isbn`.
+
+Every field is optional; a value that is not valid is ignored (an empty answer, not 400). `duplicates` lists each book once with
+all its reasons, identical files first, then ISBN, then barcode, at most 50; only books the caller sees, not in the trash and not
+hidden by a replacement. `book` is the `BookDto` of `GET books/{id}`. Needs the `UPLOAD` role (**403**).
 
 ### Resumable upload
 

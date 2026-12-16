@@ -87,6 +87,12 @@ public static class StripWolfFeatures
     /// and readers leave it out; <c>page-hashes</c> lists and decides them (admins)
     /// </summary>
     public const string RepeatedPages = "repeatedPages";
+
+    /// <summary>
+    /// <c>POST uploads/check</c>: before uploading, a client asks which books the caller sees are the same file (XXH128), the same
+    /// ISBN or the same other barcode number (docs/stripwolf-api.md, "Checking for duplicates before an upload")
+    /// </summary>
+    public const string UploadCheck = "uploadCheck";
 }
 
 /// <summary>
