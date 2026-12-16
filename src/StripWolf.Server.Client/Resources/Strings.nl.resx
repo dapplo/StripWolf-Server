@@ -1263,9 +1263,9 @@
   <data name="LibraryCard_Metadata_1" xml:space="preserve"><value>ComicInfo</value></data>
   <data name="LibraryCard_Metadata_2" xml:space="preserve"><value>EPUB</value></data>
   <data name="LibraryCard_Metadata_3" xml:space="preserve"><value>lokale afbeeldingen</value></data>
-  <data name="LibraryCard_Metadata_4" xml:space="preserve"><value>ISBN van streepjescode</value></data>
+  <data name="LibraryCard_Metadata_4" xml:space="preserve"><value>ISBN/UPC van streepjescode</value></data>
   <data name="LibraryCard_Metadata_5" xml:space="preserve"><value>ISBN uit colofon (OCR)</value></data>
-  <data name="LibraryCard_Metadata_6" xml:space="preserve"><value>ISBN-opzoeking</value></data>
+  <data name="LibraryCard_Metadata_6" xml:space="preserve"><value>ISBN/UPC-opzoeking</value></data>
   <data name="LibraryCard_Metadata_7" xml:space="preserve"><value>Geen</value></data>
   <data name="LibraryCard_Isbns_1" xml:space="preserve"><value>{0} uit ComicInfo, {1} van streepjescode</value></data>
   <data name="LibraryCard_Isbns_2" xml:space="preserve"><value>, {0} uit colofon (OCR)</value></data>

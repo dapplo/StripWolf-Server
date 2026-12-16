@@ -1263,9 +1263,9 @@
   <data name="LibraryCard_Metadata_1" xml:space="preserve"><value>ComicInfo</value></data>
   <data name="LibraryCard_Metadata_2" xml:space="preserve"><value>EPUB</value></data>
   <data name="LibraryCard_Metadata_3" xml:space="preserve"><value>local artwork</value></data>
-  <data name="LibraryCard_Metadata_4" xml:space="preserve"><value>barcode ISBN</value></data>
+  <data name="LibraryCard_Metadata_4" xml:space="preserve"><value>barcode ISBN/UPC</value></data>
   <data name="LibraryCard_Metadata_5" xml:space="preserve"><value>imprint ISBN (OCR)</value></data>
-  <data name="LibraryCard_Metadata_6" xml:space="preserve"><value>ISBN lookup</value></data>
+  <data name="LibraryCard_Metadata_6" xml:space="preserve"><value>ISBN/UPC lookup</value></data>
   <data name="LibraryCard_Metadata_7" xml:space="preserve"><value>None</value></data>
   <data name="LibraryCard_Isbns_1" xml:space="preserve"><value>{0} from ComicInfo, {1} from barcode</value></data>
   <data name="LibraryCard_Isbns_2" xml:space="preserve"><value>, {0} from imprint (OCR)</value></data>

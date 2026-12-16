@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=mirror.gcr.io/docker/dockerfile:1
 
 # Native AOT compiles for the architecture it runs on, so each platform is built on a runner of its own
 # architecture (see .github/workflows/docker.yml) instead of cross-publishing.
