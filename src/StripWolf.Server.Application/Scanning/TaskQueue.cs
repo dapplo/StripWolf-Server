@@ -14,7 +14,9 @@ public abstract record ServerTask
     /// <summary>
     /// The order within the lowest tier (<see cref="Lowest"/>), smaller first: the ISBN lookup (it is network only and cheap per book,
     /// and the searches can take hours; their ISBNs should not wait for them to end), then the barcode search of every library, then
-    /// the OCR (17 times slower per book than a barcode and finds fewer ISBNs, so it reads only what all barcode searches left).
+    /// the repeated pages and the ACBF panels (they show no progress, and tasks of one order do not take turns: a barcode search
+    /// that gave way to a lookup or to the conversions would otherwise wait behind them for hours), then the OCR (17 times slower
+    /// per book than a barcode and finds fewer ISBNs, so it reads only what all barcode searches left).
     /// A lowest task gives way to one of a smaller order (<see cref="TaskQueue.HasWaitingAhead"/>).
     /// </summary>
     public virtual int LowestOrder => 0;
@@ -116,7 +118,7 @@ public sealed record HashPagesTask(string LibraryId) : ServerTask
 
     public override bool Lowest => true;
 
-    public override int LowestOrder => 1;
+    public override int LowestOrder => 2;
 }
 
 /// <summary>
@@ -129,7 +131,7 @@ public sealed record ReadPanelsTask(string LibraryId) : ServerTask
 
     public override bool Lowest => true;
 
-    public override int LowestOrder => 1;
+    public override int LowestOrder => 2;
 }
 
 /// <summary>
@@ -142,7 +144,7 @@ public sealed record ReadIsbnTextTask(string LibraryId) : ServerTask
 
     public override bool Lowest => true;
 
-    public override int LowestOrder => 2;
+    public override int LowestOrder => 3;
 }
 
 /// <summary>

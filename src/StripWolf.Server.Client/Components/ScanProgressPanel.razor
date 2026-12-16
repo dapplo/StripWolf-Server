@@ -46,6 +46,9 @@
                 case ScanPhases.Analyzing when Scan.Kind == ScanKinds.Ocr:
                     <span data-testid="scan-count"><strong>@Text.ReadingImprints(Scan.OcrDone, Scan.OcrTotal ?? 0)</strong></span>
                     break;
+                case ScanPhases.Analyzing when Scan.Kind == ScanKinds.Maintenance:
+                    <span data-testid="scan-count"><strong>@(Scan.Maintenance is { } task ? Text.Maintenance(task, Scan.MaintenanceDone, Scan.MaintenanceTotal ?? 0) : Text.ScanPhase(Scan.Phase))</strong></span>
+                    break;
                 case ScanPhases.Analyzing:
                     <span data-testid="scan-count"><strong>@Text.BooksOf(Scan.BooksDone, Scan.BooksTotal ?? 0)</strong></span>
                     <span data-testid="scan-speed">@Text.Speed(Scan.BooksPerSecond, Scan.BytesPerSecond)</span>
@@ -121,6 +124,14 @@
                 @(Scan.OcrDone >= imprints ? Text.ImprintsRead(Scan.OcrDone) : Text.ReadingImprints(Scan.OcrDone, imprints))
             </li>
             @if (Scan.OcrFound > 0) { <li class="chip" data-testid="scan-ocr-found">@Text.BarcodesFound(Scan.OcrFound)</li> }
+        </ul>
+    }
+    @if (Scan.Maintenance is { } maintenance && Scan.MaintenanceTotal is > 0 and var maintenanceTotal)
+    {
+        @* the catch-up tasks (repeated pages, ACBF panels) run for hours on a large library analyzed before they existed: shown, so
+           the barcode and OCR counts that wait behind them do not look stuck (Robin, 2026-12-16) *@
+        <ul class="chips scan-maintenance" data-testid="scan-maintenance" title="@Text.MaintenanceHint">
+            <li class="chip" data-testid="scan-maintenance-task">@Text.Maintenance(maintenance, Scan.MaintenanceDone, maintenanceTotal)</li>
         </ul>
     }
 </div>

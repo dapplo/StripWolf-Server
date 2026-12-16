@@ -32,6 +32,19 @@ public sealed class PanelRepository(Database database) : IPanelRepository
         }, cancellationToken);
     }
 
+    public Task<int> CountBooksWithoutPanelsAsync(string libraryId, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync(session =>
+        {
+            var command = session.Command("""
+                SELECT COUNT(*) FROM book b JOIN media md ON md.book_id = b.id
+                WHERE b.library_id = $l AND b.deleted_date IS NULL AND md.status = 'READY' AND md.panels_read = 0
+                """);
+            command.P("$l", libraryId);
+            return Convert.ToInt32(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
+        }, cancellationToken);
+    }
+
     public Task<List<string>> ListBooksWithoutPanelsAsync(string libraryId, int limit, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>

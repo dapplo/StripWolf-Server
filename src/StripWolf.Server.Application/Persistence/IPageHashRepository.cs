@@ -9,6 +9,9 @@ public interface IPageHashRepository
     /// </summary>
     Task<List<string>> ListBooksWithoutCrcsAsync(string libraryId, int limit, CancellationToken cancellationToken = default);
 
+    /// <summary>How many books <see cref="ListBooksWithoutCrcsAsync"/> would list without a limit (for the progress)</summary>
+    Task<int> CountBooksWithoutCrcsAsync(string libraryId, CancellationToken cancellationToken = default);
+
     /// <summary>Stores the CRC-32 of a book's pages by entry name (pages not in the map keep none) and marks its CRCs as read</summary>
     Task SaveCrcsAsync(string bookId, IReadOnlyDictionary<string, uint> crcByEntryName, CancellationToken cancellationToken = default);
 

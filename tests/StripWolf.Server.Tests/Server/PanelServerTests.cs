@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using StripWolf.Server.Application.Panels;
+using StripWolf.Server.Application.Scanning;
 using StripWolf.Server.Persistence;
 using StripWolf.Server.Tests.Core;
 
@@ -126,7 +127,26 @@ public class PanelServerTests
             Assert.Empty(await PagesAsync(admin, books["Framed"]));
 
             var library = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/libraries", Ct))).AsArray().Single()!["id"]!.GetValue<string>();
+            // the catch-up is shown on the library's progress while it runs (a large library takes hours) and gone afterwards
+            var tracker = server.Services.GetRequiredService<ScanProgressTracker>();
+            var seen = new List<(string? Task, int Done, int? Total)>();
+            void Note()
+            {
+                if (tracker.Find(library)?.Snapshot() is { } info)
+                {
+                    lock (seen)
+                    {
+                        seen.Add((info.Maintenance, info.MaintenanceDone, info.MaintenanceTotal));
+                    }
+                }
+            }
+            tracker.Changed += Note;
             await server.Services.GetRequiredService<PanelService>().RunAsync(library, Ct);
+            tracker.Changed -= Note;
+            var total = await database.ReadAsync(session => session.Command("SELECT COUNT(*) FROM media WHERE status = 'READY'").ExecuteScalar(), Ct);
+            Assert.Contains(("PANELS", 0, (int?)Convert.ToInt32(total)), seen);
+            Assert.Contains(("PANELS", Convert.ToInt32(total), (int?)Convert.ToInt32(total)), seen);
+            Assert.Null(tracker.Find(library)!.Snapshot().Maintenance);
 
             AssertFramedPanels(await PagesAsync(admin, books["Framed"]));
             Assert.Equal(2, (await PagesAsync(admin, books["Wolf 7"])).Count);

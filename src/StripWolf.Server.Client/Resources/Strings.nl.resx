@@ -1852,6 +1852,12 @@
   <data name="PanelDoublePage" xml:space="preserve"><value>Dubbele pagina</value></data>
   <data name="PanelPageTypeHint" xml:space="preserve"><value>Gaat voor ComicInfo.xml en wordt erin geschreven wanneer de panelen in het bestand worden opgeslagen.</value></data>
   <data name="PanelFileSavedTypes_1" xml:space="preserve"><value>Paginatypes van {0} pagina's in ComicInfo.xml geschreven.</value></data>
+  <data name="ScanKind_MAINTENANCE" xml:space="preserve"><value>Inhalen</value></data>
+  <data name="Maintenance_PAGE_CHECKSUMS" xml:space="preserve"><value>Paginacontrolesommen voor herhaalde pagina's lezen: nog {0} van {1} boeken</value></data>
+  <data name="Maintenance_PAGE_HASHES" xml:space="preserve"><value>Herhaalde pagina's hashen: nog {0} van {1} boeken</value></data>
+  <data name="Maintenance_PANELS" xml:space="preserve"><value>ACBF-panelen lezen: nog {0} van {1} boeken</value></data>
+  <data name="Maintenance_Other" xml:space="preserve"><value>Inhalen: nog {0} van {1} boeken</value></data>
+  <data name="MaintenanceHint" xml:space="preserve"><value>Boeken die geanalyseerd zijn voordat de server dit opsloeg, worden één keer op de achtergrond gelezen, met de laagste prioriteit, na de streepjescodes en voor de OCR. Nieuwe boeken krijgen het bij hun scan.</value></data>
   <data name="ImportReasonText_BETTER_QUALITY" xml:space="preserve"><value>Beter dan de kopie in de bibliotheek: vervangt die (het oude bestand blijft, verborgen)</value></data>
   <data name="ImportQualityCompare_1" xml:space="preserve"><value>Dit bestand: {0} · In de bibliotheek: {1}</value></data>
   <data name="ImportQualitySizes_1" xml:space="preserve"><value>{0} px · {1} pagina's · {2} per pagina</value></data>

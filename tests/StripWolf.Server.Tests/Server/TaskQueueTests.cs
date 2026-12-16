@@ -126,6 +126,41 @@ public sealed class TaskQueueTests
     }
 
     [Fact]
+    public async Task A_barcode_search_that_gave_way_runs_before_the_repeated_pages_and_panels()
+    {
+        // at startup and after a scan: barcodes, repeated pages, panels and OCR are queued; the barcode search gives way (the
+        // conversions of the scan still run and a task was queued) and must not wait behind the hours of repeated pages and panels
+        var queue = new TaskQueue(NullLogger<TaskQueue>.Instance);
+        queue.Enqueue(new ReadBarcodesTask("a"));
+        queue.Enqueue(new HashPagesTask("a"));
+        queue.Enqueue(new ReadPanelsTask("a"));
+        queue.Enqueue(new ReadIsbnTextTask("a"));
+
+        var running = await queue.DequeueAsync(Ct);
+        Assert.Equal("barcodes:a", running.Key);
+        queue.Enqueue(new LookupIsbnTask("a"));
+        Assert.True(queue.HasWaitingAhead(running));
+        queue.Enqueue(running);
+        queue.Done(running);
+
+        var order = new List<string>();
+        while (queue.Pending > 0)
+        {
+            var task = await queue.DequeueAsync(Ct);
+            order.Add(task.Key);
+            if (task is HashPagesTask && !order.Contains("barcodes:b"))
+            {
+                // a barcode search queued meanwhile (a new scan) goes first: the repeated pages give way to it
+                queue.Enqueue(new ReadBarcodesTask("b"));
+                Assert.True(queue.HasWaitingAhead(task));
+                queue.Enqueue(task);
+            }
+            queue.Done(task);
+        }
+        Assert.Equal(["isbn-lookup:a", "barcodes:a", "page-hashes:a", "barcodes:b", "panels:a", "page-hashes:a", "ocr:a"], order);
+    }
+
+    [Fact]
     public void Found_isbns_go_to_the_lookup_in_batches()
     {
         var clock = new ManualClock();

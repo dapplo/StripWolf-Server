@@ -29,6 +29,28 @@ public static class ScanKinds
     /// when no task of the library was tracked since the server started
     /// </summary>
     public const string Ocr = "OCR";
+
+    /// <summary>
+    /// Only a catch-up task of the library (<see cref="ScanProgressDto.Maintenance"/>: repeated pages or ACBF panels), when no other task of
+    /// the library was tracked since the server started
+    /// </summary>
+    public const string Maintenance = "MAINTENANCE";
+}
+
+/// <summary>
+/// The catch-up tasks shown in <see cref="ScanProgressDto.Maintenance"/>: they run at the lowest priority for books analyzed before the
+/// server stored what they read (a scan stores it for new books)
+/// </summary>
+public static class MaintenanceTasks
+{
+    /// <summary>Reading the page checksums (CRC-32) from the archives' entry lists, for the repeated pages</summary>
+    public const string PageChecksums = "PAGE_CHECKSUMS";
+
+    /// <summary>Hashing the pages whose checksum and size repeat in other books (the repeated pages)</summary>
+    public const string PageHashes = "PAGE_HASHES";
+
+    /// <summary>Reading the ACBF panels of the books</summary>
+    public const string Panels = "PANELS";
 }
 
 /// <summary>Phases of a tracked library task (<see cref="ScanProgressDto.Phase"/>), in this order</summary>
@@ -153,6 +175,18 @@ public sealed record ScanProgressDto(
 
     /// <summary>Of <see cref="OcrTotal"/>, the books whose ISBN came from their imprint page</summary>
     public int OcrFound { get; init; }
+
+    /// <summary>
+    /// The catch-up task of the library that runs now (<see cref="MaintenanceTasks"/>), null when none runs: it has no other progress
+    /// and can take hours on a large library, so it is shown
+    /// </summary>
+    public string? Maintenance { get; init; }
+
+    /// <summary>Of <see cref="MaintenanceTotal"/>, done</summary>
+    public int MaintenanceDone { get; init; }
+
+    /// <summary>The books (pages are hashed per book) the <see cref="Maintenance"/> task has to go through, done ones included</summary>
+    public int? MaintenanceTotal { get; init; }
 
     /// <summary>
     /// While <c>Throttled</c>: how the latest reader signed in: <c>browser</c> (a browser session), <c>apiKey</c> (an API key, as

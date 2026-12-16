@@ -64,6 +64,9 @@ public sealed class ScanProgress
     private int _ocrTotal = -1;
     private int _ocrDone;
     private int _ocrFound;
+    private volatile string? _maintenance;
+    private int _maintenanceTotal = -1;
+    private int _maintenanceDone;
     private long _bytesDone;
     private int _version;
     private volatile BackgroundThrottle? _throttle;
@@ -366,6 +369,34 @@ public sealed class ScanProgress
         }
     }
 
+    /// <summary>
+    /// A catch-up task of the library (<see cref="MaintenanceTasks"/>) starts or resumes with <paramref name="total"/> books to go
+    /// through (done ones included: <paramref name="done"/>)
+    /// </summary>
+    internal void MaintenanceStarted(string task, int total, int done = 0)
+    {
+        Volatile.Write(ref _maintenanceDone, done);
+        Volatile.Write(ref _maintenanceTotal, total);
+        _maintenance = task;
+        Changed();
+    }
+
+    /// <summary>One more book of the running catch-up task is done</summary>
+    internal void MaintenanceBookDone()
+    {
+        Interlocked.Increment(ref _maintenanceDone);
+        Changed();
+    }
+
+    /// <summary>The catch-up task ended or gave way: it is no longer shown</summary>
+    internal void MaintenanceEnded()
+    {
+        _maintenance = null;
+        Volatile.Write(ref _maintenanceTotal, -1);
+        Volatile.Write(ref _maintenanceDone, 0);
+        Changed();
+    }
+
     /// <summary>One more book was searched by OCR; <paramref name="found"/>: an ISBN was read and stored</summary>
     internal void OcrBookDone(bool found)
     {
@@ -456,6 +487,9 @@ public sealed class ScanProgress
             OcrTotal = Volatile.Read(ref _ocrTotal) is >= 0 and var ocr ? ocr : null,
             OcrDone = Volatile.Read(ref _ocrDone),
             OcrFound = Volatile.Read(ref _ocrFound),
+            Maintenance = _maintenance,
+            MaintenanceDone = Volatile.Read(ref _maintenanceDone),
+            MaintenanceTotal = _maintenance is not null && Volatile.Read(ref _maintenanceTotal) is >= 0 and var maintenance ? maintenance : null,
             ThrottledByClient = reader?.Client,
             ThrottledByUser = reader?.User,
             ThrottledByAgent = reader?.Agent,
