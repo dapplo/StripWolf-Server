@@ -660,6 +660,8 @@ public sealed class ImportService(
     {
         try
         {
+            // the saved pause first: without it the first round after a start ran while an admin had paused the background work
+            await pause.LoadAsync(stoppingToken);
             while (!stoppingToken.IsCancellationRequested)
             {
                 try

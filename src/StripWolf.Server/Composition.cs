@@ -126,6 +126,8 @@ public static class Composition
         services.AddSingleton<AdminPasswordReset>();
         // requests without a signed-in user, one row per address and day (docs/access-log.md), written once a minute
         services.AddSingleton<AccessLog>();
+        // first: the saved pause is known before any background work starts
+        services.AddHostedService<BackgroundPauseLoader>();
         services.AddHostedService<AccessLogWriter>();
         services.AddSingleton<PairingCodes>();
         services.AddSingleton<ShortCodeGuard>();
