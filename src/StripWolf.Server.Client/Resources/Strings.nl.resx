@@ -1383,7 +1383,7 @@
   <data name="SameNameSeriesBooks_2" xml:space="preserve"><value>{0} genummerde boeken</value></data>
   <data name="ImportDeleteAllDuplicates" xml:space="preserve"><value>Alle verwijderen: Al in de bibliotheek ({0})</value></data>
   <data name="ImportDeleteAllSetAside" xml:space="preserve"><value>Alle opzijgezette verwijderen ({0})</value></data>
-  <data name="ImportDeleteAllConfirm" xml:space="preserve"><value>Deze bestanden worden definitief verwijderd en kunnen niet worden teruggehaald. Boeken in de bibliotheek blijven onaangeroerd.</value></data>
+  <data name="ImportDeleteAllConfirm" xml:space="preserve"><value>Deze bestanden worden definitief verwijderd en kunnen niet worden teruggehaald. Boeken in de bibliotheek blijven onaangeroerd. Bestanden van betere kwaliteit dan de kopie in de bibliotheek blijven bewaard.</value></data>
   <data name="ImportFilesDeleted_1" xml:space="preserve"><value>1 bestand verwijderd.</value></data>
   <data name="ImportFilesDeleted_2" xml:space="preserve"><value>{0} bestanden verwijderd.</value></data>
   <data name="ImportPlaced" xml:space="preserve"><value>Geplaatst.</value></data>
@@ -1852,4 +1852,25 @@
   <data name="PanelDoublePage" xml:space="preserve"><value>Dubbele pagina</value></data>
   <data name="PanelPageTypeHint" xml:space="preserve"><value>Gaat voor ComicInfo.xml en wordt erin geschreven wanneer de panelen in het bestand worden opgeslagen.</value></data>
   <data name="PanelFileSavedTypes_1" xml:space="preserve"><value>Paginatypes van {0} pagina's in ComicInfo.xml geschreven.</value></data>
+  <data name="ImportReasonText_BETTER_QUALITY" xml:space="preserve"><value>Beter dan de kopie in de bibliotheek: vervangt die (het oude bestand blijft, verborgen)</value></data>
+  <data name="ImportQualityCompare_1" xml:space="preserve"><value>Dit bestand: {0} · In de bibliotheek: {1}</value></data>
+  <data name="ImportQualitySizes_1" xml:space="preserve"><value>{0} px · {1} pagina's · {2} per pagina</value></data>
+  <data name="ImportQualityNoSizes_1" xml:space="preserve"><value>{0} pagina's</value></data>
+  <data name="ImportQualityVerdict_BETTER" xml:space="preserve"><value>Betere kwaliteit</value></data>
+  <data name="ImportQualityVerdict_SAME" xml:space="preserve"><value>Zelfde kwaliteit</value></data>
+  <data name="ImportQualityVerdict_WORSE" xml:space="preserve"><value>Lagere kwaliteit</value></data>
+  <data name="ImportQualityVerdict_UNKNOWN" xml:space="preserve"><value>Niet te vergelijken</value></data>
+  <data name="ImportQualityReason_HIGHER_RESOLUTION" xml:space="preserve"><value>hogere resolutie</value></data>
+  <data name="ImportQualityReason_LESS_COMPRESSED" xml:space="preserve"><value>zelfde resolutie, minder gecomprimeerd</value></data>
+  <data name="ImportQualityReason_LOWER_RESOLUTION" xml:space="preserve"><value>lagere resolutie</value></data>
+  <data name="ImportQualityReason_MORE_COMPRESSED" xml:space="preserve"><value>zelfde resolutie, sterker gecomprimeerd</value></data>
+  <data name="ImportQualityReason_FEWER_PAGES" xml:space="preserve"><value>minder pagina's</value></data>
+  <data name="ImportQualityReason_SAME_QUALITY" xml:space="preserve"><value>ongeveer dezelfde resolutie en grootte</value></data>
+  <data name="ImportQualityReason_PDF" xml:space="preserve"><value>een pdf heeft geen eigen pixelgrootte</value></data>
+  <data name="ImportQualityReason_NO_SIZES" xml:space="preserve"><value>paginagroottes onbekend</value></data>
+  <data name="ImportReplace" xml:space="preserve"><value>Kopie in de bibliotheek vervangen</value></data>
+  <data name="ImportReplaceHint" xml:space="preserve"><value>Het nieuwe bestand wordt het boek (nummer, bewerkingen, leesvoortgang en leeslijsten gaan mee). Het oude bestand wordt niet verwijderd, alleen verborgen; Ongedaan maken haalt het terug.</value></data>
+  <data name="ImportReplacedToast" xml:space="preserve"><value>Geplaatst. De kopie in de bibliotheek is verborgen.</value></data>
+  <data name="ImportReplacesCopy" xml:space="preserve"><value>Heeft de kopie in de bibliotheek vervangen</value></data>
+  <data name="ImportShowReplaced" xml:space="preserve"><value>Vervangen kopie tonen</value></data>
 </root>

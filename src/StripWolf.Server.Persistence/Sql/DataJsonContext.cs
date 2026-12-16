@@ -7,4 +7,5 @@ namespace StripWolf.Server.Persistence.Sql;
 [JsonSerializable(typeof(IReadOnlyList<string>))]
 [JsonSerializable(typeof(List<StripWolf.Server.Domain.ImportClue>))]
 [JsonSerializable(typeof(StripWolf.Server.Domain.ImportTarget))]
+[JsonSerializable(typeof(StripWolf.Server.Domain.ImportQualityComparison))]
 internal sealed partial class DataJsonContext : JsonSerializerContext;

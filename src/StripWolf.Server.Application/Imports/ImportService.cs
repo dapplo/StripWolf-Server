@@ -5,7 +5,8 @@ namespace StripWolf.Server.Application.Imports;
 /// <summary>An admin's decision for an imported file (all optional: the proposal is taken for what is left out)</summary>
 /// <param name="SeriesId">An existing series of the library</param>
 /// <param name="NewSeries">The title of a new series (its folder is named after it)</param>
-public sealed record ImportDecision(string? SeriesId, string? NewSeries, string? Number, string? Title);
+/// <param name="Replace">Replace the library's copy (<see cref="ImportItem.DuplicateBookId"/>) with this file: it is hidden, never deleted</param>
+public sealed record ImportDecision(string? SeriesId, string? NewSeries, string? Number, string? Title, bool Replace = false);
 
 /// <summary>
 /// Import folders (docs/imports.md). Each library can have one: files put there (a Humble Bundle download, a new album) are found
@@ -21,6 +22,9 @@ public sealed record ImportDecision(string? SeriesId, string? NewSeries, string?
 /// is converted to CBZ first, into <c>DataPath/imports</c>: its barcode and imprint pages are read there, and that CBZ is placed. A
 /// placed CBZ gets the series, number, title and ISBN the import found in its ComicInfo.xml where that has none
 /// (<see cref="PlacedComicInfo"/>).
+/// A file whose book the library has already (the same ISBN, or the same series and number) but in another file is compared with the
+/// library's copy (<see cref="ImportQuality"/>); a clearly better one replaces it when the server is sure it is the same book: it is
+/// placed as a new book that supersedes the library's copy, which is hidden, never changed or deleted.
 /// One file at a time; the work waits while someone reads and stops while background work is paused.
 /// </summary>
 public sealed class ImportService(
@@ -214,7 +218,22 @@ public sealed class ImportService(
             var rules = NamingRules.For(library.NamingLanguages);
             var baseName = BookIdentifier.BaseName(item.Path);
             ImportTarget target;
-            if (!string.IsNullOrEmpty(decision.SeriesId))
+            var replaces = decision.SeriesId is null && decision.NewSeries is null && decision.Number is null && decision.Title is null
+                ? item.ReplacesBookId
+                : null;
+            if (decision.Replace)
+            {
+                if (item.DuplicateBookId is null || item.Reason == ImportReasons.SameFile)
+                {
+                    throw new ServiceException(ServiceError.Conflict, "Only a duplicate in another file can replace the library's copy");
+                }
+                var book = await repository.LibraryBookAsync(await LiveBookAsync(item.DuplicateBookId, cancellationToken), cancellationToken)
+                    ?? throw new ServiceException(ServiceError.Conflict, "The library's copy is gone; check the file again");
+                target = ReplacementTarget(library, book, item)
+                    ?? throw new ServiceException(ServiceError.Conflict, "The series' folder has a name the server cannot write a twin of");
+                replaces = book.Id;
+            }
+            else if (!string.IsNullOrEmpty(decision.SeriesId))
             {
                 var (candidate, url) = (await repository.SeriesAsync(library.Id, cancellationToken)).FirstOrDefault(entry => entry.Candidate.Id == decision.SeriesId);
                 if (candidate is null)
@@ -248,7 +267,7 @@ public sealed class ImportService(
                     ? proposal
                     : ImportPlanner.Target(proposal.SeriesId, proposal.Series, proposal.Folder, Number(decision, item), Title(decision, item), baseName, rules);
             }
-            item = item with { Target = target };
+            item = item with { Target = target, ReplacesBookId = replaces };
             if (LibraryRoots.WriteFolder(library) is null)
             {
                 throw new ServiceException(ServiceError.Conflict, "The library has no write folder");
@@ -347,6 +366,11 @@ public sealed class ImportService(
             var folders = new Dictionary<string, ImportFolder>(StringComparer.Ordinal);
             foreach (var item in await repository.ListItemsAsync(libraryId, [state], int.MaxValue, cancellationToken))
             {
+                if (item.Quality?.Verdict == ImportQualityVerdicts.Better)
+                {
+                    // a better copy than the library's is no file to throw away unseen
+                    continue;
+                }
                 try
                 {
                     if (!folders.TryGetValue(item.LibraryId, out var folder))
@@ -424,6 +448,8 @@ public sealed class ImportService(
                 DuplicateBookId = null,
                 FileHash = "",
                 Converted = false,
+                Quality = null,
+                ReplacesBookId = null,
             }, cancellationToken);
             Wake();
             return updated;
@@ -535,6 +561,8 @@ public sealed class ImportService(
                 OriginalPath = null,
                 PlacedDate = null,
                 PlacedHash = null,
+                // the library's copy it replaced is shown again (the replacement is deleted); replacing it again is the admin's choice
+                ReplacesBookId = null,
                 // the original back: converted again when it is placed; the CBZ back: it is the file now
                 Converted = originalExists && item.Converted,
                 FileHash = originalExists ? item.FileHash : placedHash,
@@ -749,6 +777,24 @@ public sealed class ImportService(
                     DuplicateBookId = null,
                     FileHash = "",
                     Converted = false,
+                    Quality = null,
+                    ReplacesBookId = null,
+                }, cancellationToken);
+            }
+            else if (item.State == ImportStates.Duplicate && item.Quality is null && item.Reason is ImportReasons.SameIsbn or ImportReasons.SameNumber)
+            {
+                // found before duplicates were compared with the library's copy: identified once more, so a better copy can replace it
+                DeleteWorkFile(item.Id);
+                item = await repository.UpdateItemAsync(item with
+                {
+                    State = ImportStates.Waiting,
+                    Reason = null,
+                    Detail = null,
+                    Clues = [],
+                    Target = null,
+                    DuplicateBookId = null,
+                    FileHash = "",
+                    Converted = false,
                 }, cancellationToken);
             }
             if (item.State != ImportStates.Waiting || clock.GetUtcNow().UtcDateTime - modified < settle)
@@ -835,24 +881,25 @@ public sealed class ImportService(
 
         var plan = await identifier.PlanAsync(library, clues, BookIdentifier.BaseName(item.Path), rules, cancellationToken);
         item = item with { Target = plan.Target };
+        var source = scanFile?.Path ?? path;
         if (await repository.FindDuplicateAsync(library.Id, hash, isbn, cancellationToken) is { } duplicate)
         {
             logger.LogInformation("Import {Item}: {Path} is in the library already ({Reason})", item.Id, item.Path, duplicate.Reason);
-            return await repository.UpdateItemAsync(item with { State = ImportStates.Duplicate, Reason = duplicate.Reason, DuplicateBookId = duplicate.BookId },
-                cancellationToken);
+            // the same ISBN is the same edition: a better copy replaces it
+            return duplicate.Reason == ImportReasons.SameFile
+                ? await repository.UpdateItemAsync(item with { State = ImportStates.Duplicate, Reason = duplicate.Reason, DuplicateBookId = duplicate.BookId }, cancellationToken)
+                : await DuplicateAsync(folder, library, item, duplicate.BookId, duplicate.Reason, null, sure: true, source, cancellationToken);
         }
         // a series a name points at has this number already: checked in every one of them, also when the names are ambiguous
         if (await SameNumberAsync(plan, cancellationToken) is { } twin)
         {
             logger.LogInformation("Import {Item}: {Path} is in the library already (series {Series}, number {Number})", item.Id, item.Path,
                 twin.Series.Title, plan.Target!.Number);
-            return await repository.UpdateItemAsync(item with
-            {
-                State = ImportStates.Duplicate,
-                Reason = ImportReasons.SameNumber,
-                Detail = twin.Series.Title,
-                DuplicateBookId = twin.BookId,
-            }, cancellationToken);
+            // a better copy replaces it only when the server is sure about the series (it would place it, but for the number) and
+            // the twin is in that series
+            var sureOfSeries = plan.Sure || plan.Reason == ImportReasons.NumberTaken;
+            return await DuplicateAsync(folder, library, item, twin.BookId, ImportReasons.SameNumber, twin.Series.Title,
+                sure: sureOfSeries && twin.Series.Id == plan.Target.SeriesId, source, cancellationToken);
         }
         if (!plan.Sure)
         {
@@ -875,6 +922,81 @@ public sealed class ImportService(
             return await repository.UpdateItemAsync(item with { State = ImportStates.Ready, Reason = ImportReasons.AskMode }, cancellationToken);
         }
         return await PlaceFileAsync(folder, library, item, cancellationToken);
+    }
+
+    /// <summary>
+    /// A file whose book the library has in another file (<paramref name="reason"/> <c>SAME_ISBN</c> or <c>SAME_NUMBER</c>): compared with the
+    /// library's copy (the live replacement when that copy was replaced already); a clearly better one replaces it when the server is
+    /// <paramref name="sure"/> it is the same book, placed right away (mode <see cref="ImportModes.WhenSure"/>) or offered (<see
+    /// cref="ImportStates.Ready"/>). Anything else waits as a duplicate, with the comparison. The caller holds the lock.
+    /// </summary>
+    private async Task<ImportItem> DuplicateAsync(ImportFolder folder, Library library, ImportItem item, string bookId, string reason, string? detail, bool sure,
+        string source, CancellationToken cancellationToken)
+    {
+        var live = await LiveBookAsync(bookId, cancellationToken);
+        var book = await repository.LibraryBookAsync(live, cancellationToken);
+        var quality = await CompareAsync(item, source, book, cancellationToken);
+        item = item with { State = ImportStates.Duplicate, Reason = reason, Detail = detail, DuplicateBookId = live, Quality = quality, ReplacesBookId = null };
+        if (quality.Verdict != ImportQualityVerdicts.Better || !sure || item.Held || book is null || LibraryRoots.WriteFolder(library) is null
+            || ReplacementTarget(library, book, item) is not { } target)
+        {
+            return await repository.UpdateItemAsync(item, cancellationToken);
+        }
+        logger.LogInformation("Import {Item}: {Path} is better than book {Book} ({Reason}): it replaces it", item.Id, item.Path, live, quality.Reason);
+        item = item with { Target = target, ReplacesBookId = live };
+        if (folder.Mode == ImportModes.Ask)
+        {
+            return await repository.UpdateItemAsync(item with { State = ImportStates.Ready, Reason = ImportReasons.BetterQuality, Detail = null }, cancellationToken);
+        }
+        var placed = await PlaceFileAsync(folder, library, item, cancellationToken);
+        // not placed (disk full, the copy replaced meanwhile): it waits as what it is, a better duplicate
+        return placed.State == ImportStates.Placed ? placed : await repository.UpdateItemAsync(placed with { State = ImportStates.Duplicate, Reason = reason }, cancellationToken);
+    }
+
+    /// <summary>The book that shows a library book now: its live replacement (the last of a chain), else itself</summary>
+    private async Task<string> LiveBookAsync(string bookId, CancellationToken cancellationToken)
+    {
+        for (var step = 0; step < 32 && await uploadRepository.FindLiveReplacementAsync(bookId, cancellationToken) is { } replacement; step++)
+        {
+            bookId = replacement;
+        }
+        return bookId;
+    }
+
+    /// <summary>
+    /// Compares the file to be placed (<paramref name="source"/>: the original or its CBZ) with the library's copy. Its page sizes are read
+    /// from the image headers only for this (nothing is decoded); a PDF on either side is not compared.
+    /// </summary>
+    private async Task<ImportQualityComparison> CompareAsync(ImportItem item, string source, ImportLibraryBook? book, CancellationToken cancellationToken)
+    {
+        var pdf = item.Format == "PDF" || string.Equals(book?.MediaType, "application/pdf", StringComparison.OrdinalIgnoreCase);
+        if (pdf || book?.Quality is null)
+        {
+            return ImportQuality.Compare(null, book?.Quality, pdf);
+        }
+        var analysis = await preparer.AnalyzeWithSizesAsync(source, cancellationToken);
+        var pages = analysis.Pages.Select(page => (page.Width, page.Height, page.Size, (string?)page.MediaType)).ToList();
+        return ImportQuality.Compare(ImportQuality.Measure(pages, new FileInfo(source).Length), book.Quality, pdf: false);
+    }
+
+    /// <summary>
+    /// Where a better copy of <paramref name="book"/> goes: the folder of its series in the write folder (a one-shot: the folder its file
+    /// lies in, else a folder named after it), named after its series and number. Null when that folder has a name the server
+    /// cannot write a twin of.
+    /// </summary>
+    private static ImportTarget? ReplacementTarget(Library library, ImportLibraryBook book, ImportItem item)
+    {
+        var rules = NamingRules.For(library.NamingLanguages);
+        var folder = book.Oneshot
+            ? (Path.GetDirectoryName(book.Url) is { } directory ? UploadService.RelativeSeriesFolder(library, directory) : null)
+                ?? FileNameSanitizer.Sanitize(ImportPlanner.NewFolder(book.SeriesTitle), "Imported")
+            : UploadService.RelativeSeriesFolder(library, book.SeriesUrl);
+        if (folder is null)
+        {
+            return null;
+        }
+        var number = ImportPlanner.NormalizeNumber(book.Number) ?? item.Target?.Number;
+        return ImportPlanner.Target(book.SeriesId, book.SeriesTitle, folder, number, item.Target?.Title, BookIdentifier.BaseName(item.Path), rules);
     }
 
     /// <summary>The first book with the planned number in a series the names point at (target first); null when none has it</summary>
@@ -919,6 +1041,17 @@ public sealed class ImportService(
             source = await WorkFileAsync(library, item, original, cancellationToken) ?? original;
             item = item with { Converted = source != original };
         }
+        if (item.ReplacesBookId is { } replaces && (await repository.LibraryBookAsync(replaces, cancellationToken) is null
+            || await uploadRepository.FindLiveReplacementAsync(replaces, cancellationToken) is not null))
+        {
+            return await repository.UpdateItemAsync(item with
+            {
+                State = ImportStates.NeedsDecision,
+                Reason = ImportReasons.PlaceFailed,
+                Detail = "The library's copy was replaced or deleted meanwhile; check the file again",
+                ReplacesBookId = null,
+            }, cancellationToken);
+        }
         var sourceSize = new FileInfo(source).Length;
         var needed = sourceSize + Math.Max(0, options.UploadReserveBytes);
         if (disk.Available(paths.UploadsPath) < needed || disk.Available(LibraryRoots.WriteFolder(library)!) < needed)
@@ -945,7 +1078,9 @@ public sealed class ImportService(
             string placed;
             try
             {
-                (bookId, placed) = await uploads.StoreImportedAsync(library, target.Folder, target.FileName, temp, placedSize, placedHash, cancellationToken);
+                // a better copy may meet the file it replaces in its folder under the same name: it takes a free one ("Name (2)")
+                (bookId, placed) = await uploads.StoreImportedAsync(library, target.Folder, target.FileName, temp, placedSize, placedHash, cancellationToken,
+                    numbered: item.ReplacesBookId is not null);
             }
             catch (ServiceException exception)
             {
@@ -959,6 +1094,11 @@ public sealed class ImportService(
                 }, cancellationToken);
             }
             await repository.AddOperationAsync(item.Id, ImportOperationKinds.Copy, source, placed, placedHash, cancellationToken);
+            if (item.ReplacesBookId is { } replaced && !await uploadRepository.SupersedeAsync(bookId, replaced, item.Pages, CancellationToken.None))
+            {
+                logger.LogWarning("Import {Item}: book {Book} could not replace book {Original}", item.Id, bookId, replaced);
+                item = item with { ReplacesBookId = null };
+            }
             DeleteWorkFile(item.Id);
             string? kept = null;
             try
@@ -971,8 +1111,9 @@ public sealed class ImportService(
                 // the book is in the library; the original stays where it was (an admin can delete it)
                 logger.LogWarning("Import {Item}: the original {Path} could not be moved aside: {Reason}", item.Id, item.Path, exception.Message);
             }
-            logger.LogInformation("Import {Item}: {Path} placed as {Placed} (book {Book}{Converted}{Filled})", item.Id, item.Path, placed, bookId,
-                item.Converted ? ", converted to CBZ" : "", filled ? ", ComicInfo.xml filled in" : "");
+            logger.LogInformation("Import {Item}: {Path} placed as {Placed} (book {Book}{Converted}{Filled}{Replaces})", item.Id, item.Path, placed, bookId,
+                item.Converted ? ", converted to CBZ" : "", filled ? ", ComicInfo.xml filled in" : "",
+                item.ReplacesBookId is { } hidden ? $", replaces book {hidden}" : "");
             var done = await repository.UpdateItemAsync(item with
             {
                 State = ImportStates.Placed,

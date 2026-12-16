@@ -307,6 +307,112 @@ public sealed class ImportTests
         var twin = await TestServer.JsonAsync(await setup.Admin.GetAsync($"/api/v1/books/{item["duplicateBookId"]}", Ct));
         Assert.Equal("2", twin["metadata"]!["number"]!.GetValue<string>());
         Assert.False(File.Exists(Path.Combine(setup.WritePath, "Alpha", "Alpha 02.cbz")));
+        // smaller pages than the library's (300x450 against 400x600): it waits, with the comparison
+        Assert.Equal("WORSE", item["quality"]!["verdict"]!.GetValue<string>());
+        Assert.Equal("LOWER_RESOLUTION", item["quality"]!["reason"]!.GetValue<string>());
+        Assert.Equal(400, item["quality"]!["library"]!["width"]!.GetValue<int>());
+        Assert.Equal(300, item["quality"]!["import"]!["width"]!.GetValue<int>());
+        Assert.Null(item["replacesBookId"]);
+        // deleting every duplicate at once keeps none back here
+        Assert.Equal(1, (await TestServer.JsonAsync(await setup.Admin.PostAsync($"{Base}/admin/imports/delete?state=DUPLICATE", null, Ct)))["deleted"]!.GetValue<int>());
+    }
+
+    /// <summary>Alpha 2 again, in larger pages (the library's are 400x600)</summary>
+    private static byte[] BetterAlpha2(int width = 800, int height = 1200)
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            CoreTestFiles.WriteZip(path,
+            [
+                ("01.jpg", CoreTestFiles.Jpeg(width, height, new SixLabors.ImageSharp.PixelFormats.Rgba32(200, 20, 30))),
+                ("02.jpg", CoreTestFiles.Jpeg(width, height)),
+                ("03.jpg", CoreTestFiles.Jpeg(width, height)),
+            ]);
+            return File.ReadAllBytes(path);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task A_better_copy_of_a_book_the_library_has_replaces_it_and_undo_brings_the_old_one_back()
+    {
+        await using var setup = await StartAsync();
+        Put(setup, "Alpha/Alpha 002.cbz", BetterAlpha2());
+
+        var item = Item(await RoundAsync(setup), "Alpha/Alpha 002.cbz");
+
+        Assert.Equal("PLACED", item["state"]!.GetValue<string>());
+        Assert.Equal("BETTER", item["quality"]!["verdict"]!.GetValue<string>());
+        Assert.Equal("HIGHER_RESOLUTION", item["quality"]!["reason"]!.GetValue<string>());
+        var oldId = item["duplicateBookId"]!.GetValue<string>();
+        Assert.Equal(oldId, item["replacesBookId"]!.GetValue<string>());
+        // into the series' folder of the write folder, under the series' naming; the library's file is untouched
+        Assert.Equal(Path.Combine(setup.WritePath, "Alpha", "Alpha Saga 02.cbz"), item["placedPath"]!.GetValue<string>());
+        Assert.True(File.Exists(Path.Combine(setup.Server.LibraryPath, "Alpha", "Alpha 002.cbz")));
+        var newId = item["bookId"]!.GetValue<string>();
+        var placed = await TestServer.JsonAsync(await setup.Admin.GetAsync($"/api/v1/books/{newId}", Ct));
+        Assert.Equal("2", placed["metadata"]!["number"]!.GetValue<string>());
+        var seriesId = placed["seriesId"]!.GetValue<string>();
+        var books = await SeriesBookIdsAsync(setup, seriesId);
+        Assert.Contains(newId, books);
+        Assert.DoesNotContain(oldId, books);
+        Assert.Equal(2, books.Count);
+
+        var undone = await TestServer.JsonAsync(await setup.Admin.PostAsync($"{Base}/admin/imports/{item["id"]}/undo", null, Ct));
+
+        Assert.Equal("NEEDS_DECISION", undone["state"]!.GetValue<string>());
+        Assert.Null(undone["replacesBookId"]);
+        books = await SeriesBookIdsAsync(setup, seriesId);
+        Assert.Contains(oldId, books);
+        Assert.DoesNotContain(newId, books);
+    }
+
+    private static async Task<List<string>> SeriesBookIdsAsync(Setup setup, string seriesId)
+    {
+        await setup.Server.WaitForIdleAsync();
+        var page = await TestServer.JsonAsync(await setup.Admin.GetAsync($"/api/v1/series/{seriesId}/books?size=50", Ct));
+        return [.. ((JsonArray)page["content"]!).Select(book => book!["id"]!.GetValue<string>())];
+    }
+
+    [Fact]
+    public async Task A_better_copy_waits_in_ask_mode_and_any_duplicate_can_replace_on_request()
+    {
+        await using var setup = await StartAsync("ASK");
+        Put(setup, "Alpha/Alpha 002.cbz", BetterAlpha2());
+        Put(setup, "Alpha/Alpha 001.cbz", Comic(61));
+
+        var items = await RoundAsync(setup);
+
+        var better = Item(items, "Alpha/Alpha 002.cbz");
+        Assert.Equal("READY", better["state"]!.GetValue<string>());
+        Assert.Equal("BETTER_QUALITY", better["reason"]!.GetValue<string>());
+        Assert.NotNull(better["replacesBookId"]);
+        var worse = Item(items, "Alpha/Alpha 001.cbz");
+        Assert.Equal("DUPLICATE", worse["state"]!.GetValue<string>());
+        // "Delete all" keeps the better copy (it is not a duplicate any more) and deletes the worse one
+        Assert.Equal(1, (await TestServer.JsonAsync(await setup.Admin.PostAsync($"{Base}/admin/imports/delete?state=DUPLICATE", null, Ct)))["deleted"]!.GetValue<int>());
+
+        var accepted = await TestServer.JsonAsync(await setup.Admin.PostAsync($"{Base}/admin/imports/{better["id"]}/place", null, Ct));
+        Assert.Equal("PLACED", accepted["state"]!.GetValue<string>());
+        Assert.Equal(better["replacesBookId"]!.GetValue<string>(), accepted["replacesBookId"]!.GetValue<string>());
+
+        // the admin's choice: a copy that is not better replaces the library's all the same
+        Put(setup, "Alpha/Alpha 1.cbz", Comic(62));
+        var other = Item(await RoundAsync(setup), "Alpha/Alpha 1.cbz");
+        Assert.Equal("DUPLICATE", other["state"]!.GetValue<string>());
+        var replaced = await TestServer.JsonAsync(await setup.Admin.PostAsJsonAsync($"{Base}/admin/imports/{other["id"]}/place", new { replace = true }, Ct));
+        Assert.Equal("PLACED", replaced["state"]!.GetValue<string>());
+        Assert.Equal(other["duplicateBookId"]!.GetValue<string>(), replaced["replacesBookId"]!.GetValue<string>());
+        // the same file can never replace
+        Put(setup, "copy.cbz", File.ReadAllBytes(Path.Combine(setup.Server.LibraryPath, "Beta", "Beta 01.cbz")));
+        var copy = Item(await RoundAsync(setup), "copy.cbz");
+        Assert.Equal("SAME_FILE", copy["reason"]!.GetValue<string>());
+        Assert.Null(copy["quality"]);
+        Assert.Equal(HttpStatusCode.Conflict, (await setup.Admin.PostAsJsonAsync($"{Base}/admin/imports/{copy["id"]}/place", new { replace = true }, Ct)).StatusCode);
     }
 
     [Fact]

@@ -691,6 +691,12 @@ internal static class M0001Initial
             session.Exec("ALTER TABLE import_item ADD COLUMN converted INTEGER NOT NULL DEFAULT 0;");
             session.Exec("ALTER TABLE import_item ADD COLUMN placed_hash TEXT NULL;");
         }
+        if (!HasColumn(session, "import_item", "quality"))
+        {
+            // an import compared with the library's copy, and the book a better copy replaces (docs/imports.md, "Better copies")
+            session.Exec("ALTER TABLE import_item ADD COLUMN quality TEXT NULL;");
+            session.Exec("ALTER TABLE import_item ADD COLUMN replaces_book_id TEXT NULL;");
+        }
         if (!HasColumn(session, "upload", "placement"))
         {
             // where an upload goes: AUTO, SERIES or ONESHOT (UploadPlacements); null for the sessions started before
@@ -1114,7 +1120,8 @@ internal static class M0001Initial
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL
         );
-        -- a file found in an import folder: path relative to it; clues and target as JSON (ImportClue[], ImportTarget);
+        -- a file found in an import folder: path relative to it; clues, target and quality as JSON (ImportClue[], ImportTarget,
+        -- ImportQualityComparison); replaces_book_id: the library's book a better copy replaces (supersedes);
         -- placed_path: the book file it became; original_path: the original kept in .imported (or .rejected), null once deleted
         CREATE TABLE IF NOT EXISTS import_item (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1140,7 +1147,9 @@ internal static class M0001Initial
             created_date TEXT NOT NULL,
             last_modified_date TEXT NOT NULL,
             converted INTEGER NOT NULL DEFAULT 0,
-            placed_hash TEXT NULL
+            placed_hash TEXT NULL,
+            quality TEXT NULL,
+            replaces_book_id TEXT NULL
         );
         CREATE INDEX IF NOT EXISTS ix_import_item_library ON import_item (library_id, state, last_modified_date);
         -- the journal: every file operation of an import item, so a placement can be undone

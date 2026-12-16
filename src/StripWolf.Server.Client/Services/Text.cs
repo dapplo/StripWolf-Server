@@ -2024,6 +2024,7 @@ public static class Text
         "NO_FOLDER" => L("ImportReasonText_NO_FOLDER"),
         "NO_WRITE_FOLDER" => L("ImportReasonText_NO_WRITE_FOLDER"),
         "ASK_MODE" => L("ImportReasonText_ASK_MODE"),
+        "BETTER_QUALITY" => L("ImportReasonText_BETTER_QUALITY"),
         "HELD" => L("ImportReasonText_HELD"),
         "NOT_A_BOOK" => L("ImportReasonText_NOT_A_BOOK"),
         "UNREADABLE" => L("ImportReasonText_UNREADABLE"),
@@ -2075,6 +2076,35 @@ public static class Text
     public static string ImportBookTitle => L("ImportBookTitle");
     public static string ImportShowBook => L("ImportShowBook");
     public static string ImportDuplicateOf => L("ImportDuplicateOf");
+
+    // better copies replacing the library's (docs/imports.md, "Better copies")
+    public static string ImportQualityCompare(string import, string library) => F("ImportQualityCompare_1", import, library);
+    public static string ImportQualitySizes(int width, int height, int pages, long bytesPerPage) =>
+        F("ImportQualitySizes_1", $"{width.ToString(CultureInfo.CurrentCulture)}×{height.ToString(CultureInfo.CurrentCulture)}", pages.ToString(CultureInfo.CurrentCulture), Bytes(bytesPerPage));
+    public static string ImportQualityNoSizes(int pages) => F("ImportQualityNoSizes_1", pages.ToString(CultureInfo.CurrentCulture));
+    public static string ImportQualityVerdict(string verdict) => verdict switch
+    {
+        "BETTER" => L("ImportQualityVerdict_BETTER"),
+        "SAME" => L("ImportQualityVerdict_SAME"),
+        "WORSE" => L("ImportQualityVerdict_WORSE"),
+        _ => L("ImportQualityVerdict_UNKNOWN"),
+    };
+    public static string ImportQualityReason(string reason) => reason switch
+    {
+        "HIGHER_RESOLUTION" => L("ImportQualityReason_HIGHER_RESOLUTION"),
+        "LESS_COMPRESSED" => L("ImportQualityReason_LESS_COMPRESSED"),
+        "LOWER_RESOLUTION" => L("ImportQualityReason_LOWER_RESOLUTION"),
+        "MORE_COMPRESSED" => L("ImportQualityReason_MORE_COMPRESSED"),
+        "FEWER_PAGES" => L("ImportQualityReason_FEWER_PAGES"),
+        "SAME_QUALITY" => L("ImportQualityReason_SAME_QUALITY"),
+        "PDF" => L("ImportQualityReason_PDF"),
+        _ => L("ImportQualityReason_NO_SIZES"),
+    };
+    public static string ImportReplace => L("ImportReplace");
+    public static string ImportReplaceHint => L("ImportReplaceHint");
+    public static string ImportReplacedToast => L("ImportReplacedToast");
+    public static string ImportReplacesCopy => L("ImportReplacesCopy");
+    public static string ImportShowReplaced => L("ImportShowReplaced");
     public static string ImportPlacedAt(string path) => F("ImportPlacedAt_1", path);
 
     // selecting many series or books (bulk actions)

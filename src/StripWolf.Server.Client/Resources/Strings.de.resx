@@ -1383,7 +1383,7 @@
   <data name="SameNameSeriesBooks_2" xml:space="preserve"><value>{0} nummerierte Bücher</value></data>
   <data name="ImportDeleteAllDuplicates" xml:space="preserve"><value>Alle löschen: Schon in der Bibliothek ({0})</value></data>
   <data name="ImportDeleteAllSetAside" xml:space="preserve"><value>Alle beiseitegelegten löschen ({0})</value></data>
-  <data name="ImportDeleteAllConfirm" xml:space="preserve"><value>Diese Dateien werden endgültig gelöscht und lassen sich nicht wiederherstellen. Bücher in der Bibliothek bleiben unberührt.</value></data>
+  <data name="ImportDeleteAllConfirm" xml:space="preserve"><value>Diese Dateien werden endgültig gelöscht und lassen sich nicht wiederherstellen. Bücher in der Bibliothek bleiben unberührt. Dateien in besserer Qualität als die Kopie in der Bibliothek bleiben erhalten.</value></data>
   <data name="ImportFilesDeleted_1" xml:space="preserve"><value>1 Datei gelöscht.</value></data>
   <data name="ImportFilesDeleted_2" xml:space="preserve"><value>{0} Dateien gelöscht.</value></data>
   <data name="ImportPlaced" xml:space="preserve"><value>Abgelegt.</value></data>
@@ -1852,4 +1852,25 @@
   <data name="PanelDoublePage" xml:space="preserve"><value>Doppelseite</value></data>
   <data name="PanelPageTypeHint" xml:space="preserve"><value>Gilt vor ComicInfo.xml und wird hineingeschrieben, wenn die Panels in die Datei gespeichert werden.</value></data>
   <data name="PanelFileSavedTypes_1" xml:space="preserve"><value>Seitentypen von {0} Seiten in ComicInfo.xml geschrieben.</value></data>
+  <data name="ImportReasonText_BETTER_QUALITY" xml:space="preserve"><value>Besser als die Kopie in der Bibliothek: ersetzt sie (die alte Datei bleibt, verborgen)</value></data>
+  <data name="ImportQualityCompare_1" xml:space="preserve"><value>Diese Datei: {0} · In der Bibliothek: {1}</value></data>
+  <data name="ImportQualitySizes_1" xml:space="preserve"><value>{0} px · {1} Seiten · {2} pro Seite</value></data>
+  <data name="ImportQualityNoSizes_1" xml:space="preserve"><value>{0} Seiten</value></data>
+  <data name="ImportQualityVerdict_BETTER" xml:space="preserve"><value>Bessere Qualität</value></data>
+  <data name="ImportQualityVerdict_SAME" xml:space="preserve"><value>Gleiche Qualität</value></data>
+  <data name="ImportQualityVerdict_WORSE" xml:space="preserve"><value>Schlechtere Qualität</value></data>
+  <data name="ImportQualityVerdict_UNKNOWN" xml:space="preserve"><value>Nicht vergleichbar</value></data>
+  <data name="ImportQualityReason_HIGHER_RESOLUTION" xml:space="preserve"><value>höhere Auflösung</value></data>
+  <data name="ImportQualityReason_LESS_COMPRESSED" xml:space="preserve"><value>gleiche Auflösung, weniger komprimiert</value></data>
+  <data name="ImportQualityReason_LOWER_RESOLUTION" xml:space="preserve"><value>niedrigere Auflösung</value></data>
+  <data name="ImportQualityReason_MORE_COMPRESSED" xml:space="preserve"><value>gleiche Auflösung, stärker komprimiert</value></data>
+  <data name="ImportQualityReason_FEWER_PAGES" xml:space="preserve"><value>weniger Seiten</value></data>
+  <data name="ImportQualityReason_SAME_QUALITY" xml:space="preserve"><value>etwa gleiche Auflösung und Größe</value></data>
+  <data name="ImportQualityReason_PDF" xml:space="preserve"><value>ein PDF hat keine eigene Pixelgröße</value></data>
+  <data name="ImportQualityReason_NO_SIZES" xml:space="preserve"><value>Seitengrößen unbekannt</value></data>
+  <data name="ImportReplace" xml:space="preserve"><value>Kopie in der Bibliothek ersetzen</value></data>
+  <data name="ImportReplaceHint" xml:space="preserve"><value>Die neue Datei wird zum Buch (Nummer, Änderungen, Lesefortschritt und Leselisten gehen mit). Die alte Datei wird nicht gelöscht, nur verborgen; Rückgängig holt sie zurück.</value></data>
+  <data name="ImportReplacedToast" xml:space="preserve"><value>Abgelegt. Die Kopie in der Bibliothek ist verborgen.</value></data>
+  <data name="ImportReplacesCopy" xml:space="preserve"><value>Hat die Kopie in der Bibliothek ersetzt</value></data>
+  <data name="ImportShowReplaced" xml:space="preserve"><value>Ersetzte Kopie zeigen</value></data>
 </root>

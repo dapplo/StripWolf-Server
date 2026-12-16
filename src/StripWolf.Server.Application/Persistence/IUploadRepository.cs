@@ -43,6 +43,13 @@ public interface IUploadRepository
     Task RecordUploadAsync(string bookId, string userId, string? supersedesBookId, int pageCount, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Makes <paramref name="bookId"/> (an imported better copy, docs/imports.md "Better copies") supersede <paramref name="originalId"/>
+    /// like a replacing upload, without an uploader: the original is hidden while it lives, and everything that makes it take the
+    /// original's place is carried over. False when the book is gone or is the original.
+    /// </summary>
+    Task<bool> SupersedeAsync(string bookId, string originalId, int pageCount, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Hard-deletes a book whose file was deleted (progress, list memberships and thumbnail rows go with it; sync lists the deletion).
     /// Its series goes too when no book is left, otherwise it is renumbered. An original it superseded is listed again; a book that
     /// superseded it (it was itself a hidden original) now supersedes that original instead, so a chain stays hidden.
