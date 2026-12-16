@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using StripWolf.Server.Files.Analysis;
 using StripWolf.Server.Files.Archives;
 using StripWolf.Server.Domain.Formats;
 using StripWolf.Server.Files.Formats;
@@ -222,6 +223,52 @@ public class BookArchiveTests
         using var memory = new MemoryStream();
         stream.CopyTo(memory);
         return memory.ToArray();
+    }
+
+    [Theory]
+    [InlineData("rar4.rar", 8000, false)]
+    [InlineData("comic.cbr", 2000, false)]
+    [InlineData("comic_solid.cbr", 2000, true)]
+    public void A_rar_cut_off_at_the_end_keeps_its_whole_entries(string fixture, int cut, bool solid)
+    {
+        // a file cut off during a download (seen: a CBR missing its last 17 KB, the tail of a Thumbs.db): before, the whole book
+        // was unreadable ("Cannot seek to position ... End of stream reached")
+        using var temp = new TempFolder();
+        var whole = File.ReadAllBytes(CoreTestFiles.Fixture(fixture));
+        var path = temp.File("cut" + Path.GetExtension(fixture));
+        File.WriteAllBytes(path, whole[..(fixture == "rar4.rar" ? cut : whole.Length - cut)]);
+
+        using var archive = BookArchive.Open(path);
+
+        Assert.Equal(solid, archive.IsSolid);
+        Assert.NotEmpty(archive.Entries);
+        Assert.Contains("ends early", archive.Incomplete, StringComparison.Ordinal);
+        using var complete = BookArchive.Open(CoreTestFiles.Fixture(fixture));
+        Assert.Null(complete.Incomplete);
+        Assert.True(archive.Entries.Count < complete.Entries.Count);
+
+        var read = new Dictionary<string, int>(StringComparer.Ordinal);
+        archive.ReadEntries(_ => true, (entry, stream) => read[entry.Name] = ReadAll(stream).Length, TestContext.Current.CancellationToken);
+        Assert.Equal(archive.Entries.ToDictionary(e => e.Name, e => (int)e.Size), read);
+
+        var last = archive.Entries[^1];
+        using var lastStream = archive.OpenEntry(last);
+        Assert.Equal(last.Size, ReadAll(lastStream).Length);
+    }
+
+    [Fact]
+    public void A_cut_off_cbr_is_still_a_readable_book()
+    {
+        using var temp = new TempFolder();
+        var whole = File.ReadAllBytes(CoreTestFiles.Fixture("comic.cbr"));
+        var path = temp.File("cut.cbr");
+        File.WriteAllBytes(path, whole[..^2000]);
+
+        var analysis = BookAnalyzer.Analyze(path, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(MediaStatus.Ready, analysis.Status);
+        Assert.NotEmpty(analysis.Pages);
+        Assert.Contains("ends early", analysis.Detail, StringComparison.Ordinal);
     }
 
     /// <summary>Rewrites the uncompressed size in the local and central headers of a single-entry ZIP.</summary>

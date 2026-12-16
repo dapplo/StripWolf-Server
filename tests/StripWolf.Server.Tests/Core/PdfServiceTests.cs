@@ -1,3 +1,4 @@
+using System.Text;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using StripWolf.Server.Files.Analysis;
@@ -67,6 +68,92 @@ public class PdfServiceTests
 
         Assert.Equal((12, BookContentKind.Text), (text.PageCount, text.ContentKind));
         Assert.Equal((2, BookContentKind.Unknown), (vector.PageCount, vector.ContentKind));
+    }
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 4)]
+    [InlineData(true, 4)]
+    public async Task A_scanned_comic_with_an_ocr_layer_or_in_strips_is_a_comic(bool ocrLayer, int strips)
+    {
+        // scanner software stores a page as several image strips and puts the recognized text invisibly under it: before, such
+        // PDFs were "needs a look" (Robin's Batman PDFs that read fine)
+        using var temp = new TempFolder();
+        using var pdf = new PdfService(new PdfOptions(), new ImageService());
+        var pages = Enumerable.Range(0, 3).Select(i => (CoreTestFiles.Jpeg(600, 900, new Rgba32((byte)(40 * i), 90, 200)), 600, 900)).ToList();
+
+        var info = await pdf.InspectAsync(Write(temp, "scan.pdf", TestPdf.Scans(pages, ocrLayer, strips)), cancellationToken: Token);
+
+        Assert.Equal(BookContentKind.Comic, info.ContentKind);
+    }
+
+    [Theory]
+    [InlineData(491.25, 756, true)]
+    [InlineData(560, 500, true)]
+    [InlineData(300, 450, false)]
+    public async Task A_scan_fitted_to_a_page_of_another_shape_is_a_comic(double drawWidth, double drawHeight, bool comic)
+    {
+        // Robin's "Batman vs Punisher" PDF: comic pages drawn at 491x756 pt on US Letter (77 % of the page) were "needs a look"
+        using var temp = new TempFolder();
+        using var pdf = new PdfService(new PdfOptions(), new ImageService());
+        var pages = Enumerable.Range(0, 3).Select(i => (CoreTestFiles.Jpeg(400, 600, new Rgba32((byte)(40 * i), 90, 200)), 400, 600)).ToList();
+
+        var info = await pdf.InspectAsync(Write(temp, "fitted.pdf", TestPdf.FittedScans(pages, drawWidth, drawHeight)), cancellationToken: Token);
+
+        Assert.Equal(comic, info.ContentKind == BookContentKind.Comic);
+    }
+
+    [Fact]
+    public async Task A_page_that_is_one_picture_with_margins_is_cut_to_the_picture_at_its_own_size()
+    {
+        // Robin's "Batman vs Punisher" PDF: 1000x1541 scans centered on US Letter. Rendered whole, the converted pages had white bars
+        // and were enlarged to 2000 pixels; now they are the picture alone, never larger than the scan
+        using var temp = new TempFolder();
+        using var pdf = new PdfService(new PdfOptions(), new ImageService());
+        var pages = Enumerable.Range(0, 2).Select(_ => (CoreTestFiles.Jpeg(400, 600, new Rgba32(200, 30, 30)), 400, 600)).ToList();
+        var path = Write(temp, "fitted.pdf", TestPdf.FittedScans(pages, 491.25, 756));
+
+        var info = await pdf.InspectAsync(path, cancellationToken: Token);
+        using var image = await pdf.GetPageImageAsync(path, 0, 2000, PdfPriority.Interactive, Token);
+
+        Assert.All(info.PageSizes, size => Assert.Equal((491.25f, 756f), (size.Width, size.Height)));
+        Assert.False(image.IsJpeg);
+        Assert.Equal((390, 600), (image.Width, image.Height));
+        // no white margin left: the corners and the middle of the edges are the picture's red
+        var bytesPerPixel = image.Format == PdfPixelFormat.Bgr24 ? 3 : 4;
+        var pixels = image.Pixels.ToArray();
+        foreach (var (x, y) in new[] { (0, 0), (image.Width - 1, 0), (0, image.Height - 1), (image.Width - 1, image.Height - 1), (0, image.Height / 2), (image.Width - 1, image.Height / 2) })
+        {
+            var offset = (y * image.Width + x) * bytesPerPixel;
+            Assert.True(pixels[offset + 2] > 150 && pixels[offset + 1] < 100, $"pixel {x},{y} is not the picture");
+        }
+    }
+
+    [Fact]
+    public async Task A_full_page_picture_is_not_cut()
+    {
+        using var temp = new TempFolder();
+        using var pdf = new PdfService(new PdfOptions(), new ImageService());
+        var path = Write(temp, "small.pdf", TestPdf.FittedScans([(CoreTestFiles.Jpeg(400, 600, new Rgba32(200, 30, 30)), 400, 600)], 300, 450));
+
+        var info = await pdf.InspectAsync(path, cancellationToken: Token);
+
+        // a small picture on a page is a layout, not a scan with margins: the page stays whole
+        Assert.Equal((612f, 792f), (info.PageSizes[0].Width, info.PageSizes[0].Height));
+    }
+
+    [Fact]
+    public async Task Visible_text_over_a_full_page_picture_is_not_a_comic()
+    {
+        // the same pages with the text drawn visibly (a text book with a background picture) stay out of the comics
+        using var temp = new TempFolder();
+        using var pdf = new PdfService(new PdfOptions(), new ImageService());
+        var pages = Enumerable.Range(0, 3).Select(_ => (CoreTestFiles.Jpeg(600, 900, new Rgba32(250, 250, 240)), 600, 900)).ToList();
+        var visible = Encoding.Latin1.GetString(TestPdf.Scans(pages, ocrLayer: true)).Replace("BT 3 Tr", "BT 0 Tr", StringComparison.Ordinal);
+
+        var info = await pdf.InspectAsync(Write(temp, "visible.pdf", Encoding.Latin1.GetBytes(visible)), cancellationToken: Token);
+
+        Assert.NotEqual(BookContentKind.Comic, info.ContentKind);
     }
 
     [Fact]

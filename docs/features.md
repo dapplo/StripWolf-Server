@@ -41,7 +41,8 @@ browser reader asks the server for a JPEG only when the browser cannot show the 
 ### PDFs and EPUBs: comic or text?
 
 At scan time the server looks at up to ten pages spread over a PDF (nothing is rendered): pages covered by one large image with
-almost no text count as image pages, pages with a lot of text as text pages. The book is classified **comic**, **text** or
+almost no text count as image pages (also a scan fitted to a page of another shape with margins; an invisible OCR text layer under a scan does not count as text), pages with a lot of text as
+text pages. The book is classified **comic**, **text** or
 **unknown**. An EPUB is a comic when it is fixed layout with image pages, or when every document shows one image with almost no
 text; a reflowable EPUB is text.
 
@@ -102,7 +103,8 @@ Files and archive contents are treated as untrusted:
   They stay in the catalogue with that status (as in Komga), can be downloaded, appear on the Ignored files list for a look, and are
   never converted. Multi-volume RAR sets are UNSUPPORTED as well.
 - **Damaged files** get the status **ERROR** with a reason; the book stays visible and is listed on Ignored files. An archive with
-  some unreadable images keeps its readable pages and notes the failed entries.
+  some unreadable images keeps its readable pages and notes the failed entries. A RAR cut off at the end (an interrupted download
+  or copy) keeps every whole entry before the cut; only what was in the missing tail is lost.
 
 ## Libraries and scanning
 

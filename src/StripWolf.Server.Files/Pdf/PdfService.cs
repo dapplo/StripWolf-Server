@@ -453,6 +453,23 @@ public sealed class PdfService : IPdfRenderer, IDisposable
             sizes[i] = Native.GetPageSizeByIndexF(document, i, &size) != 0 && float.IsFinite(size.Width) && float.IsFinite(size.Height)
                 ? new PdfPageSize(Math.Clamp(size.Width, 1f, 200_000f), Math.Clamp(size.Height, 1f, 200_000f))
                 : new PdfPageSize(612, 792);
+            // a page that is one picture with margins is served cut to the picture (see Render): its size is the picture's
+            cancellationToken.ThrowIfCancellationRequested();
+            var page = Native.LoadPage(document, i);
+            if (page != IntPtr.Zero)
+            {
+                try
+                {
+                    if (PictureCrop(page) is { } crop)
+                    {
+                        sizes[i] = new PdfPageSize(Math.Max(1f, crop.Right - crop.Left), Math.Max(1f, crop.Top - crop.Bottom));
+                    }
+                }
+                finally
+                {
+                    Native.ClosePage(page);
+                }
+            }
         }
 
         var samples = Math.Clamp(_options.ClassificationSamples, 1, count);
@@ -486,7 +503,10 @@ public sealed class PdfService : IPdfRenderer, IDisposable
         return new PdfDocumentInfo(count, sizes, kind, metadata, Outline(document, count));
     }
 
-    /// <summary>Comic: one image covers most of the page and there is (almost) no text; Text: a lot of text; Unknown otherwise</summary>
+    /// <summary>
+    /// Comic: images (one, or strips of one scan) cover most of the page, or one image fitted to the page fills its height or width,
+    /// and there is (almost) no visible text (an invisible OCR layer does not count); Text: a lot of text; Unknown otherwise
+    /// </summary>
     private unsafe BookContentKind ClassifyPage(IntPtr document, int index)
     {
         var page = Native.LoadPage(document, index);
@@ -496,7 +516,9 @@ public sealed class PdfService : IPdfRenderer, IDisposable
         }
         try
         {
-            var area = Math.Max(1.0, (double)Native.GetPageWidthF(page) * Native.GetPageHeightF(page));
+            var pageWidth = Math.Max(1.0, Native.GetPageWidthF(page));
+            var pageHeight = Math.Max(1.0, Native.GetPageHeightF(page));
+            var area = pageWidth * pageHeight;
             var stats = new ObjectStats(Math.Min(_options.MaxPageObjects, 20_000));
             Walk(page, IntPtr.Zero, 0, ref stats);
             var chars = 0;
@@ -506,7 +528,17 @@ public sealed class PdfService : IPdfRenderer, IDisposable
                 chars = Native.CountChars(text);
                 Native.CloseTextPage(text);
             }
-            if (stats.LargestImageArea >= area * 0.85 && chars <= 40)
+            if (stats.TextObjects > 0 && stats.VisibleTextObjects == 0)
+            {
+                // only invisible text: the OCR layer a scanner puts under the page image, not text a reader sees
+                chars = 0;
+            }
+            // a scan may be stored as strips or tiles of one picture: together they cover the page
+            var imageArea = Math.Max(stats.LargestImageArea, stats.ImageAreaSum);
+            // a scan fitted to a page of another shape (a comic page on US Letter) fills its height or its width and leaves margins
+            var fitted = stats.LargestImageArea >= area * 0.5
+                && (stats.LargestImageHeight >= pageHeight * 0.9 || stats.LargestImageWidth >= pageWidth * 0.9);
+            if ((imageArea >= area * 0.85 || fitted) && chars <= 40)
             {
                 return BookContentKind.Comic;
             }
@@ -523,6 +555,14 @@ public sealed class PdfService : IPdfRenderer, IDisposable
         public readonly int Limit = limit;
         public int Objects;
         public double LargestImageArea;
+        /// <summary>The width and height of the largest image on the page</summary>
+        public double LargestImageWidth;
+        public double LargestImageHeight;
+        /// <summary>The areas of all images added up (overlaps counted twice)</summary>
+        public double ImageAreaSum;
+        public int TextObjects;
+        /// <summary>Text objects not drawn invisibly (render mode 3 is an OCR layer under a scanned page)</summary>
+        public int VisibleTextObjects;
         public long LargestImagePixels;
         public bool Exceeded;
     }
@@ -554,7 +594,22 @@ public sealed class PdfService : IPdfRenderer, IDisposable
                 float l, b, r, t;
                 if (Native.GetObjectBounds(item, &l, &b, &r, &t) != 0)
                 {
-                    stats.LargestImageArea = Math.Max(stats.LargestImageArea, Math.Max(0, (double)(r - l)) * Math.Max(0, (double)(t - b)));
+                    var imageArea = Math.Max(0, (double)(r - l)) * Math.Max(0, (double)(t - b));
+                    if (imageArea > stats.LargestImageArea)
+                    {
+                        stats.LargestImageArea = imageArea;
+                        stats.LargestImageWidth = Math.Max(0, (double)(r - l));
+                        stats.LargestImageHeight = Math.Max(0, (double)(t - b));
+                    }
+                    stats.ImageAreaSum += imageArea;
+                }
+            }
+            else if (type == Native.ObjectText)
+            {
+                stats.TextObjects++;
+                if (Native.GetTextRenderMode(item) != Native.TextRenderInvisible)
+                {
+                    stats.VisibleTextObjects++;
                 }
             }
             else if (type == Native.ObjectForm && depth < 8)
@@ -771,10 +826,83 @@ public sealed class PdfService : IPdfRenderer, IDisposable
         return Encoding.ASCII.GetString(buffer, 0, (int)length - 1);
     }
 
+    /// <summary>The picture of a page that is one picture with margins (see <see cref="PictureCrop"/>), in page points</summary>
+    private readonly record struct Crop(float Left, float Bottom, float Right, float Top, long PixelLongEdge);
+
+    /// <summary>
+    /// The bounds of the one image of an unrotated page that holds nothing else (but invisible OCR text), when it leaves margins: at
+    /// least half the page, filling 90 % of its height or width, not (nearly) all of it. Scan tools put comic pages on US Letter or A4
+    /// like that; cut to the picture, the page has no white bars and keeps the scan's own resolution. Null for any other page.
+    /// </summary>
+    private unsafe static Crop? PictureCrop(IntPtr page)
+    {
+        if (Native.GetPageRotation(page) != 0)
+        {
+            return null;
+        }
+        var count = Native.CountPageObjects(page);
+        if (count is < 1 or > 64)
+        {
+            return null;
+        }
+        var image = IntPtr.Zero;
+        for (var i = 0; i < count; i++)
+        {
+            var item = Native.GetPageObject(page, i);
+            if (item == IntPtr.Zero)
+            {
+                return null;
+            }
+            var type = Native.GetObjectType(item);
+            if (type == Native.ObjectImage && image == IntPtr.Zero)
+            {
+                image = item;
+            }
+            else if (type != Native.ObjectText || Native.GetTextRenderMode(item) != Native.TextRenderInvisible)
+            {
+                return null;
+            }
+        }
+        double width = Native.GetPageWidthF(page), height = Native.GetPageHeightF(page);
+        float l, b, r, t;
+        if (image == IntPtr.Zero || width <= 0 || height <= 0 || Native.GetObjectBounds(image, &l, &b, &r, &t) == 0)
+        {
+            return null;
+        }
+        // inside the page box only
+        l = Math.Max(l, 0f);
+        b = Math.Max(b, 0f);
+        r = (float)Math.Min(r, width);
+        t = (float)Math.Min(t, height);
+        double w = r - l, h = t - b;
+        if (w <= 0 || h <= 0 || w * h < width * height * 0.5 || (h < height * 0.9 && w < width * 0.9) || w * h >= width * height * 0.98)
+        {
+            return null;
+        }
+        uint pixelWidth = 0, pixelHeight = 0;
+        var pixels = Native.GetImagePixelSize(image, &pixelWidth, &pixelHeight) != 0 ? Math.Max(pixelWidth, pixelHeight) : 0;
+        return new Crop(l, b, r, t, pixels);
+    }
+
     private unsafe PdfPageImage Render(IntPtr page, int longEdge, CancellationToken cancellationToken)
     {
-        var size = new PdfPageSize(Native.GetPageWidthF(page), Native.GetPageHeightF(page));
-        var (width, height) = size.Scaled(Math.Clamp(longEdge, 16, 16_384), _options.MaxImagePixels);
+        var pageWidth = Native.GetPageWidthF(page);
+        var pageHeight = Native.GetPageHeightF(page);
+        var crop = PictureCrop(page);
+        var size = crop is { } c ? new PdfPageSize(c.Right - c.Left, c.Top - c.Bottom) : new PdfPageSize(pageWidth, pageHeight);
+        // a picture is never rendered larger than the scan it holds
+        var targetEdge = crop is { PixelLongEdge: > 0 } withPixels ? (int)Math.Min(longEdge, withPixels.PixelLongEdge) : longEdge;
+        var (width, height) = size.Scaled(Math.Clamp(targetEdge, 16, 16_384), _options.MaxImagePixels);
+        // where the page lands in the bitmap: shifted so that only the picture is inside it
+        int startX = 0, startY = 0, fullWidth = width, fullHeight = height;
+        if (crop is { } box)
+        {
+            var scale = width / (double)Math.Max(1f, box.Right - box.Left);
+            fullWidth = (int)Math.Round(pageWidth * scale);
+            fullHeight = (int)Math.Round(pageHeight * scale);
+            startX = -(int)Math.Round(box.Left * scale);
+            startY = -(int)Math.Round((pageHeight - box.Top) * scale);
+        }
         var bytesPerPixel = RenderFormat == PdfPixelFormat.Bgr24 ? 3 : 4;
         // Native memory that PDFium renders into directly and the encoder reads in place; freed when the caller disposes the image
         var pixels = new NativeBuffer(checked(width * height * bytesPerPixel));
@@ -791,7 +919,7 @@ public sealed class PdfService : IPdfRenderer, IDisposable
             {
                 Native.FillRect(bitmap, 0, 0, width, height, new CULong(0xFFFFFFFF));
                 Volatile.Write(ref _sliceEnd, Stopwatch.GetTimestamp() + slice);
-                var status = Native.RenderStart(bitmap, page, 0, 0, width, height, 0, Native.RenderAnnotations | Native.RenderLimitedImageCache, _pause);
+                var status = Native.RenderStart(bitmap, page, startX, startY, fullWidth, fullHeight, 0, Native.RenderAnnotations | Native.RenderLimitedImageCache, _pause);
                 try
                 {
                     while (status == Native.RenderToBeContinued)

@@ -697,8 +697,10 @@ and their CBZ gets a `book.acbf` that keeps the frames for the StripWolf app. Me
 ### PDF and EPUB
 
 **Scan time** (no rendering): a PDF is opened with PDFium, its page count and page sizes read, and up to ten pages spread over the
-book sampled: a page whose largest image covers at least 85 % of it with at most 40 characters of text is an image page, one with
-200 or more characters a text page. 80 % image pages make the book `COMIC`, at most 20 % image pages and half of them text make it
+book sampled: a page whose largest image (or all its images together: scans stored as strips) covers at least 85 % of it, or one image
+of at least half the page that fills 90 % of its height or width (a scan fitted to a page of another shape, such as a comic page on
+US Letter), with at most 40 characters of text is an image page, one with 200 or more characters a text page. Text that is only drawn invisibly (render
+mode 3, the OCR layer scanner software puts under a page image) does not count. 80 % image pages make the book `COMIC`, at most 20 % image pages and half of them text make it
 `TEXT`, anything else `UNKNOWN` (`media.content_kind`). Every readable PDF is READY with pages (`mediaProfile` `PDF`); encrypted
 PDFs are UNSUPPORTED, broken ones ERROR. An EPUB is read with `EpubReader` (`StripWolf.Formats/Epub`) (ZIP + XML, no HTML engine): fixed layout
 (`rendition:layout` `pre-paginated`) with image pages, or a spine of documents that each show one image (`<img>` or SVG
@@ -723,7 +725,10 @@ the other source's and stays. The `name` always stays the file's.
 **Pages** (`Reading/PdfPages.cs`): a PDF page comes, in this order, from the book's converted CBZ, from the page cache
 (`DataPath/cache/pages/{bookId}-{hash}-{n}.jpg`; the hash covers the file state and the render settings), as the page's own JPEG
 (exactly one upright JPEG image covering the page, single DCTDecode filter, not CMYK: the bytes are sent unchanged), or rendered
-with its long edge at `PdfRenderLongEdge` and encoded as JPEG (`PdfJpegQuality`) into the page cache. Comic EPUB pages are streamed
+with its long edge at `PdfRenderLongEdge` and encoded as JPEG (`PdfJpegQuality`) into the page cache. A page that is one picture with
+margins (unrotated, one image and at most invisible OCR text, at least half the page, filling 90 % of its height or width, such as a
+scan centered on US Letter) is rendered cut to the picture and never larger than the image's own pixels; the analysis records the
+picture's size as the page size. Comic EPUB pages are streamed
 from the ZIP entry like a CBZ page. Opening a comic or unknown PDF also queues its conversion to CBZ; opening an included text PDF
 does not (its pages are rendered and cached on request, the conversion only runs when its CBZ is asked for or `convertTextBooks` is on),
 because converting a long text PDF renders every page for a reader who usually looks at a few.
