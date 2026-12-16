@@ -67,7 +67,13 @@ public static class DatabaseFiles
             command.P("$target", target);
             command.ExecuteNonQuery();
         }
-        using (var copy = Open(target, SqliteOpenMode.ReadWrite, busyTimeout))
+        MakeStandalone(target, busyTimeout);
+    }
+
+    /// <summary>Switches a copy of the database file to a rollback journal, so it is one file without a write-ahead log</summary>
+    public static void MakeStandalone(string file, TimeSpan busyTimeout)
+    {
+        using (var copy = Open(file, SqliteOpenMode.ReadWrite, busyTimeout))
         {
             Exec(copy, "PRAGMA journal_mode=DELETE;");
         }

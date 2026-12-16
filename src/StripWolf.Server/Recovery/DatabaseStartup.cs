@@ -270,12 +270,22 @@ public sealed class DatabaseStartup(StripWolfOptions options, ServerPaths paths,
         logger.LogInformation("Copying the database ({Megabytes} MB) for the backup before the upgrade from {Previous} to {Current}",
             inspection.Bytes / (1024 * 1024), previous, ServerVersion.Current);
         var started = clock.GetTimestamp();
-        Prefetch(file);
         var pending = Path.Combine(BackupFolder, BackupService.PendingUpgradePrefix + DatabaseRestore.Stamp(clock.GetUtcNow()) + ".db");
         try
         {
             Directory.CreateDirectory(BackupFolder);
-            DatabaseFiles.Copy(file, pending, BusyTimeout);
+            // a cleanly closed file holds everything (no write-ahead log): a copy-on-write clone takes a moment on btrfs, where a
+            // database that grew over months is so fragmented that reading it through takes minutes
+            if (ClosedCleanly(file) && FileClone.TryClone(file, pending))
+            {
+                DatabaseFiles.MakeStandalone(pending, BusyTimeout);
+                logger.LogInformation("Database cloned (copy-on-write)");
+            }
+            else
+            {
+                Prefetch(file);
+                DatabaseFiles.Copy(file, pending, BusyTimeout);
+            }
             if (!OperatingSystem.IsWindows())
             {
                 // like the backups: the copy holds the password hashes

@@ -373,6 +373,26 @@ public class BackupTests
     }
 
     [Fact]
+    public void A_clone_is_identical_or_not_made_at_all()
+    {
+        using var folder = new Core.TempFolder();
+        var source = folder.File("source.bin");
+        var bytes = new byte[256 * 1024];
+        new Random(3).NextBytes(bytes);
+        File.WriteAllBytes(source, bytes);
+        var target = folder.File("clone.bin");
+        // ext4 and tmpfs refuse a clone, btrfs and XFS make one: either way no half-made file is left
+        if (FileClone.TryClone(source, target))
+        {
+            Assert.Equal(bytes, File.ReadAllBytes(target));
+        }
+        else
+        {
+            Assert.False(File.Exists(target));
+        }
+    }
+
+    [Fact]
     public async Task The_start_checks_the_database_only_after_a_stop_that_did_not_close_it()
     {
         using var folder = new Core.TempFolder();
