@@ -120,6 +120,45 @@ public class IgnoredFileTests(IgnoredServer server) : IClassFixture<IgnoredServe
     }
 
     [Fact]
+    public async Task Listed_files_with_pages_carry_their_page_count_and_cover_so_an_admin_can_look_at_them()
+    {
+        using var admin = server.Admin();
+        var list = await ListAsync(admin);
+        // an unclassified PDF and text books kept out of the catalogue (one in a series of text books only, kept out too): all have
+        // pages the admin can page through
+        foreach (var path in new[] { "Shapes/Shapes.pdf", "Comics/Notes.pdf", "Novels/Essay.pdf" })
+        {
+            var file = list[path];
+            Assert.Equal(2, file["pagesCount"]!.GetValue<int>());
+            var thumbnailId = file["thumbnailId"]?.GetValue<string>();
+            Assert.False(string.IsNullOrEmpty(thumbnailId), path);
+            var id = file["id"]!.GetValue<string>();
+            using var cover = await admin.GetAsync($"/api/stripwolf/v1/books/{id}/thumbnail?v={thumbnailId}", Ct);
+            Assert.Equal(HttpStatusCode.OK, cover.StatusCode);
+            // everything the browser's book page and reader ask for
+            Assert.Equal(2, (await Json(admin, $"/api/stripwolf/v1/books/{id}/pages")).AsArray().Count);
+            Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"/api/stripwolf/v1/books/{id}", Ct)).StatusCode);
+            using var page = await admin.GetAsync($"/api/stripwolf/v1/books/{id}/pages/1", Ct);
+            Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+            using var pageThumbnail = await admin.GetAsync($"/api/stripwolf/v1/books/{id}/pages/1/thumbnail", Ct);
+            Assert.Equal(HttpStatusCode.OK, pageThumbnail.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"/api/stripwolf/v1/books/{id}/panels", Ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"/api/stripwolf/v1/books/{id}/readlists", Ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/books/{id}/read-progress", new { page = 2 }, Ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/stripwolf/v1/books/{id}/read-progress", Ct)).StatusCode);
+        }
+        // readers still get nothing of the text book kept out of the catalogue
+        using var reader = server.WithApiKey(server.ReaderKey);
+        var notes = list["Comics/Notes.pdf"]["id"]!.GetValue<string>();
+        Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"/api/stripwolf/v1/books/{notes}/pages", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"/api/stripwolf/v1/books/{notes}/pages/1/thumbnail", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"/api/stripwolf/v1/books/{notes}/panels", Ct)).StatusCode);
+        // an unreadable file has nothing to look at (only its download)
+        Assert.Equal(0, list["Broken.cbz"]["pagesCount"]!.GetValue<int>());
+        Assert.Null(list["Broken.cbz"]["thumbnailId"]?.GetValue<string>());
+    }
+
+    [Fact]
     public async Task Read_lists_collections_and_on_deck_leave_ignored_files_out()
     {
         using var admin = server.Admin();

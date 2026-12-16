@@ -71,6 +71,8 @@ public static class IgnoredReasons
 /// <param name="InCatalogue">True when the file is still a book of the catalogue (listed only: needs a look, failed, included)</param>
 /// <param name="LastRead">When the file was last read (analyzed); the time of the last "Check again" that ran</param>
 /// <param name="Check">The state of a requested re-read: one of <see cref="IgnoredFileChecks"/> (QUEUED, RUNNING, PAUSED), or null when none waits or runs</param>
+/// <param name="PagesCount">The number of pages the server read from the file (0 when it has none, such as a text EPUB or an unreadable file)</param>
+/// <param name="ThumbnailId">The id of the book's cover thumbnail (version it with <c>?v=</c>), or null when it has none yet</param>
 public sealed record IgnoredFileDto(
     string Id,
     string LibraryId,
@@ -88,7 +90,9 @@ public sealed record IgnoredFileDto(
     DateTime LastSeen,
     bool InCatalogue,
     DateTime LastRead,
-    string? Check);
+    string? Check,
+    int PagesCount,
+    string? ThumbnailId);
 
 /// <summary>The states of a requested re-read of a file on the ignored files list (<c>check</c>)</summary>
 public static class IgnoredFileChecks
