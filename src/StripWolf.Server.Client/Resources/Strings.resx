@@ -1473,6 +1473,7 @@
   <data name="SettingLabel_ServerName" xml:space="preserve"><value>Server name shown in apps</value></data>
   <data name="SettingLabel_PairingMinutes" xml:space="preserve"><value>Pairing codes work for (minutes)</value></data>
   <data name="SettingLabel_IdleTrimSeconds" xml:space="preserve"><value>Give memory back after idle (seconds)</value></data>
+  <data name="SettingLabel_KeepDatabaseCached" xml:space="preserve"><value>Keep the database in memory</value></data>
   <data name="SettingLabel_IsbnLookup_Sources" xml:space="preserve"><value>Catalogues for other ISBNs</value></data>
   <data name="SettingLabel_IsbnLookup_SourcesByGroup" xml:space="preserve"><value>Catalogues per ISBN group</value></data>
   <data name="SettingLabel_IsbnLookup_GoogleBooksApiKey" xml:space="preserve"><value>Google Books API key</value></data>
@@ -1499,6 +1500,7 @@
   <data name="SettingHint_MinPasswordLength" xml:space="preserve"><value>Only for new passwords.</value></data>
   <data name="SettingHint_PublicUrl" xml:space="preserve"><value>The address apps should use, e.g. https://comics.example.org. Empty: the address the browser used.</value></data>
   <data name="SettingHint_IdleTrimSeconds" xml:space="preserve"><value>Without requests or background work for this long, the server frees caches and memory. 0: off.</value></data>
+  <data name="SettingHint_KeepDatabaseCached" xml:space="preserve"><value>Keeps the database in the file cache when memory is given back, so admin pages and searches stay fast. Off: less memory in use, but the first pages after an idle time read the database from disk again (slow on NAS disks).</value></data>
   <data name="SettingHint_IsbnLookup_Sources" xml:space="preserve"><value>Comma separated, in order: DNB, BNF, KB, LOC, OPENLIBRARY, GOOGLEBOOKS. Empty: OPENLIBRARY, GOOGLEBOOKS.</value></data>
   <data name="SettingHint_IsbnLookup_SourcesByGroup" xml:space="preserve"><value>One line per ISBN prefix, e.g. 978-90: KB, OPENLIBRARY. Replaces the built-in list of that prefix; NONE asks nobody.</value></data>
   <data name="SettingHint_IsbnLookup_GoogleBooksApiKey" xml:space="preserve"><value>Without a key, Google's small anonymous daily quota applies.</value></data>

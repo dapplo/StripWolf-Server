@@ -10,7 +10,7 @@ namespace StripWolf.Server.Infrastructure;
 /// every <see cref="ReportInterval"/> while it lasts, with the running tasks, the CPU and the memory, and its end once. Writes that
 /// held the lock for <see cref="Database.SlowWriteThreshold"/> or longer are logged when they end.
 /// </summary>
-public sealed class StallWatchdog(Database database, RequestTracker requests, TaskQueue queue, ILogger<StallWatchdog> logger) : IHostedService, IDisposable
+public sealed class StallWatchdog(Database database, RequestTracker requests, TaskQueue queue, BackgroundPause pause, ILogger<StallWatchdog> logger) : IHostedService, IDisposable
 {
     /// <summary>A wait at least this long counts as a stall</summary>
     public static readonly TimeSpan StallAfter = TimeSpan.FromSeconds(10);
@@ -77,10 +77,11 @@ public sealed class StallWatchdog(Database database, RequestTracker requests, Ta
                     var cpuPercent = window > TimeSpan.Zero ? (cpuNow - cpu) / window / Environment.ProcessorCount * 100 : 0;
                     cpuAt = now;
                     cpu = cpuNow;
-                    var running = queue.Snapshot().Take(3).Select(task => task.Key).ToList();
+                    var running = queue.Running().Select(task => task.Key).ToList();
+                    var tasks = running.Count == 0 ? "none" : string.Join(", ", running) + (pause.IsPaused ? " (paused)" : "");
                     logger.LogWarning(
-                        "The server is held up: {Problems}. Running tasks: {Tasks}; CPU {Cpu:0}% of {Cores} cores; GC heap {Heap} MiB; {Threads} pool threads, {Queued} work items waiting",
-                        string.Join("; ", problems), running.Count == 0 ? "none" : string.Join(", ", running), cpuPercent, Environment.ProcessorCount,
+                        "The server is held up: {Problems}. Running tasks: {Tasks}, {Queued} queued; CPU {Cpu:0}% of {Cores} cores; GC heap {Heap} MiB; {Threads} pool threads, {WorkItems} work items waiting",
+                        string.Join("; ", problems), tasks, queue.Pending - running.Count, cpuPercent, Environment.ProcessorCount,
                         GC.GetTotalMemory(false) / (1024 * 1024), ThreadPool.ThreadCount, ThreadPool.PendingWorkItemCount);
                 }
             }

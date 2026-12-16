@@ -1473,6 +1473,7 @@
   <data name="SettingLabel_ServerName" xml:space="preserve"><value>Servernaam in apps</value></data>
   <data name="SettingLabel_PairingMinutes" xml:space="preserve"><value>Koppelcodes gelden (minuten)</value></data>
   <data name="SettingLabel_IdleTrimSeconds" xml:space="preserve"><value>Geheugen vrijgeven na inactiviteit (seconden)</value></data>
+  <data name="SettingLabel_KeepDatabaseCached" xml:space="preserve"><value>Database in het geheugen houden</value></data>
   <data name="SettingLabel_IsbnLookup_Sources" xml:space="preserve"><value>Catalogi voor andere ISBN's</value></data>
   <data name="SettingLabel_IsbnLookup_SourcesByGroup" xml:space="preserve"><value>Catalogi per ISBN-groep</value></data>
   <data name="SettingLabel_IsbnLookup_GoogleBooksApiKey" xml:space="preserve"><value>Google Books-API-sleutel</value></data>
@@ -1499,6 +1500,7 @@
   <data name="SettingHint_MinPasswordLength" xml:space="preserve"><value>Alleen voor nieuwe wachtwoorden.</value></data>
   <data name="SettingHint_PublicUrl" xml:space="preserve"><value>Het adres dat apps moeten gebruiken, bijv. https://comics.example.org. Leeg: het adres dat de browser gebruikte.</value></data>
   <data name="SettingHint_IdleTrimSeconds" xml:space="preserve"><value>Zonder verzoeken of achtergrondwerk gedurende deze tijd geeft de server caches en geheugen vrij. 0: uit.</value></data>
+  <data name="SettingHint_KeepDatabaseCached" xml:space="preserve"><value>Houdt de database in de bestandscache wanneer geheugen wordt vrijgegeven, zodat beheerpagina's en zoekopdrachten snel blijven. Uit: minder geheugen in gebruik, maar de eerste pagina's na een inactieve periode lezen de database opnieuw van de schijf (traag op NAS-schijven).</value></data>
   <data name="SettingHint_IsbnLookup_Sources" xml:space="preserve"><value>Gescheiden door komma's, op volgorde: DNB, BNF, KB, LOC, OPENLIBRARY, GOOGLEBOOKS. Leeg: OPENLIBRARY, GOOGLEBOOKS.</value></data>
   <data name="SettingHint_IsbnLookup_SourcesByGroup" xml:space="preserve"><value>Eén regel per ISBN-voorvoegsel, bijv. 978-90: KB, OPENLIBRARY. Vervangt de ingebouwde lijst van dat voorvoegsel; NONE vraagt niemand.</value></data>
   <data name="SettingHint_IsbnLookup_GoogleBooksApiKey" xml:space="preserve"><value>Zonder sleutel geldt Googles kleine anonieme dagquotum.</value></data>
