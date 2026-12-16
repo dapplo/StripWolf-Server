@@ -1372,6 +1372,14 @@
   <data name="ImportCheckAgain" xml:space="preserve"><value>Erneut prüfen</value></data>
   <data name="ImportUndo" xml:space="preserve"><value>Rückgängig</value></data>
   <data name="ImportUndoConfirm" xml:space="preserve"><value>Diese Ablage rückgängig machen? Das Buch wird aus der Bibliothek entfernt und die Datei geht zurück in den Importordner, wo sie auf dich wartet.</value></data>
+  <data name="ImportDeleteFile" xml:space="preserve"><value>Löschen</value></data>
+  <data name="ImportDeleteFileConfirm" xml:space="preserve"><value>Diese Datei endgültig löschen? Sie wird vom Server entfernt und lässt sich nicht wiederherstellen.</value></data>
+  <data name="ImportFileDeleted" xml:space="preserve"><value>Datei gelöscht.</value></data>
+  <data name="ImportDeleteAllDuplicates" xml:space="preserve"><value>Alle löschen: Schon in der Bibliothek ({0})</value></data>
+  <data name="ImportDeleteAllSetAside" xml:space="preserve"><value>Alle beiseitegelegten löschen ({0})</value></data>
+  <data name="ImportDeleteAllConfirm" xml:space="preserve"><value>Diese Dateien werden endgültig gelöscht und lassen sich nicht wiederherstellen. Bücher in der Bibliothek bleiben unberührt.</value></data>
+  <data name="ImportFilesDeleted_1" xml:space="preserve"><value>1 Datei gelöscht.</value></data>
+  <data name="ImportFilesDeleted_2" xml:space="preserve"><value>{0} Dateien gelöscht.</value></data>
   <data name="ImportPlaced" xml:space="preserve"><value>Abgelegt.</value></data>
   <data name="ImportDiscarded" xml:space="preserve"><value>Im Ordner .rejected des Importordners beiseitegelegt.</value></data>
   <data name="ImportUndone" xml:space="preserve"><value>Ablage rückgängig gemacht; die Datei ist wieder im Importordner.</value></data>

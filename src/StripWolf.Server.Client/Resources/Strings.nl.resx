@@ -1372,6 +1372,14 @@
   <data name="ImportCheckAgain" xml:space="preserve"><value>Opnieuw controleren</value></data>
   <data name="ImportUndo" xml:space="preserve"><value>Ongedaan maken</value></data>
   <data name="ImportUndoConfirm" xml:space="preserve"><value>Deze plaatsing ongedaan maken? Het boek wordt uit de bibliotheek verwijderd en het bestand gaat terug naar de importmap, waar het op jou wacht.</value></data>
+  <data name="ImportDeleteFile" xml:space="preserve"><value>Verwijderen</value></data>
+  <data name="ImportDeleteFileConfirm" xml:space="preserve"><value>Dit bestand definitief verwijderen? Het wordt van de server gewist en kan niet worden teruggehaald.</value></data>
+  <data name="ImportFileDeleted" xml:space="preserve"><value>Bestand verwijderd.</value></data>
+  <data name="ImportDeleteAllDuplicates" xml:space="preserve"><value>Alle verwijderen: Al in de bibliotheek ({0})</value></data>
+  <data name="ImportDeleteAllSetAside" xml:space="preserve"><value>Alle opzijgezette verwijderen ({0})</value></data>
+  <data name="ImportDeleteAllConfirm" xml:space="preserve"><value>Deze bestanden worden definitief verwijderd en kunnen niet worden teruggehaald. Boeken in de bibliotheek blijven onaangeroerd.</value></data>
+  <data name="ImportFilesDeleted_1" xml:space="preserve"><value>1 bestand verwijderd.</value></data>
+  <data name="ImportFilesDeleted_2" xml:space="preserve"><value>{0} bestanden verwijderd.</value></data>
   <data name="ImportPlaced" xml:space="preserve"><value>Geplaatst.</value></data>
   <data name="ImportDiscarded" xml:space="preserve"><value>Opzijgezet in de map .rejected van de importmap.</value></data>
   <data name="ImportUndone" xml:space="preserve"><value>Plaatsing ongedaan gemaakt; het bestand staat weer in de importmap.</value></data>

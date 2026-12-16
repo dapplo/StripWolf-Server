@@ -57,6 +57,13 @@ public static class ImportEndpoints
             return TypedResults.Ok(new ImportOriginalsDeletedDto(deleted));
         });
 
+        // every duplicate or every file set aside at once (answers the count, like originals/delete)
+        group.MapPost("/delete", async (HttpContext context, ImportService imports, string? libraryId, string? state) =>
+        {
+            var deleted = await imports.DeleteAllAsync(string.IsNullOrEmpty(libraryId) ? null : libraryId, state ?? "", context.RequestAborted);
+            return TypedResults.Ok(new ImportOriginalsDeletedDto(deleted));
+        });
+
         group.MapGet("/{id:long}", async (long id, HttpContext context, ImportService imports) =>
         {
             context.Response.Headers.CacheControl = "no-store";
@@ -91,6 +98,12 @@ public static class ImportEndpoints
 
         group.MapPost("/{id:long}/discard", async (long id, HttpContext context, ImportService imports) =>
             TypedResults.Ok(ToDto(await imports.DiscardAsync(id, context.RequestAborted))));
+
+        group.MapPost("/{id:long}/delete", async (long id, HttpContext context, ImportService imports) =>
+        {
+            await imports.DeleteFileAsync(id, context.RequestAborted);
+            return TypedResults.NoContent();
+        });
 
         group.MapPost("/{id:long}/check-again", async (long id, HttpContext context, ImportService imports) =>
             TypedResults.Ok(ToDto(await imports.CheckAgainAsync(id, context.RequestAborted))));

@@ -263,6 +263,33 @@ public sealed class ImportTests
         Assert.Equal("DISCARDED", discarded["state"]!.GetValue<string>());
         Assert.True(File.Exists(Path.Combine(setup.ImportPath, ImportService.RejectedFolderName, "broken.cbz")));
         Assert.False(File.Exists(Path.Combine(setup.ImportPath, "broken.cbz")));
+
+        // a duplicate the library has already can be deleted right away
+        Put(setup, "sub/again.cbz", File.ReadAllBytes(Path.Combine(setup.Server.LibraryPath, "Alpha", "Alpha 001.cbz")));
+        var again = Item(await RoundAsync(setup), "sub/again.cbz");
+        Assert.Equal("DUPLICATE", again["state"]!.GetValue<string>());
+        Assert.Equal(HttpStatusCode.NoContent, (await setup.Admin.PostAsync($"{Base}/admin/imports/{again["id"]}/delete", null, Ct)).StatusCode);
+        Assert.False(File.Exists(Path.Combine(setup.ImportPath, "sub", "again.cbz")));
+        Assert.False(Directory.Exists(Path.Combine(setup.ImportPath, "sub")));
+        // so can a file set aside
+        Assert.Equal(HttpStatusCode.NoContent, (await setup.Admin.PostAsync($"{Base}/admin/imports/{broken["id"]}/delete", null, Ct)).StatusCode);
+        Assert.False(File.Exists(Path.Combine(setup.ImportPath, ImportService.RejectedFolderName, "broken.cbz")));
+        var left = await RoundAsync(setup);
+        Assert.DoesNotContain(left, item => item!["path"]!.GetValue<string>() is "sub/again.cbz" or "broken.cbz");
+        Assert.True(File.Exists(Path.Combine(setup.ImportPath, "copy.cbz")));
+        Assert.Equal(HttpStatusCode.NotFound, (await setup.Admin.PostAsync($"{Base}/admin/imports/{again["id"]}/delete", null, Ct)).StatusCode);
+        // all duplicates at once; the placed file and its book stay
+        Put(setup, "Beta/Beta 2.cbz", Comic(31));
+        Put(setup, "more/again 2.cbz", File.ReadAllBytes(Path.Combine(setup.Server.LibraryPath, "Alpha", "Alpha 001.cbz")));
+        var round = await RoundAsync(setup);
+        Assert.Equal("PLACED", Item(round, "Beta/Beta 2.cbz")["state"]!.GetValue<string>());
+        Assert.Equal(HttpStatusCode.BadRequest, (await setup.Admin.PostAsync($"{Base}/admin/imports/delete?state=PLACED", null, Ct)).StatusCode);
+        var all = await TestServer.JsonAsync(await setup.Admin.PostAsync($"{Base}/admin/imports/delete?state=DUPLICATE", null, Ct));
+        Assert.Equal(2, all["deleted"]!.GetValue<int>());
+        Assert.False(File.Exists(Path.Combine(setup.ImportPath, "copy.cbz")));
+        Assert.False(File.Exists(Path.Combine(setup.ImportPath, "more", "again 2.cbz")));
+        Assert.True(File.Exists(Path.Combine(setup.WritePath, "Beta", "Beta 02.cbz")));
+        Assert.Equal(["Beta/Beta 2.cbz"], (await RoundAsync(setup)).Select(item => item!["path"]!.GetValue<string>()));
     }
 
     [Fact]

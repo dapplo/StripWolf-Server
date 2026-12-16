@@ -2050,6 +2050,15 @@ public static class Text
     public static string ImportCheckAgain => L("ImportCheckAgain");
     public static string ImportUndo => L("ImportUndo");
     public static string ImportUndoConfirm => L("ImportUndoConfirm");
+    public static string ImportDeleteFile => L("ImportDeleteFile");
+    public static string ImportDeleteFileConfirm => L("ImportDeleteFileConfirm");
+    public static string ImportFileDeleted => L("ImportFileDeleted");
+    public static string ImportDeleteAll(string state, int count) =>
+        state == ImportStates.Duplicate
+            ? F("ImportDeleteAllDuplicates", count.ToString(CultureInfo.InvariantCulture))
+            : F("ImportDeleteAllSetAside", count.ToString(CultureInfo.InvariantCulture));
+    public static string ImportDeleteAllConfirm => L("ImportDeleteAllConfirm");
+    public static string ImportFilesDeleted(int count) => count == 1 ? L("ImportFilesDeleted_1") : F("ImportFilesDeleted_2", count.ToString(CultureInfo.InvariantCulture));
     public static string ImportPlaced => L("ImportPlaced");
     public static string ImportDiscarded => L("ImportDiscarded");
     public static string ImportUndone => L("ImportUndone");

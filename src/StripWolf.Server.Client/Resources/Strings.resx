@@ -1372,6 +1372,14 @@
   <data name="ImportCheckAgain" xml:space="preserve"><value>Check again</value></data>
   <data name="ImportUndo" xml:space="preserve"><value>Undo</value></data>
   <data name="ImportUndoConfirm" xml:space="preserve"><value>Undo this placement? The book is removed from the library and the file goes back into the import folder, where it waits for you.</value></data>
+  <data name="ImportDeleteFile" xml:space="preserve"><value>Delete</value></data>
+  <data name="ImportDeleteFileConfirm" xml:space="preserve"><value>Delete this file for good? It is removed from the server and cannot be brought back.</value></data>
+  <data name="ImportFileDeleted" xml:space="preserve"><value>File deleted.</value></data>
+  <data name="ImportDeleteAllDuplicates" xml:space="preserve"><value>Delete all: Already in the library ({0})</value></data>
+  <data name="ImportDeleteAllSetAside" xml:space="preserve"><value>Delete all set aside ({0})</value></data>
+  <data name="ImportDeleteAllConfirm" xml:space="preserve"><value>These files are deleted for good and cannot be brought back. Books already in the library are not touched.</value></data>
+  <data name="ImportFilesDeleted_1" xml:space="preserve"><value>1 file deleted.</value></data>
+  <data name="ImportFilesDeleted_2" xml:space="preserve"><value>{0} files deleted.</value></data>
   <data name="ImportPlaced" xml:space="preserve"><value>Placed.</value></data>
   <data name="ImportDiscarded" xml:space="preserve"><value>Set aside in the folder's .rejected folder.</value></data>
   <data name="ImportUndone" xml:space="preserve"><value>Placement undone; the file is back in the import folder.</value></data>
