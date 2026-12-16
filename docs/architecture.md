@@ -211,7 +211,7 @@ walks a library that takes files, a book stored by an upload during the walk is 
 soft-deleted as "not seen".
 
 **Replacing a book never overwrites or deletes a file; it hides the original.** Any book, in a read-only or a writable library,
-can be **superseded** by an upload into a library that takes files (`replacesBookId`, only for users with the `BOOK_REPLACE` role and
+can be **superseded** by a better copy from an import folder (`docs/imports.md`, "Better copies") or by an upload into a library that takes files (`replacesBookId`, only for users with the `BOOK_REPLACE` role and
 admins; the book is picked by id, never matched by file name): the upload is stored as a new file and book (by default in the
 original's library when it has a write folder or a writable root, in the original's series, under a free name when the name is taken), and
 `book.supersedes_book_id` links it to the original. The original stays on disk and in the database, but is hidden from lists,

@@ -97,6 +97,12 @@ public static class ImportReasons
     /// <summary>The folder's mode is <see cref="ImportModes.Ask"/></summary>
     public const string AskMode = "ASK_MODE";
 
+    /// <summary>
+    /// The library has this book already, but this file is clearly better (<see cref="ImportItem.Quality"/>): it replaces the library's
+    /// copy (<see cref="ImportItem.ReplacesBookId"/>), which is hidden, never changed or deleted
+    /// </summary>
+    public const string BetterQuality = "BETTER_QUALITY";
+
     /// <summary>An admin undid its placement: it is never placed by itself again</summary>
     public const string Held = "HELD";
 
@@ -206,6 +212,15 @@ public sealed record ImportItem
 
     /// <summary>XXH3 of the placed file (a CBZ with filled-in ComicInfo.xml differs from the original); null: the same as <see cref="FileHash"/></summary>
     public string? PlacedHash { get; init; }
+
+    /// <summary>The file compared with the library's copy (<see cref="DuplicateBookId"/>) when that is not the same file; null otherwise</summary>
+    public ImportQualityComparison? Quality { get; init; }
+
+    /// <summary>
+    /// The library's book this file replaces (planned, or done once <see cref="ImportStates.Placed"/>): the placed book supersedes it, so
+    /// it is hidden while the new one lives, and comes back when the placement is undone
+    /// </summary>
+    public string? ReplacesBookId { get; init; }
 }
 
 /// <summary>Kinds of the file operations an import records (<see cref="ImportOperation.Kind"/>), so it can be undone</summary>

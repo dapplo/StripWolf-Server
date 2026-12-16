@@ -206,6 +206,23 @@ public sealed class UploadRepository(Database database) : IUploadRepository
         }, cancellationToken);
     }
 
+    public Task<bool> SupersedeAsync(string bookId, string originalId, int pageCount, CancellationToken cancellationToken = default) =>
+        database.WriteAsync(session =>
+        {
+            var now = session.Now();
+            var update = session.Command("""
+                UPDATE book SET supersedes_book_id = $o, last_modified_date = $now WHERE id = $b AND id <> $o AND deleted_date IS NULL
+                """);
+            update.P("$now", now).P("$o", originalId).P("$b", bookId);
+            if (update.ExecuteNonQuery() == 0)
+            {
+                return false;
+            }
+            Writes.Log(session, ChangeKind.Book, bookId);
+            CarryOver(session, bookId, originalId, pageCount, now);
+            return true;
+        }, cancellationToken);
+
     /// <summary>
     /// Makes the replacement <paramref name="bookId"/> take the place of <paramref name="originalId"/>, which it supersedes:
     /// <list type="bullet">

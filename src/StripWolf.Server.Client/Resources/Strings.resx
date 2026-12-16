@@ -1383,7 +1383,7 @@
   <data name="SameNameSeriesBooks_2" xml:space="preserve"><value>{0} numbered books</value></data>
   <data name="ImportDeleteAllDuplicates" xml:space="preserve"><value>Delete all: Already in the library ({0})</value></data>
   <data name="ImportDeleteAllSetAside" xml:space="preserve"><value>Delete all set aside ({0})</value></data>
-  <data name="ImportDeleteAllConfirm" xml:space="preserve"><value>These files are deleted for good and cannot be brought back. Books already in the library are not touched.</value></data>
+  <data name="ImportDeleteAllConfirm" xml:space="preserve"><value>These files are deleted for good and cannot be brought back. Books already in the library are not touched. Files of better quality than the library's copy are kept.</value></data>
   <data name="ImportFilesDeleted_1" xml:space="preserve"><value>1 file deleted.</value></data>
   <data name="ImportFilesDeleted_2" xml:space="preserve"><value>{0} files deleted.</value></data>
   <data name="ImportPlaced" xml:space="preserve"><value>Placed.</value></data>
@@ -1852,4 +1852,25 @@
   <data name="PanelDoublePage" xml:space="preserve"><value>Double page</value></data>
   <data name="PanelPageTypeHint" xml:space="preserve"><value>Kept over ComicInfo.xml and written into it when the panels are saved into the file.</value></data>
   <data name="PanelFileSavedTypes_1" xml:space="preserve"><value>Page types of {0} pages written into ComicInfo.xml.</value></data>
+  <data name="ImportReasonText_BETTER_QUALITY" xml:space="preserve"><value>Better than the library's copy: it replaces it (the old file stays, hidden)</value></data>
+  <data name="ImportQualityCompare_1" xml:space="preserve"><value>This file: {0} · In the library: {1}</value></data>
+  <data name="ImportQualitySizes_1" xml:space="preserve"><value>{0} px · {1} pages · {2} per page</value></data>
+  <data name="ImportQualityNoSizes_1" xml:space="preserve"><value>{0} pages</value></data>
+  <data name="ImportQualityVerdict_BETTER" xml:space="preserve"><value>Better quality</value></data>
+  <data name="ImportQualityVerdict_SAME" xml:space="preserve"><value>Same quality</value></data>
+  <data name="ImportQualityVerdict_WORSE" xml:space="preserve"><value>Lower quality</value></data>
+  <data name="ImportQualityVerdict_UNKNOWN" xml:space="preserve"><value>Not comparable</value></data>
+  <data name="ImportQualityReason_HIGHER_RESOLUTION" xml:space="preserve"><value>higher resolution</value></data>
+  <data name="ImportQualityReason_LESS_COMPRESSED" xml:space="preserve"><value>same resolution, less compressed</value></data>
+  <data name="ImportQualityReason_LOWER_RESOLUTION" xml:space="preserve"><value>lower resolution</value></data>
+  <data name="ImportQualityReason_MORE_COMPRESSED" xml:space="preserve"><value>same resolution, more compressed</value></data>
+  <data name="ImportQualityReason_FEWER_PAGES" xml:space="preserve"><value>fewer pages</value></data>
+  <data name="ImportQualityReason_SAME_QUALITY" xml:space="preserve"><value>about the same resolution and size</value></data>
+  <data name="ImportQualityReason_PDF" xml:space="preserve"><value>a PDF has no pixel size of its own</value></data>
+  <data name="ImportQualityReason_NO_SIZES" xml:space="preserve"><value>page sizes unknown</value></data>
+  <data name="ImportReplace" xml:space="preserve"><value>Replace the library's copy</value></data>
+  <data name="ImportReplaceHint" xml:space="preserve"><value>The new file becomes the book (number, edits, read progress and read lists move over). The old file is not deleted, only hidden; Undo brings it back.</value></data>
+  <data name="ImportReplacedToast" xml:space="preserve"><value>Placed. The library's copy is hidden.</value></data>
+  <data name="ImportReplacesCopy" xml:space="preserve"><value>Replaced the library's copy</value></data>
+  <data name="ImportShowReplaced" xml:space="preserve"><value>Show the replaced copy</value></data>
 </root>

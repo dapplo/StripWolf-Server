@@ -157,6 +157,21 @@
                             <span class="muted small">· @target.Folder/@target.FileName</span>
                         </div>
                     }
+                    @if (item.Quality is { } quality && item.State != ImportStates.Discarded)
+                    {
+                        <div class="import-quality small" data-testid="import-quality" data-verdict="@quality.Verdict">
+                            <span class="chip @QualityClass(quality.Verdict)">@Text.ImportQualityVerdict(quality.Verdict)</span>
+                            <span class="muted">@Text.ImportQualityReason(quality.Reason)</span>
+                            @if (quality.Import is { } mine && quality.Library is { } theirs)
+                            {
+                                <div class="muted">@Text.ImportQualityCompare(QualityText(mine), QualityText(theirs))</div>
+                            }
+                        </div>
+                    }
+                    @if (item.State == ImportStates.Placed && item.ReplacesBookId is { } replaced)
+                    {
+                        <div class="small" data-testid="import-replaced">@Text.ImportReplacesCopy · <a href="@($"book/{replaced}")">@Text.ImportShowReplaced</a></div>
+                    }
                     @if (item.State == ImportStates.Placed && item.PlacedPath is { } placed)
                     {
                         <div class="muted small">@Text.ImportPlacedAt(placed)@(item.PlacedDate is { } at ? $" · {Text.DateAndTime(at)}" : "")</div>
@@ -203,6 +218,10 @@
                                 <button type="button" class="btn small" data-testid="import-check-again" @onclick="() => ActionAsync(item, ActionCheckAgain, null)">@Text.ImportCheckAgain</button>
                                 <button type="button" class="btn small" data-testid="import-discard" @onclick="() => ActionAsync(item, ActionDiscard, Text.ImportDiscarded)">@Text.ImportDiscard</button>
                                 <button type="button" class="btn small @(item.State == ImportStates.Duplicate ? "danger" : "")" data-testid="import-delete" @onclick="() => _deletingFile = item"><Icon Name="delete" /> @Text.ImportDeleteFile</button>
+                                @if (item.State == ImportStates.Duplicate && item.DuplicateBookId is not null && item.Reason != "SAME_FILE")
+                                {
+                                    <button type="button" class="btn small @(item.Quality?.Verdict == ImportQualityVerdicts.Better ? "primary" : "")" disabled="@_busy" title="@Text.ImportReplaceHint" data-testid="import-replace" @onclick="() => ReplaceAsync(item)"><Icon Name="refresh" /> @Text.ImportReplace</button>
+                                }
                                 @if (item.DuplicateBookId is { } duplicate) { <a class="btn small" href="@($"book/{duplicate}")">@Text.ImportDuplicateOf</a> }
                                 break;
                             case ImportStates.Failed:
@@ -357,6 +376,25 @@
         ImportStates.Ready => "accent",
         _ => "",
     };
+
+    private static string QualityClass(string verdict) => verdict switch
+    {
+        ImportQualityVerdicts.Better => "ok",
+        ImportQualityVerdicts.Worse => "warn",
+        _ => "",
+    };
+
+    private static string QualityText(ImportBookQualityDto quality) => quality.Width > 0 && quality.Height > 0
+        ? Text.ImportQualitySizes(quality.Width, quality.Height, quality.Pages, quality.BytesPerPage)
+        : Text.ImportQualityNoSizes(quality.Pages);
+
+    private async Task ReplaceAsync(ImportItemDto item)
+    {
+        _busy = true;
+        await TryAsync(() => Api.PlaceImportAsync(item.Id, new ImportPlaceDto(null, null, null, null) { Replace = true }), Text.ImportReplacedToast);
+        _busy = false;
+        await LoadAsync();
+    }
 
     private static string ClueText(ImportClueDto clue) =>
         string.Join(" · ", new[] { clue.Series, clue.Number is { } n ? "#" + n : null, clue.Title, clue.Isbn is { } isbn ? "ISBN " + isbn : null }.Where(part => part is not null));

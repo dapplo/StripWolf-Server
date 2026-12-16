@@ -92,7 +92,7 @@ public static class ImportEndpoints
         group.MapPost("/{id:long}/place", async (long id, HttpContext context, ImportService imports) =>
         {
             var body = context.Request.ContentLength is > 0 ? await Http.ReadJsonAsync<ImportPlaceDto>(context) : new ImportPlaceDto(null, null, null, null);
-            var placed = await imports.PlaceAsync(id, new ImportDecision(body.SeriesId, body.NewSeries, body.Number, body.Title), context.RequestAborted);
+            var placed = await imports.PlaceAsync(id, new ImportDecision(body.SeriesId, body.NewSeries, body.Number, body.Title, body.Replace), context.RequestAborted);
             return TypedResults.Ok(ToDto(placed));
         });
 
@@ -144,5 +144,13 @@ public static class ImportEndpoints
         item.OriginalPath is not null,
         item.PlacedDate,
         item.CreatedDate,
-        item.LastModifiedDate) { Converted = item.Converted };
+        item.LastModifiedDate)
+    {
+        Converted = item.Converted,
+        Quality = item.Quality is { } quality ? new ImportQualityDto(ToDto(quality.Import), ToDto(quality.Library), quality.Verdict, quality.Reason) : null,
+        ReplacesBookId = item.ReplacesBookId,
+    };
+
+    private static ImportBookQualityDto? ToDto(BookQuality? quality) =>
+        quality is null ? null : new ImportBookQualityDto(quality.Pages, quality.Width, quality.Height, quality.BytesPerPage, quality.MediaType, quality.FileSize);
 }

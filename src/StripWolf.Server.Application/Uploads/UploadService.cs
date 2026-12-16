@@ -637,10 +637,11 @@ public sealed class UploadService(
     /// Stores a file of an import folder (docs/imports.md), copied to <paramref name="path"/> outside the libraries, into
     /// <paramref name="library"/>'s write folder: in <paramref name="folder"/> (relative to the write folder, '/' separated, each
     /// component sanitized), named <paramref name="baseName"/> plus the extension of its format, with the same checks as an upload.
-    /// A taken name is refused (409), never replaced or numbered. Returns the new book's id and the stored file's path.
+    /// A taken name is refused (409), never replaced; with <paramref name="numbered"/> (a better copy that replaces a book) it gets a free
+    /// one ("Name (2)"). Returns the new book's id and the stored file's path.
     /// </summary>
     public async Task<(string BookId, string Path)> StoreImportedAsync(Library library, string folder, string baseName, string path, long size, string hash,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool numbered = false)
     {
         await _workers.WaitAsync(cancellationToken);
         try
@@ -652,7 +653,7 @@ public sealed class UploadService(
             var (format, analysis) = await CheckFileAsync(library, path, size, hash, cancellationToken);
             var components = folder.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(component => FileNameSanitizer.Sanitize(component, "Imported"));
             var destination = Place(library, string.Join('/', components), FileNameSanitizer.Sanitize(baseName, "Book"), FileNameSanitizer.ExtensionOf(format), path,
-                numbered: false);
+                numbered);
             var registered = await scanner.ScanFileAsync(library, destination, CancellationToken.None)
                 ?? throw new InvalidOperationException("The stored file was not registered");
             QueueFollowUps(library, registered);
