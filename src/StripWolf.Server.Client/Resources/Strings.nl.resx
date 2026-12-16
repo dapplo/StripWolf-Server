@@ -1375,6 +1375,12 @@
   <data name="ImportDeleteFile" xml:space="preserve"><value>Verwijderen</value></data>
   <data name="ImportDeleteFileConfirm" xml:space="preserve"><value>Dit bestand definitief verwijderen? Het wordt van de server gewist en kan niet worden teruggehaald.</value></data>
   <data name="ImportFileDeleted" xml:space="preserve"><value>Bestand verwijderd.</value></data>
+  <data name="SameNameSeriesTitle" xml:space="preserve"><value>Series met dezelfde naam</value></data>
+  <data name="SameNameSeriesIntro" xml:space="preserve"><value>Series van één bibliotheek met dezelfde naam (zonder hoofdletters, accenten en markeringen als (c) of (ic)). Meestal een seriemap die dubbel bestaat; dat maakt imports ook onzeker. Hier wordt niets gewijzigd.</value></data>
+  <data name="SameNameSeriesNone" xml:space="preserve"><value>Geen bibliotheek heeft twee series met dezelfde naam.</value></data>
+  <data name="SameNameSeriesShared" xml:space="preserve"><value>Dubbel: {0}</value></data>
+  <data name="SameNameSeriesBooks_1" xml:space="preserve"><value>1 genummerd boek</value></data>
+  <data name="SameNameSeriesBooks_2" xml:space="preserve"><value>{0} genummerde boeken</value></data>
   <data name="ImportDeleteAllDuplicates" xml:space="preserve"><value>Alle verwijderen: Al in de bibliotheek ({0})</value></data>
   <data name="ImportDeleteAllSetAside" xml:space="preserve"><value>Alle opzijgezette verwijderen ({0})</value></data>
   <data name="ImportDeleteAllConfirm" xml:space="preserve"><value>Deze bestanden worden definitief verwijderd en kunnen niet worden teruggehaald. Boeken in de bibliotheek blijven onaangeroerd.</value></data>
@@ -1517,6 +1523,7 @@
   <data name="ImportReasonText_NAME_TAKEN" xml:space="preserve"><value>De map van de serie heeft al een bestand met deze naam.</value></data>
   <data name="ImportReasonText_SAME_FILE" xml:space="preserve"><value>De bibliotheek heeft precies dit bestand al.</value></data>
   <data name="ImportReasonText_SAME_ISBN" xml:space="preserve"><value>De bibliotheek heeft al een boek met dit ISBN.</value></data>
+  <data name="ImportReasonText_SAME_NUMBER" xml:space="preserve"><value>Een serie waar deze namen naar wijzen heeft al een boek met dit nummer.</value></data>
   <data name="ImportReasonText_NO_FOLDER" xml:space="preserve"><value>De map van de serie heeft een naam waarnaast de server niet kan schrijven.</value></data>
   <data name="ImportReasonText_NO_WRITE_FOLDER" xml:space="preserve"><value>De bibliotheek heeft geen schrijfmap.</value></data>
   <data name="ImportReasonText_ASK_MODE" xml:space="preserve"><value>Wacht op jouw OK.</value></data>

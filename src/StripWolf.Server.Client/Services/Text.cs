@@ -2020,6 +2020,7 @@ public static class Text
         "NAME_TAKEN" => L("ImportReasonText_NAME_TAKEN"),
         "SAME_FILE" => L("ImportReasonText_SAME_FILE"),
         "SAME_ISBN" => L("ImportReasonText_SAME_ISBN"),
+        "SAME_NUMBER" => L("ImportReasonText_SAME_NUMBER"),
         "NO_FOLDER" => L("ImportReasonText_NO_FOLDER"),
         "NO_WRITE_FOLDER" => L("ImportReasonText_NO_WRITE_FOLDER"),
         "ASK_MODE" => L("ImportReasonText_ASK_MODE"),
@@ -2053,6 +2054,11 @@ public static class Text
     public static string ImportDeleteFile => L("ImportDeleteFile");
     public static string ImportDeleteFileConfirm => L("ImportDeleteFileConfirm");
     public static string ImportFileDeleted => L("ImportFileDeleted");
+    public static string SameNameSeriesTitle => L("SameNameSeriesTitle");
+    public static string SameNameSeriesIntro => L("SameNameSeriesIntro");
+    public static string SameNameSeriesNone => L("SameNameSeriesNone");
+    public static string SameNameSeriesShared(string numbers) => F("SameNameSeriesShared", numbers);
+    public static string SameNameSeriesBooks(int count) => count == 1 ? L("SameNameSeriesBooks_1") : F("SameNameSeriesBooks_2", count.ToString(CultureInfo.InvariantCulture));
     public static string ImportDeleteAll(string state, int count) =>
         state == ImportStates.Duplicate
             ? F("ImportDeleteAllDuplicates", count.ToString(CultureInfo.InvariantCulture))

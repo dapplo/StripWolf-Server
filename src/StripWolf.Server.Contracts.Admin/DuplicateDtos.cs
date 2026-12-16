@@ -79,3 +79,21 @@ public sealed record DuplicateBookDto(
     bool Writable = false,
     bool Converted = false,
     string? GtinSource = null);
+
+/// <summary>One series of a <see cref="SameNameSeriesGroupDto"/></summary>
+/// <param name="Id">The series</param>
+/// <param name="Title">Its title</param>
+/// <param name="Folder">Its folder relative to the library folder (or write folder) it lies in</param>
+/// <param name="Books">Its books that have a number</param>
+public sealed record SameNameSeriesDto(string Id, string Title, string Folder, int Books);
+
+/// <summary>
+/// <c>GET admin/duplicates/series</c>: series of one library whose names are the same once folded (case, accents, punctuation,
+/// collection status tags), usually a series folder that exists twice
+/// </summary>
+/// <param name="LibraryId">The library</param>
+/// <param name="LibraryName">Its name</param>
+/// <param name="Name">The name they share</param>
+/// <param name="Series">The series, at least two</param>
+/// <param name="SharedNumbers">Book numbers more than one of them has: likely the same books twice</param>
+public sealed record SameNameSeriesGroupDto(string LibraryId, string LibraryName, string Name, IReadOnlyList<SameNameSeriesDto> Series, IReadOnlyList<string> SharedNumbers);

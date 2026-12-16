@@ -331,6 +331,28 @@ public sealed class ImportRepository(Database database) : IImportRepository
             return list;
         }, cancellationToken);
 
+    public Task<List<(string BookId, string Number)>> NumberedBooksAsync(string seriesId, CancellationToken cancellationToken = default) =>
+        database.ReadAsync(session =>
+        {
+            var command = session.Command("""
+                SELECT b.id, CASE WHEN m.number_source = 1 OR m.number_lock = 1 THEN m.number ELSE b.file_number END
+                FROM book b JOIN book_metadata m ON m.book_id = b.id
+                WHERE b.series_id = $series AND b.deleted_date IS NULL
+                ORDER BY b.id
+                """);
+            command.P("$series", seriesId);
+            var list = new List<(string, string)>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                if (reader.StrOrNull(1) is { Length: > 0 } number)
+                {
+                    list.Add((reader.GetString(0), number));
+                }
+            }
+            return list;
+        }, cancellationToken);
+
     public Task<(string BookId, string Reason)?> FindDuplicateAsync(string libraryId, string hash, string? isbn, CancellationToken cancellationToken = default) =>
         database.ReadAsync<(string, string)?>(session =>
         {

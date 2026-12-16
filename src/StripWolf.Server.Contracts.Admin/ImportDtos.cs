@@ -66,9 +66,9 @@ public sealed record ImportTargetDto(string? SeriesId, string Series, string Fol
 /// <param name="Format">CBZ, CBR, CB7, CBT, PDF, EPUB or ACBF; null until checked or when it is no book</param>
 /// <param name="State">One of <see cref="ImportStates"/></param>
 /// <param name="Reason">Why it waits or failed (<c>NO_SERIES</c>, <c>SEVERAL_SERIES</c>, <c>ONE_SOURCE</c>, <c>NO_NUMBER</c>,
-/// <c>NUMBER_TAKEN</c>, <c>NAME_TAKEN</c>, <c>SAME_FILE</c>, <c>SAME_ISBN</c>, <c>NO_FOLDER</c>, <c>NO_WRITE_FOLDER</c>,
+/// <c>NUMBER_TAKEN</c>, <c>NAME_TAKEN</c>, <c>SAME_FILE</c>, <c>SAME_ISBN</c>, <c>SAME_NUMBER</c>, <c>NO_FOLDER</c>, <c>NO_WRITE_FOLDER</c>,
 /// <c>ASK_MODE</c>, <c>HELD</c>, <c>NOT_A_BOOK</c>, <c>UNREADABLE</c>, <c>PLACE_FAILED</c>)</param>
-/// <param name="Detail">More about a failure, in English</param>
+/// <param name="Detail">More about a failure, in English; the series with <c>SAME_NUMBER</c>, the series the names point at with <c>SEVERAL_SERIES</c></param>
 /// <param name="Target">The plan or proposal</param>
 /// <param name="DuplicateBookId">The library's book it duplicates</param>
 /// <param name="Held">Its placement was undone: it is never placed without an admin again</param>

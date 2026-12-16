@@ -85,6 +85,9 @@ public static class ImportReasons
     /// <summary>A book of the library has the same ISBN</summary>
     public const string SameIsbn = "SAME_ISBN";
 
+    /// <summary>A series of the library a name found points at has a book with this number already</summary>
+    public const string SameNumber = "SAME_NUMBER";
+
     /// <summary>The series lies in a folder the server cannot write a twin of (an unusual folder name)</summary>
     public const string NoFolder = "NO_FOLDER";
 

@@ -146,6 +146,40 @@
         }
     }
     <p class="muted small">@Text.DuplicatesHashHint</p>
+
+    <section class="panel" data-testid="dup-series">
+        <h2>@Text.SameNameSeriesTitle</h2>
+        <p class="muted small">@Text.SameNameSeriesIntro</p>
+        @if (_sameName is null)
+        {
+            <div class="spinner"></div>
+        }
+        else if (_sameName.Count == 0)
+        {
+            <p class="empty" data-testid="dup-series-none">@Text.SameNameSeriesNone</p>
+        }
+        else
+        {
+            @foreach (var group in _sameName)
+            {
+                <div class="dup-series-group" @key="@(group.LibraryId + group.Series[0].Id)" data-testid="dup-series-group">
+                    <strong>@group.Name</strong> <span class="muted small">· @group.LibraryName</span>
+                    @if (group.SharedNumbers.Count > 0)
+                    {
+                        <span class="chip warn small-chip" data-testid="dup-series-shared">@Text.SameNameSeriesShared(string.Join(", ", group.SharedNumbers))</span>
+                    }
+                    <ul class="small">
+                        @foreach (var series in group.Series)
+                        {
+                            <li><a href="@($"series/{Uri.EscapeDataString(series.Id)}")">@series.Title</a>
+                                <span class="muted mono">@series.Folder</span>
+                                <span class="muted">· @Text.SameNameSeriesBooks(series.Books)</span></li>
+                        }
+                    </ul>
+                </div>
+            }
+        }
+    </section>
     @if (_deleting is { } deleting)
     {
         <ConfirmDialog Title="@Text.DuplicateDeleteOthersTitle" ConfirmLabel="@Text.DuplicateDeleteOthers"
@@ -162,6 +196,7 @@
     private bool? _decided;
     private int _pageNumber;
     private (DuplicateGroupDto Group, List<DuplicateBookDto> Books)? _deleting;
+    private List<SameNameSeriesGroupDto>? _sameName;
 
     /// <summary>Preselects a library (the links of "Manage libraries")</summary>
     [SupplyParameterFromQuery(Name = "library")] public string? LibraryParameter { get; set; }
@@ -181,6 +216,7 @@
     {
         _pageNumber = 0;
         await LoadAsync();
+        await TryAsync(async () => _sameName = await Api.SameNameSeriesAsync(_libraryId, Token));
     }
 
     private async Task LoadAsync()

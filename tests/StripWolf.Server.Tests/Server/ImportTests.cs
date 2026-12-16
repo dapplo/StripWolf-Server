@@ -293,6 +293,49 @@ public sealed class ImportTests
     }
 
     [Fact]
+    public async Task Another_file_with_a_number_the_series_has_is_already_in_the_library()
+    {
+        await using var setup = await StartAsync();
+        // another scan of Alpha 2: a different file, no ISBN, but the series has number 2
+        Put(setup, "Alpha/Alpha 002.cbz", Comic(41));
+
+        var item = Item(await RoundAsync(setup), "Alpha/Alpha 002.cbz");
+
+        Assert.Equal("DUPLICATE", item["state"]!.GetValue<string>());
+        Assert.Equal("SAME_NUMBER", item["reason"]!.GetValue<string>());
+        Assert.Equal("Alpha Saga", item["detail"]!.GetValue<string>());
+        var twin = await TestServer.JsonAsync(await setup.Admin.GetAsync($"/api/v1/books/{item["duplicateBookId"]}", Ct));
+        Assert.Equal("2", twin["metadata"]!["number"]!.GetValue<string>());
+        Assert.False(File.Exists(Path.Combine(setup.WritePath, "Alpha", "Alpha 02.cbz")));
+    }
+
+    [Fact]
+    public async Task Series_that_share_a_name_are_listed_on_the_duplicates_page()
+    {
+        await using var setup = await StartAsync();
+        var none = (JsonArray)await TestServer.JsonAsync(await setup.Admin.GetAsync($"{Base}/admin/duplicates/series", Ct));
+        Assert.Empty(none);
+
+        // a second "Beta" folder (another spelling, collection tag) with number 1 again
+        var old = Path.Combine(setup.Server.LibraryPath, "Old", "beta (ic) 1-3");
+        Directory.CreateDirectory(old);
+        File.WriteAllBytes(Path.Combine(old, "beta 01.cbz"), Comic(51));
+        File.WriteAllBytes(Path.Combine(old, "beta 03.cbz"), Comic(52));
+        (await setup.Admin.PostAsync($"{Base}/admin/libraries/{setup.LibraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        await setup.Server.WaitForIdleAsync();
+
+        var groups = (JsonArray)await TestServer.JsonAsync(await setup.Admin.GetAsync($"{Base}/admin/duplicates/series?library_id={setup.LibraryId}", Ct));
+
+        var group = Assert.Single(groups)!;
+        Assert.Equal("Comics", group["libraryName"]!.GetValue<string>());
+        Assert.Equal(["Beta", "Old/beta (ic) 1-3"], ((JsonArray)group["series"]!).Select(series => series!["folder"]!.GetValue<string>()));
+        Assert.Equal(["1"], ((JsonArray)group["sharedNumbers"]!).Select(number => number!.GetValue<string>()));
+        // not for everyone
+        using var anonymous = setup.Server.Anonymous();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync($"{Base}/admin/duplicates/series", Ct)).StatusCode);
+    }
+
+    [Fact]
     public async Task Ask_mode_waits_and_kept_originals_can_be_deleted_now()
     {
         await using var setup = await StartAsync("ASK");

@@ -841,9 +841,26 @@ public sealed class ImportService(
             return await repository.UpdateItemAsync(item with { State = ImportStates.Duplicate, Reason = duplicate.Reason, DuplicateBookId = duplicate.BookId },
                 cancellationToken);
         }
+        // a series a name points at has this number already: checked in every one of them, also when the names are ambiguous
+        if (await SameNumberAsync(plan, cancellationToken) is { } twin)
+        {
+            logger.LogInformation("Import {Item}: {Path} is in the library already (series {Series}, number {Number})", item.Id, item.Path,
+                twin.Series.Title, plan.Target!.Number);
+            return await repository.UpdateItemAsync(item with
+            {
+                State = ImportStates.Duplicate,
+                Reason = ImportReasons.SameNumber,
+                Detail = twin.Series.Title,
+                DuplicateBookId = twin.BookId,
+            }, cancellationToken);
+        }
         if (!plan.Sure)
         {
-            return await repository.UpdateItemAsync(item with { State = ImportStates.NeedsDecision, Reason = plan.Reason }, cancellationToken);
+            // the series the names point at, so the admin sees which ones
+            var detail = plan.Reason == ImportReasons.SeveralSeries && plan.Matched.Count > 1
+                ? string.Join(" · ", plan.Matched.Select(series => series.Folder is { } folder ? $"{series.Title} ({folder})" : series.Title))
+                : null;
+            return await repository.UpdateItemAsync(item with { State = ImportStates.NeedsDecision, Reason = plan.Reason, Detail = detail }, cancellationToken);
         }
         if (item.Held)
         {
@@ -858,6 +875,26 @@ public sealed class ImportService(
             return await repository.UpdateItemAsync(item with { State = ImportStates.Ready, Reason = ImportReasons.AskMode }, cancellationToken);
         }
         return await PlaceFileAsync(folder, library, item, cancellationToken);
+    }
+
+    /// <summary>The first book with the planned number in a series the names point at (target first); null when none has it</summary>
+    private async Task<(ImportSeriesCandidate Series, string BookId)?> SameNumberAsync(ImportPlan plan, CancellationToken cancellationToken)
+    {
+        if (plan.Target?.Number is not { } number || plan.Matched.Count == 0)
+        {
+            return null;
+        }
+        foreach (var series in plan.Matched.OrderBy(series => series.Id == plan.Target.SeriesId ? 0 : 1))
+        {
+            foreach (var (bookId, bookNumber) in await repository.NumberedBooksAsync(series.Id, cancellationToken))
+            {
+                if (ImportPlanner.NormalizeNumber(bookNumber) == number)
+                {
+                    return (series, bookId);
+                }
+            }
+        }
+        return null;
     }
 
     /// <summary>

@@ -78,6 +78,8 @@ public class ImportPlannerTests
 
         Assert.False(plan.Sure);
         Assert.Equal(ImportReasons.SeveralSeries, plan.Reason);
+        // both, so the import can name them and look for the number in each
+        Assert.Equal(["s1", "s2"], plan.Matched.Select(series => series.Id).Order());
     }
 
     [Fact]
