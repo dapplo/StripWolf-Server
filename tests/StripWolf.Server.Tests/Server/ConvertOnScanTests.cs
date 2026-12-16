@@ -413,6 +413,8 @@ public class ConvertOnScanTests
         Assert.Equal(ConvertedFolder(server), paused["folder"]!.GetValue<string>());
         Assert.Equal(0, paused["freeBytes"]!.GetValue<long>());
         Assert.True(paused["neededBytes"]!.GetValue<long>() > 1024L * 1024 * 1024); // the CBZ plus the 1 GiB reserve
+        // the pause shows as soon as the first book meets the full disk; the second may be queued a moment later (seen on CI)
+        await WaitUntilAsync(async () => (overview = await OverviewAsync(admin))["waiting"]!.GetValue<int>() == 2, "both books waiting");
         await Task.Delay(500, Ct);
         overview = await OverviewAsync(admin);
         Assert.Equal(2, overview["waiting"]!.GetValue<int>());
