@@ -9,7 +9,7 @@ resume, a file refused by name and one refused by content, replacing a book of t
 unchanged and hidden, the new file in its place) and bringing it back, replacing a book of the read-only
 library and bringing it back, deleting files, the upload page on a phone), PDFs and EPUBs (a library of a comic PDF, a
 text PDF, a comic EPUB and a text EPUB: the text books kept out of the catalogue and listed on the "Ignored files" page
-(filters, download link, "Treat as comic" and undo, the page on a phone), the format labels, the PDF and the EPUB in the reader, the text EPUB's download-only
+(filters, download link, "Treat as comic" and undo, the page on a phone and on a tablet with the side menu, where the rows turn into cards so file names stay readable), the format labels, the PDF and the EPUB in the reader, the text EPUB's download-only
 note, "Download as CBZ" with the ComicInfo.xml and bookmarks checked, the original still sent by the Komga download, and
 the conversions ahead of time into the cache and the "Conversions" admin page, the library editor's write folder (created by
 the server, the "Write folder" chip and the conversion line on the library card), the library option `convertToCbz` storing
