@@ -561,7 +561,7 @@ The panel editor saves one page (needs `PANEL_EDIT` or `ADMIN`, **403** otherwis
 ```
 
 The panels, in reading order, replace whatever the page had, also its ACBF frames, as source `EDITED`; the answer is the stored
-page (`PagePanelsDto`). `points` may give an outline (3 to 64 points). An empty list with `reviewed` true marks a page without
+page (`PagePanelsDto`). `points` may give an outline (3 to 1,000 points, as many as the server reads from a file's frame). An empty list with `reviewed` true marks a page without
 panels; an empty list with `reviewed` false removes the page's panels. Values a little outside 0..1 are clamped; more, a panel
 under 1% of the page wide or high, more than 200 panels or a malformed body is **400**. A book the user cannot see or a page it
 does not have is **404**. The book file is not changed.

@@ -41,6 +41,10 @@
             <button type="button" class="btn" title="@Text.Next (N, →)" @onclick="() => GoAsync(_current + 1)" disabled="@(_current >= _pages.Count)"><Icon Name="chevron-right" /></button>
             <button type="button" class="btn" title="U" data-testid="pe-next-unreviewed" @onclick="NextUnreviewedAsync">@Text.NextUnreviewed</button>
             <span class="pe-sep"></span>
+            <button type="button" class="btn@(_polygonTool ? " active" : "")" title="@Text.PanelPolygonToolHint (T)" aria-pressed="@(_polygonTool ? "true" : "false")"
+                    data-testid="pe-polygon-tool" @onclick="TogglePolygonToolAsync"><Icon Name="polygon" /> @Text.PanelPolygonTool</button>
+            <button type="button" class="btn" title="@Text.PanelToggleOutlineHint" data-testid="pe-toggle-outline" disabled="@(_selected < 0 || _selected >= cur.Panels.Count)"
+                    @onclick="() => Change(PanelOps.ToggleOutline(cur.Panels, _selected), _selected)">@Text.PanelToggleOutline</button>
             <button type="button" class="btn" title="S" data-testid="pe-whole" @onclick="() => Change(PanelOps.WholePage())">@Text.PanelWholePage</button>
             <button type="button" class="btn" title="O" data-testid="pe-sort" @onclick="SortRows">@Text.PanelSortRows</button>
             <button type="button" class="btn" title="D" @onclick="CopyPrevious" disabled="@(_current <= 1)">@Text.PanelCopyPrevious</button>
@@ -100,6 +104,9 @@
                 }
                 <dl class="pe-keys small">
                     <dt>@Text.PanelKeyDraw</dt><dd>@Text.PanelKeyDrawHint</dd>
+                    <dt>T</dt><dd>@Text.PanelKeyPolygon</dd>
+                    <dt>@Text.PanelKeyDoubleClick</dt><dd>@Text.PanelKeyDoubleClickHint</dd>
+                    <dt>@Text.PanelKeyAltClick</dt><dd>@Text.PanelKeyAltClickHint</dd>
                     <dt>Enter</dt><dd>@Text.PanelDone</dd>
                     <dt>Del</dt><dd>@Text.PanelKeyDelete</dd>
                     <dt>[ ]</dt><dd>@Text.PanelKeyOrder</dd>
@@ -136,6 +143,8 @@
     private bool _rightToLeft;
     private int _current = 1;
     private int _selected = -1;
+    // the polygon tool: clicks place the corners of an outline (panels.js), otherwise a drag draws a box
+    private bool _polygonTool;
     private bool _sendPanels;
     private string? _error;
     private string _status = "";
@@ -226,6 +235,7 @@
         {
             _sendPanels = false;
             await Interop.CallOnAsync(_editor, "setPanels", JsonSerializer.Serialize(page.Panels.ToList(), ClientJsonContext.Default.ListPanelDto), _selected, true);
+            await Interop.CallOnAsync(_editor, "setTool", _polygonTool ? "poly" : "box");
         }
     }
 
@@ -479,6 +489,15 @@
         }
     }
 
+    private async Task TogglePolygonToolAsync()
+    {
+        _polygonTool = !_polygonTool;
+        if (_editor is not null)
+        {
+            await Interop.CallOnAsync(_editor, "setTool", _polygonTool ? "poly" : "box");
+        }
+    }
+
     // ---------- from panels.js ----------
 
     [JSInvokable]
@@ -501,6 +520,8 @@
     public void OnSelected(int selected)
     {
         _selected = selected;
+        // the commands for the selected panel (Box ↔ polygon) follow the selection
+        StateHasChanged();
     }
 
     [JSInvokable]
@@ -524,6 +545,7 @@
             case "n" or "N" or "ArrowRight": await GoAsync(_current + 1); break;
             case "p" or "P" or "ArrowLeft": await GoAsync(_current - 1); break;
             case "u" or "U": await NextUnreviewedAsync(); break;
+            case "t" or "T": await TogglePolygonToolAsync(); break;
             case "Escape":
                 _selected = -1;
                 _sendPanels = true;

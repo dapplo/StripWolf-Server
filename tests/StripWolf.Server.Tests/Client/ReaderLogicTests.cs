@@ -385,6 +385,19 @@ public class PanelEditingTests
     }
 
     [Fact]
+    public void A_box_becomes_an_outline_of_its_corners_and_back()
+    {
+        IReadOnlyList<PanelDto> panels = [Box(0.1, 0.2, 0.5, 0.25), Box(0, 0, 1, 1)];
+        var outlined = PanelOps.ToggleOutline(panels, 0);
+        Assert.Equal([new(0.1, 0.2), new(0.6, 0.2), new(0.6, 0.45), new(0.1, 0.45)], outlined[0].Points!);
+        Assert.Equal((0.1, 0.2, 0.5, 0.25), (outlined[0].X, outlined[0].Y, outlined[0].Width, outlined[0].Height));
+        Assert.Same(panels[1], outlined[1]);
+        Assert.Null(PanelOps.ToggleOutline(outlined, 0)[0].Points);
+        Assert.Same(panels, PanelOps.ToggleOutline(panels, 2));
+        Assert.Same(panels, PanelOps.ToggleOutline(panels, -1));
+    }
+
+    [Fact]
     public void Panels_from_the_browser_are_cleaned()
     {
         var cleaned = PanelOps.Clean([Box(-0.1, 0.123456, 1.5, 0.5), Box(0.2, 0.2, 0.005, 0.5), Box(double.NaN, 0, 1, 1),

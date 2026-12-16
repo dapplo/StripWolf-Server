@@ -2565,6 +2565,7 @@ step('reader-panels', async (state) => {
   const panelState = () => page.evaluate(() => ({
     on: document.querySelector('.reader[data-panel]') !== null,
     masks: document.querySelectorAll('.panel-mask').length,
+    shaped: document.querySelectorAll('.panel-mask.shaped .panel-outline path').length,
     label: document.querySelector('.page-no')?.textContent?.replace(/\s+/g, ' ').trim(),
   }));
   await page.goto(`/book/${book.id}/read`);
@@ -2573,7 +2574,7 @@ step('reader-panels', async (state) => {
   await page.getByTestId('panel-view').waitFor();
   assert.equal((await panelState()).on, false, 'panel by panel is off until chosen');
   await page.keyboard.press('p');
-  await waitFor(async () => { const s = await panelState(); return s.on && s.masks === 1 && s.label === '1 / 3 · 1/2'; }, 'the first panel');
+  await waitFor(async () => { const s = await panelState(); return s.on && s.masks === 1 && s.shaped === 0 && s.label === '1 / 3 · 1/2'; }, 'the first panel (a box)');
   await waitFor(async () => (await zoomState(page)).s > 1.5, 'zoomed onto the first panel');
   await page.waitForTimeout(400);
   await shot(page, 'reader-panels');
@@ -2584,7 +2585,10 @@ step('reader-panels', async (state) => {
   await waitFor(async () => { const s = await panelState(); return s.label === '2 / 3' && s.masks === 0; }, 'page 2 whole');
   await waitFor(async () => (await zoomState(page)).s === 1, 'page 2 not zoomed');
   await page.keyboard.press('ArrowRight');
-  await waitFor(async () => { const s = await panelState(); return s.label === '3 / 3 · 1/1' && s.masks === 1; }, 'the panel of page 3');
+  // page 3's frame is slanted: the darkening follows its outline
+  await waitFor(async () => { const s = await panelState(); return s.label === '3 / 3 · 1/1' && s.masks === 1 && s.shaped === 1; }, 'the slanted panel of page 3');
+  await page.waitForTimeout(400);
+  await shot(page, 'reader-panels-outline');
   // back: page 2, then the last panel of page 1; a click in the left third goes back too
   await page.keyboard.press('ArrowLeft');
   await waitFor(async () => (await panelState()).label === '2 / 3', 'back to page 2');
@@ -2647,6 +2651,31 @@ step('panel-editor', async (state) => {
   await page.keyboard.press('Control+z');
   await waitFor(async () => (await shown()).polygons === 1, 'undo');
   await waitFor(async () => /^Saved/.test((await shown()).status ?? ''), 'saved after the undo', 10000);
+  // the polygon tool: four clicks below the slanted panel, a click on the first corner closes the outline
+  await waitFor(() => imagesLoaded(page, '.pe-img'), 'page 3 image');
+  const box3 = await page.locator('.pe-img').boundingBox();
+  const at = (x, y) => [box3.x + box3.width * x, box3.y + box3.height * y];
+  const page3 = async () => (await api(page, 'GET', `/api/stripwolf/v1/books/${book.id}/panels`)).json.pages.find((x) => x.number === 3);
+  await page.keyboard.press('t');
+  await waitFor(async () => (await page.getByTestId('pe-polygon-tool').getAttribute('aria-pressed')) === 'true', 'the polygon tool on');
+  for (const [x, y] of [[0.1, 0.86], [0.9, 0.86], [0.9, 0.98], [0.1, 0.98]]) await page.mouse.click(...at(x, y));
+  await waitFor(() => page.evaluate(() => document.querySelectorAll('.pe-svg .pe-draft-point').length === 4), 'four corners placed');
+  await shot(page, 'panel-editor-polygon');
+  await page.mouse.click(...at(0.1, 0.86));
+  await waitFor(async () => { const s = await shown(); return s.panels === 2 && s.polygons === 2; }, 'the outline closed into a panel');
+  await waitFor(async () => (await page3())?.panels[1]?.points?.length === 4, 'the outline saved with its 4 corners', 10000);
+  // a double click on its top edge adds a corner, Alt+click on a corner removes one
+  await page.mouse.dblclick(...at(0.5, 0.88));
+  await waitFor(async () => (await page3())?.panels[1]?.points?.length === 5, 'a corner added on the edge', 10000);
+  await page.keyboard.down('Alt');
+  await page.mouse.click(...at(0.9, 0.98));
+  await page.keyboard.up('Alt');
+  await waitFor(async () => (await page3())?.panels[1]?.points?.length === 4, 'a corner removed', 10000);
+  await page.keyboard.press('t');
+  // undo the three changes: the page is as before
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Control+z');
+  await waitFor(async () => { const s = await shown(); return s.panels === 1 && s.polygons === 1; }, 'undone');
+  await waitFor(async () => (await page3())?.panels.length === 1, 'the undo saved', 10000);
   // the reader reads the drawn panels of page 2
   await page.goto(`/book/${book.id}/read?page=2`);
   await page.getByTestId('panel-view').click();

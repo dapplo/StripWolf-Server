@@ -493,6 +493,10 @@ table.table { width: 100%; border-collapse: collapse; }
 /* panel by panel (docs/panels.md): the panel is zoomed to the screen, the rest of the page dimmed; taps and keys go to the next panel */
 .reader[data-panel] .viewport { cursor: default; }
 .panel-mask { position: absolute; pointer-events: none; border-radius: 2px; box-shadow: 0 0 0 200vmax rgba(0, 0, 0, .72); }
+/* a frame that is not a rectangle (ACBF polygon): its box is shaded outside the outline too */
+.panel-mask.shaped { border-radius: 0; }
+.panel-outline { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+.panel-outline path { fill: rgba(0, 0, 0, .72); }
 
 /* the panel editor (docs/panels.md, Pages/PanelEditor.razor, js/panels.js): the page with its panels as an SVG on top */
 .panel-editor { display: flex; flex-direction: column; height: 100dvh; background: var(--bg); color: var(--text); }
@@ -511,6 +515,11 @@ table.table { width: 100%; border-collapse: collapse; }
 .pe-num { fill: #fff; font: 700 0.04px system-ui, sans-serif; paint-order: stroke; stroke: #000; stroke-width: 0.006px; pointer-events: none; }
 .pe-handle { fill: var(--accent); cursor: nwse-resize; }
 .pe-handle.tr, .pe-handle.bl { cursor: nesw-resize; }
+.pe-handle.pe-vertex { cursor: move; stroke: #fff; stroke-width: 1; vector-effect: non-scaling-stroke; }
+/* the polygon tool: the outline being drawn, its corners, the first one larger once a click on it closes the outline */
+.pe-draft { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+.pe-draft-point { fill: var(--accent); stroke: #fff; stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
+.pe-draft-point.first { fill: #fff; stroke: var(--accent); stroke-width: 2; }
 .pe-side { width: 240px; flex: none; overflow-y: auto; padding: 12px; border-left: 1px solid var(--border); }
 .pe-pages { list-style: none; margin: 8px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 4px; }
 .pe-page-btn { width: 100%; min-height: 30px; border: 1px solid var(--border); border-radius: 4px; background: transparent; color: inherit;
@@ -974,7 +983,7 @@ section.gone { margin-top: 2rem; }
 .book-list li { position: relative; }
 .book-list li .select-tick { top: 50%; left: 16px; transform: translateY(-50%); }
 .book-list li.selected .book-row { background: color-mix(in srgb, var(--accent) 16%, transparent); }
-.btn.select-start[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 20%, transparent); border-color: var(--accent); color: var(--accent); }
+.btn.select-start[aria-pressed="true"], .pe-tools .btn[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 20%, transparent); border-color: var(--accent); color: var(--accent); }
 .page-head .select-start { margin-left: auto; }
 .book-search-table .select-col { width: 34px; padding-right: 0; }
 .book-search-table .select-col input { width: 18px; height: 18px; }

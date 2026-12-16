@@ -1839,6 +1839,15 @@
   <data name="PanelUnchecked" xml:space="preserve"><value>not checked</value></data>
   <data name="PanelKeyDraw" xml:space="preserve"><value>Drag</value></data>
   <data name="PanelKeyDrawHint" xml:space="preserve"><value>on empty space draws a panel; drag a panel to move it, a corner to resize it</value></data>
+  <data name="PanelPolygonTool" xml:space="preserve"><value>Polygon</value></data>
+  <data name="PanelPolygonToolHint" xml:space="preserve"><value>Draw a panel corner by corner: click each corner, then click the first one, double-click or press Enter to close it; Escape stops, Backspace takes back the last corner</value></data>
+  <data name="PanelKeyPolygon" xml:space="preserve"><value>Polygon tool: click the corners, close with a click on the first one, a double-click or Enter</value></data>
+  <data name="PanelToggleOutline" xml:space="preserve"><value>Box ↔ polygon</value></data>
+  <data name="PanelToggleOutlineHint" xml:space="preserve"><value>The selected panel: a box becomes a polygon of its four corners, which can then be moved one by one; a polygon becomes its box</value></data>
+  <data name="PanelKeyDoubleClick" xml:space="preserve"><value>Double-click</value></data>
+  <data name="PanelKeyDoubleClickHint" xml:space="preserve"><value>on an edge of the selected panel adds a corner (a box becomes a polygon); drag a corner of a polygon to move it</value></data>
+  <data name="PanelKeyAltClick" xml:space="preserve"><value>Alt+click</value></data>
+  <data name="PanelKeyAltClickHint" xml:space="preserve"><value>on a corner of a polygon removes it</value></data>
   <data name="PanelKeyDelete" xml:space="preserve"><value>Delete the selected panel</value></data>
   <data name="PanelKeyOrder" xml:space="preserve"><value>Selected panel earlier or later in the reading order</value></data>
   <data name="PanelEditNotAllowed" xml:space="preserve"><value>Editing panels needs the "Edit panels" right and the right to read pages.</value></data>

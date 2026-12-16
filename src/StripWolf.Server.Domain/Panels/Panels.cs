@@ -206,8 +206,8 @@ public static class PanelCodec
 /// </summary>
 public static class PanelEdits
 {
-    /// <summary>At most this many points per panel outline</summary>
-    public const int MaxPoints = 64;
+    /// <summary>At most this many points per panel outline: as many as a file's frame may bring, so a panel read from a file can be saved back</summary>
+    public const int MaxPoints = AcbfFrames.MaxPointsPerFrame;
 
     /// <summary>How far past the page edge a value may be before it is refused rather than clamped (a drag that ended outside)</summary>
     private const double Slack = 0.01;
