@@ -31,7 +31,9 @@ internal sealed class SharpCompressBookArchive : IBookArchive
         _file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 16 * 1024, FileOptions.RandomAccess);
         try
         {
-            _archive = Map(() => Open(_file, format));
+            // RAR 2.x archives with a comment in the main header: SharpCompress checks that header's CRC the wrong way
+            var source = format == BookFormat.Cbr ? RarMainHeaderPatch.Open(_file) : _file;
+            _archive = Map(() => Open(source, format));
             Map(() =>
             {
                 if (_archive is IRarArchive rar && rar.IsMultipartVolume())
@@ -57,7 +59,7 @@ internal sealed class SharpCompressBookArchive : IBookArchive
                     {
                         // A RAR cut off at the end (an interrupted download or copy): SharpCompress lists an entry only once it found the
                         // next header, so every entry listed so far is whole. Keep them; the missing tail costs only what was in it
-                        Incomplete = "The file ends early, the archive is cut off after " + _entries[^1].Name + " (" + exception.Message + ")";
+                        Incomplete = "The archive cannot be read past " + _entries[^1].Name + ", it ends early or is damaged there (" + exception.Message + ")";
                         break;
                     }
 
@@ -260,7 +262,7 @@ internal sealed class SharpCompressBookArchive : IBookArchive
         || exception is SharpCompressException and not CryptographicException and not MultiVolumeExtractionException
             and not MultipartStreamRequiredException;
 
-    private static IArchive Open(FileStream file, BookFormat format)
+    private static IArchive Open(Stream file, BookFormat format)
     {
         var options = new ReaderOptions { LeaveStreamOpen = true };
         return format switch

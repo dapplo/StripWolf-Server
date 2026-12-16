@@ -271,6 +271,51 @@ public class BookArchiveTests
         Assert.Contains("ends early", analysis.Detail, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void A_rar_2_archive_with_a_comment_in_its_main_header_is_read()
+    {
+        // RAR 2.x kept the archive comment inside the main header (MHD_COMMENT) and checksums only its first 13 bytes, as unrar
+        // checks it; SharpCompress checks the whole header ("rar header crc mismatch"). Seen: Robin's "Aliens - Special.cbr"
+        using var temp = new TempFolder();
+        var original = File.ReadAllBytes(CoreTestFiles.Fixture("rar4.rar"));
+        var path = temp.File("commented.cbr");
+        File.WriteAllBytes(path, WithMainHeaderComment(original, "Scanned for testing"u8.ToArray()));
+
+        using var archive = BookArchive.Open(path);
+        using var unchanged = BookArchive.Open(CoreTestFiles.Fixture("rar4.rar"));
+
+        Assert.Null(archive.Incomplete);
+        Assert.Equal(unchanged.Entries.Select(e => (e.Name, e.Size)), archive.Entries.Select(e => (e.Name, e.Size)));
+        var read = new List<int>();
+        archive.ReadEntries(_ => true, (_, stream) => read.Add(ReadAll(stream).Length), TestContext.Current.CancellationToken);
+        Assert.Equal(archive.Entries.Select(e => (int)e.Size), read);
+    }
+
+    /// <summary>
+    /// A RAR 4 archive with <paramref name="comment"/> stored in its main header the RAR 2.x way: a stored COMM_HEAD subblock after
+    /// the 13 header bytes, flag 0x0002, the header CRC over the first 13 bytes only
+    /// </summary>
+    private static byte[] WithMainHeaderComment(byte[] rar, byte[] comment)
+    {
+        var block = new List<byte>();
+        var blockSize = 13 + comment.Length;
+        block.AddRange([0, 0, 0x75, 0, 0]);
+        block.AddRange(BitConverter.GetBytes((ushort)blockSize));
+        block.AddRange(BitConverter.GetBytes((ushort)comment.Length));
+        block.Add(0x14);
+        block.Add(0x30);
+        block.AddRange(BitConverter.GetBytes((ushort)System.IO.Hashing.Crc32.HashToUInt32(comment)));
+        block.AddRange(comment);
+        var blockBytes = block.ToArray();
+        BitConverter.GetBytes((ushort)System.IO.Hashing.Crc32.HashToUInt32(blockBytes.AsSpan(2))).CopyTo(blockBytes, 0);
+
+        var main = rar.AsSpan(7, 13).ToArray();
+        main[3] |= 0x02;
+        BitConverter.GetBytes((ushort)(13 + blockBytes.Length)).CopyTo(main, 5);
+        BitConverter.GetBytes((ushort)System.IO.Hashing.Crc32.HashToUInt32(main.AsSpan(2, 11))).CopyTo(main, 0);
+        return [.. rar.AsSpan(0, 7), .. main, .. blockBytes, .. rar.AsSpan(20)];
+    }
+
     /// <summary>Rewrites the uncompressed size in the local and central headers of a single-entry ZIP.</summary>
     private static void PatchDeclaredSize(string zip, uint size)
     {

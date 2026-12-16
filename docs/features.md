@@ -105,6 +105,7 @@ Files and archive contents are treated as untrusted:
 - **Damaged files** get the status **ERROR** with a reason; the book stays visible and is listed on Ignored files. An archive with
   some unreadable images keeps its readable pages and notes the failed entries. A RAR cut off at the end (an interrupted download
   or copy) keeps every whole entry before the cut; only what was in the missing tail is lost.
+  Old RAR 2.x archives with a comment in their main header, which SharpCompress refuses with "rar header crc mismatch", are read.
 
 ## Libraries and scanning
 
