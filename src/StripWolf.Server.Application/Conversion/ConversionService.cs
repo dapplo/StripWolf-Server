@@ -1437,7 +1437,7 @@ public sealed class ConversionService(
         await using var file = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None, 64 * 1024, FileOptions.Asynchronous);
         using (var zip = new ZipArchive(file, ZipArchiveMode.Create, leaveOpen: true))
         {
-            IBookArchive? epub = isPdf ? null : comicFiles.Open(book.Path, null, BookFormat.Epub);
+            IComicArchive? epub = isPdf ? null : comicFiles.Open(book.Path, null, BookFormat.Epub);
             try
             {
                 foreach (var page in pages)

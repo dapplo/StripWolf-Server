@@ -30,3 +30,4 @@ global using StripWolf.Server.Application.Imports;
 global using StripWolf.Server.Application.LooseBooks;
 global using StripWolf.Formats.Epub;
 global using StripWolf.Formats.Metadata;
+global using StripWolf.Formats.Archives;

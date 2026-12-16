@@ -193,7 +193,7 @@ public class AcbfTests
 
         // the entries are the embedded files, read one by one or in one pass
         using var archive = BookArchive.Open(temp.File("wolf.acbf"));
-        Assert.Equal(BookFormat.Acbf, archive.Format);
+        Assert.Equal(StripWolf.Formats.Containers.ComicContainer.Acbf, archive.Container);
         Assert.True(archive.IsSolid);
         Assert.Equal(["p2.png", "font.ttf", "cover.jpg", "p1.jpg"], archive.Entries.Select(entry => entry.Name));
         Assert.Equal(page1, Read(archive, "p1.jpg"));
@@ -216,7 +216,7 @@ public class AcbfTests
         Assert.Equal("Der Wolfsstreifen", BookAnalyzer.ReadMetadata(archive)!.Title);
     }
 
-    private static byte[] Read(IBookArchive archive, string name)
+    private static byte[] Read(IComicArchive archive, string name)
     {
         using var stream = archive.OpenEntry(archive.FindEntry(name)!);
         using var buffer = new MemoryStream();

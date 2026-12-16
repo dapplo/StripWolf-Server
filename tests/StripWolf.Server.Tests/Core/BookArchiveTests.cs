@@ -1,3 +1,4 @@
+using StripWolf.Formats.Containers;
 using System.IO.Compression;
 using StripWolf.Server.Files.Analysis;
 using StripWolf.Server.Files.Archives;
@@ -11,15 +12,15 @@ public class BookArchiveTests
     private static readonly string[] FixturePages = ["page10.jpg", "page2.png", "page1.jpg", "page3-4.jpg"];
 
     [Theory]
-    [InlineData("comic.cbr", BookFormat.Cbr, false)]
-    [InlineData("comic_solid.cbr", BookFormat.Cbr, true)]
-    [InlineData("comic.cb7", BookFormat.Cb7, false)]
-    [InlineData("comic_solid.cb7", BookFormat.Cb7, true)]
-    public void Reads_rar_and_7z_fixtures(string fixture, BookFormat format, bool solid)
+    [InlineData("comic.cbr", ComicContainer.Rar, false)]
+    [InlineData("comic_solid.cbr", ComicContainer.Rar, true)]
+    [InlineData("comic.cb7", ComicContainer.SevenZip, false)]
+    [InlineData("comic_solid.cb7", ComicContainer.SevenZip, true)]
+    public void Reads_rar_and_7z_fixtures(string fixture, ComicContainer format, bool solid)
     {
         using var archive = BookArchive.Open(CoreTestFiles.Fixture(fixture));
 
-        Assert.Equal(format, archive.Format);
+        Assert.Equal(format, archive.Container);
         Assert.Equal(solid, archive.IsSolid);
         foreach (var name in FixturePages)
         {

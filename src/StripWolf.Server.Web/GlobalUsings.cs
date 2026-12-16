@@ -22,3 +22,4 @@ global using StripWolf.Server.Web.Http;
 global using StripWolf.Server.Web.Infrastructure;
 global using StripWolf.Server.Web.Search;
 global using StripWolf.Server.Web.Security;
+global using StripWolf.Formats.Archives;

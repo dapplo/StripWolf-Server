@@ -3,14 +3,14 @@ namespace StripWolf.Server.Files;
 /// <summary>The <see cref="IComicFiles"/> port over this adapter's archive, analysis, walking and hashing code</summary>
 public sealed class ComicFiles : IComicFiles
 {
-    public IBookArchive Open(string path, ArchiveLimits? limits = null, BookFormat? format = null) => BookArchive.Open(path, limits, format);
+    public IComicArchive Open(string path, ArchiveLimits? limits = null, BookFormat? format = null) => BookArchive.Open(path, limits, format);
 
     public BookAnalysis Analyze(string path, BookAnalysisOptions? options = null, CancellationToken cancellationToken = default) =>
         BookAnalyzer.Analyze(path, options, cancellationToken);
 
-    public ComicInfo? ReadMetadata(IBookArchive archive, BookAnalysisOptions? options = null) => BookAnalyzer.ReadMetadata(archive, options);
+    public ComicInfo? ReadMetadata(IComicArchive archive, BookAnalysisOptions? options = null) => BookAnalyzer.ReadMetadata(archive, options);
 
-    public IReadOnlyList<IReadOnlyList<AcbfFrame>>? ReadPageFrames(IBookArchive archive, IReadOnlyList<BookPage> pages, BookAnalysisOptions? options = null) =>
+    public IReadOnlyList<IReadOnlyList<AcbfFrame>>? ReadPageFrames(IComicArchive archive, IReadOnlyList<BookPage> pages, BookAnalysisOptions? options = null) =>
         BookAnalyzer.ReadPageFrames(archive, pages, options);
 
     public DetectedBookFormat? DetectFormat(string path) => BookFormatDetector.Detect(path);
@@ -37,7 +37,7 @@ public sealed class ComicFiles : IComicFiles
 
     public IReadOnlyList<ScannedArtwork>? ListArtwork(string directory, string root) => LibraryWalker.ListArtwork(directory, root);
 
-    public RepackResult Repack(IBookArchive archive, IReadOnlyList<RepackPage> pages, Stream output, RepackOptions options, Action<int>? progress,
+    public RepackResult Repack(IComicArchive archive, IReadOnlyList<RepackPage> pages, Stream output, RepackOptions options, Action<int>? progress,
         CancellationToken cancellationToken = default) => CbzRepacker.Repack(archive, pages, output, options, progress, cancellationToken);
 
     public PanelFileResult WritePanels(string path, IReadOnlyList<PanelFilePage> pages, Stream output, CancellationToken cancellationToken = default) =>

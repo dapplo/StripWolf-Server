@@ -1,13 +1,13 @@
 using System.Runtime.ExceptionServices;
 
-namespace StripWolf.Server.Files.Archives;
+namespace StripWolf.Formats.Archives;
 
 /// <summary>
-/// The stream <see cref="Application.ComicFiles.IBookArchive.ReadEntries"/> hands a visitor for an entry of a non-solid archive
+/// The stream <see cref="IComicArchive.ReadEntries"/> hands a visitor for an entry of a non-solid archive
 /// that could not be opened (its decompression failed): the first read throws that failure. So one damaged entry fails where it
 /// is read, like a damaged page, and the visit goes on with the next entry instead of failing the whole book.
 /// </summary>
-internal sealed class FailedEntryStream(Exception failure) : Stream
+public sealed class FailedEntryStream(Exception failure) : Stream
 {
     public Exception Failure { get; } = failure;
 

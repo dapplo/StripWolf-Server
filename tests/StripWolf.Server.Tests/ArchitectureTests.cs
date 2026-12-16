@@ -18,6 +18,10 @@ public class ArchitectureTests
     // every server layer may use; left out of OursIn so the rules below are about the hexagon itself
     private const string Formats = "StripWolf.Formats";
 
+    // The archive readers shared with the StripWolf app (NuGet package Dapplo.StripWolf.Archives): the formats plus SharpCompress, used
+    // only by the Files adapter; the core sees archives through the formats' StripWolf.Formats.Archives types
+    private const string Archives = "StripWolf.Archives";
+
     // Everything this repository builds, apart from the host (the composition root) and the dev-only Aspire projects
     private static readonly string[] Ours =
     [
@@ -33,6 +37,17 @@ public class ArchitectureTests
     [Fact]
     public void Formats_depend_on_nothing() =>
         Assert.Empty(NonBcl(Formats));
+
+    [Fact]
+    public void Archives_depend_only_on_the_formats_and_sharpcompress() =>
+        Assert.Equal(["SharpCompress", Formats], NonBcl(Archives));
+
+    [Theory]
+    [InlineData(Domain)]
+    [InlineData(Application)]
+    [InlineData(Web)]
+    public void Only_the_files_adapter_uses_the_archive_readers(string assembly) =>
+        Assert.DoesNotContain(Archives, Load(assembly).GetReferencedAssemblies().Select(a => a.Name));
 
     [Theory]
     [InlineData(Contracts)]

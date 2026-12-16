@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Hashing;
 
-namespace StripWolf.Server.Files.Archives;
+namespace StripWolf.Archives;
 
 /// <summary>
 /// Old RAR 4 archives with an archive comment stored inside the main header (flag <c>MHD_COMMENT</c>, written by RAR 2.x) check

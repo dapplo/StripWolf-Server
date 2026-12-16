@@ -212,7 +212,7 @@ public static class BookAnalyzer
         }
 
         using var archive = BookArchive.Open(path, options.Limits, BookFormat.Epub);
-        var byName = new Dictionary<string, BookArchiveEntry>(StringComparer.Ordinal);
+        var byName = new Dictionary<string, ComicArchiveEntry>(StringComparer.Ordinal);
         foreach (var entry in archive.Entries)
         {
             byName.TryAdd(entry.Name, entry);
@@ -303,7 +303,7 @@ public static class BookAnalyzer
         using (archive)
         {
             var document = archive.Document;
-            var order = new List<(BookArchiveEntry Entry, AcbfPage? Page)>();
+            var order = new List<(ComicArchiveEntry Entry, AcbfPage? Page)>();
             foreach (var page in document.Pages)
             {
                 if (AcbfPages.EmbeddedId(page.ImageHref) is { } id && archive.FindEntry(id) is { } entry)
@@ -337,7 +337,7 @@ public static class BookAnalyzer
             var details = new Dictionary<int, (string MediaType, int? Width, int? Height)>();
             try
             {
-                archive.ReadEntries(entry => wanted.Contains(entry.Index), (entry, stream) =>
+                ((IComicArchive)archive).ReadEntries(entry => wanted.Contains(entry.Index), (entry, stream) =>
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     try
@@ -424,7 +424,7 @@ public static class BookAnalyzer
     /// name here, not sniffed). Null when it has neither or they cannot be read.
     /// </summary>
     /// <exception cref="ArchiveException">The archive cannot be read.</exception>
-    public static ComicInfo? ReadMetadata(IBookArchive archive, BookAnalysisOptions? options = null)
+    public static ComicInfo? ReadMetadata(IComicArchive archive, BookAnalysisOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(archive);
         options ??= BookAnalysisOptions.Default;
@@ -495,7 +495,7 @@ public static class BookAnalyzer
 
     private static BookAnalysis AnalyzeArchive(string path, DetectedBookFormat format, BookAnalysisOptions options, CancellationToken cancellationToken)
     {
-        IBookArchive archive;
+        IComicArchive archive;
         try
         {
             archive = BookArchive.Open(path, options.Limits, format.Format);
@@ -520,8 +520,8 @@ public static class BookAnalyzer
         using (archive)
         {
             // The shallowest ComicInfo.xml wins (normally the one in the root); the same for an ACBF document
-            BookArchiveEntry? comicInfoEntry = null;
-            BookArchiveEntry? acbfEntry = null;
+            ComicArchiveEntry? comicInfoEntry = null;
+            ComicArchiveEntry? acbfEntry = null;
             var candidates = new HashSet<int>();
             var failed = new List<string>();
             // why each failed entry failed, for the detail an admin sees on the ignored files list
@@ -570,7 +570,7 @@ public static class BookAnalyzer
                 }
             }
 
-            var pages = new List<(BookArchiveEntry Entry, string MediaType, int? Width, int? Height)>();
+            var pages = new List<(ComicArchiveEntry Entry, string MediaType, int? Width, int? Height)>();
             ComicInfo? comicInfo = null;
             AcbfDocument? acbf = null;
             // the entry being read, or the last one read: a reader failure between entries names where it happened
@@ -722,7 +722,7 @@ public static class BookAnalyzer
     /// has no frames.
     /// </summary>
     /// <exception cref="ArchiveException">The archive cannot be read.</exception>
-    public static IReadOnlyList<IReadOnlyList<AcbfFrame>>? ReadPageFrames(IBookArchive archive, IReadOnlyList<BookPage> pages, BookAnalysisOptions? options = null)
+    public static IReadOnlyList<IReadOnlyList<AcbfFrame>>? ReadPageFrames(IComicArchive archive, IReadOnlyList<BookPage> pages, BookAnalysisOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(archive);
         options ??= BookAnalysisOptions.Default;

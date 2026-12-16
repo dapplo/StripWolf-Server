@@ -3,6 +3,7 @@ using System.Xml;
 using StripWolf.Server.Application.ComicFiles;
 using StripWolf.Server.Files.Formats;
 using StripWolf.Server.Domain.Metadata;
+using StripWolf.Formats.Containers;
 using StripWolf.Formats.Metadata;
 
 namespace StripWolf.Server.Files.Archives;
@@ -12,19 +13,19 @@ namespace StripWolf.Server.Files.Archives;
 /// their <c>id</c>. Opening reads the whole document once (metadata, pages and every binary's decoded size); the document itself is
 /// in <see cref="Document"/>. XML has no index, so an entry is found by reading the document from the start: like a solid archive
 /// (<see cref="IsSolid"/>), <see cref="ReadEntries"/> visits many entries in one pass and the server converts the book to CBZ.
-/// Ids are untrusted text: identifiers only, never paths. Not thread-safe (see <see cref="IBookArchive"/>); holds no file open
+/// Ids are untrusted text: identifiers only, never paths. Not thread-safe (see <see cref="IComicArchive"/>); holds no file open
 /// between calls.
 /// </summary>
-internal sealed class AcbfBookArchive : IBookArchive
+internal sealed class AcbfBookArchive : IComicArchive
 {
     private readonly string _path;
     private readonly ArchiveLimits _limits;
-    private readonly List<BookArchiveEntry> _entries = [];
+    private readonly List<ComicArchiveEntry> _entries = [];
 
     /// <summary>The binary ordinal (position among all <c>data/binary</c> elements) of each entry.</summary>
     private readonly List<int> _ordinals = [];
-    private readonly Dictionary<int, BookArchiveEntry> _byOrdinal = [];
-    private readonly Dictionary<string, BookArchiveEntry> _byName = new(StringComparer.Ordinal);
+    private readonly Dictionary<int, ComicArchiveEntry> _byOrdinal = [];
+    private readonly Dictionary<string, ComicArchiveEntry> _byName = new(StringComparer.Ordinal);
 
     /// <exception cref="ArchiveException">The document is not ACBF, not well-formed or exceeds a limit.</exception>
     public AcbfBookArchive(string path, ArchiveLimits limits)
@@ -61,7 +62,7 @@ internal sealed class AcbfBookArchive : IBookArchive
                 {
                     return;
                 }
-                var entry = new BookArchiveEntry(_entries.Count, id, size);
+                var entry = new ComicArchiveEntry(_entries.Count, id, size);
                 _entries.Add(entry);
                 _ordinals.Add(current);
                 _byOrdinal[current] = entry;
@@ -81,15 +82,15 @@ internal sealed class AcbfBookArchive : IBookArchive
     /// <summary>The document's metadata and pages (embedded files not included).</summary>
     public AcbfDocument Document { get; }
 
-    public BookFormat Format => BookFormat.Acbf;
+    public ComicContainer Container => ComicContainer.Acbf;
 
     public bool IsSolid => true;
 
-    public IReadOnlyList<BookArchiveEntry> Entries => _entries;
+    public IReadOnlyList<ComicArchiveEntry> Entries => _entries;
 
-    public BookArchiveEntry? FindEntry(string name) => _byName.GetValueOrDefault(name);
+    public ComicArchiveEntry? FindEntry(string name) => _byName.GetValueOrDefault(name);
 
-    public Stream OpenEntry(BookArchiveEntry entry)
+    public Stream OpenEntry(ComicArchiveEntry entry)
     {
         var ordinal = OrdinalOf(entry);
         if (entry.Size > _limits.MaxEntrySize)
@@ -127,7 +128,7 @@ internal sealed class AcbfBookArchive : IBookArchive
         }
     }
 
-    public void ReadEntries(Func<BookArchiveEntry, bool> predicate, Action<BookArchiveEntry, Stream> visitor, CancellationToken cancellationToken = default)
+    public void ReadEntriesUntil(Func<ComicArchiveEntry, bool> predicate, Func<ComicArchiveEntry, Stream, bool> visitor, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -145,12 +146,13 @@ internal sealed class AcbfBookArchive : IBookArchive
                     throw new ArchiveLimitExceededException($"The entry declares {entry.Size} bytes, more than the limit of {_limits.MaxEntrySize}.");
                 }
                 var content = new Base64ElementStream(binary, ownsReader: false);
+                bool goOn;
                 using (var limited = new LimitedReadStream(content, _limits.MaxEntrySize, entry.Size))
                 {
-                    visitor(entry, limited);
+                    goOn = visitor(entry, limited);
                 }
                 content.Drain();
-                return true;
+                return goOn;
             });
         }
         catch (Exception exception) when (exception is XmlException or FormatException)
@@ -175,7 +177,7 @@ internal sealed class AcbfBookArchive : IBookArchive
         return AcbfRewriter.Rewrite(file, href => AcbfPages.EmbeddedId(href) is { } id ? pageNames.GetValueOrDefault(id) : null, dropData: true, maxBytes);
     }
 
-    private int OrdinalOf(BookArchiveEntry entry)
+    private int OrdinalOf(ComicArchiveEntry entry)
     {
         if ((uint)entry.Index >= (uint)_entries.Count || _entries[entry.Index] != entry)
         {

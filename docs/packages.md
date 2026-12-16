@@ -10,7 +10,8 @@ publish under it). The assemblies and namespaces keep their names without the pr
 | Package | Project | Version in | What it holds |
 |---|---|---|---|
 | `Dapplo.StripWolf.Server.Contracts` | `src/StripWolf.Server.Contracts` | its `.csproj` | The wire DTOs of the StripWolf client API (`/api/stripwolf/v1`, [stripwolf-api.md](stripwolf-api.md); not the admin API, whose types are in the unpublished `src/StripWolf.Server.Contracts.Admin`) and their source-generated `JsonSerializerContext`s |
-| `Dapplo.StripWolf.Formats` | `src/StripWolf.Formats` | its `.csproj` | The comic file formats: the container format from the first bytes (ZIP, RAR, 7-Zip, TAR, PDF, EPUB, ACBF), ComicInfo.xml ([comicinfo.md](comicinfo.md)) and ACBF ([acbf.md](acbf.md)) reading and writing (with the panel frames), natural page order, image types and sizes from file headers, the EPUB check (is an EPUB a picture book, which image is each page, its metadata), names from file names ([file-names.md](file-names.md)) |
+| `Dapplo.StripWolf.Formats` | `src/StripWolf.Formats` | its `.csproj` | The comic file formats: the container format from the first bytes (ZIP, RAR, 7-Zip, TAR, PDF, EPUB, ACBF), ComicInfo.xml ([comicinfo.md](comicinfo.md)) and ACBF ([acbf.md](acbf.md)) reading and writing (with the panel frames), natural page order, image types and sizes from file headers, the EPUB check (is an EPUB a picture book, which image is each page, its metadata), names from file names ([file-names.md](file-names.md)), the archive types (`StripWolf.Formats.Archives`: `IComicArchive`, `ComicArchiveEntry`, `ArchiveLimits`, the exceptions) |
+| `Dapplo.StripWolf.Archives` | `src/StripWolf.Archives` | its `.csproj` | The archive readers (`StripWolf.Archives.ComicArchive.Open`): ZIP, RAR, 7-Zip and TAR, the format from the content, bounded by `ArchiveLimits`, with the server's workarounds for damaged and old files. Depends on `Dapplo.StripWolf.Formats` and SharpCompress |
 
 
 ## Rules for a package project
@@ -18,7 +19,12 @@ publish under it). The assemblies and namespaces keep their names without the pr
 - The package metadata (authors, license, the StripWolf wolf icon `build/package-icon.png`, which is the app's logo, and the repository link) is shared
   in `Directory.Build.props`; a package project only sets `IsPackable`, its `PackageId` and its description.
 - No package or project references: the package must install into the AOT desktop app, the trimmed Android and iOS apps and the
-  AOT server without pulling anything in. `ArchitectureTests` check the references.
+  AOT server without pulling anything in. `ArchitectureTests` check the references. The one exception is
+  `Dapplo.StripWolf.Archives`, which exists to wrap SharpCompress: it references `Dapplo.StripWolf.Formats` (project reference,
+  packed as a package dependency) and SharpCompress (and `System.IO.Hashing`), nothing else. Its callers only need the types in
+  Formats, so code that reads pages does not depend on the decompressors.
+- A change in `Dapplo.StripWolf.Archives` that needs new Formats types raises both versions in the same pull request; the workflow
+  publishes both from the same run.
 - `IsAotCompatible` and `IsTrimmable` are on; a trim or AOT warning is a build error, like everywhere in this repository.
 - Its own version, independent of the server's: the server's `v*` releases and the pre-release on every merge to `main` do not
   publish packages.

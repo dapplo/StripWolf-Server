@@ -1,24 +1,24 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.IO.Compression;
-using StripWolf.Server.Application.ComicFiles;
-using StripWolf.Server.Files.Formats;
+using StripWolf.Formats.Archives;
+using StripWolf.Formats.Containers;
 
-namespace StripWolf.Server.Files.Archives;
+namespace StripWolf.Archives;
 
-/// <summary>ZIP (CBZ) archives through <see cref="ZipArchive"/>. Not thread-safe (see <see cref="IBookArchive"/>).</summary>
-internal sealed class ZipBookArchive : IBookArchive
+/// <summary>ZIP (CBZ) archives through <see cref="ZipArchive"/>. Not thread-safe (see <see cref="IComicArchive"/>).</summary>
+internal sealed class ZipComicArchive : IComicArchive
 {
     private readonly FileStream _file;
     private readonly ZipArchive _zip;
     private readonly ArchiveLimits _limits;
     private readonly List<ZipArchiveEntry> _zipEntries = [];
-    private readonly List<BookArchiveEntry> _entries = [];
-    private readonly Dictionary<string, BookArchiveEntry> _byName = new(StringComparer.Ordinal);
+    private readonly List<ComicArchiveEntry> _entries = [];
+    private readonly Dictionary<string, ComicArchiveEntry> _byName = new(StringComparer.Ordinal);
 
-    public ZipBookArchive(string path, BookFormat format, ArchiveLimits limits)
+    public ZipComicArchive(string path, ComicContainer container, ArchiveLimits limits)
     {
-        Format = format;
+        Container = container;
         _limits = limits;
         _file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 16 * 1024, FileOptions.RandomAccess);
         try
@@ -51,7 +51,7 @@ internal sealed class ZipBookArchive : IBookArchive
                     continue;
                 }
 
-                var entry = new BookArchiveEntry(_entries.Count, name, zipEntry.Length, zipEntry.Length > 0 ? zipEntry.Crc32 : null);
+                var entry = new ComicArchiveEntry(_entries.Count, name, zipEntry.Length, zipEntry.Length > 0 ? zipEntry.Crc32 : null);
                 _entries.Add(entry);
                 _zipEntries.Add(zipEntry);
                 _byName.TryAdd(name, entry);
@@ -65,15 +65,15 @@ internal sealed class ZipBookArchive : IBookArchive
         }
     }
 
-    public BookFormat Format { get; }
+    public ComicContainer Container { get; }
 
     public bool IsSolid => false;
 
-    public IReadOnlyList<BookArchiveEntry> Entries => _entries;
+    public IReadOnlyList<ComicArchiveEntry> Entries => _entries;
 
-    public BookArchiveEntry? FindEntry(string name) => _byName.GetValueOrDefault(name);
+    public ComicArchiveEntry? FindEntry(string name) => _byName.GetValueOrDefault(name);
 
-    public Stream OpenEntry(BookArchiveEntry entry)
+    public Stream OpenEntry(ComicArchiveEntry entry)
     {
         var zipEntry = GetZipEntry(entry);
         if (entry.Size > _limits.MaxEntrySize)
@@ -89,7 +89,7 @@ internal sealed class ZipBookArchive : IBookArchive
         return new LimitedReadStream(zipEntry.Open(), _limits.MaxEntrySize, entry.Size);
     }
 
-    public void ReadEntries(Func<BookArchiveEntry, bool> predicate, Action<BookArchiveEntry, Stream> visitor, CancellationToken cancellationToken = default)
+    public void ReadEntriesUntil(Func<ComicArchiveEntry, bool> predicate, Func<ComicArchiveEntry, Stream, bool> visitor, CancellationToken cancellationToken = default)
     {
         foreach (var entry in _entries)
         {
@@ -112,7 +112,10 @@ internal sealed class ZipBookArchive : IBookArchive
             }
             using (stream)
             {
-                visitor(entry, stream);
+                if (!visitor(entry, stream))
+                {
+                    return;
+                }
             }
         }
     }
@@ -123,7 +126,7 @@ internal sealed class ZipBookArchive : IBookArchive
         _file.Dispose();
     }
 
-    private ZipArchiveEntry GetZipEntry(BookArchiveEntry entry)
+    private ZipArchiveEntry GetZipEntry(ComicArchiveEntry entry)
     {
         if ((uint)entry.Index >= (uint)_entries.Count || _entries[entry.Index] != entry)
         {

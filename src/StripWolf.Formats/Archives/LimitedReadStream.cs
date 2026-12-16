@@ -1,11 +1,11 @@
-namespace StripWolf.Server.Files.Archives;
+namespace StripWolf.Formats.Archives;
 
 /// <summary>
 /// A read-only, forward-only wrapper that throws <see cref="ArchiveLimitExceededException"/> as soon as more than
 /// <c>maxBytes</c> have been read, whatever the archive header claimed. Disposes the inner stream and an optional owner
 /// (e.g. the SharpCompress reader of a solid archive).
 /// </summary>
-internal sealed class LimitedReadStream(Stream inner, long maxBytes, long declaredLength, IDisposable? owner = null) : Stream
+public sealed class LimitedReadStream(Stream inner, long maxBytes, long declaredLength, IDisposable? owner = null) : Stream
 {
     private long _read;
 

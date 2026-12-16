@@ -1,39 +1,39 @@
-using ArchiveException = StripWolf.Server.Application.ComicFiles.ArchiveException;
+using ArchiveException = StripWolf.Formats.Archives.ArchiveException;
 using SharpCompress.Archives;
 using SharpCompress.Archives.Rar;
 using SharpCompress.Archives.SevenZip;
 using SharpCompress.Archives.Tar;
 using SharpCompress.Common;
 using SharpCompress.Readers;
-using StripWolf.Server.Application.ComicFiles;
-using StripWolf.Server.Files.Formats;
+using StripWolf.Formats.Archives;
+using StripWolf.Formats.Containers;
 
-namespace StripWolf.Server.Files.Archives;
+namespace StripWolf.Archives;
 
 /// <summary>
 /// RAR (CBR), 7-Zip (CB7) and TAR (CBT) archives through SharpCompress. Solid archives are read sequentially
-/// (see <see cref="IBookArchive.IsSolid"/>). SharpCompress exceptions are mapped to <see cref="ArchiveException"/>s
+/// (see <see cref="IComicArchive.IsSolid"/>). SharpCompress exceptions are mapped to <see cref="ArchiveException"/>s
 /// (<see cref="ArchiveEncryptedException"/>, <see cref="ArchiveMultiVolumeException"/>). Not thread-safe.
 /// </summary>
-internal sealed class SharpCompressBookArchive : IBookArchive
+internal sealed class SharpCompressComicArchive : IComicArchive
 {
     private readonly FileStream _file;
     private readonly IArchive _archive;
     private readonly ArchiveLimits _limits;
     private readonly List<IArchiveEntry> _archiveEntries = [];
-    private readonly List<BookArchiveEntry> _entries = [];
-    private readonly Dictionary<string, BookArchiveEntry> _byName = new(StringComparer.Ordinal);
+    private readonly List<ComicArchiveEntry> _entries = [];
+    private readonly Dictionary<string, ComicArchiveEntry> _byName = new(StringComparer.Ordinal);
 
-    public SharpCompressBookArchive(string path, BookFormat format, ArchiveLimits limits)
+    public SharpCompressComicArchive(string path, ComicContainer container, ArchiveLimits limits)
     {
-        Format = format;
+        Container = container;
         _limits = limits;
         _file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 16 * 1024, FileOptions.RandomAccess);
         try
         {
             // RAR 2.x archives with a comment in the main header: SharpCompress checks that header's CRC the wrong way
-            var source = format == BookFormat.Cbr ? RarMainHeaderPatch.Open(_file) : _file;
-            _archive = Map(() => Open(source, format));
+            var source = container == ComicContainer.Rar ? RarMainHeaderPatch.Open(_file) : _file;
+            _archive = Map(() => Open(source, container));
             Map(() =>
             {
                 if (_archive is IRarArchive rar && rar.IsMultipartVolume())
@@ -81,7 +81,7 @@ internal sealed class SharpCompressBookArchive : IBookArchive
 
                     // TAR has no checksum and RAR5 may store another one: SharpCompress reports 0 then
                     var crc = archiveEntry.Crc is > 0 and <= uint.MaxValue && archiveEntry.Size > 0 ? (uint?)(uint)archiveEntry.Crc : null;
-                    var entry = new BookArchiveEntry(_entries.Count, name, Math.Max(0, archiveEntry.Size), crc);
+                    var entry = new ComicArchiveEntry(_entries.Count, name, Math.Max(0, archiveEntry.Size), crc);
                     _entries.Add(entry);
                     _archiveEntries.Add(archiveEntry);
                     _byName.TryAdd(name, entry);
@@ -98,17 +98,17 @@ internal sealed class SharpCompressBookArchive : IBookArchive
         }
     }
 
-    public BookFormat Format { get; }
+    public ComicContainer Container { get; }
 
     public bool IsSolid { get; private set; }
 
     public string? Incomplete { get; private set; }
 
-    public IReadOnlyList<BookArchiveEntry> Entries => _entries;
+    public IReadOnlyList<ComicArchiveEntry> Entries => _entries;
 
-    public BookArchiveEntry? FindEntry(string name) => _byName.GetValueOrDefault(name);
+    public ComicArchiveEntry? FindEntry(string name) => _byName.GetValueOrDefault(name);
 
-    public Stream OpenEntry(BookArchiveEntry entry)
+    public Stream OpenEntry(ComicArchiveEntry entry)
     {
         var archiveEntry = GetArchiveEntry(entry);
         CheckDeclared(entry, archiveEntry);
@@ -149,7 +149,7 @@ internal sealed class SharpCompressBookArchive : IBookArchive
         });
     }
 
-    public void ReadEntries(Func<BookArchiveEntry, bool> predicate, Action<BookArchiveEntry, Stream> visitor, CancellationToken cancellationToken = default)
+    public void ReadEntriesUntil(Func<ComicArchiveEntry, bool> predicate, Func<ComicArchiveEntry, Stream, bool> visitor, CancellationToken cancellationToken = default)
     {
         if (!IsSolid)
         {
@@ -174,11 +174,10 @@ internal sealed class SharpCompressBookArchive : IBookArchive
                 }
                 using (stream)
                 {
-                    Map(() =>
+                    if (!Map(() => visitor(entry, stream)))
                     {
-                        visitor(entry, stream);
-                        return true;
-                    });
+                        return;
+                    }
                 }
             }
 
@@ -217,7 +216,10 @@ internal sealed class SharpCompressBookArchive : IBookArchive
 
                 CheckDeclared(entry, _archiveEntries[position]);
                 using var stream = new LimitedReadStream(reader.OpenEntryStream(), _limits.MaxEntrySize, entry.Size);
-                visitor(entry, stream);
+                if (!visitor(entry, stream))
+                {
+                    break;
+                }
             }
 
             return true;
@@ -230,7 +232,7 @@ internal sealed class SharpCompressBookArchive : IBookArchive
         _file.Dispose();
     }
 
-    private void CheckDeclared(BookArchiveEntry entry, IArchiveEntry archiveEntry)
+    private void CheckDeclared(ComicArchiveEntry entry, IArchiveEntry archiveEntry)
     {
         if (entry.Size > _limits.MaxEntrySize)
         {
@@ -243,7 +245,7 @@ internal sealed class SharpCompressBookArchive : IBookArchive
         }
     }
 
-    private IArchiveEntry GetArchiveEntry(BookArchiveEntry entry)
+    private IArchiveEntry GetArchiveEntry(ComicArchiveEntry entry)
     {
         if ((uint)entry.Index >= (uint)_entries.Count || _entries[entry.Index] != entry)
         {
@@ -262,15 +264,15 @@ internal sealed class SharpCompressBookArchive : IBookArchive
         || exception is SharpCompressException and not CryptographicException and not MultiVolumeExtractionException
             and not MultipartStreamRequiredException;
 
-    private static IArchive Open(Stream file, BookFormat format)
+    private static IArchive Open(Stream file, ComicContainer container)
     {
         var options = new ReaderOptions { LeaveStreamOpen = true };
-        return format switch
+        return container switch
         {
-            BookFormat.Cbr => RarArchive.OpenArchive(file, options),
-            BookFormat.Cb7 => SevenZipArchive.OpenArchive(file, options),
-            BookFormat.Cbt => TarArchive.OpenArchive(file, options),
-            _ => throw new ArgumentOutOfRangeException(nameof(format), format, "Not a SharpCompress archive format."),
+            ComicContainer.Rar => RarArchive.OpenArchive(file, options),
+            ComicContainer.SevenZip => SevenZipArchive.OpenArchive(file, options),
+            ComicContainer.Tar => TarArchive.OpenArchive(file, options),
+            _ => throw new ArgumentOutOfRangeException(nameof(container), container, "Not a SharpCompress archive format."),
         };
     }
 

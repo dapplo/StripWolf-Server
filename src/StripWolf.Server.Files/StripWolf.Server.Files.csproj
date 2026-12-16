@@ -11,13 +11,14 @@
   <ItemGroup>
     <!-- ImageSharp only to detect and identify page images by their headers (Images/ImageDetection.cs) -->
     <PackageReference Include="SixLabors.ImageSharp" />
-    <PackageReference Include="SharpCompress" />
     <PackageReference Include="System.IO.Hashing" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\StripWolf.Server.Application\StripWolf.Server.Application.csproj" />
     <ProjectReference Include="..\StripWolf.Server.Domain\StripWolf.Server.Domain.csproj" />
+    <!-- The archive readers shared with the StripWolf app (NuGet package Dapplo.StripWolf.Archives) -->
+    <ProjectReference Include="..\StripWolf.Archives\StripWolf.Archives.csproj" />
   </ItemGroup>
 
   <!-- Native PDFium from bblanchon/pdfium-binaries (libpdfium.so, pdfium.dll, libpdfium.dylib); the bindings are our own

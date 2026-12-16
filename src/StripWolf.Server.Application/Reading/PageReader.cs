@@ -113,7 +113,7 @@ public sealed class PageReader(
     /// The archive and entry a page is read from: for a solid archive its converted CBZ when that is in the cache (same bytes, no
     /// decompressing of the pages before it), else the book's own file. The caller disposes the lease.
     /// </summary>
-    public async Task<(ArchiveLease Lease, BookArchiveEntry Entry)> OpenPageAsync(ReadableBook book, BookPageInfo page, CancellationToken cancellationToken)
+    public async Task<(ArchiveLease Lease, ComicArchiveEntry Entry)> OpenPageAsync(ReadableBook book, BookPageInfo page, CancellationToken cancellationToken)
     {
         if (ConversionService.IsSequential(book.Info) && pdfPages.ConvertedFile(book.Info) is { } cbz)
         {
