@@ -684,8 +684,9 @@ and their CBZ gets a `book.acbf` that keeps the frames for the StripWolf app. Me
 ### PDF and EPUB
 
 **Scan time** (no rendering): a PDF is opened with PDFium, its page count and page sizes read, and up to ten pages spread over the
-book sampled: a page whose largest image covers at least 85 % of it with at most 40 characters of text is an image page, one with
-200 or more characters a text page. 80 % image pages make the book `COMIC`, at most 20 % image pages and half of them text make it
+book sampled: a page whose largest image (or all its images together: scans stored as strips) covers at least 85 % of it with at
+most 40 characters of text is an image page, one with 200 or more characters a text page. Text that is only drawn invisibly (render
+mode 3, the OCR layer scanner software puts under a page image) does not count. 80 % image pages make the book `COMIC`, at most 20 % image pages and half of them text make it
 `TEXT`, anything else `UNKNOWN` (`media.content_kind`). Every readable PDF is READY with pages (`mediaProfile` `PDF`); encrypted
 PDFs are UNSUPPORTED, broken ones ERROR. An EPUB is read with `EpubReader` (`StripWolf.Formats/Epub`) (ZIP + XML, no HTML engine): fixed layout
 (`rendition:layout` `pre-paginated`) with image pages, or a spine of documents that each show one image (`<img>` or SVG

@@ -19,6 +19,7 @@ internal static unsafe partial class PdfiumNative
     public const int ObjectText = 1;
     public const int ObjectImage = 3;
     public const int ObjectForm = 5;
+    public const int TextRenderInvisible = 3;
     public const int BitmapBgr = 2;
     public const int BitmapBgrx = 3;
     public const int BitmapBgra = 4;
@@ -101,6 +102,9 @@ internal static unsafe partial class PdfiumNative
 
     [LibraryImport(Library, EntryPoint = "FPDFPageObj_GetType")]
     public static partial int GetObjectType(IntPtr pageObject);
+
+    [LibraryImport(Library, EntryPoint = "FPDFTextObj_GetTextRenderMode")]
+    public static partial int GetTextRenderMode(IntPtr textObject);
 
     [LibraryImport(Library, EntryPoint = "FPDFPageObj_GetBounds")]
     public static partial int GetObjectBounds(IntPtr pageObject, float* left, float* bottom, float* right, float* top);

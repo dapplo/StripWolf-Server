@@ -486,7 +486,10 @@ public sealed class PdfService : IPdfRenderer, IDisposable
         return new PdfDocumentInfo(count, sizes, kind, metadata, Outline(document, count));
     }
 
-    /// <summary>Comic: one image covers most of the page and there is (almost) no text; Text: a lot of text; Unknown otherwise</summary>
+    /// <summary>
+    /// Comic: images (one, or strips of one scan) cover most of the page and there is (almost) no visible text (an invisible OCR layer
+    /// does not count); Text: a lot of text; Unknown otherwise
+    /// </summary>
     private unsafe BookContentKind ClassifyPage(IntPtr document, int index)
     {
         var page = Native.LoadPage(document, index);
@@ -506,7 +509,14 @@ public sealed class PdfService : IPdfRenderer, IDisposable
                 chars = Native.CountChars(text);
                 Native.CloseTextPage(text);
             }
-            if (stats.LargestImageArea >= area * 0.85 && chars <= 40)
+            if (stats.TextObjects > 0 && stats.VisibleTextObjects == 0)
+            {
+                // only invisible text: the OCR layer a scanner puts under the page image, not text a reader sees
+                chars = 0;
+            }
+            // a scan may be stored as strips or tiles of one picture: together they cover the page
+            var imageArea = Math.Max(stats.LargestImageArea, stats.ImageAreaSum);
+            if (imageArea >= area * 0.85 && chars <= 40)
             {
                 return BookContentKind.Comic;
             }
@@ -523,6 +533,11 @@ public sealed class PdfService : IPdfRenderer, IDisposable
         public readonly int Limit = limit;
         public int Objects;
         public double LargestImageArea;
+        /// <summary>The areas of all images added up (overlaps counted twice)</summary>
+        public double ImageAreaSum;
+        public int TextObjects;
+        /// <summary>Text objects not drawn invisibly (render mode 3 is an OCR layer under a scanned page)</summary>
+        public int VisibleTextObjects;
         public long LargestImagePixels;
         public bool Exceeded;
     }
@@ -554,7 +569,17 @@ public sealed class PdfService : IPdfRenderer, IDisposable
                 float l, b, r, t;
                 if (Native.GetObjectBounds(item, &l, &b, &r, &t) != 0)
                 {
-                    stats.LargestImageArea = Math.Max(stats.LargestImageArea, Math.Max(0, (double)(r - l)) * Math.Max(0, (double)(t - b)));
+                    var imageArea = Math.Max(0, (double)(r - l)) * Math.Max(0, (double)(t - b));
+                    stats.LargestImageArea = Math.Max(stats.LargestImageArea, imageArea);
+                    stats.ImageAreaSum += imageArea;
+                }
+            }
+            else if (type == Native.ObjectText)
+            {
+                stats.TextObjects++;
+                if (Native.GetTextRenderMode(item) != Native.TextRenderInvisible)
+                {
+                    stats.VisibleTextObjects++;
                 }
             }
             else if (type == Native.ObjectForm && depth < 8)

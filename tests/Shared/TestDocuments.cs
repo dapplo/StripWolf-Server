@@ -106,6 +106,42 @@ public static class TestPdf
         return Finish(pdf, catalog, pagesNode, pageNumbers, title, author, outline, subject, keywords);
     }
 
+    /// <summary>
+    /// Scanned pages: each JPEG covers the page; with <paramref name="ocrLayer"/> an invisible text layer (render mode 3, as scanner
+    /// software writes it) of 30 lines lies under it; with <paramref name="strips"/> the picture is drawn as that many horizontal strips
+    /// (the same JPEG squeezed into each band, enough for the classification)
+    /// </summary>
+    public static byte[] Scans(IReadOnlyList<(byte[] Jpeg, int Width, int Height)> pages, bool ocrLayer, int strips = 1)
+    {
+        var pdf = new TestPdfWriter();
+        var catalog = pdf.Reserve();
+        var pagesNode = pdf.Reserve();
+        var font = pdf.Add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+        var pageNumbers = new List<int>();
+        foreach (var (jpeg, width, height) in pages)
+        {
+            var image = pdf.Add($"<< /Type /XObject /Subtype /Image /Width {width} /Height {height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode >>", jpeg);
+            var content = new StringBuilder();
+            var band = height / strips;
+            for (var s = 0; s < strips; s++)
+            {
+                content.Append(CultureInfo.InvariantCulture, $"q {width} 0 0 {band} 0 {s * band} cm /Im0 Do Q\n");
+            }
+            if (ocrLayer)
+            {
+                content.Append(CultureInfo.InvariantCulture, $"BT 3 Tr /F1 11 Tf 20 {height - 30} Td 14 TL\n");
+                for (var line = 0; line < 30; line++)
+                {
+                    content.Append("(POW! The hero leaps across the rooftops, speech balloon text read by OCR.) '\n");
+                }
+                content.Append("ET");
+            }
+            var stream = pdf.Add("<< >>", Encoding.ASCII.GetBytes(content.ToString()));
+            pageNumbers.Add(pdf.Add($"<< /Type /Page /Parent {pagesNode} 0 R /MediaBox [0 0 {width} {height}] /Resources << /XObject << /Im0 {image} 0 R >> /Font << /F1 {font} 0 R >> >> /Contents {stream} 0 R >>"));
+        }
+        return Finish(pdf, catalog, pagesNode, pageNumbers, null, null, null);
+    }
+
     /// <summary>Text pages (A4-ish, Helvetica, <paramref name="linesPerPage"/> lines of prose each)</summary>
     public static byte[] Text(int pageCount, int linesPerPage = 40, string? title = null, IReadOnlyList<TestOutline>? outline = null)
     {
