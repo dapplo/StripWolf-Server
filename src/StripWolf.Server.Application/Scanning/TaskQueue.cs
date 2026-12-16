@@ -436,6 +436,15 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
         }
     }
 
+    /// <summary>The tasks taken by the worker's lanes (a task taken while the background work is paused waits for the resume)</summary>
+    public IReadOnlyList<ServerTask> Running()
+    {
+        lock (_lock)
+        {
+            return [.. _runningTasks];
+        }
+    }
+
     /// <summary>A task with this key waits in the queue (not counting a running one)</summary>
     public bool IsQueued(string key)
     {

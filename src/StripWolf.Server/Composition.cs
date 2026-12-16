@@ -197,6 +197,7 @@ public static class Composition
         services.AddHostedService<BackupScheduler>();
         // logs what holds the server up when it stops answering (docs/architecture.md, "Stall watchdog")
         services.AddSingleton<RequestTracker>();
+        services.AddSingleton<CountsCache>();
         services.AddHostedService<StripWolf.Server.Infrastructure.StallWatchdog>();
         services.AddSingleton<StartupProgress>();
         services.AddSingleton<DatabaseStartup>(provider => new DatabaseStartup(options, provider.GetRequiredService<ServerPaths>(),

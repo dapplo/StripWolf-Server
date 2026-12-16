@@ -104,25 +104,15 @@ public sealed class IdleTrimmer : BackgroundService
     }
 
     /// <summary>
-    /// Lets the operating system drop the server's own files from its cache: the database and its write-ahead log, the thumbnails and
-    /// the disk caches. While the server works they stay cached (fast); once it is idle they are only memory that Docker and Synology
-    /// charge to the container (on a NAS with no memory limit for it, the kernel never needs to take that memory back). Dirty pages
-    /// are written first and stay until written. Returns how many files were dropped.
+    /// Lets the operating system drop the thumbnails and the disk caches from its cache: once the server is idle they are only memory
+    /// that Docker and Synology charge to the container (on a NAS with no memory limit for it, the kernel never needs to take that
+    /// memory back). Dirty pages are written first and stay until written. Returns how many files were dropped.
+    /// The database and its write-ahead log stay cached: on Robin's NAS (2026-12-16) the database disk read about 2 MB/s at random,
+    /// so the first admin page after each idle trim waited 70 to 90 s for its counts while the dropped database was read back.
     /// </summary>
     public int ForgetDataFiles()
     {
-        var files = 0;
-        if (_database.FilePath is { Length: > 0 } databaseFile)
-        {
-            foreach (var file in new[] { databaseFile, databaseFile + "-wal" })
-            {
-                if (_comicFiles.ForgetCachedFile(file))
-                {
-                    files++;
-                }
-            }
-        }
-        files += _comicFiles.ForgetCachedFiles(_paths.ThumbnailsPath);
+        var files = _comicFiles.ForgetCachedFiles(_paths.ThumbnailsPath);
         files += _comicFiles.ForgetCachedFiles(_paths.CachePath);
         return files;
     }

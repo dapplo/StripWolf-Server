@@ -484,6 +484,9 @@ write lock has been held and by what (`Database.CurrentWrite`, named `Repository
 connections have been busy for 10 s (`Database.ActiveReads`), and which requests have waited 10 s for their answer to start
 (`Web/Infrastructure/RequestTracker.cs`; method and path only, never the query). While any of that lasts it logs one warning every 30 s
 with the running tasks, the process CPU, the GC heap and the pool's threads and queue, and one line when the server answers again.
+The library totals and the per-library task counts of the admin pages (passes over every book) go through
+`Web/Infrastructure/CountsCache.cs`: an answer is reused while nothing was written and for at most 10 s, and a new computation is
+waited for at most 2 s before the request gets the previous answer, so a slow disk makes the numbers a little late, not the page.
 Writes that held the lock for 5 s or longer (`Database.SlowWrite`) and answers that took 5 s or longer to start are logged when
 they end.
 
@@ -845,9 +848,10 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   book once placed in the library (also when the move to another volume copied it), a converted CBZ moved into the write folder,
   a whole-file download (`GET books/{id}/file` without `Range`, after the response) and a file sent to another server's sync.
   A reader's book is dropped when its archive is closed (pushed out of the `OpenArchives` LRU or idle for `ArchiveIdleSeconds`).
-  The server's own files (the database and its WAL, thumbnails, rendered pages, converted CBZs) stay cached while it works and are
-  dropped by the idle trim and "Free memory now" (`IdleTrimmer.ForgetDataFiles`). On a NAS whose container has no memory limit,
-  the kernel never needs that memory back, so without this the container's figure only grows.
+  The server's thumbnails, rendered pages and converted CBZs stay cached while it works and are dropped by the idle trim and "Free
+  memory now" (`IdleTrimmer.ForgetDataFiles`). On a NAS whose container has no memory limit, the kernel never needs that memory
+  back, so without this the container's figure only grows. The database and its WAL are never dropped: read back from a slow disk
+  (about 2 MB/s at random on a real NAS), the first admin page after a trim waited 70 to 90 s for its counts.
 - **Watching it**: the admin's Server page (`GET /api/stripwolf/v1/admin/server`) shows the working set, the working set right after the
   last trim (the idle floor), the .NET heap, SQLite's memory and the sizes under `DataPath`; "Free memory now" runs the trim at once.
   It also shows the container's figure as Docker and Synology count it, read from the control group (`ContainerMemoryReader`:
