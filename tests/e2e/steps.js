@@ -1848,6 +1848,17 @@ step('documents', async (state) => {
   await shot(mobile, 'ignored-files');
   await assertNoOverflow(mobile, 'ignored files');
   await mobile.context().close();
+  // a tablet in portrait keeps the side menu: the list must not squeeze the file names to a few letters
+  const tablet = await newPage(state.browser, 'ignored-tablet', { width: 1000, height: 1400 });
+  await signIn(tablet, admin);
+  await tablet.goto('/admin/ignored');
+  const tabletRow = tablet.getByTestId('ignored-table').locator('tr[data-path="Reading/Night Train.epub"]');
+  await tabletRow.waitFor();
+  const nameWidth = await tabletRow.locator('.file-name').evaluate((e) => e.getBoundingClientRect().width);
+  assert.ok(nameWidth >= 300, `the file name column on a tablet is only ${nameWidth}px wide`);
+  await shot(tablet, 'ignored-files');
+  await assertNoOverflow(tablet, 'ignored files on a tablet');
+  await tablet.context().close();
   // the download link of an ignored file works for admins
   const novelId = (await api(page, 'GET', `/api/stripwolf/v1/admin/ignored?library_id=${library}&search=Night`)).json.content[0].id;
   const href = await novelRow.getByRole('link', { name: /Download/ }).getAttribute('href');
