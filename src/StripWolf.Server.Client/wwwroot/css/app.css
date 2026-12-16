@@ -995,7 +995,7 @@ section.gone { margin-top: 2rem; }
 }
 .fab-btn:hover { background: var(--bg-hover); }
 .fab-btn svg { width: 22px; height: 22px; }
-.scroll-fab:not([data-up]) :is(.fab-back, .fab-up), .scroll-fab:not([data-down]) .fab-down { display: none; }
+.scroll-fab:not([data-scrolled]) .fab-back, .scroll-fab:not([data-up]) .fab-up, .scroll-fab:not([data-down]) .fab-down { display: none; }
 body:has(.selection-bar) .scroll-fab { bottom: calc(96px + env(safe-area-inset-bottom)); }
 body:has(.selection-bar) .toasts { bottom: calc(96px + env(safe-area-inset-bottom)); }
 @media (max-width: 900px) {

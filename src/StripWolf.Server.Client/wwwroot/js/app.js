@@ -259,6 +259,8 @@ export function installScrollButtons(el) {
         frame = 0;
         const screen = window.innerHeight;
         const below = document.documentElement.scrollHeight - window.scrollY - screen;
+        // back as soon as a page's own back link (in its first row) has scrolled away; to the top only once that is a long way
+        el.toggleAttribute('data-scrolled', window.scrollY > 80);
         el.toggleAttribute('data-up', window.scrollY > screen * 0.8);
         el.toggleAttribute('data-down', below > screen * 0.8);
     };

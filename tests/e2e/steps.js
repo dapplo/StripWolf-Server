@@ -298,6 +298,27 @@ step('series-page', async (state) => {
   await waitFor(() => imagesLoaded(page, '.detail .cover img, section[aria-labelledby=books-head] .cover img'), 'series covers');
   await assertCoversWhole(page, '.detail .cover img, section[aria-labelledby=books-head] .cover img', 'series page', 6);
   await shot(page, 'series');
+  // opened directly (a link, a reload): the back arrow at the top leads to the series' library, and so does the floating back
+  // button, which shows as soon as the page is scrolled at all
+  const back = page.getByTestId('series-back');
+  assert.equal(await back.getAttribute('href'), `libraries/${series.libraryId}`);
+  const fab = page.getByTestId('fab-back');
+  await page.setViewportSize({ width: 390, height: 844 });
+  try {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await waitFor(async () => !(await fab.isVisible()), 'no floating back button at the top');
+    await page.evaluate(() => window.scrollTo(0, 300));
+    await fab.waitFor({ state: 'visible' });
+    await shot(page, 'series-floating-back');
+    await fab.click();
+    await page.waitForURL((url) => url.pathname === `/libraries/${series.libraryId}`);
+    // from the library, back to the series and back again: now the top arrow is the library the user came from
+    await page.goBack();
+    await page.getByRole('heading', { name: LONG }).waitFor();
+    assert.equal(await back.getAttribute('href'), `libraries/${series.libraryId}`);
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 800 });
+  }
 });
 
 step('book-page', async (state) => {
