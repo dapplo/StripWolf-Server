@@ -828,6 +828,14 @@ step('reader-double-and-end', async (state) => {
   await page.keyboard.press('ArrowRight');
   await page.getByRole('dialog').getByText('You finished this book.').waitFor();
   await page.getByRole('dialog').getByText(books[1].metadata.title).waitFor();
+  // Close leaves the reader for the book's details
+  await page.getByRole('dialog').getByRole('link', { name: 'Close' }).click();
+  await page.waitForURL((url) => url.pathname.endsWith(`/book/${book.id}`));
+  await page.goto(`/book/${book.id}/read?page=1`);
+  await page.locator('.viewport .page-img').first().waitFor();
+  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowRight');
+  await page.getByRole('dialog').getByText(books[1].metadata.title).waitFor();
   await page.getByRole('button', { name: 'Read next' }).click();
   await page.waitForURL(`**/book/${books[1].id}/read**`);
   await page.locator('.viewport .page-img').first().waitFor();

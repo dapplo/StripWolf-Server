@@ -252,8 +252,8 @@
                         <p class="muted">@(_overlay == Overlay.End ? Text.NoNextBook : Text.NoPreviousBook)</p>
                     }
                     <div class="btn-row">
-                        <button type="button" class="btn" @onclick="CloseOverlay">@Text.Close</button>
-                        <a class="btn" href="@ExitHref">@Text.BackToSeries</a>
+                        @* Close leaves the reader for the book's details; a tap outside the card or Esc keeps reading *@
+                        <a class="btn" href="@ExitHref">@Text.Close</a>
                         @if (_sibling is not null)
                         {
                             <button type="button" class="btn primary" @onclick="OpenSibling" autofocus>@(_overlay == Overlay.End ? Text.ReadNext : Text.ReadPrevious)</button>
