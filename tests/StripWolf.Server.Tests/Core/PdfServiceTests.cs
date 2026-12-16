@@ -104,6 +104,45 @@ public class PdfServiceTests
     }
 
     [Fact]
+    public async Task A_page_that_is_one_picture_with_margins_is_cut_to_the_picture_at_its_own_size()
+    {
+        // Robin's "Batman vs Punisher" PDF: 1000x1541 scans centered on US Letter. Rendered whole, the converted pages had white bars
+        // and were enlarged to 2000 pixels; now they are the picture alone, never larger than the scan
+        using var temp = new TempFolder();
+        using var pdf = new PdfService(new PdfOptions(), new ImageService());
+        var pages = Enumerable.Range(0, 2).Select(_ => (CoreTestFiles.Jpeg(400, 600, new Rgba32(200, 30, 30)), 400, 600)).ToList();
+        var path = Write(temp, "fitted.pdf", TestPdf.FittedScans(pages, 491.25, 756));
+
+        var info = await pdf.InspectAsync(path, cancellationToken: Token);
+        using var image = await pdf.GetPageImageAsync(path, 0, 2000, PdfPriority.Interactive, Token);
+
+        Assert.All(info.PageSizes, size => Assert.Equal((491.25f, 756f), (size.Width, size.Height)));
+        Assert.False(image.IsJpeg);
+        Assert.Equal((390, 600), (image.Width, image.Height));
+        // no white margin left: the corners and the middle of the edges are the picture's red
+        var bytesPerPixel = image.Format == PdfPixelFormat.Bgr24 ? 3 : 4;
+        var pixels = image.Pixels.ToArray();
+        foreach (var (x, y) in new[] { (0, 0), (image.Width - 1, 0), (0, image.Height - 1), (image.Width - 1, image.Height - 1), (0, image.Height / 2), (image.Width - 1, image.Height / 2) })
+        {
+            var offset = (y * image.Width + x) * bytesPerPixel;
+            Assert.True(pixels[offset + 2] > 150 && pixels[offset + 1] < 100, $"pixel {x},{y} is not the picture");
+        }
+    }
+
+    [Fact]
+    public async Task A_full_page_picture_is_not_cut()
+    {
+        using var temp = new TempFolder();
+        using var pdf = new PdfService(new PdfOptions(), new ImageService());
+        var path = Write(temp, "small.pdf", TestPdf.FittedScans([(CoreTestFiles.Jpeg(400, 600, new Rgba32(200, 30, 30)), 400, 600)], 300, 450));
+
+        var info = await pdf.InspectAsync(path, cancellationToken: Token);
+
+        // a small picture on a page is a layout, not a scan with margins: the page stays whole
+        Assert.Equal((612f, 792f), (info.PageSizes[0].Width, info.PageSizes[0].Height));
+    }
+
+    [Fact]
     public async Task Visible_text_over_a_full_page_picture_is_not_a_comic()
     {
         // the same pages with the text drawn visibly (a text book with a background picture) stay out of the comics

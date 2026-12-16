@@ -712,7 +712,10 @@ the other source's and stays. The `name` always stays the file's.
 **Pages** (`Reading/PdfPages.cs`): a PDF page comes, in this order, from the book's converted CBZ, from the page cache
 (`DataPath/cache/pages/{bookId}-{hash}-{n}.jpg`; the hash covers the file state and the render settings), as the page's own JPEG
 (exactly one upright JPEG image covering the page, single DCTDecode filter, not CMYK: the bytes are sent unchanged), or rendered
-with its long edge at `PdfRenderLongEdge` and encoded as JPEG (`PdfJpegQuality`) into the page cache. Comic EPUB pages are streamed
+with its long edge at `PdfRenderLongEdge` and encoded as JPEG (`PdfJpegQuality`) into the page cache. A page that is one picture with
+margins (unrotated, one image and at most invisible OCR text, at least half the page, filling 90 % of its height or width, such as a
+scan centered on US Letter) is rendered cut to the picture and never larger than the image's own pixels; the analysis records the
+picture's size as the page size. Comic EPUB pages are streamed
 from the ZIP entry like a CBZ page. Opening a comic or unknown PDF also queues its conversion to CBZ; opening an included text PDF
 does not (its pages are rendered and cached on request, the conversion only runs when its CBZ is asked for or `convertTextBooks` is on),
 because converting a long text PDF renders every page for a reader who usually looks at a few.

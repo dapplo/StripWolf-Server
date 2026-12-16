@@ -56,7 +56,7 @@ public sealed class PageContent(PooledBufferStream? buffer, string? filePath, st
 public sealed class PdfPages(IPdfRenderer pdf, IImageProcessor images, CacheFolders caches, ArchiveCache archives, StripWolfOptions options, ILogger<PdfPages> logger)
 {
     /// <summary>Bumped when the CBZ layout or the page rendering changes, so old cache files are not reused</summary>
-    private const string FormatVersion = "1";
+    private const string FormatVersion = "2";
 
     private readonly SemaphoreSlim _slots = new(Math.Clamp(options.ImageWorkers, 1, 16));
 

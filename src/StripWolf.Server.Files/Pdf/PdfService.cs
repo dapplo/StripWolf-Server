@@ -453,6 +453,23 @@ public sealed class PdfService : IPdfRenderer, IDisposable
             sizes[i] = Native.GetPageSizeByIndexF(document, i, &size) != 0 && float.IsFinite(size.Width) && float.IsFinite(size.Height)
                 ? new PdfPageSize(Math.Clamp(size.Width, 1f, 200_000f), Math.Clamp(size.Height, 1f, 200_000f))
                 : new PdfPageSize(612, 792);
+            // a page that is one picture with margins is served cut to the picture (see Render): its size is the picture's
+            cancellationToken.ThrowIfCancellationRequested();
+            var page = Native.LoadPage(document, i);
+            if (page != IntPtr.Zero)
+            {
+                try
+                {
+                    if (PictureCrop(page) is { } crop)
+                    {
+                        sizes[i] = new PdfPageSize(Math.Max(1f, crop.Right - crop.Left), Math.Max(1f, crop.Top - crop.Bottom));
+                    }
+                }
+                finally
+                {
+                    Native.ClosePage(page);
+                }
+            }
         }
 
         var samples = Math.Clamp(_options.ClassificationSamples, 1, count);
@@ -809,10 +826,83 @@ public sealed class PdfService : IPdfRenderer, IDisposable
         return Encoding.ASCII.GetString(buffer, 0, (int)length - 1);
     }
 
+    /// <summary>The picture of a page that is one picture with margins (see <see cref="PictureCrop"/>), in page points</summary>
+    private readonly record struct Crop(float Left, float Bottom, float Right, float Top, long PixelLongEdge);
+
+    /// <summary>
+    /// The bounds of the one image of an unrotated page that holds nothing else (but invisible OCR text), when it leaves margins: at
+    /// least half the page, filling 90 % of its height or width, not (nearly) all of it. Scan tools put comic pages on US Letter or A4
+    /// like that; cut to the picture, the page has no white bars and keeps the scan's own resolution. Null for any other page.
+    /// </summary>
+    private unsafe static Crop? PictureCrop(IntPtr page)
+    {
+        if (Native.GetPageRotation(page) != 0)
+        {
+            return null;
+        }
+        var count = Native.CountPageObjects(page);
+        if (count is < 1 or > 64)
+        {
+            return null;
+        }
+        var image = IntPtr.Zero;
+        for (var i = 0; i < count; i++)
+        {
+            var item = Native.GetPageObject(page, i);
+            if (item == IntPtr.Zero)
+            {
+                return null;
+            }
+            var type = Native.GetObjectType(item);
+            if (type == Native.ObjectImage && image == IntPtr.Zero)
+            {
+                image = item;
+            }
+            else if (type != Native.ObjectText || Native.GetTextRenderMode(item) != Native.TextRenderInvisible)
+            {
+                return null;
+            }
+        }
+        double width = Native.GetPageWidthF(page), height = Native.GetPageHeightF(page);
+        float l, b, r, t;
+        if (image == IntPtr.Zero || width <= 0 || height <= 0 || Native.GetObjectBounds(image, &l, &b, &r, &t) == 0)
+        {
+            return null;
+        }
+        // inside the page box only
+        l = Math.Max(l, 0f);
+        b = Math.Max(b, 0f);
+        r = (float)Math.Min(r, width);
+        t = (float)Math.Min(t, height);
+        double w = r - l, h = t - b;
+        if (w <= 0 || h <= 0 || w * h < width * height * 0.5 || (h < height * 0.9 && w < width * 0.9) || w * h >= width * height * 0.98)
+        {
+            return null;
+        }
+        uint pixelWidth = 0, pixelHeight = 0;
+        var pixels = Native.GetImagePixelSize(image, &pixelWidth, &pixelHeight) != 0 ? Math.Max(pixelWidth, pixelHeight) : 0;
+        return new Crop(l, b, r, t, pixels);
+    }
+
     private unsafe PdfPageImage Render(IntPtr page, int longEdge, CancellationToken cancellationToken)
     {
-        var size = new PdfPageSize(Native.GetPageWidthF(page), Native.GetPageHeightF(page));
-        var (width, height) = size.Scaled(Math.Clamp(longEdge, 16, 16_384), _options.MaxImagePixels);
+        var pageWidth = Native.GetPageWidthF(page);
+        var pageHeight = Native.GetPageHeightF(page);
+        var crop = PictureCrop(page);
+        var size = crop is { } c ? new PdfPageSize(c.Right - c.Left, c.Top - c.Bottom) : new PdfPageSize(pageWidth, pageHeight);
+        // a picture is never rendered larger than the scan it holds
+        var targetEdge = crop is { PixelLongEdge: > 0 } withPixels ? (int)Math.Min(longEdge, withPixels.PixelLongEdge) : longEdge;
+        var (width, height) = size.Scaled(Math.Clamp(targetEdge, 16, 16_384), _options.MaxImagePixels);
+        // where the page lands in the bitmap: shifted so that only the picture is inside it
+        int startX = 0, startY = 0, fullWidth = width, fullHeight = height;
+        if (crop is { } box)
+        {
+            var scale = width / (double)Math.Max(1f, box.Right - box.Left);
+            fullWidth = (int)Math.Round(pageWidth * scale);
+            fullHeight = (int)Math.Round(pageHeight * scale);
+            startX = -(int)Math.Round(box.Left * scale);
+            startY = -(int)Math.Round((pageHeight - box.Top) * scale);
+        }
         var bytesPerPixel = RenderFormat == PdfPixelFormat.Bgr24 ? 3 : 4;
         // Native memory that PDFium renders into directly and the encoder reads in place; freed when the caller disposes the image
         var pixels = new NativeBuffer(checked(width * height * bytesPerPixel));
@@ -829,7 +919,7 @@ public sealed class PdfService : IPdfRenderer, IDisposable
             {
                 Native.FillRect(bitmap, 0, 0, width, height, new CULong(0xFFFFFFFF));
                 Volatile.Write(ref _sliceEnd, Stopwatch.GetTimestamp() + slice);
-                var status = Native.RenderStart(bitmap, page, 0, 0, width, height, 0, Native.RenderAnnotations | Native.RenderLimitedImageCache, _pause);
+                var status = Native.RenderStart(bitmap, page, startX, startY, fullWidth, fullHeight, 0, Native.RenderAnnotations | Native.RenderLimitedImageCache, _pause);
                 try
                 {
                     while (status == Native.RenderToBeContinued)
