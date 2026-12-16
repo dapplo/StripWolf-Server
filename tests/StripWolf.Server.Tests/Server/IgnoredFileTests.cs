@@ -129,14 +129,16 @@ public class IgnoredFileTests(IgnoredServer server) : IClassFixture<IgnoredServe
         foreach (var path in new[] { "Shapes/Shapes.pdf", "Comics/Notes.pdf", "Novels/Essay.pdf" })
         {
             var file = list[path];
-            Assert.Equal(2, file["pagesCount"]!.GetValue<int>());
+            // at least the 2 pages they were written with (another test of this class rewrites Essay.pdf with 3)
+            var pagesCount = file["pagesCount"]!.GetValue<int>();
+            Assert.True(pagesCount >= 2, $"{path}: {pagesCount} pages");
             var thumbnailId = file["thumbnailId"]?.GetValue<string>();
             Assert.False(string.IsNullOrEmpty(thumbnailId), path);
             var id = file["id"]!.GetValue<string>();
             using var cover = await admin.GetAsync($"/api/stripwolf/v1/books/{id}/thumbnail?v={thumbnailId}", Ct);
             Assert.Equal(HttpStatusCode.OK, cover.StatusCode);
             // everything the browser's book page and reader ask for
-            Assert.Equal(2, (await Json(admin, $"/api/stripwolf/v1/books/{id}/pages")).AsArray().Count);
+            Assert.Equal(pagesCount, (await Json(admin, $"/api/stripwolf/v1/books/{id}/pages")).AsArray().Count);
             Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"/api/stripwolf/v1/books/{id}", Ct)).StatusCode);
             using var page = await admin.GetAsync($"/api/stripwolf/v1/books/{id}/pages/1", Ct);
             Assert.Equal(HttpStatusCode.OK, page.StatusCode);
