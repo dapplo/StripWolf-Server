@@ -1473,6 +1473,7 @@
   <data name="SettingLabel_ServerName" xml:space="preserve"><value>In Apps angezeigter Servername</value></data>
   <data name="SettingLabel_PairingMinutes" xml:space="preserve"><value>Kopplungscodes gelten (Minuten)</value></data>
   <data name="SettingLabel_IdleTrimSeconds" xml:space="preserve"><value>Speicher freigeben nach Leerlauf (Sekunden)</value></data>
+  <data name="SettingLabel_KeepDatabaseCached" xml:space="preserve"><value>Datenbank im Speicher halten</value></data>
   <data name="SettingLabel_IsbnLookup_Sources" xml:space="preserve"><value>Kataloge für andere ISBNs</value></data>
   <data name="SettingLabel_IsbnLookup_SourcesByGroup" xml:space="preserve"><value>Kataloge pro ISBN-Gruppe</value></data>
   <data name="SettingLabel_IsbnLookup_GoogleBooksApiKey" xml:space="preserve"><value>Google-Books-API-Schlüssel</value></data>
@@ -1499,6 +1500,7 @@
   <data name="SettingHint_MinPasswordLength" xml:space="preserve"><value>Nur für neue Passwörter.</value></data>
   <data name="SettingHint_PublicUrl" xml:space="preserve"><value>Die Adresse, die Apps verwenden sollen, z. B. https://comics.example.org. Leer: die Adresse, die der Browser verwendet hat.</value></data>
   <data name="SettingHint_IdleTrimSeconds" xml:space="preserve"><value>Ohne Anfragen oder Hintergrundarbeit für diese Dauer gibt der Server Caches und Speicher frei. 0: aus.</value></data>
+  <data name="SettingHint_KeepDatabaseCached" xml:space="preserve"><value>Hält die Datenbank im Dateicache, wenn Speicher freigegeben wird, damit Verwaltungsseiten und Suchen schnell bleiben. Aus: weniger Speicher belegt, aber die ersten Seiten nach einer Leerlaufzeit lesen die Datenbank wieder von der Festplatte (langsam auf NAS-Festplatten).</value></data>
   <data name="SettingHint_IsbnLookup_Sources" xml:space="preserve"><value>Durch Kommas getrennt, in Reihenfolge: DNB, BNF, KB, LOC, OPENLIBRARY, GOOGLEBOOKS. Leer: OPENLIBRARY, GOOGLEBOOKS.</value></data>
   <data name="SettingHint_IsbnLookup_SourcesByGroup" xml:space="preserve"><value>Eine Zeile pro ISBN-Präfix, z. B. 978-90: KB, OPENLIBRARY. Ersetzt die eingebaute Liste dieses Präfixes; NONE fragt niemanden.</value></data>
   <data name="SettingHint_IsbnLookup_GoogleBooksApiKey" xml:space="preserve"><value>Ohne Schlüssel gilt Googles kleines anonymes Tageskontingent.</value></data>

@@ -26,10 +26,12 @@ public sealed class IdleTrimmer : BackgroundService
     private readonly ServerActivity _activity;
     private readonly ServerPaths _paths;
     private readonly IComicFiles _comicFiles;
+    private readonly StripWolfOptions _options;
 
     public IdleTrimmer(StripWolfOptions options, TimeProvider clock, ServerActivity activity, ArchiveCache archives, IImageProcessor images, IDatabaseMaintenance database,
         ServerPaths paths, IComicFiles comicFiles, ILogger<IdleTrimmer> logger)
     {
+        _options = options;
         _paths = paths;
         _comicFiles = comicFiles;
         _clock = clock;
@@ -107,12 +109,25 @@ public sealed class IdleTrimmer : BackgroundService
     /// Lets the operating system drop the thumbnails and the disk caches from its cache: once the server is idle they are only memory
     /// that Docker and Synology charge to the container (on a NAS with no memory limit for it, the kernel never needs to take that
     /// memory back). Dirty pages are written first and stay until written. Returns how many files were dropped.
-    /// The database and its write-ahead log stay cached: on Robin's NAS (2026-12-16) the database disk read about 2 MB/s at random,
-    /// so the first admin page after each idle trim waited 70 to 90 s for its counts while the dropped database was read back.
+    /// The database and its write-ahead log stay cached unless <see cref="StripWolfOptions.KeepDatabaseCached"/> is off: on Robin's
+    /// NAS (2026-12-16) the database disk read about 2 MB/s at random, so the first admin page after each idle trim waited 70 to 90 s
+    /// for its counts while the dropped database was read back.
     /// </summary>
     public int ForgetDataFiles()
     {
-        var files = _comicFiles.ForgetCachedFiles(_paths.ThumbnailsPath);
+        var files = 0;
+        // read at every trim: an admin may switch it on the Settings page while the server runs
+        if (!_options.KeepDatabaseCached && _database.FilePath is { Length: > 0 } databaseFile)
+        {
+            foreach (var file in new[] { databaseFile, databaseFile + "-wal" })
+            {
+                if (_comicFiles.ForgetCachedFile(file))
+                {
+                    files++;
+                }
+            }
+        }
+        files += _comicFiles.ForgetCachedFiles(_paths.ThumbnailsPath);
         files += _comicFiles.ForgetCachedFiles(_paths.CachePath);
         return files;
     }

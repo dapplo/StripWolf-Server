@@ -127,6 +127,7 @@ Section `StripWolf` (environment: `StripWolf__Name`):
 | `ServerName` | `StripWolf Server` | The name an app shows after pairing |
 | `EventStreamsPerUser`, `EventStreamsTotal` | 4, 64 | Open event streams (`GET /api/stripwolf/v1/events` and Komga's `GET /sse/v1/events`) per user and in total (429 beyond); see "Live updates" |
 | `IdleTrimSeconds` | 60 | Seconds without requests and background work after which the server gives memory back once (see "Memory"); 0 turns it off |
+| `KeepDatabaseCached` | true | Keep the database and its WAL in the operating system's file cache when the server gives memory back (idle trim, "Free memory now"); off drops them too, so the container's memory figure falls by up to the database size, but the next admin pages read the database from disk again (see "Memory") |
 | `IsbnLookup:Sources`, `GoogleBooksApiKey`, `ContactEmail`, `RequestIntervalMilliseconds`, `TimeoutSeconds`, `NotFoundRetryDays`, `FailedRetryHours` | DNB, Open Library, Google Books; unset; unset; 1100; 15; 30; 6 | The online catalogues of the ISBN lookup (library option `lookupIsbnMetadata`) and their limits, see `docs/isbn-lookup.md` |
 | `ForwardedHeaders:Enabled`, `KnownProxies`, `KnownNetworks` | off | Honour `X-Forwarded-For`/`-Proto` from these proxies (loopback is always trusted), for HTTPS termination in a reverse proxy. Behind a reverse proxy without it, every client has the proxy's address, so failed sign-ins of one client delay the sign-ins (not the API keys) of all |
 | `AccessLog:Enabled`, `AccessLog:RetentionDays` | `true`, 30 | Note requests without a signed-in user, one row per address and day, and how many days to keep them (docs/access-log.md) |
@@ -139,7 +140,7 @@ Admins can change many of these settings on the page **Settings** (`/admin/setti
 `docs/stripwolf-api.md`). The container's configuration stays the base; a value saved there is stored in the database (table `meta`,
 key `setting:option:<key>`) and wins over the container's until an admin resets it ("Use the container's value"). The list is
 `ServerSettingDefinitions` (Application): scanning workers and limits, conversions, reading and PDF limits, uploads, session lifetimes
-and the shortest password, `PublicUrl`, `ServerName`, `PairingMinutes`, `IdleTrimSeconds`, the ISBN lookup (catalogue lists, Google
+and the shortest password, `PublicUrl`, `ServerName`, `PairingMinutes`, `IdleTrimSeconds`, `KeepDatabaseCached`, the ISBN lookup (catalogue lists, Google
 Books API key, contact address, intervals), OCR and the backup schedule and retention. Deliberately **container-only**: `DataPath`,
 `Backup:Path`, `Backup:CheckOnStart` and `Backup:RestoreFrom` (they act before the database with the stored settings is open), `AdminEmail`/`AdminPassword`,
 `ResetAdminPassword` (it must take access to the server itself, not an admin session),
@@ -850,7 +851,7 @@ A NAS has little RAM, so the server keeps what it holds while idle small (measur
   A reader's book is dropped when its archive is closed (pushed out of the `OpenArchives` LRU or idle for `ArchiveIdleSeconds`).
   The server's thumbnails, rendered pages and converted CBZs stay cached while it works and are dropped by the idle trim and "Free
   memory now" (`IdleTrimmer.ForgetDataFiles`). On a NAS whose container has no memory limit, the kernel never needs that memory
-  back, so without this the container's figure only grows. The database and its WAL are never dropped: read back from a slow disk
+  back, so without this the container's figure only grows. The database and its WAL are kept unless `KeepDatabaseCached` is off: read back from a slow disk
   (about 2 MB/s at random on a real NAS), the first admin page after a trim waited 70 to 90 s for its counts.
 - **Watching it**: the admin's Server page (`GET /api/stripwolf/v1/admin/server`) shows the working set, the working set right after the
   last trim (the idle floor), the .NET heap, SQLite's memory and the sizes under `DataPath`; "Free memory now" runs the trim at once.

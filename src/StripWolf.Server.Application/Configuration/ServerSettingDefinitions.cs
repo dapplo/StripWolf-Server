@@ -273,6 +273,7 @@ public static class ServerSettingDefinitions
 
         // memory
         Integer("IdleTrimSeconds", Memory, ServerSettingApply.Restart, 0, 24 * 3600, o => o.IdleTrimSeconds, (o, v) => o.IdleTrimSeconds = v),
+        Flag("KeepDatabaseCached", Memory, o => o.KeepDatabaseCached, (o, v) => o.KeepDatabaseCached = v),
 
         // ISBN lookup (lists are replaced, never changed in place: the catalogue client notices a new list by its reference)
         new("IsbnLookup:Sources", IsbnLookup, ServerSettingKind.SourceList, ServerSettingApply.Live, 0, 200,

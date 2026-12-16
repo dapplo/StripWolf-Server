@@ -205,6 +205,14 @@ public sealed class StripWolfOptions
     public int IdleTrimSeconds { get; set; } = 60;
 
     /// <summary>
+    /// Whether the database and its write-ahead log stay in the operating system's file cache when the server gives memory back
+    /// (idle trim and "Free memory now"). On (the default) the admin pages and searches stay fast; off, the container's memory figure
+    /// drops by up to the database size, but the first pages after a trim read the database back from disk (on a slow NAS disk the
+    /// library totals took 70 to 90 s). The kernel frees cached file pages by itself when memory runs short.
+    /// </summary>
+    public bool KeepDatabaseCached { get; set; } = true;
+
+    /// <summary>
     /// Milliseconds after the last read request (GET, HEAD) during which background work makes way for people (see <c>Infrastructure/ServerActivity.cs</c>):
     /// a scan analyzes one book at a time instead of <see cref="ScanWorkers"/>. A read request in progress always counts. 0 turns it off.
     /// </summary>
