@@ -65,11 +65,11 @@ public static class BookEndpoints
         group.MapGet("/{id}/readlists", async Task<IResult> (string id, HttpContext context, IBookRepository books, IReadListRepository readLists) =>
         {
             var user = context.CurrentUser();
-            if (await books.GetFileInfoAsync(id, user.Access, context.RequestAborted) is null)
+            if (await books.GetFileInfoAsync(id, Http.ById(user), context.RequestAborted) is null)
             {
                 return ApiErrorResult.NotFound();
             }
-            return TypedResults.Ok((await readLists.ListForBookAsync(id, user.Access, context.RequestAborted)).ToDto(list => list.ToDto()));
+            return TypedResults.Ok((await readLists.ListForBookAsync(id, Http.ById(user), context.RequestAborted)).ToDto(list => list.ToDto()));
         });
 
         group.MapGet("/{id}/thumbnail", async (string id, HttpContext context, IThumbnailRepository thumbnails) =>
@@ -79,7 +79,7 @@ public static class BookEndpoints
         {
             var user = context.CurrentUser();
             // the reader asks for the pages of books not analyzed yet too: 404 without an exception
-            var info = await books.GetFileInfoAsync(id, user.Access, context.RequestAborted);
+            var info = await books.GetFileInfoAsync(id, Http.ById(user), context.RequestAborted);
             switch (info?.MediaStatus)
             {
                 case null: return ApiErrorResult.NotFound();
@@ -88,14 +88,14 @@ public static class BookEndpoints
                 case "ERROR": return ApiErrorResult.NotFound("Book analysis failed");
                 case "UNSUPPORTED": return ApiErrorResult.NotFound("Book format is not supported");
             }
-            var list = await books.GetPagesAsync(id, user.Access, context.RequestAborted);
+            var list = await books.GetPagesAsync(id, Http.ById(user), context.RequestAborted);
             return list is null ? ApiErrorResult.NotFound() : TypedResults.Ok(list.ToDto(page => page.ToDto()));
         });
 
         group.MapGet("/{id}/panels", async Task<IResult> (string id, HttpContext context, StripWolf.Server.Application.Panels.PanelService panels) =>
         {
             // the panels of the pages that have them (docs/panels.md); the reader asks before it knows whether there are any
-            var list = await panels.GetBookPanelsAsync(id, context.CurrentUser().Access, context.RequestAborted);
+            var list = await panels.GetBookPanelsAsync(id, Http.ById(context.CurrentUser()), context.RequestAborted);
             return list is null ? ApiErrorResult.NotFound() : TypedResults.Ok(list.ToDto(id));
         });
 
@@ -154,7 +154,7 @@ public static class BookEndpoints
         {
             var user = context.CurrentUser();
             var page = PageNumber(number, Http.Flag(context, "zero_based") ?? false);
-            var (book, info, error) = await pages.FindPageAsync(id, page, user.Access, context.RequestAborted);
+            var (book, info, error) = await pages.FindPageAsync(id, page, Http.ById(user), context.RequestAborted);
             if (error is not null)
             {
                 return error;
@@ -166,7 +166,7 @@ public static class BookEndpoints
         group.MapGet("/{id}/pages/{number}/thumbnail", async (string id, string number, HttpContext context, PageService pages) =>
         {
             var user = context.CurrentUser();
-            var (book, info, error) = await pages.FindPageAsync(id, PageNumber(number, false), user.Access, context.RequestAborted);
+            var (book, info, error) = await pages.FindPageAsync(id, PageNumber(number, false), Http.ById(user), context.RequestAborted);
             if (error is not null)
             {
                 return error;
@@ -201,7 +201,7 @@ public static class BookEndpoints
             {
                 throw ServiceException.BadRequest("page must be specified if completed is false or null");
             }
-            var result = await progress.UpdateAsync(user.Id, id, update, user.Access, context.RequestAborted);
+            var result = await progress.UpdateAsync(user.Id, id, update, Http.ById(user), context.RequestAborted);
             return result.Outcome switch
             {
                 ReadProgressOutcome.NotFound => throw ServiceException.NotFound(),
@@ -213,7 +213,7 @@ public static class BookEndpoints
         group.MapDelete("/{id}/read-progress", async (string id, HttpContext context, IReadProgressRepository progress) =>
         {
             var user = context.CurrentUser();
-            return await progress.DeleteAsync(user.Id, id, user.Access, context.RequestAborted) ? Results.NoContent() : throw ServiceException.NotFound();
+            return await progress.DeleteAsync(user.Id, id, Http.ById(user), context.RequestAborted) ? Results.NoContent() : throw ServiceException.NotFound();
         });
 
         // Komga's per-book tasks (202); destructive file deletion is deliberately not offered

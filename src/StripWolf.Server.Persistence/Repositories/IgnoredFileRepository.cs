@@ -24,7 +24,8 @@ public sealed class IgnoredFileRepository(Database database) : IIgnoredFileRepos
         SELECT b.id, b.library_id, l.name AS library_name, {IgnoreSql.RelativePath("b", "l")} AS path, b.name, b.file_size, md.media_type, b.url,
             md.status, {Reason} AS reason, md.comment, md.content_kind, fo.action, b.created_date,
             CASE WHEN l.last_scan_date > b.created_date THEN l.last_scan_date ELSE b.created_date END AS last_seen, md.comment_detail,
-            md.last_modified_date AS last_read
+            md.last_modified_date AS last_read, md.page_count,
+            (SELECT t.id FROM thumbnail t WHERE t.owner_kind = 'book' AND t.owner_id = b.id AND t.selected = 1 LIMIT 1) AS thumbnail_id
         FROM book b JOIN media md ON md.book_id = b.id JOIN library l ON l.id = b.library_id
         JOIN series_metadata sm ON sm.series_id = b.series_id
         LEFT JOIN file_override fo ON fo.library_id = b.library_id AND fo.path = {IgnoreSql.RelativePath("b", "l")}
@@ -78,7 +79,7 @@ public sealed class IgnoredFileRepository(Database database) : IIgnoredFileRepos
                         reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4), reader.GetInt64(5),
                         Format(reader.GetString(6), reader.GetString(7)), reader.GetString(8), reader.GetString(9),
                         reader.GetString(9) == IgnoredReasons.TextBook ? null : IgnoredReasons.Describe(reader.Str(10), reader.StrOrNull(15)), reader.StrOrNull(11), reader.StrOrNull(12), reader.Time(13), reader.Time(14),
-                        !IgnoredReasons.OutOfCatalogue(reader.GetString(9)), reader.Time(16), null));
+                        !IgnoredReasons.OutOfCatalogue(reader.GetString(9)), reader.Time(16), null, reader.GetInt32(17), reader.StrOrNull(18)));
                 }
             }
             return page.Unpaged

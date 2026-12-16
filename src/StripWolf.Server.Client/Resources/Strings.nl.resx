@@ -979,6 +979,9 @@
   <data name="UndoDecisionHint" xml:space="preserve"><value>De beslissing voor dit bestand vergeten: de server deelt het opnieuw in</value></data>
   <data name="CheckAgain" xml:space="preserve"><value>Opnieuw controleren</value></data>
   <data name="CheckAgainHint" xml:space="preserve"><value>Dit bestand opnieuw lezen, bijv. nadat je het gerepareerd of vervangen hebt (een scan doet dat alleen als grootte of datum veranderd is)</value></data>
+  <data name="IgnoredLook" xml:space="preserve"><value>Bekijken</value></data>
+  <data name="IgnoredLookHint" xml:space="preserve"><value>Door het bestand bladeren in de lezer om te beslissen wat het is</value></data>
+  <data name="IgnoredOpenBookHint" xml:space="preserve"><value>De boekpagina openen (details, downloaden, lezen)</value></data>
   <data name="CheckAgainToast_1" xml:space="preserve"><value>{0} wordt opnieuw gelezen; de lijst wordt bijgewerkt als het klaar is.</value></data>
   <data name="CheckState_QUEUED" xml:space="preserve"><value>In de wachtrij</value></data>
   <data name="CheckState_RUNNING" xml:space="preserve"><value>Wordt nu gecontroleerd…</value></data>
