@@ -72,9 +72,15 @@ public sealed class DatabaseStartup(StripWolfOptions options, ServerPaths paths,
         {
             return Inspect();
         }
+        if (ClosedCleanly(file))
+        {
+            logger.LogInformation("The database was closed cleanly at the last stop, so the check at start is skipped (the daily check runs in the background)");
+            return Inspect();
+        }
         progress?.Begin(StartupStep.Checking);
-        logger.LogInformation("Checking the database ({Megabytes} MB; StripWolf:Backup:CheckOnStart)", new FileInfo(file).Length / (1024 * 1024));
+        logger.LogInformation("Checking the database ({Megabytes} MB): the last stop did not close it cleanly", new FileInfo(file).Length / (1024 * 1024));
         var started = clock.GetTimestamp();
+        Prefetch(file);
         var result = Inspect();
         if (result.State == DatabaseState.Ready)
         {
@@ -83,7 +89,45 @@ public sealed class DatabaseStartup(StripWolfOptions options, ServerPaths paths,
         return result;
     }
 
-    /// <summary>Whether the database is ready, missing or damaged</summary>
+    /// <summary>
+    /// Whether the last server that had the database open closed it: SQLite removes the write-ahead log when the last connection
+    /// closes, so a log left beside the file means a crash, a kill or a power cut (the case a check at start is for). A file without
+    /// a log (a clean stop, a restored backup, a file from before WAL) needs no check before it is opened; the daily check and every
+    /// read that hits damage still notice a file that went bad on disk.
+    /// </summary>
+    public static bool ClosedCleanly(string file)
+    {
+        var wal = new FileInfo(file + "-wal");
+        return !wal.Exists || wal.Length == 0;
+    }
+
+    /// <summary>
+    /// Reads the file once from start to end, so the check (or the copy) that follows finds it in the file cache: they walk the
+    /// database in b-tree order, which on a spinning disk is mostly random reads (a 530 MB database took 5 minutes on a NAS); one
+    /// sequential read costs seconds. The cache pages are the kernel's to drop again.
+    /// </summary>
+    private void Prefetch(string file)
+    {
+        var started = clock.GetTimestamp();
+        try
+        {
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1, FileOptions.SequentialScan);
+            var buffer = new byte[1024 * 1024];
+            while (stream.Read(buffer, 0, buffer.Length) > 0)
+            {
+            }
+            logger.LogInformation("Read the database file ahead ({Seconds:0.0} s)", clock.GetElapsedTime(started).TotalSeconds);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // only a speed-up: the check or the copy reads the file anyway and reports what is wrong
+        }
+    }
+
+    /// <summary>
+    /// Whether the database is ready, missing or damaged. A file the last stop closed cleanly is only opened and read far enough to
+    /// know it is a StripWolf database; any other file gets the structural check (<c>PRAGMA quick_check</c>) too.
+    /// </summary>
     public (DatabaseState State, string? Problem) Inspect()
     {
         var file = _restore.DatabaseFile;
@@ -98,8 +142,12 @@ public sealed class DatabaseStartup(StripWolfOptions options, ServerPaths paths,
         {
             return (DatabaseState.Ready, null);
         }
-        var inspection = DatabaseFiles.Inspect(file, full: false);
-        Check = (clock.GetUtcNow(), inspection.Problem);
+        var check = !ClosedCleanly(file);
+        var inspection = DatabaseFiles.Inspect(file, full: false, check: check);
+        if (check)
+        {
+            Check = (clock.GetUtcNow(), inspection.Problem);
+        }
         return inspection.Ok ? (DatabaseState.Ready, null) : (DatabaseState.Damaged, inspection.Problem);
     }
 
@@ -222,6 +270,7 @@ public sealed class DatabaseStartup(StripWolfOptions options, ServerPaths paths,
         logger.LogInformation("Copying the database ({Megabytes} MB) for the backup before the upgrade from {Previous} to {Current}",
             inspection.Bytes / (1024 * 1024), previous, ServerVersion.Current);
         var started = clock.GetTimestamp();
+        Prefetch(file);
         var pending = Path.Combine(BackupFolder, BackupService.PendingUpgradePrefix + DatabaseRestore.Stamp(clock.GetUtcNow()) + ".db");
         try
         {

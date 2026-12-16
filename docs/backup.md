@@ -78,7 +78,7 @@ The settings (except the folder) can be changed on the Settings page ("Backups")
 
 ## Starting page
 
-The start does a few things before the server can answer: the check of the database (`CheckOnStart`, it reads the whole file), a
+The start does a few things before the server can answer: the check of the database after a stop that did not close it cleanly (`CheckOnStart`, it reads the whole file), a
 restore that was asked for, the copy before an upgrade and the migrations. On a NAS with a large database that can take a while, so
 meanwhile a small page listens on the server's addresses (`StripWolf:StartingPage`, on by default):
 
@@ -94,8 +94,13 @@ else and ending with `Prepared the start in <n> s`.
 
 ## Noticing damage
 
-- **At start**, before the database is opened: `PRAGMA quick_check` (seconds on a large database; `StripWolf:Backup:CheckOnStart=false`
-  skips it). A missing database file counts as lost, not as a new installation, when the data folder was used before (the secret,
+- **At start, after a stop that did not close the database cleanly**, before the database is opened: `PRAGMA quick_check`
+  (`StripWolf:Backup:CheckOnStart=false` skips it). SQLite removes the write-ahead log (`stripwolf.db-wal`) when the last connection
+  closes, so a log left beside the file means a crash, a kill (`docker stop` waits only 10 s unless told otherwise, see
+  `docs/install.md`) or a power cut: the case where damage is likely. After a clean stop the start only opens the file far enough to
+  know it is a StripWolf database. The check walks the database in b-tree order, mostly random reads: a 530 MB database took
+  5 minutes on a NAS with spinning disks. So the start first reads the file once from start to end (seconds), and the check (and
+  the copy before an upgrade) then runs from the file cache. A missing database file counts as lost, not as a new installation, when the data folder was used before (the secret,
   thumbnails or backups are there).
 - **While running**: any SQLite "database disk image is malformed" or "not a database" error marks the database damaged: a banner for
   admins on every page, the Backups page says when and what, and scheduled backups and the retention stop.

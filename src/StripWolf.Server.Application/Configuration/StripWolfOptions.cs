@@ -262,7 +262,10 @@ public sealed class BackupSettings
     /// <summary>The backups made before upgrades (a new server version) are kept apart: this many of the newest</summary>
     public int KeepUpgrades { get; set; } = 3;
 
-    /// <summary>Check the database file before the server opens it (<c>PRAGMA quick_check</c>; seconds for a large database)</summary>
+    /// <summary>
+    /// Check the database file before the server opens it (<c>PRAGMA quick_check</c>) when the last stop did not close it cleanly (a
+    /// write-ahead log was left: a crash, a kill, a power cut). After a clean stop only the daily check runs, in the background.
+    /// </summary>
     public bool CheckOnStart { get; set; } = true;
 
     /// <summary>

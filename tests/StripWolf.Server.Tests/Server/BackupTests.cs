@@ -178,6 +178,8 @@ public class BackupTests
         await using var next = await server.RestartAsync();
         Damage(DatabaseFile(next));
         Assert.False(DatabaseFiles.Inspect(DatabaseFile(next), full: false).Ok);
+        // damaged in a crash: the write-ahead log is still there, so the start checks the file
+        await File.WriteAllBytesAsync(DatabaseFile(next) + "-wal", new byte[32], Ct);
 
         Assert.Equal(["Kept"], await CollectionNamesAsync(next, key));
         // never deleted: the damaged file waits in the data folder for a manual look
@@ -305,7 +307,8 @@ public class BackupTests
         var pending = Assert.Single(Directory.GetFiles(startup.BackupFolder, BackupService.PendingUpgradePrefix + "*.db"));
         Assert.Equal("0.9.0", DatabaseFiles.Inspect(pending, full: true).ServerVersion);
         Assert.Empty(Directory.GetFiles(startup.BackupFolder, "*.zip"));
-        Assert.NotNull(startup.Check);
+        // the test closed the database cleanly: no check at start
+        Assert.Null(startup.Check);
     }
 
     [Fact]
@@ -366,6 +369,34 @@ public class BackupTests
         Assert.Equal(DatabaseState.Missing, startup.Inspect().State);
 
         File.WriteAllText(Path.Combine(paths.DataPath, DatabaseFiles.FileName), "this is not a database, it is a text file of some length");
+        Assert.Equal(DatabaseState.Damaged, startup.Inspect().State);
+    }
+
+    [Fact]
+    public async Task The_start_checks_the_database_only_after_a_stop_that_did_not_close_it()
+    {
+        using var folder = new Core.TempFolder();
+        var options = new StripWolfOptions { DataPath = folder.File("data") };
+        var paths = new ServerPaths(options);
+        var file = Path.Combine(paths.DataPath, DatabaseFiles.FileName);
+        await using (await Database.OpenAsync(new DatabaseOptions { DataPath = paths.DataPath }, Ct))
+        {
+        }
+        SqliteConnection.ClearAllPools();
+        var startup = new DatabaseStartup(options, paths, TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+        Assert.True(DatabaseStartup.ClosedCleanly(file));
+        Assert.Equal(DatabaseState.Ready, startup.Inspect().State);
+        Assert.Null(startup.Check);
+
+        // a write-ahead log left beside the file: the last server did not close it
+        await File.WriteAllBytesAsync(file + "-wal", new byte[32], Ct);
+        Assert.False(DatabaseStartup.ClosedCleanly(file));
+        Assert.Equal(DatabaseState.Ready, startup.Inspect().State);
+        Assert.NotNull(startup.Check);
+        File.Delete(file + "-wal");
+
+        Damage(file);
+        await File.WriteAllBytesAsync(file + "-wal", new byte[32], Ct);
         Assert.Equal(DatabaseState.Damaged, startup.Inspect().State);
     }
 

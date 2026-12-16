@@ -40,7 +40,9 @@ public sealed class StartingHost : IAsyncDisposable
         builder.WebHost.UseKestrelHttpsConfiguration();
         builder.WebHost.ConfigureKestrel(kestrel => kestrel.AddServerHeader = false);
         // the real server logs where it listens; the starting page's own "Now listening" lines would only confuse
+        // (the configuration names Microsoft.Hosting.Lifetime itself, so a rule for "Microsoft" alone would lose to it)
         builder.Logging.AddFilter("Microsoft", LogLevel.Warning);
+        builder.Logging.AddFilter("Microsoft.Hosting.Lifetime", LogLevel.Warning);
         var app = builder.Build();
         app.Run(context => AnswerAsync(context, progress));
         try
