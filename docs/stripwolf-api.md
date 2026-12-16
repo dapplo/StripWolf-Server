@@ -1950,7 +1950,7 @@ import folder setting (**204**); the files in it and the import history stay unt
 `[ImportItemDto]`, most recently changed first. An item carries the file (`path` relative to the import folder, `fileSize`, `fileLastModified`,
 `fileHash`, `format`, `pages`, `converted`: converted to CBZ before placing, `docs/imports.md`), `state` (`WAITING`, `NEEDS_DECISION`, `READY`, `DUPLICATE`, `FAILED`, `PLACED`, `DISCARDED`),
 `reason` (`NO_SERIES`, `SEVERAL_SERIES`, `ONE_SOURCE`, `NO_NUMBER`, `NUMBER_TAKEN`, `NAME_TAKEN`, `SAME_FILE`, `SAME_ISBN`,
-`NO_FOLDER`, `NO_WRITE_FOLDER`, `ASK_MODE`, `HELD`, `NOT_A_BOOK`, `UNREADABLE`, `PLACE_FAILED`), `detail`, the `clues` found
+`SAME_NUMBER`, `NO_FOLDER`, `NO_WRITE_FOLDER`, `ASK_MODE`, `HELD`, `NOT_A_BOOK`, `UNREADABLE`, `PLACE_FAILED`), `detail`, the `clues` found
 (`{"source", "series", "number", "title", "isbn", "detail"}` with source `COMICINFO`, `EPUB`, `FILE_NAME`, `FOLDER`, `BARCODE`,
 `OCR`, `CATALOGUE`, `ADMIN`), the proposed or used `target` (`{"seriesId", "series", "folder", "fileName", "number", "title"}`),
 `duplicateBookId`, `held` (set aside), and after placing `bookId`, `placedPath` (the placed file on the server), `originalKept`,

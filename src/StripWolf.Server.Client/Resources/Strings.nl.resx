@@ -1517,6 +1517,7 @@
   <data name="ImportReasonText_NAME_TAKEN" xml:space="preserve"><value>De map van de serie heeft al een bestand met deze naam.</value></data>
   <data name="ImportReasonText_SAME_FILE" xml:space="preserve"><value>De bibliotheek heeft precies dit bestand al.</value></data>
   <data name="ImportReasonText_SAME_ISBN" xml:space="preserve"><value>De bibliotheek heeft al een boek met dit ISBN.</value></data>
+  <data name="ImportReasonText_SAME_NUMBER" xml:space="preserve"><value>Een serie waar deze namen naar wijzen heeft al een boek met dit nummer.</value></data>
   <data name="ImportReasonText_NO_FOLDER" xml:space="preserve"><value>De map van de serie heeft een naam waarnaast de server niet kan schrijven.</value></data>
   <data name="ImportReasonText_NO_WRITE_FOLDER" xml:space="preserve"><value>De bibliotheek heeft geen schrijfmap.</value></data>
   <data name="ImportReasonText_ASK_MODE" xml:space="preserve"><value>Wacht op jouw OK.</value></data>

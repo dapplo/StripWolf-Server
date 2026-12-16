@@ -293,6 +293,23 @@ public sealed class ImportTests
     }
 
     [Fact]
+    public async Task Another_file_with_a_number_the_series_has_is_already_in_the_library()
+    {
+        await using var setup = await StartAsync();
+        // another scan of Alpha 2: a different file, no ISBN, but the series has number 2
+        Put(setup, "Alpha/Alpha 002.cbz", Comic(41));
+
+        var item = Item(await RoundAsync(setup), "Alpha/Alpha 002.cbz");
+
+        Assert.Equal("DUPLICATE", item["state"]!.GetValue<string>());
+        Assert.Equal("SAME_NUMBER", item["reason"]!.GetValue<string>());
+        Assert.Equal("Alpha Saga", item["detail"]!.GetValue<string>());
+        var twin = await TestServer.JsonAsync(await setup.Admin.GetAsync($"/api/v1/books/{item["duplicateBookId"]}", Ct));
+        Assert.Equal("2", twin["metadata"]!["number"]!.GetValue<string>());
+        Assert.False(File.Exists(Path.Combine(setup.WritePath, "Alpha", "Alpha 02.cbz")));
+    }
+
+    [Fact]
     public async Task Ask_mode_waits_and_kept_originals_can_be_deleted_now()
     {
         await using var setup = await StartAsync("ASK");

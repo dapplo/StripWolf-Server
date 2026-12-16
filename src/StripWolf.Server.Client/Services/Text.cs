@@ -2020,6 +2020,7 @@ public static class Text
         "NAME_TAKEN" => L("ImportReasonText_NAME_TAKEN"),
         "SAME_FILE" => L("ImportReasonText_SAME_FILE"),
         "SAME_ISBN" => L("ImportReasonText_SAME_ISBN"),
+        "SAME_NUMBER" => L("ImportReasonText_SAME_NUMBER"),
         "NO_FOLDER" => L("ImportReasonText_NO_FOLDER"),
         "NO_WRITE_FOLDER" => L("ImportReasonText_NO_WRITE_FOLDER"),
         "ASK_MODE" => L("ImportReasonText_ASK_MODE"),

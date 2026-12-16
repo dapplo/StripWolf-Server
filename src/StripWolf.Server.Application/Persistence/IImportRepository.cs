@@ -49,6 +49,9 @@ public interface IImportRepository
     /// <summary>The numbers of a series' books (from ComicInfo or edits, else from the file names), not normalized</summary>
     Task<List<string>> NumbersAsync(string seriesId, CancellationToken cancellationToken = default);
 
+    /// <summary>The books of a series (not deleted) with their numbers as <see cref="NumbersAsync"/> reads them</summary>
+    Task<List<(string BookId, string Number)>> NumberedBooksAsync(string seriesId, CancellationToken cancellationToken = default);
+
     /// <summary>A book of the library (not deleted) with this file hash, else with this ISBN; null when none</summary>
     Task<(string BookId, string Reason)?> FindDuplicateAsync(string libraryId, string hash, string? isbn, CancellationToken cancellationToken = default);
 

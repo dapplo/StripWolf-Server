@@ -1517,6 +1517,7 @@
   <data name="ImportReasonText_NAME_TAKEN" xml:space="preserve"><value>Im Ordner der Serie gibt es schon eine Datei mit diesem Namen.</value></data>
   <data name="ImportReasonText_SAME_FILE" xml:space="preserve"><value>Die Bibliothek hat genau diese Datei schon.</value></data>
   <data name="ImportReasonText_SAME_ISBN" xml:space="preserve"><value>Die Bibliothek hat schon ein Buch mit dieser ISBN.</value></data>
+  <data name="ImportReasonText_SAME_NUMBER" xml:space="preserve"><value>Eine Serie, auf die die Namen verweisen, hat schon ein Buch mit dieser Nummer.</value></data>
   <data name="ImportReasonText_NO_FOLDER" xml:space="preserve"><value>Der Ordner der Serie hat einen Namen, neben dem der Server nicht schreiben kann.</value></data>
   <data name="ImportReasonText_NO_WRITE_FOLDER" xml:space="preserve"><value>Die Bibliothek hat keinen Schreibordner.</value></data>
   <data name="ImportReasonText_ASK_MODE" xml:space="preserve"><value>Wartet auf dein OK.</value></data>
