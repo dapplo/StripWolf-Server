@@ -34,6 +34,7 @@ namespace StripWolf.Server.Contracts.Admin;
 [JsonSerializable(typeof(LooseBookJoinResultDto))]
 [JsonSerializable(typeof(List<LooseBookJoinDto>))]
 [JsonSerializable(typeof(KomgaPage<DuplicateGroupDto>))]
+[JsonSerializable(typeof(List<SameNameSeriesGroupDto>))]
 [JsonSerializable(typeof(DuplicateChoiceDto))]
 [JsonSerializable(typeof(KomgaPage<PageHashKnownDto>))]
 [JsonSerializable(typeof(KomgaPage<PageHashUnknownDto>))]

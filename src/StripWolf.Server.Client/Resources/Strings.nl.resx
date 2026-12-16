@@ -1375,6 +1375,12 @@
   <data name="ImportDeleteFile" xml:space="preserve"><value>Verwijderen</value></data>
   <data name="ImportDeleteFileConfirm" xml:space="preserve"><value>Dit bestand definitief verwijderen? Het wordt van de server gewist en kan niet worden teruggehaald.</value></data>
   <data name="ImportFileDeleted" xml:space="preserve"><value>Bestand verwijderd.</value></data>
+  <data name="SameNameSeriesTitle" xml:space="preserve"><value>Series met dezelfde naam</value></data>
+  <data name="SameNameSeriesIntro" xml:space="preserve"><value>Series van één bibliotheek met dezelfde naam (zonder hoofdletters, accenten en markeringen als (c) of (ic)). Meestal een seriemap die dubbel bestaat; dat maakt imports ook onzeker. Hier wordt niets gewijzigd.</value></data>
+  <data name="SameNameSeriesNone" xml:space="preserve"><value>Geen bibliotheek heeft twee series met dezelfde naam.</value></data>
+  <data name="SameNameSeriesShared" xml:space="preserve"><value>Dubbel: {0}</value></data>
+  <data name="SameNameSeriesBooks_1" xml:space="preserve"><value>1 genummerd boek</value></data>
+  <data name="SameNameSeriesBooks_2" xml:space="preserve"><value>{0} genummerde boeken</value></data>
   <data name="ImportDeleteAllDuplicates" xml:space="preserve"><value>Alle verwijderen: Al in de bibliotheek ({0})</value></data>
   <data name="ImportDeleteAllSetAside" xml:space="preserve"><value>Alle opzijgezette verwijderen ({0})</value></data>
   <data name="ImportDeleteAllConfirm" xml:space="preserve"><value>Deze bestanden worden definitief verwijderd en kunnen niet worden teruggehaald. Boeken in de bibliotheek blijven onaangeroerd.</value></data>

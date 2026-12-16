@@ -2054,6 +2054,11 @@ public static class Text
     public static string ImportDeleteFile => L("ImportDeleteFile");
     public static string ImportDeleteFileConfirm => L("ImportDeleteFileConfirm");
     public static string ImportFileDeleted => L("ImportFileDeleted");
+    public static string SameNameSeriesTitle => L("SameNameSeriesTitle");
+    public static string SameNameSeriesIntro => L("SameNameSeriesIntro");
+    public static string SameNameSeriesNone => L("SameNameSeriesNone");
+    public static string SameNameSeriesShared(string numbers) => F("SameNameSeriesShared", numbers);
+    public static string SameNameSeriesBooks(int count) => count == 1 ? L("SameNameSeriesBooks_1") : F("SameNameSeriesBooks_2", count.ToString(CultureInfo.InvariantCulture));
     public static string ImportDeleteAll(string state, int count) =>
         state == ImportStates.Duplicate
             ? F("ImportDeleteAllDuplicates", count.ToString(CultureInfo.InvariantCulture))

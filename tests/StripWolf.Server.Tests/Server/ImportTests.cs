@@ -310,6 +310,32 @@ public sealed class ImportTests
     }
 
     [Fact]
+    public async Task Series_that_share_a_name_are_listed_on_the_duplicates_page()
+    {
+        await using var setup = await StartAsync();
+        var none = (JsonArray)await TestServer.JsonAsync(await setup.Admin.GetAsync($"{Base}/admin/duplicates/series", Ct));
+        Assert.Empty(none);
+
+        // a second "Beta" folder (another spelling, collection tag) with number 1 again
+        var old = Path.Combine(setup.Server.LibraryPath, "Old", "beta (ic) 1-3");
+        Directory.CreateDirectory(old);
+        File.WriteAllBytes(Path.Combine(old, "beta 01.cbz"), Comic(51));
+        File.WriteAllBytes(Path.Combine(old, "beta 03.cbz"), Comic(52));
+        (await setup.Admin.PostAsync($"{Base}/admin/libraries/{setup.LibraryId}/scan", null, Ct)).EnsureSuccessStatusCode();
+        await setup.Server.WaitForIdleAsync();
+
+        var groups = (JsonArray)await TestServer.JsonAsync(await setup.Admin.GetAsync($"{Base}/admin/duplicates/series?library_id={setup.LibraryId}", Ct));
+
+        var group = Assert.Single(groups)!;
+        Assert.Equal("Comics", group["libraryName"]!.GetValue<string>());
+        Assert.Equal(["Beta", "Old/beta (ic) 1-3"], ((JsonArray)group["series"]!).Select(series => series!["folder"]!.GetValue<string>()));
+        Assert.Equal(["1"], ((JsonArray)group["sharedNumbers"]!).Select(number => number!.GetValue<string>()));
+        // not for everyone
+        using var anonymous = setup.Server.Anonymous();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync($"{Base}/admin/duplicates/series", Ct)).StatusCode);
+    }
+
+    [Fact]
     public async Task Ask_mode_waits_and_kept_originals_can_be_deleted_now()
     {
         await using var setup = await StartAsync("ASK");

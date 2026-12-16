@@ -469,6 +469,15 @@ Each book once, ordered by library name and path. `Cache-Control: no-store`, sen
   left out (a script would read it as two paths) and counted in a comment; the CSV lists it.
 - `library_id`: only copies in that library. Any other `format` is 400.
 
+### GET admin/duplicates/series
+
+Admins only. Series of one library whose title or folder name is the same once folded like an import compares them (case,
+accents, punctuation, collection status tags like `(ic) 1-12`; the library's naming languages): usually a series folder that exists
+twice, which makes imports and loose books `SEVERAL_SERIES`. `library_id` limits it to one library. Answers
+`[{"libraryId", "libraryName", "name", "series": [{"id", "title", "folder", "books"}], "sharedNumbers": ["22"]}]`: `folder` relative to
+the library folder (or write folder), `books` the series' numbered books, `sharedNumbers` the numbers more than one of the series
+has (likely the same books twice). Read-only. `Cache-Control: no-store`.
+
 ## Repeated pages
 
 Pages whose image recurs in many books (a scanner's credit page, a publisher's advert), for libraries with the Komga option

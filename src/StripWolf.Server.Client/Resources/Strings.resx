@@ -1375,6 +1375,12 @@
   <data name="ImportDeleteFile" xml:space="preserve"><value>Delete</value></data>
   <data name="ImportDeleteFileConfirm" xml:space="preserve"><value>Delete this file for good? It is removed from the server and cannot be brought back.</value></data>
   <data name="ImportFileDeleted" xml:space="preserve"><value>File deleted.</value></data>
+  <data name="SameNameSeriesTitle" xml:space="preserve"><value>Series with the same name</value></data>
+  <data name="SameNameSeriesIntro" xml:space="preserve"><value>Series of one library whose names are the same (ignoring case, accents and tags like (c) or (ic)). Usually a series folder that exists twice; it also makes imports unsure. Nothing is changed here.</value></data>
+  <data name="SameNameSeriesNone" xml:space="preserve"><value>No library has two series with the same name.</value></data>
+  <data name="SameNameSeriesShared" xml:space="preserve"><value>Both have: {0}</value></data>
+  <data name="SameNameSeriesBooks_1" xml:space="preserve"><value>1 numbered book</value></data>
+  <data name="SameNameSeriesBooks_2" xml:space="preserve"><value>{0} numbered books</value></data>
   <data name="ImportDeleteAllDuplicates" xml:space="preserve"><value>Delete all: Already in the library ({0})</value></data>
   <data name="ImportDeleteAllSetAside" xml:space="preserve"><value>Delete all set aside ({0})</value></data>
   <data name="ImportDeleteAllConfirm" xml:space="preserve"><value>These files are deleted for good and cannot be brought back. Books already in the library are not touched.</value></data>

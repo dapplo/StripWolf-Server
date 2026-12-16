@@ -1375,6 +1375,12 @@
   <data name="ImportDeleteFile" xml:space="preserve"><value>Löschen</value></data>
   <data name="ImportDeleteFileConfirm" xml:space="preserve"><value>Diese Datei endgültig löschen? Sie wird vom Server entfernt und lässt sich nicht wiederherstellen.</value></data>
   <data name="ImportFileDeleted" xml:space="preserve"><value>Datei gelöscht.</value></data>
+  <data name="SameNameSeriesTitle" xml:space="preserve"><value>Serien mit gleichem Namen</value></data>
+  <data name="SameNameSeriesIntro" xml:space="preserve"><value>Serien einer Bibliothek mit gleichem Namen (ohne Groß-/Kleinschreibung, Akzente und Markierungen wie (c) oder (ic)). Meist ein doppelt vorhandener Serienordner; er macht auch Importe unsicher. Hier wird nichts geändert.</value></data>
+  <data name="SameNameSeriesNone" xml:space="preserve"><value>Keine Bibliothek hat zwei Serien mit gleichem Namen.</value></data>
+  <data name="SameNameSeriesShared" xml:space="preserve"><value>Doppelt: {0}</value></data>
+  <data name="SameNameSeriesBooks_1" xml:space="preserve"><value>1 nummeriertes Buch</value></data>
+  <data name="SameNameSeriesBooks_2" xml:space="preserve"><value>{0} nummerierte Bücher</value></data>
   <data name="ImportDeleteAllDuplicates" xml:space="preserve"><value>Alle löschen: Schon in der Bibliothek ({0})</value></data>
   <data name="ImportDeleteAllSetAside" xml:space="preserve"><value>Alle beiseitegelegten löschen ({0})</value></data>
   <data name="ImportDeleteAllConfirm" xml:space="preserve"><value>Diese Dateien werden endgültig gelöscht und lassen sich nicht wiederherstellen. Bücher in der Bibliothek bleiben unberührt.</value></data>
