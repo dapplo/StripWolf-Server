@@ -28,6 +28,7 @@ namespace StripWolf.Server.Contracts.Admin;
 [JsonSerializable(typeof(SharedLibrariesUpdateDto))]
 [JsonSerializable(typeof(KomgaPage<IgnoredFileDto>))]
 [JsonSerializable(typeof(IgnoredSummaryDto))]
+[JsonSerializable(typeof(IgnoredCheckAgainDto))]
 [JsonSerializable(typeof(LooseBooksDto))]
 [JsonSerializable(typeof(List<LooseBookSeriesDto>))]
 [JsonSerializable(typeof(LooseBookJoinRequestDto))]

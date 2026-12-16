@@ -990,6 +990,23 @@
   <data name="CheckPausedHint" xml:space="preserve"><value>die Hintergrundarbeit ist pausiert; es läuft, sobald du sie fortsetzt</value></data>
   <data name="CheckAlreadyQueued" xml:space="preserve"><value>Diese Datei wartet bereits darauf, erneut gelesen zu werden</value></data>
   <data name="CheckedStillFailing_1" xml:space="preserve"><value>Erneut geprüft {0}: weiterhin fehlerhaft</value></data>
+  <data name="CheckAgainRulesHint" xml:space="preserve"><value>Diese Datei mit den heutigen Regeln erneut lesen: Updates verbessern, wie Dateien erkannt werden. Eine CBZ, die der Server für ein PDF gespeichert hat, wird ebenfalls neu erstellt.</value></data>
+  <data name="CheckAgainReconvertToast_1" xml:space="preserve"><value>{0} wird erneut gelesen; die gespeicherte CBZ wird danach neu erstellt.</value></data>
+  <data name="CheckedNoChange_1" xml:space="preserve"><value>Erneut geprüft {0}: keine Änderung</value></data>
+  <data name="CheckLeftListToast_1" xml:space="preserve"><value>{0} wurde mit den heutigen Regeln erneut gelesen und steht nicht mehr in dieser Liste.</value></data>
+  <data name="CheckAllAgain" xml:space="preserve"><value>Alle erneut prüfen</value></data>
+  <data name="CheckAllAgainCount_One" xml:space="preserve"><value>1 Datei erneut prüfen</value></data>
+  <data name="CheckAllAgainCount_Many" xml:space="preserve"><value>Alle {0} erneut prüfen</value></data>
+  <data name="CheckAllAgainHint" xml:space="preserve"><value>Jede Datei dieser Liste mit den heutigen Regeln erneut lesen (die Filter oben gelten). Deine eigenen Entscheidungen (ignoriert, als Comic behandelt) bleiben.</value></data>
+  <data name="CheckAllAgainNote" xml:space="preserve"><value>Neuere Versionen erkennen mehr Dateien: Was jetzt passt, verschwindet aus dieser Liste.</value></data>
+  <data name="CheckAllAgainTitle" xml:space="preserve"><value>Diese Dateien erneut prüfen?</value></data>
+  <data name="CheckAllAgainMessage_1" xml:space="preserve"><value>Der Server liest {0} im Hintergrund mit den heutigen Regeln erneut; große PDFs brauchen eine Weile. PDFs mit einer vom Server gespeicherten CBZ bekommen sie danach neu erstellt. Dateien, über die du entschieden hast, bleiben, wie sie sind.</value></data>
+  <data name="CheckAllAgainFiles_One" xml:space="preserve"><value>1 Datei</value></data>
+  <data name="CheckAllAgainFiles_Many" xml:space="preserve"><value>{0} Dateien</value></data>
+  <data name="CheckAllAgainFiles_All" xml:space="preserve"><value>jede aufgelistete Datei</value></data>
+  <data name="CheckAllAgainToast_One" xml:space="preserve"><value>1 Datei zum erneuten Lesen eingereiht.</value></data>
+  <data name="CheckAllAgainToast_Many" xml:space="preserve"><value>{0} Dateien zum erneuten Lesen eingereiht.</value></data>
+  <data name="CheckAllAgainReconvertToast_2" xml:space="preserve"><value>{0} Dateien zum erneuten Lesen eingereiht; {1} gespeicherte CBZs werden danach neu erstellt.</value></data>
   <data name="LastRead_1" xml:space="preserve"><value>Zuletzt gelesen {0}</value></data>
   <data name="CheckFixedToast_1" xml:space="preserve"><value>{0} ist jetzt lesbar und wieder im Katalog.</value></data>
   <data name="Previous" xml:space="preserve"><value>Zurück</value></data>

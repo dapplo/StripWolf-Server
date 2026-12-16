@@ -260,6 +260,75 @@ public class IgnoredFileTests(IgnoredServer server) : IClassFixture<IgnoredServe
     }
 
     [Fact]
+    public async Task Check_all_again_queues_the_files_the_server_sorted_by_itself_with_the_list_filters()
+    {
+        using var admin = server.Admin();
+        var all = await ListAsync(admin);
+        var pause = server.Services.GetRequiredService<BackgroundPause>();
+        var queue = server.Services.GetRequiredService<TaskQueue>();
+        await pause.PauseAsync(Ct);
+        try
+        {
+            // text books (kept out of the catalogue, so POST books/{id}/analyze does not reach them) and the PDF that needs a look
+            var text = await TestServer.JsonAsync(await admin.PostAsync("/api/stripwolf/v1/admin/ignored/check-again?reason=TEXT_BOOK", null, Ct));
+            Assert.Equal((4, 0), (text["queued"]!.GetValue<int>(), text["reconverting"]!.GetValue<int>()));
+            var shapes = await TestServer.JsonAsync(await admin.PostAsync($"/api/stripwolf/v1/admin/ignored/check-again?reason=NEEDS_A_LOOK&library_id={server.MixedId}&search=shapes", null, Ct));
+            Assert.Equal(1, shapes["queued"]!.GetValue<int>());
+            foreach (var path in new[] { "Comics/Notes.pdf", "Novels/Essay.pdf", "Novels/Novel.epub", "Other Novel.epub", "Shapes/Shapes.pdf" })
+            {
+                Assert.Single(queue.Snapshot(), task => task.Key == AnalyzeSeriesTask.BookKey(all[path]["id"]!.GetValue<string>()));
+            }
+            Assert.Equal("PAUSED", (await ListAsync(admin))["Comics/Notes.pdf"]["check"]!.GetValue<string>());
+            // nothing to do for an admin's decisions; one file alone works for a text book too
+            var decided = await TestServer.JsonAsync(await admin.PostAsync("/api/stripwolf/v1/admin/ignored/check-again?reason=IGNORED_BY_ADMIN", null, Ct));
+            Assert.Equal(0, decided["queued"]!.GetValue<int>());
+            var one = await TestServer.JsonAsync(await admin.PostAsync($"/api/stripwolf/v1/admin/ignored/{all["Novels/Essay.pdf"]["id"]!.GetValue<string>()}/check-again", null, Ct));
+            Assert.Equal(1, one["queued"]!.GetValue<int>());
+            Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync("/api/stripwolf/v1/admin/ignored/nope/check-again", null, Ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsync("/api/stripwolf/v1/admin/ignored/check-again?reason=NOPE", null, Ct)).StatusCode);
+            using var reader = server.WithApiKey(server.ReaderKey);
+            Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsync("/api/stripwolf/v1/admin/ignored/check-again", null, Ct)).StatusCode);
+            // an admin restricted to "Other" reaches only its files
+            using var narrow = server.WithApiKey(server.NarrowAdminKey);
+            Assert.Equal(1, (await TestServer.JsonAsync(await narrow.PostAsync("/api/stripwolf/v1/admin/ignored/check-again", null, Ct)))["queued"]!.GetValue<int>());
+            Assert.Equal(HttpStatusCode.NotFound, (await narrow.PostAsync($"/api/stripwolf/v1/admin/ignored/{all["Novels/Essay.pdf"]["id"]!.GetValue<string>()}/check-again", null, Ct)).StatusCode);
+        }
+        finally
+        {
+            await pause.ResumeAsync(Ct);
+        }
+        await DocumentTests.SettleAsync(server);
+        // read again with the same rules: the same list
+        Assert.Equal(all.Keys.Order(StringComparer.Ordinal), (await ListAsync(admin)).Keys.Order(StringComparer.Ordinal));
+        Assert.Null((await ListAsync(admin))["Comics/Notes.pdf"]["check"]);
+    }
+
+    [Fact]
+    public async Task Checking_a_pdf_again_makes_its_stored_cbz_again()
+    {
+        using var other = new TestServer();
+        using var admin = other.WithApiKey(await UploadServer.ClaimAndKeyAsync(other));
+        Directory.CreateDirectory(Path.Combine(other.LibraryPath, "Shapes"));
+        File.WriteAllBytes(Path.Combine(other.LibraryPath, "Shapes", "Shapes.pdf"), TestPdf.Vector(2, 50));
+        var writePath = Path.Combine(other.Root, "extra");
+        (await admin.PostAsJsonAsync("/api/stripwolf/v1/admin/libraries", new { name = "Shapes", root = other.LibraryPath, convertToCbz = true, writePath }, Ct)).EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(other);
+        var cbz = Path.Combine(writePath, ".stripwolf-converted", "Shapes", "Shapes.pdf.cbz");
+        Assert.True(File.Exists(cbz));
+        var made = DateTime.UtcNow.AddHours(-1);
+        File.SetLastWriteTimeUtc(cbz, made);
+
+        var result = await TestServer.JsonAsync(await admin.PostAsync("/api/stripwolf/v1/admin/ignored/check-again", null, Ct));
+        Assert.Equal((1, 1), (result["queued"]!.GetValue<int>(), result["reconverting"]!.GetValue<int>()));
+        await DocumentTests.SettleAsync(other);
+        Assert.True(File.GetLastWriteTimeUtc(cbz) > made.AddMinutes(30));
+        // recorded for the file as it is now: the book is presented as its CBZ again
+        var id = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/ignored", Ct)))["content"]![0]!["id"]!.GetValue<string>();
+        var book = await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books/{id}", Ct));
+        Assert.Equal("application/zip", book["media"]!["mediaType"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task Check_state_is_queued_while_waiting_and_running_while_taken()
     {
         var queue = new TaskQueue(Microsoft.Extensions.Logging.Abstractions.NullLogger<TaskQueue>.Instance);
