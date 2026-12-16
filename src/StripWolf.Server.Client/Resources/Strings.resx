@@ -440,8 +440,8 @@
   <data name="ImportComicInfoReadList" xml:space="preserve"><value>ComicInfo: read lists (StoryArc, AlternateSeries)</value></data>
   <data name="ImportComicInfoSeriesAppendVolume" xml:space="preserve"><value>ComicInfo: append volume to series title</value></data>
   <data name="ImportLocalArtwork" xml:space="preserve"><value>Local artwork (cover files)</value></data>
-  <data name="ImportBarcodeIsbn" xml:space="preserve"><value>ISBN from the barcode on the back cover</value></data>
-  <data name="ImportBarcodeIsbnHint" xml:space="preserve"><value>Books without an ISBN in their ComicInfo.xml get the one printed as a barcode on their last page. Runs in the background after scans and conversions, one book at a time.</value></data>
+  <data name="ImportBarcodeIsbn" xml:space="preserve"><value>ISBN from the barcode on the covers</value></data>
+  <data name="ImportBarcodeIsbnHint" xml:space="preserve"><value>Books without an ISBN in their ComicInfo.xml get the one printed as a barcode: on the back cover, else on the front cover or pages 2 and 3 (where US comics print their UPC). Runs in the background after scans and conversions, one book at a time.</value></data>
   <data name="ImportOcrIsbn" xml:space="preserve"><value>ISBN from the imprint page (text recognition)</value></data>
   <data name="ImportOcrIsbnHint" xml:space="preserve"><value>Books still without an ISBN after the barcode search: the first pages after the cover and the last before the back cover that hold only text (the imprint, with publisher, credits and ISBN) are read by text recognition (OCR) on the server. Nothing is sent anywhere. Takes about a second per text page (longer on a small NAS) and about 200 MB of memory while it runs, in the background at the lowest priority.</value></data>
   <data name="LookupIsbnMetadata" xml:space="preserve"><value>Fill in book details by ISBN (online)</value></data>
@@ -868,17 +868,17 @@
   <data name="ConversionsRunningFor_1" xml:space="preserve"><value>converting for {0}</value></data>
   <data name="ConversionsRunningFor_2" xml:space="preserve"><value> · {0} per book</value></data>
   <data name="ReadingBarcodes_1" xml:space="preserve"><value>Reading barcodes: {0} of {1} left</value></data>
-  <data name="BarcodesRead_1" xml:space="preserve"><value>1 back cover read</value></data>
-  <data name="BarcodesRead_2" xml:space="preserve"><value>{0} back covers read</value></data>
+  <data name="BarcodesRead_1" xml:space="preserve"><value>1 book read</value></data>
+  <data name="BarcodesRead_2" xml:space="preserve"><value>{0} books read</value></data>
   <data name="ReadingImprints_1" xml:space="preserve"><value>Reading imprint pages (OCR): {0} of {1} books left</value></data>
   <data name="ImprintsRead_1" xml:space="preserve"><value>imprint pages of 1 book read</value></data>
   <data name="ImprintsRead_2" xml:space="preserve"><value>imprint pages of {0} books read</value></data>
   <data name="OcrHint" xml:space="preserve"><value>Books still without an ISBN after the barcode search: the first and last pages that hold only text (the imprint, with publisher, credits and ISBN) are read by text recognition, at the lowest priority.</value></data>
   <data name="BarcodesFound_1" xml:space="preserve"><value>1 ISBN found</value></data>
   <data name="BarcodesFound_2" xml:space="preserve"><value>{0} ISBNs found</value></data>
-  <data name="BarcodesHint" xml:space="preserve"><value>The last pages of books without an ISBN are searched for the barcode printed on the back cover, after the scan and its conversions</value></data>
+  <data name="BarcodesHint" xml:space="preserve"><value>Books without an ISBN are searched for a printed barcode, on the back cover, then the front cover and pages 2 and 3, after the scan and its conversions</value></data>
   <data name="LibraryIsbn" xml:space="preserve"><value>ISBN</value></data>
-  <data name="IsbnCountsHint" xml:space="preserve"><value>Where the ISBNs of this library's books come from: the file's ComicInfo.xml (or EPUB metadata), the barcode on the last page, or an edit</value></data>
+  <data name="IsbnCountsHint" xml:space="preserve"><value>Where the ISBNs of this library's books come from: the file's ComicInfo.xml (or EPUB metadata), a printed barcode, or an edit</value></data>
   <data name="ScanConversionsHint" xml:space="preserve"><value>Conversions to CBZ queued after this scan (and those still waiting from before)</value></data>
   <data name="ConversionsWaiting_1" xml:space="preserve"><value>{0} waiting</value></data>
   <data name="ConversionRunning" xml:space="preserve"><value>1 converting</value></data>
@@ -898,14 +898,14 @@
   <data name="Duplicates" xml:space="preserve"><value>Duplicates</value></data>
   <data name="DuplicatesIntro" xml:space="preserve"><value>Books that are the same comic: identical files (the same file hash), or different files with the same ISBN or the same other barcode number (EAN or UPC, for example a CBZ and a PDF of one album, or a copy in two libraries). Pick the copy you keep in each group, then download the list of the other copies to clean them up.</value></data>
   <data name="DuplicatesWhatHappens" xml:space="preserve"><value>What the server does with duplicates: nothing by itself. Every copy stays in its series and in the apps, and your choice of the copy to keep is only remembered for the cleanup list. A CBZ the server converted from a PDF, EPUB or solid archive replaces its source and is never listed here; the source file stays where it is.</value></data>
-  <data name="DuplicateWhy_1" xml:space="preserve"><value>from ComicInfo.xml and back-cover barcodes</value></data>
-  <data name="DuplicateWhy_2" xml:space="preserve"><value>read from the back-cover barcodes</value></data>
+  <data name="DuplicateWhy_1" xml:space="preserve"><value>from ComicInfo.xml and printed barcodes</value></data>
+  <data name="DuplicateWhy_2" xml:space="preserve"><value>read from the printed barcodes</value></data>
   <data name="DuplicateWhy_3" xml:space="preserve"><value>from ComicInfo.xml</value></data>
   <data name="DuplicateWhy_4" xml:space="preserve"><value>Why: the books carry the same barcode number {0} ({1}). It is not an ISBN but a shop code (EAN or UPC) of one edition, and the files differ: compare pages and quality before you choose.</value></data>
   <data name="DuplicateWhy_5" xml:space="preserve"><value> Codes that every issue of a magazine or US comic series shares are never grouped; if two different albums ended up here anyway, their publisher reused the code.</value></data>
   <data name="DuplicateWhy_6" xml:space="preserve"><value>Why: the files have the same content hash, so they are byte for byte the same file under another name or in another folder or library. Keeping any one of them loses nothing.</value></data>
   <data name="DuplicateWhy_7" xml:space="preserve"><value>Why: the books have the same ISBN {0}, but the files differ: the same edition in another scan, size or format. Compare pages and quality before you choose.</value></data>
-  <data name="DuplicateWhy_8" xml:space="preserve"><value> At least one ISBN was read from a back-cover barcode; if two different albums ended up here, correct the ISBN on the book page.</value></data>
+  <data name="DuplicateWhy_8" xml:space="preserve"><value> At least one ISBN was read from a printed barcode; if two different albums ended up here, correct the ISBN on the book page.</value></data>
   <data name="DuplicateWhy_9" xml:space="preserve"><value> At least one ISBN was read by text recognition from an imprint page; check it on the book page if the albums differ.</value></data>
   <data name="DuplicatesDecided" xml:space="preserve"><value>Decided</value></data>
   <data name="DuplicatesUndecided" xml:space="preserve"><value>Not decided</value></data>
@@ -953,7 +953,7 @@
   <data name="IsbnFromShort_OCR" xml:space="preserve"><value>from imprint (OCR)</value></data>
   <data name="IsbnFromShort_USER" xml:space="preserve"><value>edited</value></data>
   <data name="IsbnFrom_COMICINFO" xml:space="preserve"><value>from ComicInfo</value></data>
-  <data name="IsbnFrom_BARCODE" xml:space="preserve"><value>from the barcode on the back cover</value></data>
+  <data name="IsbnFrom_BARCODE" xml:space="preserve"><value>from a printed barcode</value></data>
   <data name="IsbnFrom_OCR" xml:space="preserve"><value>read by text recognition on the imprint page</value></data>
   <data name="IsbnFrom_USER" xml:space="preserve"><value>edited</value></data>
   <data name="Book" xml:space="preserve"><value>Book</value></data>

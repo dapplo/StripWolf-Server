@@ -292,8 +292,10 @@ by default as in Komga) the server looks for that barcode and uses it as the boo
 
 - Only books **without an ISBN** are searched: a book whose `ComicInfo.xml` has a `GTIN` (or an EPUB with an ISBN) keeps that one,
   and an ISBN typed in by hand or a locked (even empty) ISBN is never touched.
-- Only the **last page** is read (for a PDF: its last page, rendered; for an EPUB: its last page image), greyscale and, for
-  very large scans, at half size. Only a code with a valid ISBN check digit that is read the same way on several lines of the
+- The **back cover** (the last page) is read first; when it has no barcode, the **front cover** and **pages 2 and 3**, where
+  US comics print their UPC (in a corner box of the cover, often sideways, or next to the indicia). For a PDF the pages are
+  rendered, for an EPUB its page images are used; greyscale and, for very large scans, at half size. The issue add-on of a UPC
+  (the small 5-digit code right of it) is read too, so issues of one US series can be told apart. Only a code with a valid ISBN check digit that is read the same way on several lines of the
   image is taken; other product codes (a magazine's EAN) are noted but not used as an ISBN.
 - It is the **last thing the server does**: after the scan, the analysis and all conversions to CBZ, one book at a time. Any
   other task jumps ahead of it, and it pauses while someone reads. A synthetic test set of scanned back covers takes about 50 ms
@@ -381,8 +383,7 @@ If the kept file disappears (deleted, moved, its ISBN or barcode number changed)
   under any name.
 - **Same ISBN**: books with the same ISBN (from ComicInfo, a barcode or edited by hand) whose files are not all identical: the same
   edition scanned twice, or a CBR next to its CBZ.
-- **Same barcode**: books with the same barcode number that is not an ISBN (an EAN or UPC from ComicInfo or read from the back
-  cover), whose files are not all identical; some albums, newspaper and supermarket editions carry only such a code. Codes that
+- **Same barcode**: books with the same barcode number that is not an ISBN (an EAN or UPC from ComicInfo or read from a cover), whose files are not all identical; some albums, newspaper and supermarket editions carry only such a code. Codes that
   every issue of a magazine or a US comic series shares (ISSN, press codes, US UPCs without the issue add-on) are never grouped.
 
 Groups can be filtered by library and by reason. A library card shows how many groups have a book in that library. A converted

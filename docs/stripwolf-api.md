@@ -418,9 +418,9 @@ GET /api/stripwolf/v1/admin/duplicates?reason=FILE&library_id=0SFXV8STHA79N&page
 - `reason` `FILE`: identical files, the same XXH128 file hash (`key`), across libraries; books of libraries with "Hash files" off
   (Komga's `hashFiles`) have no hash and are not compared. `ISBN`: the same ISBN-13 (`key`) among books whose files are not all
   identical (a group of identical files with one ISBN is only listed as `FILE`). `GTIN`: the same barcode number that is not an
-  ISBN (an EAN, UPC or EAN-8, from the ComicInfo.xml `GTIN` or read from the back cover, `importBarcodeIsbn`) among books whose
+  ISBN (an EAN, UPC or EAN-8, from the ComicInfo.xml `GTIN` or read from a cover or an indicia page, `importBarcodeIsbn`) among books whose
   files are not all identical. `key` is the number as EAN-13 (UPC-A with a leading 0) or EAN-8 digits, or `main+addon` when a
-  ComicInfo GTIN carries a 2- or 5-digit add-on. Codes that name a periodical rather than one issue never group (ISSN `977`, German
+  ComicInfo GTIN carries a 2- or 5-digit add-on or the barcode search read one. Codes that name a periodical rather than one issue never group (ISSN `977`, German
   press codes `414`/`419`/`434`/`439`, North American UPCs `0`/`1`, the series code of a US comic, unless written with the issue
   add-on), nor do ISBNs (`978`/`979`, the `ISBN` groups), in-store codes (`2`) and coupons (`98`, `99`). A book can be in one group
   of each reason.
@@ -1644,7 +1644,7 @@ search, the OCR search and the catch-up tasks (repeated pages, ACBF panels) when
   ended (or now while some wait or run; `null` before one started). `conversionSecondsPerBook`: the average time of a converted
   book (failed ones do not count; `null` before the first). `conversionsEtaSeconds`: the waiting books at that average plus what
   is left of the running one by its pages (`null` when there is no average yet or nothing is left).
-- `barcodesTotal`, `barcodesDone`, `barcodesFound`: the search for ISBN barcodes on the back covers (library option
+- `barcodesTotal`, `barcodesDone`, `barcodesFound`: the search for ISBN barcodes on the covers (library option
   `importBarcodeIsbn`, `docs/architecture.md`, "Barcodes") for the whole library, from the stored results: books searched already
   (by earlier tasks too) plus books still to search, books searched, books whose ISBN came from a barcode. A rescan or a moved
   file does not start the counts again (a result belongs to the book, which a move keeps); a deleted book leaves them, a new one

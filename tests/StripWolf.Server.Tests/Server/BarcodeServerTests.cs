@@ -1,3 +1,5 @@
+using StripWolf.Server.Persistence.Sql;
+using StripWolf.Server.Application.Barcodes;
 using StripWolf.Server.Application.Persistence;
 using System.Net;
 using System.Text;
@@ -29,18 +31,31 @@ public class BarcodeServerTests
 
     private static byte[] BackCover(string? code, int seed = 1) => TestBarcodes.BackCover(code, 1000, 1500, moduleWidth: 3, seed: seed);
 
-    /// <summary>A comic: two plain pages, an optional page, and the back cover last; optionally with a ComicInfo.xml GTIN</summary>
-    private static void WriteComic(string path, byte[] lastPage, string? gtin = null, byte[]? beforeLast = null, int color = 0)
+    /// <summary>
+    /// A comic: the front cover (plain unless <paramref name="frontCover"/>), a plain page, the optional inner page 3
+    /// (<paramref name="indicia"/>), an optional page 4 after a plain page 3 (<paramref name="beforeLast"/>: not a page the search
+    /// reads), and the back cover last; optionally with a ComicInfo.xml GTIN
+    /// </summary>
+    private static void WriteComic(string path, byte[] lastPage, string? gtin = null, byte[]? beforeLast = null, int color = 0, byte[]? frontCover = null,
+        byte[]? indicia = null)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var entries = new List<(string, byte[])>
         {
-            ("01.jpg", CoreTestFiles.Jpeg(400, 600, new SixLabors.ImageSharp.PixelFormats.Rgba32((byte)(40 + color), 90, 160))),
+            ("01.jpg", frontCover ?? CoreTestFiles.Jpeg(400, 600, new SixLabors.ImageSharp.PixelFormats.Rgba32((byte)(40 + color), 90, 160))),
             ("02.jpg", CoreTestFiles.Jpeg(400, 600)),
         };
+        if (indicia is not null)
+        {
+            entries.Add(("03.jpg", indicia));
+        }
+        else if (beforeLast is not null)
+        {
+            entries.Add(("03.jpg", CoreTestFiles.Jpeg(400, 600)));
+        }
         if (beforeLast is not null)
         {
-            entries.Add(("03.jpg", beforeLast));
+            entries.Add(("04.jpg", beforeLast));
         }
         entries.Add(("99.jpg", lastPage));
         if (gtin is not null)
@@ -78,7 +93,7 @@ public class BarcodeServerTests
         var saga = Path.Combine(server.LibraryPath, "Saga");
         WriteComic(Path.Combine(saga, "Saga 1.cbz"), BackCover(IsbnA));
         WriteComic(Path.Combine(saga, "Saga 2.cbz"), BackCover(IsbnA, seed: 2), gtin: IsbnB, color: 20); // ComicInfo wins: not scanned
-        WriteComic(Path.Combine(saga, "Saga 3.cbz"), BackCover(null, seed: 3), beforeLast: BackCover(IsbnA, seed: 4), color: 40); // last page only
+        WriteComic(Path.Combine(saga, "Saga 3.cbz"), BackCover(null, seed: 3), beforeLast: BackCover(IsbnA, seed: 4), color: 40); // not a page searched
         WriteComic(Path.Combine(saga, "Saga 4.cbz"), BackCover(IsbnC, seed: 5), color: 60); // ISBN locked empty by the user
         WriteComic(Path.Combine(saga, "Saga 5.cbz"), BackCover(IsbnD, seed: 6), color: 80); // ISBN edited by the user
         var copies = Path.Combine(server.OtherLibraryPath, "Copies");
@@ -118,7 +133,7 @@ public class BarcodeServerTests
         // the archives opened for the search were not kept in the readers' cache
         Assert.Equal(0, server.Services.GetRequiredService<ArchiveCache>().Count);
 
-        // only the books without any ISBN were read, each once, only its last page
+        // only the books without any ISBN were read, each once, only the covers and pages 2 and 3
         var repository = server.Services.GetRequiredService<IBarcodeRepository>();
         var database = server.Services.GetRequiredService<Database>();
         var rows = await database.ReadAsync(session =>
@@ -132,7 +147,7 @@ public class BarcodeServerTests
             }
             return list;
         }, Ct);
-        Assert.Equal([("Saga 1", "FOUND", IsbnA, 3), ("Saga 1 copy", "FOUND", IsbnA, 3), ("Saga 3", "NONE", null, 4)], rows);
+        Assert.Equal([("Saga 1", "FOUND", IsbnA, 3), ("Saga 1 copy", "FOUND", IsbnA, 3), ("Saga 3", "NONE", null, 5)], rows);
         Assert.Empty(await repository.ListPendingAsync(comics, BackCoverBarcode.Version, Ct));
         // a better reader reads again what was not found, never what was
         Assert.Equal([books["Saga 3"]["id"]!.GetValue<string>()], await repository.ListPendingAsync(comics, BackCoverBarcode.Version + 1, Ct));
@@ -181,6 +196,57 @@ public class BarcodeServerTests
         // search by ISBN, typed with hyphens
         var found = (await TestServer.JsonAsync(await admin.GetAsync($"/api/stripwolf/v1/books?search=978-3-551-71234-{IsbnA[12]}&unpaged=true", Ct)))["content"]!.AsArray();
         Assert.Equal(["Saga 1", "Saga 1 copy", "Saga One"], found.Select(b => b!["name"]!.GetValue<string>()).Order());
+    }
+
+    [Fact]
+    public async Task The_front_cover_and_the_indicia_pages_are_searched_when_the_back_cover_has_no_barcode()
+    {
+        using var server = new TestServer();
+        var upc = TestBarcodes.WithCheckDigit("075960604202"); // a US comic's UPC (EAN-13 with a leading 0)
+        var us = Path.Combine(server.LibraryPath, "US");
+        WriteComic(Path.Combine(us, "Front.cbz"), BackCover(null, seed: 1), frontCover: BackCover(upc, seed: 2));
+        WriteComic(Path.Combine(us, "Indicia.cbz"), BackCover(null, seed: 3), indicia: BackCover(IsbnA, seed: 4), color: 20);
+        WriteComic(Path.Combine(us, "Both.cbz"), BackCover(IsbnB, seed: 5), frontCover: BackCover(upc, seed: 6), color: 40);
+        WriteComic(Path.Combine(us, "Searched before.cbz"), BackCover(IsbnC, seed: 7), color: 60);
+
+        using var admin = server.WithApiKey(await UploadServer.ClaimAndKeyAsync(server));
+        var libraryId = await LibraryAsync(admin, "US", server.LibraryPath, barcodes: false);
+        await DocumentTests.SettleAsync(server);
+        // "Searched before": its back cover was searched without success by the reader that read only back covers; the new reader
+        // reads only its front pages (the stored result says its back cover has none, so its ISBN C is not found: that proves it)
+        var database = server.Services.GetRequiredService<Database>();
+        await database.WriteAsync(session =>
+        {
+            var command = session.Command("""
+                INSERT INTO book_barcode (book_id, file_size, file_last_modified, reader_version, result, code, page, scanned_date)
+                SELECT id, file_size, file_last_modified, $v, 'NONE', NULL, 3, '2026-12-16T00:00:00Z' FROM book WHERE name = 'Searched before'
+                """);
+            command.P("$v", BarcodePages.BackCoverOnlyVersion);
+            return command.ExecuteNonQuery();
+        }, Ct);
+        (await admin.PatchAsJsonAsync($"/api/stripwolf/v1/admin/libraries/{libraryId}", new { importBarcodeIsbn = true }, Ct)).EnsureSuccessStatusCode();
+        await DocumentTests.SettleAsync(server);
+
+        var books = await BooksAsync(admin);
+        Assert.Equal(("", null, false), Isbn(books["Front"]));
+        Assert.Equal((IsbnA, "BARCODE", false), Isbn(books["Indicia"]));
+        Assert.Equal((IsbnB, "BARCODE", false), Isbn(books["Both"]));
+        Assert.Equal(("", null, false), Isbn(books["Searched before"]));
+        var rows = await database.ReadAsync(session =>
+        {
+            var command = session.Command("SELECT b.name, bc.result, bc.code, bc.page, bc.reader_version FROM book_barcode bc JOIN book b ON b.id = bc.book_id ORDER BY b.name");
+            using var reader = command.ExecuteReader();
+            var list = new List<(string, string, string?, int, int)>();
+            while (reader.Read())
+            {
+                list.Add((reader.GetString(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2), reader.GetInt32(3), reader.GetInt32(4)));
+            }
+            return list;
+        }, Ct);
+        var version = BackCoverBarcode.Version;
+        Assert.Equal([("Both", "FOUND", IsbnB, 3, version), ("Front", "FOUND", upc, 1, version), ("Indicia", "FOUND", IsbnA, 3, version),
+            ("Searched before", "NONE", null, 3, version)], rows);
+        Assert.Equal(0, server.Services.GetRequiredService<ArchiveCache>().Count);
     }
 
     [Fact]

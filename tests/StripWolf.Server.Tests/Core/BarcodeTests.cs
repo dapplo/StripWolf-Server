@@ -73,6 +73,53 @@ public class BarcodeTests
         Assert.Equal(code, BackCoverBarcode.Find(Luminance(page))?.Isbn);
     }
 
+    [Theory]
+    // Fixtures/front-cover-upc.png: the UPC box of a US comic's front cover (lower left corner, printed sideways, the add-on is the
+    // issue); Fixtures/indicia-upc.png: the UPC on the indicia page (page 3) of another one. Both cut from 1024 px wide screenshots.
+    [InlineData("front-cover-upc.png", "0759606042029", "00111", 1024, 1573, 10, 1268)]
+    [InlineData("indicia-upc.png", "0709853074021", "00421", 977, 1525, 30, 1380)]
+    public void Reads_a_us_comics_upc_with_its_issue_add_on(string fixture, string code, string addOn, int width, int height, int left, int top)
+    {
+        using var label = Image.Load<L8>(CoreTestFiles.Fixture(fixture));
+
+        var alone = BackCoverBarcode.Find(Luminance(label));
+        Assert.NotNull(alone);
+        Assert.Equal(code, alone.Code);
+        Assert.Null(alone.Isbn);
+        Assert.Equal(addOn, alone.AddOn);
+        Assert.Equal(code + " " + addOn, alone.Stored);
+        // stored with the add-on, the UPC names one issue: a duplicate key (a UPC alone is the whole series)
+        Assert.Equal(code + "+" + addOn, Gtin.DuplicateKey(alone.Stored));
+        Assert.Null(Gtin.DuplicateKey(alone.Code));
+
+        // where it was on its page, with a picture-like background around it
+        using var page = new Image<L8>(width, height);
+        page.ProcessPixelRows(rows =>
+        {
+            for (var y = 0; y < rows.Height; y++)
+            {
+                var row = rows.GetRowSpan(y);
+                for (var x = 0; x < row.Length; x++)
+                {
+                    row[x] = new L8((byte)(140 + 60 * Math.Sin(x / 70.0) * Math.Cos(y / 90.0) + 40.0 * x / row.Length));
+                }
+            }
+        });
+        page.Mutate(context => context.DrawImage(label, new Point(left, top), 1f));
+        var found = BackCoverBarcode.Find(Luminance(page));
+        Assert.Equal(code, found?.Code);
+        Assert.Equal(addOn, found?.AddOn);
+    }
+
+    [Fact]
+    public async Task An_isbn_barcode_without_add_on_has_none()
+    {
+        var result = await FindAsync(TestBarcodes.BackCover(Isbn13));
+
+        Assert.Null(result?.AddOn);
+        Assert.Equal(Isbn13, result?.Stored);
+    }
+
     private static LuminanceImage Luminance(Image<L8> image)
     {
         var pixels = new byte[image.Width * image.Height];
