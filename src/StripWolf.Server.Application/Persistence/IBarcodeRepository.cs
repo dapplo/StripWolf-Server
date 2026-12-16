@@ -19,6 +19,12 @@ public interface IBarcodeRepository
     Task<int?> NoneByVersionAsync(string bookId, long fileSize, DateTime fileLastModified, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The barcode the search found in the book (the code as stored, "&lt;EAN-13&gt;" or "&lt;EAN-13&gt; &lt;add-on&gt;", and its 1-based page);
+    /// null when the search found none or never ran
+    /// </summary>
+    Task<(string Code, int Page)?> GetFoundAsync(string bookId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Stores the result of a scan of the file state <paramref name="fileSize"/>/<paramref name="fileLastModified"/> (nothing is stored
     /// when the file changed meanwhile: the book is scanned again). With an <paramref name="isbn"/> the book's ISBN is set with the
     /// source <c>BARCODE</c>, but only while it has none and it is not locked (an ISBN from the file or a user always wins). True when

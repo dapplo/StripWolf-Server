@@ -320,7 +320,8 @@ are the admin's own). `Cache-Control: no-store`.
   ISBN (or, while a Metron account is configured, without one but with an issue UPC) still to be looked up in the online
   catalogues, or due for another try (`docs/isbn-lookup.md`), over the whole library.
 - `booksUpcCount` (after `booksOcrPendingCount`): of the books counted without an ISBN, those whose barcode or ComicInfo `GTIN` is
-  the UPC of a single issue with its 5-digit add-on (`docs/isbn-lookup.md`, "UPC lookup"). Part of `booksWithoutIsbnCount`.
+  the North American UPC of a single issue (EAN-13 starting with 0 or 1) with its 5-digit add-on (`docs/isbn-lookup.md`, "UPC
+  lookup"). Part of `booksWithoutIsbnCount`.
 - Cost: two grouped queries (one pass over the caller's libraries' books with their media, metadata and the caller's progress,
   joined by key; one over the series), plus the duplicate candidates (indexed) and, for admins, the pending barcode count;
   about 0.1 s for 50 000 books.
@@ -378,6 +379,22 @@ costs"), one entry per `result` (`FOUND`, `NONE`, `NO_TEXT_PAGE`, `FAILED`): the
     "slots": [ { "side": "BACK", "offset": 1, "count": 150 }, { "side": "FRONT", "offset": 2, "count": 41 }, { "side": "BACK", "offset": 0, "count": 9 } ],
     "times": [ { "result": "FOUND", "books": 212, "textPages": 260, "seconds": 410.5 }, { "result": "NO_TEXT_PAGE", "books": 340, "textPages": 0, "seconds": 520.1 } ] } ]
 ```
+
+### GET admin/books/{id}/barcode
+
+Admins only. The barcode the barcode search read in the book (`docs/architecture.md`, "Barcodes"), so one can see why a book has
+a UPC or another code instead of an ISBN; 404 when the search found none or never ran (and for a book the caller cannot see).
+
+```json
+{ "code": "8712345678906 00123", "page": 1, "prefix": "EAN", "country": "NL" }
+```
+
+- `code`: the EAN-13 (a UPC-A with a leading 0), then a space and the 2- or 5-digit add-on when the barcode has one.
+- `page`: the page it was read on (1-based).
+- `prefix`: what the first digits say: `ISBN` (978/979), `ISSN` (977, a periodical), `UPC` (0 or 1, North America), `IN_STORE`
+  (2), `COUPON` (98/99), else `EAN` (a national product code).
+- `country`: only for `EAN`, the GS1 member organisation of the prefix as a two-letter code (`NL`, `BE`, `FR`, `DE`, ...), when
+  known; it says where the code was registered, not where the comic was printed.
 
 ### GET admin/isbn-lookup/catalogues
 

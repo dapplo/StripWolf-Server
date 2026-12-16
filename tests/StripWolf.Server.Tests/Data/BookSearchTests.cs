@@ -79,6 +79,45 @@ public sealed class BookSearchTests
     }
 
     [Fact]
+    public async Task Upc_condition_finds_north_american_issue_upcs_only()
+    {
+        var (db, ids) = await SeedAsync();
+        await using (db)
+        {
+            await db.Database.WriteAsync(session =>
+            {
+                // Ölfass: a US comic's UPC with its issue add-on; Zorro: a Dutch product code with an add-on (no comic database knows it)
+                foreach (var (id, gtin) in new[] { (ids[2], "0759606095582+00111"), (ids[3], "8712345678906+00123") })
+                {
+                    var command = session.Command("INSERT INTO book_gtin (book_id, source, gtin) VALUES ($b, 'BARCODE', $g)");
+                    command.Parameters.AddWithValue("$b", id);
+                    command.Parameters.AddWithValue("$g", gtin);
+                    command.ExecuteNonQuery();
+                }
+            }, Ct);
+            Assert.Equal(["Ölfass 03"], await NamesAsync(db, """{"upc":{"operator":"isNotNull"}}"""));
+            Assert.Equal(["Asterix 02", "Tintin 01 Kuifje", "Zorro 04"], await NamesAsync(db, """{"upc":{"operator":"isNull"}}"""));
+            // digits only: the add-on may be written with a space or without
+            Assert.Equal(["Ölfass 03"], await NamesAsync(db, """{"upc":{"operator":"is","value":"0759606095582 00111"}}"""));
+            Assert.Equal(["Ölfass 03"], await NamesAsync(db, """{"upc":{"operator":"contains","value":"75960609558200111"}}"""));
+            Assert.Equal(["Asterix 02", "Tintin 01 Kuifje", "Zorro 04"], await NamesAsync(db, """{"upc":{"operator":"doesNotContain","value":"759606"}}"""));
+        }
+    }
+
+    [Fact]
+    public async Task Found_barcode_is_given_with_its_page()
+    {
+        var (db, ids) = await SeedAsync();
+        await using (db)
+        {
+            var barcodes = new BarcodeRepository(db.Database);
+            Assert.Equal(("9783770400010", 2), await barcodes.GetFoundAsync(ids[1], Ct));
+            Assert.Null(await barcodes.GetFoundAsync(ids[2], Ct)); // searched, nothing found
+            Assert.Null(await barcodes.GetFoundAsync(ids[0], Ct)); // never searched
+        }
+    }
+
+    [Fact]
     public async Task IsbnLookup_condition_splits_books_by_their_last_catalogue_lookup()
     {
         var (db, ids) = await SeedAsync();

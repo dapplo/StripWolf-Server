@@ -28,6 +28,7 @@ API (`POST /api/v1/books/list`) accepts only Komga's conditions and answers 400 
 | `title`, `file`, `path`, `author` | `title`, `fileName`, `filePath`, `authorName` `contains` | text |
 | `publisher` | `publisher` `is` | from `GET /api/stripwolf/v1/publishers` |
 | `isbn` | `isbn` `isNotNull` / `isNull` | `yes`, `no` |
+| `upc` | `upc` `isNotNull` / `isNull` | `yes`, `no` |
 | `isbnSource`, `barcode`, `isbnLookup`, `format`, `status`, `read` | `isbnSource`, `barcode`, `isbnLookup`, `fileFormat`, `mediaStatus`, `readStatus` `is` | see below |
 | `comicInfo`, `manga`, `bw`, `solid`, `converted`, `uploaded`, `double`, `deleted` | the boolean condition (`bw`: `blackAndWhite`, `double`: `doublePage`) | `yes`, `no` |
 | `pagesMin`/`pagesMax`, `heightMin`/`heightMax`, `widthMin`/`widthMax` | `pageCount`, `pageHeight`, `pageWidth` `greaterThan` / `lessThan` | whole numbers |
@@ -44,6 +45,7 @@ Books only (400 for series, as Komga answers 400 for any of them). `greaterThan`
 | `filePath` | all string operators | the whole path (`url`), ignoring case and accents |
 | `authorName` | all string operators | any author of any role; the negated operators match books where no author matches (also books without authors) |
 | `isbn` | all string operators, `isNull`, `isNotNull` | the ISBN-13 (hyphens and spaces in the value are ignored); `isNull`: no ISBN |
+| `upc` | all string operators, `isNull`, `isNotNull` | the North American issue UPC with its 5-digit add-on (`docs/isbn-lookup.md`, "UPC lookup"), from the barcode or the ComicInfo `GTIN`, compared as digits only (`0759606095582 00111` and `075960609558200111` are the same); `isNull`: no such UPC; the negated operators match books without one too |
 | `isbnSource` | `is`, `isNot` | `COMICINFO`, `BARCODE`, `OCR`, `USER` (`isNot` also matches books without an ISBN) |
 | `barcode` | `is`, `isNot` | the back-cover barcode search: `FOUND`, `NONE` (nothing found), `FAILED` (the page could not be read), `NOT_SCANNED` (not run) |
 | `isbnLookup` | `is`, `isNot` | the book's last catalogue lookup by ISBN (`docs/isbn-lookup.md`): `FILLED` (it filled at least one field; added catalogue links alone do not count), `NOTHING_FILLED` (a catalogue knew the ISBN, the details were already there), `NONE` (no catalogue knew it), `FAILED` (no catalogue could be asked), `NOT_LOOKED_UP`. Every book has exactly one; the book page's "From catalogues" line says which field came from which catalogue |

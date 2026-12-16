@@ -52,6 +52,7 @@ namespace StripWolf.Server.Contracts.Admin;
 [JsonSerializable(typeof(TasksProgressDto))]
 [JsonSerializable(typeof(List<LibraryStatsDto>))]
 [JsonSerializable(typeof(List<IsbnCatalogueDto>))]
+[JsonSerializable(typeof(BookBarcodeDto))]
 [JsonSerializable(typeof(List<OcrPageOrderDto>))]
 [JsonSerializable(typeof(ServerStatusDto))]
 [JsonSerializable(typeof(AccessAttemptsDto))]

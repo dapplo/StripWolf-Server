@@ -63,6 +63,9 @@ public class MetronParserTests
     [InlineData("9783958391017", false)]
     [InlineData("0759606095582", false)]
     [InlineData("0759606095582 00111", false)]
+    [InlineData("9771234567890+00101", false)] // a periodical's ISSN with an add-on: no comic database knows it
+    [InlineData("8712345678906+00123", false)] // a Dutch product code with an add-on
+    [InlineData("1234567890128+00101", true)] // prefix 1 is North American too
     [InlineData("", false)]
     [InlineData(null, false)]
     public void Issue_upc_keys_are_told_from_isbns(string? code, bool upc) => Assert.Equal(upc, IssueCodes.IsUpc(code));
@@ -72,8 +75,9 @@ public class MetronParserTests
     {
         Assert.Equal("75960609558200111", IssueCodes.Upc(UpcKey));
         Assert.Equal("759606095582001", IssueCodes.IssuePrefix(VariantKey));
-        // an EAN-13 that is no UPC-A keeps its 13 digits
-        Assert.Equal("977123456789000101", IssueCodes.Upc("9771234567890+00101"));
+        // prefix 1 is no UPC-A, so it keeps its 13 digits; a periodical's ISSN with an add-on is not looked up at all
+        Assert.Equal("123456789012800101", IssueCodes.Upc("1234567890128+00101"));
+        Assert.Null(IssueCodes.Upc("9771234567890+00101"));
         Assert.Null(IssueCodes.Upc("9783958391017"));
     }
 

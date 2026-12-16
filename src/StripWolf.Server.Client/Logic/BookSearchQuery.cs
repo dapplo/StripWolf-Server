@@ -47,6 +47,7 @@ public sealed class BookSearchQuery
         new("isbn", Kind.YesNo, "isbn", YesNo),
         new("isbnSource", Kind.Is, "isbnSource", ["COMICINFO", "BARCODE", "OCR", "USER"]),
         new("barcode", Kind.Is, "barcode", ["FOUND", "NONE", "FAILED", "NOT_SCANNED"]),
+        new("upc", Kind.YesNo, "upc", YesNo),
         new("isbnLookup", Kind.Is, "isbnLookup", ["FILLED", "NOTHING_FILLED", "NONE", "FAILED", "NOT_LOOKED_UP"]),
         new("panels", Kind.Is, "panels", ["ACBF", "REVIEWED", "COMPLETE", "DETECTED", "NONE"]),
         new("comicInfo", Kind.YesNo, "comicInfo", YesNo),
@@ -235,7 +236,7 @@ public sealed class BookSearchQuery
                     case Kind.Is:
                         Leaf(w, filter.Field, "is", value);
                         break;
-                    case Kind.YesNo when filter.Field == "isbn":
+                    case Kind.YesNo when filter.Field is "isbn" or "upc":
                         Leaf(w, filter.Field, value == "yes" ? "isNotNull" : "isNull");
                         break;
                     case Kind.YesNo:

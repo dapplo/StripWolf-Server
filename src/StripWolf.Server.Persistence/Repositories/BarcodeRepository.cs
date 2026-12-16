@@ -83,6 +83,18 @@ public sealed class BarcodeRepository(Database database) : IBarcodeRepository
         }, cancellationToken);
     }
 
+    /// <summary>The barcode the search found in the book (code and 1-based page); null when it found none or never ran</summary>
+    public Task<(string Code, int Page)?> GetFoundAsync(string bookId, CancellationToken cancellationToken = default)
+    {
+        return database.ReadAsync<(string, int)?>(session =>
+        {
+            var command = session.Command("SELECT code, page FROM book_barcode WHERE book_id = $b AND result = $r AND code IS NOT NULL AND code <> ''");
+            command.P("$b", bookId).P("$r", BarcodeResults.Found);
+            using var reader = command.ExecuteReader();
+            return reader.Read() ? (reader.GetString(0), reader.Int(1)) : null;
+        }, cancellationToken);
+    }
+
     /// <summary>Where the barcode search of a library stands by reader <paramref name="readerVersion"/> (searched, found, still to search)</summary>
     public Task<IsbnSearchCounts> CountAsync(string libraryId, int readerVersion, CancellationToken cancellationToken = default)
     {

@@ -69,6 +69,52 @@ public static class Gtin
         || ean13.StartsWith("414", StringComparison.Ordinal) || ean13.StartsWith("419", StringComparison.Ordinal)
         || ean13.StartsWith("434", StringComparison.Ordinal) || ean13.StartsWith("439", StringComparison.Ordinal);
 
+    /// <summary>
+    /// What the first digits of an EAN-13 say about it: <c>ISBN</c> (978, 979), <c>ISSN</c> (977, a periodical), <c>UPC</c> (a North
+    /// American code: 0 or 1, as on US comics), <c>IN_STORE</c> (2), <c>COUPON</c> (98, 99), else <c>EAN</c> (a product code registered in
+    /// the country of <see cref="Country"/>)
+    /// </summary>
+    public static string Kind(string ean13) =>
+        IsBook(ean13) ? "ISBN"
+        : ean13.StartsWith("977", StringComparison.Ordinal) ? "ISSN"
+        : ean13.Length > 0 && ean13[0] is '0' or '1' ? "UPC"
+        : ean13.Length > 0 && ean13[0] == '2' ? "IN_STORE"
+        : ean13.StartsWith("98", StringComparison.Ordinal) || ean13.StartsWith("99", StringComparison.Ordinal) ? "COUPON"
+        : "EAN";
+
+    /// <summary>
+    /// The country of the GS1 member organisation that hands out an EAN-13's prefix (two-letter code), for the prefixes of the countries
+    /// whose comics are common in European collections; null for any other prefix. The prefix says where the code was registered, not
+    /// where the product was made.
+    /// </summary>
+    public static string? Country(string ean13)
+    {
+        if (ean13.Length < 3 || ean13.AsSpan(0, 3).ContainsAnyExceptInRange('0', '9'))
+        {
+            return null;
+        }
+        var prefix = int.Parse(ean13.AsSpan(0, 3), System.Globalization.CultureInfo.InvariantCulture);
+        return prefix switch
+        {
+            >= 300 and <= 379 => "FR",
+            >= 400 and <= 440 => "DE",
+            >= 450 and <= 459 or >= 490 and <= 499 => "JP",
+            >= 500 and <= 509 => "GB",
+            >= 540 and <= 549 => "BE",
+            >= 570 and <= 579 => "DK",
+            >= 640 and <= 649 => "FI",
+            >= 700 and <= 709 => "NO",
+            >= 730 and <= 739 => "SE",
+            >= 760 and <= 769 => "CH",
+            >= 800 and <= 839 => "IT",
+            >= 840 and <= 849 => "ES",
+            >= 870 and <= 879 => "NL",
+            >= 900 and <= 919 => "AT",
+            >= 930 and <= 939 => "AU",
+            _ => null,
+        };
+    }
+
     /// <summary>The GS1 check digit (the last digit) of any GTIN length</summary>
     private static bool ValidCheckDigit(string digits)
     {

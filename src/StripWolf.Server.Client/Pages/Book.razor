@@ -170,6 +170,12 @@ else
                 {
                     <dt>@Text.Isbn</dt><dd data-testid="book-isbn"><a href="@($"search?q={Esc(m.Isbn)}")">@m.Isbn</a>@if (Text.IsbnFrom(m.IsbnSource) is { Length: > 0 } from) { <span class="muted small" data-testid="book-isbn-source"> (@from)</span> }</dd>
                 }
+                @if (_barcode is { } barcode && barcode.Code.Replace(" ", "") != m.Isbn)
+                {
+                    @* the code the barcode search read when it is no ISBN, or has an add-on: says why a comic has a UPC (or none) *@
+                    <dt title="@Text.BookBarcodeHint">@Text.BookBarcode</dt>
+                    <dd data-testid="book-barcode"><span class="mono">@barcode.Code</span> <span class="muted small">(@Text.BarcodeKind(barcode.Prefix, barcode.Country), <a href="@ReaderHref(barcode.Page)">@Text.BookBarcodePage(barcode.Page)</a>)</span></dd>
+                }
                 @if (_isbnLookup is { } lookup)
                 {
                     <dt title="@Text.FromCataloguesHint">@Text.FromCatalogues</dt><dd class="small" data-testid="book-isbn-lookup">@Text.IsbnLookupOrigin(lookup)</dd>
@@ -257,6 +263,7 @@ else
     private bool _ignoring;
     private StripWolf.Server.Contracts.StripWolf.BookFileStateDto? _file;
     private StripWolf.Server.Contracts.StripWolf.BookIsbnLookupDto? _isbnLookup;
+    private StripWolf.Server.Contracts.Admin.BookBarcodeDto? _barcode;
     /// <summary>The titles of the book this one replaces and of the one that replaced it (for the notes)</summary>
     private string? _originalTitle, _replacementTitle;
     private string? _loadedKey;
@@ -377,6 +384,7 @@ else
             _file = await file;
             // also without an ISBN: a comic may have been looked up by the UPC of its barcode
             _isbnLookup = Session.IsAdmin && _book is not null ? await Api.BookIsbnLookupAsync(Id, token) : null;
+            _barcode = Session.IsAdmin && _book is not null ? await Api.BookBarcodeAsync(Id, token) : null;
             _originalTitle = _file?.Supersedes is { } originalId ? (await Api.BookAsync(originalId, token))?.Metadata.Title : null;
             _replacementTitle = _file?.SupersededBy is { } replacementId ? (await Api.BookAsync(replacementId, token))?.Metadata.Title : null;
             // the state is readable by everyone who can see the book; a solid archive shows it in its format line

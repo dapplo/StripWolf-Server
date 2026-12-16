@@ -74,8 +74,12 @@ authors from the first record that has any).
 US comics (and many others sold in North America) carry no ISBN but a UPC: 12 digits for the publisher and the series, and a
 5-digit add-on beside it for the issue (three digits for the issue number, one for the cover, one for the printing). The barcode
 search reads both (`docs/architecture.md`, "Barcodes"; a ComicInfo.xml `GTIN` with the add-on counts too) and keeps them in
-`book_gtin` as `0759606095582+00111` (`IssueCodes`, Domain). The book catalogues above know only ISBNs, so such a code is looked up
-in [Metron](https://metron.cloud), a comic database with an API:
+`book_gtin` as `0759606095582+00111` (`IssueCodes`, Domain). Only North American codes (an EAN-13 starting with 0 or 1, as a
+UPC-A is written as an EAN-13) count as a UPC: a European periodical's ISSN (977) or a national product code (87 the Netherlands,
+54 Belgium, ...) with a 5-digit add-on still groups duplicates, but no comic database knows it, so it is not looked up and not
+counted on the library card (`booksUpcCount`). The book page shows admins the code the barcode search read, what its first digits
+say and the page it is on (`GET admin/books/{id}/barcode`); Find books has "Has a UPC" (condition `upc`). The book catalogues
+above know only ISBNs, so such a code is looked up in [Metron](https://metron.cloud), a comic database with an API:
 
 - **Account**: Metron answers only signed-in requests (HTTP Basic authentication). An account is free (metron.cloud, "Sign up");
   its user name and password go into `MetronUsername` and `MetronPassword` (browser: Settings, "Metron user name" and "Metron
