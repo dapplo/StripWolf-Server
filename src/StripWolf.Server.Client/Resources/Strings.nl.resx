@@ -990,6 +990,23 @@
   <data name="CheckPausedHint" xml:space="preserve"><value>het achtergrondwerk is gepauzeerd; het loopt zodra je het hervat</value></data>
   <data name="CheckAlreadyQueued" xml:space="preserve"><value>Dit bestand staat al in de wachtrij om opnieuw gelezen te worden</value></data>
   <data name="CheckedStillFailing_1" xml:space="preserve"><value>Opnieuw gecontroleerd {0}: nog steeds mislukt</value></data>
+  <data name="CheckAgainRulesHint" xml:space="preserve"><value>Dit bestand opnieuw lezen met de huidige regels: updates verbeteren hoe bestanden herkend worden. Een CBZ die de server voor een pdf opsloeg, wordt ook opnieuw gemaakt.</value></data>
+  <data name="CheckAgainReconvertToast_1" xml:space="preserve"><value>{0} wordt opnieuw gelezen; de opgeslagen CBZ wordt daarna opnieuw gemaakt.</value></data>
+  <data name="CheckedNoChange_1" xml:space="preserve"><value>Opnieuw gecontroleerd {0}: geen verandering</value></data>
+  <data name="CheckLeftListToast_1" xml:space="preserve"><value>{0} is opnieuw gelezen met de huidige regels en staat niet meer in deze lijst.</value></data>
+  <data name="CheckAllAgain" xml:space="preserve"><value>Alles opnieuw controleren</value></data>
+  <data name="CheckAllAgainCount_One" xml:space="preserve"><value>1 bestand opnieuw controleren</value></data>
+  <data name="CheckAllAgainCount_Many" xml:space="preserve"><value>Alle {0} opnieuw controleren</value></data>
+  <data name="CheckAllAgainHint" xml:space="preserve"><value>Elk bestand van deze lijst opnieuw lezen met de huidige regels (de filters hierboven gelden). Je eigen beslissingen (genegeerd, als strip behandeld) blijven.</value></data>
+  <data name="CheckAllAgainNote" xml:space="preserve"><value>Nieuwere versies herkennen meer bestanden: wat nu goed gelezen wordt, verdwijnt uit deze lijst.</value></data>
+  <data name="CheckAllAgainTitle" xml:space="preserve"><value>Deze bestanden opnieuw controleren?</value></data>
+  <data name="CheckAllAgainMessage_1" xml:space="preserve"><value>De server leest {0} op de achtergrond opnieuw met de huidige regels; grote pdf's duren even. Pdf's met een CBZ die de server opsloeg, krijgen die daarna opnieuw gemaakt. Bestanden waarover je besliste, blijven zoals ze zijn.</value></data>
+  <data name="CheckAllAgainFiles_One" xml:space="preserve"><value>1 bestand</value></data>
+  <data name="CheckAllAgainFiles_Many" xml:space="preserve"><value>{0} bestanden</value></data>
+  <data name="CheckAllAgainFiles_All" xml:space="preserve"><value>elk bestand in de lijst</value></data>
+  <data name="CheckAllAgainToast_One" xml:space="preserve"><value>1 bestand in de wachtrij gezet om opnieuw te lezen.</value></data>
+  <data name="CheckAllAgainToast_Many" xml:space="preserve"><value>{0} bestanden in de wachtrij gezet om opnieuw te lezen.</value></data>
+  <data name="CheckAllAgainReconvertToast_2" xml:space="preserve"><value>{0} bestanden in de wachtrij gezet om opnieuw te lezen; {1} opgeslagen CBZ's worden daarna opnieuw gemaakt.</value></data>
   <data name="LastRead_1" xml:space="preserve"><value>Laatst gelezen {0}</value></data>
   <data name="CheckFixedToast_1" xml:space="preserve"><value>{0} is nu leesbaar en weer in de catalogus.</value></data>
   <data name="Previous" xml:space="preserve"><value>Vorige</value></data>

@@ -2563,6 +2563,56 @@ step('check-again', async (state) => {
   assert.equal(books[0].media.status, 'READY', JSON.stringify(books[0].media));
 });
 
+const recheckRoot = path.join(path.dirname(path.resolve(libraryRoot)), 'recheck');
+
+step('check-all-again', async (state) => {
+  const page = state.page;
+  // a PDF the server cannot classify and two text PDFs (written by libgen): "Check again" is offered on all three, and
+  // "Check all again" reads every listed file again with today's rules (here they stay as they are)
+  const created = await api(page, 'POST', '/api/stripwolf/v1/admin/libraries', { name: 'Recheck', root: recheckRoot, convertToCbz: false });
+  assert.equal(created.status, 200);
+  const library = created.json.id;
+  const listed = async () => (await api(page, 'GET', `/api/stripwolf/v1/admin/ignored?library_id=${library}`)).json?.content ?? [];
+  await waitFor(async () => (await listed()).length === 3, 'the three PDFs on the ignored files list', 30000);
+
+  await page.goto(`/admin/ignored?library=${library}`);
+  const table = page.getByTestId('ignored-table');
+  const shapes = table.locator('tr[data-path="Odd Shapes/Odd Shapes 01.pdf"]');
+  const notes = table.locator('tr[data-path="Notes/Field Notes.pdf"]');
+  await shapes.getByText('Needs a look').waitFor();
+  await notes.getByTestId('check-again').waitFor();
+  assert.ok(await shapes.getByTestId('check-again').isVisible(), '"Check again" on a file that needs a look');
+  // all reasons: the button does not know the number; one reason chosen: it does
+  await page.getByTestId('check-all-again').waitFor();
+  await page.getByTestId('reason-TEXT_BOOK').click();
+  await page.getByTestId('check-all-again').getByText('Check all 2 again').waitFor();
+  await page.getByTestId('reason-TEXT_BOOK').click();
+  await page.getByTestId('check-all-again').getByText('Check all again').waitFor();
+  await shot(page, 'ignored-check-all-again');
+
+  assert.equal((await api(page, 'POST', '/api/stripwolf/v1/admin/tasks/pause')).status, 204);
+  try {
+    await page.getByTestId('check-all-again').click();
+    await page.getByRole('dialog').getByText('every listed file').waitFor();
+    await shot(page, 'ignored-check-all-confirm');
+    await page.getByRole('dialog').getByRole('button', { name: 'Check all again' }).click();
+    await page.getByText('3 files queued to be read again.').waitFor({ timeout: 10000 });
+    for (const row of [shapes, notes]) {
+      await row.locator('[data-testid="check-state"][data-state="PAUSED"]').waitFor({ timeout: 10000 });
+    }
+    assert.ok((await listed()).every((f) => f.check === 'PAUSED'), 'every file waits for the paused background work');
+    await shot(page, 'ignored-check-all-queued');
+  } finally {
+    assert.equal((await api(page, 'POST', '/api/stripwolf/v1/admin/tasks/resume')).status, 204);
+  }
+  for (const row of [shapes, notes]) {
+    await row.locator('[data-testid="check-state"][data-state="STILL_FAILING"]').waitFor({ timeout: 30000 });
+  }
+  assert.match(await shapes.getByTestId('check-state').innerText(), /^Checked again \d{4}-\d\d-\d\d \d\d:\d\d: no change$/);
+  await shot(page, 'ignored-check-all-done');
+  assert.equal((await api(page, 'DELETE', `/api/stripwolf/v1/admin/libraries/${library}`)).status, 204);
+});
+
 const panelsRoot = path.join(path.dirname(path.resolve(libraryRoot)), 'panels');
 
 step('reader-panels', async (state) => {

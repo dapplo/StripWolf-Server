@@ -34,6 +34,12 @@ public static class IgnoredReasons
     public static bool OutOfCatalogue(string reason) => reason is TextBook or IgnoredByAdmin;
 
     /// <summary>
+    /// True for the reasons the server decided by itself when it read the file, so reading it again (with today's rules) can change
+    /// them: needs a look, text book, unreadable, encrypted, unsupported. An admin's decision (ignored, included) stays.
+    /// </summary>
+    public static bool CanCheckAgain(string reason) => reason is NeedsALook or TextBook or Unreadable or Encrypted or Unsupported;
+
+    /// <summary>
     /// <see cref="Describe(string?)"/> followed by what exactly went wrong (<c>media.comment_detail</c>: the exception, the pages
     /// that failed and why), so an admin sees more than "unknown error"
     /// </summary>
@@ -129,3 +135,8 @@ public static class IgnoredFileChecks
 /// <param name="Failed">Unreadable, encrypted and unsupported files nobody decided about yet</param>
 /// <param name="Reasons">Number of files per reason (every reason, 0 included)</param>
 public sealed record IgnoredSummary(int Ignored, int NeedsALook, int Failed, IReadOnlyDictionary<string, int> Reasons);
+
+/// <summary>What a "Check again" of files on the ignored files list queued (<c>POST /api/stripwolf/v1/admin/ignored/check-again</c>)</summary>
+/// <param name="Queued">Files queued to be read again (a file whose re-read already waits or runs counts too)</param>
+/// <param name="Reconverting">PDFs of those whose CBZ in the library's write folder will be made again after the re-read, with today's rules</param>
+public sealed record IgnoredCheckAgain(int Queued, int Reconverting);

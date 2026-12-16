@@ -700,10 +700,14 @@ public sealed class LibraryScanner(
         {
             return;
         }
-        var ids = (await scans.ListBookFilesAsync(libraryId, cancellationToken))
-            .Where(book => !book.Deleted && Matches(book, seriesId, bookId))
-            .Select(book => book.Id)
-            .ToList();
+        // one book (a "Check again" of the ignored files list may queue hundreds): looked up alone, not by listing the library
+        var ids = bookId is not null
+            ? await books.GetFileInfoAsync(bookId, LibraryAccess.System, cancellationToken) is { Deleted: false } info
+                && info.LibraryId == libraryId && (seriesId is null || info.SeriesId == seriesId) ? [info.Id] : []
+            : (await scans.ListBookFilesAsync(libraryId, cancellationToken))
+                .Where(book => !book.Deleted && Matches(book, seriesId, bookId))
+                .Select(book => book.Id)
+                .ToList();
         logger.LogInformation("Analyzing {Count} books of library {Library}", ids.Count, library.Name);
         if (seriesId is null && bookId is null)
         {

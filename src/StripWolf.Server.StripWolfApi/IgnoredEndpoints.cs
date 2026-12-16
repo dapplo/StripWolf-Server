@@ -16,22 +16,29 @@ public static class IgnoredEndpoints
         group.MapGet("/ignored", async (HttpContext context, IIgnoredFileRepository ignored, TaskQueue queue, BackgroundPause pause) =>
         {
             var user = context.CurrentUser();
-            var query = context.Request.Query;
-            var reason = query["reason"].ToString();
-            if (reason.Length > 0 && !IgnoredReasons.All.Contains(reason))
-            {
-                throw ServiceException.BadRequest("Unknown reason; use one of " + string.Join(", ", IgnoredReasons.All));
-            }
-            var search = query["search"].ToString();
-            if (search.Length > 200)
-            {
-                throw ServiceException.BadRequest("search is too long");
-            }
-            var libraryId = query["library_id"].ToString();
+            var (libraryId, reason, search) = Filters(context);
             context.Response.Headers.CacheControl = "no-store";
-            return TypedResults.Ok((await ignored.ListAsync(user.Access, Http.Paging(context, withSort: false),
-                libraryId.Length > 0 ? libraryId : null, reason.Length > 0 ? reason : null, search, context.RequestAborted))
+            return TypedResults.Ok((await ignored.ListAsync(user.Access, Http.Paging(context, withSort: false), libraryId, reason, search, context.RequestAborted))
                 .ToDto(file => (file with { Check = CheckState(file.Id, queue, pause) }).ToDto()));
+        });
+
+        // "Check again" of every listed file the server decided about by itself (same filters as GET ignored): read with today's rules
+        group.MapPost("/ignored/check-again", async (HttpContext context, IIgnoredFileRepository ignored) =>
+        {
+            var (libraryId, reason, search) = Filters(context);
+            var files = await ignored.ListAsync(context.CurrentUser().Access, new PageRequest(0, 0, [], Unpaged: true), libraryId, reason, search, context.RequestAborted);
+            return TypedResults.Ok((await CheckAgainFilesAsync(files.Content, context)).ToDto());
+        });
+
+        // "Check again" of one listed file, a text book kept out of the catalogue too (POST books/{id}/analyze sees only the catalogue)
+        group.MapPost("/ignored/{id}/check-again", async (string id, HttpContext context, IBookRepository books) =>
+        {
+            var info = await books.GetFileInfoAsync(id, context.CurrentUser().Access.WithIgnored(), context.RequestAborted);
+            if (info is null || info.Deleted)
+            {
+                throw ServiceException.NotFound();
+            }
+            return TypedResults.Ok((await CheckAgainAsync([info], context)).ToDto());
         });
 
         group.MapGet("/ignored/summary", async (HttpContext context, IIgnoredFileRepository ignored) =>
@@ -48,6 +55,83 @@ public static class IgnoredEndpoints
             SetAsync(id, FileOverride.Ignore, context, ignored));
         group.MapDelete("/books/{id}/ignore", (string id, HttpContext context, IIgnoredFileRepository ignored) =>
             SetAsync(id, null, context, ignored));
+    }
+
+    /// <summary>The filters of the list (<c>library_id</c>, <c>reason</c>, <c>search</c>), null when not given</summary>
+    private static (string? LibraryId, string? Reason, string? Search) Filters(HttpContext context)
+    {
+        var query = context.Request.Query;
+        var reason = query["reason"].ToString();
+        if (reason.Length > 0 && !IgnoredReasons.All.Contains(reason))
+        {
+            throw ServiceException.BadRequest("Unknown reason; use one of " + string.Join(", ", IgnoredReasons.All));
+        }
+        var search = query["search"].ToString();
+        if (search.Length > 200)
+        {
+            throw ServiceException.BadRequest("search is too long");
+        }
+        var libraryId = query["library_id"].ToString();
+        return (libraryId.Length > 0 ? libraryId : null, reason.Length > 0 ? reason : null, search.Length > 0 ? search : null);
+    }
+
+    /// <summary>
+    /// Queues a re-read of the files (only those the server decided about by itself, <see cref="IgnoredReasons.CanCheckAgain"/>):
+    /// one analysis per book, which is skipped while that book's analysis waits or runs. A PDF with a CBZ in its library's write
+    /// folder gets that CBZ made again after the re-read, since it was made with the rules of its time (page margins, PDF classifier);
+    /// the library's conversion, which runs after the analyses, does that.
+    /// </summary>
+    private static async Task<IgnoredCheckAgain> CheckAgainFilesAsync(IEnumerable<IgnoredFile> files, HttpContext context)
+    {
+        var checkable = files.Where(file => file.Override is null && IgnoredReasons.CanCheckAgain(file.Reason)).Select(file => file.Id).ToList();
+        var books = context.RequestServices.GetRequiredService<IBookRepository>();
+        var infos = new List<BookFileInfo>(checkable.Count);
+        foreach (var id in checkable)
+        {
+            if (await books.GetFileInfoAsync(id, LibraryAccess.System, context.RequestAborted) is { Deleted: false } info)
+            {
+                infos.Add(info);
+            }
+        }
+        return await CheckAgainAsync(infos, context);
+    }
+
+    private static async Task<IgnoredCheckAgain> CheckAgainAsync(IReadOnlyList<BookFileInfo> books, HttpContext context)
+    {
+        var services = context.RequestServices;
+        var queue = services.GetRequiredService<TaskQueue>();
+        var conversions = services.GetRequiredService<IConversionRepository>();
+        var libraries = services.GetRequiredService<ILibraryRepository>();
+        var storesCbz = new Dictionary<string, bool>(StringComparer.Ordinal);
+        var convert = new HashSet<string>(StringComparer.Ordinal);
+        int queued = 0, reconverting = 0;
+        foreach (var info in books)
+        {
+            if (!queue.IsRunning(AnalyzeSeriesTask.BookKey(info.Id)))
+            {
+                queue.Enqueue(new AnalyzeSeriesTask(info.LibraryId, info.SeriesId, info.Id));
+            }
+            queued++;
+            if (!PdfPages.IsPdf(info))
+            {
+                continue;
+            }
+            if (!storesCbz.TryGetValue(info.LibraryId, out var stores))
+            {
+                stores = storesCbz[info.LibraryId] = await libraries.GetAsync(info.LibraryId, LibraryAccess.All, context.RequestAborted) is { ConvertToCbz: true };
+            }
+            if (stores && await conversions.MarkOutdatedAsync(info.Id, context.RequestAborted))
+            {
+                reconverting++;
+                convert.Add(info.LibraryId);
+            }
+        }
+        // low priority: runs once the analyses above are done, so it converts with the new classification
+        foreach (var libraryId in convert)
+        {
+            queue.Enqueue(new ConvertLibraryTask(libraryId));
+        }
+        return new IgnoredCheckAgain(queued, reconverting);
     }
 
     /// <summary>

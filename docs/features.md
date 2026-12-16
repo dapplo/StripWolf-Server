@@ -582,9 +582,13 @@ book page).
 **Ignored files** (admin page "Ignored files", with a count badge in the menu). It lists files kept out of the catalogue (text
 books, files an admin ignored) and files that need a decision (PDFs the server could not classify, unreadable, encrypted or
 unsupported files), with library, path, size, format, reason and dates. Per file: "Treat as comic" (include it), "Keep", "Ignore",
-"Undo", and a download link. Unreadable, encrypted and unsupported files also get "Check again", which reads just that file
-again (`POST admin/books/{id}/analyze`), for a file that was repaired or replaced: a normal scan already re-reads a file whose size or
-modification time changed, but not one whose repair kept both. The row shows that the check is queued (or waits for a paused background work) or running until it ran, then "Checked again …: still failing" with the time when the file is still broken; a fixed file leaves the list with a note. Pressing it again meanwhile queues nothing more. Decisions are stored by library and path, so they survive rescans. A file with pages shows a small cover, its name opens its book
+"Undo", and a download link. Every file the server sorted by itself (needs a look, text book, unreadable, encrypted, unsupported) also gets "Check again",
+which reads just that file again with today's rules (`POST admin/ignored/{id}/check-again`): for a file that was repaired or
+replaced (a normal scan already re-reads a file whose size or modification time changed, but not one whose repair kept both), or
+after an update that recognizes more files, such as PDF scans fitted to a page with margins or PDFs with an invisible OCR text
+layer that once counted as text books. "Check all again" above the list does that for every such file the filters show. A PDF
+whose CBZ the library stored gets that CBZ made again afterwards, with today's page rendering (margins cut to the picture). Your own
+decisions (ignored, treated as comic) stay. The row shows that the check is queued (or waits for a paused background work) or running until it ran, then "Checked again …: still failing" with the time when the file is still broken; a fixed file leaves the list with a note. Pressing it again meanwhile queues nothing more. Decisions are stored by library and path, so they survive rescans. A file with pages shows a small cover, its name opens its book
 page, and **"Look"** opens it in the reader to decide what it is (also text books kept out of the catalogue). On a tablet or a
 narrow window the rows turn into cards. Admins can also take any book out
 of the catalogue with "Ignore this file" on its book page.

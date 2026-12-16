@@ -990,6 +990,23 @@
   <data name="CheckPausedHint" xml:space="preserve"><value>background work is paused; it runs once you resume it</value></data>
   <data name="CheckAlreadyQueued" xml:space="preserve"><value>This file is already queued to be read again</value></data>
   <data name="CheckedStillFailing_1" xml:space="preserve"><value>Checked again {0}: still failing</value></data>
+  <data name="CheckAgainRulesHint" xml:space="preserve"><value>Read this file again with today's rules: updates improve how files are recognized. A CBZ the server stored for a PDF is made again too.</value></data>
+  <data name="CheckAgainReconvertToast_1" xml:space="preserve"><value>Reading {0} again; its stored CBZ is made again afterwards.</value></data>
+  <data name="CheckedNoChange_1" xml:space="preserve"><value>Checked again {0}: no change</value></data>
+  <data name="CheckLeftListToast_1" xml:space="preserve"><value>{0} was read again with today's rules and is no longer listed here.</value></data>
+  <data name="CheckAllAgain" xml:space="preserve"><value>Check all again</value></data>
+  <data name="CheckAllAgainCount_One" xml:space="preserve"><value>Check 1 file again</value></data>
+  <data name="CheckAllAgainCount_Many" xml:space="preserve"><value>Check all {0} again</value></data>
+  <data name="CheckAllAgainHint" xml:space="preserve"><value>Read every file of this list again with today's rules (the filters above apply). Your own decisions (ignored, treated as comic) stay.</value></data>
+  <data name="CheckAllAgainNote" xml:space="preserve"><value>Newer versions recognize more files: files that read fine now leave this list.</value></data>
+  <data name="CheckAllAgainTitle" xml:space="preserve"><value>Check these files again?</value></data>
+  <data name="CheckAllAgainMessage_1" xml:space="preserve"><value>The server reads {0} again in the background, with today's rules; large PDFs take a while. PDFs with a CBZ the server stored get it made again afterwards. Files you decided about stay as they are.</value></data>
+  <data name="CheckAllAgainFiles_One" xml:space="preserve"><value>1 file</value></data>
+  <data name="CheckAllAgainFiles_Many" xml:space="preserve"><value>{0} files</value></data>
+  <data name="CheckAllAgainFiles_All" xml:space="preserve"><value>every listed file</value></data>
+  <data name="CheckAllAgainToast_One" xml:space="preserve"><value>1 file queued to be read again.</value></data>
+  <data name="CheckAllAgainToast_Many" xml:space="preserve"><value>{0} files queued to be read again.</value></data>
+  <data name="CheckAllAgainReconvertToast_2" xml:space="preserve"><value>{0} files queued to be read again; {1} stored CBZs are made again afterwards.</value></data>
   <data name="LastRead_1" xml:space="preserve"><value>Last read {0}</value></data>
   <data name="CheckFixedToast_1" xml:space="preserve"><value>{0} can be read now and is back in the catalogue.</value></data>
   <data name="Previous" xml:space="preserve"><value>Previous</value></data>

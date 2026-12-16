@@ -41,4 +41,10 @@ public interface IConversionRepository
 
     /// <summary>Forgets the CBZ recorded for a book (its file was deleted)</summary>
     Task ClearAsync(string bookId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Marks the CBZ recorded for a book as made from an older state, so the next library conversion makes it again (it keeps its
+    /// file and is overwritten then); false when the book has no recorded CBZ
+    /// </summary>
+    Task<bool> MarkOutdatedAsync(string bookId, CancellationToken cancellationToken = default);
 }

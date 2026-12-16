@@ -47,6 +47,7 @@ public static partial class ContractMapper
     public static partial GroupCountDto ToDto(this GroupCount source);
     public static partial IgnoredFileDto ToDto(this IgnoredFile source);
     public static partial IgnoredSummaryDto ToDto(this IgnoredSummary source);
+    public static partial IgnoredCheckAgainDto ToDto(this IgnoredCheckAgain source);
     public static partial IsbnCatalogueDto ToDto(this IsbnCatalogue source);
     public static partial IsbnFilledFieldDto ToDto(this IsbnFilledField source);
     public static partial IsbnLookupResultDto ToDto(this IsbnLookupResult source);

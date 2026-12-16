@@ -1404,6 +1404,21 @@ public static class Text
     public static string LastRead(string time) => F("LastRead_1", time);
     public static string CheckFixedToast(string name) => F("CheckFixedToast_1", name);
     public static string CheckAgainToast(string name) => F("CheckAgainToast_1", name);
+    public static string CheckAgainRulesHint => L("CheckAgainRulesHint");
+    public static string CheckAgainReconvertToast(string name) => F("CheckAgainReconvertToast_1", name);
+    public static string CheckedNoChange(string time) => F("CheckedNoChange_1", time);
+    public static string CheckLeftListToast(string name) => F("CheckLeftListToast_1", name);
+    public static string CheckAllAgain => L("CheckAllAgain");
+    public static string CheckAllAgainCount(long n) => n == 1 ? L("CheckAllAgainCount_One") : F("CheckAllAgainCount_Many", N(n));
+    public static string CheckAllAgainHint => L("CheckAllAgainHint");
+    public static string CheckAllAgainNote => L("CheckAllAgainNote");
+    public static string CheckAllAgainTitle => L("CheckAllAgainTitle");
+
+    /// <summary>The confirmation of "Check all again"; <paramref name="n"/> 0: the number is not known (all reasons)</summary>
+    public static string CheckAllAgainMessage(long n) => F("CheckAllAgainMessage_1",
+        n == 0 ? L("CheckAllAgainFiles_All") : n == 1 ? L("CheckAllAgainFiles_One") : F("CheckAllAgainFiles_Many", N(n)));
+    public static string CheckAllAgainToast(int n) => n == 1 ? L("CheckAllAgainToast_One") : F("CheckAllAgainToast_Many", N(n));
+    public static string CheckAllAgainReconvertToast(int n, int reconverting) => F("CheckAllAgainReconvertToast_2", N(n), N(reconverting));
     public static string Previous => L("Previous");
     public static string Next => L("Next");
     public static string PageOf(int page, int total) => F("PageOf_1", page, total);

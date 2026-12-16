@@ -1851,6 +1851,20 @@ without pages); `thumbnailId` is the book's selected cover (`GET books/{id}/thum
 none. The browser keeps showing that state on the row until the check ran, then "Checked again …: still
 failing" when the file is still broken, or a note that it can be read now when it left the list.
 
+### POST admin/ignored/check-again, POST admin/ignored/{id}/check-again
+
+"Check again": reads files of the list again with today's rules, e.g. after an update improved how PDFs are classified (scans fitted to
+a page with margins, invisible OCR text) or after a repair. `POST admin/ignored/check-again` takes the filters of `GET admin/ignored`
+(`library_id`, `reason`, `search`; **400** for an unknown reason) and queues every listed file the server sorted by itself: reasons
+`NEEDS_A_LOOK`, `TEXT_BOOK`, `UNREADABLE`, `ENCRYPTED`, `UNSUPPORTED` without an admin's decision (`IGNORED_BY_ADMIN` and
+`INCLUDED` stay as they are). `POST admin/ignored/{id}/check-again` queues one file (**404** when the caller cannot see it); unlike
+`POST admin/books/{id}/analyze` it also reaches a text book kept out of the catalogue. One analysis per book, nothing more while that
+book's analysis waits or runs (`check` shows its state). A PDF whose CBZ the library stored (`convertToCbz`, write folder or writable
+root) gets that CBZ made again after the re-read, since it was made with the rules of its time (page margins, picture crop): the
+stored CBZ is marked outdated (the book is presented as its PDF until then) and the library's conversion, which runs after the
+analyses, overwrites it. Answers **200** `{"queued": 12, "reconverting": 3}`. A file the new rules accept leaves the list (a PDF that
+needs a look or a text book becomes a comic); the browser then notes that it is no longer listed, or "Checked again …: no change".
+
 ### GET admin/ignored/summary
 
 `{"ignored": 2, "needsALook": 1, "failed": 0, "reasons": {"TEXT_BOOK": 2, "IGNORED_BY_ADMIN": 0, ...}}`: `ignored` counts the files

@@ -552,6 +552,30 @@ public sealed class ApiClient(HttpClient http)
         return GetAsync(query, AdminJsonContext.Default.KomgaPageIgnoredFileDto, ct);
     }
 
+    /// <summary>
+    /// "Check again" of every listed file the server decided about by itself (same filters as <see cref="IgnoredFilesAsync"/>): read
+    /// with today's rules; PDFs with a stored CBZ get it made again
+    /// </summary>
+    public Task<IgnoredCheckAgainDto> CheckIgnoredAgainAsync(string? libraryId, string? reason, string? search, CancellationToken ct = default)
+    {
+        var query = new List<string>();
+        if (!string.IsNullOrEmpty(libraryId)) query.Add("library_id=" + Esc(libraryId));
+        if (!string.IsNullOrEmpty(reason)) query.Add("reason=" + Esc(reason));
+        if (!string.IsNullOrWhiteSpace(search)) query.Add("search=" + Esc(search.Trim()));
+        return PostForAsync("api/stripwolf/v1/admin/ignored/check-again" + (query.Count > 0 ? "?" + string.Join('&', query) : ""), ct);
+    }
+
+    /// <summary>"Check again" of one file of the ignored files list (a text book kept out of the catalogue too)</summary>
+    public Task<IgnoredCheckAgainDto> CheckIgnoredFileAgainAsync(string bookId, CancellationToken ct = default) =>
+        PostForAsync($"api/stripwolf/v1/admin/ignored/{Esc(bookId)}/check-again", ct);
+
+    private async Task<IgnoredCheckAgainDto> PostForAsync(string url, CancellationToken ct)
+    {
+        using var response = await http.PostAsync(url, null, ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(AdminJsonContext.Default.IgnoredCheckAgainDto, ct))!;
+    }
+
     // ---------- loose books (admins) ----------
 
     /// <summary>The loose books of a library with the series each may join (<c>GET loose-books</c>)</summary>

@@ -220,6 +220,14 @@ File.WriteAllBytes(Path.Combine(docs, "Paper Planes", "Paper Planes 02.epub"), T
 File.WriteAllBytes(Path.Combine(docs, "Reading", "Field Guide.pdf"), TestPdf.Text(6, title: "Field Guide"));
 File.WriteAllBytes(Path.Combine(docs, "Reading", "Night Train.epub"), TestEpub.Novel(4, Page(6, 1, 1, false), "Night Train"));
 
+// the "Check all again" library: a PDF of drawings the server cannot classify (needs a look) and two text PDFs
+var recheck = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar))!, "recheck");
+Directory.CreateDirectory(Path.Combine(recheck, "Odd Shapes"));
+Directory.CreateDirectory(Path.Combine(recheck, "Notes"));
+File.WriteAllBytes(Path.Combine(recheck, "Odd Shapes", "Odd Shapes 01.pdf"), TestPdf.Vector(3, 40));
+File.WriteAllBytes(Path.Combine(recheck, "Notes", "Field Notes.pdf"), TestPdf.Text(3, title: "Field Notes"));
+File.WriteAllBytes(Path.Combine(recheck, "Notes", "Travel Log.pdf"), TestPdf.Text(2, title: "Travel Log"));
+
 // the solid archive library: a solid 7z (CB7) and a solid RAR 5 (CBR), converted to CBZ after the scan
 var solid = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar))!, "solid");
 Directory.CreateDirectory(Path.Combine(solid, "Solid Saga"));

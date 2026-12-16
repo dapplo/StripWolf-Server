@@ -34,6 +34,16 @@
         }
     </div>
 
+    @if (CheckAllCount is { } checkAll)
+    {
+        <div class="check-all-bar">
+            <button type="button" class="btn small" data-testid="check-all-again" disabled="@_busy" title="@Text.CheckAllAgainHint" @onclick="() => _confirmCheckAll = true">
+                <Icon Name="refresh" /> @(checkAll > 0 ? Text.CheckAllAgainCount(checkAll) : Text.CheckAllAgain)
+            </button>
+            <span class="muted small">@Text.CheckAllAgainNote</span>
+        </div>
+    }
+
     @if (_page is null)
     {
         <div class="spinner"></div>
@@ -93,7 +103,7 @@
                                 {
                                     <span class="muted small detail">@detail</span>
                                 }
-                                @if (Failed(file.Reason))
+                                @if (CanCheck(file))
                                 {
                                     @if (CheckOf(file) is { } check)
                                     {
@@ -107,7 +117,7 @@
                                     }
                                     else if (_stillFailing.Contains(file.Id))
                                     {
-                                        <span class="check-state small still-failing" data-testid="check-state" data-state="STILL_FAILING" role="status">@Text.CheckedStillFailing(Text.DateAndTime(file.LastRead))</span>
+                                        <span class="check-state small @(Failed(file.Reason) ? "still-failing" : "muted")" data-testid="check-state" data-state="STILL_FAILING" role="status">@(Failed(file.Reason) ? Text.CheckedStillFailing(Text.DateAndTime(file.LastRead)) : Text.CheckedNoChange(Text.DateAndTime(file.LastRead)))</span>
                                     }
                                     else if (file.LastRead != default)
                                     {
@@ -138,10 +148,10 @@
                                 {
                                     <button type="button" class="btn small" data-testid="undo" disabled="@_busy" title="@Text.UndoDecisionHint" @onclick="() => ResetAsync(file)"><Icon Name="undo" /> @Text.UndoDecision</button>
                                 }
-                                @if (Failed(file.Reason))
+                                @if (CanCheck(file))
                                 {
                                     var waiting = CheckOf(file) is not null;
-                                    <button type="button" class="btn small" data-testid="check-again" disabled="@(_busy || waiting)" title="@(waiting ? Text.CheckAlreadyQueued : Text.CheckAgainHint)" @onclick="() => CheckAgainAsync(file)"><Icon Name="refresh" /> @Text.CheckAgain</button>
+                                    <button type="button" class="btn small" data-testid="check-again" disabled="@(_busy || waiting)" title="@(waiting ? Text.CheckAlreadyQueued : Failed(file.Reason) ? Text.CheckAgainHint : Text.CheckAgainRulesHint)" @onclick="() => CheckAgainAsync(file)"><Icon Name="refresh" /> @Text.CheckAgain</button>
                                 }
                                 <a class="btn small" href="@ApiClient.FileUrl(file.Id)" download="@System.IO.Path.GetFileName(file.Path)" aria-label="@($"{Text.Download}: {file.Name}")" title="@Text.Download"><Icon Name="download" /></a>
                             </td>
@@ -158,6 +168,12 @@
                 <button type="button" class="btn small" disabled="@_page.Last" @onclick="() => GoAsync(_pageNumber + 1)">@Text.Next <Icon Name="chevron-right" /></button>
             </nav>
         }
+    }
+    @if (_confirmCheckAll)
+    {
+        <ConfirmDialog Title="@Text.CheckAllAgainTitle" ConfirmLabel="@Text.CheckAllAgain"
+                       Message="@Text.CheckAllAgainMessage(CheckAllCount ?? 0)"
+                       OnCancel="() => _confirmCheckAll = false" OnConfirm="CheckAllAgainAsync" />
     }
 </AdminOnly>
 
@@ -261,6 +277,54 @@
         reason is IgnoredReasons.Unreadable or IgnoredReasons.Encrypted or IgnoredReasons.Unsupported;
 
     /// <summary>
+    /// True for the files the server sorted by itself (needs a look, text book, unreadable, ...): reading them again with today's
+    /// rules can change that; an admin's decision stays
+    /// </summary>
+    private static bool CanCheck(IgnoredFileDto file) => file.Override is null && IgnoredReasons.CanCheckAgain(file.Reason);
+
+    private bool _confirmCheckAll;
+
+    /// <summary>
+    /// Null when "Check all again" has nothing to do (no list, or a reason chosen that holds only admin decisions); else the number of
+    /// files it reads again when that is known (one reason chosen), 0 when not
+    /// </summary>
+    private long? CheckAllCount => _page is null || _page.Content.Count == 0 ? null
+        : _reason is null ? (_page.TotalPages > 1 || _page.Content.Any(CanCheck) ? 0 : null)
+        : IgnoredReasons.CanCheckAgain(_reason) ? _page.TotalElements : null;
+
+    private async Task CheckAllAgainAsync()
+    {
+        _confirmCheckAll = false;
+        _busy = true;
+        IgnoredCheckAgainDto? result = null;
+        if (await TryAsync(async () => result = await Api.CheckIgnoredAgainAsync(_libraryId, _reason, _search)) && result is not null)
+        {
+            Toaster.Info(result.Reconverting > 0 ? Text.CheckAllAgainReconvertToast(result.Queued, result.Reconverting) : Text.CheckAllAgainToast(result.Queued));
+            Remember(_page?.Content.Where(CanCheck) ?? []);
+            await RefreshChecksAsync();
+        }
+        _busy = false;
+    }
+
+    /// <summary>Follows the re-read of these files: their rows show its state and the outcome</summary>
+    private void Remember(IEnumerable<IgnoredFileDto> files)
+    {
+        if (_requested.Count == 0 || _requestedView != View)
+        {
+            _requested.Clear();
+            _requestedView = View;
+        }
+        foreach (var file in files)
+        {
+            _requested[file.Id] = file.LastRead;
+            _knownNames[file.Id] = (file.Name, file.Reason);
+            _seenWaiting.Remove(file.Id);
+            _idlePolls[file.Id] = 0;
+            _stillFailing.Remove(file.Id);
+        }
+    }
+
+    /// <summary>
     /// Files this page asked to read again, with when they were last read before: once the server reports no check for one, a later
     /// read time on the list means it ran and the file is still broken; a file gone from the list can be read now
     /// </summary>
@@ -286,20 +350,13 @@
         {
             return;
         }
-        if (!await TryAsync(() => Api.AnalyzeBookAsync(file.Id), Text.CheckAgainToast(file.Name)))
+        IgnoredCheckAgainDto? result = null;
+        if (!await TryAsync(async () => result = await Api.CheckIgnoredFileAgainAsync(file.Id)) || result is null)
         {
             return;
         }
-        if (_requested.Count == 0 || _requestedView != View)
-        {
-            _requested.Clear();
-            _requestedView = View;
-        }
-        _requested[file.Id] = file.LastRead;
-        _knownNames[file.Id] = file.Name;
-        _seenWaiting.Remove(file.Id);
-        _idlePolls[file.Id] = 0;
-        _stillFailing.Remove(file.Id);
+        Toaster.Info(result.Reconverting > 0 ? Text.CheckAgainReconvertToast(file.Name) : Text.CheckAgainToast(file.Name));
+        Remember([file]);
         await RefreshChecksAsync();
     }
 
@@ -333,15 +390,17 @@
                     _seenWaiting.Remove(id);
                     _idlePolls.Remove(id);
                     _requested.Remove(id);
-                    if (Failed(file.Reason))
+                    // a file that kept its reason is still failing (or unchanged); one with a new reason shows that one
+                    if (CanCheck(file) && (!_knownNames.Remove(id, out var known) || known.Reason == file.Reason))
                     {
                         _stillFailing.Add(id);
                     }
+                    _knownNames.Remove(id);
                 }
             }
-            else if (_requested.Remove(id) && view == _requestedView && _knownNames.Remove(id, out var name))
+            else if (_requested.Remove(id) && view == _requestedView && _knownNames.Remove(id, out var known))
             {
-                Toaster.Info(Text.CheckFixedToast(name));
+                Toaster.Info(Failed(known.Reason) ? Text.CheckFixedToast(known.Name) : Text.CheckLeftListToast(known.Name));
             }
         }
         if (_requested.Count > 0 || _page.Content.Any(file => file.Check is not null))
@@ -350,8 +409,8 @@
         }
     }
 
-    /// <summary>The names of the requested files, for the note once one left the list</summary>
-    private readonly Dictionary<string, string> _knownNames = new(StringComparer.Ordinal);
+    /// <summary>The names and reasons of the requested files, for the note once one left the list</summary>
+    private readonly Dictionary<string, (string Name, string Reason)> _knownNames = new(StringComparer.Ordinal);
 
     /// <summary>Requested files the server reported waiting or running at least once</summary>
     private readonly HashSet<string> _seenWaiting = new(StringComparer.Ordinal);

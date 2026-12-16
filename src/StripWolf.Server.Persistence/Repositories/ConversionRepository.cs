@@ -125,6 +125,25 @@ public sealed class ConversionRepository(Database database) : IConversionReposit
         }, cancellationToken);
     }
 
+    /// <summary>
+    /// Marks the CBZ recorded for a book as outdated: a stamp no file state has (not NULL, which <see cref="HasLibraryCbz"/> would turn
+    /// into NULL instead of false), so the book is converted again
+    /// </summary>
+    public Task<bool> MarkOutdatedAsync(string bookId, CancellationToken cancellationToken = default)
+    {
+        return database.WriteAsync(session =>
+        {
+            var update = session.Command("UPDATE book SET converted_source_stamp = 'outdated' WHERE id = $b AND converted_file IS NOT NULL");
+            update.P("$b", bookId);
+            if (update.ExecuteNonQuery() == 0)
+            {
+                return false;
+            }
+            Writes.Log(session, ChangeKind.Book, bookId);
+            return true;
+        }, cancellationToken);
+    }
+
     /// <summary>Forgets the CBZ recorded for a book (its file was deleted)</summary>
     public Task ClearAsync(string bookId, CancellationToken cancellationToken = default)
     {
