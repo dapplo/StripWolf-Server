@@ -20,11 +20,26 @@ public abstract record ServerTask
     /// A lowest task gives way to one of a smaller order (<see cref="TaskQueue.HasWaitingAhead"/>).
     /// </summary>
     public virtual int LowestOrder => 0;
+
+    /// <summary>
+    /// An admin's quick action that must not wait for the background work (emptying the trash): it runs at once on its own lane, beside
+    /// whatever task runs, even while the background work is paused (see <see cref="TaskWorker"/>); it waits only for a task that
+    /// holds the same <see cref="ExclusiveLibrary"/>
+    /// </summary>
+    public virtual bool Immediate => false;
+
+    /// <summary>
+    /// The library whose files and books the task changes in ways an <see cref="Immediate"/> task must not overlap (a scan and the
+    /// emptying of its trash); null for any other task
+    /// </summary>
+    public virtual string? ExclusiveLibrary => null;
 }
 
 /// <summary>Scan a library folder (deep: re-analyze every book)</summary>
 public sealed record ScanLibraryTask(string LibraryId, bool Deep = false) : ServerTask
 {
+    public override string? ExclusiveLibrary => LibraryId;
+
     public override string Key => "scan:" + LibraryId + (Deep ? ":deep" : "");
 }
 
@@ -34,6 +49,8 @@ public sealed record ScanLibraryTask(string LibraryId, bool Deep = false) : Serv
 /// </summary>
 public sealed record ScanChangesTask(string LibraryId) : ServerTask
 {
+    public override string? ExclusiveLibrary => LibraryId;
+
     public override string Key => "changes:" + LibraryId;
 }
 
@@ -77,6 +94,10 @@ public sealed record RefreshSeriesMetadataTask(string LibraryId, string SeriesId
 public sealed record EmptyTrashTask(string LibraryId) : ServerTask
 {
     public override string Key => "trash:" + LibraryId;
+
+    public override bool Immediate => true;
+
+    public override string? ExclusiveLibrary => LibraryId;
 }
 
 /// <summary>Hash the files of a library that have no hash yet</summary>
@@ -169,7 +190,7 @@ public sealed record MaintenanceTask : ServerTask
 /// <summary>
 /// The bounded, de-duplicating queue of the single background worker: normal tasks first, then low-priority ones, then the lowest
 /// (<see cref="ServerTask.Lowest"/>: they check <see cref="HasWaitingAbove"/> between steps and give way).
-/// <see cref="WaitForIdleAsync"/> completes when nothing is queued or running (used by tests and the shutdown log). While an admin
+/// <see cref="ServerTask.Immediate"/> tasks wait in a queue of their own for the worker's second lane. <see cref="WaitForIdleAsync"/> completes when nothing is queued or running (used by tests and the shutdown log). While an admin
 /// paused the background work (<paramref name="pause"/>) the lowest tasks give way too, and the worker takes nothing.
 /// </summary>
 public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause = null)
@@ -181,8 +202,10 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
     private readonly LinkedList<ServerTask> _normal = new();
     private readonly LinkedList<ServerTask> _low = new();
     private readonly LinkedList<ServerTask> _lowest = new();
+    private readonly LinkedList<ServerTask> _immediate = new();
     private readonly HashSet<string> _queuedKeys = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _available = new(0);
+    private readonly SemaphoreSlim _immediateAvailable = new(0);
     private readonly List<ServerTask> _runningTasks = [];
     private int _running;
     private TaskCompletionSource _idle = CompletedSource();
@@ -194,7 +217,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
         {
             lock (_lock)
             {
-                return _normal.Count + _low.Count + _lowest.Count + _running;
+                return _normal.Count + _low.Count + _lowest.Count + _immediate.Count + _running;
             }
         }
     }
@@ -230,7 +253,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
         {
             lock (_lock)
             {
-                return _normal.Count + _low.Count > 0 || _lowest.Any(FindsFileFacts) || _runningTasks.Any(FindsFileFacts);
+                return _normal.Count + _low.Count + _immediate.Count > 0 || _lowest.Any(FindsFileFacts) || _runningTasks.Any(FindsFileFacts);
             }
         }
     }
@@ -269,7 +292,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
         lock (_lock)
         {
-            foreach (var task in _normal.Concat(_low).Concat(_lowest).Concat(_runningTasks))
+            foreach (var task in _immediate.Concat(_normal).Concat(_low).Concat(_lowest).Concat(_runningTasks))
             {
                 var name = task.GetType().Name;
                 name = name.EndsWith("Task", StringComparison.Ordinal) ? name[..^4] : name;
@@ -309,13 +332,17 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
             {
                 return false;
             }
-            if (_normal.Count + _low.Count + _lowest.Count >= Capacity)
+            if (_normal.Count + _low.Count + _lowest.Count + _immediate.Count >= Capacity)
             {
                 logger.LogWarning("The task queue is full, {Task} was dropped", task.Key);
                 return false;
             }
             _queuedKeys.Add(task.Key);
-            if (task.Lowest)
+            if (task.Immediate)
+            {
+                _immediate.AddLast(task);
+            }
+            else if (task.Lowest)
             {
                 // after the lowest tasks of the same or a smaller order (a search that gives way queues itself again behind the lookup,
                 // but ahead of the searches of a later order: all barcodes are read before the OCR starts)
@@ -342,12 +369,32 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
                 _idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             }
         }
-        _available.Release();
+        (task.Immediate ? _immediateAvailable : _available).Release();
         Changed?.Invoke();
         return true;
     }
 
-    /// <summary>Takes the next task (the worker must call <see cref="Done"/> with it afterwards)</summary>
+    /// <summary>
+    /// Takes the next <see cref="ServerTask.Immediate"/> task (for the worker's second lane, which must call <see cref="Done"/> with it
+    /// afterwards)
+    /// </summary>
+    public async Task<ServerTask> DequeueImmediateAsync(CancellationToken cancellationToken)
+    {
+        await _immediateAvailable.WaitAsync(cancellationToken);
+        ServerTask task;
+        lock (_lock)
+        {
+            task = _immediate.First!.Value;
+            _immediate.RemoveFirst();
+            _queuedKeys.Remove(task.Key);
+            _running++;
+            _runningTasks.Add(task);
+        }
+        Changed?.Invoke();
+        return task;
+    }
+
+    /// <summary>Takes the next task that is not <see cref="ServerTask.Immediate"/> (the worker must call <see cref="Done"/> with it afterwards)</summary>
     public async Task<ServerTask> DequeueAsync(CancellationToken cancellationToken)
     {
         await _available.WaitAsync(cancellationToken);
@@ -372,7 +419,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
         {
             _running--;
             _runningTasks.Remove(task);
-            if (_running == 0 && _normal.Count == 0 && _low.Count == 0 && _lowest.Count == 0)
+            if (_running == 0 && _normal.Count == 0 && _low.Count == 0 && _lowest.Count == 0 && _immediate.Count == 0)
             {
                 _idle.TrySetResult();
             }
@@ -385,7 +432,7 @@ public sealed class TaskQueue(ILogger<TaskQueue> logger, BackgroundPause? pause 
     {
         lock (_lock)
         {
-            return [.. _runningTasks, .. _normal, .. _low, .. _lowest];
+            return [.. _runningTasks, .. _immediate, .. _normal, .. _low, .. _lowest];
         }
     }
 

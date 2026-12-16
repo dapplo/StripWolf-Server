@@ -41,6 +41,7 @@ public static class Text
     public static string SomethingWrong => L("SomethingWrong");
     public static string Retry => L("Retry");
     public static string NoLibraries => L("NoLibraries");
+    public static string LibrariesLoadFailed => L("LibrariesLoadFailed");
     public static string NoLibrariesAdmin => L("NoLibrariesAdmin");
 
     // errors

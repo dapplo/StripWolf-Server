@@ -464,52 +464,96 @@ public sealed class ScanRepository(Database database) : IScanRepository
         }, cancellationToken);
     }
 
+    /// <summary>Series (with their books) or loose books removed per write transaction when the trash is emptied</summary>
+    private const int TrashSeriesBatch = 50;
+
+    private const int TrashBookBatch = 500;
+
     /// <summary>
     /// Empties the trash of a library (or of all libraries when null): hard-deletes soft-deleted books and series (progress,
-    /// thumbnails rows, list memberships go with them). Returns the thumbnail file names to delete from disk.
+    /// thumbnails rows, list memberships go with them). Returns the thumbnail file names to delete from disk. Works in small
+    /// transactions (whole series first, then the books left in live series), so a big trash never holds the database's write lock
+    /// for long: reading progress and other writes go in between.
     /// </summary>
-    public Task<List<string>> EmptyTrashAsync(string? libraryId, CancellationToken cancellationToken = default)
+    public async Task<List<string>> EmptyTrashAsync(string? libraryId, CancellationToken cancellationToken = default)
     {
-        return database.WriteAsync(session =>
+        var files = new List<string>();
+        while (await database.WriteAsync(session => EmptyTrashedSeries(session, libraryId, files), cancellationToken))
         {
-            var files = new List<string>();
-            var select = session.Command("""
-                SELECT file_name FROM thumbnail
-                WHERE (owner_kind = 'book' AND owner_id IN (SELECT id FROM book WHERE ($l IS NULL OR library_id = $l) AND (deleted_date IS NOT NULL OR series_id IN (SELECT id FROM series WHERE deleted_date IS NOT NULL))))
-                   OR (owner_kind = 'series' AND owner_id IN (SELECT id FROM series WHERE ($l IS NULL OR library_id = $l) AND deleted_date IS NOT NULL))
-                """);
-            select.P("$l", libraryId);
-            using (var reader = select.ExecuteReader())
+        }
+        while (await database.WriteAsync(session => EmptyTrashedBooks(session, libraryId, files), cancellationToken))
+        {
+        }
+        return files;
+    }
+
+    /// <summary>Deletes up to <see cref="TrashSeriesBatch"/> trashed series with all their books; false when none was left</summary>
+    private static bool EmptyTrashedSeries(DbSession session, string? libraryId, List<string> files)
+    {
+        session.Exec("CREATE TEMP TABLE IF NOT EXISTS trash_batch (id TEXT PRIMARY KEY) WITHOUT ROWID");
+        session.Exec("DELETE FROM temp.trash_batch");
+        var batch = session.Command("""
+            INSERT INTO temp.trash_batch (id)
+            SELECT id FROM series WHERE ($l IS NULL OR library_id = $l) AND deleted_date IS NOT NULL LIMIT $n
+            """);
+        batch.P("$l", libraryId).P("$n", TrashSeriesBatch);
+        if (batch.ExecuteNonQuery() == 0)
+        {
+            return false;
+        }
+        ReadFileNames(session, """
+            SELECT file_name FROM thumbnail WHERE owner_kind = 'series' AND owner_id IN (SELECT id FROM temp.trash_batch)
+            UNION ALL
+            SELECT t.file_name FROM book b CROSS JOIN thumbnail t ON t.owner_kind = 'book' AND t.owner_id = b.id
+            WHERE b.series_id IN (SELECT id FROM temp.trash_batch)
+            """, files);
+        // labelled series leave a "gone from disk" record (with their books' hashes, so before the books go)
+        GoneSeriesSql.Remember(session, "SELECT id FROM temp.trash_batch", null);
+        session.Exec("DELETE FROM book WHERE series_id IN (SELECT id FROM temp.trash_batch)");
+        session.Exec("DELETE FROM series WHERE id IN (SELECT id FROM temp.trash_batch)");
+        return true;
+    }
+
+    /// <summary>
+    /// Deletes up to <see cref="TrashBookBatch"/> trashed books of series that stay, and refreshes those series; false when none was left
+    /// </summary>
+    private static bool EmptyTrashedBooks(DbSession session, string? libraryId, List<string> files)
+    {
+        session.Exec("CREATE TEMP TABLE IF NOT EXISTS trash_batch (id TEXT PRIMARY KEY) WITHOUT ROWID");
+        session.Exec("DELETE FROM temp.trash_batch");
+        var batch = session.Command("""
+            INSERT INTO temp.trash_batch (id)
+            SELECT id FROM book WHERE ($l IS NULL OR library_id = $l) AND deleted_date IS NOT NULL LIMIT $n
+            """);
+        batch.P("$l", libraryId).P("$n", TrashBookBatch);
+        if (batch.ExecuteNonQuery() == 0)
+        {
+            return false;
+        }
+        ReadFileNames(session, "SELECT file_name FROM thumbnail WHERE owner_kind = 'book' AND owner_id IN (SELECT id FROM temp.trash_batch)", files);
+        var touched = new List<string>();
+        using (var reader = session.Command("SELECT DISTINCT series_id FROM book WHERE id IN (SELECT id FROM temp.trash_batch)").ExecuteReader())
+        {
+            while (reader.Read())
             {
-                while (reader.Read())
-                {
-                    files.Add(reader.GetString(0));
-                }
+                touched.Add(reader.GetString(0));
             }
-            var series = session.Command("SELECT DISTINCT series_id FROM book WHERE ($l IS NULL OR library_id = $l) AND deleted_date IS NOT NULL AND series_id IN (SELECT id FROM series WHERE deleted_date IS NULL)");
-            series.P("$l", libraryId);
-            var touched = new List<string>();
-            using (var reader = series.ExecuteReader())
-            {
-                while (reader.Read())
-                {
-                    touched.Add(reader.GetString(0));
-                }
-            }
-            // labelled series leave a "gone from disk" record (with their books' hashes, so before the books go)
-            GoneSeriesSql.Remember(session, "SELECT id FROM series WHERE ($p IS NULL OR library_id = $p) AND deleted_date IS NOT NULL", libraryId);
-            var deleteBooks = session.Command("DELETE FROM book WHERE ($l IS NULL OR library_id = $l) AND deleted_date IS NOT NULL");
-            deleteBooks.P("$l", libraryId);
-            deleteBooks.ExecuteNonQuery();
-            var deleteSeries = session.Command("DELETE FROM series WHERE ($l IS NULL OR library_id = $l) AND deleted_date IS NOT NULL");
-            deleteSeries.P("$l", libraryId);
-            deleteSeries.ExecuteNonQuery();
-            foreach (var s in touched)
-            {
-                MetadataWrites.RefreshSeriesAggregates(session, s);
-            }
-            return files;
-        }, cancellationToken);
+        }
+        session.Exec("DELETE FROM book WHERE id IN (SELECT id FROM temp.trash_batch)");
+        foreach (var s in touched)
+        {
+            MetadataWrites.RefreshSeriesAggregates(session, s);
+        }
+        return true;
+    }
+
+    private static void ReadFileNames(DbSession session, string sql, List<string> files)
+    {
+        using var reader = session.Command(sql).ExecuteReader();
+        while (reader.Read())
+        {
+            files.Add(reader.GetString(0));
+        }
     }
 
     /// <summary>Non-deleted books whose media is UNKNOWN or OUTDATED (need analysis), oldest first; all of them unless <paramref name="limit"/> is given</summary>

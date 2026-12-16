@@ -17,9 +17,18 @@ namespace StripWolf.Server.Web.Infrastructure;
 /// trimming its memory nor slows a scan, the event streams (<c>/sse/v1/events</c>), which stay open for hours, and the server status
 /// (<c>GET /api/stripwolf/v1/admin/server</c>), which must not change the activity it reports.
 /// </summary>
-public sealed class ActivityMiddleware(RequestDelegate next, ServerActivity activity)
+public sealed class ActivityMiddleware(RequestDelegate next, ServerActivity activity, RequestTracker tracker)
 {
-    public async Task InvokeAsync(HttpContext context)
+    public Task InvokeAsync(HttpContext context)
+    {
+        var path = context.Request.Path;
+        // the event streams stay open for hours; every other request is watched until its answer starts (RequestTracker)
+        return path.StartsWithSegments("/sse") || path.Equals("/api/stripwolf/v1/events", StringComparison.OrdinalIgnoreCase)
+            ? CountAsync(context)
+            : tracker.TrackAsync(context, () => CountAsync(context));
+    }
+
+    private async Task CountAsync(HttpContext context)
     {
         var path = context.Request.Path;
         // an event stream stays open for as long as a browser tab does: it must neither keep scans slowed down nor the trimmer away

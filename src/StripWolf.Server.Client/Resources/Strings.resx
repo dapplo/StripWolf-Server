@@ -29,6 +29,7 @@
   <data name="SomethingWrong" xml:space="preserve"><value>Something went wrong while showing this page.</value></data>
   <data name="Retry" xml:space="preserve"><value>Retry</value></data>
   <data name="NoLibraries" xml:space="preserve"><value>No libraries yet.</value></data>
+  <data name="LibrariesLoadFailed" xml:space="preserve"><value>The libraries could not be loaded; the server may be busy.</value></data>
   <data name="NoLibrariesAdmin" xml:space="preserve"><value>Add a library to start reading.</value></data>
   <data name="ErrorForbidden" xml:space="preserve"><value>You are not allowed to do that.</value></data>
   <data name="ErrorNetwork" xml:space="preserve"><value>The server cannot be reached. Check your connection.</value></data>

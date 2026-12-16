@@ -161,9 +161,9 @@ public sealed class Session
         {
             Libraries = (await _api.LibrariesAsync()).OrderBy(l => l.Name, StringComparer.OrdinalIgnoreCase).ToList();
         }
-        catch (ApiException)
+        catch (Exception e) when (e is ApiException or HttpRequestException or TaskCanceledException)
         {
-            Libraries = [];
+            // keeps the list it has: a busy or restarting server is no reason to show "No libraries yet"
         }
         Changed?.Invoke();
     }

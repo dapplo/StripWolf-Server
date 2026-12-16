@@ -24,7 +24,18 @@
         <p class="muted small" data-testid="conversions-pending"><a href="admin/conversions">@_conversions</a></p>
     }
     <p class="muted small"><a href="admin/duplicates" data-testid="duplicates-link"><Icon Name="copy" /> @Text.Duplicates</a> · <a href="admin/ignored">@Text.IgnoredFiles</a> · <a href="admin/loose-books" data-testid="loose-books-link">@Text.LooseBooks</a></p>
-    @if (_libraries.Count == 0)
+    @if (_libraries.Count == 0 && _librariesFailed)
+    {
+        <div class="empty" role="alert" data-testid="libraries-failed">
+            <p>@Text.LibrariesLoadFailed</p>
+            <button type="button" class="btn" @onclick="ReloadLibrariesAsync">@Text.Retry</button>
+        </div>
+    }
+    else if (_libraries.Count == 0 && !_librariesLoaded)
+    {
+        <div class="empty muted" data-testid="libraries-loading">@Text.Loading</div>
+    }
+    else if (_libraries.Count == 0)
     {
         <div class="empty">@Text.NoLibraries @Text.NoLibrariesAdmin</div>
     }
@@ -162,6 +173,11 @@
     private bool _editorOpen;
     /// <summary>The libraries with all their settings (the admin API); the navigation's list is reloaded with them</summary>
     private List<AdminLibraryDto> _libraries = [];
+
+    // "No libraries yet" only after the server said so: while the list loads (a busy server can take long) or when it failed, the
+    // page says that instead
+    private bool _librariesLoaded;
+    private bool _librariesFailed;
     private AdminLibraryDto? _editing;
     private AdminLibraryDto? _deleting;
 
@@ -415,10 +431,13 @@
         try
         {
             _libraries = (await Api.AdminLibrariesAsync(_closed.Token)).OrderBy(l => l.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            _librariesLoaded = true;
+            _librariesFailed = false;
         }
         catch (Exception e) when (e is ApiException or HttpRequestException or TaskCanceledException)
         {
             // keeps the cards it has
+            _librariesFailed = !_closed.IsCancellationRequested;
         }
     }
 

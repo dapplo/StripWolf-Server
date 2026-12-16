@@ -115,7 +115,7 @@ public sealed class BackgroundPriorityTests
                 context.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "reader@example.org")], "test"));
             }
             var reader = new ReaderActivityMiddleware(inner, activity);
-            return new ActivityMiddleware(reader.InvokeAsync, activity).InvokeAsync(context);
+            return new ActivityMiddleware(reader.InvokeAsync, activity, new RequestTracker(Microsoft.Extensions.Logging.Abstractions.NullLogger<RequestTracker>.Instance)).InvokeAsync(context);
         }
     }
 

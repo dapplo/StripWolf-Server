@@ -467,6 +467,26 @@ scan write is one short transaction per book step, so a request write (read prog
 10 ms during a scan on two cores), and the writer needs no priority of its own. The WAL is checkpointed automatically (SQLite's
 default of 1000 pages) and passively after a scan.
 
+**Admin quick actions do not queue behind background work.** The task worker runs one background task at a time (scans,
+analysis, hashing, conversions queueing, barcode and OCR searches, maintenance), but a task marked `Immediate` ("Empty trash") waits
+in a queue of its own and runs at once on a second lane of the same worker (`TaskWorker.RunLaneAsync`), also while the background
+work is paused. It waits only for a scan of its own library (`ServerTask.ExclusiveLibrary`, one lock per library), which restores,
+moves and soft-deletes that library's books. Emptying the trash deletes in small transactions (50 trashed series with their books,
+then 500 books of live series at a time, `ScanRepository.EmptyTrashAsync`), so a trash of thousands of books never holds the write
+lock for long. While someone reads, file hashing pauses after each file for as long as that file took (at most 5 s): a whole-file
+read competes with page reads on the same disks, and the low I/O priority helps only under the BFQ scheduler.
+
+### Stall watchdog
+
+A server that stops answering logs nothing by itself. `Infrastructure/StallWatchdog.cs` (host project) runs on a thread of its own,
+so it runs when the thread pool does not, and checks every second whether the pool runs a work item within 2 s, how long the
+write lock has been held and by what (`Database.CurrentWrite`, named `Repository.Method` from the caller), whether all read
+connections have been busy for 10 s (`Database.ActiveReads`), and which requests have waited 10 s for their answer to start
+(`Web/Infrastructure/RequestTracker.cs`; method and path only, never the query). While any of that lasts it logs one warning every 30 s
+with the running tasks, the process CPU, the GC heap and the pool's threads and queue, and one line when the server answers again.
+Writes that held the lock for 5 s or longer (`Database.SlowWrite`) and answers that took 5 s or longer to start are logged when
+they end.
+
 ### Text books and the ignored files list
 
 The catalogue is for comics. A PDF or EPUB classified `TEXT` (see "PDF and EPUB") is **not part of the catalogue** unless its
