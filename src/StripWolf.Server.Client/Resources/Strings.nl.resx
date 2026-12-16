@@ -1842,6 +1842,15 @@
   <data name="PanelUnchecked" xml:space="preserve"><value>niet gecontroleerd</value></data>
   <data name="PanelKeyDraw" xml:space="preserve"><value>Slepen</value></data>
   <data name="PanelKeyDrawHint" xml:space="preserve"><value>op een lege plek tekent een paneel; een paneel slepen verplaatst het, een hoek verandert de grootte</value></data>
+  <data name="PanelPolygonTool" xml:space="preserve"><value>Polygoon</value></data>
+  <data name="PanelPolygonToolHint" xml:space="preserve"><value>Een paneel hoek voor hoek tekenen: klik elke hoek aan, klik daarna de eerste hoek aan, dubbelklik of druk op Enter om het te sluiten; Escape stopt, Backspace haalt de laatste hoek terug</value></data>
+  <data name="PanelKeyPolygon" xml:space="preserve"><value>Polygoon-gereedschap: hoeken aanklikken, sluiten met een klik op de eerste hoek, een dubbelklik of Enter</value></data>
+  <data name="PanelToggleOutline" xml:space="preserve"><value>Rechthoek ↔ polygoon</value></data>
+  <data name="PanelToggleOutlineHint" xml:space="preserve"><value>Het geselecteerde paneel: een rechthoek wordt een polygoon van zijn vier hoeken, die je daarna één voor één kunt verplaatsen; een polygoon wordt zijn rechthoek</value></data>
+  <data name="PanelKeyDoubleClick" xml:space="preserve"><value>Dubbelklik</value></data>
+  <data name="PanelKeyDoubleClickHint" xml:space="preserve"><value>op een rand van het geselecteerde paneel voegt een hoek toe (een rechthoek wordt een polygoon); een hoek van een polygoon slepen verplaatst hem</value></data>
+  <data name="PanelKeyAltClick" xml:space="preserve"><value>Alt+klik</value></data>
+  <data name="PanelKeyAltClickHint" xml:space="preserve"><value>op een hoek van een polygoon verwijdert die</value></data>
   <data name="PanelKeyDelete" xml:space="preserve"><value>Geselecteerd paneel verwijderen</value></data>
   <data name="PanelKeyOrder" xml:space="preserve"><value>Geselecteerd paneel eerder of later in de leesvolgorde</value></data>
   <data name="PanelEditNotAllowed" xml:space="preserve"><value>Voor het bewerken van panelen zijn het recht "Panelen bewerken" en het recht om pagina's te lezen nodig.</value></data>

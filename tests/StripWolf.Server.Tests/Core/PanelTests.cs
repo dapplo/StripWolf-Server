@@ -1,3 +1,4 @@
+using StripWolf.Formats.Metadata;
 using StripWolf.Server.Domain.Panels;
 
 namespace StripWolf.Server.Tests.Core;
@@ -108,6 +109,15 @@ public class PanelEditTests
     }
 
     [Fact]
+    public void An_outline_as_detailed_as_a_file_frame_can_be_saved_back()
+    {
+        var points = Enumerable.Range(0, AcbfFrames.MaxPointsPerFrame).Select(i => new PanelPoint(i / 2000.0, i % 2 == 0 ? 0 : 1)).ToList();
+        var (panels, error) = PanelEdits.Clean([new Panel(0, 0, 0.5, 1, points)]);
+        Assert.Null(error);
+        Assert.Equal(AcbfFrames.MaxPointsPerFrame, Assert.Single(panels!).Polygon!.Count);
+    }
+
+    [Fact]
     public void Broken_panels_are_refused()
     {
         Assert.NotNull(PanelEdits.Clean([new Panel(0, 0, 0.005, 0.5)]).Error);
@@ -115,6 +125,6 @@ public class PanelEditTests
         Assert.NotNull(PanelEdits.Clean([new Panel(0, 1.2, 0.5, 0.5)]).Error);
         Assert.NotNull(PanelEdits.Clean([null!]).Error);
         Assert.NotNull(PanelEdits.Clean([.. Enumerable.Range(0, 201).Select(_ => new Panel(0, 0, 1, 1))]).Error);
-        Assert.NotNull(PanelEdits.Clean([new Panel(0, 0, 1, 1, [.. Enumerable.Range(0, 65).Select(_ => new PanelPoint(0, 0))])]).Error);
+        Assert.NotNull(PanelEdits.Clean([new Panel(0, 0, 1, 1, [.. Enumerable.Range(0, PanelEdits.MaxPoints + 1).Select(_ => new PanelPoint(0, 0))])]).Error);
     }
 }

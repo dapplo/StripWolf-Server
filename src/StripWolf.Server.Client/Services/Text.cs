@@ -1540,6 +1540,15 @@ public static class Text
 
     public static string PanelKeyDraw => L("PanelKeyDraw");
     public static string PanelKeyDrawHint => L("PanelKeyDrawHint");
+    public static string PanelPolygonTool => L("PanelPolygonTool");
+    public static string PanelPolygonToolHint => L("PanelPolygonToolHint");
+    public static string PanelKeyPolygon => L("PanelKeyPolygon");
+    public static string PanelToggleOutline => L("PanelToggleOutline");
+    public static string PanelToggleOutlineHint => L("PanelToggleOutlineHint");
+    public static string PanelKeyDoubleClick => L("PanelKeyDoubleClick");
+    public static string PanelKeyDoubleClickHint => L("PanelKeyDoubleClickHint");
+    public static string PanelKeyAltClick => L("PanelKeyAltClick");
+    public static string PanelKeyAltClickHint => L("PanelKeyAltClickHint");
     public static string PanelKeyDelete => L("PanelKeyDelete");
     public static string PanelKeyOrder => L("PanelKeyOrder");
     public static string PanelEditNotAllowed => L("PanelEditNotAllowed");

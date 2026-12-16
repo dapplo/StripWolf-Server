@@ -210,6 +210,30 @@ export function createReader(root, dotnet) {
     // ---------- panel by panel (docs/panels.md): the panel is zoomed to fill the screen, the rest of the page is dimmed ----------
     const panelMode = () => state.panel !== null;
 
+    /** "x,y x,y ..." (page fractions) to points; null for a rectangle or a broken outline */
+    const parseOutline = text => {
+        if (typeof text !== 'string' || !text) return null;
+        const points = text.trim().split(/\s+/).map(pair => pair.split(',').map(Number));
+        return points.length >= 3 && points.every(pt => pt.length === 2 && pt.every(Number.isFinite)) ? points : null;
+    };
+
+    /** A frame that is not a rectangle: darkens the part of its box outside the outline (the box shadow darkens the rest) */
+    const outlineShade = p => {
+        const NS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(NS, 'svg');
+        svg.setAttribute('class', 'panel-outline');
+        svg.setAttribute('viewBox', '0 0 1 1');
+        svg.setAttribute('preserveAspectRatio', 'none');
+        const w = Math.max(p.w, 1e-6), h = Math.max(p.h, 1e-6);
+        const outline = p.outline.map(([px, py]) => `${(px - p.x) / w},${(py - p.y) / h}`).join(' L');
+        const path = document.createElementNS(NS, 'path');
+        // the whole box, then the outline as a hole (evenodd)
+        path.setAttribute('d', `M0,0 H1 V1 H0 Z M${outline} Z`);
+        path.setAttribute('fill-rule', 'evenodd');
+        svg.appendChild(path);
+        return svg;
+    };
+
     const removeMask = () => { for (const mask of root.querySelectorAll('.panel-mask')) mask.remove(); };
 
     /** Frames the current panel; false while its page image has no size yet (onLoad tries again) */
@@ -229,6 +253,10 @@ export function createReader(root, dotnet) {
         mask.style.setProperty('top', `${img.offsetTop + p.y * img.offsetHeight}px`);
         mask.style.setProperty('width', `${p.w * img.offsetWidth}px`);
         mask.style.setProperty('height', `${p.h * img.offsetHeight}px`);
+        if (p.outline) {
+            mask.classList.add('shaped');
+            mask.appendChild(outlineShade(p));
+        }
         page.appendChild(mask);
         const z = beginZoom();
         if (!z) return true;
@@ -683,8 +711,8 @@ export function createReader(root, dotnet) {
         },
 
         /** Panel by panel: frames this panel of the page on screen (normalized to its image), animated unless it is a new page */
-        showPanel(page, x, y, w, h, animated) {
-            state.panel = { page: Number(page), x: Number(x), y: Number(y), w: Number(w), h: Number(h) };
+        showPanel(page, x, y, w, h, animated, outline) {
+            state.panel = { page: Number(page), x: Number(x), y: Number(y), w: Number(w), h: Number(h), outline: parseOutline(outline) };
             root.dataset.panel = 'on';
             applyPanel(!!animated);
         },

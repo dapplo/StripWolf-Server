@@ -475,10 +475,10 @@ The **reader**:
   Page numbers never change, so progress stays the same on every device.
 - **Bookmarks** from ComicInfo: a list in the toolbar (key B) and marks on the page slider.
 - **Panel by panel** for comics with panels (the frames of an ACBF document, `docs/panels.md`): the panels button in the top bar
-  or key P zooms to one panel at a time and darkens the rest; turning goes to the next panel, then to the next page. Single page
+  or key P zooms to one panel at a time and darkens the rest (following the outline of a panel that is not a box); turning goes to the next panel, then to the next page. Single page
   mode only. The book search finds such comics ("With panels").
-- **Panel editor** ("Edit panels" on the book page, for admins and users with "Edit panels"): draw the panels of each page,
-  put them into reading order and mark the page checked, with the keys of StripWolf's PanelBench label editor. Saved as you go;
+- **Panel editor** ("Edit panels" on the book page, for admins and users with "Edit panels"): draw the panels of each page as
+  boxes or, with the polygon tool, as outlines corner by corner (corners can be moved, added and removed), put them into reading order and mark the page checked, with the keys of StripWolf's PanelBench label editor. Saved as you go;
   only checked pages are read panel by panel. "Save panels into the file" writes the checked pages' panels into the CBZ's ACBF
   document (a new `book.acbf` when it has none) for books in a writable library. The side bar also sets each page's type (cover,
   story, ad, ...) and double page; they win over ComicInfo.xml and go into it with the panels. See `docs/panels.md`.

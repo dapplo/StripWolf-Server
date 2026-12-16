@@ -1842,6 +1842,15 @@
   <data name="PanelUnchecked" xml:space="preserve"><value>nicht geprüft</value></data>
   <data name="PanelKeyDraw" xml:space="preserve"><value>Ziehen</value></data>
   <data name="PanelKeyDrawHint" xml:space="preserve"><value>auf freier Fläche zeichnet ein Panel; ein Panel ziehen verschiebt es, eine Ecke ändert die Größe</value></data>
+  <data name="PanelPolygonTool" xml:space="preserve"><value>Polygon</value></data>
+  <data name="PanelPolygonToolHint" xml:space="preserve"><value>Ein Panel Ecke für Ecke zeichnen: jede Ecke anklicken, dann die erste Ecke anklicken, doppelklicken oder Enter drücken, um es zu schließen; Escape bricht ab, Rücktaste nimmt die letzte Ecke zurück</value></data>
+  <data name="PanelKeyPolygon" xml:space="preserve"><value>Polygon-Werkzeug: Ecken anklicken, mit Klick auf die erste Ecke, Doppelklick oder Enter schließen</value></data>
+  <data name="PanelToggleOutline" xml:space="preserve"><value>Rechteck ↔ Polygon</value></data>
+  <data name="PanelToggleOutlineHint" xml:space="preserve"><value>Das ausgewählte Panel: ein Rechteck wird ein Polygon aus seinen vier Ecken, die sich dann einzeln verschieben lassen; ein Polygon wird zu seinem Rechteck</value></data>
+  <data name="PanelKeyDoubleClick" xml:space="preserve"><value>Doppelklick</value></data>
+  <data name="PanelKeyDoubleClickHint" xml:space="preserve"><value>auf eine Kante des ausgewählten Panels fügt eine Ecke hinzu (ein Rechteck wird zum Polygon); eine Ecke eines Polygons ziehen verschiebt sie</value></data>
+  <data name="PanelKeyAltClick" xml:space="preserve"><value>Alt+Klick</value></data>
+  <data name="PanelKeyAltClickHint" xml:space="preserve"><value>auf eine Ecke eines Polygons entfernt sie</value></data>
   <data name="PanelKeyDelete" xml:space="preserve"><value>Ausgewähltes Panel löschen</value></data>
   <data name="PanelKeyOrder" xml:space="preserve"><value>Ausgewähltes Panel in der Lesereihenfolge nach vorn oder hinten</value></data>
   <data name="PanelEditNotAllowed" xml:space="preserve"><value>Zum Bearbeiten von Panels braucht es das Recht „Panels bearbeiten“ und das Recht, Seiten zu lesen.</value></data>

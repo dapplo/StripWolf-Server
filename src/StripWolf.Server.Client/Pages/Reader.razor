@@ -4,6 +4,7 @@
 @implements IAsyncDisposable
 @inject Prefs Prefs
 @using StripWolf.Server.Contracts.StripWolf
+@using System.Globalization
 
 <PageTitle>@(_book is null ? Text.Reader : $"{_book.Metadata.Title} ({CurrentPage}/{PageCount})") · @Text.AppName</PageTitle>
 
@@ -348,6 +349,12 @@
     private bool PanelViewOn => _settings.PanelView && _panelPages.Count > 0 && _settings.Mode != ReaderMode.Continuous;
 
     /// <summary>The panels of the page on screen while reading panel by panel, else null</summary>
+    /// <summary>A frame that is not a rectangle as "x,y x,y ..." (page fractions) for reader.js, else null</summary>
+    private static string? PanelOutline(PanelDto panel) =>
+        panel.Points is { Count: >= 3 } points
+            ? string.Join(' ', points.Select(p => string.Create(CultureInfo.InvariantCulture, $"{p.X:0.#####},{p.Y:0.#####}")))
+            : null;
+
     private IReadOnlyList<PanelDto>? CurrentPanels => PanelViewOn && _panelPages.TryGetValue(CurrentPage, out var list) ? list : null;
 
     private bool IsWide(int n) => n >= 1 && n <= _layout.Count && _layout[n - 1].IsSpread;
@@ -546,7 +553,7 @@
             if (CurrentPanels is { } panels && _panelIndex >= 0 && _panelIndex < panels.Count)
             {
                 var panel = panels[_panelIndex];
-                await Interop.CallOnAsync(_reader, "showPanel", CurrentPage, panel.X, panel.Y, panel.Width, panel.Height, _panelAnimated);
+                await Interop.CallOnAsync(_reader, "showPanel", CurrentPage, panel.X, panel.Y, panel.Width, panel.Height, _panelAnimated, PanelOutline(panel));
             }
             else
             {

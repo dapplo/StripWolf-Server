@@ -38,11 +38,17 @@ someone reads. It opens only the archive's entry list and its `.acbf` entry (no 
 
 "Edit panels" on the book page (for admins and users with the right "Edit panels", `PANEL_EDIT`, who can also read pages) opens
 `/book/{id}/panels`: the page with its panels as numbered boxes, a strip of all pages (green: checked, orange: panels not checked),
-and the commands of StripWolf's PanelBench label editor:
+and the commands of StripWolf's PanelBench label editor, with the polygon tools of the StripWolf app's editor (its tool key P is
+the previous page here, so the polygon tool is T):
 
 | Key | Does |
 |---|---|
-| drag on empty space | draws a panel; drag a panel to move it, a corner to resize it (an outline becomes its box) |
+| drag on empty space | draws a panel; drag a panel to move it, a corner of a box to resize it |
+| T (or the Polygon button) | the polygon tool: each click on the page places a corner of an outline; a click on the first corner, a double click or Enter closes it into a panel, Escape drops it, Backspace takes back the last corner |
+| drag a corner of an outline | moves that corner (the panel's box follows) |
+| double click on the selected panel | adds a corner on its nearest edge; a box becomes an outline with its four corners plus the new one |
+| Alt+click on a corner of an outline | removes that corner (at least 3 stay) |
+| Box ↔ polygon (button) | the selected box becomes an outline of its four corners, to move them one by one; an outline becomes its box |
 | Enter | the page is checked, saved, and the next page opens |
 | Delete, Backspace | deletes the selected panel |
 | `[`, `]` | the selected panel one place earlier or later in the reading order |
@@ -56,7 +62,8 @@ Every change is saved shortly after it is made and when another page opens (`PUT
 An edit replaces the page's ACBF frames in the database (the file only when the panels are saved into it) and survives a new
 analysis. Only checked pages are
 read panel by panel and count for the search values `REVIEWED` and `COMPLETE`; a checked page without panels (a text page) counts
-as checked. Outlines that came from ACBF are drawn and kept; moving keeps them, resizing turns them into boxes.
+as checked. Outlines (ACBF frames that are not boxes, or drawn with the polygon tool) are drawn as they are, kept when moved, and
+saved as the frame's points; an outline takes up to 1,000 corners, as many as the server reads from a file's frame.
 
 ## Page types
 
@@ -109,5 +116,6 @@ The reader shows a panels button in the top bar (and a setting "Panel by panel")
 it. It needs single-page mode and switches to it. Each step zooms the page so the next panel fills the screen (with a small
 margin) and darkens the rest; after the last panel of a page comes the next page's first panel, and pages without panels are shown
 whole. Going back lands on the last panel of the previous page. Keys, click zones, swipes and the wheel turn panels; the page label
-shows the panel (`· 2/5`). A panel with a slanted outline is shown by its bounding box. Continuous scroll and double-page mode turn
+shows the panel (`· 2/5`). A panel with an outline is zoomed to by its bounding box, and the parts of that box outside the outline are darkened too, so
+only the panel itself stays bright. Continuous scroll and double-page mode turn
 it off. The setting is remembered like the other reader settings.

@@ -149,6 +149,30 @@ public static class PanelOps
         selected < 0 || selected >= panels.Count ? panels : [.. panels.Where((_, i) => i != selected)];
 
     /// <summary>
+    /// Box to outline and back (the app's "Rectangle ↔ polygon"): a box becomes an outline of its four corners, clockwise from the top
+    /// left, whose corners can then be moved one by one; an outline becomes its bounding box
+    /// </summary>
+    public static IReadOnlyList<PanelDto> ToggleOutline(IReadOnlyList<PanelDto> panels, int selected)
+    {
+        if (selected < 0 || selected >= panels.Count)
+        {
+            return panels;
+        }
+        var panel = panels[selected];
+        var changed = panel.Points is { Count: >= 3 }
+            ? panel with { Points = null }
+            : panel with
+            {
+                Points =
+                [
+                    new PanelPointDto(panel.X, panel.Y), new PanelPointDto(panel.X + panel.Width, panel.Y),
+                    new PanelPointDto(panel.X + panel.Width, panel.Y + panel.Height), new PanelPointDto(panel.X, panel.Y + panel.Height),
+                ],
+            };
+        return [.. panels.Select((p, i) => i == selected ? changed : p)];
+    }
+
+    /// <summary>
     /// The panels the browser sent after a drag, made safe to store: clamped to the page, rounded to 4 decimals, panels smaller than
     /// <see cref="MinimumSize"/> dropped, outlines of fewer than 3 points removed
     /// </summary>
