@@ -41,7 +41,7 @@ browser reader asks the server for a JPEG only when the browser cannot show the 
 ### PDFs and EPUBs: comic or text?
 
 At scan time the server looks at up to ten pages spread over a PDF (nothing is rendered): pages covered by one large image with
-almost no text count as image pages (an invisible OCR text layer under a scan does not count as text), pages with a lot of text as
+almost no text count as image pages (also a scan fitted to a page of another shape with margins; an invisible OCR text layer under a scan does not count as text), pages with a lot of text as
 text pages. The book is classified **comic**, **text** or
 **unknown**. An EPUB is a comic when it is fixed layout with image pages, or when every document shows one image with almost no
 text; a reflowable EPUB is text.

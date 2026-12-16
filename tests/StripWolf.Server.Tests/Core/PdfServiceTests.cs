@@ -87,6 +87,22 @@ public class PdfServiceTests
         Assert.Equal(BookContentKind.Comic, info.ContentKind);
     }
 
+    [Theory]
+    [InlineData(491.25, 756, true)]
+    [InlineData(560, 500, true)]
+    [InlineData(300, 450, false)]
+    public async Task A_scan_fitted_to_a_page_of_another_shape_is_a_comic(double drawWidth, double drawHeight, bool comic)
+    {
+        // Robin's "Batman vs Punisher" PDF: comic pages drawn at 491x756 pt on US Letter (77 % of the page) were "needs a look"
+        using var temp = new TempFolder();
+        using var pdf = new PdfService(new PdfOptions(), new ImageService());
+        var pages = Enumerable.Range(0, 3).Select(i => (CoreTestFiles.Jpeg(400, 600, new Rgba32((byte)(40 * i), 90, 200)), 400, 600)).ToList();
+
+        var info = await pdf.InspectAsync(Write(temp, "fitted.pdf", TestPdf.FittedScans(pages, drawWidth, drawHeight)), cancellationToken: Token);
+
+        Assert.Equal(comic, info.ContentKind == BookContentKind.Comic);
+    }
+
     [Fact]
     public async Task Visible_text_over_a_full_page_picture_is_not_a_comic()
     {

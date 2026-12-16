@@ -487,8 +487,8 @@ public sealed class PdfService : IPdfRenderer, IDisposable
     }
 
     /// <summary>
-    /// Comic: images (one, or strips of one scan) cover most of the page and there is (almost) no visible text (an invisible OCR layer
-    /// does not count); Text: a lot of text; Unknown otherwise
+    /// Comic: images (one, or strips of one scan) cover most of the page, or one image fitted to the page fills its height or width,
+    /// and there is (almost) no visible text (an invisible OCR layer does not count); Text: a lot of text; Unknown otherwise
     /// </summary>
     private unsafe BookContentKind ClassifyPage(IntPtr document, int index)
     {
@@ -499,7 +499,9 @@ public sealed class PdfService : IPdfRenderer, IDisposable
         }
         try
         {
-            var area = Math.Max(1.0, (double)Native.GetPageWidthF(page) * Native.GetPageHeightF(page));
+            var pageWidth = Math.Max(1.0, Native.GetPageWidthF(page));
+            var pageHeight = Math.Max(1.0, Native.GetPageHeightF(page));
+            var area = pageWidth * pageHeight;
             var stats = new ObjectStats(Math.Min(_options.MaxPageObjects, 20_000));
             Walk(page, IntPtr.Zero, 0, ref stats);
             var chars = 0;
@@ -516,7 +518,10 @@ public sealed class PdfService : IPdfRenderer, IDisposable
             }
             // a scan may be stored as strips or tiles of one picture: together they cover the page
             var imageArea = Math.Max(stats.LargestImageArea, stats.ImageAreaSum);
-            if (imageArea >= area * 0.85 && chars <= 40)
+            // a scan fitted to a page of another shape (a comic page on US Letter) fills its height or its width and leaves margins
+            var fitted = stats.LargestImageArea >= area * 0.5
+                && (stats.LargestImageHeight >= pageHeight * 0.9 || stats.LargestImageWidth >= pageWidth * 0.9);
+            if ((imageArea >= area * 0.85 || fitted) && chars <= 40)
             {
                 return BookContentKind.Comic;
             }
@@ -533,6 +538,9 @@ public sealed class PdfService : IPdfRenderer, IDisposable
         public readonly int Limit = limit;
         public int Objects;
         public double LargestImageArea;
+        /// <summary>The width and height of the largest image on the page</summary>
+        public double LargestImageWidth;
+        public double LargestImageHeight;
         /// <summary>The areas of all images added up (overlaps counted twice)</summary>
         public double ImageAreaSum;
         public int TextObjects;
@@ -570,7 +578,12 @@ public sealed class PdfService : IPdfRenderer, IDisposable
                 if (Native.GetObjectBounds(item, &l, &b, &r, &t) != 0)
                 {
                     var imageArea = Math.Max(0, (double)(r - l)) * Math.Max(0, (double)(t - b));
-                    stats.LargestImageArea = Math.Max(stats.LargestImageArea, imageArea);
+                    if (imageArea > stats.LargestImageArea)
+                    {
+                        stats.LargestImageArea = imageArea;
+                        stats.LargestImageWidth = Math.Max(0, (double)(r - l));
+                        stats.LargestImageHeight = Math.Max(0, (double)(t - b));
+                    }
                     stats.ImageAreaSum += imageArea;
                 }
             }

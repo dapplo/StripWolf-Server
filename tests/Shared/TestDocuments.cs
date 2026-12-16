@@ -142,6 +142,26 @@ public static class TestPdf
         return Finish(pdf, catalog, pagesNode, pageNumbers, null, null, null);
     }
 
+    /// <summary>
+    /// Scans fitted to US Letter pages (612×792 pt) with margins, as some scan tools write them: each JPEG is drawn
+    /// <paramref name="drawWidth"/>×<paramref name="drawHeight"/> pt, centered (Robin's "Batman vs Punisher": 491×756 on Letter)
+    /// </summary>
+    public static byte[] FittedScans(IReadOnlyList<(byte[] Jpeg, int Width, int Height)> pages, double drawWidth, double drawHeight)
+    {
+        var pdf = new TestPdfWriter();
+        var catalog = pdf.Reserve();
+        var pagesNode = pdf.Reserve();
+        var pageNumbers = new List<int>();
+        foreach (var (jpeg, width, height) in pages)
+        {
+            var image = pdf.Add($"<< /Type /XObject /Subtype /Image /Width {width} /Height {height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode >>", jpeg);
+            var content = pdf.Add("<< >>", Encoding.ASCII.GetBytes(string.Create(CultureInfo.InvariantCulture,
+                $"q {drawWidth} 0 0 {drawHeight} {(612 - drawWidth) / 2} {(792 - drawHeight) / 2} cm /Im0 Do Q")));
+            pageNumbers.Add(pdf.Add($"<< /Type /Page /Parent {pagesNode} 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im0 {image} 0 R >> >> /Contents {content} 0 R >>"));
+        }
+        return Finish(pdf, catalog, pagesNode, pageNumbers, null, null, null);
+    }
+
     /// <summary>Text pages (A4-ish, Helvetica, <paramref name="linesPerPage"/> lines of prose each)</summary>
     public static byte[] Text(int pageCount, int linesPerPage = 40, string? title = null, IReadOnlyList<TestOutline>? outline = null)
     {
