@@ -33,7 +33,14 @@ public sealed class StallWatchdog(Database database, RequestTracker requests, Ta
     public Task StopAsync(CancellationToken cancellationToken)
     {
         database.SlowWrite -= OnSlowWrite;
-        _stop.Cancel();
+        try
+        {
+            _stop.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // the container was disposed before the host stopped (seen when a test server is disposed): already cancelled by Dispose
+        }
         return Task.CompletedTask;
     }
 
