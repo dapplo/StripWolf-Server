@@ -1028,7 +1028,10 @@ body:has(.selection-bar) .toasts { bottom: calc(96px + env(safe-area-inset-botto
 .notice.ok p { margin: 0 0 8px; }
 .scan-runs td { white-space: nowrap; }
 .speed-bar { vertical-align: middle; width: 80px; height: 8px; margin-right: 8px; accent-color: var(--accent); }
-[data-testid=scan-test] .notice { margin-top: 16px; }
+[data-testid=scan-test] .notice, .scan-test-fields .notice { margin-top: 16px; }
+/* the scan test in the new-library form: its table scrolls inside the dialog instead of widening it */
+.scan-test-fields { min-width: 0; }
+.scan-test-fields .field.inline input { max-width: 140px; }
 /* upload page: where the books go */
 .upload-placement { border: none; padding: 0; margin: 0 0 14px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .upload-placement legend { padding: 0; margin-bottom: 4px; font-size: .875rem; color: var(--text-muted); font-weight: 500; }

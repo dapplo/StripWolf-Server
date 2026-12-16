@@ -1573,6 +1573,11 @@
   <data name="ScanTestFailed_NoBooks" xml:space="preserve"><value>De test kon niet draaien: de bibliotheek heeft nog geen onderzochte boeken. Scan haar eerst.</value></data>
   <data name="ScanTestFailed_Unavailable" xml:space="preserve"><value>De test kon niet draaien: de map van de bibliotheek is er niet.</value></data>
   <data name="ScanTestFailed_Other" xml:space="preserve"><value>De test is mislukt. Het logboek van de server zegt waarom.</value></data>
+  <data name="NewLibraryScanTestIntro" xml:space="preserve"><value>Meet welke scaninstellingen voor deze mappen het snelst zijn, voordat de bibliotheek bestaat: leest en onderzoekt een steekproef van hun boekbestanden zoals een scan, één keer per instelling, en wijzigt niets. Vul eerst de locatie in (en eventueel de schrijfmap, de formaten en uitgesloten mappen).</value></data>
+  <data name="NewLibraryScanTestNeedsRoot" xml:space="preserve"><value>Vul eerst de locatie in.</value></data>
+  <data name="NewLibraryScanTestApply" xml:space="preserve"><value>Deze instellingen gebruiken</value></data>
+  <data name="NewLibraryScanTestApplied" xml:space="preserve"><value>Hierboven ingevuld: de bibliotheek scant ermee zodra ze is aangemaakt.</value></data>
+  <data name="NewLibraryScanTestFailed_NoBooks" xml:space="preserve"><value>De test kon niet draaien: in deze mappen zijn geen boekbestanden gevonden.</value></data>
   <data name="ScanTestCancelled" xml:space="preserve"><value>De test is geannuleerd.</value></data>
   <data name="ScanTestCacheNotDropped" xml:space="preserve"><value>Deze server kan boeken niet uit de bestandscache halen (dat kan alleen op Linux): latere rondes lezen boeken misschien uit het geheugen en lijken sneller dan ze zijn.</value></data>
   <data name="ScanTestSample_1" xml:space="preserve"><value>Steekproef: {0} boeken, {1}, verspreid over de mappen van de bibliotheek.</value></data>

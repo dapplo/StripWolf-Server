@@ -1573,6 +1573,11 @@
   <data name="ScanTestFailed_NoBooks" xml:space="preserve"><value>Der Test konnte nicht laufen: die Bibliothek hat noch keine untersuchten Bücher. Scanne sie zuerst.</value></data>
   <data name="ScanTestFailed_Unavailable" xml:space="preserve"><value>Der Test konnte nicht laufen: der Ordner der Bibliothek ist nicht da.</value></data>
   <data name="ScanTestFailed_Other" xml:space="preserve"><value>Der Test ist fehlgeschlagen. Das Protokoll des Servers sagt, warum.</value></data>
+  <data name="NewLibraryScanTestIntro" xml:space="preserve"><value>Misst, welche Scan-Einstellungen für diese Ordner am schnellsten sind, bevor es die Bibliothek gibt: liest und untersucht eine Stichprobe ihrer Buchdateien wie ein Scan, einmal pro Einstellung, und ändert nichts. Gib zuerst den Ort an (und, falls gewünscht, den Schreibordner, die Formate und ausgeschlossene Ordner).</value></data>
+  <data name="NewLibraryScanTestNeedsRoot" xml:space="preserve"><value>Gib zuerst den Ort an.</value></data>
+  <data name="NewLibraryScanTestApply" xml:space="preserve"><value>Diese Einstellungen verwenden</value></data>
+  <data name="NewLibraryScanTestApplied" xml:space="preserve"><value>Oben eingetragen: die Bibliothek scannt damit, sobald sie angelegt ist.</value></data>
+  <data name="NewLibraryScanTestFailed_NoBooks" xml:space="preserve"><value>Der Test konnte nicht laufen: in diesen Ordnern wurden keine Buchdateien gefunden.</value></data>
   <data name="ScanTestCancelled" xml:space="preserve"><value>Der Test wurde abgebrochen.</value></data>
   <data name="ScanTestCacheNotDropped" xml:space="preserve"><value>Dieser Server kann Bücher nicht aus dem Datei-Cache entfernen (das geht nur unter Linux): spätere Durchgänge lesen Bücher vielleicht aus dem Speicher und wirken schneller, als sie sind.</value></data>
   <data name="ScanTestSample_1" xml:space="preserve"><value>Stichprobe: {0} Bücher, {1}, verteilt über die Ordner der Bibliothek.</value></data>

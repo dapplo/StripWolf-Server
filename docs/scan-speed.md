@@ -42,6 +42,17 @@ A test run measures the settings instead of guessing them, without changing the 
 
 Every measured run is also added to the scan history (kind "Test run").
 
+### Before a library exists
+
+The new-library form has the same test ("Scan test", below the scan settings), so the settings can be measured before the first
+scan reads the whole collection with the defaults. It can start as soon as the location is filled in. The server checks the
+location and the write folder like it does when the library is created (inside the allowed roots, no overlap with another
+library), then walks them the way a scan does (the excluded folders, the formats switched on) and takes every n-th book file in
+path order as the sample. The runs are the same as above; they start from the scan settings in the form. Nothing is stored:
+there is no library yet, so no scan history either. "Use these settings" fills the recommendation into the form's three scan
+fields, and the library keeps them once it is created. Only the latest test of a new library is kept (in memory), and closing the
+form cancels a test that is still running.
+
 ### Where the time goes
 
 Each run also says what limits it:

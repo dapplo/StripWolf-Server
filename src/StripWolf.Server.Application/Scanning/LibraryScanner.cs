@@ -1119,7 +1119,7 @@ public sealed class LibraryScanner(
     }
 
     /// <summary>The library's scanCbx/scanPdf/scanEpub switches</summary>
-    private static bool Accepts(Library library, string fileName) => BookFormats.FromExtension(fileName) switch
+    internal static bool Accepts(Library library, string fileName) => BookFormats.FromExtension(fileName) switch
     {
         BookFormat.Pdf => library.ScanPdf,
         BookFormat.Epub => library.ScanEpub,

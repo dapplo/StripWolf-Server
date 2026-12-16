@@ -10,12 +10,19 @@ namespace StripWolf.Server.Application.Scanning;
 /// (two would share the disks); it runs as a background task (<see cref="ScanTestTask"/>), so no scan reads at the same time, and
 /// like a scan it makes way for readers (a run they slowed is measured once more). The latest test of each library is kept in
 /// memory; every run is also added to the library's scan history.
+/// <para>
+/// A library that is not created yet can be tested too (<see cref="StartNew"/>): its settings come from the form, its sample from a
+/// walk of its folders (every n-th book file in path order) instead of its analyzed books, and nothing goes into a history. The
+/// latest such test is kept until the next one starts.
+/// </para>
 /// </summary>
 public sealed class ScanTestService(
     ILibraryRepository libraries,
     IScanRepository scans,
     IBookRepository books,
     BookProcessor processor,
+    IComicFiles comicFiles,
+    BackgroundThreads background,
     IScanHistoryRepository history,
     TaskQueue queue,
     StripWolfOptions options,
@@ -34,6 +41,9 @@ public sealed class ScanTestService(
     /// <summary>Most books per run</summary>
     public const int MaxSampleSize = 1000;
 
+    /// <summary>Starts the key of a test of a library that is not created yet</summary>
+    private const string NewPrefix = "new:";
+
     private readonly object _lock = new();
     private readonly Dictionary<string, State> _byLibrary = new(StringComparer.Ordinal);
 
@@ -50,7 +60,39 @@ public sealed class ScanTestService(
     /// Queues a test of a library with <paramref name="sampleSize"/> books per run. Null when a test is queued or running already
     /// (of any library: two would share the disks).
     /// </summary>
-    public ScanTest? Start(Library library, int sampleSize)
+    public ScanTest? Start(Library library, int sampleSize) => Start(library.Id, null, library, sampleSize);
+
+    /// <summary>
+    /// Queues a test of a library that is not created yet: <paramref name="draft"/> holds its folders and settings as the form has
+    /// them (its root and write folder checked like a new library's). Null when a test is queued or running already.
+    /// </summary>
+    public ScanTest? StartNew(Library draft, int sampleSize)
+    {
+        lock (_lock)
+        {
+            // only the latest test of a new library is kept
+            foreach (var key in _byLibrary.Where(pair => pair.Key.StartsWith(NewPrefix, StringComparison.Ordinal) && !pair.Value.Active).Select(pair => pair.Key).ToList())
+            {
+                _byLibrary.Remove(key);
+            }
+        }
+        var id = Guid.NewGuid().ToString("N");
+        return Start(NewPrefix + id, id, draft with { Id = "", Name = string.IsNullOrWhiteSpace(draft.Name) ? draft.Root : draft.Name }, sampleSize);
+    }
+
+    /// <summary>The test of a library that is not created yet, by the test's id; null when it is unknown or a newer one replaced it</summary>
+    public ScanTest? GetNew(string testId)
+    {
+        lock (_lock)
+        {
+            return _byLibrary.GetValueOrDefault(NewPrefix + testId)?.Snapshot();
+        }
+    }
+
+    /// <summary>Cancels the queued or running test of a library that is not created yet; false when it has none</summary>
+    public bool CancelNew(string testId) => Cancel(NewPrefix + testId);
+
+    private ScanTest? Start(string key, string? id, Library library, int sampleSize)
     {
         var size = Math.Clamp(sampleSize, MinSampleSize, MaxSampleSize);
         State state;
@@ -60,12 +102,18 @@ public sealed class ScanTestService(
             {
                 return null;
             }
-            state = new State(Guid.NewGuid().ToString("N"), library.Id, size, clock.GetUtcNow().UtcDateTime, ToValues(ScanSettings.For(library, options)));
-            _byLibrary[library.Id] = state;
+            state = new State(id ?? Guid.NewGuid().ToString("N"), library.Id, size, clock.GetUtcNow().UtcDateTime, ToValues(ScanSettings.For(library, options)))
+            {
+                Draft = id is null ? null : library,
+            };
+            _byLibrary[key] = state;
         }
-        queue.Enqueue(new ScanTestTask(library.Id));
+        queue.Enqueue(new ScanTestTask(key));
         logger.LogInformation("Scan test of library {Library} queued ({Books} books per run)", library.Name, size);
-        return Get(library.Id);
+        lock (_lock)
+        {
+            return _byLibrary.GetValueOrDefault(key)?.Snapshot();
+        }
     }
 
     /// <summary>Cancels the library's queued or running test; false when it has none</summary>
@@ -130,7 +178,7 @@ public sealed class ScanTestService(
 
     private async Task<string> RunAsync(State state, CancellationToken cancellationToken)
     {
-        var library = await libraries.GetAsync(state.LibraryId, LibraryAccess.All, cancellationToken);
+        var library = state.Draft ?? await libraries.GetAsync(state.LibraryId, LibraryAccess.All, cancellationToken);
         if (library is null)
         {
             state.Problem = ScanTestProblems.LibraryGone;
@@ -141,7 +189,9 @@ public sealed class ScanTestService(
             state.Problem = ScanTestProblems.Unavailable;
             return ScanTestStates.Failed;
         }
-        var sample = await SampleAsync(library, state.SampleSize, cancellationToken);
+        var sample = state.Draft is null
+            ? await SampleAsync(library, state.SampleSize, cancellationToken)
+            : await background.Run(() => SampleFiles(library, state.SampleSize, cancellationToken), cancellationToken);
         state.SetSample(sample.Count, sample.Sum(book => book.FileSize));
         if (sample.Count == 0)
         {
@@ -172,7 +222,10 @@ public sealed class ScanTestService(
                 run = await MeasureAsync(library, sample, step, settings, state, cancellationToken);
             }
             state.AddRun(run);
-            await RecordAsync(library, state, run, settings);
+            if (state.Draft is null)
+            {
+                await RecordAsync(library, state, run, settings);
+            }
             search.Record(settings, run.BytesPerSecond ?? 0);
             logger.LogInformation("Scan test of library {Library}: {Step} {Workers} workers, {Reads} reads, {Kb} KiB: {Seconds:0.0} s, {Rate:0.0} MB/s",
                 library.Name, step, settings.Workers, settings.EffectiveDiskReads, settings.ReadKilobytes, run.Seconds, (run.BytesPerSecond ?? 0) / 1_000_000);
@@ -201,6 +254,37 @@ public sealed class ScanTestService(
             {
                 picked.Add(info);
             }
+        }
+        return picked;
+    }
+
+    /// <summary>
+    /// The sample of a library that is not created yet: up to <paramref name="size"/> book files the library would scan, found by a walk
+    /// of its root and write folder (the scan's walk, its excluded folders and formats), every n-th in path order
+    /// </summary>
+    private List<BookFileInfo> SampleFiles(Library library, int size, CancellationToken cancellationToken)
+    {
+        var excluded = new HashSet<string>(LibraryWalkerOptions.Default.ExcludedDirectoryNames, StringComparer.OrdinalIgnoreCase);
+        excluded.UnionWith(library.ScanDirectoryExclusions.Where(name => !string.IsNullOrWhiteSpace(name)));
+        var walkerOptions = new LibraryWalkerOptions { ExcludedDirectoryNames = excluded, CollectArtwork = false };
+        var files = new List<WalkedBook>();
+        foreach (var folder in new[] { library.Root, library.WritePath })
+        {
+            if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
+            {
+                continue;
+            }
+            var walk = comicFiles.Scan(folder, walkerOptions, cancellationToken);
+            files.AddRange(walk.Series.SelectMany(series => series.Books).Concat(walk.OneShots)
+                .Where(book => !book.FileName.StartsWith('.') && LibraryScanner.Accepts(library, book.FileName)));
+        }
+        files.Sort((a, b) => string.CompareOrdinal(a.Path, b.Path));
+        var count = Math.Min(size, files.Count);
+        var picked = new List<BookFileInfo>(count);
+        for (var i = 0; i < count; i++)
+        {
+            var file = files[(int)((long)i * files.Count / count)];
+            picked.Add(new BookFileInfo(file.Path, "", "", file.FileName, file.Path, file.Size, file.LastWriteUtc, "", "", "", 0, false));
         }
         return picked;
     }
@@ -291,6 +375,9 @@ public sealed class ScanTestService(
 
         public string Id { get; } = id;
         public string LibraryId { get; } = libraryId;
+
+        /// <summary>The library as the form has it, for a test of a library that is not created yet (its id is empty)</summary>
+        public Library? Draft { get; init; }
         public int SampleSize { get; } = sampleSize;
         public string Value { get; set; } = ScanTestStates.Queued;
         public DateTime? StartedAt { get; set; }
