@@ -3,7 +3,7 @@
   <!--
     The comic file formats shared by the server and the StripWolf app, published as the NuGet package Dapplo.StripWolf.Formats
     (docs/packages.md): ComicInfo.xml and ACBF read and write (with panel frames), page order, image types and sizes from file headers, the EPUB
-    picture-book check, names from file names. Pure .NET
+    picture-book check, names from file names, the container format from the first bytes. Pure .NET
     without package or project references, AOT and trimming safe, so it works on the AOT server, the AOT desktop app and the
     trimmed Android and iOS apps. Everything is input-bounded: these parsers see untrusted files.
   -->
@@ -12,10 +12,10 @@
     <IsAotCompatible>true</IsAotCompatible>
     <IsTrimmable>true</IsTrimmable>
     <IsPackable>true</IsPackable>
-    <!-- The package version: raise it in every pull request that changes the package; main publishes it (docs/packages.md). 1.2.0: names from file names (StripWolf.Formats.Naming); 1.3.0: series titles without collection status tags like (ic) 1-12 -->
-    <Version>1.5.0</Version>
+    <!-- The package version: raise it in every pull request that changes the package; main publishes it (docs/packages.md). 1.2.0: names from file names (StripWolf.Formats.Naming); 1.3.0: series titles without collection status tags like (ic) 1-12; 1.6.0: container detection from the first bytes (StripWolf.Formats.Containers) -->
+    <Version>1.6.0</Version>
     <PackageId>Dapplo.StripWolf.Formats</PackageId>
-    <Description>Comic file formats of StripWolf: ComicInfo.xml and ACBF (with panel frames) reading and writing, natural page order, image type and size from file headers, EPUB picture-book detection and metadata, series, number, title and year from file names. No dependencies, AOT and trimming safe.</Description>
+    <Description>Comic file formats of StripWolf: container detection from the first bytes (a .cbr that is a ZIP), ComicInfo.xml and ACBF (with panel frames) reading and writing, natural page order, image type and size from file headers, EPUB picture-book detection and metadata, series, number, title and year from file names. No dependencies, AOT and trimming safe.</Description>
     <PackageTags>stripwolf;comics;comicinfo;acbf;cbz;epub;filename</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <!-- The XML docs go into the package for IntelliSense; not every member and parameter has its own comment (CS1591, CS1573) -->
