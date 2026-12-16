@@ -331,6 +331,15 @@ public sealed class IsbnLookupSettings
     /// <summary>Optional contact address sent in the User-Agent (Open Library asks for one and then allows more requests)</summary>
     public string? ContactEmail { get; set; }
 
+    /// <summary>
+    /// The user name of a (free) metron.cloud account: with <see cref="MetronPassword"/>, books without an ISBN are looked up by the
+    /// UPC of their barcode (docs/isbn-lookup.md, "UPC lookup"); without both, Metron is never asked
+    /// </summary>
+    public string? MetronUsername { get; set; }
+
+    /// <summary>The password of the Metron account (sent only to metron.cloud, over HTTPS, as HTTP Basic authentication)</summary>
+    public string? MetronPassword { get; set; }
+
     /// <summary>Least time between two requests to the same catalogue (Open Library allows one per second without a contact)</summary>
     public int RequestIntervalMilliseconds { get; set; } = 1100;
 

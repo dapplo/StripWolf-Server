@@ -7,15 +7,19 @@ public interface IIsbnLookupRepository
 {
     /// <summary>
     /// The ids of the books of a library that need a lookup, oldest first: never looked up, the ISBN changed since, the last lookup
-    /// failed before <paramref name="retryFailedBefore"/>, or found nothing before <paramref name="retryNoneBefore"/>
+    /// failed before <paramref name="retryFailedBefore"/>, or found nothing before <paramref name="retryNoneBefore"/>; with
+    /// <paramref name="withUpcs"/> also books without an ISBN that have an issue UPC (<see cref="IssueCodes"/>), looked up by that
     /// </summary>
-    Task<List<string>> ListPendingAsync(string libraryId, DateTime retryFailedBefore, DateTime retryNoneBefore, CancellationToken cancellationToken = default);
+    Task<List<string>> ListPendingAsync(string libraryId, DateTime retryFailedBefore, DateTime retryNoneBefore, bool withUpcs, CancellationToken cancellationToken = default);
 
     /// <summary>Books that need a lookup per library, of the libraries with the option on (libraries without such books are left out)</summary>
-    Task<Dictionary<string, int>> CountPendingAsync(DateTime retryFailedBefore, DateTime retryNoneBefore, CancellationToken cancellationToken = default);
+    Task<Dictionary<string, int>> CountPendingAsync(DateTime retryFailedBefore, DateTime retryNoneBefore, bool withUpcs, CancellationToken cancellationToken = default);
 
-    /// <summary>The ISBN, file name and library of a book that may be looked up (not deleted, with an ISBN), or null</summary>
-    Task<(string Isbn, string Name, string LibraryId)?> GetIsbnAsync(string bookId, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// The code (ISBN, or with <paramref name="withUpcs"/> an issue UPC for a book without one), file name and library of a book that
+    /// may be looked up (not deleted, with a code), or null
+    /// </summary>
+    Task<(string Isbn, string Name, string LibraryId)?> GetIsbnAsync(string bookId, bool withUpcs, CancellationToken cancellationToken = default);
 
     /// <summary>The cached answer of <paramref name="source"/> for <paramref name="isbn"/>, or null</summary>
     Task<CachedLookup?> GetCachedAsync(string isbn, string source, CancellationToken cancellationToken = default);

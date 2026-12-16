@@ -76,7 +76,7 @@ public sealed class BarcodeService(
         logger.LogInformation("Reading the barcodes of {Count} books of library {Library}", pending.Count, library.Name);
         var lookupBatch = new IsbnLookupBatch();
         var watch = Stopwatch.StartNew();
-        int done = 0, found = 0;
+        int done = 0, found = 0, upcs = 0;
         try
         {
             foreach (var bookId in pending)
@@ -93,11 +93,16 @@ public sealed class BarcodeService(
                     Yield(libraryId);
                     return;
                 }
-                var isbn = await ScanAsync(library, bookId, cancellationToken);
+                var (isbn, upc) = await ScanAsync(library, bookId, cancellationToken);
                 done++;
                 if (isbn)
                 {
                     found++;
+                }
+                if (isbn || upc)
+                {
+                    // an issue UPC is looked up too (Metron, docs/isbn-lookup.md "UPC lookup"; the lookup skips it without an account)
+                    upcs += upc ? 1 : 0;
                     if (library.LookupIsbnMetadata && lookupBatch.Found(clock))
                     {
                         // the ISBNs found so far are looked up now; this search gives way to the lookup and resumes after it
@@ -118,31 +123,32 @@ public sealed class BarcodeService(
                 // the books without a barcode ISBN are the OCR's now (it reads only books searched for a barcode)
                 queue.Enqueue(new ReadIsbnTextTask(libraryId));
             }
-            if (found > 0 && library.LookupIsbnMetadata)
+            if (found + upcs > 0 && library.LookupIsbnMetadata)
             {
-                // the new ISBNs can be looked up
+                // the new ISBNs (and UPCs) can be looked up
                 queue.Enqueue(new LookupIsbnTask(libraryId));
             }
             if (done > 0)
             {
-                logger.LogInformation("Read the barcodes of {Done} books of library {Library} in {Seconds:0.0} s: {Found} ISBNs found",
-                    done, library.Name, watch.Elapsed.TotalSeconds, found);
+                logger.LogInformation("Read the barcodes of {Done} books of library {Library} in {Seconds:0.0} s: {Found} ISBNs and {Upcs} issue UPCs found",
+                    done, library.Name, watch.Elapsed.TotalSeconds, found, upcs);
             }
         }
     }
 
     /// <summary>
     /// Searches one book's pages (<see cref="BarcodePages"/>: back cover, front cover, the indicia pages) until one has a barcode,
-    /// and stores the result; true when the book got an ISBN
+    /// and stores the result: whether the book got an ISBN, and whether, without one, the barcode is an issue UPC (with its 5-digit
+    /// add-on: <see cref="IssueCodes"/>) that the lookup can ask Metron about
     /// </summary>
-    internal async Task<bool> ScanAsync(Library library, string bookId, CancellationToken cancellationToken)
+    internal async Task<(bool Isbn, bool Upc)> ScanAsync(Library library, string bookId, CancellationToken cancellationToken)
     {
         if (await books.GetFileInfoAsync(bookId, LibraryAccess.System, cancellationToken) is not { MediaStatus: "READY", PageCount: > 0 } info
             || LibraryRoots.ResolveBookPath(info.Url, library) is not { } path || !File.Exists(path)
             || await books.GetPageInfosAsync(bookId, LibraryAccess.System, cancellationToken) is not { Count: > 0 } pageList)
         {
             // gone or changed meanwhile: the next scan sees it
-            return false;
+            return (false, false);
         }
         var candidates = BarcodePages.Candidates(pageList.Count);
         if (BarcodePages.BackCoverDone(await barcodes.NoneByVersionAsync(bookId, info.FileSize, info.FileLastModified, cancellationToken), barcodeReader.Version))
@@ -189,8 +195,9 @@ public sealed class BarcodeService(
         var result = barcode is not null ? BarcodeResults.Found
             : failed > 0 && failed == candidates.Count ? BarcodeResults.Failed
             : BarcodeResults.None;
-        return await barcodes.SaveAsync(bookId, info.FileSize, info.FileLastModified, barcodeReader.Version, result, barcode?.Stored, page.Number, barcode?.Isbn,
+        var isbn = await barcodes.SaveAsync(bookId, info.FileSize, info.FileLastModified, barcodeReader.Version, result, barcode?.Stored, page.Number, barcode?.Isbn,
             cancellationToken);
+        return (isbn, !isbn && barcode is not null && IssueCodes.IsUpc(Gtin.DuplicateKey(barcode.Stored)));
     }
 
     /// <summary>The barcode of a page: a PDF page from its converted CBZ or rendered (not cached), any other page from the archive</summary>

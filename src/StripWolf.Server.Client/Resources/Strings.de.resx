@@ -444,8 +444,8 @@
   <data name="ImportBarcodeIsbnHint" xml:space="preserve"><value>Bücher ohne ISBN in ihrer ComicInfo.xml bekommen die, die als Strichcode gedruckt ist: auf der Rückseite, sonst auf dem Titelbild oder den Seiten 2 und 3 (wo US-Comics ihren UPC drucken). Läuft nach Scans und Umwandlungen im Hintergrund, ein Buch nach dem anderen.</value></data>
   <data name="ImportOcrIsbn" xml:space="preserve"><value>ISBN aus der Impressumsseite (Texterkennung)</value></data>
   <data name="ImportOcrIsbnHint" xml:space="preserve"><value>Bücher, die nach der Strichcode-Suche noch keine ISBN haben: Die ersten Seiten nach dem Titelbild und die letzten vor der Rückseite, die nur Text enthalten (das Impressum mit Verlag, Mitwirkenden und ISBN), werden auf dem Server per Texterkennung (OCR) gelesen. Es wird nichts verschickt. Dauert etwa eine Sekunde pro Textseite (auf einem kleinen NAS länger) und braucht dabei etwa 200 MB Speicher, im Hintergrund mit niedrigster Priorität.</value></data>
-  <data name="LookupIsbnMetadata" xml:space="preserve"><value>Buchdetails per ISBN ergänzen (online)</value></data>
-  <data name="LookupIsbnMetadataHint" xml:space="preserve"><value>Bücher mit ISBN bekommen ihre leeren Details (Titel, Zusammenfassung, Nummer, Datum, Mitwirkende, Verlag und Sprache der Serie) von der Nationalbibliothek des ISBN-Landes (Deutschland, Frankreich, Niederlande, USA), Open Library und Google Books. Es werden nur die ISBNs gesendet; Details aus der ComicInfo.xml und deine Änderungen haben immer Vorrang. Läuft im Hintergrund.</value></data>
+  <data name="LookupIsbnMetadata" xml:space="preserve"><value>Buchdetails per ISBN oder UPC ergänzen (online)</value></data>
+  <data name="LookupIsbnMetadataHint" xml:space="preserve"><value>Bücher mit ISBN bekommen ihre leeren Details (Titel, Zusammenfassung, Nummer, Datum, Mitwirkende, Verlag und Sprache der Serie) von der Nationalbibliothek des ISBN-Landes (Deutschland, Frankreich, Niederlande, USA), Open Library und Google Books. Comics ohne ISBN, deren Strichcode der UPC eines Einzelhefts ist, bekommen sie von Metron, sobald in den Einstellungen ein Metron-Konto eingetragen ist. Es werden nur die ISBNs und UPCs gesendet; Details aus der ComicInfo.xml und deine Änderungen haben immer Vorrang. Läuft im Hintergrund.</value></data>
   <data name="LookupIsbn" xml:space="preserve"><value>Per ISBN ergänzen</value></data>
   <data name="LookupIsbnHint" xml:space="preserve"><value>Die leeren Details dieses Buchs per ISBN von der Nationalbibliothek seines Landes (Deutschland, Frankreich, Niederlande, USA), Open Library und Google Books ergänzen. Vorhandene Details bleiben.</value></data>
   <data name="IsbnLookupResult_Filled" xml:space="preserve"><value>Ergänzt: {0}</value></data>
@@ -454,7 +454,7 @@
   <data name="IsbnLookupResult_NoIsbn" xml:space="preserve"><value>Dieses Buch hat keine ISBN</value></data>
   <data name="IsbnLookupResult_Unreachable" xml:space="preserve"><value>Ein Katalog war nicht erreichbar; es wird später erneut versucht</value></data>
   <data name="FromCatalogues" xml:space="preserve"><value>Aus Katalogen</value></data>
-  <data name="FromCataloguesHint" xml:space="preserve"><value>Aus welchem Online-Katalog jedes Detail stammt, anhand der ISBN des Buchs</value></data>
+  <data name="FromCataloguesHint" xml:space="preserve"><value>Aus welchem Online-Katalog jedes Detail stammt, anhand der ISBN oder des UPC des Buchs</value></data>
   <data name="IsbnLookupOrigin_NONE" xml:space="preserve"><value>Kein Katalog kennt diese ISBN</value></data>
   <data name="IsbnLookupOrigin_FAILED" xml:space="preserve"><value>Ein Katalog war nicht erreichbar; wird später erneut versucht</value></data>
   <data name="IsbnLookupOrigin_Other" xml:space="preserve"><value>Nichts ergänzt (die Details waren schon da)</value></data>
@@ -1275,8 +1275,8 @@
   <data name="LibraryCard_Isbns_6" xml:space="preserve"><value> ({0} Rückseiten noch zu lesen)</value></data>
   <data name="LibraryCard_Isbns_7" xml:space="preserve"><value> (1 Impressum noch zu lesen)</value></data>
   <data name="LibraryCard_Isbns_8" xml:space="preserve"><value> ({0} Impressen noch zu lesen)</value></data>
-  <data name="LibraryCard_Isbns_9" xml:space="preserve"><value> (1 ISBN noch nachzuschlagen)</value></data>
-  <data name="LibraryCard_Isbns_10" xml:space="preserve"><value> ({0} ISBNs noch nachzuschlagen)</value></data>
+  <data name="LibraryCard_Isbns_9" xml:space="preserve"><value> (1 noch online nachzuschlagen)</value></data>
+  <data name="LibraryCard_Isbns_10" xml:space="preserve"><value> ({0} noch online nachzuschlagen)</value></data>
   <data name="LibraryCard_Ago_60" xml:space="preserve"><value>gerade eben</value></data>
   <data name="LibraryCard_Ago_3600" xml:space="preserve"><value>vor {0} min</value></data>
   <data name="LibraryCard_Ago_86400" xml:space="preserve"><value>vor {0} h</value></data>
@@ -1501,7 +1501,7 @@
   <data name="SettingHint_PublicUrl" xml:space="preserve"><value>Die Adresse, die Apps verwenden sollen, z. B. https://comics.example.org. Leer: die Adresse, die der Browser verwendet hat.</value></data>
   <data name="SettingHint_IdleTrimSeconds" xml:space="preserve"><value>Ohne Anfragen oder Hintergrundarbeit für diese Dauer gibt der Server Caches und Speicher frei. 0: aus.</value></data>
   <data name="SettingHint_KeepDatabaseCached" xml:space="preserve"><value>Hält die Datenbank im Dateicache, wenn Speicher freigegeben wird, damit Verwaltungsseiten und Suchen schnell bleiben. Aus: weniger Speicher belegt, aber die ersten Seiten nach einer Leerlaufzeit lesen die Datenbank wieder von der Festplatte (langsam auf NAS-Festplatten).</value></data>
-  <data name="SettingHint_IsbnLookup_Sources" xml:space="preserve"><value>Durch Kommas getrennt, in Reihenfolge: DNB, BNF, KB, LOC, OPENLIBRARY, GOOGLEBOOKS. Leer: OPENLIBRARY, GOOGLEBOOKS.</value></data>
+  <data name="SettingHint_IsbnLookup_Sources" xml:space="preserve"><value>Durch Kommas getrennt, in Reihenfolge: DNB, BNF, KB, LOC, OPENLIBRARY, GOOGLEBOOKS, METRON (mit Metron-Konto). Leer: OPENLIBRARY, GOOGLEBOOKS.</value></data>
   <data name="SettingHint_IsbnLookup_SourcesByGroup" xml:space="preserve"><value>Eine Zeile pro ISBN-Präfix, z. B. 978-90: KB, OPENLIBRARY. Ersetzt die eingebaute Liste dieses Präfixes; NONE fragt niemanden.</value></data>
   <data name="SettingHint_IsbnLookup_GoogleBooksApiKey" xml:space="preserve"><value>Ohne Schlüssel gilt Googles kleines anonymes Tageskontingent.</value></data>
   <data name="SettingHint_IsbnLookup_ContactEmail" xml:space="preserve"><value>Wird mitgeschickt, damit Open Library mehr Anfragen erlaubt.</value></data>
@@ -1882,4 +1882,13 @@
   <data name="ImportReplacedToast" xml:space="preserve"><value>Abgelegt. Die Kopie in der Bibliothek ist verborgen.</value></data>
   <data name="ImportReplacesCopy" xml:space="preserve"><value>Hat die Kopie in der Bibliothek ersetzt</value></data>
   <data name="ImportShowReplaced" xml:space="preserve"><value>Ersetzte Kopie zeigen</value></data>
+  <data name="LookupUpc" xml:space="preserve"><value>Per UPC ergänzen</value></data>
+  <data name="LookupUpcHint" xml:space="preserve"><value>Die leeren Details dieses Comics per UPC seines Strichcodes von Metron ergänzen. Vorhandene Details bleiben.</value></data>
+  <data name="CatalogueName_METRON" xml:space="preserve"><value>Metron</value></data>
+  <data name="IsbnPrefixList_Upc" xml:space="preserve"><value>UPCs von Einzelheften</value></data>
+  <data name="SettingLabel_IsbnLookup_MetronUsername" xml:space="preserve"><value>Metron-Benutzername</value></data>
+  <data name="SettingLabel_IsbnLookup_MetronPassword" xml:space="preserve"><value>Metron-Passwort</value></data>
+  <data name="SettingHint_IsbnLookup_MetronUsername" xml:space="preserve"><value>Ein kostenloses Konto bei metron.cloud. Mit Benutzername und Passwort werden Comics ohne ISBN per UPC ihres Strichcodes nachgeschlagen; ohne wird Metron nie gefragt.</value></data>
+  <data name="SettingHint_IsbnLookup_MetronPassword" xml:space="preserve"><value>Wird nur an metron.cloud gesendet (HTTPS). Metron erlaubt 20 Anfragen pro Minute und 5.000 pro Tag, eine große Sammlung dauert also einige Tage.</value></data>
+  <data name="LibraryCard_Isbns_Upc" xml:space="preserve"><value>, davon {0} mit UPC</value></data>
 </root>

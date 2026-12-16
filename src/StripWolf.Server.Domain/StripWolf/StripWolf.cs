@@ -356,6 +356,12 @@ public sealed record LibraryStats(
     public int BooksIsbnOcrCount { get; init; }
 
     /// <summary>
+    /// Of the books counted without an ISBN, those whose barcode (or ComicInfo GTIN) is the UPC of a single issue with its 5-digit
+    /// add-on: the comics the online lookup can ask Metron about (docs/isbn-lookup.md, "UPC lookup")
+    /// </summary>
+    public int BooksUpcCount { get; init; }
+
+    /// <summary>
     /// Admins only: of the books without an ISBN, those whose imprint pages were not searched by OCR yet (0 when the library's
     /// <c>importOcrIsbn</c> is off, or OCR is not available on this server)
     /// </summary>

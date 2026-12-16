@@ -135,7 +135,8 @@ public static class LibraryCardView
         var text = F("LibraryCard_Isbns_1", N(stats.BooksIsbnComicInfoCount), N(stats.BooksIsbnBarcodeCount))
             + (stats.BooksIsbnOcrCount > 0 ? F("LibraryCard_Isbns_2", N(stats.BooksIsbnOcrCount)) : "")
             + (stats.BooksIsbnUserCount > 0 ? F("LibraryCard_Isbns_3", N(stats.BooksIsbnUserCount)) : "")
-            + F("LibraryCard_Isbns_4", N(stats.BooksWithoutIsbnCount));
+            + F("LibraryCard_Isbns_4", N(stats.BooksWithoutIsbnCount))
+            + (stats.BooksUpcCount > 0 ? F("LibraryCard_Isbns_Upc", N(stats.BooksUpcCount)) : "");
         if (stats.BooksBarcodePendingCount > 0)
         {
             text += stats.BooksBarcodePendingCount == 1 ? L("LibraryCard_Isbns_5") : F("LibraryCard_Isbns_6", N(stats.BooksBarcodePendingCount));

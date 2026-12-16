@@ -66,8 +66,14 @@ public static class LookupSources
     /// <summary>Google Books, volumes API</summary>
     public const string GoogleBooks = "GOOGLEBOOKS";
 
+    /// <summary>
+    /// Metron (metron.cloud), a comic database: asked about the UPCs of single issues (<see cref="IssueCodes"/>), and about ISBNs only
+    /// when a configured list names it; needs an account (docs/isbn-lookup.md, "UPC lookup")
+    /// </summary>
+    public const string Metron = "METRON";
+
     /// <summary>Every known catalogue</summary>
-    public static IReadOnlyList<string> All { get; } = [Dnb, Bnf, Kb, Loc, OpenLibrary, GoogleBooks];
+    public static IReadOnlyList<string> All { get; } = [Dnb, Bnf, Kb, Loc, OpenLibrary, GoogleBooks, Metron];
 
     /// <summary>The sources for an ISBN of a registration group without a list of its own (<see cref="IsbnSourceGroups"/>)</summary>
     public static IReadOnlyList<string> Default { get; } = [OpenLibrary, GoogleBooks];
@@ -81,6 +87,7 @@ public static class LookupSources
         Loc or "LC" or "LIBRARY_OF_CONGRESS" => Loc,
         OpenLibrary or "OPEN_LIBRARY" => OpenLibrary,
         GoogleBooks or "GOOGLE_BOOKS" or "GOOGLE" => GoogleBooks,
+        Metron => Metron,
         _ => null,
     };
 }

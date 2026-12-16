@@ -11,11 +11,21 @@ namespace StripWolf.Server.Persistence.Repositories;
 /// </summary>
 public sealed class IsbnLookupRepository(Database database) : IIsbnLookupRepository
 {
-    /// <summary>The books that need a lookup (aliases b, bm, bl; parameters $failed and $none: the cut-off times for retries)</summary>
+    /// <summary>
+    /// The code a book is looked up by (aliases b, bm; parameter $upc): its ISBN; without one, when $upc is true, the issue UPC of its
+    /// barcode or ComicInfo GTIN as kept in <c>book_gtin</c> (EAN-13 + 5-digit add-on, 19 characters, <see cref="IssueCodes"/>; the
+    /// file's own GTIN first); else ''
+    /// </summary>
+    internal const string Code = """
+        (CASE WHEN bm.isbn <> '' THEN bm.isbn WHEN $upc THEN COALESCE((SELECT g.gtin FROM book_gtin g WHERE g.book_id = b.id AND length(g.gtin) = 19
+            ORDER BY g.source = 'COMICINFO' DESC LIMIT 1), '') ELSE '' END)
+        """;
+
+    /// <summary>The books that need a lookup (aliases b, bm, bl; parameters $upc, $failed and $none: the cut-off times for retries)</summary>
     private const string Pending = $"""
-        b.deleted_date IS NULL AND b.ignored_reason IS NULL AND bm.isbn <> ''
+        b.deleted_date IS NULL AND b.ignored_reason IS NULL AND {Code} <> ''
         AND NOT EXISTS (SELECT 1 FROM book sup WHERE sup.supersedes_book_id = b.id AND sup.deleted_date IS NULL)
-        AND (bl.book_id IS NULL OR bl.isbn <> bm.isbn
+        AND (bl.book_id IS NULL OR bl.isbn <> {Code}
              OR (bl.result IN ('{IsbnLookupResults.Failed}', '{IsbnLookupResults.Partial}') AND bl.looked_up_date < $failed)
              OR (bl.result = '{IsbnLookupResults.None}' AND bl.looked_up_date < $none))
         """;
@@ -28,14 +38,15 @@ public sealed class IsbnLookupRepository(Database database) : IIsbnLookupReposit
 
     /// <summary>
     /// The ids of the books of a library that need a lookup, oldest first: never looked up, the ISBN changed since, the last lookup
-    /// failed before <paramref name="retryFailedBefore"/>, or found nothing before <paramref name="retryNoneBefore"/>
+    /// failed before <paramref name="retryFailedBefore"/>, or found nothing before <paramref name="retryNoneBefore"/>; with
+    /// <paramref name="withUpcs"/> also books without an ISBN that have an issue UPC
     /// </summary>
-    public Task<List<string>> ListPendingAsync(string libraryId, DateTime retryFailedBefore, DateTime retryNoneBefore, CancellationToken cancellationToken = default)
+    public Task<List<string>> ListPendingAsync(string libraryId, DateTime retryFailedBefore, DateTime retryNoneBefore, bool withUpcs, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
             var command = session.Command($"SELECT b.id {PendingFrom} WHERE b.library_id = $l AND {Pending} ORDER BY b.id");
-            command.P("$l", libraryId).P("$failed", retryFailedBefore).P("$none", retryNoneBefore);
+            command.P("$l", libraryId).P("$failed", retryFailedBefore).P("$none", retryNoneBefore).P("$upc", withUpcs);
             var ids = new List<string>();
             using var reader = command.ExecuteReader();
             while (reader.Read())
@@ -47,7 +58,7 @@ public sealed class IsbnLookupRepository(Database database) : IIsbnLookupReposit
     }
 
     /// <summary>Books that need a lookup per library, of the libraries with the option on (libraries without such books are left out)</summary>
-    public Task<Dictionary<string, int>> CountPendingAsync(DateTime retryFailedBefore, DateTime retryNoneBefore, CancellationToken cancellationToken = default)
+    public Task<Dictionary<string, int>> CountPendingAsync(DateTime retryFailedBefore, DateTime retryNoneBefore, bool withUpcs, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync(session =>
         {
@@ -55,7 +66,7 @@ public sealed class IsbnLookupRepository(Database database) : IIsbnLookupReposit
                 SELECT b.library_id, COUNT(*) {PendingFrom} JOIN library l ON l.id = b.library_id
                 WHERE l.lookup_isbn_metadata = 1 AND {Pending} GROUP BY b.library_id
                 """);
-            command.P("$failed", retryFailedBefore).P("$none", retryNoneBefore);
+            command.P("$failed", retryFailedBefore).P("$none", retryNoneBefore).P("$upc", withUpcs);
             var counts = new Dictionary<string, int>(StringComparer.Ordinal);
             using var reader = command.ExecuteReader();
             while (reader.Read())
@@ -66,16 +77,19 @@ public sealed class IsbnLookupRepository(Database database) : IIsbnLookupReposit
         }, cancellationToken);
     }
 
-    /// <summary>The ISBN, file name and library of a book that may be looked up (not deleted, with an ISBN), or null</summary>
-    public Task<(string Isbn, string Name, string LibraryId)?> GetIsbnAsync(string bookId, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// The code (ISBN, or with <paramref name="withUpcs"/> an issue UPC for a book without one), file name and library of a book that
+    /// may be looked up (not deleted, with a code), or null
+    /// </summary>
+    public Task<(string Isbn, string Name, string LibraryId)?> GetIsbnAsync(string bookId, bool withUpcs, CancellationToken cancellationToken = default)
     {
         return database.ReadAsync<(string, string, string)?>(session =>
         {
-            var command = session.Command("""
-                SELECT bm.isbn, b.name, b.library_id FROM book b JOIN book_metadata bm ON bm.book_id = b.id
-                WHERE b.id = $b AND b.deleted_date IS NULL AND bm.isbn <> ''
+            var command = session.Command($"""
+                SELECT {Code}, b.name, b.library_id FROM book b JOIN book_metadata bm ON bm.book_id = b.id
+                WHERE b.id = $b AND b.deleted_date IS NULL AND {Code} <> ''
                 """);
-            command.P("$b", bookId);
+            command.P("$b", bookId).P("$upc", withUpcs);
             using var reader = command.ExecuteReader();
             return reader.Read() ? (reader.GetString(0), reader.GetString(1), reader.GetString(2)) : null;
         }, cancellationToken);
@@ -139,15 +153,16 @@ public sealed class IsbnLookupRepository(Database database) : IIsbnLookupReposit
     {
         return database.WriteAsync(session =>
         {
-            var current = session.Command("""
-                SELECT b.name, b.series_id, bm.isbn, bm.title, bm.title_lock, bm.summary, bm.summary_lock, bm.number_lock, bm.number_sort_lock,
+            var current = session.Command($"""
+                SELECT b.name, b.series_id, {Code}, bm.title, bm.title_lock, bm.summary, bm.summary_lock, bm.number_lock, bm.number_sort_lock,
                        bm.number_source, bm.release_date, bm.release_date_lock, bm.authors_lock, bm.links_lock,
                        EXISTS (SELECT 1 FROM book_author a WHERE a.book_id = b.id),
                        sm.title, sm.publisher, sm.publisher_lock, sm.language, sm.language_lock, b.file_number
                 FROM book b JOIN book_metadata bm ON bm.book_id = b.id JOIN series_metadata sm ON sm.series_id = b.series_id
                 WHERE b.id = $b AND b.deleted_date IS NULL
                 """);
-            current.P("$b", bookId);
+            // the code the book is looked up by now: a book that got an ISBN since its UPC was looked up is left to the next run
+            current.P("$b", bookId).P("$upc", true);
             string name, seriesId, title, summary, seriesTitle, publisher, language;
             bool titleLock, summaryLock, numberLock, numberSortLock, numberImported, releaseSet, releaseLock, authorsLock, linksLock, hasAuthors,
                 publisherLock, languageLock;
