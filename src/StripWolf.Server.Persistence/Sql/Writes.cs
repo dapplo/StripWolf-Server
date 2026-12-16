@@ -1,6 +1,6 @@
 using StripWolf.Server.Application.Persistence;
 using StripWolf.Server.Domain;
-using StripWolf.Server.Domain.Metadata;
+using StripWolf.Formats.Identifiers;
 namespace StripWolf.Server.Persistence.Sql;
 
 /// <summary>Change kinds in <c>change_log</c></summary>

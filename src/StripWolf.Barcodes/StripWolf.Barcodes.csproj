@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The comic barcode reader shared by the server and the StripWolf app, published as the NuGet package Dapplo.StripWolf.Barcodes
+    (docs/packages.md): EAN-13 (ISBN, UPC-A) with its 2- or 5-digit add-on on a back cover, front cover or indicia page, through
+    ZXing.Net. Kept out of Dapplo.StripWolf.Formats so that package stays without dependencies; the types a caller uses (LuminanceImage,
+    BarcodeResult, BarcodePages, Isbn, Gtin) are in Formats. AOT and trimming safe; no image decoder: the caller hands in greyscale or
+    BGR(A) pixels.
+  -->
+
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsTrimmable>true</IsTrimmable>
+    <IsPackable>true</IsPackable>
+    <!-- The package version: raise it in every pull request that changes the package; main publishes it (docs/packages.md) -->
+    <Version>1.0.0</Version>
+    <PackageId>Dapplo.StripWolf.Barcodes</PackageId>
+    <Description>Comic barcode reading of StripWolf: the EAN-13 (ISBN or UPC) on a comic's back cover, front cover or indicia page, with the 2- or 5-digit add-on that names a US comic's issue, small barcodes on low-resolution scans and sideways or upside-down codes included. Through ZXing.Net; AOT and trimming safe, works on Android and iOS.</Description>
+    <PackageTags>stripwolf;comics;barcode;isbn;upc;ean13</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ZXing.Net" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StripWolf.Formats\StripWolf.Formats.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="StripWolf.Server.Tests" />
+    <None Include="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+</Project>

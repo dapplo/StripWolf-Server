@@ -2,7 +2,7 @@ namespace StripWolf.Server.StripWolfApi;
 
 /// <summary>
 /// <c>POST /api/stripwolf/v1/uploads/check</c>: turns what a client knows about a file into the keys the duplicates use (the file hash,
-/// an ISBN-13, a <see cref="Domain.Metadata.Gtin.DuplicateKey"/>) and orders the books found by them.
+/// an ISBN-13, a <see cref="StripWolf.Formats.Identifiers.Gtin.DuplicateKey"/>) and orders the books found by them.
 /// </summary>
 public static class UploadDuplicateCheck
 {
@@ -17,10 +17,10 @@ public static class UploadDuplicateCheck
     }
 
     /// <summary>The ISBN-13 of <paramref name="isbn"/>, else of <paramref name="gtin"/> (a barcode number that is an ISBN)</summary>
-    public static string? Isbn(string? isbn, string? gtin) => Domain.Metadata.Isbn.Normalize(Limited(isbn)) ?? Domain.Metadata.Isbn.Normalize(Limited(gtin));
+    public static string? Isbn(string? isbn, string? gtin) => global::StripWolf.Formats.Identifiers.Isbn.Normalize(Limited(isbn)) ?? global::StripWolf.Formats.Identifiers.Isbn.Normalize(Limited(gtin));
 
     /// <summary>The duplicate key of the barcode number in <paramref name="gtin"/> (or <paramref name="isbn"/>) that is not an ISBN</summary>
-    public static string? Gtin(string? isbn, string? gtin) => Domain.Metadata.Gtin.DuplicateKey(Limited(gtin)) ?? Domain.Metadata.Gtin.DuplicateKey(Limited(isbn));
+    public static string? Gtin(string? isbn, string? gtin) => global::StripWolf.Formats.Identifiers.Gtin.DuplicateKey(Limited(gtin)) ?? global::StripWolf.Formats.Identifiers.Gtin.DuplicateKey(Limited(isbn));
 
     /// <summary>One entry per book with all its reasons; identical files first, then ISBN, then other barcode numbers</summary>
     public static IEnumerable<(string BookId, IReadOnlyList<string> Reasons)> Order(IEnumerable<DuplicateMatch> matches) =>

@@ -148,9 +148,9 @@ public class BarcodeServerTests
             return list;
         }, Ct);
         Assert.Equal([("Saga 1", "FOUND", IsbnA, 3), ("Saga 1 copy", "FOUND", IsbnA, 3), ("Saga 3", "NONE", null, 5)], rows);
-        Assert.Empty(await repository.ListPendingAsync(comics, BackCoverBarcode.Version, Ct));
+        Assert.Empty(await repository.ListPendingAsync(comics, ComicBarcodes.Version, Ct));
         // a better reader reads again what was not found, never what was
-        Assert.Equal([books["Saga 3"]["id"]!.GetValue<string>()], await repository.ListPendingAsync(comics, BackCoverBarcode.Version + 1, Ct));
+        Assert.Equal([books["Saga 3"]["id"]!.GetValue<string>()], await repository.ListPendingAsync(comics, ComicBarcodes.Version + 1, Ct));
 
         // the barcodes are counted with the library's last task (like its conversions, also after it ended)
         var progress = (await TestServer.JsonAsync(await admin.GetAsync("/api/stripwolf/v1/admin/tasks/progress", Ct)))["scans"]!.AsArray()
@@ -243,7 +243,7 @@ public class BarcodeServerTests
             }
             return list;
         }, Ct);
-        var version = BackCoverBarcode.Version;
+        var version = ComicBarcodes.Version;
         Assert.Equal([("Both", "FOUND", IsbnB, 3, version), ("Front", "FOUND", upc, 1, version), ("Indicia", "FOUND", IsbnA, 3, version),
             ("Searched before", "NONE", null, 3, version)], rows);
         Assert.Equal(0, server.Services.GetRequiredService<ArchiveCache>().Count);
@@ -373,14 +373,14 @@ public class BarcodeServerTests
         // switched on without queuing the task: the test runs it
         await server.Services.GetRequiredService<ILibraryRepository>().UpdateAsync(libraryId, new StripWolf.Server.Domain.LibraryUpdate { ImportBarcodeIsbn = true }, Ct);
         var repository = server.Services.GetRequiredService<IBarcodeRepository>();
-        Assert.Equal(3, (await repository.ListPendingAsync(libraryId, BackCoverBarcode.Version, Ct)).Count);
+        Assert.Equal(3, (await repository.ListPendingAsync(libraryId, ComicBarcodes.Version, Ct)).Count);
 
         // another task waits: the run gives way at once and queues itself again
         var queue = new TaskQueue(NullLogger<TaskQueue>.Instance);
         queue.Enqueue(new ScanLibraryTask("other"));
         var yielding = ActivatorUtilities.CreateInstance<BarcodeService>(server.Services, queue);
         await yielding.RunAsync(libraryId, Ct);
-        Assert.Equal(3, (await repository.ListPendingAsync(libraryId, BackCoverBarcode.Version, Ct)).Count);
+        Assert.Equal(3, (await repository.ListPendingAsync(libraryId, ComicBarcodes.Version, Ct)).Count);
         Assert.Equal(1, queue.CountByType().GetValueOrDefault("ReadBarcodes"));
         Assert.Equal(1, queue.CountByType().GetValueOrDefault("ScanLibrary"));
 
@@ -404,11 +404,11 @@ public class BarcodeServerTests
         {
             tracker.Changed -= OnChanged;
         }
-        var left = (await repository.ListPendingAsync(libraryId, BackCoverBarcode.Version, Ct)).Count;
+        var left = (await repository.ListPendingAsync(libraryId, ComicBarcodes.Version, Ct)).Count;
         Assert.InRange(left, 1, 2);
 
         await service.RunAsync(libraryId, Ct);
-        Assert.Empty(await repository.ListPendingAsync(libraryId, BackCoverBarcode.Version, Ct));
+        Assert.Empty(await repository.ListPendingAsync(libraryId, ComicBarcodes.Version, Ct));
         var books = await BooksAsync(admin);
         for (var i = 1; i <= 3; i++)
         {

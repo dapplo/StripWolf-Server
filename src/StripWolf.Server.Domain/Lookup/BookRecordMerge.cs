@@ -1,4 +1,4 @@
-using StripWolf.Server.Domain.Metadata;
+using StripWolf.Formats.Identifiers;
 
 namespace StripWolf.Server.Domain.Lookup;
 

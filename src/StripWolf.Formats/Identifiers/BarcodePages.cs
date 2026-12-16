@@ -1,4 +1,4 @@
-namespace StripWolf.Server.Application.Barcodes;
+namespace StripWolf.Formats.Identifiers;
 
 /// <summary>
 /// Which pages of a book the barcode search reads (docs/architecture.md, "Barcodes"), in this order, stopping at the first barcode:

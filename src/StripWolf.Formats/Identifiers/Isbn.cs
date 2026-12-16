@@ -1,4 +1,4 @@
-namespace StripWolf.Server.Domain.Metadata;
+namespace StripWolf.Formats.Identifiers;
 
 /// <summary>ISBN and EAN-13 checks (no allocation beyond the result)</summary>
 public static class Isbn

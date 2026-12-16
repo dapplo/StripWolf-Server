@@ -26,3 +26,5 @@ global using StripWolf.Server.Web.Search;
 global using StripWolf.Server.Web.Security;
 global using StripWolf.Server.KomgaApi.Dtos;
 global using StripWolf.Server.KomgaApi.Json;
+global using StripWolf.Formats.Images;
+global using StripWolf.Formats.Identifiers;

@@ -1,8 +1,8 @@
-namespace StripWolf.Server.Domain.Lookup;
+namespace StripWolf.Formats.Identifiers;
 
 /// <summary>
 /// The code a book's metadata is looked up by (docs/isbn-lookup.md): its ISBN-13, or, for a book without an ISBN, the UPC of a single
-/// issue as kept in <c>book_gtin</c> (<see cref="Metadata.Gtin.DuplicateKey"/>: the EAN-13 and the 5-digit add-on joined by <c>+</c>,
+/// issue as kept in <c>book_gtin</c> (<see cref="Gtin.DuplicateKey"/>: the EAN-13 and the 5-digit add-on joined by <c>+</c>,
 /// "0759606095582+00111"). The add-on names the issue (US comics: three digits for the issue number, one for the cover, one for the
 /// printing), so the code with it names one comic, as an ISBN does.
 /// </summary>

@@ -92,7 +92,7 @@ public class OcrServerTests
         Assert.Equal((OcrResults.Found, Isbn, 4, "ISBN: 978-3-16-148410-0", 1), (first.Result, first.Isbn, first.Page, first.Line, first.Pages));
         var second = await ocr.GetAsync(books["Harbor 2"]["id"]!.GetValue<string>(), Ct);
         Assert.Equal(OcrResults.NoTextPage, second?.Result);
-        Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, BackCoverBarcode.Version, Ct));
+        Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct));
         // the archives opened for the search were not kept in the readers' cache
         Assert.Equal(0, server.Services.GetRequiredService<ArchiveCache>().Count);
 
@@ -114,7 +114,7 @@ public class OcrServerTests
         Assert.Equal(1, foundTimes["books"]!.GetValue<int>());
         Assert.InRange(foundTimes["textPages"]!.GetValue<int>(), 1, 3);
         Assert.True(foundTimes["seconds"]!.GetValue<double>() > 0);
-        Assert.Equal((await ocr.CountAsync(libraryId, ImprintPages.Version, BackCoverBarcode.Version, Ct)).Done, times.Sum(time => time!["books"]!.GetValue<int>()));
+        Assert.Equal((await ocr.CountAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct)).Done, times.Sum(time => time!["books"]!.GetValue<int>()));
         var search = await TestServer.JsonAsync(await admin.PostAsJsonAsync("/api/stripwolf/v1/books/list?unpaged=true",
             JsonNode.Parse("""{"condition":{"isbnSource":{"operator":"is","value":"OCR"}}}"""), Ct));
         Assert.Equal(["Harbor 1"], search["content"]!.AsArray().Select(book => book!["name"]!.GetValue<string>()));
@@ -136,7 +136,7 @@ public class OcrServerTests
         var libraryId = (await TestServer.JsonAsync(created))["id"]!.GetValue<string>();
         await DocumentTests.SettleAsync(server);
         var ocr = server.Services.GetRequiredService<IOcrRepository>();
-        Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, BackCoverBarcode.Version, Ct));
+        Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct));
 
         // a book whose barcode search is not done (stored for another file state) waits for it
         var database = server.Services.GetRequiredService<Database>();
@@ -147,13 +147,13 @@ public class OcrServerTests
             session.Command("UPDATE book_metadata SET isbn = '', isbn_source = ''").ExecuteNonQuery();
             return session.Command("UPDATE book_barcode SET file_size = file_size + 1").ExecuteNonQuery();
         }, Ct);
-        Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, BackCoverBarcode.Version, Ct));
+        Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct));
         // nor one searched without success by an older barcode reader: the barcode retry comes first
         await database.WriteAsync(session => session.Command(
             "UPDATE book_barcode SET file_size = file_size - 1, result = 'NONE', reader_version = reader_version - 1").ExecuteNonQuery(), Ct);
-        Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, BackCoverBarcode.Version, Ct));
+        Assert.Empty(await ocr.ListPendingAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct));
         await database.WriteAsync(session => session.Command("UPDATE book_barcode SET reader_version = reader_version + 1").ExecuteNonQuery(), Ct);
-        Assert.Equal([bookId], await ocr.ListPendingAsync(libraryId, ImprintPages.Version, BackCoverBarcode.Version, Ct));
+        Assert.Equal([bookId], await ocr.ListPendingAsync(libraryId, ImprintPages.Version, ComicBarcodes.Version, Ct));
     }
 
     [Fact]

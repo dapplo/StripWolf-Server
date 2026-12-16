@@ -7,7 +7,7 @@ using StripWolf.Server.Files.Formats;
 using StripWolf.Server.Application.Imaging;
 using StripWolf.Server.Files.Images;
 using StripWolf.Server.Application.IO;
-using StripWolf.Server.Domain.Metadata;
+using StripWolf.Formats.Identifiers;
 using StripWolf.Formats.Metadata;
 using StripWolf.Server.Application.Pdf;
 using StripWolf.Server.Files.Pdf;
@@ -472,7 +472,7 @@ public static class BookAnalyzer
             return null;
         }
         var names = archive.Entries
-            .Where(entry => !IsJunkEntry(entry.Name) && PageMediaTypes.IsImageFileName(entry.Name))
+            .Where(entry => PageEntries.IsPageByName(entry.Name))
             .Select(entry => entry.Name)
             .Order(NaturalPathComparer.Instance)
             .ToList();
@@ -480,18 +480,7 @@ public static class BookAnalyzer
     }
 
     /// <summary>True when an entry is junk that is never a page: anything in a <c>__MACOSX</c> folder, dot-files and dot-folders.</summary>
-    public static bool IsJunkEntry(string name)
-    {
-        foreach (var segment in name.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries))
-        {
-            if (segment.StartsWith('.') || segment.Equals("__MACOSX", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    public static bool IsJunkEntry(string name) => PageEntries.IsJunk(name);
 
     private static BookAnalysis AnalyzeArchive(string path, DetectedBookFormat format, BookAnalysisOptions options, CancellationToken cancellationToken)
     {
@@ -934,8 +923,7 @@ public static class BookAnalyzer
     }
 
     /// <summary>Entries that may be pages: an image extension, or no extension at all (sniffed by content).</summary>
-    private static bool IsPageCandidate(string name) =>
-        PageMediaTypes.IsImageFileName(name) || !Path.HasExtension(name.AsSpan(name.AsSpan().LastIndexOfAny('/', '\\') + 1));
+    private static bool IsPageCandidate(string name) => PageEntries.IsCandidate(name);
 
     private static int Depth(string name) => name.AsSpan().Count('/') + name.AsSpan().Count('\\');
 

@@ -2,7 +2,10 @@ using ZXing;
 using ZXing.Common;
 using ZXing.OneD;
 
-namespace StripWolf.Server.Imaging;
+using StripWolf.Formats.Identifiers;
+using StripWolf.Formats.Images;
+
+namespace StripWolf.Barcodes;
 
 /// <summary>
 /// Finds the EAN-13 barcode on a page (the back cover, the front cover or an inner page with the indicia; which pages is
@@ -18,7 +21,7 @@ namespace StripWolf.Server.Imaging;
 /// never copied, also not to turn it. Thread-safe:
 /// no shared state.
 /// </summary>
-public static class BackCoverBarcode
+public static class ComicBarcodes
 {
     /// <summary>
     /// The version of this reader. Stored with every result, so a book scanned without success by an older version is scanned once more
@@ -27,7 +30,7 @@ public static class BackCoverBarcode
     public const int Version = 3;
 
     /// <summary>
-    /// The page is reduced by halves only while its longest edge stays at least this long (<c>ImageService.ReadLuminanceAsync</c>;
+    /// The page is reduced by halves only while its longest edge stays at least this long (StripWolf Server: <c>ImageService.ReadLuminanceAsync</c>;
     /// measured in docs/benchmarks.md, "Barcodes")
     /// </summary>
     public const int MinLongEdge = 1800;

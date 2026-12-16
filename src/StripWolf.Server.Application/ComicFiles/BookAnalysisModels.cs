@@ -1,5 +1,5 @@
 using StripWolf.Server.Domain.Formats;
-using StripWolf.Server.Domain.Metadata;
+using StripWolf.Formats.Identifiers;
 using StripWolf.Server.Application.Pdf;
 
 namespace StripWolf.Server.Application.ComicFiles;

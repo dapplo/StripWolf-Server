@@ -1,4 +1,3 @@
-using StripWolf.Server.Domain.Metadata;
 using StripWolf.Server.Tests.Shared;
 
 namespace StripWolf.Server.Tests.Core;

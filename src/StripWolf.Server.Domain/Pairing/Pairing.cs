@@ -95,7 +95,8 @@ public static class PairingAddress
     public const int ShortCodeLength = 8;
 
     /// <summary>
-    /// Checks a base URL: absolute http or https, a host, no user name or password, no query or fragment, at most
+    /// Checks a base URL: absolute http or https, a host, no user name or password, no query or fragment, no white space, backslash
+    /// or control character, at most
     /// <see cref="MaxLength"/> characters. Gives it without a trailing slash (a path such as <c>/comics</c> is kept).
     /// </summary>
     public static bool TryNormalize(string? input, out string normalized, out string? error)
@@ -107,6 +108,14 @@ public static class PairingAddress
         {
             error = $"The address must have 1 to {MaxLength} characters";
             return false;
+        }
+        foreach (var character in text)
+        {
+            if (char.IsControl(character) || char.IsWhiteSpace(character) || character == '\\')
+            {
+                error = "The address must not contain spaces, backslashes or control characters";
+                return false;
+            }
         }
         if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) || uri.Host.Length == 0)
         {
