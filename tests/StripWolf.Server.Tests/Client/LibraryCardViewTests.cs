@@ -49,7 +49,7 @@ public class LibraryCardViewTests
         Assert.Equal("CBZ, CBR, CB7, CBT, ACBF, PDF, EPUB; text books kept out", LibraryCardView.Formats(new AdminLibraryDto()));
         Assert.Equal("CBZ, CBR, CB7, CBT, ACBF", LibraryCardView.Formats(new AdminLibraryDto { ScanPdf = false, ScanEpub = false }));
         Assert.Equal("PDF; text books listed", LibraryCardView.Formats(new AdminLibraryDto { ScanCbx = false, ScanEpub = false, IncludeTextBooks = true }));
-        Assert.Equal("ComicInfo, EPUB, local artwork, barcode ISBN", LibraryCardView.Metadata(new AdminLibraryDto()));
+        Assert.Equal("ComicInfo, EPUB, local artwork, barcode ISBN/UPC", LibraryCardView.Metadata(new AdminLibraryDto()));
         Assert.Equal("None", LibraryCardView.Metadata(new AdminLibraryDto
         {
             ImportComicInfoBook = false, ImportComicInfoSeries = false, ImportComicInfoCollection = false, ImportComicInfoReadList = false,
