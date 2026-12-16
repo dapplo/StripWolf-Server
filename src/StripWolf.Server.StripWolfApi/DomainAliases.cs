@@ -11,6 +11,7 @@ global using ImportModes = StripWolf.Server.Domain.ImportModes;
 global using UploadPlacements = StripWolf.Server.Domain.UploadPlacements;
 global using UploadStates = StripWolf.Server.Domain.UploadStates;
 global using ImportStates = StripWolf.Server.Domain.ImportStates;
+global using ImportQualityVerdicts = StripWolf.Server.Domain.ImportQualityVerdicts;
 global using MediaProfiles = StripWolf.Server.Domain.MediaProfiles;
 global using PairingAddress = StripWolf.Server.Domain.PairingAddress;
 global using PairingPurposes = StripWolf.Server.Domain.PairingPurposes;

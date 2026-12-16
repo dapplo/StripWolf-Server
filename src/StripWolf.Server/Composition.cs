@@ -184,6 +184,7 @@ public static class Composition
         // Import folders (docs/imports.md): walked every 15 seconds, one file at a time
         services.AddSingleton<LooseBookService>();
         services.AddSingleton<ImportService>();
+        services.AddSingleton<StripWolf.Server.Application.Duplicates.SameNameSeriesService>();
         services.AddHostedService(provider => provider.GetRequiredService<ImportService>());
         services.AddHostedService<Scheduler>();
         services.AddSingleton<IdleTrimmer>();

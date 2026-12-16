@@ -933,6 +933,8 @@ section.gone { margin-top: 2rem; }
 .import-state { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .import-clues { margin: 0; padding-left: 18px; }
 .import-target { overflow-wrap: anywhere; }
+.import-quality { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.import-quality > div { flex-basis: 100%; overflow-wrap: anywhere; }
 .import-actions, .form-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .import-decide, .import-folder-form { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--border); padding-top: 8px; margin-top: 8px; }
 @media (max-width: 600px) { .import-cover { width: 64px; height: 96px; } }

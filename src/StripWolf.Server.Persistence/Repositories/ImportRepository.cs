@@ -16,7 +16,8 @@ public sealed class ImportRepository(Database database) : IImportRepository
 
     private const string ItemColumns = """
         id, library_id, path, file_size, file_last_modified, file_hash, format, pages, state, reason, detail, clues, target,
-        duplicate_book_id, held, book_id, placed_path, original_path, placed_date, created_date, last_modified_date, converted, placed_hash
+        duplicate_book_id, held, book_id, placed_path, original_path, placed_date, created_date, last_modified_date, converted, placed_hash,
+        quality, replaces_book_id
         """;
 
     private static ImportFolder ReadFolder(SqliteDataReader r) => new()
@@ -53,6 +54,8 @@ public sealed class ImportRepository(Database database) : IImportRepository
         LastModifiedDate = r.Time(20),
         Converted = r.Bool(21),
         PlacedHash = r.StrOrNull(22),
+        Quality = r.StrOrNull(23) is { } quality ? JsonSerializer.Deserialize(quality, DataJsonContext.Default.ImportQualityComparison) : null,
+        ReplacesBookId = r.StrOrNull(24),
     };
 
     public Task<List<ImportFolder>> ListFoldersAsync(CancellationToken cancellationToken = default) =>
@@ -212,7 +215,7 @@ public sealed class ImportRepository(Database database) : IImportRepository
                     pages = $pages, state = $state, reason = $reason, detail = $detail, clues = $clues, target = $target,
                     duplicate_book_id = $duplicate, held = $held, book_id = $book, placed_path = $placed, original_path = $original,
                     original_size = CASE WHEN $original IS NULL THEN 0 ELSE $size END, placed_date = $placedDate, last_modified_date = $now,
-                    converted = $converted, placed_hash = $placedHash
+                    converted = $converted, placed_hash = $placedHash, quality = $quality, replaces_book_id = $replaces
                 WHERE id = $id
                 """);
             command.P("$id", item.Id).P("$path", item.Path).P("$size", item.FileSize).P("$modified", item.FileLastModified).P("$hash", item.FileHash)
@@ -221,7 +224,9 @@ public sealed class ImportRepository(Database database) : IImportRepository
                 .P("$target", item.Target is null ? null : JsonSerializer.Serialize(item.Target, DataJsonContext.Default.ImportTarget))
                 .P("$duplicate", item.DuplicateBookId).P("$held", item.Held).P("$book", item.BookId).P("$placed", item.PlacedPath)
                 .P("$original", item.OriginalPath).P("$placedDate", item.PlacedDate).P("$now", now)
-                .P("$converted", item.Converted).P("$placedHash", item.PlacedHash);
+                .P("$converted", item.Converted).P("$placedHash", item.PlacedHash)
+                .P("$quality", item.Quality is null ? null : JsonSerializer.Serialize(item.Quality, DataJsonContext.Default.ImportQualityComparison))
+                .P("$replaces", item.ReplacesBookId);
             command.ExecuteNonQuery();
             return item with { LastModifiedDate = now };
         }, cancellationToken);
@@ -331,6 +336,28 @@ public sealed class ImportRepository(Database database) : IImportRepository
             return list;
         }, cancellationToken);
 
+    public Task<List<(string BookId, string Number)>> NumberedBooksAsync(string seriesId, CancellationToken cancellationToken = default) =>
+        database.ReadAsync(session =>
+        {
+            var command = session.Command("""
+                SELECT b.id, CASE WHEN m.number_source = 1 OR m.number_lock = 1 THEN m.number ELSE b.file_number END
+                FROM book b JOIN book_metadata m ON m.book_id = b.id
+                WHERE b.series_id = $series AND b.deleted_date IS NULL
+                ORDER BY b.id
+                """);
+            command.P("$series", seriesId);
+            var list = new List<(string, string)>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                if (reader.StrOrNull(1) is { Length: > 0 } number)
+                {
+                    list.Add((reader.GetString(0), number));
+                }
+            }
+            return list;
+        }, cancellationToken);
+
     public Task<(string BookId, string Reason)?> FindDuplicateAsync(string libraryId, string hash, string? isbn, CancellationToken cancellationToken = default) =>
         database.ReadAsync<(string, string)?>(session =>
         {
@@ -356,6 +383,49 @@ public sealed class ImportRepository(Database database) : IImportRepository
                 }
             }
             return null;
+        }, cancellationToken);
+
+    public Task<ImportLibraryBook?> LibraryBookAsync(string bookId, CancellationToken cancellationToken = default) =>
+        database.ReadAsync(session =>
+        {
+            var command = session.Command("""
+                SELECT b.id, b.library_id, b.url, b.file_size, s.id, sm.title, s.url, s.oneshot, bm.title,
+                    CASE WHEN bm.number_source = 1 OR bm.number_lock = 1 THEN bm.number ELSE coalesce(b.file_number, bm.number) END,
+                    coalesce(m.media_type, ''), coalesce(m.status, '')
+                FROM book b
+                JOIN series s ON s.id = b.series_id
+                JOIN series_metadata sm ON sm.series_id = s.id
+                JOIN book_metadata bm ON bm.book_id = b.id
+                LEFT JOIN media m ON m.book_id = b.id
+                WHERE b.id = $book AND b.deleted_date IS NULL
+                """);
+            command.P("$book", bookId);
+            ImportLibraryBook? book;
+            using (var reader = command.ExecuteReader())
+            {
+                if (!reader.Read())
+                {
+                    return null;
+                }
+                book = new ImportLibraryBook(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetInt64(3), reader.GetString(4),
+                    reader.GetString(5), reader.GetString(6), reader.Bool(7), reader.StrOrNull(8), reader.StrOrNull(9), reader.GetString(10), null)
+                    { MediaStatus = reader.GetString(11) };
+            }
+            if (book.MediaStatus != "READY")
+            {
+                return book;
+            }
+            var pages = session.Command("SELECT width, height, coalesce(file_size, 0), media_type FROM media_page WHERE book_id = $book ORDER BY number");
+            pages.P("$book", bookId);
+            var list = new List<(int?, int?, long, string?)>();
+            using (var reader = pages.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    list.Add((reader.IsDBNull(0) ? null : reader.GetInt32(0), reader.IsDBNull(1) ? null : reader.GetInt32(1), reader.GetInt64(2), reader.StrOrNull(3)));
+                }
+            }
+            return list.Count == 0 ? book : book with { Quality = ImportQuality.Measure(list, book.FileSize) };
         }, cancellationToken);
 
     public Task<int> PruneAsync(DateTime before, CancellationToken cancellationToken = default) =>

@@ -1375,9 +1375,15 @@
   <data name="ImportDeleteFile" xml:space="preserve"><value>Delete</value></data>
   <data name="ImportDeleteFileConfirm" xml:space="preserve"><value>Delete this file for good? It is removed from the server and cannot be brought back.</value></data>
   <data name="ImportFileDeleted" xml:space="preserve"><value>File deleted.</value></data>
+  <data name="SameNameSeriesTitle" xml:space="preserve"><value>Series with the same name</value></data>
+  <data name="SameNameSeriesIntro" xml:space="preserve"><value>Series of one library whose names are the same (ignoring case, accents and tags like (c) or (ic)). Usually a series folder that exists twice; it also makes imports unsure. Nothing is changed here.</value></data>
+  <data name="SameNameSeriesNone" xml:space="preserve"><value>No library has two series with the same name.</value></data>
+  <data name="SameNameSeriesShared" xml:space="preserve"><value>Both have: {0}</value></data>
+  <data name="SameNameSeriesBooks_1" xml:space="preserve"><value>1 numbered book</value></data>
+  <data name="SameNameSeriesBooks_2" xml:space="preserve"><value>{0} numbered books</value></data>
   <data name="ImportDeleteAllDuplicates" xml:space="preserve"><value>Delete all: Already in the library ({0})</value></data>
   <data name="ImportDeleteAllSetAside" xml:space="preserve"><value>Delete all set aside ({0})</value></data>
-  <data name="ImportDeleteAllConfirm" xml:space="preserve"><value>These files are deleted for good and cannot be brought back. Books already in the library are not touched.</value></data>
+  <data name="ImportDeleteAllConfirm" xml:space="preserve"><value>These files are deleted for good and cannot be brought back. Books already in the library are not touched. Files of better quality than the library's copy are kept.</value></data>
   <data name="ImportFilesDeleted_1" xml:space="preserve"><value>1 file deleted.</value></data>
   <data name="ImportFilesDeleted_2" xml:space="preserve"><value>{0} files deleted.</value></data>
   <data name="ImportPlaced" xml:space="preserve"><value>Placed.</value></data>
@@ -1517,6 +1523,7 @@
   <data name="ImportReasonText_NAME_TAKEN" xml:space="preserve"><value>The series folder has a file with this name already.</value></data>
   <data name="ImportReasonText_SAME_FILE" xml:space="preserve"><value>The library has this very file already.</value></data>
   <data name="ImportReasonText_SAME_ISBN" xml:space="preserve"><value>The library has a book with this ISBN already.</value></data>
+  <data name="ImportReasonText_SAME_NUMBER" xml:space="preserve"><value>A series these names point at has a book with this number already.</value></data>
   <data name="ImportReasonText_NO_FOLDER" xml:space="preserve"><value>The series' folder has a name the server cannot write next to.</value></data>
   <data name="ImportReasonText_NO_WRITE_FOLDER" xml:space="preserve"><value>The library has no write folder.</value></data>
   <data name="ImportReasonText_ASK_MODE" xml:space="preserve"><value>Waiting for your OK.</value></data>
@@ -1851,4 +1858,25 @@
   <data name="Maintenance_PANELS" xml:space="preserve"><value>Reading ACBF panels: {0} of {1} books left</value></data>
   <data name="Maintenance_Other" xml:space="preserve"><value>Catching up: {0} of {1} books left</value></data>
   <data name="MaintenanceHint" xml:space="preserve"><value>Books analyzed before the server stored this are read once in the background, at the lowest priority, after the barcodes and before the OCR. New books get it from their scan.</value></data>
+  <data name="ImportReasonText_BETTER_QUALITY" xml:space="preserve"><value>Better than the library's copy: it replaces it (the old file stays, hidden)</value></data>
+  <data name="ImportQualityCompare_1" xml:space="preserve"><value>This file: {0} · In the library: {1}</value></data>
+  <data name="ImportQualitySizes_1" xml:space="preserve"><value>{0} px · {1} pages · {2} per page</value></data>
+  <data name="ImportQualityNoSizes_1" xml:space="preserve"><value>{0} pages</value></data>
+  <data name="ImportQualityVerdict_BETTER" xml:space="preserve"><value>Better quality</value></data>
+  <data name="ImportQualityVerdict_SAME" xml:space="preserve"><value>Same quality</value></data>
+  <data name="ImportQualityVerdict_WORSE" xml:space="preserve"><value>Lower quality</value></data>
+  <data name="ImportQualityVerdict_UNKNOWN" xml:space="preserve"><value>Not comparable</value></data>
+  <data name="ImportQualityReason_HIGHER_RESOLUTION" xml:space="preserve"><value>higher resolution</value></data>
+  <data name="ImportQualityReason_LESS_COMPRESSED" xml:space="preserve"><value>same resolution, less compressed</value></data>
+  <data name="ImportQualityReason_LOWER_RESOLUTION" xml:space="preserve"><value>lower resolution</value></data>
+  <data name="ImportQualityReason_MORE_COMPRESSED" xml:space="preserve"><value>same resolution, more compressed</value></data>
+  <data name="ImportQualityReason_FEWER_PAGES" xml:space="preserve"><value>fewer pages</value></data>
+  <data name="ImportQualityReason_SAME_QUALITY" xml:space="preserve"><value>about the same resolution and size</value></data>
+  <data name="ImportQualityReason_PDF" xml:space="preserve"><value>a PDF has no pixel size of its own</value></data>
+  <data name="ImportQualityReason_NO_SIZES" xml:space="preserve"><value>page sizes unknown</value></data>
+  <data name="ImportReplace" xml:space="preserve"><value>Replace the library's copy</value></data>
+  <data name="ImportReplaceHint" xml:space="preserve"><value>The new file becomes the book (number, edits, read progress and read lists move over). The old file is not deleted, only hidden; Undo brings it back.</value></data>
+  <data name="ImportReplacedToast" xml:space="preserve"><value>Placed. The library's copy is hidden.</value></data>
+  <data name="ImportReplacesCopy" xml:space="preserve"><value>Replaced the library's copy</value></data>
+  <data name="ImportShowReplaced" xml:space="preserve"><value>Show the replaced copy</value></data>
 </root>

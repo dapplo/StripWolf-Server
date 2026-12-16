@@ -24,6 +24,10 @@ public sealed class BookPreparer(ConversionService converter, IComicFiles comicF
                 : analysis;
         }, cancellationToken);
 
+    /// <summary>Analyzes a file with the width and height of every page (read from the image headers), to compare its quality</summary>
+    public Task<BookAnalysis> AnalyzeWithSizesAsync(string path, CancellationToken cancellationToken) =>
+        Task.Run(() => comicFiles.Analyze(path, new BookAnalysisOptions { AnalyzeDimensions = true }, cancellationToken), cancellationToken);
+
     /// <summary>
     /// Converts <paramref name="path"/> into the CBZ <paramref name="work"/> when <paramref name="library"/> would convert it
     /// (<see cref="ConversionService.ConvertsBeforePlacing"/>), and reads that. Null when it is not converted: not needed, too little

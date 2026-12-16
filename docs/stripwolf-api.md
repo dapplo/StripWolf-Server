@@ -469,6 +469,15 @@ Each book once, ordered by library name and path. `Cache-Control: no-store`, sen
   left out (a script would read it as two paths) and counted in a comment; the CSV lists it.
 - `library_id`: only copies in that library. Any other `format` is 400.
 
+### GET admin/duplicates/series
+
+Admins only. Series of one library whose title or folder name is the same once folded like an import compares them (case,
+accents, punctuation, collection status tags like `(ic) 1-12`; the library's naming languages): usually a series folder that exists
+twice, which makes imports and loose books `SEVERAL_SERIES`. `library_id` limits it to one library. Answers
+`[{"libraryId", "libraryName", "name", "series": [{"id", "title", "folder", "books"}], "sharedNumbers": ["22"]}]`: `folder` relative to
+the library folder (or write folder), `books` the series' numbered books, `sharedNumbers` the numbers more than one of the series
+has (likely the same books twice). Read-only. `Cache-Control: no-store`.
+
 ## Repeated pages
 
 Pages whose image recurs in many books (a scanner's credit page, a publisher's advert), for libraries with the Komga option
@@ -1957,11 +1966,16 @@ import folder setting (**204**); the files in it and the import history stay unt
 `[ImportItemDto]`, most recently changed first. An item carries the file (`path` relative to the import folder, `fileSize`, `fileLastModified`,
 `fileHash`, `format`, `pages`, `converted`: converted to CBZ before placing, `docs/imports.md`), `state` (`WAITING`, `NEEDS_DECISION`, `READY`, `DUPLICATE`, `FAILED`, `PLACED`, `DISCARDED`),
 `reason` (`NO_SERIES`, `SEVERAL_SERIES`, `ONE_SOURCE`, `NO_NUMBER`, `NUMBER_TAKEN`, `NAME_TAKEN`, `SAME_FILE`, `SAME_ISBN`,
-`NO_FOLDER`, `NO_WRITE_FOLDER`, `ASK_MODE`, `HELD`, `NOT_A_BOOK`, `UNREADABLE`, `PLACE_FAILED`), `detail`, the `clues` found
+`SAME_NUMBER`, `NO_FOLDER`, `NO_WRITE_FOLDER`, `ASK_MODE`, `BETTER_QUALITY`, `HELD`, `NOT_A_BOOK`, `UNREADABLE`, `PLACE_FAILED`), `detail`, the `clues` found
 (`{"source", "series", "number", "title", "isbn", "detail"}` with source `COMICINFO`, `EPUB`, `FILE_NAME`, `FOLDER`, `BARCODE`,
 `OCR`, `CATALOGUE`, `ADMIN`), the proposed or used `target` (`{"seriesId", "series", "folder", "fileName", "number", "title"}`),
 `duplicateBookId`, `held` (set aside), and after placing `bookId`, `placedPath` (the placed file on the server), `originalKept`,
-`placedDate`. `GET admin/imports/{id}` answers one item, **404** for an unknown id.
+`placedDate`. A duplicate in another file (`SAME_ISBN`, `SAME_NUMBER`) carries `quality`, the file compared with the library's copy
+(`docs/imports.md`, "Better copies"): `{"import": q, "library": q, "verdict": "BETTER"|"SAME"|"WORSE"|"UNKNOWN", "reason"}` with
+`q` = `{"pages", "width", "height", "bytesPerPage", "mediaType", "fileSize"}` (width and height of the median page, 0 when unknown;
+`null` when not measured) and reason `HIGHER_RESOLUTION`, `LESS_COMPRESSED`, `LOWER_RESOLUTION`, `MORE_COMPRESSED`, `FEWER_PAGES`,
+`SAME_QUALITY`, `PDF` or `NO_SIZES`. `replacesBookId`: the library's book a better copy replaces (`READY` with `BETTER_QUALITY`) or
+replaced (`PLACED`). `GET admin/imports/{id}` answers one item, **404** for an unknown id.
 
 ### GET admin/imports/{id}/operations
 
@@ -1982,7 +1996,10 @@ Starts a pass over all import folders now instead of at the next tick. **202**.
 Places a waiting item. Without a body it uses the proposed `target` (**400** when there is none). With a body
 `{"seriesId": "…", "newSeries": null, "number": "3", "title": "…"}` the admin decides: `seriesId` joins an existing series of the
 library, `newSeries` creates a series folder by that name (a name that matches an existing series joins it). `number` and `title`
-are optional and override the clues. Answers the placed item. **409** when the item does not wait for a decision, the library has no write folder or the file
+are optional and override the clues (and place the file as a book of its own, also when it was offered as a better copy). With
+`{"replace": true}` a duplicate in another file replaces the library's copy (`duplicateBookId`, or its live replacement): placed in
+that book's series folder, it supersedes the book, which is hidden, never changed or deleted (the other fields are ignored; **409**
+for `SAME_FILE`). Without a body, a `READY` better copy replaces the book in `replacesBookId`. Answers the placed item. **409** when the item does not wait for a decision, the library has no write folder or the file
 could not be placed (a file of that name exists already, the disk is full, …: the message says why, and the item keeps waiting
 with that reason); **400** for invalid fields, a series of another library or no proposal and no choice.
 
@@ -2002,13 +2019,14 @@ folder is deleted, never through a link. **204**; **409** for a placed item (use
 ### POST admin/imports/delete?state=DUPLICATE|DISCARDED[&libraryId=]
 
 Deletes every file of one state at once, like `{id}/delete` (only `DUPLICATE` and `DISCARDED`; **400** for any other state), of one
-library or of all. A file that cannot be deleted is skipped and logged. Answers `{"deleted": n}`.
+library or of all. A file that cannot be deleted is skipped and logged; a duplicate of better quality than the library's copy
+(`quality.verdict` `BETTER`) is kept. Answers `{"deleted": n}`.
 
 ### POST admin/imports/{id}/undo
 
 Undoes a placed item: the placed file and its book are removed and the original goes back into the import folder (copied back
-from the placed file when the original was already deleted). The item is then set aside (`held`), so it is not placed again by
-itself. **409** when the item is not placed or the placed file changed since (different hash). Answers the item.
+from the placed file when the original was already deleted); a book the placed one replaced is shown again. The item is then set
+aside (`held`), so it is not placed again by itself. **409** when the item is not placed or the placed file changed since (different hash). Answers the item.
 
 ### POST admin/imports/originals/delete
 

@@ -66,9 +66,9 @@ public sealed record ImportTargetDto(string? SeriesId, string Series, string Fol
 /// <param name="Format">CBZ, CBR, CB7, CBT, PDF, EPUB or ACBF; null until checked or when it is no book</param>
 /// <param name="State">One of <see cref="ImportStates"/></param>
 /// <param name="Reason">Why it waits or failed (<c>NO_SERIES</c>, <c>SEVERAL_SERIES</c>, <c>ONE_SOURCE</c>, <c>NO_NUMBER</c>,
-/// <c>NUMBER_TAKEN</c>, <c>NAME_TAKEN</c>, <c>SAME_FILE</c>, <c>SAME_ISBN</c>, <c>NO_FOLDER</c>, <c>NO_WRITE_FOLDER</c>,
-/// <c>ASK_MODE</c>, <c>HELD</c>, <c>NOT_A_BOOK</c>, <c>UNREADABLE</c>, <c>PLACE_FAILED</c>)</param>
-/// <param name="Detail">More about a failure, in English</param>
+/// <c>NUMBER_TAKEN</c>, <c>NAME_TAKEN</c>, <c>SAME_FILE</c>, <c>SAME_ISBN</c>, <c>SAME_NUMBER</c>, <c>NO_FOLDER</c>, <c>NO_WRITE_FOLDER</c>,
+/// <c>ASK_MODE</c>, <c>BETTER_QUALITY</c>, <c>HELD</c>, <c>NOT_A_BOOK</c>, <c>UNREADABLE</c>, <c>PLACE_FAILED</c>)</param>
+/// <param name="Detail">More about a failure, in English; the series with <c>SAME_NUMBER</c>, the series the names point at with <c>SEVERAL_SERIES</c></param>
 /// <param name="Target">The plan or proposal</param>
 /// <param name="DuplicateBookId">The library's book it duplicates</param>
 /// <param name="Held">Its placement was undone: it is never placed without an admin again</param>
@@ -100,14 +100,50 @@ public sealed record ImportItemDto(
 {
     /// <summary>The file was converted to CBZ before it was placed (a PDF, comic EPUB, solid archive or ACBF): the CBZ is the book</summary>
     public bool Converted { get; init; }
+
+    /// <summary>The file compared with the library's copy, for a duplicate in another file (<c>SAME_ISBN</c>, <c>SAME_NUMBER</c>); null otherwise</summary>
+    public ImportQualityDto? Quality { get; init; }
+
+    /// <summary>The library's book this better copy replaces (reason <c>BETTER_QUALITY</c>), or replaced once placed: hidden, never deleted</summary>
+    public string? ReplacesBookId { get; init; }
 }
+
+/// <summary>What the quality comparison says (<see cref="ImportQualityDto.Verdict"/>)</summary>
+public static class ImportQualityVerdicts
+{
+    public const string Better = "BETTER";
+    public const string Same = "SAME";
+    public const string Worse = "WORSE";
+    public const string Unknown = "UNKNOWN";
+}
+
+/// <summary>The quality of one book file</summary>
+/// <param name="Pages">Its pages</param>
+/// <param name="Width">Width of the median page in pixels, 0 when unknown</param>
+/// <param name="Height">Height of the median page in pixels, 0 when unknown</param>
+/// <param name="BytesPerPage">Average bytes of a page image</param>
+/// <param name="MediaType">The most common page image type</param>
+/// <param name="FileSize">The file's size in bytes</param>
+public sealed record ImportBookQualityDto(int Pages, int Width, int Height, long BytesPerPage, string? MediaType, long FileSize);
+
+/// <summary>An imported file compared with the library's copy</summary>
+/// <param name="Import">The imported file (as it would be placed: the CBZ when it is converted); null when not measured</param>
+/// <param name="Library">The library's copy; null when not analyzed</param>
+/// <param name="Verdict">One of <see cref="ImportQualityVerdicts"/></param>
+/// <param name="Reason"><c>HIGHER_RESOLUTION</c>, <c>LESS_COMPRESSED</c>, <c>LOWER_RESOLUTION</c>, <c>MORE_COMPRESSED</c>, <c>FEWER_PAGES</c>,
+/// <c>SAME_QUALITY</c>, <c>PDF</c> or <c>NO_SIZES</c></param>
+public sealed record ImportQualityDto(ImportBookQualityDto? Import, ImportBookQualityDto? Library, string Verdict, string Reason);
 
 /// <summary>Body of <c>POST imports/{id}/place</c>: everything optional, the proposal is taken for what is left out</summary>
 /// <param name="SeriesId">An existing series of the library</param>
 /// <param name="NewSeries">The title of a new series (an existing series of that name is joined instead)</param>
 /// <param name="Number">The book's number</param>
 /// <param name="Title">The book's title ("" for none)</param>
-public sealed record ImportPlaceDto(string? SeriesId, string? NewSeries, string? Number, string? Title);
+public sealed record ImportPlaceDto(string? SeriesId, string? NewSeries, string? Number, string? Title)
+{
+    /// <summary>Replace the library's copy of a duplicate (<see cref="ImportItemDto.DuplicateBookId"/>) with this file; the other fields are ignored then</summary>
+    public bool Replace { get; init; }
+}
 
 /// <summary>A recorded file operation of an import (<c>GET imports/{id}/operations</c>)</summary>
 /// <param name="Kind"><c>COPY</c>, <c>MOVE</c> or <c>DELETE</c></param>

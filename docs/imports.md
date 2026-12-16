@@ -37,8 +37,8 @@ being downloaded (`.part`, `.crdownload`, `.tmp` ...). At most 2,000 files per w
 | Check | Format by content, then the checks of an upload: readable, not encrypted, has pages, no decompression bomb. The same file (by hash) in the library stops here (`DUPLICATE`, `SAME_FILE`), before anything is converted. | the file is no book or broken (`FAILED`, `NOT_A_BOOK` or `UNREADABLE`) |
 | Convert | When the library converts to CBZ (`convertToCbz`) and has a write folder: a comic PDF (a text PDF with `convertTextBooks`), a comic EPUB, a solid RAR or 7z (with `convertSolidArchives`) and a standalone ACBF are converted to CBZ first, like the library's own conversions, into `DataPath/imports/{id}.cbz` (`converted` on the item). The barcode and OCR below read that CBZ, and that CBZ is what is placed. A file that cannot be converted (or with too little free space: three times its size) is placed as it is, and the library converts it later like any book. | |
 | Identify | Clues, each with its source: `COMICINFO` (series, number, title, GTIN as ISBN), `EPUB` (package metadata, Calibre series), `FILE_NAME` (`BookNameParser` with the library's naming languages, `docs/file-names.md`), `FOLDER` (the folder the file lies in inside the import folder, made readable by `SeriesNameChooser`), `BARCODE` (the EAN-13 on the last page, when the library has `importBarcodeIsbn` and the file has no ISBN yet), `OCR` (the imprint pages and the back cover read as text, `docs/ocr.md`, when the library has `importOcrIsbn`, the OCR is available and still no ISBN is known; the models are loaded for the file) — both on the converted CBZ, and not for a PDF or solid archive that is not converted — and `CATALOGUE` (the online catalogues for the ISBN, only when the library has `lookupIsbnMetadata`: the same catalogues and order as the ISBN lookup, `docs/isbn-lookup.md`). | |
-| Compare | A book of the library with the same file hash (`SAME_FILE`) or the same ISBN (`SAME_ISBN`). | always (`DUPLICATE`): a duplicate is placed only when an admin says so |
-| Plan | `ImportPlanner` (below). | the server is not sure (`NEEDS_DECISION` with the reason), or the mode is `ASK` (`READY`) |
+| Compare | A book of the library with the same file hash (`SAME_FILE`) or the same ISBN (`SAME_ISBN`). A `SAME_ISBN` file is compared with the library's copy, and a clearly better one replaces it ("Better copies" below). | a duplicate that is not better (`DUPLICATE`): placed only when an admin says so |
+| Plan | `ImportPlanner` (below). Then every series of the library a name points at is checked for a book with the planned number (`SAME_NUMBER`, the target series first), also when the names are ambiguous; such a file is compared with the library's copy too. | a series has that number and the file is not a better copy of it (`DUPLICATE`, `SAME_NUMBER`, `detail` names the series); the server is not sure (`NEEDS_DECISION` with the reason; with `SEVERAL_SERIES` `detail` names the series), or the mode is `ASK` (`READY`) |
 | Place (`PLACED`) | Below. | the name is taken (`NAME_TAKEN`), the disk is full or the write folder fails (`PLACE_FAILED`) |
 
 Files are handled one at a time. The work waits while someone reads (at most 10 seconds per file, like the barcode search) and
@@ -57,8 +57,41 @@ of the library (one-shots left out). Values win in this order: ComicInfo, EPUB, 
   `saga_vol_01.cbz`, or the catalogue and the file name), and no other name has as many sources. The number is known.
 
 Everything else waits, with a proposal where there is one: `NO_SERIES`, `SEVERAL_SERIES`, `ONE_SOURCE`, `NO_NUMBER`,
-`NUMBER_TAKEN`, `NO_FOLDER` (the series' folder has a name a twin cannot be written of). A file whose placement was undone
+`NO_FOLDER` (the series' folder has a name a twin cannot be written of). A file whose placement was undone
 (`HELD`) is never placed by itself again.
+
+## Better copies
+
+A file whose book the library has already, but in another file (`SAME_ISBN`, `SAME_NUMBER`), is compared with the library's copy
+(`ImportQuality`, pure, in the domain; `quality` on the item). The file is measured as it would be placed (the CBZ when it is
+converted); its page sizes are read from the image headers for this only, nothing is decoded. The library's copy is measured from
+its analysis (`media_page`); when that copy was replaced already, its live replacement is the copy.
+
+- **Resolution first**: the median page by pixel count (a large cover or a tiny credit page does not count). At least 1.2 times
+  the pixels (about 10 % wider and taller) is `BETTER` (`HIGHER_RESOLUTION`), at most 1/1.2 is `WORSE` (`LOWER_RESOLUTION`).
+- **Then compression**: at about the same resolution and the same image type (most pages JPEG, PNG, WebP ...), at least 1.5 times
+  the bytes per page is `BETTER` (`LESS_COMPRESSED`), at most 1/1.5 `WORSE` (`MORE_COMPRESSED`); otherwise `SAME`. A PNG against a
+  JPEG of the same size is `SAME`: bigger, not better.
+- **Pages**: a file with more than 2 pages fewer than the library's copy is never better (`FEWER_PAGES`); one or two fewer are
+  allowed (scanner credit pages).
+- **Not compared** (`UNKNOWN`): a PDF on either side (its pages have no pixel size of their own; `PDF`), or page sizes unknown for
+  more than half the pages of either (`NO_SIZES`, for example a library book not analyzed yet).
+
+A `BETTER` file replaces the library's copy when the server is sure it is the same book: the same ISBN, or the same number in the
+series the server would place it into (two sources agree on it). Otherwise, or after an Undo (`HELD`), it waits as a duplicate with
+the comparison, and **Replace the library's copy** on the Import page (`place` with `replace`) does it; that button works for any
+duplicate in another file, better or not. In mode `ASK` a better copy waits as `READY` (`BETTER_QUALITY`), and Accept replaces.
+
+**Replacing never deletes or changes the library's file**, which may lie in a read-only root. The new file is placed into the
+write folder like any import, in the folder of the replaced book's series (a one-shot: the folder its file lies in, else a folder
+named after it), named after that series and the book's number; a taken name (the old file in the write folder) gets a free one,
+`Name (2)`. The new book then supersedes the old one (`book.supersedes_book_id`, `IUploadRepository.SupersedeAsync`), exactly like a
+replacing upload (`docs/architecture.md`, "Uploads and the scanner"): the old book is hidden while the new one lives, and the new one takes
+its number, its edited (locked) metadata, every user's read progress and its read list places. **Undo** deletes the new book, and
+the old one is shown again. To get rid of the old file, delete it by hand (or from the book page, where the library may delete it).
+
+"Delete all: Already in the library" keeps the duplicates that are better than the library's copy. Duplicates found before this
+comparison existed (with no `quality`) are identified once more by themselves.
 
 ## Placing
 

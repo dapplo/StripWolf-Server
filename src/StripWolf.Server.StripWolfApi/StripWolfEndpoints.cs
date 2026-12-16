@@ -209,6 +209,16 @@ public static class StripWolfEndpoints
                 libraryId.Length > 0 ? libraryId : null, reason.Length > 0 ? reason : null, decided, context.RequestAborted)).ToDto(group => group.ToDto()));
         });
 
+        // series of one library that share a name (usually a series folder that exists twice); read-only
+        admin.MapGet("/duplicates/series", async (HttpContext context, StripWolf.Server.Application.Duplicates.SameNameSeriesService sameName) =>
+        {
+            var libraryId = context.Request.Query["library_id"].ToString();
+            var groups = await sameName.ListAsync(libraryId.Length > 0 ? libraryId : null, context.CurrentUser().Access, context.RequestAborted);
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(groups.Select(group => new SameNameSeriesGroupDto(group.LibraryId, group.LibraryName, group.Name,
+                group.Series.Select(series => new SameNameSeriesDto(series.Id, series.Title, series.Folder, series.Books)).ToList(), group.SharedNumbers)).ToList());
+        });
+
         // the copy an admin keeps of a group; only recorded, nothing is hidden or deleted (docs/stripwolf-api.md, "Duplicates")
         admin.MapPut("/duplicates/choice", async (HttpContext context, IDuplicateRepository duplicates) =>
         {

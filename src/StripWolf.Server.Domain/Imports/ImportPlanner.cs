@@ -11,7 +11,12 @@ public sealed record ImportSeriesCandidate(string Id, string Name, string Title,
 /// <param name="Sure">The file may be placed without an admin (the folder's mode and a hold still apply)</param>
 /// <param name="Reason">Why it is not sure (one of <see cref="ImportReasons"/>), null when sure</param>
 /// <param name="Target">Where it goes, also as a proposal when not sure; null when nothing can be proposed</param>
-public sealed record ImportPlan(bool Sure, string? Reason, ImportTarget? Target);
+/// <param name="Matched">Every series of the library a name found points at (several with <see cref="ImportReasons.SeveralSeries"/>)</param>
+public sealed record ImportPlan(bool Sure, string? Reason, ImportTarget? Target, IReadOnlyList<ImportSeriesCandidate>? Matched = null)
+{
+    /// <summary>Every series of the library a name found points at</summary>
+    public IReadOnlyList<ImportSeriesCandidate> Matched { get; init; } = Matched ?? [];
+}
 
 /// <summary>
 /// Decides from the clues about an imported file where it belongs (docs/imports.md, "When the server is sure"). Series names are
@@ -73,26 +78,26 @@ public static class ImportPlanner
             var plan = Target(target.Id, target.Title, target.Folder, number, title, originalName, rules);
             if (matched.Count > 1)
             {
-                return new ImportPlan(false, ImportReasons.SeveralSeries, plan);
+                return new ImportPlan(false, ImportReasons.SeveralSeries, plan, matched);
             }
             // another name that more (or as many, at least two) sources agree on contradicts the match
             if (names.Any(name => name.Key != best.Name.Key && name.Sources.Count >= Math.Max(2, best.Name.Sources.Count)))
             {
-                return new ImportPlan(false, ImportReasons.SeveralSeries, plan);
+                return new ImportPlan(false, ImportReasons.SeveralSeries, plan, matched);
             }
             if (target.Folder is null)
             {
-                return new ImportPlan(false, ImportReasons.NoFolder, plan);
+                return new ImportPlan(false, ImportReasons.NoFolder, plan, matched);
             }
             if (number is null)
             {
-                return new ImportPlan(false, ImportReasons.NoNumber, plan);
+                return new ImportPlan(false, ImportReasons.NoNumber, plan, matched);
             }
             if (numbersOf(target.Id).Contains(number))
             {
-                return new ImportPlan(false, ImportReasons.NumberTaken, plan);
+                return new ImportPlan(false, ImportReasons.NumberTaken, plan, matched);
             }
-            return new ImportPlan(true, null, plan);
+            return new ImportPlan(true, null, plan, matched);
         }
 
         // a new series: the name most sources agree on (the better source first on a tie)

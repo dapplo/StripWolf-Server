@@ -49,9 +49,29 @@ public interface IImportRepository
     /// <summary>The numbers of a series' books (from ComicInfo or edits, else from the file names), not normalized</summary>
     Task<List<string>> NumbersAsync(string seriesId, CancellationToken cancellationToken = default);
 
+    /// <summary>The books of a series (not deleted) with their numbers as <see cref="NumbersAsync"/> reads them</summary>
+    Task<List<(string BookId, string Number)>> NumberedBooksAsync(string seriesId, CancellationToken cancellationToken = default);
+
     /// <summary>A book of the library (not deleted) with this file hash, else with this ISBN; null when none</summary>
     Task<(string BookId, string Reason)?> FindDuplicateAsync(string libraryId, string hash, string? isbn, CancellationToken cancellationToken = default);
 
+    /// <summary>A book of a library (not deleted) as an import compares itself with it and replaces it; its quality only when it is analyzed</summary>
+    Task<ImportLibraryBook?> LibraryBookAsync(string bookId, CancellationToken cancellationToken = default);
+
     /// <summary>Deletes placed items whose original is gone, changed before <paramref name="before"/></summary>
     Task<int> PruneAsync(DateTime before, CancellationToken cancellationToken = default);
+}
+
+/// <summary>A book of a library an imported file duplicates (<see cref="IImportRepository.LibraryBookAsync"/>)</summary>
+/// <param name="Url">The book's file</param>
+/// <param name="SeriesTitle">The series' title as the library shows it</param>
+/// <param name="SeriesUrl">The series' folder</param>
+/// <param name="Number">The number as the import compares it (ComicInfo or an edit, else from the file name)</param>
+/// <param name="MediaType">The analyzed media type (<c>application/pdf</c> ...), empty before the analysis</param>
+/// <param name="MediaStatus">The analysis status (<c>READY</c> ...), empty before the analysis</param>
+/// <param name="Quality">Measured from its analyzed pages; null when it is not analyzed</param>
+public sealed record ImportLibraryBook(string Id, string LibraryId, string Url, long FileSize, string SeriesId, string SeriesTitle, string SeriesUrl, bool Oneshot,
+    string? Title, string? Number, string MediaType, BookQuality? Quality)
+{
+    public string MediaStatus { get; init; } = "";
 }

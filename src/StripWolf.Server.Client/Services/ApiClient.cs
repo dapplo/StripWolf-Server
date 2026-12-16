@@ -567,6 +567,10 @@ public sealed class ApiClient(HttpClient http)
     public Task UnjoinLooseBookAsync(string libraryId, string path) =>
         SendAsync(HttpMethod.Delete, $"api/stripwolf/v1/admin/loose-books/joins?library_id={Esc(libraryId)}&path={Esc(path)}");
 
+    /// <summary>Series of a library that share a name (<c>GET admin/duplicates/series</c>)</summary>
+    public Task<List<SameNameSeriesGroupDto>> SameNameSeriesAsync(string? libraryId, CancellationToken ct = default) =>
+        GetAsync($"api/stripwolf/v1/admin/duplicates/series?library_id={Esc(libraryId ?? "")}", AdminJsonContext.Default.ListSameNameSeriesGroupDto, ct);
+
     /// <summary>Groups of duplicates the caller can see (<c>GET duplicates</c>)</summary>
     public Task<KomgaPage<DuplicateGroupDto>> DuplicatesAsync(string? libraryId, string? reason, int page, int size,
         bool? decided = null, CancellationToken ct = default)
