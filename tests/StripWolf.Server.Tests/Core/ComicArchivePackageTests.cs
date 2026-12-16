@@ -37,6 +37,46 @@ public class ComicArchivePackageTests
         Assert.Equal(ComicContainer.Zip, archive.Container);
     }
 
+    [Theory]
+    [InlineData("comic_solid.cbr")]
+    [InlineData("comic.cb7")]
+    public void Opens_an_archive_from_a_stream_and_leaves_it_open_when_asked(string fixture)
+    {
+        using var file = File.OpenRead(CoreTestFiles.Fixture(fixture));
+        using var fromPath = ComicArchive.Open(CoreTestFiles.Fixture(fixture));
+
+        using (var archive = ComicArchive.Open(file, leaveOpen: true))
+        {
+            Assert.Equal(fromPath.Entries, archive.Entries);
+            var sizes = new List<long>();
+            archive.ReadEntries(_ => true, (_, stream) => sizes.Add(ReadLength(stream)), Ct);
+            Assert.Equal(archive.Entries.Select(entry => entry.Size), sizes);
+        }
+
+        Assert.True(file.CanRead);
+        using var memory = new MemoryStream(File.ReadAllBytes(CoreTestFiles.Fixture(fixture)));
+        using (ComicArchive.Open(memory))
+        {
+        }
+        Assert.False(memory.CanRead);
+    }
+
+    [Fact]
+    public void A_stream_that_cannot_seek_is_refused() =>
+        Assert.Throws<ArgumentException>(() => ComicArchive.Open(new System.IO.Compression.GZipStream(Stream.Null, System.IO.Compression.CompressionMode.Decompress)));
+
+    private static long ReadLength(Stream stream)
+    {
+        var buffer = new byte[8192];
+        long total = 0;
+        int read;
+        while ((read = stream.Read(buffer)) > 0)
+        {
+            total += read;
+        }
+        return total;
+    }
+
     [Fact]
     public void Pdf_and_acbf_are_not_archives()
     {

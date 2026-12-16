@@ -9,18 +9,22 @@ namespace StripWolf.Archives;
 /// <summary>ZIP (CBZ) archives through <see cref="ZipArchive"/>. Not thread-safe (see <see cref="IComicArchive"/>).</summary>
 internal sealed class ZipComicArchive : IComicArchive
 {
-    private readonly FileStream _file;
+    private readonly Stream _file;
+    private readonly bool _leaveOpen;
     private readonly ZipArchive _zip;
     private readonly ArchiveLimits _limits;
     private readonly List<ZipArchiveEntry> _zipEntries = [];
     private readonly List<ComicArchiveEntry> _entries = [];
     private readonly Dictionary<string, ComicArchiveEntry> _byName = new(StringComparer.Ordinal);
 
-    public ZipComicArchive(string path, ComicContainer container, ArchiveLimits limits)
+    /// <param name="file">A readable, seekable stream that starts with the archive.</param>
+    /// <param name="leaveOpen">Whether disposing the archive leaves <paramref name="file"/> open.</param>
+    public ZipComicArchive(Stream file, bool leaveOpen, ComicContainer container, ArchiveLimits limits)
     {
         Container = container;
         _limits = limits;
-        _file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 16 * 1024, FileOptions.RandomAccess);
+        _file = file;
+        _leaveOpen = leaveOpen;
         try
         {
             // ZipArchive reads the whole central directory up front: check the declared entry count before letting it
@@ -60,7 +64,10 @@ internal sealed class ZipComicArchive : IComicArchive
         catch
         {
             _zip?.Dispose();
-            _file.Dispose();
+            if (!leaveOpen)
+            {
+                _file.Dispose();
+            }
             throw;
         }
     }
@@ -123,7 +130,10 @@ internal sealed class ZipComicArchive : IComicArchive
     public void Dispose()
     {
         _zip.Dispose();
-        _file.Dispose();
+        if (!_leaveOpen)
+        {
+            _file.Dispose();
+        }
     }
 
     private ZipArchiveEntry GetZipEntry(ComicArchiveEntry entry)
@@ -140,7 +150,7 @@ internal sealed class ZipComicArchive : IComicArchive
     /// Reads the total entry count from the end of central directory record (or its ZIP64 variant).
     /// Returns -1 when no record is found (ZipArchive then reports the damage).
     /// </summary>
-    internal static long ReadDeclaredEntryCount(FileStream file)
+    internal static long ReadDeclaredEntryCount(Stream file)
     {
         const int eocdSize = 22;
         const int zip64LocatorSize = 20;
@@ -166,7 +176,7 @@ internal sealed class ZipComicArchive : IComicArchive
         }
     }
 
-    private static long FindEntryCount(FileStream file, long length, ReadOnlySpan<byte> tail)
+    private static long FindEntryCount(Stream file, long length, ReadOnlySpan<byte> tail)
     {
         const int eocdSize = 22;
         const int zip64LocatorSize = 20;

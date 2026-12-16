@@ -18,7 +18,7 @@ internal static class RarMainHeaderPatch
     private const int ShortMainHeader = 13;
 
     /// <summary><paramref name="file"/> itself, or a read-only view of it with the main header CRC replaced</summary>
-    public static Stream Open(FileStream file)
+    public static Stream Open(Stream file)
     {
         Span<byte> start = stackalloc byte[SignatureLength + ShortMainHeader];
         file.Position = 0;

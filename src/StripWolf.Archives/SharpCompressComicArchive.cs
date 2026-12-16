@@ -17,18 +17,22 @@ namespace StripWolf.Archives;
 /// </summary>
 internal sealed class SharpCompressComicArchive : IComicArchive
 {
-    private readonly FileStream _file;
+    private readonly Stream _file;
+    private readonly bool _leaveOpen;
     private readonly IArchive _archive;
     private readonly ArchiveLimits _limits;
     private readonly List<IArchiveEntry> _archiveEntries = [];
     private readonly List<ComicArchiveEntry> _entries = [];
     private readonly Dictionary<string, ComicArchiveEntry> _byName = new(StringComparer.Ordinal);
 
-    public SharpCompressComicArchive(string path, ComicContainer container, ArchiveLimits limits)
+    /// <param name="file">A readable, seekable stream that starts with the archive.</param>
+    /// <param name="leaveOpen">Whether disposing the archive leaves <paramref name="file"/> open.</param>
+    public SharpCompressComicArchive(Stream file, bool leaveOpen, ComicContainer container, ArchiveLimits limits)
     {
         Container = container;
         _limits = limits;
-        _file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 16 * 1024, FileOptions.RandomAccess);
+        _file = file;
+        _leaveOpen = leaveOpen;
         try
         {
             // RAR 2.x archives with a comment in the main header: SharpCompress checks that header's CRC the wrong way
@@ -93,7 +97,10 @@ internal sealed class SharpCompressComicArchive : IComicArchive
         catch
         {
             _archive?.Dispose();
-            _file.Dispose();
+            if (!leaveOpen)
+            {
+                _file.Dispose();
+            }
             throw;
         }
     }
@@ -229,7 +236,10 @@ internal sealed class SharpCompressComicArchive : IComicArchive
     public void Dispose()
     {
         _archive.Dispose();
-        _file.Dispose();
+        if (!_leaveOpen)
+        {
+            _file.Dispose();
+        }
     }
 
     private void CheckDeclared(ComicArchiveEntry entry, IArchiveEntry archiveEntry)

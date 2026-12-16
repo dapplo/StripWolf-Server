@@ -7,7 +7,7 @@ The comic archive readers of [StripWolf Server](https://github.com/dapplo/StripW
 using StripWolf.Archives;
 using StripWolf.Formats.Archives;
 
-using var archive = ComicArchive.Open(path);          // the format from the content, not the extension
+using var archive = ComicArchive.Open(path);          // the format from the content, not the extension (or Open(stream))
 foreach (var entry in archive.Entries) { ... }        // archive order, folders left out
 using var page = archive.OpenEntry(entry);            // one entry (slow in a solid archive)
 archive.ReadEntries(e => wanted(e), (e, s) => ...);   // many entries in one pass (fast in a solid archive)
