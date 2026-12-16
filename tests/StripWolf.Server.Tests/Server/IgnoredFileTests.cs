@@ -129,14 +129,17 @@ public class IgnoredFileTests(IgnoredServer server) : IClassFixture<IgnoredServe
         foreach (var path in new[] { "Shapes/Shapes.pdf", "Comics/Notes.pdf", "Novels/Essay.pdf" })
         {
             var file = list[path];
-            Assert.Equal(2, file["pagesCount"]!.GetValue<int>());
+            // two pages each when written; Include_and_ignore_overrides_... rewrites Essay.pdf with three, and test order is not fixed
+            var pagesCount = file["pagesCount"]!.GetValue<int>();
+            Assert.Equal(path == "Novels/Essay.pdf" ? pagesCount : 2, pagesCount);
+            Assert.InRange(pagesCount, 2, 3);
             var thumbnailId = file["thumbnailId"]?.GetValue<string>();
             Assert.False(string.IsNullOrEmpty(thumbnailId), path);
             var id = file["id"]!.GetValue<string>();
             using var cover = await admin.GetAsync($"/api/stripwolf/v1/books/{id}/thumbnail?v={thumbnailId}", Ct);
             Assert.Equal(HttpStatusCode.OK, cover.StatusCode);
             // everything the browser's book page and reader ask for
-            Assert.Equal(2, (await Json(admin, $"/api/stripwolf/v1/books/{id}/pages")).AsArray().Count);
+            Assert.Equal(pagesCount, (await Json(admin, $"/api/stripwolf/v1/books/{id}/pages")).AsArray().Count);
             Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"/api/stripwolf/v1/books/{id}", Ct)).StatusCode);
             using var page = await admin.GetAsync($"/api/stripwolf/v1/books/{id}/pages/1", Ct);
             Assert.Equal(HttpStatusCode.OK, page.StatusCode);
