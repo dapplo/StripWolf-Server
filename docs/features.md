@@ -310,7 +310,10 @@ by default as in Komga) the server looks for that barcode and uses it as the boo
 While it runs, the library card says "Reading barcodes: 120 of 400" with the ISBNs found. The card's **ISBN** row counts the
 library's books by where their ISBN comes from: "312 from ComicInfo, 75 from barcode, 13 without (4 back covers still to read)" (an ISBN from an EPUB's metadata counts as ComicInfo, one typed in by hand as "edited"; one read from the imprint page by text recognition as "from imprint (OCR)", see below).
 The book page shows the ISBN with its source ("from the barcode on the back cover") and links it to a search, and the search box finds a
-book by its ISBN, with or without hyphens, as ISBN-13 or ISBN-10.
+book by its ISBN, with or without hyphens, as ISBN-13 or ISBN-10. A **Barcode** line on the book page shows the code the search read
+(with its add-on), what kind of code it is (ISBN, ISSN of a magazine, North American UPC, a product code and the country it was
+registered in, ...) and the page it was found on. Only North American UPCs (the ones comic databases know) count as UPCs; Find
+books lists them with **"Has a UPC (US comic)"**, and the library card counts them.
 
 **What ISBNs are good for.** An ISBN names one edition of a book world-wide, independent of the file name:
 
@@ -357,6 +360,13 @@ publisher and language. What the file's ComicInfo.xml says and what you typed in
 touched. It runs in the background after the barcode search, asks each catalogue at most about once a second, remembers every
 answer (books with the same ISBN ask once), and tries again later when a catalogue was not reachable. On a book page, admins can
 also press **"Fill in by ISBN"** to do it at once. Details: [isbn-lookup.md](isbn-lookup.md).
+
+**US comics by their UPC.** Single issues of US comics usually carry a UPC with a 5-digit add-on instead of an ISBN. With the same
+library option and a free [Metron](https://metron.cloud) account (`MetronUsername`, `MetronPassword`, also on the Settings page),
+books without an ISBN whose barcode (or ComicInfo `GTIN`) is such a UPC are looked up in Metron the same way: what is empty is
+filled in, the book page names Metron as the source, and books with the same UPC ask once. Metron allows 20 requests a minute, so
+the server asks at most about every 3 seconds (some 1,700 comics a day). Without an account Metron is never asked. Details:
+[isbn-lookup.md](isbn-lookup.md#upc-lookup-metron).
 
 ### Duplicates
 
@@ -489,7 +499,8 @@ The **reader**:
   badge shows the zoom and brings back the whole page (also 0 or another double tap). A new page starts unzoomed. Continuous
   scroll keeps the browser's own zoom.
 - **Navigation**: keyboard, tap or click zones (left and right third turn pages, the centre shows the toolbar; in the paged modes a tap waits a quarter of a second for a possible double tap), swipes, mouse
-  wheel, the slider and "go to page". At the end of a book it offers the next book of the series (or read list).
+  wheel, the slider and "go to page". At the end of a book it offers the next book of the series (or read list); "Close" on that card (and on the one at the start of
+a book) leaves the reader for the book details, a tap outside it or Esc keeps reading.
 - **Keyboard**: arrows (they follow the reading direction), Space / Shift+Space, Page Up / Page Down, Home / End, F (fullscreen),
   D (double page), C (continuous), R (direction), W (fit), G (go to page), B (bookmarks), P (panel by panel), M (toolbar), + / − / 0 (zoom), ? or H (help), Esc (close).
 - **Progress** is saved while reading (also when the tab closes) and shared with the StripWolf app through the server. Reaching the
@@ -518,7 +529,9 @@ folder per book when it has none). Nothing lands in the write folder's root. The
 exists in the library is joined, even when its files are in the read-only root. Files are sent in chunks: large files work, uploads can be paused and resumed (also after a lost connection),
 and they continue while you browse. The server checks each file again: size (`UploadMaxBytes`, 2 GiB), format by content, the
 archive must have pages, not be encrypted and not be a zip bomb, and enough free disk space must remain. A name that already exists
-in the folder is refused; files are never overwritten.
+in the folder is refused; files are never overwritten. The StripWolf app ("Upload to server" in a comic's information) first asks
+the server whether the library already has the comic (`POST uploads/check`: the same file, or the same ISBN or barcode) and shows
+the doubles before it uploads; the server itself never refuses a double.
 
 ![The upload page with a library and series folder chosen, the drop zone, and a queue with one finished and two refused files](images/upload.png)
 *Uploading: refused files say why (here: not a comic format).*
@@ -575,7 +588,9 @@ replaced (a normal scan already re-reads a file whose size or modification time 
 after an update that recognizes more files, such as PDF scans fitted to a page with margins or PDFs with an invisible OCR text
 layer that once counted as text books. "Check all again" above the list does that for every such file the filters show. A PDF
 whose CBZ the library stored gets that CBZ made again afterwards, with today's page rendering (margins cut to the picture). Your own
-decisions (ignored, treated as comic) stay. The row shows that the check is queued (or waits for a paused background work) or running until it ran, then "Checked again …: still failing" with the time when the file is still broken; a fixed file leaves the list with a note. Pressing it again meanwhile queues nothing more. Decisions are stored by library and path, so they survive rescans. Admins can also take any book out
+decisions (ignored, treated as comic) stay. The row shows that the check is queued (or waits for a paused background work) or running until it ran, then "Checked again …: still failing" with the time when the file is still broken; a fixed file leaves the list with a note. Pressing it again meanwhile queues nothing more. Decisions are stored by library and path, so they survive rescans. A file with pages shows a small cover, its name opens its book
+page, and **"Look"** opens it in the reader to decide what it is (also text books kept out of the catalogue). On a tablet or a
+narrow window the rows turn into cards. Admins can also take any book out
 of the catalogue with "Ignore this file" on its book page.
 
 ![The Ignored files page: filters by library and reason, and rows for an unreadable PDF and two text books](images/ignored-files.png)
@@ -676,7 +691,7 @@ The **StripWolf API** under `/api/stripwolf/v1/` is complete on its own and is w
 should use): every Komga endpoint again, with the StripWolf additions (ComicInfo details, page types, solid and content-kind
 flags, writable libraries, the extra roles and book search conditions), plus endpoints for fewer round trips: a capabilities
 document, an incremental `sync` (all changes since a cursor), a whole library's series in one response, many covers in one
-request, batched read progress, resumable uploads, CBZ downloads and conversions, pairing, and the admin views for conversions and
+request, batched read progress, resumable uploads with a duplicate check beforehand, CBZ downloads and conversions, pairing, and the admin views for conversions and
 ignored files, the remote sync and the import folders. Wire formats and examples: [stripwolf-api.md](stripwolf-api.md).
 
 **Server-sent events** (`GET /api/stripwolf/v1/events`, and Komga's `GET /sse/v1/events` without the StripWolf events) tell
@@ -782,6 +797,17 @@ with its write-ahead log, the covers, the PDF page and converted CBZ caches agai
 "Free memory now" gives memory back at once instead of waiting for the idle minute. The page loads only when opened or refreshed,
 and looking at it does not count as activity, so it neither slows a scan down nor keeps the server from giving memory back.
 
+**Starting.** While the server prepares its start (a database check, a restore, the copy before an update, migrations) the
+browser shows a small **starting page** with the current step and opens StripWolf by itself once the server is ready; apps get
+503 with `Retry-After` meanwhile. The database is checked at start only when the last stop did not close it cleanly (a crash, a
+kill, a power cut), and the log says what each step took. Details: [backup.md](backup.md).
+
+**When the server seems stuck.** A watchdog on its own thread logs when the server is held up: requests waiting long for an
+answer, the work holding the database's write lock, busy database readers and a slow thread pool, and slow writes and answers
+when they end. Those log lines tell what to look at (often a slow disk, see [install.md](install.md)). "Empty trash" does not wait for
+other background work (only for a scan of its own library). `KeepDatabaseCached` (on by default, also on the Settings page) keeps the database in the file
+cache when memory is given back, so admin pages and searches stay fast on a slow disk.
+
 ![The Server page: version, uptime, runtime and processor use; memory in use (80.5 MB), after giving memory back, .NET heap and database cache; and the data folder with the database, covers, caches and free disk space](images/server-status.png)
 
 ### Access attempts
@@ -796,7 +822,7 @@ Settings page (docs/access-log.md).
 
 The admin page **Settings** changes server-wide settings without touching the container: how many books a scan analyzes and reads
 at once, converting PDFs and EPUBs after a scan, free space to keep, cache sizes, upload limits, how long a sign-in lasts, the public
-address and name apps see, when memory is given back, the ISBN catalogues (with the Google Books API key) and OCR. Every setting shows
+address and name apps see, when memory is given back, the ISBN catalogues (with the Google Books API key and the Metron account) and OCR. Every setting shows
 where its value comes from (built-in default, the container, or saved here), the container's value next to a saved one, and a button
 to go back to the container's value. Most changes work at once; those that size something made at start-up (worker pools, caches)
 say "after a restart" and the page reminds you while one waits. The API key is never shown again once saved. Security and start-up
