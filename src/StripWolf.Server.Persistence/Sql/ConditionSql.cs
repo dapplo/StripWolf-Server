@@ -177,6 +177,28 @@ internal sealed class ConditionSql(SearchTarget target, SqlParams p, DateTime no
                     // ISBNs are stored as digits (and X); hyphens and spaces in the value are ignored
                     _ => "(bm.isbn <> '' AND " + Text("lower(bm.isbn)", op, value!.Replace("-", "").Replace(" ", "")) + ")",
                 };
+            case SearchField.Upc when !IsSeries:
+            {
+                // the North American issue UPC (with its 5-digit add-on) from the barcode or the ComicInfo GTIN; matched as digits only
+                // ("0759606095582 00111" and "075960609558200111" both match), the negated operators match books without such a UPC too
+                const string exists = $"EXISTS (SELECT 1 FROM book_gtin g WHERE g.book_id = b.id AND {UpcSql.IsUpc}";
+                if (op is SearchOperator.IsNull or SearchOperator.IsNotNull)
+                {
+                    return op == SearchOperator.IsNotNull ? exists + ")" : "NOT " + exists + ")";
+                }
+                var digits = new string(value!.Where(char.IsAsciiDigit).ToArray());
+                var negated = op is SearchOperator.IsNot or SearchOperator.DoesNotContain or SearchOperator.DoesNotBeginWith or SearchOperator.DoesNotEndWith;
+                var positive = op switch
+                {
+                    SearchOperator.IsNot => SearchOperator.Is,
+                    SearchOperator.DoesNotContain => SearchOperator.Contains,
+                    SearchOperator.DoesNotBeginWith => SearchOperator.BeginsWith,
+                    SearchOperator.DoesNotEndWith => SearchOperator.EndsWith,
+                    _ => op,
+                };
+                var match = $"{exists} AND {Text("replace(g.gtin, '+', '')", positive, digits)})";
+                return negated ? "NOT " + match : match;
+            }
             case SearchField.IsbnSource when !IsSeries:
                 return op == SearchOperator.Is
                     ? $"(bm.isbn <> '' AND bm.isbn_source = {p.Add(value)})"

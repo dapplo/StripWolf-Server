@@ -1022,6 +1022,17 @@
   <data name="PathContains" xml:space="preserve"><value>Folder or path contains</value></data>
   <data name="AuthorContains" xml:space="preserve"><value>Author contains</value></data>
   <data name="HasIsbn" xml:space="preserve"><value>Has an ISBN</value></data>
+  <data name="HasUpc" xml:space="preserve"><value>Has a UPC (US comic)</value></data>
+  <data name="BookBarcode" xml:space="preserve"><value>Barcode</value></data>
+  <data name="BookBarcodeHint" xml:space="preserve"><value>The barcode the barcode search read, with its add-on; the first digits say what kind of code it is</value></data>
+  <data name="BookBarcodePage" xml:space="preserve"><value>page {0}</value></data>
+  <data name="BarcodeKind_ISBN" xml:space="preserve"><value>ISBN</value></data>
+  <data name="BarcodeKind_ISSN" xml:space="preserve"><value>ISSN, a magazine or periodical</value></data>
+  <data name="BarcodeKind_UPC" xml:space="preserve"><value>UPC, North America</value></data>
+  <data name="BarcodeKind_IN_STORE" xml:space="preserve"><value>in-store code</value></data>
+  <data name="BarcodeKind_COUPON" xml:space="preserve"><value>coupon code</value></data>
+  <data name="BarcodeKind_EAN" xml:space="preserve"><value>product code</value></data>
+  <data name="BarcodeKind_EAN_Country" xml:space="preserve"><value>product code registered in {0}</value></data>
   <data name="IsbnSourceField" xml:space="preserve"><value>ISBN from</value></data>
   <data name="BarcodeField" xml:space="preserve"><value>Barcode search</value></data>
   <data name="HasComicInfo" xml:space="preserve"><value>Has ComicInfo.xml</value></data>

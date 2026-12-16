@@ -1442,6 +1442,21 @@ public static class Text
     public static string PathContains => L("PathContains");
     public static string AuthorContains => L("AuthorContains");
     public static string HasIsbn => L("HasIsbn");
+    public static string HasUpc => L("HasUpc");
+    public static string BookBarcode => L("BookBarcode");
+    public static string BookBarcodeHint => L("BookBarcodeHint");
+    public static string BookBarcodePage(int page) => F("BookBarcodePage", page);
+
+    /// <summary>What the first digits of a barcode say (<c>BookBarcodeDto.Prefix</c>), with the country of a national product code</summary>
+    public static string BarcodeKind(string prefix, string? country) => prefix switch
+    {
+        "ISBN" => L("BarcodeKind_ISBN"),
+        "ISSN" => L("BarcodeKind_ISSN"),
+        "UPC" => L("BarcodeKind_UPC"),
+        "IN_STORE" => L("BarcodeKind_IN_STORE"),
+        "COUPON" => L("BarcodeKind_COUPON"),
+        _ => country is { Length: > 0 } ? F("BarcodeKind_EAN_Country", country) : L("BarcodeKind_EAN"),
+    };
     public static string IsbnSourceField => L("IsbnSourceField");
     public static string BarcodeField => L("BarcodeField");
     public static string HasComicInfo => L("HasComicInfo");

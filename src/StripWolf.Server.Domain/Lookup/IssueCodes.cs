@@ -8,9 +8,13 @@ namespace StripWolf.Server.Domain.Lookup;
 /// </summary>
 public static class IssueCodes
 {
-    /// <summary>Whether <paramref name="code"/> is an issue UPC key (13 digits, <c>+</c>, 5 digits), not an ISBN</summary>
+    /// <summary>
+    /// Whether <paramref name="code"/> is an issue UPC key (13 digits, <c>+</c>, 5 digits) with a North American EAN-13 (0 or 1, as
+    /// on US comics), not an ISBN. Other codes with an add-on (a periodical's ISSN 977, a European product code) are not looked up:
+    /// no catalogue knows them.
+    /// </summary>
     public static bool IsUpc(string? code) =>
-        code is { Length: 19 } && code[13] == '+' && !code.AsSpan(0, 13).ContainsAnyExceptInRange('0', '9')
+        code is { Length: 19 } && code[0] is '0' or '1' && code[13] == '+' && !code.AsSpan(0, 13).ContainsAnyExceptInRange('0', '9')
         && !code.AsSpan(14).ContainsAnyExceptInRange('0', '9');
 
     /// <summary>

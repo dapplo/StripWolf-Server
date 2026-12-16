@@ -47,7 +47,7 @@ Behaviour that differs from Komga although the Komga API sends no field Komga do
   or an ISBN-10) finds the book by its ISBN-13.
 - `search_regex` is not run as a regex: only the prefix forms clients send (`^text.*` with `\` escapes, `^[0-9].*`) on `TITLE`/`TITLE_SORT` are translated to `beginsWith`; any other pattern is a 400 (no ReDoS).
 - Search conditions StripWolf added (`character`, `team`, `location`, `pageType`, `fileName`, `filePath`, `authorName`, `isbn`
-  (also `isNull`), `isbnSource`, `barcode`, `isbnLookup`, `comicInfo`, `manga`, `blackAndWhite`, `pageCount`, `pageWidth`, `pageHeight`,
+  (also `isNull`), `upc`, `isbnSource`, `barcode`, `isbnLookup`, `comicInfo`, `manga`, `blackAndWhite`, `pageCount`, `pageWidth`, `pageHeight`,
   `fileSize`, `fileFormat`, `solid`, `converted`, `uploaded`, `doublePage`) and `publisher`/`language` on books are refused with
   400, as Komga refuses any condition it does not know. They work on `POST /api/stripwolf/v1/books/list` (`docs/book-search.md`).
 - Local artwork (`importLocalArtwork`, `SIDECAR` thumbnails): Komga stores the image's URL and serves the original file, reporting

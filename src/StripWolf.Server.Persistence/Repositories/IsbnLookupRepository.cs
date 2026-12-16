@@ -13,11 +13,11 @@ public sealed class IsbnLookupRepository(Database database) : IIsbnLookupReposit
 {
     /// <summary>
     /// The code a book is looked up by (aliases b, bm; parameter $upc): its ISBN; without one, when $upc is true, the issue UPC of its
-    /// barcode or ComicInfo GTIN as kept in <c>book_gtin</c> (EAN-13 + 5-digit add-on, 19 characters, <see cref="IssueCodes"/>; the
+    /// barcode or ComicInfo GTIN as kept in <c>book_gtin</c> (a North American EAN-13 + 5-digit add-on, <see cref="UpcSql.IsUpc"/>; the
     /// file's own GTIN first); else ''
     /// </summary>
-    internal const string Code = """
-        (CASE WHEN bm.isbn <> '' THEN bm.isbn WHEN $upc THEN COALESCE((SELECT g.gtin FROM book_gtin g WHERE g.book_id = b.id AND length(g.gtin) = 19
+    internal const string Code = $"""
+        (CASE WHEN bm.isbn <> '' THEN bm.isbn WHEN $upc THEN COALESCE((SELECT g.gtin FROM book_gtin g WHERE g.book_id = b.id AND {UpcSql.IsUpc}
             ORDER BY g.source = 'COMICINFO' DESC LIMIT 1), '') ELSE '' END)
         """;
 

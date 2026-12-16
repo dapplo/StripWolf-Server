@@ -1,0 +1,12 @@
+namespace StripWolf.Server.Persistence.Sql;
+
+/// <summary>The issue UPCs kept in <c>book_gtin</c> (docs/isbn-lookup.md, "UPC lookup")</summary>
+internal static class UpcSql
+{
+    /// <summary>
+    /// A <c>book_gtin</c> row (alias g) that is a North American issue UPC: EAN-13 + 5-digit add-on (19 characters with the <c>+</c>)
+    /// whose EAN-13 starts with 0 or 1, as on US comics. Other codes with a 5-digit add-on (a European periodical's ISSN 977 or a
+    /// national product code) group duplicates but no catalogue knows them. Matches <c>IssueCodes.IsUpc</c>.
+    /// </summary>
+    internal const string IsUpc = "(length(g.gtin) = 19 AND substr(g.gtin, 1, 1) IN ('0', '1'))";
+}

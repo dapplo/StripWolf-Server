@@ -908,6 +908,10 @@ public sealed class ApiClient(HttpClient http)
     }
 
     /// <summary>The book's last ISBN lookup with the catalogue of each filled field (admins), or null when never looked up</summary>
+    /// <summary>The barcode the barcode search found in a book (admins); null when it found none</summary>
+    public Task<BookBarcodeDto?> BookBarcodeAsync(string bookId, CancellationToken ct = default) =>
+        GetOrNullAsync($"api/stripwolf/v1/admin/books/{Esc(bookId)}/barcode", AdminJsonContext.Default.BookBarcodeDto, ct);
+
     public async Task<StripWolf.Server.Contracts.StripWolf.BookIsbnLookupDto?> BookIsbnLookupAsync(string bookId, CancellationToken ct = default)
     {
         using var response = await http.GetAsync($"api/stripwolf/v1/books/{Esc(bookId)}/isbn-lookup", ct);

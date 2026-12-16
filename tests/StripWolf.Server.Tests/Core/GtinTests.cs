@@ -55,4 +55,22 @@ public class GtinTests
         Assert.Null(Gtin.DuplicateKey("96385075"));
         Assert.Null(Gtin.DuplicateKey("20000004")); // in-store code
     }
+
+    [Theory]
+    [InlineData("9789024556986", "ISBN", null)]
+    [InlineData("9771234567890", "ISSN", null)]
+    [InlineData("0759606095582", "UPC", null)]
+    [InlineData("1234567890128", "UPC", null)]
+    [InlineData("2001234567893", "IN_STORE", null)]
+    [InlineData("9812345678901", "COUPON", null)]
+    [InlineData("8712345678906", "EAN", "NL")]
+    [InlineData("5412345678908", "EAN", "BE")]
+    [InlineData("3412345678901", "EAN", "FR")]
+    [InlineData("4012345678901", "EAN", "DE")]
+    [InlineData("6912345678901", "EAN", null)]
+    public void The_first_digits_say_what_kind_of_code_it_is(string ean13, string kind, string? country)
+    {
+        Assert.Equal(kind, Gtin.Kind(ean13));
+        Assert.Equal(country, Gtin.Country(ean13));
+    }
 }

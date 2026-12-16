@@ -51,6 +51,7 @@ public enum SearchField
     IsbnSource,
     Barcode,
     IsbnLookup,
+    Upc,
     PageCount,
     PageWidth,
     PageHeight,
@@ -108,7 +109,7 @@ public sealed record AnyOfCondition(IReadOnlyList<SearchCondition> Conditions) :
 /// (also isNull/isNotNull, then <see cref="Value"/> is null), publisher/language, and the enum-valued readStatus,
 /// mediaStatus, seriesStatus, mediaProfile (value normalized to upper case and validated). StripWolf extensions for books:
 /// character/team/location (like tag) and pageType (is/isNot, value normalized to the ComicInfo spelling, e.g. <c>FrontCover</c>);
-/// fileName/filePath/authorName (all string operators), isbn (all string operators plus isNull/isNotNull), and the enum-valued
+/// fileName/filePath/authorName (all string operators), isbn and upc (all string operators plus isNull/isNotNull), and the enum-valued
 /// isbnSource, barcode, isbnLookup and fileFormat.
 /// </summary>
 public sealed record StringCondition(SearchField Field, SearchOperator Operator, string? Value) : SearchCondition;
@@ -175,6 +176,7 @@ public static class SearchFields
         SearchField.IsbnSource => "isbnSource",
         SearchField.Barcode => "barcode",
         SearchField.IsbnLookup => "isbnLookup",
+        SearchField.Upc => "upc",
         SearchField.PageCount => "pageCount",
         SearchField.PageWidth => "pageWidth",
         SearchField.PageHeight => "pageHeight",

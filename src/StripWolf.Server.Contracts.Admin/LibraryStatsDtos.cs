@@ -115,3 +115,14 @@ public sealed record OcrTimeDto(string Result, int Books, int TextPages, double 
 /// <param name="Side"><c>FRONT</c>: page <paramref name="Offset"/>; <c>BACK</c>: <paramref name="Offset"/> pages before the end (1: the last inner page, 0: the back cover)</param>
 /// <param name="Count">Books whose ISBN was found there</param>
 public sealed record OcrPageSlotDto(string Side, int Offset, int Count);
+
+/// <summary>
+/// <c>GET /api/stripwolf/v1/admin/books/{id}/barcode</c>: the barcode the barcode search found in the book (docs/stripwolf-api.md,
+/// "Barcodes"); 404 when it found none or never ran
+/// </summary>
+/// <param name="Code">The EAN-13 (or UPC-A with a leading 0), then a space and the 2- or 5-digit add-on when the barcode has one</param>
+/// <param name="Page">The page it was read on (1-based)</param>
+/// <param name="Prefix">What the first digits say about the code: <c>ISBN</c> (978/979), <c>ISSN</c> (977, a periodical), <c>UPC</c>
+/// (a North American code, 00-13), <c>IN_STORE</c> (2), <c>COUPON</c> (98/99), else <c>EAN</c> (a product code of another country)</param>
+/// <param name="Country">For <c>EAN</c>: the GS1 member organisation the prefix belongs to, as a two-letter code (<c>NL</c>, <c>BE</c>), when known</param>
+public sealed record BookBarcodeDto(string Code, int Page, string Prefix, string? Country = null);

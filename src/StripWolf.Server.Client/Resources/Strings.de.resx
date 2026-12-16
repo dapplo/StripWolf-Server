@@ -1022,6 +1022,17 @@
   <data name="PathContains" xml:space="preserve"><value>Ordner oder Pfad enthält</value></data>
   <data name="AuthorContains" xml:space="preserve"><value>Mitwirkende enthalten</value></data>
   <data name="HasIsbn" xml:space="preserve"><value>Hat eine ISBN</value></data>
+  <data name="HasUpc" xml:space="preserve"><value>Hat einen UPC (US-Comic)</value></data>
+  <data name="BookBarcode" xml:space="preserve"><value>Strichcode</value></data>
+  <data name="BookBarcodeHint" xml:space="preserve"><value>Der Strichcode, den die Strichcode-Suche gelesen hat, mit Zusatzcode; die ersten Ziffern sagen, welche Art Code es ist</value></data>
+  <data name="BookBarcodePage" xml:space="preserve"><value>Seite {0}</value></data>
+  <data name="BarcodeKind_ISBN" xml:space="preserve"><value>ISBN</value></data>
+  <data name="BarcodeKind_ISSN" xml:space="preserve"><value>ISSN, eine Zeitschrift</value></data>
+  <data name="BarcodeKind_UPC" xml:space="preserve"><value>UPC, Nordamerika</value></data>
+  <data name="BarcodeKind_IN_STORE" xml:space="preserve"><value>Ladencode</value></data>
+  <data name="BarcodeKind_COUPON" xml:space="preserve"><value>Gutscheincode</value></data>
+  <data name="BarcodeKind_EAN" xml:space="preserve"><value>Produktcode</value></data>
+  <data name="BarcodeKind_EAN_Country" xml:space="preserve"><value>Produktcode, registriert in {0}</value></data>
   <data name="IsbnSourceField" xml:space="preserve"><value>ISBN aus</value></data>
   <data name="BarcodeField" xml:space="preserve"><value>Strichcode-Suche</value></data>
   <data name="HasComicInfo" xml:space="preserve"><value>Hat ComicInfo.xml</value></data>

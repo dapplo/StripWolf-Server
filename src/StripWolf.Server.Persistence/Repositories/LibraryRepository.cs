@@ -318,8 +318,8 @@ public sealed class LibraryRepository(Database database) : ILibraryRepository
             WITH x AS MATERIALIZED (
                 SELECT b.library_id, ({listed}) AS listed, b.deleted_date IS NULL AS live, md.page_count, b.file_size, r.completed, md.status,
                     CASE WHEN bm.isbn = '' THEN '' ELSE bm.isbn_source END AS isbn_source,
-                    -- an issue UPC (EAN-13 + 5-digit add-on, docs/isbn-lookup.md "UPC lookup") of a book without an ISBN
-                    bm.isbn = '' AND EXISTS (SELECT 1 FROM book_gtin g WHERE g.book_id = b.id AND length(g.gtin) = 19) AS upc
+                    -- an issue UPC (North American EAN-13 + 5-digit add-on, docs/isbn-lookup.md "UPC lookup") of a book without an ISBN
+                    bm.isbn = '' AND EXISTS (SELECT 1 FROM book_gtin g WHERE g.book_id = b.id AND {UpcSql.IsUpc}) AS upc
                 FROM book b
                 JOIN media md ON md.book_id = b.id
                 JOIN book_metadata bm ON bm.book_id = b.id

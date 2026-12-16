@@ -161,6 +161,21 @@ public static class StripWolfEndpoints
             });
         }).RequireAuthorization(Policies.Admin);
 
+        // the barcode the barcode search found in a book, and what its first digits say (docs/stripwolf-api.md, "Barcodes")
+        admin.MapGet("/books/{id}/barcode", async Task<IResult> (string id, HttpContext context, IBookRepository books, IBarcodeRepository barcodes) =>
+        {
+            _ = await books.GetFileInfoAsync(id, context.CurrentUser().Access, context.RequestAborted) ?? throw ServiceException.NotFound();
+            context.Response.Headers.CacheControl = "no-store";
+            if (await barcodes.GetFoundAsync(id, context.RequestAborted) is not { } found)
+            {
+                return TypedResults.NotFound();
+            }
+            var main = found.Code.Split(' ')[0];
+            var prefix = StripWolf.Server.Domain.Metadata.Gtin.Kind(main);
+            return TypedResults.Ok(new BookBarcodeDto(found.Code, found.Page, prefix,
+                prefix == "EAN" ? StripWolf.Server.Domain.Metadata.Gtin.Country(main) : null));
+        });
+
         // where the OCR found each library's ISBNs, and whether it tries the likely pages first (docs/ocr.md, "Which pages")
         admin.MapGet("/ocr/page-order", async (HttpContext context, ILibraryRepository libraries, OcrService ocr) =>
         {
