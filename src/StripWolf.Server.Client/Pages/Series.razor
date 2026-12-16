@@ -16,6 +16,10 @@ else if (_series is null)
 else
 {
     var m = _series.Metadata;
+    <nav class="btn-row section" aria-label="@Text.Series">
+        <a class="icon-btn" href="@BackHref" aria-label="@Text.Back" title="@Text.Back" data-testid="series-back"><Icon Name="back" /></a>
+        <a class="btn ghost series-link" href="@LibraryHref"><Icon Name="library" /> <span class="ellipsis">@Session.LibraryName(_series.LibraryId)</span></a>
+    </nav>
     <div class="detail">
         <CoverStack Depth="@CoverStack.DepthFor(_series.BooksCount)" Behind="@StackCovers()"><CoverImg Src="@Live.Cover("series", _series.Id, _series.ThumbnailId)" alt="@Text.CoverOf(m.Title)" width="200" height="300" decoding="async" /></CoverStack>
         <div>
@@ -273,6 +277,7 @@ else
                 _books = [];
                 return;
             }
+            History.SetParent($"series/{Esc(Id)}", LibraryHref);
             if (_books is null)
             {
                 // the header does not need the books: show it while they load
@@ -327,6 +332,14 @@ else
     };
 
     private static string ReaderHref(BookDto book) => $"book/{Uri.EscapeDataString(book.Id)}/read" + (book.ReadProgress is { Completed: true } ? "?page=1" : "");
+
+    private string LibraryHref => $"libraries/{Esc(_series!.LibraryId)}";
+
+    /// <summary>This series' own page, which the back button skips</summary>
+    private bool IsThisSeries(string path) => VisitedPages.PathOf(path) == $"series/{Esc(Id)}";
+
+    /// <summary>Where the back button goes: the page the user came from, or the series' library when the series was opened directly</summary>
+    private string BackHref => History.Previous(IsThisSeries) ?? LibraryHref;
 
     private string BrowseHref(string kind, string value) => $"libraries/{Esc(_series!.LibraryId)}?{kind}={Esc(value)}";
 

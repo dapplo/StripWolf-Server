@@ -170,8 +170,12 @@ All routes are under `/api/stripwolf/v1/`. Besides the mirrored Komga endpoints 
 - Scrolling: going back to a series page (browser back, or the book page's back arrow) puts the window where it was (`app.js`
   remembers each page's scroll position when it is left, `NavHistory.CameBack` tells the page it was a return; the series page
   then draws all its books first). Every page of the main layout has floating buttons at the bottom right (`ScrollButtons`):
-  back and to the top once scrolled down a screen, to the bottom while more than a screen is left (it follows a list that renders
-  more as it scrolls, for at most two seconds).
+  back as soon as the page is scrolled at all, to the top once scrolled down a screen, to the bottom while more than a screen is
+  left (it follows a list that renders more as it scrolls, for at most two seconds). Floating back goes back in the browser's
+  history; in a tab with no earlier page of the app (a link, a bookmark, a reload) it goes to the page's parent instead, which
+  the page sets with `NavHistory.SetParent` (a series: its library; a book: its series).
+- The series page has a back arrow and a link to its library in its first row, like the book page: back goes to the page the
+  user came from, or to the library when the series was opened directly.
 - A missing cover (`thumbnail` answers 404, as Komga does for a book without pages, e.g. an unsupported PDF) is hidden by
   `js/theme.js` (`img.img-missing`), so the card shows its empty placeholder instead of a broken image
 

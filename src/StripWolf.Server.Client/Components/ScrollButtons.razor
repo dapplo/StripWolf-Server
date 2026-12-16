@@ -1,15 +1,17 @@
-@* Floating buttons at the bottom right of every page of the main layout: back and to the top once the page is scrolled down a
-   screen, to the bottom while more than a screen is left below (app.js installScrollButtons sets data-up / data-down). Back goes
-   back in the browser's history, so the page left is shown where the user was; it is there only when this tab has an earlier
-   page of the app. In an installed app (no browser toolbar) these are the only way back from far down a long page. *@
+@* Floating buttons at the bottom right of every page of the main layout: back as soon as the page is scrolled at all (its own
+   back link in the first row is then gone), to the top once it is scrolled down a screen, to the bottom while more than a screen is
+   left below (app.js installScrollButtons sets data-scrolled / data-up / data-down). Back goes
+   back in the browser's history, so the page left is shown where the user was; when this tab has no earlier page of the app (opened
+   from a link, a bookmark or a reload) it goes to the page's parent (NavHistory.Parent: a series' library, a book's series), and
+   it is missing only on pages that have neither. In an installed app (no browser toolbar) these are the only way back from far down a long page. *@
 @implements IAsyncDisposable
 @inject Interop Interop
 @inject NavHistory History
 @inject NavigationManager Nav
 <div class="scroll-fab" @ref="_el">
-    @if (History.CanGoBack)
+    @if (History.CanGoBack || History.Parent is not null)
     {
-        <button type="button" class="fab-btn fab-back" aria-label="@Text.Back" title="@Text.Back" @onclick="@(() => Interop.CallAsync("goBack"))"><Icon Name="back" /></button>
+        <button type="button" class="fab-btn fab-back" aria-label="@Text.Back" title="@Text.Back" data-testid="fab-back" @onclick="BackAsync"><Icon Name="back" /></button>
     }
     <button type="button" class="fab-btn fab-up" aria-label="@Text.ScrollToTop" title="@Text.ScrollToTop" @onclick="@(() => Interop.CallAsync("scrollToTop"))"><Icon Name="arrow-up" /></button>
     <button type="button" class="fab-btn fab-down" aria-label="@Text.ScrollToBottom" title="@Text.ScrollToBottom" @onclick="@(() => Interop.CallAsync("scrollToBottom"))"><Icon Name="arrow-down" /></button>
@@ -19,9 +21,27 @@
     private ElementReference _el;
     private IJSObjectReference? _buttons;
 
-    protected override void OnInitialized() => Nav.LocationChanged += OnLocationChanged;
+    protected override void OnInitialized()
+    {
+        Nav.LocationChanged += OnLocationChanged;
+        History.ParentChanged += OnParentChanged;
+    }
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => InvokeAsync(StateHasChanged);
+
+    private void OnParentChanged() => InvokeAsync(StateHasChanged);
+
+    private async Task BackAsync()
+    {
+        if (History.CanGoBack)
+        {
+            await Interop.CallAsync("goBack");
+        }
+        else if (History.Parent is { } parent)
+        {
+            Nav.NavigateTo(parent);
+        }
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -34,6 +54,7 @@
     public async ValueTask DisposeAsync()
     {
         Nav.LocationChanged -= OnLocationChanged;
+        History.ParentChanged -= OnParentChanged;
         await Interop.DisposeObjectAsync(_buttons);
     }
 }

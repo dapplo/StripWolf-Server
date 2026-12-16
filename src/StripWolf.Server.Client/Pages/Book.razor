@@ -362,6 +362,10 @@ else
             var file = Session.HasUploadRole ? Api.BookFileStateAsync(Id, token) : Task.FromResult<StripWolf.Server.Contracts.StripWolf.BookFileStateDto?>(null);
             _book = await book;
             _notFound = _book is null;
+            if (_book is not null)
+            {
+                History.SetParent($"book/{Esc(Id)}", SeriesHref);
+            }
             _previous = await previous;
             _next = await next;
             _readLists = await lists;
