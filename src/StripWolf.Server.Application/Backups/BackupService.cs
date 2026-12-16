@@ -42,6 +42,12 @@ public class BackupService(
     /// <summary>Largest backup file an admin may upload</summary>
     public const long MaxUploadBytes = 64L * 1024 * 1024 * 1024;
 
+    /// <summary>
+    /// In the backup folder: the copy of the database the start of the server made before an upgrade, waiting to become the
+    /// <c>upgrade</c> backup (<see cref="FinishPendingUpgradesAsync"/>). The start only copies; the check and the zip come after it.
+    /// </summary>
+    public const string PendingUpgradePrefix = ".pending-upgrade-";
+
     /// <summary>A backup before a deletion is skipped when one was made this recently and nothing changed since</summary>
     private static readonly TimeSpan RecentEnough = TimeSpan.FromMinutes(10);
 
@@ -147,6 +153,49 @@ public class BackupService(
         {
             Running = null;
             _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Turns the copies the start of the server made before an upgrade (<see cref="PendingUpgradePrefix"/>) into <c>upgrade</c>
+    /// backups: checked completely, zipped with the secret, then the retention. The copy holds the database as the previous version
+    /// left it (its <c>meta.server_version</c> is that version). A copy that fails its check is deleted and the failure logged; never
+    /// throws but for cancellation, and a copy left by a stop is finished at the next start.
+    /// </summary>
+    public async Task FinishPendingUpgradesAsync(CancellationToken cancellationToken = default)
+    {
+        var folder = EnsureFolder();
+        foreach (var pending in Directory.EnumerateFiles(folder, PendingUpgradePrefix + "*.db").Order(StringComparer.Ordinal).ToList())
+        {
+            await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            var started = clock.GetUtcNow();
+            Running = (BackupReasons.Upgrade, started);
+            try
+            {
+                var created = new DateTimeOffset(File.GetLastWriteTimeUtc(pending), TimeSpan.Zero);
+                var inspection = await Task.Run(() => database.InspectFile(pending), cancellationToken).ConfigureAwait(false);
+                var name = await BackupWriter.PackAsync(folder, pending, inspection, paths.SecretFile, BackupReasons.Upgrade, null, created,
+                    cancellationToken).ConfigureAwait(false);
+                var info = new FileInfo(Path.Combine(folder, name));
+                var manifest = BackupArchive.ReadManifest(info.FullName);
+                var previous = manifest?.PreviousVersion;
+                _manifests[name] = (info.Length, info.LastWriteTimeUtc, manifest);
+                LastResult = new BackupResult(clock.GetUtcNow(), BackupReasons.Upgrade, name, null);
+                logger.LogInformation("Backup {Name} before the upgrade from {Previous} written ({Bytes} bytes, {Seconds:0.0} s)", name, previous,
+                    info.Length, (clock.GetUtcNow() - started).TotalSeconds);
+                Prune();
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                LastResult = new BackupResult(clock.GetUtcNow(), BackupReasons.Upgrade, null, exception.Message);
+                logger.LogWarning(exception, "The backup before the upgrade failed");
+                DeleteQuietly(pending);
+            }
+            finally
+            {
+                Running = null;
+                _gate.Release();
+            }
         }
     }
 

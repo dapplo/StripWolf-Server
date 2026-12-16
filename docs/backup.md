@@ -27,8 +27,12 @@ Backups page shows why).
   start. A backup is skipped while nothing changed since the newest scheduled or manual one (the newest entry of the change log, which
   every edit and every reading progress writes), but one is made at least once a day. Not while an admin paused the background work,
   and not while the database is damaged. After a failure the next try waits an hour. Off with `StripWolf:Backup:Enabled=false`.
-- **Before an upgrade**: when a server version starts on a database a different version opened last (`meta.server_version`), it backs up
-  first (reason `upgrade`, before migrations run).
+- **Before an upgrade**: when a server version starts on a database a different version opened last (`meta.server_version`; every
+  image is a new version, pre-releases included), it backs up first (reason `upgrade`, before migrations run). To keep the start short,
+  the start only copies the database (`VACUUM INTO`, a few seconds for a few hundred MB) to `.pending-upgrade-<time>.db` in the backup
+  folder; once the server runs, the backup schedule checks the copy completely, zips it with the secret and applies the retention, like
+  any other backup. A copy left by a stop is finished at the next start; one that fails its check is deleted and the failure shows on
+  the Backups page.
 - **Before a library is deleted** (`before-delete`), unless a backup was made in the last 10 minutes and nothing changed since. A
   failure does not stop the deletion.
 - **Before a restore** (`before-restore`): the database the restore replaces.
@@ -68,6 +72,22 @@ After each backup (not while the database is damaged):
   backup stays until the backups that held more books have aged out.
 
 The settings (except the folder) can be changed on the Settings page ("Backups").
+
+## Starting page
+
+The start does a few things before the server can answer: the check of the database (`CheckOnStart`, it reads the whole file), a
+restore that was asked for, the copy before an upgrade and the migrations. On a NAS with a large database that can take a while, so
+meanwhile a small page listens on the server's addresses (`StripWolf:StartingPage`, on by default):
+
+- every page in the browser shows "StripWolf Server is starting", the step it is in and for how long, in the browser's language
+  (English, German, Dutch); it asks `GET /api/stripwolf/v1/starting` every 2 seconds and loads the same address again once the real
+  server answers, so the reader lands where it wanted to go. The browser client that was already open notices the starting page's
+  answers (header `X-StripWolf-Starting`) and loads itself again, which shows the same page;
+- every API call gets 503 with `Retry-After: 5`, so apps report the server as unavailable for a moment instead of failing to connect.
+
+Nothing is read from the database and nothing can be changed there. It stops right before the real server (or the recovery page)
+takes the addresses. The log shows each step with its time, starting with `StripWolf Server <version> is starting` before anything
+else and ending with `Prepared the start in <n> s`.
 
 ## Noticing damage
 

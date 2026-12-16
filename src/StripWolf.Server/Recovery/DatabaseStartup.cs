@@ -21,7 +21,7 @@ public enum DatabaseState
 /// Backups page, or a <c>restore.zip</c> dropped into the data folder), the check of the file, the restore without asking
 /// (<c>StripWolf:Backup:RestoreFrom</c>) or the recovery page when it is missing or damaged, and the backup before an upgrade.
 /// </summary>
-public sealed class DatabaseStartup(StripWolfOptions options, ServerPaths paths, TimeProvider clock, ILogger logger)
+public sealed class DatabaseStartup(StripWolfOptions options, ServerPaths paths, TimeProvider clock, ILogger logger, StartupProgress? progress = null)
 {
     private static readonly TimeSpan BusyTimeout = TimeSpan.FromSeconds(10);
 
@@ -42,12 +42,13 @@ public sealed class DatabaseStartup(StripWolfOptions options, ServerPaths paths,
     {
         _restore.CleanTemporaryFiles();
         await RestoreRequestedAsync(cancellationToken);
-        var (state, problem) = Inspect();
+        var (state, problem) = InspectLogged();
         if (state != DatabaseState.Ready)
         {
             logger.LogError(state == DatabaseState.Missing
                 ? "The database file is missing, but this data folder was used before"
                 : "The database file is damaged: {Problem}", problem);
+            progress?.Begin(StartupStep.Restoring);
             if (!await RestoreAutomaticallyAsync(cancellationToken))
             {
                 logger.LogWarning("The server waits on its recovery page: open it in a browser to restore a backup (docs/backup.md)");
@@ -61,6 +62,25 @@ public sealed class DatabaseStartup(StripWolfOptions options, ServerPaths paths,
         }
         await BackupBeforeUpgradeAsync(cancellationToken);
         return true;
+    }
+
+    /// <summary><see cref="Inspect"/> with the step shown on the starting page and its time in the log</summary>
+    private (DatabaseState State, string? Problem) InspectLogged()
+    {
+        var file = _restore.DatabaseFile;
+        if (!File.Exists(file) || !options.Backup.CheckOnStart)
+        {
+            return Inspect();
+        }
+        progress?.Begin(StartupStep.Checking);
+        logger.LogInformation("Checking the database ({Megabytes} MB; StripWolf:Backup:CheckOnStart)", new FileInfo(file).Length / (1024 * 1024));
+        var started = clock.GetTimestamp();
+        var result = Inspect();
+        if (result.State == DatabaseState.Ready)
+        {
+            logger.LogInformation("The database is fine ({Seconds:0.0} s)", clock.GetElapsedTime(started).TotalSeconds);
+        }
+        return result;
     }
 
     /// <summary>Whether the database is ready, missing or damaged</summary>
@@ -110,6 +130,7 @@ public sealed class DatabaseStartup(StripWolfOptions options, ServerPaths paths,
             logger.LogError("Restore: there is no backup {Name} in {Folder}", name, BackupFolder);
             return false;
         }
+        progress?.Begin(StartupStep.Restoring);
         try
         {
             await _restore.RestoreAsync(Path.Combine(BackupFolder, name), name, cancellationToken);
@@ -137,6 +158,7 @@ public sealed class DatabaseStartup(StripWolfOptions options, ServerPaths paths,
         if (File.Exists(dropped))
         {
             var stamp = DatabaseRestore.Stamp(clock.GetUtcNow());
+            progress?.Begin(StartupStep.Restoring);
             try
             {
                 await _restore.RestoreAsync(dropped, BackupService.DropInFileName, cancellationToken);
@@ -179,29 +201,52 @@ public sealed class DatabaseStartup(StripWolfOptions options, ServerPaths paths,
         return false;
     }
 
-    /// <summary>A backup before a new server version opens the database (and may migrate it)</summary>
-    private async Task BackupBeforeUpgradeAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// The backup before a new server version opens the database (and may migrate it). Only the copy is made here, so the server
+    /// answers sooner: <see cref="BackupService.FinishPendingUpgradesAsync"/> checks and zips it once the server runs.
+    /// </summary>
+    private Task BackupBeforeUpgradeAsync(CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var file = _restore.DatabaseFile;
         if (!File.Exists(file))
         {
-            return;
+            return Task.CompletedTask;
         }
         var inspection = DatabaseFiles.Inspect(file, full: false, check: false);
         if (inspection.ServerVersion is not { } previous || previous == ServerVersion.Current)
         {
-            return;
+            return Task.CompletedTask;
         }
+        progress?.Begin(StartupStep.BackingUp);
+        logger.LogInformation("Copying the database ({Megabytes} MB) for the backup before the upgrade from {Previous} to {Current}",
+            inspection.Bytes / (1024 * 1024), previous, ServerVersion.Current);
+        var started = clock.GetTimestamp();
+        var pending = Path.Combine(BackupFolder, BackupService.PendingUpgradePrefix + DatabaseRestore.Stamp(clock.GetUtcNow()) + ".db");
         try
         {
             Directory.CreateDirectory(BackupFolder);
-            var name = await BackupWriter.WriteAsync(BackupFolder, (copy, _) => Task.FromResult(DatabaseFiles.Snapshot(file, copy, BusyTimeout)),
-                paths.SecretFile, BackupReasons.Upgrade, previous, clock.GetUtcNow(), cancellationToken);
-            logger.LogInformation("Backup {Name} written before the upgrade from {Previous} to {Current}", name, previous, ServerVersion.Current);
+            DatabaseFiles.Copy(file, pending, BusyTimeout);
+            if (!OperatingSystem.IsWindows())
+            {
+                // like the backups: the copy holds the password hashes
+                File.SetUnixFileMode(pending, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            }
+            logger.LogInformation("Database copied ({Seconds:0.0} s); the backup is checked and zipped once the server runs",
+                clock.GetElapsedTime(started).TotalSeconds);
         }
-        catch (Exception exception) when (exception is IOException or InvalidDataException or Microsoft.Data.Sqlite.SqliteException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or Microsoft.Data.Sqlite.SqliteException or UnauthorizedAccessException)
         {
             logger.LogWarning(exception, "The backup before the upgrade from {Previous} failed; the server starts anyway", previous);
+            try
+            {
+                File.Delete(pending);
+            }
+            catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
+            {
+                // BackupService.FinishPendingUpgradesAsync tries it and deletes it when it fails its check
+            }
         }
+        return Task.CompletedTask;
     }
 }

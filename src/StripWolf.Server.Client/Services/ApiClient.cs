@@ -13,8 +13,13 @@ namespace StripWolf.Server.Client.Services;
 /// <c>X-StripWolf-Refresh</c> to the requests nobody reads from: live reloads (<c>live</c>) and everything the admin pages ask for
 /// (<c>admin</c>), so working in the admin section never slows a scan down
 /// </summary>
-public sealed class XhrHeaderHandler(Func<string>? currentPage = null) : DelegatingHandler
+public sealed class XhrHeaderHandler(Func<string>? currentPage = null, Action? serverStarting = null) : DelegatingHandler
 {
+    /// <summary>On every answer of the server's starting page (it answers while the server prepares a start)</summary>
+    public const string StartingHeader = "X-StripWolf-Starting";
+
+    private int _starting;
+
     /// <summary>
     /// True while a page reloads itself after a live update: its requests carry <c>X-StripWolf-Refresh: live</c>, so the server does
     /// not count them as someone waiting (a scan keeps all its workers)
@@ -32,7 +37,19 @@ public sealed class XhrHeaderHandler(Func<string>? currentPage = null) : Delegat
         {
             request.Headers.TryAddWithoutValidation("X-StripWolf-Refresh", "admin");
         }
-        return base.SendAsync(request, cancellationToken);
+        return serverStarting is null ? base.SendAsync(request, cancellationToken) : SendWatchingAsync(request, cancellationToken);
+    }
+
+    // The server restarted (an update, a restore) and prepares its start: the page loads again, so the browser shows the starting
+    // page, which comes back to the same address once the server is ready. Once only: the reload ends this client anyway.
+    private async Task<HttpResponseMessage> SendWatchingAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var response = await base.SendAsync(request, cancellationToken);
+        if (response.Headers.Contains(StartingHeader) && Interlocked.Exchange(ref _starting, 1) == 0)
+        {
+            serverStarting!();
+        }
+        return response;
     }
 
     /// <summary>A page of the admin section, from its path relative to the base address (<c>admin/libraries?x=1</c>)</summary>
