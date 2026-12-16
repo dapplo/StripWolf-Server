@@ -817,7 +817,15 @@ public sealed class LibraryScanner(
         logger.LogInformation("Emptied the trash of library {LibraryId}", libraryId);
     }
 
-    /// <summary>Hashes the files that have no hash yet (low priority, after everything else)</summary>
+    /// <summary>The longest pause between two files that the hashing makes while someone reads</summary>
+    private static readonly TimeSpan MaxHashGap = TimeSpan.FromSeconds(5);
+
+    private static TimeSpan Min(TimeSpan a, TimeSpan b) => a < b ? a : b;
+
+    /// <summary>
+    /// Hashes the files that have no hash yet (low priority, after everything else), one at a time; while someone reads, it pauses
+    /// after each file as long as the file took (at most <see cref="MaxHashGap"/>)
+    /// </summary>
     public async Task HashAsync(string libraryId, CancellationToken cancellationToken)
     {
         var library = await libraries.GetAsync(libraryId, LibraryAccess.All, cancellationToken);
@@ -831,15 +839,30 @@ public sealed class LibraryScanner(
             return;
         }
         logger.LogInformation("Hashing {Count} files of library {Library}", pending.Count, library.Name);
+        var progress = Stopwatch.StartNew();
+        var done = 0;
         foreach (var row in pending)
         {
             cancellationToken.ThrowIfCancellationRequested();
             await pause.WaitAsync(cancellationToken);
             if (await books.GetFileInfoAsync(row.Id, LibraryAccess.System, cancellationToken) is { } info)
             {
+                var took = Stopwatch.StartNew();
                 await processor.HashAsync(info, library, cancellationToken);
+                // while someone reads, the disk is theirs at least half the time: a whole-file read competes with their page reads
+                // on the same disks (the low I/O priority helps only where the kernel's I/O scheduler honours it)
+                if (activity.IsInteractive)
+                {
+                    await Task.Delay(Min(took.Elapsed, MaxHashGap), clock, cancellationToken);
+                }
+            }
+            if (++done < pending.Count && progress.Elapsed > ProgressInterval)
+            {
+                logger.LogInformation("Library {Library}: hashed {Done} of {Total} files", library.Name, done, pending.Count);
+                progress.Restart();
             }
         }
+        logger.LogInformation("Hashed {Count} files of library {Library}", pending.Count, library.Name);
     }
 
     /// <summary>

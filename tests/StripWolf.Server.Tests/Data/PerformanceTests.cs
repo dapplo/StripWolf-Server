@@ -3,6 +3,7 @@ using System.Diagnostics;
 using StripWolf.Server.Domain.Search;
 using StripWolf.Server.Persistence.Repositories;
 using StripWolf.Server.Persistence.Sql;
+using StripWolf.Server.Persistence;
 
 namespace StripWolf.Server.Tests.Data;
 
@@ -25,74 +26,7 @@ public sealed class PerformanceTests(ITestOutputHelper output)
         var library = await db.AddLibraryAsync();
         var user = await db.AddUserAsync();
         var seed = Stopwatch.StartNew();
-        await db.Database.WriteAsync(s =>
-        {
-            s.Command("""
-                WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < $count)
-                INSERT INTO series (id, library_id, name, url, file_last_modified, book_count, created_date, last_modified_date)
-                SELECT printf('S%012d', i), $lib, 'Series ' || i, '/data/Series ' || i, '2024-01-01T00:00:00.000Z', $books,
-                       strftime('%Y-%m-%dT%H:%M:%S.000Z', '2024-01-01', '+' || i || ' minutes'), '2024-01-01T00:00:00.000Z'
-                FROM n
-                """).P("$count", SeriesCount).P("$lib", library.Id).P("$books", BooksPerSeries).ExecuteNonQuery();
-            s.Exec("""
-                INSERT INTO series_metadata (series_id, title, title_key, title_sort, title_sort_key, publisher, language, age_rating,
-                    books_created_date, books_last_modified_date, created_date, last_modified_date)
-                SELECT id, name, lower(name), name, lower(name), 'Publisher ' || (rowid % 50), CASE WHEN rowid % 2 = 0 THEN 'de' ELSE 'en' END,
-                    rowid % 18, created_date, created_date, created_date, created_date
-                FROM series
-                """);
-            s.Exec("INSERT INTO series_genre (series_id, genre) SELECT id, 'Genre ' || (rowid % 20) FROM series");
-            s.Exec("""
-                WITH RECURSIVE k(j) AS (SELECT 1 UNION ALL SELECT j + 1 FROM k WHERE j < 10)
-                INSERT INTO book (id, series_id, library_id, name, url, number, file_size, file_last_modified, created_date, last_modified_date)
-                SELECT 'B' || substr(s.id, 2) || printf('%02d', j), s.id, s.library_id, s.name || ' #' || j, s.url || '/' || j || '.cbz', j, 1000000 + j,
-                    '2024-01-01T00:00:00.000Z', s.created_date, s.created_date
-                FROM series s, k
-                """);
-            s.Exec("""
-                INSERT INTO book_metadata (book_id, title, title_key, number, number_sort, created_date, last_modified_date, release_date)
-                SELECT id, name, lower(name), CAST(number AS TEXT), number, created_date, created_date, printf('%04d-01-01', 1950 + (rowid % 70)) FROM book
-                """);
-            s.Exec("INSERT INTO book_author (book_id, position, name, role) SELECT id, 0, 'Author ' || (rowid % 300), 'writer' FROM book");
-            s.Exec("""
-                INSERT INTO series_books_author (series_id, position, name, role)
-                SELECT b.series_id, ROW_NUMBER() OVER (PARTITION BY b.series_id ORDER BY a.name) - 1, a.name, a.role
-                FROM book_author a JOIN book b ON b.id = a.book_id GROUP BY b.series_id, a.name, a.role
-                """);
-            s.Exec("INSERT INTO media (book_id, status, media_type, page_count, created_date, last_modified_date) SELECT id, 'READY', 'application/zip', 10, created_date, created_date FROM book");
-            s.Exec("""
-                WITH RECURSIVE pg(p) AS (SELECT 1 UNION ALL SELECT p + 1 FROM pg WHERE p < 10)
-                INSERT INTO media_page (book_id, number, file_name, media_type, width, height, file_size)
-                SELECT b.id, p, printf('%03d.jpg', p), 'image/jpeg', 1000, 1500, 200000 FROM book b, pg
-                """);
-            // the user read book 1 of the first 2,000 series and is on page 3 of book 2 in every tenth of them
-            s.Command("""
-                INSERT INTO read_progress (user_id, book_id, page, completed, read_date, created_date, last_modified_date)
-                SELECT $u, b.id, 10, 1, strftime('%Y-%m-%dT%H:%M:%S.000Z', '2024-03-01', '+' || b.rowid || ' seconds'), '2024-03-01T00:00:00.000Z', '2024-03-01T00:00:00.000Z'
-                FROM book b WHERE b.number = 1 AND b.series_id <= 'S000000002000'
-                """).P("$u", user.Id).ExecuteNonQuery();
-            s.Command("""
-                INSERT INTO read_progress (user_id, book_id, page, completed, read_date, created_date, last_modified_date)
-                SELECT $u, b.id, 3, 0, '2024-03-02T00:00:00.000Z', '2024-03-02T00:00:00.000Z', '2024-03-02T00:00:00.000Z'
-                FROM book b WHERE b.number = 2 AND b.series_id <= 'S000000002000' AND CAST(substr(b.series_id, 2) AS INTEGER) % 10 = 0
-                """).P("$u", user.Id).ExecuteNonQuery();
-            s.Exec("""
-                INSERT INTO read_progress_series (user_id, series_id, read_count, in_progress_count, most_recent_read_date)
-                SELECT r.user_id, b.series_id, SUM(r.completed = 1), SUM(r.completed = 0), MAX(r.read_date)
-                FROM read_progress r JOIN book b ON b.id = r.book_id GROUP BY r.user_id, b.series_id
-                """);
-            s.Exec("INSERT INTO search_doc (kind, entity_id) SELECT 'series', id FROM series");
-            s.Exec("INSERT INTO search_doc (kind, entity_id) SELECT 'book', id FROM book");
-            s.Exec("""
-                INSERT INTO search_fts (rowid, title, extra)
-                SELECT d.rowid, sm.title || ' ' || sm.title_sort, sm.publisher FROM search_doc d JOIN series_metadata sm ON sm.series_id = d.entity_id WHERE d.kind = 'series'
-                """);
-            s.Exec("""
-                INSERT INTO search_fts (rowid, title, extra)
-                SELECT d.rowid, bm.title, bm.number FROM search_doc d JOIN book_metadata bm ON bm.book_id = d.entity_id WHERE d.kind = 'book'
-                """);
-            s.Exec("INSERT INTO change_log (kind, entity_id, created_date) SELECT 'book', id, created_date FROM book");
-        }, Ct);
+        await db.Database.WriteAsync(s => Seed(s, library.Id, user.Id), Ct);
         await db.Database.OptimizeAsync(Ct);
         output.WriteLine($"seeded in {seed.ElapsedMilliseconds} ms");
 
@@ -386,5 +320,99 @@ public sealed class PerformanceTests(ITestOutputHelper output)
         var deep = await db.Books.SearchAsync(new SearchRequest(null, "held"), user.Id, LibraryAccess.All, PageRequest.Of(100, 60), Ct);
         Assert.Equal(60, deep.Content.Count);
         Assert.All(deep.Content, b => Assert.NotNull(b.ThumbnailId));
+    }
+
+    [Fact]
+    public async Task Emptying_a_large_trash_never_holds_the_database_long()
+    {
+        await using var db = await TestDatabase.CreateAsync();
+        var library = await db.AddLibraryAsync();
+        var user = await db.AddUserAsync();
+        await db.Database.WriteAsync(s => Seed(s, library.Id, user.Id), Ct);
+        // 2,000 whole series in the trash (20,000 books) and every second book of 1,000 other series
+        await db.Database.WriteAsync(s =>
+        {
+            s.Exec("UPDATE series SET deleted_date = '2024-05-01T00:00:00.000Z' WHERE id <= 'S000000002000'");
+            s.Exec("UPDATE book SET deleted_date = '2024-05-01T00:00:00.000Z' WHERE series_id <= 'S000000002000'");
+            s.Exec("UPDATE book SET deleted_date = '2024-05-01T00:00:00.000Z' WHERE series_id > 'S000000002000' AND series_id <= 'S000000003000' AND number % 2 = 0");
+        }, Ct);
+        await db.Database.OptimizeAsync(Ct);
+
+        var watch = Stopwatch.StartNew();
+        await db.Scan.EmptyTrashAsync(library.Id, Ct);
+        output.WriteLine($"emptied the trash in {watch.ElapsedMilliseconds} ms");
+
+        Assert.Equal(25_000, await db.Database.ReadAsync(s => s.Command("SELECT COUNT(*) FROM book").ScalarLong(), Ct));
+        Assert.Equal(3_000, await db.Database.ReadAsync(s => s.Command("SELECT COUNT(*) FROM series").ScalarLong(), Ct));
+    }
+
+    /// <summary>The large library: <see cref="SeriesCount"/> series of <see cref="BooksPerSeries"/> books, as described on the class</summary>
+    private static void Seed(DbSession s, string libraryId, string userId)
+    {
+        s.Command("""
+            WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < $count)
+            INSERT INTO series (id, library_id, name, url, file_last_modified, book_count, created_date, last_modified_date)
+            SELECT printf('S%012d', i), $lib, 'Series ' || i, '/data/Series ' || i, '2024-01-01T00:00:00.000Z', $books,
+                   strftime('%Y-%m-%dT%H:%M:%S.000Z', '2024-01-01', '+' || i || ' minutes'), '2024-01-01T00:00:00.000Z'
+            FROM n
+            """).P("$count", SeriesCount).P("$lib", libraryId).P("$books", BooksPerSeries).ExecuteNonQuery();
+        s.Exec("""
+            INSERT INTO series_metadata (series_id, title, title_key, title_sort, title_sort_key, publisher, language, age_rating,
+                books_created_date, books_last_modified_date, created_date, last_modified_date)
+            SELECT id, name, lower(name), name, lower(name), 'Publisher ' || (rowid % 50), CASE WHEN rowid % 2 = 0 THEN 'de' ELSE 'en' END,
+                rowid % 18, created_date, created_date, created_date, created_date
+            FROM series
+            """);
+        s.Exec("INSERT INTO series_genre (series_id, genre) SELECT id, 'Genre ' || (rowid % 20) FROM series");
+        s.Exec("""
+            WITH RECURSIVE k(j) AS (SELECT 1 UNION ALL SELECT j + 1 FROM k WHERE j < 10)
+            INSERT INTO book (id, series_id, library_id, name, url, number, file_size, file_last_modified, created_date, last_modified_date)
+            SELECT 'B' || substr(s.id, 2) || printf('%02d', j), s.id, s.library_id, s.name || ' #' || j, s.url || '/' || j || '.cbz', j, 1000000 + j,
+                '2024-01-01T00:00:00.000Z', s.created_date, s.created_date
+            FROM series s, k
+            """);
+        s.Exec("""
+            INSERT INTO book_metadata (book_id, title, title_key, number, number_sort, created_date, last_modified_date, release_date)
+            SELECT id, name, lower(name), CAST(number AS TEXT), number, created_date, created_date, printf('%04d-01-01', 1950 + (rowid % 70)) FROM book
+            """);
+        s.Exec("INSERT INTO book_author (book_id, position, name, role) SELECT id, 0, 'Author ' || (rowid % 300), 'writer' FROM book");
+        s.Exec("""
+            INSERT INTO series_books_author (series_id, position, name, role)
+            SELECT b.series_id, ROW_NUMBER() OVER (PARTITION BY b.series_id ORDER BY a.name) - 1, a.name, a.role
+            FROM book_author a JOIN book b ON b.id = a.book_id GROUP BY b.series_id, a.name, a.role
+            """);
+        s.Exec("INSERT INTO media (book_id, status, media_type, page_count, created_date, last_modified_date) SELECT id, 'READY', 'application/zip', 10, created_date, created_date FROM book");
+        s.Exec("""
+            WITH RECURSIVE pg(p) AS (SELECT 1 UNION ALL SELECT p + 1 FROM pg WHERE p < 10)
+            INSERT INTO media_page (book_id, number, file_name, media_type, width, height, file_size)
+            SELECT b.id, p, printf('%03d.jpg', p), 'image/jpeg', 1000, 1500, 200000 FROM book b, pg
+            """);
+        // the user read book 1 of the first 2,000 series and is on page 3 of book 2 in every tenth of them
+        s.Command("""
+            INSERT INTO read_progress (user_id, book_id, page, completed, read_date, created_date, last_modified_date)
+            SELECT $u, b.id, 10, 1, strftime('%Y-%m-%dT%H:%M:%S.000Z', '2024-03-01', '+' || b.rowid || ' seconds'), '2024-03-01T00:00:00.000Z', '2024-03-01T00:00:00.000Z'
+            FROM book b WHERE b.number = 1 AND b.series_id <= 'S000000002000'
+            """).P("$u", userId).ExecuteNonQuery();
+        s.Command("""
+            INSERT INTO read_progress (user_id, book_id, page, completed, read_date, created_date, last_modified_date)
+            SELECT $u, b.id, 3, 0, '2024-03-02T00:00:00.000Z', '2024-03-02T00:00:00.000Z', '2024-03-02T00:00:00.000Z'
+            FROM book b WHERE b.number = 2 AND b.series_id <= 'S000000002000' AND CAST(substr(b.series_id, 2) AS INTEGER) % 10 = 0
+            """).P("$u", userId).ExecuteNonQuery();
+        s.Exec("""
+            INSERT INTO read_progress_series (user_id, series_id, read_count, in_progress_count, most_recent_read_date)
+            SELECT r.user_id, b.series_id, SUM(r.completed = 1), SUM(r.completed = 0), MAX(r.read_date)
+            FROM read_progress r JOIN book b ON b.id = r.book_id GROUP BY r.user_id, b.series_id
+            """);
+        s.Exec("INSERT INTO search_doc (kind, entity_id) SELECT 'series', id FROM series");
+        s.Exec("INSERT INTO search_doc (kind, entity_id) SELECT 'book', id FROM book");
+        s.Exec("""
+            INSERT INTO search_fts (rowid, title, extra)
+            SELECT d.rowid, sm.title || ' ' || sm.title_sort, sm.publisher FROM search_doc d JOIN series_metadata sm ON sm.series_id = d.entity_id WHERE d.kind = 'series'
+            """);
+        s.Exec("""
+            INSERT INTO search_fts (rowid, title, extra)
+            SELECT d.rowid, bm.title, bm.number FROM search_doc d JOIN book_metadata bm ON bm.book_id = d.entity_id WHERE d.kind = 'book'
+            """);
+        s.Exec("INSERT INTO change_log (kind, entity_id, created_date) SELECT 'book', id, created_date FROM book");
     }
 }

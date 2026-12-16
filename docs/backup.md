@@ -16,7 +16,10 @@ One zip per backup in the backup folder, named `stripwolf-backup-<UTC time>-<rea
 - `manifest.json`: format, time, reason, server and schema version, size and SHA-256 of the database, and counts (libraries, series,
   books, users, read progress, collections, read lists).
 
-Every copy is checked before it is kept (`PRAGMA integrity_check`, then the counts). It is zipped under a temp name and renamed when
+The copy is not checked again once made: `VACUUM INTO` reads every row of the live database and writes a new file, so a database it
+can read through gives a sound copy, and a damaged one makes the backup fail. Checking the whole copy (`integrity_check`) took minutes
+of CPU and disk on a NAS after every update. The counts are read from it for the manifest, and a backup is checked completely before
+it is restored (see Restoring). It is zipped under a temp name and renamed when
 complete, so a crash never leaves a file that looks like a backup. The file has mode 600: it holds the secret and the password hashes.
 A backup needs free space for the uncompressed copy and the zip; with less than twice the database size free it is not tried (the
 Backups page shows why).
@@ -30,9 +33,9 @@ Backups page shows why).
 - **Before an upgrade**: when a server version starts on a database a different version opened last (`meta.server_version`; every
   image is a new version, pre-releases included), it backs up first (reason `upgrade`, before migrations run). To keep the start short,
   the start only copies the database (`VACUUM INTO`, a few seconds for a few hundred MB) to `.pending-upgrade-<time>.db` in the backup
-  folder; once the server runs, the backup schedule checks the copy completely, zips it with the secret and applies the retention, like
-  any other backup. A copy left by a stop is finished at the next start; one that fails its check is deleted and the failure shows on
-  the Backups page.
+  folder; once the server runs, the backup schedule zips it with the secret and applies the retention, like any other backup. A copy
+  left by a stop is finished at the next start; one that cannot be read is deleted and the failure shows on the Backups page. While an admin paused the background work, the copy waits on disk and is finished after the resume. The checksum
+  and the zip run on a thread of their own at the background priority (nice 10), as every backup's do.
 - **Before a library is deleted** (`before-delete`), unless a backup was made in the last 10 minutes and nothing changed since. A
   failure does not stop the deletion.
 - **Before a restore** (`before-restore`): the database the restore replaces.
@@ -96,7 +99,7 @@ else and ending with `Prepared the start in <n> s`.
   thumbnails or backups are there).
 - **While running**: any SQLite "database disk image is malformed" or "not a database" error marks the database damaged: a banner for
   admins on every page, the Backups page says when and what, and scheduled backups and the retention stop.
-- **Once a day** the scheduler runs the quick check again (also "Check the database" on the Backups page).
+- **Once a day** the scheduler runs the quick check again, not while the background work is paused (also "Check the database" on the Backups page).
 
 ## Recovering
 

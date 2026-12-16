@@ -8,6 +8,27 @@ public sealed class TaskQueueTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task Empty_trash_waits_on_its_own_lane_not_behind_background_work()
+    {
+        var queue = new TaskQueue(NullLogger<TaskQueue>.Instance);
+        queue.Enqueue(new HashLibraryTask("lib"));
+        queue.Enqueue(new ReadBarcodesTask("lib"));
+        var hash = await queue.DequeueAsync(Ct);
+        Assert.IsType<HashLibraryTask>(hash);
+
+        // queued while the hashing runs: the second lane takes it at once, the first lane never sees it
+        queue.Enqueue(new EmptyTrashTask("lib"));
+        Assert.False(queue.HasWaitingAbove);
+        var trash = await queue.DequeueImmediateAsync(Ct);
+        Assert.IsType<EmptyTrashTask>(trash);
+        Assert.Equal("lib", trash.ExclusiveLibrary);
+        Assert.Equal(2, queue.CountByType().Values.Sum(count => count) - 1);
+        queue.Done(trash);
+        queue.Done(hash);
+        Assert.IsType<ReadBarcodesTask>(await queue.DequeueAsync(Ct));
+    }
+
+    [Fact]
     public async Task Conversions_report_what_they_start_after()
     {
         var queue = new TaskQueue(NullLogger<TaskQueue>.Instance);

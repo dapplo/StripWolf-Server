@@ -29,6 +29,7 @@
   <data name="SomethingWrong" xml:space="preserve"><value>Er ging iets mis bij het tonen van deze pagina.</value></data>
   <data name="Retry" xml:space="preserve"><value>Opnieuw proberen</value></data>
   <data name="NoLibraries" xml:space="preserve"><value>Nog geen bibliotheken.</value></data>
+  <data name="LibrariesLoadFailed" xml:space="preserve"><value>De bibliotheken konden niet worden geladen; de server is misschien bezet.</value></data>
   <data name="NoLibrariesAdmin" xml:space="preserve"><value>Voeg een bibliotheek toe om te beginnen met lezen.</value></data>
   <data name="ErrorForbidden" xml:space="preserve"><value>Dat mag je niet doen.</value></data>
   <data name="ErrorNetwork" xml:space="preserve"><value>De server is niet bereikbaar. Controleer je verbinding.</value></data>

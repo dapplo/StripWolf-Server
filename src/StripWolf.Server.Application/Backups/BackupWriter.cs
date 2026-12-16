@@ -42,11 +42,17 @@ public static class BackupWriter
                 throw new InvalidDataException("The copy of the database failed its check: " + inspection.Problem);
             }
             var secret = File.Exists(secretFile) ? secretFile : null;
+            // the checksum and the zip read the whole copy and compress it: minutes of CPU on a NAS, at the background priority
+            var sha256 = await Infrastructure.BackgroundThreads.RunLowered(() => BackupArchive.Sha256(copy), "StripWolf backup").WaitAsync(cancellationToken).ConfigureAwait(false);
             var manifest = new BackupManifest(created, reason, ServerVersion.Current, inspection.SchemaVersion, inspection.Bytes,
-                BackupArchive.Sha256(copy), secret is not null, inspection.ChangeMarker, inspection.Counts,
+                sha256, secret is not null, inspection.ChangeMarker, inspection.Counts,
                 // a copy made before an upgrade still names the version that wrote it
                 previousVersion ?? (reason == BackupReasons.Upgrade ? inspection.ServerVersion : null));
-            await Task.Run(() => BackupArchive.Write(zip, copy, secret, manifest), cancellationToken).ConfigureAwait(false);
+            await Infrastructure.BackgroundThreads.RunLowered(() =>
+            {
+                BackupArchive.Write(zip, copy, secret, manifest);
+                return true;
+            }, "StripWolf backup").WaitAsync(cancellationToken).ConfigureAwait(false);
             if (!OperatingSystem.IsWindows())
             {
                 File.SetUnixFileMode(zip, UnixFileMode.UserRead | UnixFileMode.UserWrite);

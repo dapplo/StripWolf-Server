@@ -22,6 +22,12 @@ public interface IDatabaseBackups
     /// <summary>Checks a database file the server does not have open (an unpacked backup) completely; never throws for a bad file</summary>
     DatabaseInspection InspectFile(string file);
 
+    /// <summary>
+    /// Reads the versions and counts of a copy the server just made of its own database (<c>VACUUM INTO</c>, which reads every row),
+    /// without the structure check: checking the whole copy again cost minutes on a NAS after every update
+    /// </summary>
+    DatabaseInspection InspectOwnCopy(string file);
+
     /// <summary>The newest schema version this server knows (a backup with a newer one cannot be restored here)</summary>
     int LatestSchemaVersion { get; }
 

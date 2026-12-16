@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace StripWolf.Server.Application.Scanning;
 
 /// <summary>
-/// The single background worker: runs queued tasks one at a time until shutdown (cancellation stops the running task). When the
+/// The background worker: runs queued tasks one at a time until shutdown, and an admin's quick actions (<see cref="ServerTask.Immediate"/>) at once on a second lane (cancellation stops the running task). When the
 /// server stops, the running and queued tasks that nothing else would queue again are saved first (<see cref="PendingTasks"/>) and
 /// the <see cref="Scheduler"/> queues them again at the next start.
 /// </summary>
@@ -35,24 +35,51 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
         }
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    /// <summary>
+    /// One lock per library, held by the tasks that name it as <see cref="ServerTask.ExclusiveLibrary"/>: the emptying of a library's
+    /// trash (on the second lane) never overlaps a scan of that library, which restores, moves and soft-deletes its books
+    /// </summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> _libraryLocks = new(StringComparer.Ordinal);
+
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        Task.WhenAll(RunLaneAsync(queue.DequeueAsync, honourPause: true, stoppingToken),
+            // an admin's quick actions (empty trash): they wait neither for the running task nor for a pause
+            RunLaneAsync(queue.DequeueImmediateAsync, honourPause: false, stoppingToken));
+
+    private async Task RunLaneAsync(Func<CancellationToken, Task<ServerTask>> dequeue, bool honourPause, CancellationToken stoppingToken)
     {
+        // off the caller's thread: ExecuteAsync must return to the host before the first await of each lane would
+        await Task.Yield();
         while (!stoppingToken.IsCancellationRequested)
         {
             ServerTask task;
             try
             {
-                task = await queue.DequeueAsync(stoppingToken);
+                task = await dequeue(stoppingToken);
             }
             catch (OperationCanceledException)
             {
                 break;
             }
+            SemaphoreSlim? libraryLock = null;
             try
             {
-                // an admin's pause: the task waits (counted as running, so a stop saves it like a running one; a running task stops
-                // at its next book, see BackgroundPause)
-                await pause.WaitAsync(stoppingToken);
+                if (honourPause)
+                {
+                    // an admin's pause: the task waits (counted as running, so a stop saves it like a running one; a running task stops
+                    // at its next book, see BackgroundPause)
+                    await pause.WaitAsync(stoppingToken);
+                }
+                if (task.ExclusiveLibrary is { } library)
+                {
+                    libraryLock = _libraryLocks.GetOrAdd(library, _ => new SemaphoreSlim(1, 1));
+                    var waited = System.Diagnostics.Stopwatch.StartNew();
+                    await libraryLock.WaitAsync(stoppingToken);
+                    if (waited.Elapsed > TimeSpan.FromSeconds(5))
+                    {
+                        logger.LogInformation("Task {Task} waited {Seconds:0} s for the scan of its library", task.Key, waited.Elapsed.TotalSeconds);
+                    }
+                }
             }
             catch (OperationCanceledException)
             {
@@ -74,6 +101,7 @@ public sealed class TaskWorker(TaskQueue queue, LibraryScanner scanner, LibraryW
             }
             finally
             {
+                libraryLock?.Release();
                 queue.Done(task);
             }
         }

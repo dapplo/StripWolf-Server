@@ -1,5 +1,7 @@
 using StripWolf.Server.Application.Persistence;
 using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using Microsoft.Data.Sqlite;
 using StripWolf.Server.Persistence.Migrations;
 using StripWolf.Server.Persistence.Sql;
@@ -45,6 +47,16 @@ public sealed class Database : IDatabaseMaintenance, IDatabaseBackups, IAsyncDis
     private readonly DatabaseOptions _options;
     private readonly DbSession _writer;
     private bool _disposed;
+
+    // what holds the write lock now and since when (Stopwatch timestamp), and what waits for it: for the stall watchdog's log lines
+    private volatile string? _writeHolder;
+    private long _writeSince;
+    private int _writeWaiting;
+    private long _nextRead;
+    private readonly ConcurrentDictionary<long, (string Caller, long Since)> _activeReads = new();
+
+    /// <summary>A write that held the lock at least this long raises <see cref="SlowWrite"/></summary>
+    public static readonly TimeSpan SlowWriteThreshold = TimeSpan.FromSeconds(5);
 
     static Database()
     {
@@ -158,11 +170,14 @@ public sealed class Database : IDatabaseMaintenance, IDatabaseBackups, IAsyncDis
     }
 
     /// <summary>Runs <paramref name="work"/> on a pooled read-only connection</summary>
-    public async Task<T> ReadAsync<T>(Func<DbSession, T> work, CancellationToken cancellationToken = default)
+    public async Task<T> ReadAsync<T>(Func<DbSession, T> work, CancellationToken cancellationToken = default,
+        [CallerMemberName] string caller = "", [CallerFilePath] string file = "")
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         await _readSlots.WaitAsync(cancellationToken).ConfigureAwait(false);
         DbSession? session = null;
+        var readId = Interlocked.Increment(ref _nextRead);
+        _activeReads[readId] = (Name(file, caller), Stopwatch.GetTimestamp());
         try
         {
             if (!_readers.TryTake(out session))
@@ -205,16 +220,18 @@ public sealed class Database : IDatabaseMaintenance, IDatabaseBackups, IAsyncDis
                     _readers.Add(session);
                 }
             }
+            _activeReads.TryRemove(readId, out _);
             _readSlots.Release();
         }
     }
 
     /// <summary>Runs <paramref name="work"/> on the writer connection inside a transaction (committed when it returns, rolled back when it throws)</summary>
-    public async Task<T> WriteAsync<T>(Func<DbSession, T> work, CancellationToken cancellationToken = default)
+    public async Task<T> WriteAsync<T>(Func<DbSession, T> work, CancellationToken cancellationToken = default,
+        [CallerMemberName] string caller = "", [CallerFilePath] string file = "")
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         T result;
-        await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await EnterWriteAsync(Name(file, caller), cancellationToken).ConfigureAwait(false);
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -226,7 +243,7 @@ public sealed class Database : IDatabaseMaintenance, IDatabaseBackups, IAsyncDis
         }
         finally
         {
-            _writeLock.Release();
+            ExitWrite();
         }
         Committed?.Invoke();
         return result;
@@ -239,19 +256,79 @@ public sealed class Database : IDatabaseMaintenance, IDatabaseBackups, IAsyncDis
     public event Action? Committed;
 
     /// <summary>Runs <paramref name="work"/> on the writer connection inside a transaction</summary>
-    public Task WriteAsync(Action<DbSession> work, CancellationToken cancellationToken = default)
+    public Task WriteAsync(Action<DbSession> work, CancellationToken cancellationToken = default,
+        [CallerMemberName] string caller = "", [CallerFilePath] string file = "")
     {
         return WriteAsync(session =>
         {
             work(session);
             return true;
-        }, cancellationToken);
+        }, cancellationToken, caller, file);
+    }
+
+    /// <summary>
+    /// Raised after a write (or maintenance) held the write lock for at least <see cref="SlowWriteThreshold"/>, with what it was
+    /// (<c>Repository.Method</c>) and how long; outside the lock. Every other write waited that long.
+    /// </summary>
+    public event Action<string, TimeSpan>? SlowWrite;
+
+    /// <summary>What holds the write lock now, for how long, and how many writes wait for it; null while nothing writes</summary>
+    public (string Holder, TimeSpan Held, int Waiting)? CurrentWrite
+    {
+        get
+        {
+            var holder = _writeHolder;
+            var since = Interlocked.Read(ref _writeSince);
+            return holder is null ? null : (holder, Stopwatch.GetElapsedTime(since), Volatile.Read(ref _writeWaiting));
+        }
+    }
+
+    /// <summary>The reads that run now (what, and for how long), longest first; at most <see cref="MaxReaders"/> run at once</summary>
+    public IReadOnlyList<(string Caller, TimeSpan Running)> ActiveReads =>
+        [.. _activeReads.Values.Select(read => (read.Caller, Stopwatch.GetElapsedTime(read.Since))).OrderByDescending(read => read.Item2)];
+
+    /// <summary>How many reads can run at once (others wait for a free connection)</summary>
+    public int MaxReaders => Math.Max(1, _options.MaxReaders);
+
+    private async Task EnterWriteAsync(string holder, CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref _writeWaiting);
+        try
+        {
+            await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _writeWaiting);
+        }
+        Interlocked.Exchange(ref _writeSince, Stopwatch.GetTimestamp());
+        _writeHolder = holder;
+    }
+
+    private void ExitWrite()
+    {
+        var holder = _writeHolder;
+        var held = Stopwatch.GetElapsedTime(Interlocked.Read(ref _writeSince));
+        _writeHolder = null;
+        _writeLock.Release();
+        if (holder is not null && held >= SlowWriteThreshold)
+        {
+            SlowWrite?.Invoke(holder, held);
+        }
+    }
+
+    /// <summary><c>ScanRepository.SaveAnalysisAsync</c> from the caller's file and member</summary>
+    private static string Name(string file, string member)
+    {
+        var slash = Math.Max(file.LastIndexOf('/'), file.LastIndexOf('\\'));
+        var name = file[(slash + 1)..];
+        return (name.EndsWith(".cs", StringComparison.Ordinal) ? name[..^3] : name) + "." + member;
     }
 
     /// <summary>Runs SQLite's <c>PRAGMA optimize</c> and a passive WAL checkpoint (call it now and then, e.g. after a scan)</summary>
     public async Task OptimizeAsync(CancellationToken cancellationToken = default)
     {
-        await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await EnterWriteAsync("Database.Optimize", cancellationToken).ConfigureAwait(false);
         try
         {
             _writer.Exec("PRAGMA optimize;");
@@ -262,7 +339,7 @@ public sealed class Database : IDatabaseMaintenance, IDatabaseBackups, IAsyncDis
         }
         finally
         {
-            _writeLock.Release();
+            ExitWrite();
         }
     }
 
@@ -328,6 +405,9 @@ public sealed class Database : IDatabaseMaintenance, IDatabaseBackups, IAsyncDis
     public DatabaseInspection InspectFile(string file) => DatabaseFiles.Inspect(file, full: true);
 
     /// <inheritdoc />
+    public DatabaseInspection InspectOwnCopy(string file) => DatabaseFiles.Inspect(file, full: false, check: false);
+
+    /// <inheritdoc />
     public int LatestSchemaVersion => DatabaseFiles.LatestSchemaVersion;
 
     /// <inheritdoc />
@@ -363,7 +443,7 @@ public sealed class Database : IDatabaseMaintenance, IDatabaseBackups, IAsyncDis
         {
             return new DatabaseCompaction(DatabaseCompactionOutcome.NotNeeded, 0, 0, 0);
         }
-        await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await EnterWriteAsync("Database.Compact", cancellationToken).ConfigureAwait(false);
         try
         {
             var pageSize = Pragma("page_size");
@@ -408,7 +488,7 @@ public sealed class Database : IDatabaseMaintenance, IDatabaseBackups, IAsyncDis
         }
         finally
         {
-            _writeLock.Release();
+            ExitWrite();
         }
     }
 
@@ -452,14 +532,14 @@ public sealed class Database : IDatabaseMaintenance, IDatabaseBackups, IAsyncDis
                 _readers.Add(kept);
             }
         }
-        await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await EnterWriteAsync("Database.ReleaseMemory", cancellationToken).ConfigureAwait(false);
         try
         {
             _writer.Exec("PRAGMA shrink_memory;");
         }
         finally
         {
-            _writeLock.Release();
+            ExitWrite();
         }
         return closed;
     }
