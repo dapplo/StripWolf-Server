@@ -20,6 +20,9 @@ Built with .NET 11 (Native AOT), ASP.NET Core, Blazor, Aspire and SQLite. Work i
 - ACBF comics: ACBF documents inside archives and standalone `.acbf` books are read (metadata, page order, embedded images), and
   their panel frames give the browser reader a **panel-by-panel** mode; a panel editor in the browser draws and corrects panels; the
   book search finds comics with panels.
+- ISBNs and US comic UPCs read from printed barcodes (back cover, front cover, pages 2 and 3) and, optionally, from imprint pages
+  by text recognition; book details filled in from national library catalogues, Open Library and Google Books by ISBN, and from
+  Metron by UPC (opt-in). Duplicates by file, ISBN or barcode.
 - Read-only libraries are never written to. Writable libraries take uploads (resumable) and replacements, which hide the original
   instead of overwriting it.
 - Users with per-library access and rights, API keys, and pairing of the StripWolf app by QR code or short code.
