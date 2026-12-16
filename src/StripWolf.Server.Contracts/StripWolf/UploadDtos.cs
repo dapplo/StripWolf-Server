@@ -1,3 +1,5 @@
+using StripWolf.Server.Contracts.Komga;
+
 namespace StripWolf.Server.Contracts.StripWolf;
 
 /// <summary>
@@ -143,3 +145,41 @@ public sealed record BookFileStateDto
 
 /// <summary><c>GET /api/stripwolf/v1/libraries/{id}/folders</c>: the existing series folder names of a library that takes uploads</summary>
 public sealed record LibraryFoldersDto(string LibraryId, IReadOnlyList<string> Folders);
+
+/// <summary>
+/// Body of <c>POST /api/stripwolf/v1/uploads/check</c>: what a client knows about a file before it uploads it. Every field is optional;
+/// values that are not valid are ignored.
+/// </summary>
+public sealed record UploadCheckDto
+{
+    /// <summary>XXH128 of the whole file as 32 hex characters (as <see cref="UploadCreateDto.Xxh128"/>)</summary>
+    public string? Xxh128 { get; init; }
+
+    /// <summary>The book's ISBN (ISBN-10 or ISBN-13, hyphens and spaces allowed), e.g. from its ComicInfo.xml <c>GTIN</c></summary>
+    public string? Isbn { get; init; }
+
+    /// <summary>Another barcode number of the book (EAN-13, UPC-A, EAN-8, with or without an add-on); an ISBN here counts as <see cref="Isbn"/></summary>
+    public string? Gtin { get; init; }
+}
+
+/// <summary>Answer of <c>POST /api/stripwolf/v1/uploads/check</c>: the books the caller sees that the upload would duplicate</summary>
+/// <param name="Duplicates">Each book once, identical files first; empty when the upload duplicates nothing the caller sees</param>
+public sealed record UploadCheckResultDto(IReadOnlyList<UploadDuplicateDto> Duplicates);
+
+/// <summary>A book an upload would duplicate</summary>
+/// <param name="Reasons">Why: <c>FILE</c> (the same file), <c>ISBN</c>, <c>GTIN</c> (<see cref="UploadDuplicateReasons"/>)</param>
+/// <param name="Book">The book, as <c>GET books/{id}</c> answers it</param>
+public sealed record UploadDuplicateDto(IReadOnlyList<string> Reasons, BookDto Book);
+
+/// <summary>Values of <see cref="UploadDuplicateDto.Reasons"/></summary>
+public static class UploadDuplicateReasons
+{
+    /// <summary>The identical file (the same XXH128); only books whose library hashes files (<c>hashFiles</c>) and that were hashed already</summary>
+    public const string File = "FILE";
+
+    /// <summary>The same ISBN-13</summary>
+    public const string Isbn = "ISBN";
+
+    /// <summary>The same barcode number that is not an ISBN</summary>
+    public const string Gtin = "GTIN";
+}

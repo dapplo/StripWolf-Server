@@ -83,6 +83,9 @@ public static class StripWolfFeatures
     /// and readers leave it out; <c>page-hashes</c> lists and decides them (admins)
     /// </summary>
     public const string RepeatedPages = "repeatedPages";
+
+    /// <summary><c>POST uploads/check</c>: the books the caller sees that an upload would duplicate (the same file, ISBN or barcode number)</summary>
+    public const string UploadCheck = "uploadCheck";
 }
 
 /// <summary>

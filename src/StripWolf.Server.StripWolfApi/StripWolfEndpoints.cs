@@ -51,6 +51,7 @@ public static class StripWolfEndpoints
             features.Add(StripWolfFeatures.ServerSync);
             features.Add(StripWolfFeatures.Imports);
             features.Add(StripWolfFeatures.RepeatedPages);
+            features.Add(StripWolfFeatures.UploadCheck);
             return TypedResults.Ok(new CapabilitiesDto(
                 "StripWolf",
                 ServerVersion.Current,

@@ -29,4 +29,12 @@ public interface IDuplicateRepository
 
     /// <summary>Groups per library the caller sees (a group with books in two libraries counts for both); libraries without groups are left out</summary>
     Task<Dictionary<string, int>> CountByLibraryAsync(LibraryAccess access, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The books the caller sees that an upload would duplicate (<c>POST /api/stripwolf/v1/uploads/check</c>): the same file hash
+    /// (<see cref="DuplicateReasons.File"/>), the same ISBN-13 (<see cref="DuplicateReasons.Isbn"/>) or the same other barcode number
+    /// (<see cref="DuplicateReasons.Gtin"/>, a <c>Gtin.DuplicateKey</c>). Books in the trash and originals hidden by a replacement
+    /// are left out. A book can be listed once per reason; at most <paramref name="limit"/> rows, by index lookups only.
+    /// </summary>
+    Task<List<DuplicateMatch>> MatchesAsync(LibraryAccess access, string? fileHash, string? isbn, string? gtin, int limit, CancellationToken cancellationToken = default);
 }

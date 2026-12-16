@@ -501,7 +501,7 @@ public sealed class UploadService(
             var (format, analysis) = await CheckFileAsync(target.Library, path, size, hash, cancellationToken);
             if (target.Placement == UploadPlacements.Auto)
             {
-                return await StoreDetectedAsync(user, target, path, format, analysis, cancellationToken);
+                return await StoreDetectedAsync(user, target, path, hash, format, analysis, cancellationToken);
             }
             // Never over an existing file. A replacement whose name is taken (e.g. by the original it replaces, in the same
             // folder) gets a free name ("Name (2)"); a plain upload with a taken name is refused.
@@ -524,7 +524,7 @@ public sealed class UploadService(
     }
 
     /// <summary>Registers a stored upload as a book of its library (the file is in the library already)</summary>
-    private async Task<Book> RegisterAsync(AuthenticatedUser user, UploadTarget target, string destination, BookFormat format, int pages)
+    private async Task<Book> RegisterAsync(AuthenticatedUser user, UploadTarget target, string destination, BookFormat format, int pages, string? receivedHash = null)
     {
         var library = target.Library;
         // From here the file is in the library; the database follows (a crash now is repaired by the next scan)
@@ -532,7 +532,7 @@ public sealed class UploadService(
             ?? throw new InvalidOperationException("The stored file was not registered");
         // A replacement supersedes the original: hidden while this book lives, its place, edited metadata, read progress and
         // read list memberships carried over (IUploadRepository.RecordUploadAsync)
-        await uploads.RecordUploadAsync(registered.BookId, user.Id, target.Replaces?.BookId, pages, CancellationToken.None);
+        await uploads.RecordUploadAsync(registered.BookId, user.Id, target.Replaces?.BookId, pages, receivedHash, CancellationToken.None);
         QueueFollowUps(library, registered);
         logger.LogInformation("Upload by {User} stored as book {Book} in library {Library} ({Format}, {Pages} pages)",
             user.Id, registered.BookId, library.Name, format, pages);
@@ -549,7 +549,7 @@ public sealed class UploadService(
     /// the user chose to upload it), a new series only when two sources agree; the file is then named after the series
     /// ("Series 05 - Title", a taken name gets a free one). Anything else is a one-shot. The caller holds a worker slot.
     /// </summary>
-    private async Task<Book> StoreDetectedAsync(AuthenticatedUser user, UploadTarget target, string path, BookFormat format, BookAnalysis analysis,
+    private async Task<Book> StoreDetectedAsync(AuthenticatedUser user, UploadTarget target, string path, string? hash, BookFormat format, BookAnalysis analysis,
         CancellationToken cancellationToken)
     {
         var library = target.Library;
@@ -577,8 +577,10 @@ public sealed class UploadService(
             var source = scan?.Path ?? path;
             var from = await preparer.TryWriteFilledAsync(source, gaps, filled, cancellationToken) ? filled : source;
             var storedFormat = scan is null ? format : BookFormat.Cbz;
+            // the stored file is not the one that arrived: remember the uploaded one's hash, so the client's file is still recognized
+            var receivedHash = from == path ? null : hash ?? await comicFiles.ComputeHashAsync(path, cancellationToken);
             var destination = Place(library, folder, baseName, FileNameSanitizer.ExtensionOf(storedFormat), from, numbered);
-            return await RegisterAsync(user, target, destination, storedFormat, analysis.Pages.Count);
+            return await RegisterAsync(user, target, destination, storedFormat, analysis.Pages.Count, receivedHash);
         }
         finally
         {

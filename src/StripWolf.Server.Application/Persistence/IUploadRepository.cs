@@ -40,7 +40,11 @@ public interface IUploadRepository
     /// Records an upload on its book: uploader and time; for a replacement also the link to the book it supersedes (hidden while the
     /// replacement lives) and everything that makes the replacement take the original's place (<see cref="CarryOver"/>).
     /// </summary>
-    Task RecordUploadAsync(string bookId, string userId, string? supersedesBookId, int pageCount, CancellationToken cancellationToken = default);
+    /// <param name="receivedHash">
+    /// The XXH128 of the file as it was uploaded, when the server stored a changed file (converted to CBZ, or its ComicInfo.xml
+    /// filled in by placement <c>AUTO</c>): <c>POST uploads/check</c> then still finds the book by the file the client has
+    /// </param>
+    Task RecordUploadAsync(string bookId, string userId, string? supersedesBookId, int pageCount, string? receivedHash = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Makes <paramref name="bookId"/> (an imported better copy, docs/imports.md "Better copies") supersede <paramref name="originalId"/>

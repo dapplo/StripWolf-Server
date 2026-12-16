@@ -24,6 +24,22 @@ public static class UploadEndpoints
             return TypedResults.Created($"/api/stripwolf/v1/uploads/{row.Id}", uploads.Describe(row).ToDto());
         });
 
+        upload.MapPost("/uploads/check", async (HttpContext context, IDuplicateRepository duplicates, IBookRepository books) =>
+        {
+            var request = await Http.ReadJsonAsync<UploadCheckDto>(context);
+            var user = context.CurrentUser();
+            var matches = await duplicates.MatchesAsync(user.Access, UploadDuplicateCheck.FileHash(request.Xxh128),
+                UploadDuplicateCheck.Isbn(request.Isbn, request.Gtin), UploadDuplicateCheck.Gtin(request.Isbn, request.Gtin),
+                UploadDuplicateCheck.MaxMatches, context.RequestAborted);
+            var found = (await books.GetManyAsync(matches.Select(match => match.BookId).Distinct().ToList(), user.Id, user.Access, context.RequestAborted))
+                .ToDictionary(book => book.Id, StringComparer.Ordinal);
+            context.Response.Headers.CacheControl = "no-store";
+            return TypedResults.Ok(new UploadCheckResultDto(UploadDuplicateCheck.Order(matches)
+                .Where(match => found.ContainsKey(match.BookId))
+                .Select(match => new UploadDuplicateDto(match.Reasons, Http.Restrict(found[match.BookId], user)))
+                .ToList()));
+        });
+
         upload.MapMethods("/uploads/{id}", [HttpMethods.Get, HttpMethods.Head], async (string id, HttpContext context, UploadService uploads) =>
         {
             var session = await uploads.StatusAsync(context.CurrentUser(), id, context.RequestAborted);

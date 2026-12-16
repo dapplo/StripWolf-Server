@@ -183,7 +183,7 @@ public sealed class UploadRepository(Database database) : IUploadRepository
     /// Records an upload on its book: uploader and time; for a replacement also the link to the book it supersedes (hidden while the
     /// replacement lives) and everything that makes the replacement take the original's place (<see cref="CarryOver"/>).
     /// </summary>
-    public Task RecordUploadAsync(string bookId, string userId, string? supersedesBookId, int pageCount, CancellationToken cancellationToken = default)
+    public Task RecordUploadAsync(string bookId, string userId, string? supersedesBookId, int pageCount, string? receivedHash = null, CancellationToken cancellationToken = default)
     {
         return database.WriteAsync(session =>
         {
@@ -198,6 +198,10 @@ public sealed class UploadRepository(Database database) : IUploadRepository
                 return;
             }
             Writes.Log(session, ChangeKind.Book, bookId);
+            if (!string.IsNullOrEmpty(receivedHash))
+            {
+                session.Command("INSERT OR REPLACE INTO book_received_hash (book_id, file_hash) VALUES ($b, $h)").P("$b", bookId).P("$h", receivedHash).ExecuteNonQuery();
+            }
             if (supersedesBookId is null)
             {
                 return;

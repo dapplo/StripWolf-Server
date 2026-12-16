@@ -787,6 +787,75 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
     }
 
     [Fact]
+    public async Task The_check_finds_the_same_file_isbn_or_barcode_before_an_upload()
+    {
+        using var client = server.Uploader();
+        var path = Path.Combine(server.Root, "check.cbz");
+        CoreTestFiles.WriteZip(path, [
+            ("01.jpg", CoreTestFiles.Jpeg(300, 450)),
+            ("ComicInfo.xml", Encoding.UTF8.GetBytes("<ComicInfo><Series>Checked</Series><Number>1</Number><GTIN>978-90-7654-321-5</GTIN></ComicInfo>")),
+        ]);
+        var data = await File.ReadAllBytesAsync(path, Ct);
+        var hash = Hash(data);
+
+        async Task<JsonArray> CheckAsync(HttpClient caller, object body)
+        {
+            using var response = await caller.PostAsJsonAsync($"{Base}/uploads/check", body, Ct);
+            Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+            Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+            return (await TestServer.JsonAsync(response))["duplicates"]!.AsArray();
+        }
+        static List<string> Reasons(JsonNode entry) => entry["reasons"]!.AsArray().Select(reason => reason!.GetValue<string>()).ToList();
+
+        Assert.Empty(await CheckAsync(client, new { xxh128 = hash, isbn = "9789076543215" }));
+
+        var book = await UploadOkAsync(client, "Checked", "Checked 01.cbz", data);
+        var bookId = book["id"]!.GetValue<string>();
+        await server.WaitForIdleAsync();
+
+        // the same file
+        var byFile = Assert.Single(await CheckAsync(client, new { xxh128 = hash.ToUpperInvariant() }));
+        Assert.Equal(["FILE"], Reasons(byFile!));
+        Assert.Equal(bookId, byFile!["book"]!["id"]!.GetValue<string>());
+        Assert.Equal("Checked", byFile["book"]!["seriesTitle"]!.GetValue<string>());
+        // the same ISBN, written as ISBN-10, or as the barcode number
+        Assert.Equal(["ISBN"], Reasons((await CheckAsync(client, new { isbn = "90-7654-321-6", xxh128 = Hash([1, 2, 3]) })).Single()!));
+        Assert.Equal(["ISBN"], Reasons((await CheckAsync(client, new { gtin = "9789076543215" })).Single()!));
+        // both: one entry with both reasons, the file first
+        Assert.Equal(["FILE", "ISBN"], Reasons((await CheckAsync(client, new { xxh128 = hash, isbn = "9789076543215" })).Single()!));
+        // nothing usable, or nothing known
+        Assert.Empty(await CheckAsync(client, new { xxh128 = "not a hash", isbn = "9789076543216", gtin = "12345" }));
+        Assert.Empty(await CheckAsync(client, new { isbn = "9789076543994" }));
+        // only books the caller sees count, and the check needs the UPLOAD role
+        using (var narrow = server.WithApiKey(server.NarrowKey))
+        {
+            Assert.Empty(await CheckAsync(narrow, new { xxh128 = hash, isbn = "9789076543215" }));
+        }
+        using (var reader = server.WithApiKey(server.ReaderKey))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, await StatusOfAsync(reader.PostAsJsonAsync($"{Base}/uploads/check", new { xxh128 = hash }, Ct)));
+        }
+        // a deleted book is no longer a duplicate
+        Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(client.DeleteAsync($"{Base}/books/{bookId}", Ct)));
+        Assert.Empty(await CheckAsync(client, new { xxh128 = hash, isbn = "9789076543215" }));
+
+        // filed automatically, the server fills in the ComicInfo.xml (its page count), so the stored file differs from the uploaded
+        // one: the book is still found by the hash of the file the client has
+        var autoPath = Path.Combine(server.Root, "check-auto.cbz");
+        CoreTestFiles.WriteZip(autoPath, [
+            ("01.jpg", CoreTestFiles.Jpeg(310, 450)),
+            ("ComicInfo.xml", Encoding.UTF8.GetBytes("<ComicInfo><Series>Checked Auto</Series><Number>2</Number></ComicInfo>")),
+        ]);
+        var autoData = await File.ReadAllBytesAsync(autoPath, Ct);
+        var autoBook = await UploadOkAsync(client, null, "Checked Auto 02.cbz", autoData);
+        await server.WaitForIdleAsync();
+        Assert.NotEqual(Hash(autoData), (await BookAsync(autoBook["id"]!.GetValue<string>()))["fileHash"]!.GetValue<string>());
+        var byReceived = Assert.Single(await CheckAsync(client, new { xxh128 = Hash(autoData) }));
+        Assert.Equal(["FILE"], Reasons(byReceived!));
+        Assert.Equal(autoBook["id"]!.GetValue<string>(), byReceived!["book"]!["id"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task Multipart_upload()
     {
         using var client = server.Uploader();

@@ -1366,6 +1366,17 @@ internal static class M0001Initial
     /// Loose books joined to a series (added in place before the first release, run on every open like
     /// <see cref="ConversionHistorySql"/>, so it must stay idempotent)
     /// </summary>
+    internal const string BookReceivedHashSql = """
+        -- the XXH3-128 of an uploaded file as it arrived, for a book whose stored file differs from it (converted to CBZ, or its
+        -- ComicInfo.xml filled in when the upload was filed by placement AUTO): POST uploads/check finds the book by the file the
+        -- client still has (reason FILE)
+        CREATE TABLE IF NOT EXISTS book_received_hash (
+            book_id TEXT PRIMARY KEY NOT NULL REFERENCES book (id) ON DELETE CASCADE,
+            file_hash TEXT NOT NULL
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS ix_book_received_hash_hash ON book_received_hash (file_hash);
+        """;
+
     internal const string LooseBookJoinSql = """
         -- a book file in a library's root or one-shots folder that an admin joined to a series (docs/loose-books.md): the scanner
         -- shows it in that series instead of as a one-shot; the file stays where it is. Paths, because the scanner works with them;
