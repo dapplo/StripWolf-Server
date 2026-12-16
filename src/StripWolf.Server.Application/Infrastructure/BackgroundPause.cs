@@ -139,3 +139,15 @@ public sealed class BackgroundPause(IServerSettingRepository settings, TimeProvi
         return source;
     }
 }
+
+/// <summary>
+/// Reads the saved pause before any background service starts (registered as the first hosted service; their starts run one after
+/// the other). Without it a service that checks <see cref="BackgroundPause.IsPaused"/> without loading it first ran once after a
+/// start although an admin had paused the background work.
+/// </summary>
+public sealed class BackgroundPauseLoader(BackgroundPause pause) : IHostedService
+{
+    public Task StartAsync(CancellationToken cancellationToken) => pause.LoadAsync(cancellationToken);
+
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+}
