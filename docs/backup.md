@@ -32,7 +32,8 @@ Backups page shows why).
   the start only copies the database (`VACUUM INTO`, a few seconds for a few hundred MB) to `.pending-upgrade-<time>.db` in the backup
   folder; once the server runs, the backup schedule checks the copy completely, zips it with the secret and applies the retention, like
   any other backup. A copy left by a stop is finished at the next start; one that fails its check is deleted and the failure shows on
-  the Backups page.
+  the Backups page. While an admin paused the background work, the copy waits on disk and is finished after the resume. The check,
+  the checksum and the zip run on a thread of their own at the background priority (nice 10), as every backup's do.
 - **Before a library is deleted** (`before-delete`), unless a backup was made in the last 10 minutes and nothing changed since. A
   failure does not stop the deletion.
 - **Before a restore** (`before-restore`): the database the restore replaces.
@@ -96,7 +97,7 @@ else and ending with `Prepared the start in <n> s`.
   thumbnails or backups are there).
 - **While running**: any SQLite "database disk image is malformed" or "not a database" error marks the database damaged: a banner for
   admins on every page, the Backups page says when and what, and scheduled backups and the retention stop.
-- **Once a day** the scheduler runs the quick check again (also "Check the database" on the Backups page).
+- **Once a day** the scheduler runs the quick check again, not while the background work is paused (also "Check the database" on the Backups page).
 
 ## Recovering
 

@@ -3,7 +3,7 @@ namespace StripWolf.Server.Application.Backups;
 /// <summary>
 /// Scheduled backups and the daily database check (docs/backup.md). Checks once a minute: a backup is due when the newest regular
 /// backup is <c>StripWolf:Backup:IntervalHours</c> old and something changed since it, or a day old in any case. Not while an admin
-/// paused the background work or while the database is damaged (a copy of a damaged database must not push good backups out).
+/// paused the background work (neither the daily check nor the backup before an upgrade, which waits) or while the database is damaged (a copy of a damaged database must not push good backups out).
 /// Runs beside the task queue, not in it: a long scan must not hold back a backup, and a backup reads while scans write.
 /// </summary>
 public sealed class BackupScheduler(BackupService backups, IDatabaseBackups database, BackgroundPause pause, StripWolfOptions options,
@@ -33,7 +33,8 @@ public sealed class BackupScheduler(BackupService backups, IDatabaseBackups data
                 {
                     continue;
                 }
-                if (backups.LastCheck is not { } check || now - check.Time >= CheckInterval)
+                // the check reads the whole database: not while an admin paused the background work
+                if (!pause.IsPaused && (backups.LastCheck is not { } check || now - check.Time >= CheckInterval))
                 {
                     await backups.CheckAsync(stoppingToken);
                 }

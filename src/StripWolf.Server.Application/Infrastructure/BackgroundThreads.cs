@@ -122,6 +122,28 @@ public sealed partial class BackgroundThreads : TaskScheduler
     }
 
     /// <summary>
+    /// Runs one long piece of work (a backup's check, checksum and zip) on a new thread of its own at the background priority (see
+    /// <see cref="LowerCurrentThread"/>), so it neither holds a pool thread for minutes nor competes with requests for the processor
+    /// </summary>
+    public static Task<T> RunLowered<T>(Func<T> work, string name)
+    {
+        var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        new Thread(() =>
+        {
+            LowerCurrentThread();
+            try
+            {
+                done.SetResult(work());
+            }
+            catch (Exception exception)
+            {
+                done.SetException(exception);
+            }
+        }) { IsBackground = true, Name = name }.Start();
+        return done.Task;
+    }
+
+    /// <summary>
     /// Lowers the calling thread's CPU priority (and on Linux its I/O priority). Best effort: failures are ignored. Returns the
     /// nice value the thread has afterwards on Linux, else 0.
     /// </summary>

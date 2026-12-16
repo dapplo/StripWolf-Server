@@ -31,7 +31,8 @@ public class BackupService(
     DiskSpace disk,
     ServerRestart restart,
     TimeProvider clock,
-    ILogger<BackupService> logger)
+    ILogger<BackupService> logger,
+    Infrastructure.BackgroundPause? pause = null)
 {
     /// <summary>In the data folder: the backup a restart restores (written by <see cref="RequestRestoreAsync"/>)</summary>
     public const string RestoreRequestFileName = "restore-request.txt";
@@ -167,13 +168,24 @@ public class BackupService(
         var folder = EnsureFolder();
         foreach (var pending in Directory.EnumerateFiles(folder, PendingUpgradePrefix + "*.db").Order(StringComparer.Ordinal).ToList())
         {
+            if (pause?.IsPaused == true)
+            {
+                logger.LogInformation("The backup before the upgrade waits until the background work is resumed (its copy {File} is kept)", Path.GetFileName(pending));
+            }
+            // the copy is safe on disk: checking and zipping it is background work like any other
+            if (pause is not null)
+            {
+                await pause.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
             await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             var started = clock.GetUtcNow();
             Running = (BackupReasons.Upgrade, started);
             try
             {
                 var created = new DateTimeOffset(File.GetLastWriteTimeUtc(pending), TimeSpan.Zero);
-                var inspection = await Task.Run(() => database.InspectFile(pending), cancellationToken).ConfigureAwait(false);
+                logger.LogInformation("Checking and packing the backup before the upgrade ({Bytes} bytes); this reads the whole copy", new FileInfo(pending).Length);
+                var inspection = await Infrastructure.BackgroundThreads.RunLowered(() => database.InspectFile(pending), "StripWolf backup check")
+                    .WaitAsync(cancellationToken).ConfigureAwait(false);
                 var name = await BackupWriter.PackAsync(folder, pending, inspection, paths.SecretFile, BackupReasons.Upgrade, null, created,
                     cancellationToken).ConfigureAwait(false);
                 var info = new FileInfo(Path.Combine(folder, name));
