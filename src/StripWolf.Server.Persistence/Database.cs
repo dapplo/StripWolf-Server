@@ -405,6 +405,9 @@ public sealed class Database : IDatabaseMaintenance, IDatabaseBackups, IAsyncDis
     public DatabaseInspection InspectFile(string file) => DatabaseFiles.Inspect(file, full: true);
 
     /// <inheritdoc />
+    public DatabaseInspection InspectOwnCopy(string file) => DatabaseFiles.Inspect(file, full: false, check: false);
+
+    /// <inheritdoc />
     public int LatestSchemaVersion => DatabaseFiles.LatestSchemaVersion;
 
     /// <inheritdoc />

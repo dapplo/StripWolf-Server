@@ -183,8 +183,8 @@ public class BackupService(
             try
             {
                 var created = new DateTimeOffset(File.GetLastWriteTimeUtc(pending), TimeSpan.Zero);
-                logger.LogInformation("Checking and packing the backup before the upgrade ({Bytes} bytes); this reads the whole copy", new FileInfo(pending).Length);
-                var inspection = await Infrastructure.BackgroundThreads.RunLowered(() => database.InspectFile(pending), "StripWolf backup check")
+                logger.LogInformation("Packing the backup before the upgrade ({Bytes} bytes)", new FileInfo(pending).Length);
+                var inspection = await Infrastructure.BackgroundThreads.RunLowered(() => database.InspectOwnCopy(pending), "StripWolf backup")
                     .WaitAsync(cancellationToken).ConfigureAwait(false);
                 var name = await BackupWriter.PackAsync(folder, pending, inspection, paths.SecretFile, BackupReasons.Upgrade, null, created,
                     cancellationToken).ConfigureAwait(false);

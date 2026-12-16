@@ -40,13 +40,16 @@ public static class DatabaseFiles
 
     /// <summary>
     /// Writes a consistent, compacted copy of <paramref name="source"/> (which may be open and written by the server) to
-    /// <paramref name="target"/> with <c>VACUUM INTO</c> on a read-only connection, makes the copy a standalone file (no WAL) and checks
-    /// it completely. Throws <see cref="SqliteException"/> when the source cannot be read through.
+    /// <paramref name="target"/> with <c>VACUUM INTO</c> on a read-only connection, makes the copy a standalone file (no WAL) and reads
+    /// its versions and counts. The copy is not checked again (Robin, 2026-12-16: an integrity_check of the whole copy is far too much
+    /// work on a NAS): <c>VACUUM INTO</c> reads every row of the source and writes a new file, so a source it can read through gives a
+    /// sound copy; a damaged source throws here. A backup is checked completely before it is restored. Throws
+    /// <see cref="SqliteException"/> when the source cannot be read through.
     /// </summary>
     public static DatabaseInspection Snapshot(string source, string target, TimeSpan busyTimeout)
     {
         Copy(source, target, busyTimeout);
-        return Inspect(target, full: true);
+        return Inspect(target, full: false, check: false);
     }
 
     /// <summary>
