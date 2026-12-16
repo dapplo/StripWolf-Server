@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace StripWolf.Server.Application.Ocr;
+namespace StripWolf.Formats.Identifiers;
 
 /// <summary>An ISBN found in the text of a page: as ISBN-13 digits, the line it was read from, and whether "ISBN" stood before it</summary>
 public sealed record IsbnInText(string Isbn, string Line, bool Labelled);

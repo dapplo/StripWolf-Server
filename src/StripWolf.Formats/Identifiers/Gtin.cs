@@ -1,7 +1,7 @@
-namespace StripWolf.Server.Domain.Metadata;
+namespace StripWolf.Formats.Identifiers;
 
 /// <summary>
-/// Barcode numbers other than ISBNs (EAN-13, EAN-8, UPC-A, GTIN-14), as used to group duplicates (<see cref="DuplicateReasons.Gtin"/>)
+/// Barcode numbers other than ISBNs (EAN-13, EAN-8, UPC-A, GTIN-14), as used to group duplicates (the server groups duplicates by them)
 /// </summary>
 public static class Gtin
 {

@@ -8,7 +8,7 @@ global using StripWolf.Server.Domain;
 global using StripWolf.Server.Domain.Artwork;
 global using StripWolf.Server.Domain.Formats;
 global using StripWolf.Server.Domain.Lookup;
-global using StripWolf.Server.Domain.Metadata;
+global using StripWolf.Formats.Identifiers;
 global using StripWolf.Server.Domain.Search;
 global using StripWolf.Formats.Sorting;
 global using StripWolf.Formats.Metadata;

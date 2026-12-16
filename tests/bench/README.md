@@ -130,7 +130,7 @@ API (`PdfPageImage` held managed byte arrays then, and BGRA pixels were encoded 
 
 ## Barcode benchmark
 
-Detection rate, wrong reads and time per page of the back-cover barcode search (`StripWolf.Server.Imaging/BackCoverBarcode.cs`) on generated
+Detection rate, wrong reads and time per page of the back-cover barcode search (`StripWolf.Barcodes/ComicBarcodes.cs`) on generated
 back covers (`tests/Shared/TestBarcodes.cs`) at several decode sizes; the results are in `docs/benchmarks.md`, "Barcodes". Not
 part of the solution.
 

@@ -3,7 +3,7 @@ using StripWolf.Server.Application.ComicFiles;
 using StripWolf.Server.Domain.Naming;
 using StripWolf.Server.Domain.Artwork;
 using StripWolf.Server.Application.IO;
-using StripWolf.Server.Domain.Metadata;
+using StripWolf.Formats.Identifiers;
 
 namespace StripWolf.Server.Application.ComicFiles;
 

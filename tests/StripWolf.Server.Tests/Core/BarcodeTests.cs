@@ -3,7 +3,6 @@ using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
 using StripWolf.Server.Application.Imaging;
 using StripWolf.Server.Imaging;
-using StripWolf.Server.Domain.Metadata;
 using StripWolf.Server.Persistence.Sql;
 using StripWolf.Server.Tests.Shared;
 
@@ -19,7 +18,7 @@ public class BarcodeTests
     private static async Task<BarcodeResult?> FindAsync(byte[] page)
     {
         using var images = new ImageService();
-        return await images.ReadLuminanceAsync(new MemoryStream(page), BackCoverBarcode.MinLongEdge, BackCoverBarcode.Find, Token);
+        return await images.ReadLuminanceAsync(new MemoryStream(page), ComicBarcodes.MinLongEdge, ComicBarcodes.Find, Token);
     }
 
     [Theory]
@@ -55,7 +54,7 @@ public class BarcodeTests
         using var label = Image.Load<L8>(CoreTestFiles.Fixture("small-barcode.png"));
         const string code = "9789069693453";
 
-        Assert.Equal(code, BackCoverBarcode.Find(Luminance(label))?.Isbn);
+        Assert.Equal(code, ComicBarcodes.Find(Luminance(label))?.Isbn);
 
         using var page = new Image<L8>(1517, 1600);
         page.ProcessPixelRows(rows =>
@@ -70,7 +69,7 @@ public class BarcodeTests
             }
         });
         page.Mutate(context => context.DrawImage(label, new Point(124, 1436), 1f));
-        Assert.Equal(code, BackCoverBarcode.Find(Luminance(page))?.Isbn);
+        Assert.Equal(code, ComicBarcodes.Find(Luminance(page))?.Isbn);
     }
 
     [Theory]
@@ -82,7 +81,7 @@ public class BarcodeTests
     {
         using var label = Image.Load<L8>(CoreTestFiles.Fixture(fixture));
 
-        var alone = BackCoverBarcode.Find(Luminance(label));
+        var alone = ComicBarcodes.Find(Luminance(label));
         Assert.NotNull(alone);
         Assert.Equal(code, alone.Code);
         Assert.Null(alone.Isbn);
@@ -106,7 +105,7 @@ public class BarcodeTests
             }
         });
         page.Mutate(context => context.DrawImage(label, new Point(left, top), 1f));
-        var found = BackCoverBarcode.Find(Luminance(page));
+        var found = ComicBarcodes.Find(Luminance(page));
         Assert.Equal(code, found?.Code);
         Assert.Equal(addOn, found?.AddOn);
     }
@@ -165,10 +164,10 @@ public class BarcodeTests
         {
             page[i] = (byte)(i % width * 255 / width);
         }
-        BackCoverBarcode.Find(new LuminanceImage(page, width, height));
+        ComicBarcodes.Find(new LuminanceImage(page, width, height));
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        Assert.Null(BackCoverBarcode.Find(new LuminanceImage(page, width, height)));
+        Assert.Null(ComicBarcodes.Find(new LuminanceImage(page, width, height)));
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
         Assert.True(allocated < page.Length / 4, $"{allocated} bytes allocated for a page of {page.Length}");
@@ -181,8 +180,8 @@ public class BarcodeTests
         var pixels = new byte[page.Width * page.Height * 3];
         page.CopyPixelDataTo(pixels);
 
-        Assert.Equal(Isbn13, BackCoverBarcode.FindInPixels(pixels, page.Width, page.Height, 3)?.Isbn);
-        Assert.Null(BackCoverBarcode.FindInPixels(pixels.AsSpan(0, 100), page.Width, page.Height, 3));
+        Assert.Equal(Isbn13, ComicBarcodes.FindInPixels(pixels, page.Width, page.Height, 3)?.Isbn);
+        Assert.Null(ComicBarcodes.FindInPixels(pixels.AsSpan(0, 100), page.Width, page.Height, 3));
     }
 
     [Fact]
@@ -197,9 +196,9 @@ public class BarcodeTests
         size = await images.ReadLuminanceAsync(new MemoryStream(CoreTestFiles.Png(3000, 6000)), 1400, image => (image.Width, image.Height), Token);
         Assert.Equal((750, 1500), size);
 
-        Assert.Equal(1, ImageService.HalvingDivisor(3508, BackCoverBarcode.MinLongEdge));
-        Assert.Equal(2, ImageService.HalvingDivisor(7016, BackCoverBarcode.MinLongEdge));
-        Assert.Equal(8, ImageService.HalvingDivisor(100_000, BackCoverBarcode.MinLongEdge));
+        Assert.Equal(1, ImageService.HalvingDivisor(3508, ComicBarcodes.MinLongEdge));
+        Assert.Equal(2, ImageService.HalvingDivisor(7016, ComicBarcodes.MinLongEdge));
+        Assert.Equal(8, ImageService.HalvingDivisor(100_000, ComicBarcodes.MinLongEdge));
     }
 
     [Theory]

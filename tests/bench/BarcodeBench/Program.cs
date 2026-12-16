@@ -1,19 +1,36 @@
 // Barcode benchmark: generates back cover pages (JPEG) with and without an EAN-13, then decodes each page as greyscale at several
-// longest edges and searches it with BackCoverBarcode. Reports the detection rate, wrong reads and the time per page (decode +
+// longest edges and searches it with ComicBarcodes. Reports the detection rate, wrong reads and the time per page (decode +
 // search, one thread). Usage: dotnet run -c Release --project tests/bench/BarcodeBench -- [pages=200] [edges=1000,1200,1400,1600,2000,0]
 // (0: full size, no reduction). Also reports the managed bytes allocated per page while decoding and searching (the pages
 // themselves are generated up front).
+// Real pages: `-- dir=<folder> [edges]` reads every file of the folder as a page and compares with <folder>/expected.json
+// ({"<file name>": "<13 digits>"}; pages not listed count as pages without a barcode), for pages downloaded from a library.
 using System.Diagnostics;
-using StripWolf.Server.Application.Imaging;
+using System.Text.Json;
+using StripWolf.Barcodes;
 using StripWolf.Server.Imaging;
 using StripWolf.Server.Files.Images;
 using StripWolf.Server.Tests.Shared;
 
-var count = args.Length > 0 ? int.Parse(args[0]) : 200;
+var folder = args.Length > 0 && args[0].StartsWith("dir=", StringComparison.Ordinal) ? args[0][4..] : null;
+var count = folder is null && args.Length > 0 ? int.Parse(args[0]) : 200;
 var edges = (args.Length > 1 ? args[1] : "1000,1400,1800,2400,0").Split(',').Select(int.Parse).ToArray();
 
 var random = new Random(42);
 var pages = new List<(byte[] Jpeg, string? Code, string Label)>();
+if (folder is not null)
+{
+    var expectedPath = Path.Combine(folder, "expected.json");
+    var expected = File.Exists(expectedPath)
+        ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(expectedPath)) ?? []
+        : [];
+    foreach (var file in Directory.GetFiles(folder).Where(f => !f.EndsWith(".json", StringComparison.Ordinal)).Order())
+    {
+        var name = Path.GetFileName(file);
+        pages.Add((File.ReadAllBytes(file), expected.GetValueOrDefault(name), name));
+    }
+    count = 0;
+}
 (int W, int H)[] sizes = [(1200, 1800), (1600, 2400), (1988, 3056), (2480, 3508), (3976, 6112)];
 var positions = Enum.GetValues<TestBarcodes.Position>();
 for (var i = 0; i < count; i++)
@@ -43,7 +60,7 @@ using var images = new ImageService(new ImageServiceOptions { MaxConcurrency = 1
 // warm up
 foreach (var page in pages.Take(5))
 {
-    await images.ReadLuminanceAsync(new MemoryStream(page.Jpeg), 1400, BackCoverBarcode.Find);
+    await images.ReadLuminanceAsync(new MemoryStream(page.Jpeg), 1400, ComicBarcodes.Find);
 }
 
 Console.WriteLine("| Longest edge | Found | Missed | Wrong | No barcode, nothing found | ms per page (median) | ms per page (mean) | ms (p95) | Managed KiB allocated per page |");
@@ -57,7 +74,7 @@ foreach (var edge in edges)
     foreach (var page in pages)
     {
         var watch = Stopwatch.StartNew();
-        var result = await images.ReadLuminanceAsync(new MemoryStream(page.Jpeg), edge == 0 ? 100_000 : edge, BackCoverBarcode.Find);
+        var result = await images.ReadLuminanceAsync(new MemoryStream(page.Jpeg), edge == 0 ? 100_000 : edge, ComicBarcodes.Find);
         times.Add(watch.Elapsed.TotalMilliseconds);
         if (page.Code is null)
         {

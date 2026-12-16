@@ -53,7 +53,7 @@ public static class StripWolfEndpoints
             features.Add(StripWolfFeatures.RepeatedPages);
             features.Add(StripWolfFeatures.UploadCheck);
             return TypedResults.Ok(new CapabilitiesDto(
-                "StripWolf",
+                StripWolfCapabilities.ServerName,
                 ServerVersion.Current,
                 1,
                 features,
@@ -171,9 +171,9 @@ public static class StripWolfEndpoints
                 return TypedResults.NotFound();
             }
             var main = found.Code.Split(' ')[0];
-            var prefix = StripWolf.Server.Domain.Metadata.Gtin.Kind(main);
+            var prefix = global::StripWolf.Formats.Identifiers.Gtin.Kind(main);
             return TypedResults.Ok(new BookBarcodeDto(found.Code, found.Page, prefix,
-                prefix == "EAN" ? StripWolf.Server.Domain.Metadata.Gtin.Country(main) : null));
+                prefix == "EAN" ? global::StripWolf.Formats.Identifiers.Gtin.Country(main) : null));
         });
 
         // where the OCR found each library's ISBNs, and whether it tries the likely pages first (docs/ocr.md, "Which pages")
@@ -400,7 +400,7 @@ public static class StripWolfEndpoints
             }
         }
         var series = await thumbnails.GetCoversAsync(ThumbnailOwner.Series,
-            request.Items.Where(i => i.Kind == "series").Select(i => i.Id).Distinct().ToList(), user.Id, user.Access, context.RequestAborted);
+            request.Items.Where(i => i.Kind == ThumbnailBatchKinds.Series).Select(i => i.Id).Distinct().ToList(), user.Id, user.Access, context.RequestAborted);
         var books = await thumbnails.GetCoversAsync(ThumbnailOwner.Book,
             request.Items.Where(i => i.Kind == "book").Select(i => i.Id).Distinct().ToList(), user.Id, user.Access, context.RequestAborted);
 
@@ -411,7 +411,7 @@ public static class StripWolfEndpoints
         await body.WriteAsync(ThumbnailBatchMagic.ToArray(), context.RequestAborted);
         foreach (var item in request.Items)
         {
-            var covers = item.Kind == "series" ? series : books;
+            var covers = item.Kind == ThumbnailBatchKinds.Series ? series : books;
             var cover = covers.GetValueOrDefault(item.Id);
             if (cover is null)
             {

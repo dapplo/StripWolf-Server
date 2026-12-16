@@ -283,7 +283,7 @@ public static partial class ComicInfoMapping
     }
 
     /// <summary>Validates an ISBN-10 or ISBN-13 (hyphens and spaces allowed) and returns it as ISBN-13 digits, like Apache's ISBNValidator</summary>
-    public static string? ValidateIsbn(string? code) => Domain.Metadata.Isbn.Normalize(code);
+    public static string? ValidateIsbn(string? code) => global::StripWolf.Formats.Identifiers.Isbn.Normalize(code);
 
     private static void AddAuthors(List<Author> authors, string? value, string role)
     {

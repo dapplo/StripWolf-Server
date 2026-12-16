@@ -1,88 +1,28 @@
 using System.Buffers;
-using System.IO.Hashing;
+using StripWolf.Archives;
 
 namespace StripWolf.Server.Files.Hashing;
 
-/// <summary>File hashes as Komga computes them: XXH3 128-bit, seed 0, as lowercase hex of the canonical (big-endian) digest.</summary>
+/// <summary>File hashes (<see cref="FileHashes"/>, shared with the app in Dapplo.StripWolf.Archives) and the read-through that warms the cache.</summary>
 public static class FileHasher
 {
-    /// <summary>
-    /// Bytes per read. Large on purpose: a NAS disk serves a scan's parallel file reads one request at a time, and every switch
-    /// between files costs a seek, so few large requests beat many small ones. On a disk limited in requests per second (the NAS
-    /// model in docs/benchmarks.md, "Scanning from a slow disk") the first scan of 1,000 books took 75 s with 128 KiB and 44 s with
-    /// 1 MiB at the same memory; 4 MiB gained one more second for 40 MiB more resident memory.
-    /// </summary>
-    public const int ReadSize = 1024 * 1024;
+    /// <inheritdoc cref="FileHashes.ReadSize"/>
+    public const int ReadSize = FileHashes.ReadSize;
 
-    /// <summary>Hashes a file, streaming it (constant memory).</summary>
-    public static async Task<string> ComputeXxh128Async(string path, CancellationToken cancellationToken = default)
-    {
-        await using var stream = new FileStream(path, new FileStreamOptions
-        {
-            Mode = FileMode.Open,
-            Access = FileAccess.Read,
-            Share = FileShare.Read,
-            BufferSize = 0,
-            Options = FileOptions.Asynchronous | FileOptions.SequentialScan,
-        });
-        return await ComputeXxh128Async(stream, cancellationToken).ConfigureAwait(false);
-    }
+    /// <inheritdoc cref="FileHashes.ComputeXxh128Async(string, CancellationToken)"/>
+    public static Task<string> ComputeXxh128Async(string path, CancellationToken cancellationToken = default) =>
+        FileHashes.ComputeXxh128Async(path, cancellationToken);
 
-    /// <summary>
-    /// Hashes a file with synchronous reads (for a dedicated background thread) of <paramref name="readSize"/> bytes (0 or less:
-    /// <see cref="ReadSize"/>).
-    /// </summary>
-    public static string ComputeXxh128(string path, CancellationToken cancellationToken = default, int readSize = 0)
-    {
-        readSize = readSize > 0 ? readSize : ReadSize;
-        using var stream = new FileStream(path, new FileStreamOptions
-        {
-            Mode = FileMode.Open,
-            Access = FileAccess.Read,
-            Share = FileShare.Read,
-            BufferSize = 0,
-            Options = FileOptions.SequentialScan,
-        });
-        var hash = new XxHash128();
-        var buffer = ArrayPool<byte>.Shared.Rent(readSize);
-        try
-        {
-            int read;
-            while ((read = stream.Read(buffer, 0, readSize)) > 0)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                hash.Append(buffer.AsSpan(0, read));
-            }
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(buffer);
-        }
-        return Convert.ToHexStringLower(hash.GetCurrentHash());
-    }
+    /// <inheritdoc cref="FileHashes.ComputeXxh128(string, CancellationToken, int)"/>
+    public static string ComputeXxh128(string path, CancellationToken cancellationToken = default, int readSize = 0) =>
+        FileHashes.ComputeXxh128(path, cancellationToken, readSize);
 
-    /// <summary>Hashes a stream from its current position to its end.</summary>
-    public static async Task<string> ComputeXxh128Async(Stream stream, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(stream);
-        var hash = new XxHash128();
-        // pooled: a fresh array per file would land on the large object heap
-        var buffer = ArrayPool<byte>.Shared.Rent(ReadSize);
-        try
-        {
-            int read;
-            while ((read = await stream.ReadAsync(buffer.AsMemory(0, ReadSize), cancellationToken).ConfigureAwait(false)) > 0)
-            {
-                hash.Append(buffer.AsSpan(0, read));
-            }
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(buffer);
-        }
+    /// <inheritdoc cref="FileHashes.ComputeXxh128Async(Stream, CancellationToken)"/>
+    public static Task<string> ComputeXxh128Async(Stream stream, CancellationToken cancellationToken = default) =>
+        FileHashes.ComputeXxh128Async(stream, cancellationToken);
 
-        return Convert.ToHexStringLower(hash.GetCurrentHash());
-    }
+    /// <inheritdoc cref="FileHashes.ComputeXxh128(ReadOnlySpan{byte})"/>
+    public static string ComputeXxh128(ReadOnlySpan<byte> data) => FileHashes.ComputeXxh128(data);
 
     /// <summary>
     /// Reads a file once from start to end in <see cref="ReadSize"/> reads without hashing it, so the work that follows (the
@@ -118,6 +58,4 @@ public static class FileHasher
         }
     }
 
-    /// <summary>Hashes bytes in memory (same format as the file hash).</summary>
-    public static string ComputeXxh128(ReadOnlySpan<byte> data) => Convert.ToHexStringLower(XxHash128.Hash(data));
 }

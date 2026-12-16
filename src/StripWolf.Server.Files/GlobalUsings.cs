@@ -7,7 +7,7 @@ global using StripWolf.Server.Application.Pdf;
 global using StripWolf.Server.Application.Threading;
 global using StripWolf.Server.Domain.Artwork;
 global using StripWolf.Server.Domain.Formats;
-global using StripWolf.Server.Domain.Metadata;
+global using StripWolf.Formats.Identifiers;
 global using StripWolf.Server.Domain.Naming;
 global using StripWolf.Formats.Sorting;
 global using StripWolf.Server.Files.Analysis;

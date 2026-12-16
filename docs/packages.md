@@ -9,9 +9,10 @@ publish under it). The assemblies and namespaces keep their names without the pr
 
 | Package | Project | Version in | What it holds |
 |---|---|---|---|
-| `Dapplo.StripWolf.Server.Contracts` | `src/StripWolf.Server.Contracts` | its `.csproj` | The wire DTOs of the StripWolf client API (`/api/stripwolf/v1`, [stripwolf-api.md](stripwolf-api.md); not the admin API, whose types are in the unpublished `src/StripWolf.Server.Contracts.Admin`) and their source-generated `JsonSerializerContext`s |
-| `Dapplo.StripWolf.Formats` | `src/StripWolf.Formats` | its `.csproj` | The comic file formats: the container format from the first bytes (ZIP, RAR, 7-Zip, TAR, PDF, EPUB, ACBF), ComicInfo.xml ([comicinfo.md](comicinfo.md)) and ACBF ([acbf.md](acbf.md)) reading and writing (with the panel frames), natural page order, image types and sizes from file headers, the EPUB check (is an EPUB a picture book, which image is each page, its metadata), names from file names ([file-names.md](file-names.md)), the archive types (`StripWolf.Formats.Archives`: `IComicArchive`, `ComicArchiveEntry`, `ArchiveLimits`, the exceptions) |
-| `Dapplo.StripWolf.Archives` | `src/StripWolf.Archives` | its `.csproj` | The archive readers (`StripWolf.Archives.ComicArchive.Open`): ZIP, RAR, 7-Zip and TAR, the format from the content, bounded by `ArchiveLimits`, with the server's workarounds for damaged and old files. Depends on `Dapplo.StripWolf.Formats` and SharpCompress |
+| `Dapplo.StripWolf.Server.Contracts` | `src/StripWolf.Server.Contracts` | its `.csproj` | The wire DTOs of the StripWolf client API, the pairing link and code rules a client needs (`PairingAddress`, `PairingCodeRules`, `PairingLink`), the capabilities helpers (`StripWolfCapabilities`) (`/api/stripwolf/v1`, [stripwolf-api.md](stripwolf-api.md); not the admin API, whose types are in the unpublished `src/StripWolf.Server.Contracts.Admin`) and their source-generated `JsonSerializerContext`s |
+| `Dapplo.StripWolf.Formats` | `src/StripWolf.Formats` | its `.csproj` | The comic file formats: the container format from the first bytes (ZIP, RAR, 7-Zip, TAR, PDF, EPUB, ACBF), ComicInfo.xml ([comicinfo.md](comicinfo.md)) and ACBF ([acbf.md](acbf.md)) reading and writing (with the panel frames), natural page order, image types and sizes from file headers, the EPUB check (is an EPUB a picture book, which image is each page, its metadata), names from file names ([file-names.md](file-names.md)) and safe file names (`SafeFileNames`), which archive entries are pages (`PageEntries`), ISBN/GTIN/UPC rules and ISBNs in text (`StripWolf.Formats.Identifiers`: `Isbn`, `Gtin`, `IssueCodes`, `IsbnText`, `BarcodePages`), the archive types (`StripWolf.Formats.Archives`: `IComicArchive`, `ComicArchiveEntry`, `ArchiveLimits`, the exceptions) |
+| `Dapplo.StripWolf.Archives` | `src/StripWolf.Archives` | its `.csproj` | The archive readers (`StripWolf.Archives.ComicArchive.Open`): ZIP, RAR, 7-Zip and TAR, the format from the content, bounded by `ArchiveLimits`, with the server's workarounds for damaged and old files. Depends on `Dapplo.StripWolf.Formats` and SharpCompress. Also the file hash (`FileHashes`, XXH3-128) the upload duplicate check compares |
+| `Dapplo.StripWolf.Barcodes` | `src/StripWolf.Barcodes` | its `.csproj` | The comic barcode reader (`StripWolf.Barcodes.ComicBarcodes`): EAN-13 (ISBN, UPC-A) with its add-on on a cover or indicia page, from greyscale or BGR(A) pixels. Depends on `Dapplo.StripWolf.Formats` and ZXing.Net |
 
 
 ## Rules for a package project
@@ -21,7 +22,8 @@ publish under it). The assemblies and namespaces keep their names without the pr
 - No package or project references: the package must install into the AOT desktop app, the trimmed Android and iOS apps and the
   AOT server without pulling anything in. `ArchitectureTests` check the references. The one exception is
   `Dapplo.StripWolf.Archives`, which exists to wrap SharpCompress: it references `Dapplo.StripWolf.Formats` (project reference,
-  packed as a package dependency) and SharpCompress (and `System.IO.Hashing`), nothing else. Its callers only need the types in
+  packed as a package dependency) and SharpCompress (and `System.IO.Hashing`), nothing else. Likewise `Dapplo.StripWolf.Barcodes`
+  wraps ZXing.Net: it references `Dapplo.StripWolf.Formats` and ZXing.Net, nothing else, and only the Imaging adapter uses it. Its callers only need the types in
   Formats, so code that reads pages does not depend on the decompressors.
 - A change in `Dapplo.StripWolf.Archives` that needs new Formats types raises both versions in the same pull request; the workflow
   publishes both from the same run.

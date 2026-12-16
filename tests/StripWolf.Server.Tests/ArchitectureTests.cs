@@ -22,6 +22,10 @@ public class ArchitectureTests
     // only by the Files adapter; the core sees archives through the formats' StripWolf.Formats.Archives types
     private const string Archives = "StripWolf.Archives";
 
+    // The barcode reader shared with the StripWolf app (NuGet package Dapplo.StripWolf.Barcodes): the formats plus ZXing.Net, used only by
+    // the Imaging adapter; the core sees barcodes through the formats' LuminanceImage and BarcodeResult
+    private const string Barcodes = "StripWolf.Barcodes";
+
     // Everything this repository builds, apart from the host (the composition root) and the dev-only Aspire projects
     private static readonly string[] Ours =
     [
@@ -41,6 +45,19 @@ public class ArchitectureTests
     [Fact]
     public void Archives_depend_only_on_the_formats_and_sharpcompress() =>
         Assert.Equal(["SharpCompress", Formats], NonBcl(Archives));
+
+    [Fact]
+    public void Barcodes_depend_only_on_the_formats_and_zxing() =>
+        Assert.Equal([Formats, "zxing"], NonBcl(Barcodes));
+
+    [Theory]
+    [InlineData(Domain)]
+    [InlineData(Application)]
+    [InlineData(Web)]
+    [InlineData("StripWolf.Server.Files")]
+    [InlineData("StripWolf.Server.Ocr")]
+    public void Only_the_imaging_adapter_uses_the_barcode_reader(string assembly) =>
+        Assert.DoesNotContain(Barcodes, Load(assembly).GetReferencedAssemblies().Select(a => a.Name));
 
     [Theory]
     [InlineData(Domain)]
@@ -102,7 +119,7 @@ public class ArchitectureTests
     public void Core_uses_no_web_or_database_framework(string assembly) =>
         Assert.DoesNotContain(Load(assembly).GetReferencedAssemblies(), reference =>
             reference.Name!.StartsWith("Microsoft.AspNetCore") || reference.Name.StartsWith("Microsoft.Data.Sqlite")
-            || reference.Name.StartsWith("SixLabors") || reference.Name.StartsWith("SharpCompress"));
+            || reference.Name.StartsWith("SixLabors") || reference.Name.StartsWith("SharpCompress") || reference.Name.StartsWith("zxing"));
 
     private static Assembly Load(string name) => Assembly.Load(new AssemblyName(name));
 

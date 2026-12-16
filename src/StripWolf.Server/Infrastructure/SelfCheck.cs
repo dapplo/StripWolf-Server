@@ -45,7 +45,7 @@ public static class SelfCheck
         try
         {
             using var reader = new StripWolf.Server.Ocr.PageTextReader(Path.Combine(models, Ocr.OcrEngine.DetectionFile), Path.Combine(models, Ocr.OcrEngine.RecognitionFile), 1);
-            var blank = new Application.Imaging.LuminanceImage(Enumerable.Repeat((byte)255, 256 * 256).ToArray(), 256, 256);
+            var blank = new global::StripWolf.Formats.Images.LuminanceImage(Enumerable.Repeat((byte)255, 256 * 256).ToArray(), 256, 256);
             var lines = reader.Read(blank, out var times);
             Console.WriteLine($"OCR: ONNX Runtime and the models load, a blank page read in {times.Detection + times.Recognition} ms ({lines.Count} lines)");
             return 0;
