@@ -838,6 +838,21 @@ public class UploadTests(UploadServer server) : IClassFixture<UploadServer>
         // a deleted book is no longer a duplicate
         Assert.Equal(HttpStatusCode.NoContent, await StatusOfAsync(client.DeleteAsync($"{Base}/books/{bookId}", Ct)));
         Assert.Empty(await CheckAsync(client, new { xxh128 = hash, isbn = "9789076543215" }));
+
+        // filed automatically, the server fills in the ComicInfo.xml (its page count), so the stored file differs from the uploaded
+        // one: the book is still found by the hash of the file the client has
+        var autoPath = Path.Combine(server.Root, "check-auto.cbz");
+        CoreTestFiles.WriteZip(autoPath, [
+            ("01.jpg", CoreTestFiles.Jpeg(310, 450)),
+            ("ComicInfo.xml", Encoding.UTF8.GetBytes("<ComicInfo><Series>Checked Auto</Series><Number>2</Number></ComicInfo>")),
+        ]);
+        var autoData = await File.ReadAllBytesAsync(autoPath, Ct);
+        var autoBook = await UploadOkAsync(client, null, "Checked Auto 02.cbz", autoData);
+        await server.WaitForIdleAsync();
+        Assert.NotEqual(Hash(autoData), (await BookAsync(autoBook["id"]!.GetValue<string>()))["fileHash"]!.GetValue<string>());
+        var byReceived = Assert.Single(await CheckAsync(client, new { xxh128 = Hash(autoData) }));
+        Assert.Equal(["FILE"], Reasons(byReceived!));
+        Assert.Equal(autoBook["id"]!.GetValue<string>(), byReceived!["book"]!["id"]!.GetValue<string>());
     }
 
     [Fact]

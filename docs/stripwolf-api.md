@@ -817,7 +817,9 @@ Cache-Control: no-store
 
 - `xxh128`: XXH3-128 of the whole file (32 hex characters, as in `POST uploads`); `FILE` matches books with that file hash. Only
   books of libraries that hash files (`hashFiles`, on by default) and that were hashed already have one: a book added a moment
-  ago may still be missing.
+  ago may still be missing. An upload the server stored changed (placement `AUTO` converted it to CBZ or filled in its
+  ComicInfo.xml) also matches by the hash of the file as it was uploaded (table `book_received_hash`), so the client's own copy is
+  still recognized.
 - `isbn`: an ISBN-10 or ISBN-13 (hyphens and spaces allowed), e.g. the ComicInfo.xml `GTIN`; `ISBN` matches books with that ISBN,
   wherever it came from (ComicInfo.xml, EPUB metadata, barcode, OCR, an edit).
 - `gtin`: another barcode number (EAN-13, UPC-A, EAN-8, with an add-on); `GTIN` matches by the same rules as the duplicates
